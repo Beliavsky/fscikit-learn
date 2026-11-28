@@ -13127,3 +13127,26 @@ Optimized report SHA256: 47dbc195044a8a8b026cdbb2826e254e71dec5fbe426fabb42f461b
 Changing averaging controls during one-class partial_fit and other documented
 API gaps remain open. The translation goal remains active; project-wide Source
 parity is false. MIT package licensing and existing BSD attribution remain.
+
+
+### SGDOneClassSVM averaging controls: implementation and initial probes
+
+Added private publication origins for standard/average/owned replacement
+coefficients. Positive averaging thresholds may change; off/on partial calls
+resume previously initialized private buffers. Unaveraged cold/warm full fits
+retain compatible private history. Public offsets are independent: stored
+standard/average intercepts stay frozen while averaging is off. Positive full
+fits allocate fresh buffers, including warm enabling from an unaveraged model.
+A positive partial call without initialized standard buffers rejects, as Source.
+Added public coefficient width and retained-buffer geometry guards.
+The expanded checked frozen-archive probe passes all 2,496 six-stage sequences /
+14,976 stages / 134,784 comparison groups with no gaps. It covers all four
+schedules, dense/CSR/mixed batches, raw CSR storage, signed weights, cold/warm/
+partial calls, explicit initialization and detected public replacements. Analytic
+toggle, cold/warm retention and warm enabling traces match Source. Two Source
+missing-buffer guards plus one native geometry guard pass. Wide 256-by-500,000
+CSR lifecycle peak is 32,710,656 bytes, below 128 MiB. An earlier probe was
+invalidated by its source-identity assertion after shape validation changed;
+the rebuilt immutable probe above passes. Full checked fpm build and retained
+checked/scoped-O3 audits are pending. Existing BSD attribution and MIT package
+license are retained; arbitrary NumPy alias semantics remain outside the API.

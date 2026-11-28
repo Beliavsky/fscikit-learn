@@ -18,6 +18,8 @@ module sklearn_sgd_one_class
     real(dp), allocatable, private :: standard_coef(:),average_coef(:)
     real(dp), private :: standard_intercept=1,average_intercept=0
     integer, private :: fitted_average=0
+    ! Coefficient publication: standard, average, or an owned replacement.
+    integer, private :: coefficient_public=2
   contains
     procedure,private::fit_dense=>fit,fit_sparse
     generic::fit=>fit_dense,fit_sparse
@@ -47,15 +49,49 @@ contains
     call require(self%average>=0,'SGDOneClassSVM average must be nonnegative')
     call require(self%random_state>=0,'SGDOneClassSVM seed must be nonnegative')
   end subroutine
-  subroutine initialize(self,p,coef,offset)
+  subroutine initialize(self,p,coef,offset,reuse_public)
     class(sgd_one_class_svm), intent(inout) :: self
     integer, intent(in) :: p
     real(dp), intent(in) :: coef(:),offset
+    logical,optional,intent(in)::reuse_public
     call require(size(coef)==p,'SGDOneClassSVM coefficient initializer shape mismatch')
     call require(all(ieee_is_finite(coef)).and.ieee_is_finite(offset),'nonfinite SGDOneClassSVM initializer')
-    self%standard_coef=coef; self%average_coef=spread(0._dp,1,p)
-    self%standard_intercept=1-offset; self%average_intercept=0
-    self%coef_=coef; self%offset_=offset; self%t_=1; self%n_features_in_=p; self%fitted_average=self%average
+    if(self%average>0.or.self%fitted_average==0)then
+      self%standard_coef=coef; self%average_coef=spread(0._dp,1,p)
+      self%standard_intercept=1-offset; self%average_intercept=0
+      self%fitted_average=self%average;self%coefficient_public=0
+    else
+      ! Source keeps private averaging buffers across unaveraged full refits.
+      ! An implicit warm initializer may still refer to the published buffer.
+      if(present(reuse_public))then
+        if(reuse_public)then
+          call check_public_origin(self,coef)
+        else
+          self%coefficient_public=2
+        end if
+      else
+        self%coefficient_public=2
+      end if
+    end if
+    self%coef_=coef; self%offset_=offset; self%t_=1; self%n_features_in_=p
+  end subroutine
+  subroutine check_public_origin(self,coef)
+    class(sgd_one_class_svm),intent(inout)::self
+    real(dp),intent(in)::coef(:)
+    select case(self%coefficient_public)
+    case(0)
+      if(size(coef)/=size(self%standard_coef))then
+        self%coefficient_public=2
+      else if(any(coef/=self%standard_coef))then
+        self%coefficient_public=2
+      end if
+    case(1)
+      if(size(coef)/=size(self%average_coef))then
+        self%coefficient_public=2
+      else if(any(coef/=self%average_coef))then
+        self%coefficient_public=2
+      end if
+    end select
   end subroutine
   subroutine fit(self,x,sample_weight,coef_init,offset_init)
     class(sgd_one_class_svm), intent(inout) :: self
@@ -70,7 +106,7 @@ contains
     end if
     if(present(coef_init)) initial=coef_init
     if(present(offset_init)) offset=offset_init
-    call initialize(self,size(x,2),initial,offset)
+    call initialize(self,size(x,2),initial,offset,self%warm_start.and..not.present(coef_init))
     call run(self,x,self%max_iter,.true.,sample_weight)
   end subroutine
   subroutine partial_fit(self,x,sample_weight)
@@ -78,9 +114,11 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: sample_weight(:)
     call controls(self); call check_x(x)
-    if(.not.allocated(self%standard_coef)) call initialize(self,size(x,2),spread(0._dp,1,size(x,2)),0._dp)
+    if(.not.allocated(self%coef_)) call initialize(self,size(x,2),spread(0._dp,1,size(x,2)),0._dp)
     call require(size(x,2)==self%n_features_in_,'SGDOneClassSVM feature count mismatch')
-    call require(self%average==self%fitted_average,'SGDOneClassSVM averaging cannot change during partial_fit')
+    call require(size(self%coef_)==size(x,2),'SGDOneClassSVM public coefficient shape mismatch')
+    if(self%average>0)call require(self%fitted_average>0, &
+      'SGDOneClassSVM cannot enable averaging without initialized standard buffers')
     call run(self,x,1,.false.,sample_weight)
   end subroutine
   integer function next_random(state) result(value)
@@ -110,7 +148,7 @@ contains
     end if
     if(present(coef_init))initial=coef_init
     if(present(offset_init))offset=offset_init
-    call initialize(self,x%n_cols,initial,offset)
+    call initialize(self,x%n_cols,initial,offset,self%warm_start.and..not.present(coef_init))
     call run(self,epochs=self%max_iter,stopping=.true.,sample_weight=sample_weight,sparse=x)
   end subroutine
   subroutine partial_sparse(self,x,sample_weight)
@@ -118,9 +156,11 @@ contains
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::sample_weight(:)
     call controls(self);call check_csr(x)
-    if(.not.allocated(self%standard_coef))call initialize(self,x%n_cols,spread(0._dp,1,x%n_cols),0._dp)
+    if(.not.allocated(self%coef_))call initialize(self,x%n_cols,spread(0._dp,1,x%n_cols),0._dp)
     call require(x%n_cols==self%n_features_in_,'SGDOneClassSVM feature count mismatch')
-    call require(self%average==self%fitted_average,'SGDOneClassSVM averaging cannot change during partial_fit')
+    call require(size(self%coef_)==x%n_cols,'SGDOneClassSVM public coefficient shape mismatch')
+    if(self%average>0)call require(self%fitted_average>0, &
+      'SGDOneClassSVM cannot enable averaging without initialized standard buffers')
     call run(self,epochs=1,stopping=.false.,sample_weight=sample_weight,sparse=x)
   end subroutine
   subroutine run(self,x,epochs,stopping,sample_weight,sparse)
@@ -150,7 +190,17 @@ contains
       weights=sample_weight
     end if
     call rng%seed(self%random_state); seed=rng%integer_index(2147483647)-1
-    w=self%standard_coef; aw=self%average_coef; b=self%standard_intercept; ab=self%average_intercept
+    if(self%average>0)then
+      call require(size(self%standard_coef)==p.and.size(self%average_coef)==p, &
+        'SGDOneClassSVM average-buffer feature count mismatch')
+      w=self%standard_coef;aw=self%average_coef;b=self%standard_intercept;ab=self%average_intercept
+    else
+      call require(all(ieee_is_finite(self%coef_)).and.ieee_is_finite(self%offset_), &
+        'nonfinite SGDOneClassSVM public initializer')
+      w=self%coef_
+      if(self%fitted_average>0)call check_public_origin(self,w)
+      b=1-self%offset_;aw=0;ab=0
+    end if
     wscale=1; average_a=0; average_b=1; alpha=self%nu/2; eta=self%eta0; optimal_init=0
     if(self%learning_rate=='optimal') then
       typw=sqrt(1/sqrt(alpha)); optimal_init=1/(typw*alpha)
@@ -236,10 +286,21 @@ contains
     end do
     self%n_iter_=min(it,epochs); self%loss_=sumloss/n
     call reset_scale()
-    self%standard_coef=w; self%standard_intercept=b; self%average_coef=aw; self%average_intercept=ab
     self%coef_=w; self%offset_=1-b
-    if(self%average>0.and.self%t_-1>=self%average) then
-      self%coef_=aw; self%offset_=1-ab
+    if(self%average>0)then
+      self%standard_coef=w;self%standard_intercept=b;self%average_coef=aw;self%average_intercept=ab
+      self%coefficient_public=0
+      if(self%t_-1>=self%average)then
+        self%coef_=aw;self%offset_=1-ab;self%coefficient_public=1
+      end if
+    else if(self%fitted_average>0)then
+      select case(self%coefficient_public)
+      case(0);self%standard_coef=w
+      case(1);self%average_coef=w
+      end select
+      ! offset_ is an independent array in Source: neither private bias changes.
+    else
+      self%standard_coef=w;self%standard_intercept=b
     end if
   contains
     subroutine reset_scale()

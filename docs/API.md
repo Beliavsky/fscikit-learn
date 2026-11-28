@@ -2785,7 +2785,9 @@ weights and wrong-length vectors reject.
 
 Optional fit arguments coef_init(:) and scalar offset_init initialize the
 parameters. warm_start reuses the public fitted parameters on a subsequent
-fit, while resetting its sample clock and averaging buffers. fit_predict
+fit, while resetting its sample clock. Positive-averaging full fits allocate
+fresh standard/average buffers; unaveraged full fits retain older private
+averaging history. fit_predict
 returns integer training labels. Coefficients are a feature vector; offset_
 is scalar. n_iter_ counts the most recent call's epochs; t_ counts updates
 plus one. Native converged_ and loss_ report stopping and last-epoch hinge
@@ -2794,6 +2796,21 @@ larger integer starts it at that update index. eta0 must be positive for
 constant, invscaling and adaptive schedules; optimal permits zero. power_t
 may be negative. tol=-1 disables stopping. See COVERAGE.md for exact zero-weight,
 shuffle/averaging and warm/partial-fit contracts and unsupported options.
+
+Positive averaging thresholds may change between calls, and averaging may be
+disabled and re-enabled. Unaveraged calls train the published coefficient vector
+and independent public offset. Previously initialized standard/average biases
+remain unchanged while averaging is off; the coefficient buffer last published
+receives coefficient updates. A detached owned public replacement leaves the
+older private coefficient buffers intact. A subsequent positive-averaging
+partial call resumes those private buffers and uses the current sample clock.
+Compatible unaveraged cold/warm full refits preserve this history, including
+cold fits that replace the published parameters. Resuming requires compatible
+feature widths. A positive-averaging full fit initializes fresh buffers, even
+when the previous fit had averaging disabled. A positive partial call requires
+previously initialized standard buffers, matching Source's missing-buffer error.
+These semantics model estimator-managed publication and owned replacements;
+arbitrary NumPy views or in-place alias mutation are outside the native API.
 
 
 ## IsolationForest

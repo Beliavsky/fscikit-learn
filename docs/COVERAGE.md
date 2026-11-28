@@ -3209,8 +3209,9 @@ current ordering. Integer random_state is reproducible; native default is zero.
 Each partial_fit call starts a fresh local row ordering and local shuffle stream,
 as sklearn does for integer seeds, while preserving coefficients, average
 buffers and the cumulative t_ sample clock. Averaging uses zero for off, one
-for immediate averaging, or a later integer update index; the setting must
-remain fixed during partial_fit. fit resets t_ and averaging buffers. With
+for immediate averaging, or a later integer update index. The lifecycle addition
+below supports threshold and off/on changes. fit resets t_; positive averaging
+allocates fresh buffers while unaveraged fits retain private history. With
 warm_start, its initial parameters come from the previous public coef_/offset_,
 including an averaged result when enabled. Explicit initializers override them.
 
@@ -16401,6 +16402,27 @@ checked / 18,300,928 scoped optimized bytes, below 128 MiB.
 Reports are validation/results/sgd_one_class_weights_{checked,optimized,cross_profile}.json.
 Implementation commit: a2961b0. Archive SHA256:
 9d9c382a76b3a759bdfd23ca32f9c68295c87718deef59aa0ce7c8206842c53d.
-Signed weights close the prior restriction. Changing averaging controls during
-partial_fit, arbitrary Python array aliasing, other documented one-class/API
-gaps and project-wide Source parity remain open.
+Signed weights close the prior restriction. The subsequent lifecycle addition
+extends averaging controls. Arbitrary Python array aliasing, other documented
+one-class/API gaps and project-wide Source parity remain open.
+
+
+### SGDOneClassSVM averaging controls and retained refit buffers
+
+Positive thresholds can change, and averaging can be disabled/re-enabled across
+dense/CSR partial calls. Published standard/average coefficient origins are
+tracked privately; unaveraged calls update that coefficient buffer, or a detached
+owned public replacement. The public offset is independent, so both stored
+standard and averaged biases remain frozen while averaging is off. Compatible
+unaveraged cold/warm full fits retain prior private buffers. Positive full fits
+initialize fresh buffers, including warm enabling from an unaveraged model.
+Partial enabling requires previously initialized standard buffers. Native owned
+public replacements and explicit initializers detach from the old coefficients;
+arbitrary NumPy view/in-place alias semantics remain outside the interface.
+
+Analytic toggle, cold/warm retention and warm-enabling traces match Source.
+Two missing-buffer rejection checks and a native retained-feature geometry
+guard pass. A 256-by-500,000 CSR full/partial/warm lifecycle uses 32,710,656 bytes
+in the initial checked probe, below 128 MiB. The initial checked grid passes 2,496 six-stage sequences / 14,976 stages /
+134,784 groups with no gaps at the existing 3e-8 tolerances. Full checked build
+and checked/scoped-O3 retained comparisons are pending.
