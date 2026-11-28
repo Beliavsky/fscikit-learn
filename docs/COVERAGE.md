@@ -16524,4 +16524,25 @@ Analytic ordinary/weighted/signed scores (.5/.4/2) match Source. Four rejection
 checks and two nonfinite acceptance checks pass in the private corrected test.
 An initial assumption that NaN/Inf score weights reject was corrected after
 Source verification; the shared metric already implements their quiet IEEE
-results. Full checked/scoped-O3 and retained CategoricalNB audits are pending.
+results. Final checked/scoped-O3 and retained CategoricalNB audits are complete.
+
+The successful full GNU 15.2 checked build and test-only incremental build
+(nb_weighted_scores_build.log and nb_weighted_scores_build_final.log) pass all
+362 native programs. Two implementation modules (categorical_nb and naive_bayes)
+compiled with -O3/-funroll-loops pass five selected checked harnesses; this is
+scoped optimization, not a whole-package O3 build. Each profile passes 4,800
+comparison groups: 4,320 new score groups and all 480 retained CategoricalNB
+groups. Four Source/native rejection checks and two nonfinite acceptance checks
+pass per profile. New score tolerance remains 3e-12; labels/classes/feature
+metadata compare exactly. Original retained CategoricalNB tolerances and its
+prediction checks are unchanged.
+
+New serialized Source expectations, scores/predictions and analytic traces agree
+across profiles. The retained validator passes. Completed-run flags and current
+Source/report/compiler/archive identities pass the final audit. All 1,246
+compiled-source fingerprints match. Reports are
+validation/results/nb_weighted_scores_{checked,optimized,cross_profile}.json.
+Implementation commit: 43f55d6. Archive SHA256:
+1be20e2ce802f3705823cc5289128dbb73b3508605f879bd3fdc61ea39f87658.
+Gaussian/Categorical fitting-weight and dense-input limits remain unchanged.
+Other documented API gaps and project-wide Source parity remain open.

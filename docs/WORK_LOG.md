@@ -13265,3 +13265,32 @@ The full checked build and final test-only incremental build now exit zero
 (nb_weighted_scores_build.log and nb_weighted_scores_build_final.log). Applied
 the privately tested nonfinite acceptance checks to the package test. Final
 checked/scoped-O3 score and retained CategoricalNB audits are pending.
+
+
+### Gaussian/Categorical NB weighted scoring: completed verification
+
+Implementation 43f55d6 is verified by the successful full GNU 15.2 checked build
+and final test-only incremental build (nb_weighted_scores_build.log and
+nb_weighted_scores_build_final.log). All 362 native programs pass. CategoricalNB
+and Naive Bayes implementation modules compiled with -O3/-funroll-loops pass five
+selected checked harnesses; this is scoped, not whole-package optimization.
+Each profile passes 4,800 groups: 4,320 new score groups over 432 fixtures /
+864 fitted states and all 480 retained CategoricalNB groups. The new grid covers
+11,232 weighted-score values over thirteen patterns. Score tolerances remain
+3e-12; classes/predictions/feature metadata are exact. Retained tolerances and
+prediction checks are unchanged. Four rejection checks and two nonfinite
+acceptance checks pass per profile. Source NaN/Inf scoring-weight results remain
+NaN, zero-total finite weights reject, and ordinary/weighted/signed analytic
+scores .5/.4/2 match Source. The final cross-profile audit exits zero: new
+serialized expectations/outputs and traces agree; the retained validator passes.
+Completed-run flags and current Source/report/compiler/archive identities match.
+All 1,246 dependency-aware compiled-source fingerprints match. No shared archive
+was linked while fpm was rebuilding it.
+Reports: validation/results/nb_weighted_scores_{checked,optimized,cross_profile}.json.
+Archive SHA256: 1be20e2ce802f3705823cc5289128dbb73b3508605f879bd3fdc61ea39f87658.
+Checked report SHA256: dc9e21adf68e73055e9945e04e09cba1f1c1a0c79f839d899749468851c90289.
+Optimized report SHA256: b5e9f11767f6d01ba56bf5bccef83ec871c9d334b7675a7dd1ee150d5e7cdb0c.
+Gaussian/Categorical fitting-weight and dense-input limits are unchanged.
+Broader API gaps and project-wide Source parity remain open; the translation
+goal remains active. MIT package licensing and existing sklearn BSD attribution
+are retained.
