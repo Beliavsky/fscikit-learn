@@ -13395,3 +13395,34 @@ Optimized report SHA256: 7aa764084ca6b5774dceb865c524459b0452580cd5e31969bb3162d
 Dense input, fixed-prior and native finite working-range controls remain. Other
 API gaps and project-wide Source parity remain open; the broad translation goal
 remains active. MIT package licensing and retained BSD attribution are unchanged.
+
+
+## 2026-11-28 - Histogram gradient boosting interaction constraints
+
+Implementation commit: dacc45e. Added interaction_cst none/no_interactions/
+pairwise and explicit histogram_feature_group arrays for regression and
+classification. Groups use one-based feature indices, accept duplicates and
+empty groups, collect omitted features into one residual group, and narrow
+overlapping viable groups independently down each path. Changed warm-start
+constraints apply to new trees. Scalar marking avoids duplicate vector-
+subscript assignments. Exported the group type through ensemble/sklearn;
+retained sklearn BSD attribution with the package MIT license unchanged.
+
+Final fpm checked build passed (hist_interactions_build_final.log). All 365
+native test programs passed; both histogram unit programs also passed with
+the tree/boosting modules compiled at -O3 -funroll-loops. Each profile passed
+336 new constrained configurations / 12,320 comparison groups and 20,851
+leaf paths, 487 retained boosting fixtures / 5,234 groups, 242 tree fixtures /
+1,452 groups, and 74 isolated input guards. Total 19,006 comparison groups per
+profile. New constrained maximum absolute error was 1.7763568394002505e-15,
+with rtol=atol=3e-10 and exact integer tree structure checks.
+
+Reports: validation/results/hist_interactions_final_checked.json,
+hist_interactions_final_optimized.json and hist_interactions_verification.json.
+Both audit profiles verified identical watched source/script hashes. The
+optimized audit links its two rebuilt histogram modules against an earlier
+frozen checked dependency archive (0b274375bc0ff2aa6ec35548bef5f753ca5c240744caa924b6de7af681ed6a48);
+the final checked archive is 5a0ec03957a493b75f12f44a8d7c3824f207d37b3431ec6ebe28085d0cd9d546.
+These are independent reference audits, not a claim of matching dependency
+archives, a complete optimized build, or whole-project sklearn parity.
+No categorical histogram splits or max_features subsampling were added.

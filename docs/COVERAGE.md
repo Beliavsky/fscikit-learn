@@ -6130,6 +6130,17 @@ old trees retain their structure. Derived-type assignment copies groups and
 fitted trees independently. `histogram_feature_group` is exported by
 `sklearn_hist_gradient_boosting`, `sklearn_ensemble` and `sklearn`.
 
+The interaction-constraint audit compares 336 configurations with installed
+sklearn 1.6.1, including every staged raw prediction, final predictions and
+probabilities, split features, child links and 20,851 leaf paths. Regression
+losses, binary/multiclass targets, missing values, weights, monotonic controls,
+overlapping/duplicate/empty groups, omitted features and changed warm-start
+constraints are covered. Both checked and scoped `-O3` histogram modules pass
+19,006 comparison groups including retained boosting/tree fixtures, plus 74
+input guards per profile. All 365 native tests pass in the final checked
+build. The optimized audit uses frozen checked dependencies; it is not a
+whole-package optimized build or a claim of complete sklearn parity.
+
 This increment implements numeric splits. Categorical splits, dtype/category
 discovery, max_features subsampling, custom loss/scorer objects, parallel backends and
 recursive partial dependence are not yet provided. The default native
