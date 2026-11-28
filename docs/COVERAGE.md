@@ -16294,6 +16294,28 @@ Initial checked Source probes pass 5,346 four-call sequences / 21,384 stages /
 213,840 groups at unchanged 3e-9 tolerance with exact predictions, masks, classes
 and clocks. Binary/multiclass/initialized/mixed-format analytic traces match
 Source. Wide 256-by-500,000 CSR fit/query/streaming uses 68,874,240 bytes, below
-128 MiB. Full checked/scoped-O3 retained SGD/Perceptron verification is pending.
+128 MiB. Final checked/scoped-O3 retained SGD/Perceptron verification is
+complete as recorded below.
 Changes to the averaging setting during partial_fit and arbitrary NumPy
 buffer-alias mutations remain outside this subset. Project parity remains false.
+
+Final verification: the successful full checked build (sgd_average_bias_build.log)
+passes all 358 native programs. Seven scoped implementation modules (sgd,
+perceptron, linear_model, sgd_clone, base_dispatch, multiclass and search_adapters)
+compiled with -O3/-funroll-loops pass 18 selected checked harnesses. The updated
+SGD clone test includes averaged classifier intercept streams and passes all 768
+collected wrapper outputs. Both profiles pass 606,207 comparison groups: 213,840
+new averaged-bias, 73,728 signed-weight, 14,760 Perceptron, 6,600 validation,
+136,080 CSR, 136,080 dense warm/initialized fits and 25,119 regularization groups.
+All 91 retained rejection/acceptance checks and analytic Source buffer traces
+pass. Original tolerances are unchanged; new groups use 3e-9 and exact
+predictions/masks/classes/clocks. Serialized cross-profile outputs/traces and
+immutable Source/report/compiler/archive identities pass. All 1,237 compiled
+fingerprints match. Wide averaged-intercept CSR peaks are
+68,853,760 checked / 68,820,992 optimized bytes, both below 128 MiB.
+
+Reports are validation/results/sgd_average_bias_{checked,optimized,cross_profile}.json.
+Archive SHA256:
+ed9f42e1faf87f0176dd9fbb99eac458bb34898bf847205d1fe198d05f0e9a4f.
+This closes averaged classifier intercept streaming at fixed averaging settings;
+other documented SGD/API gaps and project-wide Source parity remain open.

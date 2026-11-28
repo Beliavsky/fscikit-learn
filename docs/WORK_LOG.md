@@ -13026,3 +13026,24 @@ binary/multiclass/initialized/mixed dense-CSR traces match Source. Wide CSR
 fit/query/streaming peak 68874240 bytes, below 128 MiB. Full checked package and
 scoped-O3 retained audits pending. Averaging-setting changes in partial_fit and
 arbitrary NumPy alias mutation semantics remain documented gaps.
+
+2026-11-28 - Final averaged SGD classifier intercept verification (6df057e)
+Successful full checked fpm build sgd_average_bias_build.log; 358 native programs
+pass. Seven scoped O3/funroll-loops modules: sgd, perceptron, linear_model,
+sgd_clone, base_dispatch, multiclass and search_adapters; 18 selected checked
+harnesses pass. Updated SGD clone regression includes averaged classifier bias
+streams and passes all 768 wrapper outputs. Both profiles pass 606207 comparison
+groups: 213840 new averaged-bias, 73728 signed-weight, 14760 Perceptron, 6600
+validation, 136080 CSR, 136080 dense initialized/warm and 25119 regularization.
+All 91 rejection/acceptance checks and analytic Source intercept traces pass.
+Original tolerances unchanged; new groups 3e-9 and exact predictions/masks/classes/
+clocks. Serialized cross-profile outputs/traces and immutable Source/report/
+compiler/archive identities pass; all 1237 compiled fingerprints match.
+Wide averaged-intercept CSR peaks 68853760 checked / 68820992 optimized bytes; below 128 MiB.
+Reports validation/results/sgd_average_bias_{checked,optimized,cross_profile}.json.
+Archive SHA256 ed9f42e1faf87f0176dd9fbb99eac458bb34898bf847205d1fe198d05f0e9a4f
+Averaging-setting changes and arbitrary NumPy buffer alias mutations remain
+open. Project-wide Source parity remains false; overall goal remains active.
+sgd_average_bias_checked.json SHA256 26030a260c598516fa4d575305ba7c75b4e637abbf3e930f0360a4bc4d2b3075
+sgd_average_bias_optimized.json SHA256 fd452dabb76f4337a920577c6a4efab199183dd3e21f79cc9b0a52f550770faf
+sgd_average_bias_cross_profile.json SHA256 cd7bb216c8e45aebeb33bf072ea1ef7b61666807c58122b645be598e1a7bcbac
