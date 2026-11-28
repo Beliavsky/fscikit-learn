@@ -13103,3 +13103,27 @@ covering all four schedules, three averaging settings and dense/mixed CSR
 lifecycles. Source-only preflight passes 4,152 sequences / 11,412 finite stages.
 Expanded profile verification, cross-profile output/hash auditing and the full
 checked fpm build are pending. MIT licensing and existing BSD attribution remain.
+
+
+### SGDOneClassSVM signed sample weights: completed verification
+
+Implementation a2961b0 is verified by the full checked fpm build (exit zero;
+validation/results/sgd_one_class_weights_build.log), all 359 native programs and
+two selected checked harnesses linked against the scoped -O3/-funroll-loops
+one-class module. This is not a whole-package optimized build.
+Each profile passes 103,716 Source groups: 102,708 expanded dense/CSR groups in
+4,152 sequences / 11,412 stages, plus all 1,008 retained dense groups. Numeric
+tolerances stay 3e-8; predictions and clocks compare exactly. Fourteen rejection
+guards and one negative CSR/dense analytic acceptance trace pass per profile.
+The cross-profile audit exits zero, verifying all serialized expectations and
+native outputs plus current source/report/compiler/archive identities.
+All 1,239 dependency-aware compiled fingerprints match. Wide 384-by-200,000 CSR
+fit/partial/warm/query peaks: 18,305,024 checked / 18,300,928 scoped optimized
+bytes, both below 128 MiB. No shared archive was linked while fpm was building.
+Reports: validation/results/sgd_one_class_weights_{checked,optimized,cross_profile}.json.
+Archive SHA256: 9d9c382a76b3a759bdfd23ca32f9c68295c87718deef59aa0ce7c8206842c53d.
+Checked report SHA256: 56df72f13a7139e29488f7cbce076ac043a6202a0157cae27ee81fed5f631d4b.
+Optimized report SHA256: 47dbc195044a8a8b026cdbb2826e254e71dec5fbe426fabb42f461b0335bb343.
+Changing averaging controls during one-class partial_fit and other documented
+API gaps remain open. The translation goal remains active; project-wide Source
+parity is false. MIT package licensing and existing BSD attribution remain.

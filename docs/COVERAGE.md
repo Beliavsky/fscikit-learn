@@ -16384,4 +16384,23 @@ The expanded reference grid has 4,152 sequences / 11,412 stages, retaining all
 zero-sum batches over all four schedules, three averaging settings, three seeds,
 four raw CSR layouts, dense-only/mixed training, warm/initialized fits and
 streaming. Source-only preflight accepts every stage with finite parameters.
-The full checked build and checked/scoped-O3 comparison audits are pending.
+Final verification: the full GNU 15.2 checked fpm build exits zero
+(sgd_one_class_weights_build.log), and all 359 native programs pass. The one-class
+implementation compiled with -O3/-funroll-loops passes both selected checked
+native harnesses; this is scoped optimization, not a whole-package O3 build.
+Each profile passes 103,716 Source comparison groups: 102,708 across the expanded
+4,152 sequences / 11,412 stages, plus 1,008 retained dense groups. The original
+3e-8 numerical tolerances are unchanged; labels and clocks compare exactly.
+All fourteen rejection guards, including NaN/infinite weights, and one signed
+CSR/dense acceptance trace pass. Every serialized Source expectation and native
+output agrees across profiles. Current source, report, compiler and archive
+identities are verified; all 1,239 compiled-source fingerprints match.
+The 384-by-200,000 CSR fit/partial/warm/query memory case peaks at 18,305,024
+checked / 18,300,928 scoped optimized bytes, below 128 MiB.
+
+Reports are validation/results/sgd_one_class_weights_{checked,optimized,cross_profile}.json.
+Implementation commit: a2961b0. Archive SHA256:
+9d9c382a76b3a759bdfd23ca32f9c68295c87718deef59aa0ce7c8206842c53d.
+Signed weights close the prior restriction. Changing averaging controls during
+partial_fit, arbitrary Python array aliasing, other documented one-class/API
+gaps and project-wide Source parity remain open.
