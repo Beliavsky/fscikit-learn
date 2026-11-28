@@ -3237,3 +3237,14 @@ scalar retention and multiclass writes through prior averaged publication are
 reproduced. Existing scikit-learn BSD-3-Clause license/attribution applies.
 The private native publication flag, owned-buffer adapter and test harnesses
 are original MIT integration code.
+
+
+### SGD averaging-control buffer lifecycle
+
+Threshold changes, average=False transitions, retained private arrays across
+unaveraged full fits, and standard/average publication follow scikit-learn 1.6.1
+`linear_model/_stochastic_gradient.py`, `_sgd_fast.pyx.tp` and
+`utils/_weight_vector.pyx.tp`. Regression scalar retention, binary scalar
+publication and multiclass shared intercept arrays retain Source behavior.
+Existing scikit-learn BSD-3-Clause attribution applies. Native owned-buffer
+origin bookkeeping, layout guards and harnesses are MIT integration code.

@@ -22,7 +22,9 @@ module sklearn_sgd
     real(dp), allocatable, private :: standard_coef(:),average_coef(:)
     real(dp), private :: standard_intercept=0,average_intercept=0
     logical, private :: classification=.false.
-    integer, private :: fitted_average=0
+    ! Allocation history survives average=False and unaveraged full refits.
+    ! Public coefficient origin: 0 standard, 1 averaged, 2 detached replacement.
+    integer, private :: fitted_average=0,coefficient_public_=0
     real(dp) :: l1_ratio=.15_dp
     logical :: warm_start=.false.,early_stopping=.false.
     real(dp) :: validation_fraction=.1_dp
@@ -52,7 +54,9 @@ module sklearn_sgd
     logical :: warm_start=.false.,early_stopping=.false.
     real(dp) :: validation_fraction=.1_dp
     logical,allocatable :: validation_mask_(:)
-    logical,private::averaged_intercept_published_=.false.
+    ! Intercept origin is independent of coefficient publication in Source.
+    integer,private::intercept_public_=0
+    logical,private::standard_bias_in_average_=.false.
   contains
     procedure, private :: fit_matrix=>sgdc_fit,fit_vector=>sgdc_fit_vector
     procedure, private :: fit_scalar_bias=>sgdc_fit_scalar_bias,fit_vector_scalar_bias=>sgdc_fit_vector_scalar_bias
@@ -125,7 +129,7 @@ contains
     integer, intent(in) :: p
     self%standard_coef=spread(0._dp,1,p); self%average_coef=self%standard_coef; self%coef_=self%standard_coef
     self%standard_intercept=0; self%average_intercept=0; self%intercept_=0; self%t_=1
-    self%n_features_in_=p; self%fitted_average=self%average
+    self%n_features_in_=p; self%fitted_average=self%average;self%coefficient_public_=0
   end subroutine
   subroutine sgd_fit(self,x,y,sample_weight,coef_init,intercept_init)
     class(sgd_regressor), intent(inout) :: self
@@ -140,25 +144,40 @@ contains
     class(sgd_regressor), intent(inout) :: self
     integer, intent(in) :: p
     real(dp), optional, intent(in) :: coef_init(:),intercept_init
+    logical::preserve_average
     if(self%warm_start.and.allocated(self%coef_)) then
       call require(p==self%n_features_in_,'SGD warm_start feature count mismatch')
-      call require(self%average==self%fitted_average,'SGD averaging cannot change during warm_start')
-      if(self%average==0) then
-        self%standard_coef=self%coef_;self%standard_intercept=self%intercept_
-      end if
+      if(self%average>0)call require(self%fitted_average>0,'SGD cannot enable averaging without initialized average buffers')
       self%t_=1
       ! sklearn's regressor ignores fit initializers on an already warm fit.
       ! Averaged warm fits retain standard and accumulated-average buffers.
     else
-      call sgd_initialize(self,p)
+      preserve_average=self%average==0.and.self%fitted_average>0
+      if(preserve_average)then
+        self%coef_=spread(0._dp,1,p);self%intercept_=0;self%t_=1
+        self%n_features_in_=p;self%coefficient_public_=2
+      else
+        call sgd_initialize(self,p)
+      end if
       if(present(coef_init)) then
         call require(size(coef_init)==p,'SGD coefficient initializer shape mismatch')
         call require(all(ieee_is_finite(coef_init)),'SGD coefficient initializer must be finite')
-        self%standard_coef=coef_init
+        if(preserve_average)then
+          self%coef_=coef_init
+        else
+          self%standard_coef=coef_init
+        end if
       end if
       if(present(intercept_init)) then
         call require(ieee_is_finite(intercept_init),'SGD intercept initializer must be finite')
-        self%standard_intercept=intercept_init
+        if(preserve_average)then
+          self%intercept_=intercept_init
+        else
+          self%standard_intercept=intercept_init
+        end if
+      end if
+      if(.not.preserve_average)then
+        self%coef_=self%standard_coef;self%intercept_=self%standard_intercept
       end if
     end if
   end subroutine
@@ -190,7 +209,7 @@ contains
     call require(.not.self%early_stopping,'early_stopping must be false with partial_fit')
     if(.not.allocated(self%standard_coef)) call sgd_initialize(self,x%n_cols)
     call require(x%n_cols==self%n_features_in_,'SGD feature count mismatch')
-    call require(self%average==self%fitted_average,'SGD averaging cannot change during partial_fit')
+    if(self%average>0)call require(self%fitted_average>0,'SGD cannot enable averaging without initialized average buffers')
     call sgd_run(self,empty,y,1,.false.,sample_weight,x)
   end subroutine
   subroutine sgd_partial(self,x,y,sample_weight)
@@ -201,7 +220,7 @@ contains
     call require(.not.self%early_stopping,'early_stopping must be false with partial_fit')
     if(.not.allocated(self%standard_coef)) call sgd_initialize(self,size(x,2))
     call require(size(x,2)==self%n_features_in_,'SGD feature count mismatch')
-    call require(self%average==self%fitted_average,'SGD averaging cannot change during partial_fit')
+    if(self%average>0)call require(self%fitted_average>0,'SGD cannot enable averaging without initialized average buffers')
     call sgd_run(self,x,y,1,.false.,sample_weight)
   end subroutine
   subroutine sgd_loss(self,prediction,target,value,gradient)
@@ -273,13 +292,38 @@ contains
     real(dp)::best_score,validation_score,start_t
     real(dp) :: intercept_decay
     real(dp) :: weights(size(y)),sumloss,best_loss,value,gradient,eta,update,count,optimal_init,typw
-    real(dp) :: work(size(self%standard_coef)),wscale,inner,q(size(self%standard_coef)),u,ratio,z
-    real(dp) :: average_a,average_b,mu
+    real(dp) :: work(size(self%coef_)),wscale,inner,q(size(self%coef_)),u,ratio,z
+    real(dp) :: average_a,average_b,mu,previous_standard_bias,returned_bias
     type(legacy_random_state) :: rng
     integer(int64) :: state
     integer :: order(size(y)),n,i,j,it,pick,tmp,stale,previous_stale,feature,seed,k,lo,hi,entry
     intercept_decay=1;if(present(sparse_x)) intercept_decay=.01_dp
-    n=size(y); weights=1; work=self%standard_coef; wscale=1
+    n=size(y); weights=1; wscale=1
+    if(self%average>0)then
+      call require(size(self%standard_coef)==size(self%coef_), 'SGD average-buffer feature count mismatch')
+      work=self%standard_coef
+    end if
+    previous_standard_bias=self%standard_intercept
+    if(self%average==0)then
+      call require(all(ieee_is_finite(self%coef_)).and.ieee_is_finite(self%intercept_), &
+        'nonfinite SGD public initializer')
+      if(self%fitted_average>0)then
+        if(self%coefficient_public_==0)then
+          if(size(self%coef_)/=size(self%standard_coef))then
+            self%coefficient_public_=2
+          else if(any(self%coef_/=self%standard_coef))then
+            self%coefficient_public_=2
+          end if
+        else if(self%coefficient_public_==1)then
+          if(size(self%coef_)/=size(self%average_coef))then
+            self%coefficient_public_=2
+          else if(any(self%coef_/=self%average_coef))then
+            self%coefficient_public_=2
+          end if
+        end if
+      end if
+      work=self%coef_;self%standard_intercept=self%intercept_
+    end if
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'SGD sample weight count mismatch')
       call require(all(ieee_is_finite(sample_weight)),'nonfinite SGD sample weights')
@@ -388,8 +432,9 @@ contains
         end if
         self%t_=self%t_+1
       end do
-      self%standard_coef=work*wscale
-      call require(all(ieee_is_finite(self%standard_coef)).and.ieee_is_finite(self%standard_intercept), &
+      if(self%average>0.or.self%fitted_average==0.or.self%coefficient_public_==0) &
+        self%standard_coef=work*wscale
+      call require(all(ieee_is_finite(work*wscale)).and.ieee_is_finite(self%standard_intercept), &
         'SGD fit overflow; scale the inputs')
       if(self%early_stopping)then
         previous_stale=stale
@@ -445,11 +490,23 @@ contains
       end if
     end do
     self%n_iter_=min(it,epochs); self%loss_=sumloss/n
-    call reset_scale();self%standard_coef=work
+    call reset_scale();returned_bias=self%standard_intercept
     self%t_=start_t+real(self%n_iter_,dp)*n
-    self%coef_=self%standard_coef; self%intercept_=self%standard_intercept
-    if(self%average>0.and.self%t_-1>=self%average) then
-      self%coef_=self%average_coef; self%intercept_=self%average_intercept
+    self%coef_=work;self%intercept_=returned_bias
+    if(self%average>0)then
+      self%standard_coef=work
+      self%coefficient_public_=0
+      if(self%t_-1>=self%average)then
+        self%coefficient_public_=1
+        self%coef_=self%average_coef;self%intercept_=self%average_intercept
+      end if
+    else
+      if(self%fitted_average>0.and.self%coefficient_public_/=0)then
+        if(self%coefficient_public_==1)self%average_coef=work
+      else
+        self%standard_coef=work
+      end if
+      if(self%fitted_average>0)self%standard_intercept=previous_standard_bias
     end if
   contains
     subroutine reset_scale()
@@ -510,7 +567,9 @@ contains
     else if(self%warm_start.and.allocated(self%intercept_)) then
       bias=self%intercept_
     end if
-    call sgdc_train(self,x,y,.false.,sample_weight,class_weight,coef_init=initial,intercept_init=bias,sparse_x=sparse_x)
+    call sgdc_train(self,x,y,.false.,sample_weight,class_weight,coef_init=initial,intercept_init=bias,sparse_x=sparse_x, &
+      reuse_public_coef=self%warm_start.and..not.present(coef_init), &
+      reuse_public_bias=self%warm_start.and..not.present(intercept_init))
   end subroutine
   subroutine sgdc_partial(self,x,y,classes,sample_weight,class_weight)
     class(sgd_classifier), intent(inout) :: self
@@ -541,11 +600,12 @@ contains
     real(dp), optional, intent(in) :: sample_weight(:),class_weight(:)
     call sgdc_fit(self,x,y,sample_weight,class_weight,reshape(coef_init,[1,size(coef_init)]),[intercept_init])
   end subroutine
-  subroutine sgdc_train(self,x,y,incremental,sample_weight,class_weight,classes,coef_init,intercept_init,sparse_x)
+  subroutine sgdc_train(self,x,y,incremental,sample_weight,class_weight,classes,coef_init,intercept_init,sparse_x,reuse_public_coef,reuse_public_bias)
     class(sgd_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     logical, intent(in) :: incremental
+    logical,optional,intent(in)::reuse_public_coef,reuse_public_bias
     real(dp), intent(in), optional :: sample_weight(:),class_weight(:)
     integer, intent(in), optional :: classes(:)
     real(dp), intent(in), optional :: coef_init(:,:),intercept_init(:)
@@ -553,10 +613,11 @@ contains
     type(sgd_regressor) :: settings
     type(legacy_random_state) :: rng
     integer, allocatable :: labels(:),encoded(:),seeds(:)
-    real(dp), allocatable :: weights(:),cw(:),target(:),cost(:)
-    integer :: n,p,k,channels,c,positive,i
+    real(dp), allocatable :: weights(:),cw(:),target(:),cost(:),public_bias(:),bias_reference(:)
+    integer :: n,p,k,channels,c,positive,i,previous_public_bias
     real(dp) :: start_t,previous_standard_bias,returned_bias
-    logical :: fresh
+    logical :: fresh,above,preserve_average,preserve_public_coef,preserve_public_bias
+    real(dp),allocatable::initial_vector(:)
     logical,allocatable::validation_mask(:)
     call sgdc_configure(self,settings);n=size(y)
     call require(.not.(incremental.and.self%early_stopping),'early_stopping must be false with partial_fit')
@@ -579,7 +640,8 @@ contains
     else
       labels=self%classes_
       call require(p==self%n_features_in_,'SGDClassifier feature count mismatch')
-      call require(self%average==self%heads(1)%fitted_average,'SGD averaging cannot change during partial_fit')
+      if(self%average>0)call require(self%heads(1)%fitted_average>0, &
+        'SGD cannot enable averaging without initialized average buffers')
       if(present(classes)) then
         encoded=unique_labels(classes)
         call require(size(encoded)==size(labels),'SGDClassifier classes changed')
@@ -632,21 +694,93 @@ contains
       end do
     end if
     if(fresh) then
-      self%averaged_intercept_published_=.false.
-      if(allocated(self%heads)) deallocate(self%heads)
-      allocate(self%heads(channels)); self%classes_=labels; self%n_features_in_=p; self%t_=1
-      do c=1,channels
-        call sgdc_configure(self,self%heads(c)); call sgd_initialize(self%heads(c),p)
-        if(present(coef_init)) then
-          if(channels==1) then
-            self%heads(c)%standard_coef=reshape(transpose(coef_init),[p])
-          else
-            self%heads(c)%standard_coef=coef_init(c,:)
+      preserve_average=.false.;preserve_public_coef=.false.;preserve_public_bias=.false.
+      if(self%average==0.and.allocated(self%heads))then
+        if(size(self%heads)==channels)preserve_average=all(self%heads%fitted_average>0)
+      end if
+      if(preserve_average)then
+        if(present(reuse_public_bias).and.present(intercept_init))then
+          if(reuse_public_bias)then
+            if(self%intercept_public_==0)then
+              bias_reference=[(self%heads(c)%standard_intercept,c=1,channels)]
+              preserve_public_bias=all(intercept_init==bias_reference)
+            else if(self%intercept_public_==1)then
+              bias_reference=[(self%heads(c)%average_intercept,c=1,channels)]
+              preserve_public_bias=all(intercept_init==bias_reference)
+            end if
           end if
         end if
-        if(present(intercept_init)) self%heads(c)%standard_intercept=intercept_init(c)
+        if(.not.preserve_public_bias)self%intercept_public_=2
+      else
+        self%intercept_public_=0;self%standard_bias_in_average_=.false.
+        if(allocated(self%heads)) deallocate(self%heads)
+        allocate(self%heads(channels))
+      end if
+      self%classes_=labels; self%n_features_in_=p; self%t_=1
+      do c=1,channels
+        call sgdc_configure(self,self%heads(c))
+        if(preserve_average)then
+          initial_vector=spread(0._dp,1,p)
+        else
+          call sgd_initialize(self%heads(c),p)
+        end if
+        if(present(coef_init)) then
+          if(channels==1) then
+            initial_vector=reshape(transpose(coef_init),[p])
+          else
+            initial_vector=coef_init(c,:)
+          end if
+        else
+          initial_vector=spread(0._dp,1,p)
+        end if
+        if(preserve_average)then
+          preserve_public_coef=.false.
+          if(present(reuse_public_coef))then
+            if(reuse_public_coef)then
+              if(self%heads(c)%coefficient_public_==0)then
+                if(size(self%heads(c)%standard_coef)==p) &
+                  preserve_public_coef=all(initial_vector==self%heads(c)%standard_coef)
+              else if(self%heads(c)%coefficient_public_==1)then
+                if(size(self%heads(c)%average_coef)==p) &
+                  preserve_public_coef=all(initial_vector==self%heads(c)%average_coef)
+              end if
+            end if
+          end if
+          if(.not.preserve_public_coef)self%heads(c)%coefficient_public_=2
+          self%heads(c)%coef_=initial_vector;self%heads(c)%intercept_=0
+          if(present(intercept_init))self%heads(c)%intercept_=intercept_init(c)
+          self%heads(c)%n_features_in_=p;self%heads(c)%t_=1
+        else
+          self%heads(c)%standard_coef=initial_vector
+          if(present(intercept_init)) self%heads(c)%standard_intercept=intercept_init(c)
+          self%heads(c)%coef_=self%heads(c)%standard_coef
+          self%heads(c)%intercept_=self%heads(c)%standard_intercept
+        end if
       end do
     end if
+    if(fresh)then
+      public_bias=[(self%heads(c)%intercept_,c=1,channels)]
+    else
+      public_bias=self%intercept_
+      if(self%heads(1)%fitted_average>0.and.self%intercept_public_/=2)then
+        if(self%intercept_public_==1)then
+          bias_reference=[(self%heads(c)%average_intercept,c=1,channels)]
+        else
+          bias_reference=[(self%heads(c)%standard_intercept,c=1,channels)]
+        end if
+        if(.not.all(ieee_is_finite(public_bias)))then
+          self%intercept_public_=2
+        else if(any(public_bias/=bias_reference))then
+          self%intercept_public_=2
+        end if
+      end if
+      if(self%average==0)then
+        do c=1,channels
+          self%heads(c)%coef_=self%coef_(c,:)
+        end do
+      end if
+    end if
+    previous_public_bias=self%intercept_public_
     self%coef_=spread(spread(0._dp,1,channels),2,p)
     self%intercept_=spread(0._dp,1,channels); self%loss_=self%intercept_
     self%n_iter_per_class_=spread(0,1,channels); self%converged_per_class_=spread(.false.,1,channels)
@@ -662,38 +796,71 @@ contains
       end if
       call sgdc_configure(self,self%heads(c)); self%heads(c)%t_=start_t
       self%heads(c)%random_state=seeds(c)
+      if(self%standard_bias_in_average_)self%heads(c)%standard_intercept=self%heads(c)%average_intercept
       previous_standard_bias=self%heads(c)%standard_intercept
+      if(self%average==0)self%heads(c)%intercept_=public_bias(c)
       if(incremental) then
         call sgd_run(self%heads(c),x,target,1,.false.,cost,sparse_x)
       else
         call sgd_run(self%heads(c),x,target,self%max_iter,.true.,cost,sparse_x,validation_mask,weights)
       end if
-      if(self%average>0)then
-        returned_bias=self%heads(c)%standard_intercept
-        if(k==2)then
-          ! Source binary _fit_binary ignores the returned standard scalar
-          ! once averaged publication is selected by the public sample clock.
-          if(start_t+real(self%heads(c)%n_iter_,dp)*n-1>=self%average) &
-            self%heads(c)%standard_intercept=previous_standard_bias
-        else if(self%averaged_intercept_published_)then
-          ! Multiclass writes returned scalars through the previous public
-          ! intercept array, which now aliases the averaged buffer.
-          self%heads(c)%standard_intercept=previous_standard_bias
-          self%heads(c)%average_intercept=returned_bias
-        end if
+      returned_bias=self%heads(c)%intercept_
+      if(self%average>0)returned_bias=self%heads(c)%standard_intercept
+      self%heads(c)%standard_intercept=previous_standard_bias
+      public_bias(c)=returned_bias
+      if(k==2)then
+        above=self%average>0.and.start_t+real(self%heads(c)%n_iter_,dp)*n-1>=self%average
+        if(self%average>0.and..not.above)self%heads(c)%standard_intercept=returned_bias
+      else
+        if(previous_public_bias==0)self%heads(c)%standard_intercept=returned_bias
+        if(previous_public_bias==1)self%heads(c)%average_intercept=returned_bias
+        if(self%standard_bias_in_average_)self%heads(c)%standard_intercept=self%heads(c)%average_intercept
       end if
       self%n_iter_per_class_(c)=self%heads(c)%n_iter_; self%converged_per_class_(c)=self%heads(c)%converged_
       self%loss_(c)=self%heads(c)%loss_
     end do
     self%n_iter_=maxval(self%n_iter_per_class_); self%t_=start_t+real(self%n_iter_,dp)*n
     self%converged_=all(self%converged_per_class_)
-    self%averaged_intercept_published_=self%average>0.and.self%t_-1>=self%average
-    do c=1,channels
-      if(self%average>0.and.self%t_-1>=self%average) then
-        self%coef_(c,:)=self%heads(c)%average_coef; self%intercept_(c)=self%heads(c)%average_intercept
+    above=self%average>0.and.self%t_-1>=self%average
+    if(self%average>0)then
+      if(k==2)then
+        self%intercept_public_=merge(1,0,above);self%standard_bias_in_average_=.false.
+      else if(above)then
+        self%intercept_public_=1
+      else if(previous_public_bias==1)then
+        self%intercept_public_=1;self%standard_bias_in_average_=.true.
+        do c=1,channels
+          self%heads(c)%standard_intercept=self%heads(c)%average_intercept
+        end do
       else
-        self%coef_(c,:)=self%heads(c)%standard_coef; self%intercept_(c)=self%heads(c)%standard_intercept
+        self%intercept_public_=0;self%standard_bias_in_average_=.false.
+        if(previous_public_bias==2)then
+          do c=1,channels
+            self%heads(c)%standard_intercept=public_bias(c)
+          end do
+        end if
       end if
+    else if(k==2)then
+      self%intercept_public_=2;self%standard_bias_in_average_=.false.
+    end if
+    do c=1,channels
+      if(self%average>0)then
+        self%heads(c)%coefficient_public_=merge(1,0,above)
+        if(above)then
+          self%heads(c)%coef_=self%heads(c)%average_coef
+        else
+          self%heads(c)%coef_=self%heads(c)%standard_coef
+        end if
+        if(self%intercept_public_==1)then
+          self%intercept_(c)=self%heads(c)%average_intercept
+        else
+          self%intercept_(c)=self%heads(c)%standard_intercept
+        end if
+      else
+        self%intercept_(c)=public_bias(c)
+      end if
+      self%coef_(c,:)=self%heads(c)%coef_
+      self%heads(c)%intercept_=self%intercept_(c)
     end do
   end subroutine
   function sgdc_decision(self,x) result(scores)

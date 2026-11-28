@@ -14,7 +14,7 @@ REJECTIONS={
  'regressor_coef_nan':'SGD coefficient initializer must be finite','regressor_coef_inf':'SGD coefficient initializer must be finite',
  'regressor_bias_nan':'SGD intercept initializer must be finite','regressor_bias_inf':'SGD intercept initializer must be finite',
  'regressor_warm_width':'SGD warm_start feature count mismatch',
- 'regressor_warm_average':'SGD averaging cannot change during warm_start',
+ 'regressor_warm_average':'SGD cannot enable averaging without initialized average buffers',
  'classifier_coef_shape':'SGDClassifier coefficient initializer shape mismatch','classifier_bias_shape':'SGDClassifier intercept initializer shape mismatch',
  'classifier_multi_vector':'SGDClassifier coefficient initializer shape mismatch',
  'classifier_multi_scalar':'SGDClassifier intercept initializer shape mismatch',

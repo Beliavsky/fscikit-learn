@@ -2378,7 +2378,7 @@ eta0/t_^power_t. t_ starts at 1 and increments once per row, including across
 partial_fit calls. Cold fit resets coefficient, intercept, averaging state
 and the clock. Warm fit semantics are detailed in the later SGD fit batch. partial_fit initializes on its first batch, runs exactly one
 epoch and retains standard coefficients/clock thereafter. Feature width and
-averaging configuration must remain fixed during partial_fit; fit can reset
+averaging thresholds and off/on settings can change during partial_fit; fit can reset
 them. max_iter applies to fit and defaults to 1000.
 
 average=0 disables averaging; a positive integer starts averaging post-update
@@ -2427,7 +2427,8 @@ The first partial_fit call requires classes(:), listing the complete distinct
 class set; its batch may contain a single class. Later batches can omit classes,
 or supply the same set. Unknown targets and changed class sets are rejected.
 partial_fit runs one epoch, retaining private standard coefficients, averaging
-state and sample clock. It fixes feature width and the averaging configuration.
+state and sample clock. Feature width stays fixed; averaging controls follow
+the retained-buffer lifecycle documented below.
 fit can reset these. All-zero sample weights are allowed, with the same L2
 shrinkage, averaging and clock behavior as SGDRegressor.
 
@@ -2455,7 +2456,8 @@ negative rows retain weight one, matching sklearn's reduction convention.
 Averaging is supported for binary/multiclass full and partial fits, including
 fit_intercept=true. Source 1.6.1's frozen binary standard intercept and multiclass
 writes through previously published averaged intercept buffers are reproduced.
-The averaging setting remains fixed during partial fitting. See the final
+The averaging setting may change during partial fitting; initialized buffers
+are retained. See the final
 averaged-intercept section for Source comparisons and format/full-fit transitions.
 
 predict_proba is available only for log_loss and modified_huber. Logistic
@@ -8860,8 +8862,8 @@ The port preserves sklearn 1.6.1's different averaged warm-fit paths. A fitted
 warm regressor retains standard and average buffers and ignores new fit
 initializers. A warm classifier starts from its published coefficients and
 intercepts, with explicit initializers taking precedence, and creates fresh
-averaging buffers. Regressor averaging configuration must remain fixed across
-warm fits. The regressor's retained-average behavior is checked analytically
+averaging buffers. Regressor averaging controls may change across warm fits when compatible
+buffers were initialized. The regressor's retained-average behavior is checked analytically
 and against the actual source, rather than replaced by a conventional average.
 
 SGDClassifier now supports all nine source losses: hinge, squared_hinge,
@@ -8904,7 +8906,7 @@ averaging constraints, epsilon controls and log-probability availability.
 
 Sparse input, validation-set early stopping and averaged classifier partial
 fits with intercepts are now supported. Remaining SGD limits include parallel
-OVR, general metadata routing and changes to averaging settings in partial fits. Public native defaults remain ordered inverse scaling. No public
+OVR and general metadata routing. Public native defaults remain ordered inverse scaling. No public
 extension type or dependency was added. The package stays MIT with retained
 third-party BSD attribution; the internal parameter-copy implementation is MIT.
 
@@ -16296,8 +16298,8 @@ and clocks. Binary/multiclass/initialized/mixed-format analytic traces match
 Source. Wide 256-by-500,000 CSR fit/query/streaming uses 68,874,240 bytes, below
 128 MiB. Final checked/scoped-O3 retained SGD/Perceptron verification is
 complete as recorded below.
-Changes to the averaging setting during partial_fit and arbitrary NumPy
-buffer-alias mutations remain outside this subset. Project parity remains false.
+Averaging-setting changes are supported by the subsequent lifecycle addition;
+arbitrary NumPy buffer-alias mutations remain outside this subset. Project parity remains false.
 
 Final verification: the successful full checked build (sgd_average_bias_build.log)
 passes all 358 native programs. Seven scoped implementation modules (sgd,
@@ -16319,3 +16321,28 @@ Archive SHA256:
 ed9f42e1faf87f0176dd9fbb99eac458bb34898bf847205d1fe198d05f0e9a4f.
 This closes averaged classifier intercept streaming at fixed averaging settings;
 other documented SGD/API gaps and project-wide Source parity remain open.
+
+
+### SGD averaging thresholds, off/on and refit buffer lifetimes
+
+Positive threshold changes and disabling/re-enabling averaging now follow
+Source for regression/classification partial_fit and regressor warm fits.
+Standard/average coefficient origins and independent intercept origins are
+tracked privately. Active standard or averaged buffers receive unaveraged
+coefficient updates; detached public replacements leave older private buffers
+intact. Private averaging buffers survive compatible unaveraged full refits,
+including cold refits. Positive classifier full fits and cold averaged regressor
+fits initialize fresh buffers. Missing previously initialized buffers reject
+regressor warm enabling and partial enabling, while classifier full fits can
+initialize them. Clones discard the fitted history. Feature/head compatibility
+is required when resuming retained buffers; NumPy view/in-place alias semantics
+remain outside the native owned-array interface.
+
+Initial checked probes pass 3,168 six-stage sequences / 19,008 stages / 152,064
+groups at unchanged 3e-9 relative and 3e-10 absolute tolerances, including raw CSR
+storage layouts, dense/CSR switching, signed sample weights, cold/warm/full/
+partial transitions and detached public replacements. The 6,600 retained
+validation groups also pass. Analytic lifecycle traces and three Source/native
+missing-buffer rejection checks pass. Wide 256-by-500,000 CSR lifecycle peaks are
+28,807,168 bytes for regression / 84,946,944 for classification, below 128 MiB.
+Full checked/scoped-O3 retained SGD/Perceptron verification is pending.

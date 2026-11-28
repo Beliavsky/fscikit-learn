@@ -2255,8 +2255,8 @@ Warm classifier fits reuse the published coefficients and intercepts unless
 explicit initializers override them; averaged classifier fits restart their
 averaging buffers. As in sklearn 1.6.1, warm regressor fits ignore newly supplied
 initializers once fitted and retain their standard/average buffers. The sample
-clock and per-call optimizer state restart. The regressor's averaging configuration must remain fixed
-across warm fits. Inputs and initializer arrays are preserved.
+clock and per-call optimizer state restart. Averaging controls may change while initialized buffers are retained; see
+the lifecycle section below. Inputs and initializer arrays are preserved.
 
 Classifier losses now include `squared_error`, `huber`, `epsilon_insensitive`
 and `squared_epsilon_insensitive` in addition to hinge, squared hinge,
@@ -2278,7 +2278,8 @@ for SGD, including nested pipeline parameter names.
 `sgd_classifier.partial_fit` supports `average>0` with fit_intercept=true on
 dense or CSR batches. Batch formats may switch; full fits and partial fits may
 alternate, including warm full fits with explicit intercept initializers.
-The integer average setting still remains fixed during partial fitting.
+The integer average setting may change between calls; resuming averaging needs
+initialized compatible buffers, as described below.
 
 The implementation retains sklearn 1.6.1's intercept-buffer behavior. Binary
 averaged publication leaves the prior standard scalar intercept in place for
@@ -2320,6 +2321,32 @@ is zero in this mode because training-loss evaluation is omitted.
 Refits rebuild the split, and parameter clones discard it. Both controls are
 accepted in parameter searches, including nested pipeline parameter names.
 
+## SGD averaging controls and retained buffers
+
+Both SGD types accept changes to the positive `average` threshold and off/on
+transitions (`average=0` disables it) between partial fits. Warm regressor fits
+also accept these changes. Standard and averaged buffers follow sklearn 1.6.1:
+disabling averaging trains the currently published coefficient buffer, which
+may be standard, averaged, or a detached owned replacement. Re-enabling uses the
+stored standard/average buffers. Intercepts retain the separate regression,
+binary and multiclass publication rules above; off/on transitions do not imply
+a reset or an ordinary mean over all intervening updates.
+
+Once initialized, private averaging buffers survive an unaveraged full refit,
+including a cold fit. Such a fit can train newly allocated public parameters
+while older private buffers remain available for later averaging. Compatible
+feature and classifier-head layouts are required when those buffers are resumed.
+Averaged cold regressor fits and averaged classifier full fits initialize fresh
+buffers; warm classifier fits initialize from published parameters when no
+explicit initializer overrides them. A classifier full fit can therefore enable
+averaging after an initially unaveraged fit. Regressor warm fits and either
+partial_fit reject enabling averaging if it was never initialized. First calls
+made with averaging enabled initialize normally. Parameter-only clones discard
+all fitted buffer history, as in sklearn.base.clone.
+
+Native owned public-array replacements are tracked separately from retained
+buffers. Arbitrary NumPy in-place/view alias mutations remain outside this API.
+
 ## Signed SGD and Perceptron fitting weights
 
 Direct `sgd_regressor`, `sgd_classifier` and `perceptron` dense/CSR fit and
@@ -2346,7 +2373,8 @@ relax weight constraints in unrelated estimators such as SGDOneClassSVM.
 `predict` and `score`. Classifiers also accept CSR in `decision_function`,
 `predict_proba` and `predict_log_proba`. The dense and CSR overloads share fitted
 state, initializers and warm-start controls; batches and queries can change
-format while preserving feature width and averaging configuration.
+format while preserving feature width. Averaging controls follow the buffer
+lifecycle below.
 
 Training visits stored entries in their original order. Unsorted columns,
 duplicate entries, explicit zeros and empty rows are retained. Sparse L1

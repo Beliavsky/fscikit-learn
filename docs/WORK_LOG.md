@@ -13047,3 +13047,19 @@ open. Project-wide Source parity remains false; overall goal remains active.
 sgd_average_bias_checked.json SHA256 26030a260c598516fa4d575305ba7c75b4e637abbf3e930f0360a4bc4d2b3075
 sgd_average_bias_optimized.json SHA256 fd452dabb76f4337a920577c6a4efab199183dd3e21f79cc9b0a52f550770faf
 sgd_average_bias_cross_profile.json SHA256 cd7bb216c8e45aebeb33bf072ea1ef7b61666807c58122b645be598e1a7bcbac
+
+2026-11-28 - SGD averaging-control lifecycle
+Added positive-threshold changes and averaging off/on for partial fits and warm
+regressor fits. Track standard/averaged/detached coefficient origins separately
+from regression, binary and multiclass intercept origins. Initialized private
+averaging buffers survive compatible unaveraged full refits, including cold
+refits. Classifier positive full fits recreate buffers; missing initial buffers
+still reject regressor warm/partial enabling and classifier partial enabling.
+Formal initializer origins and owned public replacements preserve private history.
+Initial checked corpus: 3168 sequences, 19008 stages, 152064 groups, zero gaps
+at unchanged 3e-9 relative / 3e-10 absolute tolerances. Retained 6600 validation
+groups also pass. Analytic traces and 3 Source/native buffer guards pass. Wide
+CSR lifecycle peaks 28807168 regression / 84946944 classifier bytes, below 128 MiB.
+Full checked build and final scoped-O3 retained verification pending. Native
+resumption requires compatible private-buffer layouts; arbitrary NumPy alias
+mutation semantics remain outside the owned array interface.
