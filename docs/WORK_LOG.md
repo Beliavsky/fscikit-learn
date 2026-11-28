@@ -13367,3 +13367,31 @@ build exited zero, added a direct public-joint-method assertion, and completed
 the final incremental build (gaussian_signed_build_final.log), exit zero. All
 31 Gaussian registry guards pass in the final checked invalid-input driver.
 Final checked/scoped-O3 profiles and cross-profile proof remain pending.
+
+
+### GaussianNB signed fitting: completed verification
+
+Implementation db24969 is verified by the full GNU 15.2 checked fpm build and
+final driver/test-only incremental build (gaussian_signed_build.log and
+gaussian_signed_build_final.log), both exit zero. All 364 native programs pass.
+The Naive Bayes module compiled with -O3/-funroll-loops passes five selected
+checked harnesses; this is scoped, not whole-package optimization. The negative
+moment-retraction example passes in both profiles, as does the public joint-log
+probability alias assertion. Each profile passes 94,215 groups: 89,895 moment/
+likelihood and 4,320 retained weighted-score groups. The moment grid has 1,731
+sequences / 6,915 states and explicitly exercises omitted weights, signed/
+negative/zero/tiny weights, priors, epsilon changes, cancellation and recovery.
+All 34 guards pass (31 registry plus three signed/range cases), with analytic
+Source traces. New tolerance remains 3e-10 and retained score tolerance 3e-12;
+classes/features/predictions are exact. Serialized Source expectations, native
+states/outputs and traces agree across profiles. Completed-run flags and current
+Source/report/compiler/archive identities pass the final cross-profile audit.
+All 1,252 dependency-aware compiled-source fingerprints match. No shared archive
+was linked while fpm was rebuilding it.
+Reports: validation/results/gaussian_signed_{checked,optimized,cross_profile}.json.
+Archive SHA256: 19921742b541fff77cb342b3017a0fcbe6eee1ac2094502bfaa0ba46b50a94b6.
+Checked report SHA256: 68ab22a6107035d7a9e9a23085c783f81ccf480ad205e472c6e7ada28aabfd6d.
+Optimized report SHA256: 7aa764084ca6b5774dceb865c524459b0452580cd5e31969bb3162d2d2de0b0c.
+Dense input, fixed-prior and native finite working-range controls remain. Other
+API gaps and project-wide Source parity remain open; the broad translation goal
+remains active. MIT package licensing and retained BSD attribution are unchanged.

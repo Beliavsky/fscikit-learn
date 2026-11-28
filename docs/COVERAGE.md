@@ -16610,4 +16610,24 @@ recovery, negative-variance and tiny-negative-skip traces plus three guard cases
 pass. The expanded checked prototype also passes explicit omitted-weight states:
 1,731 sequences / 6,915 states / 89,895 groups. Both checked builds exit zero and
 all 31 Gaussian registry guards pass. Final checked/scoped-O3 and retained score
-verification are pending.
+verification are complete.
+
+The full GNU 15.2 checked build and driver/test-only incremental build
+(gaussian_signed_build.log and gaussian_signed_build_final.log) exit zero;
+all 364 native programs pass. The Naive Bayes implementation module compiled
+with -O3/-funroll-loops passes five selected checked harnesses; this is scoped
+optimization, not whole-package O3. The moment-retraction example passes in both
+profiles. Each profile passes 94,215 groups: 89,895 moment/likelihood groups and
+4,320 retained weighted-score groups. All 34 guards pass (31 registry plus three
+signed/range cases), alongside analytic Source traces. New tolerances stay
+3e-10 and retained score tolerances 3e-12; classes/features/predictions compare
+exactly. Omitted-weight and explicit unit-weight calls are both exercised.
+
+Serialized Source expectations, native states/outputs and traces agree across
+profiles. Current Source/report/compiler/archive identities and completed-run
+flags pass the cross-profile audit. All 1,252 compiled-source fingerprints match.
+Reports: validation/results/gaussian_signed_{checked,optimized,cross_profile}.json.
+Implementation commit: db24969. Archive SHA256:
+19921742b541fff77cb342b3017a0fcbe6eee1ac2094502bfaa0ba46b50a94b6.
+Dense-input/fixed-prior and native finite working-range limits remain. Other
+documented API gaps and project-wide Source parity remain open.
