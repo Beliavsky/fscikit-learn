@@ -12983,3 +12983,12 @@ Initial checked corpus: 5376 cases / 73728 groups, zero gaps at unchanged 3e-9.
 Seven Source validation rejections match. Wide signed-weight CSR peaks 28921856
 regression / 69025792 classification / 81063936 Perceptron bytes, all below
 128 MiB. Full checked build and final scoped-O3 retained audits pending.
+
+2026-11-28 - Correct signed-weight log-loss validation callback truth labels
+The first full retained validation audit found 238 log-loss groups diverging:
+the generic accuracy call used native signed targets instead of Source's 0/1
+callback targets. Restored Source 0/1 truth with signed predictions while keeping
+signed-weight metric reductions. A native regression case matches Source's 60
+epochs (the incorrect convention stopped at 6). Direct checked rerun passes all
+6600 retained validation groups, unchanged tolerance; full signed corpus rerun
+and coherent package rebuild/final audits remain pending. No tolerance relaxed.

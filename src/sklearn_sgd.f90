@@ -408,8 +408,13 @@ contains
         if(self%classification)then
           ! The callback installs classes [-1,1], including log_loss targets
           ! encoded 0/1. Reuse Source-compatible signed-weight accuracy sums.
-          validation_score=accuracy_score(nint(y(validation_indices)), &
-            merge(1,-1,validation_prediction>0),sample_weight=score_weight)
+          if(self%loss=='log_loss')then
+            validation_score=accuracy_score(merge(1,0,y(validation_indices)>0), &
+              merge(1,-1,validation_prediction>0),sample_weight=score_weight)
+          else
+            validation_score=accuracy_score(nint(y(validation_indices)), &
+              merge(1,-1,validation_prediction>0),sample_weight=score_weight)
+          end if
         else
           validation_score=r2_score(y(validation_indices),validation_prediction,sample_weight=score_weight)
         end if

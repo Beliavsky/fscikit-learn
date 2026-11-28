@@ -84,5 +84,10 @@ program test_sgd_weights
   call c%partial_fit(two,[1,-1],classes=[-1,1],sample_weight=[-2._dp,1._dp],class_weight=[-1._dp,0._dp])
   call pc%partial_fit(s,[1,-1],classes=[-1,1],sample_weight=[-2._dp,1._dp],class_weight=[-1._dp,0._dp])
   call require(abs(c%coef_(1,1)+.25_dp)<1.e-14_dp.and.all(c%coef_==pc%coef_),'signed sample/class products')
+  c=sgd_classifier();c%loss='log_loss';c%penalty='none';c%learning_rate='constant';c%eta0=.01_dp
+  c%max_iter=60;c%tol=0;c%shuffle=.false.;c%early_stopping=.true.;c%validation_fraction=.3_dp
+  c%random_state=7;c%n_iter_no_change=3
+  call c%fit(x,labels)
+  call require(c%n_iter_==60.and.c%t_==2401,'Source log-loss callback uses 0/1 truth with signed predictions')
   print *,'SGD/Perceptron signed sample/class updates, zeros and streams: PASS'
 end program
