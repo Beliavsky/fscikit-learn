@@ -31,8 +31,15 @@ def main():
     files=[Path(__file__),*selected,*drivers,*scripts,*examples,*[root/'src'/p for p in
         ['sklearn_naive_bayes.f90','sklearn_ieee_math.f90','sklearn_kernel_dispatch.f90','sklearn_subset_metrics.f90']]]
     hashes={str(p):sha(p) for p in files};archive_hash=sha(archive);cache_hash=sha(args.reference_cache)
+    compiler_hash=sha(compiler)
     programs=sorted(p for p in (root/'test').glob('*.f90') if re.search(r'^\s*program\s',p.read_text(),re.I|re.M)) if args.all_native else selected
     evidence={}
+    result=dict(profile=args.profile,native=[],examples=[],evidence=evidence,source_sha256=hashes,
+        archive_sha256=archive_hash,compiler_sha256=compiler_hash,
+        reference_cache=dict(path=str(args.reference_cache),sha256=cache_hash),
+        project_strict_source_parity=False,verification_complete=False)
+    def checkpoint():args.report.write_text(json.dumps(result,indent=2)+'\n')
+    checkpoint()
     with tempfile.TemporaryDirectory(prefix='fsklearn-nb-signed-',dir=args.report.resolve().parent) as temporary:
         work=Path(temporary)
         if args.profile=='optimized':
@@ -53,6 +60,7 @@ def main():
             return dict(program=p.stem,binary_sha256=digest,passed=True)
         with ThreadPoolExecutor(max_workers=4) as pool:outcomes=list(pool.map(native,programs))
         example_outcomes=[native(p) for p in examples]
+        result.update(native=outcomes,examples=example_outcomes);checkpoint()
         legacy_profile='checked' if args.profile=='checked' else 'release'
         for key,script,program in [('signed','compare_nb_signed.py',drivers[0]),('guards_memory','check_nb_signed.py',selected[-1]),
                 ('legacy_stream','compare_discrete_stream.py',drivers[1]),('legacy_sparse','compare_nb_sparse.py',drivers[2]),
@@ -69,16 +77,14 @@ def main():
                 invalid=report.with_name(report.stem+'_invalid.json');data=json.loads(invalid.read_text())
                 assert all(c['passed'] for c in data['checks'])
                 evidence[key+'_invalid']=dict(report=str(invalid),sha256=sha(invalid),script=str(root/'validation'/script))
+            checkpoint()
         run=subprocess.run([sys.executable,str(root/'validation/check_bernoulli_options_invalid_inputs.py'),
             '--executable',str(executable(drivers[5]))],capture_output=True,text=True)
         assert run.returncode==0 and '20 Bernoulli option input guards passed' in run.stdout,(run.stdout,run.stderr)
         evidence['bernoulli_guards']=dict(passed=True,guards=20,binary_sha256=sha(executable(drivers[5])))
-    assert archive_hash==sha(archive) and cache_hash==sha(args.reference_cache)
+    assert archive_hash==sha(archive) and cache_hash==sha(args.reference_cache) and compiler_hash==sha(compiler)
     assert hashes=={str(p):sha(p) for p in files}
-    result=dict(profile=args.profile,native=outcomes,examples=example_outcomes,evidence=evidence,source_sha256=hashes,archive_sha256=archive_hash,
-                compiler_sha256=sha(compiler),reference_cache=dict(path=str(args.reference_cache),sha256=cache_hash),
-                project_strict_source_parity=False)
-    args.report.write_text(json.dumps(result,indent=2)+'\n')
+    result['verification_complete']=True;checkpoint()
     print(args.profile,len(outcomes),'native programs and discrete NB audits COMPLETE',flush=True)
 
 

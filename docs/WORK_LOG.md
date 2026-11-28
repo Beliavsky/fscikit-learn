@@ -13200,3 +13200,13 @@ signed document-retraction example. Full checked build plus final fixture/exampl
 incremental build exit zero; final checked/scoped-O3 audits remain pending.
 Package MIT licensing and existing sklearn BSD attribution are retained. Gaussian
 and Categorical weighting contracts and finite counter-range limits are unchanged.
+
+
+Signed NB audit correction: both first profiles passed every numerical suite
+(989,456 groups per profile), but final raw-Bernoulli guard case 5 still expected
+negative sample weights to reject. Updated that obsolete fixture to reject an
+infinite weight. The isolated incremental fpm build exits zero and all 20 raw
+Bernoulli guard cases now pass. No algorithm code or numerical tolerance changed.
+Profile runners now checkpoint input identities and completed evidence with an
+explicit verification_complete flag; cross-profile audit requires completion.
+Both final profiles are rerun under fresh v2 report paths after this correction.

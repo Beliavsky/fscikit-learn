@@ -18,7 +18,7 @@ program reference_bernoulli_options_invalid_driver
   case(2);call model%partial_fit(x,y)
   case(3);x(1,1)=nan;call model%fit(x,y)
   case(4);x(1,1)=ieee_value(0._dp,ieee_positive_inf);call model%fit(x,y)
-  case(5);w(1)=-1;call model%fit(x,y,w)
+  case(5);w(1)=ieee_value(0._dp,ieee_positive_inf);call model%fit(x,y,w)
   case(6);w(1)=nan;call model%fit(x,y,w)
   case(7);call model%fit(x,y,[1._dp])
   case(8);call model%fit(x,y(:2))

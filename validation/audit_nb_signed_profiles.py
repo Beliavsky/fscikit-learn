@@ -12,6 +12,7 @@ def main():
     args=parser.parse_args();sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
     paths=[args.checked,args.optimized];profiles=[json.loads(p.read_text()) for p in paths]
     assert [p['profile'] for p in profiles]==['checked','optimized']
+    assert all(p['verification_complete'] for p in profiles)
     for key in ['source_sha256','archive_sha256','compiler_sha256','reference_cache']:
         assert profiles[0][key]==profiles[1][key],key
     for path,digest in profiles[0]['source_sha256'].items():assert sha(path)==digest,path
