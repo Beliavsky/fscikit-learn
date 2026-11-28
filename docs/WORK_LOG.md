@@ -13243,3 +13243,25 @@ Source-cache SHA256: 728a680c65ad8196885901aba5a32b2de1c06e827e23a37f7016c283a06
 Gaussian/Categorical contracts and finite count/product/smoothing range limits
 remain. Project-wide Source parity is false and the translation goal remains
 active. MIT package licensing and sklearn BSD attribution are retained.
+
+
+### Gaussian/Categorical NB weighted scoring: implementation and initial probes
+
+Added optional sample_weight to gaussian_score and categorical_score; both
+forward to the existing translated accuracy metric. The scoring interface now
+matches sklearn while fitting weights/moments/counts/priors remain unchanged.
+The checked frozen-archive probe passes 432 fixtures / 864 states / 4,320 groups,
+covering 11,232 weighted-score values over 13 patterns. Score tolerance is 3e-12;
+labels/classes/feature metadata are exact. Source accepts NaN/Inf scoring weights
+and returns NaN; an initial rejection assumption was corrected in test design,
+without changing the shared metric. Four Source/native rejection guards and
+two nonfinite acceptance checks pass in a corrected private test. The original
+all-package build remains active; its score test acceptance changes will be
+applied afterward and rebuilt incrementally. Final checked/scoped-O3 profiles
+and retained CategoricalNB references remain pending. MIT package license and
+existing sklearn BSD attribution are retained.
+
+The full checked build and final test-only incremental build now exit zero
+(nb_weighted_scores_build.log and nb_weighted_scores_build_final.log). Applied
+the privately tested nonfinite acceptance checks to the package test. Final
+checked/scoped-O3 score and retained CategoricalNB audits are pending.

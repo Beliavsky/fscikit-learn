@@ -12200,3 +12200,23 @@ retain their separately documented contracts.
 
 See [signed_document_nb.f90](../example/signed_document_nb.f90) for document
 retraction and weighted scoring.
+
+
+## Gaussian and Categorical Naive Bayes weighted scores
+
+`gaussian_nb%score(x,y,sample_weight=weights)` and
+`categorical_nb%score(x,y,sample_weight=weights)` now accept an optional real64
+weight vector, matching sklearn's classifier score interface. Omitting weights
+retains ordinary accuracy. Both methods delegate to the translated accuracy
+metric, as do the discrete NB score overloads.
+
+Finite signed scoring weights are accepted; scores may lie outside [0,1].
+A zero sum of finite scoring weights raises a diagnostic. NaN and infinite
+scoring weights preserve Source's NaN accuracy rather than being rejected.
+Weight length must equal the query row count. Scoring preserves learned state
+and works after fit or partial_fit, including undefined Gaussian/Categorical
+likelihoods where Source selects the first NaN/tied class.
+
+Fitting and scoring weights are separate contracts: this addition does not
+change Gaussian/Categorical fitting-weight validation, fitted moments/counts,
+priors, smoothing or input representations. Both score inputs remain dense.

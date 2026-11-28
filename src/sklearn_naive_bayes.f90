@@ -266,11 +266,12 @@ contains
       y(i)=self%classes_(index)
     end do
   end function
-  real(dp) function gaussian_score(self,x,y) result(v)
+  real(dp) function gaussian_score(self,x,y,sample_weight) result(v)
     class(gaussian_nb), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
-    v=accuracy_score(y,self%predict(x))
+    real(dp),optional,intent(in)::sample_weight(:)
+    v=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
   end function
   function discrete_alpha(self,p) result(alpha)
     class(multinomial_nb), intent(in) :: self

@@ -232,10 +232,11 @@ contains
     end do
   end function
 
-  real(dp) function categorical_score(self,x,y) result(score)
+  real(dp) function categorical_score(self,x,y,sample_weight) result(score)
     class(categorical_nb), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
-    score=accuracy_score(y,self%predict(x))
+    real(dp),optional,intent(in)::sample_weight(:)
+    score=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
   end function
 end module

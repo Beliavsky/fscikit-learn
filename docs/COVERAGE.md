@@ -16504,3 +16504,24 @@ ffe4af636e7717565f1eec3808af668a2d23742aca645ad96aa93059d9f1d9eb.
 This closes signed fit/partial weights and weighted score for the three discrete
 NB estimators. Gaussian/Categorical contracts, finite counter-range limits,
 other documented API gaps and project-wide Source parity remain open.
+
+
+### Gaussian/Categorical NB weighted scoring
+
+Added optional sample_weight to both native score methods, forwarding to the
+translated accuracy metric. Omitted weights retain ordinary accuracy. Finite
+signed weights, including negative totals, are accepted. Zero-total finite
+weights and wrong-length vectors reject; NaN/Inf scoring weights return Source
+NaN accuracy. Gaussian/Categorical fitting contracts and learned state are
+unchanged. This closes their direct weighted-score API gap.
+
+The checked frozen-archive probe passes 432 fixtures / 864 batch/streaming
+states / 4,320 groups, with 11,232 weighted-score values over 13 weight patterns.
+Scores use 3e-12 absolute/relative tolerances; labels/classes/feature metadata
+compare exactly. Fixtures include one/two/three classes, three seeds, weighted
+training, fixed priors, zero variances, unseen categories and zero smoothing.
+Analytic ordinary/weighted/signed scores (.5/.4/2) match Source. Four rejection
+checks and two nonfinite acceptance checks pass in the private corrected test.
+An initial assumption that NaN/Inf score weights reject was corrected after
+Source verification; the shared metric already implements their quiet IEEE
+results. Full checked/scoped-O3 and retained CategoricalNB audits are pending.
