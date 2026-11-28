@@ -16251,4 +16251,29 @@ Initial checked probes pass 5,376 cases / 73,728 groups at unchanged 3e-9 numeri
 tolerances and exact predictions/masks/clocks. Seven Source/native validation
 errors match. Wide signed-weight CSR fitting/query/streaming peaks at 28,921,856
 bytes for regression, 69,025,792 for classification and 81,063,936 for Perceptron,
-all below 128 MiB. Full checked/scoped-O3 retained verification is pending.
+all below 128 MiB. Final checked/scoped-O3 retained verification is complete as
+recorded below.
+
+Final verification after the Source log-loss callback-label correction: the
+successful full checked rebuild (sgd_weights_fixed_build.log) passes all 357
+native programs. Seven scoped modules (sgd, perceptron, linear_model, sgd_clone,
+base_dispatch, multiclass and search_adapters) compiled with -O3/-funroll-loops
+pass 17 selected checked harnesses. Both profiles pass 392,367 comparison groups:
+73,728 signed weights, 14,760 Perceptron, 6,600 SGD validation, 136,080 CSR,
+136,080 dense warm/initialized fits and 25,119 regularization. All 91 diagnostic
+and acceptance checks pass. The formerly rejected Perceptron weight cases are
+Source/native acceptances. Original tolerances are unchanged; new signed groups
+use 3e-9 with exact predictions/masks/clocks. The dedicated log-loss regression
+matches Source's 60 epochs. Serialized cross-profile outputs and immutable Source,
+report, compiler and archive identities pass. All 1,235 compiled fingerprints
+match.
+
+Wide signed-weight CSR peaks (checked / optimized bytes): regression
+28,934,144 / 28,889,088; classification 69,021,696 / 69,070,848;
+Perceptron 81,108,992 / 80,994,304. All remain below 128 MiB.
+
+Reports are validation/results/sgd_weights_{checked,optimized,cross_profile}.json.
+Archive SHA256:
+9275c9090cdbbfdea34197094ebddf63280d310f9a229520f7eca960fa800597.
+This closes the shared signed-weight restriction; other documented SGD/API gaps
+and project-wide Source parity remain open.

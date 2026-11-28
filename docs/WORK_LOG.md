@@ -12992,3 +12992,24 @@ signed-weight metric reductions. A native regression case matches Source's 60
 epochs (the incorrect convention stopped at 6). Direct checked rerun passes all
 6600 retained validation groups, unchanged tolerance; full signed corpus rerun
 and coherent package rebuild/final audits remain pending. No tolerance relaxed.
+
+2026-11-28 - Final signed SGD/Perceptron weight verification
+Implementation 4136127; Source log-loss callback correction ff3e09a.
+Successful corrected full checked rebuild (sgd_weights_fixed_build.log); 357
+native programs pass. Seven scoped O3/funroll-loops modules (sgd, perceptron,
+linear_model, sgd_clone, base_dispatch, multiclass, search_adapters) pass 17
+selected checked harnesses. Both profiles pass 392367 comparison groups and
+91 diagnostic/acceptance checks: 73728 new signed groups plus 14760 Perceptron,
+6600 validation, 136080 CSR, 136080 dense initialized/warm and 25119 regularization.
+Former weight adapter rejections are Source/native acceptances. Source log-loss
+callback 0/1 truth versus signed predictions retained and native 60-epoch
+regression passes. Original tolerances unchanged; signed groups 3e-9 and exact
+predictions/masks/clocks. Serialized cross-profile outputs and Source/report/
+compiler/archive identities pass; all 1235 compiled fingerprints match.
+Wide signed CSR peaks (checked / optimized bytes): {"memory_clf": [69021696, 69070848], "memory_pc": [81108992, 80994304], "memory_reg": [28934144, 28889088]}
+All below 128 MiB. Reports validation/results/sgd_weights_{checked,optimized,
+cross_profile}.json. Overall goal remains active; project-wide Source parity false.
+Archive SHA256 9275c9090cdbbfdea34197094ebddf63280d310f9a229520f7eca960fa800597
+sgd_weights_checked.json SHA256 37564655b94be10c57b9c91076610edaebe690d77a9622618a5577f167350513
+sgd_weights_optimized.json SHA256 c17b8af75b51a20575e148ee7c01feba8470368cab9c717d6eb4e1f170acad12
+sgd_weights_cross_profile.json SHA256 d1fa22cfd46a79aa0c4b2c72a60330af46a34047bc0dd385df6d821b131b2b6e
