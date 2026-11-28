@@ -13091,3 +13091,15 @@ Optimized report SHA256: 65a6175b4eb253ee7996c6fde2a75587fbbff8dc4b859f85bbc0500
 Arbitrary NumPy view/in-place alias semantics remain outside the owned-array
 native API. Other documented API gaps and project-wide Source parity remain
 open; the translation goal remains active. MIT licensing and attribution remain.
+
+
+### SGDOneClassSVM signed sample weights: implementation
+
+Removed the unsupported nonnegative-weight restriction after inspecting installed
+sklearn 1.6.1 _partial_fit and exercising signed full/partial fits. Finite and
+shape validation remain. Added a negative CSR/dense analytic trace (confirmed
+against Source), infinity rejection, and signed/all-negative/exact-zero-sum grids
+covering all four schedules, three averaging settings and dense/mixed CSR
+lifecycles. Source-only preflight passes 4,152 sequences / 11,412 finite stages.
+Expanded profile verification, cross-profile output/hash auditing and the full
+checked fpm build are pending. MIT licensing and existing BSD attribution remain.

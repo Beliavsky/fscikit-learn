@@ -146,8 +146,7 @@ contains
     allocate(w(p),aw(p),weights(n),order(n));weights=1
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'SGDOneClassSVM sample weight shape mismatch')
-      call require(all(ieee_is_finite(sample_weight)),'SGDOneClassSVM weights must be finite and nonnegative')
-      call require(all(sample_weight>=0),'SGDOneClassSVM weights must be finite and nonnegative')
+      call require(all(ieee_is_finite(sample_weight)),'SGDOneClassSVM weights must be finite')
       weights=sample_weight
     end if
     call rng%seed(self%random_state); seed=rng%integer_index(2147483647)-1

@@ -2,7 +2,7 @@ program test_sgd_one_class_sparse
   use sklearn_sgd_one_class,only:sgd_one_class_svm
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix,csr_from_dense,csr_from_arrays
-  use,intrinsic::ieee_arithmetic,only:ieee_value,ieee_quiet_nan
+  use,intrinsic::ieee_arithmetic,only:ieee_value,ieee_quiet_nan,ieee_positive_inf
   implicit none
   type(sgd_one_class_svm)::model,repeat
   type(csr_matrix)::x,original
@@ -33,7 +33,17 @@ program test_sgd_one_class_sparse
   case('empty');x=csr_from_arrays(0,1,[1],[integer::],[real(dp)::]);call model%fit(x)
   case('zero_width');x=csr_from_arrays(1,0,[1,1],[integer::],[real(dp)::]);call model%fit(x)
   case('weight_count');call model%fit(x,[1._dp,1._dp])
-  case('weight_negative');call model%fit(x,[-1._dp])
+  case('weight_negative')
+    model%learning_rate='constant';model%eta0=.1_dp;model%nu=.5_dp
+    model%max_iter=1;model%tol=-1;model%shuffle=.false.
+    call model%fit(x,[-1._dp])
+    call require(abs(model%coef_(1)+.1_dp)<1.e-14_dp,'negative sparse one-class coefficient')
+    call require(abs(model%offset_-.0015_dp)<1.e-14_dp,'negative sparse one-class offset')
+    call model%partial_fit(one,[-1._dp])
+    call require(abs(model%coef_(1)+.1975_dp)<1.e-14_dp,'negative dense one-class partial coefficient')
+    call require(abs(model%offset_-.1515_dp)<1.e-14_dp.and.model%t_==3,'negative one-class partial offset and clock')
+    print *,'Signed one-class weights: PASS';stop
+  case('weight_inf');call model%fit(x,[ieee_value(0._dp,ieee_positive_inf)])
   case('weight_nan');call model%fit(x,[ieee_value(0._dp,ieee_quiet_nan)])
   case('initial_shape');call model%fit(x,coef_init=[1._dp,1._dp])
   case('partial_width');call model%fit(x);x%n_cols=2;call model%partial_fit(x)

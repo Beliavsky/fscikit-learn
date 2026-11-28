@@ -2364,8 +2364,8 @@ zero-total validation set raises a diagnostic when its score requires division,
 matching Source. One-row R2 still returns NaN before weight reduction. Classifier
 validation uses the translated accuracy metric's weighted reduction, including
 Source's log-loss callback label convention. All weights must remain finite.
-Outer wrappers retain their own input/weight contracts; this change does not
-relax weight constraints in unrelated estimators such as SGDOneClassSVM.
+Outer wrappers retain their own input/weight contracts. SGDOneClassSVM signed
+sample weights are supported separately, as documented below.
 
 ## CSR SGD input and queries
 
@@ -2776,6 +2776,12 @@ The reference sparse intercept update has decay .01 (dense decay is 1), so
 the same numerical training matrix can give different fitted parameters for
 the two representations. Coefficient vectors and averaging buffers remain
 dense; no dense training design is constructed or retained.
+
+All fit/partial_fit/fit_predict paths accept finite signed sample weights,
+including all-negative and zero-total vectors. Weights scale the hinge update;
+they are not normalized by their sum. Zero-weight rows still apply decay and
+the offset term, advance the clock and participate in averaging. NaN/infinite
+weights and wrong-length vectors reject.
 
 Optional fit arguments coef_init(:) and scalar offset_init initialize the
 parameters. warm_start reuses the public fitted parameters on a subsequent

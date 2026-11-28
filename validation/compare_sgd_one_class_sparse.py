@@ -14,6 +14,10 @@ def fixtures():
     for seed,layout,schedule,average,operation in itertools.product([0,7,42],
             ['csr','reverse','duplicates','zeros'],['constant','optimal','invscaling','adaptive'],[0,1,19],range(4)):
         yield dict(seed=seed,layout=layout,schedule=schedule,average=average,operation=operation)
+    for seed,layout,schedule,average,operation,weight_mode,train_mode in itertools.product([0,7,42],
+            ['csr','reverse','duplicates','zeros'],['constant','optimal','invscaling','adaptive'],[0,1,19],range(4),
+            ['signed','negative','zero_sum'],['mixed','dense']):
+        yield dict(seed=seed,layout=layout,schedule=schedule,average=average,operation=operation,weight_mode=weight_mode,train_mode=train_mode)
     for seed,layout,edge in itertools.product([0,7,42],['csr','reverse','duplicates','zeros'],range(10)):
         yield dict(seed=seed,layout=layout,schedule='constant',average=1,operation=edge%4,edge=edge)
 
@@ -23,8 +27,15 @@ def sequence(c):
     x=rng.normal(.4,.5,(n,p));x[rng.uniform(size=x.shape)<.5]=0;x[0]=0
     q=rng.normal(.4,.5,(9,p));q[rng.uniform(size=q.shape)<.5]=0
     w=rng.uniform(.2,2,n);w[::7]=0
+    mode=c.get('weight_mode')
+    if mode=='signed':w[1::3]*=-2
+    if mode=='negative':w=-w
+    if mode=='zero_sum':
+        # Exact cancellation in each seven-row streaming chunk.
+        w[:]=np.tile([1.,-1.,2.,-2.,.5,-.5,0.],3)
     options=dict(nu=.35,eta0=.02,power_t=.3,tol=None,max_iter=8,n_iter_no_change=3,
         average=c['average'],random_state=c['seed'],shuffle=True,fit_intercept=True,learning_rate=c['schedule'])
+    if mode and c['operation']==3:options['fit_intercept']=False
     if c['schedule']=='adaptive':options.update(tol=1e-3,max_iter=80)
     if 'edge' in c:
         edge=c['edge']
@@ -42,6 +53,7 @@ def sequence(c):
     elif c['operation']==1:stages=[(1,int(i!=1),x[i*7:(i+1)*7],w[i*7:(i+1)*7]) for i in range(3)]
     elif c['operation']==2:stages=[(3,1,x,w),(2,0,x+.02,w),(1,1,x,w)]
     else:stages=[(4,1,x,w),(1,0,x,w),(2,1,x,w)]
+    if c.get('train_mode')=='dense':stages=[(op,0,a,weights) for op,rep,a,weights in stages]
     stages=[(op,rep,sparse_input(a,c['layout']),weights) for op,rep,a,weights in stages]
     return options,stages,sparse_input(q,c['layout'])
 

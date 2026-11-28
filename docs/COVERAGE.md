@@ -3198,8 +3198,8 @@ intercept update by .01, following make_dataset's sparse offset decay. Sample
 weights scale the hinge update. Zero-weight rows are retained: they still advance the sample clock,
 apply decay and the offset term, contribute to unweighted stopping loss and
 participate in averaging. All-zero weights are accepted. This differs from
-kernel NuSVC's capacity/zero-row convention. Native weights must be finite
-and nonnegative. Targets are not used.
+kernel NuSVC's capacity/zero-row convention. Native weights must be finite;
+signed and zero-total weights are supported. Targets are not used.
 
 Lazy coefficient scaling and averaging follow the native Cython weight-vector
 contracts, including scale resets below 1e-9. The existing NumPy-compatible
@@ -3223,8 +3223,7 @@ n_iter_ and t_. Native converged_ indicates the training-loss stopping predicate
 fired, and loss_ is last-epoch mean pre-update hinge loss. Reaching max_iter or
 performing partial_fit does not assert convergence; source-style warnings are
 replaced by these inspectable attributes. Float32 paths, early-stopping
-validation, verbose callbacks, random-state objects and signed sample weights
-are outside this subset. Hidden passive-aggressive learning-rate modes are not
+validation, verbose callbacks and random-state objects are outside this subset. Hidden passive-aggressive learning-rate modes are not
 exposed. Extremely small nu that underflows nu/2 is rejected explicitly.
 
 Reference fixtures cover the actual defaults, all four learning rates, seeded
@@ -3246,7 +3245,7 @@ selected for each batch. Warm fits and explicit initializers work with either
 representation. Inputs are validated and remain caller-owned and unchanged;
 no training design is retained or densified.
 
-Current CSR verification: a fresh GNU 15.2 checked fpm build passes all 338
+Prior CSR verification: a fresh GNU 15.2 checked fpm build passes all 338
 native programs and all 1,197 dependency-aware compiled-source fingerprints.
 Checked and scoped O3 profiles each pass 18,180 Source comparison groups:
 17,172 groups across 696 CSR/mixed sequences and 1,908 recorded stages, plus
@@ -16369,3 +16368,20 @@ ef9997826b4fd512298b8240603a3980ef7bc1c9c46ecd2f6dd5864a8110417d.
 The implementation is commit 68bbbde. These results cover the documented native
 owned-array lifecycle subset; arbitrary NumPy view aliases, other documented
 SGD/API gaps and project-wide Source parity remain open.
+
+
+### SGDOneClassSVM signed sample weights
+
+The dense/CSR fit, partial_fit and fit_predict paths now accept all finite sample
+weights, including negative and exactly zero-total vectors, matching installed
+sklearn 1.6.1. The hinge update is scaled directly by each row weight; coefficient
+decay, offset regularization, unweighted stopping loss, averaging and the sample
+clock still apply to every row. NaN/infinite and wrong-length weights reject.
+The existing BSD-attributed kernel and MIT package licensing are unchanged.
+
+The expanded reference grid has 4,152 sequences / 11,412 stages, retaining all
+696 prior CSR/mixed sequences and adding signed, all-negative and exactly
+zero-sum batches over all four schedules, three averaging settings, three seeds,
+four raw CSR layouts, dense-only/mixed training, warm/initialized fits and
+streaming. Source-only preflight accepts every stage with finite parameters.
+The full checked build and checked/scoped-O3 comparison audits are pending.
