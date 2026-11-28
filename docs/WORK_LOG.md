@@ -13063,3 +13063,31 @@ CSR lifecycle peaks 28807168 regression / 84946944 classifier bytes, below 128 M
 Full checked build and final scoped-O3 retained verification pending. Native
 resumption requires compatible private-buffer layouts; arbitrary NumPy alias
 mutation semantics remain outside the owned array interface.
+
+
+### SGD averaging control lifecycle: completed verification
+
+Implementation 68bbbde supports changing positive average thresholds, off/on
+partial-fit transitions, regressor warm-fit controls, retained private buffers
+through compatible unaveraged cold/warm refits and owned public replacements.
+The full checked fpm build exits zero (sgd_average_controls_build.log); all 359
+native programs pass. Seven scoped modules compiled with -O3/-funroll-loops
+pass 19 selected checked harnesses (not a whole-package optimized build).
+Both profiles pass 758,271 comparison groups: 152,064 new averaging-control,
+213,840 averaged-bias, 73,728 signed-weight, 14,760 Perceptron, 6,600 validation,
+136,080 CSR, 136,080 dense warm/initialized and 25,119 regularization groups.
+All 94 rejection/acceptance checks and analytic Source lifecycle traces pass.
+The new corpus has 3,168 sequences / 19,008 stages, with unchanged 3e-9 relative
+and 3e-10 absolute tolerances; labels, clocks and masks compare exactly.
+All 1,239 compiled fingerprints match. The cross-profile audit exits zero,
+validating serialized outputs/traces plus Source/report/compiler/archive hashes.
+Wide 256-by-500,000 CSR lifecycle memory (checked / scoped optimized): regression
+28,753,920 / 28,803,072 bytes; classification 84,914,176 / 84,873,216 bytes, each
+below 128 MiB. No shared archive was linked while fpm was rebuilding it.
+Reports: validation/results/sgd_average_controls_{checked,optimized,cross_profile}.json.
+Archive SHA256: ef9997826b4fd512298b8240603a3980ef7bc1c9c46ecd2f6dd5864a8110417d.
+Checked report SHA256: b1c081abca5dc7baaf84f2bc6a44770f210fa26e770ce97ed79af0a02afe2e82.
+Optimized report SHA256: 65a6175b4eb253ee7996c6fde2a75587fbbff8dc4b859f85bbc0500f748ca542.
+Arbitrary NumPy view/in-place alias semantics remain outside the owned-array
+native API. Other documented API gaps and project-wide Source parity remain
+open; the translation goal remains active. MIT licensing and attribution remain.

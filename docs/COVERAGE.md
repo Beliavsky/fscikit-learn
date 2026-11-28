@@ -16345,4 +16345,27 @@ partial transitions and detached public replacements. The 6,600 retained
 validation groups also pass. Analytic lifecycle traces and three Source/native
 missing-buffer rejection checks pass. Wide 256-by-500,000 CSR lifecycle peaks are
 28,807,168 bytes for regression / 84,946,944 for classification, below 128 MiB.
-Full checked/scoped-O3 retained SGD/Perceptron verification is pending.
+Full checked/scoped-O3 retained SGD/Perceptron verification is complete.
+
+Final verification: the full checked build (sgd_average_controls_build.log)
+passes all 359 native programs. Seven scoped implementation modules (sgd,
+perceptron, linear_model, sgd_clone, base_dispatch, multiclass and search_adapters)
+compiled with -O3/-funroll-loops pass 19 selected checked harnesses; this is not a
+whole-package optimized build. Both profiles pass 758,271 comparison groups:
+152,064 averaging-control, 213,840 averaged-bias, 73,728 signed-weight, 14,760
+Perceptron, 6,600 validation, 136,080 CSR, 136,080 dense warm/initialized fits and
+25,119 regularization groups. All 94 rejection/acceptance checks and analytic
+Source lifecycle traces pass. New control groups retain 3e-9 relative / 3e-10
+absolute tolerances and exact labels, clocks and validation masks; retained
+comparisons keep their original tolerances. Serialized cross-profile outputs,
+Source traces and immutable Source/report/compiler/archive identities pass.
+All 1,239 compiled-source fingerprints match. Final wide CSR lifecycle peaks are
+28,753,920 / 28,803,072 bytes for regression and 84,914,176 / 84,873,216 bytes for
+classification (checked / scoped optimized), each below 128 MiB.
+
+Reports are validation/results/sgd_average_controls_{checked,optimized,cross_profile}.json.
+Archive SHA256:
+ef9997826b4fd512298b8240603a3980ef7bc1c9c46ecd2f6dd5864a8110417d.
+The implementation is commit 68bbbde. These results cover the documented native
+owned-array lifecycle subset; arbitrary NumPy view aliases, other documented
+SGD/API gaps and project-wide Source parity remain open.
