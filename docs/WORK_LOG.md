@@ -13426,3 +13426,44 @@ the final checked archive is 5a0ec03957a493b75f12f44a8d7c3824f207d37b3431ec6ebe2
 These are independent reference audits, not a claim of matching dependency
 archives, a complete optimized build, or whole-project sklearn parity.
 No categorical histogram splits or max_features subsampling were added.
+
+
+## 2026-11-28 - Histogram feature subsampling and native PCG64
+
+Implementation commit: f5f4f14. Added real max_features in (0,1], sampling
+ceil(fraction * allowed_features) candidates per eligible node. Interaction
+constraints are applied before sampling; fractions below one shuffle even
+when rounding retains all candidates. A fraction of exactly one draws no
+feature randomness. Native PCG64 implements scalar-uint32 SeedSequence,
+16-bit-limb 128-bit state arithmetic, cached uint32 halves, rejection-mask
+intervals and boolean Fisher-Yates shuffle. Cold fits draw the second MT19937
+seed for PCG64; warm fits and independent estimator copies retain the stream.
+No Python/NumPy runtime dependency was added. Package license remains MIT;
+NumPy PCG64/SeedSequence MIT notices and existing BSD/NCSA notices retained.
+
+Final fpm checked build passed (hist_features_build.log). All 367 native
+programs passed; four histogram/RNG tests passed with PCG64, histogram tree
+and boosting modules rebuilt at -O3 -funroll-loops. Each audit profile passed
+1,104 new literal sklearn 1.6.1 fixtures / 44,316 groups / 69,318 leaf paths;
+336 retained interaction fixtures / 12,320 groups; 487 retained boosting
+fixtures / 5,234 groups; 242 tree fixtures / 1,452 groups; and 85 input guards.
+Total literal sklearn comparisons: 63,322 groups / 2,169 fixtures per profile.
+New feature-sampling max absolute error 1.7763568394002505e-15, at rtol=atol=
+3e-10, with exact split features/child links. Separate NumPy 2.2.6 checks
+passed 152,880 exact RNG groups / 785,120 values / 112 scalar uint32 seeds,
+including mixed raw32/raw64 calls, cached halves, intervals and shuffles.
+
+Known compatibility gap: native feature candidates use ascending indices;
+CPython set iteration can differ for noncontiguous high-index groups. An
+explicit diagnostic records 21 literal sklearn seed-order differences across
+36 fixtures. All 36 pass 828 groups against an explicitly adapted sklearn
+reference with sorted allowed-feature arrays (max error 4.440892098500626e-16).
+These adapted checks are separate from the literal-reference totals above.
+This is not whole-project sklearn parity, nor a whole-package optimized build.
+
+Both profiles verify identical watched source/script hashes and use the same
+checked archive: 2751684fd01f13d736a3c6db4603352b38b4058cad062ce65fa2563cdc19add5.
+Reports: validation/results/hist_features_final_checked.json,
+hist_features_final_optimized.json and hist_features_verification.json.
+Categorical histogram splits and validation-holdout early stopping remain
+outside the current native histogram interface.

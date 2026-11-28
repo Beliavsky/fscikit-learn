@@ -5709,6 +5709,19 @@ sklearn tree/prediction parity is not claimed for those group layouts. The
 ordering diagnostic records literal sklearn differences separately from its
 explicitly adapted reference with sorted allowed-feature arrays.
 
+The feature-sampling audit passes 1,104 literal sklearn 1.6.1 fixtures /
+44,316 comparison groups and 69,318 leaf paths per profile, including early
+stopping, constant features/targets, weights, missing values, interaction
+constraints and changed fractions during warm starts. Maximum absolute error
+is 1.78e-15 at rtol=atol=3e-10; integer split structure is checked exactly.
+With retained histogram fixtures, each profile passes 63,322 literal sklearn
+comparison groups plus 85 input guards. PCG64 separately passes 785,120 exact
+values / 152,880 groups across 112 seeds against NumPy 2.2.6. The high-index
+ordering diagnostic passes 828 adapted-reference groups across 36 fixtures
+and records 21 literal seed-order gaps. All 367 native tests pass in the final
+checked build; four histogram/RNG tests also pass with the three changed
+modules compiled at `-O3`. Both profiles use the same checked dependencies.
+
 This increment implements numeric splits. Categorical splits, dtype/category
 discovery, custom loss/scorer objects, parallel backends and
 recursive partial dependence are not yet provided. The default native
