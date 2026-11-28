@@ -13341,3 +13341,29 @@ Optimized report SHA256: 4020655243f87a62e73824e5c2ddd87f43ef661eec143f5bcbb2b75
 Gaussian fitting and native finite counter-range/fixed-prior/category-code limits
 remain. Other API gaps and project-wide Source parity remain open; the broad
 translation goal remains active. MIT package licensing and BSD attribution remain.
+
+
+### GaussianNB signed fitting: implementation and initial probes
+
+Added finite signed fitting weights and symmetric near-zero batch-mass skipping,
+Source ordered weighted means/variances and Chan merge arithmetic, plus quiet
+IEEE moment/joint/normalization composition. Zero-total merges retain undefined
+moments; exact zero stored mass permits later reinitialization. Class priors
+retain signed/undefined ratios. Fixed priors and native working-range controls
+remain. Exposed joint likelihood and Source public predict_joint_log_proba alias.
+The initial checked frozen-archive probe passes 1,515 sequences / 6,051 states /
+78,663 groups at 3e-10, with exact metadata/predictions. Analytic signed moments,
+zero-merge/recovery/negative-variance/tiny-negative traces and three guards pass.
+The fuller grid adds explicit omitted weights. That prototype driver is kept
+outside the active fpm source tree until the initial build finishes, after which
+it is installed and rebuilt incrementally. Updated the obsolete negative-weight
+registry case to negative-weight range rejection before rebuilding. Added a
+moment retraction example. Full checked build and final checked/scoped-O3 score/
+Gaussian guard validation remain pending. MIT and existing BSD attribution remain.
+
+The expanded prototype passes 1,731 sequences / 6,915 states / 89,895 groups,
+including omitted weights. Installed that tested driver protocol after the full
+build exited zero, added a direct public-joint-method assertion, and completed
+the final incremental build (gaussian_signed_build_final.log), exit zero. All
+31 Gaussian registry guards pass in the final checked invalid-input driver.
+Final checked/scoped-O3 profiles and cross-profile proof remain pending.

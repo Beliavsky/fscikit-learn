@@ -576,7 +576,7 @@ CASES = {
     "wg_weight_length": "Gaussian NB sample weight length mismatch",
     "wg_weight_nan": "Gaussian NB sample weights must be finite",
     "wg_weight_inf": "Gaussian NB sample weights must be finite",
-    "wg_weight_negative": "Gaussian NB sample weights must be nonnegative",
+    "wg_weight_negative_range": "Gaussian NB weight mass exceeds working range",
     "wg_weight_mass": "Gaussian NB weight mass exceeds working range",
     "wg_weight_cumulative": "Gaussian NB cumulative weight mass exceeds working range",
     "wg_prior_length": "Gaussian NB prior length mismatch",

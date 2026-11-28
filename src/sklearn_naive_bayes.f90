@@ -4,7 +4,7 @@ module sklearn_naive_bayes
   use sklearn_categorical_nb, only: categorical_nb,categorical_table
   use sklearn_common
   use sklearn_sparse, only: csr_matrix
-  use sklearn_ieee_math, only: ieee_difference
+  use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient
   use sklearn_kernel_dispatch,only:kernel_blas_inner_product
   use sklearn_metrics, only: accuracy_score
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan, &
@@ -22,6 +22,8 @@ module sklearn_naive_bayes
   contains
     procedure :: fit=>gaussian_fit
     procedure :: partial_fit=>gaussian_partial_fit
+    procedure :: joint_log_likelihood=>gaussian_joint
+    procedure :: predict_joint_log_proba=>gaussian_joint
     procedure :: predict_log_proba=>gaussian_log_proba
     procedure :: predict_proba=>gaussian_proba
     procedure :: predict=>gaussian_predict
@@ -66,6 +68,62 @@ module sklearn_naive_bayes
     procedure, private :: joint_dense=>complement_joint,joint_sparse=>complement_joint_sparse
   end type
 contains
+  impure elemental real(dp)function gaussian_add(a,b)result(value)
+    real(dp),intent(in)::a,b
+    value=ieee_difference(a,-b)
+  end function
+  impure elemental real(dp)function gaussian_subtract(a,b)result(value)
+    real(dp),intent(in)::a,b
+    value=ieee_difference(a,b)
+  end function
+  impure elemental real(dp)function gaussian_multiply(a,b)result(value)
+    real(dp),intent(in)::a,b
+    value=ieee_product(a,b)
+  end function
+  impure elemental real(dp)function gaussian_divide(a,b)result(value)
+    real(dp),intent(in)::a,b
+    value=ieee_quotient(a,b)
+  end function
+  recursive real(dp)function gaussian_sum(values)result(total)
+    real(dp),intent(in)::values(:)
+    real(dp)::partial(8),left,right
+    integer::n,i,j,whole,split
+    n=size(values);total=-0._dp
+    if(n<8)then
+      do i=1,n
+        total=gaussian_add(total,values(i))
+      end do
+    else if(n<=128)then
+      partial=values(:8);whole=n-mod(n,8)
+      do i=9,whole,8
+        do j=1,8
+          partial(j)=gaussian_add(partial(j),values(i+j-1))
+        end do
+      end do
+      left=gaussian_add(gaussian_add(partial(1),partial(2)),gaussian_add(partial(3),partial(4)))
+      right=gaussian_add(gaussian_add(partial(5),partial(6)),gaussian_add(partial(7),partial(8)))
+      total=gaussian_add(left,right)
+      do i=whole+1,n
+        total=gaussian_add(total,values(i))
+      end do
+    else
+      split=n/2;split=split-mod(split,8)
+      total=gaussian_add(gaussian_sum(values(:split)),gaussian_sum(values(split+1:)))
+    end if
+  end function
+  function gaussian_axis_sum(values)result(total)
+    real(dp),intent(in)::values(:,:)
+    real(dp)::total(size(values,2))
+    integer::i
+    total=0
+    if(size(values,2)==1)then
+      total(1)=gaussian_sum(values(:,1))
+    else
+      do i=1,size(values,1)
+        total=gaussian_add(total,values(i,:))
+      end do
+    end if
+  end function
   subroutine gaussian_fit(self,x,y,sample_weight)
     class(gaussian_nb), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -84,7 +142,7 @@ contains
     integer, intent(in), optional :: classes(:)
     real(dp), intent(in), optional :: sample_weight(:)
     real(dp) :: weights(size(y)),mean(size(x,2)),variance(size(x,2)),new_mean(size(x,2)),new_var(size(x,2))
-    real(dp) :: delta(size(x,2)),mass,old,total,ratio,overall,limit,max_feature
+    real(dp) :: delta(size(x,2)),mass,old,total,overall,limit,max_feature
     integer, allocatable :: labels(:),rows(:)
     integer :: i,j,k,n,p
     logical :: first
@@ -95,8 +153,7 @@ contains
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'Gaussian NB sample weight length mismatch')
       call require(all(ieee_is_finite(sample_weight)),'Gaussian NB sample weights must be finite')
-      call require(all(sample_weight>=0),'Gaussian NB sample weights must be nonnegative')
-      call require(maxval(sample_weight)<=limit/n,'Gaussian NB weight mass exceeds working range')
+      call require(maxval(abs(sample_weight))<=limit/n,'Gaussian NB weight mass exceeds working range')
       weights=sample_weight
     end if
     first=.not.allocated(self%classes_)
@@ -127,57 +184,63 @@ contains
     do i=1,n
       call require(any(self%classes_==y(i)),'Gaussian NB target is outside declared classes')
     end do
-    overall=sum(self%class_count_)
-    call require(sum(weights)<=limit-overall,'Gaussian NB cumulative weight mass exceeds working range')
+    overall=gaussian_sum(abs(self%class_count_))
+    call require(gaussian_sum(abs(weights))<=limit-overall,'Gaussian NB cumulative weight mass exceeds working range')
     max_feature=maxval(abs(x))
     call require(max_feature<=huge(1._dp)/(16*real(n,dp)),'Gaussian NB feature mass exceeds working range')
-    if(max_feature>1) call require(max(1._dp,sum(weights))<=huge(1._dp)/16/max_feature, &
+    if(max_feature>1) call require(max(1._dp,gaussian_sum(abs(weights)))<=huge(1._dp)/16/max_feature, &
       'Gaussian NB weighted feature mass exceeds working range')
-    mean=sum(x,dim=1)/n
+    mean=gaussian_axis_sum(x)/n
     do j=1,p
       call require(maxval(abs(x(:,j)-mean(j)))<=sqrt(huge(1._dp)/(16*real(n,dp))), &
         'Gaussian NB variance exceeds working range')
-      variance(j)=sum((x(:,j)-mean(j))**2)/n
     end do
+    variance=gaussian_axis_sum((x-spread(mean,1,n))**2)/n
     ! sklearn uses unweighted batch variance for smoothing, even for weighted updates.
     mass=maxval(variance)
     if(mass>1._dp/16) call require(self%var_smoothing<=huge(1._dp)/16/mass, &
       'Gaussian NB smoothing exceeds working range')
     self%epsilon_=self%var_smoothing*mass
     ! Preserve the pinned source's subtraction of the CURRENT batch epsilon.
-    if(.not.first) self%var_=self%var_-self%epsilon_
+    if(.not.first) self%var_=gaussian_subtract(self%var_,self%epsilon_)
     do i=1,size(self%classes_)
       rows=pack([(j,j=1,n)],y==self%classes_(i)); if(size(rows)==0) cycle
-      mass=sum(weights(rows)); old=self%class_count_(i)
+      mass=gaussian_sum(weights(rows)); old=self%class_count_(i)
       ! Source np.isclose(n_new,0) skips moment updates, but still counts tiny weights.
-      if(.not.present(sample_weight).or.mass>1.e-8_dp) then
-        new_mean=matmul(weights(rows),x(rows,:))/mass
+      if(.not.present(sample_weight).or.abs(mass)>1.e-8_dp) then
+        new_mean=gaussian_divide(gaussian_axis_sum(gaussian_multiply(spread(weights(rows),2,p),x(rows,:))),mass)
+        call require(all(ieee_is_finite(new_mean)),'Gaussian NB variance exceeds working range')
         do j=1,p
           call require(maxval(abs(x(rows,j)-new_mean(j)))<=sqrt(huge(1._dp)/(4*real(n,dp))), &
             'Gaussian NB variance exceeds working range')
-          new_var(j)=sum((weights(rows)/mass)*(x(rows,j)-new_mean(j))**2)
         end do
+        new_var=gaussian_divide(gaussian_axis_sum(gaussian_multiply(spread(weights(rows),2,p), &
+          gaussian_multiply(x(rows,:)-spread(new_mean,1,size(rows)),x(rows,:)-spread(new_mean,1,size(rows))))),mass)
         if(old==0) then
           self%theta_(i,:)=new_mean; self%var_(i,:)=new_var
         else
-          total=old+mass; ratio=mass/total; delta=self%theta_(i,:)-new_mean
-          call require(maxval(abs(delta))<=sqrt(huge(1._dp)/16),'Gaussian NB mean separation exceeds working range')
-          self%theta_(i,:)=(old/total)*self%theta_(i,:)+ratio*new_mean
-          self%var_(i,:)=(old/total)*self%var_(i,:)+ratio*new_var+(old/total)*ratio*delta**2
+          total=old+mass;delta=gaussian_subtract(self%theta_(i,:),new_mean)
+          if(all(ieee_is_finite(delta)))call require(maxval(abs(delta))<=sqrt(huge(1._dp)/16), &
+            'Gaussian NB mean separation exceeds working range')
+          self%theta_(i,:)=gaussian_divide(gaussian_add(gaussian_multiply(mass,new_mean), &
+            gaussian_multiply(old,self%theta_(i,:))),total)
+          self%var_(i,:)=gaussian_divide(gaussian_add(gaussian_add(gaussian_multiply(old,self%var_(i,:)), &
+            gaussian_multiply(mass,new_var)),gaussian_multiply(gaussian_divide(mass*old,total), &
+            gaussian_multiply(delta,delta))),total)
         end if
       end if
       self%class_count_(i)=old+mass
     end do
-    self%var_=self%var_+self%epsilon_
-    call require(all(ieee_is_finite(self%var_)),'Gaussian NB variance exceeds working range')
-    call require(maxval(abs(self%var_))<=huge(1._dp)/8,'Gaussian NB variance exceeds working range')
+    self%var_=gaussian_add(self%var_,self%epsilon_)
+    do i=1,size(self%classes_)
+      do j=1,p
+        if(ieee_is_finite(self%var_(i,j)))call require(abs(self%var_(i,j))<=huge(1._dp)/8, &
+          'Gaussian NB variance exceeds working range')
+      end do
+    end do
     if(.not.allocated(self%priors)) then
-      overall=sum(self%class_count_)
-      if(overall==0) then
-        self%class_prior_=ieee_value(0._dp,ieee_quiet_nan)
-      else
-        self%class_prior_=self%class_count_/overall
-      end if
+      overall=gaussian_sum(self%class_count_)
+      self%class_prior_=gaussian_divide(self%class_count_,overall)
     end if
   end subroutine
 
@@ -185,44 +248,16 @@ contains
     class(gaussian_nb), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: joint(:,:)
-    real(dp) :: normalizer,distance,term,difference,variance
-    integer :: i,c,j
-    logical :: undefined
+    real(dp)::normalizer,distance,difference(size(x,2))
+    integer::i,c
     call require(allocated(self%theta_),'gaussian_nb is not fitted')
-    call check_xy(transpose(x),size(self%theta_,2)); allocate(joint(size(x,1),size(self%classes_)))
+    call check_xy(transpose(x),size(self%theta_,2));allocate(joint(size(x,1),size(self%classes_)))
     do c=1,size(self%classes_)
-      undefined=.not.ieee_is_finite(self%class_prior_(c))
-      if(any(self%var_(c,:)<=0)) undefined=.true.
-      if(undefined) then
-        joint(:,c)=ieee_value(0._dp,ieee_quiet_nan); cycle
-      end if
-      if(self%class_prior_(c)==0) then
-        joint(:,c)=ieee_value(0._dp,ieee_negative_inf); cycle
-      end if
-      normalizer=-.5_dp*sum(log(2*acos(-1._dp)*self%var_(c,:)))
+      normalizer=gaussian_multiply(-.5_dp,gaussian_sum(discrete_log(gaussian_multiply(2*acos(-1._dp),self%var_(c,:)))))
       do i=1,size(x,1)
-        distance=0
-        do j=1,size(x,2)
-          variance=self%var_(c,j)
-          ! Avoid overflow while retaining the source's infinite tail likelihood.
-          if(abs(x(i,j))/2+abs(self%theta_(c,j))/2>huge(1._dp)/2) then
-            distance=ieee_value(0._dp,ieee_negative_inf); exit
-          end if
-          difference=x(i,j)-self%theta_(c,j)
-          if(abs(difference)>sqrt(huge(1._dp))*sqrt(min(1._dp,variance))) then
-            distance=ieee_value(0._dp,ieee_negative_inf); exit
-          end if
-          term=difference**2/variance
-          if(term>huge(1._dp)-distance) then
-            distance=ieee_value(0._dp,ieee_negative_inf); exit
-          end if
-          distance=distance+term
-        end do
-        if(distance<0) then
-          joint(i,c)=distance
-        else
-          joint(i,c)=log(self%class_prior_(c))+(normalizer-.5_dp*distance)
-        end if
+        difference=gaussian_subtract(x(i,:),self%theta_(c,:))
+        distance=gaussian_sum(gaussian_divide(gaussian_multiply(difference,difference),self%var_(c,:)))
+        joint(i,c)=gaussian_add(discrete_log(self%class_prior_(c)),gaussian_subtract(normalizer,gaussian_multiply(.5_dp,distance)))
       end do
     end do
   end function
@@ -236,6 +271,12 @@ contains
     do i=1,size(x,1)
       if(any(ieee_is_nan(logp(i,:)))) then
         logp(i,:)=ieee_value(0._dp,ieee_quiet_nan)
+      else if(any(logp(i,:)==ieee_value(0._dp,ieee_positive_inf)))then
+        where(logp(i,:)==ieee_value(0._dp,ieee_positive_inf))
+          logp(i,:)=ieee_value(0._dp,ieee_quiet_nan)
+        elsewhere
+          logp(i,:)=ieee_value(0._dp,ieee_negative_inf)
+        end where
       else if(maxval(logp(i,:))==ieee_value(0._dp,ieee_negative_inf)) then
         logp(i,:)=ieee_value(0._dp,ieee_quiet_nan)
       else

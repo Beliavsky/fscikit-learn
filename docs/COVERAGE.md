@@ -16589,3 +16589,25 @@ Implementation commit: 568e130. Archive SHA256:
 0b274375bc0ff2aa6ec35548bef5f753ca5c240744caa924b6de7af681ed6a48.
 Gaussian fitting, native finite counter-range bounds, fixed-prior/category-code
 limits and other documented API gaps remain. Project-wide Source parity is open.
+
+
+### GaussianNB signed weighted moments and IEEE cancellation
+
+Finite signed fitting weights update class masses and batch/merged moments in
+Source order. Both signs follow the near-zero (abs mass <=1e-8) moment skip while
+class counts still advance. Zero-total merges retain NaN/Inf moments; exact zero
+prior mass permits later moment reinitialization. Empirical priors and Gaussian
+joint/normalized likelihoods preserve Source signed/undefined IEEE values.
+Joint likelihood methods are exposed under the existing native spelling and
+Source's predict_joint_log_proba spelling. Fixed priors, dense inputs and native
+working-range controls remain. Added a negative-update moment-retraction example.
+
+The initial checked frozen-archive probe passes 1,515 sequences / 6,051 states /
+78,663 groups at 3e-10, with exact classes/features/predictions. It covers signed,
+negative, zero/zero-sum/tiny weights, constant data, priors, epsilon changes,
+merges/recovery and threshold witnesses. Analytic negative-fit, zero-merge,
+recovery, negative-variance and tiny-negative-skip traces plus three guard cases
+pass. The expanded checked prototype also passes explicit omitted-weight states:
+1,731 sequences / 6,915 states / 89,895 groups. Both checked builds exit zero and
+all 31 Gaussian registry guards pass. Final checked/scoped-O3 and retained score
+verification are pending.

@@ -2113,8 +2113,8 @@ program invalid_input_driver
   case('wg_weight_inf')
     wg_w(1)=ieee_value(0._dp,ieee_positive_inf)
     call wg_nb%fit(wg_x,wg_y,wg_w)
-  case('wg_weight_negative')
-    wg_w(1)=-1
+  case('wg_weight_negative_range')
+    wg_w=-huge(1._dp)
     call wg_nb%fit(wg_x,wg_y,wg_w)
   case('wg_weight_mass')
     wg_w=huge(1._dp)

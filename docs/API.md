@@ -12217,8 +12217,8 @@ Weight length must equal the query row count. Scoring preserves learned state
 and works after fit or partial_fit, including undefined Gaussian/Categorical
 likelihoods where Source selects the first NaN/tied class.
 
-Fitting and scoring weights are separate contracts. Gaussian fitting validation
-and moments remain unchanged; CategoricalNB signed fitting is described below.
+Fitting and scoring weights are separate contracts. Gaussian signed fitting and CategoricalNB signed fitting are described below;
+scoring weights retain the independent accuracy-metric contract.
 Both score inputs remain dense.
 
 
@@ -12241,7 +12241,35 @@ including opposing infinities and first-NaN predictions. Counts are not clipped
 to a positive distribution. NaN/Inf fitting weights still reject, and existing
 native finite weight/counter/smoothing range limits apply.
 
-Fixed prior controls remain finite/nonnegative; Gaussian fitting contracts and
-dense input/category-code rules are unchanged. Weighted scoring retains the
+Fixed prior controls remain finite/nonnegative; dense input/category-code rules
+are unchanged. Gaussian signed fitting is described below. Weighted scoring retains the
 separate accuracy metric contract, including nonfinite scoring weights.
 See [categorical_retraction.f90](../example/categorical_retraction.f90).
+
+
+## GaussianNB signed fitting and moment cancellation
+
+`gaussian_nb%fit` and `%partial_fit` accept finite signed sample weights.
+Class masses, weighted batch means/variances and merged moments follow installed
+sklearn 1.6.1. Negative weights may retract an earlier batch; moments are not
+clipped to positive variances. The batch epsilon is still based on unweighted
+input variance, and partial calls subtract the current batch epsilon before
+merging, as in Source.
+
+When a weighted batch's class mass has absolute value at most 1e-8, its moment
+update is skipped while its class count is still accumulated. This applies to
+both signs. Merging nonzero old/new masses to zero can produce NaN/Inf moments;
+likelihoods, normalization and first-NaN predictions preserve those results
+without invalid/zero/overflow traps. If the stored class mass is exactly zero,
+a later non-negligible batch reinitializes that class's moments, matching Source.
+Empirical priors are signed class masses divided by their total, including
+negative, infinite or NaN results. Fixed prior controls retain their original
+finite/nonnegative/sum-to-one validation.
+
+`joint_log_likelihood(x)` and `predict_joint_log_proba(x)` expose the same fitted
+Gaussian joint log probabilities. The latter matches sklearn's public method
+name; the former matches the existing native discrete-NB interface. Other
+prediction and weighted-score methods retain their interfaces. Inputs remain
+dense, and native finite input/weight/mean/variance range guards remain where
+applicable. Source-generated undefined merged moments are retained rather than
+rejected. See [gaussian_retraction.f90](../example/gaussian_retraction.f90).

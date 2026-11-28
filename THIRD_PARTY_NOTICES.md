@@ -3263,3 +3263,10 @@ including weighted NumPy bincount and class-indicator reduction behavior.
 The pairwise sum order follows NumPy 2.2.6 loops_utils.h.src; existing sklearn
 and NumPy BSD notices/licenses are retained. Native finite-count guards, quiet
 IEEE composition and owned table/example interfaces remain MIT integration.
+
+
+GaussianNB signed moments and near-zero/zero-total update behavior follow
+scikit-learn 1.6.1 naive_bayes.py and its Chan-Golub-LeVeque online moment merge.
+NumPy 2.2.6 axis/pairwise reduction ordering retains existing NumPy BSD notices.
+Native range guards, quiet IEEE adapters and owned Fortran API integration remain
+MIT; the retained sklearn BSD license is in LICENSES/scikit-learn-COPYING.
