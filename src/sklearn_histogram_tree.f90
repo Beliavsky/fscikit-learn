@@ -7,7 +7,10 @@ module sklearn_histogram_tree
   use, intrinsic :: ieee_arithmetic, only: ieee_is_nan,ieee_value,ieee_positive_inf,ieee_negative_inf
   implicit none
   private
-  public :: histogram_tree,histogram_node,grow_histogram_tree
+  public :: histogram_tree,histogram_node,grow_histogram_tree,histogram_feature_group
+  type :: histogram_feature_group
+    integer, allocatable :: features(:)
+  end type
   type :: histogram_node
     integer :: feature=0,bin_threshold=0,left=0,right=0,count=0,depth=0
     real(dp) :: value=0,gain=-1,threshold=0
@@ -20,7 +23,8 @@ module sklearn_histogram_tree
     procedure :: apply=>tree_apply
   end type
   type :: node_work
-    integer, allocatable :: ids(:),counts(:,:)
+    integer, allocatable :: ids(:),counts(:,:),active_groups(:)
+    logical, allocatable :: allowed_features(:)
     real(dp), allocatable :: gradients(:,:),hessians(:,:)
     real(dp) :: g=0,h=0,lower=0,upper=0,gl=0,hl=0,vl=0,vr=0
     integer :: feature=0,cut=0,nleft=0
@@ -58,6 +62,9 @@ contains
     integer :: j,b,nl,nr,direction,first,last,increment
     node%gain=-1
     do j=1,mapper%n_features_in_
+      if(allocated(work%allowed_features)) then
+        if(.not.work%allowed_features(j)) cycle
+      end if
       do direction=1,2
         if(direction==2.and..not.mapper%has_missing_values_(j)) cycle
         gl=0;hl=0;gr=0;hr=0;nl=0;nr=0
@@ -120,12 +127,13 @@ contains
     end do
     heap(pos)=last
   end function
-  function grow_histogram_tree(bins,g,h,mapper,min_leaf,max_leaves,max_depth,l2,rate,monotonic) result(tree)
+  function grow_histogram_tree(bins,g,h,mapper,min_leaf,max_leaves,max_depth,l2,rate,monotonic,interaction_groups) result(tree)
     integer(int16), intent(in) :: bins(:,:)
     real(real32), intent(in) :: g(:),h(:)
     type(histogram_bin_mapper), intent(in) :: mapper
     integer, intent(in) :: min_leaf,max_leaves,max_depth,monotonic(:)
     real(dp), intent(in) :: l2,rate
+    type(histogram_feature_group), optional, intent(in) :: interaction_groups(:)
     type(histogram_tree) :: tree
     type(histogram_node), allocatable :: nodes(:)
     type(node_work), allocatable :: work(:)
@@ -139,6 +147,20 @@ contains
     call require(int(limit,int64)*2<huge(1),'histogram tree exceeds integer capacity')
     capacity=2*limit-1;allocate(nodes(capacity),work(capacity),heap(capacity),map(capacity))
     nodes(1)%count=n;work(1)%ids=[(j,j=1,n)]
+    if(present(interaction_groups)) then
+      if(size(interaction_groups)>0) then
+        work(1)%active_groups=[(j,j=1,size(interaction_groups))]
+        allocate(work(1)%allowed_features(size(bins,2)));work(1)%allowed_features=.false.
+        do j=1,size(interaction_groups)
+          call require(allocated(interaction_groups(j)%features),'histogram tree interaction group is unallocated')
+          call require(all(interaction_groups(j)%features>=1).and. &
+            all(interaction_groups(j)%features<=size(bins,2)),'histogram tree interaction feature out of range')
+          do k=1,size(interaction_groups(j)%features)
+            work(1)%allowed_features(interaction_groups(j)%features(k))=.true.
+          end do
+        end do
+      end if
+    end if
     work(1)%g=sum(real(g,dp));work(1)%h=sum(real(h,dp))
     work(1)%lower=ieee_value(0._dp,ieee_negative_inf);work(1)%upper=ieee_value(0._dp,ieee_positive_inf)
     used=1;leaves=1;nheap=0
@@ -164,6 +186,11 @@ contains
         if(k==mapper%missing_bin_) left_mask(j)=nodes(id)%missing_go_to_left
       end do
       work(left)%ids=pack(work(id)%ids,left_mask);work(right)%ids=pack(work(id)%ids,.not.left_mask)
+      if(allocated(work(id)%active_groups)) then
+        call child_interactions(id,left,f)
+        work(right)%active_groups=work(left)%active_groups
+        work(right)%allowed_features=work(left)%allowed_features
+      end if
       nodes(left)%count=size(work(left)%ids);nodes(right)%count=size(work(right)%ids)
       nodes(left)%depth=nodes(id)%depth+1;nodes(right)%depth=nodes(left)%depth
       nodes(left)%value=work(id)%vl;nodes(right)%value=work(id)%vr
@@ -209,6 +236,21 @@ contains
     allocate(tree%nodes_(used));position=0;map=0
     call flatten(1)
   contains
+    subroutine child_interactions(parent,child,feature)
+      integer, intent(in) :: parent,child,feature
+      integer :: group,idx,feature_index,retained(size(work(parent)%active_groups)),number
+      number=0
+      allocate(work(child)%allowed_features(size(bins,2)));work(child)%allowed_features=.false.
+      do idx=1,size(work(parent)%active_groups)
+        group=work(parent)%active_groups(idx)
+        if(.not.any(interaction_groups(group)%features==feature)) cycle
+        number=number+1;retained(number)=group
+        do feature_index=1,size(interaction_groups(group)%features)
+          work(child)%allowed_features(interaction_groups(group)%features(feature_index))=.true.
+        end do
+      end do
+      work(child)%active_groups=retained(:number)
+    end subroutine
     recursive subroutine flatten(old)
       integer, intent(in) :: old
       integer :: current

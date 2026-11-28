@@ -11,13 +11,15 @@ module sklearn_hist_gradient_boosting
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   implicit none
   private
-  public :: hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
+  public :: hist_gradient_boosting_regressor,hist_gradient_boosting_classifier,histogram_feature_group
   type, abstract :: histogram_boosting
     integer :: max_iter=100,max_leaf_nodes=31,max_depth=0,min_samples_leaf=20,max_bins=255,random_state=0
     integer :: n_iter_no_change=10,n_iter_=0,n_features_in_=0,n_trees_per_iteration_=0,n_classes_=0
     real(dp) :: learning_rate=.1_dp,l2_regularization=0,tol=1.e-7_dp
     logical :: warm_start=.false.,early_stopping=.false.,early_stopped_=.false.
     integer, allocatable :: monotonic_cst(:)
+    character(24) :: interaction_cst='none'
+    type(histogram_feature_group), allocatable :: interaction_groups(:)
     type(histogram_bin_mapper) :: bin_mapper_
     type(histogram_tree), allocatable :: predictors_(:,:)
     real(dp), allocatable :: baseline_prediction_(:),train_score_(:)
@@ -80,6 +82,50 @@ contains
         'HistGradientBoosting monotonic constraints must be -1,0,1')
     end if
   end subroutine
+  function resolve_interactions(self,p) result(groups)
+    class(histogram_boosting), intent(in) :: self
+    integer, intent(in) :: p
+    type(histogram_feature_group), allocatable :: groups(:),supplied(:)
+    logical :: covered(p)
+    integer :: i,j,k,n
+    call require(self%interaction_cst=='none'.or.self%interaction_cst=='no_interactions'.or. &
+      self%interaction_cst=='pairwise','HistGradientBoosting invalid interaction_cst')
+    if(allocated(self%interaction_groups)) then
+      supplied=self%interaction_groups
+    else
+      select case(self%interaction_cst)
+      case('none')
+        allocate(groups(0));return
+      case('no_interactions')
+        allocate(supplied(p))
+        do i=1,p
+          supplied(i)%features=[i]
+        end do
+      case('pairwise')
+        call require(int(p,int64)*(int(p,int64)-1)/2<huge(1), &
+          'HistGradientBoosting interaction group count exceeds integer capacity')
+        allocate(supplied(int(int(p,int64)*(int(p,int64)-1)/2)));k=0
+        do i=1,p
+          do j=i+1,p
+            k=k+1;supplied(k)%features=[i,j]
+          end do
+        end do
+      end select
+    end if
+    covered=.false.
+    do i=1,size(supplied)
+      if(.not.allocated(supplied(i)%features)) allocate(supplied(i)%features(0))
+      call require(all(supplied(i)%features>=1).and.all(supplied(i)%features<=p), &
+        'HistGradientBoosting interaction feature must be in [1,n_features]')
+      do j=1,size(supplied(i)%features)
+        covered(supplied(i)%features(j))=.true.
+      end do
+    end do
+    n=size(supplied)
+    allocate(groups(n+merge(1,0,any(.not.covered))))
+    groups(:n)=supplied
+    if(any(.not.covered)) groups(n+1)%features=pack([(i,i=1,p)],.not.covered)
+  end function
   function weights(n,sample_weight) result(w)
     integer, intent(in) :: n
     real(dp), optional, intent(in) :: sample_weight(:)
@@ -243,6 +289,7 @@ contains
     character(*), intent(in) :: loss
     integer, intent(in) :: nclasses
     type(histogram_tree), allocatable :: models(:,:)
+    type(histogram_feature_group), allocatable :: groups(:)
     type(legacy_random_state) :: rng
     integer(int16), allocatable :: bins(:,:)
     real(real32), allocatable :: g(:,:),h(:,:)
@@ -252,6 +299,7 @@ contains
     real(dp) :: mean,eps
     logical :: warm
     call check_features(x);n=size(x,1);p=size(x,2);call controls(self,p)
+    groups=resolve_interactions(self,p)
     call require(size(y)==n.and.size(w)==n,'HistGradientBoosting target count mismatch')
     call require(all(ieee_is_finite(y)),'HistGradientBoosting y must be finite')
     nt=1;if(nclasses>2) nt=nclasses
@@ -322,7 +370,7 @@ contains
       call gradients(loss,quantile,y,raw,w,g,h)
       do k=1,nt
         models(stage,k)=grow_histogram_tree(bins,g(:,k),h(:,k),self%bin_mapper_,self%min_samples_leaf, &
-          self%max_leaf_nodes,self%max_depth,self%l2_regularization,self%learning_rate,monotonic)
+          self%max_leaf_nodes,self%max_depth,self%l2_regularization,self%learning_rate,monotonic,groups)
         ids=binned_apply(models(stage,k),bins,self%bin_mapper_%missing_bin_)
         if(loss=='absolute_error'.or.loss=='quantile') then
           residual=y-raw(:,k)

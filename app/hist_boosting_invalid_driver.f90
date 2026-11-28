@@ -50,6 +50,16 @@ program hist_boosting_invalid_driver
   case('monotonic_width');reg%monotonic_cst=[1]
   case('monotonic_value');reg%monotonic_cst=[0,2]
   case('monotonic_minint');reg%monotonic_cst=[0,-huge(1)-1]
+  case('interaction_mode');reg%interaction_cst='invalid'
+  case('interaction_low')
+    allocate(reg%interaction_groups(1));reg%interaction_groups(1)%features=[0]
+  case('interaction_high')
+    allocate(reg%interaction_groups(1));reg%interaction_groups(1)%features=[3]
+  case('interaction_clf')
+    classification=.true.;allocate(clf%interaction_groups(1));clf%interaction_groups(1)%features=[-1]
+  case('interaction_warm')
+    call reg%fit(x,y);reg%warm_start=.true.
+    allocate(reg%interaction_groups(1));reg%interaction_groups(1)%features=[huge(1)]
   case('loss_reg');reg%loss='bad'
   case('quantile_low');reg%quantile=-.1_dp
   case('quantile_high');reg%quantile=1.1_dp

@@ -126,7 +126,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | outlier | `local_outlier_factor` | Training outlier scores and novelty detection, automatic/percentile threshold, Minkowski and other supported pairwise metrics |
 | semi_supervised | `label_propagation`, `label_spreading`, `self_training_classifier` | Dense RBF or directed k-neighbor graph, hard/soft clamping, transductive labels and inductive probabilities; threshold/k-best self-training with logistic, Gaussian NB or KNN bases |
 | tree | `decision_tree_classifier`, `decision_tree_regressor`, `extra_tree_classifier`, `extra_tree_regressor` | Weighted CART and standalone randomized trees; Gini/entropy/log-loss classification, squared-error/Friedman MSE/Poisson/absolute-error regression; depth/leaf/split/feature controls, normalized impurity importance, leaf indices, minimal cost-complexity pruning, pruning paths, CSR decision paths and minimum weighted leaf fractions |
-| ensemble | `hist_gradient_boosting_regressor`, `hist_gradient_boosting_classifier`, `stacking_classifier`, `stacking_regressor`, `bagging_classifier`, `bagging_regressor`, `random_forest_classifier`, `random_forest_regressor`, `extra_trees_classifier`, `extra_trees_regressor`, `gradient_boosting_regressor`, `gradient_boosting_classifier`, `adaboost_classifier`, `adaboost_regressor`, `isolation_forest`, `voting_classifier`, `voting_regressor` | Histogram Newton boosting with missing-value routing and five regression losses; heterogeneous hard/soft voting and averaged regression; source-seeded weighted regression forests with squared-error/Friedman/Poisson/absolute-error criteria; weighted source-seeded classification forests with Gini/entropy/log-loss and class balancing; component cost-complexity pruning, CSR decision paths and minimum weighted leaves; bootstrap forests, randomized feature subsets, random-threshold Extra Trees, weighted squared/absolute/quantile/Huber classic boosting; binary/multiclass classification boosting with Newton leaf updates; seeded SAMME with configurable weighted CART; AdaBoost.R2 with depth-controlled CART; random isolation trees and path-length anomaly scores |
+| ensemble | `hist_gradient_boosting_regressor`, `hist_gradient_boosting_classifier`, `stacking_classifier`, `stacking_regressor`, `bagging_classifier`, `bagging_regressor`, `random_forest_classifier`, `random_forest_regressor`, `extra_trees_classifier`, `extra_trees_regressor`, `gradient_boosting_regressor`, `gradient_boosting_classifier`, `adaboost_classifier`, `adaboost_regressor`, `isolation_forest`, `voting_classifier`, `voting_regressor` | Histogram Newton boosting with missing-value routing, feature interaction constraints and five regression losses; heterogeneous hard/soft voting and averaged regression; source-seeded weighted regression forests with squared-error/Friedman/Poisson/absolute-error criteria; weighted source-seeded classification forests with Gini/entropy/log-loss and class balancing; component cost-complexity pruning, CSR decision paths and minimum weighted leaves; bootstrap forests, randomized feature subsets, random-threshold Extra Trees, weighted squared/absolute/quantile/Huber classic boosting; binary/multiclass classification boosting with Newton leaf updates; seeded SAMME with configurable weighted CART; AdaBoost.R2 with depth-controlled CART; random isolation trees and path-length anomaly scores |
 | validation | `cross_validate`, general `cross_val_score`, `cross_val_predict`, typed `cross_val_predict_class` adapter; `learning_curve`, `validation_curve`, `permutation_test_score` | Dense vector targets, multiple/scalar scorers, fit weights, returned fold models/indices, no-target transformer callbacks, partitioned out-of-fold responses, class encoding and missing-class columns |
 | search | `grid_search_cv`, `randomized_search_cv`; typed parameter grids and samplers | Serial dense candidate/fold evaluation, default or explicit folds, single/multiple scorers, callbacks, weighted fits, ranking and refitting; native scalar parameter adapters and nested Pipeline paths |
 | model_selection | `kfold`, `stratified_kfold`, `time_series_split`, `group_kfold`, `leave_one_out`, `leave_one_group_out`, `predefined_split`, `shuffle_split`, `stratified_shuffle_split`, `group_shuffle_split`, `repeated_kfold`, `repeated_stratified_kfold`, `leave_p_out`, `leave_p_groups_out`, `ridge_cv`; `train_test_split`, `shuffle_indices`, `cross_val_score` | Index-based splits; seeded random/group/stratified holdouts; repeated shuffled folds; exhaustive sample/group combinations; fraction/count size controls; optional stratification; time gap/window; CV for linear-regression family and logistic regression; ridge CV selects negative mean squared error |
@@ -6105,9 +6105,33 @@ Signed sample weights and arbitrary class-weight dictionaries are outside this
 native interface. Monotonic constraints must be -1, 0 or 1, one per feature;
 any constraint array is rejected for multiclass classification, matching source.
 
-This increment implements numeric splits with all features available at each
-node. Categorical splits, dtype/category discovery, max_features subsampling,
-interaction constraints, custom loss/scorer objects, parallel backends and
+Interaction constraints are supported for regression, binary and multiclass
+classification. Set `interaction_cst='no_interactions'` for additive trees or
+`interaction_cst='pairwise'` for paths involving at most two distinct features.
+The default is `'none'`. Alternatively allocate `interaction_groups(:)`, whose
+elements have type `histogram_feature_group` and an allocatable integer
+`features(:)` component. These explicit groups take precedence over the named
+mode; feature indices are **one-based**. For example:
+
+```fortran
+allocate(model%interaction_groups(2))
+model%interaction_groups(1)%features = [1, 2]
+model%interaction_groups(2)%features = [2, 3]
+call model%fit(x, y)
+```
+
+Groups may overlap. Each split retains only groups containing that feature;
+children may split on the union of those retained groups. Duplicate indices
+are accepted. An unallocated or zero-length feature array is an empty group.
+All omitted features form one additional group, so an allocated zero-length
+group list imposes no restriction. Indices outside `[1,n_features]` are
+rejected. Changing constraints during warm-start fitting affects new trees;
+old trees retain their structure. Derived-type assignment copies groups and
+fitted trees independently. `histogram_feature_group` is exported by
+`sklearn_hist_gradient_boosting`, `sklearn_ensemble` and `sklearn`.
+
+This increment implements numeric splits. Categorical splits, dtype/category
+discovery, max_features subsampling, custom loss/scorer objects, parallel backends and
 recursive partial dependence are not yet provided. The default native
 `early_stopping=.false.` explicitly disables stopping. Set it true for
 training-loss stopping with n_iter_no_change=10 and tol=1e-7; this corresponds

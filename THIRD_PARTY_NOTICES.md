@@ -3270,3 +3270,10 @@ scikit-learn 1.6.1 naive_bayes.py and its Chan-Golub-LeVeque online moment merge
 NumPy 2.2.6 axis/pairwise reduction ordering retains existing NumPy BSD notices.
 Native range guards, quiet IEEE adapters and owned Fortran API integration remain
 MIT; the retained sklearn BSD license is in LICENSES/scikit-learn-COPYING.
+
+Histogram gradient boosting interaction constraints follow scikit-learn 1.6.1
+`BaseHistGradientBoosting._check_interaction_cst` in
+`sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py` and
+`TreeGrower._compute_interactions` in the adjacent `grower.py`. The existing
+scikit-learn BSD-3-Clause attribution and license above apply to these
+translations. Native group indices are one-based.

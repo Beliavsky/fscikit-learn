@@ -5653,9 +5653,33 @@ Signed sample weights and arbitrary class-weight dictionaries are outside this
 native interface. Monotonic constraints must be -1, 0 or 1, one per feature;
 any constraint array is rejected for multiclass classification, matching source.
 
-This increment implements numeric splits with all features available at each
-node. Categorical splits, dtype/category discovery, max_features subsampling,
-interaction constraints, custom loss/scorer objects, parallel backends and
+Interaction constraints are supported for regression, binary and multiclass
+classification. Set `interaction_cst='no_interactions'` for additive trees or
+`interaction_cst='pairwise'` for paths involving at most two distinct features.
+The default is `'none'`. Alternatively allocate `interaction_groups(:)`, whose
+elements have type `histogram_feature_group` and an allocatable integer
+`features(:)` component. These explicit groups take precedence over the named
+mode; feature indices are **one-based**. For example:
+
+```fortran
+allocate(model%interaction_groups(2))
+model%interaction_groups(1)%features = [1, 2]
+model%interaction_groups(2)%features = [2, 3]
+call model%fit(x, y)
+```
+
+Groups may overlap. Each split retains only groups containing that feature;
+children may split on the union of those retained groups. Duplicate indices
+are accepted. An unallocated or zero-length feature array is an empty group.
+All omitted features form one additional group, so an allocated zero-length
+group list imposes no restriction. Indices outside `[1,n_features]` are
+rejected. Changing constraints during warm-start fitting affects new trees;
+old trees retain their structure. Derived-type assignment copies groups and
+fitted trees independently. `histogram_feature_group` is exported by
+`sklearn_hist_gradient_boosting`, `sklearn_ensemble` and `sklearn`.
+
+This increment implements numeric splits. Categorical splits, dtype/category
+discovery, max_features subsampling, custom loss/scorer objects, parallel backends and
 recursive partial dependence are not yet provided. The default native
 `early_stopping=.false.` explicitly disables stopping. Set it true for
 training-loss stopping with n_iter_no_change=10 and tol=1e-7; this corresponds

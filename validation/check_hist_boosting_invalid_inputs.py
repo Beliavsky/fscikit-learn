@@ -7,6 +7,11 @@ import subprocess
 from compare_hist_boosting import ROOT,FLAGS
 
 CASES={
+    'interaction_mode':'invalid interaction_cst',
+    'interaction_low':'interaction feature must be in [1,n_features]',
+    'interaction_high':'interaction feature must be in [1,n_features]',
+    'interaction_clf':'interaction feature must be in [1,n_features]',
+    'interaction_warm':'interaction feature must be in [1,n_features]',
     'unfitted_reg':'is not fitted','unfitted_staged':'is not fitted','unfitted_clf':'is not fitted',
     'uint32_negative':'seed must fit uint32','uint32_overflow':'seed must fit uint32',
     'max_iter_zero':'max_iter must be positive','max_iter_negative':'max_iter must be positive',
