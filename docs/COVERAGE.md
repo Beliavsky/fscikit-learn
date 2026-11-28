@@ -16564,5 +16564,28 @@ It includes all five weight modes, one/two/three classes, growth/retraction/rese
 scalar/vector category minima, smoothing/force modes and priors. Three explicit
 floating cancellation witnesses distinguish batch order and pairwise class sums.
 Analytic Source traces and three guard cases pass; a two-class 500,000-category
-lifecycle peaks at 36,798,464 bytes, below 128 MiB. Full checked/scoped-O3 and
-retained category/smoothing/weighted-score verification are pending.
+lifecycle peaks at 36,798,464 bytes, below 128 MiB. Final checked/scoped-O3 and
+retained category/smoothing/weighted-score verification are complete.
+
+The full GNU 15.2 checked build (categorical_signed_build.log) exits zero and
+all 363 native programs pass. The CategoricalNB module compiled with
+-O3/-funroll-loops passes five selected checked harnesses; this is scoped
+optimization, not a whole-package O3 build. The retraction example passes in
+both profiles. Each profile passes 278,632 groups: 220,372 new signed-category,
+53,460 retained smoothing, 4,320 weighted-score and 480 legacy category groups.
+All 36 guards pass (33 category registry cases plus three signed/range cases),
+alongside analytic Source traces. Source label/count/undefined-value and batch
+equivalence certificates retain their original criteria; no fixture is dropped.
+New outputs retain 3e-10 tolerance and exact predictions/categories/classes/
+feature metadata; retained weighted-score tolerance remains 3e-12.
+
+New serialized Source expectations and native outputs/traces agree across
+profiles; retained validators/certificates pass. Current Source/report/compiler/
+archive identities and completed-run flags pass the final audit. All 1,249
+compiled-source fingerprints match. Final wide-table peaks are 36,737,024 checked
+/ 36,728,832 scoped optimized bytes, both below 128 MiB.
+Reports: validation/results/categorical_signed_{checked,optimized,cross_profile}.json.
+Implementation commit: 568e130. Archive SHA256:
+0b274375bc0ff2aa6ec35548bef5f753ca5c240744caa924b6de7af681ed6a48.
+Gaussian fitting, native finite counter-range bounds, fixed-prior/category-code
+limits and other documented API gaps remain. Project-wide Source parity is open.

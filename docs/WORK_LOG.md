@@ -13313,3 +13313,31 @@ An initial oracle call passed real category arrays to Source's private joint
 routine; routing through its public-equivalent _check_X fixed that test setup.
 Full checked build and checked/scoped-O3 retained category, smoothing and score
 validation remain pending. MIT package and existing BSD attribution are retained.
+
+
+### CategoricalNB signed fitting: completed verification
+
+Implementation 568e130 is verified by the full GNU 15.2 checked fpm build
+(categorical_signed_build.log), exit zero, and all 363 native programs. The
+CategoricalNB module compiled with -O3/-funroll-loops passes five selected
+checked harnesses; this is scoped, not whole-package optimization. The category
+retraction example passes in both profiles. Each profile passes 278,632 groups:
+220,372 new signed-category, 53,460 smoothing, 4,320 weighted-score and 480 legacy
+category groups. All 36 guards pass (33 registry plus three signed/range cases),
+as do analytic Source traces. New outputs keep 3e-10 tolerance and exact
+predictions/categories/classes/features; retained score tolerance stays 3e-12.
+Retained original label/count/undefined-value/batch-equivalence criteria are
+unchanged, with no dropped fixtures. The final cross-profile audit exits zero:
+new serialized expectations, native outputs and traces agree; retained validators
+and certificates pass. Current Source/report/compiler/archive identities and
+completed-run flags match. All 1,249 compiled-source fingerprints match.
+Wide two-class/500,000-category table peaks (checked / scoped optimized):
+36,737,024 / 36,728,832 bytes, both below 128 MiB. No shared archive was linked
+while fpm was rebuilding it.
+Reports: validation/results/categorical_signed_{checked,optimized,cross_profile}.json.
+Archive SHA256: 0b274375bc0ff2aa6ec35548bef5f753ca5c240744caa924b6de7af681ed6a48.
+Checked report SHA256: 177ed44e44c7da7f168e01fd94cd3681df18f895f8c05da68a50e51b1cb7e947.
+Optimized report SHA256: 4020655243f87a62e73824e5c2ddd87f43ef661eec143f5bcbb2b753a8d276c3.
+Gaussian fitting and native finite counter-range/fixed-prior/category-code limits
+remain. Other API gaps and project-wide Source parity remain open; the broad
+translation goal remains active. MIT package licensing and BSD attribution remain.
