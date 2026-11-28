@@ -3,6 +3,8 @@
 module sklearn_histogram_tree
   use sklearn_common, only: dp,require
   use sklearn_histogram_binning, only: histogram_bin_mapper
+  use sklearn_pcg64_rng, only: pcg64_random_state
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   use, intrinsic :: iso_fortran_env, only: int16,int64,real32
   use, intrinsic :: ieee_arithmetic, only: ieee_is_nan,ieee_value,ieee_positive_inf,ieee_negative_inf
   implicit none
@@ -52,19 +54,33 @@ contains
       end do
     end do
   end subroutine
-  subroutine evaluate(node,work,mapper,min_leaf,l2,monotonic)
+  subroutine evaluate(node,work,mapper,min_leaf,l2,monotonic,fraction,rng)
     type(histogram_node), intent(inout) :: node
     type(node_work), intent(inout) :: work
     type(histogram_bin_mapper), intent(in) :: mapper
     integer, intent(in) :: min_leaf,monotonic(:)
-    real(dp), intent(in) :: l2
+    real(dp), intent(in) :: l2,fraction
+    type(pcg64_random_state), optional, intent(inout) :: rng
+    logical :: selected(mapper%n_features_in_)
+    logical, allocatable :: subsample(:)
+    integer :: nallowed,nselected,index
     real(dp) :: gl,hl,gr,hr,vl,vr,gain
     integer :: j,b,nl,nr,direction,first,last,increment
-    node%gain=-1
+    node%gain=-1;selected=.true.
+    if(allocated(work%allowed_features)) selected=work%allowed_features
+    if(fraction<1) then
+      call require(present(rng),'histogram feature subsampling requires an RNG')
+      nallowed=count(selected);if(nallowed==0) return
+      nselected=max(1,ceiling(fraction*real(nallowed,dp)))
+      allocate(subsample(nallowed));subsample=.false.;subsample(:nselected)=.true.
+      call rng%shuffle(subsample);index=0
+      do j=1,size(selected)
+        if(.not.selected(j)) cycle
+        index=index+1;selected(j)=subsample(index)
+      end do
+    end if
     do j=1,mapper%n_features_in_
-      if(allocated(work%allowed_features)) then
-        if(.not.work%allowed_features(j)) cycle
-      end if
+      if(.not.selected(j)) cycle
       do direction=1,2
         if(direction==2.and..not.mapper%has_missing_values_(j)) cycle
         gl=0;hl=0;gr=0;hr=0;nl=0;nr=0
@@ -127,12 +143,15 @@ contains
     end do
     heap(pos)=last
   end function
-  function grow_histogram_tree(bins,g,h,mapper,min_leaf,max_leaves,max_depth,l2,rate,monotonic,interaction_groups) result(tree)
+  function grow_histogram_tree(bins,g,h,mapper,min_leaf,max_leaves,max_depth,l2,rate,monotonic, &
+    interaction_groups,max_features,rng) result(tree)
     integer(int16), intent(in) :: bins(:,:)
     real(real32), intent(in) :: g(:),h(:)
     type(histogram_bin_mapper), intent(in) :: mapper
     integer, intent(in) :: min_leaf,max_leaves,max_depth,monotonic(:)
     real(dp), intent(in) :: l2,rate
+    real(dp), optional, intent(in) :: max_features
+    type(pcg64_random_state), optional, intent(inout) :: rng
     type(histogram_feature_group), optional, intent(in) :: interaction_groups(:)
     type(histogram_tree) :: tree
     type(histogram_node), allocatable :: nodes(:)
@@ -140,8 +159,12 @@ contains
     integer, allocatable :: heap(:),map(:)
     logical, allocatable :: left_mask(:)
     integer :: n,limit,capacity,used,leaves,nheap,id,left,right,small,large,j,k,cut,f,position
-    real(dp) :: middle
+    real(dp) :: middle,fraction
     logical :: can_left,can_right
+    fraction=1;if(present(max_features)) fraction=max_features
+    call require(ieee_is_finite(fraction),'histogram max_features must be finite')
+    call require(fraction>0.and.fraction<=1,'histogram max_features must be in (0,1]')
+    if(fraction<1) call require(present(rng),'histogram feature subsampling requires an RNG')
     n=size(bins,1);limit=max(1,n/min_leaf)
     if(max_leaves>0) limit=min(limit,max_leaves)
     call require(int(limit,int64)*2<huge(1),'histogram tree exceeds integer capacity')
@@ -166,7 +189,7 @@ contains
     used=1;leaves=1;nheap=0
     if(int(n,int64)>=2_int64*min_leaf.and.work(1)%h>=1.e-3_dp.and.limit>1) then
       call histogram(work(1),bins,g,h,mapper%missing_bin_)
-      call evaluate(nodes(1),work(1),mapper,min_leaf,l2,monotonic)
+      call evaluate(nodes(1),work(1),mapper,min_leaf,l2,monotonic,fraction,rng)
       if(nodes(1)%gain>0) call heap_push(heap,nheap,1,nodes)
     end if
     do while(nheap>0.and.leaves<limit)
@@ -223,11 +246,11 @@ contains
         work(large)%hessians=work(id)%hessians-work(small)%hessians
         work(large)%counts=work(id)%counts-work(small)%counts
         if(can_left) then
-          call evaluate(nodes(left),work(left),mapper,min_leaf,l2,monotonic)
+          call evaluate(nodes(left),work(left),mapper,min_leaf,l2,monotonic,fraction,rng)
           if(nodes(left)%gain>0) call heap_push(heap,nheap,left,nodes)
         end if
         if(can_right) then
-          call evaluate(nodes(right),work(right),mapper,min_leaf,l2,monotonic)
+          call evaluate(nodes(right),work(right),mapper,min_leaf,l2,monotonic,fraction,rng)
           if(nodes(right)%gain>0) call heap_push(heap,nheap,right,nodes)
         end if
       end if

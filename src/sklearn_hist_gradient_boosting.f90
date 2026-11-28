@@ -6,6 +6,7 @@ module sklearn_hist_gradient_boosting
   use sklearn_histogram_binning
   use sklearn_histogram_tree
   use sklearn_legacy_rng, only: legacy_random_state
+  use sklearn_pcg64_rng, only: pcg64_random_state
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_total
   use, intrinsic :: iso_fortran_env, only: real32,int16,int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
@@ -15,7 +16,7 @@ module sklearn_hist_gradient_boosting
   type, abstract :: histogram_boosting
     integer :: max_iter=100,max_leaf_nodes=31,max_depth=0,min_samples_leaf=20,max_bins=255,random_state=0
     integer :: n_iter_no_change=10,n_iter_=0,n_features_in_=0,n_trees_per_iteration_=0,n_classes_=0
-    real(dp) :: learning_rate=.1_dp,l2_regularization=0,tol=1.e-7_dp
+    real(dp) :: learning_rate=.1_dp,l2_regularization=0,tol=1.e-7_dp,max_features=1._dp
     logical :: warm_start=.false.,early_stopping=.false.,early_stopped_=.false.
     integer, allocatable :: monotonic_cst(:)
     character(24) :: interaction_cst='none'
@@ -26,6 +27,7 @@ module sklearn_hist_gradient_boosting
     character(24), private :: loss_=''
     real(dp), private :: quantile_=.5_dp
     integer(int64), private :: bin_seed_=0
+    type(pcg64_random_state), private :: feature_rng_
   contains
     procedure :: raw_predict=>boost_raw
     procedure :: staged_raw_predict=>boost_staged_raw
@@ -63,6 +65,8 @@ contains
   subroutine controls(self,p)
     class(histogram_boosting), intent(in) :: self
     integer, intent(in) :: p
+    call require(ieee_is_finite(self%max_features),'HistGradientBoosting max_features must be finite')
+    call require(self%max_features>0.and.self%max_features<=1,'HistGradientBoosting max_features must be in (0,1]')
     call require(self%max_iter>0,'HistGradientBoosting max_iter must be positive')
     call require(self%max_leaf_nodes==0.or.self%max_leaf_nodes>=2,'HistGradientBoosting invalid max_leaf_nodes')
     call require(self%max_depth>=0,'HistGradientBoosting max_depth must be nonnegative')
@@ -297,6 +301,7 @@ contains
     integer, allocatable :: monotonic(:),ids(:),rows(:)
     integer :: n,p,nt,old,stage,k,j,nhist,reference
     real(dp) :: mean,eps
+    integer(int64) :: feature_seed
     logical :: warm
     call check_features(x);n=size(x,1);p=size(x,2);call controls(self,p)
     groups=resolve_interactions(self,p)
@@ -318,6 +323,10 @@ contains
       do
         self%bin_seed_=rng%raw_uint32();if(self%bin_seed_<4294967295_int64) exit
       end do
+      do
+        feature_seed=rng%raw_uint32();if(feature_seed<4294967295_int64) exit
+      end do
+      call self%feature_rng_%seed(feature_seed)
       self%n_features_in_=p;self%n_trees_per_iteration_=nt;self%n_classes_=nclasses
       self%loss_=loss;self%quantile_=quantile;self%n_iter_=0
       if(allocated(self%baseline_prediction_)) deallocate(self%baseline_prediction_)
@@ -370,7 +379,8 @@ contains
       call gradients(loss,quantile,y,raw,w,g,h)
       do k=1,nt
         models(stage,k)=grow_histogram_tree(bins,g(:,k),h(:,k),self%bin_mapper_,self%min_samples_leaf, &
-          self%max_leaf_nodes,self%max_depth,self%l2_regularization,self%learning_rate,monotonic,groups)
+          self%max_leaf_nodes,self%max_depth,self%l2_regularization,self%learning_rate,monotonic,groups, &
+          self%max_features,self%feature_rng_)
         ids=binned_apply(models(stage,k),bins,self%bin_mapper_%missing_bin_)
         if(loss=='absolute_error'.or.loss=='quantile') then
           residual=y-raw(:,k)

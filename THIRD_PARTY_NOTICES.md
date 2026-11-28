@@ -3277,3 +3277,15 @@ Histogram gradient boosting interaction constraints follow scikit-learn 1.6.1
 `TreeGrower._compute_interactions` in the adjacent `grower.py`. The existing
 scikit-learn BSD-3-Clause attribution and license above apply to these
 translations. Native group indices are one-based.
+
+Histogram max_features sampling follows scikit-learn 1.6.1
+`ensemble/_hist_gradient_boosting/splitting.pyx` and `gradient_boosting.py`
+under the retained BSD-3-Clause notice above. The native PCG64 and scalar
+uint32 SeedSequence translation follows NumPy v2.2.6:
+https://github.com/numpy/numpy/blob/v2.2.6/numpy/random/src/pcg64/pcg64.h
+https://github.com/numpy/numpy/blob/v2.2.6/numpy/random/bit_generator.pyx
+The MIT notices are retained in LICENSES/numpy-PCG64-LICENSE.md and
+LICENSES/numpy-SEEDSEQUENCE-LICENSE.md (Melissa O'Neill, Robert Kern, and
+NumPy Developers). Boolean Fisher-Yates shuffle and rejection-mask intervals
+follow NumPy `_generator.pyx` and `src/distributions/distributions.c`, covered
+by the existing NumPy BSD/NCSA notices. The package license remains MIT.

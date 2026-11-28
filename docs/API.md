@@ -5689,8 +5689,28 @@ input guards per profile. All 365 native tests pass in the final checked
 build. The optimized audit uses frozen checked dependencies; it is not a
 whole-package optimized build or a claim of complete sklearn parity.
 
+`max_features` is a real fraction in `(0,1]`, default `1`. At each eligible
+node, the grower selects `max(1,ceiling(max_features*n_allowed_features))`
+features without replacement, after applying interaction constraints. The
+mask is shuffled even when rounding retains every feature, provided the
+fraction is below one. A fraction of exactly one consumes no feature-sampling
+random numbers. Invalid/nonfinite fractions are rejected before fitting.
+
+The native PCG64 stream uses NumPy 2.2.6 scalar-uint32 SeedSequence and the
+second MT19937 seed drawn at cold fit, as in sklearn 1.6.1. The stream continues
+across boosting iterations and warm starts, including changes to the fraction.
+Estimator assignment independently copies its state and cached half-word.
+Refitting without warm start reseeds it. No NumPy/Python runtime is required.
+
+Feature candidates use ascending native indices. Python set iteration can
+order noncontiguous high-index interaction groups differently. Such groups
+still have uniform sampling and obey their path constraints, but exact seeded
+sklearn tree/prediction parity is not claimed for those group layouts. The
+ordering diagnostic records literal sklearn differences separately from its
+explicitly adapted reference with sorted allowed-feature arrays.
+
 This increment implements numeric splits. Categorical splits, dtype/category
-discovery, max_features subsampling, custom loss/scorer objects, parallel backends and
+discovery, custom loss/scorer objects, parallel backends and
 recursive partial dependence are not yet provided. The default native
 `early_stopping=.false.` explicitly disables stopping. Set it true for
 training-loss stopping with n_iter_no_change=10 and tol=1e-7; this corresponds

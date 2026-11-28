@@ -7,6 +7,17 @@ import subprocess
 from compare_hist_boosting import ROOT,FLAGS
 
 CASES={
+    'features_zero':'max_features must be in (0,1]',
+    'features_negative':'max_features must be in (0,1]',
+    'features_large':'max_features must be in (0,1]',
+    'features_nan':'max_features must be finite',
+    'features_inf':'max_features must be finite',
+    'features_clf':'max_features must be in (0,1]',
+    'features_warm':'max_features must be in (0,1]',
+    'pcg_unseeded':'PCG64 RNG is not seeded',
+    'pcg_seed_low':'PCG64 seed must fit uint32',
+    'pcg_seed_high':'PCG64 seed must fit uint32',
+    'pcg_index_low':'PCG64 maximum must be nonnegative',
     'interaction_mode':'invalid interaction_cst',
     'interaction_low':'interaction feature must be in [1,n_features]',
     'interaction_high':'interaction feature must be in [1,n_features]',

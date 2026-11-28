@@ -1,0 +1,90 @@
+"""Reproducible checked and scoped -O3 histogram feature-sampling audits."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT=Path(__file__).resolve().parents[1]
+def sha(path):return hashlib.sha256(path.read_bytes()).hexdigest()
+
+def main():
+    ap=argparse.ArgumentParser()
+    for key in ['objects','binaries','compiler','shim','archive','report']:ap.add_argument('--'+key,type=Path,required=True)
+    ap.add_argument('--profile',choices=['checked','optimized'],required=True)
+    ap.add_argument('--all-native',action='store_true');args=ap.parse_args()
+    os.environ['PATH']=str(args.compiler.resolve().parent)+os.pathsep+os.environ.get('PATH','')
+    args.report=args.report.resolve()
+    archive=args.archive.resolve();digest=sha(archive)
+    paths=['src/sklearn_histogram_tree.f90','src/sklearn_hist_gradient_boosting.f90','src/sklearn_ensemble.f90',
+           'app/reference_hist_interactions_driver.f90','app/hist_boosting_invalid_driver.f90',
+           'test/test_hist_interactions.f90','validation/compare_hist_interactions.py',
+           'validation/compare_hist_boosting.py','validation/compare_histogram_tree.py',
+           'validation/check_hist_boosting_invalid_inputs.py','validation/check_hist_features_profiles.py',
+           'src/sklearn_pcg64_rng.f90','app/reference_hist_features_driver.f90','app/reference_pcg64_driver.f90',
+           'test/test_hist_features.f90','test/test_pcg64_rng.f90','validation/compare_hist_features.py',
+           'validation/compare_pcg64.py','validation/check_hist_feature_order.py']
+    inputs={p:sha(ROOT/p) for p in paths}
+    result=dict(verification_complete=False,profile=args.profile,archive_sha256=digest,inputs_sha256=inputs,
+                compiler_sha256=sha(args.compiler),shim_sha256=sha(args.shim),
+                native=[],comparisons={},optimized_scope=['sklearn_pcg64_rng','sklearn_histogram_tree','sklearn_hist_gradient_boosting'])
+    def checkpoint():args.report.write_text(json.dumps(result,indent=2)+'\n')
+    checkpoint()
+    programs=sorted(p for p in (ROOT/'test').glob('*.f90') if re.search(r'^\s*program\s',p.read_text(),re.I|re.M)) if args.all_native else [ROOT/'test'/p for p in ['test_hist_interactions.f90','test_hist_boosting.f90','test_hist_features.f90','test_pcg64_rng.f90']]
+    drivers=[ROOT/'app'/p for p in ['reference_hist_interactions_driver.f90','reference_hist_boosting_driver.f90',
+                                  'reference_histogram_tree_driver.f90','hist_boosting_invalid_driver.f90','reference_hist_features_driver.f90','reference_pcg64_driver.f90']]
+    with tempfile.TemporaryDirectory(prefix='hist-interactions-',dir=args.report.parent) as temporary:
+        work=Path(temporary)
+        if args.profile=='optimized':
+            frozen=work/'checked.a';shutil.copyfile(archive,frozen);assert sha(frozen)==digest==sha(archive)
+            flags=['-J'+str(work),'-I'+str(work),'-I'+str(args.objects.resolve())]
+            objects=[]
+            for module in ['sklearn_pcg64_rng','sklearn_histogram_tree','sklearn_hist_gradient_boosting']:
+                obj=work/(module+'.o');objects.append(obj)
+                subprocess.run([str(args.compiler),'-O3','-funroll-loops',*flags,'-c',str(ROOT/'src'/(module+'.f90')),'-o',str(obj)],check=True)
+            result['optimized_object_sha256']={p.name:sha(p) for p in objects}
+            for p in programs+drivers:
+                subprocess.run([str(args.compiler),'-fcheck=all','-fbacktrace','-ffpe-trap=invalid,zero,overflow',*flags,
+                    str(p),*map(str,reversed(objects)),str(frozen),'-static-libgfortran',str(args.shim),'-Wl,--wrap=setlocale',
+                    '-o',str(work/(p.stem+'.exe'))],check=True)
+        def executable(p):return work/(p.stem+'.exe') if args.profile=='optimized' else args.binaries/p.relative_to(ROOT).with_suffix('.exe')
+        def native(p):
+            binary=executable(p);before=sha(binary)
+            run=subprocess.run([str(binary)],capture_output=True,text=True)
+            assert run.returncode==0 and sha(binary)==before,(p,run.stdout[-1000:],run.stderr[-1500:])
+            print(p.stem,'PASS',flush=True)
+            return dict(program=p.stem,binary_sha256=before,passed=True)
+        with ThreadPoolExecutor(max_workers=4) as pool:result['native']=list(pool.map(native,programs))
+        checkpoint()
+        constrained=args.report.with_name(args.report.stem+'_comparisons.json')
+        subprocess.run([sys.executable,str(ROOT/'validation/compare_hist_interactions.py'),'--executable',str(executable(drivers[0])),
+                        '--report',str(constrained)],check=True)
+        result['comparisons']['interactions']=dict(report=str(constrained),sha256=sha(constrained));checkpoint()
+        for key,script,driver in [('feature_sampling','compare_hist_features.py',drivers[4]),
+                                  ('pcg64','compare_pcg64.py',drivers[5]),
+                                  ('feature_order','check_hist_feature_order.py',drivers[4])]:
+            report=args.report.with_name(args.report.stem+'_'+key+'.json')
+            subprocess.run([sys.executable,str(ROOT/'validation'/script),'--executable',str(executable(driver)),
+                            '--report',str(report)],check=True)
+            result['comparisons'][key]=dict(report=str(report),sha256=sha(report));checkpoint()
+        profile='checked' if args.profile=='checked' else 'release'
+        for script,driver,report in [('compare_hist_boosting.py',drivers[1],'hist_boosting'),
+                                     ('compare_histogram_tree.py',drivers[2],'histogram_tree'),
+                                     ('check_hist_boosting_invalid_inputs.py',drivers[3],'hist_boosting_invalid')]:
+            subprocess.run([sys.executable,str(ROOT/'validation'/script),'--executable',str(executable(driver)),
+                            '--profile',profile],check=True)
+            original=ROOT/'validation/results'/f'{report}_{profile}.json'
+            copied=args.report.with_name(args.report.stem+'_'+report+'.json');shutil.copyfile(original,copied)
+            result['comparisons'][report]=dict(report=str(copied),sha256=sha(copied));checkpoint()
+    assert sha(archive)==digest
+    assert all(sha(ROOT/p)==value for p,value in inputs.items())
+    result['verification_complete']=True;checkpoint()
+    print(args.profile,len(programs),'native programs and histogram feature-sampling audits COMPLETE',flush=True)
+
+if __name__=='__main__':main()
