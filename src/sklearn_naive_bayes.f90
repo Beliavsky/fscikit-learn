@@ -309,12 +309,40 @@ contains
   end subroutine
   elemental real(dp) function discrete_log(value) result(logged)
     real(dp), intent(in) :: value
-    if(value<0) then
+    if(ieee_is_nan(value))then
+      logged=value
+    else if(value<0) then
       logged=ieee_value(0._dp,ieee_quiet_nan)
     else if(value==0) then
       logged=ieee_value(0._dp,ieee_negative_inf)
     else
       logged=log(value)
+    end if
+  end function
+  impure elemental real(dp) function discrete_log_difference(a,b) result(value)
+    real(dp),intent(in)::a,b
+    value=ieee_difference(discrete_log(a),discrete_log(b))
+  end function
+  elemental real(dp) function discrete_ratio(numerator,denominator) result(value)
+    real(dp),intent(in)::numerator,denominator
+    logical::infinite
+    infinite=.false.
+    if(denominator==0)then
+      if(numerator==0)then
+        value=ieee_value(0._dp,ieee_quiet_nan);return
+      end if
+      infinite=.true.
+    else if(abs(denominator)<1)then
+      infinite=abs(numerator)>abs(denominator)*huge(1._dp)
+    end if
+    if(infinite)then
+      if(sign(1._dp,numerator)==sign(1._dp,denominator))then
+        value=ieee_value(0._dp,ieee_positive_inf)
+      else
+        value=ieee_value(0._dp,ieee_negative_inf)
+      end if
+    else
+      value=numerator/denominator
     end if
   end function
   subroutine discrete_update(self)
@@ -334,30 +362,29 @@ contains
       allocate(self%feature_log_prob_(k,p))
       do c=1,k
         denominator=self%class_count_(c)+2*alpha(1)
-        if(denominator==0) then
-          self%feature_log_prob_(c,:)=ieee_value(0._dp,ieee_quiet_nan)
-        else
-          self%feature_log_prob_(c,:)=discrete_log(counts(c,:))-log(denominator)
-        end if
+        self%feature_log_prob_(c,:)=discrete_log_difference(counts(c,:),denominator)
       end do
     class is(complement_nb)
-      call require(maxval(self%feature_count_)<=huge(1._dp)/k,'NB feature total exceeds numeric range')
+      call require(maxval(abs(self%feature_count_))<=huge(1._dp)/k,'NB feature total exceeds numeric range')
       self%feature_all_=sum(self%feature_count_,dim=1)
       call require(all(self%feature_all_<=huge(1._dp)-alpha),'NB smoothed count exceeds numeric range')
       ! Match source addition before subtraction, including lost tiny smoothing.
-      counts=spread(self%feature_all_+alpha,1,k)-self%feature_count_
-      call require(maxval(counts)<=huge(1._dp)/p,'NB smoothed total exceeds numeric range')
+      allocate(counts(k,p))
+      do j=1,p
+        do c=1,k
+          counts(c,j)=discrete_count_add(discrete_count_add(self%feature_all_(j),alpha(j)),-self%feature_count_(c,j))
+        end do
+      end do
+      call require(maxval(abs(counts))<=huge(1._dp)/p,'NB smoothed total exceeds numeric range')
       if(allocated(self%feature_log_prob_)) deallocate(self%feature_log_prob_)
       allocate(self%feature_log_prob_(k,p))
       do c=1,k
-        denominator=sum(counts(c,:))
-        if(denominator==0) then
-          self%feature_log_prob_(c,:)=ieee_value(0._dp,ieee_quiet_nan)
-        else
-          self%feature_log_prob_(c,:)=-discrete_log(counts(c,:)/denominator)
-        end if
+        denominator=discrete_numpy_sum(counts(c,:))
+        self%feature_log_prob_(c,:)=-discrete_log(discrete_ratio(counts(c,:),denominator))
         if(.not.self%norm) cycle
-        if(any(ieee_is_nan(self%feature_log_prob_(c,:)))) cycle
+        if(any(ieee_is_nan(self%feature_log_prob_(c,:))))then
+          self%feature_log_prob_(c,:)=ieee_value(0._dp,ieee_quiet_nan);cycle
+        end if
         if(any(.not.ieee_is_finite(self%feature_log_prob_(c,:)))) then
           do j=1,p
             if(ieee_is_finite(self%feature_log_prob_(c,j))) then
@@ -367,26 +394,18 @@ contains
             end if
           end do
         else
-          denominator=sum(self%feature_log_prob_(c,:))
-          if(denominator==0) then
-            self%feature_log_prob_(c,:)=ieee_value(0._dp,ieee_quiet_nan)
-          else
-            self%feature_log_prob_(c,:)=self%feature_log_prob_(c,:)/denominator
-          end if
+          denominator=discrete_numpy_sum(self%feature_log_prob_(c,:))
+          self%feature_log_prob_(c,:)=discrete_ratio(self%feature_log_prob_(c,:),denominator)
         end if
       end do
     class default
       counts=self%feature_count_+spread(alpha,1,k)
-      call require(maxval(counts)<=huge(1._dp)/p,'NB smoothed total exceeds numeric range')
+      call require(maxval(abs(counts))<=huge(1._dp)/p,'NB smoothed total exceeds numeric range')
       if(allocated(self%feature_log_prob_)) deallocate(self%feature_log_prob_)
       allocate(self%feature_log_prob_(k,p))
       do c=1,k
-        denominator=sum(counts(c,:))
-        if(denominator==0) then
-          self%feature_log_prob_(c,:)=ieee_value(0._dp,ieee_quiet_nan)
-        else
-          self%feature_log_prob_(c,:)=discrete_log(counts(c,:))-log(denominator)
-        end if
+        denominator=discrete_numpy_sum(counts(c,:))
+        self%feature_log_prob_(c,:)=discrete_log_difference(counts(c,:),denominator)
       end do
     end select
     if(allocated(self%class_prior)) then
@@ -397,13 +416,9 @@ contains
     else if(.not.self%fit_prior) then
       self%class_log_prior_=spread(-log(real(k,dp)),1,k)
     else
-      call require(maxval(self%class_count_)<=huge(1._dp)/k,'NB class total exceeds numeric range')
-      total=sum(self%class_count_)
-      if(total==0) then
-        self%class_log_prior_=spread(ieee_value(0._dp,ieee_quiet_nan),1,k)
-      else
-        self%class_log_prior_=discrete_log(self%class_count_)-log(total)
-      end if
+      call require(maxval(abs(self%class_count_))<=huge(1._dp)/k,'NB class total exceeds numeric range')
+      total=discrete_numpy_sum(self%class_count_)
+      self%class_log_prior_=discrete_log_difference(self%class_count_,total)
     end if
   end subroutine
   subroutine discrete_partial_fit(self,x,y,classes,sample_weight)
@@ -433,7 +448,6 @@ contains
     if(present(sample_weight)) then
       call require(size(sample_weight)==size(y),'NB sample weight length mismatch')
       call require(all(ieee_is_finite(sample_weight)),'NB sample weights must be finite')
-      call require(all(sample_weight>=0),'NB sample weights must be nonnegative')
       weights=sample_weight
     end if
     data=x
@@ -445,13 +459,12 @@ contains
     batch_features=0;batch_classes=0
     do i=1,size(y)
       c=label_index(self%classes_,y(i));call require(c>0,'NB label is absent from declared classes')
-      if(weights(i)>1) call require(all(abs(data(i,:))<=huge(1._dp)/weights(i)),'NB weighted count exceeds numeric range')
+      if(abs(weights(i))>1) call require(all(abs(data(i,:))<=huge(1._dp)/abs(weights(i))),'NB weighted count exceeds numeric range')
       contribution=weights(i)*data(i,:)
-      call require(batch_classes(c)<=huge(1._dp)-weights(i),'NB accumulated class count exceeds numeric range')
       do j=1,p
         batch_features(c,j)=discrete_count_add(batch_features(c,j),contribution(j))
       end do
-      batch_classes(c)=batch_classes(c)+weights(i)
+      batch_classes(c)=discrete_count_add(batch_classes(c),weights(i))
     end do
     if(k==1)batch_classes(1)=discrete_numpy_sum(weights)
     allocate(indicators(size(y)))
@@ -701,11 +714,12 @@ contains
       y(i)=self%classes_(index)
     end do
   end function
-  real(dp) function discrete_score(self,x,y) result(v)
+  real(dp) function discrete_score(self,x,y,sample_weight) result(v)
     class(multinomial_nb), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
-    v=accuracy_score(y,self%predict(x))
+    real(dp),optional,intent(in)::sample_weight(:)
+    v=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
   end function
   subroutine discrete_normalize(logp)
     real(dp), intent(inout) :: logp(:,:)
@@ -798,7 +812,6 @@ contains
     if(present(sample_weight)) then
       call require(size(sample_weight)==size(y),'NB sample weight length mismatch')
       call require(all(ieee_is_finite(sample_weight)),'NB sample weights must be finite')
-      call require(all(sample_weight>=0),'NB sample weights must be nonnegative')
       weights=sample_weight
     end if
     data=discrete_sparse_data(self,x)
@@ -806,8 +819,7 @@ contains
     batch_features=0;batch_classes=0
     do i=1,size(y)
       c=label_index(self%classes_,y(i));call require(c>0,'NB label is absent from declared classes')
-      call require(batch_classes(c)<=huge(1._dp)-weights(i),'NB accumulated class count exceeds numeric range')
-      batch_classes(c)=batch_classes(c)+weights(i)
+      batch_classes(c)=discrete_count_add(batch_classes(c),weights(i))
       do j=data%indptr(i),data%indptr(i+1)-1
         column=data%indices(j)
         if(weights(i)>1) call require(abs(data%data(j))<=huge(1._dp)/weights(i),'NB weighted count exceeds numeric range')
@@ -915,10 +927,11 @@ contains
       y(i)=self%classes_(index)
     end do
   end function
-  real(dp) function discrete_score_sparse(self,x,y) result(score)
+  real(dp) function discrete_score_sparse(self,x,y,sample_weight) result(score)
     class(multinomial_nb), intent(in) :: self
     type(csr_matrix), intent(in) :: x
     integer, intent(in) :: y(:)
-    score=accuracy_score(y,self%predict(x))
+    real(dp),optional,intent(in)::sample_weight(:)
+    score=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
   end function
 end module

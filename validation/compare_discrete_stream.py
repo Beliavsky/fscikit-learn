@@ -12,7 +12,7 @@ REJECTIONS={'first_classes':'first partial_fit requires classes','empty_classes'
  'changed_classes':'classes changed between partial_fit','changed_width':'feature count changed between partial_fit',
  'unknown_label':'label is absent from declared classes','alpha_negative':'alpha must be nonnegative',
  'alpha_nan':'alpha must be finite','negative_x':'requires nonnegative data','nan_x':'X contains NaN or infinity',
- 'negative_weight':'sample weights must be nonnegative','nan_weight':'sample weights must be finite',
+ 'infinite_weight':'sample weights must be finite','nan_weight':'sample weights must be finite',
  'weight_size':'sample weight length mismatch','prior_size':'class_prior must match class count',
  'prior_negative':'class_prior must be nonnegative','prior_nan':'class_prior must be finite','prior_inf':'class_prior must be finite',
  'prior_empty':'class_prior must match class count','threshold_negative':'threshold must be nonnegative',
@@ -22,7 +22,7 @@ REJECTIONS={'first_classes':'first partial_fit requires classes','empty_classes'
 
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--profile',choices=['checked','release'],default='checked')
- ap.add_argument('--executable',type=Path);args=ap.parse_args()
+ ap.add_argument('--executable',type=Path);ap.add_argument('--report',type=Path);args=ap.parse_args()
  exe=args.executable.resolve() if args.executable else resolve(args.profile,'reference_discrete_stream_driver')
  fixtures=[];checks=[];certificates=[];undefined=[];batch_equivalence=[];label_certificates=[];snapshots=0
  configs=[(0,False,0.),(1,False,0.),(1,False,.7),(1,False,1.5),(2,False,0.),(2,True,0.)]
@@ -116,7 +116,7 @@ def main():
  report=dict(profile=args.profile,sklearn_version=sklearn.__version__,fixtures=len(fixtures),snapshots=snapshots,checks=checks,
   label_certificates=label_certificates,count_certificates=certificates,undefined_certificates=undefined,batch_equivalence=batch_equivalence,native_sha256=sha(exe),
   validator_sha256=sha(Path(__file__)),helper_sha256=sha(ROOT/'validation/compare_classifier_chains.py'),source_sha256={'naive_bayes.py':sha(Path(sklearn.__file__).parent/'naive_bayes.py')})
- (results/f'discrete_stream_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+ (args.report or results/f'discrete_stream_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
  rejects=[]
  for case,message in REJECTIONS.items():
   run=subprocess.run([str(exe),case],text=True,capture_output=True,cwd=ROOT)
@@ -124,7 +124,7 @@ def main():
   rejects.append(dict(case=case,passed=True))
  report.update(checks=rejects)
  for field in ['fixtures','snapshots','label_certificates','count_certificates','undefined_certificates','batch_equivalence']:report.pop(field)
- (results/f'discrete_stream_invalid_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+ (args.report.with_name(args.report.stem+'_invalid.json') if args.report else results/f'discrete_stream_invalid_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
  print(len(checks),'groups,',len(fixtures),'fixtures,',snapshots,'snapshots,',len(undefined),'undefined fields,',
    len(batch_equivalence),'batch equivalence cases and',len(rejects),'rejections PASS',flush=True)
 

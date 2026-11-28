@@ -7463,7 +7463,7 @@ Otherwise empirical priors use weighted class counts, or `%fit_prior=.false.`
 selects uniform priors. Complement ignores class priors in multiclass joint
 scores, as in source, but retains the fitted log-prior diagnostics.
 
-Nonnegative finite sample weights may all be zero. Empirical zero-total-mass
+Finite signed sample weights may all be zero. Empirical zero-total-mass
 priors remain NaN; unobserved classes with positive total mass have negative
 infinite empirical log priors. A normalized one-feature Complement model has
 undefined feature weights/probabilities (NaN), matching source. These values
@@ -7472,8 +7472,8 @@ source. Bernoulli likelihoods that round to unit feature probability retain sour
 without evaluating log(0) or opposing infinities. Source-score ties within
 roundoff use label certificates in validation.
 See `example/streaming_document_nb.f90`. Direct CSR support is described below.
-Raw Bernoulli `binarize=None`, signed weights and weighted `score` remain outside
-this API. Count/smoothing intermediates must fit real64 range.
+Raw Bernoulli mode and signed/weighted-score additions are described below.
+Count/smoothing intermediates must fit real64 range.
 
 
 ## Prior-aware NearestCentroid
@@ -7542,8 +7542,8 @@ Complement counts now follow source addition-before-subtraction order, including
 positive smoothing lost at large totals. Python warning objects are not emitted.
 
 See `example/feature_smoothed_nb.f90`. Direct CSR support is described below.
-Vector Bernoulli alpha, unthresholded Bernoulli `binarize=None`, signed weights
-and weighted score remain outside this interface. Count/smoothing/query intermediates must fit the
+Vector Bernoulli alpha remains outside this interface. Raw Bernoulli mode and
+signed weights/weighted score are supported by subsequent additions. Count/smoothing/query intermediates must fit the
 native real64 working range; existing explicit count range checks are retained.
 
 
@@ -7577,8 +7577,8 @@ normalization and first-NaN argmax rules remain unchanged.
 
 Use `example/sparse_document_nb.f90` for a 10,000-feature weighted document fit.
 Gaussian/Categorical NB, pipeline/meta-estimator sparse inputs, CSC/COO storage,
-vector Bernoulli smoothing, unthresholded Bernoulli `binarize=None`, signed
-sample weights and weighted score remain outside this interface. Fitted
+vector Bernoulli smoothing remain outside this interface. Raw Bernoulli mode,
+signed sample weights and weighted score are supported by subsequent additions. Fitted
 statistics still require O(n_classes*n_features) storage, even for sparse data.
 
 ## Coordinate-descent NMF
@@ -11270,7 +11270,7 @@ counts. Dense feature counts use scalar reconstructions of the pinned
 OpenBLAS counting order; singleton-class count reduction follows NumPy's
 pairwise sum. These shared counting changes also apply to MultinomialNB and
 ComplementNB. They add no BLAS/NumPy runtime dependency. Existing finite
-nonnegative sample weights, scalar Bernoulli alpha, priors, force_alpha and
+finite signed sample weights, scalar Bernoulli alpha, priors, force_alpha and
 typed error/range controls remain applicable. See
 [the example](../example/raw_bernoulli.f90).
 
@@ -12165,3 +12165,38 @@ Thus a finite model with a NaN monitoring cost retains Source patience accountin
 instead of repeatedly resetting the monitor. Refit/first-stream initialization
 resets this state. Existing public fields still expose NaN for absent monitor
 values; private state tracks their initialization separately.
+
+
+## Signed discrete Naive Bayes weights and weighted accuracy
+
+`multinomial_nb`, `bernoulli_nb` and `complement_nb` accept finite signed
+`sample_weight(:)` in dense/CSR `fit` and `partial_fit`. Weights scale raw class
+and feature counts directly, without normalization or clipping. A negative
+partial update can retract a previously counted batch. A new fit still resets
+all counters. Dense/CSR batches may be mixed; CSR stored order, duplicates and
+explicit zeros retain their existing source semantics.
+
+```fortran
+call model%fit(x,labels,sample_weight=weights)
+call model%partial_fit(removed_x,removed_labels,sample_weight=-removed_weights)
+accuracy=model%score(query,truth,sample_weight=query_weights)
+```
+
+Both dense/CSR score overloads accept optional finite signed weights. Scoring
+uses weighted accuracy, matching sklearn, and requires a nonzero total score
+weight. Signed scores may fall outside [0,1]. Omitted weights select ordinary
+accuracy. Fit weights may have zero or negative total mass.
+
+Smoothing and priors are recomputed after each count update. Zero or negative
+smoothed totals retain Source NaN/Inf logs, probabilities and first-NaN argmax
+behavior without invalid/zero/overflow traps. Complement normalization propagates
+a NaN denominator across its whole feature row. Zero-total multinomial and
+Bernoulli rows may have positive infinite feature logs alongside NaNs; they are
+not replaced by a blanket NaN before likelihood evaluation. Raw Bernoulli mode
+is included. Fixed class-prior controls remain finite and nonnegative;
+Multinomial/Complement features remain nonnegative. Existing finite count,
+product and smoothing range checks apply. Gaussian/Categorical weight interfaces
+retain their separately documented contracts.
+
+See [signed_document_nb.f90](../example/signed_document_nb.f90) for document
+retraction and weighted scoring.

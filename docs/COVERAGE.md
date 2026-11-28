@@ -7868,8 +7868,8 @@ Run `python validation/compare_discrete_stream.py --profile checked`, or use
 `--profile release` / `--executable`. Native state/weight interfaces remain MIT,
 with existing sklearn BSD notices retained. No estimator type, public extension
 algorithm or external Fortran dependency is added. The nonnegative NB smoothing
-section below extends alpha controls; sparse inputs and signed weights remain
-outside this native interface.
+section below extends alpha controls; subsequent CSR and signed-weight additions
+close the earlier input/weight restrictions.
 
 
 ## CategoricalNB zero smoothing and prior boundaries
@@ -16450,3 +16450,28 @@ Implementation commit: 3180ab0. Archive SHA256:
 This closes the documented averaging-control and compatible refit-history
 restriction. NumPy alias/object-identity semantics, other documented API gaps
 and project-wide Source parity remain open.
+
+
+### Signed discrete Naive Bayes updates and weighted scoring
+
+MultinomialNB, BernoulliNB and ComplementNB now accept finite signed fit/partial
+weights on dense/CSR inputs. Signed batches accumulate raw class/feature counts;
+negative updates can retract prior batches. Zero/negative class and smoothed
+feature totals follow Source log/ratio arithmetic, preserving quiet NaN/Inf
+outputs and first-NaN predictions. Complement normalization propagates undefined
+sums across the whole feature row. Dense/CSR score accepts finite signed weights
+and delegates to the translated weighted accuracy metric. Finite count/product
+and smoothing range checks remain; score requires nonzero total score weight.
+Gaussian/Categorical contracts are unchanged.
+
+The initial checked frozen-archive probe passes 6,480 sequences / 25,920 stages /
+427,680 groups at 3e-10 absolute/relative tolerance, with exact labels/classes/
+feature metadata. It includes positive/mixed-sign/negative/zero-sum/zero weights,
+one/two/three classes, full/streaming/retraction/reset transitions, scalar alpha
+zero/.5/1, prior modes, dense/CSR switching, raw Bernoulli and both Complement
+normalizations. Sparse layouts retain duplicate entries and explicit zeros.
+Four guards and analytic Source traces pass. A 256-by-500,000 CSR lifecycle for
+all three estimators peaks at 56,877,056 bytes, below 128 MiB. The retained
+20,736-configuration / 38,016-snapshot Bernoulli probe also passes all 380,160
+groups; its cached oracle is regenerated from current installed Source.
+Full checked/scoped-O3 package and retained-suite verification is pending.

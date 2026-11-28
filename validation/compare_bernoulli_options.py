@@ -10,7 +10,7 @@ import sklearn.preprocessing._data as source_binarize
 
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--executable',required=True,type=Path)
- ap.add_argument('--reference-cache',type=Path);ap.add_argument('--report',type=Path)
+ ap.add_argument('--reference-cache',type=Path);ap.add_argument('--read-only-reference-cache',action='store_true');ap.add_argument('--report',type=Path)
  args=ap.parse_args();root=Path(__file__).resolve().parents[1]
  sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
  provenance=dict(python=sys.version,sklearn=sklearn.__version__,numpy=np.__version__,scipy=scipy.__version__,
@@ -74,7 +74,8 @@ def main():
              proba=model.predict_proba(qq).ravel(order='F').tolist(),predict=model.predict(qq).tolist()))
           expected=dict(snapshots=expected,warnings=len(caught));cache[key]=expected;source_calls+=1
          warns+=expected['warnings'];cases.append((label,block,expected))
- if args.reference_cache:
+ if args.read_only_reference_cache:assert args.reference_cache and source_calls==0
+ if args.reference_cache and not args.read_only_reference_cache:
   args.reference_cache.parent.mkdir(parents=True,exist_ok=True)
   args.reference_cache.write_text(json.dumps(dict(provenance=provenance,cases=cache),separators=(',',':'))+'\n')
  payload='\n'.join(line for _,block,_ in cases for line in block)+'\n'

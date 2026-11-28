@@ -22,7 +22,7 @@ REJECTIONS={'unallocated':'CSR arrays are unallocated','shape':'invalid CSR shap
  'first_classes':'first partial_fit requires classes','empty_classes':'labels must be nonempty',
  'unknown_label':'label is absent from declared classes','changed_classes':'classes changed between partial_fit',
  'changed_width':'feature count changed between partial_fit','target_size':'sparse X and y sample counts differ',
- 'weight_size':'sample weight length mismatch','negative_weight':'sample weights must be nonnegative',
+ 'weight_size':'sample weight length mismatch','infinite_weight':'sample weights must be finite',
  'nan_weight':'sample weights must be finite','alpha_size':'alpha_per_feature length mismatch',
  'alpha_negative':'alpha must be nonnegative','threshold_negative':'threshold must be nonnegative',
  'unfitted':'NB is not fitted','query_width':'sparse query feature count mismatch',
@@ -52,7 +52,7 @@ def pack(matrix):
 
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--profile',choices=['checked','release'],default='checked')
- ap.add_argument('--executable',type=Path);args=ap.parse_args()
+ ap.add_argument('--executable',type=Path);ap.add_argument('--report',type=Path);args=ap.parse_args()
  exe=args.executable.resolve() if args.executable else resolve(args.profile,'reference_nb_sparse_driver')
  fixtures=[];checks=[];certificates=[];undefined=[];batch_equivalence=[];label_certificates=[];snapshots=0
  for seed in [0,42,2026]:
@@ -167,7 +167,7 @@ def main():
  report=dict(profile=args.profile,sklearn_version=sklearn.__version__,scipy_version=scipy.__version__,fixtures=len(fixtures),snapshots=snapshots,checks=checks,
   label_certificates=label_certificates,count_certificates=certificates,undefined_certificates=undefined,batch_equivalence=batch_equivalence,native_sha256=sha(exe),
   validator_sha256=sha(Path(__file__)),source_sha256={rel:sha(Path(sklearn.__file__).parent/rel) for rel in ['naive_bayes.py','preprocessing/_data.py']})
- (results/f'nb_sparse_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+ (args.report or results/f'nb_sparse_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
  rejects=[]
  for case,message in REJECTIONS.items():
   run=subprocess.run([str(exe),case],text=True,capture_output=True,cwd=ROOT)
@@ -175,7 +175,7 @@ def main():
   rejects.append(dict(case=case,passed=True))
  report.update(checks=rejects)
  for field in ['fixtures','snapshots','label_certificates','count_certificates','undefined_certificates','batch_equivalence']:report.pop(field)
- (results/f'nb_sparse_invalid_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+ (args.report.with_name(args.report.stem+'_invalid.json') if args.report else results/f'nb_sparse_invalid_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
  print(len(checks),'groups,',len(fixtures),'fixtures,',snapshots,'snapshots,',len(undefined),'undefined fields,',
    len(batch_equivalence),'batch equivalence cases and',len(rejects),'rejections PASS',flush=True)
 

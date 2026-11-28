@@ -3248,3 +3248,11 @@ unaveraged full fits, and standard/average publication follow scikit-learn 1.6.1
 publication and multiclass shared intercept arrays retain Source behavior.
 Existing scikit-learn BSD-3-Clause attribution applies. Native owned-buffer
 origin bookkeeping, layout guards and harnesses are MIT integration code.
+
+
+Signed discrete Naive Bayes updates and log-count normalization follow installed
+scikit-learn 1.6.1 naive_bayes.py (_BaseDiscreteNB, MultinomialNB, BernoulliNB,
+ComplementNB), with its BSD-3-Clause notice retained in LICENSES/scikit-learn-COPYING.
+Weighted accuracy follows sklearn's classifier/metric contracts. Native finite
+counter guards, quiet IEEE integration and Fortran test/example interfaces remain
+part of this MIT-licensed package.

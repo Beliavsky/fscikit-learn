@@ -13179,3 +13179,24 @@ Equal-valued Python object identity and arbitrary NumPy view/in-place aliases
 remain outside the native owned-array API. Other documented gaps and broader
 project-wide Source parity remain open; the translation goal remains active.
 MIT package licensing and existing BSD attribution are unchanged.
+
+
+### Signed discrete Naive Bayes: implementation and initial probes
+
+Added finite signed fit/partial weights and weighted score for MultinomialNB,
+BernoulliNB and ComplementNB on dense/CSR inputs. Signed products/class sums use
+checked finite count accumulation. Smoothed zero/negative denominators now use
+quiet Source log/ratio composition, preserving positive infinities and NaNs.
+Complement normalization propagates a NaN sum through the whole feature row.
+The checked frozen-archive probe passes 6,480 sequences / 25,920 stages /
+427,680 groups at 3e-10, with exact predictions/classes/feature metadata. Four
+guards and analytic Source traces pass. Wide 256-by-500,000 CSR peak for all
+three estimators: 56,877,056 bytes (<128 MiB). The retained Bernoulli probe passes
+20,736 configurations / 38,016 snapshots / 380,160 groups, maximum scaled error
+5.684341885908095e-14; its Source cache is regenerated, then read-only in final
+profiles. Legacy validators now accept isolated report paths. Obsolete negative
+weight rejection fixtures are replaced with infinite-weight rejection. Added a
+signed document-retraction example. Full checked build plus final fixture/example
+incremental build exit zero; final checked/scoped-O3 audits remain pending.
+Package MIT licensing and existing sklearn BSD attribution are retained. Gaussian
+and Categorical weighting contracts and finite counter-range limits are unchanged.

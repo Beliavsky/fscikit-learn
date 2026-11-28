@@ -92,7 +92,7 @@ contains
     case('alpha_nan');mn%alpha=bad
     case('negative_x');data(1,1)=-1
     case('nan_x');data(1,1)=bad
-    case('negative_weight');weight(1)=-1
+    case('infinite_weight');weight(1)=ieee_value(0._dp,ieee_positive_inf)
     case('nan_weight');weight(1)=bad
     case('weight_size');call mn%fit(data,labels,weight(:3));return
     case('prior_size');mn%class_prior=[1._dp]

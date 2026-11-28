@@ -162,7 +162,7 @@ contains
       call mn%fit(matrix,labels);query%n_cols=4;call mn%partial_fit(query,labels);return
     case('target_size');call mn%fit(matrix,labels(:3));return
     case('weight_size');call mn%fit(matrix,labels,[1._dp]);return
-    case('negative_weight');call mn%fit(matrix,labels,[-1._dp,1._dp,1._dp,1._dp]);return
+    case('infinite_weight');call mn%fit(matrix,labels,[ieee_value(0._dp,ieee_positive_inf),1._dp,1._dp,1._dp]);return
     case('nan_weight');call mn%fit(matrix,labels,[bad,1._dp,1._dp,1._dp]);return
     case('alpha_size');mn%alpha_per_feature=[1._dp,1._dp]
     case('alpha_negative');mn%alpha=-1
