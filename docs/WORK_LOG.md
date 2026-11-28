@@ -13150,3 +13150,32 @@ invalidated by its source-identity assertion after shape validation changed;
 the rebuilt immutable probe above passes. Full checked fpm build and retained
 checked/scoped-O3 audits are pending. Existing BSD attribution and MIT package
 license are retained; arbitrary NumPy alias semantics remain outside the API.
+
+
+### SGDOneClassSVM averaging controls: completed verification
+
+Implementation 3180ab0 is verified by the successful full checked fpm build
+(validation/results/sgd_one_class_controls_build.log) and all 360 native programs.
+The one-class module compiled with -O3/-funroll-loops passes three selected
+checked harnesses; this is scoped optimization, not a whole-package O3 build.
+Each profile passes 238,500 Source comparison groups: 134,784 new lifecycle,
+102,708 retained dense/CSR signed-weight and 1,008 retained dense groups. The
+new grid covers 2,496 sequences / 14,976 stages; the retained expanded grid has
+4,152 sequences / 11,412 stages. Numeric tolerances stay 3e-8; predictions and
+clocks compare exactly. Seventeen rejection/geometry checks, one signed-weight
+acceptance trace and analytic lifecycle traces pass per profile. Two new guards
+match Source missing-standard-buffer errors; a third is native geometry safety.
+The cross-profile audit exits zero, validating serialized Source expectations,
+native outputs/traces and current source/report/compiler/archive identities.
+All 1,241 compiled-source fingerprints match. Wide 256-by-500,000 CSR lifecycle
+peaks (checked / scoped optimized): 32,698,368 / 32,763,904 bytes. Retained
+384-by-200,000 CSR peaks: 18,309,120 / 18,255,872 bytes; all are below 128 MiB.
+No shared archive was linked while fpm was rebuilding it.
+Reports: validation/results/sgd_one_class_controls_{checked,optimized,cross_profile}.json.
+Archive SHA256: 0f8adc4bb4a04dae71396ffc269277994d932e9fd9929c021a8fdaf977a23cac.
+Checked report SHA256: 2f053af15c72d4389fcddbbde2369c8a29d7837da266bb3bbf75473cc6d90bad.
+Optimized report SHA256: a3e29eca2399d549e6fb9d4d40095ac96170d9cfe0221a8bde9b81b569993fa4.
+Equal-valued Python object identity and arbitrary NumPy view/in-place aliases
+remain outside the native owned-array API. Other documented gaps and broader
+project-wide Source parity remain open; the translation goal remains active.
+MIT package licensing and existing BSD attribution are unchanged.

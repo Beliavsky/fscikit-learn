@@ -2811,6 +2811,8 @@ when the previous fit had averaging disabled. A positive partial call requires
 previously initialized standard buffers, matching Source's missing-buffer error.
 These semantics model estimator-managed publication and owned replacements;
 arbitrary NumPy views or in-place alias mutation are outside the native API.
+Native value fields cannot infer Python object identity for equal-valued
+replacements.
 
 
 ## IsolationForest

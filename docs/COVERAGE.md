@@ -16416,13 +16416,37 @@ owned public replacement. The public offset is independent, so both stored
 standard and averaged biases remain frozen while averaging is off. Compatible
 unaveraged cold/warm full fits retain prior private buffers. Positive full fits
 initialize fresh buffers, including warm enabling from an unaveraged model.
-Partial enabling requires previously initialized standard buffers. Native owned
-public replacements and explicit initializers detach from the old coefficients;
-arbitrary NumPy view/in-place alias semantics remain outside the interface.
+Partial enabling requires previously initialized standard buffers. Detected
+value-changing public replacements and explicit native initializers detach from
+the old coefficients. Arbitrary NumPy view/in-place aliases and equal-valued
+Python object identity remain outside the native value-field interface.
 
 Analytic toggle, cold/warm retention and warm-enabling traces match Source.
 Two missing-buffer rejection checks and a native retained-feature geometry
 guard pass. A 256-by-500,000 CSR full/partial/warm lifecycle uses 32,710,656 bytes
-in the initial checked probe, below 128 MiB. The initial checked grid passes 2,496 six-stage sequences / 14,976 stages /
+in the initial checked probe, below 128 MiB. The initial checked grid passes
+2,496 six-stage sequences / 14,976 stages /
 134,784 groups with no gaps at the existing 3e-8 tolerances. Full checked build
-and checked/scoped-O3 retained comparisons are pending.
+and checked/scoped-O3 retained comparisons are complete, as recorded below.
+
+The successful GNU 15.2 checked fpm build (sgd_one_class_controls_build.log)
+passes all 360 native programs. The one-class implementation compiled with
+-O3/-funroll-loops passes three selected checked harnesses; this is scoped
+optimization, not a whole-package O3 build. Both profiles pass 238,500 Source
+comparison groups: 134,784 new lifecycle groups, 102,708 retained dense/CSR
+signed-weight groups and 1,008 retained dense groups. All 17 rejection/geometry
+checks, one signed-weight acceptance trace and analytic lifecycle traces pass.
+The existing 3e-8 numeric tolerances are unchanged; predictions and clocks
+compare exactly. Every serialized Source expectation and native output agrees
+across profiles. Current source/report/compiler/archive identities pass the
+cross-profile audit. All 1,241 compiled-source fingerprints match.
+
+Wide 256-by-500,000 CSR lifecycle peaks are 32,698,368 checked / 32,763,904
+scoped optimized bytes; retained 384-by-200,000 CSR peaks are 18,309,120 /
+18,255,872 bytes, all below 128 MiB. Reports are
+validation/results/sgd_one_class_controls_{checked,optimized,cross_profile}.json.
+Implementation commit: 3180ab0. Archive SHA256:
+0f8adc4bb4a04dae71396ffc269277994d932e9fd9929c021a8fdaf977a23cac.
+This closes the documented averaging-control and compatible refit-history
+restriction. NumPy alias/object-identity semantics, other documented API gaps
+and project-wide Source parity remain open.
