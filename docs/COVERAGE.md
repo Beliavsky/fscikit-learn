@@ -16474,4 +16474,33 @@ Four guards and analytic Source traces pass. A 256-by-500,000 CSR lifecycle for
 all three estimators peaks at 56,877,056 bytes, below 128 MiB. The retained
 20,736-configuration / 38,016-snapshot Bernoulli probe also passes all 380,160
 groups; its cached oracle is regenerated from current installed Source.
-Full checked/scoped-O3 package and retained-suite verification is pending.
+Final checked/scoped-O3 package and retained-suite verification is complete.
+
+The full GNU 15.2 checked build and final incremental fixture/example/guard
+builds exit zero (nb_signed_build.log, nb_signed_build_final.log and
+nb_signed_guard_fix_build.log). All 361 native programs pass. The one-module
+Naive Bayes -O3/-funroll-loops build passes six selected checked harnesses;
+this is scoped optimization, not a whole-package O3 build. The document-retraction
+example passes in both profiles.
+
+Each final profile passes 989,456 comparison groups: 427,680 new signed-weight,
+380,160 Bernoulli raw/thresholded, 22,150 streaming, 99,824 CSR and 59,642 smoothing
+groups. All 91 guard cases and analytic traces pass. The regenerated Bernoulli
+oracle is reused read-only with 20,736 cache hits and zero Source recomputations
+per final profile. New groups keep 3e-10 tolerances and exact labels/classes/
+feature metadata. Retained validators keep their original tolerances and
+label/count/undefined-value certificates. The new serialized Source expectations,
+native outputs and traces agree across profiles; retained validators and
+certificates pass. Current Source/report/compiler/archive/cache identities and
+completion flags pass the cross-profile audit. All 1,244 compiled-source
+fingerprints match.
+
+Wide 256-by-500,000 CSR peaks are 56,954,880 checked / 56,807,424 scoped optimized
+bytes, both below 128 MiB. Final reports are
+validation/results/nb_signed_v2_{checked,optimized,cross_profile}.json.
+Implementation: 04fea23; obsolete guard/checkpoint correction: 4339483.
+Archive SHA256:
+ffe4af636e7717565f1eec3808af668a2d23742aca645ad96aa93059d9f1d9eb.
+This closes signed fit/partial weights and weighted score for the three discrete
+NB estimators. Gaussian/Categorical contracts, finite counter-range limits,
+other documented API gaps and project-wide Source parity remain open.

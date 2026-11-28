@@ -13210,3 +13210,36 @@ Bernoulli guard cases now pass. No algorithm code or numerical tolerance changed
 Profile runners now checkpoint input identities and completed evidence with an
 explicit verification_complete flag; cross-profile audit requires completion.
 Both final profiles are rerun under fresh v2 report paths after this correction.
+
+
+### Signed discrete Naive Bayes: completed verification
+
+Implementation 04fea23 plus obsolete-guard/checkpoint correction 4339483 are
+verified by the full checked build and final incremental builds, all exit zero:
+nb_signed_build.log, nb_signed_build_final.log, nb_signed_guard_fix_build.log.
+All 361 native programs pass. The one Naive Bayes module compiled with
+-O3/-funroll-loops passes six selected checked harnesses; this is scoped, not
+whole-package optimization. The document-retraction example passes in both.
+Each final v2 profile passes 989,456 groups: 427,680 new signed-weight, 380,160
+raw/thresholded Bernoulli, 22,150 retained streaming, 99,824 CSR and 59,642
+smoothing groups. All 91 guards and analytic traces pass, including the
+corrected infinite-weight guard. New groups use unchanged 3e-10 tolerances,
+with exact labels/classes/feature metadata. Retained suites preserve their
+original tolerances and label/count/undefined-value certificates. The Bernoulli
+oracle is regenerated from installed Source and reused read-only: 20,736 cache
+hits and zero Source recomputations per final profile.
+The v2 cross-profile audit exits zero. New serialized Source expectations and
+native outputs/traces agree; retained validators and certificates pass. Current
+source/report/compiler/archive/cache identities and completed-run flags match.
+All 1,244 dependency-aware compiled-source fingerprints match. Wide CSR peaks
+(256 by 500,000; checked / scoped optimized): 56,954,880 / 56,807,424 bytes,
+both below 128 MiB versus 1,024,000,000 bytes for a dense design alone.
+No shared archive was linked while fpm was rebuilding it.
+Reports: validation/results/nb_signed_v2_{checked,optimized,cross_profile}.json.
+Archive SHA256: ffe4af636e7717565f1eec3808af668a2d23742aca645ad96aa93059d9f1d9eb.
+Checked report SHA256: 202b79216986ea4a1016f6bfdba16372fcdcdb968060cf2a9a7f47874a1beb3c.
+Optimized report SHA256: 8b281ebe40f1dfd145e3e23277ebc16d98e27ba02db8e2f2d62487d75f958e2a.
+Source-cache SHA256: 728a680c65ad8196885901aba5a32b2de1c06e827e23a37f7016c283a0636ae3.
+Gaussian/Categorical contracts and finite count/product/smoothing range limits
+remain. Project-wide Source parity is false and the translation goal remains
+active. MIT package licensing and sklearn BSD attribution are retained.
