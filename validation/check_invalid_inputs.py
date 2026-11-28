@@ -2090,7 +2090,7 @@ CASES = {
     "cat_overflow": "CategoricalNB category index overflow",
     "cat_nan_x": "X contains NaN or infinity",
     "cat_sample_shape": "CategoricalNB sample weight count mismatch",
-    "cat_sample_negative": "negative CategoricalNB sample weights",
+    "cat_sample_inf": "nonfinite CategoricalNB sample weights",
     "cat_sample_nan": "nonfinite CategoricalNB sample weights",
     "cat_weight_range": "CategoricalNB weight mass exceeds numeric range",
     "cat_minimum": "CategoricalNB min_categories must be nonnegative",

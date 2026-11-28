@@ -16546,3 +16546,23 @@ Implementation commit: 43f55d6. Archive SHA256:
 1be20e2ce802f3705823cc5289128dbb73b3508605f879bd3fdc61ea39f87658.
 Gaussian/Categorical fitting-weight and dense-input limits remain unchanged.
 Other documented API gaps and project-wide Source parity remain open.
+
+
+### CategoricalNB signed fitting and completed-batch counters
+
+Finite signed fit/partial weights are accepted. Each call computes class and
+category batch counts before adding them to stored state. This follows Source
+weighted bincount and indicator-sum order, including singleton NumPy pairwise
+sums, exact zero-bin skips and floating cancellation. Category growth/latest
+batch metadata remain supported. Quiet log subtraction, joint addition and
+positive-infinite normalization preserve Source NaN/Inf results from signed
+counts. Native finite range limits and fixed-prior/category-code controls remain.
+
+The initial checked frozen-archive probe passes 3,243 sequences / 12,964 states /
+220,372 groups at 3e-10, with exact classes/categories/features/predictions.
+It includes all five weight modes, one/two/three classes, growth/retraction/reset,
+scalar/vector category minima, smoothing/force modes and priors. Three explicit
+floating cancellation witnesses distinguish batch order and pairwise class sums.
+Analytic Source traces and three guard cases pass; a two-class 500,000-category
+lifecycle peaks at 36,798,464 bytes, below 128 MiB. Full checked/scoped-O3 and
+retained category/smoothing/weighted-score verification are pending.

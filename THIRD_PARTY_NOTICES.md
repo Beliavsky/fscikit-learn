@@ -3256,3 +3256,10 @@ ComplementNB), with its BSD-3-Clause notice retained in LICENSES/scikit-learn-CO
 Weighted accuracy follows sklearn's classifier/metric contracts. Native finite
 counter guards, quiet IEEE integration and Fortran test/example interfaces remain
 part of this MIT-licensed package.
+
+
+CategoricalNB signed batch updates follow scikit-learn 1.6.1 naive_bayes.py,
+including weighted NumPy bincount and class-indicator reduction behavior.
+The pairwise sum order follows NumPy 2.2.6 loops_utils.h.src; existing sklearn
+and NumPy BSD notices/licenses are retained. Native finite-count guards, quiet
+IEEE composition and owned table/example interfaces remain MIT integration.

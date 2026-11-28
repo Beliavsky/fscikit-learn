@@ -16,6 +16,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--profile', choices=['checked', 'release'], default='checked')
     parser.add_argument('--executable', type=Path)
+    parser.add_argument('--report',type=Path)
     args = parser.parse_args()
     exe = args.executable.resolve() if args.executable else resolve(args.profile, 'reference_categorical_smoothing_driver')
     checks, counts, undefined, ties, equivalence = [], [], [], [], []
@@ -127,7 +128,7 @@ def main():
                   validator_sha256=sha(Path(__file__)),
                   source_sha256={'naive_bayes.py': sha(Path(sklearn.__file__).parent/'naive_bayes.py')})
     destination = ROOT/'validation/results'; destination.mkdir(exist_ok=True)
-    (destination/f'categorical_smoothing_{args.profile}.json').write_text(json.dumps(report, indent=2, allow_nan=False)+'\n')
+    (args.report or destination/f'categorical_smoothing_{args.profile}.json').write_text(json.dumps(report, indent=2, allow_nan=False)+'\n')
     print(f'{len(checks)} groups, {fixtures} fixtures, {snapshots} snapshots, {len(undefined)} undefined fields, '
           f'{len(ties)} tied labels and {len(equivalence)} batch equivalence cases PASS')
 

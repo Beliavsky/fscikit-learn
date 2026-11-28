@@ -3,7 +3,8 @@
 module sklearn_categorical_nb
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels,label_index,logsumexp
   use sklearn_metrics, only: accuracy_score
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf,ieee_quiet_nan
+  use sklearn_ieee_math,only:ieee_difference
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf,ieee_positive_inf,ieee_quiet_nan
   implicit none
   private
   public :: categorical_nb,categorical_table
@@ -28,6 +29,51 @@ module sklearn_categorical_nb
     procedure :: score=>categorical_score
   end type
 contains
+  real(dp)function categorical_count_add(a,b)result(value)
+    real(dp),intent(in)::a,b
+    if(b>=0)then
+      call require(a<=huge(1._dp)-b,'CategoricalNB accumulated count exceeds numeric range')
+    else
+      call require(a>=-huge(1._dp)-b,'CategoricalNB accumulated count exceeds numeric range')
+    end if
+    value=a+b
+  end function
+  recursive real(dp)function categorical_sum(values)result(total)
+    ! NumPy 2.2.6 pairwise sum, with the native finite-count range guard.
+    real(dp),intent(in)::values(:)
+    real(dp)::partial(8),left,right
+    integer::n,i,j,whole,split
+    n=size(values);total=-0._dp
+    if(n<8)then
+      do i=1,n
+        total=categorical_count_add(total,values(i))
+      end do
+    else if(n<=128)then
+      partial=values(:8);whole=n-mod(n,8)
+      do i=9,whole,8
+        do j=1,8
+          partial(j)=categorical_count_add(partial(j),values(i+j-1))
+        end do
+      end do
+      left=categorical_count_add(categorical_count_add(partial(1),partial(2)),categorical_count_add(partial(3),partial(4)))
+      right=categorical_count_add(categorical_count_add(partial(5),partial(6)),categorical_count_add(partial(7),partial(8)))
+      total=categorical_count_add(left,right)
+      do i=whole+1,n
+        total=categorical_count_add(total,values(i))
+      end do
+    else
+      split=n/2;split=split-mod(split,8)
+      total=categorical_count_add(categorical_sum(values(:split)),categorical_sum(values(split+1:)))
+    end if
+  end function
+  impure elemental real(dp)function categorical_log_difference(a,b)result(value)
+    real(dp),intent(in)::a,b
+    value=ieee_difference(categorical_log(a),categorical_log(b))
+  end function
+  impure elemental real(dp)function categorical_add(a,b)result(value)
+    real(dp),intent(in)::a,b
+    value=ieee_difference(a,-b)
+  end function
   subroutine categorical_check(x)
     real(dp), intent(in) :: x(:,:)
     call check_x(x)
@@ -85,7 +131,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: sample_weight(:)
-    real(dp), allocatable :: w(:),expanded(:,:),smooth(:,:)
+    real(dp), allocatable :: w(:),expanded(:,:),smooth(:,:),batch(:,:),class_batch(:)
     real(dp) :: smoothing,total,denominator
     integer, allocatable :: encoded(:)
     integer :: n,p,c,j,i,k,width,oldwidth
@@ -106,14 +152,18 @@ contains
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'CategoricalNB sample weight count mismatch')
       call require(all(ieee_is_finite(sample_weight)),'nonfinite CategoricalNB sample weights')
-      call require(all(sample_weight>=0),'negative CategoricalNB sample weights')
       w=sample_weight
     end if
-    call require(maxval(w)<=huge(1._dp)/(4*real(n,dp)),'CategoricalNB weight mass exceeds numeric range')
-    total=sum(self%class_count_)
-    call require(sum(w)<=huge(1._dp)/4-total,'CategoricalNB cumulative weight exceeds numeric range')
+    call require(maxval(abs(w))<=huge(1._dp)/(4*real(n,dp)),'CategoricalNB weight mass exceeds numeric range')
+    total=categorical_sum(abs(self%class_count_))
+    call require(categorical_sum(abs(w))<=huge(1._dp)/4-total,'CategoricalNB cumulative weight exceeds numeric range')
+    allocate(class_batch(c));class_batch=0
     do i=1,n
-      k=encoded(i); self%class_count_(k)=self%class_count_(k)+w(i)
+      k=encoded(i);class_batch(k)=categorical_count_add(class_batch(k),w(i))
+    end do
+    if(c==1)class_batch(1)=categorical_sum(w)
+    do k=1,c
+      self%class_count_(k)=categorical_count_add(self%class_count_(k),class_batch(k))
     end do
     do j=1,p
       oldwidth=size(self%category_count_(j)%values,2)
@@ -127,22 +177,28 @@ contains
       self%n_categories_(j)=max(int(maxval(x(:,j)))+1,self%min_categories)
       if(allocated(self%min_categories_per_feature)) &
         self%n_categories_(j)=max(self%n_categories_(j),self%min_categories_per_feature(j))
+      allocate(batch(c,width));batch=0
       do i=1,n
         k=int(x(i,j))+1
-        self%category_count_(j)%values(encoded(i),k)=self%category_count_(j)%values(encoded(i),k)+w(i)
+        batch(encoded(i),k)=categorical_count_add(batch(encoded(i),k),w(i))
       end do
+      do k=1,width
+        do i=1,c
+          if(batch(i,k)==0)cycle
+          self%category_count_(j)%values(i,k)=categorical_count_add(self%category_count_(j)%values(i,k),batch(i,k))
+        end do
+      end do
+      deallocate(batch)
       call require(smoothing<=huge(1._dp)/(4*real(width,dp)), &
         'CategoricalNB smoothing exceeds numeric range')
+      call require(all(self%category_count_(j)%values<=huge(1._dp)-smoothing), &
+        'CategoricalNB smoothed count exceeds numeric range')
       smooth=self%category_count_(j)%values+smoothing
       if(allocated(self%feature_log_prob_(j)%values)) deallocate(self%feature_log_prob_(j)%values)
       allocate(self%feature_log_prob_(j)%values(c,width))
       do k=1,c
-        denominator=sum(smooth(k,:))
-        if(denominator==0) then
-          self%feature_log_prob_(j)%values(k,:)=ieee_value(0._dp,ieee_quiet_nan)
-        else
-          self%feature_log_prob_(j)%values(k,:)=categorical_log(smooth(k,:))-log(denominator)
-        end if
+        denominator=categorical_sum(smooth(k,:))
+        self%feature_log_prob_(j)%values(k,:)=categorical_log_difference(smooth(k,:),denominator)
       end do
     end do
     if(allocated(self%class_prior)) then
@@ -151,12 +207,8 @@ contains
       call require(all(self%class_prior>=0),'negative CategoricalNB class prior')
       self%class_log_prior_=categorical_log(self%class_prior)
     else if(self%fit_prior) then
-      total=sum(self%class_count_)
-      if(total==0) then
-        self%class_log_prior_=spread(ieee_value(0._dp,ieee_quiet_nan),1,c)
-      else
-        self%class_log_prior_=categorical_log(self%class_count_)-log(total)
-      end if
+      total=categorical_sum(self%class_count_)
+      self%class_log_prior_=categorical_log_difference(self%class_count_,total)
     else
       self%class_log_prior_=spread(-log(real(c,dp)),1,c)
     end if
@@ -164,7 +216,11 @@ contains
 
   elemental real(dp) function categorical_log(value) result(logged)
     real(dp), intent(in) :: value
-    if(value==0) then
+    if(ieee_is_nan(value))then
+      logged=value
+    else if(value<0)then
+      logged=ieee_value(0._dp,ieee_quiet_nan)
+    else if(value==0) then
       logged=ieee_value(0._dp,ieee_negative_inf)
     else
       logged=log(value)
@@ -183,10 +239,10 @@ contains
     do j=1,size(x,2)
       call require(all(x(:,j)<size(self%category_count_(j)%values,2)),'CategoricalNB unseen category exceeds fitted range')
       do i=1,size(x,1)
-        scores(i,:)=scores(i,:)+self%feature_log_prob_(j)%values(:,int(x(i,j))+1)
+        scores(i,:)=categorical_add(scores(i,:),self%feature_log_prob_(j)%values(:,int(x(i,j))+1))
       end do
     end do
-    scores=scores+spread(self%class_log_prior_,1,size(x,1))
+    scores=categorical_add(scores,spread(self%class_log_prior_,1,size(x,1)))
   end function
 
   function categorical_log_proba(self,x) result(scores)
@@ -198,6 +254,12 @@ contains
     do i=1,size(x,1)
       if(any(ieee_is_nan(scores(i,:)))) then
         scores(i,:)=ieee_value(0._dp,ieee_quiet_nan)
+      else if(any(scores(i,:)==ieee_value(0._dp,ieee_positive_inf)))then
+        where(scores(i,:)==ieee_value(0._dp,ieee_positive_inf))
+          scores(i,:)=ieee_value(0._dp,ieee_quiet_nan)
+        elsewhere
+          scores(i,:)=ieee_value(0._dp,ieee_negative_inf)
+        end where
       else if(maxval(scores(i,:))==ieee_value(0._dp,ieee_negative_inf)) then
         scores(i,:)=ieee_value(0._dp,ieee_quiet_nan)
       else

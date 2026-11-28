@@ -1844,7 +1844,7 @@ call model%partial_fit(x(3:,:),[9,9])
 probability=model%predict_proba(x)
 ```
 
-fit and partial_fit accept optional sample_weight. The first partial_fit must
+fit and partial_fit accept optional finite signed sample_weight. The first partial_fit must
 supply all classes; batch fit infers them. Set alpha>=0 for smoothing,
 fit_prior=false for uniform priors, or allocate class_prior in sorted class
 order. min_categories reserves a scalar width; min_categories_per_feature
@@ -12195,8 +12195,8 @@ Bernoulli rows may have positive infinite feature logs alongside NaNs; they are
 not replaced by a blanket NaN before likelihood evaluation. Raw Bernoulli mode
 is included. Fixed class-prior controls remain finite and nonnegative;
 Multinomial/Complement features remain nonnegative. Existing finite count,
-product and smoothing range checks apply. Gaussian/Categorical weight interfaces
-retain their separately documented contracts.
+product and smoothing range checks apply. Gaussian fitting weights retain their
+separate contract; CategoricalNB signed fitting is described below.
 
 See [signed_document_nb.f90](../example/signed_document_nb.f90) for document
 retraction and weighted scoring.
@@ -12217,6 +12217,31 @@ Weight length must equal the query row count. Scoring preserves learned state
 and works after fit or partial_fit, including undefined Gaussian/Categorical
 likelihoods where Source selects the first NaN/tied class.
 
-Fitting and scoring weights are separate contracts: this addition does not
-change Gaussian/Categorical fitting-weight validation, fitted moments/counts,
-priors, smoothing or input representations. Both score inputs remain dense.
+Fitting and scoring weights are separate contracts. Gaussian fitting validation
+and moments remain unchanged; CategoricalNB signed fitting is described below.
+Both score inputs remain dense.
+
+
+## CategoricalNB signed fitting and batch count order
+
+`categorical_nb%fit` and `%partial_fit` accept finite signed sample weights,
+including all-negative and zero-total vectors. Negative updates can retract
+previously accumulated observations. Class and category counts are accumulated
+for each batch before adding to stored counters, matching sklearn's label
+indicator reduction and weighted bincount order. Singleton-class sums follow
+NumPy's pairwise reduction. This matters when large opposite weights cancel.
+
+All-zero bin increments are skipped, as in Source. Category tables may grow
+when later batches introduce new codes. `n_categories_` describes the latest
+batch; allocated tables retain their greatest widths, including after retraction.
+Smoothing is applied to the current raw counters after every update. Negative
+counts or totals retain Source NaNs; zero totals may produce positive infinite
+feature logs. Joint likelihoods and normalization preserve quiet IEEE results,
+including opposing infinities and first-NaN predictions. Counts are not clipped
+to a positive distribution. NaN/Inf fitting weights still reject, and existing
+native finite weight/counter/smoothing range limits apply.
+
+Fixed prior controls remain finite/nonnegative; Gaussian fitting contracts and
+dense input/category-code rules are unchanged. Weighted scoring retains the
+separate accuracy metric contract, including nonfinite scoring weights.
+See [categorical_retraction.f90](../example/categorical_retraction.f90).

@@ -13294,3 +13294,22 @@ Gaussian/Categorical fitting-weight and dense-input limits are unchanged.
 Broader API gaps and project-wide Source parity remain open; the translation
 goal remains active. MIT package licensing and existing sklearn BSD attribution
 are retained.
+
+
+### CategoricalNB signed fitting: implementation and initial probes
+
+Added finite signed fitting weights, completed-batch class/category accumulation,
+weighted bincount zero-bin skip semantics and singleton NumPy pairwise class
+sums. Stored counters use guarded finite addition. Quiet log differences and
+joint additions plus positive-infinite normalization preserve Source IEEE
+results from negative/zero totals. Fixed-prior, category-code and finite native
+range limits remain. Updated the obsolete negative-weight registry fixture to
+infinite-weight rejection before rebuilding. Added a retraction example.
+The checked frozen-archive probe passes 3,243 sequences / 12,964 states /
+220,372 groups at 3e-10, with exact metadata/predictions. Three floating
+cancellation witnesses cover update order. Analytic traces and three guards
+pass; a 500,000-category/two-class lifecycle peaks at 36,798,464 bytes (<128 MiB).
+An initial oracle call passed real category arrays to Source's private joint
+routine; routing through its public-equivalent _check_X fixed that test setup.
+Full checked build and checked/scoped-O3 retained category, smoothing and score
+validation remain pending. MIT package and existing BSD attribution are retained.

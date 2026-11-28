@@ -5968,9 +5968,9 @@ program invalid_input_driver
   case('cat_sample_shape')
     labels=[-3,-3,9,9]
     call cat%fit(x,labels,sample_weight=[1._dp])
-  case('cat_sample_negative')
+  case('cat_sample_inf')
     labels=[-3,-3,9,9]
-    call cat%fit(x,labels,sample_weight=-y)
+    y(1)=ieee_value(0._dp,ieee_positive_inf);call cat%fit(x,labels,sample_weight=y)
   case('cat_sample_nan')
     labels=[-3,-3,9,9]
     y(1)=ieee_value(0._dp,ieee_quiet_nan); call cat%fit(x,labels,sample_weight=y)
