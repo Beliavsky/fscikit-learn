@@ -52,6 +52,7 @@ module sklearn_sgd
     logical :: warm_start=.false.,early_stopping=.false.
     real(dp) :: validation_fraction=.1_dp
     logical,allocatable :: validation_mask_(:)
+    logical,private::averaged_intercept_published_=.false.
   contains
     procedure, private :: fit_matrix=>sgdc_fit,fit_vector=>sgdc_fit_vector
     procedure, private :: fit_scalar_bias=>sgdc_fit_scalar_bias,fit_vector_scalar_bias=>sgdc_fit_vector_scalar_bias
@@ -554,7 +555,7 @@ contains
     integer, allocatable :: labels(:),encoded(:),seeds(:)
     real(dp), allocatable :: weights(:),cw(:),target(:),cost(:)
     integer :: n,p,k,channels,c,positive,i
-    real(dp) :: start_t
+    real(dp) :: start_t,previous_standard_bias,returned_bias
     logical :: fresh
     logical,allocatable::validation_mask(:)
     call sgdc_configure(self,settings);n=size(y)
@@ -586,8 +587,6 @@ contains
       end if
     end if
     k=size(labels)
-    call require(.not.(incremental.and.self%average>0.and.self%fit_intercept), &
-      'averaged SGDClassifier partial_fit requires fit_intercept=false')
     encoded=[(label_index(labels,y(i)),i=1,n)]
     call require(all(encoded>0),'SGDClassifier target is outside known classes')
     weights=spread(1._dp,1,n)
@@ -633,6 +632,7 @@ contains
       end do
     end if
     if(fresh) then
+      self%averaged_intercept_published_=.false.
       if(allocated(self%heads)) deallocate(self%heads)
       allocate(self%heads(channels)); self%classes_=labels; self%n_features_in_=p; self%t_=1
       do c=1,channels
@@ -662,16 +662,32 @@ contains
       end if
       call sgdc_configure(self,self%heads(c)); self%heads(c)%t_=start_t
       self%heads(c)%random_state=seeds(c)
+      previous_standard_bias=self%heads(c)%standard_intercept
       if(incremental) then
         call sgd_run(self%heads(c),x,target,1,.false.,cost,sparse_x)
       else
         call sgd_run(self%heads(c),x,target,self%max_iter,.true.,cost,sparse_x,validation_mask,weights)
+      end if
+      if(self%average>0)then
+        returned_bias=self%heads(c)%standard_intercept
+        if(k==2)then
+          ! Source binary _fit_binary ignores the returned standard scalar
+          ! once averaged publication is selected by the public sample clock.
+          if(start_t+real(self%heads(c)%n_iter_,dp)*n-1>=self%average) &
+            self%heads(c)%standard_intercept=previous_standard_bias
+        else if(self%averaged_intercept_published_)then
+          ! Multiclass writes returned scalars through the previous public
+          ! intercept array, which now aliases the averaged buffer.
+          self%heads(c)%standard_intercept=previous_standard_bias
+          self%heads(c)%average_intercept=returned_bias
+        end if
       end if
       self%n_iter_per_class_(c)=self%heads(c)%n_iter_; self%converged_per_class_(c)=self%heads(c)%converged_
       self%loss_(c)=self%heads(c)%loss_
     end do
     self%n_iter_=maxval(self%n_iter_per_class_); self%t_=start_t+real(self%n_iter_,dp)*n
     self%converged_=all(self%converged_per_class_)
+    self%averaged_intercept_published_=self%average>0.and.self%t_-1>=self%average
     do c=1,channels
       if(self%average>0.and.self%t_-1>=self%average) then
         self%coef_(c,:)=self%heads(c)%average_coef; self%intercept_(c)=self%heads(c)%average_intercept

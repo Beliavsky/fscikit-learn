@@ -3226,3 +3226,14 @@ translated accuracy metric, attributed above to sklearn/NumPy/OpenBLAS.
 Regression validation retains the translated weighted R2 metric. The existing
 scikit-learn BSD-3-Clause attribution applies; native finite-input diagnostics
 and test/typed adapter integration are MIT code.
+
+
+### Averaged SGD classifier intercept publication
+
+Standard/average intercept continuation follows scikit-learn 1.6.1
+`linear_model/_stochastic_gradient.py` (`fit_binary`, `_fit_binary`,
+`_fit_multiclass`) and `_sgd_fast.pyx.tp` average-intercept updates. Source binary
+scalar retention and multiclass writes through prior averaged publication are
+reproduced. Existing scikit-learn BSD-3-Clause license/attribution applies.
+The private native publication flag, owned-buffer adapter and test harnesses
+are original MIT integration code.

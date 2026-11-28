@@ -13013,3 +13013,16 @@ Archive SHA256 9275c9090cdbbfdea34197094ebddf63280d310f9a229520f7eca960fa800597
 sgd_weights_checked.json SHA256 37564655b94be10c57b9c91076610edaebe690d77a9622618a5577f167350513
 sgd_weights_optimized.json SHA256 c17b8af75b51a20575e148ee7c01feba8470368cab9c717d6eb4e1f170acad12
 sgd_weights_cross_profile.json SHA256 d1fa22cfd46a79aa0c4b2c72a60330af46a34047bc0dd385df6d821b131b2b6e
+
+2026-11-28 - Averaged SGD classifier partial_fit with intercepts
+Removed averaged partial_fit's fit_intercept=false guard. Added a private
+publication flag to reproduce Source 1.6.1's frozen binary standard scalar and
+multiclass returned-intercept writes through the prior public averaged buffer.
+Full fits reset publication metadata; standard coefficient training continues.
+Existing clone/wrapper regression now exercises averaged classifier intercepts.
+Initial checked Source corpus: 5346 sequences, 21384 stages, 213840 groups, zero
+gaps at unchanged 3e-9 with exact predictions/masks/classes/clocks. Analytic
+binary/multiclass/initialized/mixed dense-CSR traces match Source. Wide CSR
+fit/query/streaming peak 68874240 bytes, below 128 MiB. Full checked package and
+scoped-O3 retained audits pending. Averaging-setting changes in partial_fit and
+arbitrary NumPy alias mutation semantics remain documented gaps.

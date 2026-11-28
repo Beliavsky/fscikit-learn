@@ -2441,8 +2441,9 @@ is their conjunction. t_ advances by n_samples*maximum_epochs, as in sklearn;
 heads use that shared clock when a later partial_fit resumes. n_features_in_
 records the trained width. Partial fits leave convergence flags false.
 
-Optional sample_weight must be finite/nonnegative and match the sample count.
-Optional class_weight(:) is positive finite and aligned with sorted classes_;
+Optional sample_weight must be finite and match the sample count; signs are
+retained. Optional class_weight(:) is finite (including zero/negative values)
+and aligned with sorted classes_;
 it applies only to that fit/partial_fit call, so pass it again for later
 weighted batches. class_weight_balanced=true computes n/(K*class_count) from
 unweighted fit label frequencies and is mutually exclusive with explicit
@@ -2451,13 +2452,11 @@ weights instead. Binary weights multiply both classes' row costs. In
 multiclass OVR, only each channel's positive rows receive that class's weight;
 negative rows retain weight one, matching sklearn's reduction convention.
 
-Averaging is supported for binary/multiclass fit. Averaged partial_fit requires
-fit_intercept=false; ordinary unaveraged partial_fit supports intercepts. The
-1.6.1 classifier reference does not consistently retain the standard intercept
-after publishing averages (and multiclass updates can overwrite the average
-intercept). The port rejects averaged streaming with an intercept instead of
-reproducing that state behavior. Averaged no-intercept streaming is supported
-for both binary and multiclass problems and compared directly with sklearn.
+Averaging is supported for binary/multiclass full and partial fits, including
+fit_intercept=true. Source 1.6.1's frozen binary standard intercept and multiclass
+writes through previously published averaged intercept buffers are reproduced.
+The averaging setting remains fixed during partial fitting. See the final
+averaged-intercept section for Source comparisons and format/full-fit transitions.
 
 predict_proba is available only for log_loss and modified_huber. Logistic
 probabilities use sigmoid scores; multiclass normalizes the OVR sigmoid values.
@@ -8903,9 +8902,9 @@ there are no trajectory certificates or alternative source oracles. Twenty-one
 new isolated input checks cover shapes, nonfinite initializers, warm-width and
 averaging constraints, epsilon controls and log-probability availability.
 
-Remaining SGD limits include sparse input, validation-set early stopping,
-parallel OVR, general metadata routing and averaged classifier partial fits with
-an intercept. Public native defaults remain ordered inverse scaling. No public
+Sparse input, validation-set early stopping and averaged classifier partial
+fits with intercepts are now supported. Remaining SGD limits include parallel
+OVR, general metadata routing and changes to averaging settings in partial fits. Public native defaults remain ordered inverse scaling. No public
 extension type or dependency was added. The package stays MIT with retained
 third-party BSD attribution; the internal parameter-copy implementation is MIT.
 
@@ -16277,3 +16276,24 @@ Archive SHA256:
 9275c9090cdbbfdea34197094ebddf63280d310f9a229520f7eca960fa800597.
 This closes the shared signed-weight restriction; other documented SGD/API gaps
 and project-wide Source parity remain open.
+
+
+### Averaged SGD classifier streaming with intercepts
+
+Removed the fit_intercept=false restriction for averaged classifier partial_fit.
+Binary standard intercepts remain frozen after averaged publication; multiclass
+returned standard scalars are written through the previous public averaged
+intercept buffer, matching sklearn 1.6.1. Standard coefficient training continues.
+Full fits reset publication metadata. Dense/CSR batches and full/partial/warm
+fit sequences retain the Source behavior, including delayed averaging, explicit
+intercept initialization, signed weights and validation-stop clocks. The SGD
+clone/wrapper test now exercises averaged classifier streams with intercepts.
+No new public constructor setting was introduced; the publication flag is private.
+
+Initial checked Source probes pass 5,346 four-call sequences / 21,384 stages /
+213,840 groups at unchanged 3e-9 tolerance with exact predictions, masks, classes
+and clocks. Binary/multiclass/initialized/mixed-format analytic traces match
+Source. Wide 256-by-500,000 CSR fit/query/streaming uses 68,874,240 bytes, below
+128 MiB. Full checked/scoped-O3 retained SGD/Perceptron verification is pending.
+Changes to the averaging setting during partial_fit and arbitrary NumPy
+buffer-alias mutations remain outside this subset. Project parity remains false.

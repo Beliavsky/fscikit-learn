@@ -2214,7 +2214,7 @@ model%loss = 'log_loss'
 model%learning_rate = 'constant'
 model%eta0 = .01_dp
 model%average = 1
-model%fit_intercept = .false. ! Required for averaged classifier partial_fit.
+model%fit_intercept = .true. ! Averaged classifier streaming supports intercepts.
 call model%partial_fit(x(:10,:),y(:10),classes=[-4,7,21])
 call model%partial_fit(x(11:,:),y(11:))
 predictions = model%predict(x)
@@ -2272,6 +2272,24 @@ SGD tails, while existing prefit wrapper modes retain fitted bases. Search
 accepts epsilon, l1_ratio, warm_start, average, random_state and n_iter_no_change
 for SGD, including nested pipeline parameter names.
 
+
+## Averaged SGD classifier intercepts
+
+`sgd_classifier.partial_fit` supports `average>0` with fit_intercept=true on
+dense or CSR batches. Batch formats may switch; full fits and partial fits may
+alternate, including warm full fits with explicit intercept initializers.
+The integer average setting still remains fixed during partial fitting.
+
+The implementation retains sklearn 1.6.1's intercept-buffer behavior. Binary
+averaged publication leaves the prior standard scalar intercept in place for
+later epochs/calls, while standard coefficients continue training. Multiclass
+fits write returned standard intercepts through the previously published
+intercept array, overwriting its averaged buffer after averaged publication.
+Public intercepts therefore need not be the arithmetic average of independently
+continued biases. Full fits reset publication state; warm fits restart averaging
+from published parameters. These are Source-version behaviors, rather than a
+new averaging convention. Arbitrary NumPy buffer/view mutation semantics remain
+outside the owned native array interface. Fresh clones discard this fit state.
 
 ## SGD validation-based early stopping
 

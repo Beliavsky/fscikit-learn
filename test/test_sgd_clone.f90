@@ -50,7 +50,7 @@ program test_sgd_clone
   r%average=1;r%fit_intercept=.false.;r%shuffle=.true.;r%random_state=42;r%warm_start=.true.
   c%loss='huber';c%penalty='elasticnet';c%alpha=.025_dp;c%l1_ratio=.73_dp;c%epsilon=.47_dp
   c%learning_rate='invscaling';c%eta0=.05_dp;c%power_t=.3_dp;c%max_iter=3;c%tol=-1
-  c%average=1;c%fit_intercept=.false.;c%shuffle=.true.;c%random_state=42;c%warm_start=.true.
+  c%average=1;c%fit_intercept=.true.;c%shuffle=.true.;c%random_state=42;c%warm_start=.true.
   do trial=1,2
     reg=r;clf=c
     if(trial==2) then
@@ -148,7 +148,7 @@ contains
     type is(sgd_classifier)
       call require(model%epsilon==.47_dp.and.model%l1_ratio==.73_dp.and.model%warm_start, &
         'classifier clones preserve epsilon, penalty mix and warm_start')
-      call require(model%average==1.and..not.model%fit_intercept.and.model%shuffle,'classifier clone flags')
+      call require(model%average==1.and.model%fit_intercept.and.model%shuffle,'classifier clone flags')
     class default
       call require(.false.,'unexpected SGD clone type')
     end select
