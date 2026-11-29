@@ -17950,6 +17950,20 @@ Private checked -ftrapv preflight: 5,737 fixtures, 5,583 successful cases /
 results include 1,455 promoted outputs and 110 changed CSR storage layouts;
 1,159 Source warning fixtures. The 100000-by-100000000 CSR probe coalesces
 300000 entries to 200000 with peak 23,187,456 bytes under 128 MiB, avoiding
-80 TB of dense storage. Complete fpm checked build is running; final checked/
-scoped O3 audits pending. No new model type or algorithm extension.
+80 TB of dense storage. Complete fpm checked build and final checked/
+scoped O3 audits passed. No new model type or algorithm extension.
 Audit: validation/check_nonnegative_profiles.py.
+
+Final make_nonnegative verification (2026-11-29): each profile passes 5,583
+successful cases / 16,749 groups / 44,564 exact values from 5,737 fixtures,
+including all 154 Source failures. Dtypes, signed zeros, NaN components, input
+state and canonical CSR arrays match exactly; 1,455 results promote dtype and
+110 CSR input layouts change. Each profile passes eight native regression
+programs, facade and example; 1,159 Source warning fixtures are retained.
+The 80 TB-equivalent sparse probe coalesces 300000 entries to 200000 and checks
+400000 owned/caller values, peak 23,126,016 checked / 23,138,304 scoped O3 bytes
+below 128 MiB. Independent audit freezes 32 repository files, one sklearn
+source, ten supporting Python sources, five runtime binaries, archive, compiler,
+Python, locale shim and child-report hashes. O3 scope is nonnegative/extmath/
+facade against checked dependencies. Evidence:
+validation/results/nonnegative_verification.json. Core type count remains 223.

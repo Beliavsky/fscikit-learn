@@ -15139,3 +15139,25 @@ MIT native adapters and existing sklearn notice retained.
   23187456 peak bytes under 128 MiB, 80 TB dense equivalent.
 - Canonical fpm checked build is live; final checked/scoped O3 audits and
   immutable evidence audit pending. New native unit passed. Core types 223.
+
+
+2026-11-29 make_nonnegative final verification
+- Implementation 7636616; complete canonical fpm checked build passed.
+- Checked and scoped O3 each pass 5583 accepted fixtures / 16749 groups /
+  44564 exact values and all 154 Source failures (5737 total inputs).
+- Exact output dtype/values/signed zeros/NaN components and caller input state;
+  1455 promoted outputs, 110 canonicalized CSR layouts and 2359 Source alias
+  results represented by documented native owned output. 1159 warning fixtures.
+- Eight native regressions (including sparse SVC sorter integration), facade
+  and example pass in each profile. No fallback tolerance or certificate.
+- 100000-by-100000000 CSR: 300000 raw entries to 200000 canonical, 400000
+  caller/owned value checks, peak 23126016 checked / 23138304 O3 bytes below
+  134217728 limit; 80000000000000-byte dense equivalent is never materialized.
+- Independent immutable evidence passes: 32 repository inputs, one sklearn
+  source, ten supporting sources, five runtime binaries, compiler, Python,
+  locale shim, archive and child-report hashes. Archive SHA256:
+  d8cd5149b6c5a2efd76133df41ffe28fcf54b96564405b2e1277178e6ba031ba
+- Evidence: validation/results/nonnegative_verification.json (ignored local
+  results). O3 scope: nonnegative/extmath/facade against checked dependencies.
+- MIT project terms and retained sklearn attribution. Core types remain 223;
+  no algorithm extension, runtime dependency or push.
