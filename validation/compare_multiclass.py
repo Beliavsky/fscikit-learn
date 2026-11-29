@@ -239,9 +239,12 @@ def certify_parent_boundary(mode, actual, expected, query):
 
 
 def main():
+    global RESULTS
     parser = argparse.ArgumentParser(); parser.add_argument('--executable', type=Path); parser.add_argument('--profile')
     parser.add_argument('--seed', type=int, action='append')
+    parser.add_argument('--results-dir', type=Path)
     args = parser.parse_args()
+    if args.results_dir is not None:RESULTS=args.results_dir.resolve()
     executable = args.executable.resolve() if args.executable else resolve(args.profile)
     RESULTS.mkdir(exist_ok=True); checks = []; certificates = []; fixture_count = 0
     for seed in args.seed or [0, 7, 42, 2026, 314159]:

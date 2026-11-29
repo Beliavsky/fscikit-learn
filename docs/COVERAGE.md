@@ -17116,3 +17116,31 @@ and archive 224966fd87d6917d1b37c92a994f55c3994a4f4ce754ac4d1be750cb2225769d.
 Evidence: validation/results/svmlight_final_checked.json,
 svmlight_final_optimized.json and svmlight_verification.json.
 Implementation commit: 369136c. MIT, sklearn BSD and CPython PSF notices remain.
+
+
+## Classic and histogram boosting multiclass bases
+
+Expanded OneVsRestClassifier and OneVsOneClassifier native reductions to classic
+and histogram gradient boosting classifiers and regressors. OutputCodeClassifier
+accepts both boosting classifier types; unsupported response and partial-fit
+requests retain explicit diagnostics. Shared parameter-only clone hooks clear
+prefitted warm-start state and retain constructor controls. Shape checks stay
+in the wrapper; feature-value policy belongs to children or constant surrogates.
+No new extension algorithm, external repository or dependency is added.
+
+The new unmodified-sklearn corpus covers 270 cases / 2,826 groups: binary,
+multiclass, single-class and multilabel targets; weights and weighted scores;
+constant heads; prefitted templates; histogram missing/infinite numeric values,
+unseen categories, balanced class weights, monotonic/interaction constraints;
+and classic subsampling/absolute loss. Parent labels, codebooks and head counts
+are exact; the preflight maximum numerical difference is 2.220446049250313e-16.
+Nineteen new matched rejections and 97 retained multiclass guards pass.
+
+A retained fixture exposed stale reference-driver controls: Perceptron retained
+its newer shuffle/tolerance defaults while the Python fixture explicitly used
+shuffle=False and tol=None. Old and changed-wrapper binaries produced identical
+failing output. The driver now sets those controls and explicitly matches the
+source SVC shrinking=False parameter. The unchanged numerical oracle passes
+all 386 seed-zero retained fixtures after this configuration correction. Its
+new results-directory option isolates concurrent profile artifacts; it does
+not alter reference computations or certificates.

@@ -1,9 +1,10 @@
 ! Multiclass reductions adapted from sklearn 1.6.1 multiclass.py (BSD-3-Clause).
 ! See THIRD_PARTY_NOTICES.md and LICENSES/scikit-learn-COPYING.
 module sklearn_multiclass
-  use sklearn_classic_gradient_boosting,only:reset_boosting_fit
+  use sklearn_classic_gradient_boosting,only:reset_boosting_fit,gradient_boosting_classifier,gradient_boosting_regressor
+  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_classifier,hist_gradient_boosting_regressor
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient,ieee_total
-  use sklearn_common, only: dp,require,check_x,check_xy,unique_labels,label_index
+  use sklearn_common, only: dp,require,unique_labels,label_index
   use sklearn_linear_model, only: logistic_regression,perceptron,passive_aggressive_classifier,linear_regression
   use sklearn_ridge_classification, only: ridge_classifier
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
@@ -64,6 +65,17 @@ module sklearn_multiclass
     procedure :: score=>code_score
   end type
 contains
+  subroutine check_x(x)
+    real(dp), intent(in) :: x(:,:)
+    ! Like sklearn's multiclass wrappers, delegate feature-value validation
+    ! to the actual child (or the constant predictor) after checking shape.
+    call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+  end subroutine
+  subroutine check_xy(x,n)
+    real(dp), intent(in) :: x(:,:)
+    integer, intent(in) :: n
+    call check_x(x);call require(size(x,1)==n,'X and y sample counts differ')
+  end subroutine
   subroutine multiclass_weights(weights,n)
     real(dp), intent(in), optional :: weights(:)
     integer, intent(in) :: n
@@ -76,6 +88,8 @@ contains
     class(*), intent(in) :: model
     value=.true.
     select type(model)
+    type is(hist_gradient_boosting_regressor)
+    type is(gradient_boosting_regressor)
     class is(linear_regression)
     type is(sgd_regressor)
     type is(kneighbors_regressor)
@@ -89,6 +103,8 @@ contains
     class(*), intent(in) :: model
     value=.true.
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+    type is(gradient_boosting_classifier)
     class is(logistic_regression)
     type is(sgd_classifier)
     type is(perceptron)
@@ -105,6 +121,8 @@ contains
     class(*), intent(in) :: model
     value=.true.
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+    type is(gradient_boosting_classifier)
     class is(logistic_regression)
     type is(gaussian_nb)
     class is(multinomial_nb)
@@ -121,6 +139,14 @@ contains
     class(*), intent(in) :: model
     logical, intent(in) :: weighted,streaming
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      call require(.not.streaming,'multiclass base has no native partial_fit'); return
+    type is(hist_gradient_boosting_regressor)
+      call require(.not.streaming,'multiclass base has no native partial_fit'); return
+    type is(gradient_boosting_classifier)
+      call require(.not.streaming,'multiclass base has no native partial_fit'); return
+    type is(gradient_boosting_regressor)
+      call require(.not.streaming,'multiclass base has no native partial_fit'); return
     type is(gaussian_nb)
       return
     type is(sgd_classifier)
@@ -182,6 +208,14 @@ contains
     real(dp), intent(in), optional :: weights(:)
     logical, intent(in) :: streaming
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      call model%fit(x,y,weights)
+    type is(hist_gradient_boosting_regressor)
+      call model%fit(x,real(y,dp),weights)
+    type is(gradient_boosting_classifier)
+      call model%fit(x,y,weights)
+    type is(gradient_boosting_regressor)
+      call model%fit(x,real(y,dp),weights)
     type is(gaussian_nb)
       if(streaming) then
         call model%partial_fit(x,y,[0,1],weights)
@@ -267,6 +301,14 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:)
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      values=real(model%predict(x),dp)
+    type is(hist_gradient_boosting_regressor)
+      values=model%predict(x)
+    type is(gradient_boosting_classifier)
+      values=real(model%predict(x),dp)
+    type is(gradient_boosting_regressor)
+      values=model%predict(x)
     class is(logistic_regression)
       values=model%predict(x)
     type is(gaussian_nb)
@@ -308,6 +350,10 @@ contains
     real(dp), allocatable :: values(:),matrix(:,:)
     call require(has_decision(model),'multiclass base lacks decision_function')
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      matrix=model%decision_function(x)
+    type is(gradient_boosting_classifier)
+      matrix=model%decision_function(x)
     class is(logistic_regression)
       matrix=model%decision_function(x)
     type is(sgd_classifier)
@@ -333,6 +379,10 @@ contains
     real(dp), allocatable :: values(:),matrix(:,:)
     call require(has_probability(model),'multiclass base lacks predict_proba')
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      matrix=model%predict_proba(x)
+    type is(gradient_boosting_classifier)
+      matrix=model%predict_proba(x)
     class is(logistic_regression)
       matrix=model%predict_proba(x)
     type is(gaussian_nb)

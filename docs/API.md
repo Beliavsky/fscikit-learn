@@ -12617,3 +12617,41 @@ CSR row/column storage and int64 query IDs. Feature indices must be smaller
 than `huge(1)` before base conversion. Compression, Python file objects/file
 descriptors, alternate dtypes and sparse indicator-target inputs are not
 provided. Diagnostics use the package's terminating `require` convention.
+
+
+## Boosting bases in multiclass reductions
+
+`one_vs_rest_classifier` and `one_vs_one_classifier` accept
+`gradient_boosting_classifier`, `gradient_boosting_regressor`,
+`hist_gradient_boosting_classifier` and `hist_gradient_boosting_regressor` as
+their `estimator` fit argument. `output_code_classifier` accepts the two
+classifier types; as in sklearn its base must expose a decision or probability
+response, so these regressor bases are rejected for output codes.
+
+Use the existing dense interface, for example
+`call wrapper%fit(x, labels, estimator=base, sample_weight=weights)`.
+OVR also accepts integer indicator-matrix targets. Parent scores remain
+classification accuracy (subset accuracy for multilabel targets), including
+when a permitted base is a regressor. Regressor binary responses use predict
+and a 0.5 threshold; classifier margins/probabilities use the existing source
+reduction rules. Probability and decision requests unsupported by the fitted
+heads terminate with the package diagnostic convention. These boosting bases
+have no partial_fit support; the wrappers do not emulate incremental fitting.
+
+Every nonconstant head starts with a parameter-only copy of the supplied base,
+including fitted warm-start templates. Learned trees, encoders, RNG continuation
+and fit-weight history are cleared, while constructor settings such as loss,
+categorical selections, monotonic/interaction controls and class weights are
+retained. Caller templates are not refitted or changed. Fit weights go to each
+head and are sliced to the pair's rows for OVO.
+
+Multiclass wrappers check dense matrix shape and target length and delegate
+feature-value validation to actual children. Histogram numeric NaN/Inf handling
+and categorical encoding therefore work through these reductions. Finite-only
+bases still reject invalid values when fitted or queried. Constant surrogate
+heads do not invoke the supplied base and can consequently accept nonfinite
+features, matching the reference. Native wrappers always retain input feature
+width and require that width at query time; sklearn may omit n_features_in_
+when its first head is a constant. This native shape/metadata adaptation is
+recorded separately from source numerical comparisons. Sparse wrapper inputs,
+Python metadata routing objects and parallel dispatch are outside this interface.

@@ -3365,3 +3365,11 @@ count_run/binarysort from CPython 3.13.3 `Objects/listobject.c` (PSF license):
 https://github.com/python/cpython/blob/v3.13.3/Objects/listobject.c.
 The existing LICENSES/cpython-LICENSE.txt retains the PSF terms and notices.
 No new runtime dependency or extension algorithm is imported.
+
+
+Boosting bases in multiclass reductions follow scikit-learn 1.6.1
+`multiclass.py` OVR/OVO/output-code and `base.py` clone contracts, under the
+existing BSD-3-Clause attribution. The typed dispatch, dense child validation
+and integration adapters are original MIT contributions. Existing histogram
+and classic boosting notices apply; no new dependency or extension algorithm
+is imported by this increment.
