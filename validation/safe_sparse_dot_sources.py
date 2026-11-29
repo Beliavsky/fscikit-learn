@@ -19,5 +19,8 @@ def sources():
             assert hashlib.sha256(data).hexdigest()==record['sha256'],record['url']
             temporary=path.with_name(path.name+f'.{os.getpid()}.tmp');temporary.write_bytes(data);temporary.replace(path)
         assert sha(path)==record['sha256'];result[str(path)]=record['sha256']
-    license=ROOT/manifest['license']['path'];assert sha(license)==manifest['license']['sha256']
+    license=ROOT/manifest['license']['path']
+    # Git may check out this tracked text license with CRLF on Windows.
+    canonical=license.read_bytes().replace(b'\r\n',b'\n')
+    assert hashlib.sha256(canonical).hexdigest()==manifest['license']['sha256']
     return result

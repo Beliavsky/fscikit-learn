@@ -14632,3 +14632,11 @@ safe_sparse_dot implementation (2026-11-29)
 - Full checked build running; final checked/scoped O3 audits pending.
   Source BSD licenses and MIT native contributions retained; no new core
   estimator type/extension. No remote push.
+
+
+Sparse-dot source pin portability (2026-11-29)
+- Git reports tracked text license newline conversion on Windows. The Source
+  license fingerprint now explicitly checks canonical LF content, accepting
+  equivalent CRLF checkout text. Parent audits still fingerprint actual local
+  license bytes before/after execution. Verified both line-ending forms.
+- Immutable cached csr.h remains a raw-byte SHA256 pin.
