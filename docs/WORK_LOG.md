@@ -15199,3 +15199,26 @@ MIT native adapters and existing sklearn notice retained.
   530 state-mutation cases and one warning fixture.
 - Corrected canonical build restarted in sparse_moments_build_final.log;
   final checked/scoped O3 audits remain pending.
+
+
+2026-11-29 Sparse moments final verification
+- Implementation 74ce36e and conversion-boundary correction 4c46326. Complete
+  corrected canonical fpm checked build passed in sparse_moments_build_final.log.
+- Checked and scoped O3 each pass 3908 inputs: 2640 accepted / 15042 groups /
+  832424 exact values and all 1268 Source failures, plus two native guards.
+- Outputs, signed zeros, NaNs, raw CSR arrays and previous-statistic mutations
+  match exactly. 530 cases mutate previous statistics; one warning fixture.
+  No numerical tolerance fallback or certificate in the reference comparison.
+- Eight native regressions, facade and example pass in each profile.
+- 100000-by-100000000 CSR row probe: 200000 entries, 600000 statistical values
+  checked, peak 23547904 checked / 23519232 O3 bytes below 134217728. No
+  80000000000000-byte dense design or 800000000-byte implicit weight vector.
+- Independent frozen evidence passes: 32 repository files, two primary sklearn
+  sources, ten supporting Python sources, six runtime binaries including the
+  compiled sparsefuncs_fast extension, compiler, Python, locale shim, archive
+  and child-report hashes. Archive SHA256:
+  ac6520641fa64a604a09aa7d151fdc6af6b826dd807f21c2169fa68bb00b87ca
+- Evidence: validation/results/sparse_moments_verification.json (ignored local
+  results). O3 recompiles sparse_moments and facade against checked dependencies.
+- MIT project terms and retained sklearn/variance-method attribution. Core
+  types 223; no new model, algorithm extension, runtime dependency or push.

@@ -17981,6 +17981,21 @@ Private checked preflight: 3908 inputs, 2640 successful cases / 15042 groups /
 530 previous-statistic mutation cases and one Source warning fixture. The
 100000-by-100000000 CSR row probe checks 600000 statistics with 200000 stored
 entries, peak 23,625,728 bytes under 128 MiB, avoiding an 80 TB dense design
-and 800 MB implicit unit-weight vector. Full fpm checked build is running;
-final checked/scoped O3 audits pending. No new model type or algorithm extension.
+and 800 MB implicit unit-weight vector. Full fpm checked build and
+final checked/scoped O3 audits passed. No new model type or algorithm extension.
 Audit: validation/check_sparse_moments_profiles.py.
+
+Final sparse moments verification (2026-11-29): each profile passes 3908 total
+inputs: 2640 successful cases / 15042 groups / 832424 exact values and all
+1268 Source failures, plus two native representation guards. Both output
+statistics and Source previous-array mutations match, including 530 changed
+state cases, raw CSR invariance, NaNs and signed zeros. No tolerance fallback.
+Each profile passes eight native regressions, facade and example. The large
+row-statistics probe checks 600000 statistics with peak 23,547,904 checked /
+23,519,232 scoped O3 bytes below 128 MiB; dense design and unit-weight vector
+remain implicit. Independent audit freezes 32 repository files, two sklearn
+sources, ten supporting Python sources and six runtime binaries (including the
+actual sparsefuncs_fast Cython extension), compiler/Python/shim/archive and
+child-report hashes. O3 scope is sparse_moments/facade against checked
+dependencies. Evidence: validation/results/sparse_moments_verification.json.
+Core type count remains 223; no new algorithm extension or runtime dependency.
