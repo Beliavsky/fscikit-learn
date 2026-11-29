@@ -3511,3 +3511,15 @@ LICENSES/Python-3.13.3-LICENSE. The existing NumPy MT19937/RandomState license
 notices remain. Native open-addressed storage, typed seed/state dispatch and
 independent integration/validation are MIT contributions. No external Fortran
 repository or additional runtime dependency is imported.
+
+
+Int64 sampling bounded draws follow NumPy 2.2.6
+numpy/random/src/distributions/distributions.c (masked random_bounded_uint64)
+and numpy/random/src/mt19937/mt19937.h (word composition). Existing notices in
+LICENSES/numpy-DISTRIBUTIONS-LICENSE.md and numpy-MT19937-LICENSE.md apply.
+Pinned source URLs/hashes are in validation/sampling64_numpy_sources.json.
+The Fortran typed adapters and XOR-folded membership storage are original
+MIT contributions; sampling algorithms retain sklearn BSD attribution.
+No C source is linked or required at runtime. The explicit-int64 RandomState
+subclass exists only in reference validation to identify the Windows default
+randint-width difference without modifying the reference installation.

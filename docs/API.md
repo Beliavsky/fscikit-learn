@@ -13088,3 +13088,42 @@ values=sample_without_replacement(10,5,random_state=42) ! 8,1,5,0,7
 call state%seed(42)
 values=sample_without_replacement(100,3,random_state=state)
 ```
+
+
+Int64 sampling populations and counts (2026-11-29)
+
+An integer(int64) n_population now selects integer(int64) sampled values from
+sample_without_replacement. Populations through huge(0_int64) are supported
+by tracking without allocating the population. A default-integer population
+keeps the existing default-integer result. Both population forms accept
+default-integer or int64 n_samples, limited to huge(default integer) so output
+lengths remain compatible with native array indices. Unsupported count sizes
+reject before narrowing. Methods, full uint32 seeds and mutable RNG objects
+retain the same argument names.
+
+The int64 path uses NumPy-compatible masked bounded draws, selecting one
+32-bit word for ranges through 2**32 and two ordered words beyond it. Hash
+membership XOR-folds integer bits, avoiding signed multiplication overflow.
+Pool/permutation allocations reject byte-size overflow; those methods still
+require population-sized storage and reservoir still takes O(population) time.
+
+Reference distinction: on the installed Windows NumPy 2.2.6 runtime, default
+RandomState.randint uses int32. Stock sklearn 1.6.1 tracking consequently
+rejects wide positive-sample populations. The wide native path is a documented
+integer-width adapter, validated against sklearn's unchanged algorithm with a
+valid RandomState subclass whose randint defaults explicitly to int64. It
+does not reproduce that Windows default-width rejection. Stock successful
+outputs and stock rejections are recorded separately; the existing 32-bit
+source oracle is retained. This is precision/storage adaptation of the same
+core algorithm, not a new sampling algorithm or stock-Windows parity claim.
+
+```fortran
+use iso_fortran_env, only: int64
+use sklearn, only: sample_without_replacement
+integer(int64), allocatable :: values(:)
+values=sample_without_replacement(huge(0_int64),32_int64,random_state=42)
+```
+
+Validation references NumPy 2.2.6 distributions.c/mt19937.h with pinned source
+hashes in validation/sampling64_numpy_sources.json. The profile checker can
+fetch missing reference-only files; these are not build/runtime dependencies.

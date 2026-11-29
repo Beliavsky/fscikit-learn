@@ -42,3 +42,15 @@ Use a separate entry containing all of these fields:
 An admitted extension must be labeled in its API documentation and examples,
 remain outside the default `use sklearn` facade, and be counted separately from
 scikit-learn coverage. Do not claim scikit-learn parity for extension-only output.
+
+
+## Core integer-width adaptation
+
+The int64 population overload of sample_without_replacement uses the same
+sklearn sampling algorithms with a documented 64-bit integer RNG adapter.
+It is validated against the baseline's supported RandomState callback
+configuration with explicit int64 randint; the installed Windows default
+int32 callback's rejections are recorded separately. This is a precision/
+storage adaptation under SCOPE.md, not a newly exposed algorithm, optimizer
+or external integration. It adds no public extension to this inventory and
+makes no stock-Windows equivalence claim for those wide rejected cases.

@@ -14426,3 +14426,21 @@ sklearn_random and sklearn facade with checked dependencies. No whole-project
 optimized claim. Core types remain 223. MIT project license and sklearn BSD/
 Python/Robert Kern/NumPy credits retained. Local commits only. Broader sklearn
 API translation remains active and incomplete.
+
+
+2026-11-29: add int64 population/result overloads to the existing sampler,
+full-int64 bounded masking using existing MT words, overflow-safe XOR hashing,
+and default/int64 count inputs bounded by native output array length. Native
+small-kind agreement, wide bounds, uniqueness, ownership, cached Gaussian
+and intrinsic RNG tests pass. Initial stock-reference run exposed Windows
+RandomState.randint's int32 default: wide tracking raises high-out-of-bounds.
+Reference now explicitly configures a supported RandomState subclass with
+int64 randint and separately records every stock success/rejection. No source
+installation is modified or stock rejection hidden. This is documented core
+precision adaptation under SCOPE.md, not a new algorithm/extension.
+Preflight: 2,184 configured fixtures / 17,472 groups / 1,158,792 sampled values,
+exact continuation and zero normal error; 1,544 stock successes, 640 stock
+rejections; nine source rejects plus native state/count guards. Population
+huge(int64) / 32 samples uses 9,220,096 peak bytes. Canonical build is running;
+checked/scoped O3, retained 32-bit and resampling audits follow. NumPy source
+URLs/hashes pinned; existing MIT/BSD/NumPy/Python attribution retained.

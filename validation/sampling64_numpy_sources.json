@@ -1,0 +1,10 @@
+{
+  "distributions.c": {
+    "url": "https://raw.githubusercontent.com/numpy/numpy/v2.2.6/numpy/random/src/distributions/distributions.c",
+    "sha256": "461755e7126c677b596ba0c388a33c83789e93834687db788c170d85704556b1"
+  },
+  "mt19937.h": {
+    "url": "https://raw.githubusercontent.com/numpy/numpy/v2.2.6/numpy/random/src/mt19937/mt19937.h",
+    "sha256": "ac4b91d64bea83abbb4004cd50368a16b87b7c1442512e1b8171e0aade600312"
+  }
+}

@@ -17488,3 +17488,17 @@ mutable Gaussian-cache continuation are covered. Population 2,147,483,647 /
 32 samples peaks at 9224192 checked / 9248768 scoped
 optimized bytes. Four source files and three reference binaries are pinned.
 Evidence: validation/results/sampling_verification.json.
+
+
+Int64 sampling population adapter (2026-11-29): same core sampling algorithm,
+int64 result when the population is int64, default/int64 sample-count inputs
+within the native array-length range, overflow-safe bounded draws and hashing.
+Preflight passes 2,184 fixtures / 17,472 groups / 1,158,792 sampled values and
+exact RNG continuation with zero normal error. The configured reference is
+sklearn with explicit int64 randint in an accepted RandomState subclass.
+The Windows stock int32 default independently matches 1,544 fixtures and
+rejects 640 wide cases; those rejections are retained as observations, not
+claimed native parity. Eleven guards include nine source rejections, native
+unseeded state and native output-count range. Source/stock distinction is
+explicit under the existing precision/layout adaptation policy. No additional
+algorithm or core type. Audit: validation/check_sampling64_profiles.py.
