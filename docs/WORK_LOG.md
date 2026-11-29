@@ -15243,3 +15243,24 @@ MIT native adapters and existing sklearn notice retained.
   80000000000000 bytes is never materialized.
 - Full canonical fpm checked build is live; checked/scoped O3 and immutable
   evidence audit pending. Core types 223; no new algorithm extension.
+
+
+2026-11-29 Sparse extrema/scaling final verification
+- Implementation f9582ad; full canonical fpm checked build passed.
+- Checked and scoped O3 each pass 2446 inputs: 2176 accepted cases / 7008
+  groups / 369272 exact values, all 270 Source failures and one native CSR
+  guard. Exact extrema, data, signed zeros, NaNs and caller CSR arrays.
+- 600 canonicalized CSR cases, 1102 changed-data/layout cases, 254 warning
+  fixtures. No comparison tolerance fallback or numerical certificate.
+- Eight native regressions, facade and example pass per profile.
+- Large 100000-by-100000000 CSR: scale 300000 raw entries, coalesce to 200000;
+  200000 extrema plus 100000 scaled-tail checks. Peak 23949312 checked /
+  23924736 O3 bytes under 134217728; no 80000000000000-byte dense design.
+- Independent immutable audit passes 37 repository inputs, two sklearn
+  sources, twelve supporting sources, six runtime binaries, compiler, Python,
+  locale shim, archive and child-report hashes. Archive SHA256:
+  0ce276cf8ebd196ae32552fef679dc2f232907231a7f90161946871259ca172f
+- Evidence: validation/results/sparse_operations_verification.json (ignored
+  local results). O3 scope is sparse_operations/facade, dependencies checked.
+- MIT project and original adapters with retained sklearn/SciPy attribution.
+  Core types 223; no new model, extension, runtime dependency or push.

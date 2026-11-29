@@ -18013,6 +18013,20 @@ warning fixtures. Includes 600 canonicalized CSR cases, 1102 changed-data or
 layout cases, long-row unstable-sort tie order and every finite IEEE float
 exponent with boundary mantissas for scaling. The 100000-by-100000000 row probe
 scales 300000 raw entries and coalesces to 200000, peak 23,994,368 bytes under
-128 MiB, avoiding an 80 TB dense design. Full fpm checked build is running;
-final checked/scoped O3 audits pending. No new model type or algorithm extension.
+128 MiB, avoiding an 80 TB dense design. Full fpm checked build and
+final checked/scoped O3 audits passed. No new model type or algorithm extension.
 Audit: validation/check_sparse_operations_profiles.py.
+
+Final sparse extrema/scaling verification (2026-11-29): both profiles pass
+2446 total inputs: 2176 accepted cases / 7008 groups / 369272 exact values and
+all 270 Source failures, plus the native invalid-CSR guard. Output extrema,
+scaled data, signed zeros, NaNs and Source caller storage match exactly,
+including 600 canonicalized CSR cases and 1102 changed data/layout cases.
+Each profile passes eight native regressions, facade and example; 254 Source
+warning fixtures are recorded. Large row scaling/extrema peaks at 23,949,312
+checked / 23,924,736 scoped O3 bytes below 128 MiB. Independent immutable
+audit freezes 37 repository files, two sklearn sources, twelve supporting
+Python sources, six runtime binaries, compiler/Python/shim/archive and child
+reports. O3 scope is sparse_operations/facade against checked dependencies.
+Evidence: validation/results/sparse_operations_verification.json. Core type
+count remains 223; no new algorithm extension or runtime dependency.
