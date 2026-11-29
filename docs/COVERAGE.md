@@ -17456,3 +17456,13 @@ rows. Reuses tested shuffle splitters and shared size validation. Stratified
 selection follows source approximate allocation, including possible omission
 of a rare class. Index-based typed adapter; no new core type or extension.
 Audits: validation/check_train_test_profiles.py.
+
+Verified train_test_split update (2026-11-29): coherent full checked fpm build;
+checked/scoped O3 audits each pass 4,218 fixtures / 59,294 exact groups,
+23 source rejection cases, six native tests and facade probe. New 1,008-case
+corpus compares 27,335 indices, including 8,825 unused rows across fixtures
+and 109 test sets missing a rare class, as allowed by source allocation.
+Retained KFold and all five-seed resampling suites pass. Int64 count dispatch,
+owned outputs and intrinsic RNG preservation are verified. Two primary
+sklearn sources and two NumPy RNG binaries are pinned; no certificates.
+Evidence: validation/results/train_test_verification.json.

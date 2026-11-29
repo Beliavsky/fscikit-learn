@@ -14368,3 +14368,25 @@ the newly exported interface with older dependent MOD files; canonical full
 dependency rebuild is running before behavior audits. Native/source tests,
 checked/scoped O3 audits and retained KFold/resampling suites follow.
 No new core type or extension; MIT/sklearn BSD/NumPy notices retained.
+
+train_test_split final verification (2026-11-29): implementation ff7c272.
+Coherent canonical fpm dependency rebuild passed and resolved the initial
+private-probe old/new MOD interface mismatch. Checked/scoped O3 audits each
+pass six native tests (new split, KFold parity, selection, resampling,
+validation and cross-val predict) plus public facade probe, 1,008 new
+fixtures / 3,024 exact groups / 27,335 ordered indices, all 23 source-matched
+rejections, 2,390 retained KFold fixtures / 32,990 exact groups, and 820
+retained resampling fixtures / 23,280 groups across all five seeds. Combined:
+4,218 fixtures / 59,294 groups per profile. New corpus includes 8,825 unused
+rows across fixtures and 109 accepted test sets missing a rare class, matching
+source approximate stratification. Native int64-count and RNG-state checks
+pass. No numerical certificates. Final verification rechecks 26 watched
+files, two primary sklearn sources, two NumPy RNG binaries, compiler/Python/
+shim, child reports and canonical archive
+37057e7b35d53b887d7b377d74969437233064656d49ad7c6a12c3be39b5d822.
+Evidence: validation/results/train_test_final_checked.json,
+train_test_final_optimized.json and train_test_verification.json. O3 scope:
+sklearn_resampling/model_selection/sklearn facade with checked dependencies;
+no whole-project optimized claim. Core type count remains 223. MIT project
+license and existing BSD/NumPy attribution retained. Local commits only.
+The broader translation goal remains active and incomplete.
