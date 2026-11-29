@@ -14667,3 +14667,31 @@ safe_sparse_dot final verification (2026-11-29)
 - MIT original contributions plus retained sklearn/SciPy BSD notices. Pinned
   upstream references are development-only, not runtime dependencies. Core
   type count remains 223, no extension. Goal remains active; no push.
+
+
+Learned Count/TF-IDF sparse/analyzer implementation (2026-11-29)
+- Previous goal turn classified as progress: safe_sparse_dot translation,
+  source/memory verification and commits 6a8031b / 298a002 / c00d187 completed.
+- Inspected current learned text module and installed sklearn text.py. Replaced
+  fixed 128-character unigram storage with shared word/char/char_wb analyzers,
+  owned dynamic/exact feature strings, sparse fitting/query and DF adapters.
+  Existing dense method names and nested TF-IDF controls are preserved.
+- Source comparison exposed fit CSR first-encounter ordering after vocabulary
+  remap (query CSR is sorted), now matched. It also confirmed integer min_df=0
+  rejects while fractional min_df=0.0 is valid; validation now matches.
+- New sparse TF-IDF follows stored-entry DF (zeros/duplicates included), signed
+  finite input, quiet sublinear/IDF IEEE values and retained IDF on use_idf=False
+  refit. Exact feature strings distinguish character grams with trailing spaces.
+- Private checked preflights: 304 learned text fixtures / 3,880 groups, 190,001
+  values and 63,209 exact feature-name bytes; six Source rejections. Standalone
+  TF-IDF: 162 fixtures / 880 groups, 30 Source rejections. All numeric errors
+  measured zero. All 149 observed default-int64 Count name sets match real64
+  Source names; primary count oracle explicitly uses dtype=float64.
+- Eighteen standalone guards pass (14 Source, four native storage/ASCII/
+  unallocated/capacity). Original text test and new CSR/state test pass.
+- Memory probe: 30,000 docs, 60,195 learned features, 150,000 entries; peak
+  44,961,792 bytes versus 128 MiB, dense equivalent 14,446,800,000 bytes.
+- Full checked build running; final checked/scoped O3 audits pending. ASCII,
+  custom-callback/fixed-vocabulary, metadata and dtype limits remain explicit.
+  MIT contributions and retained BSD/ordering notices preserved; core type
+  count remains 223, no extension or remote push.

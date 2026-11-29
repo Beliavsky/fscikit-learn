@@ -1,196 +1,447 @@
+! Count/TF-IDF contracts: sklearn 1.6.1 feature_extraction/text.py (BSD-3-Clause).
+! Existing HashingVectorizer analyzers/stop words and NumPy ordering are reused.
+! Native typed input/storage adapters are MIT contributions; see notices.
 module sklearn_feature_extraction_text
-  use sklearn_hashing_text, only: hashing_vectorizer
-  use sklearn_common
-  use sklearn_preprocessing, only: normalize
+  use sklearn_hashing_text,only:hashing_vectorizer
+  use sklearn_feature_extraction,only:feature_string
+  use sklearn_label_encoding,only:string_label_encoder
+  use sklearn_numpy_ordering,only:numpy_argsort
+  use sklearn_common,only:dp,require,check_x
+  use sklearn_sparse,only:csr_matrix,csr_from_dense
+  use sklearn_ieee_math,only:ieee_product,ieee_difference,ieee_quotient
+  use,intrinsic::iso_fortran_env,only:int64
+  use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_value,ieee_quiet_nan,ieee_negative_inf
   implicit none
   private
-  public :: count_vectorizer,tfidf_transformer,tfidf_vectorizer,hashing_vectorizer
-  integer, parameter :: word_length=128
-  type :: count_vectorizer
-    logical :: lowercase=.true.,binary=.false.
-    integer :: min_df=1,max_features=0
-    real(dp) :: max_df=1
-    character(word_length), allocatable :: vocabulary_(:)
+  public::count_vectorizer,tfidf_transformer,tfidf_vectorizer,hashing_vectorizer
+  type::count_vectorizer
+    logical::lowercase=.true.,binary=.false.,english_stop_words=.false.
+    integer::min_df=1,max_features=0,max_df_count=-1,ngram_min=1,ngram_max=1,token_min_length=2
+    real(dp)::max_df=1,min_df_fraction=-1
+    character(8)::analyzer='word'
+    character(:),allocatable::stop_words(:),vocabulary_(:)
+    type(feature_string),allocatable::feature_strings_(:)
   contains
-    procedure :: fit=>count_fit
-    procedure :: transform=>count_transform
-    procedure :: fit_transform=>count_fit_transform
-    procedure :: get_feature_names_out=>feature_names
+    procedure,private::fit_chars=>count_fit_chars,fit_strings=>count_fit_strings
+    procedure,private::transform_chars=>count_transform_chars,transform_strings=>count_transform_strings
+    procedure,private::csr_chars=>count_csr_chars,csr_strings=>count_csr_strings
+    procedure,private::fit_transform_chars=>count_fit_transform_chars,fit_transform_strings=>count_fit_transform_strings
+    procedure,private::fit_csr_chars=>count_fit_csr_chars,fit_csr_strings=>count_fit_csr_strings
+    generic::fit=>fit_chars,fit_strings
+    generic::transform=>transform_chars,transform_strings
+    generic::transform_csr=>csr_chars,csr_strings
+    generic::fit_transform=>fit_transform_chars,fit_transform_strings
+    generic::fit_transform_csr=>fit_csr_chars,fit_csr_strings
+    procedure::get_feature_names_out=>feature_names
+    procedure::get_feature_strings_out=>feature_strings
   end type
-  type :: tfidf_transformer
-    logical :: use_idf=.true.,smooth_idf=.true.,sublinear_tf=.false.
-    character(8) :: norm='l2'
-    real(dp), allocatable :: idf_(:)
+  type::tfidf_transformer
+    logical::use_idf=.true.,smooth_idf=.true.,sublinear_tf=.false.
+    character(8)::norm='l2'
+    real(dp),allocatable::idf_(:)
+    integer::n_features_in_=-1
   contains
-    procedure :: fit=>tfidf_fit
-    procedure :: transform=>tfidf_transform
-    procedure :: fit_transform=>tfidf_fit_transform
+    procedure,private::fit_dense=>tfidf_fit_dense,fit_sparse=>tfidf_fit_sparse
+    procedure,private::transform_dense=>tfidf_transform_dense,transform_sparse=>tfidf_transform_sparse
+    procedure,private::fit_transform_dense=>tfidf_fit_transform_dense,fit_transform_sparse=>tfidf_fit_transform_sparse
+    generic::fit=>fit_dense,fit_sparse
+    generic::transform=>transform_dense,transform_sparse
+    generic::fit_transform=>fit_transform_dense,fit_transform_sparse
   end type
-  type, extends(count_vectorizer) :: tfidf_vectorizer
-    type(tfidf_transformer) :: tfidf
+  type,extends(count_vectorizer)::tfidf_vectorizer
+    type(tfidf_transformer)::tfidf
   contains
-    procedure :: fit=>tfidf_vectorizer_fit
-    procedure :: transform=>tfidf_vectorizer_transform
+    procedure,private::fit_strings=>tfidf_vector_fit
+    procedure,private::csr_strings=>tfidf_vector_transform
+    procedure,private::fit_csr_strings=>tfidf_vector_fit_transform
   end type
 contains
-  function tokenize(document,lowercase) result(words)
-    character(*), intent(in) :: document
-    logical, intent(in) :: lowercase
-    character(word_length), allocatable :: words(:),buffer(:)
-    character :: ch
-    character(:), allocatable :: text
-    integer :: i,start,k,code,n
-    logical :: valid
-    n=len_trim(document); text=document; allocate(buffer(n/2+1)); k=0; start=0
-    do i=1,n+1
-      valid=.false.
-      if(i<=n) then
-        code=iachar(text(i:i))
-        if(lowercase.and.code>=65.and.code<=90) text(i:i)=achar(code+32)
-        code=iachar(text(i:i))
-        valid=(code>=65.and.code<=90).or.(code>=97.and.code<=122).or. &
-          (code>=48.and.code<=57).or.code==95
-      end if
-      if(valid) then
-        if(start==0) start=i
-      else if(start>0) then
-        if(i-start>=2) then
-          call require(i-start<=word_length,'text token exceeds 128 characters')
-          k=k+1; buffer(k)=text(start:i-1)
-        end if
-        start=0
-      end if
-    end do
-    words=buffer(:k)
+  function strings(documents)result(out)
+    character(*),intent(in)::documents(:)
+    type(feature_string),allocatable::out(:)
+    integer::i
+    allocate(out(size(documents)))
+    do i=1,size(documents);out(i)%text=trim(documents(i));end do
   end function
-  integer function word_index(vocabulary,word) result(idx)
-    character(*), intent(in) :: vocabulary(:),word
-    integer :: lo,hi,middle
-    lo=1; hi=size(vocabulary); idx=0
+  function analyzer_for(self)result(analyzer)
+    class(count_vectorizer),intent(in)::self
+    type(hashing_vectorizer)::analyzer
+    analyzer%lowercase=self%lowercase;analyzer%analyzer=self%analyzer
+    analyzer%ngram_min=self%ngram_min;analyzer%ngram_max=self%ngram_max
+    analyzer%token_min_length=self%token_min_length;analyzer%english_stop_words=self%english_stop_words
+    if(allocated(self%stop_words))analyzer%stop_words=self%stop_words
+    call analyzer%fit()
+  end function
+  subroutine thresholds(self,n,low,high)
+    class(count_vectorizer),intent(in)::self
+    integer,intent(in)::n
+    real(dp),intent(out)::low,high
+    call require(self%max_features>=0,'CountVectorizer max_features must be nonnegative')
+    call require(ieee_is_finite(self%min_df_fraction),'CountVectorizer min_df must be finite')
+    if(self%min_df_fraction/=-1)then
+      call require(ieee_is_finite(self%min_df_fraction),'CountVectorizer min_df must be finite')
+      call require(self%min_df_fraction>=0.and.self%min_df_fraction<=1,'CountVectorizer invalid fractional min_df')
+      low=self%min_df_fraction*n
+    else
+      call require(self%min_df>=1,'CountVectorizer integer min_df must be positive');low=self%min_df
+    end if
+    if(self%max_df_count/=-1)then
+      call require(self%max_df_count>=1,'CountVectorizer integer max_df must be positive');high=self%max_df_count
+    else
+      call require(ieee_is_finite(self%max_df),'CountVectorizer max_df must be finite')
+      call require(self%max_df>=0.and.self%max_df<=1,'CountVectorizer invalid fractional max_df');high=self%max_df*n
+    end if
+    call require(high>=low,'max_df corresponds to fewer documents than min_df')
+  end subroutine
+  subroutine append_tokens(buffer,used,tokens)
+    type(feature_string),allocatable,intent(inout)::buffer(:)
+    type(feature_string),intent(in)::tokens(:)
+    integer,intent(inout)::used
+    type(feature_string),allocatable::grown(:)
+    integer::capacity,i
+    call require(int(used,int64)+size(tokens,kind=int64)<huge(0),'CountVectorizer token count exceeds native range')
+    if(.not.allocated(buffer))allocate(buffer(64))
+    capacity=size(buffer)
+    do while(capacity<used+size(tokens))
+      call require(capacity<=huge(0)/2,'CountVectorizer token storage exceeds native range');capacity=capacity*2
+    end do
+    if(capacity/=size(buffer))then
+      allocate(grown(capacity));grown(:used)=buffer(:used);call move_alloc(grown,buffer)
+    end if
+    do i=1,size(tokens);buffer(used+i)=tokens(i);end do
+    used=used+size(tokens)
+  end subroutine
+  integer function word_index(vocabulary,word)result(idx)
+    type(feature_string),intent(in)::vocabulary(:)
+    character(*),intent(in)::word
+    integer::lo,hi,mid
+    lo=1;hi=size(vocabulary);idx=0
     do while(lo<=hi)
-      middle=(lo+hi)/2
-      if(vocabulary(middle)==word) then
-        idx=middle; return
-      else if(vocabulary(middle)<word) then
-        lo=middle+1
+      mid=lo+(hi-lo)/2
+      if(len(vocabulary(mid)%text)==len(word))then
+        if(vocabulary(mid)%text==word)then
+          idx=mid;return
+        end if
+      end if
+      if(text_less(vocabulary(mid)%text,word))then
+        lo=mid+1
       else
-        hi=middle-1
+        hi=mid-1
       end if
     end do
   end function
-  subroutine count_fit(self,documents)
-    class(count_vectorizer), intent(inout) :: self
-    character(*), intent(in) :: documents(:)
-    character(word_length), allocatable :: all_words(:),words(:),sorted(:),vocabulary(:)
-    character(word_length) :: key
-    real(dp), allocatable :: counts(:,:),totals(:)
-    integer, allocatable :: order(:),df(:)
-    logical, allocatable :: keep(:),selected(:)
-    integer :: i,j,k,n
-    call require(size(documents)>0,'text documents must be nonempty')
-    call require(self%min_df>=1.and.self%max_df>0.and.self%max_df<=1.and.self%max_features>=0, &
-      'invalid vectorizer controls')
-    allocate(all_words(0))
+  logical function text_less(a,b)result(less)
+    character(*),intent(in)::a,b
+    integer::n
+    n=min(len(a),len(b))
+    if(a(:n)==b(:n))then
+      less=len(a)<len(b)
+    else
+      less=a(:n)<b(:n)
+    end if
+  end function
+  function learn_counts(self,documents)result(matrix)
+    class(count_vectorizer),intent(inout)::self
+    type(feature_string),intent(in)::documents(:)
+    type(csr_matrix)::matrix,all_counts
+    type(hashing_vectorizer)::analyzer
+    type(string_label_encoder)::encoder
+    type(feature_string),allocatable::buffer(:),tokens(:)
+    real(dp),allocatable::df(:),totals(:)
+    integer,allocatable::order(:),candidates(:),map(:),first_rank(:),row_columns(:)
+    real(dp),allocatable::row_values(:)
+    logical,allocatable::keep(:),selected(:)
+    integer::i,j,k,used,width,n,stored,e
+    real(dp)::low,high
+    call require(size(documents,kind=int64)>0.and.size(documents,kind=int64)<huge(0),'text documents must be nonempty')
+    call thresholds(self,size(documents),low,high);analyzer=analyzer_for(self);used=0
     do i=1,size(documents)
-      words=tokenize(documents(i),self%lowercase); all_words=[all_words,words]
+      call require(allocated(documents(i)%text),'CountVectorizer document is unallocated')
+      tokens=analyzer%analyze(documents(i)%text);call append_tokens(buffer,used,tokens)
     end do
-    call require(size(all_words)>0,'empty text vocabulary')
-    do i=2,size(all_words)
-      key=all_words(i); j=i-1
-      do while(j>=1)
-        if(all_words(j)<=key) exit
-        all_words(j+1)=all_words(j); j=j-1
-      end do
-      all_words(j+1)=key
+    call require(used>0,'empty text vocabulary')
+    call encoder%fit(buffer(:used));n=size(encoder%classes_);width=0
+    do i=1,n;width=max(width,len(encoder%classes_(i)%text));end do
+    if(allocated(self%vocabulary_))deallocate(self%vocabulary_)
+    allocate(character(width)::self%vocabulary_(n))
+    self%feature_strings_=encoder%classes_
+    do i=1,n;self%vocabulary_(i)=encoder%classes_(i)%text;end do
+    allocate(first_rank(n));first_rank=0;k=0
+    do i=1,used
+      j=word_index(self%feature_strings_,buffer(i)%text)
+      if(first_rank(j)/=0)cycle
+      k=k+1;first_rank(j)=k
     end do
-    k=1
-    do i=2,size(all_words)
-      if(all_words(i)/=all_words(k)) then
-        k=k+1; all_words(k)=all_words(i)
-      end if
+    all_counts=count_csr_strings(self,documents)
+    ! Source first sorts CSR rows by insertion IDs, then remaps vocabulary IDs
+    ! to lexical order without sorting the remapped rows. Transform sorts anew.
+    do i=1,all_counts%n_rows
+      j=all_counts%indptr(i);k=all_counts%indptr(i+1)-1
+      row_columns=all_counts%indices(j:k);row_values=all_counts%data(j:k)
+      order=numpy_argsort(real(first_rank(row_columns),dp))
+      all_counts%indices(j:k)=row_columns(order);all_counts%data(j:k)=row_values(order)
     end do
-    self%vocabulary_=all_words(:k); counts=count_transform(self,documents)
-    df=count(counts>0,dim=1); totals=sum(counts,dim=1)
-    keep=df>=self%min_df.and.real(df,dp)<=self%max_df*size(documents)
-    if(self%max_features>0.and.count(keep)>self%max_features) then
-      where(.not.keep) totals=-1
-      order=argsort(-totals); allocate(selected(k)); selected=.false.
-      selected(order(:self%max_features))=.true.; keep=keep.and.selected
+    allocate(df(n),totals(n));df=0;totals=0
+    do e=1,all_counts%nnz()
+      j=all_counts%indices(e);df(j)=df(j)+1;totals(j)=totals(j)+all_counts%data(e)
+    end do
+    keep=df>=low.and.df<=high
+    if(self%max_features>0.and.count(keep)>self%max_features)then
+      candidates=pack([(i,i=1,n)],keep);order=numpy_argsort(-totals(candidates))
+      allocate(selected(n));selected=.false.;selected(candidates(order(:self%max_features)))=.true.;keep=keep.and.selected
     end if
     call require(any(keep),'no terms remain after document frequency filtering')
-    self%vocabulary_=pack(self%vocabulary_,keep)
-  end subroutine
-  function count_transform(self,documents) result(counts)
-    class(count_vectorizer), intent(in) :: self
-    character(*), intent(in) :: documents(:)
-    real(dp), allocatable :: counts(:,:)
-    character(word_length), allocatable :: words(:)
-    integer :: i,j,k
-    call require(allocated(self%vocabulary_),'count vectorizer is not fitted')
-    allocate(counts(size(documents),size(self%vocabulary_))); counts=0
-    do i=1,size(documents)
-      words=tokenize(documents(i),self%lowercase)
-      do j=1,size(words)
-        k=word_index(self%vocabulary_,words(j))
-        if(k>0) counts(i,k)=counts(i,k)+1
-      end do
+    allocate(map(n));stored=0
+    do i=1,n
+      if(keep(i))stored=stored+1
+      map(i)=stored
     end do
-    if(self%binary) counts=min(1._dp,counts)
+    matrix%n_rows=all_counts%n_rows;matrix%n_cols=stored
+    allocate(matrix%indptr(matrix%n_rows+1));matrix%indptr(1)=1
+    stored=0
+    do i=1,matrix%n_rows
+      do e=all_counts%indptr(i),all_counts%indptr(i+1)-1
+        if(keep(all_counts%indices(e)))stored=stored+1
+      end do
+      matrix%indptr(i+1)=stored+1
+    end do
+    allocate(matrix%indices(stored),matrix%data(stored));k=0
+    do e=1,all_counts%nnz()
+      j=all_counts%indices(e);if(.not.keep(j))cycle
+      k=k+1;matrix%indices(k)=map(j);matrix%data(k)=all_counts%data(e)
+    end do
+    self%vocabulary_=pack(self%vocabulary_,keep)
+    self%feature_strings_=pack(self%feature_strings_,keep)
   end function
-  function count_fit_transform(self,documents) result(counts)
-    class(count_vectorizer), intent(inout) :: self
-    character(*), intent(in) :: documents(:)
-    real(dp), allocatable :: counts(:,:)
-    call self%fit(documents); counts=self%transform(documents)
+  function count_csr_strings(self,documents)result(matrix)
+    class(count_vectorizer),intent(in)::self
+    type(feature_string),intent(in)::documents(:)
+    type(csr_matrix)::matrix
+    type(hashing_vectorizer)::analyzer
+    type(feature_string),allocatable::tokens(:)
+    real(dp),allocatable::totals(:),values(:),grown_values(:)
+    integer,allocatable::touched(:),columns(:),grown_columns(:),order(:)
+    integer::i,j,k,n,used,count,capacity,new_capacity
+    call require(allocated(self%vocabulary_),'count vectorizer is not fitted')
+    call require(allocated(self%feature_strings_),'count vectorizer exact feature keys are not fitted')
+    n=size(self%vocabulary_);call require(n>0,'count vectorizer has empty vocabulary')
+    call require(size(documents,kind=int64)<huge(0),'CountVectorizer document count exceeds native range')
+    analyzer=analyzer_for(self);allocate(totals(n),touched(n));totals=0
+    matrix%n_rows=size(documents);matrix%n_cols=n;allocate(matrix%indptr(matrix%n_rows+1));matrix%indptr(1)=1
+    capacity=64;count=0;allocate(columns(capacity),values(capacity))
+    do i=1,size(documents)
+      call require(allocated(documents(i)%text),'CountVectorizer document is unallocated')
+      tokens=analyzer%analyze(documents(i)%text);used=0
+      do j=1,size(tokens)
+        k=word_index(self%feature_strings_,tokens(j)%text);if(k==0)cycle
+        if(totals(k)==0)then
+          used=used+1;touched(used)=k
+        end if
+        totals(k)=totals(k)+1
+      end do
+      call require(int(count,int64)+used<huge(0),'CountVectorizer CSR stored count exceeds native range')
+      if(count+used>capacity)then
+        new_capacity=capacity
+        do while(new_capacity<count+used)
+          call require(new_capacity<=huge(0)/2,'CountVectorizer CSR storage exceeds native range');new_capacity=2*new_capacity
+        end do
+        allocate(grown_columns(new_capacity),grown_values(new_capacity))
+        grown_columns(:count)=columns(:count);grown_values(:count)=values(:count)
+        call move_alloc(grown_columns,columns);call move_alloc(grown_values,values);capacity=new_capacity
+      end if
+      order=numpy_argsort(real(touched(:used),dp))
+      do j=1,used
+        k=touched(order(j));count=count+1;columns(count)=k;values(count)=totals(k)
+        if(self%binary)values(count)=1
+        totals(k)=0
+      end do
+      matrix%indptr(i+1)=count+1
+    end do
+    matrix%indices=columns(:count);matrix%data=values(:count)
   end function
-  function feature_names(self) result(names)
-    class(count_vectorizer), intent(in) :: self
-    character(word_length), allocatable :: names(:)
-    call require(allocated(self%vocabulary_),'count vectorizer is not fitted'); names=self%vocabulary_
+  function feature_names(self)result(names)
+    class(count_vectorizer),intent(in)::self
+    character(:),allocatable::names(:)
+    call require(allocated(self%vocabulary_),'count vectorizer is not fitted');names=self%vocabulary_
   end function
-  subroutine tfidf_fit(self,x)
-    class(tfidf_transformer), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp) :: df(size(x,2)),n
-    call check_x(x); call require(all(x>=0),'TF-IDF requires nonnegative counts')
-    df=real(count(x>0,dim=1),dp); n=size(x,1); self%idf_=df*0+1
-    if(self%smooth_idf) then
-      df=df+1; n=n+1
-    end if
-    if(self%use_idf) then
-      call require(all(df>0),'unsmoothed IDF has an unseen feature')
-      self%idf_=log(n/df)+1
-    end if
+  function feature_strings(self)result(names)
+    class(count_vectorizer),intent(in)::self
+    type(feature_string),allocatable::names(:)
+    call require(allocated(self%feature_strings_),'count vectorizer is not fitted');names=self%feature_strings_
+  end function
+  subroutine count_fit_chars(self,documents)
+    class(count_vectorizer),intent(inout)::self
+    character(*),intent(in)::documents(:)
+    call self%fit(strings(documents))
   end subroutine
-  function tfidf_transform(self,x) result(z)
-    class(tfidf_transformer), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: z(:,:)
-    call require(allocated(self%idf_),'TF-IDF transformer is not fitted')
-    call check_xy(transpose(x),size(self%idf_)); call require(all(x>=0),'TF-IDF requires nonnegative counts')
-    z=x
-    if(self%sublinear_tf) then
-      where(x>0) z=1+log(max(x,tiny(1._dp)))
-    end if
-    if(self%use_idf) z=z*spread(self%idf_,1,size(x,1))
-    if(trim(self%norm)/='none') z=normalize(z,self%norm)
+  function count_transform_chars(self,documents)result(out)
+    class(count_vectorizer),intent(in)::self
+    character(*),intent(in)::documents(:)
+    real(dp),allocatable::out(:,:)
+    out=self%transform(strings(documents))
   end function
-  function tfidf_fit_transform(self,x) result(z)
-    class(tfidf_transformer), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: z(:,:)
-    call self%fit(x); z=self%transform(x)
+  function count_csr_chars(self,documents)result(out)
+    class(count_vectorizer),intent(in)::self
+    character(*),intent(in)::documents(:)
+    type(csr_matrix)::out
+    out=self%transform_csr(strings(documents))
   end function
-  subroutine tfidf_vectorizer_fit(self,documents)
-    class(tfidf_vectorizer), intent(inout) :: self
-    character(*), intent(in) :: documents(:)
-    real(dp), allocatable :: counts(:,:)
-    call count_fit(self,documents); counts=count_transform(self,documents); call self%tfidf%fit(counts)
+  function count_fit_transform_chars(self,documents)result(out)
+    class(count_vectorizer),intent(inout)::self
+    character(*),intent(in)::documents(:)
+    real(dp),allocatable::out(:,:)
+    out=self%fit_transform(strings(documents))
+  end function
+  function count_fit_csr_chars(self,documents)result(out)
+    class(count_vectorizer),intent(inout)::self
+    character(*),intent(in)::documents(:)
+    type(csr_matrix)::out
+    out=self%fit_transform_csr(strings(documents))
+  end function
+  subroutine count_fit_strings(self,documents)
+    class(count_vectorizer),intent(inout)::self
+    type(feature_string),intent(in)::documents(:)
+    type(csr_matrix)::matrix
+    matrix=learn_counts(self,documents)
   end subroutine
-  function tfidf_vectorizer_transform(self,documents) result(z)
-    class(tfidf_vectorizer), intent(in) :: self
-    character(*), intent(in) :: documents(:)
-    real(dp), allocatable :: z(:,:),counts(:,:)
-    counts=count_transform(self,documents); z=self%tfidf%transform(counts)
+  function count_fit_csr_strings(self,documents)result(matrix)
+    class(count_vectorizer),intent(inout)::self
+    type(feature_string),intent(in)::documents(:)
+    type(csr_matrix)::matrix
+    matrix=learn_counts(self,documents)
+  end function
+  function count_transform_strings(self,documents)result(out)
+    class(count_vectorizer),intent(in)::self
+    type(feature_string),intent(in)::documents(:)
+    real(dp),allocatable::out(:,:)
+    type(csr_matrix)::matrix
+    matrix=self%transform_csr(documents)
+    call require(int(matrix%n_rows,int64)*matrix%n_cols<=huge(0),'text dense result exceeds native range')
+    out=matrix%to_dense()
+  end function
+  function count_fit_transform_strings(self,documents)result(out)
+    class(count_vectorizer),intent(inout)::self
+    type(feature_string),intent(in)::documents(:)
+    real(dp),allocatable::out(:,:)
+    type(csr_matrix)::matrix
+    matrix=self%fit_transform_csr(documents)
+    call require(int(matrix%n_rows,int64)*matrix%n_cols<=huge(0),'text dense result exceeds native range')
+    out=matrix%to_dense()
+  end function
+  subroutine tfidf_controls(self)
+    class(tfidf_transformer),intent(in)::self
+    call require(any(self%norm==[character(8)::'none','l1','l2']),'unsupported TF-IDF norm')
+  end subroutine
+  subroutine valid_counts(x)
+    type(csr_matrix),intent(in)::x
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'TF-IDF count matrix must be nonempty')
+    call require(all(ieee_is_finite(x%data)),'TF-IDF counts must be finite')
+  end subroutine
+  subroutine tfidf_fit_sparse(self,x)
+    class(tfidf_transformer),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::df(:)
+    real(dp)::samples
+    integer::e
+    call tfidf_controls(self);call valid_counts(x);self%n_features_in_=x%n_cols
+    if(.not.self%use_idf)return
+    allocate(df(x%n_cols));df=0
+    do e=1,x%nnz();df(x%indices(e))=df(x%indices(e))+1;end do
+    samples=x%n_rows
+    if(self%smooth_idf)then
+      samples=samples+1;df=df+1
+    end if
+    self%idf_=df
+    do e=1,x%n_cols
+      self%idf_(e)=ieee_difference(log(ieee_quotient(samples,df(e))),-1._dp)
+    end do
+  end subroutine
+  subroutine tfidf_fit_dense(self,x)
+    class(tfidf_transformer),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    call check_x(x);call tfidf_fit_sparse(self,csr_from_dense(x))
+  end subroutine
+  real(dp) function quiet_log(x)result(value)
+    real(dp),intent(in)::x
+    value=ieee_value(0._dp,ieee_quiet_nan)
+    if(x<0)return
+    if(x==0)then
+      value=ieee_value(0._dp,ieee_negative_inf)
+    else
+      value=log(x)
+    end if
+  end function
+  function tfidf_transform_sparse(self,x)result(z)
+    class(tfidf_transformer),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::z
+    integer::n,e,i
+    real(dp)::scale
+    call tfidf_controls(self);call valid_counts(x)
+    n=self%n_features_in_;if(n<0.and.allocated(self%idf_))n=size(self%idf_)
+    call require(n>=0,'TF-IDF transformer is not fitted')
+    call require(x%n_cols==n,'TF-IDF feature count mismatch');z=x
+    if(self%sublinear_tf)then
+      do e=1,z%nnz();z%data(e)=ieee_difference(quiet_log(z%data(e)),-1._dp);end do
+    end if
+    if(allocated(self%idf_))then
+      do e=1,z%nnz()
+        call require(z%indices(e)<=size(self%idf_),'TF-IDF IDF feature count mismatch')
+        z%data(e)=ieee_product(z%data(e),self%idf_(z%indices(e)))
+      end do
+    end if
+    if(self%norm=='none')return
+    call require(all(ieee_is_finite(z%data)),'TF-IDF normalization requires finite weighted data')
+    do i=1,z%n_rows
+      scale=0
+      do e=z%indptr(i),z%indptr(i+1)-1
+        if(self%norm=='l1')then
+          scale=ieee_difference(scale,-abs(z%data(e)))
+        else
+          scale=ieee_difference(scale,-ieee_product(z%data(e),z%data(e)))
+        end if
+      end do
+      if(self%norm=='l2')scale=sqrt(scale)
+      if(scale==0)cycle
+      do e=z%indptr(i),z%indptr(i+1)-1;z%data(e)=ieee_quotient(z%data(e),scale);end do
+    end do
+  end function
+  function tfidf_transform_dense(self,x)result(z)
+    class(tfidf_transformer),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    type(csr_matrix)::matrix
+    call check_x(x);matrix=tfidf_transform_sparse(self,csr_from_dense(x));z=matrix%to_dense()
+  end function
+  function tfidf_fit_transform_sparse(self,x)result(z)
+    class(tfidf_transformer),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::z
+    call self%fit(x);z=self%transform(x)
+  end function
+  function tfidf_fit_transform_dense(self,x)result(z)
+    class(tfidf_transformer),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    call self%fit(x);z=self%transform(x)
+  end function
+  subroutine tfidf_vector_fit(self,documents)
+    class(tfidf_vectorizer),intent(inout)::self
+    type(feature_string),intent(in)::documents(:)
+    type(csr_matrix)::counts
+    counts=learn_counts(self,documents);call self%tfidf%fit(counts)
+  end subroutine
+  function tfidf_vector_transform(self,documents)result(z)
+    class(tfidf_vectorizer),intent(in)::self
+    type(feature_string),intent(in)::documents(:)
+    type(csr_matrix)::z,counts
+    counts=count_csr_strings(self,documents);z=self%tfidf%transform(counts)
+  end function
+  function tfidf_vector_fit_transform(self,documents)result(z)
+    class(tfidf_vectorizer),intent(inout)::self
+    type(feature_string),intent(in)::documents(:)
+    type(csr_matrix)::z,counts
+    counts=learn_counts(self,documents);z=self%tfidf%fit_transform(counts)
   end function
 end module

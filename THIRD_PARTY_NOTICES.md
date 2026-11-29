@@ -3575,3 +3575,17 @@ missing reference headers into ignored results and verifies the hash; these
 headers are development references, not build/runtime dependencies.
 Native rank/output adapters, quiet IEEE FMA handling and tests are MIT
 contributions. No SciPy/BLAS runtime or additional C++ code is linked.
+
+
+### Learned text CSR and shared analyzers
+
+The expanded CountVectorizer, TfidfVectorizer and TfidfTransformer contracts
+follow sklearn 1.6.1 feature_extraction/text.py: analyzer routing, n-grams,
+stop-word filtering, DF/term-frequency pruning, vocabulary remapping/storage
+order, stored-entry IDF, sparse logarithmic weighting and normalization/state
+behavior. Retained BSD terms: LICENSES/scikit-learn-COPYING. Existing attributed
+HashingVectorizer analyzers and English stop words are reused. Dynamic class
+sorting uses the existing typed LabelEncoder helper; finite ordering uses the
+existing NumPy/x86-simd-sort helper under its retained Intel BSD and Microsoft
+STL Apache/LLVM notices. No additional external source or runtime is imported.
+Native character/exact-string and dense/CSR adapters are MIT contributions.

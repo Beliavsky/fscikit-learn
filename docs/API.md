@@ -379,7 +379,8 @@ Documents are a rank-one character array. Vocabulary terms are available from
 `get_feature_names_out()`. Unknown words are ignored. A document with no known
 terms maps to an all-zero row. The ASCII tokenizer accepts letters, digits and
 underscore, discarding one-character tokens and punctuation. It does not provide
-Python's Unicode regular-expression tokenization. Counts/TF-IDF are dense arrays.
+Python's Unicode regular-expression tokenization. Dense and CSR output methods are available;
+see the learned-text CSR/analyzer contract below.
 
 ## Gaussian-process uncertainty
 
@@ -13306,3 +13307,63 @@ rational products by 2*n*eps/(1-2*n*eps) times the sum of absolute products.
 Those differences are identified in reports, rather than claimed bitwise
 Source parity. Sparse-path comparisons, including storage arrays, are exact.
 Run fpm run --example safe_sparse_dot_example for sparse/dense output usage.
+
+
+## Learned text analyzers and sparse Count/TF-IDF
+
+count_vectorizer and tfidf_vectorizer now accept both character arrays and
+feature_string arrays. Character convenience inputs trim Fortran padding;
+feature_string preserves every ASCII byte, including trailing whitespace and
+NUL. Configure analyzer='word'|'char'|'char_wb', ngram_min/ngram_max,
+token_min_length (word regex minimum, default 2), lowercase, binary,
+english_stop_words or allocated stop_words. The existing attributed hashing
+analyzer is reused without hashing the learned vocabulary. English/custom
+stop-word choices are mutually exclusive native controls. Unicode regular
+expressions, custom tokenizer/preprocessor callbacks, fixed user vocabularies
+and file/byte decoding arguments remain outside this ASCII binding.
+
+Use fit/transform/fit_transform for the retained dense real64 API, or
+fit_transform_csr/transform_csr for csr_matrix output. Sparse fitting builds
+stored document counts and never allocates a document-by-vocabulary dense
+matrix. Training CSR rows retain Source first-encounter entry ordering after
+lexical feature remapping; query CSR rows are sorted by fitted feature IDs.
+Both storage arrays and values are covered by reference comparisons.
+
+vocabulary_ and get_feature_names_out use deferred-length padded character
+arrays, removing the former 128-byte token limit. get_feature_strings_out
+returns owned feature_string values with exact lengths. This is the preferred
+name adapter for character n-grams, where 'a' and 'a ' must remain distinct.
+feature_strings_ is the corresponding native fitted storage helper. Intrinsic
+model copies and returned arrays own their data.
+
+min_df remains an integer (at least 1); set min_df_fraction in [0,1] to select
+Source fractional min_df instead. Its inactive sentinel is -1. max_df remains
+a fraction in [0,1]; set max_df_count (at least 1, inactive -1) for integer
+max_df. Active typed alternatives override their original fields. max_features=0
+retains the native None convention. Selection uses corpus term frequency
+(after binary conversion), with existing NumPy-compatible ordering for ties.
+Counts are real64, corresponding to Source CountVectorizer(dtype=float64);
+the reference report separately records default int64 feature-name observations.
+
+TfidfVectorizer retains its nested tfidf controls, such as
+model%tfidf%norm='l2', use_idf, smooth_idf and sublinear_tf. Inherited dense and
+CSR fitting/transform methods dispatch to the weighted implementation.
+TfidfTransformer accepts either dense real64 counts (dense output) or CSR
+counts (CSR output) through the same generic fit/transform/fit_transform names.
+CSR pointers, duplicate entries, unsorted columns and explicit zeros are
+preserved. Input counts must be finite; signed finite values are accepted.
+Document frequency counts stored CSR entries, including duplicates/zeros,
+as Source does. Dense zero entries are absent after conversion to CSR.
+
+Fresh use_idf=False fitting records n_features_in_ without allocating idf_.
+Refitting an existing IDF model with use_idf=False retains its prior idf_,
+matching Source state behavior; transform uses an allocated IDF array.
+Unsmoothed unseen columns can produce infinite IDF. Sublinear logs of stored
+zero/negative counts produce quiet -Inf/NaN. norm='none' preserves such
+weighted values; l1/l2 normalization rejects nonfinite weighted data as Source
+normalization does. Overflowing finite norm reductions follow Source values
+through quiet IEEE helpers. Python warnings are recorded in validation, not
+emitted by native code. Returned CSR data are copies (Source default copy=True).
+Empty text queries are supported for Count; TF-IDF requires a nonempty sample
+axis and at least one feature. Arrays/stored counts use native index capacity.
+Run fpm run --example text_csr_example for a learned sparse bigram example.

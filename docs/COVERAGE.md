@@ -135,7 +135,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | feature_selection | `select_from_model`, `variance_threshold`, `select_k_best`, `select_percentile`, `select_fpr`, `select_fdr`, `select_fwe`, `generic_univariate_select`, `sequential_feature_selector`, `rfe`, `rfecv`; `f_oneway`, `f_classif`, `f_regression`, `chi2`, `r_regression`, `mutual_info_classif`, `mutual_info_regression` | Ragged dense/CSR one-way ANOVA with F statistics and p-values; model coefficient/tree-importance thresholds and stable caps; dense scores and masks; greedy forward/backward CV regression selection; coefficient-based recursive elimination and CV for regression/logistic classification; inverse transform fills dropped columns with zero; new statistical selectors include p-values and multiplicity control |
 | image / image_graph | `patch_extractor`; `extract_patches_2d`, `reconstruct_from_patches_2d`, `grid_to_graph`, `img_to_graph` | Exhaustive or seeded with-replacement image patches; grayscale and multichannel batches; source overlap averaging; masked real64 CSR grid connectivity and pixel/voxel gradients |
 | feature_extraction | `dict_vectorizer`, `feature_hasher` | Named numeric/categorical mappings; string lists; learned or hashed columns; real64 CSR and dense outputs |
-| feature_extraction_text | `count_vectorizer`, `tfidf_transformer`, `tfidf_vectorizer`, `hashing_vectorizer` | Dense vocabulary/TF-IDF unigram counts with ASCII tokens of length 2-128; stateless CSR signed/binary hashed word, character and within-word character n-grams with dynamic token storage, ASCII analysis and English/custom stop words; l1/l2/no normalization |
+| feature_extraction_text | `count_vectorizer`, `tfidf_transformer`, `tfidf_vectorizer`, `hashing_vectorizer` | Learned ASCII word/character n-gram counts and TF-IDF with dynamic tokens, DF filtering, stop words and dense/CSR outputs; stateless CSR signed/binary hashed word, character and within-word character n-grams with dynamic token storage, ASCII analysis and English/custom stop words; l1/l2/no normalization |
 | dummy | `dummy_classifier`, `dummy_regressor` | Weighted multioutput classification/regression; ignored dense/CSR features; NumPy-seeded uniform/stratified labels; weighted lower percentiles |
 | kernel_ridge | `kernel_ridge` | Weighted dense/CSR, multioutput, per-target nonnegative alpha; named/callback/GP kernels; singular numeric limits below |
 | discriminant_analysis | `linear_discriminant_analysis`, `quadratic_discriminant_analysis` | LDA offers LSQR, SVD and generalized-eigen classification/projection with fixed/automatic shrinkage and custom priors; QDA full/thin regularization and custom priors; solver-specific rank contracts are documented below |
@@ -17633,3 +17633,23 @@ shim, Python, child reports and archive hashes rechecked. O3 rebuilds
 sklearn_sparse_dot, extmath and facade against checked dependencies. Evidence:
 validation/results/safe_sparse_dot_verification.json. Core count remains 223;
 no public extension. Source BSD notices and MIT contributions retained.
+
+
+Learned text CSR/analyzers (2026-11-29): CountVectorizer/TfidfVectorizer add
+word/char/char_wb n-grams, English/custom stops, dynamic tokens, exact-length
+feature strings, count/fraction DF adapters and sparse fit/query outputs.
+Fitted CSR entry order differs from sorted transform order as in Source.
+TfidfTransformer adds dense/CSR generic methods, stored-entry document
+frequencies, signed counts, quiet sublinear/IDF IEEE values, normalization
+rejections and Source retained-IDF refit behavior. Existing dense APIs remain.
+Preflight: 304 learned-text fixtures / 3,880 groups plus 162 standalone TF-IDF
+fixtures / 880 groups; all measured numeric errors zero. Six text and 30 TF-IDF
+Source failures are explicitly reproduced. All 149 observed default int64
+Count feature-name sets match the real64 Source binding in this corpus.
+Eighteen standalone guards include 14 Source failures and four native
+storage/byte/capacity guards. Thirty thousand documents, 60,195 unigram/bigram
+features and 150,000 entries peak at 44,961,792 bytes versus 128 MiB; a dense
+training matrix would require 14,446,800,000 bytes. Full checked build running;
+final checked/scoped O3 audits pending. ASCII/tokenizer/fixed-vocabulary and
+metadata-routing limits remain explicit. No additional core type or extension.
+Audit: validation/check_text_csr_profiles.py.
