@@ -3657,3 +3657,24 @@ NumPy 2.2.6 reduction-buffer ordering. The NumPy terms remain in
 LICENSES/numpy-COPYING and the existing numerical-reduction notices. Native
 rank/dtype adapters, owned outputs, warning flag and IEEE-state preservation
 are MIT contributions. No additional runtime dependency or vendored source.
+
+
+Public fast_logdet and internal LU control
+
+The public fast_logdet adapter follows sklearn 1.6.1 utils/extmath.py,
+covered by LICENSES/scikit-learn-COPYING. sklearn_logdet_core.f90 translates
+left-looking GETF2/recursive GETRF and SSE2 IDAMAX max/find controls from
+OpenBLAS v0.3.29 lapack/getf2/getf2_k.c, lapack/getrf/getrf_single.c and
+kernel/x86_64/iamax_sse2.S. These credit Copyright 2009, 2010 The University
+of Texas at Austin, All rights reserved. Their full BSD-2-Clause notice is
+retained unchanged in LICENSES/OpenBLAS-level3-BSD; the OpenBLAS project
+notice is in LICENSES/OpenBLAS-LICENSE. Source/control references, including
+architecture kernel configuration and the parallel GETRF development reference,
+are pinned by raw SHA256 in validation/fast_logdet_sources.json. The retained
+license header is verified canonically. No C/assembly runtime is added.
+Changes: portable Fortran storage/control, independent rounded products and
+reductions, explicit IEEE-state preservation, wrapper and factor evidence entry.
+Original native adapters and validation/certificate machinery are MIT
+contributions; upstream terms continue to apply to translated controls.
+The NumPy ILP64 DLL factor oracle is development-only and is not redistributed
+or required by the fpm package.

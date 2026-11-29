@@ -5,6 +5,7 @@ module sklearn
   use sklearn_extmath,only:safe_sparse_dot
   use sklearn_extmath,only:row_norms,squared_norm,softmax,softmax_inplace
   use sklearn_extmath,only:stable_cumsum
+  use sklearn_extmath,only:fast_logdet
   use sklearn_random,only:sample_without_replacement
   use sklearn_common, only: dp
   use sklearn_resampling, only: resample,shuffle

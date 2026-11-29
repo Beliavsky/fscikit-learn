@@ -118,7 +118,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
-| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
@@ -17819,3 +17819,23 @@ binaries, default 8192-element buffer, compiler, shim, Python, child reports
 and archive hashes rechecked. O3 scope: cumulative module, extmath exports
 and facade against checked dependencies. Evidence:
 validation/results/stable_cumsum_verification.json. Core type count 223.
+
+
+Public fast_logdet implementation (2026-11-29): square real64 general dense
+matrices, empty identity determinant, partial-pivot LU log/sign accumulation,
+negative/zero sign clipping, nonfinite Source controls, noncontiguous input
+and complete IEEE-state preservation. OpenBLAS 0.3.29 GETRF/GETF2/SSE2 pivot
+control is translated into portable Fortran; existing UT Austin BSD notice
+retained. Native reductions can differ at ill-conditioned boundaries, which
+are separately certified rather than declared Source equality. Configured
+Source subnormal pivot guard is retained and explicitly documented.
+Private checked preflight: 3,382 fixtures / 13,528 groups, 3,371 direct matches,
+11 exact/backward/forward-certified boundaries (two exact singular, seven sign
+boundaries, two nonsingular log bounds), regular max error 1.71e-13. Includes
+all 2,401 2x2 nonfinite combinations, 280 larger seeded nonfinite cases, 168
+subnormal controls, 48 exact singular and 144 near-singular cases; factor
+replay compares 307,900 factor values, 3,042 factorization value matches.
+Two Source rectangular guards pass; 768-square memory probe uses 20,213,760
+process bytes below 128 MiB. Full fpm build is running; final checked/scoped
+O3 audits pending. No new core estimator type or public algorithm extension.
+Audit: validation/check_fast_logdet_profiles.py.

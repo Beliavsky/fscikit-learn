@@ -13563,3 +13563,45 @@ warning semantics, rank-three/higher and complex/object/string inputs,
 array-valued tolerances and Python device dispatch are not bound.
 Native dtype/rank/flag adapters are core counterparts, not new algorithms.
 Run fpm run --example stable_cumsum_example for usage.
+
+
+Public fast_logdet
+
+fast_logdet(a), imported from sklearn_extmath or sklearn, accepts a square
+real64 matrix and returns a real64 scalar. Empty 0-by-0 input returns zero.
+Partial-pivoted LU accumulates logarithms of absolute diagonal values and
+tracks row/diagonal signs; it supports general nonsymmetric and indefinite
+matrices, including positive determinants of non-positive-definite matrices.
+Nonpositive determinant signs map to negative infinity. No raw determinant
+product is formed, avoiding overflow/underflow of that product. Rectangular
+matrices reject. Input arrays and noncontiguous sections remain unchanged.
+
+The native factorization follows OpenBLAS 0.3.29's left-looking panels and
+pivot controls with portable reductions. It retains the configured Source
+reciprocal scaling, zero-SCAL overwrite and SSE2 max/find NaN pivot semantics
+without requiring OpenBLAS or SSE instructions at runtime. This is numerical
+control translation, not a speedup claim. Complete caller IEEE flags/trap
+settings are restored. NaN/Inf inputs are not categorically rejected: the
+Source factorization can return NaN, positive infinity or negative infinity,
+and a negative sign takes precedence over a NaN logarithm.
+
+Source-specific subnormal behavior is explicitly retained. In the configured
+GETF2 base case, pivots below the smallest normal double (and NaN pivots)
+record their pivot but skip swapping/scaling. This can differ materially from
+the mathematical determinant. The native tests and reference corpus identify
+this behavior; it is not replaced by an SPD-only or tiny-pivot approximation.
+
+Floating-point reduction order differs from the NumPy/OpenBLAS backend.
+Ordinary reference cases compare with tight scalar tolerances; nearly singular
+cases can differ even in determinant sign or exact singularity. Eleven initial
+boundary differences have exact rational determinant/inverse and LU backward-
+error evidence; nonsingular forward-log bounds are checked where applicable.
+They are reported separately, never counted as direct Source equality. There
+is no bit-for-bit or near-singular sign equivalence guarantee across backends.
+The current reference is NumPy 2.2.6 / OpenBLAS 0.3.29, observed SkylakeX core.
+
+Real32/complex/integer input result dtypes, batched matrices, Python warnings
+and array/device dispatch are not bound. sklearn_logdet_core is implementation
+infrastructure, not a stable facade API; its factor entry supports independent
+factor replay and certificate evidence. The default package has no new runtime
+dependency. Run fpm run --example fast_logdet_example for usage.

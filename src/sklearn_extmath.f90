@@ -11,6 +11,7 @@ module sklearn_extmath
   use sklearn_sparse_dot,only:safe_sparse_dot
   use sklearn_numeric_extmath,only:row_norms,squared_norm,softmax,softmax_inplace
   use sklearn_cumulative,only:stable_cumsum
+  use sklearn_determinant,only:fast_logdet
   use,intrinsic::iso_fortran_env,only:int64,real32
   use,intrinsic::ieee_arithmetic,only:ieee_is_nan,ieee_value,ieee_quiet_nan
   implicit none
@@ -20,6 +21,7 @@ module sklearn_extmath
   public::safe_sparse_dot
   public::row_norms,squared_norm,softmax,softmax_inplace
   public::stable_cumsum
+  public::fast_logdet
   type::weighted_mode_result
     real(dp),allocatable::values(:,:),counts(:,:)
   end type

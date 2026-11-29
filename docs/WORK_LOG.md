@@ -14949,3 +14949,28 @@ Reports validation/results/stable_cumsum_final_{checked,optimized}.json and
 validation/results/stable_cumsum_verification.json. Core type count remains
 223. Native MIT and existing sklearn/NumPy notices retained; no new extension,
 runtime dependency or push.
+
+
+2026-11-29: Added public fast_logdet. Previous goal turn was progress:
+stable_cumsum implementation 62eb9db and verified evidence 11f174d.
+New determinant wrapper and internal LU core, re-exported via extmath/facade.
+General real64 square matrices including empty input, signs and log diagonal
+accumulation, Source reciprocal and zero-SCAL controls, subnormal pivot guard,
+recursive panels and portable SSE2 NaN pivot emulation. Complete IEEE state
+restored, immutable input and strided matrices supported. UT Austin BSD terms
+already retained in OpenBLAS-level3-BSD exactly match consulted source headers;
+seven OpenBLAS v0.3.29 references pinned. Native code adds no runtime dependency.
+Private checked reference preflight: 3,382 fixtures / 13,528 groups, 3,371 direct
+matches, regular maximum absolute error 1.7053025658242404e-13. Eleven numerical
+backend differences separately certified: two exact-singular, seven near sign
+boundaries, two nonsingular forward-log bounds. Certificates retain input/LU/
+pivots for independent exact rational determinant/inverse and residual replay.
+Includes exhaustive 2,401 2x2 nonfinite cases, 280 larger nonfinite cases, 168
+subnormal controls, 48 singular and 144 near-singular cases; 307,900 factor
+values replayed against NumPy's actual ILP64 DLL, 3,042 factor value matches.
+Two Source rectangular guards pass. Native tests pass; 768-square diagonal
+memory probe (raw determinant overflows) uses 20,213,760 process bytes.
+Full fpm checked build is live; final checked/scoped O3 audits pending.
+API documents Source-specific tiny behavior and near-singular sign limits.
+Core count remains 223, no algorithm extension or push. Native MIT adapters,
+retained sklearn/OpenBLAS terms.

@@ -1,0 +1,38 @@
+{
+  "openblas": "0.3.29",
+  "sources": {
+    "getrf_single.c": {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/lapack/getrf/getrf_single.c",
+      "sha256": "bd920cab74a6a18c31aa68edb2e0a5168445ed70d4fb6169488786d1008df4bd"
+    },
+    "getf2_k.c": {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/lapack/getf2/getf2_k.c",
+      "sha256": "f6e63d294b7d0b0a3aa5f4fb374bc87936035d24abc056eef124ee3185d4de85"
+    },
+    "getrf_parallel.c": {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/lapack/getrf/getrf_parallel.c",
+      "sha256": "1489761daff02616949177e924832ea586096be540ef5aa62a3b50ef9140d333"
+    },
+    "iamax_sse2.S": {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/iamax_sse2.S",
+      "sha256": "6034c4cb358a1cdaa0a47ed85375415b96c70f916a0ffe41bb421a69857f8729"
+    },
+    "KERNEL": {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/KERNEL",
+      "sha256": "2d5f3c299921691f6c1b2f9f319058b857d50ffe38d6d51104b79cb9ce1cdf85"
+    },
+    "KERNEL.SKYLAKEX": {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/KERNEL.SKYLAKEX",
+      "sha256": "2d561d0af3a333a39dcd66d316fe3e0f127c6be7eb2e4b66dcf035f9453022cf"
+    },
+    "KERNEL.HASWELL": {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/KERNEL.HASWELL",
+      "sha256": "d7c31dea73532fa59225b1014e3550b35f0b61581b6db69be7302a1a36be3fed"
+    }
+  },
+  "license": {
+    "path": "LICENSES/OpenBLAS-level3-BSD",
+    "sha256": "587cb907e52b53b71e2c221ad40e7c11adb5fda627917216d75621941b192cad",
+    "canonical_line_endings": "LF"
+  }
+}
