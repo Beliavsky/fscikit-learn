@@ -17742,9 +17742,26 @@ vectorizers accept none/unicode/ascii strip_accents modes; standalone
 strip_accents_unicode and strip_accents_ascii are public. Unicode 15.1 NFKD
 compatibility expansions and algorithmic Hangul decomposition reproduce the
 Source helpers, retaining class-zero combining marks and exact UTF-8 bytes.
-Private checked preflight passes 1,112,064 valid scalars, 95,370 Unicode
-normalization conformance sequences and 2,007 extra context/edge sequences,
-plus six input/mode guards. Multilingual vectorizer comparison and full fpm
-build are running; final checked and scoped O3 audits are pending.
+Final checked and scoped O3 audits pass 1,112,064 valid scalars, 95,370
+Unicode normalization conformance sequences and 2,007 extra context/edge
+sequences exactly for both helpers, plus six input/mode guards. Full fpm
+checked build and multilingual vectorizer comparisons pass.
 No new core estimator type or algorithm extension. Audit:
 validation/check_text_accents_profiles.py.
+
+Final accent evidence (2026-11-29): each profile passes 4,648 model fixtures /
+32,129 comparison groups. Expanded none/ascii/unicode corpus: 2,403 model
+fixtures / 13,137 groups, 661,372 values, 282,466 exact text bytes, zero
+measured numeric error, 80 Source empty-vocabulary failures reproduced.
+Retained hashing 1,779/14,232; learned text 304/3,880; TF-IDF 162/880;
+learned/TF-IDF errors zero, hashing checks at most 4.45e-16 including row
+normalization. Retained exhaustive Unicode properties/codecs pass. Six new
+accent guards, 46 UTF-8 guards, 18 text/TF-IDF guards and 13 hashing guards
+pass; five native programs, facade and example pass per profile. Sparse
+30,000-document / 60,195-feature / 150,000-entry memory: 42,233,856 checked,
+42,913,792 O3 bytes, below 128 MiB, dense equivalent 14.4468 GB. Evidence
+rechecks 53 watched files, four sklearn sources, eight supporting sources,
+seven runtime binaries (including unicodedata), compiler, shim, Python,
+child reports and archive. O3 scope: new accent data/mechanics, shared hashing
+analyzer, learned text module and facade, against checked dependencies.
+Evidence: validation/results/text_accents_verification.json. Core count 223.

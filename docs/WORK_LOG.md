@@ -14843,3 +14843,27 @@ mode failures and three native representation guards. Expanded multilingual
 three-vectorizer corpus and full fpm checked build are running; final checked
 and scoped O3 audits pending. API current ASCII-only claims were corrected.
 Core count remains 223; no extension or push.
+
+
+2026-11-29: Completed accent-stripping verification for d0e789a.
+Full fpm checked build succeeded. Both checked and scoped O3 audits completed
+with unchanged frozen code, upstream, runtime and compiler evidence. Each
+passes 4,648 model fixtures / 32,129 groups. Expanded strip modes: 2,403 model
+fixtures / 13,137 groups / 661,372 values / 282,466 exact UTF-8 bytes, zero
+error, 80 Source empty-vocabulary failures reproduced. Each helper exactly
+matches sklearn for all 1,112,064 valid scalars and 97,377 sequences (95,370
+Unicode normalization conformance + 2,007 contexts/edges), 3,831,376 output
+fields. Retained hashing 1,779/14,232, learned text 304/3,880, TF-IDF 162/880;
+maximum hashing check 4.45e-16, learned/TF-IDF zero. Retained Unicode point
+properties/codecs pass. Six new guards (three Source, three representation),
+46 UTF-8 guards, 18 legacy text guards and 13 hashing guards pass. Five native
+programs, facade and example pass per profile. Sparse memory 30,000 documents /
+60,195 features / 150,000 entries: 42,233,856 checked / 42,913,792 O3 bytes;
+limit 128 MiB, dense equivalent 14.4468 GB. Final evidence rechecks 53 watched
+files, four sklearn sources, eight supporting sources, seven runtime binaries,
+compiler, locale shim, Python, child reports and archive. Archive SHA256:
+e06244cf2f38108e6292c5b641e7bc98a10c0fee45ab979d9e0e8cee2735bed0
+Reports validation/results/text_accents_final_{checked,optimized}.json and
+validation/results/text_accents_verification.json. Core count remains 223;
+no new extension, runtime dependency or push. MIT project terms and all
+required sklearn/Python/Unicode notices retained.
