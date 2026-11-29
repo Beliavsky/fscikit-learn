@@ -83,9 +83,13 @@ def prepare(base):
                b'\xf4\x8f\xbf\xbf',b'\xf4\x90\x80\x80',b'\xf0\x90\x80',b'\xe1\x80',
                b'\xe2\x82\xac',b'\xed\x9f\xbf',b'\xf0\x9f\x98\x80']
     for i,value in enumerate(values):(codec/'one'/f'{i:04}.bin').write_bytes(value)
+    (codec/'one'/'large-binary.bin').write_bytes(bytes(range(256))*256)
+    (codec/'one'/'large-text.txt').write_bytes(b'Large ASCII document.\r\n\x00'*3000)
     (base/'empty').mkdir();(base/'rootfile').write_bytes(b'file')
     nested=base/'nested';(nested/'one'/'folder.txt').mkdir(parents=True)
     (nested/'one'/'a.txt').write_bytes(b'text')
+    precedence=base/'precedence';(precedence/'one'/'z_directory').mkdir(parents=True)
+    (precedence/'one'/'a_bad.bin').write_bytes(b'\xffinvalid UTF-8')
     integration=base/'integration';(integration/'cat').mkdir(parents=True);(integration/'dog').mkdir()
     (integration/'cat'/'a.txt').write_bytes(b'cat dog cat\n')
     (integration/'cat'/'b.txt').write_bytes(b'cat words\n')
@@ -93,6 +97,7 @@ def prepare(base):
     return raw,codec,links
 
 def configurations(raw,codec):
+    yield 'large_binary',str(codec),dict(random_state=2026),False,None
     filters=[None,[],['missing'],['zebra','alpha','empty'],['Ωmega','éclair'],['alpha','alpha'],['.hidden'],['alpha ']]
     extensions=[None,[],['.txt'],['.TXT','','.gz'],['.txt',' .txt'],['.ext'],['.txt ']]
     for seed,shuffle,cats,exts,content in itertools.product([0,7,42],[False,True],filters,extensions,[False,True]):
@@ -125,6 +130,8 @@ def configurations(raw,codec):
     yield 'trailing_policy',str(raw),dict(decode_error='strict ',load_content=False),False,'load_files unknown decode_error'
     yield 'ignored_codec',str(raw),dict(encoding='not-a-codec',load_content=False),False,None
     yield 'negative_seed',str(raw),dict(random_state=-1,shuffle=False),False,'load_files random_state must be nonnegative'
+    for encoding in ['utf-8','not-a-codec']:
+        yield 'read_before_decode','precedence',dict(encoding=encoding,shuffle=False),False,'load_files cannot read content'
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--executable',required=True,type=Path)

@@ -14108,3 +14108,12 @@ accept malformed codec aliases (for example u-t-f-8). Corrected normalization
 and alias lookup to CPython contracts, with existing PSF attribution and added
 valid/malformed-alias source cases. Initial full checked build passed; a targeted
 fpm rebuild will refresh the library/driver after this private decoder change.
+
+
+Additional mixed-error review found source reads all binary files before any
+decoding. Corrected that phase order and added decoding/codec-error plus later
+unreadable-directory cases. Added exact-64-KiB binary and larger text files to
+exercise C buffer growth and raw byte preservation. Strengthened preflight now
+passes 736 valid cases / 3,334 groups and 24 matched rejections, with exact data
+and HashingVectorizer integration. C-character kinds are explicit in bindings;
+README documents the C99 build prerequisite. Final canonical/profile runs follow.

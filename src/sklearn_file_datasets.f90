@@ -20,7 +20,7 @@ module sklearn_file_datasets
   interface
     function directory_list(path) bind(C,name='fsk_directory_list') result(handle)
       import c_char,c_ptr
-      character(c_char),intent(in)::path(*)
+      character(kind=c_char),intent(in)::path(*)
       type(c_ptr)::handle
     end function
     function directory_status(handle) bind(C,name='fsk_directory_status') result(status)
@@ -56,7 +56,7 @@ module sklearn_file_datasets
     end function
     function read_file(path,bytes,length) bind(C,name='fsk_read_file') result(status)
       import c_char,c_ptr,c_size_t,c_int
-      character(c_char),intent(in)::path(*)
+      character(kind=c_char),intent(in)::path(*)
       type(c_ptr),intent(out)::bytes
       integer(c_size_t),intent(out)::length
       integer(c_int)::status
@@ -97,7 +97,7 @@ contains
     type(c_ptr),intent(in)::pointer
     integer(c_size_t),intent(in)::length
     character(:),allocatable::text
-    character(c_char),pointer::bytes(:)
+    character(kind=c_char),pointer::bytes(:)
     integer::i,n
     call require(length<=int(huge(n),c_size_t),'load_files string exceeds native working range')
     n=int(length);allocate(character(n)::text)
@@ -333,12 +333,14 @@ contains
         status=read_file(dataset%filenames(i)%text//c_null_char,pointer,length)
         call require(status==0,'load_files cannot read content')
         bytes=copy_bytes(pointer,length);call bytes_free(pointer)
-        if(present(encoding))then
-          dataset%data(i)%text=decode(bytes,encoding,policy)
-        else
-          call move_alloc(bytes,dataset%data(i)%text)
-        end if
+        call move_alloc(bytes,dataset%data(i)%text)
       end do
+      ! Source reads every binary file before beginning any text decoding.
+      if(present(encoding))then
+        do i=1,n
+          dataset%data(i)%text=decode(dataset%data(i)%text,encoding,policy)
+        end do
+      end if
     end if
   end function
 end module

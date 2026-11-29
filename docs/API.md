@@ -12860,3 +12860,7 @@ ordering and ownership on every valid case, plus HashingVectorizer integration.
 For exact policy-name matching, pass literal constants or trim padded character
 variables when supplying decode_error. Filter feature_string values intentionally
 preserve their complete byte strings.
+
+All binary contents are read before any requested decoding begins, matching
+source failure precedence when later filesystem errors coexist with earlier
+invalid text or codec names.

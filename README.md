@@ -2,7 +2,8 @@
 
 A native Fortran fpm package translating a practical array subset of
 scikit-learn: **222 estimator, transformer and splitter types**, metrics,
-kernels, structured, text and image features, and synthetic dataset generators. This is not a complete
+kernels, structured, text and image features, synthetic generators, bundled datasets,
+and folder dataset loading. This is not a complete
 or drop-in translation. Read [coverage and limits](docs/COVERAGE.md) before use.
 OpenAI Codex generated the code.
 
@@ -19,6 +20,10 @@ Classic regression boosting supports weighted squared, absolute, quantile and
 Huber losses, staged outputs, and composition through the shared estimator registry.
 
 ## Build and test
+
+Use a modern Fortran compiler and a C99 compiler (for example, GFortran and GCC).
+The small filesystem bridge for `load_files` uses C; dataset processing and text
+decoding are native Fortran. No Python runtime is required.
 
 With fpm 0.14 or newer, `fpm test -j 4` permits four concurrent build jobs.
 See the [fpm 0.14 release notes](https://github.com/fortran-lang/fpm/releases/tag/v0.14.0).
