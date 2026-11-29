@@ -75,7 +75,7 @@ See the API contract for supported ranks and rounding.
 Reference baseline: scikit-learn 1.6.1 installed in
 `c:/Programs/Python313/Lib/site-packages/sklearn`.
 
-There are 222 public estimator, transformer, and splitter types. Each is a
+There are 223 public estimator, transformer, and splitter types. Each is a
 **subset** of the corresponding Python API, not a feature-complete class port.
 All types have native tests. Two hundred and forty-two reference suites additionally check 5,349,576
 result groups across seeded datasets using installed scikit-learn 1.6.1 and
@@ -129,7 +129,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | ensemble | `hist_gradient_boosting_regressor`, `hist_gradient_boosting_classifier`, `stacking_classifier`, `stacking_regressor`, `bagging_classifier`, `bagging_regressor`, `random_forest_classifier`, `random_forest_regressor`, `extra_trees_classifier`, `extra_trees_regressor`, `gradient_boosting_regressor`, `gradient_boosting_classifier`, `adaboost_classifier`, `adaboost_regressor`, `isolation_forest`, `voting_classifier`, `voting_regressor` | Histogram Newton boosting with numeric/category-set splits, missing-value routing, feature interaction constraints, feature subsampling, automatic/scored early stopping, recursive partial dependence and five regression losses; heterogeneous hard/soft voting and averaged regression; source-seeded weighted regression forests with squared-error/Friedman/Poisson/absolute-error criteria; weighted source-seeded classification forests with Gini/entropy/log-loss and class balancing; component cost-complexity pruning, CSR decision paths and minimum weighted leaves; bootstrap forests, randomized feature subsets, random-threshold Extra Trees, weighted squared/absolute/quantile/Huber classic boosting; binary/multiclass classification boosting with Newton leaf updates; seeded SAMME with configurable weighted CART; AdaBoost.R2 with depth-controlled CART; random isolation trees and path-length anomaly scores |
 | validation | `cross_validate`, general `cross_val_score`, `cross_val_predict`, typed `cross_val_predict_class` adapter; `learning_curve`, `validation_curve`, `permutation_test_score` | Dense vector targets, multiple/scalar scorers, fit weights, returned fold models/indices, no-target transformer callbacks, partitioned out-of-fold responses, class encoding and missing-class columns |
 | search | `grid_search_cv`, `randomized_search_cv`; typed parameter grids and samplers | Serial dense candidate/fold evaluation, default or explicit folds, single/multiple scorers, callbacks, weighted fits, ranking and refitting; native scalar parameter adapters and nested Pipeline paths |
-| model_selection | `kfold`, `stratified_kfold`, `time_series_split`, `group_kfold`, `leave_one_out`, `leave_one_group_out`, `predefined_split`, `shuffle_split`, `stratified_shuffle_split`, `group_shuffle_split`, `repeated_kfold`, `repeated_stratified_kfold`, `leave_p_out`, `leave_p_groups_out`, `ridge_cv`; `train_test_split`, `shuffle_indices`, `cross_val_score` | Index-based splits; seeded random/group/stratified holdouts; repeated shuffled folds; exhaustive sample/group combinations; fraction/count size controls; optional stratification; time gap/window; CV for linear-regression family and logistic regression; ridge CV selects negative mean squared error |
+| model_selection | `kfold`, `stratified_kfold`, `stratified_group_kfold`, `time_series_split`, `group_kfold`, `leave_one_out`, `leave_one_group_out`, `predefined_split`, `shuffle_split`, `stratified_shuffle_split`, `group_shuffle_split`, `repeated_kfold`, `repeated_stratified_kfold`, `leave_p_out`, `leave_p_groups_out`, `ridge_cv`; `train_test_split`, `shuffle_indices`, `cross_val_score` | Index-based splits; seeded random/group/stratified holdouts; repeated shuffled folds; exhaustive sample/group combinations; fraction/count size controls; optional stratification; time gap/window; CV for linear-regression family and logistic regression; ridge CV selects negative mean squared error |
 | feature_selection | `select_from_model`, `variance_threshold`, `select_k_best`, `select_percentile`, `select_fpr`, `select_fdr`, `select_fwe`, `generic_univariate_select`, `sequential_feature_selector`, `rfe`, `rfecv`; `f_oneway`, `f_classif`, `f_regression`, `chi2`, `r_regression`, `mutual_info_classif`, `mutual_info_regression` | Ragged dense/CSR one-way ANOVA with F statistics and p-values; model coefficient/tree-importance thresholds and stable caps; dense scores and masks; greedy forward/backward CV regression selection; coefficient-based recursive elimination and CV for regression/logistic classification; inverse transform fills dropped columns with zero; new statistical selectors include p-values and multiplicity control |
 | image / image_graph | `patch_extractor`; `extract_patches_2d`, `reconstruct_from_patches_2d`, `grid_to_graph`, `img_to_graph` | Exhaustive or seeded with-replacement image patches; grayscale and multichannel batches; source overlap averaging; masked real64 CSR grid connectivity and pixel/voxel gradients |
 | feature_extraction | `dict_vectorizer`, `feature_hasher` | Named numeric/categorical mappings; string lists; learned or hashed columns; real64 CSR and dense outputs |
@@ -17390,3 +17390,13 @@ one native storage guard, four native tests and facade probe. No numerical
 exception certificates required. O3 scope is label encoding, preprocessing and
 facade with checked dependencies. Evidence:
 validation/results/label_encoding_verification.json.
+
+
+StratifiedGroupKFold (2026-11-29): new core splitter with grouped class-balance
+heuristic, stable ordering, seeded shuffle, source fold tie rules, ordered
+owned indices, get_n_splits and explicit rare-class warning flag. The installed
+1.6.1 shuffled count-row behavior is retained and documented. Initial source
+audit passes 1,168 fixtures / 17,980 groups exactly, including 390,204 ordered
+indices, 1,512 empty test folds and 46 warning fixtures. Six invalid-input cases
+match source rejections. Audit: validation/check_stratified_group_profiles.py.
+This is a sklearn algorithm, not an extension; core inventory is now 223.

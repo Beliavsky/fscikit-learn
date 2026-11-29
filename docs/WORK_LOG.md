@@ -14257,3 +14257,17 @@ O3 scope: sklearn_label_encoding, sklearn_preprocessing and sklearn facade,
 linked to checked dependencies. No whole-project optimized parity claim.
 MIT license and retained BSD attribution; local commits only. The full
 translation goal remains active; wider APIs and sparse composition remain.
+
+
+2026-11-29: add missing sklearn StratifiedGroupKFold as
+stratified_group_kfold, exported by model_selection and facade. Group-level
+class balancing, seeded row shuffle, stable ordering, source isclose/load tie
+rule, one-based ordered owned index splits and explicit rare-class warning
+flag. Source 1.6.1's shuffled count-row/group-ID behavior is preserved.
+Preflight: 1,168 fixtures / 17,980 exact groups / 390,204 ordered indices,
+including 1,512 empty test folds and 46 rare-class warning fixtures; six
+source-matched rejects and native grouped partition/replay/ownership checks.
+New core type count 223 (not a public extension). Project MIT remains;
+retain sklearn BSD and the source-attributed Jakub Wasikowski Apache-2.0
+heuristic notice plus full Apache license. Canonical checked build and final
+checked/scoped optimized/retained-splitter audits follow.

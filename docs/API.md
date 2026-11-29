@@ -12931,3 +12931,38 @@ normalization is applied. Unallocated text rejects. Python None, mixed-object
 labels, cross-dtype coercion and arbitrary NumPy dtypes are outside these typed
 bindings. These are storage adapters for LabelEncoder, not extra algorithms.
 Real/string class construction uses merge sorting and binary search.
+
+
+StratifiedGroupKFold (2026-11-29)
+
+stratified_group_kfold is exported by sklearn_model_selection and sklearn.
+Its n_splits defaults to 5, shuffle to false and random_state to 0.
+folds = splitter%split(y, groups, rare_class_warning) accepts equally sized
+integer target/group vectors and returns owned index_split arrays. train/test
+indices are one based and in original sample order. get_n_splits() returns
+the configured count. Optional rare_class_warning replaces the source warning
+when the least populated class has fewer samples than folds. Such a class
+is allowed unless every class has too few samples.
+
+The heuristic balances class proportions while assigning entire groups to
+folds, using stable descending group-deviation ordering and the source
+least-populated-fold tie rule. It does not guarantee optimal stratification
+or nonempty test folds when there are too few groups. Source 1.6.1 shuffled
+mode shuffles count rows without remapping original group IDs; this observable
+behavior is retained. Numeric group/class labels sort as in NumPy.
+
+The native seed is used only when shuffle is true; repeated calls create a
+fresh seeded RandomState-compatible stream. Python's random_state=None/global
+state, mutable RNG objects, mixed/object/string labels, rank adapters and
+metadata routing are outside this typed binding. Constructor validation occurs
+when split is called. Warning output is explicit through the optional flag.
+
+```fortran
+type(stratified_group_kfold) :: cv
+type(index_split), allocatable :: folds(:)
+logical :: rare
+cv%n_splits=5
+cv%shuffle=.true.
+cv%random_state=42
+folds=cv%split(y,groups,rare)
+```

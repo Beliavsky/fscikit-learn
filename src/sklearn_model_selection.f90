@@ -1,4 +1,5 @@
 module sklearn_model_selection
+  use sklearn_group_stratification,only:stratified_group_kfold
   use sklearn_sgd_clone,only:clone_quantile_parameters,reset_sgd_fit
   use sklearn_weighted_linear, only: weighted_ridge_loo
   use sklearn_common
@@ -12,6 +13,7 @@ module sklearn_model_selection
   public :: shuffle_split,stratified_shuffle_split,group_shuffle_split
   public :: repeated_kfold,repeated_stratified_kfold,leave_p_out,leave_p_groups_out
   public :: cross_val_score,ridge_cv
+  public :: stratified_group_kfold
   type :: kfold
     integer :: n_splits=5,random_state=0
     logical :: shuffle=.false.

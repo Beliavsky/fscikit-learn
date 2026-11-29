@@ -3458,3 +3458,18 @@ preprocessing/_label.py, utils/_encode.py and utils/validation.py. Existing
 BSD-3-Clause attribution and LICENSES/scikit-learn-COPYING are retained. Native
 typed storage, merge sorting, binary search and independent validation harness
 are MIT contributions. No external Fortran implementation is imported.
+
+
+StratifiedGroupKFold: src/sklearn_group_stratification.f90 translates
+scikit-learn 1.6.1 model_selection/_split.py, by the scikit-learn developers.
+Existing BSD-3-Clause terms in LICENSES/scikit-learn-COPYING are retained.
+The source explicitly attributes its original heuristic to Jakub Wasikowski:
+https://www.kaggle.com/jakubwasikowski/stratified-group-k-fold-cross-validation
+and identifies that implementation as subject to Apache License 2.0.
+The Apache terms are retained in LICENSES/Apache-2.0.txt, obtained from
+https://www.apache.org/licenses/LICENSE-2.0.txt. The derived heuristic retains
+those terms; the project license remains MIT with third-party terms preserved.
+Modifications by fscikit-learn contributors (2026): Fortran typed split API,
+stable merge ordering, explicit reduction order, one-based owned indices and
+warning-flag adapter. Independent integration and validation additions are MIT.
+No other algorithm from the referenced kernel or repository is imported.
