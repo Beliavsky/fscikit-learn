@@ -14101,3 +14101,10 @@ order and mutates copied records to check ownership. A Source provenance check
 uses inspect.unwrap to hash datasets/_base.py, not its decorator wrapper.
 C compiles under C99 -Wall -Wextra -Werror. Canonical and final profile audits
 follow separately. No extension algorithm or runtime package dependency added.
+
+
+Post-build review found that removing all hyphens/underscores would silently
+accept malformed codec aliases (for example u-t-f-8). Corrected normalization
+and alias lookup to CPython contracts, with existing PSF attribution and added
+valid/malformed-alias source cases. Initial full checked build passed; a targeted
+fpm rebuild will refresh the library/driver after this private decoder change.

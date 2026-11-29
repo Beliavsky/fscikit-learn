@@ -1,5 +1,7 @@
 """Source load_files ordering, bytes, decoding, errors and text integration."""
 import argparse
+import encodings
+import encodings.aliases
 import hashlib
 import inspect
 import itertools
@@ -105,6 +107,11 @@ def configurations(raw,codec):
         for content in [False,True]:
             diagnostic='load_files text decoding failed' if content and encoding in ['ascii','us-ascii'] else None
             yield 'valid_text',str(raw),dict(encoding=encoding,load_content=content),False,diagnostic
+    for encoding in ['cp65001','u8','utf8_ucs2','UTF--8','  utf_8  ','8859','iso-ir-100','ANSI_X3.4-1968']:
+        policy='replace' if encoding=='ANSI_X3.4-1968' else 'strict'
+        yield 'codec_alias',str(raw),dict(encoding=encoding,decode_error=policy),False,None
+    for encoding in ['u-t-f-8','la_tin1','usascii','utf8sig','iso88591']:
+        yield 'malformed_alias',str(raw),dict(encoding=encoding),False,'load_files unsupported text encoding'
     for root in ['integration','integration/','./integration',Path('integration').absolute().as_posix()]:
         yield 'integration',root,dict(encoding='utf-8',random_state=42),True,None
     for content in [False,True]:
@@ -168,6 +175,8 @@ def main():
         comparison_groups=len(checks),compared_bytes=byte_count,checks=checks,configurations=configs,
         rejections=rejections,all_bytes_labels_and_order_exact=True,max_hashing_error=max_hash_error,
         fixture_files_sha256=fixture_hashes,directory_links_tested=links,sklearn=sklearn.__version__,source_sha256=sha(source),
+        codec_source_sha256={'encodings/__init__.py':sha(encodings.__file__),
+                             'encodings/aliases.py':sha(encodings.aliases.__file__)},
         executable_sha256=digest,validator_sha256=sha(__file__)),indent=2)+'\n')
     print(len(configs),'fixtures /',len(checks),'load_files groups;',len(rejections),'matched rejections')
 

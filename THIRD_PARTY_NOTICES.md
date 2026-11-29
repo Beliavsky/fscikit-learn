@@ -3430,3 +3430,9 @@ The existing NumPy-compatible legacy RNG notices apply to seeded shuffling.
 Python codecs are executed only by independent validation; no Python codec
 implementation or additional runtime dependency is imported. Dataset contents
 are caller-provided and are not bundled by this loader.
+
+
+load_files codec normalization and alias names follow CPython 3.13.3
+encodings/__init__.py and encodings/aliases.py; the existing PSF notice in
+LICENSES/cpython-LICENSE.txt is retained. Native typed lookup and byte decoding
+remain original MIT contributions. Python is not a runtime dependency.

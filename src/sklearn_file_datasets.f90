@@ -186,23 +186,33 @@ contains
     character(:),allocatable::text,buffer,key
     character(3),parameter::replacement=achar(239)//achar(191)//achar(189)
     integer::i,j,n,width,consumed,used,code,first,limit
-    logical::valid,latin,ascii
+    logical::valid,latin,ascii,punctuation,utf8,signature
     key=''
+    punctuation=.false.
     do i=1,len(encoding)
       code=iachar(encoding(i:i))
-      if(code==45.or.code==95)cycle
       if(code>=65.and.code<=90)code=code+32
-      key=key//achar(code)
+      if((code>=97.and.code<=122).or.(code>=48.and.code<=57).or.code==46)then
+        if(punctuation.and.len(key)>0)key=key//'_'
+        key=key//achar(code);punctuation=.false.
+      else
+        punctuation=.true.
+      end if
     end do
-    latin=any(key==[character(10)::'latin1','latin','iso88591','l1'])
-    ascii=any(key==[character(10)::'ascii','usascii'])
-    call require(latin.or.ascii.or.key=='utf8'.or.key=='utf8sig','load_files unsupported text encoding')
+    ! CPython 3.13 encodings normalization/aliases; retained PSF notice.
+    latin=any(key==[character(20)::'latin_1','latin1','latin','l1','8859','cp819','csisolatin1','ibm819', &
+      'iso8859','iso8859_1','iso_8859_1','iso_8859_1_1987','iso_ir_100'])
+    ascii=any(key==[character(20)::'ascii','646','ansi_x3.4_1968','ansi_x3.4_1986','ansi_x3_4_1968','cp367', &
+      'csascii','ibm367','iso646_us','iso_646.irv_1991','iso_ir_6','us','us_ascii'])
+    utf8=any(key==[character(20)::'utf_8','utf8','cp65001','u8','utf','utf8_ucs2','utf8_ucs4'])
+    signature=key=='utf_8_sig'
+    call require(latin.or.ascii.or.utf8.or.signature,'load_files unsupported text encoding')
     n=len(bytes);limit=1
     if(latin)limit=2
     if(.not.latin.and.policy=='replace')limit=3
     call require(n<=huge(n)/limit,'load_files decoded text exceeds native working range')
     allocate(character(n*limit)::buffer);used=0;i=1
-    if(key=='utf8sig'.and.n>=3)then
+    if(signature.and.n>=3)then
       if(bytes(:3)==achar(239)//achar(187)//achar(191))i=4
     end if
     do while(i<=n)

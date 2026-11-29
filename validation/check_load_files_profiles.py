@@ -1,5 +1,7 @@
 """Checked/scoped optimized load_files audits, filesystem C checks and integration."""
 import argparse
+import encodings
+import encodings.aliases
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
@@ -39,7 +41,7 @@ def main():
     paths += ['src/sklearn_file_access.c','src/sklearn_feature_extraction.f90','src/sklearn_hashing_text.f90',
         'src/sklearn_legacy_rng.f90','src/sklearn_common.f90','app/reference_load_files_driver.f90',
         'validation/compare_load_files.py','validation/check_load_files_profiles.py',
-        'THIRD_PARTY_NOTICES.md','LICENSE','LICENSES/scikit-learn-COPYING']
+        'THIRD_PARTY_NOTICES.md','LICENSE','LICENSES/scikit-learn-COPYING','LICENSES/cpython-LICENSE.txt']
     inputs={p:sha(ROOT/p) for p in paths};digest=sha(args.archive)
     import sklearn
     source=Path(sklearn.__file__).parent
@@ -47,6 +49,8 @@ def main():
     result=dict(verification_complete=False,profile=args.profile,archive_sha256=digest,inputs_sha256=inputs,
         source_sha256=sources,compiler_sha256=sha(args.compiler),c_compiler_sha256=sha(args.c_compiler),
         python_sha256=sha(sys.executable),python_version=sys.version,shim_sha256=sha(args.shim),
+        codec_source_sha256={'encodings/__init__.py':sha(encodings.__file__),
+                             'encodings/aliases.py':sha(encodings.aliases.__file__)},
         optimized_scope=MODULES+['sklearn_file_access.c'] if args.profile=='optimized' else [],native=[],comparisons={})
     def checkpoint():args.report.write_text(json.dumps(result,indent=2)+'\n')
     checkpoint()
