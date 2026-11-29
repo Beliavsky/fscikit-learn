@@ -13127,3 +13127,42 @@ values=sample_without_replacement(huge(0_int64),32_int64,random_state=42)
 Validation references NumPy 2.2.6 distributions.c/mt19937.h with pinned source
 hashes in validation/sampling64_numpy_sources.json. The profile checker can
 fetch missing reference-only files; these are not build/runtime dependencies.
+
+
+weighted_mode (2026-11-29)
+
+weighted_mode(a,w,axis=0) is exported by sklearn_extmath and sklearn and
+returns a weighted_mode_result with owned real(dp) values(:,:) and counts(:,:).
+Supported label/weight types are real(dp), real32, default integer, int64 and
+default logical. Integer labels are grouped exactly before conversion of the
+selected result to real64, including distinct int64 values above 2**53.
+Source results already promote the mode values and counts to real64.
+
+Inputs are vectors or matrices; scalar labels require flatten=.true.
+Axes are zero based as in Python: matrix axis=0 reduces rows and axis=1
+reduces columns; negative axes are supported. The reduced axis retains length
+one. Vector/scalar results use a 1-by-1 storage block. flatten=.true. represents
+axis=None, using logical C row order, and cannot be combined with axis.
+
+Weights may be scalar, vector or matrix with source np.full broadcasting:
+column weights for matrices, singleton rows/columns, and a leading singleton
+row for vectors are accepted. With flatten, weights are flattened before
+broadcasting, matching source axis=None behavior. General higher ranks,
+Python object/complex/unsigned coercion and non-native integer kinds are
+outside this typed binding. Array sizes must fit native index lengths.
+
+Sorted-label ties with positive counts choose the smaller label. Source's
+initial zero counts/mode are retained: all nonpositive bins can yield mode 0
+even when 0 is not an input label. NaN labels never match bins. NaN weighted
+counts retain the preceding mode and propagate NaN counts. Infinite/overflow
+reductions follow source values through quiet IEEE helpers under checked
+traps; Python RuntimeWarnings are captured in validation, not emitted natively.
+Signed-zero representatives and NaN payload bits are not a bitwise contract.
+Empty label arrays and incompatible axes/shapes reject with controlled errors.
+
+```fortran
+use sklearn, only: weighted_mode,weighted_mode_result
+type(weighted_mode_result) :: result
+result=weighted_mode([4,1,4,2,4,2],[1,3,0,2,1,2])
+print *, result%values,result%counts
+```

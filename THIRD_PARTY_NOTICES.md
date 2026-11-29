@@ -3523,3 +3523,12 @@ MIT contributions; sampling algorithms retain sklearn BSD attribution.
 No C source is linked or required at runtime. The explicit-int64 RandomState
 subclass exists only in reference validation to identify the Windows default
 randint-width difference without modifying the reference installation.
+
+
+weighted_mode: src/sklearn_extmath.f90 translates scikit-learn 1.6.1
+utils/extmath.py, by the scikit-learn developers (BSD-3-Clause,
+LICENSES/scikit-learn-COPYING retained). Source describes weighted_mode as
+an extension of scipy.stats.mode; no additional SciPy implementation is
+imported here. Native rank/result/broadcast adapters and exact integer
+grouping are MIT contributions. Existing quiet IEEE/pairwise-reduction and
+label-encoding helper notices remain. No new runtime dependency is added.

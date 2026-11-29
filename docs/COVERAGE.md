@@ -17514,3 +17514,16 @@ Population huge(int64) / 32 samples peaks at 9232384 checked /
 9256960 scoped optimized bytes. Four sklearn sources, two
 NumPy source files and three runtime binaries are pinned. Evidence:
 validation/results/sampling64_verification.json.
+
+
+weighted_mode core utility (2026-11-29): numeric scalar/vector/matrix adapters,
+source broadcasting (including singleton row weights for vectors), zero-based
+positive/negative axes and C-order flattening. Exact integer-label grouping
+preserves int64 classes above 2**53, with Source real64 result storage.
+Source signed-weight zero initialization, NaN labels/counts, infinity and
+reduction order are retained. Initial 2,646-case corpus passes exactly; a
+separate broadcast check revealed Source accepts (1,n) vector weights, now
+fixed and added to the expanded corpus. Twelve guards cover ten Source
+failures and two native rank/axis adapters. Scalar results use matrix storage.
+No new estimator type or algorithm extension. Audit:
+validation/check_weighted_mode_profiles.py.

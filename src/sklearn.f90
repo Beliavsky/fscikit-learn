@@ -1,5 +1,6 @@
 ! Convenience facade; individual sklearn_* modules may also be imported.
 module sklearn
+  use sklearn_extmath,only:weighted_mode,weighted_mode_result
   use sklearn_random,only:sample_without_replacement
   use sklearn_common, only: dp
   use sklearn_resampling, only: resample,shuffle

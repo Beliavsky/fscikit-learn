@@ -14470,3 +14470,18 @@ sklearn_random and sklearn facade with checked dependencies. Native output
 count range is retained and explicit. Core types remain 223; project MIT and
 third-party terms retained. Local commits only. Broad sklearn translation
 remains active and incomplete.
+
+
+2026-11-29: add weighted_mode core utility and weighted_mode_result storage
+adapter, exported via extmath and facade. Scalar/vector/matrix numeric types,
+weight broadcasting, zero-based/negative axes and C-order flattening. Exact
+int64 label groups precede real64 output conversion. Source mode/count zero
+initialization, signed weights, NaN/Inf and masked summation order retained.
+Initial 2,646 fixtures / 5,292 exact groups pass, including adversarial
+reduction order, nonfinite weights and large integer labels. A rejection
+probe exposed that Source accepts vector weights shaped (1,n); the native
+broadcast was corrected, with unit and expanded source cases added. Twelve
+guards (ten Source, two native adapters) and native tests pass. Expanded
+corpus and full checked build are running. Native IEEE operations are quiet;
+Source warnings are recorded separately. No new estimator count or public
+extension; MIT/sklearn BSD attribution retained.
