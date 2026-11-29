@@ -14826,3 +14826,20 @@ Reports validation/results/unicode_text_final_{checked,optimized}.json and
 validation/results/unicode_text_verification.json. Core count remains 223.
 Unicode15.1/Python notices retained; original native helpers remain MIT.
 No push performed.
+
+
+2026-11-29: Added sklearn text accent stripping; previous turn was progress
+(Unicode implementation e6e5370 and verified evidence afb5532).
+New strip_accents_unicode/strip_accents_ascii helpers and none/ascii/unicode
+controls on HashingVectorizer, CountVectorizer and TfidfVectorizer. Lowercase
+runs first; stop lists/fixed vocabularies stay supplied. Generated 122,262-byte
+Unicode 15.1 NFKD filtered table, algorithmic Hangul, class-zero mark retention,
+UTF-8 owned strings, no runtime external dependency. Python/Unicode/sklearn
+notices retained. UnicodeData.txt and NormalizationTest.txt pinned by raw SHA.
+Private checked preflight passes all 1,112,064 valid scalars, 95,370 official
+normalization test sequences and 2,007 extra combining/edge sequences; native
+helpers and direct point paths agree. Six guards pass, three Source invalid
+mode failures and three native representation guards. Expanded multilingual
+three-vectorizer corpus and full fpm checked build are running; final checked
+and scoped O3 audits pending. API current ASCII-only claims were corrected.
+Core count remains 223; no extension or push.

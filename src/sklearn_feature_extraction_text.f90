@@ -3,6 +3,7 @@
 ! Native typed input/storage adapters are MIT contributions; see notices.
 module sklearn_feature_extraction_text
   use sklearn_hashing_text,only:hashing_vectorizer
+  use sklearn_text_accents,only:strip_accents_unicode,strip_accents_ascii
   use sklearn_feature_extraction,only:feature_string,feature_row
   use sklearn_label_encoding,only:string_label_encoder
   use sklearn_numpy_ordering,only:numpy_argsort
@@ -14,11 +15,12 @@ module sklearn_feature_extraction_text
   implicit none
   private
   public::count_vectorizer,tfidf_transformer,tfidf_vectorizer,hashing_vectorizer
+  public::strip_accents_unicode,strip_accents_ascii
   type::count_vectorizer
     logical::lowercase=.true.,binary=.false.,english_stop_words=.false.
     integer::min_df=1,max_features=0,max_df_count=-1,ngram_min=1,ngram_max=1,token_min_length=2
     real(dp)::max_df=1,min_df_fraction=-1
-    character(8)::analyzer='word'
+    character(8)::analyzer='word',strip_accents='none'
     character(:),allocatable::stop_words(:),vocabulary_(:)
     type(feature_string),allocatable::feature_strings_(:)
     logical::fixed_vocabulary_=.false.
@@ -74,6 +76,7 @@ contains
     class(count_vectorizer),intent(in)::self
     type(hashing_vectorizer)::analyzer
     analyzer%lowercase=self%lowercase;analyzer%analyzer=self%analyzer
+    analyzer%strip_accents=self%strip_accents
     analyzer%ngram_min=self%ngram_min;analyzer%ngram_max=self%ngram_max
     analyzer%token_min_length=self%token_min_length;analyzer%english_stop_words=self%english_stop_words
     if(allocated(self%stop_words))analyzer%stop_words=self%stop_words

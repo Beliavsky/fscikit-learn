@@ -135,7 +135,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | feature_selection | `select_from_model`, `variance_threshold`, `select_k_best`, `select_percentile`, `select_fpr`, `select_fdr`, `select_fwe`, `generic_univariate_select`, `sequential_feature_selector`, `rfe`, `rfecv`; `f_oneway`, `f_classif`, `f_regression`, `chi2`, `r_regression`, `mutual_info_classif`, `mutual_info_regression` | Ragged dense/CSR one-way ANOVA with F statistics and p-values; model coefficient/tree-importance thresholds and stable caps; dense scores and masks; greedy forward/backward CV regression selection; coefficient-based recursive elimination and CV for regression/logistic classification; inverse transform fills dropped columns with zero; new statistical selectors include p-values and multiplicity control |
 | image / image_graph | `patch_extractor`; `extract_patches_2d`, `reconstruct_from_patches_2d`, `grid_to_graph`, `img_to_graph` | Exhaustive or seeded with-replacement image patches; grayscale and multichannel batches; source overlap averaging; masked real64 CSR grid connectivity and pixel/voxel gradients |
 | feature_extraction | `dict_vectorizer`, `feature_hasher` | Named numeric/categorical mappings; string lists; learned or hashed columns; real64 CSR and dense outputs |
-| feature_extraction_text | `count_vectorizer`, `tfidf_transformer`, `tfidf_vectorizer`, `hashing_vectorizer` | Learned ASCII word/character n-gram counts and TF-IDF with dynamic tokens, DF filtering, stop words, fixed vocabularies, inverse terms and dense/CSR outputs; stateless CSR signed/binary hashed word, character and within-word character n-grams with dynamic token storage, ASCII analysis and English/custom stop words; l1/l2/no normalization |
+| feature_extraction_text | `count_vectorizer`, `tfidf_transformer`, `tfidf_vectorizer`, `hashing_vectorizer` | Learned Unicode 15.1 word/character n-gram counts and TF-IDF with dynamic tokens, DF filtering, stop words, fixed vocabularies, inverse terms and dense/CSR outputs; stateless CSR signed/binary hashed word, character and within-word character n-grams with dynamic token storage, UTF-8 analysis, Unicode/ascii accent stripping and English/custom stop words; l1/l2/no normalization |
 | dummy | `dummy_classifier`, `dummy_regressor` | Weighted multioutput classification/regression; ignored dense/CSR features; NumPy-seeded uniform/stratified labels; weighted lower percentiles |
 | kernel_ridge | `kernel_ridge` | Weighted dense/CSR, multioutput, per-target nonnegative alpha; named/callback/GP kernels; singular numeric limits below |
 | discriminant_analysis | `linear_discriminant_analysis`, `quadratic_discriminant_analysis` | LDA offers LSQR, SVD and generalized-eigen classification/projection with fixed/automatic shrinkage and custom priors; QDA full/thin regularization and custom priors; solver-specific rank contracts are documented below |
@@ -17735,3 +17735,16 @@ compiler, locale shim, child reports and archive hashes. O3 scope is the
 Unicode tables/mechanics, shared hashing analyzer, learned text module and
 facade, against checked dependencies. Evidence:
 validation/results/unicode_text_verification.json. Core count remains 223.
+
+
+Text accent stripping implementation (2026-11-29): all three shared text
+vectorizers accept none/unicode/ascii strip_accents modes; standalone
+strip_accents_unicode and strip_accents_ascii are public. Unicode 15.1 NFKD
+compatibility expansions and algorithmic Hangul decomposition reproduce the
+Source helpers, retaining class-zero combining marks and exact UTF-8 bytes.
+Private checked preflight passes 1,112,064 valid scalars, 95,370 Unicode
+normalization conformance sequences and 2,007 extra context/edge sequences,
+plus six input/mode guards. Multilingual vectorizer comparison and full fpm
+build are running; final checked and scoped O3 audits are pending.
+No new core estimator type or algorithm extension. Audit:
+validation/check_text_accents_profiles.py.

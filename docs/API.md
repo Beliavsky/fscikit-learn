@@ -377,9 +377,9 @@ print *, classifier%predict(query)
 
 Documents are a rank-one character array. Vocabulary terms are available from
 `get_feature_names_out()`. Unknown words are ignored. A document with no known
-terms maps to an all-zero row. The ASCII tokenizer accepts letters, digits and
-underscore, discarding one-character tokens and punctuation. It does not provide
-Python's Unicode regular-expression tokenization. Dense and CSR output methods are available;
+terms maps to an all-zero row. The default tokenizer uses Unicode 15.1
+alphanumeric characters and underscore, discarding one-character tokens and
+punctuation. Dense and CSR output methods are available;
 see the learned-text CSR/analyzer contract below.
 
 ## Gaussian-process uncertainty
@@ -8054,9 +8054,9 @@ features=vectorizer%transform([character(24)::'a red apple','a blue ocean'])
 Controls follow sklearn 1.6.1: `analyzer='word'`, `'char'` or `'char_wb'`,
 `ngram_min`/`ngram_max` (both default one), `lowercase=.true.`,
 `alternate_sign=.true.`, `binary=.false.` and `norm='l2'` (`'l1'` and `'none'`
-are also supported). The word analyzer uses ASCII letters, digits and underscore.
+are also supported). The word analyzer uses Unicode 15.1 alphanumeric characters and underscore.
 `token_min_length=2` represents the default regex; positive N represents
-`(?u)\b\w{N,}\b` within the supported ASCII domain. Tokens and n-grams use dynamic
+`(?u)\b\w{N,}\b` within the pinned Unicode 15.1 domain. Tokens and n-grams use dynamic
 storage without a fixed token-length limit; learned vectorizers now also use dynamic tokens.
 
 Set `english_stop_words=.true.` for sklearn's pinned 318-word English list,
@@ -8084,10 +8084,10 @@ stored zero, before row normalization. Zero rows remain zero. Nonnegative models
 such as MultinomialNB require `alternate_sign=.false.`; the example demonstrates
 feeding the resulting CSR features directly to that classifier.
 
-Text analysis currently accepts ASCII bytes only (including ASCII controls).
-Non-ASCII document/stop-word bytes receive a diagnostic; sklearn's Unicode
-preprocessing/tokenization is not implemented here. Custom regexes/callables,
-accent stripping, filename/file inputs, encoding/error policies, float32 output,
+Text analysis accepts strict UTF-8 and uses pinned Unicode 15.1 properties.
+Malformed UTF-8 receives a diagnostic. Unicode/ascii accent stripping is
+supported as documented below. Custom regexes/callables, filename/file inputs,
+encoding/error policies, float32 output,
 Python warnings and general text-transformer pipeline dispatch are outside this
 interface. See `example/hashed_text_documents.f90`.
 
@@ -13313,14 +13313,14 @@ Run fpm run --example safe_sparse_dot_example for sparse/dense output usage.
 
 count_vectorizer and tfidf_vectorizer now accept both character arrays and
 feature_string arrays. Character convenience inputs trim Fortran padding;
-feature_string preserves every ASCII byte, including trailing whitespace and
+feature_string preserves every UTF-8 byte, including trailing whitespace and
 NUL. Configure analyzer='word'|'char'|'char_wb', ngram_min/ngram_max,
 token_min_length (word regex minimum, default 2), lowercase, binary,
 english_stop_words or allocated stop_words. The existing attributed hashing
 analyzer is reused without hashing the learned vocabulary. English/custom
-stop-word choices are mutually exclusive native controls. Unicode regular
-expressions, custom tokenizer/preprocessor callbacks and file/byte decoding arguments remain
-outside this ASCII document binding. Fixed vocabularies are supported below.
+stop-word choices are mutually exclusive native controls. General regular
+expressions, custom tokenizer/preprocessor callbacks and alternate file/byte
+decoding arguments remain outside this UTF-8 document binding. Fixed vocabularies are supported below.
 
 Use fit/transform/fit_transform for the retained dense real64 API, or
 fit_transform_csr/transform_csr for csr_matrix output. Sparse fitting builds
@@ -13387,7 +13387,7 @@ terms=model%inverse_transform(counts)
 Both character arrays and feature_string arrays are accepted. Character
 configuration trims Fortran padding; exact strings preserve empty keys,
 trailing spaces, embedded NULs, long terms and UTF-8 labels. Vocabulary labels
-can be UTF-8 even though document analysis remains ASCII. Duplicate terms,
+use the same UTF-8 encoding as document analysis. Duplicate terms,
 empty vocabularies, repeated/noncontiguous/negative indices and unallocated
 exact strings reject. Terms and indices are copied; lookup terms/IDs are
 separate fitted helpers so arbitrary feature order does not require linear
@@ -13454,6 +13454,33 @@ locale is required at package runtime. Regenerate or verify with
 validation/generate_unicode_text.py and --check using the pinned Python.
 The generator checks source hashes and Unicode/runtime versions. Unicode and
 Python notices accompany the generated data; native UTF-8/mechanics are MIT.
-Accent stripping/normalization, arbitrary regexes/tokenizer callbacks and
+General normalization, arbitrary regexes/tokenizer callbacks and
 Python array/device integration remain outside the analyzer binding.
 Run fpm run --example unicode_text_example for shared Unicode counting.
+
+
+Text accent stripping (Unicode 15.1)
+
+count_vectorizer, tfidf_vectorizer and hashing_vectorizer expose the
+character(8) control strip_accents='none' (default), 'unicode' or 'ascii'.
+Preprocessing first lowercases if requested, then strips accents, before
+word/character analysis. Stop-word lists and fixed vocabulary entries are
+used as supplied, as in sklearn; stripping does not rewrite those lists.
+
+strip_accents_unicode(text) and strip_accents_ascii(text) are also available
+from sklearn_feature_extraction_text and the sklearn facade. They accept
+UTF-8 character strings and return owned, deferred-length character results,
+preserving NUL and trailing spaces. Malformed UTF-8 rejects. The Unicode
+helper uses NFKD compatibility decomposition and removes characters with
+nonzero canonical combining class. Class-zero marks survive. The ASCII
+helper uses NFKD and discards every non-ASCII character. Neither mode is a
+general transliterator: sharp S, slashed O and similar characters have no
+ASCII decomposition and are dropped by the ASCII mode.
+
+Static mappings implement compatibility expansions; Hangul decomposition
+is algorithmic. Canonical reordering affects only nonzero combining classes,
+which both output modes discard, so the surviving sequence is unchanged.
+No normalization library or Python dependency is required at runtime.
+The bundled data are generated/checked by validation/generate_text_accents.py
+with pinned Python 3.13.3 / Unicode 15.1.0. General-purpose normalization and
+custom accent callback bindings are not exposed.

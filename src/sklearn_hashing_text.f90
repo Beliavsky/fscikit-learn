@@ -6,6 +6,7 @@ module sklearn_hashing_text
   use sklearn_feature_extraction, only: feature_string,feature_row,feature_hasher
   use sklearn_sparse, only: csr_matrix
   use sklearn_unicode_text,only:unicode_decode,unicode_encode,unicode_lower,unicode_word,unicode_space
+  use sklearn_text_accents,only:strip_accent_points
   use, intrinsic :: iso_fortran_env, only: int64
   implicit none
   private
@@ -13,7 +14,7 @@ module sklearn_hashing_text
   type :: hashing_vectorizer
     integer :: n_features=1048576,ngram_min=1,ngram_max=1,token_min_length=2
     logical :: lowercase=.true.,alternate_sign=.true.,binary=.false.,english_stop_words=.false.
-    character(8) :: analyzer='word',norm='l2'
+    character(8) :: analyzer='word',norm='l2',strip_accents='none'
     character(:), allocatable :: stop_words(:)
   contains
     procedure, private :: fit_chars,fit_strings
@@ -97,6 +98,7 @@ contains
     call require(self%token_min_length>=1,'HashingVectorizer token_min_length must be positive')
     call require(any(self%analyzer==[character(8)::'word','char','char_wb']),'HashingVectorizer unknown analyzer')
     call require(any(self%norm==[character(8)::'none','l1','l2']),'HashingVectorizer unknown norm')
+    call require(any(self%strip_accents==[character(8)::'none','ascii','unicode']),'unknown strip_accents mode')
     call require(.not.(self%english_stop_words.and.allocated(self%stop_words)), &
       'HashingVectorizer choose English or custom stop words')
     if(allocated(self%stop_words)) then
@@ -145,6 +147,7 @@ contains
     integer::i,j,n,start,used,nwords,length,run,last
     call controls(self);text=unicode_decode(document)
     if(self%lowercase)text=unicode_lower(text)
+    if(self%strip_accents/='none')text=strip_accent_points(text,self%strip_accents=='ascii')
     length=size(text);used=0;nwords=0;allocate(buffer(16),word_buffer(16))
     if(self%analyzer=='word')then
       i=1

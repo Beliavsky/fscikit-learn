@@ -3621,3 +3621,17 @@ validation/unicode_text_sources.json. Missing development references are
 fetched with hash verification into ignored results. Generated Fortran tables
 are committed; no reference C code, Python or Unicode runtime is linked.
 Native UTF-8 decoding/encoding, lookup/context mechanics and adapters are MIT.
+
+
+Text accent stripping data and contracts
+
+The strip_accents_unicode/strip_accents_ascii APIs follow sklearn 1.6.1
+feature_extraction/text.py, covered by LICENSES/scikit-learn-COPYING.
+The generated sklearn_accent_tables.f90 contains behavior-derived Unicode
+15.1 NFKD mappings with nonzero combining classes removed, using Python
+3.13.3 unicodedata. UnicodeData.txt and NormalizationTest.txt are pinned
+with raw SHA256 in validation/unicode_text_sources.json and used as
+validation references. Existing LICENSES/Unicode-15.1-LICENSE.txt,
+LICENSES/Python-3.13.3-LICENSE and LICENSES/CPython-unicode-NOTICE.txt retain
+the upstream terms. Native Fortran mechanics and storage adapters are MIT
+contributions. No upstream code or data notice is replaced by project MIT.

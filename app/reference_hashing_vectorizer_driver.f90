@@ -14,6 +14,9 @@ program reference_hashing_vectorizer_driver
   character(4), parameter :: norms(3)=[character(4)::'none','l1','l2']
   character(40) :: argument
   call get_command_argument(1,argument)
+  if(trim(argument)=='accent_ascii'.or.trim(argument)=='accent_unicode')then
+    model%strip_accents=argument(8:);argument=''
+  end if
   if(len_trim(argument)>0) then
     allocate(docs(1));docs(1)%text='foo bar'
     select case(trim(argument))

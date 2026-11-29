@@ -12,6 +12,7 @@ program reference_text_csr_driver
   integer::n,m,kind,analysis,lo,hi,token,lower,binary,english,nstop,minmode,maxmode,limit,norm,idf,smooth,sublinear,mode,i
   real(dp)::mindf,maxdf
   character(8),parameter::analyzers(3)=[character(8)::'word','char','char_wb'],norms(3)=[character(8)::'none','l1','l2']
+  character(16)::argument
   read(*,*)n,m,kind,analysis,lo,hi,token,lower,binary,english,nstop,minmode,mindf,maxmode,maxdf,limit, &
     norm,idf,smooth,sublinear,mode
   if(kind==0)then
@@ -19,6 +20,8 @@ program reference_text_csr_driver
   else
     allocate(tfidf_vectorizer::model)
   end if
+  call get_command_argument(1,argument)
+  if(trim(argument)=='accent_ascii'.or.trim(argument)=='accent_unicode')model%strip_accents=argument(8:)
   model%analyzer=analyzers(analysis+1);model%ngram_min=lo;model%ngram_max=hi;model%token_min_length=token
   model%lowercase=lower/=0;model%binary=binary/=0;model%english_stop_words=english/=0;model%max_features=limit
   if(minmode==0)then
