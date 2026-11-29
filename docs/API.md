@@ -5803,7 +5803,8 @@ are `'r2'`, `'explained_variance'`, `'neg_mean_squared_error'`,
 `'max_error'`/`'neg_max_error'`, `'neg_mean_squared_log_error'`,
 `'neg_root_mean_squared_log_error'`, `'neg_mean_poisson_deviance'`,
 `'neg_mean_gamma_deviance'`, `'accuracy'`, `'balanced_accuracy'`, `'neg_log_loss'`
-and binary `'roc_auc'`. Metric target/domain restrictions apply. Max-error
+and `'roc_auc'` for binary or one-class targets (one-class scores are NaN).
+Metric target/domain restrictions apply. Max-error
 scorers reject scoring weights, including weights from class balancing, as in
 sklearn. Regression responses apply the inverse link; classification metrics
 use labels, probabilities or raw margins as required. The public `score` methods
@@ -5821,7 +5822,7 @@ reduction order and geometric-mean link to preserve balanced-class tie choices.
 
 The stop test uses `n_iter_no_change=10` and `tol=1e-7` by default. It stops
 when none of the latest n scores exceeds the earlier reference plus tol;
-higher scores mean smaller loss. IEEE infinite/NaN losses from finite extreme
+higher scores are better. IEEE infinite/NaN losses from finite extreme
 validation targets are retained, including zero-weight infinite losses.
 NaN comparisons follow sklearn's stopping behavior without triggering the
 checked build's floating-point traps. Check `early_stopped_` and `n_iter_`.
@@ -9126,6 +9127,9 @@ including nonfinite values, are copied without numerical validation.
 
 The scalar integer overload `ids = resample(n_population,...)` returns
 one-based selected indices, adapting `resample(arange(n_population))`.
+This population overload additionally accepts `rng_state=` with an initialized
+`legacy_random_state`: it uses and advances that state, taking precedence over
+`random_state`. This supports the full uint32 seed range and stream continuation.
 `shuffle(n_population,...)` provides the same index interface without
 replacement. A shared index array resamples multiple associated inputs:
 

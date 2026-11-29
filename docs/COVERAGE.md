@@ -6223,7 +6223,8 @@ are `'r2'`, `'explained_variance'`, `'neg_mean_squared_error'`,
 `'max_error'`/`'neg_max_error'`, `'neg_mean_squared_log_error'`,
 `'neg_root_mean_squared_log_error'`, `'neg_mean_poisson_deviance'`,
 `'neg_mean_gamma_deviance'`, `'accuracy'`, `'balanced_accuracy'`, `'neg_log_loss'`
-and binary `'roc_auc'`. Metric target/domain restrictions apply. Max-error
+and `'roc_auc'` for binary or one-class targets (one-class scores are NaN).
+Metric target/domain restrictions apply. Max-error
 scorers reject scoring weights, including weights from class balancing, as in
 sklearn. Regression responses apply the inverse link; classification metrics
 use labels, probabilities or raw margins as required. The public `score` methods
@@ -6241,7 +6242,7 @@ reduction order and geometric-mean link to preserve balanced-class tie choices.
 
 The stop test uses `n_iter_no_change=10` and `tol=1e-7` by default. It stops
 when none of the latest n scores exceeds the earlier reference plus tol;
-higher scores mean smaller loss. IEEE infinite/NaN losses from finite extreme
+higher scores are better. IEEE infinite/NaN losses from finite extreme
 validation targets are retained, including zero-weight infinite losses.
 NaN comparisons follow sklearn's stopping behavior without triggering the
 checked build's floating-point traps. Check `early_stopped_` and `n_iter_`.
@@ -16801,3 +16802,49 @@ verify matching identities for 51 watched files and the same checked archive:
 Reports: validation/results/hist_pdp_v2_checked.json,
 hist_pdp_v2_optimized.json and hist_pdp_verification.json. Implementation commits:
 5423166 and c28b2df. Other documented API gaps and full sklearn parity remain open.
+
+
+## Histogram named scorers and automatic stopping (2026-11-28)
+
+Histogram boosting now supports named early-stopping scorers, default estimator
+scoring (native scoring='default' maps to Python None), and an explicit native
+early_stopping_mode='auto' control. The automatic policy enables stopping only
+above 10,000 original input rows. Named scores use the Source seeded 10,000-row
+training subsample when needed, with stratification for classification and full
+uint32 seed support. Validation scores use the complete holdout. Loss scoring
+continues to use all training rows. The public regressor/classifier score methods
+now accept optional sample_weight. The population resample overload accepts an
+advancing legacy rng_state argument. Existing boolean stopping remains available.
+
+Named scorer dispatch preserves label/probability/raw-margin response choices,
+inverse regression links, score signs, class balancing and warm-start scorer
+caching. One-class ROC AUC retains NaN scores. Scorers that do not support weights
+reject them. Multinomial baselines now use the Source geometric-mean link and
+NumPy pairwise reductions with the outer 8192-element buffer, preserving tied
+balanced-class baseline predictions. Attribution is retained; the package
+license remains MIT. Implementation commit: 9f28450.
+
+The full GNU 15.2 checked fpm build (hist_scoring_build.log) exits zero. All 371
+native test programs pass. Thirteen relevant native programs also pass with
+seven histogram/inspection/resampling/RNG implementation modules compiled at
+-O3 -funroll-loops; this is scoped optimization, not a full optimized package.
+Each profile passes 852 unmodified sklearn 1.6.1 fixtures / 33,784 comparison
+groups / 53,259 leaf paths, including 72 automatic-policy fixtures and 18 cases
+that actually subsample training scores. All 19 supported scoring spellings are
+exercised. Integer tree/class/bin results compare exactly; rtol=atol=3e-10 for
+floating results. Maximum absolute error is 1.58e-13 in both profiles. Seven
+isolated new guard cases also match Source rejection behavior.
+
+Both profiles additionally pass all retained interaction, feature-sampling,
+feature-order/set-layout, PCG64, validation-loss/split, partial-dependence,
+resampling, boosting and tree suites. This includes 384 histogram PDP fixtures,
+835 callback PDP fixtures and 820 resampling fixtures. All 155 isolated guards
+pass (7 scoring, 20 histogram PDP, 31 callback PDP and 97 histogram guards).
+Source reshape-recovery identity checks remain labeled separately in PDP reports.
+The cross-profile audit verifies 56 unchanged watched files, primary reference
+source hashes, all child-report hashes and the common checked archive:
+1f1599c8160291c1cd299cd1d399625c73583fb115f365ecdd35f19ae8385fb7.
+Reports: validation/results/hist_scoring_final_checked.json,
+hist_scoring_final_optimized.json and hist_scoring_verification.json.
+Other documented API gaps, categorical histogram splits, custom scorer objects
+and whole-project sklearn parity remain open.
