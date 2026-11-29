@@ -4,14 +4,93 @@ module sklearn_randomized_svd_core
   use sklearn_common, only: dp,require,dense_svd,check_x
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_sparse, only: csr_matrix
+  use,intrinsic::iso_fortran_env,only:int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   implicit none
   private
-  public :: randomized_svd
+  public :: randomized_svd,randomized_range_core
+  interface randomized_range_core
+    module procedure range_dense,range_sparse
+  end interface
   interface randomized_svd
     module procedure randomized_svd_dense,randomized_svd_sparse
   end interface
 contains
+  function range_dense(x,range_size,n_iter,rng,power_iteration_normalizer) result(q)
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::range_size,n_iter
+    type(legacy_random_state),intent(inout)::rng
+    character(*),optional,intent(in)::power_iteration_normalizer
+    real(dp),allocatable::q(:,:)
+    call require(all(ieee_is_finite(x)),'randomized range input must be finite')
+    q=range_body(size(x,1),size(x,2),range_size,n_iter,rng,power_iteration_normalizer,x=x)
+  end function
+  function range_sparse(x,range_size,n_iter,rng,power_iteration_normalizer) result(q)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::range_size,n_iter
+    type(legacy_random_state),intent(inout)::rng
+    character(*),optional,intent(in)::power_iteration_normalizer
+    real(dp),allocatable::q(:,:)
+    call x%validate()
+    call require(all(ieee_is_finite(x%data)),'randomized range input must be finite')
+    q=range_body(x%n_rows,x%n_cols,range_size,n_iter,rng,power_iteration_normalizer,sparse_x=x)
+  end function
+  function range_body(n_rows,n_cols,range_size,n_iter,rng,power_iteration_normalizer,x,sparse_x) result(q)
+    integer,intent(in)::n_rows,n_cols,range_size,n_iter
+    type(legacy_random_state),intent(inout)::rng
+    character(*),optional,intent(in)::power_iteration_normalizer
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix),optional,intent(in)::sparse_x
+    real(dp),allocatable::q(:,:),next(:,:)
+    character(:),allocatable::normalizer
+    integer::i,j,step
+    call require(range_size>=0,'randomized range size must be nonnegative')
+    call require(int(n_cols,int64)*range_size<=huge(0),'randomized range sample exceeds native array range')
+    allocate(q(n_cols,range_size))
+    do i=1,n_cols
+      do j=1,range_size
+        q(i,j)=rng%normal()
+      end do
+    end do
+    normalizer='auto';if(present(power_iteration_normalizer))normalizer=power_iteration_normalizer
+    ! This undecorated Source function treats unknown names as no normalization
+    ! and negative iteration counts as an empty Python range.
+    if(normalizer=='auto'.and.len(normalizer)==4)then
+      normalizer='LU';if(n_iter<=2)normalizer='none'
+    end if
+    do step=1,max(0,n_iter)
+      if(present(x))then
+        next=matmul(x,q)
+      else
+        next=csr_product(sparse_x,q,.false.)
+      end if
+      call normalize_range(next,normalizer,q)
+      if(present(x))then
+        next=matmul(transpose(x),q)
+      else
+        next=csr_product(sparse_x,q,.true.)
+      end if
+      call normalize_range(next,normalizer,q)
+    end do
+    if(present(x))then
+      next=matmul(x,q)
+    else
+      next=csr_product(sparse_x,q,.false.)
+    end if
+    q=qr_basis(next,source_reflector=.true.)
+  end function
+  subroutine normalize_range(a,normalizer,q)
+    real(dp),intent(in)::a(:,:)
+    character(*),intent(in)::normalizer
+    real(dp),allocatable,intent(out)::q(:,:)
+    if(normalizer=='LU'.and.len(normalizer)==2)then
+      q=lu_basis(a)
+    else if(normalizer=='QR'.and.len(normalizer)==2)then
+      q=qr_basis(a,source_reflector=.true.)
+    else
+      q=a
+    end if
+  end subroutine
   function lu_basis(a) result(basis)
     real(dp), intent(in) :: a(:,:)
     real(dp), allocatable :: basis(:,:),work(:,:),row(:)
@@ -37,15 +116,24 @@ contains
       end do
     end do
   end function
-  function qr_basis(a) result(q)
+  function qr_basis(a,source_reflector) result(q)
     real(dp), intent(in) :: a(:,:)
+    logical,optional,intent(in)::source_reflector
     real(dp), allocatable :: q(:,:),work(:,:),vectors(:,:),v(:),product(:),tau(:)
     real(dp) :: norm,beta,first
     integer :: m,n,r,j,i
     m=size(a,1); n=size(a,2); r=min(m,n); work=a
     allocate(vectors(m,r),tau(r),q(m,r)); vectors=0; tau=0; q=0
     do j=1,r
-      v=work(j:,j); norm=sqrt(sum(v*v)); first=v(1)
+      v=work(j:,j)
+      if(present(source_reflector))then
+        if(source_reflector)then
+          ! LAPACK D(LARFG) leaves an already triangular column unchanged.
+          ! This includes a scalar column and preserves Source QR signs.
+          if(all(v(2:)==0))cycle
+        end if
+      end if
+      norm=sqrt(sum(v*v)); first=v(1)
       if(norm==0) cycle
       beta=-sign(norm,first); v(1)=first-beta; v=v/v(1); tau(j)=(beta-first)/beta
       vectors(j:,j)=v

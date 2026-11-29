@@ -13166,3 +13166,42 @@ type(weighted_mode_result) :: result
 result=weighted_mode([4,1,4,2,4,2],[1,3,0,2,1,2])
 print *, result%values,result%counts
 ```
+
+
+## randomized_range_finder
+
+Import randomized_range_finder from sklearn, sklearn_extmath or
+sklearn_randomized_range. It returns an owned real64 matrix Q for dense
+real64 A or csr_matrix A:
+
+```fortran
+q=randomized_range_finder(a,size=4,n_iter=3, &
+    power_iteration_normalizer='auto',random_state=42)
+```
+
+size and n_iter are required native integers. Q has shape
+(n_rows,min(n_rows,size)) for the unnormalized path; LU/QR iterations can
+reduce its width further to min(n_rows,n_cols,size), matching Source's reduced
+factorizations. Zero requested size and empty matrix dimensions are accepted.
+Oversized requests consume n_cols*size Gaussian draws before any truncation.
+Gaussian draws follow NumPy C row order and the existing RandomState stream.
+Optional random_state accepts a nonnegative default integer seed, an int64
+seed in [0,2**32-1], or a mutable seeded legacy_random_state. Omission uses the
+native deterministic seed 0, rather than Python's process-global None state.
+Mutable states preserve cached Gaussian values and all subsequent draws.
+
+The normalizer defaults to 'auto': no normalization for n_iter<=2, otherwise
+pivoted LU. 'QR', 'LU' and 'none' select explicit policies. This undecorated
+Source function accepts negative n_iter as zero iterations and treats unknown
+normalizer names as no normalization; these behaviors are retained. Final QR
+uses Source's identity reflector convention for triangular/scalar columns.
+Real32, complex matrices, array API devices and Python object coercion are
+outside this real64 binding. Inputs must be finite; invalid CSR storage,
+negative sizes/seeds and sample allocation outside native index range reject
+with controlled errors. Finite-input validation is a native binding guard.
+
+CSR execution uses sparse forward/transpose products and dense narrow range
+matrices; it never materializes the full dense input. Rank-deficient problems
+can yield nonunique null-space completions, so those validation cases certify
+orthonormality and capture of the Source input range rather than prescribing
+arbitrary null coordinates. Existing randomized SVD arithmetic is preserved.

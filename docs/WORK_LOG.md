@@ -14504,3 +14504,24 @@ weighted_mode final verification (2026-11-29)
   validation/results/weighted_mode_verification.json (ignored local artifacts).
 - MIT project license and retained sklearn BSD attribution unchanged. No new
   estimator/transformer/splitter type or extension; core count remains 223.
+
+
+Public randomized_range_finder implementation (2026-11-29)
+- Previous weighted_mode goal turn classified as progress: implementation,
+  checked/scoped O3 evidence and commits 1d4eafc / 50bafbf completed.
+- Inspected installed sklearn 1.6.1 utils/extmath.py and existing native
+  randomized SVD backend. Added public dense/CSR range entry points, reusing
+  existing QR/LU and sparse products with native scalar/state RNG adapters.
+- First comparison exposed scalar QR sign mismatch (-1 versus LAPACK +1).
+  The range path now skips Householder reflection for already triangular
+  columns. Existing SVD QR calls retain prior arithmetic through optional mode.
+- Revised checked source preflight passes 854 fixtures / 4,610 groups,
+  17,155 basis values. Largest direct basis difference 2.28e-15; 174 explicit
+  nonunique-null certificates have range residual at most 1.91e-11 (2e-10
+  bound). RNG continuation checks are exact. No Source warnings observed.
+- Retained SVD: 48 fixtures / 192 groups pass. Seven guards pass: three Source
+  rejections and four native finite/storage/allocation guards.
+- Added 50,000 by 100,000 CSR memory probe, whose full dense design would
+  require 40 GB; final audits will measure its peak against a 128 MiB limit.
+- Full checked build is running; final checked/scoped O3 audits pending.
+  MIT and retained BSD attribution preserved; no extra core type or extension.

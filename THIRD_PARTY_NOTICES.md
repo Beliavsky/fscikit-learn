@@ -3532,3 +3532,17 @@ an extension of scipy.stats.mode; no additional SciPy implementation is
 imported here. Native rank/result/broadcast adapters and exact integer
 grouping are MIT contributions. Existing quiet IEEE/pairwise-reduction and
 label-encoding helper notices remain. No new runtime dependency is added.
+
+
+### Public randomized range finder
+
+The public randomized_range_finder and core range entry points follow
+scikit-learn 1.6.1 utils/extmath.py, retained under BSD-3-Clause in
+LICENSES/scikit-learn-COPYING. Source cites Halko, Martinsson and Tropp (2009),
+Finding structure with randomness, algorithm 4.3; and Szlam et al. (2014),
+An implementation of a randomized algorithm for principal component analysis.
+Native dense/CSR storage adapters are MIT contributions. Existing native
+pivoted LU, Householder QR and attributed NumPy-compatible RNG are reused;
+no new SciPy source or runtime dependency is incorporated. The range path
+retains LAPACK's identity-reflector convention for already triangular columns;
+existing randomized SVD calls preserve their previous QR behavior.

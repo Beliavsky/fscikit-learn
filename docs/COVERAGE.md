@@ -118,6 +118,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
+| extmath | `weighted_mode`, `randomized_range_finder` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
@@ -17539,3 +17540,14 @@ without emitting Python warnings. Twenty-one watched files, four sklearn
 sources, compiler, shim, Python and frozen archive hashes rechecked. Scoped
 O3 rebuilds sklearn_extmath and facade against checked dependencies. Evidence:
 validation/results/weighted_mode_verification.json. Core type count stays 223.
+
+
+randomized_range_finder public utility (2026-11-29): real64 dense/CSR, explicit
+normalization policies, Source auto policy, zero/oversized/empty ranges, full
+uint32 scalar seeds and mutable cached-Gaussian RNG states. Preflight passes
+854 fixtures / 4,610 groups with exact RNG continuations; 174 nonunique null
+completions use explicit orthogonality/range-capture certificates. Retained
+SVD core: 48 fixtures / 192 groups. Seven guards include three Source failures
+and four finite/storage/capacity binding guards. No additional core type or
+extension. Full build and checked/scoped O3 verification pending. Audit:
+validation/check_randomized_range_profiles.py.

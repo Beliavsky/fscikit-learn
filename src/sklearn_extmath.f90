@@ -6,11 +6,12 @@ module sklearn_extmath
   use sklearn_label_encoding,only:real_label_encoder
   use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
   use sklearn_ieee_math,only:ieee_difference
+  use sklearn_randomized_range,only:randomized_range_finder
   use,intrinsic::iso_fortran_env,only:int64,real32
   use,intrinsic::ieee_arithmetic,only:ieee_is_nan,ieee_value,ieee_quiet_nan
   implicit none
   private
-  public::weighted_mode,weighted_mode_result
+  public::weighted_mode,weighted_mode_result,randomized_range_finder
   type::weighted_mode_result
     real(dp),allocatable::values(:,:),counts(:,:)
   end type
