@@ -17303,3 +17303,11 @@ allocatable arrays, with no Python or external runtime data-file dependency.
 Metadata/shape adapters replace Bunch/frame/view APIs as documented in API.md.
 Native code is MIT; source BSD and dataset-specific CC BY 4.0 notices/citations
 are retained. These are existing sklearn datasets, with no extension algorithm.
+
+
+Verified bundled loaders (2026-11-29): canonical checked build; checked/scoped
+optimized audits each pass eleven selected native programs and facade probes,
+18 configurations / 98 field groups / 1,590,214 values and metadata bytes, and
+two matched rejections. All compared fields match exactly, including scaled
+diabetes. Generator reproduction and unrelated-working-directory operation are
+verified. Evidence: `validation/results/toy_datasets_verification.json`.

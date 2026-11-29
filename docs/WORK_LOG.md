@@ -14045,3 +14045,29 @@ allows 2e-14 rounding). Both invalid digit class counts yield matched controlled
 rejections. Tests execute from unrelated working directories. The pinned table
 generator reproduces raw assets, metadata, generated Fortran and manifest exactly
 with --check. Full canonical/profile audits follow separately.
+
+
+## 2026-11-29 - Verified compiled toy dataset loaders
+
+Implementation 28ceb79 passed canonical checked fpm build. Checked and scoped
+optimized audits each pass eleven selected native programs (new loader unit
+and ten retained dataset-related programs), facade probes, generator --check
+reproduction, 18 source configurations / 98 field groups, and two matched input
+rejections. Each profile compares 1,590,214 numeric values and metadata bytes.
+Raw tables, targets, names, descriptions and images match exactly; scaled
+diabetes also has maximum absolute error zero in both profiles. No source
+numerical exception or certificate is required. Both facade and executable
+checks use unrelated working directories; the loader needs no runtime data
+files, Python or network. Asset/license notices remain in data/sklearn_toy and
+LICENSES; the main/native loader license remains MIT.
+
+Optimized scope: compiled tables, loader adapters, datasets and top-level
+facade; checked backend archive and trapping harnesses. No full native-suite
+or whole-project optimized claim. Verification checks 42 watched files,
+16 current primary source/data/description files, compiler/shim hashes,
+child-report hashes and matching archive:
+91cfb46659c292f28717de0e32fe7b5453e9f47747872142ea1775883d96285d.
+Evidence: validation/results/toy_datasets_final_checked.json,
+toy_datasets_final_optimized.json and toy_datasets_verification.json.
+The broad translation goal remains active: further sparse, remote/folder
+loaders, composition and API parity remain incomplete or unproven.
