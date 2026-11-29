@@ -14271,3 +14271,24 @@ New core type count 223 (not a public extension). Project MIT remains;
 retain sklearn BSD and the source-attributed Jakub Wasikowski Apache-2.0
 heuristic notice plus full Apache license. Canonical checked build and final
 checked/scoped optimized/retained-splitter audits follow.
+
+StratifiedGroupKFold final verification (2026-11-29): implementation 15f7596.
+Canonical fpm checked build completed successfully. Checked/scoped O3 audits
+each pass three native programs (new splitter, retained group splitters and
+resampling), public sklearn facade probe, 1,168 new fixtures / 17,980 exact
+groups / 390,204 ordered indices, six source-matched rejection cases, and
+820 retained resampling fixtures / 23,280 groups across all five seeds.
+Combined: 1,988 fixtures / 41,260 groups each profile. All warning flags match
+source across 46 rare-class fixtures; 1,512 source empty test folds match.
+No numerical exception certificate required. Final verification rechecks
+22 watched files, primary sklearn splitter source, compiler/Python/shim,
+child-report hashes and canonical archive
+4ed97e754b23615112a2886251da3fad0744e7fd0a94c8c87951f995c698f8a9.
+Evidence: validation/results/stratified_group_final_checked.json,
+stratified_group_final_optimized.json and stratified_group_verification.json.
+O3 scope: sklearn_group_stratification, sklearn_model_selection and sklearn
+facade, linked to checked dependencies; no whole-project O3 claim.
+Core inventory 223. MIT project license retained with explicit Apache-2.0
+and sklearn BSD terms for the derived heuristic. Local commits only. The
+broader translation goal remains active; wider APIs/sparse composition and
+remote datasets are incomplete.

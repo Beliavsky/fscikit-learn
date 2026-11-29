@@ -17400,3 +17400,11 @@ audit passes 1,168 fixtures / 17,980 groups exactly, including 390,204 ordered
 indices, 1,512 empty test folds and 46 warning fixtures. Six invalid-input cases
 match source rejections. Audit: validation/check_stratified_group_profiles.py.
 This is a sklearn algorithm, not an extension; core inventory is now 223.
+
+Verified StratifiedGroupKFold (2026-11-29): full checked fpm build; checked
+and scoped O3 audits each pass 1,988 fixtures / 41,260 exact groups (1,168 new
+and 820 retained), six source rejections, three native programs and public
+facade probe. New corpus verifies 390,204 indices, 46 warning fixtures and
+1,512 empty test folds exactly. No numerical certificates. O3 scope is group
+stratification/model_selection/facade with checked dependencies. Evidence:
+validation/results/stratified_group_verification.json.
