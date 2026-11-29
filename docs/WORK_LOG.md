@@ -14239,3 +14239,21 @@ Preflight: 164 fixtures / 820 groups exactly match installed sklearn, including
 one native unallocated-string guard pass. Native ownership/refit checks pass.
 Canonical checked build and scoped optimized verification follow. MIT project
 license and sklearn BSD attribution retained; no new estimator count.
+
+LabelEncoder final verification (2026-11-29): implementation 5132587.
+Canonical fpm checked build completed successfully with strict C99 warnings.
+Checked and scoped O3 audits each pass four native programs (new encoder,
+retained preprocessing, label binarization and feature mapping), public facade
+probe, 164 fixtures / 820 exact groups, 13 source-matched rejections and one
+native unallocated-text guard. Exact comparisons cover 114,918 numeric/index
+values and 231,379 UTF-8 bytes per profile, with empty inputs, nonfinite labels,
+Unicode/NUL/trailing spaces, refits and large sorted-label workloads.
+Verification rechecks 17 watched files, three primary sklearn sources,
+compiler/Python/shim, child-report hashes and canonical archive
+f6957a1ff9f06a46d88cb280471778b3170d710a2d8097ce40ac0ad44edb947a.
+Evidence: validation/results/label_encoding_final_checked.json,
+label_encoding_final_optimized.json and label_encoding_verification.json.
+O3 scope: sklearn_label_encoding, sklearn_preprocessing and sklearn facade,
+linked to checked dependencies. No whole-project optimized parity claim.
+MIT license and retained BSD attribution; local commits only. The full
+translation goal remains active; wider APIs and sparse composition remain.

@@ -17382,3 +17382,11 @@ refit and owned output. Numeric NaN/infinity and signed-zero equivalence,
 string lengths/NUL/whitespace/Unicode ordering, and unknown-label rejection
 follow installed sklearn 1.6.1. No new estimator or extension is counted.
 Source audit: validation/check_label_encoding_profiles.py.
+
+Verified LabelEncoder typed workflows (2026-11-29): full checked build;
+checked/scoped optimized audits each pass 164 fixtures / 820 exact groups,
+114,918 numeric/index values and 231,379 UTF-8 bytes, 13 source rejections and
+one native storage guard, four native tests and facade probe. No numerical
+exception certificates required. O3 scope is label encoding, preprocessing and
+facade with checked dependencies. Evidence:
+validation/results/label_encoding_verification.json.
