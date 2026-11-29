@@ -12990,3 +12990,27 @@ occurs on split. Python None/mutable RNG objects, string/object group labels,
 metadata routing and general rank/dtype conversion remain outside this binding.
 This supersedes earlier documentation that shuffled GroupKFold was absent and
 unshuffled ties used descending labels. No new estimator type is counted.
+
+
+KFold and StratifiedKFold source parity (2026-11-29)
+
+Both splitters add get_n_splits(). Shuffled kfold%split(n_samples) now reuses
+the tested repeated_kfold implementation with one repeat: NumPy RandomState
+seeded permutation, source fold sizes and train/test indices returned in
+ascending sample order. Unshuffled contiguous allocation is retained.
+
+stratified_kfold%split(y,rare_class_warning) numbers integer classes by first
+appearance, matching source label-renaming invariance. Its unshuffled class
+allocation follows the source round-robin counts, and shuffled mode reuses
+repeated_stratified_kfold with one repeat. Classes with fewer members than
+folds are allowed when another class has enough members; the optional logical
+flag reports the corresponding source warning. If every class is too small,
+split rejects. The input target and caller intrinsic RNG state are preserved.
+
+Indices remain owned and one based; every sample belongs to one test fold.
+The integer seed defaults to zero, is used only when shuffle is true, and
+restarts for each call. Native integer labels/seeds, constructor validation
+on split and explicit warning flags are typed adapters. Python global RNG
+state, mutable RNG objects, general dtype/rank coercion and metadata routing
+remain outside these bindings. This corrects previous RNG, shuffled-index
+order, sorted-class-order and rare-class restrictions; no new type is counted.

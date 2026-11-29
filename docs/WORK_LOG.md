@@ -14324,3 +14324,14 @@ O3 scope is sklearn_numpy_ordering/model_selection/sklearn facade linked
 to checked dependencies, not the whole project. Core type count remains
 223. MIT project license and existing third-party notices retained. Local
 commits only; broader sklearn API translation remains active and incomplete.
+
+
+2026-11-29: correct KFold seeded permutation and sample-order output, and
+StratifiedKFold first-appearance labels and rare-class acceptance. Add
+get_n_splits to both, optional explicit stratified rare-class warning flag.
+Reuse the existing tested repeated splitters with one repeat for shuffled
+paths. Native regression verifies seeded index ordering, label-renaming
+invariance, rare classes and caller intrinsic RNG preservation. Nine source
+rejection cases pass. Source fixture corpus and canonical checked build are
+running; final checked/scoped optimized and retained splitter audits follow.
+No new core type; MIT/BSD/NumPy notices retained.

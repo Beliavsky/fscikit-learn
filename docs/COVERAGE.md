@@ -17429,3 +17429,12 @@ all 768 count vectors; 137 fixtures expose the former tie-order defect.
 All retained stratified-group and resampling suites pass. NumPy runtime
 binary/CPU provenance is pinned; no numerical certificates. Evidence:
 validation/results/group_kfold_verification.json.
+
+
+KFold/StratifiedKFold parity update (2026-11-29): source seeded permutation
+and ascending sample-order indices, first-appearance class encoding, rare
+class warning flag instead of rejecting accepted inputs, get_n_splits and
+label-renaming invariance. Shuffled paths reuse existing repeated splitters
+with a single repeat. Initial native checks preserve intrinsic RNG state.
+No algorithm extension or new core type. Source audit:
+validation/check_kfold_profiles.py.

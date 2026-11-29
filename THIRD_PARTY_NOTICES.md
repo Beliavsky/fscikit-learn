@@ -3482,3 +3482,11 @@ is reused without changes; its Intel x86-simd-sort BSD and Microsoft STL
 Apache-2.0 WITH LLVM-exception notices remain in LICENSES/x86-simd-sort-BSD
 and LICENSES/Microsoft-STL-* as documented above. Existing NumPy RNG notices
 also remain. Native splitter integration and independent validation are MIT.
+
+
+KFold/StratifiedKFold ordered-index, class-order, warning and seeded shuffle
+contracts follow scikit-learn 1.6.1 model_selection/_split.py (scikit-learn
+developers, BSD-3-Clause; LICENSES/scikit-learn-COPYING retained). Shuffled
+paths reuse existing repeated splitters and the existing NumPy RandomState
+compatibility implementation; its NumPy RNG licenses/notices remain. Native
+interface integration and independent validation additions remain MIT.
