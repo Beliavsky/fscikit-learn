@@ -13783,3 +13783,51 @@ inventories and archive SHA-256:
 Evidence: validation/results/svmlight_final_checked.json,
 svmlight_final_optimized.json and svmlight_verification.json.
 Goal remains active; broader sparse/meta-estimator, loader and API gaps remain.
+
+
+## 2026-11-29 - Boosting bases in multiclass reductions
+
+Previous goal turn made verified progress by adding SVMlight interchange.
+Inspected current multiclass dispatch and source sklearn 1.6.1 contracts.
+Commit e71d864 enables classic and histogram boosting classifiers/regressors
+in OVR/OVO and both classifier types in output-code classification. Local
+shape/length checks now defer feature-value policy to children or constant
+surrogates. Existing common clone hooks preserve constructor controls while
+clearing fitted/warm-start state. No dependency, external repository or extension
+algorithm was added; MIT and retained sklearn BSD notices continue.
+
+New native tests and the unmodified-source driver compare parents and individual
+heads, weighted scores, class metadata, codebooks, constant/multilabel heads,
+fitted template preservation, histogram NaN/Inf values and unseen categories,
+monotonic/interaction/balanced-class-weight controls, and classic subsampling /
+absolute loss. Native feature width is checked against input shape; sklearn's
+constant-first-head n_features_in_ presence is recorded separately. Unsupported
+response and partial-fit capabilities have matched diagnostic guards.
+
+The retained preflight exposed a stale driver, not a new regression: previous
+and changed-wrapper binaries produced byte-identical failing Perceptron output
+(SHA-256 eb8d1875d840cf013f3f2a43a0f45665bc7b0a9a97f0b9ee67f52c5f8ffd69bf).
+The native reference driver omitted shuffle=False and tol=None controls required
+by its existing Python fixture after the standalone Perceptron defaults had
+been aligned with sklearn. It now explicitly sets shuffle false / native tol -1
+and also matches the fixture's SVC shrinking=False. The numeric oracle and
+certificates were not weakened. A results-directory option isolates concurrent
+profile artifacts. Corrected seed-zero preflight passes all 386 retained cases.
+
+Canonical checked fpm build succeeded. Final checked and scoped optimized audits
+each pass six native programs, the facade probe, 270 new fixtures / 2,826 groups,
+1,930 retained fixtures / 27,490 groups (all five seeds), and 116 rejection checks
+(19 new matched exceptions plus 97 retained guards). The new maximum numerical
+difference is 2.220446049250313e-16; labels, codebooks and head counts are exact.
+Retained references keep five existing explicit numerical certificates. Optimized
+scope: multiclass module and facade at -O3 -funroll-loops, with checked child
+library and checked/trapping harnesses. No whole-library optimized or complete
+native-suite rerun is claimed for this increment.
+
+Final verification checks 25 watched files, ten current primary sklearn sources,
+compiler/shim and child-report hashes, matching required inventories and archive:
+57b927681174d1b3de6b98990d1d884f9cd8831b74974384c15c3568a79ae4ce.
+Evidence: validation/results/multiclass_boosting_final_checked.json,
+multiclass_boosting_final_optimized.json and multiclass_boosting_verification.json.
+The broad translation goal remains active; wider sparse/meta-estimator, dataset
+loader and API parity gaps remain unproven or incomplete.

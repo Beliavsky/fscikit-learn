@@ -17144,3 +17144,30 @@ source SVC shrinking=False parameter. The unchanged numerical oracle passes
 all 386 seed-zero retained fixtures after this configuration correction. Its
 new results-directory option isolates concurrent profile artifacts; it does
 not alter reference computations or certificates.
+
+
+Boosting multiclass final verification (2026-11-29): canonical checked fpm build
+completed successfully. Both final profiles pass six selected native programs,
+the public facade probe, all 270 new fixtures / 2,826 groups, all 1,930 retained
+multiclass fixtures / 27,490 groups across five seeds, and 116 rejection checks
+(19 new matched exceptions and 97 retained guards). Total comparison groups per
+profile: 30,316. New parent labels, codebooks and fitted head counts are exact;
+maximum new numerical difference is 2.220446049250313e-16. The retained corpus
+keeps its five existing explicit numerical certificates; no new reference
+adaptation or certificate was needed for the boosting cases.
+
+The optimized audit recompiles sklearn_multiclass and the sklearn facade with
+-O3 -funroll-loops; child implementations remain in the frozen checked archive
+and executable harnesses retain checks/backtraces/floating-point traps. This
+is scoped optimized integration verification, not a whole-library optimized
+or complete native-suite claim. Constant-first-head feature metadata is an
+explicit native/input-shape adaptation, with source attribute presence recorded.
+
+Final cross-profile verification checks 25 unchanged watched files, ten current
+primary sklearn source files, all child-report hashes, compiler/shim identity,
+matching required inventories and the common archive SHA-256:
+57b927681174d1b3de6b98990d1d884f9cd8831b74974384c15c3568a79ae4ce.
+Evidence: validation/results/multiclass_boosting_final_checked.json,
+multiclass_boosting_final_optimized.json and multiclass_boosting_verification.json.
+Implementation commit: e71d864. Existing sparse/routing/parallel/API limits
+remain; original adapters are MIT and sklearn BSD attribution is retained.
