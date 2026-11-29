@@ -17374,3 +17374,11 @@ query predictions agree exactly. All 455 retained fixtures / 10,535 groups pass
 without retained boundary certificates. O3 scope is sklearn_threshold with
 checked dependencies, not the whole library. Evidence:
 validation/results/threshold_boosting_verification.json.
+
+
+LabelEncoder typed workflows (2026-11-29): integer fit_transform and empty fits;
+real64 and UTF-8 string typed adapters with class storage, inverse transforms,
+refit and owned output. Numeric NaN/infinity and signed-zero equivalence,
+string lengths/NUL/whitespace/Unicode ordering, and unknown-label rejection
+follow installed sklearn 1.6.1. No new estimator or extension is counted.
+Source audit: validation/check_label_encoding_profiles.py.

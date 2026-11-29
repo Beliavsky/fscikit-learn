@@ -14227,3 +14227,15 @@ threshold_boosting_final_optimized.json and threshold_boosting_verification.json
 Optimized scope is only sklearn_threshold linked against checked dependencies.
 MIT project license and existing sklearn BSD notices retained. Broader sklearn
 API translation remains active; no remote push performed.
+
+
+2026-11-29: add integer LabelEncoder fit_transform and source-compatible empty
+fits, plus real_label_encoder and string_label_encoder typed adapters to the
+existing algorithm. Real labels include quiet NaN/infinity; strings preserve
+lengths, whitespace and embedded NUL with valid UTF-8 lexical ordering. Native
+merge sorting/binary search avoid quadratic real/string class construction.
+Preflight: 164 fixtures / 820 groups exactly match installed sklearn, including
+20,000 real labels and 10,001 reverse-sorted strings; 13 source rejections plus
+one native unallocated-string guard pass. Native ownership/refit checks pass.
+Canonical checked build and scoped optimized verification follow. MIT project
+license and sklearn BSD attribution retained; no new estimator count.

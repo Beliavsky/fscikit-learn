@@ -12905,3 +12905,29 @@ boosting threshold audit. Floating-point ties at a cutoff can change curve
 scores: the audit records local roundoff crossings and independently rebuilds
 each native curve from child responses. Selected thresholds and query
 predictions remain subject to strict source checks. This is partial API parity.
+
+
+Typed LabelEncoder adapters (2026-11-29)
+
+The existing integer label_encoder adds fit_transform(y) and permits empty
+fits, transforms and inverse transforms. real_label_encoder and
+string_label_encoder implement the same estimator contract with typed classes_
+and inverse_transform outputs. All are exported by sklearn_preprocessing and
+the sklearn facade. Encoded indices remain zero based. Calling fit replaces
+the classes; returned arrays and copied estimators own their storage.
+
+real_label_encoder accepts real(dp) labels, including infinities and quiet NaN.
+Classes sort numerically; NaNs share a final class and signed zeros share a
+class. NaN payloads and the representative zero's sign are not a bitwise
+contract. Unknown labels and out-of-range inverse indices reject.
+
+string_label_encoder accepts feature_string arrays for variable-length UTF-8
+labels or character arrays. classes_ and inverse_transform return owned
+feature_string arrays. Every byte of a character element is meaningful,
+including Fortran padding: use feature_string for variable lengths. Empty
+strings, embedded NUL, whitespace and trailing spaces remain distinct. Valid
+UTF-8 byte ordering matches Python Unicode code-point ordering; no Unicode
+normalization is applied. Unallocated text rejects. Python None, mixed-object
+labels, cross-dtype coercion and arbitrary NumPy dtypes are outside these typed
+bindings. These are storage adapters for LabelEncoder, not extra algorithms.
+Real/string class construction uses merge sorting and binary search.

@@ -1,4 +1,5 @@
 module sklearn_preprocessing
+  use sklearn_label_encoding,only:real_label_encoder,string_label_encoder
   use sklearn_label_binarize,only:label_binarize,label_binarize_csr
   use sklearn_one_hot_encoding,only:one_hot_encoder,onehot_category,onehot_inverse_result,onehot_name_combiner,onehot_name_value
   use sklearn_simple_impute, only: simple_imputer,imputer_statistic
@@ -44,19 +45,31 @@ module sklearn_preprocessing
   public :: normalize, binarize, polynomial_features, label_encoder, one_hot_encoder
   public :: add_dummy_feature
   public :: normalizer,binarizer
+  public :: real_label_encoder,string_label_encoder
   type :: label_encoder
     integer, allocatable :: classes_(:)
   contains
     procedure :: fit=>label_fit
     procedure :: transform=>label_transform
     procedure :: inverse_transform=>label_inverse
+    procedure :: fit_transform=>label_fit_transform
   end type
 contains
   subroutine label_fit(self,y)
     class(label_encoder), intent(inout) :: self
     integer, intent(in) :: y(:)
-    self%classes_=unique_labels(y)
+    if(size(y)==0)then
+      self%classes_=[integer::]
+    else
+      self%classes_=unique_labels(y)
+    end if
   end subroutine
+  function label_fit_transform(self,y) result(z)
+    class(label_encoder),intent(inout)::self
+    integer,intent(in)::y(:)
+    integer::z(size(y))
+    call self%fit(y);z=self%transform(y)
+  end function
   function label_transform(self,y) result(z)
     class(label_encoder), intent(in) :: self
     integer, intent(in) :: y(:)

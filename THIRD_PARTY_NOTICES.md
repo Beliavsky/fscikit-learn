@@ -3451,3 +3451,10 @@ ensemble/_hist_gradient_boosting/gradient_boosting.py, metrics/_scorer.py and
 utils/_response.py. Existing scikit-learn BSD-3-Clause attribution and
 LICENSES/scikit-learn-COPYING apply. Native integration and independent test
 harness additions remain MIT; no third-party Fortran repository is imported.
+
+
+Typed LabelEncoder workflows follow scikit-learn 1.6.1
+preprocessing/_label.py, utils/_encode.py and utils/validation.py. Existing
+BSD-3-Clause attribution and LICENSES/scikit-learn-COPYING are retained. Native
+typed storage, merge sorting, binary search and independent validation harness
+are MIT contributions. No external Fortran implementation is imported.
