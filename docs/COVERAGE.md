@@ -17861,13 +17861,23 @@ with U/V decision choice, optional nondecision factor, first maximum ties,
 NaN/Inf/zero-sign rules, singleton broadcasting and strided sections. Numeric
 density supports nine dense dtype bindings and ranks 0--3, None via no argument,
 and raw CSR stored-entry counts including explicit zeros/duplicates. Empty
-reduction/density failures and caller IEEE state are covered. Private checked
-preflight passes 669 fixtures / 1,337 groups / 21,338 values exactly: 362 SVD,
+reduction/density failures and caller IEEE state are covered. Final checked and scoped O3
+audits each pass 669 fixtures / 1,337 groups / 21,338 values exactly: 362 SVD,
 270 dense density, 36 CSR and one None case. All 251 component-product
 invariants and nine Source guards pass; two Source warning fixtures recorded.
 Large 100,000-by-4 factors and 100,000-by-100,000,000 CSR with 200,000 stored
 zero entries use 15,704,064 peak process bytes, below 128 MiB. Existing facade
 callers rename a conflicting local density variable; semantics unchanged.
-Full fpm checked build is running after that namespace correction; final
-checked/scoped O3 audits pending. No new core type or algorithm extension.
+Full fpm checked build and final checked/scoped O3 audits pass after that
+namespace correction. No new core type or algorithm extension.
 Audit: validation/check_extmath_sign_density_profiles.py.
+
+Final sign/density evidence (2026-11-29): 21,338 values and signed-zero/NaN
+classifications match exactly per profile. All 251 component-product
+invariants, nine Source guards, six native programs (including kernel density),
+facade and example pass. Large factor/CSR memory peaks at 15,671,296 checked /
+15,650,816 O3 bytes below 128 MiB. Twenty-eight watched files, two sklearn
+sources, four supporting sources, five runtime binaries, compiler, shim,
+Python, child reports and archive hashes rechecked. O3 scope is numeric
+utilities, extmath exports and facade against checked dependencies. Evidence:
+validation/results/extmath_sign_density_verification.json. Core type count 223.

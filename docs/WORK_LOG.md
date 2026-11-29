@@ -15018,3 +15018,23 @@ selector strings and model behavior unchanged. Restarted full build after
 actual terminal failure; canonical process is now running. Final checked and
 scoped O3 audits pending. Original MIT adapters and retained sklearn notice,
 no new type/extension/dependency, no push.
+
+
+2026-11-29: Completed svd_flip/density verification for 3bb2cbe.
+Full fpm checked build passed after the local density model namespace fixes.
+Checked and scoped O3 audits each pass 669 fixtures / 1,337 groups / 21,338
+exact values with signed-zero/NaN classifications; 362 SVD, 270 typed dense,
+36 CSR and one None fixture. All 251 component-product invariants, nine
+Source guard failures and two warning fixtures pass. Six native programs,
+facade and example pass, including original kernel-density model tests.
+Large 100,000-by-4 factor and 100,000-by-100,000,000 CSR stored-zero probe:
+peak process bytes 15,671,296 checked / 15,650,816 O3 below 128 MiB; no CSR
+densification (80 TB dense equivalent). Final evidence rechecks 28 watched
+files, two sklearn sources, four supporting sources, five runtime binaries,
+compiler, locale shim, Python, child reports and archive. O3 scope is numeric
+utilities, extmath exports and facade against checked dependencies. Archive:
+f14f22fbde5338961e7b28b63203df1dc2b6a55b3960f6f997b3a0ab9c6354fe
+Reports validation/results/extmath_sign_density_final_{checked,optimized}.json
+and validation/results/extmath_sign_density_verification.json. Core type count
+remains 223. Original MIT adapters and retained sklearn terms; no new runtime
+dependency, public algorithm extension or push.
