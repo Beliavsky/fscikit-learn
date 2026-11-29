@@ -17829,13 +17829,28 @@ control is translated into portable Fortran; existing UT Austin BSD notice
 retained. Native reductions can differ at ill-conditioned boundaries, which
 are separately certified rather than declared Source equality. Configured
 Source subnormal pivot guard is retained and explicitly documented.
-Private checked preflight: 3,382 fixtures / 13,528 groups, 3,371 direct matches,
+Final checked/scoped O3 audits each pass 3,382 fixtures / 13,528 groups,
+3,371 direct matches,
 11 exact/backward/forward-certified boundaries (two exact singular, seven sign
 boundaries, two nonsingular log bounds), regular max error 1.71e-13. Includes
 all 2,401 2x2 nonfinite combinations, 280 larger seeded nonfinite cases, 168
 subnormal controls, 48 exact singular and 144 near-singular cases; factor
 replay compares 307,900 factor values, 3,042 factorization value matches.
-Two Source rectangular guards pass; 768-square memory probe uses 20,213,760
-process bytes below 128 MiB. Full fpm build is running; final checked/scoped
-O3 audits pending. No new core estimator type or public algorithm extension.
+Two Source rectangular guards pass; 768-square memory probe stays below
+21 MB in both profiles. Full fpm checked build and final checked/scoped
+O3 audits pass. No new core estimator type or public algorithm extension.
 Audit: validation/check_fast_logdet_profiles.py.
+
+Final fast_logdet evidence (2026-11-29): both profiles have regular max error
+1.7053025658242404e-13; all two rectangular guards, five native programs,
+facade and example pass. All eleven boundary certificates independently
+replay exact rational residual/inverse/log bounds; separate Bareiss elimination
+confirms their exact determinants, and the configured NumPy DLL reproduces
+the stored Source LU/pivots. Near-singular backend differences remain explicit,
+not direct-equality cases. There are 1,734 Source warning fixtures. Memory:
+18,628,608 checked / 20,377,600 O3 bytes, below 128 MiB. Thirty-three watched
+files, one sklearn source, ten supporting sources, six runtime binaries,
+compiler, shim, Python, reports and archive rechecked. Factor oracle records
+OpenBLAS 0.3.29 ILP64, SkylakeX, eight configured threads. O3 scope: new LU
+core/wrapper, extmath exports and facade against checked dependencies.
+Evidence: validation/results/fast_logdet_verification.json. Core type count 223.

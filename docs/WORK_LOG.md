@@ -14974,3 +14974,28 @@ Full fpm checked build is live; final checked/scoped O3 audits pending.
 API documents Source-specific tiny behavior and near-singular sign limits.
 Core count remains 223, no algorithm extension or push. Native MIT adapters,
 retained sklearn/OpenBLAS terms.
+
+
+2026-11-29: Completed fast_logdet verification for 4e0b3e5.
+Full fpm checked build completed. Checked and scoped O3 audits each pass 3,382
+fixtures / 13,528 groups: 3,371 direct matches and 11 explicitly certified
+backend boundaries, regular maximum absolute error 1.7053025658242404e-13.
+All 307,900 factor values replayed, 3,042 source factorization value matches;
+1,734 Source warning fixtures. Two rectangular guards, five native programs,
+facade and example pass. Exact certificate audit reruns rational determinant,
+inverse, residual and forward log bounds on retained inputs/LU/pivots, with
+independent Bareiss determinants and actual NumPy DLL factor replay. Two
+exact-singular, seven sign-boundary and two nonsingular-log differences remain
+documented limitations of portable reduction order, not Source equality.
+Memory 768-square probe: 18,628,608 checked / 20,377,600 O3 process bytes,
+below 128 MiB; finite logarithm despite raw determinant product overflow.
+Final audit rechecks 33 watched files, one sklearn source, ten supporting
+sources, six runtime binaries, compiler, locale shim, Python, child reports
+and archive. NumPy ILP64 factor oracle is OpenBLAS 0.3.29 / SkylakeX / eight
+configured threads. O3 scope: LU core, wrapper, extmath and facade against
+checked dependencies. Archive SHA256:
+68c03f66353d96381ec0e3324b0204d7fdda09826cbb7533b24ab9dd32984329
+Reports validation/results/fast_logdet_final_{checked,optimized}.json and
+validation/results/fast_logdet_verification.json. Core type count 223;
+MIT original adapters, retained sklearn/UT Austin/OpenBLAS terms, no new
+runtime dependency, algorithm extension or push.
