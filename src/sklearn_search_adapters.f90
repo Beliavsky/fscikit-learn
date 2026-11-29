@@ -27,6 +27,7 @@ module sklearn_search_adapters
   use sklearn_weighted_linear, only: weighted_linear
   use sklearn_composite_scores, only: regression_score
   use sklearn_metrics, only: accuracy_score,roc_auc_score,average_precision_score,brier_score_loss,log_loss
+  use sklearn_metrics,only:top_k_accuracy_score
   use sklearn_named_metrics,only:known_scorer,is_regression_scorer,named_regression_score,named_label_score
   use sklearn_ieee_math, only: ieee_mean,ieee_product,ieee_difference
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite
@@ -1027,6 +1028,7 @@ contains
     real(dp),allocatable::target(:),prediction(:),prob(:,:),response(:,:)
     integer,allocatable::observed(:),predicted(:),classes(:)
     integer::positive
+    character(8)::method,average
     value=0
     call require(present(yr).neqv.present(yi),'search scoring requires exactly one target')
     if(scoring=='auto') then
@@ -1061,7 +1063,8 @@ contains
       observed=integral_target(yr)
     end if
     select case(scoring)
-    case('neg_log_loss','roc_auc','average_precision','neg_brier_score')
+    case('neg_log_loss','roc_auc','average_precision','neg_brier_score','roc_auc_ovo', &
+      'roc_auc_ovo_weighted','roc_auc_ovr','roc_auc_ovr_weighted','top_k_accuracy')
       call require(search_classifier(model),'probability/decision scorer requires a classifier')
       classes=search_classes(model)
       call require(size(classes)>=2,'response scorer requires at least two fitted classes')
@@ -1069,23 +1072,45 @@ contains
       if(scoring=='average_precision') then
         positive=1;call require(any(classes==1),'average_precision requires fitted positive label 1')
       end if
-      if(scoring=='roc_auc'.or.scoring=='average_precision') then
-        call require(size(classes)==2,'binary response scorer requires two fitted classes')
+      if(scoring=='roc_auc'.or.scoring=='average_precision'.or.scoring=='top_k_accuracy') then
+        if(scoring/='top_k_accuracy') &
+          call require(size(classes)==2,'binary response scorer requires two fitted classes')
         if(has_decision(model)) then
           response=search_decisions(model,x)
-          if(positive==classes(1)) response=-response
+          if(size(classes)==2.and.positive==classes(1)) response=-response
         else
           prob=search_probabilities(model,x)
-          response=prob(:,label_index(classes,positive):label_index(classes,positive))
+          if(size(classes)==2) then
+            response=prob(:,label_index(classes,positive):label_index(classes,positive))
+          else
+            response=prob
+          end if
         end if
-        if(scoring=='roc_auc') then
+        if(scoring=='top_k_accuracy') then
+          if(size(classes)==2) then
+            value=top_k_accuracy_score(observed,response(:,1),sample_weight=sample_weight)
+          else
+            value=top_k_accuracy_score(observed,response,sample_weight=sample_weight)
+          end if
+        else if(scoring=='roc_auc') then
           value=roc_auc_score(observed,response(:,1),pos_label=positive,sample_weight=sample_weight)
         else
           value=average_precision_score(observed,response(:,1),pos_label=positive,sample_weight=sample_weight)
         end if
       else
         prob=search_probabilities(model,x)
-        if(scoring=='neg_brier_score') then
+        if(index(scoring,'roc_auc_')==1) then
+          method='ovr';if(index(scoring,'ovo')>0) method='ovo'
+          average='macro';if(index(scoring,'weighted')>0) average='weighted'
+          if(size(classes)==2) then
+            ! Source compresses binary probabilities before calling the metric;
+            ! multi_class/average kwargs then have no effect, even for ovo.
+            value=roc_auc_score(observed,prob(:,2),sample_weight=sample_weight)
+          else
+            value=roc_auc_score(observed,prob,average=trim(average),multi_class=trim(method), &
+              sample_weight=sample_weight)
+          end if
+        else if(scoring=='neg_brier_score') then
           call require(size(classes)==2,'neg_brier_score requires binary classification')
           value=-brier_score_loss(observed,prob(:,2),sample_weight=sample_weight)
         else if(size(classes)==2) then

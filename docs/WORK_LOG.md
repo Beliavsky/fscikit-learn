@@ -15338,3 +15338,14 @@ MIT native adapters and existing sklearn notice retained.
   Evidence: validation/results/scorers_verification.json (ignored local).
   Checked fpm binaries for scorer/search/CV and facade example also passed.
   Scope is scorer and model-selection integration; core type count stays 223.
+
+
+2026-11-29 - Multiclass ROC AUC and remaining vector-target ranking scorers
+- Add matrix overload for ROC AUC with OVR macro/weighted/micro and per-class
+  raw results, plus Hand-Till OVO macro/prevalence-weighted pair scores.
+- Match Source label ordering, absent-class support, zero-support weighting,
+  binary matrix behavior and multiclass probability-sum checks.
+- Add roc_auc_ovo/ovr[_weighted] and top_k_accuracy named scoring: registry
+  now 52/56 names. Four multilabel *_samples names remain unbound.
+- Keep 223 core types and existing binary calling convention; MIT integration
+  with retained sklearn/NumPy BSD attribution. Source-oracle evidence follows.

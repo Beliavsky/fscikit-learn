@@ -54,7 +54,7 @@ def main():
                               capture_output=True, text=True, timeout=60)
     names = subprocess.run([str(exe)], input='names\n', capture_output=True,
                            text=True, check=True).stdout.split()
-    assert len(names) == 47 and names == sorted(set(names))
+    assert len(names) == 52 and names == sorted(set(names))
     assert set(names) <= set(get_scorer_names())
     regression = {'d2_absolute_error_score','explained_variance','r2','neg_max_error',
         'neg_mean_absolute_error','neg_mean_absolute_percentage_error','neg_mean_gamma_deviance',
@@ -68,8 +68,6 @@ def main():
     for task in [0, 1, 2]:
         for n in [12, 31, 129]:
             for variant in range(3):
-                if task == 2 and variant == 2:
-                    continue
                 x = np.arange(n, dtype=float) / n + rng.normal(0, .01, n)
                 if task == 0:
                     y = rng.uniform(.1, 4., n)
@@ -102,9 +100,11 @@ def main():
                         # also exercise integer predictions with regression losses.
                         if task == 0 and name not in regression:
                             continue
-                        if task == 2 and name in {'neg_log_loss','neg_brier_score'}:
+                        if task == 2 and (name in {'neg_log_loss','neg_brier_score'} or name.startswith('roc_auc_')):
                             continue
                         cases += 1
+                        if cases % 200 == 0:
+                            print('Named scorer cases:', cases, flush=True)
                         kwargs = {} if weight is None else {'sample_weight': weight}
                         with warnings.catch_warnings(record=True) as caught:
                             warnings.simplefilter('always')
@@ -116,7 +116,8 @@ def main():
                         warning_cases += bool(caught)
                         actual = run(name, task, x, y, p, weight)
                         if error:
-                            assert actual.returncode != 0, (name, task, variant, error, actual.stdout)
+                            assert actual.returncode != 0 and 'fscikit-learn:' in actual.stdout, (
+                                name, task, variant, error, actual.stdout, actual.stderr)
                             rejected += 1
                             continue
                         assert actual.returncode == 0, (name, task, variant, actual.stderr)
@@ -131,9 +132,9 @@ def main():
     assert all(counts.values()), counts
     # Explicit factory/native guards beyond Source response comparisons.
     guards = 0
-    for name in ['not_a_scorer', 'f1_samples', 'roc_auc_ovr']:
+    for name in ['not_a_scorer', 'f1_samples', 'recall_samples']:
         result = run(name, 0, np.arange(3.), np.ones(3), np.ones(3), None)
-        assert result.returncode != 0
+        assert result.returncode != 0 and 'fscikit-learn:' in result.stdout
         guards += 1
     assert all(digest(p) == sha for p, sha in inputs.items())
     report = dict(verification_complete=True, sklearn=sklearn.__version__, numpy=np.__version__,

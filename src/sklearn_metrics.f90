@@ -33,7 +33,7 @@ module sklearn_metrics
   use sklearn_mutual_info, only: mutual_info_score
   use sklearn_common
   use sklearn_ranking, only: roc_curve,precision_recall_curve,det_curve,auc,roc_auc_score, &
-    average_precision_score,brier_score_loss
+    average_precision_score,brier_score_loss,roc_auc_score_raw
   implicit none
   private
  public::distance_metric,get_metric
@@ -69,6 +69,7 @@ module sklearn_metrics
   public :: balanced_accuracy_score, matthews_corrcoef, cohen_kappa_score, log_loss
   public :: roc_auc_score, average_precision_score, hamming_loss, jaccard_score
   public :: roc_curve,precision_recall_curve,det_curve,auc,brier_score_loss
+  public :: roc_auc_score_raw
   public :: pairwise_distances, euclidean_distances, manhattan_distances, cosine_similarity
   public :: linear_kernel, rbf_kernel, polynomial_kernel, sigmoid_kernel
   public :: silhouette_samples, silhouette_score, calinski_harabasz_score, davies_bouldin_score

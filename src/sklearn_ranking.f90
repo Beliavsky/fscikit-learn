@@ -4,6 +4,8 @@
 ! Complete upstream notices: THIRD_PARTY_NOTICES.md and LICENSES/.
 module sklearn_ranking
   use sklearn_common, only: dp,require
+  use sklearn_common, only: unique_labels,label_index
+  use sklearn_ieee_math,only:ieee_difference,ieee_product,ieee_quotient,ieee_total
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_positive_inf
   implicit none
@@ -11,7 +13,187 @@ module sklearn_ranking
   public :: roc_curve,precision_recall_curve,det_curve,auc,roc_auc_score,average_precision_score
   public :: calibration_curve,brier_score_loss
   public :: stable_order ! Internal shared stable merge-sort; not reexported by sklearn.
+  public :: roc_auc_score_raw
+  interface roc_auc_score
+    module procedure roc_auc_score,roc_auc_multiclass
+  end interface
 contains
+  recursive real(dp) function quiet_sum(a) result(value)
+    real(dp),intent(in)::a(:)
+    real(dp)::r(8),left,right
+    integer::n,i,j,whole,split
+    n=size(a);value=-0._dp
+    if(n<8) then
+      do i=1,n
+        value=ieee_difference(value,-a(i))
+      end do
+    else if(n<=128) then
+      r=a(:8);whole=n-mod(n,8)
+      do i=9,whole,8
+        do j=1,8
+          r(j)=ieee_difference(r(j),-a(i+j-1))
+        end do
+      end do
+      left=ieee_difference(ieee_difference(r(1),-r(2)),-ieee_difference(r(3),-r(4)))
+      right=ieee_difference(ieee_difference(r(5),-r(6)),-ieee_difference(r(7),-r(8)))
+      value=ieee_difference(left,-right)
+      do i=whole+1,n
+        value=ieee_difference(value,-a(i))
+      end do
+    else
+      split=n/2;split=split-mod(split,8)
+      value=ieee_difference(quiet_sum(a(:split)),-quiet_sum(a(split+1:)))
+    end if
+    if(value==0) value=0._dp
+  end function
+  real(dp) function score_average(values,weights) result(value)
+    real(dp),intent(in)::values(:)
+    real(dp),optional,intent(in)::weights(:)
+    real(dp)::terms(size(values)),total
+    integer::i
+    if(present(weights)) then
+      total=quiet_sum(weights)
+      call require(total/=0,'ROC AUC averaging weights sum to zero')
+      do i=1,size(values)
+        terms(i)=ieee_product(values(i),weights(i))
+      end do
+      value=ieee_quotient(quiet_sum(terms),total)
+    else
+      value=ieee_quotient(quiet_sum(values),real(size(values),dp))
+    end if
+  end function
+  function multiclass_scores(y,scores,multi_class,average,sample_weight,labels,max_fpr) result(values)
+    integer,intent(in)::y(:)
+    real(dp),intent(in)::scores(:,:)
+    character(*),optional,intent(in)::multi_class,average
+    real(dp),optional,intent(in)::sample_weight(:),max_fpr
+    integer,optional,intent(in)::labels(:)
+    real(dp),allocatable::values(:),support(:),pairs(:),prevalence(:),w(:),flat(:),flatw(:)
+    integer,allocatable::classes(:),observed(:),binary(:),flatlabels(:)
+    logical,allocatable::mask(:)
+    character(:),allocatable::method,avg
+    integer::i,j,k,n,a,b,np,index_,position
+    integer(int64)::pair_count
+    real(dp)::total,first,second
+    n=size(y);k=size(scores,2)
+    call require(n>0.and.size(scores,1)==n.and.k>0,'invalid multiclass ROC AUC shapes')
+    call require(all(ieee_is_finite(scores)),'ROC AUC scores must be finite')
+    observed=unique_labels(y)
+    method='raise';if(present(multi_class)) method=multi_class
+    avg='macro';if(present(average)) avg=average
+    call require(method=='raise'.or.method=='ovo'.or.method=='ovr','invalid ROC AUC multi_class')
+    call require(avg=='macro'.or.avg=='weighted'.or.avg=='micro'.or.avg=='samples'.or.avg=='none', &
+      'invalid ROC AUC average')
+    ! Source treats a single score column as binary, ignoring multiclass kwargs.
+    if(size(observed)<=2.and.k<=2) then
+      call require(k==1,'binary ROC AUC requires one score column')
+      values=[roc_auc_score(y,scores(:,1),sample_weight=sample_weight,max_fpr=max_fpr)]
+      return
+    end if
+    if(present(max_fpr)) call require(max_fpr==1,'partial multiclass ROC AUC is unavailable')
+    call require(method=='ovo'.or.method=='ovr','multiclass ROC AUC requires ovo or ovr')
+    call require(avg=='macro'.or.avg=='weighted'.or.(method=='ovr'.and.(avg=='micro'.or.avg=='none')), &
+      'unsupported multiclass ROC AUC average')
+    do i=1,n
+      total=quiet_sum(scores(i,:))
+      call require(ieee_is_finite(total),'multiclass ROC AUC probabilities must sum to one')
+      call require(abs(ieee_difference(1._dp,total))<=1.e-8_dp+1.e-5_dp*abs(total), &
+        'multiclass ROC AUC probabilities must sum to one')
+    end do
+    classes=observed
+    if(present(labels)) then
+      classes=unique_labels(labels)
+      call require(size(classes)==size(labels),'ROC AUC labels must be unique')
+      call require(all(classes==labels),'ROC AUC labels must be ordered')
+    end if
+    call require(size(classes)==k,'ROC AUC probability columns must match labels')
+    do i=1,n
+      call require(label_index(classes,y(i))>0,'ROC AUC target is absent from labels')
+    end do
+    if(method=='ovo') then
+      call require(.not.present(sample_weight),'one-vs-one ROC AUC rejects sample_weight')
+      pair_count=int(size(observed),int64)*int(size(observed)-1,int64)/2
+      call require(pair_count<=huge(1),'OVO ROC AUC pair count exceeds native range')
+      np=int(pair_count)
+      allocate(pairs(np),prevalence(np));index_=0
+      do a=1,size(observed)
+        do b=a+1,size(observed)
+          index_=index_+1;mask=y==observed(a).or.y==observed(b)
+          binary=pack(merge(1,0,y==observed(a)),mask)
+          position=label_index(classes,observed(a))
+          first=roc_auc_score(binary,pack(scores(:,position),mask))
+          position=label_index(classes,observed(b))
+          second=roc_auc_score(1-binary,pack(scores(:,position),mask))
+          pairs(index_)=ieee_difference(first,-second)/2
+          prevalence(index_)=real(count(mask),dp)/real(n,dp)
+        end do
+      end do
+      if(avg=='weighted') then
+        values=[score_average(pairs,prevalence)]
+      else
+        values=[score_average(pairs)]
+      end if
+      return
+    end if
+    w=sample_weights(n,sample_weight)
+    if(avg=='micro') then
+      call require(n<=huge(1)/k,'micro ROC AUC flattened size exceeds native range')
+      allocate(flat(n*k),flatlabels(n*k),flatw(n*k));index_=0
+      do i=1,n
+        do j=1,k
+          index_=index_+1;flat(index_)=scores(i,j)
+          flatlabels(index_)=merge(1,0,y(i)==classes(j));flatw(index_)=w(i)
+        end do
+      end do
+      if(present(sample_weight)) then
+        values=[roc_auc_score(flatlabels,flat,sample_weight=flatw)]
+      else
+        values=[roc_auc_score(flatlabels,flat)]
+      end if
+      return
+    end if
+    allocate(values(k),support(k))
+    do j=1,k
+      ! NumPy's C-order axis-zero support accumulation is sequential.
+      support(j)=ieee_total(merge(w,0._dp,y==classes(j)))
+    end do
+    if(avg=='weighted') then
+      if(abs(quiet_sum(support))<=1.e-8_dp) then
+        deallocate(values);values=[0._dp];return
+      end if
+    end if
+    do j=1,k
+      binary=merge(1,0,y==classes(j))
+      values(j)=roc_auc_score(binary,scores(:,j),sample_weight=sample_weight)
+    end do
+    select case(avg)
+    case('macro');total=score_average(values);deallocate(values);values=[total]
+    case('weighted')
+      where(support==0) values=0
+      total=score_average(values,support);deallocate(values);values=[total]
+    end select
+  end function
+  real(dp) function roc_auc_multiclass(y,scores,average,sample_weight,max_fpr,multi_class,labels,raw_values) result(area)
+    integer,intent(in)::y(:)
+    real(dp),intent(in)::scores(:,:)
+    character(*),optional,intent(in)::average,multi_class
+    real(dp),optional,intent(in)::sample_weight(:),max_fpr
+    integer,optional,intent(in)::labels(:)
+    real(dp),optional,allocatable,intent(out)::raw_values(:)
+    real(dp),allocatable::values(:)
+    values=multiclass_scores(y,scores,multi_class,average,sample_weight,labels,max_fpr)
+    area=values(1)
+    if(present(raw_values)) raw_values=values
+  end function
+  function roc_auc_score_raw(y,scores,sample_weight,multi_class,labels,max_fpr) result(values)
+    integer,intent(in)::y(:)
+    real(dp),intent(in)::scores(:,:)
+    real(dp),optional,intent(in)::sample_weight(:),max_fpr
+    character(*),optional,intent(in)::multi_class
+    integer,optional,intent(in)::labels(:)
+    real(dp),allocatable::values(:)
+    values=multiclass_scores(y,scores,multi_class,'none',sample_weight,labels,max_fpr)
+  end function
   real(dp) function undefined() result(value)
     value=ieee_value(1._dp,ieee_quiet_nan)
   end function

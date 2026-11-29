@@ -6,7 +6,7 @@ module sklearn_named_metrics
  implicit none
  private
  public::named_regression_score,named_label_score,is_regression_scorer,get_scorer_names,known_scorer
- character(64),parameter::names(47)=[character(64):: &
+ character(64),parameter::names(52)=[character(64):: &
   'accuracy', &
   'adjusted_mutual_info_score', &
   'adjusted_rand_score', &
@@ -53,6 +53,11 @@ module sklearn_named_metrics
   'recall_micro', &
   'recall_weighted', &
   'roc_auc', &
+  'roc_auc_ovo', &
+  'roc_auc_ovo_weighted', &
+  'roc_auc_ovr', &
+  'roc_auc_ovr_weighted', &
+  'top_k_accuracy', &
   'v_measure_score']
 contains
  function get_scorer_names() result(value)

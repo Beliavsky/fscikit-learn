@@ -5,16 +5,18 @@ program test_scorers
  use sklearn_search,only:grid_search_cv,param
  use sklearn_validation,only:cross_validate,cross_validation_options,cross_validation_result
  use sklearn_metrics,only:median_absolute_error,explained_variance_score
+ use sklearn_naive_bayes,only:gaussian_nb
  implicit none
  type(named_scorer)::scorer,copied
  type(ridge)::model
  type(grid_search_cv)::search
  type(cross_validation_options)::options
  type(cross_validation_result)::cv
+ type(gaussian_nb)::classifier
  character(64),allocatable::names(:)
  real(dp)::x(18,2),y(18),w(18),value
  real(dp),allocatable::p(:)
- integer::i
+ integer::i,labels(18)
  do i=1,18
   x(i,:)=[real(i,dp)/10,sin(real(i,dp))]
  end do
@@ -22,7 +24,7 @@ program test_scorers
  call model%fit(x,y)
  p=model%predict(x)
  names=get_scorer_names()
- call require(size(names)==47,'47 bound sklearn scorer names')
+ call require(size(names)==52,'52 bound sklearn scorer names')
  do i=2,size(names)
   call require(names(i)>names(i-1),'scorer registry is sorted and unique')
  end do
@@ -44,5 +46,14 @@ program test_scorers
  search%param_grid(1)%axes(1)%values=[param(0._dp),param(1._dp),param(20._dp)]
  search%cv=3;search%scoring='explained_variance';call search%fit(x,y)
  call require(search%best_index_==1,'new named scorer selects best grid candidate')
+ labels=mod([(i,i=1,18)],3)
+ call classifier%fit(x,labels)
+ scorer=get_scorer('roc_auc_ovr')
+ options%scoring='roc_auc_ovr';options%cv=3
+ cv=cross_validate(classifier,x,labels,options)
+ do i=1,3
+  value=scorer%score(cv%estimators(i)%model,x(cv%indices(i)%test,:),labels(cv%indices(i)%test))
+  call require(abs(value-cv%test_score(i,1))<1.e-14_dp,'multiclass named ROC AUC in CV')
+ end do
  print *,'named scorer tests passed'
 end program

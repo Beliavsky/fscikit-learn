@@ -10,8 +10,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ['sklearn_named_metrics', 'sklearn_search_adapters', 'sklearn_scorers', 'sklearn']
-TESTS = ['test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
+MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_named_metrics', 'sklearn_search_adapters', 'sklearn_scorers', 'sklearn']
+TESTS = ['test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
          'test_classification_metrics', 'test_probability_metrics', 'test_ranking',
          'test_likelihood_ratios', 'test_pa_validation_search', 'test_perceptron_search']
 
@@ -32,7 +32,8 @@ def main():
     src = Path(sklearn.__file__).parent
     paths = [ROOT/'src'/f'{n}.f90' for n in MODULES]
     paths += [ROOT/'test'/f'{n}.f90' for n in TESTS]
-    paths += [ROOT/'app/reference_scorers_driver.f90', ROOT/'example/scorers_example.f90',
+    paths += [ROOT/'app/reference_scorers_driver.f90', ROOT/'app/reference_multiclass_auc_driver.f90',
+        ROOT/'validation/compare_multiclass_auc.py', ROOT/'example/scorers_example.f90',
         Path(__file__), ROOT/'validation/compare_scorers.py', ROOT/'LICENSE',
         ROOT/'LICENSES/scikit-learn-COPYING', ROOT/'THIRD_PARTY_NOTICES.md']
     # Freeze every native dependency too: scorer semantics delegate to metrics
@@ -40,7 +41,7 @@ def main():
     paths += list((ROOT/'src').glob('sklearn_*.f90'))
     paths += [src/p for p in ['metrics/_scorer.py', 'utils/_response.py',
         'metrics/_classification.py', 'metrics/_regression.py', 'metrics/_ranking.py',
-        'metrics/cluster/_supervised.py', 'base.py']]
+        'metrics/cluster/_supervised.py', 'metrics/_base.py', 'base.py']]
     import numpy._core._multiarray_umath
     import scipy.special._ufuncs
     from threadpoolctl import threadpool_info
@@ -91,12 +92,29 @@ def main():
         link(ROOT/'example/scorers_example.f90', example)
         p = subprocess.run([str(example)], capture_output=True, text=True, check=True)
         result['facade_example'] = dict(executable_sha256=sha(example), stdout=p.stdout)
+        facade_source = work/'facade_auc.f90'
+        text = (ROOT/'test/test_multiclass_auc.f90').read_text()
+        marker = 'use sklearn_metrics,only:roc_auc_score,roc_auc_score_raw'
+        assert marker in text
+        facade_source.write_text(text.replace(marker, 'use sklearn,only:roc_auc_score,roc_auc_score_raw'))
+        facade_exe = work/'facade_auc.exe'
+        link(facade_source, facade_exe)
+        p = subprocess.run([str(facade_exe)], capture_output=True, text=True, check=True)
+        result['facade_auc'] = dict(executable_sha256=sha(facade_exe), stdout=p.stdout)
         driver = work/'reference_scorers_driver.exe'
-        link(ROOT/'app/reference_scorers_driver.f90', driver)
+        link(ROOT/'app/reference_scorers_driver.f90', ROOT/'app/reference_multiclass_auc_driver.f90',
+        ROOT/'validation/compare_multiclass_auc.py', driver)
         child = a.report.with_name(a.report.stem+'_comparison.json')
         subprocess.run([sys.executable, str(ROOT/'validation/compare_scorers.py'),
             '--exe', str(driver), '--report', str(child)], check=True)
         result['comparison'] = dict(report=str(child), sha256=sha(child),
+            result=json.loads(child.read_text()))
+        auc_driver = work/'reference_multiclass_auc_driver.exe'
+        link(ROOT/'app/reference_multiclass_auc_driver.f90', auc_driver)
+        child = a.report.with_name(a.report.stem+'_multiclass_comparison.json')
+        subprocess.run([sys.executable, str(ROOT/'validation/compare_multiclass_auc.py'),
+            '--exe', str(auc_driver), '--report', str(child)], check=True)
+        result['multiclass_comparison'] = dict(report=str(child), sha256=sha(child),
             result=json.loads(child.read_text()))
     assert all(sha(p)==digest for p,digest in inputs.items())
     result['verification_complete'] = True

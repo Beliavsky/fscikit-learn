@@ -18095,3 +18095,13 @@ match. O3 scope: named_metrics/search_adapters/scorers/facade against checked
 dependencies. Evidence: validation/results/scorers_verification.json (ignored
 local results). Core count remains 223; the nine unbound Source names and
 other partial API limitations are documented above and in API.md.
+
+Multiclass ROC AUC and named ranking scorers (2026-11-29)
+
+Added dense multiclass ROC AUC: one-vs-rest macro/weighted/micro/per-class,
+Hand-Till one-vs-one macro/prevalence-weighted, explicit ordered labels and
+absent-class behavior. Binary vector API remains. Native scorer registry now
+covers 52 of 56 sklearn 1.6.1 names, adding four multiclass ROC AUC names and
+top_k_accuracy with Source response preference and binary compression. Four
+*_samples names remain unbound. Core estimator count stays 223. API.md records
+multilabel, type, partial-AUC, index and inherited weight-mass limitations.

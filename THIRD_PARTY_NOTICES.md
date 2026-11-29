@@ -3770,3 +3770,13 @@ Metric implementations retain their existing attribution. The owned native
 configuration, explicit typed target methods and estimator dispatch integration
 are original MIT contributions. No upstream Fortran project is imported;
 scikit-learn/NumPy/SciPy remain development validation dependencies only.
+
+Multiclass ROC AUC and named top-k integration (2026-11-29)
+
+Multiclass ROC AUC follows scikit-learn 1.6.1 metrics/_ranking.py and
+metrics/_base.py, including Hand-Till one-vs-one pair averaging, one-vs-rest
+support weighting and micro ordering. Named scorer bindings follow
+metrics/_scorer.py and utils/_response.py. Retained BSD-3-Clause license:
+LICENSES/scikit-learn-COPYING. Quiet arithmetic, owned raw-result and typed
+Fortran adapters are MIT integration. Existing NumPy reduction attribution
+and retained license apply to buffered pairwise averaging.

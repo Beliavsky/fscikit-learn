@@ -13922,7 +13922,7 @@ Named model-selection scorers (2026-11-29)
 
 Import named_scorer, get_scorer and get_scorer_names from sklearn_scorers or
 sklearn. get_scorer_names() returns a sorted owned character(64) array of
-47 bound scikit-learn 1.6.1 names. scorer=get_scorer('neg_median_absolute_error')
+52 bound scikit-learn 1.6.1 names. scorer=get_scorer('neg_median_absolute_error')
 creates an independent configuration; value=scorer%score(model,x,y[,sample_weight])
 accepts real(dp) or default-integer vector targets. scorer%name() returns its
 name. Explicit scorer names also work through existing search%scoring,
@@ -13931,16 +13931,15 @@ cross_validation_options%scoring and multimetric search_scorer%scoring.
 The registry includes all 13 named single-output regression scorers, accuracy,
 balanced accuracy, Matthews correlation, binary/macro/micro/weighted precision,
 recall/F1/Jaccard, nine clustering agreement scorers, the two likelihood-ratio
-scorers, neg_log_loss, binary roc_auc, binary average_precision and
-neg_brier_score. Loss scorers negate their metrics so larger scores are better.
+scorers, neg_log_loss, binary roc_auc, binary average_precision,
+neg_brier_score, top_k_accuracy and the four roc_auc_ovo/ovr[_weighted] names. Loss scorers negate their metrics so larger scores are better.
 Classification response choice follows sklearn: ROC AUC/AP prefer a decision
 function and fall back to probabilities; AP's positive label is 1 (including
 sign reversal when it is the first fitted class). Binary log loss receives
 only the positive probability column, as in sklearn's response processing.
 Multiclass neg_log_loss passes the full probability matrix.
 
-This is a partial get_scorer binding. Four *_samples scorers, four multiclass
-ROC AUC names and top_k_accuracy are unbound. Targets/responses are vectors
+This is a partial get_scorer binding. Four *_samples scorers are unbound. Targets/responses are vectors
 except multiclass probability matrices; multilabel/multioutput estimators,
 metadata routing, arbitrary Python keyword dictionaries, callable factory
 inputs, make_scorer and check_scoring are unbound. Model dispatch is the native
@@ -13957,3 +13956,34 @@ assigned from get_scorer before scoring. Explicit classification scorers accept
 real targets only when exactly integral and representable as native integers.
 Factory objects are ABI adapters, not new estimator algorithms or extensions.
 Example: fpm run --example scorers_example.
+
+Multiclass ROC AUC (2026-11-29)
+
+roc_auc_score(y,scores,multi_class='ovr'|'ovo',average=...,sample_weight=...,
+labels=...,max_fpr=...,raw_values=...) now accepts integer vector targets and
+real(dp) probability matrices. Import from sklearn_ranking, sklearn_metrics
+or sklearn. The existing binary vector overload and its argument order remain.
+Multiclass defaults require an explicit multi_class. Averages: macro (default),
+weighted, or micro (OVR only). roc_auc_score_raw(y,scores,multi_class='ovr',...)
+returns an owned vector of classwise scores. average='none' is the native None
+adapter; raw_values receives the full result while the scalar function result
+is its first element. Prefer roc_auc_score_raw when a vector is required.
+
+OVO implements Hand-Till pair scores in both directions, averaging over pairs
+of observed classes, with optional prevalence weighting. OVO rejects evaluation
+sample weights. OVR uses classwise binary ROC curves; weighted averaging drops
+zero-support class NaNs and returns zero for near-zero aggregate support, as
+in Source. Micro flattening uses sample-major order with repeated row weights.
+Explicit labels must be unique, sorted, cover y and match probability columns;
+absent classes are retained for OVR and skipped in OVO pairs. Without labels,
+columns must match sorted observed labels. Matrix inputs and target are read-only.
+
+Source probability validation checks finite entries and row sums (NumPy allclose
+bounds), and permits out-of-range entries if those sums pass. Partial multiclass
+AUC is unbound; max_fpr=1 is accepted. A one-column binary matrix follows the
+binary metric path; a two-column binary matrix is rejected by the metric, while
+named scorers first compress binary probabilities to one column as Source does.
+Native index sizes and the existing binary ROC absolute weight-mass working
+limit apply. Rank-two multilabel targets, string labels and dtype-generic inputs
+remain unbound. NaN scores for missing class support are retained; Source
+warnings are checked in Python validation rather than emitted by Fortran.
