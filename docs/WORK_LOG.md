@@ -13996,3 +13996,28 @@ are corrected along with the newly child-owned infinity query diagnostic.
 The legacy validator gains isolated results and optional seeds without changing
 its default four-seed corpus or three fixed witnesses. MIT/BSD notices remain;
 no extension or dependency was introduced. Final profile audits follow.
+
+
+## 2026-11-29 - Verified boosting bagging audits
+
+Implementation c293d56 passed canonical checked fpm build. Final checked and
+scoped optimized audits each passed four selected native programs and facade
+probe; 126 new fixtures / 3,666 groups; retained four-seed corpus plus three
+fixed witnesses 527 fixtures / 32,162 groups; six new matched exceptions and
+43 retained input guards. Total per profile: 653 fixtures / 35,828 groups and
+49 rejection checks. New parent predictions, sampled row/feature indices and
+member seeds match exactly; maximum finite numerical error is
+3.3306690738754696e-16. No new numerical certificate was required. Retained
+56 source warm-sample property observations and one source incompatible-OOB
+broadcasting exception remain explicit (the latter is an observation separate
+from the 49 native rejection checks).
+
+Optimized scope: bagging and two facades, with checked boosting children and
+trapping harnesses; no complete native-suite run or whole-project optimized
+claim. Final verification checks 32 watched files, eight current primary sklearn
+sources, compiler/shim hashes, child-report hashes and matching archive:
+622ff0a140f8469f5533a210f3d50b78b141dd94e7f13a2806d50c84d65fc437.
+Evidence: validation/results/bagging_boosting_final_checked.json,
+bagging_boosting_final_optimized.json and bagging_boosting_verification.json.
+The broad translation goal remains active; further sparse, loader, composition
+and API parity work remains incomplete or unproven.

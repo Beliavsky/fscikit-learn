@@ -17281,3 +17281,12 @@ sample weights, row/feature sampling with/without replacement, OOB scores,
 warm growth, fresh constructor clones and caller preservation. Single-class
 histogram aggregation failures remain explicit matched rejections. No new
 extension algorithm or runtime dependency is added.
+
+
+Verified boosting bagging increment (2026-11-29): canonical checked build;
+four selected native tests and facade probe per profile; checked/scoped optimized
+audits each pass 653 fixtures / 35,828 groups and 49 native rejection checks.
+New predictions, sampling and member seeds match exactly; maximum finite error
+3.3306690738754696e-16. Existing source warm-sample observations and its
+incompatible OOB broadcasting example remain separately recorded. Evidence:
+`validation/results/bagging_boosting_verification.json`.
