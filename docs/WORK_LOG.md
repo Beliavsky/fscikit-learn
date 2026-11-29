@@ -15038,3 +15038,24 @@ Reports validation/results/extmath_sign_density_final_{checked,optimized}.json
 and validation/results/extmath_sign_density_verification.json. Core type count
 remains 223. Original MIT adapters and retained sklearn terms; no new runtime
 dependency, public algorithm extension or push.
+
+
+2026-11-29: Added public cartesian. Previous goal turn was progress:
+SVD sign/density implementation 3bb2cbe and verified evidence 26feeac.
+New sklearn_cartesian module, re-exported via extmath/facade. Owned ragged
+cartesian_axis values, dynamically promoted numeric result and cartesian_into
+adapter for Source out. All nine native numeric dtype bindings, mixed NumPy
+promotion, int64 exactness, C-order combinations, empty axes, 63-axis limit,
+extra output columns, singleton row broadcasting and unsafe casts. No dense
+coordinate-index grid. Input ownership and complete IEEE state preserved.
+Private checked Source preflight: 405 fixtures / 1,215 groups / 109,228 values
+and dtypes/signed zeros exact. Includes 81 promotion pairs with/without empty
+axes, 81 cast pairs, 81 three-axis pairs, dimension limits and an empty product
+whose nonzero factors alone exceed the native index range. Forty Source
+warning fixtures, four Source failures and three representation guards pass.
+Million-row owned and typed-buffer probe checks six million coordinates and
+preserves the extra column; peak 57,208,832 bytes below 128 MiB. Full canonical
+fpm checked build is running; final checked/scoped O3 audits pending. API
+records polymorphic output syntax, native numeric/index bounds and unsafe
+cast/compiler limits. Core type count stays 223, no extension/dependency/push.
+MIT native adapters and existing sklearn notice retained.

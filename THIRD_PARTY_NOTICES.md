@@ -3687,3 +3687,13 @@ sklearn 1.6.1 utils/extmath.py (BSD-3-Clause). The retained source license is
 LICENSES/scikit-learn-COPYING. Native optional-factor/subroutine, numeric dtype,
 rank/CSR storage and quiet IEEE-state adapters are MIT contributions. No new
 vendored code or runtime dependency is added.
+
+
+Public cartesian utility
+
+sklearn_cartesian.f90 follows sklearn 1.6.1 utils/extmath.py cartesian,
+covered by LICENSES/scikit-learn-COPYING. Original Fortran ragged-axis storage,
+numeric promotion/casting dispatch, streamed coordinate generation, owned/
+supplied-buffer adapters and IEEE-state preservation are MIT contributions.
+No additional upstream code or runtime is vendored. NumPy 2.2.6 provides the
+local development-only promotion/cast/order oracle.

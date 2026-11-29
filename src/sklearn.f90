@@ -7,6 +7,7 @@ module sklearn
   use sklearn_extmath,only:svd_flip,density
   use sklearn_extmath,only:stable_cumsum
   use sklearn_extmath,only:fast_logdet
+  use sklearn_extmath,only:cartesian,cartesian_axis,cartesian_into
   use sklearn_random,only:sample_without_replacement
   use sklearn_common, only: dp
   use sklearn_resampling, only: resample,shuffle

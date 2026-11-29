@@ -118,7 +118,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
-| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet`, `svd_flip`, `density` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet`, `svd_flip`, `density`, `cartesian`; `cartesian_axis`, `cartesian_into` storage adapters | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
@@ -17881,3 +17881,19 @@ sources, four supporting sources, five runtime binaries, compiler, shim,
 Python, child reports and archive hashes rechecked. O3 scope is numeric
 utilities, extmath exports and facade against checked dependencies. Evidence:
 validation/results/extmath_sign_density_verification.json. Core type count 223.
+
+
+Public cartesian implementation (2026-11-29): ragged owned numeric axes,
+unlimited-polymorphic promoted output and typed/noncontiguous supplied-buffer
+adapter. Nine numeric bindings, NumPy promotion, exact integer preservation,
+last-axis-fastest ordering, empty axes, 63-axis limit, singleton broadcasting,
+extra buffer columns and unsafe numeric casts. Streaming coordinates avoid
+Source's dense index grid; complete IEEE state and immutable axes are covered.
+Private checked preflight: 405 fixtures / 1,215 groups / 109,228 exact values,
+including all 81 dtype promotion pairs (nonempty and empty), all 81 supplied
+cast pairs and 81 three-axis type pairs. Forty Source warning fixtures, four
+Source failures and three native representation guards. Million-row owned and
+buffer grids check six million coordinates with peak memory 57,208,832 bytes
+below 128 MiB. Full fpm checked build is running; final checked/scoped O3 audits
+pending. No new estimator type, algorithm extension or runtime dependency.
+Audit: validation/check_cartesian_profiles.py.

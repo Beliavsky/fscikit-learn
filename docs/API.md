@@ -13647,3 +13647,48 @@ utilities; no additional public algorithm or runtime dependency is introduced.
 Run fpm run --example extmath_sign_density_example for usage. The existing
 clustering example and rejection driver rename their local density model to
 avoid colliding with the newly exported density function.
+
+
+Public cartesian products
+
+cartesian(axes) returns an owned unlimited-polymorphic allocatable matrix.
+cartesian_axis is a storage helper with an owned class(*) allocatable rank-one
+values component, allowing unequal axis lengths and mixed numeric types.
+For example, assign axes(1)%values=[1._dp,2._dp] and
+axes(2)%values=[3._dp,4._dp], then grid=cartesian(axes). Declare grid as
+class(*),allocatable::grid(:,:) and use select type(grid) to consume its
+promoted type. To fill an ordinary typed array instead, allocate its shape
+and call cartesian_into(axes,buffer). This represents Source's out argument;
+there is no new Cartesian-product algorithm or external runtime dependency.
+
+Numeric bindings cover real32/real64, int8/int16/default integer/int64,
+default logical, and complex with real32/real64 components. Promotion follows
+NumPy 2.2.6: real32 plus int8/int16 stays real32, while int32/int64 promotes it
+to real64; analogous rules apply to complex64/complex128. Pure integer outputs
+retain their integer precision, including int64 values above 2**53. A Fortran
+default INTEGER axis corresponds to native int32 on the checked compiler;
+use explicit int64 axes to select that Source dtype. Character/object/unsigned
+and extended-precision dtypes are not bound.
+
+The last axis changes fastest, matching Source C-order coordinate enumeration.
+One to 63 axes are accepted under the NumPy 2.2.6 dimensionality limit. An empty
+axis gives zero rows but still participates in dtype promotion. Zero axes reject.
+A zero factor is detected before product overflow checks, so e.g. 50000*50000*0
+is a valid empty product. Positive row counts, axis lengths and supplied-buffer
+dimensions must fit below the native default-integer limit; larger products
+receive a native representation diagnostic before allocation.
+
+cartesian_into uses the supplied buffer dtype, including numeric narrowing,
+truncation, logical and real/complex conversion. Unsafe casts are validated
+against the configured NumPy/compiler reference; Python cast warnings are not
+emitted. Out-of-range floating-to-integer results remain backend/compiler
+specific. Extra output columns remain unchanged. A one-row product broadcasts
+to any buffer row count, including zero; other product sizes require equal
+row counts. Too few output columns or incompatible row shapes reject. Buffer
+sections can be noncontiguous. Axis storage and output must not overlap under
+Fortran argument-association rules.
+
+The routines stream mixed-radix coordinates without allocating a dense index
+grid, preserve input axes and complete caller IEEE flags/trap settings, and
+return independent owned output. Import cartesian/cartesian_axis/cartesian_into
+from sklearn_extmath or sklearn. Run fpm run --example cartesian_example.
