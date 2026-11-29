@@ -4,6 +4,7 @@ module sklearn_matrix_scorers
  use sklearn_common,only:dp,require
  use sklearn_named_metrics,only:known_scorer,is_regression_scorer,named_label_score
  use sklearn_metrics
+ use sklearn_matrix_responses,only:is_matrix_response_scorer,matrix_response_score
  use sklearn_multiclass,only:one_vs_rest_classifier
  use sklearn_multioutput,only:multi_output_classifier,classifier_chain,multi_output_regressor,regressor_chain
  use,intrinsic::ieee_arithmetic,only:ieee_is_finite
@@ -29,6 +30,11 @@ contains
   value=0
   call require(known_scorer(scoring),'unknown matrix scorer')
   call require(size(y,1)>0.and.size(y,2)>0.and.size(x,1)==size(y,1),'matrix scorer target shape mismatch')
+  if(is_matrix_response_scorer(scoring)) then
+   observed=matrix_labels(y)
+   value=matrix_response_score(model,x,scoring,observed,sample_weight)
+   return
+  end if
   select type(model)
   type is(multi_output_regressor);prediction=model%predict(x)
   type is(regressor_chain);prediction=model%predict(x)

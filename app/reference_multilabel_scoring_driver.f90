@@ -9,7 +9,7 @@ program reference_multilabel_scoring_driver
  use,intrinsic::iso_fortran_env,only:int64
  implicit none
  character(64)::name,average
- integer::mode,n,k,nw,raw,hasmax,positive,targetkind,i
+ integer::mode,n,k,ks,nw,raw,hasmax,positive,targetkind,i
  integer,allocatable::target(:,:),trainlabels(:,:),predicted(:,:)
  integer(int64),allocatable::bits(:)
  integer(int64)::limitbits
@@ -20,10 +20,12 @@ program reference_multilabel_scoring_driver
  type(named_scorer)::scorer
  read(*,*)name,average
  read(*,*)mode,n,k,nw,raw,hasmax,positive,targetkind
- allocate(truth(n,k),score(n,k),bits(k))
+ ks=k;if(mode<0) read(*,*)ks
+ allocate(truth(n,k),score(n,ks),bits(k))
  do i=1,n
   read(*,*)bits;truth(i,:)=transfer(bits,truth(i,:))
  end do
+ deallocate(bits);allocate(bits(ks))
  do i=1,n
   read(*,*)bits;score(i,:)=transfer(bits,score(i,:))
  end do
@@ -34,7 +36,7 @@ program reference_multilabel_scoring_driver
  if(hasmax==1) then
   read(*,*)limitbits;allocate(limit);limit=transfer(limitbits,0._dp)
  end if
- if(mode==0) then
+ if(mode<=0) then
   target=int(truth)
   if(name=='roc_auc') then
    if(raw==1) then
@@ -43,7 +45,13 @@ program reference_multilabel_scoring_driver
     values=[roc_auc_score(target,score,average=trim(average),sample_weight=weights,max_fpr=limit)]
    end if
   else
-   if(raw==1) then
+   if(mode==-2) then
+    if(raw==1) then
+     values=average_precision_score_raw(target(:,1),score,sample_weight=weights,pos_label=positive)
+    else
+     values=[average_precision_score(target(:,1),score,average=trim(average),sample_weight=weights,pos_label=positive)]
+    end if
+   else if(raw==1) then
     values=average_precision_score_raw(target,score,sample_weight=weights,pos_label=positive)
    else
     values=[average_precision_score(target,score,average=trim(average),sample_weight=weights,pos_label=positive)]
@@ -89,7 +97,7 @@ program reference_multilabel_scoring_driver
  end if
  write(*,*)size(values)
  write(*,'(*(es26.17e3,1x))')values
- if(mode/=0) then
+ if(mode>0) then
   do i=1,n
    write(*,'(*(es26.17e3,1x))')prediction(i,:)
   end do

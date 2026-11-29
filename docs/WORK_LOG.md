@@ -15397,3 +15397,16 @@ MIT native adapters and existing sklearn notice retained.
   Evidence: validation/results/multilabel_scoring_verification.json (ignored
   local results). Matrix probability scoring and matrix-target search/CV remain
   documented gaps. No estimator type or ML extension added; core count 223.
+
+
+2026-11-29 - Matrix probability/decision scoring and multiclass AP
+- Bind nine response scorer names for independent-output, chain and OVR matrix
+  classifiers, including Source preference/availability, class metadata,
+  probability list compression, binary compression and positive-label rules.
+- Add multiclass AP for vector/column labels and raw results, with O(n log n)
+  class discovery. Preserve Source unequal-width matrix ranking behavior.
+- Match constant ROC early return before weights/flattened width validation;
+  retain Source's column-label OVO failure, with working vector-label OVO API.
+- Extend the facade example and add native tests plus wrapper availability/
+  shape and ranking-width oracles. Matrix CV/search and metadata routing remain
+  unbound. MIT integration, retained sklearn/NumPy BSD terms; core count 223.

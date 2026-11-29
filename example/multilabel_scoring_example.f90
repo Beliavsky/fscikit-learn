@@ -21,4 +21,8 @@ program multilabel_scoring_example
  end do
  print *,'Macro ROC AUC:',roc_auc_score(y,response)
  print *,'Micro average precision:',average_precision_score(y,response,average='micro')
+ scorer=get_scorer('roc_auc')
+ print *,'Named macro ROC AUC:',scorer%score(model,x,y)
+ scorer=get_scorer('average_precision')
+ print *,'Named macro average precision:',scorer%score(model,x,y)
 end program

@@ -18168,3 +18168,14 @@ validation/results/multilabel_scoring_verification.json (ignored local results).
 Matrix probability routing and matrix-target search/CV remain unbound as
 recorded in API.md; registering 56 names is not a complete Python scorer API.
 Core estimator count remains 223.
+
+Matrix response scoring and multiclass AP (2026-11-29)
+
+Bind nine named probability/decision scorers for the three matrix classifier
+wrappers. Follow Source response preference, first-head OVR availability,
+list probability compression, class metadata and binary response processing.
+Add multiclass AP vector/column target overloads and raw values. Extend matrix
+ranking to Source's unequal-width behavior and preserve constant ROC early
+returns. Matrix-target CV/search fitting, Pipelines and general metadata
+routing remain gaps; API.md describes response restrictions and Source bugs.
+Core type count stays 223 and catalog count 56; no ML extensions added.

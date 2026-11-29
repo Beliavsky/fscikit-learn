@@ -13981,8 +13981,9 @@ columns must match sorted observed labels. Matrix inputs and target are read-onl
 Source probability validation checks finite entries and row sums (NumPy allclose
 bounds), and permits out-of-range entries if those sums pass. Partial multiclass
 AUC is unbound; max_fpr=1 is accepted. A one-column binary matrix follows the
-binary metric path; a two-column binary matrix is rejected by the metric, while
-named scorers first compress binary probabilities to one column as Source does.
+binary metric path. Two-column binary scores reject nonconstant targets;
+constant binary targets return NaN before inspecting weights or score width.
+Named scorers first compress binary probabilities to one column as Source does.
 Native index sizes and the existing binary ROC absolute weight-mass working
 limit apply. String labels and dtype-generic inputs remain unbound; the
 multilabel target overload is described below. NaN scores for missing class support are retained; Source
@@ -13992,8 +13993,8 @@ Multilabel ranking and matrix prediction scoring (2026-11-29)
 
 roc_auc_score(y,scores,average=...,sample_weight=...,max_fpr=...) and
 average_precision_score(y,scores,average=...,pos_label=...,sample_weight=...)
-now accept integer indicator matrices and real(dp) score matrices of equal
-nonempty shape. Import from sklearn_ranking, sklearn_metrics or sklearn.
+now accept integer indicator matrices and real(dp) score matrices with equal
+nonempty row counts; Source width rules are described below. Import from sklearn_ranking, sklearn_metrics or sklearn.
 Averages are macro (default), weighted, micro, samples, and 'none' (native
 Python-None adapter). Raw vectors: roc_auc_score_raw(y,scores,...) and
 average_precision_score_raw(y,scores,...). Scalar overloads can also return
@@ -14006,7 +14007,8 @@ class NaNs and returns zero when aggregate support is near zero. ROC AUC
 keeps undefined-class NaNs; AP preserves Source's absent-positive behavior.
 Multilabel AP requires pos_label=1. Multilabel ROC allows partial max_fpr;
 multiclass matrix scores retain their separate partial-AUC restriction.
-One-column targets follow binary semantics. Finite score validation and the
+One-column targets follow Source binary/multiclass dispatch. Finite score
+validation and the
 Source two-distinct-integer-value indicator test apply; nonstandard label
 values follow Source's per-curve positive-label rules rather than a new 0/1
 guard. Existing binary curve weight-mass/index bounds remain. Sparse ranking
@@ -14022,10 +14024,55 @@ regression scorers retain real values. Metric-specific format/weight errors
 remain (for example binary F1 on multilabel targets, or multioutput max_error).
 Clustering scorers reject rank-two labels even with one column, as Source.
 
-Named matrix probability/decision scorers are not yet bound: use the ranking
-metrics directly on model response matrices, as in multilabel_scoring_example.
-The scalar-target search/CV fit interfaces are unchanged: registering all
-56 names does not add matrix-target fitting or multilabel Pipelines to those
-interfaces. Matrix probability compression, ragged class metadata, metadata
-routing, make_scorer and check_scoring remain outside this binding. These
-are identified native ABI adapters; no algorithm outside sklearn is added.
+The three matrix classifier adapters also bind all nine named probability/
+decision scorers; response and metric-specific errors are retained. Matrix
+regressors reject those classifier response methods. Matrix-target search/CV
+fitting, multilabel Pipelines, metadata routing, make_scorer and check_scoring
+remain outside this binding. These are native ABI adapters, not algorithms
+outside sklearn. Example: fpm run --example multilabel_scoring_example.
+
+Matrix response scoring and multiclass average precision (2026-11-29)
+
+Matrix-target named_scorer%score supports roc_auc, average_precision,
+neg_log_loss, neg_brier_score, top_k_accuracy and roc_auc_ovo/ovr[_weighted]
+through multi_output_classifier, classifier_chain and one_vs_rest_classifier.
+ROC/AP/top-k prefer a decision function when Source exposes it and use proba
+only when it is absent. A failing chosen method is propagated. This includes
+OVR's first-constant-head availability behavior. The four multiclass ROC
+names always request proba; on multilabel targets their multi_class argument
+is ignored by the metric, so ovo variants accept multilabel evaluation weights.
+
+Processing follows type_of_target(model%classes_), independently of target
+matrix width. Rectangular two-class multioutput probability lists compress to
+the last column of each head. Other list formats retain Source errors. Chain
+and OVR arrays retain their existing layout unless fitted class metadata is
+binary, in which case proba compresses to its positive column. AP requires
+fitted positive label 1 when Source validates it. Source's class-list errors
+for explicit positive-label validation are retained. Binary decisions change
+sign when the chosen positive label is the first fitted class.
+
+A two-output OVR proba array can therefore become a vector: multilabel ROC/AP
+then reject it, while log_loss can expand it as binary probabilities. Decision
+arrays remain matrices and can score those multilabel targets. Named Brier
+and top-k require single-column targets with the metric's supported response
+shape. These bindings preserve Source processing even for unusual constant,
+ragged or foreign-label class metadata; availability/shape probes compare
+actual installed sklearn wrappers before scoring frozen native responses.
+
+average_precision_score(y,scores,average=...,pos_label=...,sample_weight=...,
+raw_values=...) also supports integer multiclass vector or single-column
+targets and real(dp) score matrices. It binarizes sorted observed classes,
+requires pos_label=1 for multiclass targets, and uses the multilabel averaging
+rules. average_precision_score_raw returns owned per-class values for vector
+or column targets. Class discovery uses an O(n log n) sort; no repeated
+insertion sorting of sample labels is needed. String labels remain unbound.
+
+For multilabel or binarized multiclass targets, macro/raw ranking loops over
+score columns, allowing fewer score columns than target columns. Weighted
+averaging requires matching score/support lengths after Source's zero-support
+early return. Micro requires matching flattened lengths except constant-label
+ROC returns NaN first. Sample-wise ROC likewise returns NaN for constant rows
+before checking curve lengths. AP retains its curve length checks. Scores
+must remain finite and row counts must match. Single-column multiclass OVR
+ROC is bound; Source's single-column multiclass OVO indexing failure is kept.
+Use vector labels for the working OVO API.

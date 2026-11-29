@@ -21,9 +21,72 @@ module sklearn_ranking
     module procedure roc_auc_score_raw,roc_auc_multilabel_raw
   end interface
   interface average_precision_score
-    module procedure average_precision_score,average_precision_multilabel
+    module procedure average_precision_score,average_precision_multilabel,average_precision_multiclass
+  end interface
+  interface average_precision_score_raw
+    module procedure average_precision_score_raw,average_precision_multiclass_raw
   end interface
 contains
+  function ranking_classes(y) result(classes)
+    integer,intent(in)::y(:)
+    integer,allocatable::classes(:),order(:),work(:)
+    integer::i,n,last
+    call require(size(y)>0,'ranking target labels must be nonempty')
+    ! Native default integers are represented exactly by real(dp).
+    order=stable_order(real(y,dp));allocate(work(size(y)))
+    n=1;last=y(order(1));work(1)=last
+    do i=2,size(y)
+      if(y(order(i))==last) cycle
+      last=y(order(i));n=n+1;work(n)=last
+    end do
+    classes=work(:n)
+  end function
+  function multiclass_precision_values(y,scores,average,pos_label,sample_weight) result(values)
+    integer,intent(in)::y(:)
+    real(dp),intent(in)::scores(:,:)
+    character(*),optional,intent(in)::average
+    integer,optional,intent(in)::pos_label
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::values(:)
+    integer,allocatable::classes(:),indicator(:,:)
+    integer::j
+    call require(size(y)>0.and.size(y)==size(scores,1).and.size(scores,2)>0, &
+      'average precision target/score rows differ or axes are empty')
+    call require(all(ieee_is_finite(scores)),'average precision scores must be finite')
+    if(present(average)) call require(average=='macro'.or.average=='weighted'.or.average=='micro'.or. &
+      average=='samples'.or.average=='none','invalid average precision average')
+    classes=ranking_classes(y)
+    if(size(classes)<=2) then
+      call require(size(scores,2)==1,'binary average precision requires one score column')
+      values=[average_precision_score(y,scores(:,1),pos_label=pos_label,sample_weight=sample_weight)]
+      return
+    end if
+    if(present(pos_label)) call require(pos_label==1,'multiclass AP requires positive label 1')
+    allocate(indicator(size(y),size(classes)))
+    do j=1,size(classes)
+      indicator(:,j)=merge(1,0,y==classes(j))
+    end do
+    values=multilabel_scores(indicator,scores,average,sample_weight,precision=.true.)
+  end function
+  real(dp) function average_precision_multiclass(y,scores,average,pos_label,sample_weight,raw_values) result(value)
+    integer,intent(in)::y(:)
+    real(dp),intent(in)::scores(:,:)
+    character(*),optional,intent(in)::average
+    integer,optional,intent(in)::pos_label
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),optional,allocatable,intent(out)::raw_values(:)
+    real(dp),allocatable::values(:)
+    values=multiclass_precision_values(y,scores,average,pos_label,sample_weight)
+    value=values(1);if(present(raw_values)) raw_values=values
+  end function
+  function average_precision_multiclass_raw(y,scores,sample_weight,pos_label) result(values)
+    integer,intent(in)::y(:)
+    real(dp),intent(in)::scores(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    integer,optional,intent(in)::pos_label
+    real(dp),allocatable::values(:)
+    values=multiclass_precision_values(y,scores,'none',pos_label,sample_weight)
+  end function
   real(dp) function label_binary_auc(y,scores,sample_weight,max_fpr) result(value)
     integer,intent(in)::y(:)
     real(dp),intent(in)::scores(:)
@@ -52,9 +115,9 @@ contains
     integer,allocatable::flatlabels(:)
     character(:),allocatable::avg
     real(dp)::value
-    integer::n,k,i,j,index_,first,second
-    n=size(y,1);k=size(y,2)
-    call require(n>0.and.k>0.and.all(shape(y)==shape(scores)),'multilabel ranking shapes differ or are empty')
+    integer::n,k,ks,i,j,index_,first,second
+    n=size(y,1);k=size(y,2);ks=size(scores,2)
+    call require(n>0.and.k>0.and.ks>0.and.size(scores,1)==n,'multilabel ranking row counts differ or axes are empty')
     call require(all(ieee_is_finite(scores)),'multilabel ranking scores must be finite')
     avg='macro';if(present(average)) avg=average
     call require(avg=='macro'.or.avg=='weighted'.or.avg=='micro'.or.avg=='samples'.or.avg=='none', &
@@ -64,6 +127,7 @@ contains
       call require(max_fpr>0.and.max_fpr<=1,'max_fpr must be in (0,1]')
     end if
     if(k==1) then
+      call require(ks==1,'binary matrix ranking requires a single score column')
       if(precision) then
         values=[average_precision_score(y(:,1),scores(:,1),sample_weight=sample_weight)]
       else
@@ -101,6 +165,10 @@ contains
       end if
     end if
     if(avg=='micro') then
+      if(.not.precision.and.first==second) then
+        values=[undefined()];return
+      end if
+      call require(ks==k,'micro ranking flattened target and score sizes differ')
       call require(n<=huge(1)/k,'multilabel ranking flattened size exceeds native range')
       allocate(flatlabels(n*k),flat(n*k),flatw(n*k));index_=0
       do i=1,n
@@ -125,8 +193,10 @@ contains
       end do
       if(present(sample_weight)) average_weight=w
     else
-      allocate(values(k))
-      do j=1,k
+      call require(ks<=k,'ranking response has more columns than its target')
+      if(avg=='weighted') call require(ks==k,'weighted ranking score/support sizes differ')
+      allocate(values(ks))
+      do j=1,ks
         if(precision) then
           values(j)=average_precision_score(merge(1,0,y(:,j)==1),scores(:,j),sample_weight=sample_weight)
         else
@@ -154,7 +224,15 @@ contains
     real(dp),allocatable::values(:)
     if(present(multi_class)) call require(multi_class=='raise'.or.multi_class=='ovr'.or.multi_class=='ovo', &
       'invalid ROC AUC multi_class')
-    values=multilabel_scores(y,scores,average,sample_weight,max_fpr,.false.)
+    if(size(y,2)==1) then
+      if(present(multi_class)) then
+        if(multi_class=='ovo'.and.size(scores,2)>2.and.size(y,1)>0) &
+          call require(label_count(y(:,1))==1,'Source OVO indexing rejects a column target with multiple classes')
+      end if
+      values=multiclass_scores(y(:,1),scores,multi_class,average,sample_weight,labels,max_fpr)
+    else
+      values=multilabel_scores(y,scores,average,sample_weight,max_fpr,.false.)
+    end if
     value=values(1);if(present(raw_values)) raw_values=values
   end function
   function roc_auc_multilabel_raw(y,scores,sample_weight,max_fpr,multi_class,labels) result(values)
@@ -166,7 +244,15 @@ contains
     real(dp),allocatable::values(:)
     if(present(multi_class)) call require(multi_class=='raise'.or.multi_class=='ovr'.or.multi_class=='ovo', &
       'invalid ROC AUC multi_class')
-    values=multilabel_scores(y,scores,'none',sample_weight,max_fpr,.false.)
+    if(size(y,2)==1) then
+      if(present(multi_class)) then
+        if(multi_class=='ovo'.and.size(scores,2)>2.and.size(y,1)>0) &
+          call require(label_count(y(:,1))==1,'Source OVO indexing rejects a column target with multiple classes')
+      end if
+      values=multiclass_scores(y(:,1),scores,multi_class,'none',sample_weight,labels,max_fpr)
+    else
+      values=multilabel_scores(y,scores,'none',sample_weight,max_fpr,.false.)
+    end if
   end function
   real(dp) function average_precision_multilabel(y,scores,average,pos_label,sample_weight,raw_values) result(value)
     integer,intent(in)::y(:,:)
@@ -176,14 +262,14 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp),optional,allocatable,intent(out)::raw_values(:)
     real(dp),allocatable::values(:)
-    call require(size(y,1)>0.and.size(y,2)>0.and.all(shape(y)==shape(scores)), &
-      'average precision target/score shapes differ or are empty')
+    call require(size(y,1)>0.and.size(y,2)>0.and.size(scores,2)>0.and.size(y,1)==size(scores,1), &
+      'average precision target/score rows differ or axes are empty')
     call require(all(ieee_is_finite(scores)),'average precision scores must be finite')
     if(present(average)) call require(average=='macro'.or.average=='micro'.or.average=='weighted'.or. &
       average=='samples'.or.average=='none','invalid average precision average')
     if(size(y,2)==1) then
-      value=average_precision_score(y(:,1),scores(:,1),pos_label=pos_label,sample_weight=sample_weight)
-      if(present(raw_values)) raw_values=[value]
+      values=multiclass_precision_values(y(:,1),scores,average,pos_label,sample_weight)
+      value=values(1);if(present(raw_values)) raw_values=values
       return
     end if
     if(present(pos_label)) call require(pos_label==1,'multilabel AP requires positive label 1')
@@ -259,7 +345,7 @@ contains
     n=size(y);k=size(scores,2)
     call require(n>0.and.size(scores,1)==n.and.k>0,'invalid multiclass ROC AUC shapes')
     call require(all(ieee_is_finite(scores)),'ROC AUC scores must be finite')
-    observed=unique_labels(y)
+    observed=ranking_classes(y)
     method='raise';if(present(multi_class)) method=multi_class
     avg='macro';if(present(average)) avg=average
     call require(method=='raise'.or.method=='ovo'.or.method=='ovr','invalid ROC AUC multi_class')
@@ -267,6 +353,13 @@ contains
       'invalid ROC AUC average')
     ! Source treats a single score column as binary, ignoring multiclass kwargs.
     if(size(observed)<=2.and.k<=2) then
+      if(size(observed)==1) then
+        if(present(max_fpr)) then
+          call require(ieee_is_finite(max_fpr),'max_fpr must be finite')
+          call require(max_fpr>0.and.max_fpr<=1,'max_fpr must be in (0,1]')
+        end if
+        values=[undefined()];return
+      end if
       call require(k==1,'binary ROC AUC requires one score column')
       values=[roc_auc_score(y,scores(:,1),sample_weight=sample_weight,max_fpr=max_fpr)]
       return
@@ -283,7 +376,7 @@ contains
     end do
     classes=observed
     if(present(labels)) then
-      classes=unique_labels(labels)
+      classes=ranking_classes(labels)
       call require(size(classes)==size(labels),'ROC AUC labels must be unique')
       call require(all(classes==labels),'ROC AUC labels must be ordered')
     end if
@@ -629,7 +722,7 @@ contains
     real(dp), allocatable :: fp(:),tp(:),thresholds(:),weights(:)
     real(dp) :: limit,interpolated,minimum
     integer :: pos,stop
-    call check_vectors(y,scores); weights=sample_weights(size(y),sample_weight)
+    call check_vectors(y,scores)
     limit=1; if(present(max_fpr)) limit=max_fpr
     call require(ieee_is_finite(limit),'max_fpr must be finite')
     call require(limit>0.and.limit<=1,'max_fpr must be in (0,1]')

@@ -3791,3 +3791,13 @@ NumPy reduction attribution and retained LICENSES/numpy-COPYING continue to
 apply. The owned raw results, explicit model/target type adapters and quiet
 arithmetic integration are original MIT contributions. No new third-party
 runtime library or external Fortran repository is added.
+
+Matrix response scorers and multiclass average precision (2026-11-29)
+
+Response selection, fitted-class metadata processing and metric aggregation
+follow scikit-learn 1.6.1 metrics/_scorer.py, utils/_response.py,
+metrics/_ranking.py, metrics/_base.py, multioutput.py and multiclass.py.
+BSD-3-Clause retained license: LICENSES/scikit-learn-COPYING. Existing NumPy
+reduction attribution applies. Typed model registries, owned response/raw
+arrays and native error/quiet-arithmetic integration are MIT contributions.
+No additional runtime dependency or external Fortran repository is imported.
