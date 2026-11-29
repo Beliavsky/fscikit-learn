@@ -14404,3 +14404,25 @@ exact uniform/raw continuation and zero normal error. Large population
 and one native state guard pass. Full fpm build is running; checked/scoped
 O3 and retained RNG/resampling audits follow. Core types remain 223.
 MIT project license, sklearn BSD and Python/Robert Kern/NumPy credits retained.
+
+Sampling final verification (2026-11-29): implementation b578893.
+Canonical checked fpm build passed. Checked/scoped O3 audits each pass three
+native programs (sampling, legacy RNG and resampling) plus sklearn facade
+probe, 1,284 new fixtures / 10,272 groups / 1,001,112 sampled values, eight
+source-matched rejections and one native unseeded-state guard, and 820
+retained resampling fixtures / 23,280 groups across all five seeds. Combined:
+2,104 fixtures / 33,552 groups per profile. Integer samples, uniform values
+and raw RNG continuations are exact; normal maximum error is zero. Full
+uint32 seeds, pending Gaussian cache and empty reservoir stream advancement
+match. Large population 2,147,483,647 / 32 samples peaks at 9224192
+checked and 9248768 scoped optimized bytes (256 MiB limit),
+without population-sized allocation. Final verification rechecks 22 watched
+files, four primary sklearn sources, three reference runtime binaries,
+compiler/Python/shim, child reports and canonical archive
+07c6afbac9b84150698ff778fb389f1faefb3e6d99fe0f846337f27167082ff8.
+Evidence: validation/results/sampling_final_checked.json,
+sampling_final_optimized.json and sampling_verification.json. O3 scope:
+sklearn_random and sklearn facade with checked dependencies. No whole-project
+optimized claim. Core types remain 223. MIT project license and sklearn BSD/
+Python/Robert Kern/NumPy credits retained. Local commits only. Broader sklearn
+API translation remains active and incomplete.

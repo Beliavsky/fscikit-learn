@@ -118,6 +118,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
+| random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
 | manifold | `isomap`, `tsne`; `trustworthiness`; re-exports `spectral_embedding`, `mds`, `locally_linear_embedding` | Isomap radius/fixed-count graphs, dense/CSR precomputed distances and FW/Dijkstra paths; exact and Barnes-Hut t-SNE with sparse affinities, CSR distances, adaptive gains and two-stage momentum; neighborhood rank trustworthiness; spectral embedding; metric/nonmetric SMACOF; dense standard/Hessian/modified LLE and LTSA with barycentric query transforms |
@@ -17477,3 +17478,13 @@ uint32 seeds and mutable native RNG-state adapters. Core type count remains
 and cached Gaussian behavior. Large population 2,147,483,647 / 32 samples
 uses 9,248,768 peak bytes in preflight. Eight source rejection cases and one
 native unseeded-state guard pass. Audit: validation/check_sampling_profiles.py.
+
+Verified sampling without replacement (2026-11-29): full checked fpm build;
+checked/scoped O3 audits each pass 2,104 fixtures / 33,552 comparison groups,
+eight source rejections, one native state guard, three native programs and
+facade probe. All 1,001,112 new sampled values and uniform/raw continuation
+values match exactly; normal maximum error is zero. Full uint32 seeds and
+mutable Gaussian-cache continuation are covered. Population 2,147,483,647 /
+32 samples peaks at 9224192 checked / 9248768 scoped
+optimized bytes. Four source files and three reference binaries are pinned.
+Evidence: validation/results/sampling_verification.json.
