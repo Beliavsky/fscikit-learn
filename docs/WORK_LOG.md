@@ -14071,3 +14071,33 @@ Evidence: validation/results/toy_datasets_final_checked.json,
 toy_datasets_final_optimized.json and toy_datasets_verification.json.
 The broad translation goal remains active: further sparse, remote/folder
 loaders, composition and API parity remain incomplete or unproven.
+
+
+## 2026-11-29 - Folder dataset loading implementation
+
+Previous goal turn made verified compiled dataset progress (28ceb79,29f2a05).
+Added the missing load_files counterpart and file_dataset owned record. Native
+Fortran handles sorted categories/documents, exact filters, labels, RandomState
+permutation, metadata, raw bytes and UTF-8/SIG/ASCII/Latin-1 decoding. Original
+MIT C interop handles Windows wide paths/junctions and POSIX enumeration/reads.
+Contents are caller-provided; sklearn BSD attribution and existing RNG notices
+remain. Other codecs and malformed filesystem name encodings remain explicit
+binding limits, rather than silently falling back to raw/incorrect text.
+
+Preflight passes 727 valid source cases / 3,289 field groups plus 17 matched
+rejections; metadata/data/labels/order are exact and HashingVectorizer integration
+maximum error is zero. The corpus covers UTF-8 paths, descriptions with NUL and
+newlines, empty categories/content, selector duplicates/trailing spaces, dotfiles,
+case-sensitive suffixes, binary content, UTF-8 malformed/truncated/overlong and
+surrogate sequences, aliases/policies, relative paths, ignored codecs, nested
+entries, missing paths and null paths. Valid and broken Windows junctions were
+created successfully and checked; ordinary symlink creation required privileges,
+so junctions exercise following behavior without such privileges. The C helper
+checks actual reparse targets, rather than treating a dangling junction as a
+category. Native decoder outputs are compared byte-for-byte with Python codecs.
+
+The Fortran reference harness reloads each valid dataset to verify repeat label
+order and mutates copied records to check ownership. A Source provenance check
+uses inspect.unwrap to hash datasets/_base.py, not its decorator wrapper.
+C compiles under C99 -Wall -Wextra -Werror. Canonical and final profile audits
+follow separately. No extension algorithm or runtime package dependency added.

@@ -12802,3 +12802,61 @@ The raw source assets/descriptions and hashes are retained in data/sklearn_toy.
 The checked-in table generator is validation/generate_toy_data.py; --check
 verifies reproduction without rewriting files. It is not a build dependency.
 Audit: validation/check_toy_datasets_profiles.py.
+
+
+### Folder-based datasets: load_files
+
+`sklearn_datasets` and `sklearn` export `load_files` and owned `file_dataset`.
+The loader follows sklearn 1.6.1: sorted immediate subdirectories define sorted
+class names and zero-based labels; sorted entries within each category define
+initial sample order. Root-level files are ignored. Optional categories filter
+by exact name, with duplicate selectors not duplicating classes. Empty classes
+remain in target_names. allowed_extensions uses the final suffix, case-sensitively,
+including source dotfile/no-extension rules. An empty filter selects nothing.
+Rows/filenames are shuffled together by the seeded legacy RandomState algorithm.
+
+```
+use sklearn
+implicit none
+type(file_dataset) :: documents
+type(hashing_vectorizer) :: vectorizer
+real(dp), allocatable :: features(:,:)
+documents=load_files('corpus',encoding='utf-8',random_state=42, &
+  categories=[feature_string('cats'),feature_string('dogs')], &
+  allowed_extensions=[feature_string('.txt')])
+vectorizer%n_features=1024
+features=vectorizer%transform_dense(documents%data)
+! documents%target contains integer class labels.
+```
+
+Signature: `result=load_files(container_path,description,categories,load_content,
+shuffle,encoding,decode_error,random_state,allowed_extensions)`; all but the path
+are optional. Defaults: all categories/extensions, load_content=true, shuffle=true,
+random_state=0, decode_error='strict', raw bytes (encoding absent), description
+absent. categories/allowed_extensions are arrays of existing `feature_string`.
+They match complete strings, including significant trailing spaces. The container
+path trims trailing Fortran padding. Filenames and paths use UTF-8; Windows
+access uses wide-character APIs and follows directory junctions. POSIX uses
+opendir/readdir/stat. Windows is the verified runtime in this increment.
+
+Result target is an owned integer vector. filenames, target_names and (when
+loaded) data are owned arrays of feature_string, accessed through `%text`.
+Raw contents retain every byte, including NUL and CRLF. If encoding is given,
+data strings contain UTF-8 representations of decoded text. Supported codecs:
+UTF-8, UTF-8-SIG, ASCII and Latin-1 (common aliases/case variants), with strict,
+ignore and replace error policies. Other Python codecs are not implemented.
+Codec lookup is deferred until content is actually decoded, as in source.
+Seeds use nonnegative native integers. Python RandomState objects, arbitrary
+codec plugins and malformed filesystem-name encodings are outside this binding.
+
+When load_content=false, data is unallocated; when true with no samples it is
+allocated with size zero. description is unallocated when omitted, preserving
+source None versus an explicitly empty string. No recursive document traversal
+is added: a nested directory is an entry and reading it as content is rejected,
+matching source. Filesystem/decoding failures use controlled require diagnostics.
+Audit: validation/check_load_files_profiles.py. Its Fortran harness checks repeat
+ordering and ownership on every valid case, plus HashingVectorizer integration.
+
+For exact policy-name matching, pass literal constants or trim padded character
+variables when supplying decode_error. Filter feature_string values intentionally
+preserve their complete byte strings.

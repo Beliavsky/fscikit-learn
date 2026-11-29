@@ -1,0 +1,334 @@
+! sklearn 1.6.1 datasets/_base.py load_files contract (retained BSD notices).
+! Native owned storage, filesystem bindings and decoding are MIT contributions.
+module sklearn_file_datasets
+  use sklearn_common,only:require
+  use sklearn_feature_extraction,only:feature_string
+  use sklearn_legacy_rng,only:legacy_random_state
+  use, intrinsic::iso_c_binding,only:c_ptr,c_char,c_int,c_size_t,c_null_char,c_associated,c_f_pointer
+  use, intrinsic::iso_fortran_env,only:int64
+  implicit none
+  private
+  public::file_dataset,load_files
+  type::file_dataset
+    type(feature_string),allocatable::data(:),filenames(:),target_names(:)
+    integer,allocatable::target(:)
+    character(:),allocatable::description
+  end type
+  type::file_group
+    type(feature_string),allocatable::names(:)
+  end type
+  interface
+    function directory_list(path) bind(C,name='fsk_directory_list') result(handle)
+      import c_char,c_ptr
+      character(c_char),intent(in)::path(*)
+      type(c_ptr)::handle
+    end function
+    function directory_status(handle) bind(C,name='fsk_directory_status') result(status)
+      import c_ptr,c_int
+      type(c_ptr),value::handle
+      integer(c_int)::status
+    end function
+    function directory_count(handle) bind(C,name='fsk_directory_count') result(count)
+      import c_ptr,c_size_t
+      type(c_ptr),value::handle
+      integer(c_size_t)::count
+    end function
+    function directory_name(handle,index,length) bind(C,name='fsk_directory_name') result(bytes)
+      import c_ptr,c_size_t
+      type(c_ptr),value::handle
+      integer(c_size_t),value::index
+      integer(c_size_t),intent(out)::length
+      type(c_ptr)::bytes
+    end function
+    function directory_isdir(handle,index) bind(C,name='fsk_directory_isdir') result(value)
+      import c_ptr,c_size_t,c_int
+      type(c_ptr),value::handle
+      integer(c_size_t),value::index
+      integer(c_int)::value
+    end function
+    subroutine directory_free(handle) bind(C,name='fsk_directory_free')
+      import c_ptr
+      type(c_ptr),value::handle
+    end subroutine
+    function path_separator() bind(C,name='fsk_path_separator') result(value)
+      import c_int
+      integer(c_int)::value
+    end function
+    function read_file(path,bytes,length) bind(C,name='fsk_read_file') result(status)
+      import c_char,c_ptr,c_size_t,c_int
+      character(c_char),intent(in)::path(*)
+      type(c_ptr),intent(out)::bytes
+      integer(c_size_t),intent(out)::length
+      integer(c_int)::status
+    end function
+    subroutine bytes_free(bytes) bind(C,name='fsk_bytes_free')
+      import c_ptr
+      type(c_ptr),value::bytes
+    end subroutine
+  end interface
+contains
+  logical function before(a,b) result(value)
+    character(*),intent(in)::a,b
+    integer::n
+    n=min(len(a),len(b))
+    if(a(:n)==b(:n))then
+      value=len(a)<=len(b)
+    else
+      value=a(:n)<b(:n)
+    end if
+  end function
+  function join(path,name) result(full)
+    character(*),intent(in)::path,name
+    character(:),allocatable::full
+    character::separator,last
+    integer::n
+    separator=achar(path_separator());n=len(path)
+    if(n==0)then
+      full=name;return
+    end if
+    last=path(n:n)
+    if(last==separator.or.(separator==achar(92).and.last=='/'))then
+      full=path//name
+    else
+      full=path//separator//name
+    end if
+  end function
+  function copy_bytes(pointer,length) result(text)
+    type(c_ptr),intent(in)::pointer
+    integer(c_size_t),intent(in)::length
+    character(:),allocatable::text
+    character(c_char),pointer::bytes(:)
+    integer::i,n
+    call require(length<=int(huge(n),c_size_t),'load_files string exceeds native working range')
+    n=int(length);allocate(character(n)::text)
+    if(n>0)then
+      call c_f_pointer(pointer,bytes,[n])
+      do i=1,n
+        text(i:i)=bytes(i)
+      end do
+    end if
+  end function
+  recursive subroutine sort_order(names,order,work,first,last)
+    type(feature_string),intent(in)::names(:)
+    integer,intent(inout)::order(:),work(:)
+    integer,intent(in)::first,last
+    integer::middle,i,j,k
+    if(first>=last)return
+    middle=first+(last-first)/2
+    call sort_order(names,order,work,first,middle)
+    call sort_order(names,order,work,middle+1,last)
+    i=first;j=middle+1
+    do k=first,last
+      if(i>middle)then
+        work(k)=order(j);j=j+1
+      else if(j>last)then
+        work(k)=order(i);i=i+1
+      else if(before(names(order(i))%text,names(order(j))%text))then
+        work(k)=order(i);i=i+1
+      else
+        work(k)=order(j);j=j+1
+      end if
+    end do
+    order(first:last)=work(first:last)
+  end subroutine
+  subroutine list_names(path,names,directories)
+    character(*),intent(in)::path
+    type(feature_string),allocatable,intent(out)::names(:)
+    logical,allocatable,intent(out)::directories(:)
+    type(c_ptr)::handle,pointer
+    integer(c_size_t)::count,length
+    integer,allocatable::order(:),work(:)
+    integer::i,n,status
+    call require(index(path,c_null_char)==0,'load_files path contains a null byte')
+    handle=directory_list(path//c_null_char)
+    call require(c_associated(handle),'load_files directory allocation failed')
+    status=directory_status(handle)
+    if(status/=0)then
+      call directory_free(handle);call require(.false.,'load_files cannot list directory')
+    end if
+    count=directory_count(handle)
+    call require(count<=int(huge(n),c_size_t),'load_files directory exceeds native working range')
+    n=int(count);allocate(names(n),directories(n),order(n),work(n))
+    do i=1,n
+      pointer=directory_name(handle,int(i-1,c_size_t),length)
+      names(i)%text=copy_bytes(pointer,length)
+      directories(i)=directory_isdir(handle,int(i-1,c_size_t))/=0
+    end do
+    call directory_free(handle)
+    order=[(i,i=1,n)];call sort_order(names,order,work,1,n)
+    names=names(order);directories=directories(order)
+  end subroutine
+  logical function includes(values,text) result(found)
+    type(feature_string),intent(in)::values(:)
+    character(*),intent(in)::text
+    integer::i
+    found=.false.
+    do i=1,size(values)
+      call require(allocated(values(i)%text),'load_files filter strings must be allocated')
+      if(len(values(i)%text)==len(text))then
+        if(values(i)%text==text)found=.true.
+      end if
+    end do
+  end function
+  function extension(name) result(value)
+    character(*),intent(in)::name
+    character(:),allocatable::value
+    integer::dot,i
+    value='';dot=index(name,'.',back=.true.)
+    do i=1,dot-1
+      if(name(i:i)/='.')then
+        value=name(dot:);return
+      end if
+    end do
+  end function
+  function decode(bytes,encoding,policy) result(text)
+    character(*),intent(in)::bytes,encoding,policy
+    character(:),allocatable::text,buffer,key
+    character(3),parameter::replacement=achar(239)//achar(191)//achar(189)
+    integer::i,j,n,width,consumed,used,code,first,limit
+    logical::valid,latin,ascii
+    key=''
+    do i=1,len(encoding)
+      code=iachar(encoding(i:i))
+      if(code==45.or.code==95)cycle
+      if(code>=65.and.code<=90)code=code+32
+      key=key//achar(code)
+    end do
+    latin=any(key==[character(10)::'latin1','latin','iso88591','l1'])
+    ascii=any(key==[character(10)::'ascii','usascii'])
+    call require(latin.or.ascii.or.key=='utf8'.or.key=='utf8sig','load_files unsupported text encoding')
+    n=len(bytes);limit=1
+    if(latin)limit=2
+    if(.not.latin.and.policy=='replace')limit=3
+    call require(n<=huge(n)/limit,'load_files decoded text exceeds native working range')
+    allocate(character(n*limit)::buffer);used=0;i=1
+    if(key=='utf8sig'.and.n>=3)then
+      if(bytes(:3)==achar(239)//achar(187)//achar(191))i=4
+    end if
+    do while(i<=n)
+      first=iachar(bytes(i:i))
+      if(latin)then
+        if(first<128)then
+          used=used+1;buffer(used:used)=bytes(i:i)
+        else
+          buffer(used+1:used+2)=achar(192+first/64)//achar(128+mod(first,64));used=used+2
+        end if
+        i=i+1;cycle
+      end if
+      width=0
+      if(first<128)width=1
+      if(.not.ascii)then
+        if(first>=194.and.first<=223)width=2
+        if(first>=224.and.first<=239)width=3
+        if(first>=240.and.first<=244)width=4
+      end if
+      consumed=1;valid=width>0
+      do j=2,width
+        if(i+j-1>n)then
+          valid=.false.;exit
+        end if
+        code=iachar(bytes(i+j-1:i+j-1))
+        if(code<128.or.code>191)then
+          valid=.false.;exit
+        end if
+        if(j==2)then
+          if((first==224.and.code<160).or.(first==237.and.code>=160).or. &
+             (first==240.and.code<144).or.(first==244.and.code>=144))then
+            valid=.false.;exit
+          end if
+        end if
+        consumed=consumed+1
+      end do
+      if(valid)then
+        buffer(used+1:used+width)=bytes(i:i+width-1);used=used+width
+      else
+        call require(policy/='strict','load_files text decoding failed')
+        if(policy=='replace')then
+          buffer(used+1:used+3)=replacement;used=used+3
+        end if
+      end if
+      i=i+consumed
+    end do
+    text=buffer(:used)
+  end function
+  function load_files(container_path,description,categories,load_content,shuffle,encoding,decode_error, &
+      random_state,allowed_extensions) result(dataset)
+    character(*),intent(in)::container_path
+    character(*),optional,intent(in)::description,encoding,decode_error
+    type(feature_string),optional,intent(in)::categories(:),allowed_extensions(:)
+    logical,optional,intent(in)::load_content,shuffle
+    integer,optional,intent(in)::random_state
+    type(file_dataset)::dataset
+    type(feature_string),allocatable::folders(:),names(:)
+    type(file_group),allocatable::groups(:)
+    logical,allocatable::directories(:),selected(:)
+    type(legacy_random_state)::rng
+    type(c_ptr)::pointer
+    integer(c_size_t)::length
+    character(:),allocatable::root,path,bytes,policy
+    integer,allocatable::order(:)
+    integer(int64)::total
+    integer::i,j,k,n,seed,temp,status
+    logical::content,shuf
+    root=trim(container_path);content=.true.;shuf=.true.;seed=0;policy='strict'
+    if(present(load_content))content=load_content
+    if(present(shuffle))shuf=shuffle
+    if(present(random_state))seed=random_state
+    if(present(decode_error))policy=decode_error
+    call require(seed>=0,'load_files random_state must be nonnegative')
+    call require((len(policy)==6.and.(policy=='strict'.or.policy=='ignore')).or. &
+      (len(policy)==7.and.policy=='replace'),'load_files unknown decode_error')
+    call require(len(root)>0,'load_files container path must be nonempty')
+    call list_names(root,folders,directories)
+    selected=directories
+    if(present(categories))then
+      do i=1,size(folders)
+        selected(i)=selected(i).and.includes(categories,folders(i)%text)
+      end do
+    end if
+    dataset%target_names=pack(folders,selected);allocate(groups(size(dataset%target_names)))
+    total=0_int64
+    do i=1,size(groups)
+      path=join(root,dataset%target_names(i)%text)
+      call list_names(path,names,directories)
+      if(allocated(selected))deallocate(selected)
+      allocate(selected(size(names)));selected=.true.
+      if(present(allowed_extensions))then
+        do j=1,size(names)
+          selected(j)=includes(allowed_extensions,extension(names(j)%text))
+        end do
+      end if
+      groups(i)%names=pack(names,selected);total=total+size(groups(i)%names,kind=int64)
+    end do
+    call require(total<=int(huge(n),int64),'load_files sample count exceeds native working range')
+    n=int(total);allocate(dataset%filenames(n),dataset%target(n),order(n));k=0
+    do i=1,size(groups)
+      path=join(root,dataset%target_names(i)%text)
+      do j=1,size(groups(i)%names)
+        k=k+1;dataset%filenames(k)%text=join(path,groups(i)%names(j)%text);dataset%target(k)=i-1
+      end do
+    end do
+    order=[(i,i=1,n)]
+    if(shuf)then
+      call rng%seed(seed)
+      do i=n,2,-1
+        j=rng%integer_index(i);temp=order(i);order(i)=order(j);order(j)=temp
+      end do
+      dataset%filenames=dataset%filenames(order);dataset%target=dataset%target(order)
+    end if
+    if(present(description))dataset%description=description
+    if(content)then
+      allocate(dataset%data(n))
+      do i=1,n
+        status=read_file(dataset%filenames(i)%text//c_null_char,pointer,length)
+        call require(status==0,'load_files cannot read content')
+        bytes=copy_bytes(pointer,length);call bytes_free(pointer)
+        if(present(encoding))then
+          dataset%data(i)%text=decode(bytes,encoding,policy)
+        else
+          call move_alloc(bytes,dataset%data(i)%text)
+        end if
+      end do
+    end if
+  end function
+end module

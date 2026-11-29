@@ -3421,3 +3421,12 @@ are documented in data/sklearn_toy/README.md. LICENSES/CC-BY-4.0.txt retains the
 license text. Diabetes/LARS credits B. Efron, T. Hastie, I. Johnstone and
 R. Tibshirani; Linnerud credits M. Tenenhaus, with full source descriptions
 preserved. These data notices do not relicense the native MIT loader code.
+
+
+Folder load_files behavior follows scikit-learn 1.6.1 datasets/_base.py under
+retained BSD-3-Clause notices. Native owned record/filters, standard UTF-8/ASCII/
+Latin-1 decoder, and portable filesystem C interop are original MIT contributions.
+The existing NumPy-compatible legacy RNG notices apply to seeded shuffling.
+Python codecs are executed only by independent validation; no Python codec
+implementation or additional runtime dependency is imported. Dataset contents
+are caller-provided and are not bundled by this loader.

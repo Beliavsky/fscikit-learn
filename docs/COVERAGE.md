@@ -749,7 +749,7 @@ outlier detection beyond LOF/OneClassSVM/SGDOneClassSVM/IsolationForest/Elliptic
 calibration with further base estimators and general metadata routing,
 additional multiclass base estimators and sparse reductions,
 additional inspection utilities, further feature-selection wrappers,
-remote/folder dataset loaders and the full plotting/display API.
+remote dataset loaders and the full plotting/display API.
 
 SciFort is available at `../scifort` but not linked by this initial package.
 An optional SciFort/LAPACK backend and recoverable errors would be useful next
@@ -17311,3 +17311,16 @@ optimized audits each pass eleven selected native programs and facade probes,
 two matched rejections. All compared fields match exactly, including scaled
 diabetes. Generator reproduction and unrelated-working-directory operation are
 verified. Evidence: `validation/results/toy_datasets_verification.json`.
+
+
+### Folder dataset loading
+
+Added sklearn.datasets.load_files with owned file_dataset storage: category/file
+sorting, exact category and suffix filters, empty category retention, aligned
+seeded shuffling, optional description/content, raw binary bytes, UTF-8/SIG,
+ASCII and Latin-1 decoding, and strict/ignore/replace policies. Native Fortran
+implements dataset logic and decoding; a small original MIT C helper supplies
+Windows Unicode/wide filesystem access and POSIX directory/file primitives.
+Valid/broken directory junctions are covered on Windows. Other codecs, Python
+Bunch/RandomState objects and malformed filename encodings remain outside scope.
+No new algorithm extension or runtime package dependency is introduced.

@@ -9,6 +9,7 @@ module sklearn_datasets
   use sklearn_structured_datasets, only: make_sparse_coded_signal,make_sparse_spd_matrix
   use sklearn_spd_datasets, only: make_spd_matrix
   use sklearn_toy_datasets,only:load_iris,load_wine,load_breast_cancer,load_diabetes,load_linnerud,load_digits
+  use sklearn_file_datasets,only:load_files,file_dataset
   use sklearn_svmlight, only: load_svmlight_file,load_svmlight_files,dump_svmlight_file,svmlight_dataset,svmlight_labels
   use sklearn_bicluster_datasets, only: make_biclusters,make_checkerboard
   use sklearn_multilabel_datasets, only: make_multilabel_classification
@@ -22,6 +23,7 @@ module sklearn_datasets
   public :: make_sparse_coded_signal,make_sparse_spd_matrix
   public :: make_spd_matrix
   public :: load_iris,load_wine,load_breast_cancer,load_diabetes,load_linnerud,load_digits
+  public :: load_files,file_dataset
   public :: load_svmlight_file,load_svmlight_files,dump_svmlight_file,svmlight_dataset,svmlight_labels
   public :: make_biclusters,make_checkerboard
   public :: make_multilabel_classification
