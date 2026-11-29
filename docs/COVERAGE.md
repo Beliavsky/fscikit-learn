@@ -118,7 +118,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
-| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet`, `svd_flip`, `density` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
@@ -17854,3 +17854,20 @@ compiler, shim, Python, reports and archive rechecked. Factor oracle records
 OpenBLAS 0.3.29 ILP64, SkylakeX, eight configured threads. O3 scope: new LU
 core/wrapper, extmath exports and facade against checked dependencies.
 Evidence: validation/results/fast_logdet_verification.json. Core type count 223.
+
+
+Public SVD sign/density implementation (2026-11-29): in-place real64 svd_flip
+with U/V decision choice, optional nondecision factor, first maximum ties,
+NaN/Inf/zero-sign rules, singleton broadcasting and strided sections. Numeric
+density supports nine dense dtype bindings and ranks 0--3, None via no argument,
+and raw CSR stored-entry counts including explicit zeros/duplicates. Empty
+reduction/density failures and caller IEEE state are covered. Private checked
+preflight passes 669 fixtures / 1,337 groups / 21,338 values exactly: 362 SVD,
+270 dense density, 36 CSR and one None case. All 251 component-product
+invariants and nine Source guards pass; two Source warning fixtures recorded.
+Large 100,000-by-4 factors and 100,000-by-100,000,000 CSR with 200,000 stored
+zero entries use 15,704,064 peak process bytes, below 128 MiB. Existing facade
+callers rename a conflicting local density variable; semantics unchanged.
+Full fpm checked build is running after that namespace correction; final
+checked/scoped O3 audits pending. No new core type or algorithm extension.
+Audit: validation/check_extmath_sign_density_profiles.py.

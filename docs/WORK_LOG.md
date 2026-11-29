@@ -14999,3 +14999,22 @@ Reports validation/results/fast_logdet_final_{checked,optimized}.json and
 validation/results/fast_logdet_verification.json. Core type count 223;
 MIT original adapters, retained sklearn/UT Austin/OpenBLAS terms, no new
 runtime dependency, algorithm extension or push.
+
+
+2026-11-29: Added svd_flip and density. Previous goal turn was progress:
+fast_logdet implementation 4e0b3e5 and verified evidence ac2e43a.
+Public real64 SVD factor sign correction, optional nondecision factors,
+first maximum ties, singleton broadcasting, zeros/NaNs/infinities and strided
+storage. Density handles nine dense dtype bindings, ranks 0--3, None and raw
+CSR metadata without coalescing; ratios above one for duplicate/stored-zero
+inputs match Source. Int64 shape products and complete IEEE-state restoration.
+Private checked Source comparison passes 669 fixtures / 1,337 groups / 21,338
+values exactly, 251 component-product invariants, nine Source guards and two
+warning fixtures. Large factors/80-TB-equivalent CSR density probe peaks at
+15,704,064 bytes below 128 MiB. Initial full build found a real facade-name
+collision with an existing kernel-density model variable. Renamed that local
+in app/invalid_input_driver.f90 and example/clustering_density.f90; Source
+selector strings and model behavior unchanged. Restarted full build after
+actual terminal failure; canonical process is now running. Final checked and
+scoped O3 audits pending. Original MIT adapters and retained sklearn notice,
+no new type/extension/dependency, no push.

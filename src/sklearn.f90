@@ -4,6 +4,7 @@ module sklearn
   use sklearn_extmath,only:randomized_svd,randomized_svd_result
   use sklearn_extmath,only:safe_sparse_dot
   use sklearn_extmath,only:row_norms,squared_norm,softmax,softmax_inplace
+  use sklearn_extmath,only:svd_flip,density
   use sklearn_extmath,only:stable_cumsum
   use sklearn_extmath,only:fast_logdet
   use sklearn_random,only:sample_without_replacement

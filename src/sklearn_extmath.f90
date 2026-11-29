@@ -10,6 +10,7 @@ module sklearn_extmath
   use sklearn_randomized_svd,only:randomized_svd,randomized_svd_result
   use sklearn_sparse_dot,only:safe_sparse_dot
   use sklearn_numeric_extmath,only:row_norms,squared_norm,softmax,softmax_inplace
+  use sklearn_numeric_extmath,only:svd_flip,density
   use sklearn_cumulative,only:stable_cumsum
   use sklearn_determinant,only:fast_logdet
   use,intrinsic::iso_fortran_env,only:int64,real32
@@ -20,6 +21,7 @@ module sklearn_extmath
   public::randomized_svd,randomized_svd_result
   public::safe_sparse_dot
   public::row_norms,squared_norm,softmax,softmax_inplace
+  public::svd_flip,density
   public::stable_cumsum
   public::fast_logdet
   type::weighted_mode_result

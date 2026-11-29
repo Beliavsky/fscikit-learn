@@ -13605,3 +13605,45 @@ and array/device dispatch are not bound. sklearn_logdet_core is implementation
 infrastructure, not a stable facade API; its factor entry supports independent
 factor replay and certificate evidence. The default package has no new runtime
 dependency. Run fpm run --example fast_logdet_example for usage.
+
+
+Public svd_flip and density
+
+call svd_flip(u, v, u_based_decision) modifies real64 matrix factors in place,
+matching sklearn's returned input objects. The default decision uses the
+largest-absolute entry in each U column; false uses each V row. Ties choose
+the first entry. Omit the nondecision factor with call svd_flip(u=u) or
+call svd_flip(v=v,u_based_decision=.false.). The decision factor is required.
+Noncontiguous sections work, but U and V must not overlap in memory under
+Fortran argument-association rules. Python tuple return, real32/complex factor
+dtypes and device dispatch are not bound.
+
+Zero pivots have sign +0, including -0; zero signs can zero the other factor
+and Inf times zero produces NaN. A NaN decision entry gives NaN signs and
+propagates to that component. Reduced empty axes reject, while a zero number
+of components is allowed when the decision axis is nonempty. Source singleton
+sign broadcasting is supported, including mismatched other-factor component
+counts when the sign count is one. Other incompatible in-place shapes reject.
+No full transpose/absolute-value matrix is allocated; the explicit workspace
+is one sign vector. Ordinary component products are preserved by paired flips.
+
+value=density(w) returns a real64 ratio for numeric scalar/vector/matrix/rank-3
+inputs or native CSR. Supported dense types: real32/real64, int8/int16/default
+integer/int64, default logical, and complex with real32/real64 components.
+NaN and infinity count as nonzero; signed zeros do not. Call density() for the
+Source None case, which returns zero. Empty dense or sparse shapes reject as
+Source division by zero does, rather than returning an arbitrary density.
+
+CSR density uses the stored entry count divided by rows*columns. Explicit
+zeros and duplicate columns count, so density may exceed one; there is no
+coalescing, sorting or densification. CSR data and metadata remain unchanged.
+The shape product uses int64 before conversion to real64. Native CSR structural
+validation remains stricter than arbitrary Python sparse object metadata.
+
+Both routines restore complete caller IEEE flags/trap settings and leave
+nonselected storage unchanged. Import from sklearn_extmath or sklearn;
+implementation is in sklearn_numeric_extmath. These are baseline core
+utilities; no additional public algorithm or runtime dependency is introduced.
+Run fpm run --example extmath_sign_density_example for usage. The existing
+clustering example and rejection driver rename their local density model to
+avoid colliding with the newly exported density function.

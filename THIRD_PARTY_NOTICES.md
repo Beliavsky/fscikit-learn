@@ -3678,3 +3678,12 @@ Original native adapters and validation/certificate machinery are MIT
 contributions; upstream terms continue to apply to translated controls.
 The NumPy ILP64 DLL factor oracle is development-only and is not redistributed
 or required by the fpm package.
+
+
+Public svd_flip and density utilities
+
+sklearn_numeric_extmath.f90 additionally follows svd_flip and density in
+sklearn 1.6.1 utils/extmath.py (BSD-3-Clause). The retained source license is
+LICENSES/scikit-learn-COPYING. Native optional-factor/subroutine, numeric dtype,
+rank/CSR storage and quiet IEEE-state adapters are MIT contributions. No new
+vendored code or runtime dependency is added.
