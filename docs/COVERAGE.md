@@ -18139,3 +18139,32 @@ for five native independent-output/chain/OVR wrappers and prediction metrics.
 Matrix response-scoring and matrix-target search/CV fitting remain unbound;
 use direct ranking metrics on model response matrices. See API.md for typed,
 sparse, metadata and binary-curve limits. Core estimator count stays 223.
+
+Multilabel scoring verification (2026-11-29)
+
+Full checked fpm build passes. Checked and scoped O3 each pass thirteen native
+tests, two facade examples, two facade probes and 4,147 reference cases:
+2,142 scalar-target named scorer cases (1,595 accepted, 547 explicit matching
+rejections, 102 warning fixtures, three native guards); 592 multiclass ROC AUC
+cases (430 accepted, 162 matching rejections, 68 warning fixtures); and 1,413
+multilabel cases (898 accepted, 515 matching rejections, 327 warning fixtures).
+All 56 catalog names have an accepted comparison across the suites.
+
+The new suite covers 715 ranking cases and 698 matrix prediction scorer
+cases, all five matrix model adapters, real/integer/logical scorer bindings,
+constant/nonstandard indicators, signed/zero/nonfinite weights, partial ROC,
+per-label outputs and shape/positive-label errors. Its 1,216 returned values
+match exactly in both profiles. Multiclass results also match exactly; largest
+scalar named-score difference is 6.661338147750939e-16 within declared bounds.
+Rejections require explicit native validation messages. Standalone/scorer
+semantics are compared on frozen native responses, not estimator-fit parity.
+
+Independent audit verifies 295 frozen inputs, archive/build-log and parent/
+child report hashes. New pins include target validators and NumPy reduction/
+RNG code. O3 scope: ranking/metrics/named_metrics/search_adapters/matrix_scorers/
+scorers/facade; other dependencies stay checked. Independent oracle children
+run in separate processes against private immutable drivers. Evidence:
+validation/results/multilabel_scoring_verification.json (ignored local results).
+Matrix probability routing and matrix-target search/CV remain unbound as
+recorded in API.md; registering 56 names is not a complete Python scorer API.
+Core estimator count remains 223.

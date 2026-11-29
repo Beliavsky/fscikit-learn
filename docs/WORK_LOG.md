@@ -15380,3 +15380,20 @@ MIT native adapters and existing sklearn notice retained.
   clustering named scorers reject two-dimensional single-column labels.
 - Add full facade example and native integration tests. Core count 223; MIT
   adapters, existing sklearn/NumPy BSD terms and no algorithm extensions.
+
+- Final checked fpm build succeeded. Five fpm-built scorer/ranking/search/CV
+  tests and multilabel facade example also passed directly.
+- Checked and scoped O3 each pass thirteen native tests, four facade checks and
+  4,147 oracle cases: 2,142 scalar scoring / 592 multiclass / 1,413 multilabel.
+  Accepted/rejected counts: 1,595/547; 430/162; 898/515 respectively. All 56
+  catalog names have accepted comparisons across scalar and matrix suites.
+- New multilabel suite: 715 ranking and 698 matrix prediction cases; all 1,216
+  values match exactly. Multiclass values also exact; maximum scalar difference
+  6.661338147750939e-16. Explicit native error messages required for rejections.
+- Independent audit rehashes 295 inputs plus archive/build-log and reports;
+  includes NumPy generator/PCG64 runtime pins. O3 scope adds matrix_scorers.
+  Archive SHA256:
+  71301da87082de43c8d00ba64537ea6ddb255a8799996880be8c860e948067d6
+  Evidence: validation/results/multilabel_scoring_verification.json (ignored
+  local results). Matrix probability scoring and matrix-target search/CV remain
+  documented gaps. No estimator type or ML extension added; core count 223.

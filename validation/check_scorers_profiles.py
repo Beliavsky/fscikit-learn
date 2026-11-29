@@ -49,9 +49,12 @@ def main():
     paths += [Path(numpy.__file__).parent/p for p in ['_core/_methods.py','_core/fromnumeric.py',
         'lib/_function_base_impl.py']]
     import numpy._core._multiarray_umath
+    import numpy.random._generator
+    import numpy.random._pcg64
     import scipy.special._ufuncs
     from threadpoolctl import threadpool_info
     paths += [Path(numpy._core._multiarray_umath.__file__),
+              Path(numpy.random._generator.__file__),Path(numpy.random._pcg64.__file__),
               Path(scipy.special._ufuncs.__file__), Path(sys.base_prefix)/'python313.dll']
     paths += [Path(pool['filepath']) for pool in threadpool_info()]
     paths += [a.compiler, a.shim, a.archive, Path(sys.executable)]
