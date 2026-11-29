@@ -3302,3 +3302,14 @@ removed Python objects, reference counting, callbacks, and runtime locking.
 This supplies sklearn interaction-group iteration and seeded feature-mask
 ordering without embedding Python. The main project remains MIT licensed;
 the retained PSF terms apply to the CPython-derived portions.
+
+Histogram validation holdouts and loss-based early stopping follow
+scikit-learn 1.6.1 `BaseHistGradientBoosting.fit`,
+`_check_early_stopping_loss` and `_should_stop` in
+`sklearn/ensemble/_hist_gradient_boosting/gradient_boosting.py`.
+The native shuffle/stratified-shuffle splitters now optionally accept and
+advance a legacy RNG state, reusing their existing translations of
+`model_selection/_split.py` and `utils/extmath.py` class allocation.
+The existing scikit-learn BSD-3-Clause notice applies; the package license
+remains MIT. Native zero validation_fraction denotes Python None, and a
+positive validation_count denotes Python's integer validation_fraction.

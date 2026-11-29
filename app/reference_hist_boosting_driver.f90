@@ -24,6 +24,7 @@ program reference_hist_boosting_driver
     read(*,*) labels
   end if
   read(*,*) w;read(*,*) monotonic
+  reg%validation_fraction=0;clf%validation_fraction=0
   reg%max_iter=iterations;clf%max_iter=iterations
   reg%max_leaf_nodes=leaves;clf%max_leaf_nodes=leaves
   reg%max_depth=depth;clf%max_depth=depth

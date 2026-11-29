@@ -63,9 +63,10 @@ def fixtures(seed):
 
 
 def main():
-    parser = argparse.ArgumentParser(); parser.add_argument("--executable", type=Path)
+    parser = argparse.ArgumentParser(); parser.add_argument("--executable", type=Path); parser.add_argument("--results-dir",type=Path)
     args = parser.parse_args(); executable = args.executable.resolve() if args.executable else resolve()
-    RESULTS.mkdir(exist_ok=True); checks = []; fixture_count = 0
+    results=args.results_dir.resolve() if args.results_dir else RESULTS
+    results.mkdir(parents=True,exist_ok=True); checks = []; fixture_count = 0
     classes = [None, ShuffleSplit, StratifiedShuffleSplit, GroupShuffleSplit, RepeatedKFold,
                RepeatedStratifiedKFold, LeavePOut, LeavePGroupsOut]
     for seed in [0, 7, 42, 2026, 314159]:
@@ -86,7 +87,7 @@ def main():
             tc=te if isinstance(te, int) else 0; trc=tr if isinstance(tr, int) else 0
             te=te if isinstance(te, float) else -1; tr=tr if isinstance(tr, float) else -1
             p=options.get('p', options.get('n_groups', 2))
-            inp=RESULTS/'resampling_input.txt'; out=RESULTS/'resampling_actual.txt'
+            inp=results/'resampling_input.txt'; out=results/'resampling_actual.txt'
             inp.write_text(f"{method} {n} {options.get('n_splits', 4)} {options.get('n_repeats', 3)} {seed} {te} {tr} {tc} {trc} {p}\n"
                            +' '.join(map(str,y))+'\n'+' '.join(map(str,groups))+'\n')
             subprocess.run([str(executable), str(inp), str(out)], cwd=ROOT, check=True,
@@ -101,7 +102,7 @@ def main():
                 checks.append(dict(seed=seed,case=case,method=method,name=name,oracle=oracle,passed=True))
         print(f'seed {seed}: resampling splitters passed',flush=True)
     report=dict(sklearn=sklearn.__version__,fixtures=fixture_count,checks=checks)
-    (RESULTS/'resampling.json').write_text(json.dumps(report,indent=2)+'\n')
+    (results/'resampling.json').write_text(json.dumps(report,indent=2)+'\n')
     print(f'{len(checks)} resampling result groups passed across {fixture_count} fixtures')
 
 

@@ -1,5 +1,6 @@
 program hist_boosting_invalid_driver
   use sklearn_common, only: dp,require
+  use sklearn_resampling, only: shuffle_split,index_split
   use sklearn_hist_gradient_boosting
   use sklearn_pcg64_rng, only: pcg64_random_state
   use sklearn_feature_sets, only: feature_index_set
@@ -12,6 +13,9 @@ program hist_boosting_invalid_driver
   type(legacy_random_state) :: rng
   type(pcg64_random_state) :: pcg
   type(feature_index_set) :: feature_set
+  type(shuffle_split) :: validation_splitter
+  type(index_split), allocatable :: validation_folds(:)
+  integer(int64) :: validation_seed
   logical :: empty_mask(0)
   real(dp), allocatable :: x(:,:),q(:,:),y(:),w(:),prediction(:),proba(:,:),staged(:,:)
   integer, allocatable :: labels(:)
@@ -55,6 +59,25 @@ program hist_boosting_invalid_driver
   case('monotonic_width');reg%monotonic_cst=[1]
   case('monotonic_value');reg%monotonic_cst=[0,2]
   case('monotonic_minint');reg%monotonic_cst=[0,-huge(1)-1]
+  case('validation_fraction_negative');reg%validation_fraction=-.1_dp
+  case('validation_fraction_one');reg%validation_fraction=1
+  case('validation_fraction_nan');reg%validation_fraction=nan
+  case('validation_fraction_inf');reg%validation_fraction=inf
+  case('validation_count_negative');reg%validation_count=-1
+  case('validation_count_large');reg%early_stopping=.true.;reg%validation_count=6
+  case('validation_train_empty');reg%early_stopping=.true.;reg%validation_fraction=.99_dp
+  case('validation_class_rare')
+    classification=.true.;clf%early_stopping=.true.;labels=[-3,-3,7,7,11,17]
+  case('validation_class_small')
+    classification=.true.;clf%early_stopping=.true.;clf%validation_count=1
+  case('validation_weights_train','validation_weights_val')
+    reg%early_stopping=.true.;reg%validation_fraction=.5_dp
+    call rng%seed(0);validation_seed=rng%raw_uint32();call seed_legacy_uint32(rng,validation_seed)
+    validation_splitter%n_splits=1;validation_splitter%test_size=.5_dp
+    validation_folds=validation_splitter%split(6,rng_state=rng)
+    w=1
+    if(trim(name)=='validation_weights_train') w(validation_folds(1)%train)=0
+    if(trim(name)=='validation_weights_val') w(validation_folds(1)%test)=0
   case('feature_set_negative');call feature_set%add(-1);stop
   case('features_zero');reg%max_features=0
   case('features_negative');reg%max_features=-.1_dp

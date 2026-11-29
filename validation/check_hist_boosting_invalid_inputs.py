@@ -7,6 +7,17 @@ import subprocess
 from compare_hist_boosting import ROOT,FLAGS
 
 CASES={
+    'validation_fraction_negative':'validation_fraction must be in [0,1)',
+    'validation_fraction_one':'validation_fraction must be in [0,1)',
+    'validation_fraction_nan':'validation_fraction must be finite',
+    'validation_fraction_inf':'validation_fraction must be finite',
+    'validation_count_negative':'validation_count must be nonnegative',
+    'validation_count_large':'count must be smaller than population',
+    'validation_train_empty':'training set is empty',
+    'validation_class_rare':'classes require at least two samples',
+    'validation_class_small':'sizes must cover every class',
+    'validation_weights_train':'training split requires positive total weight',
+    'validation_weights_val':'validation split requires positive total weight',
     'feature_set_negative':'feature set requires nonnegative indices',
     'features_zero':'max_features must be in (0,1]',
     'features_negative':'max_features must be in (0,1]',

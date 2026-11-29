@@ -26,6 +26,7 @@ program test_hist_boosting
   prediction=warm%predict(x);call require(maxval(abs(before-prediction))<1.e-12_dp,'warm continuation equals cold fit')
   reg%max_iter=1;call reg%fit(x,2*y)
   prediction=copy%predict(x);call require(all(before==prediction),'refit preserves independent fitted copy')
+  reg%validation_fraction=0
   reg%max_iter=30;reg%early_stopping=.true.;reg%n_iter_no_change=3;y=2
   call reg%fit(x,y);call require(reg%n_iter_==3.and.reg%early_stopped_,'training-loss early stopping')
   poisson%loss='poisson';poisson%max_iter=5;poisson%min_samples_leaf=3
@@ -57,7 +58,7 @@ program test_hist_boosting
   reg%loss='quantile';reg%quantile=.3_dp;call reg%fit(x,y);prediction=reg%predict(q)
   call require(all(prediction==1.e308_dp),'quantile baseline avoids unnecessary mean overflow')
   clf=hist_gradient_boosting_classifier();clf%max_iter=150;clf%min_samples_leaf=1;clf%max_leaf_nodes=3
-  clf%max_bins=7;clf%early_stopping=.true.;clf%n_iter_no_change=3;clf%tol=0;labels=7;w=1.e20_dp
+  clf%validation_fraction=0;clf%max_bins=7;clf%early_stopping=.true.;clf%n_iter_no_change=3;clf%tol=0;labels=7;w=1.e20_dp
   call clf%fit(x,labels,w)
   call require(clf%n_iter_==150,'tiny binary losses keep improving with zero stopping tolerance')
   call require(size(clf%train_score_)==151.and.all(clf%train_score_<0),'binary loss tail avoids cancellation')

@@ -375,19 +375,26 @@ contains
     call require(ntrain<=n-ntest,'shuffle split sizes exceed population')
     call require(ntrain>0,'shuffle split training set is empty')
   end subroutine
-  function random_split(self,n_samples) result(folds)
+  function random_split(self,n_samples,rng_state) result(folds)
     class(shuffle_split), intent(in) :: self
     integer, intent(in) :: n_samples
     type(index_split), allocatable :: folds(:)
+    type(legacy_random_state), optional, intent(inout) :: rng_state
     type(legacy_random_state) :: rng
     integer :: ntrain,ntest,i,n
     integer, allocatable :: order(:)
     n=self%get_n_splits(); call split_sizes(self,n_samples,ntrain,ntest)
-    call rng%seed(self%random_state); allocate(folds(n))
+    if(present(rng_state)) then
+      rng=rng_state
+    else
+      call rng%seed(self%random_state)
+    end if
+    allocate(folds(n))
     do i=1,n
       order=permutation(n_samples,rng)
       folds(i)%test=order(:ntest); folds(i)%train=order(ntest+1:ntest+ntrain)
     end do
+    if(present(rng_state)) rng_state=rng
   end function
   function approximate_mode(counts,draws,rng) result(allocations)
     integer, intent(in) :: counts(:),draws
@@ -408,10 +415,11 @@ contains
       need=need-add_now; where(remainder==value) remainder=-1
     end do
   end function
-  function stratified_random_split(self,n_samples) result(folds)
+  function stratified_random_split(self,n_samples,rng_state) result(folds)
     class(stratified_shuffle_split), intent(in) :: self
     integer, intent(in) :: n_samples(:)
     type(index_split), allocatable :: folds(:)
+    type(legacy_random_state), optional, intent(inout) :: rng_state
     type(legacy_random_state) :: rng
     integer, allocatable :: labels(:),counts(:),a(:),b(:),members(:),order(:),train(:),test(:)
     integer :: n,ntrain,ntest,c,i,j,tpos,vpos,k
@@ -422,7 +430,12 @@ contains
     end do
     call require(all(counts>=2),'stratified shuffle classes require at least two samples')
     call require(ntrain>=k.and.ntest>=k,'stratified shuffle sizes must cover every class')
-    call rng%seed(self%random_state); allocate(folds(n))
+    if(present(rng_state)) then
+      rng=rng_state
+    else
+      call rng%seed(self%random_state)
+    end if
+    allocate(folds(n))
     do i=1,n
       a=approximate_mode(counts,ntrain,rng); b=approximate_mode(counts-a,ntest,rng)
       tpos=0; vpos=0
@@ -435,6 +448,7 @@ contains
       order=permutation(ntrain,rng); folds(i)%train=train(order)
       order=permutation(ntest,rng); folds(i)%test=test(order)
     end do
+    if(present(rng_state)) rng_state=rng
   end function
   function group_random_split(self,n_samples) result(folds)
     class(group_shuffle_split), intent(in) :: self

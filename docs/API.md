@@ -5723,13 +5723,39 @@ interfaces and versions; they do not establish whole-project sklearn parity.
 This increment implements numeric splits. Categorical splits, dtype/category
 discovery, custom loss/scorer objects, parallel backends and
 recursive partial dependence are not yet provided. The default native
-`early_stopping=.false.` explicitly disables stopping. Set it true for
-training-loss stopping with n_iter_no_change=10 and tol=1e-7; this corresponds
-to Python early_stopping=True, scoring='loss', validation_fraction=None.
-Sklearn's default auto mode and validation holdouts are not reproduced here.
-The stop test requires that none of the latest n scores exceed the earlier
-reference score plus tol; higher scores mean smaller loss. No convergence
-warning is emitted. Check early_stopped_ and n_iter_.
+`early_stopping=.false.` explicitly disables stopping. When enabled, the
+default `validation_fraction=.1_dp` selects a 10% holdout, matching Python
+`early_stopping=True, scoring='loss', validation_fraction=.1`. Set the fraction
+to zero for Python `validation_fraction=None` and training-loss stopping.
+A positive `validation_count` selects an absolute number of validation rows
+and takes precedence over the fraction. Fractions must be finite in `[0,1)`;
+counts must be nonnegative. Geometry and class-coverage checks apply when a
+holdout is actually used. Sklearn's default auto mode and custom scorers are
+not reproduced by this boolean loss-stopping interface.
+
+Holdout rows are shuffled with the original uint32 binning seed. Classification
+uses sklearn's stratified class allocation, independent of sample weights.
+Both the bin mapper and the intercept use only training rows. Optional weights
+are split with the data; each used partition requires positive total mass.
+`train_score_` and `validation_score_` store negative loss, starting with the
+intercept-only model on cold fits. Validation loss determines stopping when a
+holdout exists; otherwise training loss does. Disabled stopping creates empty
+score histories on a cold fit and ignores otherwise valid holdout sizes.
+
+The stop test uses `n_iter_no_change=10` and `tol=1e-7` by default. It stops
+when none of the latest n scores exceeds the earlier reference plus tol;
+higher scores mean smaller loss. IEEE infinite/NaN losses from finite extreme
+validation targets are retained, including zero-weight infinite losses.
+NaN comparisons follow sklearn's stopping behavior without triggering the
+checked build's floating-point traps. Check `early_stopped_` and `n_iter_`.
+
+Warm fits recreate the split from the original seed and retain both histories.
+Changing validation controls or enabling stopping after a warm prefix follows
+source history behavior: no extra intercept-only score is inserted. Changing
+`random_state` during warm fitting does not replace the saved split or feature
+sampling seed. The shuffle and stratified-shuffle splitters also accept an
+optional `rng_state=` legacy RNG argument, advancing that object's state; this
+allows full uint32 seeds without narrowing them to a default integer.
 
 Warm starts retain the original baseline and prefix trees, refit the bin mapper,
 and append up to max_iter. Shrinking below n_iter_, changing feature width,

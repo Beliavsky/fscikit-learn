@@ -40,6 +40,7 @@ program reference_hist_features_driver
       clf%interaction_groups(ig)=reg%interaction_groups(ig)
     end do
   end select
+  reg%validation_fraction=0;clf%validation_fraction=0
   reg%max_iter=iterations;clf%max_iter=iterations
   reg%max_leaf_nodes=leaves;clf%max_leaf_nodes=leaves
   reg%max_depth=depth;clf%max_depth=depth

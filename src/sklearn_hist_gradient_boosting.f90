@@ -2,20 +2,23 @@
 ! Retained BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_hist_gradient_boosting
   use sklearn_common, only: dp,require,label_index,sigmoid,logsumexp
+  use sklearn_resampling, only: index_split,shuffle_split,stratified_shuffle_split
   use sklearn_metrics, only: r2_score,accuracy_score
   use sklearn_histogram_binning
   use sklearn_histogram_tree
-  use sklearn_legacy_rng, only: legacy_random_state
+  use sklearn_legacy_rng, only: legacy_random_state,seed_legacy_uint32
   use sklearn_pcg64_rng, only: pcg64_random_state
   use sklearn_feature_sets, only: feature_index_set
-  use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_total
+  use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_total,ieee_quotient
   use, intrinsic :: iso_fortran_env, only: real32,int16,int64
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_positive_inf,ieee_quiet_nan
   implicit none
   private
   public :: hist_gradient_boosting_regressor,hist_gradient_boosting_classifier,histogram_feature_group
   type, abstract :: histogram_boosting
     integer :: max_iter=100,max_leaf_nodes=31,max_depth=0,min_samples_leaf=20,max_bins=255,random_state=0
+    integer :: validation_count=0
+    real(dp) :: validation_fraction=.1_dp
     integer :: n_iter_no_change=10,n_iter_=0,n_features_in_=0,n_trees_per_iteration_=0,n_classes_=0
     real(dp) :: learning_rate=.1_dp,l2_regularization=0,tol=1.e-7_dp,max_features=1._dp
     logical :: warm_start=.false.,early_stopping=.false.,early_stopped_=.false.
@@ -24,7 +27,7 @@ module sklearn_hist_gradient_boosting
     type(histogram_feature_group), allocatable :: interaction_groups(:)
     type(histogram_bin_mapper) :: bin_mapper_
     type(histogram_tree), allocatable :: predictors_(:,:)
-    real(dp), allocatable :: baseline_prediction_(:),train_score_(:)
+    real(dp), allocatable :: baseline_prediction_(:),train_score_(:),validation_score_(:)
     character(24), private :: loss_=''
     real(dp), private :: quantile_=.5_dp
     integer(int64), private :: bin_seed_=0
@@ -68,6 +71,10 @@ contains
     integer, intent(in) :: p
     call require(ieee_is_finite(self%max_features),'HistGradientBoosting max_features must be finite')
     call require(self%max_features>0.and.self%max_features<=1,'HistGradientBoosting max_features must be in (0,1]')
+    call require(ieee_is_finite(self%validation_fraction),'HistGradientBoosting validation_fraction must be finite')
+    call require(self%validation_fraction>=0.and.self%validation_fraction<1, &
+      'HistGradientBoosting validation_fraction must be in [0,1)')
+    call require(self%validation_count>=0,'HistGradientBoosting validation_count must be nonnegative')
     call require(self%max_iter>0,'HistGradientBoosting max_iter must be positive')
     call require(self%max_leaf_nodes==0.or.self%max_leaf_nodes>=2,'HistGradientBoosting invalid max_leaf_nodes')
     call require(self%max_depth>=0,'HistGradientBoosting max_depth must be nonnegative')
@@ -266,7 +273,9 @@ contains
     real(dp) :: t
     ! Same cutoffs as sklearn _loss.pyx log1pexp. The atanh identity computes
     ! log1p(t) without cancellation and uses only standard Fortran intrinsics.
-    if(x<=-37) then
+    if(ieee_is_nan(x)) then
+      value=x
+    else if(x<=-37) then
       value=exp(x)
     else if(x<=-2) then
       t=exp(x);value=2*atanh(t/(2+t))
@@ -278,24 +287,66 @@ contains
       value=x
     end if
   end function
+  real(dp) function score_exp(x) result(value)
+    real(dp), intent(in) :: x
+    if(ieee_is_nan(x)) then
+      value=x
+    else if(x>log(huge(1._dp))) then
+      value=ieee_value(0._dp,ieee_positive_inf)
+    else
+      value=exp(x)
+    end if
+  end function
   real(dp) function loss_score(loss,quantile,y,raw,w) result(score)
     character(*), intent(in) :: loss
     real(dp), intent(in) :: quantile,y(:),raw(:,:),w(:)
-    real(dp) :: values(size(y)),r
+    real(dp) :: values(size(y)),products(size(y)),r,difference
     integer :: i
     do i=1,size(y)
       r=raw(i,1)
       select case(loss)
-      case('squared_error');values(i)=.5_dp*(r-y(i))**2
-      case('absolute_error');values(i)=abs(r-y(i))
-      case('quantile');values(i)=max(quantile*(y(i)-r),(1-quantile)*(r-y(i)))
-      case('poisson');values(i)=exp(r)-y(i)*r
-      case('gamma');values(i)=r+y(i)*exp(-r)
-      case('binary');values(i)=source_softplus(r)-y(i)*r
-      case('multiclass');values(i)=logsumexp(raw(i,:))-raw(i,int(y(i))+1)
+      case('squared_error')
+        difference=ieee_difference(r,y(i));values(i)=ieee_product(.5_dp,ieee_product(difference,difference))
+      case('absolute_error');values(i)=abs(ieee_difference(r,y(i)))
+      case('quantile')
+        if(ieee_is_nan(r)) then
+          values(i)=r
+        else if(y(i)>=r) then
+          values(i)=ieee_product(quantile,ieee_difference(y(i),r))
+        else
+          values(i)=ieee_product(1-quantile,ieee_difference(r,y(i)))
+        end if
+      case('poisson');values(i)=ieee_difference(score_exp(r),ieee_product(y(i),r))
+      case('gamma');values(i)=ieee_difference(r,-ieee_product(y(i),score_exp(-r)))
+      case('binary');values(i)=ieee_difference(source_softplus(r),ieee_product(y(i),r))
+      case('multiclass')
+        if(any(ieee_is_nan(raw(i,:)))) then
+          values(i)=ieee_value(0._dp,ieee_quiet_nan)
+        else if(any(raw(i,:)>huge(1._dp)).or.all(raw(i,:)<-huge(1._dp))) then
+          values(i)=ieee_value(0._dp,ieee_quiet_nan)
+        else
+          values(i)=ieee_difference(logsumexp(raw(i,:)),raw(i,int(y(i))+1))
+        end if
       end select
+      products(i)=ieee_product(w(i),values(i))
     end do
-    score=-sum(w*values)/sum(w)
+    score=-ieee_quotient(ieee_total(products),sum(w))
+  end function
+  logical function should_stop(scores,patience,tolerance) result(stop_now)
+    real(dp), intent(in) :: scores(:),tolerance
+    integer, intent(in) :: patience
+    real(dp) :: reference
+    integer :: i,start
+    stop_now=.false.;if(size(scores)<=patience) return
+    start=size(scores)-patience
+    stop_now=.true.;if(ieee_is_nan(scores(start))) return
+    reference=ieee_difference(scores(start),-tolerance)
+    do i=start+1,size(scores)
+      if(ieee_is_nan(scores(i))) cycle
+      if(scores(i)>reference) then
+        stop_now=.false.;return
+      end if
+    end do
   end function
   subroutine fit_core(self,x,y,w,weighted,loss,quantile,nclasses)
     class(histogram_boosting), intent(inout) :: self
@@ -306,15 +357,19 @@ contains
     type(histogram_tree), allocatable :: models(:,:)
     type(histogram_feature_group), allocatable :: groups(:)
     type(feature_index_set), allocatable :: sets(:)
-    type(legacy_random_state) :: rng
-    integer(int16), allocatable :: bins(:,:)
+    type(legacy_random_state) :: rng,split_rng
+    type(shuffle_split) :: splitter
+    type(stratified_shuffle_split) :: stratified
+    type(index_split), allocatable :: folds(:)
+    integer(int16), allocatable :: bins(:,:),bins_val(:,:)
     real(real32), allocatable :: g(:,:),h(:,:)
     real(dp), allocatable :: raw(:,:),scores(:),prior(:),residual(:)
+    real(dp), allocatable :: xt(:,:),yt(:),wt(:),xv(:,:),yv(:),wv(:),raw_val(:,:),validation_scores(:)
     integer, allocatable :: monotonic(:),ids(:),rows(:)
-    integer :: n,p,nt,old,stage,k,j,nhist,reference
+    integer :: n,p,nt,old,stage,k,j,nhist,nvalidation,reference
     real(dp) :: mean,eps
     integer(int64) :: feature_seed
-    logical :: warm
+    logical :: warm,holdout
     call check_features(x);n=size(x,1);p=size(x,2);call controls(self,p)
     groups=resolve_interactions(self,p,sets)
     call require(size(y)==n.and.size(w)==n,'HistGradientBoosting target count mismatch')
@@ -341,20 +396,43 @@ contains
       call self%feature_rng_%seed(feature_seed)
       self%n_features_in_=p;self%n_trees_per_iteration_=nt;self%n_classes_=nclasses
       self%loss_=loss;self%quantile_=quantile;self%n_iter_=0
+    end if
+    holdout=self%early_stopping.and.(self%validation_fraction>0.or.self%validation_count>0)
+    if(holdout) then
+      call seed_legacy_uint32(split_rng,self%bin_seed_)
+      if(nclasses>0) then
+        stratified%n_splits=1;stratified%test_count=self%validation_count
+        if(self%validation_count==0) stratified%test_size=self%validation_fraction
+        folds=stratified%split(int(y),rng_state=split_rng)
+      else
+        splitter%n_splits=1;splitter%test_count=self%validation_count
+        if(self%validation_count==0) splitter%test_size=self%validation_fraction
+        folds=splitter%split(n,rng_state=split_rng)
+      end if
+      xt=x(folds(1)%train,:);yt=y(folds(1)%train);wt=w(folds(1)%train)
+      xv=x(folds(1)%test,:);yv=y(folds(1)%test);wv=w(folds(1)%test)
+      call require(sum(wt)>0,'HistGradientBoosting training split requires positive total weight')
+      call require(sum(wv)>0,'HistGradientBoosting validation split requires positive total weight')
+    else
+      xt=x;yt=y;wt=w
+      allocate(xv(0,p),yv(0),wv(0))
+    end if
+    n=size(yt);nvalidation=0
+    if(.not.warm) then
       if(allocated(self%baseline_prediction_)) deallocate(self%baseline_prediction_)
       allocate(self%baseline_prediction_(nt));eps=10*epsilon(1._dp)
       if(loss=='multiclass') then
         allocate(prior(nt))
         do k=1,nt
-          prior(k)=max(eps,min(1-eps,sum(pack(w,int(y)==k-1))/sum(w)))
+          prior(k)=max(eps,min(1-eps,sum(pack(wt,int(yt)==k-1))/sum(wt)))
         end do
         prior=log(prior);self%baseline_prediction_=prior-sum(prior)/nt
       else
         select case(loss)
-        case('absolute_error');mean=percentile(y,w,.5_dp,weighted,.true.)
-        case('quantile');mean=percentile(y,w,quantile,weighted,.false.)
+        case('absolute_error');mean=percentile(yt,wt,.5_dp,weighted,.true.)
+        case('quantile');mean=percentile(yt,wt,quantile,weighted,.false.)
         case default
-          mean=weighted_mean(y,w)
+          mean=weighted_mean(yt,wt)
           if(loss=='binary') then
             mean=max(eps,min(1-eps,mean));mean=log(mean/(1-mean))
           else if(loss=='poisson'.or.loss=='gamma') then
@@ -366,11 +444,16 @@ contains
       end if
       if(allocated(self%train_score_)) deallocate(self%train_score_)
       allocate(self%train_score_(0))
+      if(allocated(self%validation_score_)) deallocate(self%validation_score_)
+      allocate(self%validation_score_(0))
     end if
-    self%bin_mapper_%max_bins=self%max_bins;call self%bin_mapper_%fit(x,self%bin_seed_)
-    bins=self%bin_mapper_%transform(x)
+    self%bin_mapper_%max_bins=self%max_bins;call self%bin_mapper_%fit(xt,self%bin_seed_)
+    bins=self%bin_mapper_%transform(xt)
+    if(holdout) bins_val=self%bin_mapper_%transform(xv)
     allocate(models(self%max_iter,nt),raw(n,nt),g(n,nt),h(n,nt),scores(self%max_iter+1))
+    allocate(raw_val(size(yv),nt),validation_scores(self%max_iter+1))
     raw=spread(self%baseline_prediction_,1,n)
+    raw_val=spread(self%baseline_prediction_,1,size(yv))
     if(warm) then
       models(:old,:)=self%predictors_
       do stage=1,old
@@ -379,47 +462,66 @@ contains
           do j=1,n
             raw(j,k)=raw(j,k)+models(stage,k)%nodes_(ids(j))%value
           end do
+          if(holdout) then
+            ids=binned_apply(models(stage,k),bins_val,self%bin_mapper_%missing_bin_)
+            do j=1,size(yv)
+              raw_val(j,k)=raw_val(j,k)+models(stage,k)%nodes_(ids(j))%value
+            end do
+          end if
         end do
       end do
+      nvalidation=size(self%validation_score_)
+      if(nvalidation>0) validation_scores(:nvalidation)=self%validation_score_
       nhist=size(self%train_score_)
       if(nhist>0) scores(:nhist)=self%train_score_
     else if(self%early_stopping) then
-      nhist=1;scores(1)=loss_score(loss,quantile,y,raw,w)
+      nhist=1;scores(1)=loss_score(loss,quantile,yt,raw,wt)
+      if(holdout) then
+        nvalidation=1;validation_scores(1)=loss_score(loss,quantile,yv,raw_val,wv)
+      end if
     end if
     self%early_stopped_=.false.
     do stage=old+1,self%max_iter
-      call gradients(loss,quantile,y,raw,w,g,h)
+      call gradients(loss,quantile,yt,raw,wt,g,h)
       do k=1,nt
         models(stage,k)=grow_histogram_tree(bins,g(:,k),h(:,k),self%bin_mapper_,self%min_samples_leaf, &
           self%max_leaf_nodes,self%max_depth,self%l2_regularization,self%learning_rate,monotonic,groups, &
           self%max_features,self%feature_rng_,sets)
         ids=binned_apply(models(stage,k),bins,self%bin_mapper_%missing_bin_)
         if(loss=='absolute_error'.or.loss=='quantile') then
-          residual=y-raw(:,k)
+          residual=yt-raw(:,k)
           do j=1,size(models(stage,k)%nodes_)
             if(models(stage,k)%nodes_(j)%left/=0) cycle
             rows=pack([(reference,reference=1,n)],ids==j)
             mean=.5_dp;if(loss=='quantile') mean=quantile
             models(stage,k)%nodes_(j)%value=self%learning_rate* &
-              percentile(residual(rows),w(rows),mean,weighted,loss=='absolute_error')
+              percentile(residual(rows),wt(rows),mean,weighted,loss=='absolute_error')
           end do
         end if
         do j=1,n
           raw(j,k)=raw(j,k)+models(stage,k)%nodes_(ids(j))%value
         end do
+        if(holdout) then
+          ids=binned_apply(models(stage,k),bins_val,self%bin_mapper_%missing_bin_)
+          do j=1,size(yv)
+            raw_val(j,k)=raw_val(j,k)+models(stage,k)%nodes_(ids(j))%value
+          end do
+        end if
       end do
       self%n_iter_=stage
       if(self%early_stopping) then
-        nhist=nhist+1;scores(nhist)=loss_score(loss,quantile,y,raw,w)
-        if(nhist>self%n_iter_no_change) then
-          reference=nhist-self%n_iter_no_change
-          if(.not.any(scores(reference+1:nhist)>scores(reference)+self%tol)) then
-            self%early_stopped_=.true.;exit
-          end if
+        nhist=nhist+1;scores(nhist)=loss_score(loss,quantile,yt,raw,wt)
+        if(holdout) then
+          nvalidation=nvalidation+1;validation_scores(nvalidation)=loss_score(loss,quantile,yv,raw_val,wv)
+          self%early_stopped_=should_stop(validation_scores(:nvalidation),self%n_iter_no_change,self%tol)
+        else
+          self%early_stopped_=should_stop(scores(:nhist),self%n_iter_no_change,self%tol)
         end if
+        if(self%early_stopped_) exit
       end if
     end do
     self%predictors_=models(:self%n_iter_,:);self%train_score_=scores(:nhist)
+    self%validation_score_=validation_scores(:nvalidation)
   end subroutine
   subroutine regressor_fit(self,x,y,sample_weight)
     class(hist_gradient_boosting_regressor), intent(inout) :: self
