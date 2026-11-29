@@ -17025,3 +17025,21 @@ validation/results/hist_adapters_verification.json. The optimized scope is the
 14 modules recorded in these reports; whole-library optimized or complete
 sklearn API parity is not claimed. Original adapter contributions remain MIT,
 with existing algorithm and third-party notices retained.
+
+
+## Dense positive-definite sample generator
+
+Added the missing `sklearn.datasets.make_spd_matrix` counterpart, re-exported
+through `sklearn_datasets` and `sklearn`. It implements the uniform Gram-basis /
+all-ones-plus-random-diagonal construction with seeded and advancing native
+RandomState interfaces. It reuses the existing SciFort-derived Jacobi SVD;
+no additional runtime dependency or extension algorithm is introduced.
+
+Seeded coordinate equality with SciPy DGESDD remains a documented gap because
+the source output depends on SVD basis signs. The checker compares the original
+sklearn matrix directly, retains every coordinate mismatch, and independently
+checks RNG draws/continuation, orthonormality, Gram eigenvectors/singular values,
+native matrix construction, symmetry, positive Cholesky factors, and unchanged
+source spectra, trace and log determinant. Spectral certificates are not
+claimed as literal matrix-coordinate parity. Native omitted seed means zero;
+Python None/global RNG behavior is outside the typed interface.

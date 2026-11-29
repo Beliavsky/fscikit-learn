@@ -12536,3 +12536,27 @@ prediction and weighted-score methods retain their interfaces. Inputs remain
 dense, and native finite input/weight/mean/variance range guards remain where
 applicable. Source-generated undefined merged moments are retained rather than
 rejected. See [gaussian_retraction.f90](../example/gaussian_retraction.f90).
+
+
+## Dense positive-definite samples
+
+`make_spd_matrix(n_dim, random_state)` is available from `sklearn_datasets`
+and the `sklearn` facade. It returns an allocated real64 `(n_dim,n_dim)` array;
+`n_dim` is required and positive. An omitted native integer seed is zero.
+Alternatively, `make_spd_matrix(n_dim, rng)` accepts an advancing
+`legacy_random_state`: each call consumes `n_dim*n_dim+n_dim` uniform draws.
+The intrinsic Fortran random-number state is unaffected. Integer seeds use the
+existing nonnegative default-integer range; Python None/global RNG semantics
+and arbitrary Python RNG objects are not represented.
+
+The algorithm draws a C-order uniform square array, finds the Gram matrix's
+orthonormal basis, and rotates an all-ones matrix plus a uniform random diagonal.
+The native basis is computed by the existing SciFort-derived Jacobi SVD, with
+the right basis used on both sides for symmetry near rank deficiency. This
+preserves the source construction's eigenvalues, trace and determinant. SVD
+basis signs affect the all-ones term, so equal integer seeds do not generally
+produce the same matrix entries as SciPy DGESDD. The reference suite records
+those literal coordinate gaps separately from successful spectral and
+construction certificates; it does not rotate or replace the sklearn oracle.
+
+Example: `a = make_spd_matrix(12, random_state=42)`.

@@ -3347,3 +3347,11 @@ base.py clone contracts, pipeline.py and model_selection/{_validation.py,
 _search.py}. The typed dispatch, nullable parameter representation and
 parameter-only histogram copying are original native MIT adapter code. Existing
 BSD-3-Clause algorithm attribution and the main MIT package license remain.
+
+
+The dense positive-definite sample generator follows scikit-learn 1.6.1
+`datasets/_samples_generator.py::make_spd_matrix`, retained under the existing
+BSD-3-Clause notice. Its native interface and RNG adapters are MIT contributions.
+It reuses the existing SciFort-derived Jacobi SVD in sklearn_nystroem_svd;
+SciFort's copyright and LICENSES/scifort-linalg-LICENSE.md remain applicable.
+No additional upstream source or runtime dependency is imported by this change.
