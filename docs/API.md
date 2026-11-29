@@ -13692,3 +13692,36 @@ The routines stream mixed-radix coordinates without allocating a dense index
 grid, preserve input axes and complete caller IEEE flags/trap settings, and
 return independent owned output. Import cartesian/cartesian_axis/cartesian_into
 from sklearn_extmath or sklearn. Run fpm run --example cartesian_example.
+
+
+Public safe_sqr elementwise squares
+
+safe_sqr(x) returns an independent owned array and represents sklearn's
+copy=True form. safe_sqr_inplace(x) represents copy=False for writable native
+storage, including noncontiguous vector/matrix sections. Both are exported
+by sklearn_extmath and the sklearn facade. Native typed generics cover rank-one
+and rank-two real32/real64, int8/int16/default INTEGER/int64 and default logical.
+The result preserves the numeric input type; logical owned results have int8
+elements, as in NumPy. In-place logical input rejects because the int8 square
+cannot cast into logical under Source's same-kind rule. Default INTEGER means
+int32 on the reference compiler. Complex, character/object, unsigned, scalar
+and rank-three inputs are not bound. Source itself rejects complex, scalar
+and rank-three arrays.
+
+All dense dimensions must be nonempty, and real inputs must be finite. Finite
+inputs may square to infinity or underflow to zero, as in Source; Python runtime
+warnings are recorded by the reference suite but are not emitted natively.
+Complete caller IEEE flags and halting modes are restored. Squaring -0 gives
++0. Integer results retain their low dtype-width bits; explicit base-2**16
+convolution avoids relying on signed overflow, including for INT64_MIN.
+
+The real64 CSR binding validates positive row/column counts and finite stored
+data, then squares each stored entry independently. Empty storage in a positive
+shape is accepted. Pointer/index ordering, duplicates and explicit zeros are
+retained; duplicate values are not summed before squaring. Owned results copy
+all storage and leave input unchanged; the in-place adapter updates only data.
+Implicit zeros are never materialized. Other sparse formats are outside the
+native CSR storage interface. No SciPy or Python runtime is needed.
+
+Example: y=safe_sqr(x); call safe_sqr_inplace(x). Run
+fpm run --example safe_square_example for facade usage.

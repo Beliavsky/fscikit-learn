@@ -15077,3 +15077,22 @@ MIT native adapters and existing sklearn notice retained.
   results). Scoped O3 recompiles cartesian/extmath/facade against checked
   dependencies. Core type count 223; no new model or algorithm extension.
 - MIT project terms and retained sklearn BSD attribution; no push performed.
+
+
+2026-11-29 Public safe_sqr implementation
+- Previous goal turn made verified progress: Cartesian implementation 8636ab6
+  and final verification 0738871, complete checked/O3 reports.
+- Added sklearn_safe_square typed owned/in-place vectors/matrices and real64
+  CSR stored-entry square, re-exported by extmath and sklearn.
+- Seven dtype bindings preserve numeric dtype; bool owned output is int8 and
+  in-place bool rejects. Source finite/nonempty validation and IEEE state.
+- Base-2**16 integer convolution gives defined low-width square bits without
+  signed overflow. Exhaustive int8/int16, randomized int32/int64, full-exponent
+  finite real fixtures, noncontiguous sections and raw CSR duplicates/zeros.
+- Private checked -ftrapv preflight: 404 fixtures, 1212 groups, 826160 exact
+  values, ten Source failures, one native CSR guard, 162 warning fixtures.
+- 100000-by-100000000 CSR with 200000 entries: owned/in-place checks peak
+  18108416 bytes, below 128 MiB; dense equivalent 80000000000000 bytes.
+- Full canonical fpm checked build is live; final checked/scoped O3 profiles
+  and immutable evidence audit are pending. New example and native regression
+  unit passed in private preflight. No new estimator type; core count 223.

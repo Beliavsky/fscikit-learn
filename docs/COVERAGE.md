@@ -118,7 +118,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
-| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet`, `svd_flip`, `density`, `cartesian`; `cartesian_axis`, `cartesian_into` storage adapters | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet`, `svd_flip`, `density`, `cartesian`, `safe_sqr`; `safe_sqr_inplace` adapter; `cartesian_axis`, `cartesian_into` storage adapters | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
@@ -17908,3 +17908,19 @@ rechecks 27 repository files, one sklearn source, two supporting NumPy sources,
 four runtime binaries, compiler, Python, locale shim, archive and child reports.
 O3 scope is cartesian/extmath/facade against checked dependencies. Evidence:
 validation/results/cartesian_verification.json. Core type count remains 223.
+
+
+Public safe_sqr implementation (2026-11-29): typed rank-one/rank-two owned
+and in-place numeric arrays plus real64 CSR stored-entry squares. Seven input
+dtypes, bool-to-int8 owned promotion and Source's in-place bool rejection,
+finite/nonempty validation, signed zero, overflow/underflow and complete IEEE
+state. Defined modular integer arithmetic avoids native signed overflow. CSR
+keeps unsorted duplicates/explicit zeros and never densifies.
+Private checked preflight with -ftrapv: 404 fixtures / 1,212 groups / 826,160
+exact values, exhaustive int8/int16 domains plus random wide integers and all
+finite real exponent ranges. Ten Source failures and one native invalid-CSR
+guard; 162 Source warning fixtures. The 100000-by-100000000 CSR probe has
+200000 stored entries and checks owned/in-place storage with peak 18,108,416
+bytes (128 MiB limit, 80 TB dense equivalent). Full fpm build is running; final
+checked/scoped O3 audits pending. No new model type or algorithm extension.
+Audit: validation/check_safe_square_profiles.py.

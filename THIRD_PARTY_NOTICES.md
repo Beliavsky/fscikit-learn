@@ -3697,3 +3697,13 @@ numeric promotion/casting dispatch, streamed coordinate generation, owned/
 supplied-buffer adapters and IEEE-state preservation are MIT contributions.
 No additional upstream code or runtime is vendored. NumPy 2.2.6 provides the
 local development-only promotion/cast/order oracle.
+
+
+Public safe_sqr (2026-11-29)
+
+The safe_sqr contract follows scikit-learn 1.6.1 utils/extmath.py and its
+validation behavior, under the retained BSD-3-Clause scikit-learn license
+(LICENSES/scikit-learn-COPYING). Native typed owned/in-place adapters, modular
+integer convolution and IEEE-state preservation are original MIT contributions.
+NumPy 2.2.6 and SciPy 1.15.3 are development reference oracles, not runtime
+dependencies; no new upstream source is vendored.
