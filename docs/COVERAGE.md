@@ -17715,6 +17715,23 @@ with measured error zero. It covers Latin, Greek, Cyrillic, CJK, Arabic,
 Indic, supplementary characters, combining marks, unusual whitespace and
 context boundaries for every Case_Ignorable range. Forty-six guards cover
 45 Source decode/encode failures and one native stop representation guard.
-Retained ASCII hashing corpus and full checked build are running; final
-checked/scoped O3 audits pending. No new core type or algorithm extension.
+Full checked build and final checked/scoped O3 audits pass. Each profile
+passes 2,758 model fixtures / 21,899 comparison groups, including 1,779
+retained hashing fixtures, 304 learned text fixtures and 162 TF-IDF fixtures.
+No new core type or algorithm extension.
 Audit: validation/check_unicode_text_profiles.py.
+
+Final Unicode evidence (2026-11-29): both profiles pass all 6,684,672 Unicode
+property fields, 1,112,064 scalar codec round trips, 92,891 multilingual text
+bytes and 63,209 retained learned-name bytes. Multilingual/learned/TF-IDF
+numeric errors are zero; maximum hashing check error is 4.45e-16 including
+row-normalization checks. Forty-six new, eighteen retained text and thirteen
+hashing guards pass. Four native programs, facade and example pass per
+profile. For 30,000 documents / 60,195 learned features / 150,000 stored
+entries, peak memory is 42,438,656 bytes checked and 44,830,720 bytes O3,
+below 128 MiB; dense equivalent 14.4468 GB. Rechecked 45 watched files,
+four sklearn sources, six supporting sources, six runtime binaries, Python,
+compiler, locale shim, child reports and archive hashes. O3 scope is the
+Unicode tables/mechanics, shared hashing analyzer, learned text module and
+facade, against checked dependencies. Evidence:
+validation/results/unicode_text_verification.json. Core count remains 223.

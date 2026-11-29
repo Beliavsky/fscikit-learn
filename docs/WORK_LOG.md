@@ -14803,3 +14803,26 @@ Shared Unicode text analysis implementation (2026-11-29)
   scoped O3 and retained learned-text/TF-IDF checks pending. No new estimator
   type/algorithm extension. MIT original code and upstream data terms retained;
   no remote push.
+
+
+2026-11-29: Completed Unicode shared text analyzer validation.
+Implementation commit e6e5370. Full fpm checked build completed successfully.
+Checked and scoped O3 audits each pass 2,758 model fixtures / 21,899 groups,
+all 1,114,112 Unicode points / 6,684,672 property fields, and 1,112,064 scalar
+UTF-8 codec round trips. New multilingual corpus: 513 fixtures / 2,907 groups,
+191,429 values / 92,891 exact UTF-8 bytes, zero error. Retained hashing:
+1,779 fixtures / 14,232 groups / 13 guards; maximum check error 4.45e-16
+includes row normalization. Retained learned text and TF-IDF: 304/3,880 and
+162/880, zero error and 63,209 exact learned-name bytes. All 46 new guards
+(45 Source failures, one native stop representation guard) and 18 retained
+text guards pass. Four native programs, facade and example pass per profile.
+Sparse memory for 30,000 documents / 60,195 features / 150,000 entries:
+42,438,656 checked / 44,830,720 O3 bytes, below 128 MiB; dense 14.4468 GB.
+Final evidence audit rechecks 45 watched files, four sklearn sources, six
+supporting sources, six runtime binaries, compiler, shim, Python, reports and
+archive. Archive SHA256:
+2a68f0f8cea42b08be2d3700b71ce08a3b0cea8e15ef7c3d8450c2bd145eabc9
+Reports validation/results/unicode_text_final_{checked,optimized}.json and
+validation/results/unicode_text_verification.json. Core count remains 223.
+Unicode15.1/Python notices retained; original native helpers remain MIT.
+No push performed.
