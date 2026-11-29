@@ -15290,3 +15290,27 @@ MIT native adapters and existing sklearn notice retained.
   checked; 26021888 peak bytes below 128 MiB, no 80 TB dense design.
 - Full fpm checked build is live; final checked/scoped O3 and immutable audit
   pending. Core types remain 223; no new algorithm extension or push.
+
+
+2026-11-29 count_nonzero final verification
+- Implementation 9ab460f. Complete canonical fpm checked build passed.
+- Checked and scoped O3 each pass 4789 inputs: 4572 accepted / 13716 groups /
+  20682 exact returned values and all 217 Source failures, plus invalid CSR
+  and two invalid backend-control guards. No numerical tolerance fallback.
+- Native harnesses assert immutable CSR and weight inputs, including NaN/
+  infinity bits and positive/negative strides. Nine weight dtypes; reference
+  BLAS 1/2/3/4/8/16 threads, SIMD/tail/10000-element and split boundaries.
+- Eight native regressions, full-unit facade probe and example pass per
+  profile. 360 Source warning fixtures are recorded.
+- 100000-by-100000000 CSR: 300000 entries, three scalar and 300000 row values
+  checked; peak 25956352 checked / 25927680 O3 bytes below 134217728. No
+  80000000000000-byte dense allocation or runtime BLAS dependency.
+- Independent immutable audit passes 42 repository inputs, one sklearn source,
+  twelve supporting sources, five pinned OpenBLAS source references and
+  eight runtime binaries, compiler/Python/locale shim/archive and child hashes.
+  Archive SHA256:
+  8ea31de1fa263ea853f664b81b026d753a3954eabb9202ccd1837cc365450035
+- Evidence: validation/results/count_nonzero_verification.json (ignored local
+  results). Scoped O3 recompiles count_dot/sparse_counts/facade; dependencies
+  stay checked. MIT project and original adapters, retained sklearn/OpenBLAS/
+  UT Austin BSD attribution. Core types 223; no new ML extension or push.

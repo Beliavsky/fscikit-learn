@@ -18046,7 +18046,21 @@ SIMD and 10000-element thresholds, positive/negative stride, modular int32/64,
 row/weight legacy shape behavior and 360 Source warning fixtures. Native
 regression passes. The 100000-by-100000000 CSR probe checks three scalar and
 300000 row values with peak 26,021,888 bytes below 128 MiB, avoiding an 80 TB
-dense design. Full fpm checked build is running; final checked/scoped O3 audits
-pending. No new model type or algorithm extension; backend control is an ABI
+dense design. Full fpm checked build and final checked/scoped O3 audits
+passed. No new model type or algorithm extension; backend control is an ABI
 adapter to Source thread-pool configuration.
 Audit: validation/check_count_nonzero_profiles.py.
+
+Final count_nonzero verification (2026-11-29): each profile passes 4789 total
+inputs: 4572 accepted cases / 13716 result/input-state groups / 20682 exact
+returned values, all 217 Source failures and three native guards. Native
+harnesses assert CSR and weight inputs unchanged, including nonfinite bits
+and both stride directions. Each passes eight native regressions, full-unit
+facade probing and example; 360 Source warning fixtures retained. No numerical
+tolerance fallback. Large sparse counting peaks at 25,956,352 checked /
+25,927,680 scoped O3 bytes under 128 MiB. Independent audit freezes 42 repo
+files, one primary sklearn source, twelve supporting sources, five pinned
+OpenBLAS references, eight runtime binaries, compiler/Python/shim/archive and
+child reports. O3 scope is count_dot/sparse_counts/facade against checked
+dependencies. Evidence: validation/results/count_nonzero_verification.json.
+Core type count 223; backend controls are identified native ABI adapters.
