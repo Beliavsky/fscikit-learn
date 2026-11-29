@@ -17363,3 +17363,14 @@ holdout workflows are covered. No algorithm outside sklearn is added.
 Audit: validation/check_threshold_boosting_profiles.py. Native curve identity
 and explicit local roundoff certificates distinguish cutoff score differences
 from strict selected-threshold/prediction comparisons.
+
+Verified threshold/boosting workflows (2026-11-29): canonical checked build and
+checked/scoped O3 audits each pass 815 fixtures / 18,455 comparison groups,
+64 rejection cases, four native programs and the public facade probe. The new
+360 fixtures / 7,920 groups include two certified cutoff crossings: child
+responses differ by at most 2.23e-16, while discontinuous fold/mean scores differ
+by up to 0.272728/0.090910. Selected thresholds agree within 4.45e-16 and
+query predictions agree exactly. All 455 retained fixtures / 10,535 groups pass
+without retained boundary certificates. O3 scope is sklearn_threshold with
+checked dependencies, not the whole library. Evidence:
+validation/results/threshold_boosting_verification.json.

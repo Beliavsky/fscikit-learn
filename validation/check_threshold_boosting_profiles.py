@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 from check_threshold_invalid_inputs import CASES
+from sklearn_tree_runtime import tree_runtime_provenance
 
 ROOT=Path(__file__).resolve().parents[1]
 sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
@@ -22,7 +23,7 @@ def main():
     for key in ['objects','binaries','archive','compiler','shim','report']:setattr(args,key,getattr(args,key).resolve())
     os.environ['PATH']=str(args.compiler.parent)+os.pathsep+os.environ.get('PATH','')
     os.environ['OMP_NUM_THREADS']='1';os.environ['OPENBLAS_NUM_THREADS']='1'
-    names=['src/sklearn_threshold.f90','src/sklearn_common.f90','src/sklearn_base_dispatch.f90',
+    names=['src/sklearn_threshold.f90','src/sklearn.f90','src/sklearn_common.f90','src/sklearn_base_dispatch.f90',
         'src/sklearn_hist_gradient_boosting.f90','src/sklearn_classic_gradient_boosting.f90',
         'src/sklearn_sgd_clone.f90']
     names += ['test/'+p+'.f90' for p in PROGRAMS]+['app/'+p+'.f90' for p in DRIVERS]
@@ -40,6 +41,7 @@ def main():
         archive_sha256=digest,compiler_sha256=sha(args.compiler),shim_sha256=sha(args.shim),
         python_sha256=sha(sys.executable),sklearn=sklearn.__version__,native=[],comparisons={},
         optimized_scope=['sklearn_threshold'] if args.profile=='optimized' else [])
+    result['tree_runtime']=tree_runtime_provenance()
     def checkpoint():args.report.write_text(json.dumps(result,indent=2)+'\n')
     checkpoint()
     with tempfile.TemporaryDirectory(prefix='threshold-boosting-',dir=args.report.parent) as folder:
@@ -59,6 +61,12 @@ def main():
             binary=exe(p);before=sha(binary);run=subprocess.run([str(binary)],cwd=work,capture_output=True,text=True)
             assert run.returncode==0,(p,run.stdout,run.stderr);assert sha(binary)==before
             result['native'].append(dict(program=p,passed=True,sha256=before));print(p,'PASS',flush=True)
+        probe=work/'facade_probe.f90'
+        probe.write_text((ROOT/'test/test_threshold_boosting.f90').read_text().replace(
+            'use sklearn_threshold,only:fixed_threshold_classifier,tuned_threshold_classifier_cv',
+            'use sklearn,only:fixed_threshold_classifier,tuned_threshold_classifier_cv'))
+        link(probe,work/'facade_probe.exe')
+        subprocess.run([str(work/'facade_probe.exe')],cwd=work,check=True);result['facade_verified']=True
         for key,script,driver in [('boosting','compare_threshold_boosting.py',DRIVERS[0]),('invalid','check_threshold_boosting_invalid.py',DRIVERS[1])]:
             report=args.report.with_name(args.report.stem+'_'+key+'.json')
             command=[sys.executable,str(ROOT/'validation'/script),'--executable',str(exe(driver)),'--report',str(report)]
@@ -77,6 +85,9 @@ def main():
     assert sha(args.archive)==digest
     assert all(sha(ROOT/p)==v for p,v in inputs.items())
     assert all(sha(source/p)==v for p,v in sources.items())
+    assert tree_runtime_provenance()==result['tree_runtime']
+    assert sha(args.compiler)==result['compiler_sha256'] and sha(args.shim)==result['shim_sha256']
+    assert sha(sys.executable)==result['python_sha256']
     result['verification_complete']=True;checkpoint();print(args.profile,'threshold boosting audit COMPLETE',flush=True)
 
 if __name__=='__main__':main()

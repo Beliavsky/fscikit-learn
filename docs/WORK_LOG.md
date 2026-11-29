@@ -14207,3 +14207,23 @@ Preflight passes; full checked/scoped optimized audits follow. Curve boundary
 roundoff is certified from replayed child responses; selected thresholds and
 query predictions keep strict source checks. No algorithm extension or new
 runtime dependency. Existing sklearn BSD attribution retained; additions MIT.
+
+Threshold/boosting final verification (2026-11-29): implementation d9810be.
+Canonical fpm checked build completed successfully with strict C99 warnings.
+Checked and scoped O3 audits each pass four native programs, facade probe,
+360 new fixtures / 7,920 groups, 455 retained fixtures / 10,535 groups across
+all five seeds, six new source-matched and 58 retained rejection cases.
+Two new fixtures have one certified cutoff crossing each: response errors
+at most 2.23e-16 cause fold score differences up to 0.272728 and mean curve
+differences up to 0.090910. Each native score/curve is independently replayed;
+source curves stay unmodified. Selected thresholds/best scores agree within
+4.45e-16 and query predictions are exact. No retained boundary certificate.
+Final verification rechecks 25 watched files, eight primary sklearn sources,
+retained source hashes, tree binary provenance, compiler/Python/shim, child
+reports and canonical archive
+e08049653b38e0b85e5db47f8f5f97eb8478c3c7e6621d1e6213265b6cd82bd6.
+Reports: validation/results/threshold_boosting_final_checked.json,
+threshold_boosting_final_optimized.json and threshold_boosting_verification.json.
+Optimized scope is only sklearn_threshold linked against checked dependencies.
+MIT project license and existing sklearn BSD notices retained. Broader sklearn
+API translation remains active; no remote push performed.
