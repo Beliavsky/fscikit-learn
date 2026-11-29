@@ -14171,3 +14171,28 @@ fields are exact. Coverage includes full 65,536-unit UTF-16 ranges in both byte
 orders, supplementary Unicode boundaries, BOM/native/explicit endian behavior,
 CP1252 full byte mapping, malformed 32-bit values, aliases and name-only loading.
 Final canonical, optimized and retained full-loader checks follow separately.
+
+
+## 2026-11-29 - Verified additional load_files codecs
+
+Implementation e553858 passed the full canonical checked fpm build. Final
+checked and scoped optimized audits each pass five retained native programs,
+facade access, C strict warnings, 167 new valid fixtures / 832 groups / 30
+matched source rejections, and all retained 736 fixtures / 3,334 groups / 24
+rejections. Total per profile: 903 valid cases / 4,166 field groups and 54
+matched rejections. New comparisons cover 3,015,693 bytes; retained comparisons
+cover 6,299,701 bytes. All codec/metadata/label fields match exactly and retained
+HashingVectorizer integration error remains zero. Fixture hashes match across
+profiles. Native byte order is little-endian; both explicit endian input codecs
+and alternate BOM selection were exercised, without claiming big-endian hardware.
+
+Optimized scope: file loader, datasets/top-level facades and filesystem C helper,
+with checked backend archive and trapping harnesses. No complete native-suite
+or whole-project optimized claim. Final verification checks 22 watched files,
+three primary sklearn files, nine CPython codec files, both compilers, Python,
+shim, child-report hashes and matching archive:
+625d7f471286f6dc81757397e9f23c4cdea6accd15284ac3bf4b0c8a7fecd6a0.
+Evidence: validation/results/load_files_unicode_final_checked.json,
+load_files_unicode_final_optimized.json and load_files_unicode_verification.json.
+The broad translation goal remains active: additional codecs, sparse/composition,
+remote dataset loaders and wider API parity remain incomplete or unproven.

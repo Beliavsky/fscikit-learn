@@ -17345,3 +17345,11 @@ orders, full 16-bit unit ranges, supplementary scalars and large invalid 32-bit
 values are compared against installed sklearn/Python. No new runtime dependency
 or algorithm extension is introduced; existing filesystem/ownership behavior
 and source read/decode failure precedence are retained.
+
+
+Verified additional codecs (2026-11-29): canonical checked build; checked/scoped
+optimized audits each pass five native programs, facade probes, 903 valid cases /
+4,166 groups and 54 matched rejections. The new 167-case corpus compares
+3,015,693 bytes exactly; all retained 6,299,701 byte comparisons remain exact.
+Both explicit byte orders and BOM switching are verified on little-endian
+hardware. Evidence: `validation/results/load_files_unicode_verification.json`.
