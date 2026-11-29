@@ -14721,3 +14721,32 @@ Learned text CSR final verification (2026-11-29)
 - Updated active API/coverage text to remove obsolete dense-only and 128-byte
   token claims. MIT and existing upstream notices retained. No additional core
   type or extension; count remains 223. Broader goal active; no remote push.
+
+
+Fixed text vocabulary/inverse implementation (2026-11-29)
+- Previous goal turn classified as progress: learned text CSR/analyzer port,
+  verified source/memory evidence and commits 493f972 / a22c1cb completed.
+- Inspected installed sklearn 1.6.1 text.py fixed vocabulary and inverse APIs.
+  Added eager native configuration adapter for ordered/exact term sequences
+  and zero-based mapping IDs. Cached sorted lookups preserve requested feature
+  order; names/prefit Count transforms work immediately. Clear resets learned
+  vocabulary state and invalidates TF-IDF weights, preserving controls.
+- Fixed fit validates controls but bypasses DF relation/pruning/feature limits;
+  empty fixed Count fitting is accepted. TF-IDF fitting still needs samples.
+- Dense/CSR inverse returns existing feature_row tokens. Source sparse inverse
+  preserves duplicate nonzero entries and storage order, including cancellation
+  pairs; dense inverse sums duplicates before selecting. Wider all-zero columns
+  are allowed; actual nonzero indices outside vocabulary reject.
+- Source comparison exposed NumPy Unicode scalar trailing-NUL removal inside
+  inverse; now matched without changing exact name getter/lookup bytes.
+- Revised private corpus: 696 configs / 12,752 groups, 33,110 values and 538,418
+  exact text bytes; zero measured error, seven Source rejections, 363 warning
+  fixtures. Includes list/mapping modes, exact/padded input, empty and long
+  keys, NUL/space distinctions, UTF-8 labels and empty fixed Count fitting.
+- Fifteen standalone guards pass (12 Source and three native storage/index
+  shape guards). New fixed/native tests plus prior text tests pass. Memory
+  probe on 30,000 docs / 60,000 reversed feature IDs / 60,000 entries, fixed
+  Count/TF-IDF and sparse inverse: 37,302,272 bytes versus 128 MiB, dense 14.4 GB.
+- Full checked build running; final checked/scoped O3 plus retained learned
+  text/TF-IDF reference audits pending. MIT/upstream attribution preserved;
+  no extra core type or extension, no push.

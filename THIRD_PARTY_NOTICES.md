@@ -3589,3 +3589,16 @@ sorting uses the existing typed LabelEncoder helper; finite ordering uses the
 existing NumPy/x86-simd-sort helper under its retained Intel BSD and Microsoft
 STL Apache/LLVM notices. No additional external source or runtime is imported.
 Native character/exact-string and dense/CSR adapters are MIT contributions.
+
+
+### Fixed vocabulary and inverse text APIs
+
+The fixed vocabulary and inverse transformation contracts follow sklearn
+1.6.1 feature_extraction/text.py _validate_vocabulary, _check_vocabulary,
+CountVectorizer fixed fitting/transform and inverse_transform (BSD-3-Clause;
+LICENSES/scikit-learn-COPYING). Native set/clear configuration adapters, copied
+mapping arrays and sorted lookup cache reuse the attributed typed string label
+encoder. Sparse inverse retains the SciPy nonzero-entry ordering observed by
+Source. Trailing NUL removal follows Source's NumPy Unicode-array conversion;
+exact getters preserve original labels. Existing upstream notices apply; no
+additional external source/runtime is incorporated. Native adapters are MIT.

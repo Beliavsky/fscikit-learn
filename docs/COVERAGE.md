@@ -135,7 +135,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | feature_selection | `select_from_model`, `variance_threshold`, `select_k_best`, `select_percentile`, `select_fpr`, `select_fdr`, `select_fwe`, `generic_univariate_select`, `sequential_feature_selector`, `rfe`, `rfecv`; `f_oneway`, `f_classif`, `f_regression`, `chi2`, `r_regression`, `mutual_info_classif`, `mutual_info_regression` | Ragged dense/CSR one-way ANOVA with F statistics and p-values; model coefficient/tree-importance thresholds and stable caps; dense scores and masks; greedy forward/backward CV regression selection; coefficient-based recursive elimination and CV for regression/logistic classification; inverse transform fills dropped columns with zero; new statistical selectors include p-values and multiplicity control |
 | image / image_graph | `patch_extractor`; `extract_patches_2d`, `reconstruct_from_patches_2d`, `grid_to_graph`, `img_to_graph` | Exhaustive or seeded with-replacement image patches; grayscale and multichannel batches; source overlap averaging; masked real64 CSR grid connectivity and pixel/voxel gradients |
 | feature_extraction | `dict_vectorizer`, `feature_hasher` | Named numeric/categorical mappings; string lists; learned or hashed columns; real64 CSR and dense outputs |
-| feature_extraction_text | `count_vectorizer`, `tfidf_transformer`, `tfidf_vectorizer`, `hashing_vectorizer` | Learned ASCII word/character n-gram counts and TF-IDF with dynamic tokens, DF filtering, stop words and dense/CSR outputs; stateless CSR signed/binary hashed word, character and within-word character n-grams with dynamic token storage, ASCII analysis and English/custom stop words; l1/l2/no normalization |
+| feature_extraction_text | `count_vectorizer`, `tfidf_transformer`, `tfidf_vectorizer`, `hashing_vectorizer` | Learned ASCII word/character n-gram counts and TF-IDF with dynamic tokens, DF filtering, stop words, fixed vocabularies, inverse terms and dense/CSR outputs; stateless CSR signed/binary hashed word, character and within-word character n-grams with dynamic token storage, ASCII analysis and English/custom stop words; l1/l2/no normalization |
 | dummy | `dummy_classifier`, `dummy_regressor` | Weighted multioutput classification/regression; ignored dense/CSR features; NumPy-seeded uniform/stratified labels; weighted lower percentiles |
 | kernel_ridge | `kernel_ridge` | Weighted dense/CSR, multioutput, per-target nonnegative alpha; named/callback/GP kernels; singular numeric limits below |
 | discriminant_analysis | `linear_discriminant_analysis`, `quadratic_discriminant_analysis` | LDA offers LSQR, SVD and generalized-eigen classification/projection with fixed/automatic shrinkage and custom priors; QDA full/thin regularization and custom priors; solver-specific rank contracts are documented below |
@@ -17669,3 +17669,20 @@ numerical runtime binaries, compiler, shim, Python, child reports and archive
 hashes rechecked. O3 rebuilds the learned-text module and facade against
 checked dependencies. Evidence: validation/results/text_csr_verification.json.
 Core type count remains 223; no new extension or external runtime.
+
+
+Fixed vocabulary/inverse text APIs (2026-11-29): ordered character/exact-string
+vocabularies, zero-based mapping indices, owned sorted lookup cache, prefit
+Count transforms, fixed-mode pruning bypass, empty fixed Count fitting and
+TF-IDF vocabulary invalidation. Dense/CSR inverse returns feature_row tokens,
+retaining stored duplicate order, nonzero-width rules and Source trailing-NUL
+Unicode conversion. Exact getters preserve spaces/NUL/UTF-8 vocabulary labels;
+document analyzers remain ASCII. Native set/clear methods adapt configuration.
+Private checked preflight passes 696 configurations / 12,752 groups, 33,110
+values and 538,418 exact text bytes with measured error zero; seven Source
+failures and 363 warning fixtures recorded. Fifteen standalone guards include
+12 Source failures and three native storage/index-length guards. Large fixed
+counting/TF-IDF and sparse inverse on 30,000 docs / 60,000 supplied features
+peak at 37,302,272 bytes versus 128 MiB; dense equivalent 14.4 GB. Full checked
+build running; checked/scoped O3 audits pending. No additional core type or
+extension. Audit: validation/check_text_fixed_profiles.py.

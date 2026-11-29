@@ -13319,8 +13319,8 @@ token_min_length (word regex minimum, default 2), lowercase, binary,
 english_stop_words or allocated stop_words. The existing attributed hashing
 analyzer is reused without hashing the learned vocabulary. English/custom
 stop-word choices are mutually exclusive native controls. Unicode regular
-expressions, custom tokenizer/preprocessor callbacks, fixed user vocabularies
-and file/byte decoding arguments remain outside this ASCII binding.
+expressions, custom tokenizer/preprocessor callbacks and file/byte decoding arguments remain
+outside this ASCII document binding. Fixed vocabularies are supported below.
 
 Use fit/transform/fit_transform for the retained dense real64 API, or
 fit_transform_csr/transform_csr for csr_matrix output. Sparse fitting builds
@@ -13367,3 +13367,58 @@ emitted by native code. Returned CSR data are copies (Source default copy=True).
 Empty text queries are supported for Count; TF-IDF requires a nonempty sample
 axis and at least one feature. Arrays/stored counts use native index capacity.
 Run fpm run --example text_csr_example for a learned sparse bigram example.
+
+
+## Fixed text vocabularies and inverse terms
+
+CountVectorizer/TfidfVectorizer use the native set_vocabulary configuration
+adapter for Source's vocabulary parameter. An ordered term sequence assigns
+zero-based feature IDs in sequence order. Optional integer indices supply an
+explicit mapping and must be a permutation of 0..n_terms-1:
+
+```fortran
+call model%set_vocabulary([character(8)::'red','fox','blue'],indices=[2,0,1])
+! Output feature order: fox, blue, red.
+counts=model%transform_csr(documents)
+terms=model%inverse_transform(counts)
+! Each terms(i)%tokens(j)%text is a nonzero feature name.
+```
+
+Both character arrays and feature_string arrays are accepted. Character
+configuration trims Fortran padding; exact strings preserve empty keys,
+trailing spaces, embedded NULs, long terms and UTF-8 labels. Vocabulary labels
+can be UTF-8 even though document analysis remains ASCII. Duplicate terms,
+empty vocabularies, repeated/noncontiguous/negative indices and unallocated
+exact strings reject. Terms and indices are copied; lookup terms/IDs are
+separate fitted helpers so arbitrary feature order does not require linear
+vocabulary search. fixed_vocabulary_ reports the selected mode.
+
+The setter validates eagerly and makes names and Count transformation
+available without fit. Fixed fitting retains every provided feature and
+ignores DF pruning and max_features, while validating individual parameter
+ranges. Count fixed fitting permits an empty document collection; TF-IDF
+requires samples to fit weights. TfidfVectorizer still needs fitting before
+weighted transformation. Changing fixed vocabulary invalidates fitted IDF and
+feature-count state while preserving weighting controls.
+
+clear_vocabulary returns to learned mode and removes fitted names/lookups and
+TF-IDF weights. Analyzer, pruning and weighting controls are preserved. These
+set/clear methods are native configuration/reset adapters, not new algorithms.
+
+inverse_transform accepts dense real64 or CSR matrices and returns owned
+feature_row arrays using tokens for each document's terms. It is inherited by
+TfidfVectorizer and selects nonzero features; it does not undo numerical TF-IDF
+weighting. Dense terms follow increasing feature index. CSR terms follow stored
+nonzero entry order, including duplicate entries and opposite-signed duplicate
+pairs. Stored zero entries are skipped. Converting CSR to dense first can
+therefore change the inverse result by summing duplicates, as in Source.
+
+Input inverse matrices require finite values, samples and at least one column.
+Source permits narrower matrices and wider matrices whose extra columns are
+zero; only a nonzero feature index outside the vocabulary rejects. Source
+inverse converts names through a NumPy Unicode array, dropping trailing NUL
+characters in returned terms. The exact name getter retains those NUL bytes;
+trailing spaces remain meaningful in both paths. Pointer/index/byte capacities
+retain the existing native storage limits. No Python mapping object or set
+input is represented; integer index arrays provide the mapping adaptation.
+Run fpm run --example text_fixed_example for prefit counting and inverse terms.

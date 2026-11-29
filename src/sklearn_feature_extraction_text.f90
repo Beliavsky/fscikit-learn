@@ -3,7 +3,7 @@
 ! Native typed input/storage adapters are MIT contributions; see notices.
 module sklearn_feature_extraction_text
   use sklearn_hashing_text,only:hashing_vectorizer
-  use sklearn_feature_extraction,only:feature_string
+  use sklearn_feature_extraction,only:feature_string,feature_row
   use sklearn_label_encoding,only:string_label_encoder
   use sklearn_numpy_ordering,only:numpy_argsort
   use sklearn_common,only:dp,require,check_x
@@ -21,6 +21,9 @@ module sklearn_feature_extraction_text
     character(8)::analyzer='word'
     character(:),allocatable::stop_words(:),vocabulary_(:)
     type(feature_string),allocatable::feature_strings_(:)
+    logical::fixed_vocabulary_=.false.
+    type(feature_string),allocatable::lookup_terms_(:)
+    integer,allocatable::lookup_ids_(:)
   contains
     procedure,private::fit_chars=>count_fit_chars,fit_strings=>count_fit_strings
     procedure,private::transform_chars=>count_transform_chars,transform_strings=>count_transform_strings
@@ -34,6 +37,10 @@ module sklearn_feature_extraction_text
     generic::fit_transform_csr=>fit_csr_chars,fit_csr_strings
     procedure::get_feature_names_out=>feature_names
     procedure::get_feature_strings_out=>feature_strings
+    procedure,private::set_vocab_chars,set_vocab_strings,inverse_dense,inverse_sparse
+    generic::set_vocabulary=>set_vocab_chars,set_vocab_strings
+    generic::inverse_transform=>inverse_dense,inverse_sparse
+    procedure::clear_vocabulary
   end type
   type::tfidf_transformer
     logical::use_idf=.true.,smooth_idf=.true.,sublinear_tf=.false.
@@ -72,10 +79,12 @@ contains
     if(allocated(self%stop_words))analyzer%stop_words=self%stop_words
     call analyzer%fit()
   end function
-  subroutine thresholds(self,n,low,high)
+  subroutine thresholds(self,n,low,high,check_relation)
     class(count_vectorizer),intent(in)::self
     integer,intent(in)::n
     real(dp),intent(out)::low,high
+    logical,optional,intent(in)::check_relation
+    logical::relation
     call require(self%max_features>=0,'CountVectorizer max_features must be nonnegative')
     call require(ieee_is_finite(self%min_df_fraction),'CountVectorizer min_df must be finite')
     if(self%min_df_fraction/=-1)then
@@ -91,7 +100,8 @@ contains
       call require(ieee_is_finite(self%max_df),'CountVectorizer max_df must be finite')
       call require(self%max_df>=0.and.self%max_df<=1,'CountVectorizer invalid fractional max_df');high=self%max_df*n
     end if
-    call require(high>=low,'max_df corresponds to fewer documents than min_df')
+    relation=.true.;if(present(check_relation))relation=check_relation
+    if(relation)call require(high>=low,'max_df corresponds to fewer documents than min_df')
   end subroutine
   subroutine append_tokens(buffer,used,tokens)
     type(feature_string),allocatable,intent(inout)::buffer(:)
@@ -140,6 +150,118 @@ contains
       less=a(:n)<b(:n)
     end if
   end function
+  integer function feature_index(self,word)result(index)
+    class(count_vectorizer),intent(in)::self
+    character(*),intent(in)::word
+    if(allocated(self%lookup_terms_))then
+      index=word_index(self%lookup_terms_,word)
+      if(index>0)index=self%lookup_ids_(index)
+    else
+      index=word_index(self%feature_strings_,word)
+    end if
+  end function
+  subroutine reset_idf(self)
+    class(count_vectorizer),intent(inout)::self
+    select type(self)
+    class is(tfidf_vectorizer)
+      if(allocated(self%tfidf%idf_))deallocate(self%tfidf%idf_)
+      self%tfidf%n_features_in_=-1
+    end select
+  end subroutine
+  subroutine clear_vocabulary(self)
+    class(count_vectorizer),intent(inout)::self
+    self%fixed_vocabulary_=.false.
+    if(allocated(self%vocabulary_))deallocate(self%vocabulary_)
+    if(allocated(self%feature_strings_))deallocate(self%feature_strings_)
+    if(allocated(self%lookup_terms_))deallocate(self%lookup_terms_)
+    if(allocated(self%lookup_ids_))deallocate(self%lookup_ids_)
+    call reset_idf(self)
+  end subroutine
+  subroutine set_vocab_chars(self,terms,indices)
+    class(count_vectorizer),intent(inout)::self
+    character(*),intent(in)::terms(:)
+    integer,optional,intent(in)::indices(:)
+    call set_vocab_strings(self,strings(terms),indices)
+  end subroutine
+  subroutine set_vocab_strings(self,terms,indices)
+    class(count_vectorizer),intent(inout)::self
+    type(feature_string),intent(in)::terms(:)
+    integer,optional,intent(in)::indices(:)
+    type(string_label_encoder)::encoder
+    type(feature_string),allocatable::ordered(:)
+    integer,allocatable::ids(:)
+    logical,allocatable::seen(:)
+    integer::n,i,j,width
+    call require(size(terms,kind=int64)>0.and.size(terms,kind=int64)<huge(0),'empty fixed text vocabulary')
+    n=size(terms);call encoder%fit(terms)
+    call require(size(encoder%classes_)==n,'duplicate term in fixed text vocabulary')
+    allocate(ids(n),ordered(n),seen(n));seen=.false.
+    ids=[(i-1,i=1,n)]
+    if(present(indices))then
+      call require(size(indices)==n,'fixed vocabulary term/index lengths differ');ids=indices
+    end if
+    call require(all(ids>=0).and.all(ids<n),'fixed vocabulary indices must cover zero-based range')
+    do i=1,n
+      call require(.not.seen(ids(i)+1),'fixed vocabulary contains repeated indices')
+      seen(ids(i)+1)=.true.;ordered(ids(i)+1)=terms(i)
+    end do
+    call self%clear_vocabulary();self%feature_strings_=ordered;self%lookup_terms_=encoder%classes_
+    allocate(self%lookup_ids_(n));width=0
+    do i=1,n
+      j=word_index(self%lookup_terms_,ordered(i)%text);self%lookup_ids_(j)=i
+      width=max(width,len(ordered(i)%text))
+    end do
+    allocate(character(width)::self%vocabulary_(n))
+    do i=1,n;self%vocabulary_(i)=ordered(i)%text;end do
+    self%fixed_vocabulary_=.true.
+  end subroutine
+  function inverse_term(term)result(value)
+    type(feature_string),intent(in)::term
+    type(feature_string)::value
+    integer::last
+    ! Source inverse builds a NumPy Unicode array, whose scalar conversion
+    ! drops trailing NUL padding. The object-array name getter preserves it.
+    last=len(term%text)
+    do while(last>0)
+      if(iachar(term%text(last:last))/=0)exit
+      last=last-1
+    end do
+    value%text=term%text(:last)
+  end function
+  function inverse_dense(self,x)result(rows)
+    class(count_vectorizer),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_row),allocatable::rows(:)
+    integer::i,j,n,k
+    call require(allocated(self%feature_strings_),'count vectorizer is not fitted');call check_x(x)
+    allocate(rows(size(x,1)))
+    do i=1,size(x,1)
+      n=count(x(i,:)/=0);allocate(rows(i)%tokens(n));k=0
+      do j=1,size(x,2)
+        if(x(i,j)==0)cycle
+        call require(j<=size(self%feature_strings_),'inverse text feature index exceeds vocabulary')
+        k=k+1;rows(i)%tokens(k)=inverse_term(self%feature_strings_(j))
+      end do
+    end do
+  end function
+  function inverse_sparse(self,x)result(rows)
+    class(count_vectorizer),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(feature_row),allocatable::rows(:)
+    integer::i,e,n,k
+    call require(allocated(self%feature_strings_),'count vectorizer is not fitted');call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'inverse text matrix must be nonempty')
+    call require(all(ieee_is_finite(x%data)),'inverse text matrix must be finite')
+    allocate(rows(x%n_rows))
+    do i=1,x%n_rows
+      n=count(x%data(x%indptr(i):x%indptr(i+1)-1)/=0);allocate(rows(i)%tokens(n));k=0
+      do e=x%indptr(i),x%indptr(i+1)-1
+        if(x%data(e)==0)cycle
+        call require(x%indices(e)<=size(self%feature_strings_),'inverse text feature index exceeds vocabulary')
+        k=k+1;rows(i)%tokens(k)=inverse_term(self%feature_strings_(x%indices(e)))
+      end do
+    end do
+  end function
   function learn_counts(self,documents)result(matrix)
     class(count_vectorizer),intent(inout)::self
     type(feature_string),intent(in)::documents(:)
@@ -153,6 +275,12 @@ contains
     logical,allocatable::keep(:),selected(:)
     integer::i,j,k,used,width,n,stored,e
     real(dp)::low,high
+    if(self%fixed_vocabulary_)then
+      call thresholds(self,size(documents),low,high,check_relation=.false.)
+      matrix=count_csr_strings(self,documents);return
+    end if
+    if(allocated(self%lookup_terms_))deallocate(self%lookup_terms_)
+    if(allocated(self%lookup_ids_))deallocate(self%lookup_ids_)
     call require(size(documents,kind=int64)>0.and.size(documents,kind=int64)<huge(0),'text documents must be nonempty')
     call thresholds(self,size(documents),low,high);analyzer=analyzer_for(self);used=0
     do i=1,size(documents)
@@ -233,7 +361,7 @@ contains
       call require(allocated(documents(i)%text),'CountVectorizer document is unallocated')
       tokens=analyzer%analyze(documents(i)%text);used=0
       do j=1,size(tokens)
-        k=word_index(self%feature_strings_,tokens(j)%text);if(k==0)cycle
+        k=feature_index(self,tokens(j)%text);if(k==0)cycle
         if(totals(k)==0)then
           used=used+1;touched(used)=k
         end if
