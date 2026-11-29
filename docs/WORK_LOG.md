@@ -13879,3 +13879,19 @@ Evidence: validation/results/multioutput_boosting_final_checked.json,
 multioutput_boosting_final_optimized.json and multioutput_boosting_verification.json.
 The broad translation goal remains active; additional sparse, composition,
 loader and API parity work remains incomplete or unproven.
+
+
+## 2026-11-29 - Boosting classifier calibration implementation
+
+Added classic/histogram gradient boosting classifier bases to calibration,
+including fresh CV clones, child feature validation, frozen/prefit modes and
+source single-class response handling. MIT licensing and existing sklearn BSD
+attribution are retained. No extension algorithm or new dependency is added.
+Preflight: new checked corpus 486 valid fixtures / 6,966 groups and 36 matched
+source one-class failures; nine additional matched invalid inputs; selected
+checked/optimized native calibration unit tests; retained seed-zero corpus
+162 fixtures / 2,752 groups and 25 retained calibration guards passed.
+Six source-exact argmax tie configurations expose native Newton optimizer
+gaps (maximum 1.115e-9); 25 isotonic knot-count differences have equivalent
+fitted functions on the union of native/source knots and query scores.
+Final canonical and scoped optimized audits follow separately.

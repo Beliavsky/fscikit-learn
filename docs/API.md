@@ -12699,3 +12699,25 @@ metadata routing is not implemented: native fit weights are explicit arguments.
 Probability widths and per-head class metadata can differ between independent
 outputs. Source comparisons use metadata routing in Python when needed to route
 fit weights; the native API does not expose Python routing objects.
+
+
+### Boosting bases in CalibratedClassifierCV
+
+`calibrated_classifier_cv%fit(X, y, estimator, sample_weight)` now accepts
+`hist_gradient_boosting_classifier` and `gradient_boosting_classifier`.
+Both sigmoid and isotonic methods support ensemble CV, out-of-fold calibration
+with a full-data refit, `prefit=.true.`, and `frozen_estimator` wrappers.
+Non-frozen CV clones discard fitted trees while retaining constructor options;
+the caller's fitted estimator is preserved. X value validation belongs to the
+child, including histogram numeric missing/infinite inputs and categorical rules.
+Single-class histogram classification works in ensemble and prefit modes.
+Single-class margin responses in non-ensemble CV are rejected, matching the
+scikit-learn 1.6.1 shape failure. Single-column probability responses are rejected
+where source response processing requires two columns.
+
+The existing native damped Newton sigmoid solver remains in use. It targets the
+source objective rather than reproducing L-BFGS-B iterations. The reference audit
+checks probabilities within 2e-6 and objective gradients within 3e-9. Source-exact
+argmax ties can produce different labels within that solver tolerance; these are
+identified separately in validation reports. Isotonic fitted functions are
+compared across the union of knots; knot counts may differ at nearly equal scores.

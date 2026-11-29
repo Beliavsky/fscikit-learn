@@ -3381,3 +3381,11 @@ under the existing BSD-3-Clause notice. Native typed dispatch, child-validation
 layering and constructor-copy integration are original MIT contributions.
 Existing classic/histogram boosting attribution applies. No new third-party
 source repository, runtime dependency or extension algorithm is imported.
+
+
+Boosting calibration adapters follow scikit-learn 1.6.1 `calibration.py`,
+`utils/_response.py`, `model_selection/_validation.py` and `base.py`, under the
+existing BSD-3-Clause attribution in LICENSES/scikit-learn-COPYING. Native typed
+dispatch, constructor-copy hooks, and child validation adapters are original MIT
+contributions. Existing boosting and calibration notices apply; no additional
+third-party repository, runtime dependency, or extension algorithm is imported.

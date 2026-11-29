@@ -1,7 +1,10 @@
 ! Adapted from sklearn 1.6.1 calibration.py; retained BSD attribution in
 ! THIRD_PARTY_NOTICES.md and LICENSES/scikit-learn-COPYING.
 module sklearn_calibrated_classifier
-  use sklearn_common, only: dp,require,check_xy,check_x,unique_labels,sigmoid
+  use sklearn_common, only: dp,require,unique_labels,sigmoid
+  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_classifier
+  use sklearn_classic_gradient_boosting,only:gradient_boosting_classifier,reset_boosting_fit
+  use sklearn_sgd_clone,only:reset_sgd_fit
   use sklearn_metrics, only: accuracy_score
   use sklearn_linear_model, only: logistic_regression
   use sklearn_naive_bayes, only: gaussian_nb
@@ -35,12 +38,38 @@ module sklearn_calibrated_classifier
     procedure :: score=>calibrated_score
   end type
 contains
+  logical function has_margin(model) result(available)
+    class(*), intent(in) :: model
+    available=.true.
+    select type(model)
+    type is(hist_gradient_boosting_classifier)
+    type is(gradient_boosting_classifier)
+    class is(logistic_regression)
+    type is(frozen_estimator)
+      available=model%has_method('decision_function')
+    class default
+      available=.false.
+    end select
+  end function
+  subroutine check_x(x)
+    real(dp), intent(in) :: x(:,:)
+    call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+  end subroutine
+  subroutine check_xy(x,n)
+    real(dp), intent(in) :: x(:,:)
+    integer, intent(in) :: n
+    call check_x(x);call require(size(x,1)==n,'X and y sample counts differ')
+  end subroutine
   subroutine fit_base(model,x,y,sample_weight)
     class(*), intent(inout) :: model
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: sample_weight(:)
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      call reset_sgd_fit(model);call model%fit(x,y,sample_weight)
+    type is(gradient_boosting_classifier)
+      call reset_boosting_fit(model);call model%fit(x,y,sample_weight)
     type is(frozen_estimator)
       call model%fit(x,y,sample_weight)
     class is(logistic_regression)
@@ -58,6 +87,12 @@ contains
     class(*), intent(in) :: model
     integer, allocatable :: labels(:)
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      call require(allocated(model%classes_),'prefit calibration estimator is not fitted')
+      labels=model%classes_
+    type is(gradient_boosting_classifier)
+      call require(allocated(model%classes_),'prefit calibration estimator is not fitted')
+      labels=model%classes_
     type is(frozen_estimator)
       labels=model%get_classes()
     class is(logistic_regression)
@@ -74,13 +109,19 @@ contains
     end select
   end function
 
-  function response(model,x) result(values)
+  function response(model,x,raw_cv) result(values)
     class(*), intent(in) :: model
     real(dp), intent(in) :: x(:,:)
+    logical, optional, intent(in) :: raw_cv
+    logical :: raw
     real(dp), allocatable :: values(:,:),prob(:,:)
     integer, allocatable :: labels(:)
-    labels=base_labels(model)
+    labels=base_labels(model);raw=.false.;if(present(raw_cv)) raw=raw_cv
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      values=model%decision_function(x)
+    type is(gradient_boosting_classifier)
+      values=model%decision_function(x)
     type is(frozen_estimator)
       if(model%has_method('decision_function')) then
         values=model%decision_function(x)
@@ -95,12 +136,15 @@ contains
       prob=model%predict_proba(x)
     end select
     if(allocated(prob)) then
+      if(.not.raw.and.size(labels)<=2) call require(size(prob,2)>=2, &
+        'calibration probability response requires two columns')
       if(size(labels)==2) then
         values=prob(:,2:2)
       else
         values=prob
       end if
     end if
+    if(.not.allocated(prob).and.size(labels)==1.and..not.raw) values=-values
     call require(all(ieee_is_finite(values)),'calibration responses must be finite')
   end function
 
@@ -176,6 +220,7 @@ contains
     do c=1,size(scores,2)
       label=classes(c); if(k==2) label=classes(2)
       target=merge(1._dp,0._dp,y==label)
+      if(k==1) target=0 ! Source label_binarize has an all-zero single-class column.
       pair%calibrators_(c)%isotonic_=method=='isotonic'
       if(method=='isotonic') then
         pair%calibrators_(c)%isotonic_model_%out_of_bounds='clip'
@@ -232,6 +277,8 @@ contains
     self%fitted_=.false.; call check_xy(x,size(y)); n=size(y)
     call require(self%method=='sigmoid'.or.self%method=='isotonic','unknown calibration method')
     select type(estimator)
+    type is(hist_gradient_boosting_classifier)
+    type is(gradient_boosting_classifier)
     type is(frozen_estimator)
       call require(estimator%bridge_kind()==1,'calibration requires a frozen classifier')
       call require(estimator%has_method('decision_function').or.estimator%has_method('predict_proba'), &
@@ -255,7 +302,9 @@ contains
     else
       self%classes_=unique_labels(y)
     end if
-    k=size(self%classes_); call require(k>=2,'calibration requires at least two estimator classes')
+    k=size(self%classes_); call require(k>=1,'calibration requires estimator classes')
+    if(.not.self%prefit.and..not.self%ensemble.and.k==1) call require(.not.has_margin(estimator), &
+      'single-class calibration CV margin output is not supported by source')
     self%n_features_in_=size(x,2); ids=[(i,i=1,n)]
     if(allocated(self%calibrated_classifiers_)) deallocate(self%calibrated_classifiers_)
     if(allocated(self%fold_id_)) deallocate(self%fold_id_)
@@ -278,7 +327,8 @@ contains
         else
           call fit_base(model,x(train,:),y(train))
         end if
-        scores=response(model,x(test,:))
+        scores=response(model,x(test,:),raw_cv=.not.self%ensemble)
+        call require(size(scores,2)==q,'calibration response width differs from global classes')
         if(self%ensemble) then
           call move_alloc(model,self%calibrated_classifiers_(f)%estimator_)
           call fit_maps(self%calibrated_classifiers_(f),scores,y(test),self%classes_,self%method,weights(test))

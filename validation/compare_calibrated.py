@@ -46,16 +46,20 @@ def close(a, b, base, context):
 
 
 def main():
+    global RESULTS
     parser = argparse.ArgumentParser()
     parser.add_argument('--executable', type=Path)
     parser.add_argument('--profile')
+    parser.add_argument('--results-dir', type=Path)
+    parser.add_argument('--seed', type=int, action='append')
     args = parser.parse_args()
+    if args.results_dir:RESULTS = args.results_dir.resolve()
     executable = args.executable.resolve() if args.executable else resolve(args.profile)
-    RESULTS.mkdir(exist_ok=True)
+    RESULTS.mkdir(parents=True, exist_ok=True)
     checks = []
     cases = 0
     prediction_ties = []
-    for seed in [0, 7, 42, 2026, 314159]:
+    for seed in args.seed or [0, 7, 42, 2026, 314159]:
         rng = np.random.default_rng(seed)
         for k in [2, 3, 4]:
             n, p, m, nt = 48 + k * 4, k + 1, 17, 32 + k * 4

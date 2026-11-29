@@ -17227,3 +17227,16 @@ multioutput_boosting_final_optimized.json and multioutput_boosting_verification.
 Implementation commit: 2837338. Existing dense/sparse/routing/parallel and typed
 API limits remain documented. Original adapter code remains MIT with retained
 sklearn BSD attribution.
+
+
+### Boosting probability calibration
+
+CalibratedClassifierCV now supports classic and histogram gradient boosting
+classifiers, including weighted sigmoid/isotonic calibration, ensemble CV,
+non-ensemble OOF/full refit, prefit and FrozenEstimator modes. Constructor-only
+clones preserve the caller's fitted state. Numeric missing/infinite X values
+reach the histogram child validator. This implements existing sklearn workflows;
+no extension algorithm or new dependency is introduced.
+The new reproducible audit is `validation/check_calibrated_boosting_profiles.py`.
+Its optimized scope is the calibration module and its facades, linked against the
+checked backend archive. Numerical/tie and one-class limits are in API.md.
