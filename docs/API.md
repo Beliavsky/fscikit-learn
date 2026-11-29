@@ -13922,14 +13922,14 @@ Named model-selection scorers (2026-11-29)
 
 Import named_scorer, get_scorer and get_scorer_names from sklearn_scorers or
 sklearn. get_scorer_names() returns a sorted owned character(64) array of
-52 bound scikit-learn 1.6.1 names. scorer=get_scorer('neg_median_absolute_error')
+56 bound scikit-learn 1.6.1 names. scorer=get_scorer('neg_median_absolute_error')
 creates an independent configuration; value=scorer%score(model,x,y[,sample_weight])
-accepts real(dp) or default-integer vector targets. scorer%name() returns its
+accepts real(dp) or default-integer vector targets; matrix bindings are below. scorer%name() returns its
 name. Explicit scorer names also work through existing search%scoring,
 cross_validation_options%scoring and multimetric search_scorer%scoring.
 
 The registry includes all 13 named single-output regression scorers, accuracy,
-balanced accuracy, Matthews correlation, binary/macro/micro/weighted precision,
+balanced accuracy, Matthews correlation, binary/macro/micro/weighted/samples precision,
 recall/F1/Jaccard, nine clustering agreement scorers, the two likelihood-ratio
 scorers, neg_log_loss, binary roc_auc, binary average_precision,
 neg_brier_score, top_k_accuracy and the four roc_auc_ovo/ovr[_weighted] names. Loss scorers negate their metrics so larger scores are better.
@@ -13939,9 +13939,9 @@ sign reversal when it is the first fitted class). Binary log loss receives
 only the positive probability column, as in sklearn's response processing.
 Multiclass neg_log_loss passes the full probability matrix.
 
-This is a partial get_scorer binding. Four *_samples scorers are unbound. Targets/responses are vectors
-except multiclass probability matrices; multilabel/multioutput estimators,
-metadata routing, arbitrary Python keyword dictionaries, callable factory
+All 56 Source catalog names are registered. get_scorer remains a partial
+binding: matrix model and response limits are below. Metadata routing,
+arbitrary Python keyword dictionaries, callable factory
 inputs, make_scorer and check_scoring are unbound. Model dispatch is the native
 search adapter registry (including supported Pipelines); listing a clustering
 metric does not add KMeans or other unsupervised models to that registry.
@@ -13984,6 +13984,48 @@ AUC is unbound; max_fpr=1 is accepted. A one-column binary matrix follows the
 binary metric path; a two-column binary matrix is rejected by the metric, while
 named scorers first compress binary probabilities to one column as Source does.
 Native index sizes and the existing binary ROC absolute weight-mass working
-limit apply. Rank-two multilabel targets, string labels and dtype-generic inputs
-remain unbound. NaN scores for missing class support are retained; Source
+limit apply. String labels and dtype-generic inputs remain unbound; the
+multilabel target overload is described below. NaN scores for missing class support are retained; Source
 warnings are checked in Python validation rather than emitted by Fortran.
+
+Multilabel ranking and matrix prediction scoring (2026-11-29)
+
+roc_auc_score(y,scores,average=...,sample_weight=...,max_fpr=...) and
+average_precision_score(y,scores,average=...,pos_label=...,sample_weight=...)
+now accept integer indicator matrices and real(dp) score matrices of equal
+nonempty shape. Import from sklearn_ranking, sklearn_metrics or sklearn.
+Averages are macro (default), weighted, micro, samples, and 'none' (native
+Python-None adapter). Raw vectors: roc_auc_score_raw(y,scores,...) and
+average_precision_score_raw(y,scores,...). Scalar overloads can also return
+raw_values; the scalar result is the first raw entry when average='none'.
+
+Micro order is sample-major with repeated row weights. Samples averaging
+uses unweighted per-row curves then applies row weights to the results.
+Weighted averaging uses numeric indicator support, suppresses zero-support
+class NaNs and returns zero when aggregate support is near zero. ROC AUC
+keeps undefined-class NaNs; AP preserves Source's absent-positive behavior.
+Multilabel AP requires pos_label=1. Multilabel ROC allows partial max_fpr;
+multiclass matrix scores retain their separate partial-AUC restriction.
+One-column targets follow binary semantics. Finite score validation and the
+Source two-distinct-integer-value indicator test apply; nonstandard label
+values follow Source's per-curve positive-label rules rather than a new 0/1
+guard. Existing binary curve weight-mass/index bounds remain. Sparse ranking
+targets and typed logical/real metric targets are not bound by these overloads.
+
+named_scorer%score(model,x,y[,sample_weight]) now accepts real(dp), integer or
+logical matrices through a prediction adapter. Classifier models: native
+multi_output_classifier, classifier_chain, one_vs_rest_classifier. Regression
+models: multi_output_regressor and regressor_chain. This exposes all four
+*_samples named scorers and the existing matrix-capable prediction metrics.
+Logical and integral real classification targets are converted to integers;
+regression scorers retain real values. Metric-specific format/weight errors
+remain (for example binary F1 on multilabel targets, or multioutput max_error).
+Clustering scorers reject rank-two labels even with one column, as Source.
+
+Named matrix probability/decision scorers are not yet bound: use the ranking
+metrics directly on model response matrices, as in multilabel_scoring_example.
+The scalar-target search/CV fit interfaces are unchanged: registering all
+56 names does not add matrix-target fitting or multilabel Pipelines to those
+interfaces. Matrix probability compression, ragged class metadata, metadata
+routing, make_scorer and check_scoring remain outside this binding. These
+are identified native ABI adapters; no algorithm outside sklearn is added.

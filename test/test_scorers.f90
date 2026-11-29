@@ -24,7 +24,7 @@ program test_scorers
  call model%fit(x,y)
  p=model%predict(x)
  names=get_scorer_names()
- call require(size(names)==52,'52 bound sklearn scorer names')
+ call require(size(names)==56,'56 bound sklearn scorer names')
  do i=2,size(names)
   call require(names(i)>names(i-1),'scorer registry is sorted and unique')
  end do

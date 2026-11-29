@@ -54,7 +54,7 @@ def main():
                               capture_output=True, text=True, timeout=60)
     names = subprocess.run([str(exe)], input='names\n', capture_output=True,
                            text=True, check=True).stdout.split()
-    assert len(names) == 52 and names == sorted(set(names))
+    assert len(names) == 56 and names == sorted(set(names))
     assert set(names) <= set(get_scorer_names())
     regression = {'d2_absolute_error_score','explained_variance','r2','neg_max_error',
         'neg_mean_absolute_error','neg_mean_absolute_percentage_error','neg_mean_gamma_deviance',
@@ -129,10 +129,10 @@ def main():
                             max_error = max(max_error, abs(value-expected))
                         counts[name] += 1
                         accepted += 1
-    assert all(counts.values()), counts
+    assert all(count for name,count in counts.items() if not name.endswith('_samples')), counts
     # Explicit factory/native guards beyond Source response comparisons.
     guards = 0
-    for name in ['not_a_scorer', 'f1_samples', 'recall_samples']:
+    for name in ['not_a_scorer', 'precision_unknown', 'not_bound']:
         result = run(name, 0, np.arange(3.), np.ones(3), np.ones(3), None)
         assert result.returncode != 0 and 'fscikit-learn:' in result.stdout
         guards += 1

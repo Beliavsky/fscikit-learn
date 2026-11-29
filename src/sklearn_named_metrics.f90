@@ -6,7 +6,7 @@ module sklearn_named_metrics
  implicit none
  private
  public::named_regression_score,named_label_score,is_regression_scorer,get_scorer_names,known_scorer
- character(64),parameter::names(52)=[character(64):: &
+ character(64),parameter::names(56)=[character(64):: &
   'accuracy', &
   'adjusted_mutual_info_score', &
   'adjusted_rand_score', &
@@ -18,12 +18,14 @@ module sklearn_named_metrics
   'f1', &
   'f1_macro', &
   'f1_micro', &
+  'f1_samples', &
   'f1_weighted', &
   'fowlkes_mallows_score', &
   'homogeneity_score', &
   'jaccard', &
   'jaccard_macro', &
   'jaccard_micro', &
+  'jaccard_samples', &
   'jaccard_weighted', &
   'matthews_corrcoef', &
   'mutual_info_score', &
@@ -45,12 +47,14 @@ module sklearn_named_metrics
   'precision', &
   'precision_macro', &
   'precision_micro', &
+  'precision_samples', &
   'precision_weighted', &
   'r2', &
   'rand_score', &
   'recall', &
   'recall_macro', &
   'recall_micro', &
+  'recall_samples', &
   'recall_weighted', &
   'roc_auc', &
   'roc_auc_ovo', &
@@ -123,10 +127,12 @@ contains
   case('f1');value=f1_score(y,p,sample_weight=sample_weight,average='binary')
   case('f1_macro');value=f1_score(y,p,sample_weight=sample_weight,average='macro')
   case('f1_micro');value=f1_score(y,p,sample_weight=sample_weight,average='micro')
+  case('f1_samples');value=f1_score(y,p,sample_weight=sample_weight,average='samples')
   case('f1_weighted');value=f1_score(y,p,sample_weight=sample_weight,average='weighted')
   case('jaccard');value=jaccard_score(y,p,sample_weight=sample_weight,average='binary')
   case('jaccard_macro');value=jaccard_score(y,p,sample_weight=sample_weight,average='macro')
   case('jaccard_micro');value=jaccard_score(y,p,sample_weight=sample_weight,average='micro')
+  case('jaccard_samples');value=jaccard_score(y,p,sample_weight=sample_weight,average='samples')
   case('jaccard_weighted');value=jaccard_score(y,p,sample_weight=sample_weight,average='weighted')
   case('matthews_corrcoef');value=matthews_corrcoef(y,p,sample_weight=sample_weight)
   case('neg_negative_likelihood_ratio')
@@ -140,10 +146,12 @@ contains
   case('precision');value=precision_score(y,p,sample_weight=sample_weight,average='binary')
   case('precision_macro');value=precision_score(y,p,sample_weight=sample_weight,average='macro')
   case('precision_micro');value=precision_score(y,p,sample_weight=sample_weight,average='micro')
+  case('precision_samples');value=precision_score(y,p,sample_weight=sample_weight,average='samples')
   case('precision_weighted');value=precision_score(y,p,sample_weight=sample_weight,average='weighted')
   case('recall');value=recall_score(y,p,sample_weight=sample_weight,average='binary')
   case('recall_macro');value=recall_score(y,p,sample_weight=sample_weight,average='macro')
   case('recall_micro');value=recall_score(y,p,sample_weight=sample_weight,average='micro')
+  case('recall_samples');value=recall_score(y,p,sample_weight=sample_weight,average='samples')
   case('recall_weighted');value=recall_score(y,p,sample_weight=sample_weight,average='weighted')
   case( &
    'adjusted_mutual_info_score', &

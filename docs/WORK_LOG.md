@@ -15366,3 +15366,17 @@ MIT native adapters and existing sklearn notice retained.
   04cdc6ab4e229f8d4e5907fefd4048122439991c9c5e7d1d1e50c8992d6a9689
   Evidence: validation/results/multiclass_scorers_verification.json (ignored
   local results). MIT adapters and retained sklearn/NumPy BSD attribution.
+
+
+2026-11-29 - Multilabel ranking and matrix prediction scorer integration
+- Add multilabel ROC AUC/AP matrix overloads: macro, weighted, micro, samples,
+  per-label results, and partial multilabel ROC AUC with Source weighting rules.
+- Register f1/precision/recall/jaccard_samples; catalog now contains all 56
+  sklearn 1.6.1 names. Matrix prediction scorer adapters cover independent
+  output classifiers/regressors, classifier/regressor chains and OVR classifiers.
+- Matrix probability/decision scorer routing and matrix-target search/CV remain
+  unbound, explicitly documented. Standalone ranking metrics consume responses.
+- Reference-driven fixes: avoid ordered comparison with NaN class support;
+  clustering named scorers reject two-dimensional single-column labels.
+- Add full facade example and native integration tests. Core count 223; MIT
+  adapters, existing sklearn/NumPy BSD terms and no algorithm extensions.

@@ -8,10 +8,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_named_metrics', 'sklearn_search_adapters', 'sklearn_scorers', 'sklearn']
-TESTS = ['test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
+MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_named_metrics', 'sklearn_search_adapters', 'sklearn_matrix_scorers', 'sklearn_scorers', 'sklearn']
+TESTS = ['test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
          'test_classification_metrics', 'test_probability_metrics', 'test_ranking',
          'test_likelihood_ratios', 'test_pa_validation_search', 'test_perceptron_search']
 
@@ -33,15 +34,20 @@ def main():
     paths = [ROOT/'src'/f'{n}.f90' for n in MODULES]
     paths += [ROOT/'test'/f'{n}.f90' for n in TESTS]
     paths += [ROOT/'app/reference_scorers_driver.f90', ROOT/'app/reference_multiclass_auc_driver.f90',
-        ROOT/'validation/compare_multiclass_auc.py', ROOT/'example/scorers_example.f90',
+        ROOT/'validation/compare_multiclass_auc.py', ROOT/'app/reference_multilabel_scoring_driver.f90',
+        ROOT/'validation/compare_multilabel_scoring.py', ROOT/'example/scorers_example.f90',
+        ROOT/'example/multilabel_scoring_example.f90',
         Path(__file__), ROOT/'validation/compare_scorers.py', ROOT/'LICENSE',
-        ROOT/'LICENSES/scikit-learn-COPYING', ROOT/'THIRD_PARTY_NOTICES.md']
+        ROOT/'LICENSES/scikit-learn-COPYING', ROOT/'LICENSES/numpy-COPYING', ROOT/'THIRD_PARTY_NOTICES.md']
     # Freeze every native dependency too: scorer semantics delegate to metrics
     # and estimator responses throughout this package.
     paths += list((ROOT/'src').glob('sklearn_*.f90'))
     paths += [src/p for p in ['metrics/_scorer.py', 'utils/_response.py',
         'metrics/_classification.py', 'metrics/_regression.py', 'metrics/_ranking.py',
-        'metrics/cluster/_supervised.py', 'metrics/_base.py', 'base.py']]
+        'metrics/cluster/_supervised.py', 'metrics/_base.py', 'base.py',
+        'utils/validation.py','utils/multiclass.py','utils/_encode.py','preprocessing/_label.py']]
+    paths += [Path(numpy.__file__).parent/p for p in ['_core/_methods.py','_core/fromnumeric.py',
+        'lib/_function_base_impl.py']]
     import numpy._core._multiarray_umath
     import scipy.special._ufuncs
     from threadpoolctl import threadpool_info
@@ -92,6 +98,10 @@ def main():
         link(ROOT/'example/scorers_example.f90', example)
         p = subprocess.run([str(example)], capture_output=True, text=True, check=True)
         result['facade_example'] = dict(executable_sha256=sha(example), stdout=p.stdout)
+        example = work/'multilabel_example.exe'
+        link(ROOT/'example/multilabel_scoring_example.f90', example)
+        p = subprocess.run([str(example)], capture_output=True, text=True, check=True)
+        result['multilabel_example'] = dict(executable_sha256=sha(example), stdout=p.stdout)
         facade_source = work/'facade_auc.f90'
         text = (ROOT/'test/test_multiclass_auc.f90').read_text()
         marker = 'use sklearn_metrics,only:roc_auc_score,roc_auc_score_raw'
@@ -101,20 +111,30 @@ def main():
         link(facade_source, facade_exe)
         p = subprocess.run([str(facade_exe)], capture_output=True, text=True, check=True)
         result['facade_auc'] = dict(executable_sha256=sha(facade_exe), stdout=p.stdout)
-        driver = work/'reference_scorers_driver.exe'
-        link(ROOT/'app/reference_scorers_driver.f90', driver)
-        child = a.report.with_name(a.report.stem+'_comparison.json')
-        subprocess.run([sys.executable, str(ROOT/'validation/compare_scorers.py'),
-            '--exe', str(driver), '--report', str(child)], check=True)
-        result['comparison'] = dict(report=str(child), sha256=sha(child),
-            result=json.loads(child.read_text()))
-        auc_driver = work/'reference_multiclass_auc_driver.exe'
-        link(ROOT/'app/reference_multiclass_auc_driver.f90', auc_driver)
-        child = a.report.with_name(a.report.stem+'_multiclass_comparison.json')
-        subprocess.run([sys.executable, str(ROOT/'validation/compare_multiclass_auc.py'),
-            '--exe', str(auc_driver), '--report', str(child)], check=True)
-        result['multiclass_comparison'] = dict(report=str(child), sha256=sha(child),
-            result=json.loads(child.read_text()))
+        facade_source = work/'facade_multilabel.f90'
+        text = (ROOT/'test/test_multilabel_scoring.f90').read_text()
+        assert 'use sklearn_metrics,only:' in text and 'use sklearn_scorers,only:' in text
+        text = text.replace('use sklearn_metrics,only:', 'use sklearn,only:')
+        text = text.replace('use sklearn_scorers,only:', 'use sklearn,only:')
+        facade_source.write_text(text)
+        facade_exe = work/'facade_multilabel.exe'
+        link(facade_source, facade_exe)
+        p = subprocess.run([str(facade_exe)], capture_output=True, text=True, check=True)
+        result['facade_multilabel'] = dict(executable_sha256=sha(facade_exe), stdout=p.stdout)
+        suites = [('comparison','reference_scorers_driver','compare_scorers'),
+            ('multiclass_comparison','reference_multiclass_auc_driver','compare_multiclass_auc'),
+            ('multilabel_comparison','reference_multilabel_scoring_driver','compare_multilabel_scoring')]
+        for key,driver,script in suites:
+            link(ROOT/'app'/(driver+'.f90'),work/(driver+'.exe'))
+        def compare(suite):
+            key,driver,script=suite
+            child=a.report.with_name(a.report.stem+'_'+key+'.json')
+            subprocess.run([sys.executable,str(ROOT/'validation'/(script+'.py')),
+                '--exe',str(work/(driver+'.exe')),'--report',str(child)],check=True)
+            return key,dict(report=str(child),sha256=sha(child),result=json.loads(child.read_text()))
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for key,child in pool.map(compare,suites):
+                result[key]=child
     assert all(sha(p)==digest for p,digest in inputs.items())
     result['verification_complete'] = True
     save()

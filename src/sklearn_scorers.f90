@@ -4,6 +4,7 @@ module sklearn_scorers
  use sklearn_common,only:dp,require
  use sklearn_named_metrics,only:known_scorer,get_scorer_names
  use sklearn_search_adapters,only:native_scorer_score
+ use sklearn_matrix_scorers,only:native_matrix_score
  implicit none
  private
  public::named_scorer,get_scorer,get_scorer_names
@@ -12,8 +13,8 @@ module sklearn_scorers
   character(64)::scoring=''
  contains
   procedure::name=>scorer_name
-  procedure,private::score_real,score_integer
-  generic::score=>score_real,score_integer
+  procedure,private::score_real,score_integer,score_real_matrix,score_integer_matrix,score_logical_matrix
+  generic::score=>score_real,score_integer,score_real_matrix,score_integer_matrix,score_logical_matrix
  end type
 contains
  function get_scorer(name) result(scorer)
@@ -41,5 +42,29 @@ contains
   integer,intent(in)::y(:)
   real(dp),optional,intent(in)::sample_weight(:)
   value=native_scorer_score(model,x,self%scoring,yi=y,sample_weight=sample_weight)
+ end function
+ real(dp) function score_real_matrix(self,model,x,y,sample_weight) result(value)
+  class(named_scorer),intent(in)::self
+  class(*),intent(in)::model
+  real(dp),intent(in)::x(:,:)
+  real(dp),intent(in)::y(:,:)
+  real(dp),optional,intent(in)::sample_weight(:)
+  value=native_matrix_score(model,x,self%scoring,y,sample_weight)
+ end function
+ real(dp) function score_integer_matrix(self,model,x,y,sample_weight) result(value)
+  class(named_scorer),intent(in)::self
+  class(*),intent(in)::model
+  real(dp),intent(in)::x(:,:)
+  integer,intent(in)::y(:,:)
+  real(dp),optional,intent(in)::sample_weight(:)
+  value=native_matrix_score(model,x,self%scoring,real(y,dp),sample_weight)
+ end function
+ real(dp) function score_logical_matrix(self,model,x,y,sample_weight) result(value)
+  class(named_scorer),intent(in)::self
+  class(*),intent(in)::model
+  real(dp),intent(in)::x(:,:)
+  logical,intent(in)::y(:,:)
+  real(dp),optional,intent(in)::sample_weight(:)
+  value=native_matrix_score(model,x,self%scoring,merge(1._dp,0._dp,y),sample_weight)
  end function
 end module

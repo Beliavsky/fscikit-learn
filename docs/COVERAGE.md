@@ -18128,3 +18128,14 @@ ranking/metrics/named_metrics/search_adapters/scorers/facade with checked
 dependencies. Evidence: validation/results/multiclass_scorers_verification.json
 (ignored local results). Core estimator count remains 223; bound scorer count
 is 52/56. Four multilabel samples scorers and other API limits remain above.
+
+Multilabel ranking and matrix prediction scorers (2026-11-29)
+
+Added dense multilabel ROC AUC and average precision with macro/weighted/
+micro/samples and per-label outputs, partial multilabel ROC AUC, constant-label
+and weight behavior. Added the four *_samples factory entries: all 56 sklearn
+1.6.1 scorer names are registered. Reusable scorers now accept matrix targets
+for five native independent-output/chain/OVR wrappers and prediction metrics.
+Matrix response-scoring and matrix-target search/CV fitting remain unbound;
+use direct ranking metrics on model response matrices. See API.md for typed,
+sparse, metadata and binary-curve limits. Core estimator count stays 223.

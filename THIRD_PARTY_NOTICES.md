@@ -3780,3 +3780,14 @@ metrics/_scorer.py and utils/_response.py. Retained BSD-3-Clause license:
 LICENSES/scikit-learn-COPYING. Quiet arithmetic, owned raw-result and typed
 Fortran adapters are MIT integration. Existing NumPy reduction attribution
 and retained license apply to buffered pairwise averaging.
+
+Multilabel ranking and matrix prediction scoring (2026-11-29)
+
+Multilabel ROC AUC and average precision aggregation follow scikit-learn 1.6.1
+metrics/_base.py and metrics/_ranking.py. Named sample scorers and typed matrix
+prediction dispatch follow metrics/_scorer.py and classification/regression
+metric contracts. BSD-3-Clause retained license: LICENSES/scikit-learn-COPYING.
+NumPy reduction attribution and retained LICENSES/numpy-COPYING continue to
+apply. The owned raw results, explicit model/target type adapters and quiet
+arithmetic integration are original MIT contributions. No new third-party
+runtime library or external Fortran repository is added.

@@ -13,11 +13,192 @@ module sklearn_ranking
   public :: roc_curve,precision_recall_curve,det_curve,auc,roc_auc_score,average_precision_score
   public :: calibration_curve,brier_score_loss
   public :: stable_order ! Internal shared stable merge-sort; not reexported by sklearn.
-  public :: roc_auc_score_raw
+  public :: roc_auc_score_raw,average_precision_score_raw
   interface roc_auc_score
-    module procedure roc_auc_score,roc_auc_multiclass
+    module procedure roc_auc_score,roc_auc_multiclass,roc_auc_multilabel
+  end interface
+  interface roc_auc_score_raw
+    module procedure roc_auc_score_raw,roc_auc_multilabel_raw
+  end interface
+  interface average_precision_score
+    module procedure average_precision_score,average_precision_multilabel
   end interface
 contains
+  real(dp) function label_binary_auc(y,scores,sample_weight,max_fpr) result(value)
+    integer,intent(in)::y(:)
+    real(dp),intent(in)::scores(:)
+    real(dp),optional,intent(in)::sample_weight(:),max_fpr
+    integer,allocatable::active(:)
+    real(dp),allocatable::w(:)
+    integer::i
+    ! Source's inner binary AUC returns NaN before checking weights or labels
+    ! when the original target is constant. It does not binarize ML columns.
+    value=undefined()
+    if(label_count(y)==1) return
+    w=sample_weights(size(y),sample_weight)
+    active=pack([(i,i=1,size(y))],w/=0)
+    call require(size(active)>0,'multilabel ROC AUC needs nonzero-weight observations')
+    call require(all(y(active)==0.or.y(active)==1).or.all(y(active)==-1.or.y(active)==1), &
+      'multilabel ROC AUC cannot infer positive label from this column')
+    value=roc_auc_score(merge(1,0,y==1),scores,pos_label=1,sample_weight=sample_weight,max_fpr=max_fpr)
+  end function
+  function multilabel_scores(y,scores,average,sample_weight,max_fpr,precision) result(values)
+    integer,intent(in)::y(:,:)
+    real(dp),intent(in)::scores(:,:)
+    character(*),optional,intent(in)::average
+    real(dp),optional,intent(in)::sample_weight(:),max_fpr
+    logical,intent(in)::precision
+    real(dp),allocatable::values(:),w(:),support(:),flat(:),flatw(:),average_weight(:)
+    integer,allocatable::flatlabels(:)
+    character(:),allocatable::avg
+    real(dp)::value
+    integer::n,k,i,j,index_,first,second
+    n=size(y,1);k=size(y,2)
+    call require(n>0.and.k>0.and.all(shape(y)==shape(scores)),'multilabel ranking shapes differ or are empty')
+    call require(all(ieee_is_finite(scores)),'multilabel ranking scores must be finite')
+    avg='macro';if(present(average)) avg=average
+    call require(avg=='macro'.or.avg=='weighted'.or.avg=='micro'.or.avg=='samples'.or.avg=='none', &
+      'invalid multilabel ranking average')
+    if(present(max_fpr)) then
+      call require(ieee_is_finite(max_fpr),'max_fpr must be finite')
+      call require(max_fpr>0.and.max_fpr<=1,'max_fpr must be in (0,1]')
+    end if
+    if(k==1) then
+      if(precision) then
+        values=[average_precision_score(y(:,1),scores(:,1),sample_weight=sample_weight)]
+      else
+        values=[roc_auc_score(y(:,1),scores(:,1),sample_weight=sample_weight,max_fpr=max_fpr)]
+      end if
+      return
+    end if
+    first=y(1,1);second=first
+    do j=1,k
+      do i=1,n
+        if(y(i,j)==first.or.y(i,j)==second) cycle
+        call require(second==first,'ranking requires multilabel indicators rather than multiclass multioutput')
+        second=y(i,j)
+      end do
+    end do
+    allocate(w(n));w=1
+    if(present(sample_weight)) then
+      call require(size(sample_weight)==n,'multilabel ranking weight length differs')
+      w=sample_weight
+    end if
+    if(avg=='weighted') then
+      allocate(support(k))
+      do j=1,k
+        ! Source support uses numeric indicator values, not y==1.
+        support(j)=0
+        do i=1,n
+          support(j)=ieee_difference(support(j),-ieee_product(real(y(i,j),dp),w(i)))
+        end do
+      end do
+      value=quiet_sum(support)
+      if(ieee_is_finite(value)) then
+        if(abs(value)<=1.e-8_dp) then
+          values=[0._dp];return
+        end if
+      end if
+    end if
+    if(avg=='micro') then
+      call require(n<=huge(1)/k,'multilabel ranking flattened size exceeds native range')
+      allocate(flatlabels(n*k),flat(n*k),flatw(n*k));index_=0
+      do i=1,n
+        do j=1,k
+          index_=index_+1;flatlabels(index_)=y(i,j);flat(index_)=scores(i,j);flatw(index_)=w(i)
+        end do
+      end do
+      if(precision) then
+        values=[average_precision_score(merge(1,0,flatlabels==1),flat,sample_weight=flatw)]
+      else
+        values=[label_binary_auc(flatlabels,flat,sample_weight=flatw,max_fpr=max_fpr)]
+      end if
+      return
+    else if(avg=='samples') then
+      allocate(values(n))
+      do i=1,n
+        if(precision) then
+          values(i)=average_precision_score(merge(1,0,y(i,:)==1),scores(i,:))
+        else
+          values(i)=label_binary_auc(y(i,:),scores(i,:),max_fpr=max_fpr)
+        end if
+      end do
+      if(present(sample_weight)) average_weight=w
+    else
+      allocate(values(k))
+      do j=1,k
+        if(precision) then
+          values(j)=average_precision_score(merge(1,0,y(:,j)==1),scores(:,j),sample_weight=sample_weight)
+        else
+          values(j)=label_binary_auc(y(:,j),scores(:,j),sample_weight=sample_weight,max_fpr=max_fpr)
+        end if
+      end do
+      if(avg=='weighted') average_weight=support
+    end if
+    if(avg=='none') return
+    if(allocated(average_weight)) then
+      where(average_weight==0) values=0
+      value=score_average(values,average_weight)
+    else
+      value=score_average(values)
+    end if
+    deallocate(values);values=[value]
+  end function
+  real(dp) function roc_auc_multilabel(y,scores,average,sample_weight,max_fpr,multi_class,labels,raw_values) result(value)
+    integer,intent(in)::y(:,:)
+    real(dp),intent(in)::scores(:,:)
+    character(*),optional,intent(in)::average,multi_class
+    real(dp),optional,intent(in)::sample_weight(:),max_fpr
+    integer,optional,intent(in)::labels(:)
+    real(dp),optional,allocatable,intent(out)::raw_values(:)
+    real(dp),allocatable::values(:)
+    if(present(multi_class)) call require(multi_class=='raise'.or.multi_class=='ovr'.or.multi_class=='ovo', &
+      'invalid ROC AUC multi_class')
+    values=multilabel_scores(y,scores,average,sample_weight,max_fpr,.false.)
+    value=values(1);if(present(raw_values)) raw_values=values
+  end function
+  function roc_auc_multilabel_raw(y,scores,sample_weight,max_fpr,multi_class,labels) result(values)
+    integer,intent(in)::y(:,:)
+    real(dp),intent(in)::scores(:,:)
+    real(dp),optional,intent(in)::sample_weight(:),max_fpr
+    character(*),optional,intent(in)::multi_class
+    integer,optional,intent(in)::labels(:)
+    real(dp),allocatable::values(:)
+    if(present(multi_class)) call require(multi_class=='raise'.or.multi_class=='ovr'.or.multi_class=='ovo', &
+      'invalid ROC AUC multi_class')
+    values=multilabel_scores(y,scores,'none',sample_weight,max_fpr,.false.)
+  end function
+  real(dp) function average_precision_multilabel(y,scores,average,pos_label,sample_weight,raw_values) result(value)
+    integer,intent(in)::y(:,:)
+    real(dp),intent(in)::scores(:,:)
+    character(*),optional,intent(in)::average
+    integer,optional,intent(in)::pos_label
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),optional,allocatable,intent(out)::raw_values(:)
+    real(dp),allocatable::values(:)
+    call require(size(y,1)>0.and.size(y,2)>0.and.all(shape(y)==shape(scores)), &
+      'average precision target/score shapes differ or are empty')
+    call require(all(ieee_is_finite(scores)),'average precision scores must be finite')
+    if(present(average)) call require(average=='macro'.or.average=='micro'.or.average=='weighted'.or. &
+      average=='samples'.or.average=='none','invalid average precision average')
+    if(size(y,2)==1) then
+      value=average_precision_score(y(:,1),scores(:,1),pos_label=pos_label,sample_weight=sample_weight)
+      if(present(raw_values)) raw_values=[value]
+      return
+    end if
+    if(present(pos_label)) call require(pos_label==1,'multilabel AP requires positive label 1')
+    values=multilabel_scores(y,scores,average,sample_weight,precision=.true.)
+    value=values(1);if(present(raw_values)) raw_values=values
+  end function
+  function average_precision_score_raw(y,scores,sample_weight,pos_label) result(values)
+    integer,intent(in)::y(:,:)
+    real(dp),intent(in)::scores(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    integer,optional,intent(in)::pos_label
+    real(dp),allocatable::values(:)
+    real(dp)::value
+    value=average_precision_multilabel(y,scores,'none',pos_label,sample_weight,values)
+  end function
   recursive real(dp) function quiet_sum(a) result(value)
     real(dp),intent(in)::a(:)
     real(dp)::r(8),left,right
