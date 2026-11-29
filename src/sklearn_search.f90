@@ -9,7 +9,7 @@ module sklearn_search
   use sklearn_search_adapters,only:check_xy=>check_meta_xy
   use sklearn_model_selection, only: index_split,kfold
   use sklearn_ieee_math, only: ieee_mean,ieee_difference,ieee_product
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_positive_inf
   implicit none
   private
   public :: grid_search_cv,randomized_search_cv,search_cv_results,search_scorer
@@ -337,15 +337,20 @@ contains
     integer :: rank(size(scores)),i
     real(dp) :: mapped(size(scores)),worst
     rank=1;if(all(ieee_is_nan(scores))) return
-    worst=minval(scores,mask=.not.ieee_is_nan(scores));worst=ieee_difference(worst,1._dp)
+    ! Materialize a NaN-free reduction input: optimized masked MINVAL can
+    ! compare masked-out NaNs while the main program traps invalid operations.
+    mapped=scores
     do i=1,size(scores)
-      if(ieee_is_nan(scores(i))) then
-        mapped(i)=worst
-      else if(.not.ieee_is_finite(scores(i))) then
-        mapped(i)=sign(huge(1._dp),scores(i))
-      else
-        mapped(i)=scores(i)
-      end if
+      if(ieee_is_nan(mapped(i))) mapped(i)=ieee_value(0._dp,ieee_positive_inf)
+    end do
+    worst=minval(mapped);worst=ieee_difference(worst,1._dp)
+    ! Keep finite comparisons separate from NaN restoration: vectorized
+    ! conditional expressions may otherwise inspect an excluded NaN.
+    do i=1,size(scores)
+      if(.not.ieee_is_finite(mapped(i))) mapped(i)=sign(huge(1._dp),mapped(i))
+    end do
+    do i=1,size(scores)
+      if(ieee_is_nan(scores(i))) mapped(i)=worst
     end do
     do i=1,size(scores)
       rank(i)=1+count(mapped>mapped(i))

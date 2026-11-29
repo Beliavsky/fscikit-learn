@@ -48,7 +48,7 @@ def main():
             'validation/compare_hist_categorical.py','validation/check_hist_categorical_invalid_inputs.py']
     paths+=['src/sklearn_sgd_clone.f90','src/sklearn_base_dispatch.f90','src/sklearn_parameter_space.f90',
             'src/sklearn_search_adapters.f90','src/sklearn_search.f90','src/sklearn_validation.f90',
-            'test/test_hist_adapters.f90','app/reference_hist_adapters_driver.f90','app/hist_adapters_invalid_driver.f90',
+            'test/test_hist_adapters.f90','test/test_search.f90','app/reference_hist_adapters_driver.f90','app/hist_adapters_invalid_driver.f90',
             'validation/compare_hist_adapters.py','validation/check_hist_adapters_invalid_inputs.py',
             'validation/compare_pipeline.py','validation/compare_search.py','validation/cross_validation_reference.py',
             'validation/compare_cross_validate.py','validation/compare_cross_val_predict.py',

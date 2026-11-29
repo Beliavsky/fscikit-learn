@@ -6829,7 +6829,7 @@ matching the pinned source, including custom fit callbacks. Fit weights retain
 their original row association and are sliced per fold. NaN comparisons do not
 count as exceedances.
 
-Scope remains serial dense finite X, vector targets, scalar scoring and
+Scope remains serial dense real64 X, vector targets, scalar scoring and
 `error_score='raise'`, with the existing child estimator restrictions. Sparse
 inputs, metadata routing, parallel execution, recoverable errors and multioutput
 targets are not provided. Native callbacks receive normalized targets; ordinary

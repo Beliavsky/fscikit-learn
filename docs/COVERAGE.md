@@ -6906,7 +6906,8 @@ Nested Pipeline, SelectFromModel estimator and transformed-target regressor
 parameter paths are supported. Existing native child fit/weighting/solver
 restrictions still apply; Pipeline weights go to its final estimator.
 
-The supported scope is serial, dense finite X and vector regression/class labels.
+The supported scope is serial, dense real64 X and vector regression/class labels;
+feature-value validation is delegated to the child estimator.
 Original project adapters remain MIT and sklearn BSD notices are retained. No
 external repository/dependency or extension algorithm is imported. The native
 error_score default is 'raise' and only that policy is supported: existing
@@ -7011,7 +7012,7 @@ class targets are visible to OOF response fit callbacks. Custom response and
 class-metadata hooks support native wrappers. Returned models are independent
 value copies; procedure pointer lifetimes remain the caller's responsibility.
 
-The supported scope remains serial dense finite X, vector targets and existing
+The supported scope remains serial dense real64 X, vector targets and existing
 native child fit/weight/solver restrictions. Only error_score='raise' is supported
 because child diagnostics terminate execution. Sparse/precomputed pairwise slicing,
 metadata routing, parallel jobs, recoverable fit/scoring errors, multioutput/
@@ -7114,7 +7115,7 @@ matching the pinned source, including custom fit callbacks. Fit weights retain
 their original row association and are sliced per fold. NaN comparisons do not
 count as exceedances.
 
-Scope remains serial dense finite X, vector targets, scalar scoring and
+Scope remains serial dense real64 X, vector targets, scalar scoring and
 `error_score='raise'`, with the existing child estimator restrictions. Sparse
 inputs, metadata routing, parallel execution, recoverable errors and multioutput
 targets are not provided. Native callbacks receive normalized targets; ordinary

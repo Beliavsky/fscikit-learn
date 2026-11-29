@@ -42,7 +42,7 @@ CASES={
     'weight_nan':'fit weights must be finite',
     'weight_inf':'fit weights must be finite',
     'weight_negative':'weights must be nonnegative',
-    'zero_weight':'weights must have a positive sum',
+    'zero_weight':'Ridge centering weights must have nonzero total',
     'matrix_target_unsupported':'matrix targets require a native matrix-target final estimator',
     'matrix_score_unsupported':'matrix score requires a native matrix-target final estimator',
     'missing_supervised_target':'supervised transformer requires a vector target',

@@ -6,6 +6,7 @@ program test_search
   use sklearn_preprocessing, only: standard_scaler
   use sklearn_ensemble, only: random_forest_regressor,extra_trees_regressor,random_forest_classifier,extra_trees_classifier
   use sklearn_tree, only: decision_tree_regressor,extra_tree_regressor
+  use, intrinsic :: ieee_arithmetic, only: ieee_value,ieee_quiet_nan,ieee_positive_inf,ieee_negative_inf
   implicit none
   type(grid_search_cv) :: search,copied,multi
   type(grid_search_cv) :: criterion_search
@@ -132,8 +133,31 @@ program test_search
   deallocate(criterion_search%estimator);allocate(criterion_search%estimator,source=class_extra)
   call criterion_search%fit(x,labels,weights)
   call require(size(criterion_search%cv_results_%params)==72,'Weighted ExtraTrees classifier criterion and class-weight grid')
+  search=grid_search_cv();allocate(search%estimator,source=base)
+  allocate(search%param_grid(1));allocate(search%param_grid(1)%axes(1))
+  search%param_grid(1)%axes(1)%name='alpha'
+  search%param_grid(1)%axes(1)%values=[param(0._dp),param(1._dp),param(2._dp),param(3._dp)]
+  search%scorer_func=>nonfinite_score
+  search%cv=3;search%refit=.false.;call search%fit(x,y)
+  call require(all(search%cv_results_%rank_test_score(:,1)==[4,1,3,2]),'NaN and infinite score ranks')
+  call require(search%best_index_==2,'Positive infinity wins custom score search')
   print *, 'GridSearchCV and RandomizedSearchCV: PASS'
 contains
+  real(dp) function nonfinite_score(model,x,yr,yi) result(value)
+    class(*), intent(in) :: model
+    real(dp), intent(in) :: x(:,:)
+    real(dp), optional, intent(in) :: yr(:)
+    integer, optional, intent(in) :: yi(:)
+    value=ieee_value(0._dp,ieee_quiet_nan)
+    select type(model)
+    type is(ridge)
+      select case(nint(model%alpha))
+      case(1);value=ieee_value(0._dp,ieee_positive_inf)
+      case(2);value=ieee_value(0._dp,ieee_negative_inf)
+      case(3);value=1._dp
+      end select
+    end select
+  end function
   integer function last_candidate(results) result(index)
     type(search_cv_results), intent(in) :: results
     index=size(results%params)
