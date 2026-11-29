@@ -14150,3 +14150,24 @@ Evidence: validation/results/load_files_final_checked.json,
 load_files_final_optimized.json and load_files_verification.json.
 The broad translation goal remains active; sparse/composition, remote loaders,
 additional codecs and broader API parity remain incomplete or unproven.
+
+
+## 2026-11-29 - Additional folder text codecs
+
+Previous goal turn made verified load_files progress through 9002841. Added
+Windows-1252 and UTF-16/UTF-32 neutral, little- and big-endian decoding in native
+Fortran. Output remains owned UTF-8 bytes. Neutral codecs use native byte order
+without a BOM; explicit endian forms retain BOM scalars. UTF-16 surrogate pairs,
+invalid-group consumption, truncated units and UTF-32 invalid/surrogate values
+match source. Int64 assembly avoids overflow for values through 0xffffffff.
+Five undefined Windows-1252 bytes follow strict/ignore/replace policies. Existing
+MIT code and sklearn BSD/CPython PSF attribution are retained; no dependency or
+algorithm extension is introduced.
+
+Source probes established odd-length high-surrogate error grouping and native
+endian fallback before implementation. Preflight passes 167 valid fixtures /
+832 groups / 3,015,693 compared bytes and 30 matched source rejections. All
+fields are exact. Coverage includes full 65,536-unit UTF-16 ranges in both byte
+orders, supplementary Unicode boundaries, BOM/native/explicit endian behavior,
+CP1252 full byte mapping, malformed 32-bit values, aliases and name-only loading.
+Final canonical, optimized and retained full-loader checks follow separately.

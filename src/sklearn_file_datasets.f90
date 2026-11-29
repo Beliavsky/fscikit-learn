@@ -5,7 +5,7 @@ module sklearn_file_datasets
   use sklearn_feature_extraction,only:feature_string
   use sklearn_legacy_rng,only:legacy_random_state
   use, intrinsic::iso_c_binding,only:c_ptr,c_char,c_int,c_size_t,c_null_char,c_associated,c_f_pointer
-  use, intrinsic::iso_fortran_env,only:int64
+  use, intrinsic::iso_fortran_env,only:int8,int16,int64
   implicit none
   private
   public::file_dataset,load_files
@@ -181,11 +181,111 @@ contains
       end if
     end do
   end function
+  integer(int64) function read_unit(bytes,first,width,little) result(value)
+    character(*),intent(in)::bytes
+    integer,intent(in)::first,width
+    logical,intent(in)::little
+    integer(int64)::factor
+    integer::j
+    value=0;factor=1
+    do j=0,width-1
+      if(little)then
+        value=value+int(iachar(bytes(first+j:first+j)),int64)*factor
+        factor=factor*256_int64
+      else
+        value=value*256_int64+iachar(bytes(first+j:first+j))
+      end if
+    end do
+  end function
+  subroutine put_scalar(buffer,used,value)
+    character(*),intent(inout)::buffer
+    integer,intent(inout)::used
+    integer(int64),intent(in)::value
+    if(value<128)then
+      buffer(used+1:used+1)=achar(int(value));used=used+1
+    else if(value<2048)then
+      buffer(used+1:used+2)=achar(192+int(value/64))//achar(128+int(mod(value,64_int64)));used=used+2
+    else if(value<65536)then
+      buffer(used+1:used+3)=achar(224+int(value/4096))//achar(128+int(mod(value/64,64_int64)))// &
+        achar(128+int(mod(value,64_int64)));used=used+3
+    else
+      buffer(used+1:used+4)=achar(240+int(value/262144))//achar(128+int(mod(value/4096,64_int64)))// &
+        achar(128+int(mod(value/64,64_int64)))//achar(128+int(mod(value,64_int64)));used=used+4
+    end if
+  end subroutine
+  function decode_extended(bytes,tag,policy) result(text)
+    character(*),intent(in)::bytes,policy
+    integer,intent(in)::tag
+    character(:),allocatable::text,buffer
+    ! CPython encodings/cp1252.py mapping; existing PSF notice retained.
+    integer,parameter::windows_points(32)=[8364,-1,8218,402,8222,8230,8224,8225,710,8240,352,8249,338,-1,381,-1, &
+      -1,8216,8217,8220,8221,8226,8211,8212,732,8482,353,8250,339,-1,382,376]
+    integer(int8)::native(2)
+    integer(int64)::value,following
+    integer::n,i,width,used,consumed
+    logical::little,valid
+    n=len(bytes);call require(n<=huge(n)/3,'load_files decoded text exceeds native working range')
+    allocate(character(3*n)::buffer);used=0;i=1
+    native=transfer(1_int16,native);little=native(1)==1_int8
+    if(tag==3.or.tag==6)little=.true.
+    if(tag==4.or.tag==7)little=.false.
+    width=2;if(tag>=5)width=4
+    if(tag==2.and.n>=2)then
+      if(bytes(:2)==achar(255)//achar(254))then
+        little=.true.;i=3
+      else if(bytes(:2)==achar(254)//achar(255))then
+        little=.false.;i=3
+      end if
+    end if
+    if(tag==5.and.n>=4)then
+      if(bytes(:4)==achar(255)//achar(254)//achar(0)//achar(0))then
+        little=.true.;i=5
+      else if(bytes(:4)==achar(0)//achar(0)//achar(254)//achar(255))then
+        little=.false.;i=5
+      end if
+    end if
+    do while(i<=n)
+      valid=.true.;consumed=width
+      if(tag==1)then
+        consumed=1;value=iachar(bytes(i:i))
+        if(value>=128.and.value<=159)value=windows_points(int(value)-127)
+        valid=value>=0
+      else if(n-i+1<width)then
+        valid=.false.;consumed=n-i+1
+      else
+        value=read_unit(bytes,i,width,little)
+        if(width==4)then
+          valid=value<=1114111.and..not.(value>=55296.and.value<=57343)
+        else if(value>=55296.and.value<=56319)then
+          if(n-i+1<4)then
+            valid=.false.;consumed=n-i+1
+          else
+            following=read_unit(bytes,i+2,2,little)
+            if(following>=56320.and.following<=57343)then
+              value=65536+(value-55296)*1024+(following-56320);consumed=4
+            else
+              valid=.false.
+            end if
+          end if
+        else if(value>=56320.and.value<=57343)then
+          valid=.false.
+        end if
+      end if
+      if(valid)then
+        call put_scalar(buffer,used,value)
+      else
+        call require(policy/='strict','load_files text decoding failed')
+        if(policy=='replace')call put_scalar(buffer,used,65533_int64)
+      end if
+      i=i+consumed
+    end do
+    text=buffer(:used)
+  end function
   function decode(bytes,encoding,policy) result(text)
     character(*),intent(in)::bytes,encoding,policy
     character(:),allocatable::text,buffer,key
     character(3),parameter::replacement=achar(239)//achar(191)//achar(189)
-    integer::i,j,n,width,consumed,used,code,first,limit
+    integer::i,j,n,width,consumed,used,code,first,limit,tag
     logical::valid,latin,ascii,punctuation,utf8,signature
     key=''
     punctuation=.false.
@@ -199,6 +299,26 @@ contains
         punctuation=.true.
       end if
     end do
+    tag=0
+    select case(key)
+    case('cp1252','1252','windows_1252')
+      tag=1
+    case('utf_16','utf16','u16')
+      tag=2
+    case('utf_16_le','utf_16le','unicodelittleunmarked')
+      tag=3
+    case('utf_16_be','utf_16be','unicodebigunmarked')
+      tag=4
+    case('utf_32','utf32','u32')
+      tag=5
+    case('utf_32_le','utf_32le')
+      tag=6
+    case('utf_32_be','utf_32be')
+      tag=7
+    end select
+    if(tag>0)then
+      text=decode_extended(bytes,tag,policy);return
+    end if
     ! CPython 3.13 encodings normalization/aliases; retained PSF notice.
     latin=any(key==[character(20)::'latin_1','latin1','latin','l1','8859','cp819','csisolatin1','ibm819', &
       'iso8859','iso8859_1','iso_8859_1','iso_8859_1_1987','iso_ir_100'])

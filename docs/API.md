@@ -12844,7 +12844,7 @@ loaded) data are owned arrays of feature_string, accessed through `%text`.
 Raw contents retain every byte, including NUL and CRLF. If encoding is given,
 data strings contain UTF-8 representations of decoded text. Supported codecs:
 UTF-8, UTF-8-SIG, ASCII and Latin-1 (common aliases/case variants), with strict,
-ignore and replace error policies. Other Python codecs are not implemented.
+ignore and replace error policies. Additional Windows-1252 and UTF-16/UTF-32 codecs are described below.
 Codec lookup is deferred until content is actually decoded, as in source.
 Seeds use nonnegative native integers. Python RandomState objects, arbitrary
 codec plugins and malformed filesystem-name encodings are outside this binding.
@@ -12864,3 +12864,26 @@ preserve their complete byte strings.
 All binary contents are read before any requested decoding begins, matching
 source failure precedence when later filesystem errors coexist with earlier
 invalid text or codec names.
+
+
+### Additional load_files codecs
+
+The loader also supports Windows-1252 (`cp1252`, `1252`, `windows-1252`), UTF-16,
+UTF-16-LE/BE and UTF-32, UTF-32-LE/BE, including their standard CPython aliases.
+All decoded data is returned as UTF-8 in feature_string%text. Windows-1252's
+five undefined bytes use the requested strict/ignore/replace policy; bytes
+0x80..0x9f use the Windows mapping rather than Latin-1's control characters.
+
+Neutral UTF-16/UTF-32 detect and remove an initial BOM, otherwise use native
+byte order like Python bytes.decode. Explicit endian codecs preserve a matching
+BOM as U+FEFF rather than stripping it. Internal BOM characters are preserved.
+UTF-16 combines valid surrogate pairs and applies source error grouping to
+unpaired surrogates/incomplete units. UTF-32 rejects surrogate values and
+code points above U+10FFFF without signed 32-bit overflow. Noncharacters such
+as U+FFFE/U+FFFF remain valid scalars. NUL and line endings remain unchanged.
+
+The existing read-all-before-decode order, output ownership, seeded ordering,
+filters and metadata are retained. Other Python codecs and incremental decoder
+objects are outside this binding. Audit:
+validation/check_load_files_unicode_profiles.py, including the entire retained
+load_files corpus and new boundary/full-unit-range checks.

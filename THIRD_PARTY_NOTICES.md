@@ -3436,3 +3436,10 @@ load_files codec normalization and alias names follow CPython 3.13.3
 encodings/__init__.py and encodings/aliases.py; the existing PSF notice in
 LICENSES/cpython-LICENSE.txt is retained. Native typed lookup and byte decoding
 remain original MIT contributions. Python is not a runtime dependency.
+
+
+load_files Windows-1252 mapping/aliases and UTF-16/UTF-32 contracts follow
+CPython 3.13.3 encodings/cp1252.py, UTF-16/32 codec modules and actual codec
+execution. Existing LICENSES/cpython-LICENSE.txt PSF terms/notices are retained.
+Native scalar decoding, owned UTF-8 output and Fortran endian/unit adapters
+are original MIT contributions. No Python codec code or runtime is linked.

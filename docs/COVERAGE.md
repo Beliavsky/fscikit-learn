@@ -17334,3 +17334,14 @@ HashingVectorizer integration cases have zero error. Large-file buffer growth,
 read/decode error precedence and valid/broken Windows junctions are covered.
 C99 strict warnings and C/Fortran optimized helpers pass. Evidence:
 `validation/results/load_files_verification.json`.
+
+
+### Windows-1252 and UTF-16/UTF-32 folder text
+
+Extended load_files with Windows-1252 and neutral/explicit-endian UTF-16 and
+UTF-32. Native Fortran performs scalar decoding and emits UTF-8 while following
+Python's BOM, surrogate, incomplete-unit and error-policy contracts. Both byte
+orders, full 16-bit unit ranges, supplementary scalars and large invalid 32-bit
+values are compared against installed sklearn/Python. No new runtime dependency
+or algorithm extension is introduced; existing filesystem/ownership behavior
+and source read/decode failure precedence are retained.
