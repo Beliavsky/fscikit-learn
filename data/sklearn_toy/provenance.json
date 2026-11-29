@@ -1,0 +1,22 @@
+{
+  "sklearn": "1.6.1",
+  "source_sha256": {
+    "data/iris.csv": "f9e3809b56cc0f2f2f69554b7a0ea04e94d0e2c21343c86593eaf5581551dab6",
+    "data/wine_data.csv": "a5f9961298dc86deafae12b9ee88a283508cefa03cd1f719e9dfe581ec898777",
+    "data/breast_cancer.csv": "ff5fc1f247213db5fd49539610bcd5a98033bbd0307524fde3127251752aa073",
+    "data/diabetes_data_raw.csv.gz": "a3e94cc7cea00f8a84fa5f6345203913a68efa42df18f87ddf9bead721bfd503",
+    "data/diabetes_target.csv.gz": "8e53f65eb811df43c206f3534bb3af0e5fed213bc37ed6ba36310157d6023803",
+    "data/linnerud_exercise.csv": "f274d9e28743bc6819e421f862aebe7c8786af1675f1c65d60e7dd3aa166df0e",
+    "data/linnerud_physiological.csv": "227e175c1cad0676fd4381c1957f6015675567e9e942dae5d0336aa8d9d13a89",
+    "data/digits.csv.gz": "09f66e6debdee2cd2b5ae59e0d6abbb73fc2b0e0185d2e1957e9ebb51e23aa22",
+    "descr/iris.rst": "160dd74cc9d2c70916186b8c6ea572596a4029b3534c1f284590ba19b227544b",
+    "descr/wine_data.rst": "0daa702d430ef05adb1d3c0e39591b97bd2c357f3c6de3d411338ef21e338ef0",
+    "descr/breast_cancer.rst": "e5bd20711c2c4a9f24ed4d06e9ce38b2353c0f7032ba00d4916204ae8f0eeb52",
+    "descr/diabetes.rst": "01ade787fcb94c5695d2f44b4a6e9d21b8621d845e61e3df7296cc6c2e71936c",
+    "descr/linnerud.rst": "fd7b30b2bf22cb712193c79c81721be893b6e2e4aaecdb380674d311ee05fc00",
+    "descr/digits.rst": "2ac5d5a473039df70ac81bf2898b98659f5a3876466d4666c735781841935945",
+    "_base.py": "6b645c442f9ab8ddbfc2e7781356fb34346e28bb937960947e4c65d25b6efe56",
+    "../preprocessing/_data.py": "96a042ac36b191a1504bc2c6bf7956171b55c9f9f75b0fc4a1496f1dd7d04642"
+  },
+  "generated_sha256": "9d5b4fad16d4e9c0b8631981a0b3c7b021b8a2c0db4a232497b61628e98cc66c"
+}

@@ -1,0 +1,2 @@
+src/sklearn_toy_data.f90 text eol=lf
+data/sklearn_toy/* -text

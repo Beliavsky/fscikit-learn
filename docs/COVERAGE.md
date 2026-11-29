@@ -143,7 +143,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | gaussian_process | `gaussian_process_regressor`, `gaussian_process_classifier` | Configurable covariance expressions or legacy RBF controls; anisotropy, Matern/RQ/periodic/dot/constant/white kernels and sums/products/powers; scalar/vector-alpha Cholesky regression, independent multiple targets, likelihood gradients and opt-in bounded kernel fitting; Laplace binary/OVR classification with optional independent kernel fitting, binary likelihood gradients and warm starts |
 | covariance | `empirical_covariance`, `shrunk_covariance`, `ledoit_wolf`, `oas`, `graphical_lasso`, `graphical_lasso_cv`, `min_cov_det`, `elliptic_envelope`; `fast_mcd`, `ledoit_wolf_shrinkage`, `log_likelihood` | Array covariance functions and square-matrix batches through rank 15; blocked Ledoit-Wolf moments; population covariance, pseudoinverse precision, squared Mahalanobis distance, likelihood, Frobenius/spectral covariance error; L1-penalized sparse precision via CD or LARS block solves and refined cross-validation; FastMCD robust covariance and elliptic outlier detection |
 | calibration | `calibrated_classifier_cv`; `calibration_curve` | Sigmoid/isotonic CV ensembles, out-of-fold calibration and prefit calibration with logistic, Gaussian NB or KNN bases; uniform/quantile reliability bins |
-| datasets | `make_classification`, `make_multilabel_classification`, `make_sparse_coded_signal`, `make_sparse_spd_matrix`, `make_biclusters`, `make_checkerboard`, `make_hastie_10_2`, `make_blobs`, `make_regression`, `make_low_rank_matrix`, `make_moons`, `make_circles`, `make_friedman1/2/3`, `make_sparse_uncorrelated`, `make_s_curve`, `make_swiss_roll`, `make_gaussian_quantiles` | Native synthetic generators with seeded legacy NumPy draws; scalar/joint regression, low-rank profiles, unequal blob/curve counts, per-cluster blob scales and center outputs; no bundled real-world datasets |
+| datasets | `make_classification`, `make_multilabel_classification`, `make_sparse_coded_signal`, `make_sparse_spd_matrix`, `make_biclusters`, `make_checkerboard`, `make_hastie_10_2`, `make_blobs`, `make_regression`, `make_low_rank_matrix`, `make_moons`, `make_circles`, `make_friedman1/2/3`, `make_sparse_uncorrelated`, `make_s_curve`, `make_swiss_roll`, `make_gaussian_quantiles` | Native synthetic generators with seeded legacy NumPy draws; scalar/joint regression, low-rank profiles, unequal blob/curve counts, per-cluster blob scales and center outputs; six compiled real-world dataset loaders (see bundled loader section) |
 
 ## AdaBoost tree controls and shared regression backend
 
@@ -749,7 +749,7 @@ outlier detection beyond LOF/OneClassSVM/SGDOneClassSVM/IsolationForest/Elliptic
 calibration with further base estimators and general metadata routing,
 additional multiclass base estimators and sparse reductions,
 additional inspection utilities, further feature-selection wrappers,
-real dataset loaders and the full plotting/display API.
+remote/folder dataset loaders and the full plotting/display API.
 
 SciFort is available at `../scifort` but not linked by this initial package.
 An optional SciFort/LAPACK backend and recoverable errors would be useful next
@@ -17290,3 +17290,16 @@ New predictions, sampling and member seeds match exactly; maximum finite error
 3.3306690738754696e-16. Existing source warm-sample observations and its
 incompatible OOB broadcasting example remain separately recorded. Evidence:
 `validation/results/bagging_boosting_verification.json`.
+
+
+### Six compiled scikit-learn dataset loaders
+
+Added load_iris, load_wine, load_breast_cancer, load_diabetes, load_linnerud and
+load_digits to datasets and the top-level facade. Full numeric tables, labels,
+feature/target names and descriptions are compiled into the library. Diabetes
+supports default/scaled/raw features; Digits supports every n_class from 1 to 10,
+source sample order, full target names and 8x8 image arrays. Outputs are owned
+allocatable arrays, with no Python or external runtime data-file dependency.
+Metadata/shape adapters replace Bunch/frame/view APIs as documented in API.md.
+Native code is MIT; source BSD and dataset-specific CC BY 4.0 notices/citations
+are retained. These are existing sklearn datasets, with no extension algorithm.

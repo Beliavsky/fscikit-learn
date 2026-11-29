@@ -14021,3 +14021,27 @@ Evidence: validation/results/bagging_boosting_final_checked.json,
 bagging_boosting_final_optimized.json and bagging_boosting_verification.json.
 The broad translation goal remains active; further sparse, loader, composition
 and API parity work remains incomplete or unproven.
+
+
+## 2026-11-29 - Compiled bundled dataset loaders
+
+Previous goal turn made verified bagging progress (c293d56,d86dde3). A fresh
+installed all_estimators inventory found no missing named estimator counterparts,
+although API/subalgorithm parity remains partial. Added six missing bundled
+loaders: Iris, Wine, diagnostic breast cancer, Diabetes, Linnerud and Digits.
+Pinned distribution assets/descriptions are copied byte-for-byte with checksums;
+compiled numeric/metadata tables avoid runtime Python/network/path dependencies.
+Original dataset citations are retained; UCI pages identify four assets as
+CC BY 4.0, so their data terms and full SPDX license text are included alongside
+sklearn BSD attribution. Native loader/generator code remains MIT. Source Iris
+corrections and digits test-set subset are explicitly described.
+
+Preflight: new native unit passes shapes, ownership, metadata, diabetes scaling,
+digits image order and KNN integration. Independent installed-source checks pass
+18 configurations / 98 field groups / 1,590,214 compared numeric values and
+metadata bytes, including all digit class counts and default/raw/scaled diabetes.
+All fields, including scaled diabetes, currently match exactly (scaled comparison
+allows 2e-14 rounding). Both invalid digit class counts yield matched controlled
+rejections. Tests execute from unrelated working directories. The pinned table
+generator reproduces raw assets, metadata, generated Fortran and manifest exactly
+with --check. Full canonical/profile audits follow separately.

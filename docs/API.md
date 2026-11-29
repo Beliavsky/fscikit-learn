@@ -12759,3 +12759,46 @@ for every original member seed. Single-class histogram classification produces
 two probability columns for one class and is rejected by source bagging's
 aggregation; the native wrapper emits a controlled shape rejection in both
 prediction and OOB fitting. Audit: `validation/check_bagging_boosting_profiles.py`.
+
+
+### Compiled bundled dataset loaders
+
+`sklearn_datasets` and `sklearn` export `load_iris`, `load_wine`,
+`load_breast_cancer`, `load_diabetes`, `load_linnerud` and `load_digits`.
+All return fresh allocatable arrays without Python, network access, external
+file paths, or a particular working directory. Source data and descriptive
+metadata match the bundled scikit-learn 1.6.1 distribution. Dataset-specific
+terms and original citations are in data/sklearn_toy/README.md; native loader
+code remains MIT. The CC BY 4.0 data license is retained for the four UCI assets.
+
+```
+real(dp), allocatable :: x(:,:), response(:), joint(:,:), images(:,:,:)
+integer, allocatable :: labels(:), digit_names(:)
+character(:), allocatable :: features(:), targets(:), description
+call load_iris(x,labels,features,targets,description)
+call load_wine(x,labels)
+call load_breast_cancer(x,labels)
+call load_diabetes(x,response) ! scaled=.true. by default
+call load_diabetes(x,response,scaled=.false.)
+call load_linnerud(x,joint,feature_names=features,target_names=targets)
+call load_digits(x,labels,n_class=3,images=images,target_names=digit_names)
+```
+
+Data shapes are Iris 150x4, Wine 178x13, diagnostic breast cancer 569x30,
+Diabetes 442x10, Linnerud 20x3 and full Digits 1797x64. Classification targets
+are integer vectors retaining source zero-based labels; Diabetes targets are
+real vectors; Linnerud targets are real matrices with three columns. Optional
+`feature_names`, `target_names` (where present in source), and `description`
+return full source strings. Digits target_names are integer 0..9 even when
+n_class filters data; valid n_class is 1..10, default 10. Digits images have
+shape (n_samples,8,8) with flat feature (row-1)*8+column, preserving sample and
+pixel order. Images are owned copies rather than aliased views.
+
+Diabetes scaling centers each feature and divides by population standard
+deviation, then sqrt(442), following source. scaled=.false. returns raw values.
+Bunch objects, pandas frames, source installation filename fields and Python
+view identity are represented by the native output arguments/ownership contract.
+The raw source assets/descriptions and hashes are retained in data/sklearn_toy.
+The checked-in table generator is validation/generate_toy_data.py; --check
+verifies reproduction without rewriting files. It is not a build dependency.
+Audit: validation/check_toy_datasets_profiles.py.

@@ -3403,3 +3403,21 @@ Boosting bagging validation adapters follow scikit-learn 1.6.1
 implementations under the retained BSD-3-Clause attribution. Native dense child
 validation/constructor adapters are original MIT contributions. No additional
 third-party repository, dependency or extension algorithm is imported.
+
+
+Compiled bundled datasets (scikit-learn 1.6.1 datasets/_base.py, its data and
+rst descriptions) retain scikit-learn BSD-3-Clause notices in
+LICENSES/scikit-learn-COPYING and original authors/citations in data/sklearn_toy.
+Native output/ownership adapters and table generator are MIT contributions.
+Numeric data/metadata are encoded in src/sklearn_toy_data.f90 without changing
+source values; diabetes scaling, digit filtering and image reshaping are native
+loader options. No Python runtime or external data path is required.
+
+The four UCI data assets (Iris: R. A. Fisher; Wine: S. Aeberhard/M. Forina;
+Wisconsin Diagnostic Breast Cancer: W. Wolberg/O. Mangasarian/N. Street/W. Street;
+Optical Handwritten Digits: E. Alpaydin/C. Kaynak, using sklearn's test subset)
+retain CC BY 4.0 data terms. Full citations/DOIs/source URLs and modifications
+are documented in data/sklearn_toy/README.md. LICENSES/CC-BY-4.0.txt retains the
+license text. Diabetes/LARS credits B. Efron, T. Hastie, I. Johnstone and
+R. Tibshirani; Linnerud credits M. Tenenhaus, with full source descriptions
+preserved. These data notices do not relicense the native MIT loader code.
