@@ -14640,3 +14640,30 @@ Sparse-dot source pin portability (2026-11-29)
   equivalent CRLF checkout text. Parent audits still fingerprint actual local
   license bytes before/after execution. Verified both line-ending forms.
 - Immutable cached csr.h remains a raw-byte SHA256 pin.
+
+
+safe_sparse_dot final verification (2026-11-29)
+- Implementation 6a8031b and source-license newline portability 298a002
+  committed. Full checked fpm build completes successfully.
+- Checked and scoped O3 each pass 315 fixtures / 674 groups, 4,950 values.
+  Six Source zero-contraction tensor failures are explicitly reproduced.
+  Sparse values/storage arrays match exactly; ordinary dense maximum error
+  1.78e-15. Nine predeclared rational-product cancellation certificates pass:
+  raw difference at most 2 on 1e16 terms; largest error/bound ratio 0.001444.
+- Two Source warning fixtures have matching quiet native values. Nine
+  standalone guards pass (six Source contraction failures, three native
+  storage/allocation guards). Four native programs (dot, range, weighted
+  mode, neighbor outputs), facade probe and example pass in both profiles.
+  Native dot unit checks dense IEEE overflow flag/halting restoration.
+- Large CSR/CSR and both sparse/tensor directions peak at 27,955,200 checked /
+  27,938,816 O3 bytes, below 134,217,728; dense designs would cost 32--40 GB.
+- Evidence audit rechecks 25 watched files, one sklearn source, four supporting
+  sources including raw pinned csr.h, four NumPy/SciPy/BLAS runtime binaries,
+  compiler, shim, Python, child reports and immutable archive.
+  Archive SHA256 a51396f874d3a5c0bedeebde8f937fe0b5a51f6fe449c328dd88f86708b78367.
+  Reports: validation/results/safe_sparse_dot_final_{checked,optimized}.json
+  and validation/results/safe_sparse_dot_verification.json (ignored artifacts).
+  O3 scope: new sparse-dot module, extmath and facade; checked dependencies.
+- MIT original contributions plus retained sklearn/SciPy BSD notices. Pinned
+  upstream references are development-only, not runtime dependencies. Core
+  type count remains 223, no extension. Goal remains active; no push.

@@ -17612,5 +17612,24 @@ remain below 0.00145 of the predeclared exact-product forward-error bounds.
 Nine standalone guards cover six Source contraction failures and three native
 storage/capacity guards. Initial large CSR/tensor memory probe peaks at
 28,020,736 bytes versus 128 MiB; dense inputs would require 32--40 GB.
-Full checked build is running; final checked/scoped O3 audits pending.
+Full checked build and checked/scoped O3 audits pass (verified record below).
 No extra estimator type or extension. Audit: validation/check_safe_sparse_dot_profiles.py.
+
+
+Verified safe_sparse_dot (2026-11-29): full checked fpm build succeeds.
+Checked and scoped O3 audits each pass 315 fixtures / 674 comparison groups,
+4,950 compared values, including six expected Source empty-tensor failures.
+Sparse values and CSR pointer/index arrays match exactly. Ordinary dense
+maximum error is 1.78e-15; nine explicit exact-rational cancellation
+certificates cover differences up to 2 on 1e16 terms, with maximum error/bound
+ratio 0.001444. Two Source warning fixtures retain matching native values.
+Nine standalone guards (six Source failures, three native storage/capacity),
+four native programs, facade and example pass. Dense IEEE restoration passes.
+Large CSR/CSR, CSR/tensor and tensor/CSR routes peak at 27,955,200 checked /
+27,938,816 O3 bytes versus 128 MiB; dense input equivalents are 32--40 GB.
+Twenty-five watched files, sklearn extmath.py, four supporting sources
+(including pinned SciPy csr.h), four numerical runtime binaries, compiler,
+shim, Python, child reports and archive hashes rechecked. O3 rebuilds
+sklearn_sparse_dot, extmath and facade against checked dependencies. Evidence:
+validation/results/safe_sparse_dot_verification.json. Core count remains 223;
+no public extension. Source BSD notices and MIT contributions retained.
