@@ -231,11 +231,12 @@ contains
       'incremental sparse moments weights must be finite')
     ! Cython converts the incremental total to uint64 before the batch kernel,
     ! even though that parameter is otherwise unused by the current kernel.
+    ! The Python-to-uint64 conversion first truncates toward zero.
     weight_total=real(reduced,dp)
     if(present(weights))weight_total=weight_sum(weights)
     if(present(uniform))weight_total=uniform_weight_sum(reduced,uniform)
     call require(ieee_is_finite(weight_total),'incremental sparse moments weights total exceeds uint64')
-    call require(weight_total>=0.and.weight_total<18446744073709551616._dp, &
+    call require(weight_total> -1._dp.and.weight_total<18446744073709551616._dp, &
       'incremental sparse moments weights total exceeds uint64')
     call batch(x,axis,weights,new_mean,new_var,new_n,uniform)
     if(.not.any(old_n>0))then

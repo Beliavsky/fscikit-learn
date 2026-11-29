@@ -17976,8 +17976,8 @@ duplicates/zeros, Source previous-array mutation and count dtype adapters.
 Implicit unit/scalar weights avoid full reduced-dimension storage. Source
 weight validation distinctions, uint64 total conversion and NumPy buffered
 weight sums are retained. Full IEEE state is preserved and CSR is immutable.
-Private checked preflight: 3863 inputs, 2619 successful cases / 14916 groups /
-832190 exact values, 1244 Source failures, two native representation guards,
+Private checked preflight: 3908 inputs, 2640 successful cases / 15042 groups /
+832424 exact values, 1268 Source failures, two native representation guards,
 530 previous-statistic mutation cases and one Source warning fixture. The
 100000-by-100000000 CSR row probe checks 600000 statistics with 200000 stored
 entries, peak 23,625,728 bytes under 128 MiB, avoiding an 80 TB dense design

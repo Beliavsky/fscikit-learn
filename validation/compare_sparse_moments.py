@@ -58,6 +58,14 @@ def fixtures():
             out=x.shape[1-axis]
             cases.append(dict(x=x,axis=axis,mode=0,w=None))
             cases.append(dict(x=x,axis=axis,mode=1,w=.3,lm=np.arange(out,dtype=float),lv=np.ones(out),ln=np.ones(out),nt=1))
+    for nr in [1,2,3]:
+        x=sp.csr_matrix(np.arange(1,nr+1,dtype=float).reshape(-1,1))
+        for weight in [-.1,-.3,-.49,-.5,np.nextafter(-1.,0.),-1.,np.nextafter(-1.,-np.inf)]:
+            for old in [0.,2.]:
+                cases.append(dict(x=x,axis=0,mode=1,w=weight,lm=np.zeros(1),lv=np.ones(1),ln=np.array([old]),nt=1))
+    for total in [np.nextafter(float(2**64),0.),float(2**64),np.nextafter(float(2**64),np.inf)]:
+        x=sp.csr_matrix([[1.],[2.]])
+        cases.append(dict(x=x,axis=0,mode=1,w=total/2,lm=np.zeros(1),lv=np.ones(1),ln=np.zeros(1),nt=1))
     x=sp.csr_matrix(np.eye(3))
     for value in [2**53+1,np.iinfo(np.int64).max]:
         cases.append(dict(x=x,axis=0,mode=1,w=None,lm=np.arange(3,dtype=float),lv=np.ones(3),ln=np.full(3,value,dtype=np.int64),nt=2))

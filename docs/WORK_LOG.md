@@ -15183,3 +15183,19 @@ MIT native adapters and existing sklearn notice retained.
   or 800 MB unit-weight allocation.
 - Full canonical fpm checked build is live. Final checked/scoped O3 audits
   and immutable evidence audit pending. Core types 223, no new extension.
+
+
+2026-11-29 Sparse moments conversion boundary correction
+- A targeted check found Cython truncates its floating total toward zero
+  before the uint64 conversion: totals in (-1,0) are accepted; -1 rejects.
+  The initial negative-total diagnostic was too strict at this boundary.
+- Explicitly canceled the live build to correct verified Source behavior;
+  process 34884 and its children were confirmed gone, handle 30917 terminal 1,
+  before changing Fortran. This was a correction, not an observation timeout.
+- Added checks on both sides of -1 and 2**64 plus fractional negative totals
+  with first-pass and positive previous state; corrected the API notes.
+- Expanded checked preflight passes 3908 inputs: 2640 accepted / 15042 groups /
+  832424 exact values, 1268 Source failures, two native representation guards,
+  530 state-mutation cases and one warning fixture.
+- Corrected canonical build restarted in sparse_moments_build_final.log;
+  final checked/scoped O3 audits remain pending.

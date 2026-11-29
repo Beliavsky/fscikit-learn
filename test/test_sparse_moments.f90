@@ -23,6 +23,8 @@ program test_sparse_moments
   call require(all(ln==old_n),'count input remains unchanged')
   lm=0;lv=0;call incr_mean_variance_axis(x,0,lm,lv,0,m,v,n,weights=.1_dp)
   call require(all(n==.4_dp).and.all(lm==0).and.all(lv==0),'scalar weights first pass')
+  lm=0;lv=0;call incr_mean_variance_axis(x,0,lm,lv,0,m,v,n,weights=-.1_dp)
+  call require(all(n==-.4_dp),'fractional negative total truncates to unsigned zero')
   nan=ieee_value(0._dp,ieee_quiet_nan)
   x=csr_from_arrays(2,2,[1,4,5],[1,1,2,2],[2._dp,-1._dp,nan,4._dp])
   call mean_variance_axis(x,0,m,v,sum_weights=n)

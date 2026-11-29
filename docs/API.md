@@ -13799,8 +13799,8 @@ one-element vector or matching-length vector; real32/real64, signed integer
 8/16/default/64 and logical counts cast to the real64 CSR dtype. Incremental
 weights may be a real64 scalar or real64 vector matching the reduced dimension.
 Explicit empty vectors reject. Vector weights must be finite. Source's Cython
-uint64 conversion also rejects negative, nonfinite or out-of-range total
-weights; scalar nonfinite weights on an empty reduced dimension are accepted
+uint64 conversion truncates toward zero, accepting totals strictly above -1
+and below 2**64 while rejecting nonfinite or out-of-range totals; scalar nonfinite weights on an empty reduced dimension are accepted
 when Source's empty-vector sum is zero.
 
 Source's visible state behavior is retained: if any previous count is positive,
