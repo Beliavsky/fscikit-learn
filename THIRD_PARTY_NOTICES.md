@@ -3490,3 +3490,11 @@ developers, BSD-3-Clause; LICENSES/scikit-learn-COPYING retained). Shuffled
 paths reuse existing repeated splitters and the existing NumPy RandomState
 compatibility implementation; its NumPy RNG licenses/notices remain. Native
 interface integration and independent validation additions remain MIT.
+
+
+train_test_split size controls, index ordering and shared shuffle/stratified
+allocation contracts follow scikit-learn 1.6.1 model_selection/_split.py and
+utils/extmath.py (BSD-3-Clause, LICENSES/scikit-learn-COPYING). Native typed
+size arguments and index-return adapters are MIT integration contributions.
+Existing NumPy RandomState/MT19937 attribution and licenses are retained;
+no additional third-party implementation or runtime dependency is imported.

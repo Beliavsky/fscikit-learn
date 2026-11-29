@@ -14355,3 +14355,16 @@ sklearn_resampling/model_selection/sklearn facade with checked dependencies;
 no whole-project optimized parity claim. Core type count remains 223.
 MIT project license and sklearn/NumPy notices retained. Local commits only.
 The broader sklearn translation goal remains active and incomplete.
+
+
+2026-11-29: correct train_test_split seeded and stratified selection by
+reusing one tested shuffle-split draw. Add appended train_size and accept
+real(dp) fractions or integer/int64 counts, including explicit unused rows.
+Centralize size validation through the existing resampling split_sizes helper
+(exported only as an internal module helper, not through sklearn facade).
+Replace former intrinsic RNG/forced per-class allocation. Source-only checks
+confirm all 23 new invalid fixtures reject. A private compile could not mix
+the newly exported interface with older dependent MOD files; canonical full
+dependency rebuild is running before behavior audits. Native/source tests,
+checked/scoped O3 audits and retained KFold/resampling suites follow.
+No new core type or extension; MIT/sklearn BSD/NumPy notices retained.

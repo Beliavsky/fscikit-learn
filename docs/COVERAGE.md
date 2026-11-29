@@ -17447,3 +17447,12 @@ warning fixtures and includes 228 former class-order defect witnesses.
 All retained resampling fixtures pass. Caller RNG preservation and label
 renaming are tested; no numerical certificates. Evidence:
 validation/results/kfold_verification.json.
+
+
+train_test_split update (2026-11-29): native RandomState-compatible shuffled
+and stratified index selection; train_size support; real64 fractions and
+integer/int64 counts; Source ceil/floor/default/complement rules and unused
+rows. Reuses tested shuffle splitters and shared size validation. Stratified
+selection follows source approximate allocation, including possible omission
+of a rare class. Index-based typed adapter; no new core type or extension.
+Audits: validation/check_train_test_profiles.py.

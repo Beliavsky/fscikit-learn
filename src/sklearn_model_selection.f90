@@ -1,4 +1,6 @@
 module sklearn_model_selection
+  use,intrinsic::iso_fortran_env,only:int64
+  use,intrinsic::ieee_arithmetic,only:ieee_is_finite
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_numpy_ordering,only:numpy_argsort
   use sklearn_group_stratification,only:stratified_group_kfold
@@ -81,78 +83,63 @@ contains
       tmp=order(i); order(i)=order(j); order(j)=tmp
     end do
   end function
-  subroutine train_test_split(n_samples,train,test,test_size,random_state,shuffle,stratify)
+  ! Source train_test_split returns sliced arrays; this binding returns indices.
+  subroutine split_size_argument(value,fraction,number)
+    class(*),intent(in)::value
+    real(dp),intent(out)::fraction
+    integer,intent(out)::number
+    logical::is_fraction
+    fraction=-1;number=0;is_fraction=.false.
+    select type(value)
+    type is(integer)
+      call require(value>0,'integer split size must be positive');number=value
+    type is(integer(int64))
+      call require(value>0.and.value<=int(huge(number),int64),'split count exceeds native index range')
+      number=int(value)
+    type is(real(dp))
+      fraction=value;is_fraction=.true.
+    class default
+      call require(.false.,'split size must be an integer or real(dp)')
+    end select
+    if(is_fraction)then
+      call require(ieee_is_finite(fraction),'split size fraction must be finite')
+      call require(fraction>0.and.fraction<1,'split size fraction must lie between zero and one')
+    end if
+  end subroutine
+  subroutine train_test_split(n_samples,train,test,test_size,random_state,shuffle,stratify,train_size)
     integer, intent(in) :: n_samples
     integer, allocatable, intent(out) :: train(:),test(:)
-    real(dp), intent(in), optional :: test_size
+    class(*), intent(in), optional :: test_size,train_size
     integer, intent(in), optional :: random_state,stratify(:)
     logical, intent(in), optional :: shuffle
-    integer, allocatable :: order(:),classes(:),members(:),allocations(:),counts(:),perm(:)
-    real(dp), allocatable :: expected(:)
-    real(dp) :: fraction
-    integer :: nt,ntr,i,j,k,used,tpos,rpos,pick
-    logical :: shuf
+    type(shuffle_split)::plain
+    type(stratified_shuffle_split)::stratified
+    type(index_split),allocatable::folds(:)
+    integer::ntrain,ntest,i
+    logical::shuf
     call require(n_samples>1,'train_test_split requires at least two samples')
-    fraction=0.25_dp; if(present(test_size)) fraction=test_size
-    call require(fraction>0.and.fraction<1,'test_size must lie between 0 and 1')
-    nt=ceiling(n_samples*fraction); ntr=n_samples-nt
-    call require(ntr>0,'empty training split')
-    shuf=.true.; if(present(shuffle)) shuf=shuffle
-    if(present(random_state)) call seed_rng(random_state)
-    if(present(stratify)) then
-      call require(shuf,'stratification requires shuffling')
+    plain%n_splits=1
+    if(present(random_state))then
+      call require(random_state>=0,'train_test_split random_state must be nonnegative')
+      plain%random_state=random_state
+    end if
+    if(present(test_size))call split_size_argument(test_size,plain%test_size,plain%test_count)
+    if(present(train_size))call split_size_argument(train_size,plain%train_size,plain%train_count)
+    if(.not.present(test_size).and..not.present(train_size))plain%test_size=.25_dp
+    call split_sizes(plain,n_samples,ntrain,ntest)
+    shuf=.true.;if(present(shuffle))shuf=shuffle
+    if(.not.shuf)then
+      call require(.not.present(stratify),'stratification requires shuffling')
+      train=[(i,i=1,ntrain)];test=[(i,i=ntrain+1,ntrain+ntest)]
+    else if(present(stratify))then
       call require(size(stratify)==n_samples,'stratify size mismatch')
-      classes=unique_labels(stratify); k=size(classes)
-      call require(nt>=k.and.ntr>=k,'split too small for every class')
-      allocate(counts(k),allocations(k),expected(k))
-      do i=1,k
-        counts(i)=count(stratify==classes(i))
-      end do
-      call require(all(counts>=2),'each stratification class needs at least two samples')
-      expected=real(counts,dp)*nt/n_samples
-      allocations=max(1,min(counts-1,int(expected)))
-      do while(sum(allocations)<nt)
-        pick=0
-        do i=1,k
-          if(allocations(i)>=counts(i)-1) cycle
-          if(pick==0) then
-            pick=i
-          else if(expected(i)-allocations(i)>expected(pick)-allocations(pick)) then
-            pick=i
-          end if
-        end do
-        call require(pick>0,'cannot allocate stratified test split')
-        allocations(pick)=allocations(pick)+1
-      end do
-      do while(sum(allocations)>nt)
-        pick=0
-        do i=1,k
-          if(allocations(i)<=1) cycle
-          if(pick==0) then
-            pick=i
-          else if(allocations(i)-expected(i)>allocations(pick)-expected(pick)) then
-            pick=i
-          end if
-        end do
-        call require(pick>0,'cannot allocate stratified training split')
-        allocations(pick)=allocations(pick)-1
-      end do
-      allocate(train(ntr),test(nt)); tpos=0; rpos=0
-      do i=1,k
-        members=pack([(j,j=1,n_samples)],stratify==classes(i)); perm=shuffle_indices(size(members))
-        members=members(perm); used=allocations(i)
-        test(tpos+1:tpos+used)=members(:used); tpos=tpos+used
-        train(rpos+1:rpos+size(members)-used)=members(used+1:); rpos=rpos+size(members)-used
-      end do
-      perm=shuffle_indices(nt); test=test(perm); perm=shuffle_indices(ntr); train=train(perm)
+      stratified%n_splits=1;stratified%random_state=plain%random_state
+      stratified%train_count=ntrain;stratified%test_count=ntest
+      folds=stratified%split(stratify);train=folds(1)%train;test=folds(1)%test
     else
-      order=[(i,i=1,n_samples)]
-      if(shuf) order=shuffle_indices(n_samples)
-      if(shuf) then
-        test=order(:nt); train=order(nt+1:)
-      else
-        train=order(:ntr); test=order(ntr+1:)
-      end if
+      plain%train_size=-1;plain%test_size=-1
+      plain%train_count=ntrain;plain%test_count=ntest
+      folds=plain%split(n_samples);train=folds(1)%train;test=folds(1)%test
     end if
   end subroutine
   integer function kfold_count(self) result(n)

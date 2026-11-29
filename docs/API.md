@@ -13014,3 +13014,37 @@ on split and explicit warning flags are typed adapters. Python global RNG
 state, mutable RNG objects, general dtype/rank coercion and metadata routing
 remain outside these bindings. This corrects previous RNG, shuffled-index
 order, sorted-class-order and rare-class restrictions; no new type is counted.
+
+
+train_test_split controls and seeded parity (2026-11-29)
+
+The existing index-based subroutine now accepts test_size and train_size as
+real(dp) fractions or integer/int64 counts. train_size is appended after the
+existing arguments, preserving earlier positional calls. Neither size supplied
+means a 25 percent test set. Fractions use source ceil(test)/floor(train)
+rounding; an omitted size is the complement. When both are supplied, unused
+rows can remain. Integer counts and real fractions are distinguished, so
+test_size=1 is a count while test_size=1._dp is invalid.
+
+Shuffled outputs reuse one ShuffleSplit or StratifiedShuffleSplit draw with
+the validated counts and the existing NumPy RandomState-compatible RNG. This
+corrects the former intrinsic RNG and forced per-class allocation. Source
+stratification is approximate: an accepted test set can omit a rare class.
+Unshuffled outputs are the first training rows followed by the test rows.
+stratify requires shuffle and one integer label per input row.
+
+Returned indices are owned, one based and retain source order. Input targets
+and the caller intrinsic RNG state are preserved. The default native seed is
+zero; Python None/global RNG and mutable RNG objects are outside this binding.
+Only native integer populations/labels and real(dp) fractional sizes are
+supported; int64 counts must fit native indices. Source array slicing is
+represented by train/test indices rather than heterogeneous array returns.
+The private size-argument adapter and shared internal split_sizes helper do
+not add a public algorithm or extension.
+
+```fortran
+call train_test_split(size(y),train,test,test_size=2,train_size=6, &
+                      random_state=42,stratify=y)
+x_train=x(train,:)
+y_train=y(train)
+```
