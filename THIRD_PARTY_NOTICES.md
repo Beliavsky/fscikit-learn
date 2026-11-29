@@ -3718,3 +3718,16 @@ are development reference oracles. The module reuses the existing native
 CSR sorter; no new upstream source is vendored. Native typed output-argument
 and promotion adapters, modular integer addition and IEEE-state handling are
 original MIT contributions. No Python/SciPy runtime dependency is introduced.
+
+
+Public CSR moments (2026-11-29)
+
+mean_variance_axis and incr_mean_variance_axis follow scikit-learn 1.6.1
+utils/sparsefuncs.py and utils/sparsefuncs_fast.pyx under retained BSD-3-Clause
+terms (LICENSES/scikit-learn-COPYING). Source credits the corrected two-pass
+and incremental variance methods of T. Chan, G. Golub and R. LeVeque,
+Algorithms for computing the sample variance: recommendations, The American
+Statistician 37(3), 242-247 (1983). Native CSR axis, scalar/count, owned-output,
+implicit-weight and IEEE-state adapters are original MIT contributions. The
+existing native NumPy reduction helper is reused with its retained notices.
+NumPy/SciPy/sklearn are development oracles, not new runtime dependencies.

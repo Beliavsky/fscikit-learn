@@ -15161,3 +15161,25 @@ MIT native adapters and existing sklearn notice retained.
   results). O3 scope: nonnegative/extmath/facade against checked dependencies.
 - MIT project terms and retained sklearn attribution. Core types remain 223;
   no algorithm extension, runtime dependency or push.
+
+
+2026-11-29 Public sparse mean/variance implementation
+- Previous goal turn made verified progress: make_nonnegative implementation
+  7636616 and verification a9298e5; complete checked/O3 and immutable evidence.
+- Resample/shuffle are already present; the next public gap chosen is weighted
+  sparsefuncs mean_variance_axis and incr_mean_variance_axis.
+- Added real64 CSR corrected two-pass moments on both axes, ignoring stored
+  NaNs, including implicit zeros and traversing raw duplicates without mutation.
+- Incremental scalar/vector counts and scalar/vector weights; preserve Source
+  previous mean/variance unnormalization, first-pass and zero-new-count paths.
+- Matched Source validation distinctions for batch vs incremental weights,
+  extra batch weights, empty vectors, unsigned total conversions and empty
+  scalar-nonfinite-weight behavior. Exact NumPy 8192-value sum grouping.
+- Private checked: 3863 fixtures, 2619 accepted / 14916 groups / 832190 exact
+  values, 1244 Source failures, two native guards, 530 state-mutation cases and
+  one Source warning fixture. Native regression unit passes.
+- 100000-by-100000000 row-statistics probe: 200000 stored entries and 600000
+  statistics checks, 23625728 peak bytes under 128 MiB; no 80 TB dense design
+  or 800 MB unit-weight allocation.
+- Full canonical fpm checked build is live. Final checked/scoped O3 audits
+  and immutable evidence audit pending. Core types 223, no new extension.

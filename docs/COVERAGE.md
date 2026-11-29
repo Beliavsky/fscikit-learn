@@ -119,6 +119,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
 | extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet`, `svd_flip`, `density`, `cartesian`, `safe_sqr`, `make_nonnegative`; `safe_sqr_inplace` adapter; `cartesian_axis`, `cartesian_into` storage adapters | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| sparse_moments | `mean_variance_axis`, `incr_mean_variance_axis` | Weighted real64 CSR moments on both axes, NaN counts, corrected two-pass variance, incremental Source state mutation and implicit uniform weights |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
@@ -17967,3 +17968,19 @@ source, ten supporting Python sources, five runtime binaries, archive, compiler,
 Python, locale shim and child-report hashes. O3 scope is nonnegative/extmath/
 facade against checked dependencies. Evidence:
 validation/results/nonnegative_verification.json. Core type count remains 223.
+
+
+Public sparse moments implementation (2026-11-29): real64 CSR two-pass and
+incremental means/variances on both axes, weighted missing-value counts, raw
+duplicates/zeros, Source previous-array mutation and count dtype adapters.
+Implicit unit/scalar weights avoid full reduced-dimension storage. Source
+weight validation distinctions, uint64 total conversion and NumPy buffered
+weight sums are retained. Full IEEE state is preserved and CSR is immutable.
+Private checked preflight: 3863 inputs, 2619 successful cases / 14916 groups /
+832190 exact values, 1244 Source failures, two native representation guards,
+530 previous-statistic mutation cases and one Source warning fixture. The
+100000-by-100000000 CSR row probe checks 600000 statistics with 200000 stored
+entries, peak 23,625,728 bytes under 128 MiB, avoiding an 80 TB dense design
+and 800 MB implicit unit-weight vector. Full fpm checked build is running;
+final checked/scoped O3 audits pending. No new model type or algorithm extension.
+Audit: validation/check_sparse_moments_profiles.py.

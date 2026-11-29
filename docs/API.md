@@ -13769,3 +13769,54 @@ unchanged branch. Dense x is never modified. Input and output must not overlap
 under Fortran argument-association rules, including the CSR binding. Imports:
 sklearn_nonnegative, sklearn_extmath or sklearn. Run
 fpm run --example nonnegative_example for facade usage.
+
+
+Public sparse mean/variance statistics
+
+call mean_variance_axis(x,axis,means,variances,weights,sum_weights) computes
+real64 CSR moments. means and variances are owned allocatable real64 vectors;
+weights and the owned allocatable sum_weights output are optional. axis=0
+reduces samples to columns; axis=1 reduces features to rows, matching Source's
+CSR/CSC-transpose dispatch without materializing a transpose. NaN stored
+entries are ignored with per-output weight counts. Implicit zeros contribute
+to both moments, while explicit zeros and duplicates are traversed exactly as
+stored. Input pointers, indices and data remain unchanged.
+
+The corrected two-pass variance follows sparsefuncs_fast.pyx, including its
+raw duplicate-storage and signed/nonfinite-weight behavior. Batch weights are
+real64 vectors. Surplus weights participate in the total and implicit-zero
+counts, retaining the actual Source wrapper behavior; a buffer shorter than
+the reduced dimension receives a native representation diagnostic before any
+unchecked access. Empty dimensions and positive-shape empty storage are
+accepted. Zero total weights can return quiet NaNs; finite inputs can overflow.
+NumPy's 8192-element pairwise weight-sum grouping is retained. No clipping of
+negative weighted variances or canonicalization of duplicate entries occurs.
+
+call incr_mean_variance_axis(x,axis,last_mean,last_var,last_n,means,variances,n,weights)
+returns owned real64 vectors with combined statistics. last_mean and last_var
+are writable real64 vectors of the output length. last_n is a numeric scalar,
+one-element vector or matching-length vector; real32/real64, signed integer
+8/16/default/64 and logical counts cast to the real64 CSR dtype. Incremental
+weights may be a real64 scalar or real64 vector matching the reduced dimension.
+Explicit empty vectors reject. Vector weights must be finite. Source's Cython
+uint64 conversion also rejects negative, nonfinite or out-of-range total
+weights; scalar nonfinite weights on an empty reduced dimension are accepted
+when Source's empty-vector sum is zero.
+
+Source's visible state behavior is retained: if any previous count is positive,
+last_mean and last_var are multiplied in place by their previous count for
+outputs whose new count is positive. Outputs with a nonpositive or NaN new
+count retain previous statistics. A first pass with no positive previous
+count returns the new batch and leaves the previous arrays unchanged. Mixed
+zero/positive counts retain Source's zero-ratio/NaN variance behavior. The
+last_n input stays unchanged. Use returned means/variances/n as the next state;
+the mutated previous arrays are unnormalized sums, not that next state.
+
+Both routines preserve complete caller IEEE flags and halting modes. Python
+warnings are recorded by validation rather than emitted natively. Owned
+outputs and writable previous arrays must not overlap under Fortran argument
+association rules. Only the native real64 CSR storage is bound; CSC, float32
+sparse storage and Python objects are outside this binding. Uniform weights
+are implicit, so unweighted row statistics use workspace proportional to
+rows plus stored entries, rather than columns or the dense design. Imports:
+sklearn_sparse_moments or sklearn. Run fpm run --example sparse_moments_example.
