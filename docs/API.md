@@ -4585,11 +4585,46 @@ See example/permutation_importance.f90 and validation/compare_inspection.py.
 ## Partial dependence and individual conditional expectation
 
 `partial_dependence(x,features,predictor,percentiles,grid_resolution,
-categorical_features,kind,sample_weight)` is exported by sklearn_inspection,
-sklearn_partial_dependence and the sklearn facade. This implements sklearn's
-brute numerical method, averaging predictions over the supplied background
-rows. Tree-recursion estimation and automatic Python response-method dispatch
-are outside this interface. No estimator is fitted by the algorithm.
+categorical_features,kind,sample_weight,method,recursion)` retains the callback
+interface exported by sklearn_inspection, sklearn_partial_dependence and the
+sklearn facade. Its default auto method uses brute prediction averaging when
+no recursion callback is supplied. No estimator is fitted by this algorithm.
+
+Histogram boosting overloads use `partial_dependence(estimator,x,features,...)`
+with the same grid/kind/weight controls, plus `method` and `response_method`.
+Regressors require response_method='auto'. Classifiers accept 'auto',
+'predict_proba' and 'decision_function'. For brute evaluation, auto chooses
+probabilities; binary output selects the highest sorted class, including the
+source one-class convention. Multiclass output retains all class columns.
+
+For histogram average results, method='auto' chooses recursion unless inspection
+sample weights are supplied. Individual/both requests choose brute; explicit
+recursion rejects those kinds and inspection weights. Recursion classifier
+responses require auto or decision_function. Brute method='brute' uses the
+estimator's ordinary predictions and supports explicit fitting weights.
+
+Recursive averages sum already-shrunk leaf values and omit the fitted intercept,
+as in sklearn 1.6.1. They use raw margins/link contributions for classification
+and Poisson/Gamma regression. Non-target splits visit both branches with training
+row-count proportions; target splits follow their grid value. Grid NaNs go
+right in this recursive numeric comparison, independently of the fitted
+prediction-time missing direction. Duplicate target indices use their first
+grid column for recursion; brute substitution uses the last column.
+
+`estimator%compute_partial_dependence_recursion(grid,target_features)` evaluates
+an explicit real64 grid with one-based target indices and returns
+(n_trees_per_iteration,n_grid_rows). Empty target sets average every branch.
+The tree method `compute_partial_dependence(grid,target_features,out)` adds its
+contribution into an existing output vector. Explicit fit sample weights,
+including all-ones vectors, prohibit histogram recursion. This source flag
+persists after unweighted refits and estimator assignment; constructing a new
+estimator resets it. Implicit class balancing alone does not set that flag.
+
+Callback users may supply `recursion=` with interface `dependence_recursion`:
+input `grid(:,:)`, integer `target_features(:)`, and an allocated result of
+shape (n_outputs,n_grid_rows). Auto invokes it once for the full Cartesian grid
+when eligible. The `dependence_recursion` interface is exported with the other
+inspection helpers. Without it, explicit recursion is rejected.
 
 The predictor is a Fortran callback with this interface:
 
@@ -4611,8 +4646,8 @@ one column. Response selection belongs to the callback, so its numeric meaning
 is explicit. Callback side effects remain the caller's responsibility.
 
 `features(:)` contains one-based original feature indices, in axis order.
-Each Cartesian grid point replaces those columns for every original row,
-then calls the predictor once. Other columns and the original input are
+For brute evaluation, each Cartesian grid point replaces those columns for
+every original row, then calls the predictor once. Other columns and the original input are
 preserved. Repeated feature indices are accepted; the last substitution wins,
 as in source. The result container exposes:
 
@@ -4640,7 +4675,9 @@ categorical indices. Entries not among the selected features are ignored.
 Numeric categories and NaNs are supported; strings, pandas, sparse arrays
 and masked-array metadata are outside this dense real64 interface.
 
-Features can contain NaNs, but not infinities. Missing values are retained
+Callback feature matrices allow NaNs and reject infinities. Histogram overloads
+also accept infinities, following their estimator's feature contract.
+Missing values are retained
 in unique axes; source percentile calculations can produce all-NaN grid axes.
 The predictor decides whether it can evaluate those points. Sample weights
 must be finite with a nonzero sum; signed weights are supported. They affect
@@ -4650,7 +4687,7 @@ Quiet IEEE arithmetic handles nonfinite predictions, including zero-weight
 infinite responses and mixed infinities. Python warnings are not emitted.
 
 Sklearn 1.6.1 has a binary-response reshape failure when the grid contains
-two points, or when the background has two rows. Native callbacks have an
+two points, or when the background has two rows. Native callbacks and histogram overloads have an
 explicit output dimension and retain the complete mathematical curve in
 these cases. Validation records the source failure and checks the native
 means/individual curves against the predictions actually produced by source
@@ -5732,8 +5769,8 @@ continuation. The retained splitter suite passes 820 fixtures / 20,820 sklearn
 result groups plus 2,460 input-identity checks in each profile.
 
 This increment implements numeric splits. Categorical splits, dtype/category
-discovery, custom loss/scorer objects, parallel backends and
-recursive partial dependence are not yet provided. The default native
+discovery, custom loss/scorer objects and parallel backends are not yet
+provided. Recursive partial dependence is described in the inspection API. The default native
 `early_stopping=.false.` explicitly disables stopping. When enabled, the
 default `validation_fraction=.1_dp` selects a 10% holdout, matching Python
 `early_stopping=True, scoring='loss', validation_fraction=.1`. Set the fraction

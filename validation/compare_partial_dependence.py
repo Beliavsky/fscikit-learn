@@ -108,14 +108,15 @@ def resolved_response(raw, mode, n):
 
 def main():
     parser = argparse.ArgumentParser(); parser.add_argument('--executable', type=Path); parser.add_argument('--profile')
-    parser.add_argument('--seed', action='append', type=int); args = parser.parse_args()
+    parser.add_argument('--seed', action='append', type=int); parser.add_argument('--results-dir',type=Path); args = parser.parse_args()
     executable = args.executable.resolve() if args.executable else resolve(args.profile)
-    RESULTS.mkdir(exist_ok=True); checks = []; source_errors = []; fixture_count = 0
+    results=args.results_dir.resolve() if args.results_dir else RESULTS
+    results.mkdir(parents=True,exist_ok=True); checks = []; source_errors = []; fixture_count = 0
     for seed in args.seed or [0, 7, 42, 2026, 314159]:
         for cfg, train, target, x, w, model in fixtures(seed):
             mode, case = cfg['mode'], cfg['case']; context = (seed, mode, case)
             n, p = train.shape; m = len(x); features = np.array(cfg['features'])-1; axes = len(features)
-            data, output = RESULTS/'dependence_input.txt', RESULTS/'dependence_actual.txt'
+            data, output = results/'dependence_input.txt', results/'dependence_actual.txt'
             with data.open('w') as stream:
                 stream.write(' '.join(map(str, [mode, case, n, p, m, axes, cfg['resolution'], cfg['kind'],
                     cfg['cat'], int(cfg['weighted']), cfg['special']]))+'\n')
@@ -213,7 +214,7 @@ def main():
                 np.testing.assert_array_equal(actual, wanted)
             assert list(lines) == []; record('inputs_preserved', 'input_identity'); fixture_count += 1
         print(f'seed {seed}: partial dependence passed', flush=True)
-    (RESULTS/'partial_dependence.json').write_text(json.dumps(dict(sklearn=sklearn.__version__, fixtures=fixture_count,
+    (results/'partial_dependence.json').write_text(json.dumps(dict(sklearn=sklearn.__version__, fixtures=fixture_count,
         checks=checks, source_shape_errors=source_errors), indent=2)+'\n')
     print(f'{len(checks)} partial dependence groups across {fixture_count} fixtures passed')
 

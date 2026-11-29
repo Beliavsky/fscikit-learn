@@ -5,6 +5,7 @@ module sklearn_histogram_tree
   use sklearn_histogram_binning, only: histogram_bin_mapper
   use sklearn_pcg64_rng, only: pcg64_random_state
   use sklearn_feature_sets, only: feature_index_set
+  use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   use, intrinsic :: iso_fortran_env, only: int16,int64,real32
   use, intrinsic :: ieee_arithmetic, only: ieee_is_nan,ieee_value,ieee_positive_inf,ieee_negative_inf
@@ -24,6 +25,7 @@ module sklearn_histogram_tree
   contains
     procedure :: predict=>tree_predict
     procedure :: apply=>tree_apply
+    procedure :: compute_partial_dependence=>tree_partial_dependence
   end type
   type :: node_work
     integer, allocatable :: ids(:),counts(:,:),active_groups(:)
@@ -305,6 +307,56 @@ contains
       end if
     end subroutine
   end function
+  subroutine tree_partial_dependence(self,grid,target_features,out)
+    class(histogram_tree), intent(in) :: self
+    real(dp), intent(in) :: grid(:,:)
+    integer, intent(in) :: target_features(:)
+    real(dp), intent(inout) :: out(:)
+    integer, allocatable :: stack(:)
+    real(dp), allocatable :: weights(:)
+    integer :: row,top,node,j,column,left,right
+    real(dp) :: weight,left_fraction,total_weight
+    logical :: go_left
+    call require(allocated(self%nodes_),'histogram tree is not fitted')
+    call require(size(self%nodes_)>0,'histogram partial dependence tree is empty')
+    call require(size(grid,2)==size(target_features),'histogram partial dependence grid width mismatch')
+    call require(size(out)==size(grid,1),'histogram partial dependence output length mismatch')
+    allocate(stack(size(self%nodes_)),weights(size(self%nodes_)))
+    do row=1,size(grid,1)
+      top=1;stack(1)=1;weights(1)=1;total_weight=0
+      do while(top>0)
+        node=stack(top);weight=weights(top);top=top-1
+        if(self%nodes_(node)%left==0) then
+          out(row)=ieee_difference(out(row),-ieee_product(weight,self%nodes_(node)%value))
+          total_weight=ieee_difference(total_weight,-weight)
+        else
+          column=0
+          do j=1,size(target_features)
+            if(target_features(j)==self%nodes_(node)%feature) then
+              column=j;exit
+            end if
+          end do
+          left=self%nodes_(node)%left;right=self%nodes_(node)%right
+          if(column>0) then
+            ! Literal sklearn recursion uses the numeric comparison: NaNs go
+            ! right, independently of prediction-time missing_go_to_left.
+            go_left=.false.
+            if(.not.ieee_is_nan(grid(row,column)).and..not.ieee_is_nan(self%nodes_(node)%threshold)) &
+              go_left=grid(row,column)<=self%nodes_(node)%threshold
+            top=top+1;stack(top)=right;if(go_left) stack(top)=left
+            weights(top)=weight
+          else
+            left_fraction=ieee_quotient(real(self%nodes_(left)%count,dp),real(self%nodes_(node)%count,dp))
+            top=top+1;stack(top)=left;weights(top)=ieee_product(weight,left_fraction)
+            top=top+1;stack(top)=right;weights(top)=ieee_product(weight,ieee_difference(1._dp,left_fraction))
+          end if
+        end if
+      end do
+      call require(ieee_is_finite(total_weight),'histogram partial dependence total weight must be one')
+      call require(total_weight>.999_dp.and.total_weight<1.001_dp, &
+        'histogram partial dependence total weight must be one')
+    end do
+  end subroutine
   function tree_apply(self,x) result(ids)
     class(histogram_tree), intent(in) :: self
     real(dp), intent(in) :: x(:,:)

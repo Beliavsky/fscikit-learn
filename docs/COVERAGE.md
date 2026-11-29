@@ -107,7 +107,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | threshold | `fixed_threshold_classifier`, `tuned_threshold_classifier_cv` | Binary probability/margin cutoffs; weighted fold score curves, interpolation and first-best threshold selection; holdout, custom folds and prefit validation |
 | tree_embedding | `random_trees_embedding` (also exported by `ensemble`) | Seeded totally random regression trees, dense one-hot leaf codes, warm starts, weights, leaf assignments and dense decision paths |
 | multiclass | `one_vs_rest_classifier`, `one_vs_one_classifier`, `output_code_classifier` | Dense independent binary reductions; supported native classifier and regressor bases; constant heads; weighted fitting where the base supports it; Gaussian NB/SGD classification streaming for OVR/OVO; seeded legacy NumPy codebooks |
-| inspection | `permutation_importance`, `permutation_importance_multi`, `partial_dependence` | Dense callback-based permutation importance and brute partial dependence/ICE; seeded subsampling/shuffles; weighted averages; categorical and Cunnane percentile grids; numeric multiple-output responses |
+| inspection | `permutation_importance`, `permutation_importance_multi`, `partial_dependence` | Dense callback-based permutation importance, brute partial dependence/ICE and histogram recursion; seeded subsampling/shuffles; weighted averages; categorical and Cunnane percentile grids; numeric multiple-output responses |
 | multioutput | `multi_output_regressor`, `multi_output_classifier`, `regressor_chain`, `classifier_chain` | Independent fitted base models per response column; supported native linear/SGD, NB, neighbors and tree families; ragged class probabilities; SGD/Gaussian NB streaming; native base weighting limits apply |
 | preprocessing | `kernel_centerer`, `ordinal_encoder`, `target_encoder`, `standard_scaler`, `minmax_scaler`, `maxabs_scaler`, `robust_scaler`, `simple_imputer`, `iterative_imputer`, `knn_imputer`, `missing_indicator`, `spline_transformer`, `label_encoder`, `one_hot_encoder`, `label_binarizer`, `multi_label_binarizer`, `power_transformer`, `kbins_discretizer`, `quantile_transformer`, `normalizer`, `binarizer`, `polynomial_features`; `add_dummy_feature`, `normalize`, `binarize`, `scale`, `minmax_scale`, `maxabs_scale`, `robust_scale`, `quantile_transform`, `label_binarize`, `label_binarize_csr`, retained `polynomial_features(x,...)` | Ordinal category codes and infrequent grouping; cross-fitted target means; population variance; linear percentile interpolation; numeric dense/CSR imputation with mean/median/most-frequent/constant/callable statistics, empty-feature rules, indicators and dense inverse maps; numeric categories; empirical uniform/normal quantile transforms; dense/CSR polynomial estimator and retained array call with degree ranges, interactions and lazy powers/names; B-spline features and extrapolation; dense/CSR row normalization and thresholding, both-axis free normalization with returned norms |
 | linear_model | `linear_regression`, `lars`, `lasso_lars`, `lars_cv`, `lasso_lars_cv`, `lasso_lars_ic`, `ridge`, `ridge_regression`, `ridge_classifier`, `ridge_classifier_cv`, `multi_task_elastic_net`, `multi_task_lasso`, `multi_task_elastic_net_cv`, `multi_task_lasso_cv`, `lasso`, `elastic_net`, `lasso_cv`, `elastic_net_cv`, `logistic_regression`, `logistic_regression_cv`, `perceptron`, `passive_aggressive_classifier`, `passive_aggressive_regressor`, `sgd_regressor`, `sgd_classifier`, `sgd_one_class_svm`, `bayesian_ridge`, `ard_regression`, `orthogonal_matching_pursuit`, `orthogonal_matching_pursuit_cv`, `huber_regressor`, `quantile_regressor`, `ransac_regressor`, `theil_sen_regressor`, `poisson_regressor`, `gamma_regressor`, `tweedie_regressor` | SVD least squares/ridge; public dense/CSR weighted multi-target OLS and ridge solvers including seeded SAG/SAGA and SAG intercepts; least-angle/Lasso homotopy paths with CV and AIC/BIC selection; coordinate descent with K-fold alpha/l1-ratio selection; weighted logistic Newton solver with raw-score prediction; perceptron; PA-I/II classification/regression with averaging; streaming stochastic-gradient regression/classification and one-class detection; Bayesian precision updates/uncertainty; ARD pruning; OMP; joint Huber coefficient/scale fitting; weighted L1-regularized quantile regression; RANSAC linear consensus; Theil-Sen subset/spatial-median fits; Newton GLMs |
@@ -5276,7 +5276,7 @@ remains 186. Inventory: 92 source modules, 74 core reference suites and
 248,923 retained core groups, plus 28 separate NumPy RNG groups.
 
 
-## Brute partial dependence and ICE
+## Partial dependence, ICE and histogram recursion
 
 Partial dependence evaluates scalar/multiple numeric responses through a
 prediction callback, exposing averages, individual curves or both. Sorted
@@ -5284,8 +5284,13 @@ unique/categorical axes and Cunnane percentile grids follow source, with
 last-axis-fast Cartesian ordering and last substitution for duplicate feature
 indices. Signed weighted means preserve raw individual curves. Ragged axis
 vectors describe the flattened grid dimension. See API.md for response
-selection, missing-data behavior, fixed-rank shapes and callbacks. Tree
-recursion, Python response dispatch and display objects are not implemented.
+selection, missing-data behavior, fixed-rank shapes and callbacks. Histogram
+boosting overloads add recursive averages, automatic/brute/recursive method
+selection, classifier response selection, and explicit-grid bound methods.
+Recursive traversal uses training-row proportions and raw shrunk leaves with
+the intercept omitted; source weight restrictions and NaN-right traversal are
+preserved. Callback APIs can also accept a batch recursion callback. Display
+objects and general Python estimator introspection remain outside the API.
 
 Both profiles passed all 96 native programs and 13,395 new groups across
 835 fixtures, plus 17,820 existing permutation-importance groups. Thirty
@@ -6184,8 +6189,8 @@ continuation. The retained splitter suite passes 820 fixtures / 20,820 sklearn
 result groups plus 2,460 input-identity checks in each profile.
 
 This increment implements numeric splits. Categorical splits, dtype/category
-discovery, custom loss/scorer objects, parallel backends and
-recursive partial dependence are not yet provided. The default native
+discovery, custom loss/scorer objects and parallel backends are not yet
+provided. Recursive partial dependence is described in the inspection API. The default native
 `early_stopping=.false.` explicitly disables stopping. When enabled, the
 default `validation_fraction=.1_dp` selects a 10% holdout, matching Python
 `early_stopping=True, scoring='loss', validation_fraction=.1`. Set the fraction

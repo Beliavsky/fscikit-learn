@@ -3313,3 +3313,12 @@ advance a legacy RNG state, reusing their existing translations of
 The existing scikit-learn BSD-3-Clause notice applies; the package license
 remains MIT. Native zero validation_fraction denotes Python None, and a
 positive validation_count denotes Python's integer validation_fraction.
+
+Histogram recursive partial dependence follows scikit-learn 1.6.1
+`ensemble/_hist_gradient_boosting/_predictor.pyx` `_compute_partial_dependence`,
+`gradient_boosting.py` `BaseHistGradientBoosting._compute_partial_dependence_recursion`,
+and `inspection/_partial_dependence.py` dispatch and response selection.
+The existing scikit-learn BSD-3-Clause attribution applies. Native callbacks
+and histogram overloads retain fixed-rank outputs for recorded source binary
+reshape failures; those checks are identified separately from public-API
+comparisons. The package license remains MIT with retained third-party notices.

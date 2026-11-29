@@ -32,9 +32,11 @@ module sklearn_hist_gradient_boosting
     real(dp), private :: quantile_=.5_dp
     integer(int64), private :: bin_seed_=0
     type(pcg64_random_state), private :: feature_rng_
+    logical, private :: fitted_with_sample_weight_=.false.
   contains
     procedure :: raw_predict=>boost_raw
     procedure :: staged_raw_predict=>boost_staged_raw
+    procedure :: compute_partial_dependence_recursion=>boost_partial_dependence
   end type
   type, extends(histogram_boosting) :: hist_gradient_boosting_regressor
     character(24) :: loss='squared_error'
@@ -537,6 +539,7 @@ contains
     if(self%loss=='poisson') call require(all(y>=0).and.any(y>0),'HistGradientBoosting Poisson y domain')
     if(self%loss=='gamma') call require(all(y>0),'HistGradientBoosting Gamma y domain')
     w=weights(size(x,1),sample_weight)
+    if(present(sample_weight)) self%fitted_with_sample_weight_=.true.
     call fit_core(self,x,y,w,present(sample_weight),self%loss,self%quantile,0)
   end subroutine
   subroutine classifier_fit(self,x,y,sample_weight)
@@ -581,12 +584,32 @@ contains
     end do
     call require(all(ieee_is_finite(w)).and.ieee_is_finite(ieee_total(w)),'histogram class weight overflow')
     call require(sum(w)>0,'histogram class weights require positive total weight')
+    if(present(sample_weight)) self%fitted_with_sample_weight_=.true.
     if(size(classes)<=2) then
       call fit_core(self,x,encoded,w,.true.,'binary',.5_dp,size(classes))
     else
       call fit_core(self,x,encoded,w,.true.,'multiclass',.5_dp,size(classes))
     end if
   end subroutine
+  function boost_partial_dependence(self,grid,target_features) result(average)
+    class(histogram_boosting), intent(in) :: self
+    real(dp), intent(in) :: grid(:,:)
+    integer, intent(in) :: target_features(:)
+    real(dp), allocatable :: average(:,:)
+    integer :: stage,k
+    call require(allocated(self%predictors_),'HistGradientBoosting is not fitted')
+    call require(.not.self%fitted_with_sample_weight_, &
+      'HistGradientBoosting recursion does not support explicit fit sample weights')
+    call require(size(grid,2)==size(target_features),'HistGradientBoosting partial dependence grid width mismatch')
+    call require(all(target_features>=1).and.all(target_features<=self%n_features_in_), &
+      'HistGradientBoosting partial dependence target indices must be in 1..n_features')
+    allocate(average(self%n_trees_per_iteration_,size(grid,1)));average=0
+    do stage=1,self%n_iter_
+      do k=1,self%n_trees_per_iteration_
+        call self%predictors_(stage,k)%compute_partial_dependence(grid,target_features,average(k,:))
+      end do
+    end do
+  end function
   function boost_raw(self,x) result(raw)
     class(histogram_boosting), intent(in) :: self
     real(dp), intent(in) :: x(:,:)

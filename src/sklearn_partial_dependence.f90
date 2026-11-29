@@ -1,14 +1,18 @@
-! Brute partial dependence adapted from sklearn 1.6.1 inspection/_partial_dependence.py.
+! Brute and recursive partial dependence adapted from sklearn 1.6.1 inspection/_partial_dependence.py.
 ! Quantile grid: SciPy 1.15.3 stats/_mstats_basic.py mquantiles (alphap=betap=.4).
 ! Retained notices: THIRD_PARTY_NOTICES.md and LICENSES/.
 module sklearn_partial_dependence
   use sklearn_common, only: dp,require
+  use sklearn_hist_gradient_boosting, only: hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value, &
     ieee_quiet_nan,ieee_positive_inf,ieee_negative_inf
   implicit none
   private
-  public :: partial_dependence,partial_dependence_result,dependence_axis,dependence_predictor
+  public :: partial_dependence,partial_dependence_result,dependence_axis,dependence_predictor,dependence_recursion
+  interface partial_dependence
+    module procedure partial_dependence_callback,partial_dependence_hist_regressor,partial_dependence_hist_classifier
+  end interface
   type :: dependence_axis
     real(dp), allocatable :: values(:)
   end type
@@ -22,26 +26,143 @@ module sklearn_partial_dependence
       real(dp), intent(in) :: features(:,:)
       real(dp), allocatable :: values(:,:)
     end function
+    function dependence_recursion(grid,target_features) result(values)
+      import dp
+      real(dp), intent(in) :: grid(:,:)
+      integer, intent(in) :: target_features(:)
+      real(dp), allocatable :: values(:,:)
+    end function
   end interface
 contains
-  function partial_dependence(x,features,predictor,percentiles,grid_resolution,categorical_features, &
-      kind,sample_weight) result(results)
+  function select_method(method,kind,weighted,available) result(selected)
+    character(*), optional, intent(in) :: method,kind
+    logical, intent(in) :: weighted,available
+    character(:), allocatable :: selected,which
+    selected='auto';if(present(method)) selected=trim(method)
+    which='average';if(present(kind)) which=trim(kind)
+    call require(any(selected==[character(9)::'auto','brute','recursion']),'unknown partial dependence method')
+    call require(any(which==[character(10)::'average','individual','both']),'unknown partial dependence kind')
+    if(which/='average') then
+      call require(selected/='recursion','partial dependence recursion only supports average kind')
+      selected='brute'
+    end if
+    if(selected=='recursion') &
+      call require(.not.weighted,'partial dependence recursion does not support sample weights')
+    if(selected=='auto') then
+      selected='brute'
+      if(available.and..not.weighted) selected='recursion'
+    end if
+    if(selected=='recursion') call require(available,'partial dependence recursion callback is unavailable')
+  end function
+  function partial_dependence_callback(x,features,predictor,percentiles,grid_resolution,categorical_features, &
+    kind,sample_weight,method,recursion) result(results)
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: features(:)
     procedure(dependence_predictor) :: predictor
     real(dp), intent(in), optional :: percentiles(:),sample_weight(:)
     integer, intent(in), optional :: grid_resolution
     class(*), intent(in), optional :: categorical_features(:)
-    character(*), intent(in), optional :: kind
+    character(*), intent(in), optional :: kind,method
+    procedure(dependence_recursion), optional :: recursion
     type(partial_dependence_result) :: results
-    real(dp), allocatable :: ordered(:),unique(:),work(:,:),response(:,:),weights(:)
+    results=partial_dependence_core(x,features,predictor,percentiles,grid_resolution,categorical_features, &
+      kind,sample_weight,.false.,method,recursion)
+  end function
+  function partial_dependence_hist_regressor(estimator,x,features,percentiles,grid_resolution,categorical_features, &
+    kind,sample_weight,method,response_method) result(results)
+    class(hist_gradient_boosting_regressor), intent(in) :: estimator
+    real(dp), intent(in) :: x(:,:)
+    integer, intent(in) :: features(:)
+    real(dp), intent(in), optional :: percentiles(:),sample_weight(:)
+    integer, intent(in), optional :: grid_resolution
+    class(*), intent(in), optional :: categorical_features(:)
+    character(*), intent(in), optional :: kind,method,response_method
+    type(partial_dependence_result) :: results
+    character(:), allocatable :: response,selected
+    call require(allocated(estimator%predictors_),'partial dependence estimator is not fitted')
+    response='auto';if(present(response_method)) response=trim(response_method)
+    call require(response=='auto','partial dependence regressor response_method must be auto')
+    selected=select_method(method,kind,present(sample_weight),.true.)
+    results=partial_dependence_core(x,features,predict,percentiles,grid_resolution,categorical_features, &
+      kind,sample_weight,.true.,selected,recurse)
+  contains
+    function predict(data) result(values)
+      real(dp), intent(in) :: data(:,:)
+      real(dp), allocatable :: values(:,:)
+      allocate(values(size(data,1),1));values(:,1)=estimator%predict(data)
+    end function
+    function recurse(grid,target_features) result(values)
+      real(dp), intent(in) :: grid(:,:)
+      integer, intent(in) :: target_features(:)
+      real(dp), allocatable :: values(:,:)
+      values=estimator%compute_partial_dependence_recursion(grid,target_features)
+    end function
+  end function
+  function partial_dependence_hist_classifier(estimator,x,features,percentiles,grid_resolution,categorical_features, &
+    kind,sample_weight,method,response_method) result(results)
+    class(hist_gradient_boosting_classifier), intent(in) :: estimator
+    real(dp), intent(in) :: x(:,:)
+    integer, intent(in) :: features(:)
+    real(dp), intent(in), optional :: percentiles(:),sample_weight(:)
+    integer, intent(in), optional :: grid_resolution
+    class(*), intent(in), optional :: categorical_features(:)
+    character(*), intent(in), optional :: kind,method,response_method
+    type(partial_dependence_result) :: results
+    character(:), allocatable :: response,selected
+    call require(allocated(estimator%predictors_),'partial dependence estimator is not fitted')
+    response='auto';if(present(response_method)) response=trim(response_method)
+    call require(any(response==[character(17)::'auto','predict_proba','decision_function']), &
+      'unknown partial dependence response_method')
+    selected=select_method(method,kind,present(sample_weight),.true.)
+    if(selected=='recursion') call require(response=='auto'.or.response=='decision_function', &
+      'partial dependence recursion requires decision_function response')
+    results=partial_dependence_core(x,features,predict,percentiles,grid_resolution,categorical_features, &
+      kind,sample_weight,.true.,selected,recurse)
+  contains
+    function predict(data) result(values)
+      real(dp), intent(in) :: data(:,:)
+      real(dp), allocatable :: values(:,:)
+      real(dp), allocatable :: probabilities(:,:)
+      if(response=='decision_function') then
+        values=estimator%decision_function(data)
+        if(size(estimator%classes_)==1) values=-values
+      else
+        probabilities=estimator%predict_proba(data)
+        if(size(estimator%classes_)<=2) then
+          allocate(values(size(data,1),1));values(:,1)=probabilities(:,size(estimator%classes_))
+        else
+          values=probabilities
+        end if
+      end if
+    end function
+    function recurse(grid,target_features) result(values)
+      real(dp), intent(in) :: grid(:,:)
+      integer, intent(in) :: target_features(:)
+      real(dp), allocatable :: values(:,:)
+      values=estimator%compute_partial_dependence_recursion(grid,target_features)
+    end function
+  end function
+  function partial_dependence_core(x,features,predictor,percentiles,grid_resolution,categorical_features, &
+      kind,sample_weight,allow_infinity,method,recursion) result(results)
+    real(dp), intent(in) :: x(:,:)
+    integer, intent(in) :: features(:)
+    procedure(dependence_predictor) :: predictor
+    real(dp), intent(in), optional :: percentiles(:),sample_weight(:)
+    integer, intent(in), optional :: grid_resolution
+    class(*), intent(in), optional :: categorical_features(:)
+    character(*), intent(in), optional :: kind,method
+    logical, intent(in) :: allow_infinity
+    procedure(dependence_recursion), optional :: recursion
+    type(partial_dependence_result) :: results
+    real(dp), allocatable :: ordered(:),unique(:),work(:,:),response(:,:),weights(:),grid(:,:)
     logical, allocatable :: categorical(:)
     integer, allocatable :: indices(:)
     real(dp) :: limits(2),lo,hi,step,value,mass
     integer :: resolution,points,j,r,k,id,outputs,rows,columns
-    character(:), allocatable :: which
+    character(:), allocatable :: which,selected
     call require(size(x,1)>0.and.size(x,2)>0,'partial dependence features must be nonempty')
-    call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'partial dependence features contain infinity')
+    if(.not.allow_infinity) &
+      call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'partial dependence features contain infinity')
     rows=size(x,1); columns=size(x,2)
     call require(size(features)>0,'partial dependence needs at least one target feature')
     call require(all(features>=1).and.all(features<=columns),'partial dependence feature indices must be in 1..n_features')
@@ -57,6 +178,7 @@ contains
     call require(resolution>1,'partial dependence grid resolution must exceed one')
     which='average'; if(present(kind)) which=trim(kind)
     call require(any(which==[character(10) :: 'average','individual','both']),'unknown partial dependence kind')
+    selected=select_method(method,kind,present(sample_weight),present(recursion))
     allocate(weights(rows)); weights=1
     if(present(sample_weight)) then
       call require(size(sample_weight)==rows,'partial dependence sample weight length mismatch')
@@ -109,6 +231,22 @@ contains
       call require(points<=huge(1)/size(results%grid_values(j)%values),'partial dependence grid exceeds integer range')
       points=points*size(results%grid_values(j)%values)
     end do
+    if(selected=='recursion') then
+      allocate(grid(points,size(features)))
+      do r=1,points
+        id=r-1
+        do j=size(features),1,-1
+          indices(j)=mod(id,size(results%grid_values(j)%values))+1
+          id=id/size(results%grid_values(j)%values)
+          grid(r,j)=results%grid_values(j)%values(indices(j))
+        end do
+      end do
+      response=recursion(grid,features)
+      call require(allocated(response),'partial dependence recursion returned an unallocated response')
+      call require(size(response,1)>0,'partial dependence recursion returned no outputs')
+      call require(size(response,2)==points,'partial dependence recursion grid count mismatch')
+      results%average=response;return
+    end if
     work=x; outputs=0
     do r=1,points
       id=r-1
