@@ -3707,3 +3707,14 @@ validation behavior, under the retained BSD-3-Clause scikit-learn license
 integer convolution and IEEE-state preservation are original MIT contributions.
 NumPy 2.2.6 and SciPy 1.15.3 are development reference oracles, not runtime
 dependencies; no new upstream source is vendored.
+
+
+Public make_nonnegative (2026-11-29)
+
+The make_nonnegative contract follows scikit-learn 1.6.1 utils/extmath.py,
+under the retained BSD-3-Clause license (LICENSES/scikit-learn-COPYING).
+SciPy 1.15.3 CSR minimum/canonicalization and NumPy 2.2.6 numeric operations
+are development reference oracles. The module reuses the existing native
+CSR sorter; no new upstream source is vendored. Native typed output-argument
+and promotion adapters, modular integer addition and IEEE-state handling are
+original MIT contributions. No Python/SciPy runtime dependency is introduced.

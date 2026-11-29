@@ -118,7 +118,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
-| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet`, `svd_flip`, `density`, `cartesian`, `safe_sqr`; `safe_sqr_inplace` adapter; `cartesian_axis`, `cartesian_into` storage adapters | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet`, `svd_flip`, `density`, `cartesian`, `safe_sqr`, `make_nonnegative`; `safe_sqr_inplace` adapter; `cartesian_axis`, `cartesian_into` storage adapters | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
@@ -17938,3 +17938,18 @@ repository files, one sklearn source, seven supporting Python sources and five
 runtime binaries plus archive/compiler/Python/shim and child-report hashes.
 O3 scope is safe-square/extmath/facade against checked dependencies. Evidence:
 validation/results/safe_square_verification.json. Core type count remains 223.
+
+
+Public make_nonnegative implementation (2026-11-29): nine numeric dtype
+bindings, rank-zero through rank-three owned output arguments, conditional
+promotion and weak default-zero threshold; real64 CSR caller canonicalization
+and sparse-shift rejection. Integer modular arithmetic, complex/NaN scalar
+comparison quirks, explicit/implicit sparse zeros and IEEE state are retained.
+Private checked -ftrapv preflight: 5,737 fixtures, 5,583 successful cases /
+16,749 groups / 44,564 exact values and 154 Source failures. Conditional
+results include 1,455 promoted outputs and 110 changed CSR storage layouts;
+1,159 Source warning fixtures. The 100000-by-100000000 CSR probe coalesces
+300000 entries to 200000 with peak 23,187,456 bytes under 128 MiB, avoiding
+80 TB of dense storage. Complete fpm checked build is running; final checked/
+scoped O3 audits pending. No new model type or algorithm extension.
+Audit: validation/check_nonnegative_profiles.py.

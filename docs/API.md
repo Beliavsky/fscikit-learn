@@ -13725,3 +13725,47 @@ native CSR storage interface. No SciPy or Python runtime is needed.
 
 Example: y=safe_sqr(x); call safe_sqr_inplace(x). Run
 fpm run --example safe_square_example for facade usage.
+
+
+Public make_nonnegative shifts
+
+call make_nonnegative(x,y,min_value) fills an independent owned output y.
+min_value is optional and defaults to Python's weak integer zero semantics.
+Declare y as class(*),allocatable with the same rank as x, then use SELECT TYPE
+to consume the result. Numeric bindings cover rank-zero through rank-three
+real32/real64, int8/int16/default INTEGER/int64, logical and complex with
+real32/real64 components. Explicit native min_value scalars correspond to
+strong NumPy scalar dtypes; Python weak nondefault scalar thresholds have no
+separate native binding. An unchanged branch keeps x's dtype; a shifted branch
+uses NumPy scalar/array promotion. Thus real32 input with an explicit real64
+threshold can return real32 when no shift is needed and real64 after shifting.
+The output-argument interface accommodates this runtime result type.
+
+Dense inputs are reduced in native Fortran storage order, corresponding to the
+Fortran-contiguous reference arrays; noncontiguous input sections are accepted.
+A threshold above the minimum adds (threshold-minimum) to every element, with
+separate subtraction and addition rounding. Empty reductions reject. Integer
+subtraction/addition retain the low dtype-width bits using defined bitwise
+arithmetic, including INT64_MIN; this deliberately retains Source overflow
+behavior, which can leave some results negative. Logical subtraction rejects
+when a logical/logical shift would be needed. Numeric NaN/infinity behavior,
+complex lexicographic minima and scalar comparison fallback quirks follow the
+reference. IEEE flags and halting modes are preserved; Source warnings are
+recorded by the reference validator and are not emitted natively.
+
+The CSR binding takes intent(inout) x: computing its minimum sorts/coalesces
+caller storage as SciPy does. Duplicate summation order uses the existing
+reference-wheel sort adapter. Explicit zeros remain stored, and implicit zeros
+participate in the minimum. A required sparse shift fails before adding to any
+entry, since shifting every implicit zero would densify the matrix. Canonical
+storage remains visible on successful return, and y is an independent copy of
+that storage. Positive-shape matrices with no stored entries are accepted.
+Zero dimensions reject. Only real64 CSR storage is bound; other sparse formats,
+unsigned, character/object, extended precision and ranks above three are not
+bound. Dense flat element counts must fit below the default integer limit.
+
+Owned y represents returned values, rather than Python's returned alias on the
+unchanged branch. Dense x is never modified. Input and output must not overlap
+under Fortran argument-association rules, including the CSR binding. Imports:
+sklearn_nonnegative, sklearn_extmath or sklearn. Run
+fpm run --example nonnegative_example for facade usage.

@@ -13,6 +13,7 @@ module sklearn_extmath
   use sklearn_numeric_extmath,only:svd_flip,density
   use sklearn_cumulative,only:stable_cumsum
   use sklearn_determinant,only:fast_logdet
+  use sklearn_nonnegative,only:make_nonnegative
   use sklearn_safe_square,only:safe_sqr,safe_sqr_inplace
   use sklearn_cartesian,only:cartesian,cartesian_axis,cartesian_into
   use,intrinsic::iso_fortran_env,only:int64,real32
@@ -26,6 +27,7 @@ module sklearn_extmath
   public::svd_flip,density
   public::stable_cumsum
   public::fast_logdet
+  public::make_nonnegative
   public::safe_sqr,safe_sqr_inplace
   public::cartesian,cartesian_axis,cartesian_into
   type::weighted_mode_result

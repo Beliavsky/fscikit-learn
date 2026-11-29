@@ -15117,3 +15117,25 @@ MIT native adapters and existing sklearn notice retained.
   results). O3 scope: safe-square/extmath/facade against checked dependencies.
 - MIT project terms and retained sklearn BSD attribution. Core types 223,
   no new model or algorithm extension, no runtime dependency, no push.
+
+
+2026-11-29 Public make_nonnegative implementation
+- Previous goal turn made verified progress: safe_sqr implementation 2e3ec9a
+  and final verification 3a4a59b, complete checked/O3 and immutable evidence.
+- Added nine-type rank-zero through rank-three conditional shifts, strong
+  explicit scalar thresholds, weak default integer zero and runtime dtype.
+- Owned output-argument interface follows existing Fortran storage adapters;
+  direct unlimited-polymorphic functions with mixed-rank generic results
+  failed in the checked compiler. Empty checks precede reshape adapters.
+- Boolean subtraction rejection, defined integer low-bit overflow, complex
+  lexicographic minima and asymmetric scalar/ufunc NaN comparison fallback.
+- CSR minimum canonicalizes caller duplicates using the existing native
+  reference-wheel sorter and sequential sums; retains zeros, includes implicit
+  zeros and rejects a required densifying shift. Returned storage is owned.
+- Private checked -ftrapv: 5737 fixtures, 5583 successes / 16749 groups /
+  44564 exact values, 154 Source failures, 1159 warning fixtures, 1455
+  promoted outputs and 110 changed CSR storage layouts.
+- 100000-by-100000000 CSR: 300000 raw entries to 200000 canonical entries,
+  23187456 peak bytes under 128 MiB, 80 TB dense equivalent.
+- Canonical fpm checked build is live; final checked/scoped O3 audits and
+  immutable evidence audit pending. New native unit passed. Core types 223.
