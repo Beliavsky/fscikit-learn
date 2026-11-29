@@ -171,7 +171,10 @@ contains
       call require(size(percentiles)==2,'partial dependence percentiles need two values')
       limits=percentiles
     end if
-    call require(all(ieee_is_finite(limits)),'partial dependence percentiles must be finite')
+    if(.not.all(ieee_is_finite(limits))) then
+      call require(.false.,'partial dependence percentiles must be finite')
+      return
+    end if
     call require(all(limits>=0).and.all(limits<=1),'partial dependence percentiles must be in [0,1]')
     call require(limits(1)<limits(2),'partial dependence percentiles must increase')
     resolution=100; if(present(grid_resolution)) resolution=grid_resolution
