@@ -14886,3 +14886,25 @@ Large CSR 100,000 x 100,000,000 with 200,000 stored entries uses 14,094,336
 process bytes versus 80 TB dense. Final checked/scoped O3 audits pending.
 Real64 CPU subset, no new type, extension or dependency; native MIT and
 retained sklearn/NumPy notices. No push.
+
+
+2026-11-29: Completed public norm/softmax verification for 02aa2d4.
+Full fpm checked build completed successfully. Final checked and scoped O3
+audits each pass 632 fixtures / 1,867 result groups / 175,750 compared values.
+Maximum relative error 4.0842813931961235e-15; no fallback rounding certificates.
+NaN/Inf classifications match; six Source warning fixtures recorded. Exact
+input preservation (including signed zero), explicit Source copy ownership,
+unchanged CSR metadata/data and quiet IEEE-state tests pass. Two Source
+zero-column failures and two native CSR representation guards pass. Three
+native programs, facade and example pass per profile. Strided row/vector
+norms and in-place softmax sections are covered. Sparse 100,000 x 100,000,000
+with 200,000 entries: peak 13,656,064 checked / 14,045,184 O3 bytes, below
+128 MiB, dense equivalent 80 TB. Final audit rechecks 22 watched files,
+two sklearn sources, four supporting sources, five runtime binaries, compiler,
+locale shim, Python, child reports and archive. O3 scope is the new module,
+extmath re-exports and facade against checked dependencies. Archive SHA256:
+294691f5741fd5ca04e41b601a99c2480b59f4c8cd08c1424525eec8b3169e3f
+Reports validation/results/numeric_extmath_final_{checked,optimized}.json and
+validation/results/numeric_extmath_verification.json. Core type count remains
+223. MIT native contributions and existing sklearn/NumPy notices retained.
+No push performed.

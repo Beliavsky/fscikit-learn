@@ -124,6 +124,7 @@ def main():
         if op==6:original=expected['value'].ravel(order='F')
         compare(actual['input'],original,op,index,'input')
         if op!=6:
+            np.testing.assert_array_equal(actual['input'],original)
             zero=(original==0);np.testing.assert_array_equal(np.signbit(actual['input'][zero]),np.signbit(original[zero]))
         if op==7:
             np.testing.assert_array_equal(actual['indptr'],x.indptr+1);np.testing.assert_array_equal(actual['indices'],x.indices+1)

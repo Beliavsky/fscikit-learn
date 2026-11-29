@@ -17773,8 +17773,22 @@ storage. squared_norm supports real64 ranks 0--3 with native storage-order
 FMA reduction. softmax returns an owned matrix; softmax_inplace adapts Source
 copy=False, including noncontiguous sections. Max subtraction, empty-array
 rules, nonfinite/overflow/underflow results and complete IEEE-state handling
-are covered. Initial checked preflight passes 632 Source fixtures; an 80 TB
-dense-equivalent CSR matrix uses 14,094,336 process bytes. Full fpm build,
-updated ownership assertions and final checked/scoped O3 audits are pending.
+are covered. Full fpm checked build and final checked/scoped O3 audits pass. Each profile
+passes 632 Source fixtures / 1,867 result groups with exact input preservation
+and explicit copy ownership assertions; maximum relative error 4.09e-15.
 Real64 native CPU subset; no new estimator type or public algorithm extension.
 Audit: validation/check_numeric_extmath_profiles.py.
+
+Final numeric extmath evidence (2026-11-29): 175,750 compared values per
+profile, zero fallback rounding certificates, NaN/Inf classifications matched,
+six Source warning fixtures recorded. Two Source zero-column failures and two
+native malformed-CSR guards pass. Three native programs (new numeric utility,
+retained weighted mode and safe sparse dot), facade and example pass. Complete
+IEEE-state tests and noncontiguous norm/in-place softmax views pass in checked
+and O3 profiles. For 100,000 x 100,000,000 CSR with 200,000 entries, peak process
+memory is 13,656,064 checked and 14,045,184 O3 bytes, below 128 MiB; dense
+80,000,000,000,000 bytes. Rechecked 22 watched files, two sklearn sources,
+four supporting sources, five runtime binaries, compiler, locale shim, Python,
+child reports and archive. O3 scope: numeric utility module, extmath re-exports
+and facade, against checked dependencies. Evidence:
+validation/results/numeric_extmath_verification.json. Core type count 223.
