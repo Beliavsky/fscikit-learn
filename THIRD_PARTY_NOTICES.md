@@ -3322,3 +3322,11 @@ The existing scikit-learn BSD-3-Clause attribution applies. Native callbacks
 and histogram overloads retain fixed-rank outputs for recorded source binary
 reshape failures; those checks are identified separately from public-API
 comparisons. The package license remains MIT with retained third-party notices.
+
+
+Histogram boosting named scorer dispatch, automatic stopping and training-score
+subsampling follow scikit-learn 1.6.1 ensemble/_hist_gradient_boosting/
+gradient_boosting.py, metrics/_scorer.py and utils/_indexing.py under the retained
+BSD-3-Clause terms above. Baseline reductions follow NumPy 2.2.6 contiguous
+float64 pairwise summation under the retained NumPy BSD terms. These adaptations
+are native Fortran implementations; project code remains MIT licensed.

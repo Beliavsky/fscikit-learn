@@ -126,7 +126,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | outlier | `local_outlier_factor` | Training outlier scores and novelty detection, automatic/percentile threshold, Minkowski and other supported pairwise metrics |
 | semi_supervised | `label_propagation`, `label_spreading`, `self_training_classifier` | Dense RBF or directed k-neighbor graph, hard/soft clamping, transductive labels and inductive probabilities; threshold/k-best self-training with logistic, Gaussian NB or KNN bases |
 | tree | `decision_tree_classifier`, `decision_tree_regressor`, `extra_tree_classifier`, `extra_tree_regressor` | Weighted CART and standalone randomized trees; Gini/entropy/log-loss classification, squared-error/Friedman MSE/Poisson/absolute-error regression; depth/leaf/split/feature controls, normalized impurity importance, leaf indices, minimal cost-complexity pruning, pruning paths, CSR decision paths and minimum weighted leaf fractions |
-| ensemble | `hist_gradient_boosting_regressor`, `hist_gradient_boosting_classifier`, `stacking_classifier`, `stacking_regressor`, `bagging_classifier`, `bagging_regressor`, `random_forest_classifier`, `random_forest_regressor`, `extra_trees_classifier`, `extra_trees_regressor`, `gradient_boosting_regressor`, `gradient_boosting_classifier`, `adaboost_classifier`, `adaboost_regressor`, `isolation_forest`, `voting_classifier`, `voting_regressor` | Histogram Newton boosting with missing-value routing, feature interaction constraints, feature subsampling and five regression losses; heterogeneous hard/soft voting and averaged regression; source-seeded weighted regression forests with squared-error/Friedman/Poisson/absolute-error criteria; weighted source-seeded classification forests with Gini/entropy/log-loss and class balancing; component cost-complexity pruning, CSR decision paths and minimum weighted leaves; bootstrap forests, randomized feature subsets, random-threshold Extra Trees, weighted squared/absolute/quantile/Huber classic boosting; binary/multiclass classification boosting with Newton leaf updates; seeded SAMME with configurable weighted CART; AdaBoost.R2 with depth-controlled CART; random isolation trees and path-length anomaly scores |
+| ensemble | `hist_gradient_boosting_regressor`, `hist_gradient_boosting_classifier`, `stacking_classifier`, `stacking_regressor`, `bagging_classifier`, `bagging_regressor`, `random_forest_classifier`, `random_forest_regressor`, `extra_trees_classifier`, `extra_trees_regressor`, `gradient_boosting_regressor`, `gradient_boosting_classifier`, `adaboost_classifier`, `adaboost_regressor`, `isolation_forest`, `voting_classifier`, `voting_regressor` | Histogram Newton boosting with missing-value routing, feature interaction constraints, feature subsampling, automatic/scored early stopping, recursive partial dependence and five regression losses; heterogeneous hard/soft voting and averaged regression; source-seeded weighted regression forests with squared-error/Friedman/Poisson/absolute-error criteria; weighted source-seeded classification forests with Gini/entropy/log-loss and class balancing; component cost-complexity pruning, CSR decision paths and minimum weighted leaves; bootstrap forests, randomized feature subsets, random-threshold Extra Trees, weighted squared/absolute/quantile/Huber classic boosting; binary/multiclass classification boosting with Newton leaf updates; seeded SAMME with configurable weighted CART; AdaBoost.R2 with depth-controlled CART; random isolation trees and path-length anomaly scores |
 | validation | `cross_validate`, general `cross_val_score`, `cross_val_predict`, typed `cross_val_predict_class` adapter; `learning_curve`, `validation_curve`, `permutation_test_score` | Dense vector targets, multiple/scalar scorers, fit weights, returned fold models/indices, no-target transformer callbacks, partitioned out-of-fold responses, class encoding and missing-class columns |
 | search | `grid_search_cv`, `randomized_search_cv`; typed parameter grids and samplers | Serial dense candidate/fold evaluation, default or explicit folds, single/multiple scorers, callbacks, weighted fits, ranking and refitting; native scalar parameter adapters and nested Pipeline paths |
 | model_selection | `kfold`, `stratified_kfold`, `time_series_split`, `group_kfold`, `leave_one_out`, `leave_one_group_out`, `predefined_split`, `shuffle_split`, `stratified_shuffle_split`, `group_shuffle_split`, `repeated_kfold`, `repeated_stratified_kfold`, `leave_p_out`, `leave_p_groups_out`, `ridge_cv`; `train_test_split`, `shuffle_indices`, `cross_val_score` | Index-based splits; seeded random/group/stratified holdouts; repeated shuffled folds; exhaustive sample/group combinations; fraction/count size controls; optional stratification; time gap/window; CV for linear-regression family and logistic regression; ridge CV selects negative mean squared error |
@@ -6198,17 +6198,46 @@ to zero for Python `validation_fraction=None` and training-loss stopping.
 A positive `validation_count` selects an absolute number of validation rows
 and takes precedence over the fraction. Fractions must be finite in `[0,1)`;
 counts must be nonnegative. Geometry and class-coverage checks apply when a
-holdout is actually used. Sklearn's default auto mode and custom scorers are
-not reproduced by this boolean loss-stopping interface.
+holdout is actually used. Set `early_stopping_mode='auto'` to reproduce
+sklearn's automatic policy: `do_early_stopping_` is true only when the original
+input has more than 10,000 rows, before any holdout split. The default mode
+`'explicit'` continues to use the `early_stopping` boolean. Auto mode overrides
+that boolean. Custom Python scorer objects remain outside this interface.
 
 Holdout rows are shuffled with the original uint32 binning seed. Classification
 uses sklearn's stratified class allocation, independent of sample weights.
 Both the bin mapper and the intercept use only training rows. Optional weights
 are split with the data; each used partition requires positive total mass.
-`train_score_` and `validation_score_` store negative loss, starting with the
-intercept-only model on cold fits. Validation loss determines stopping when a
-holdout exists; otherwise training loss does. Disabled stopping creates empty
+`train_score_` and `validation_score_` store the selected score, starting with
+the intercept-only model on cold fits. With `scoring='loss'` (the default), they
+store negative training loss. The validation score determines stopping when a
+holdout exists; otherwise the training score does. Disabled stopping creates empty
 score histories on a cold fit and ignores otherwise valid holdout sizes.
+
+
+Named early-stopping scores are selected with `scoring`. Use `'default'` for
+Python `scoring=None` (R2 for regressors, accuracy for classifiers). Other names
+are `'r2'`, `'explained_variance'`, `'neg_mean_squared_error'`,
+`'neg_root_mean_squared_error'`, `'neg_mean_absolute_error'`,
+`'neg_median_absolute_error'`, `'neg_mean_absolute_percentage_error'`,
+`'max_error'`/`'neg_max_error'`, `'neg_mean_squared_log_error'`,
+`'neg_root_mean_squared_log_error'`, `'neg_mean_poisson_deviance'`,
+`'neg_mean_gamma_deviance'`, `'accuracy'`, `'balanced_accuracy'`, `'neg_log_loss'`
+and binary `'roc_auc'`. Metric target/domain restrictions apply. Max-error
+scorers reject scoring weights, including weights from class balancing, as in
+sklearn. Regression responses apply the inverse link; classification metrics
+use labels, probabilities or raw margins as required. The public `score` methods
+also accept optional `sample_weight`.
+
+Named scorers evaluate training scores on a deterministic 10,000-row sample
+when the training partition is larger; classification sampling is stratified.
+The original full uint32 binning seed initializes this separate sample, and
+weights do not affect selection. Validation scores use the full holdout. Loss
+scoring uses all training rows. A named scorer is cached on the first cold fit
+with stopping enabled. Warm-start changes between named scorers retain that
+cached scorer, matching sklearn 1.6.1; attempting to initialize a named scorer
+only during a warm fit is rejected. Baseline class priors use NumPy's pairwise
+reduction order and geometric-mean link to preserve balanced-class tie choices.
 
 The stop test uses `n_iter_no_change=10` and `tol=1e-7` by default. It stops
 when none of the latest n scores exceeds the earlier reference plus tol;

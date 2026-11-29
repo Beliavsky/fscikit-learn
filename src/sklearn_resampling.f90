@@ -257,11 +257,12 @@ contains
       end select
     end function
   end function
-  function resample_population(n_population,n_samples,replace,random_state,stratify) result(indices)
+  function resample_population(n_population,n_samples,replace,random_state,stratify,rng_state) result(indices)
     integer, intent(in) :: n_population
     integer, optional, intent(in) :: n_samples,random_state
     logical, optional, intent(in) :: replace
     class(*), optional, intent(in) :: stratify(..)
+    type(legacy_random_state), optional, intent(inout) :: rng_state
     integer, allocatable :: indices(:),labels(:),counts(:),allocations(:),members(:),order(:),ptr(:),sorted(:),next(:)
     integer :: m,seed,c,i,j,position,nclasses,n
     logical :: replacement
@@ -274,7 +275,11 @@ contains
     replacement=.true.;if(present(replace)) replacement=replace
     if(.not.replacement) call require(m<=n_population,'resample cannot draw more rows without replacement')
     seed=0;if(present(random_state)) seed=random_state
-    call rng%seed(seed)
+    if(present(rng_state)) then
+      rng=rng_state
+    else
+      call rng%seed(seed)
+    end if
     if(present(stratify)) then
       labels=stratification_ids(stratify);nclasses=maxval(labels);n=size(labels)
       call require(m>0,'resample baseline rejects empty stratified index arrays')
@@ -317,6 +322,7 @@ contains
         order=permutation(n_population,rng);indices=order(:m)
       end if
     end if
+    if(present(rng_state)) rng_state=rng
   end function
   function shuffle_population(n_population,n_samples,random_state) result(indices)
     integer, intent(in) :: n_population

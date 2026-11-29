@@ -2,8 +2,11 @@
 ! Retained BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_hist_gradient_boosting
   use sklearn_common, only: dp,require,label_index,sigmoid,logsumexp
-  use sklearn_resampling, only: index_split,shuffle_split,stratified_shuffle_split
-  use sklearn_metrics, only: r2_score,accuracy_score
+  use sklearn_resampling, only: index_split,shuffle_split,stratified_shuffle_split,resample
+  use sklearn_metrics, only: r2_score,accuracy_score,balanced_accuracy_score,mean_squared_error, &
+    root_mean_squared_error,mean_absolute_error,median_absolute_error,mean_absolute_percentage_error, &
+    explained_variance_score,max_error,mean_squared_log_error,root_mean_squared_log_error, &
+    mean_poisson_deviance,mean_gamma_deviance,log_loss,roc_auc_score
   use sklearn_histogram_binning
   use sklearn_histogram_tree
   use sklearn_legacy_rng, only: legacy_random_state,seed_legacy_uint32
@@ -22,6 +25,9 @@ module sklearn_hist_gradient_boosting
     integer :: n_iter_no_change=10,n_iter_=0,n_features_in_=0,n_trees_per_iteration_=0,n_classes_=0
     real(dp) :: learning_rate=.1_dp,l2_regularization=0,tol=1.e-7_dp,max_features=1._dp
     logical :: warm_start=.false.,early_stopping=.false.,early_stopped_=.false.
+    logical :: do_early_stopping_=.false.
+    character(24) :: early_stopping_mode='explicit'
+    character(48) :: scoring='loss'
     integer, allocatable :: monotonic_cst(:)
     character(24) :: interaction_cst='none'
     type(histogram_feature_group), allocatable :: interaction_groups(:)
@@ -33,6 +39,7 @@ module sklearn_hist_gradient_boosting
     integer(int64), private :: bin_seed_=0
     type(pcg64_random_state), private :: feature_rng_
     logical, private :: fitted_with_sample_weight_=.false.
+    character(48), private :: scoring_=''
   contains
     procedure :: raw_predict=>boost_raw
     procedure :: staged_raw_predict=>boost_staged_raw
@@ -71,6 +78,14 @@ contains
   subroutine controls(self,p)
     class(histogram_boosting), intent(in) :: self
     integer, intent(in) :: p
+    call require(self%early_stopping_mode=='explicit'.or.self%early_stopping_mode=='auto', &
+      'HistGradientBoosting early_stopping_mode must be explicit or auto')
+    call require(any(self%scoring==[character(48)::'loss','default','r2','explained_variance', &
+      'neg_mean_squared_error','neg_root_mean_squared_error','neg_mean_absolute_error', &
+      'neg_median_absolute_error','neg_mean_absolute_percentage_error','max_error','neg_max_error', &
+      'neg_mean_squared_log_error','neg_root_mean_squared_log_error','neg_mean_poisson_deviance', &
+      'neg_mean_gamma_deviance','accuracy','balanced_accuracy','neg_log_loss','roc_auc']), &
+      'HistGradientBoosting unknown scoring')
     call require(ieee_is_finite(self%max_features),'HistGradientBoosting max_features must be finite')
     call require(self%max_features>0.and.self%max_features<=1,'HistGradientBoosting max_features must be in (0,1]')
     call require(ieee_is_finite(self%validation_fraction),'HistGradientBoosting validation_fraction must be finite')
@@ -164,6 +179,47 @@ contains
     call require(ieee_is_finite(ieee_total(w)),'HistGradientBoosting weight sum overflow')
     call require(sum(w)>0,'HistGradientBoosting requires positive total weight')
   end function
+  real(dp) function baseline_sum(a) result(total)
+    real(dp), intent(in) :: a(:)
+    integer :: start
+    total=0
+    ! NumPy's outer reduction buffers contiguous input in 8192-element chunks.
+    do start=1,size(a),8192
+      total=ieee_difference(total,-baseline_pairwise(a(start:min(start+8191,size(a)))))
+    end do
+  end function
+  recursive real(dp) function baseline_pairwise(a) result(total)
+    ! NumPy 2.2.6's contiguous float64 reduction, including zero-mask entries.
+    ! Pairwise order matters for balanced-class prior ties (retained BSD notice).
+    real(dp), intent(in) :: a(:)
+    real(dp) :: part(8),left,right
+    integer :: n,i,j,whole,split
+    n=size(a);total=-0._dp
+    if(n<8) then
+      do i=1,n
+        total=ieee_difference(total,-a(i))
+      end do
+    else if(n<=128) then
+      part=a(:8);whole=n-mod(n,8)
+      do i=9,whole,8
+        do j=1,8
+          part(j)=ieee_difference(part(j),-a(i+j-1))
+        end do
+      end do
+      left=ieee_difference(ieee_difference(part(1),-part(2)),-ieee_difference(part(3),-part(4)))
+      right=ieee_difference(ieee_difference(part(5),-part(6)),-ieee_difference(part(7),-part(8)))
+      total=ieee_difference(left,-right)
+      do i=whole+1,n
+        total=ieee_difference(total,-a(i))
+      end do
+    else
+      split=n/2;split=split-mod(split,8)
+      total=ieee_difference(baseline_pairwise(a(:split)),-baseline_pairwise(a(split+1:)))
+    end if
+    if(.not.ieee_is_nan(total)) then
+      if(total==0) total=0._dp
+    end if
+  end function
   real(dp) function weighted_mean(y,w) result(mean)
     real(dp), intent(in) :: y(:),w(:)
     real(dp) :: products(size(y))
@@ -171,7 +227,7 @@ contains
     do i=1,size(y)
       products(i)=ieee_product(y(i),w(i))
     end do
-    mean=ieee_total(products)/sum(w)
+    mean=ieee_quotient(baseline_sum(products),baseline_sum(w))
     call require(ieee_is_finite(mean),'HistGradientBoosting baseline exceeds finite working range')
   end function
   real(dp) function percentile(y,w,q,weighted,median) result(value)
@@ -334,6 +390,74 @@ contains
     end do
     score=-ieee_quotient(ieee_total(products),sum(w))
   end function
+  real(dp) function stopping_score(self,y,raw,w,weighted) result(score)
+    class(histogram_boosting), intent(in) :: self
+    real(dp), intent(in) :: y(:),raw(:,:),w(:)
+    logical, intent(in) :: weighted
+    real(dp), allocatable :: sw(:),prediction(:),target(:),proba(:,:)
+    integer, allocatable :: labels(:),predicted(:)
+    integer :: i,k
+    character(48) :: name
+    if(self%scoring=='loss') then
+      score=loss_score(self%loss_,self%quantile_,y,raw,w);return
+    end if
+    name=self%scoring_
+    call require(len_trim(name)>0,'HistGradientBoosting warm-start scorer was not initialized')
+    if(weighted) sw=w
+    target=y
+    if(self%n_classes_>0) then
+      allocate(labels(size(y)),predicted(size(y)))
+      select type(self)
+      type is(hist_gradient_boosting_classifier)
+        do i=1,size(y)
+          labels(i)=self%classes_(int(y(i))+1)
+          k=maxloc(raw(i,:),dim=1)
+          if(size(raw,2)==1) k=merge(2,1,raw(i,1)>0)
+          predicted(i)=self%classes_(min(k,size(self%classes_)))
+        end do
+      end select
+      if(name=='default') name='accuracy'
+      select case(name)
+      case('accuracy')
+        score=accuracy_score(labels,predicted,sample_weight=sw);return
+      case('balanced_accuracy')
+        score=balanced_accuracy_score(labels,predicted,sample_weight=sw);return
+      case('neg_log_loss')
+        proba=probabilities(raw)
+        score=-log_loss(labels,proba,sample_weight=sw);return
+      case('roc_auc')
+        call require(self%n_classes_<=2,'HistGradientBoosting roc_auc requires binary classes')
+        score=roc_auc_score(labels,raw(:,1),sample_weight=sw);return
+      end select
+      target=real(labels,dp);prediction=real(predicted,dp)
+    else
+      call require(.not.any(name==[character(48)::'neg_log_loss','roc_auc']), &
+        'HistGradientBoosting classification scoring requires a classifier')
+      if(name=='default') name='r2'
+      prediction=raw(:,1)
+      if(self%loss_=='poisson'.or.self%loss_=='gamma') prediction=exp(prediction)
+    end if
+    select case(name)
+    case('accuracy');score=accuracy_score(target,prediction,sample_weight=sw)
+    case('balanced_accuracy');score=balanced_accuracy_score(target,prediction,sample_weight=sw)
+    case('r2');score=r2_score(target,prediction,sample_weight=sw)
+    case('explained_variance');score=explained_variance_score(target,prediction,sample_weight=sw)
+    case('neg_mean_squared_error');score=-mean_squared_error(target,prediction,sample_weight=sw)
+    case('neg_root_mean_squared_error');score=-root_mean_squared_error(target,prediction,sample_weight=sw)
+    case('neg_mean_absolute_error');score=-mean_absolute_error(target,prediction,sample_weight=sw)
+    case('neg_median_absolute_error');score=-median_absolute_error(target,prediction,sample_weight=sw)
+    case('neg_mean_absolute_percentage_error');score=-mean_absolute_percentage_error(target,prediction,sample_weight=sw)
+    case('max_error','neg_max_error')
+      call require(.not.weighted,'HistGradientBoosting max_error scorer does not accept sample weights')
+      score=-max_error(target,prediction)
+    case('neg_mean_squared_log_error');score=-mean_squared_log_error(target,prediction,sample_weight=sw)
+    case('neg_root_mean_squared_log_error');score=-root_mean_squared_log_error(target,prediction,sample_weight=sw)
+    case('neg_mean_poisson_deviance');score=-mean_poisson_deviance(target,prediction,sample_weight=sw)
+    case('neg_mean_gamma_deviance');score=-mean_gamma_deviance(target,prediction,sample_weight=sw)
+    case default
+      call require(.false.,'HistGradientBoosting unsupported scorer');score=0
+    end select
+  end function
   logical function should_stop(scores,patience,tolerance) result(stop_now)
     real(dp), intent(in) :: scores(:),tolerance
     integer, intent(in) :: patience
@@ -350,10 +474,10 @@ contains
       end if
     end do
   end function
-  subroutine fit_core(self,x,y,w,weighted,loss,quantile,nclasses)
+  subroutine fit_core(self,x,y,w,weighted,loss,quantile,nclasses,weighted_scores)
     class(histogram_boosting), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:),w(:),quantile
-    logical, intent(in) :: weighted
+    logical, intent(in) :: weighted,weighted_scores
     character(*), intent(in) :: loss
     integer, intent(in) :: nclasses
     type(histogram_tree), allocatable :: models(:,:)
@@ -367,7 +491,7 @@ contains
     real(real32), allocatable :: g(:,:),h(:,:)
     real(dp), allocatable :: raw(:,:),scores(:),prior(:),residual(:)
     real(dp), allocatable :: xt(:,:),yt(:),wt(:),xv(:,:),yv(:),wv(:),raw_val(:,:),validation_scores(:)
-    integer, allocatable :: monotonic(:),ids(:),rows(:)
+    integer, allocatable :: monotonic(:),ids(:),rows(:),score_rows(:)
     integer :: n,p,nt,old,stage,k,j,nhist,nvalidation,reference
     real(dp) :: mean,eps
     integer(int64) :: feature_seed
@@ -399,7 +523,13 @@ contains
       self%n_features_in_=p;self%n_trees_per_iteration_=nt;self%n_classes_=nclasses
       self%loss_=loss;self%quantile_=quantile;self%n_iter_=0
     end if
-    holdout=self%early_stopping.and.(self%validation_fraction>0.or.self%validation_count>0)
+    self%do_early_stopping_=self%early_stopping
+    if(self%early_stopping_mode=='auto') self%do_early_stopping_=n>10000
+    if(.not.warm) then
+      self%scoring_=''
+      if(self%do_early_stopping_.and.self%scoring/='loss') self%scoring_=self%scoring
+    end if
+    holdout=self%do_early_stopping_.and.(self%validation_fraction>0.or.self%validation_count>0)
     if(holdout) then
       call seed_legacy_uint32(split_rng,self%bin_seed_)
       if(nclasses>0) then
@@ -420,15 +550,25 @@ contains
       allocate(xv(0,p),yv(0),wv(0))
     end if
     n=size(yt);nvalidation=0
+    score_rows=[(j,j=1,n)]
+    if(self%do_early_stopping_.and.self%scoring/='loss'.and.n>10000) then
+      call seed_legacy_uint32(split_rng,self%bin_seed_)
+      if(nclasses>0) then
+        score_rows=resample(n,n_samples=10000,replace=.false.,stratify=int(yt),rng_state=split_rng)
+      else
+        score_rows=resample(n,n_samples=10000,replace=.false.,rng_state=split_rng)
+      end if
+    end if
     if(.not.warm) then
       if(allocated(self%baseline_prediction_)) deallocate(self%baseline_prediction_)
       allocate(self%baseline_prediction_(nt));eps=10*epsilon(1._dp)
       if(loss=='multiclass') then
-        allocate(prior(nt))
+        allocate(prior(nt));eps=epsilon(1._dp)
         do k=1,nt
-          prior(k)=max(eps,min(1-eps,sum(pack(wt,int(yt)==k-1))/sum(wt)))
+          prior(k)=max(eps,min(1-eps,baseline_sum(merge(wt,0._dp,int(yt)==k-1))/baseline_sum(wt)))
         end do
-        prior=log(prior);self%baseline_prediction_=prior-sum(prior)/nt
+        mean=exp(baseline_sum(log(prior))/nt)
+        self%baseline_prediction_=log(prior/mean)
       else
         select case(loss)
         case('absolute_error');mean=percentile(yt,wt,.5_dp,weighted,.true.)
@@ -476,10 +616,10 @@ contains
       if(nvalidation>0) validation_scores(:nvalidation)=self%validation_score_
       nhist=size(self%train_score_)
       if(nhist>0) scores(:nhist)=self%train_score_
-    else if(self%early_stopping) then
-      nhist=1;scores(1)=loss_score(loss,quantile,yt,raw,wt)
+    else if(self%do_early_stopping_) then
+      nhist=1;scores(1)=stopping_score(self,yt(score_rows),raw(score_rows,:),wt(score_rows),weighted_scores)
       if(holdout) then
-        nvalidation=1;validation_scores(1)=loss_score(loss,quantile,yv,raw_val,wv)
+        nvalidation=1;validation_scores(1)=stopping_score(self,yv,raw_val,wv,weighted_scores)
       end if
     end if
     self%early_stopped_=.false.
@@ -511,10 +651,10 @@ contains
         end if
       end do
       self%n_iter_=stage
-      if(self%early_stopping) then
-        nhist=nhist+1;scores(nhist)=loss_score(loss,quantile,yt,raw,wt)
+      if(self%do_early_stopping_) then
+        nhist=nhist+1;scores(nhist)=stopping_score(self,yt(score_rows),raw(score_rows,:),wt(score_rows),weighted_scores)
         if(holdout) then
-          nvalidation=nvalidation+1;validation_scores(nvalidation)=loss_score(loss,quantile,yv,raw_val,wv)
+          nvalidation=nvalidation+1;validation_scores(nvalidation)=stopping_score(self,yv,raw_val,wv,weighted_scores)
           self%early_stopped_=should_stop(validation_scores(:nvalidation),self%n_iter_no_change,self%tol)
         else
           self%early_stopped_=should_stop(scores(:nhist),self%n_iter_no_change,self%tol)
@@ -540,7 +680,7 @@ contains
     if(self%loss=='gamma') call require(all(y>0),'HistGradientBoosting Gamma y domain')
     w=weights(size(x,1),sample_weight)
     if(present(sample_weight)) self%fitted_with_sample_weight_=.true.
-    call fit_core(self,x,y,w,present(sample_weight),self%loss,self%quantile,0)
+    call fit_core(self,x,y,w,present(sample_weight),self%loss,self%quantile,0,present(sample_weight))
   end subroutine
   subroutine classifier_fit(self,x,y,sample_weight)
     class(hist_gradient_boosting_classifier), intent(inout) :: self
@@ -586,9 +726,11 @@ contains
     call require(sum(w)>0,'histogram class weights require positive total weight')
     if(present(sample_weight)) self%fitted_with_sample_weight_=.true.
     if(size(classes)<=2) then
-      call fit_core(self,x,encoded,w,.true.,'binary',.5_dp,size(classes))
+      call fit_core(self,x,encoded,w,.true.,'binary',.5_dp,size(classes), &
+        present(sample_weight).or.allocated(self%class_weights).or.self%class_weight=='balanced')
     else
-      call fit_core(self,x,encoded,w,.true.,'multiclass',.5_dp,size(classes))
+      call fit_core(self,x,encoded,w,.true.,'multiclass',.5_dp,size(classes), &
+        present(sample_weight).or.allocated(self%class_weights).or.self%class_weight=='balanced')
     end if
   end subroutine
   function boost_partial_dependence(self,grid,target_features) result(average)
@@ -660,10 +802,11 @@ contains
       prediction=exp(prediction)
     end if
   end function
-  real(dp) function regressor_score(self,x,y) result(score)
+  real(dp) function regressor_score(self,x,y,sample_weight) result(score)
     class(hist_gradient_boosting_regressor), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:)
-    score=r2_score(y,self%predict(x))
+    real(dp), optional, intent(in) :: sample_weight(:)
+    score=r2_score(y,self%predict(x),sample_weight=sample_weight)
   end function
   function probabilities(raw) result(proba)
     real(dp), intent(in) :: raw(:,:)
@@ -728,10 +871,11 @@ contains
       end do
     end do
   end function
-  real(dp) function classifier_score(self,x,y) result(score)
+  real(dp) function classifier_score(self,x,y,sample_weight) result(score)
     class(hist_gradient_boosting_classifier), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
-    score=accuracy_score(y,self%predict(x))
+    real(dp), optional, intent(in) :: sample_weight(:)
+    score=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
   end function
 end module
