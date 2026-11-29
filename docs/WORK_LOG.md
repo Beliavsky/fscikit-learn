@@ -14908,3 +14908,23 @@ Reports validation/results/numeric_extmath_final_{checked,optimized}.json and
 validation/results/numeric_extmath_verification.json. Core type count remains
 223. MIT native contributions and existing sklearn/NumPy notices retained.
 No push performed.
+
+
+2026-11-29: Added public stable_cumsum. Previous goal turn was progress:
+norm/softmax implementation 02aa2d4 and verified evidence e321a88.
+New sklearn_cumulative module, re-exported through extmath/facade. Generic
+subroutine returns owned float64 vector/matrix outputs for real64, real32,
+int32, int64 and logical scalar/vector/matrix input. Source C-order flattening,
+zero-based/negative axes, empty-axis failures, high-precision dtype conversion,
+signed zeros and optional instability-warning flag. Diagnostic reduction uses
+Fortran-contiguous native storage and default NumPy 2.2.6 8192-element buffer
+with existing pairwise helper, preserving Source warning decisions across
+buffer boundaries; caller IEEE state restored. Native tests and private checked
+Source preflight pass: 1,385 fixtures (1,295 successes, 90 failures), 3,885
+groups / 4,248,740 exact prefix values, 137 exact instability flags, 173 warning
+fixtures, eight standalone Source guards. Million-element vector and matrix
+flatten/axis probe checks four million prefixes, peak 33,230,848 bytes below
+128 MiB. Full fpm build is live; final checked/scoped O3 audits pending.
+Documented native warning-flag and Fortran-layout adapters; no new type,
+algorithm extension or dependency. MIT native and existing sklearn/NumPy
+notices retained. No push.

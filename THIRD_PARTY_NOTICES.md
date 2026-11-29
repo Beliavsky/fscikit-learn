@@ -3646,3 +3646,14 @@ covered by the retained LICENSES/scikit-learn-COPYING. Native rank/storage
 adapters, FMA reduction and quiet IEEE-state handling are MIT contributions.
 The existing attributed NumPy-order reduction helper is reused for softmax.
 No new vendored code or runtime dependency is introduced.
+
+
+Public stable_cumsum
+
+sklearn_cumulative.f90 follows sklearn 1.6.1 utils/extmath.py stable_cumsum
+(BSD-3-Clause, retained LICENSES/scikit-learn-COPYING). It reuses the existing
+attributed NumPy pairwise-sum helper from sklearn_boosting_loss, with default
+NumPy 2.2.6 reduction-buffer ordering. The NumPy terms remain in
+LICENSES/numpy-COPYING and the existing numerical-reduction notices. Native
+rank/dtype adapters, owned outputs, warning flag and IEEE-state preservation
+are MIT contributions. No additional runtime dependency or vendored source.

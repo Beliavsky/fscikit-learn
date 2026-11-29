@@ -118,7 +118,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
-| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
@@ -17792,3 +17792,17 @@ four supporting sources, five runtime binaries, compiler, locale shim, Python,
 child reports and archive. O3 scope: numeric utility module, extmath re-exports
 and facade, against checked dependencies. Evidence:
 validation/results/numeric_extmath_verification.json. Core type count 223.
+
+
+Public stable_cumsum implementation (2026-11-29): owned float64 prefix arrays
+for real64/real32/int32/int64/logical inputs, scalar/vector and matrix axes,
+C-order flattening, negative axis aliases, Source empty-axis failures and
+optional instability-warning flag. The reference reduction follows native
+Fortran-contiguous storage with NumPy 2.2.6 default 8192-element buffering.
+Private checked preflight passes 1,385 fixtures: 1,295 successful / 90 Source
+failures, 3,885 groups / 4,248,740 exact prefix values and signed zeros,
+137 exact instability flags, 173 warning fixtures and eight standalone
+Source guards. Million-element vector/flattened/axis sums check four million
+prefixes with peak memory 33,230,848 bytes. Full fpm checked build is running;
+final checked/scoped O3 audits pending. No new core estimator type or
+algorithm extension. Audit: validation/check_stable_cumsum_profiles.py.

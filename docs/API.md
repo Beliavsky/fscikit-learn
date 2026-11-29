@@ -13520,3 +13520,46 @@ real64 CSR representation; integer/float32 result dtypes, arbitrary-rank
 arrays, Python warnings, out/array-device dispatch and the Python copy keyword
 are not bound. Softmax ownership is selected by the function or subroutine.
 Run fpm run --example numeric_extmath_example for usage.
+
+
+Public stable_cumsum
+
+stable_cumsum is available from sklearn_extmath and sklearn as a generic
+subroutine. Results are owned allocatable real64 arrays. Native real64,
+real32, default integer, int64 and default logical inputs are supported;
+conversion to real64 precedes accumulation, avoiding integer overflow and
+single-precision accumulation loss. This follows sklearn's sequential
+float64 cumulative sum, not a compensated summation algorithm.
+
+call stable_cumsum(vector, prefix, axis, rtol, atol, unstable)
+call stable_cumsum(scalar, prefix, axis, rtol, atol, unstable)
+call stable_cumsum(matrix, flat_prefix, rtol=..., atol=..., unstable=...)
+call stable_cumsum(matrix, matrix_prefix, axis=..., unstable=...)
+
+For scalar/vector input, axis is optional and accepts 0 or -1. The matrix
+flat-output form represents axis=None and traverses rows first (NumPy C
+flatten order). The matrix-output form requires axis: 0/-2 accumulates down
+columns; 1/-1 accumulates across rows. Accumulating an empty axis rejects as
+Source does, including empty flattened results; a zero nonreduced dimension
+is allowed. Negative-zero prefixes and nonfinite values are retained.
+Input arrays, including noncontiguous sections, remain unchanged.
+
+The optional logical unstable reports the Source instability RuntimeWarning:
+compare the last prefix with a separately reduced input sum using
+rtol=1e-5, atol=1e-8 by default and equal_nan=True. Scalar signed/nonfinite
+tolerances follow NumPy isclose. No Python warning machinery is bound; omit
+the flag to suppress that diagnostic check. Overflow/underflow and NaN/Inf
+results are quiet, and complete caller IEEE flags/trap settings are restored.
+
+For the diagnostic sum, matrix inputs are treated as Fortran-contiguous
+numeric arrays, including logical copies of sections. This matches the
+native matrix storage contract. The no-axis reference sum follows Fortran
+storage order, while cumulative flattening follows C order. Contiguous
+reductions use NumPy 2.2.6's default 8192-element buffering and pairwise
+partials; the strided second axis uses sequential reduction except singleton
+rows. The validation oracle explicitly constructs Fortran-contiguous inputs
+with the default NumPy buffer setting. Other buffer settings, C-layout
+warning semantics, rank-three/higher and complex/object/string inputs,
+array-valued tolerances and Python device dispatch are not bound.
+Native dtype/rank/flag adapters are core counterparts, not new algorithms.
+Run fpm run --example stable_cumsum_example for usage.
