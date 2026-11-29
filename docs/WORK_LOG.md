@@ -13949,3 +13949,28 @@ constructor settings; no numerical oracle was weakened. The infinity-query
 retained guard now expects the tree child's diagnostic. Legacy validators gain
 isolated result directories; stacking optionally selects seeds without changing
 its default corpus (including its fixed roundoff witness).
+
+
+## 2026-11-29 - Verified boosting voting/stacking audits
+
+Implementation commit c794867 passed the canonical checked fpm build. Checked
+and scoped optimized audits each passed five selected native programs and the
+facade probe; 522 new fixtures / 5,472 groups; retained voting five-seed corpus
+1,200 fixtures / 16,965 groups; retained stacking four-seed corpus plus fixed
+roundoff witness 193 fixtures / 3,579 groups; and 85 rejection checks (six new
+matched source exceptions and 79 retained guards). Total per profile: 1,915
+fixtures / 26,016 groups. New parent predictions match exactly and maximum
+finite response error is 2.220446049250313e-16. NaN and signed infinity masks
+are also checked exactly. No new numerical exception/certificate is needed.
+The existing stacking optimizer certificate remains explicit and unchanged.
+
+Optimized scope: voting, stacking, ensemble and top-level facades; checked
+boosting child archive and trapping harnesses. No complete native-suite run
+or whole-project optimized claim is made. Verification checks 34 watched files,
+eight current primary sklearn sources, compiler/shim hashes, child-report hashes
+and matching archive:
+621ce8b109648831e5d821d9211e30e260227db4f7d976bf3a61dc0c5a466e5b.
+Evidence: validation/results/boosting_ensembles_final_checked.json,
+boosting_ensembles_final_optimized.json and boosting_ensembles_verification.json.
+The broad translation goal remains active: further sparse, dataset loader,
+composition and API parity work remains incomplete or unproven.

@@ -17260,3 +17260,13 @@ validation, and nonfinite passthrough with a histogram final estimator. Classic
 boosting and finite-only final models retain child-level rejections. One-class
 histogram soft voting keeps the source two-column response shape. These are
 existing sklearn workflows, with no added dependency or extension algorithm.
+
+
+Verified voting/stacking increment (2026-11-29): canonical checked fpm build;
+five selected native tests and facade probe per profile; checked/scoped optimized
+audits each pass 1,915 fixtures / 26,016 groups and 85 rejection checks. The new
+522-fixture corpus has exact parent predictions, exact nonfinite masks and maximum
+finite response error 2.220446049250313e-16. One retained stacking optimizer
+certificate remains explicit. Optimized scope is voting/stacking and facades,
+with checked boosting backends. Evidence:
+`validation/results/boosting_ensembles_verification.json`.
