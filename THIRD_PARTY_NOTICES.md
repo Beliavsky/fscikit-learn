@@ -3635,3 +3635,14 @@ validation references. Existing LICENSES/Unicode-15.1-LICENSE.txt,
 LICENSES/Python-3.13.3-LICENSE and LICENSES/CPython-unicode-NOTICE.txt retain
 the upstream terms. Native Fortran mechanics and storage adapters are MIT
 contributions. No upstream code or data notice is replaced by project MIT.
+
+
+Public norm and softmax utilities
+
+sklearn_numeric_extmath.f90 follows the real64 contracts of row_norms,
+squared_norm and softmax in scikit-learn 1.6.1 utils/extmath.py, including
+CSR stored-entry norms from utils/sparsefuncs_fast.pyx. The Source code is
+covered by the retained LICENSES/scikit-learn-COPYING. Native rank/storage
+adapters, FMA reduction and quiet IEEE-state handling are MIT contributions.
+The existing attributed NumPy-order reduction helper is reused for softmax.
+No new vendored code or runtime dependency is introduced.

@@ -118,7 +118,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
-| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
@@ -17765,3 +17765,16 @@ seven runtime binaries (including unicodedata), compiler, shim, Python,
 child reports and archive. O3 scope: new accent data/mechanics, shared hashing
 analyzer, learned text module and facade, against checked dependencies.
 Evidence: validation/results/text_accents_verification.json. Core count 223.
+
+
+Public norm/softmax implementation (2026-11-29): row_norms supports dense
+real64 and raw native CSR input, retaining stored duplicates/zeros and sparse
+storage. squared_norm supports real64 ranks 0--3 with native storage-order
+FMA reduction. softmax returns an owned matrix; softmax_inplace adapts Source
+copy=False, including noncontiguous sections. Max subtraction, empty-array
+rules, nonfinite/overflow/underflow results and complete IEEE-state handling
+are covered. Initial checked preflight passes 632 Source fixtures; an 80 TB
+dense-equivalent CSR matrix uses 14,094,336 process bytes. Full fpm build,
+updated ownership assertions and final checked/scoped O3 audits are pending.
+Real64 native CPU subset; no new estimator type or public algorithm extension.
+Audit: validation/check_numeric_extmath_profiles.py.

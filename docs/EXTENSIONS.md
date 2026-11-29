@@ -54,3 +54,12 @@ int32 callback's rejections are recorded separately. This is a precision/
 storage adaptation under SCOPE.md, not a newly exposed algorithm, optimizer
 or external integration. It adds no public extension to this inventory and
 makes no stock-Windows equivalence claim for those wide rejected cases.
+
+
+## Core softmax storage adaptation
+
+softmax_inplace is a Fortran subroutine adapter to sklearn.utils.extmath.softmax
+with copy=False. The owned softmax function corresponds to copy=True. These
+are two storage forms of the same baseline algorithm, not additional public
+algorithms or integrations; they are included in core coverage and the facade.
+Input/output ownership and supported real64 ranks are documented in API.md.

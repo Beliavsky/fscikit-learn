@@ -13484,3 +13484,39 @@ No normalization library or Python dependency is required at runtime.
 The bundled data are generated/checked by validation/generate_text_accents.py
 with pinned Python 3.13.3 / Unicode 15.1.0. General-purpose normalization and
 custom accent callback bindings are not exposed.
+
+
+Public norms and softmax (sklearn.utils.extmath)
+
+row_norms(x, squared) accepts a dense real64 matrix or native csr_matrix and
+returns an owned real64 vector. squared defaults false. It performs direct
+sum-of-squares, followed by sqrt unless squared; it does not rescale extreme
+inputs to avoid Source overflow/underflow. Dense zero-row/zero-column arrays
+are supported. CSR stored entries, including explicit zeros and duplicate
+columns, are squared individually without sorting or coalescing. The CSR
+structure and data remain unchanged; workspace is proportional to row count,
+not the number of matrix columns.
+
+squared_norm(x) returns a real64 scalar for real64 scalar, vector, matrix or
+rank-three tensor inputs. Matrix/tensor traversal follows Fortran storage
+order, corresponding to Source ravel(order='K') on Fortran-contiguous arrays.
+Noncontiguous array sections work without flattening the whole input. Empty
+arrays return zero. The reduction uses fused multiply-add; backend reduction
+order can cause rounding differences from NumPy/BLAS, including subnormals.
+
+softmax(x) returns an owned real64 matrix and preserves x. Use
+call softmax_inplace(x) for the Source copy=False behavior; this subroutine
+is a Fortran storage adapter to the same algorithm. Rows are stabilized by
+subtracting their maximum before exponentiation and normalization. Empty
+rows are accepted, but zero columns reject. NaN or positive-infinity rows,
+and rows containing only negative infinity, produce NaN as Source does.
+A finite row containing negative infinity can assign that entry zero mass.
+Noncontiguous in-place sections are supported. Outputs retain quiet NaN/Inf
+and underflow behavior while preserving all caller IEEE flags/trap settings.
+
+Import from sklearn_extmath or sklearn; implementation module is
+sklearn_numeric_extmath. Input bindings are real64 CPU arrays and the native
+real64 CSR representation; integer/float32 result dtypes, arbitrary-rank
+arrays, Python warnings, out/array-device dispatch and the Python copy keyword
+are not bound. Softmax ownership is selected by the function or subroutine.
+Run fpm run --example numeric_extmath_example for usage.

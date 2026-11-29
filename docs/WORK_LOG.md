@@ -14867,3 +14867,22 @@ Reports validation/results/text_accents_final_{checked,optimized}.json and
 validation/results/text_accents_verification.json. Core count remains 223;
 no new extension, runtime dependency or push. MIT project terms and all
 required sklearn/Python/Unicode notices retained.
+
+
+2026-11-29: Added public norm and softmax utilities. Previous goal turn was
+progress: accent implementation d0e789a and verified evidence 7f3c432.
+New sklearn_numeric_extmath module, re-exported through sklearn_extmath and
+sklearn facade: real64 dense/CSR row_norms, scalar/vector/matrix/tensor
+squared_norm, owned softmax and copy=False storage adapter softmax_inplace.
+CSR norm squares stored entries including duplicates/explicit zeros, without
+coalescing or a dense workspace. Source maximum-subtracted softmax behavior
+includes NaN/Inf, extreme/subnormal values, empty rows and zero-column errors.
+Complete IEEE state is saved/restored. Native tests pass including ownership,
+noncontiguous views, raw CSR behavior and flags/trap settings. Initial checked
+Source preflight passes 632 fixtures / 1,697 groups with no fallback rounding
+certificates. Added explicit Source copy=True/copy=False ownership assertions
+and strided norm unit cases; updated comparison and full fpm build are live.
+Large CSR 100,000 x 100,000,000 with 200,000 stored entries uses 14,094,336
+process bytes versus 80 TB dense. Final checked/scoped O3 audits pending.
+Real64 CPU subset, no new type, extension or dependency; native MIT and
+retained sklearn/NumPy notices. No push.
