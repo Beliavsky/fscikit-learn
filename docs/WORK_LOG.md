@@ -14570,3 +14570,12 @@ Public randomized_svd implementation (2026-11-29)
 - Full checked fpm build and revised comparison preflight are running.
   Final checked/scoped O3 audits pending. MIT and BSD attribution retained;
   no estimator count increment or extension, no push.
+
+
+Public SVD automatic iteration coverage (2026-11-29)
+- Added 24 focused source fixtures / 180 groups for n_components=1 below
+  10% of min(shape), exercising Source automatic seven-iteration routing in
+  both matrix orientations, all transpose policies, dense/CSR storage and
+  scalar/mutable full-width RNG adapters. All pass in private checked probe.
+- Full public corpus is now 902 fixtures / 6,894 groups. This supplements the
+  original 878-case preflight; final audits run the combined corpus directly.

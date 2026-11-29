@@ -40,6 +40,10 @@ def fixtures():
     for storage in [0,1]:
         yield dict(seed=0,n=7,p=3,k=2,power=-1,extra=10,norm='auto',trans=-1,
             flip=1,storage=storage,mode=3,warm=0,kind='default_seed'),np.arange(21.).reshape(7,3)
+    for (n,p),trans,storage,seed in itertools.product([(41,17),(17,41)],[-1,0,1],[0,1],[42,4294967295]):
+        # One component is below 10% of the smaller dimension: Source auto=7.
+        yield dict(seed=seed,n=n,p=p,k=1,power=-1,extra=3,norm='auto',trans=trans,
+            flip=1,storage=storage,mode=2 if seed==42 else 1,warm=int(seed==42),kind='auto7'),np.random.RandomState(341+n+p).normal(size=(n,p))
 
 def payload(c,a):
     lines=[' '.join(str(c[k]) for k in ['n','p','k','power','storage','mode','warm','seed','extra','trans','flip']),c['norm']]
