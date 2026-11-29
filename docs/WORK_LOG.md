@@ -13831,3 +13831,51 @@ Evidence: validation/results/multiclass_boosting_final_checked.json,
 multiclass_boosting_final_optimized.json and multiclass_boosting_verification.json.
 The broad translation goal remains active; wider sparse/meta-estimator, dataset
 loader and API parity gaps remain unproven or incomplete.
+
+
+## 2026-11-29 - Boosting multioutput models and chains
+
+Previous goal turn made verified progress by adding boosting multiclass bases.
+Commit 2837338 adds classic/histogram boosting regressors to independent
+multioutput regression and regressor chains, and both classifiers to independent
+multioutput classification and classifier chains. Shared fresh-constructor
+resets apply to full outputs and CV folds while retaining caller templates and
+constructor controls. No external repository, dependency or extension algorithm
+was added. MIT and sklearn BSD notices are retained.
+
+Inspected the pinned source before changing validation: independent wrappers
+defer feature values to children, but chains validate finite X themselves.
+The implementation preserves that distinction and finite regression targets.
+Response handling preserves one-class histogram two-column probabilities,
+classes[-1] column selection and decision-sign processing, plus raw CV's
+separate one-class conventions. Missing-class probability-width mismatches
+produce a matched rejection. Histogram log-probability requests are unavailable;
+preference lists fall back to supported responses. Constructor masks/monotonic
+vectors are retained, not expanded to augmented widths. Source weights are
+routed in the Python checker where required; native APIs use explicit arguments.
+
+The checker initially needed list-to-array serialization for explicit source
+orders and enabled metadata routing for ClassifierChain fit weights; these were
+reference setup fixes, not adaptations of numerical outputs. Existing reference
+scripts now accept isolated result directories and optional seeds while keeping
+their default corpora/oracles unchanged. Seed-zero retained preflights and all
+113 retained guards passed before the canonical build.
+
+Canonical checked fpm build succeeded. Final checked and scoped optimized audits
+each passed seven selected native programs and facade probes; 405 new cases /
+6,741 groups; 255 independent-output cases / 3,030 groups; 430 regressor-chain
+cases / 3,211 groups; 785 classifier-chain cases / 8,665 groups; and 133 rejection
+checks (20 new matched exceptions and 113 retained guards). Total per profile:
+1,875 fixtures and 21,647 groups. New parent predictions are exact, with maximum
+response/score error 4.440892098500626e-16. The retained 29 constant-score
+certificates remain explicit; no new numerical certificate was needed.
+Optimized scope: multioutput and facade; checked child archive and trapping
+harnesses. No whole-project optimized or complete native-suite rerun is claimed.
+
+Verification checks 30 watched files, seven current primary sklearn sources,
+compiler/shim and child-report hashes, matching inventories and archive:
+34cb478e5a5eb00b23804792582cb95744badd09d8f42b51898279dd083895e0.
+Evidence: validation/results/multioutput_boosting_final_checked.json,
+multioutput_boosting_final_optimized.json and multioutput_boosting_verification.json.
+The broad translation goal remains active; additional sparse, composition,
+loader and API parity work remains incomplete or unproven.

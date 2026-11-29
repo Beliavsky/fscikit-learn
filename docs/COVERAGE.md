@@ -17200,3 +17200,30 @@ controls. Twenty new source-matched rejections and 113 retained guards pass.
 Seed-zero retained checks pass 51 independent-output, 86 regressor-chain and
 157 classifier-chain fixtures. Reference scripts now accept isolated results
 directories and optional seeds without changing their default oracles.
+
+
+Multioutput boosting final verification (2026-11-29): canonical checked fpm build
+completed successfully. Both checked and scoped optimized audits passed seven
+selected native programs and public facade probes; 405 new fixtures / 6,741
+groups; all retained five-seed suites (255 independent-output fixtures / 3,030
+groups, 430 regressor-chain fixtures / 3,211 groups, 785 classifier-chain
+fixtures / 8,665 groups); and 133 rejection checks (20 new source exceptions,
+113 retained guards). Per-profile totals are 1,875 fixtures and 21,647 groups.
+All new parent predictions match exactly and the maximum new numerical error
+is 4.440892098500626e-16. The retained independent-output suite preserves its
+29 existing constant-score certificates; no new certificate or numerical
+reference adaptation was needed for the boosting cases. Native input-shape
+and unfitted-default metadata representations remain explicitly identified.
+
+The optimized scope is sklearn_multioutput and the sklearn facade compiled at
+-O3 -funroll-loops, with checked child implementations in a frozen archive and
+checked/trapping harnesses. This is not a whole-library optimized or complete
+native-suite claim. Cross-profile verification checks 30 watched files, seven
+current primary sklearn sources, compiler/shim and child-report hashes, matching
+required inventories and common archive SHA-256:
+34cb478e5a5eb00b23804792582cb95744badd09d8f42b51898279dd083895e0.
+Evidence: validation/results/multioutput_boosting_final_checked.json,
+multioutput_boosting_final_optimized.json and multioutput_boosting_verification.json.
+Implementation commit: 2837338. Existing dense/sparse/routing/parallel and typed
+API limits remain documented. Original adapter code remains MIT with retained
+sklearn BSD attribution.
