@@ -14605,3 +14605,30 @@ Public randomized_svd final verification (2026-11-29)
   dependencies. Existing estimator numerical paths retain their contracts.
 - MIT and retained BSD attribution unchanged. No additional estimator type or
   extension; core count remains 223. Broader goal stays active. No push.
+
+
+safe_sparse_dot implementation (2026-11-29)
+- Previous goal turn classified as progress: public randomized SVD and verified
+  sparse memory contracts, commits 4ee14a7 / 54d1a94 / 257ca01 completed.
+- Inspected installed sklearn 1.6.1 extmath.py and SciPy 1.15.3 compressed
+  sparse dispatch, plus official version-pinned csr.h. Implemented native
+  dense vector/matrix/tensor contraction and all mixed CSR input routes.
+- Native output type maps Source dense_output policy for CSR/CSR. CSR work
+  follows Source symbolic reachability, linked reverse-discovery output,
+  duplicate accumulation, computed zero dropping and stored NaN retention.
+- Source comparison exposed mixed sparse/tensor zero-contraction reshape
+  failures; native code now matches controlled Source rejection. It also
+  exposed BLAS fused overflow semantics; dense native reductions now use
+  Fortran IEEE FMA under saved/restored IEEE status. Native unit confirms
+  overflow behavior and restoration of caller flags/halting mode.
+- Revised preflight: 315 fixtures / 674 groups, 4,950 compared values, six
+  Source empty-tensor rejections and two Source warning fixtures. All sparse
+  paths compare exactly. Nine dense cancellation certificates bound Source
+  and native errors against exact rational products; largest error/bound
+  ratio is 0.001444 (raw Source/native difference can be 2 for 1e16 terms).
+- Nine standalone guards pass: six Source contraction rejections and three
+  native storage/allocation guards. Large CSR/CSR and both CSR/tensor memory
+  routes peak at 28,020,736 bytes against 128 MiB; dense designs 32--40 GB.
+- Full checked build running; final checked/scoped O3 audits pending.
+  Source BSD licenses and MIT native contributions retained; no new core
+  estimator type/extension. No remote push.

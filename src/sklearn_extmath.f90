@@ -8,12 +8,14 @@ module sklearn_extmath
   use sklearn_ieee_math,only:ieee_difference
   use sklearn_randomized_range,only:randomized_range_finder
   use sklearn_randomized_svd,only:randomized_svd,randomized_svd_result
+  use sklearn_sparse_dot,only:safe_sparse_dot
   use,intrinsic::iso_fortran_env,only:int64,real32
   use,intrinsic::ieee_arithmetic,only:ieee_is_nan,ieee_value,ieee_quiet_nan
   implicit none
   private
   public::weighted_mode,weighted_mode_result,randomized_range_finder
   public::randomized_svd,randomized_svd_result
+  public::safe_sparse_dot
   type::weighted_mode_result
     real(dp),allocatable::values(:,:),counts(:,:)
   end type

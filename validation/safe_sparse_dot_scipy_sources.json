@@ -1,0 +1,14 @@
+{
+  "scipy": "1.15.3",
+  "sources": {
+    "csr.h": {
+      "url": "https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/sparse/sparsetools/csr.h",
+      "sha256": "2064bcb579658d0a94ce04e8f4955f307f985a63ec15db293f2cd6018a2b0e7a"
+    }
+  },
+  "license": {
+    "path": "LICENSES/scipy-sparsetools-BSD",
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.15.3/LICENSE.txt",
+    "sha256": "c29fb8e5936f33237a8b15256b4c6e93037f05bbf58c3d7b5755aede4c200173"
+  }
+}

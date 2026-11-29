@@ -3558,3 +3558,20 @@ finder research citations apply. Native typed results, scalar/state RNG
 wrappers, Jacobi reduced SVD orientation and orthonormal null completions are
 MIT contributions. Existing attributed native LU/QR and NumPy-compatible RNG
 are reused. No additional SciPy/LAPACK source or runtime is incorporated.
+
+
+### safe_sparse_dot and CSR multiplication
+
+sklearn_sparse_dot follows scikit-learn 1.6.1 utils/extmath.py safe_sparse_dot
+and its dense tensor contraction/sparse routing contract (BSD-3-Clause;
+LICENSES/scikit-learn-COPYING). The symbolic CSR product bound and linked
+accumulation/output order adapt SciPy 1.15.3 sparse/sparsetools/csr.h
+csr_matmat_maxnnz and csr_matmat (BSD-3-Clause). Its exact license/copyright
+is retained in LICENSES/scipy-sparsetools-BSD. Source credits Randolph E.
+Bank and Craig C. Douglas, Sparse Matrix Multiplication Package (SMMP).
+Source URL/revision/SHA256 and license SHA256 are pinned in
+validation/safe_sparse_dot_scipy_sources.json. The validation helper fetches
+missing reference headers into ignored results and verifies the hash; these
+headers are development references, not build/runtime dependencies.
+Native rank/output adapters, quiet IEEE FMA handling and tests are MIT
+contributions. No SciPy/BLAS runtime or additional C++ code is linked.

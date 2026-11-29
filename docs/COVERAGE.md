@@ -118,7 +118,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
-| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
@@ -17598,3 +17598,19 @@ Python, child reports and archive hashes rechecked. O3 scope is randomized SVD
 core/range/public wrappers, extmath and facade; other dependencies remain
 checked. Evidence: validation/results/randomized_svd_public_verification.json.
 Core estimator/transformer/splitter count remains 223; no public extension.
+
+
+safe_sparse_dot public utility (2026-11-29): real64 dense input ranks one to
+three, output ranks zero to four; mixed CSR/vector/matrix/tensor products;
+CSR or dense CSR/CSR outputs chosen by native output declaration. Source
+reverse-discovery CSR ordering, duplicate accumulation, zero dropping and
+IEEE stored-versus-structural zero behavior are retained. Preflight passes
+315 fixtures / 674 groups (six Source empty-tensor failures included), with
+exact sparse paths and nine explicit dense cancellation certificates.
+Cancellation differences can reach 2 with 1e16 terms; both backend errors
+remain below 0.00145 of the predeclared exact-product forward-error bounds.
+Nine standalone guards cover six Source contraction failures and three native
+storage/capacity guards. Initial large CSR/tensor memory probe peaks at
+28,020,736 bytes versus 128 MiB; dense inputs would require 32--40 GB.
+Full checked build is running; final checked/scoped O3 audits pending.
+No extra estimator type or extension. Audit: validation/check_safe_sparse_dot_profiles.py.

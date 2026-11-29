@@ -13253,3 +13253,56 @@ and the SciPy-specific svd_lapack_driver option. The existing native Jacobi
 backend supplies the reduced SVD; no LAPACK runtime is required. Sparse input
 uses CSR products and narrow dense factors, never a dense copy of the design.
 Run the example with fpm run --example randomized_svd_example.
+
+
+## safe_sparse_dot
+
+Import safe_sparse_dot from sklearn, sklearn_extmath or sklearn_sparse_dot.
+This Fortran binding is a subroutine; the declared output type selects the
+Source dense_output policy for a CSR/CSR product:
+
+```fortran
+use sklearn, only: dp,safe_sparse_dot
+use sklearn_sparse, only: csr_matrix
+real(dp), allocatable :: dense(:,:)
+type(csr_matrix) :: a,b,sparse
+call safe_sparse_dot(a,b,sparse) ! Source dense_output=False
+call safe_sparse_dot(a,b,dense)  ! Source dense_output=True
+```
+
+All dense operands use real64. Dense inputs can have ranks 1, 2 or 3; results
+have rank rank(a)+rank(b)-2, including a scalar for two vectors and rank four
+for two tensors. Contraction is over the last axis of a and the second-last
+axis of b, or the sole axis of a vector b. Remaining axes appear in original
+left-then-right order, as in Source tensordot. CSR inputs are rank two; either
+side can multiply a dense vector, matrix or rank-three tensor. Dense array
+outputs must be allocatable, scalar outputs are ordinary real64, and CSR
+outputs use the existing csr_matrix type. Outputs own their storage. Use an
+output distinct from input operands, as required by Fortran argument rules.
+
+CSR multiplication retains Source stored-entry arithmetic, duplicate and
+unsorted input handling, reverse-discovery output column order, and omission
+of computed zeros. A stored zero times infinity can produce a stored NaN;
+structurally absent entries skip that multiplication. Mixed sparse/dense
+paths also retain the stored-entry order. Sparse designs are never densified
+unless a dense CSR/CSR result is explicitly requested. CSR work space scales
+with output width and reachable stored entries, not the dense design size.
+
+Zero dimensions follow Source, including its rejection of mixed sparse/tensor
+products whose contracted axis is zero (the implicit reshape is ambiguous).
+Other valid empty results are supported. Shapes and CSR storage are validated;
+arrays/output stored counts must fit native index capacity. Higher input
+ranks, complex/real32/integer coercion and non-CSR sparse formats are outside
+this binding. Input IEEE values are accepted. Dense reductions use Fortran
+IEEE fused multiply-add with saved/restored caller IEEE status, so overflow
+and invalid arithmetic remain quiet under checked traps. Sparse paths reuse
+quiet IEEE primitives. Python RuntimeWarnings are recorded by validation and
+are not emitted by native code; signed-zero/NaN payload bits are not promised.
+
+Dense BLAS reduction order can differ from the serial native fused reduction.
+Ordinary dense comparisons use fixed tolerances; the nine adversarial
+cancellation cases explicitly bound both Source and native error against exact
+rational products by 2*n*eps/(1-2*n*eps) times the sum of absolute products.
+Those differences are identified in reports, rather than claimed bitwise
+Source parity. Sparse-path comparisons, including storage arrays, are exact.
+Run fpm run --example safe_sparse_dot_example for sparse/dense output usage.
