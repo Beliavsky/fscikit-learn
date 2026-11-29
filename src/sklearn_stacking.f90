@@ -3,7 +3,7 @@
 module sklearn_stacking
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit
   use sklearn_sgd_clone, only: reset_sgd_fit
-  use sklearn_common, only: dp,require,check_xy,check_x,unique_labels,label_index
+  use sklearn_common, only: dp,require,finite_x=>check_x,unique_labels,label_index
   use sklearn_voting, only: stacking_estimator=>voting_estimator
   use sklearn_base_dispatch, only: base_supported,base_weighted,base_proba,base_decision,base_classes, &
     train_classifier,train_regressor,labels,regression,probabilities,decisions
@@ -54,6 +54,13 @@ module sklearn_stacking
     procedure :: score=>regressor_score
   end type
 contains
+  ! Feature values are validated by base/final estimators in the source.
+  subroutine check_xy(x,n)
+    real(dp), intent(in) :: x(:,:)
+    integer, intent(in) :: n
+    call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+    call require(size(x,1)==n,'X and y sample counts differ')
+  end subroutine
   subroutine validate_names(estimators,active)
     type(stacking_estimator), intent(in) :: estimators(:)
     integer, allocatable, intent(out) :: active(:)
@@ -325,9 +332,6 @@ contains
       first=last+1
     end do
     if(self%passthrough_fit_) meta(:,first:)=x
-    call check_x(meta)
-    call require(maxval(abs(meta))<=sqrt(huge(1._dp))/sqrt(real(max(n,total),dp))/4, &
-      'stacking meta features exceed working range')
     if(present(final_estimator)) then
       allocate(self%final_estimator_,source=final_estimator)
     else if(classifier) then
@@ -364,7 +368,7 @@ contains
     class(*), intent(in), optional :: final_estimator
     real(dp), intent(in), optional :: sample_weight(:)
     type(index_split), intent(in), optional :: splits(:)
-    call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
+    call check_xy(x,size(y)); call finite_x(reshape(y,[size(y),1]))
     call fit_stack(self,x,[integer::],y,estimators,final_estimator,sample_weight,splits,'predict',0)
   end subroutine
 
@@ -376,7 +380,6 @@ contains
     integer :: b,first,last
     call require(self%fitted_,'stacking estimator is not fitted')
     call require(size(x,1)>0.and.size(x,2)>0,'stacking queries must be nonempty')
-    call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'stacking queries contain infinity')
     call require(size(x,2)==self%n_features_in_,'stacking query feature count mismatch')
     allocate(value(size(x,1),self%n_features_out_)); first=1
     do b=1,size(self%estimators_)

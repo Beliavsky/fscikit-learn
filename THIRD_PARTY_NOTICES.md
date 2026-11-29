@@ -3389,3 +3389,10 @@ existing BSD-3-Clause attribution in LICENSES/scikit-learn-COPYING. Native typed
 dispatch, constructor-copy hooks, and child validation adapters are original MIT
 contributions. Existing boosting and calibration notices apply; no additional
 third-party repository, runtime dependency, or extension algorithm is imported.
+
+
+Boosting voting/stacking validation and response-shape adapters follow
+scikit-learn 1.6.1 `ensemble/_voting.py`, `ensemble/_stacking.py`, `base.py`
+and `model_selection/_validation.py`, under the existing BSD-3-Clause notice.
+Native dense dispatch/shape adapters are original MIT contributions. Existing
+boosting attribution applies; no new repository or dependency is imported.

@@ -13924,3 +13924,28 @@ Evidence: validation/results/calibrated_boosting_final_checked.json,
 calibrated_boosting_final_optimized.json and calibrated_boosting_verification.json.
 The broader translation goal remains active; further sparse, composition,
 loader and API parity work remains incomplete or unproven.
+
+
+## 2026-11-29 - Boosting voting and stacking implementation
+
+Previous goal turn made verified progress (boosting probability calibration,
+commits 4eba935 and ee36257). This increment fixes eager parent finite-value
+checks in voting and stacking: X validation reaches active children, and meta
+features reach the final estimator. One-class histogram voting now allocates
+probability tensors from actual child widths rather than label count. No new
+algorithm extension/dependency is added; MIT and sklearn BSD notices remain.
+Preflight new source corpus: 522 fixtures / 5,472 groups, maximum error
+2.220446049250313e-16 and exact parent predictions, including missing/infinite
+features, categorical controls, weighted fits, constructor-only full/fold clones,
+prefit stacking, passthrough and one-class output shapes. Six additional matched
+source exceptions and existing voting/stacking native tests passed. The new native
+unit uses a probability tolerance because source single-class probabilities are
+clipped internally, rather than mathematically exact zero/one.
+
+The retained voting driver had stale Perceptron shuffle/tolerance and SVC shrinking
+settings relative to its existing Python fixture. The failing Perceptron fixture
+produced byte-identical outputs with old and new voting modules before fixing
+constructor settings; no numerical oracle was weakened. The infinity-query
+retained guard now expects the tree child's diagnostic. Legacy validators gain
+isolated result directories; stacking optionally selects seeds without changing
+its default corpus (including its fixed roundoff witness).

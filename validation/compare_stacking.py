@@ -107,10 +107,10 @@ def final_model(mode, code):
     return base(mode, [0, 1, 2, 3][code], 0)
 
 
-def fixtures():
+def fixtures(seeds=None):
     witness=json.loads((ROOT/'validation/fixtures/stacking_logistic_roundoff.json').read_text())
     yield witness['cfg'],*(np.array(witness[key]) for key in ['x','y','w','q']),[]
-    for seed in [0, 7, 42, 2026]:
+    for seed in seeds or [0, 7, 42, 2026]:
         for mode in range(2):
             for case in range(16):
                 rng = np.random.default_rng(9182+seed*100+mode*20+case)
@@ -160,9 +160,9 @@ def fixtures():
                     yield cfg,x,y,w,q,[]
 
 
-def run(executable,profile):
+def run(executable,profile,seeds=None):
     checks=[];certificates=[];optimizer_certificates=[];source_warnings=[];count=0
-    for cfg,x,y,w,q,plans in fixtures():
+    for cfg,x,y,w,q,plans in fixtures(seeds):
         n,p=x.shape;m=len(q);mode=cfg['mode'];k=len(np.unique(y)) if mode==0 else 0
         inp,out=RESULTS/f'stacking_{profile or "checked"}_input.txt',RESULTS/f'stacking_{profile or "checked"}_output.txt'
         with inp.open('w') as f:
@@ -405,5 +405,8 @@ def run(executable,profile):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser();parser.add_argument('--profile',choices=['release','debug']);parser.add_argument('--executable',type=Path)
-    args=parser.parse_args();RESULTS.mkdir(exist_ok=True)
-    run(args.executable.resolve() if args.executable else resolve(args.profile),args.profile)
+    parser.add_argument('--results-dir',type=Path);parser.add_argument('--seed',type=int,action='append')
+    args=parser.parse_args()
+    if args.results_dir:RESULTS=args.results_dir.resolve()
+    RESULTS.mkdir(parents=True,exist_ok=True)
+    run(args.executable.resolve() if args.executable else resolve(args.profile),args.profile,args.seed)

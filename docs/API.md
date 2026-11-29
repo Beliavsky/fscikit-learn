@@ -12721,3 +12721,21 @@ checks probabilities within 2e-6 and objective gradients within 3e-9. Source-exa
 argmax ties can produce different labels within that solver tolerance; these are
 identified separately in validation reports. Isotonic fitted functions are
 compared across the union of knots; knot counts may differ at nearly equal scores.
+
+
+### Boosting children in voting and stacking
+
+Voting and stacking defer feature-value validation to active children. Dense
+histogram boosting children can therefore consume numeric NaN and infinity,
+and enforce their categorical input rules themselves. Stacking's final estimator
+validates concatenated response/passthrough features; a finite-only final model
+still rejects nonfinite passthrough values. Regression targets retain finite
+validation. Existing constructor resets give fresh non-prefit full/fold fits
+while preserving supplied fitted templates. Stacking prefit uses supplied fits.
+
+Single-class histogram voting preserves two probability columns even when
+`classes_` has one label, following scikit-learn. All children in a soft voter
+must return compatible probability shapes; mixing one- and two-column responses
+is rejected. Flattened transforms use the actual probability width. Stacking
+preserves raw CV/transform response conventions, including single-class margins.
+The new audit is `validation/check_boosting_ensembles_profiles.py`.

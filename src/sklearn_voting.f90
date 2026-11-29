@@ -4,7 +4,7 @@ module sklearn_voting
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit
   use sklearn_base_dispatch, only: train_classifier,train_regressor,labels,regression,probabilities
   use sklearn_ieee_math, only: ieee_mean
-  use sklearn_common, only: dp,require,check_x,check_xy,unique_labels,label_index
+  use sklearn_common, only: dp,require,unique_labels,label_index
   use sklearn_linear_model, only: linear_regression,elastic_net,logistic_regression,perceptron, &
     passive_aggressive_classifier,passive_aggressive_regressor
   use sklearn_ridge_classification, only: ridge_classifier
@@ -58,6 +58,16 @@ module sklearn_voting
     procedure :: score=>regressor_score
   end type
 contains
+  ! Source validates X through each active child, including dummy children.
+  subroutine check_x(x)
+    real(dp), intent(in) :: x(:,:)
+    call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+  end subroutine
+  subroutine check_xy(x,n)
+    real(dp), intent(in) :: x(:,:)
+    integer, intent(in) :: n
+    call check_x(x);call require(size(x,1)==n,'X and y sample counts differ')
+  end subroutine
   subroutine validate_list(estimators,weights,indices,classifier)
     type(voting_estimator), intent(in) :: estimators(:)
     real(dp), allocatable, intent(in) :: weights(:)
@@ -208,10 +218,10 @@ contains
     integer :: j
     call query(self%fitted_,self%n_features_in_,x)
     call require(self%voting=='soft','voting probabilities require soft voting')
-    allocate(values(size(self%estimators_),size(x,1),size(self%classes_)))
     do j=1,size(self%estimators_)
       response=probabilities(self%estimators_(j)%estimator,x)
-      call require(all(shape(response)==[size(x,1),size(self%classes_)]),'voting base probability shape mismatch')
+      if(j==1) allocate(values(size(self%estimators_),size(x,1),size(response,2)))
+      call require(all(shape(response)==[size(x,1),size(values,3)]),'voting base probability shape mismatch')
       values(j,:,:)=response
     end do
   end function
@@ -223,7 +233,7 @@ contains
     integer :: i,k
     tensor=self%transform_proba(x)
     w=active_weights(self%weights,self%active_indices_,self%configured_count_,.true.)
-    allocate(values(size(x,1),size(self%classes_)))
+    allocate(values(size(x,1),size(tensor,3)))
     do k=1,size(values,2)
       do i=1,size(values,1)
         if(any(ieee_is_nan(tensor(:,i,k)))) then

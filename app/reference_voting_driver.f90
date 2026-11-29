@@ -56,11 +56,11 @@ program reference_voting_driver
   knn%n_neighbors=3; knn%weights='distance'
   tree%max_depth=2; tree%min_samples_leaf=4
   mnb%alpha=.4_dp; bnb%alpha=.4_dp; cnb%alpha=.4_dp; cnb%norm=.true.
-  percep%eta0=.1_dp; percep%max_iter=4
+  percep%eta0=.1_dp; percep%max_iter=4;percep%tol=-1;percep%shuffle=.false.
   pa%c=.7_dp; pa%max_iter=4; pa%tol=-1; pa%shuffle=.false.
   rc%alpha=.7_dp; rcv%alphas=[.1_dp,.7_dp,2._dp]
   lsvc%c=.7_dp; lsvc%tol=1.e-10_dp; lsvc%max_iter=10000
-  ksvc%c=.7_dp; ksvc%gamma=.4_dp; ksvc%tol=1.e-8_dp; ksvc%max_iter=100000
+  ksvc%c=.7_dp; ksvc%gamma=.4_dp; ksvc%tol=1.e-8_dp; ksvc%max_iter=100000;ksvc%shrinking=.false.
   rr%alpha=.7_dp
   sgdr%learning_rate='constant'; sgdr%eta0=.02_dp; sgdr%alpha=.001_dp
   sgdr%max_iter=4; sgdr%tol=-1; sgdr%shuffle=.false.

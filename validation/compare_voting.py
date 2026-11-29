@@ -181,10 +181,13 @@ def certify_classifier_prediction(actual, source, q):
 
 
 def main():
+    global RESULTS
     parser = argparse.ArgumentParser(); parser.add_argument('--executable', type=Path); parser.add_argument('--profile')
-    parser.add_argument('--seed', action='append', type=int); args = parser.parse_args()
+    parser.add_argument('--seed', action='append', type=int)
+    parser.add_argument('--results-dir', type=Path); args = parser.parse_args()
+    if args.results_dir:RESULTS = args.results_dir.resolve()
     executable = args.executable.resolve() if args.executable else resolve(args.profile)
-    RESULTS.mkdir(exist_ok=True); checks = []; certificates = []; fixture_count = 0
+    RESULTS.mkdir(parents=True,exist_ok=True); checks = []; certificates = []; fixture_count = 0
     for seed in args.seed or [0, 7, 42, 2026, 314159]:
         for cfg, x, y, q, truth, w, sw in fixtures(seed):
             mode, base, case = cfg['mode'], cfg['base'], cfg['case']; context = (seed, mode, base, case)

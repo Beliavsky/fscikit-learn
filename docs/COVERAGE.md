@@ -17249,3 +17249,14 @@ New probabilities differ by at most 7.123e-8. Six source-exact argmax tie cases
 and 25 isotonic representation differences are recorded explicitly; complete
 trajectory/label parity is not claimed. Evidence is in
 `validation/results/calibrated_boosting_verification.json`.
+
+
+### Boosting voting and stacking validation
+
+VotingClassifier/Regressor and StackingClassifier/Regressor now defer dense
+feature values to their base estimators, and stacking meta features to the final
+estimator. This enables histogram missing/infinite numeric features, categorical
+validation, and nonfinite passthrough with a histogram final estimator. Classic
+boosting and finite-only final models retain child-level rejections. One-class
+histogram soft voting keeps the source two-column response shape. These are
+existing sklearn workflows, with no added dependency or extension algorithm.

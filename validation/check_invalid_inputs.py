@@ -187,7 +187,7 @@ CASES = {
     'stk_final_unsupported': 'unsupported native stacking base',
     'stk_query_features': 'stacking query feature count mismatch',
     'stk_query_empty': 'stacking queries must be nonempty',
-    'stk_query_inf': 'stacking queries contain infinity',
+    'stk_query_inf': 'tree queries contain infinity',
     'stk_final_no_proba': 'stacking final estimator has no predict_proba',
     'stk_final_no_decision': 'stacking final estimator has no decision_function',
     'stk_score_length': 'stacking score target length mismatch',
