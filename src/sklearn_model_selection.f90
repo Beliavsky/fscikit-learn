@@ -1,4 +1,6 @@
 module sklearn_model_selection
+  use sklearn_legacy_rng,only:legacy_random_state
+  use sklearn_numpy_ordering,only:numpy_argsort
   use sklearn_group_stratification,only:stratified_group_kfold
   use sklearn_sgd_clone,only:clone_quantile_parameters,reset_sgd_fit
   use sklearn_weighted_linear, only: weighted_ridge_loo
@@ -33,9 +35,11 @@ module sklearn_model_selection
   end type
   ! Dense index splitters following sklearn/model_selection/_split.py (BSD-3-Clause).
   type :: group_kfold
-    integer :: n_splits=5
+    integer :: n_splits=5,random_state=0
+    logical :: shuffle=.false.
   contains
     procedure :: split=>group_split
+    procedure :: get_n_splits=>group_fold_count
   end type
   type :: leave_one_out
   contains
@@ -215,37 +219,50 @@ contains
       folds(i)%train=[(j,j=first,finish)]; folds(i)%test=[(j,j=start,start+width-1)]
     end do
   end function
+  integer function group_fold_count(self) result(n)
+    class(group_kfold),intent(in)::self
+    n=self%n_splits
+  end function
   function group_split(self,groups) result(folds)
     class(group_kfold), intent(in) :: self
     integer, intent(in) :: groups(:)
     type(index_split), allocatable :: folds(:)
     integer, allocatable :: labels(:),counts(:),order(:),loads(:),assignment(:),ids(:)
-    integer :: i,j,k,c,key,n
+    type(legacy_random_state)::rng
+    integer :: i,j,k,c,n,width,first,last,fold,temp
     call require(size(groups)>0,'GroupKFold groups must be nonempty')
     labels=unique_labels(groups); n=self%n_splits; k=size(labels)
     call require(n>=2.and.n<=k,'GroupKFold requires 2 <= n_splits <= number of groups')
     allocate(counts(k),order(k),loads(n),assignment(size(groups)))
-    do i=1,k
-      counts(i)=count(groups==labels(i)); order(i)=i
-    end do
-    ! Largest group first; equal counts use descending numeric group labels.
-    ! NumPy quicksort does not guarantee this tie ordering on every version.
-    do i=2,k
-      key=order(i); j=i-1
-      do while(j>=1)
-        c=order(j)
-        if(counts(c)>counts(key)) exit
-        if(counts(c)==counts(key).and.c>key) exit
-        order(j+1)=c; j=j-1
+    if(self%shuffle)then
+      order=[(i,i=1,k)];call rng%seed(self%random_state)
+      do i=k,2,-1
+        j=rng%integer_index(i);temp=order(i);order(i)=order(j);order(j)=temp
       end do
-      order(j+1)=key
-    end do
-    loads=0
-    do i=1,k
-      c=order(i); j=minloc(loads,dim=1)
-      where(groups==labels(c)) assignment=j
-      loads(j)=loads(j)+counts(c)
-    end do
+      first=1
+      do fold=1,n
+        width=k/n
+        if(fold<=mod(k,n))width=width+1
+        last=first+width-1
+        do i=first,last
+          where(groups==labels(order(i)))assignment=fold
+        end do
+        first=last+1
+      end do
+    else
+      do i=1,k
+        counts(i)=count(groups==labels(i))
+      end do
+      ! Native counts fit int32 and hence convert exactly to real64. The
+      ! installed NumPy int64/float64 kernels share the same tie ordering.
+      order=numpy_argsort(real(counts,dp));order=order(k:1:-1)
+      loads=0
+      do i=1,k
+        c=order(i); j=minloc(loads,dim=1)
+        where(groups==labels(c)) assignment=j
+        loads(j)=loads(j)+counts(c)
+      end do
+    end if
     allocate(folds(n)); ids=[(i,i=1,size(groups))]
     do i=1,n
       folds(i)%test=pack(ids,assignment==i); folds(i)%train=pack(ids,assignment/=i)

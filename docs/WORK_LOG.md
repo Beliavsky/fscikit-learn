@@ -14292,3 +14292,15 @@ Core inventory 223. MIT project license retained with explicit Apache-2.0
 and sklearn BSD terms for the derived heuristic. Local commits only. The
 broader translation goal remains active; wider APIs/sparse composition and
 remote datasets are incomplete.
+
+
+2026-11-29: extend existing GroupKFold with seeded shuffle, unique-group
+array_split balancing and get_n_splits. Replace old descending-label tie rule
+with existing NumPy-compatible descending count ordering. Counts convert
+exactly from native integer to real64; source argsort equivalence is checked
+per fixture, with active NumPy binary/CPU provenance in profile reports.
+Preflight: 768 fixtures / 13,152 exact groups / 1,394,786 indices, including
+137 cases exposing old tie-order differences; five source-matched rejections
+and native group partition/replay/ownership checks pass. No new core type
+or algorithm extension. MIT/BSD/NumPy/ordering notices retained. Canonical
+checked build and checked/scoped O3 plus retained splitter audits follow.

@@ -2488,6 +2488,8 @@ public extension was added.
 
 ## Group and explicit-fold cross-validation
 
+The historical limitation in this paragraph is superseded by the verified
+2026-11-29 GroupKFold update below.
 `group_kfold%split(groups)` implements the unshuffled largest-group-first
 sample-balancing algorithm. `n_splits` defaults to 5 and must be between 2 and
 the number of distinct groups. Integer group labels may be negative or noncontiguous.
@@ -17408,3 +17410,13 @@ facade probe. New corpus verifies 390,204 indices, 46 warning fixtures and
 1,512 empty test folds exactly. No numerical certificates. O3 scope is group
 stratification/model_selection/facade with checked dependencies. Evidence:
 validation/results/stratified_group_verification.json.
+
+
+GroupKFold shuffle/count ties (2026-11-29): add seeded shuffle, balanced unique
+group partitioning and get_n_splits to the existing core splitter. Correct
+unshuffled equal-count ordering with the existing NumPy-compatible helper.
+Initial corpus: 768 fixtures / 13,152 exact groups / 1,394,786 ordered indices;
+137 fixtures expose the former tie-order defect. Each fixture proves integer
+and real64 argsort equivalence for its count vector. Five source-matched
+rejections and native replay/group-disjointness/ownership checks pass.
+Audit: validation/check_group_kfold_profiles.py. Core type count remains 223.

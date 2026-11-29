@@ -12966,3 +12966,27 @@ cv%shuffle=.true.
 cv%random_state=42
 folds=cv%split(y,groups,rare)
 ```
+
+
+GroupKFold shuffle and tie-order parity (2026-11-29)
+
+group_kfold adds shuffle (default false), random_state (default 0) and
+get_n_splits(). split(groups) still accepts an integer vector and returns
+owned one-based train/test indices in sample order. With shuffle true, sorted
+unique group labels are permuted by the existing RandomState-compatible RNG
+and partitioned into near-equal numbers of groups. This balances group counts,
+not sample counts; groups remain intact. A fixed seed repeats across calls.
+With shuffle false, the seed is ignored by this native typed API.
+
+Unshuffled allocation now uses the existing NumPy-compatible ordering helper
+for descending group sizes. It corrects the former descending-label tie rule.
+Counts fit native integer and convert exactly to real64; the audit proves
+integer/real argsort equivalence for every fixture against installed NumPy
+2.2.6 and records the active NumPy binary/CPU features. Tied group assignment
+is tied to that reference runtime, not a stable cross-version NumPy guarantee.
+
+The source validates constructor parameters on construction; native validation
+occurs on split. Python None/mutable RNG objects, string/object group labels,
+metadata routing and general rank/dtype conversion remain outside this binding.
+This supersedes earlier documentation that shuffled GroupKFold was absent and
+unshuffled ties used descending labels. No new estimator type is counted.

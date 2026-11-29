@@ -3473,3 +3473,12 @@ Modifications by fscikit-learn contributors (2026): Fortran typed split API,
 stable merge ordering, explicit reduction order, one-based owned indices and
 warning-flag adapter. Independent integration and validation additions are MIT.
 No other algorithm from the referenced kernel or repository is imported.
+
+
+GroupKFold shuffled unique-group partitioning and unshuffled count-order
+contracts follow scikit-learn 1.6.1 model_selection/_split.py (BSD-3-Clause,
+LICENSES/scikit-learn-COPYING). The existing NumPy-compatible ordering helper
+is reused without changes; its Intel x86-simd-sort BSD and Microsoft STL
+Apache-2.0 WITH LLVM-exception notices remain in LICENSES/x86-simd-sort-BSD
+and LICENSES/Microsoft-STL-* as documented above. Existing NumPy RNG notices
+also remain. Native splitter integration and independent validation are MIT.
