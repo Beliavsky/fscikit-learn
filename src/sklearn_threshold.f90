@@ -4,7 +4,7 @@
 module sklearn_threshold
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit
   use sklearn_sgd_clone, only: reset_sgd_fit
-  use sklearn_common, only: dp,require,check_xy,check_x,unique_labels
+  use sklearn_common, only: dp,require,unique_labels
   use sklearn_base_dispatch, only: base_supported,base_fitted,base_proba,base_decision,base_weighted, &
     base_classes,train_classifier,probabilities,decisions
   use sklearn_resampling, only: index_split,stratified_shuffle_split
@@ -57,6 +57,16 @@ module sklearn_threshold
     end function
   end interface
 contains
+  ! Source uses indexable(X,y); active estimators validate feature values.
+  subroutine check_x(x)
+    real(dp),intent(in)::x(:,:)
+    call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+  end subroutine
+  subroutine check_xy(x,n)
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::n
+    call check_x(x);call require(size(x,1)==n,'X and y sample counts differ')
+  end subroutine
   subroutine check_base(base)
     class(*), intent(in) :: base
     call require(base_supported(base,.true.),'threshold unsupported classifier base')

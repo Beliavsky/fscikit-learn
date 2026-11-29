@@ -12887,3 +12887,21 @@ filters and metadata are retained. Other Python codecs and incremental decoder
 objects are outside this binding. Audit:
 validation/check_load_files_unicode_profiles.py, including the entire retained
 load_files corpus and new boundary/full-unit-range checks.
+
+
+Threshold wrappers with boosting children (2026-11-29)
+
+FixedThresholdClassifier and TunedThresholdClassifierCV delegate feature-value
+validation to their fitted child. Histogram boosting accepts its supported
+numeric NaN/infinity values and missing/unseen categories; categorical infinity
+and malformed constraints still reject. Classic boosting keeps finite-input
+validation. Shape and binary-target checks remain in the wrapper.
+
+Fresh fitting resets a supplied warm-start booster's fitted state without
+changing the caller. Explicit prefit mode retains the existing fitted trees.
+CV/holdout tuning, separate fit/scoring weights, positive-label orientation,
+response methods and explicit/automatic threshold grids are covered by the
+boosting threshold audit. Floating-point ties at a cutoff can change curve
+scores: the audit records local roundoff crossings and independently rebuilds
+each native curve from child responses. Selected thresholds and query
+predictions remain subject to strict source checks. This is partial API parity.

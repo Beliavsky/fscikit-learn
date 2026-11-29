@@ -17353,3 +17353,13 @@ optimized audits each pass five native programs, facade probes, 903 valid cases 
 3,015,693 bytes exactly; all retained 6,299,701 byte comparisons remain exact.
 Both explicit byte orders and BOM switching are verified on little-endian
 hardware. Evidence: `validation/results/load_files_unicode_verification.json`.
+
+
+Threshold/boosting workflow coverage (2026-11-29): child-owned feature validation
+enables supported histogram missing/nonfinite numeric inputs through fixed and
+tuned binary threshold wrappers. Classic finite-value checks, categorical and
+constraint rejection, warm-start fresh clones, prefit, weighted scoring, CV and
+holdout workflows are covered. No algorithm outside sklearn is added.
+Audit: validation/check_threshold_boosting_profiles.py. Native curve identity
+and explicit local roundoff certificates distinguish cutoff score differences
+from strict selected-threshold/prediction comparisons.

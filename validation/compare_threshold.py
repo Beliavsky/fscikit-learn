@@ -93,10 +93,13 @@ def certify_tree_boundaries(model,xtrain,ytrain,weights,xtest,positive,native_le
 
 
 def main():
+    global RESULTS
     parser=argparse.ArgumentParser();parser.add_argument('--executable',type=Path)
     parser.add_argument('--profile',choices=['checked','release'],default='checked')
-    parser.add_argument('--seeds',type=int,nargs='+',default=[0,7,42,2026,314159]);args=parser.parse_args()
-    RESULTS.mkdir(exist_ok=True);exe=args.executable.resolve() if args.executable else resolve(args.profile)
+    parser.add_argument('--seeds',type=int,nargs='+',default=[0,7,42,2026,314159])
+    parser.add_argument('--results-dir',type=Path);args=parser.parse_args()
+    if args.results_dir:RESULTS=args.results_dir.resolve()
+    RESULTS.mkdir(parents=True,exist_ok=True);exe=args.executable.resolve() if args.executable else resolve(args.profile)
     runtime=tree_runtime_provenance()
     assert runtime['feature_threshold']==0., 'native tree baseline requires runtime FEATURE_THRESHOLD=0'
     checks=[];source_warnings=[];fixture_controls=[];certificates=[];fixtures=0

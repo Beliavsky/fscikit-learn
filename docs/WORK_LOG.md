@@ -14196,3 +14196,14 @@ Evidence: validation/results/load_files_unicode_final_checked.json,
 load_files_unicode_final_optimized.json and load_files_unicode_verification.json.
 The broad translation goal remains active: additional codecs, sparse/composition,
 remote dataset loaders and wider API parity remain incomplete or unproven.
+
+
+2026-11-29: threshold wrappers delegate feature-value validation to their child.
+Histogram boosting missing/nonfinite numeric inputs now flow through fixed and
+tuned thresholds; classic and categorical invalid inputs retain child errors.
+Added warm-start fresh-clone/caller-preservation and explicit prefit tests,
+360 source fixtures / 7,920 groups and six source-matched rejection cases.
+Preflight passes; full checked/scoped optimized audits follow. Curve boundary
+roundoff is certified from replayed child responses; selected thresholds and
+query predictions keep strict source checks. No algorithm extension or new
+runtime dependency. Existing sklearn BSD attribution retained; additions MIT.

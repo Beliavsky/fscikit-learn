@@ -3443,3 +3443,11 @@ CPython 3.13.3 encodings/cp1252.py, UTF-16/32 codec modules and actual codec
 execution. Existing LICENSES/cpython-LICENSE.txt PSF terms/notices are retained.
 Native scalar decoding, owned UTF-8 output and Fortran endian/unit adapters
 are original MIT contributions. No Python codec code or runtime is linked.
+
+
+Threshold/boosting workflow contracts and validation fixtures refer to
+scikit-learn 1.6.1 model_selection/_classification_threshold.py, ensemble/_gb.py,
+ensemble/_hist_gradient_boosting/gradient_boosting.py, metrics/_scorer.py and
+utils/_response.py. Existing scikit-learn BSD-3-Clause attribution and
+LICENSES/scikit-learn-COPYING apply. Native integration and independent test
+harness additions remain MIT; no third-party Fortran repository is imported.
