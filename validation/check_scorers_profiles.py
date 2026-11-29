@@ -41,6 +41,12 @@ def main():
     paths += [src/p for p in ['metrics/_scorer.py', 'utils/_response.py',
         'metrics/_classification.py', 'metrics/_regression.py', 'metrics/_ranking.py',
         'metrics/cluster/_supervised.py', 'base.py']]
+    import numpy._core._multiarray_umath
+    import scipy.special._ufuncs
+    from threadpoolctl import threadpool_info
+    paths += [Path(numpy._core._multiarray_umath.__file__),
+              Path(scipy.special._ufuncs.__file__), Path(sys.base_prefix)/'python313.dll']
+    paths += [Path(pool['filepath']) for pool in threadpool_info()]
     paths += [a.compiler, a.shim, a.archive, Path(sys.executable)]
     inputs = {str(p.resolve()): sha(p) for p in paths}
     result = dict(verification_complete=False, profile=a.profile, inputs_sha256=inputs,

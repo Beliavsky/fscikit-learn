@@ -15327,3 +15327,14 @@ MIT native adapters and existing sklearn notice retained.
   wrappers). Partial API exclusions and adapter registry documented explicitly.
 - Native integration covers independent scorer copies, evaluation weights,
   fold scores and grid selection. MIT adapters, retained sklearn BSD notices.
+
+- Final verification: full checked fpm build, ten native tests per checked/O3
+  profile, facade example, and 1,620 Source cases per profile (1,325 accepted,
+  295 matching rejections, 52 warning fixtures, three native guards).
+  Maximum absolute difference 1.8388068845354155e-16. All 47 names exercised.
+- Independent audit rehashes 275 frozen inputs plus parent/child reports.
+  Completed archive SHA256:
+  df5534db0357ce39efd2b7f7331cf94727f506e89e1852e50ca4042aaf36705e
+  Evidence: validation/results/scorers_verification.json (ignored local).
+  Checked fpm binaries for scorer/search/CV and facade example also passed.
+  Scope is scorer and model-selection integration; core type count stays 223.

@@ -18077,3 +18077,21 @@ log-loss paths now use the metric implementations and Source response policy.
 See API.md for omitted names, vector-target/model registry boundaries and
 training versus evaluation sample-weight routing. Core estimator count remains
 223; these are Source scorer utilities and typed adapters, not ML extensions.
+
+Named scorer verification (2026-11-29)
+
+Full checked fpm build passed. Checked and scoped O3 each pass ten native test
+programs, the facade example and 1,620 frozen-response sklearn scorer cases:
+1,325 accepted scores, 295 matching Source rejections, 52 warning fixtures and
+three additional native guards. All 47 names have accepted comparisons.
+Largest absolute score difference is 1.8388068845354155e-16, within the declared
+3e-12 relative / 3e-13 absolute comparison bounds. These are scorer semantics
+on native estimator responses, not an estimator-accuracy parity claim.
+
+Independent audit rehashes 275 inputs including every sklearn_* source module,
+primary sklearn scorer/response/metric sources, runtime libraries, compiler,
+Python, locale shim and completed archive; parent and child report hashes also
+match. O3 scope: named_metrics/search_adapters/scorers/facade against checked
+dependencies. Evidence: validation/results/scorers_verification.json (ignored
+local results). Core count remains 223; the nine unbound Source names and
+other partial API limitations are documented above and in API.md.
