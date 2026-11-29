@@ -17270,3 +17270,14 @@ finite response error 2.220446049250313e-16. One retained stacking optimizer
 certificate remains explicit. Optimized scope is voting/stacking and facades,
 with checked boosting backends. Evidence:
 `validation/results/boosting_ensembles_verification.json`.
+
+
+### Boosting bagging validation
+
+Dense BaggingClassifier/Regressor now defer X values to sampled children,
+enabling histogram numeric missing/infinite values while preserving classic
+boosting and categorical/constraint validation. Boosting source comparisons cover
+sample weights, row/feature sampling with/without replacement, OOB scores,
+warm growth, fresh constructor clones and caller preservation. Single-class
+histogram aggregation failures remain explicit matched rejections. No new
+extension algorithm or runtime dependency is added.

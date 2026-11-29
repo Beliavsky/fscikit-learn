@@ -51,11 +51,11 @@ def base_model(mode, code, case=0):
             Ridge(alpha=.7), ElasticNet(alpha=.05, l1_ratio=.3, tol=1.e-10, max_iter=10000)][code]
 
 
-def fixtures():
+def fixtures(seeds=None):
     for name in ['bagging_ols_rank_deficient', 'bagging_extra_default_example', 'bagging_classifier_example']:
         witness = json.loads((ROOT/f'validation/fixtures/{name}.json').read_text())
         yield witness['cfg'], *(np.array(witness[key]) for key in ['x', 'y', 'w', 'q'])
-    for seed in [0, 7, 42, 2026]:
+    for seed in seeds or [0, 7, 42, 2026]:
         rng = np.random.default_rng(seed+834)
         for mode in range(2):
             for code in range(-1, 6):
@@ -108,10 +108,10 @@ def fixtures():
                     yield cfg, x, y, w, q
 
 
-def run(executable, profile):
+def run(executable, profile, seeds=None):
     checks, certificates, warm_properties = [], [], []
     cases = 0
-    for cfg, x, y, w, q in fixtures():
+    for cfg, x, y, w, q in fixtures(seeds):
         n, p = x.shape; m = len(q); mode, code = cfg['mode'], cfg['code']
         inp, out = RESULTS/'bagging_input.txt', RESULTS/'bagging_output.txt'
         with inp.open('w') as f:
@@ -332,6 +332,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('--profile', choices=['release', 'debug'])
     parser.add_argument('--executable', type=Path)
+    parser.add_argument('--results-dir', type=Path)
+    parser.add_argument('--seed', type=int, action='append')
     args = parser.parse_args()
-    RESULTS.mkdir(exist_ok=True)
-    run(args.executable.resolve() if args.executable else resolve(args.profile), args.profile)
+    if args.results_dir:RESULTS = args.results_dir.resolve()
+    RESULTS.mkdir(parents=True,exist_ok=True)
+    run(args.executable.resolve() if args.executable else resolve(args.profile), args.profile, args.seed)

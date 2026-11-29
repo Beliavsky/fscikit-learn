@@ -13974,3 +13974,25 @@ Evidence: validation/results/boosting_ensembles_final_checked.json,
 boosting_ensembles_final_optimized.json and boosting_ensembles_verification.json.
 The broad translation goal remains active: further sparse, dataset loader,
 composition and API parity work remains incomplete or unproven.
+
+
+## 2026-11-29 - Boosting bagging implementation
+
+Previous goal turn made verified voting/stacking progress (c794867,915346c).
+This increment removes parent finite-X checks in bagging, matching the installed
+source's ensure_all_finite=False. Sampled children retain categorical/constraint
+validation and regression targets remain finite. Native/installed source
+preflight: 126 fixtures / 3,666 groups across classic/histogram classifiers and
+regressors, three seeds, binary/multiclass targets, weighted bootstrap, sampling
+without replacement, duplicate-feature bootstrap, OOB and warm growth, plus
+histogram missing/infinite and categorical features. Sampling/member seeds and
+parent predictions are exact; maximum numerical error 3.3306690738754696e-16.
+New and retained native units and six matched source rejections passed.
+
+Seed-zero retained bagging suite passed 134 fixtures / 8,486 groups. The old
+negative/zero linear-weight guard messages were stale: the unchanged canonical
+binary already emits LinearRegression/Ridge child messages. Those expectations
+are corrected along with the newly child-owned infinity query diagnostic.
+The legacy validator gains isolated results and optional seeds without changing
+its default four-seed corpus or three fixed witnesses. MIT/BSD notices remain;
+no extension or dependency was introduced. Final profile audits follow.

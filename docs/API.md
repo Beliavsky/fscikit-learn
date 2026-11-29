@@ -12739,3 +12739,23 @@ must return compatible probability shapes; mixing one- and two-column responses
 is rejected. Flattened transforms use the actual probability width. Stacking
 preserves raw CV/transform response conventions, including single-class margins.
 The new audit is `validation/check_boosting_ensembles_profiles.py`.
+
+
+### Boosting children in bagging
+
+BaggingClassifier and BaggingRegressor defer feature-value validation to each
+sampled child, matching source `ensure_all_finite=False`. Histogram boosting
+therefore accepts numeric NaN/infinity in fit and query; classic boosting retains
+its child-level finite-feature checks. Targets retain their existing validation.
+Feature sampling is applied before child validation, including categorical and
+monotonic constructor width/index rules. Constructor constraints are preserved,
+not expanded or remapped automatically. Fresh member clones discard fitted
+trees, retain constructor options, and receive source-compatible random seeds.
+
+OOB estimates, row/feature bootstrap, feature subsets and warm-start member
+growth are covered by the boosting audit. The existing native storage keeps
+sample draws for all warm members; validation replays the source sampling helper
+for every original member seed. Single-class histogram classification produces
+two probability columns for one class and is rejected by source bagging's
+aggregation; the native wrapper emits a controlled shape rejection in both
+prediction and OOB fitting. Audit: `validation/check_bagging_boosting_profiles.py`.

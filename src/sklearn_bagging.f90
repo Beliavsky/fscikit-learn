@@ -5,7 +5,7 @@ module sklearn_bagging
   use sklearn_sgd_clone, only: reset_sgd_fit
   use sklearn_composite_scores, only: score_weights,regression_score
   use sklearn_weighted_linear, only: weighted_linear
-  use sklearn_common, only: dp,require,check_xy,check_x,unique_labels,label_index,dense_svd
+  use sklearn_common, only: dp,require,finite_x=>check_x,unique_labels,label_index,dense_svd
   use sklearn_linear_model, only: linear_regression,ridge,huber_regressor,fit_huber_column_subset
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
   use sklearn_base_dispatch, only: train_classifier,train_regressor,labels,regression,probabilities, &
@@ -52,6 +52,13 @@ module sklearn_bagging
     procedure :: score=>regressor_score
   end type
 contains
+  ! Source's parent validate_data uses ensure_all_finite=False for X.
+  subroutine check_xy(x,n)
+    real(dp), intent(in) :: x(:,:)
+    integer, intent(in) :: n
+    call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+    call require(size(x,1)==n,'X and y sample counts differ')
+  end subroutine
   logical function consumes_weights(model) result(value)
     class(*), intent(in) :: model
     value=base_weighted(model)
@@ -219,7 +226,7 @@ contains
     real(dp), intent(in) :: x(:,:),y(:)
     class(*), intent(in), optional :: estimator
     real(dp), intent(in), optional :: sample_weight(:)
-    call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
+    call check_xy(x,size(y)); call finite_x(reshape(y,[size(y),1]))
     call fit_members(self,x,y,[integer::],estimator,sample_weight)
     if(allocated(self%oob_prediction_)) deallocate(self%oob_prediction_)
     if(self%oob_score) call regressor_oob(self,x,y)
@@ -230,7 +237,6 @@ contains
     real(dp), intent(in) :: x(:,:)
     call require(allocated(self%estimators_),'bagging estimator is not fitted')
     call require(size(x,1)>0.and.size(x,2)>0,'bagging queries must be nonempty')
-    call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'bagging queries contain infinity')
     call require(size(x,2)==self%n_features_in_,'bagging query feature count mismatch')
   end subroutine
 

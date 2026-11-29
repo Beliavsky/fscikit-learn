@@ -3396,3 +3396,10 @@ scikit-learn 1.6.1 `ensemble/_voting.py`, `ensemble/_stacking.py`, `base.py`
 and `model_selection/_validation.py`, under the existing BSD-3-Clause notice.
 Native dense dispatch/shape adapters are original MIT contributions. Existing
 boosting attribution applies; no new repository or dependency is imported.
+
+
+Boosting bagging validation adapters follow scikit-learn 1.6.1
+`ensemble/_bagging.py`, `ensemble/_base.py`, `base.py` and existing boosting
+implementations under the retained BSD-3-Clause attribution. Native dense child
+validation/constructor adapters are original MIT contributions. No additional
+third-party repository, dependency or extension algorithm is imported.
