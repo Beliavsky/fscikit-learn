@@ -155,11 +155,15 @@ def certify_cart(nodes, x, y, query):
 
 
 def main():
+    global RESULTS
     parser = argparse.ArgumentParser(); parser.add_argument('--executable', type=Path); parser.add_argument('--profile')
+    parser.add_argument('--results-dir', type=Path)
+    parser.add_argument('--seed', type=int, action='append')
     args = parser.parse_args()
+    if args.results_dir is not None:RESULTS=args.results_dir.resolve()
     executable = args.executable.resolve() if args.executable else resolve(args.profile)
     RESULTS.mkdir(exist_ok=True); checks = []; score_certificates = []; cart_certificates = []; class_tie_certificates = []; cases = 0
-    for seed in [0, 7, 42, 2026, 314159]:
+    for seed in args.seed or [0, 7, 42, 2026, 314159]:
         for x, y, query, qy, w, sw, cuts, estimator, cfg in fixtures(seed):
             n, p = x.shape; m, t = qy.shape; mode = cfg['mode']; context = (seed, cfg)
             classes = [np.unique(y[:, j])[::-1] if mode else np.array([0, 1]) for j in range(t)]

@@ -17171,3 +17171,32 @@ Evidence: validation/results/multiclass_boosting_final_checked.json,
 multiclass_boosting_final_optimized.json and multiclass_boosting_verification.json.
 Implementation commit: e71d864. Existing sparse/routing/parallel/API limits
 remain; original adapters are MIT and sklearn BSD attribution is retained.
+
+
+## Boosting independent outputs and chains
+
+Added classic/histogram gradient boosting regressors to MultiOutputRegressor
+and RegressorChain, and both boosting classifiers to MultiOutputClassifier and
+ClassifierChain. Fresh constructor copies apply to each full-output and CV fit;
+weights and caller templates retain their existing semantics. Independent
+wrappers delegate feature values to children while preserving finite regression
+target checks. Chains preserve the pinned source's finite-X fit/query policy.
+
+Response dispatch supports classifier margins, probabilities and classic log
+probabilities, including preference-list selection and histogram log-method
+rejection. One-class histogram outputs keep the source's two-column shape.
+Chain positive-class column/sign processing and distinct CV conventions are
+preserved, including a matched rejection for missing-class probability widths.
+Fixed-length constructor constraints are retained and can fail on augmented
+chain widths; they are not silently resized. No extension algorithm, dependency
+or external repository is added; MIT and existing BSD notices remain.
+
+The new corpus passes 405 fixtures / 6,741 groups in checked and isolated
+optimized preflights. Parent predictions match exactly; maximum response/score
+difference is 4.440892098500626e-16. Cases cover independent/chain variants,
+heterogeneous class counts, one-class outputs, missing/categorical values,
+weights, warm templates, orders, CV, response preferences and constructor
+controls. Twenty new source-matched rejections and 113 retained guards pass.
+Seed-zero retained checks pass 51 independent-output, 86 regressor-chain and
+157 classifier-chain fixtures. Reference scripts now accept isolated results
+directories and optional seeds without changing their default oracles.

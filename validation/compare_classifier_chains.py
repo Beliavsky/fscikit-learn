@@ -239,11 +239,15 @@ def certify_complement_labels(actual, model, x):
 
 
 def main():
+    global RESULTS
     parser = argparse.ArgumentParser(); parser.add_argument('--executable', type=Path); parser.add_argument('--profile')
+    parser.add_argument('--results-dir', type=Path)
+    parser.add_argument('--seed', type=int, action='append')
     args = parser.parse_args()
+    if args.results_dir is not None:RESULTS=args.results_dir.resolve()
     executable = args.executable.resolve() if args.executable else resolve(args.profile)
     RESULTS.mkdir(exist_ok=True); checks = []; certificates = []; fixture_count = 0
-    for seed in [0, 7, 42, 2026, 314159]:
+    for seed in args.seed or [0, 7, 42, 2026, 314159]:
         for cfg, x, y, query, truth, w, sw, plans, estimator in fixtures(seed):
             n, p = x.shape; m, t = truth.shape; base = cfg['base']; context = (seed, base, cfg['case'])
             data, output = RESULTS/'classifier_chain_input.txt', RESULTS/'classifier_chain_actual.txt'

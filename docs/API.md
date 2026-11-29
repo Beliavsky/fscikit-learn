@@ -12655,3 +12655,47 @@ width and require that width at query time; sklearn may omit n_features_in_
 when its first head is a constant. This native shape/metadata adaptation is
 recorded separately from source numerical comparisons. Sparse wrapper inputs,
 Python metadata routing objects and parallel dispatch are outside this interface.
+
+
+## Boosting bases for multioutput models and chains
+
+`multi_output_regressor` and `regressor_chain` accept classic and histogram
+gradient boosting regressors. `multi_output_classifier` and `classifier_chain`
+accept the corresponding boosting classifiers. Existing dense fit calls use
+`estimator=base` and optional `sample_weight=weights`. Every full-output and CV
+model is a parameter-only clone, including when the supplied template is already
+fitted with warm_start enabled. Loss, categorical indices, interactions and
+other constructor controls survive; learned trees/encoders/RNG continuation
+and fit-weight history do not. Caller templates stay unchanged.
+
+Independent multioutput models delegate feature-value validation to their
+children, so histogram numeric NaN/Inf and categorical encoding work normally.
+Regression targets remain finite. Chains retain sklearn 1.6.1's own finite-X
+validation for both fit and queries, even with histogram children. A finite
+unknown category may still be converted to missing inside an individual child.
+This distinction is deliberate; it does not extend nonfinite inputs to chains.
+
+Chain order, random order and existing CV routes apply to boosting bases.
+Full chain fits receive weights; source cross_val_predict auxiliary fits do not
+receive those full-fit weights. Constructor arrays are not resized as features
+are appended: an original-width monotonic vector or categorical boolean mask
+can fail at a later head, matching source validation. Integer categorical
+indices that refer to original columns remain usable as chain width increases.
+
+Histogram classifiers have no predict_log_proba method, so chain preference
+lists skip it and explicit requests fail. Classic classifiers retain their log
+probability response. Both expose margins and probabilities. A histogram
+classifier fitted to one class retains its source two-column probability result
+alongside one class label. Independent results preserve that shape. Chain
+responses select the column for classes[-1] and reverse a one-class decision
+sign, as the source response helper does. CV uses raw estimator responses,
+including its distinct one-class second-probability-column convention. Missing
+classes with an incompatible histogram probability width are rejected instead
+of silently fabricating aligned values.
+
+These boosting children do not support partial_fit. Scope remains serial dense
+real64 feature matrices and existing native target/score interfaces. Python
+metadata routing is not implemented: native fit weights are explicit arguments.
+Probability widths and per-head class metadata can differ between independent
+outputs. Source comparisons use metadata routing in Python when needed to route
+fit weights; the native API does not expose Python routing objects.

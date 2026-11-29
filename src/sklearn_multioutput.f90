@@ -1,7 +1,8 @@
 ! Independent-output wrappers adapted from sklearn 1.6.1 multioutput.py.
 ! BSD attribution: THIRD_PARTY_NOTICES.md and LICENSES/scikit-learn-COPYING.
 module sklearn_multioutput
-  use sklearn_classic_gradient_boosting,only:reset_boosting_fit
+  use sklearn_classic_gradient_boosting,only:reset_boosting_fit,gradient_boosting_regressor,gradient_boosting_classifier
+  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels
   use sklearn_linear_model, only: linear_regression,logistic_regression
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb
@@ -74,6 +75,17 @@ module sklearn_multioutput
     procedure :: score=>clf_score
   end type
 contains
+  subroutine independent_features(x)
+    real(dp), intent(in) :: x(:,:)
+    call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+  end subroutine
+  subroutine independent_targets(x,n,outputs)
+    real(dp), intent(in) :: x(:,:)
+    integer, intent(in) :: n,outputs
+    call independent_features(x)
+    call require(size(x,1)==n,'X and y sample counts differ')
+    call require(outputs>0,'multioutput targets must have at least one column')
+  end subroutine
   subroutine targets(x,n,outputs)
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: n,outputs
@@ -85,6 +97,10 @@ contains
     class(*), intent(in) :: model
     logical, intent(in) :: weighted,streaming
     select type(model)
+    type is(hist_gradient_boosting_regressor)
+      call require(.not.streaming,'multioutput regressor base has no native partial_fit'); return
+    type is(gradient_boosting_regressor)
+      call require(.not.streaming,'multioutput regressor base has no native partial_fit'); return
     type is(sgd_regressor)
       return
     class is(linear_regression)
@@ -104,6 +120,12 @@ contains
     real(dp), intent(in), optional :: weights(:)
     logical, intent(in) :: streaming
     select type(model)
+    type is(hist_gradient_boosting_regressor)
+      call reset_sgd_fit(model);call reset_boosting_fit(model)
+      call model%fit(x,y,weights)
+    type is(gradient_boosting_regressor)
+      call reset_sgd_fit(model);call reset_boosting_fit(model)
+      call model%fit(x,y,weights)
     type is(sgd_regressor)
       if(streaming) then
         call model%partial_fit(x,y,weights)
@@ -140,7 +162,7 @@ contains
     class(*), intent(in) :: estimator
     real(dp), intent(in), optional :: sample_weight(:)
     integer :: j
-    self%fitted_=.false.; call targets(x,size(y,1),size(y,2)); call check_x(y)
+    self%fitted_=.false.; call independent_targets(x,size(y,1),size(y,2)); call check_x(y)
     call reg_supported(estimator,present(sample_weight),.false.)
     if(allocated(self%estimators_)) deallocate(self%estimators_)
     allocate(self%estimators_(size(y,2)))
@@ -159,7 +181,7 @@ contains
     type(sgd_regressor) :: fresh
     integer :: j
     logical :: first
-    call targets(x,size(y,1),size(y,2)); call check_x(y); first=.not.self%fitted_
+    call independent_targets(x,size(y,1),size(y,2)); call check_x(y); first=.not.self%fitted_
     if(first) then
       call require(present(estimator),'first multioutput partial_fit requires an estimator')
       call reg_supported(estimator,present(sample_weight),.true.)
@@ -192,10 +214,14 @@ contains
     real(dp), allocatable :: y(:,:)
     integer :: j
     call require(self%fitted_,'multioutput regressor is not fitted')
-    call check_x(x); call require(size(x,2)==self%n_features_in_,'multioutput feature count mismatch')
+    call independent_features(x); call require(size(x,2)==self%n_features_in_,'multioutput feature count mismatch')
     allocate(y(size(x,1),self%n_outputs_))
     do j=1,self%n_outputs_
       select type(model=>self%estimators_(j)%estimator_)
+    type is(hist_gradient_boosting_regressor)
+      y(:,j)=model%predict(x)
+    type is(gradient_boosting_regressor)
+      y(:,j)=model%predict(x)
       class is(linear_regression)
         y(:,j)=model%predict(x)
       type is(sgd_regressor)
@@ -259,6 +285,10 @@ contains
     class(*), intent(in) :: model
     logical, intent(in) :: weighted,streaming
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      call require(.not.streaming,'multioutput classifier base has no native partial_fit'); return
+    type is(gradient_boosting_classifier)
+      call require(.not.streaming,'multioutput classifier base has no native partial_fit'); return
     type is(gaussian_nb)
       return
     type is(sgd_classifier)
@@ -284,6 +314,12 @@ contains
     logical, intent(in) :: streaming
     integer, intent(in), optional :: classes(:)
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      call reset_sgd_fit(model);call reset_boosting_fit(model)
+      call model%fit(x,y,weights)
+    type is(gradient_boosting_classifier)
+      call reset_sgd_fit(model);call reset_boosting_fit(model)
+      call model%fit(x,y,weights)
     type is(gaussian_nb)
       if(streaming) then
         call model%partial_fit(x,y,classes,weights)
@@ -313,6 +349,10 @@ contains
     class(*), intent(in) :: model
     integer, allocatable :: labels(:)
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      labels=model%classes_
+    type is(gradient_boosting_classifier)
+      labels=model%classes_
     type is(gaussian_nb)
       labels=model%classes_
     type is(sgd_classifier)
@@ -335,7 +375,7 @@ contains
     class(*), intent(in) :: estimator
     real(dp), intent(in), optional :: sample_weight(:)
     integer :: j
-    self%fitted_=.false.; call targets(x,size(y,1),size(y,2))
+    self%fitted_=.false.; call independent_targets(x,size(y,1),size(y,2))
     call clf_supported(estimator,present(sample_weight),.false.)
     if(allocated(self%estimators_)) deallocate(self%estimators_)
     if(allocated(self%classes_)) deallocate(self%classes_)
@@ -359,7 +399,7 @@ contains
     type(sgd_classifier) :: sgd
     logical :: first
     integer :: j
-    call targets(x,size(y,1),size(y,2)); first=.not.self%fitted_
+    call independent_targets(x,size(y,1),size(y,2)); first=.not.self%fitted_
     if(present(classes)) call require(size(classes)>=size(y,2),'multioutput classes list is too short')
     if(first) then
       call require(present(estimator),'first multioutput partial_fit requires an estimator')
@@ -403,10 +443,14 @@ contains
     integer, allocatable :: y(:,:)
     integer :: j
     call require(self%fitted_,'multioutput classifier is not fitted')
-    call check_x(x); call require(size(x,2)==self%n_features_in_,'multioutput feature count mismatch')
+    call independent_features(x); call require(size(x,2)==self%n_features_in_,'multioutput feature count mismatch')
     allocate(y(size(x,1),self%n_outputs_))
     do j=1,self%n_outputs_
       select type(model=>self%estimators_(j)%estimator_)
+    type is(hist_gradient_boosting_classifier)
+      y(:,j)=model%predict(x)
+    type is(gradient_boosting_classifier)
+      y(:,j)=model%predict(x)
       type is(gaussian_nb)
         y(:,j)=model%predict(x)
       type is(sgd_classifier)
@@ -429,11 +473,15 @@ contains
     type(multioutput_probability), allocatable :: prob(:)
     integer :: j
     call require(self%fitted_,'multioutput classifier is not fitted')
-    call check_x(x); call require(size(x,2)==self%n_features_in_,'multioutput feature count mismatch')
+    call independent_features(x); call require(size(x,2)==self%n_features_in_,'multioutput feature count mismatch')
     allocate(prob(self%n_outputs_))
     do j=1,self%n_outputs_
       prob(j)%classes=clf_classes(self%estimators_(j)%estimator_)
       select type(model=>self%estimators_(j)%estimator_)
+    type is(hist_gradient_boosting_classifier)
+      prob(j)%values=model%predict_proba(x)
+    type is(gradient_boosting_classifier)
+      prob(j)%values=model%predict_proba(x)
       type is(gaussian_nb)
         prob(j)%values=model%predict_proba(x)
       type is(sgd_classifier)
@@ -464,6 +512,10 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
     select type(model)
+    type is(hist_gradient_boosting_regressor)
+      y=model%predict(x)
+    type is(gradient_boosting_regressor)
+      y=model%predict(x)
     class is(linear_regression)
       y=model%predict(x)
     type is(sgd_regressor)
@@ -589,6 +641,8 @@ contains
     case('predict_proba','predict_log_proba')
       available=.true.
       select type(model)
+      type is(hist_gradient_boosting_classifier)
+        available=method=='predict_proba'
       type is(sgd_classifier)
         available=model%loss=='log_loss'.or.model%loss=='modified_huber'
       type is(kneighbors_classifier)
@@ -596,6 +650,10 @@ contains
       end select
     case('decision_function')
       select type(model)
+      type is(hist_gradient_boosting_classifier)
+        available=.true.
+      type is(gradient_boosting_classifier)
+        available=.true.
       class is(logistic_regression)
         available=.true.
       type is(sgd_classifier)
@@ -613,6 +671,10 @@ contains
     call require(chain_method_available(model,method),'classification chain base lacks requested response method')
     if(method=='decision_function') then
       select type(model)
+      type is(hist_gradient_boosting_classifier)
+        values=model%decision_function(x)
+      type is(gradient_boosting_classifier)
+        values=model%decision_function(x)
       class is(logistic_regression)
         values=model%decision_function(x)
       type is(sgd_classifier)
@@ -622,6 +684,8 @@ contains
     end if
     if(method=='predict_log_proba') then
       select type(model)
+      type is(gradient_boosting_classifier)
+        values=model%predict_log_proba(x);return
       type is(gaussian_nb)
         values=model%predict_log_proba(x); return
       class is(multinomial_nb)
@@ -630,6 +694,18 @@ contains
     end if
     if(method=='predict') allocate(values(size(x,1),1))
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      if(method=='predict') then
+        values(:,1)=real(model%predict(x),dp)
+      else
+        values=model%predict_proba(x)
+      end if
+    type is(gradient_boosting_classifier)
+      if(method=='predict') then
+        values(:,1)=real(model%predict(x),dp)
+      else
+        values=model%predict_proba(x)
+      end if
     class is(logistic_regression)
       if(method=='predict') then
         values(:,1)=real(model%predict(x),dp)
@@ -689,11 +765,16 @@ contains
     matrix=classification_response(model,x,method)
     if(method=='predict_proba'.or.method=='predict_log_proba') then
       labels=clf_classes(model)
-      call require(size(labels)==2,'classification chain probability response requires two classes')
-      values=matrix(:,2)
+      call require(size(labels)<=2.and.size(matrix,2)>=2, &
+        'classification chain probability response requires two classes')
+      values=matrix(:,size(labels))
     else
       call require(size(matrix,2)==1,'classification chain requires a scalar response per output')
       values=matrix(:,1)
+      if(method=='decision_function') then
+        labels=clf_classes(model)
+        if(size(labels)==1) values=-values
+      end if
     end if
   end function
 
@@ -709,7 +790,14 @@ contains
     if(method=='predict') then
       values=matrix(:,1)
     else if(method=='predict_proba'.or.method=='predict_log_proba') then
-      call require(size(labels)>=2,'classification chain CV probabilities require at least two global classes')
+      if(size(labels)==1) then
+        call require(size(matrix,2)>=2,'classification chain CV probabilities require at least two global classes')
+        values=matrix(:,2);return
+      end if
+      if(size(labels)/=size(fitted_labels)) then
+        call require(size(matrix,2)==size(fitted_labels), &
+          'classification chain CV probability width differs from fitted classes')
+      end if
       ! Source cross_val_predict returns global class columns, then takes column 2.
       column=0
       do j=1,size(fitted_labels)
@@ -723,7 +811,7 @@ contains
       end if
     else
       call require(size(fitted_labels)==size(labels),'classification chain CV decision classes are incomplete')
-      if(size(labels)==2) then
+      if(size(labels)<=2) then
         values=matrix(:,1)
       else
         values=matrix(:,2)

@@ -3373,3 +3373,11 @@ existing BSD-3-Clause attribution. The typed dispatch, dense child validation
 and integration adapters are original MIT contributions. Existing histogram
 and classic boosting notices apply; no new dependency or extension algorithm
 is imported by this increment.
+
+
+Boosting independent-output and chain adapters follow scikit-learn 1.6.1
+`multioutput.py`, `utils/_response.py` and `model_selection/_validation.py`
+under the existing BSD-3-Clause notice. Native typed dispatch, child-validation
+layering and constructor-copy integration are original MIT contributions.
+Existing classic/histogram boosting attribution applies. No new third-party
+source repository, runtime dependency or extension algorithm is imported.
