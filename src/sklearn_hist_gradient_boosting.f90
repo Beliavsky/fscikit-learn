@@ -1,4 +1,4 @@
-! Numeric histogram gradient boosting, sklearn 1.6.1 reference algorithms.
+! Histogram gradient boosting, sklearn 1.6.1 reference algorithms.
 ! Retained BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_hist_gradient_boosting
   use sklearn_common, only: dp,require,label_index,sigmoid,logsumexp
@@ -28,7 +28,8 @@ module sklearn_hist_gradient_boosting
     logical :: do_early_stopping_=.false.
     character(24) :: early_stopping_mode='explicit'
     character(48) :: scoring='loss'
-    integer, allocatable :: monotonic_cst(:)
+    integer, allocatable :: monotonic_cst(:),categorical_indices(:)
+    logical, allocatable :: categorical_features(:),is_categorical_(:)
     character(24) :: interaction_cst='none'
     type(histogram_feature_group), allocatable :: interaction_groups(:)
     type(histogram_bin_mapper) :: bin_mapper_
@@ -40,6 +41,9 @@ module sklearn_hist_gradient_boosting
     type(pcg64_random_state), private :: feature_rng_
     logical, private :: fitted_with_sample_weight_=.false.
     character(48), private :: scoring_=''
+    type(histogram_thresholds), allocatable, private :: categories_(:)
+    integer, allocatable, private :: feature_order_(:)
+    integer(int64), allocatable, private :: known_cat_bits_(:,:)
   contains
     procedure :: raw_predict=>boost_raw
     procedure :: staged_raw_predict=>boost_staged_raw
@@ -68,6 +72,82 @@ module sklearn_hist_gradient_boosting
     procedure :: score=>classifier_score
   end type
 contains
+  function encode_categories(self,x) result(encoded)
+    class(histogram_boosting), intent(in) :: self
+    real(dp), intent(in) :: x(:,:)
+    real(dp), allocatable :: encoded(:,:)
+    integer :: i,j,f,lo,hi,mid
+    encoded=x
+    if(.not.allocated(self%feature_order_)) return
+    encoded=x(:,self%feature_order_)
+    do j=1,size(x,2)
+      f=self%feature_order_(j)
+      if(.not.self%is_categorical_(f)) cycle
+      do i=1,size(x,1)
+        encoded(i,j)=ieee_value(0._dp,ieee_quiet_nan)
+        if(ieee_is_nan(x(i,f))) cycle
+        if(.not.ieee_is_finite(x(i,f))) then
+          call require(.false.,'HistGradientBoosting categorical values must be finite or NaN');return
+        end if
+        lo=1;hi=size(self%categories_(f)%values)
+        do while(lo<=hi)
+          mid=lo+(hi-lo)/2
+          if(x(i,f)==self%categories_(f)%values(mid)) then
+            encoded(i,j)=real(mid-1,dp);exit
+          else if(x(i,f)<self%categories_(f)%values(mid)) then
+            hi=mid-1
+          else
+            lo=mid+1
+          end if
+        end do
+      end do
+    end do
+  end function
+  function fit_categories(self,x) result(encoded)
+    class(histogram_boosting), intent(inout) :: self
+    real(dp), intent(in) :: x(:,:)
+    real(dp), allocatable :: encoded(:,:),values(:),unique(:)
+    integer, allocatable :: order(:),features(:)
+    integer :: p,j,k,used
+    p=size(x,2);features=[(j,j=1,p)]
+    if(allocated(self%is_categorical_)) deallocate(self%is_categorical_)
+    allocate(self%is_categorical_(p));self%is_categorical_=.false.
+    call require(.not.(allocated(self%categorical_indices).and.allocated(self%categorical_features)), &
+      'HistGradientBoosting categorical indices and mask are mutually exclusive')
+    if(allocated(self%categorical_features)) then
+      if(size(self%categorical_features)>0) then
+        call require(size(self%categorical_features)==p,'HistGradientBoosting categorical mask width mismatch')
+        self%is_categorical_=self%categorical_features
+      end if
+    end if
+    if(allocated(self%categorical_indices)) then
+      call require(all(self%categorical_indices>=1).and.all(self%categorical_indices<=p), &
+        'HistGradientBoosting categorical indices must be in 1..n_features')
+      do j=1,size(self%categorical_indices)
+        self%is_categorical_(self%categorical_indices(j))=.true.
+      end do
+    end if
+    self%feature_order_=[pack(features,self%is_categorical_),pack(features,.not.self%is_categorical_)]
+    if(allocated(self%categories_)) deallocate(self%categories_)
+    allocate(self%categories_(p))
+    do j=1,p
+      if(.not.self%is_categorical_(j)) cycle
+      values=pack(x(:,j),.not.ieee_is_nan(x(:,j)))
+      call require(all(ieee_is_finite(values)),'HistGradientBoosting categorical values must be finite or NaN')
+      order=histogram_argsort(values);values=values(order)
+      if(allocated(unique)) deallocate(unique)
+      allocate(unique(size(values)));used=0
+      do k=1,size(values)
+        if(k>1) then
+          if(values(k)==values(k-1)) cycle
+        end if
+        used=used+1;unique(used)=values(k)
+      end do
+      call require(used<=self%max_bins,'HistGradientBoosting categorical cardinality exceeds max_bins')
+      self%categories_(j)%values=unique(:used)
+    end do
+    encoded=encode_categories(self,x)
+  end function
   subroutine check_features(x,width)
     real(dp), intent(in) :: x(:,:)
     integer, optional, intent(in) :: width
@@ -266,17 +346,34 @@ contains
       end if
     end if
   end function
-  function binned_apply(tree,bins,missing) result(ids)
+  function binned_apply(tree,bins,missing,partition) result(ids)
     type(histogram_tree), intent(in) :: tree
     integer(int16), intent(in) :: bins(:,:)
     integer, intent(in) :: missing
+    logical, optional, intent(in) :: partition
     integer :: ids(size(bins,1)),i,node,f,b
     logical :: left
     do i=1,size(bins,1)
       node=1
       do while(tree%nodes_(node)%left/=0)
         f=tree%nodes_(node)%feature;b=int(bins(i,f));left=b<=tree%nodes_(node)%bin_threshold
-        if(b==missing) left=tree%nodes_(node)%missing_go_to_left
+        if(tree%nodes_(node)%is_categorical) then
+          left=histogram_category_contains(tree%nodes_(node)%left_cat_bits,b-1)
+          if(present(partition)) then
+            if(partition) left=histogram_category_contains(tree%nodes_(node)%partition_cat_bits,b-1)
+          end if
+        end if
+        if(b==missing) then
+          if(present(partition)) then
+            if(partition.and.tree%nodes_(node)%is_categorical) then
+              left=histogram_category_contains(tree%nodes_(node)%partition_cat_bits,b-1)
+            else
+              left=tree%nodes_(node)%missing_go_to_left
+            end if
+          else
+            left=tree%nodes_(node)%missing_go_to_left
+          end if
+        end if
         if(left) then
           node=tree%nodes_(node)%left
         else
@@ -490,19 +587,23 @@ contains
     integer(int16), allocatable :: bins(:,:),bins_val(:,:)
     real(real32), allocatable :: g(:,:),h(:,:)
     real(dp), allocatable :: raw(:,:),scores(:),prior(:),residual(:)
-    real(dp), allocatable :: xt(:,:),yt(:),wt(:),xv(:,:),yv(:),wv(:),raw_val(:,:),validation_scores(:)
+    real(dp), allocatable :: xt(:,:),yt(:),wt(:),xv(:,:),yv(:),wv(:),raw_val(:,:),validation_scores(:),encoded_x(:,:)
     integer, allocatable :: monotonic(:),ids(:),rows(:),score_rows(:)
     integer :: n,p,nt,old,stage,k,j,nhist,nvalidation,reference
     real(dp) :: mean,eps
     integer(int64) :: feature_seed
     logical :: warm,holdout
     call check_features(x);n=size(x,1);p=size(x,2);call controls(self,p)
+    encoded_x=fit_categories(self,x)
     groups=resolve_interactions(self,p,sets)
     call require(size(y)==n.and.size(w)==n,'HistGradientBoosting target count mismatch')
     call require(all(ieee_is_finite(y)),'HistGradientBoosting y must be finite')
     nt=1;if(nclasses>2) nt=nclasses
     call require(int(self%max_iter,int64)*nt<huge(1),'HistGradientBoosting predictor count exceeds integer capacity')
     allocate(monotonic(p));monotonic=0;if(allocated(self%monotonic_cst)) monotonic=self%monotonic_cst
+    monotonic=monotonic(self%feature_order_)
+    call require(.not.any((monotonic/=0).and.self%is_categorical_(self%feature_order_)), &
+      'HistGradientBoosting categorical features cannot have monotonic constraints')
     if(nclasses>2) call require(.not.allocated(self%monotonic_cst), &
       'HistGradientBoosting multiclass monotonicity is unsupported')
     warm=self%warm_start.and.allocated(self%predictors_);old=0;nhist=0
@@ -541,12 +642,12 @@ contains
         if(self%validation_count==0) splitter%test_size=self%validation_fraction
         folds=splitter%split(n,rng_state=split_rng)
       end if
-      xt=x(folds(1)%train,:);yt=y(folds(1)%train);wt=w(folds(1)%train)
-      xv=x(folds(1)%test,:);yv=y(folds(1)%test);wv=w(folds(1)%test)
+      xt=encoded_x(folds(1)%train,:);yt=y(folds(1)%train);wt=w(folds(1)%train)
+      xv=encoded_x(folds(1)%test,:);yv=y(folds(1)%test);wv=w(folds(1)%test)
       call require(sum(wt)>0,'HistGradientBoosting training split requires positive total weight')
       call require(sum(wv)>0,'HistGradientBoosting validation split requires positive total weight')
     else
-      xt=x;yt=y;wt=w
+      xt=encoded_x;yt=y;wt=w
       allocate(xv(0,p),yv(0),wv(0))
     end if
     n=size(yt);nvalidation=0
@@ -589,7 +690,21 @@ contains
       if(allocated(self%validation_score_)) deallocate(self%validation_score_)
       allocate(self%validation_score_(0))
     end if
-    self%bin_mapper_%max_bins=self%max_bins;call self%bin_mapper_%fit(xt,self%bin_seed_)
+    self%bin_mapper_%max_bins=self%max_bins
+    self%bin_mapper_%is_categorical=self%is_categorical_(self%feature_order_)
+    if(allocated(self%bin_mapper_%known_categories)) deallocate(self%bin_mapper_%known_categories)
+    allocate(self%bin_mapper_%known_categories(p))
+    if(allocated(self%known_cat_bits_)) deallocate(self%known_cat_bits_)
+    allocate(self%known_cat_bits_(4,p));self%known_cat_bits_=0
+    do j=1,p
+      reference=self%feature_order_(j)
+      if(.not.self%is_categorical_(reference)) cycle
+      self%bin_mapper_%known_categories(j)%values=real([(k,k=0,size(self%categories_(reference)%values)-1)],dp)
+      do k=0,size(self%categories_(reference)%values)-1
+        self%known_cat_bits_(k/64+1,j)=ibset(self%known_cat_bits_(k/64+1,j),mod(k,64))
+      end do
+    end do
+    call self%bin_mapper_%fit(xt,self%bin_seed_)
     bins=self%bin_mapper_%transform(xt)
     if(holdout) bins_val=self%bin_mapper_%transform(xv)
     allocate(models(self%max_iter,nt),raw(n,nt),g(n,nt),h(n,nt),scores(self%max_iter+1))
@@ -629,7 +744,7 @@ contains
         models(stage,k)=grow_histogram_tree(bins,g(:,k),h(:,k),self%bin_mapper_,self%min_samples_leaf, &
           self%max_leaf_nodes,self%max_depth,self%l2_regularization,self%learning_rate,monotonic,groups, &
           self%max_features,self%feature_rng_,sets)
-        ids=binned_apply(models(stage,k),bins,self%bin_mapper_%missing_bin_)
+        ids=binned_apply(models(stage,k),bins,self%bin_mapper_%missing_bin_,partition=.true.)
         if(loss=='absolute_error'.or.loss=='quantile') then
           residual=yt-raw(:,k)
           do j=1,size(models(stage,k)%nodes_)
@@ -755,29 +870,31 @@ contains
   function boost_raw(self,x) result(raw)
     class(histogram_boosting), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: raw(:,:)
+    real(dp), allocatable :: raw(:,:),encoded_x(:,:)
     integer :: stage,k
     call require(allocated(self%predictors_),'HistGradientBoosting is not fitted')
     call check_features(x,self%n_features_in_)
+    encoded_x=encode_categories(self,x)
     raw=spread(self%baseline_prediction_,1,size(x,1))
     do stage=1,self%n_iter_
       do k=1,self%n_trees_per_iteration_
-        raw(:,k)=raw(:,k)+self%predictors_(stage,k)%predict(x)
+        raw(:,k)=raw(:,k)+self%predictors_(stage,k)%predict(encoded_x,self%known_cat_bits_)
       end do
     end do
   end function
   function boost_staged_raw(self,x) result(raw)
     class(histogram_boosting), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: raw(:,:,:),current(:,:)
+    real(dp), allocatable :: raw(:,:,:),current(:,:),encoded_x(:,:)
     integer :: stage,k
     call require(allocated(self%predictors_),'HistGradientBoosting is not fitted')
     call check_features(x,self%n_features_in_)
     allocate(raw(size(x,1),self%n_trees_per_iteration_,self%n_iter_))
+    encoded_x=encode_categories(self,x)
     current=spread(self%baseline_prediction_,1,size(x,1))
     do stage=1,self%n_iter_
       do k=1,self%n_trees_per_iteration_
-        current(:,k)=current(:,k)+self%predictors_(stage,k)%predict(x)
+        current(:,k)=current(:,k)+self%predictors_(stage,k)%predict(encoded_x,self%known_cat_bits_)
       end do
       raw(:,:,stage)=current
     end do

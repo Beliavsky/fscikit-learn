@@ -3330,3 +3330,13 @@ gradient_boosting.py, metrics/_scorer.py and utils/_indexing.py under the retain
 BSD-3-Clause terms above. Baseline reductions follow NumPy 2.2.6 contiguous
 float64 pairwise summation under the retained NumPy BSD terms. These adaptations
 are native Fortran implementations; project code remains MIT licensed.
+
+
+Categorical histogram binning, ordinal preprocessing, category-set split scans,
+bitset prediction and grower/predictor partition handling follow scikit-learn
+1.6.1 ensemble/_hist_gradient_boosting/{binning.py,_binning.pyx,splitting.pyx,
+grower.py,_predictor.pyx,gradient_boosting.py} and the numeric OrdinalEncoder
+contract under the retained BSD-3-Clause terms. The native implementation calls
+the platform C qsort with the reference category comparator and retains the
+reference's one-category/missing predictor bitset behavior. No third-party
+repository is imported by this increment; project code remains MIT licensed.

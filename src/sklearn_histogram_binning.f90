@@ -4,7 +4,7 @@ module sklearn_histogram_binning
   use sklearn_legacy_rng, only: legacy_random_state,seed_legacy_uint32
   use sklearn_ieee_math, only: ieee_difference
   use, intrinsic :: iso_fortran_env, only: int16,int64
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_nan
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_nan,ieee_is_finite
   implicit none
   private
   public :: histogram_bin_mapper,histogram_thresholds,histogram_argsort
@@ -16,6 +16,8 @@ module sklearn_histogram_binning
     type(histogram_thresholds), allocatable :: bin_thresholds_(:)
     integer, allocatable :: n_bins_non_missing_(:)
     logical, allocatable :: has_missing_values_(:)
+    logical, allocatable :: is_categorical(:),is_categorical_(:)
+    type(histogram_thresholds), allocatable :: known_categories(:)
   contains
     procedure :: fit=>bin_fit
     procedure :: transform=>bin_transform
@@ -97,7 +99,39 @@ contains
     if(allocated(self%n_bins_non_missing_)) deallocate(self%n_bins_non_missing_,self%has_missing_values_)
     allocate(self%bin_thresholds_(p),self%n_bins_non_missing_(p),self%has_missing_values_(p))
     self%has_missing_values_=any(ieee_is_nan(x),dim=1)
+    if(allocated(self%is_categorical_)) deallocate(self%is_categorical_)
+    allocate(self%is_categorical_(p));self%is_categorical_=.false.
+    if(allocated(self%is_categorical)) then
+      call require(size(self%is_categorical)==p,'histogram categorical mask width mismatch')
+      self%is_categorical_=self%is_categorical
+    end if
+    if(allocated(self%known_categories)) &
+      call require(size(self%known_categories)==p,'histogram known category width mismatch')
     do j=1,p
+      if(self%is_categorical_(j)) then
+        call require(allocated(self%known_categories),'histogram categorical features require known categories')
+        call require(allocated(self%known_categories(j)%values),'histogram categorical features require known categories')
+        values=self%known_categories(j)%values
+        call require(size(values)<=self%max_bins,'histogram category count exceeds max_bins')
+        if(.not.all(ieee_is_finite(values))) then
+          call require(.false.,'histogram known categories must be finite');return
+        end if
+        if(.not.(all(values>=0).and.all(values<=254))) then
+          call require(.false.,'histogram known categories must be in [0,254]');return
+        end if
+        call require(all(values==real(int(values),dp)),'histogram known categories must be integers')
+        do k=2,size(values)
+          call require(values(k)>values(k-1),'histogram known categories must strictly increase')
+        end do
+        self%bin_thresholds_(j)%values=values;self%n_bins_non_missing_(j)=size(values)
+        do k=1,n
+          if(ieee_is_nan(x(k,j))) cycle
+          if(x(k,j)<0) self%has_missing_values_(j)=.true.
+        end do
+        cycle
+      else if(allocated(self%known_categories)) then
+        call require(.not.allocated(self%known_categories(j)%values),'histogram numeric feature has known categories')
+      end if
       values=pack(x(subset(:ns),j),.not.ieee_is_nan(x(subset(:ns),j)))
       call sorted_values(values);m=size(values)
       if(allocated(unique)) deallocate(unique)
@@ -146,7 +180,12 @@ contains
         if(ieee_is_nan(x(i,j))) then
           bins(i,j)=int(self%missing_bin_,int16);cycle
         end if
-        lo=1;hi=self%n_bins_non_missing_(j)
+        if(self%is_categorical_(j)) then
+          if(x(i,j)<0) then
+            bins(i,j)=int(self%missing_bin_,int16);cycle
+          end if
+        end if
+        lo=1;hi=size(self%bin_thresholds_(j)%values)+1
         do while(lo<hi)
           mid=(lo+hi)/2;go_left=.false.
           if(.not.ieee_is_nan(self%bin_thresholds_(j)%values(mid))) &

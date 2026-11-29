@@ -4608,7 +4608,9 @@ as in sklearn 1.6.1. They use raw margins/link contributions for classification
 and Poisson/Gamma regression. Non-target splits visit both branches with training
 row-count proportions; target splits follow their grid value. Grid NaNs go
 right in this recursive numeric comparison, independently of the fitted
-prediction-time missing direction. Duplicate target indices use their first
+prediction-time missing direction. Categorical splits in recursion also
+use the stored numeric threshold, following sklearn 1.6.1. Brute evaluation
+uses ordinary encoded prediction. Duplicate target indices use their first
 grid column for recursion; brute substitution uses the last column.
 
 `estimator%compute_partial_dependence_recursion(grid,target_features)` evaluates
@@ -5768,9 +5770,10 @@ cases and 216 matched rejections, including full uint32 seeds and RNG state
 continuation. The retained splitter suite passes 820 fixtures / 20,820 sklearn
 result groups plus 2,460 input-identity checks in each profile.
 
-This increment implements numeric splits. Categorical splits, dtype/category
-discovery, custom loss/scorer objects and parallel backends are not yet
-provided. Recursive partial dependence is described in the inspection API. The default native
+Numeric and explicitly marked categorical splits are implemented. Automatic
+dataframe dtype discovery, string-valued feature matrices, custom loss/scorer
+objects and parallel backends remain outside this dense real64 interface.
+Recursive partial dependence is described in the inspection API. The default native
 `early_stopping=.false.` explicitly disables stopping. When enabled, the
 default `validation_fraction=.1_dp` selects a 10% holdout, matching Python
 `early_stopping=True, scoring='loss', validation_fraction=.1`. Set the fraction
@@ -5794,6 +5797,46 @@ store negative training loss. The validation score determines stopping when a
 holdout exists; otherwise the training score does. Disabled stopping creates empty
 score histories on a cold fit and ignores otherwise valid holdout sizes.
 
+
+
+Categorical features can be selected with an allocated logical
+`categorical_features(:)` mask in original feature order, or with one-based
+`categorical_indices(:)`. The two representations are mutually exclusive;
+duplicate indices are allowed. An empty selection uses the numeric path.
+`is_categorical_` exposes the fitted mask in original order (all false for an
+entirely numeric fit). Finite real levels, including negative and fractional
+values, are sorted and ordinal encoded from all fitting rows before holdout
+splitting. NaN is missing. Unseen finite prediction levels map to missing;
+infinite categorical values reject. Numeric columns still accept infinities.
+Each categorical feature must have at most `max_bins` nonmissing levels;
+all-missing categorical columns are supported.
+
+As in sklearn 1.6.1, the preprocessor places categorical columns first.
+`bin_mapper_` and predictor split-feature indices use this internal order.
+Interaction-group indices use the same internal order in the pinned reference;
+monotonic constraints are supplied in original order and remapped. Nonzero
+monotonic constraints on categorical features reject. Prediction methods accept
+original column order and original real levels. Warm fits with the same categorical selection recompute the encoder
+and bin mapper; stored predictors use the current known-category mask for raw
+prediction, including when the level vocabulary changes.
+
+Categorical splits order eligible categories by G/(H+10), apply the Source
+Hessian-adjusted support threshold of ten, and scan both directions through the
+middle. Low-support categories go right. Missing values can join an eligible
+category set; when fitting has no missing values, unknown/missing prediction
+levels use the larger training child (right on a count tie). Binned and raw
+category masks are retained in each `histogram_node` as four int64 bitset words.
+The low-level mapper accepts `is_categorical` and per-feature `known_categories`
+arrays; its native preconditions require sorted distinct integer category codes
+in [0,254] with cardinality no greater than max_bins. Low-level negative
+categorical values map to missing during binning. High-level negative real
+levels are ordinal encoded before reaching that mapper.
+
+One-category/missing splits preserve sklearn 1.6.1's stored predictor bitset
+behavior, including the default bitset-index-zero reuse. Fresh training-stage
+updates use the grower's actual category partition; validation, warm prediction
+reconstruction and public prediction use stored predictor masks. The reference
+checks exercise both split directions and compare these paths independently.
 
 Named early-stopping scores are selected with `scoring`. Use `'default'` for
 Python `scoring=None` (R2 for regressors, accuracy for classifiers). Other names

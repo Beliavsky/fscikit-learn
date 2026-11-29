@@ -1,4 +1,4 @@
-! Numeric best-first Newton histogram trees, sklearn 1.6.1 grower/splitting.
+! Numeric/category-set Newton histogram trees, sklearn 1.6.1 grower/splitting.
 ! See THIRD_PARTY_NOTICES.md for retained BSD-3-Clause attribution.
 module sklearn_histogram_tree
   use sklearn_common, only: dp,require
@@ -9,19 +9,35 @@ module sklearn_histogram_tree
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   use, intrinsic :: iso_fortran_env, only: int16,int64,real32
   use, intrinsic :: ieee_arithmetic, only: ieee_is_nan,ieee_value,ieee_positive_inf,ieee_negative_inf
+  use, intrinsic :: iso_c_binding, only: c_ptr,c_funptr,c_int,c_double,c_size_t,c_loc,c_funloc,c_f_pointer,c_sizeof
   implicit none
   private
-  public :: histogram_tree,histogram_node,grow_histogram_tree,histogram_feature_group
+  public :: histogram_tree,histogram_node,grow_histogram_tree,histogram_feature_group,histogram_category_contains
+  type, bind(C) :: category_info
+    integer(c_int) :: bin
+    real(c_double) :: value
+  end type
+  interface
+    subroutine category_qsort(base,n,width,compare) bind(C,name='qsort')
+      import c_ptr,c_size_t,c_funptr
+      type(c_ptr), value :: base
+      integer(c_size_t), value :: n,width
+      type(c_funptr), value :: compare
+    end subroutine
+  end interface
   type :: histogram_feature_group
     integer, allocatable :: features(:)
   end type
   type :: histogram_node
     integer :: feature=0,bin_threshold=0,left=0,right=0,count=0,depth=0
     real(dp) :: value=0,gain=-1,threshold=0
-    logical :: missing_go_to_left=.false.
+    logical :: missing_go_to_left=.false.,is_categorical=.false.
+    integer :: categorical_cardinality=0
+    integer(int64) :: left_cat_bits(4)=0,raw_cat_bits(4)=0,partition_cat_bits(4)=0
   end type
   type :: histogram_tree
     type(histogram_node), allocatable :: nodes_(:)
+    integer(int64), allocatable :: known_cat_bits_(:,:)
   contains
     procedure :: predict=>tree_predict
     procedure :: apply=>tree_apply
@@ -33,9 +49,72 @@ module sklearn_histogram_tree
     real(dp), allocatable :: gradients(:,:),hessians(:,:)
     real(dp) :: g=0,h=0,lower=0,upper=0,gl=0,hl=0,vl=0,vr=0
     integer :: feature=0,cut=0,nleft=0
-    logical :: missing_left=.false.
+    logical :: missing_left=.false.,is_categorical=.false.
+    integer(int64) :: cat_bits(4)=0
   end type
 contains
+  logical function histogram_category_contains(bits,category) result(found)
+    integer(int64), intent(in) :: bits(4)
+    integer, intent(in) :: category
+    found=.false.;if(category<0.or.category>255) return
+    found=btest(bits(category/64+1),mod(category,64))
+  end function
+  subroutine set_category(bits,category)
+    integer(int64), intent(inout) :: bits(4)
+    integer, intent(in) :: category
+    bits(category/64+1)=ibset(bits(category/64+1),mod(category,64))
+  end subroutine
+  integer(c_int) function compare_categories(a,b) bind(C,name='fsklearn_histogram_compare_categories') result(order)
+    type(c_ptr), value :: a,b
+    type(category_info), pointer :: first,second
+    call c_f_pointer(a,first);call c_f_pointer(b,second)
+    order=1;if(first%value<second%value) order=-1
+  end function
+  subroutine evaluate_categories(node,work,mapper,feature,min_leaf,l2)
+    type(histogram_node), intent(inout) :: node
+    type(node_work), intent(inout) :: work
+    type(histogram_bin_mapper), intent(in) :: mapper
+    integer, intent(in) :: feature,min_leaf
+    real(dp), intent(in) :: l2
+    type(category_info), allocatable, target :: info(:)
+    real(dp) :: factor,h,gl,hl,gr,hr,vl,vr,gain,best
+    integer :: b,used,direction,middle,i,index,nl,nr
+    integer(int64) :: bits(4)
+    used=0;factor=real(node%count,dp)/work%h
+    allocate(info(mapper%n_bins_non_missing_(feature)+1))
+    do b=1,mapper%missing_bin_
+      if(b>mapper%n_bins_non_missing_(feature).and.b/=mapper%missing_bin_) cycle
+      if(b==mapper%missing_bin_.and..not.mapper%has_missing_values_(feature)) cycle
+      h=work%hessians(b,feature)
+      if(h*factor<10._dp) cycle
+      used=used+1;info(used)%bin=b
+      info(used)%value=work%gradients(b,feature)/(h+10._dp)
+    end do
+    if(used<=1) return
+    call category_qsort(c_loc(info),int(used,c_size_t),c_sizeof(info(1)),c_funloc(compare_categories))
+    best=-1
+    do direction=1,2
+      middle=(used+1)/2;if(direction==2) middle=middle-1
+      gl=0;hl=0;nl=0;bits=0
+      do i=1,middle
+        index=i;if(direction==2) index=used+1-i
+        b=info(index)%bin
+        call set_category(bits,b-1)
+        gl=gl+work%gradients(b,feature);hl=hl+work%hessians(b,feature);nl=nl+work%counts(b,feature)
+        gr=work%g-gl;hr=work%h-hl;nr=node%count-nl
+        if(nl<min_leaf.or.hl<1.e-3_dp) cycle
+        if(nr<min_leaf.or.hr<1.e-3_dp) exit
+        vl=node_value(gl,hl,work%lower,work%upper,l2);vr=node_value(gr,hr,work%lower,work%upper,l2)
+        gain=work%g*node%value-gl*vl-gr*vr
+        if(gain<=0.or.gain<=best) cycle
+        best=gain
+        if(gain<=node%gain) cycle
+        node%gain=gain;work%feature=feature;work%cut=1;work%is_categorical=.true.;work%cat_bits=bits
+        work%missing_left=histogram_category_contains(bits,mapper%missing_bin_-1)
+        work%gl=gl;work%hl=hl;work%nleft=nl;work%vl=vl;work%vr=vr
+      end do
+    end do
+  end subroutine
   real(dp) function node_value(g,h,lower,upper,l2) result(value)
     real(dp), intent(in) :: g,h,lower,upper,l2
     value=max(lower,min(upper,-g/(h+l2+1.e-15_dp)))
@@ -85,6 +164,11 @@ contains
     do index=1,nallowed
       if(.not.selected(index)) cycle
       j=candidates(index)
+      if(allocated(mapper%is_categorical_)) then
+        if(mapper%is_categorical_(j)) then
+          call evaluate_categories(node,work,mapper,j,min_leaf,l2);cycle
+        end if
+      end if
       do direction=1,2
         if(direction==2.and..not.mapper%has_missing_values_(j)) cycle
         gl=0;hl=0;gr=0;hr=0;nl=0;nr=0
@@ -108,7 +192,7 @@ contains
           if(monotonic(j)==1.and.vl>vr.or.monotonic(j)==-1.and.vl<vr) cycle
           gain=work%g*node%value-gl*vl-gr*vr
           if(gain<=0.or.gain<=node%gain) cycle
-          node%gain=gain;work%feature=j;work%cut=b;work%missing_left=direction==2
+          node%gain=gain;work%feature=j;work%cut=b;work%missing_left=direction==2;work%is_categorical=.false.
           work%gl=gl;work%hl=hl;work%nleft=nl;work%vl=vl;work%vr=vr
         end do
       end do
@@ -166,13 +250,17 @@ contains
     type(node_work), allocatable :: work(:)
     integer, allocatable :: heap(:),map(:),allowed_values(:)
     logical, allocatable :: left_mask(:)
-    integer :: n,limit,capacity,used,leaves,nheap,id,left,right,small,large,j,k,cut,f,position
+    integer :: n,limit,capacity,used,leaves,nheap,id,left,right,small,large,j,k,cut,f,position,first_cat
     real(dp) :: middle,fraction
     logical :: can_left,can_right
     fraction=1;if(present(max_features)) fraction=max_features
     call require(ieee_is_finite(fraction),'histogram max_features must be finite')
     call require(fraction>0.and.fraction<=1,'histogram max_features must be in (0,1]')
     if(fraction<1) call require(present(rng),'histogram feature subsampling requires an RNG')
+    if(allocated(mapper%is_categorical_)) then
+      call require(.not.any(mapper%is_categorical_.and.(monotonic/=0)), &
+        'histogram categorical features cannot have monotonic constraints')
+    end if
     n=size(bins,1);limit=max(1,n/min_leaf)
     if(max_leaves>0) limit=min(limit,max_leaves)
     call require(int(limit,int64)*2<huge(1),'histogram tree exceeds integer capacity')
@@ -218,16 +306,33 @@ contains
       f=work(id)%feature;cut=work(id)%cut
       nodes(id)%feature=f;nodes(id)%bin_threshold=cut;nodes(id)%left=left;nodes(id)%right=right
       nodes(id)%missing_go_to_left=work(id)%missing_left
+      nodes(id)%is_categorical=work(id)%is_categorical
+      if(work(id)%is_categorical) then
+        nodes(id)%left_cat_bits=work(id)%cat_bits;nodes(id)%partition_cat_bits=work(id)%cat_bits
+        nodes(id)%categorical_cardinality=mapper%n_bins_non_missing_(f)
+        do j=1,mapper%n_bins_non_missing_(f)
+          if(histogram_category_contains(work(id)%cat_bits,j-1)) &
+            call set_category(nodes(id)%raw_cat_bits,int(mapper%bin_thresholds_(f)%values(j)))
+        end do
+      end if
       if(.not.mapper%has_missing_values_(f)) &
         nodes(id)%missing_go_to_left=work(id)%nleft>nodes(id)%count-work(id)%nleft
       nodes(id)%threshold=ieee_value(0._dp,ieee_positive_inf)
-      if(cut<mapper%n_bins_non_missing_(f)) nodes(id)%threshold=mapper%bin_thresholds_(f)%values(cut)
+      if(nodes(id)%is_categorical) then
+        if(mapper%n_bins_non_missing_(f)>1) nodes(id)%threshold=0
+      else
+        if(cut<mapper%n_bins_non_missing_(f)) nodes(id)%threshold=mapper%bin_thresholds_(f)%values(cut)
+      end if
       if(allocated(left_mask)) deallocate(left_mask)
       allocate(left_mask(size(work(id)%ids)))
       do j=1,size(left_mask)
         k=int(bins(work(id)%ids(j),f))
-        left_mask(j)=k<=cut
-        if(k==mapper%missing_bin_) left_mask(j)=nodes(id)%missing_go_to_left
+        if(nodes(id)%is_categorical) then
+          left_mask(j)=histogram_category_contains(work(id)%cat_bits,k-1)
+        else
+          left_mask(j)=k<=cut
+          if(k==mapper%missing_bin_) left_mask(j)=nodes(id)%missing_go_to_left
+        end if
       end do
       work(left)%ids=pack(work(id)%ids,left_mask);work(right)%ids=pack(work(id)%ids,.not.left_mask)
       if(allocated(work(id)%active_groups)) then
@@ -279,6 +384,34 @@ contains
     end do
     allocate(tree%nodes_(used));position=0;map=0
     call flatten(1)
+    if(allocated(mapper%is_categorical_)) then
+      if(any(mapper%is_categorical_)) then
+        allocate(tree%known_cat_bits_(4,mapper%n_features_in_));tree%known_cat_bits_=0
+        do j=1,mapper%n_features_in_
+          if(.not.mapper%is_categorical_(j)) cycle
+          do k=1,mapper%n_bins_non_missing_(j)
+            call set_category(tree%known_cat_bits_(:,j),int(mapper%bin_thresholds_(j)%values(k)))
+          end do
+        end do
+      end if
+    end if
+    ! Source's one-category/missing split takes its infinity-threshold branch
+    ! before filling bitsets, retaining the default bitset index zero.
+    first_cat=0
+    do j=1,used
+      if(.not.tree%nodes_(j)%is_categorical) cycle
+      if(tree%nodes_(j)%categorical_cardinality>1) then
+        first_cat=j;exit
+      end if
+    end do
+    do j=1,used
+      if(.not.tree%nodes_(j)%is_categorical.or.tree%nodes_(j)%categorical_cardinality/=1) cycle
+      tree%nodes_(j)%left_cat_bits=0;tree%nodes_(j)%raw_cat_bits=0
+      if(first_cat>0) then
+        tree%nodes_(j)%left_cat_bits=tree%nodes_(first_cat)%left_cat_bits
+        tree%nodes_(j)%raw_cat_bits=tree%nodes_(first_cat)%raw_cat_bits
+      end if
+    end do
   contains
     subroutine child_interactions(parent,child,feature)
       integer, intent(in) :: parent,child,feature
@@ -357,10 +490,11 @@ contains
         'histogram partial dependence total weight must be one')
     end do
   end subroutine
-  function tree_apply(self,x) result(ids)
+  function tree_apply(self,x,known_cat_bits) result(ids)
     class(histogram_tree), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    integer :: ids(size(x,1)),i,node,f
+    integer(int64), optional, intent(in) :: known_cat_bits(:,:)
+    integer :: ids(size(x,1)),i,node,f,category
     logical :: go_left
     call require(allocated(self%nodes_),'histogram tree is not fitted')
     do i=1,size(x,1)
@@ -369,6 +503,18 @@ contains
         f=self%nodes_(node)%feature
         if(ieee_is_nan(x(i,f))) then
           go_left=self%nodes_(node)%missing_go_to_left
+        else if(self%nodes_(node)%is_categorical) then
+          go_left=self%nodes_(node)%missing_go_to_left
+          if(x(i,f)>=0.and.x(i,f)<=255) then
+            category=int(x(i,f))
+            if(present(known_cat_bits)) then
+              if(histogram_category_contains(known_cat_bits(:,f),category)) &
+                go_left=histogram_category_contains(self%nodes_(node)%raw_cat_bits,category)
+            else
+              if(histogram_category_contains(self%known_cat_bits_(:,f),category)) &
+                go_left=histogram_category_contains(self%nodes_(node)%raw_cat_bits,category)
+            end if
+          end if
         else
           go_left=.false.
           if(.not.ieee_is_nan(self%nodes_(node)%threshold)) go_left=x(i,f)<=self%nodes_(node)%threshold
@@ -382,12 +528,13 @@ contains
       ids(i)=node
     end do
   end function
-  function tree_predict(self,x) result(prediction)
+  function tree_predict(self,x,known_cat_bits) result(prediction)
     class(histogram_tree), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
+    integer(int64), optional, intent(in) :: known_cat_bits(:,:)
     real(dp) :: prediction(size(x,1))
     integer :: ids(size(x,1)),i
-    ids=self%apply(x)
+    ids=self%apply(x,known_cat_bits)
     do i=1,size(ids)
       prediction(i)=self%nodes_(ids(i))%value
     end do

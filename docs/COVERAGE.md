@@ -126,7 +126,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | outlier | `local_outlier_factor` | Training outlier scores and novelty detection, automatic/percentile threshold, Minkowski and other supported pairwise metrics |
 | semi_supervised | `label_propagation`, `label_spreading`, `self_training_classifier` | Dense RBF or directed k-neighbor graph, hard/soft clamping, transductive labels and inductive probabilities; threshold/k-best self-training with logistic, Gaussian NB or KNN bases |
 | tree | `decision_tree_classifier`, `decision_tree_regressor`, `extra_tree_classifier`, `extra_tree_regressor` | Weighted CART and standalone randomized trees; Gini/entropy/log-loss classification, squared-error/Friedman MSE/Poisson/absolute-error regression; depth/leaf/split/feature controls, normalized impurity importance, leaf indices, minimal cost-complexity pruning, pruning paths, CSR decision paths and minimum weighted leaf fractions |
-| ensemble | `hist_gradient_boosting_regressor`, `hist_gradient_boosting_classifier`, `stacking_classifier`, `stacking_regressor`, `bagging_classifier`, `bagging_regressor`, `random_forest_classifier`, `random_forest_regressor`, `extra_trees_classifier`, `extra_trees_regressor`, `gradient_boosting_regressor`, `gradient_boosting_classifier`, `adaboost_classifier`, `adaboost_regressor`, `isolation_forest`, `voting_classifier`, `voting_regressor` | Histogram Newton boosting with missing-value routing, feature interaction constraints, feature subsampling, automatic/scored early stopping, recursive partial dependence and five regression losses; heterogeneous hard/soft voting and averaged regression; source-seeded weighted regression forests with squared-error/Friedman/Poisson/absolute-error criteria; weighted source-seeded classification forests with Gini/entropy/log-loss and class balancing; component cost-complexity pruning, CSR decision paths and minimum weighted leaves; bootstrap forests, randomized feature subsets, random-threshold Extra Trees, weighted squared/absolute/quantile/Huber classic boosting; binary/multiclass classification boosting with Newton leaf updates; seeded SAMME with configurable weighted CART; AdaBoost.R2 with depth-controlled CART; random isolation trees and path-length anomaly scores |
+| ensemble | `hist_gradient_boosting_regressor`, `hist_gradient_boosting_classifier`, `stacking_classifier`, `stacking_regressor`, `bagging_classifier`, `bagging_regressor`, `random_forest_classifier`, `random_forest_regressor`, `extra_trees_classifier`, `extra_trees_regressor`, `gradient_boosting_regressor`, `gradient_boosting_classifier`, `adaboost_classifier`, `adaboost_regressor`, `isolation_forest`, `voting_classifier`, `voting_regressor` | Histogram Newton boosting with numeric/category-set splits, missing-value routing, feature interaction constraints, feature subsampling, automatic/scored early stopping, recursive partial dependence and five regression losses; heterogeneous hard/soft voting and averaged regression; source-seeded weighted regression forests with squared-error/Friedman/Poisson/absolute-error criteria; weighted source-seeded classification forests with Gini/entropy/log-loss and class balancing; component cost-complexity pruning, CSR decision paths and minimum weighted leaves; bootstrap forests, randomized feature subsets, random-threshold Extra Trees, weighted squared/absolute/quantile/Huber classic boosting; binary/multiclass classification boosting with Newton leaf updates; seeded SAMME with configurable weighted CART; AdaBoost.R2 with depth-controlled CART; random isolation trees and path-length anomaly scores |
 | validation | `cross_validate`, general `cross_val_score`, `cross_val_predict`, typed `cross_val_predict_class` adapter; `learning_curve`, `validation_curve`, `permutation_test_score` | Dense vector targets, multiple/scalar scorers, fit weights, returned fold models/indices, no-target transformer callbacks, partitioned out-of-fold responses, class encoding and missing-class columns |
 | search | `grid_search_cv`, `randomized_search_cv`; typed parameter grids and samplers | Serial dense candidate/fold evaluation, default or explicit folds, single/multiple scorers, callbacks, weighted fits, ranking and refitting; native scalar parameter adapters and nested Pipeline paths |
 | model_selection | `kfold`, `stratified_kfold`, `time_series_split`, `group_kfold`, `leave_one_out`, `leave_one_group_out`, `predefined_split`, `shuffle_split`, `stratified_shuffle_split`, `group_shuffle_split`, `repeated_kfold`, `repeated_stratified_kfold`, `leave_p_out`, `leave_p_groups_out`, `ridge_cv`; `train_test_split`, `shuffle_indices`, `cross_val_score` | Index-based splits; seeded random/group/stratified holdouts; repeated shuffled folds; exhaustive sample/group combinations; fraction/count size controls; optional stratification; time gap/window; CV for linear-regression family and logistic regression; ridge CV selects negative mean squared error |
@@ -6188,9 +6188,10 @@ cases and 216 matched rejections, including full uint32 seeds and RNG state
 continuation. The retained splitter suite passes 820 fixtures / 20,820 sklearn
 result groups plus 2,460 input-identity checks in each profile.
 
-This increment implements numeric splits. Categorical splits, dtype/category
-discovery, custom loss/scorer objects and parallel backends are not yet
-provided. Recursive partial dependence is described in the inspection API. The default native
+Numeric and explicitly marked categorical splits are implemented. Automatic
+dataframe dtype discovery, string-valued feature matrices, custom loss/scorer
+objects and parallel backends remain outside this dense real64 interface.
+Recursive partial dependence is described in the inspection API. The default native
 `early_stopping=.false.` explicitly disables stopping. When enabled, the
 default `validation_fraction=.1_dp` selects a 10% holdout, matching Python
 `early_stopping=True, scoring='loss', validation_fraction=.1`. Set the fraction
@@ -6214,6 +6215,46 @@ store negative training loss. The validation score determines stopping when a
 holdout exists; otherwise the training score does. Disabled stopping creates empty
 score histories on a cold fit and ignores otherwise valid holdout sizes.
 
+
+
+Categorical features can be selected with an allocated logical
+`categorical_features(:)` mask in original feature order, or with one-based
+`categorical_indices(:)`. The two representations are mutually exclusive;
+duplicate indices are allowed. An empty selection uses the numeric path.
+`is_categorical_` exposes the fitted mask in original order (all false for an
+entirely numeric fit). Finite real levels, including negative and fractional
+values, are sorted and ordinal encoded from all fitting rows before holdout
+splitting. NaN is missing. Unseen finite prediction levels map to missing;
+infinite categorical values reject. Numeric columns still accept infinities.
+Each categorical feature must have at most `max_bins` nonmissing levels;
+all-missing categorical columns are supported.
+
+As in sklearn 1.6.1, the preprocessor places categorical columns first.
+`bin_mapper_` and predictor split-feature indices use this internal order.
+Interaction-group indices use the same internal order in the pinned reference;
+monotonic constraints are supplied in original order and remapped. Nonzero
+monotonic constraints on categorical features reject. Prediction methods accept
+original column order and original real levels. Warm fits with the same categorical selection recompute the encoder
+and bin mapper; stored predictors use the current known-category mask for raw
+prediction, including when the level vocabulary changes.
+
+Categorical splits order eligible categories by G/(H+10), apply the Source
+Hessian-adjusted support threshold of ten, and scan both directions through the
+middle. Low-support categories go right. Missing values can join an eligible
+category set; when fitting has no missing values, unknown/missing prediction
+levels use the larger training child (right on a count tie). Binned and raw
+category masks are retained in each `histogram_node` as four int64 bitset words.
+The low-level mapper accepts `is_categorical` and per-feature `known_categories`
+arrays; its native preconditions require sorted distinct integer category codes
+in [0,254] with cardinality no greater than max_bins. Low-level negative
+categorical values map to missing during binning. High-level negative real
+levels are ordinal encoded before reaching that mapper.
+
+One-category/missing splits preserve sklearn 1.6.1's stored predictor bitset
+behavior, including the default bitset-index-zero reuse. Fresh training-stage
+updates use the grower's actual category partition; validation, warm prediction
+reconstruction and public prediction use stored predictor masks. The reference
+checks exercise both split directions and compare these paths independently.
 
 Named early-stopping scores are selected with `scoring`. Use `'default'` for
 Python `scoring=None` (R2 for regressors, accuracy for classifiers). Other names
