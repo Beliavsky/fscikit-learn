@@ -14485,3 +14485,22 @@ guards (ten Source, two native adapters) and native tests pass. Expanded
 corpus and full checked build are running. Native IEEE operations are quiet;
 Source warnings are recorded separately. No new estimator count or public
 extension; MIT/sklearn BSD attribution retained.
+
+
+weighted_mode final verification (2026-11-29)
+- Implementation committed as 1d4eafc. Expanded singleton-row broadcasting
+  preflight passes 2,826 fixtures / 5,652 comparison groups exactly.
+- Full checked fpm build succeeds. Checked and scoped O3 audits each pass
+  2,990 fixtures / 6,472 groups, including retained LabelEncoder comparisons.
+  All 28,398 weighted_mode values compare exactly; 19 Source warning fixtures
+  retain matching quiet native outputs. No relaxed numerical tolerances.
+- Ten Source failures and two native adapter guards pass, as do four native
+  programs and facade probe. O3 scope is sklearn_extmath and sklearn facade;
+  dependency archive retains checked compilation.
+- Evidence audit rechecks 21 watched files, four installed sklearn sources,
+  compiler, shim, Python, child report hashes and immutable backend archive.
+  Archive SHA256 d88d8ffbddd149aa05797dc11474daad1054b912110a053c090107dd3705379a.
+  Reports: validation/results/weighted_mode_final_{checked,optimized}.json and
+  validation/results/weighted_mode_verification.json (ignored local artifacts).
+- MIT project license and retained sklearn BSD attribution unchanged. No new
+  estimator/transformer/splitter type or extension; core count remains 223.

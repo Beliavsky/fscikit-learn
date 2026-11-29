@@ -17527,3 +17527,15 @@ fixed and added to the expanded corpus. Twelve guards cover ten Source
 failures and two native rank/axis adapters. Scalar results use matrix storage.
 No new estimator type or algorithm extension. Audit:
 validation/check_weighted_mode_profiles.py.
+
+
+Verified weighted_mode utility (2026-11-29): full checked package build passes.
+Checked and scoped O3 audits each pass 2,990 fixtures / 6,472 comparison groups:
+2,826 weighted_mode fixtures / 5,652 groups (28,398 values exactly equal),
+plus 164 retained LabelEncoder fixtures / 820 groups. Ten source rejections,
+two native rank/axis guards, four native programs and facade probe pass.
+Nineteen fixtures capture Source RuntimeWarnings; native IEEE outputs match
+without emitting Python warnings. Twenty-one watched files, four sklearn
+sources, compiler, shim, Python and frozen archive hashes rechecked. Scoped
+O3 rebuilds sklearn_extmath and facade against checked dependencies. Evidence:
+validation/results/weighted_mode_verification.json. Core type count stays 223.
