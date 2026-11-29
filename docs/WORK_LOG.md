@@ -14444,3 +14444,29 @@ rejections; nine source rejects plus native state/count guards. Population
 huge(int64) / 32 samples uses 9,220,096 peak bytes. Canonical build is running;
 checked/scoped O3, retained 32-bit and resampling audits follow. NumPy source
 URLs/hashes pinned; existing MIT/BSD/NumPy/Python attribution retained.
+
+Int64 sampling final verification (2026-11-29): implementation 1dadd07.
+Canonical checked fpm build passed. Checked/scoped O3 audits each pass four
+native programs plus facade probe, 2,184 explicit-int64-configured sklearn
+fixtures / 17,472 groups, 1,284 retained default-width sampling fixtures /
+10,272 groups, and 820 retained resampling fixtures / 23,280 groups. Combined:
+4,288 fixtures / 51,024 groups each profile, plus 17 source rejections and
+three native state/count guards. 2,159,904 sampled values and uniform/raw
+continuations are exact; normal maximum error is zero.
+The configured wide oracle is not a stock-Windows parity claim: 1,544 of its
+fixtures independently match stock output and 640 stock int32-randint
+rejections are recorded. Unchanged sklearn accepts the explicit-int64
+RandomState subclass used for wide reference; no installation is patched.
+This documented core precision adaptation adds no algorithm/type/extension.
+Population huge(int64) / 32 samples peaks at 9232384 checked /
+9256960 scoped optimized bytes, below the 256 MiB limit.
+Final verification rechecks 33 watched inputs, four sklearn sources,
+two SHA-pinned NumPy source files and three runtime binaries, compiler/Python/
+shim, child reports and canonical archive
+10221078426ab27021c0dc3ab9c4bfe044806e59be7d4782a8cca737f75f7422.
+Evidence: validation/results/sampling64_final_checked.json,
+sampling64_final_optimized.json and sampling64_verification.json. O3 scope:
+sklearn_random and sklearn facade with checked dependencies. Native output
+count range is retained and explicit. Core types remain 223; project MIT and
+third-party terms retained. Local commits only. Broad sklearn translation
+remains active and incomplete.

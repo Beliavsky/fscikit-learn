@@ -17502,3 +17502,15 @@ claimed native parity. Eleven guards include nine source rejections, native
 unseeded state and native output-count range. Source/stock distinction is
 explicit under the existing precision/layout adaptation policy. No additional
 algorithm or core type. Audit: validation/check_sampling64_profiles.py.
+
+Verified int64 sampling adapter (2026-11-29): full checked build; checked/
+scoped O3 audits each pass 4,288 fixtures / 51,024 comparison groups plus
+17 source rejections and three native state/count guards. Four native
+programs and facade probe pass. All 2,159,904 sampled values and uniform/raw
+continuations match; normal error is zero. Wide results use configured
+int64 Source RNG; 1,544 stock successes and 640 Windows stock rejections
+are separately recorded without a blanket default-runtime parity claim.
+Population huge(int64) / 32 samples peaks at 9232384 checked /
+9256960 scoped optimized bytes. Four sklearn sources, two
+NumPy source files and three runtime binaries are pinned. Evidence:
+validation/results/sampling64_verification.json.
