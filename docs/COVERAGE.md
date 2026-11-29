@@ -16983,3 +16983,45 @@ encoding; reference dictionaries use those encoded positions. This behavior is
 recorded explicitly by the adapter checks. Histogram classifiers have no native
 predict_log_proba method, matching the reference, so CV log-response requests
 are rejected. One-class predict_proba retains the reference's two-column result.
+
+
+### Verified histogram workflow adapters (2026-11-29)
+
+Both final profiles completed against the same checked library. All 373 native
+programs pass with bounds checks, backtraces and invalid/zero/overflow traps.
+The isolated optimized audit recompiles 14 implementation modules with
+-O3 -funroll-loops and runs 25 selected native programs with checked harnesses.
+Both profiles pass all 31 comparison/guard reports and 393 isolated guards.
+
+The new workflow suite passes 232 fixtures and 6,296 comparison groups in each
+profile, with maximum absolute error 1.1102230246251565e-15. Its 18 guards include
+16 matched sklearn rejections and two native parameter-representation checks.
+The expanded histogram scoring suite passes 868 fixtures, 34,403 groups and
+54,203 leaf paths, including cached warm-start scorer behavior. All retained
+categorical, interaction, sampling, early-stopping, recursive PDP and resampling
+suites also pass.
+
+Retained workflow comparisons pass in both profiles: Pipeline 756 fixtures /
+8,556 groups; search 270 / 4,068; cross_validate 288 / 3,888;
+cross_val_predict 222 / 666; learning_curve 360 / 2,733; validation_curve
+264 / 1,584; permutation_test_score 240 / 960. Isolated retained search, CV,
+Pipeline and curve/permutation guards pass 61, 50, 58 and 34 cases respectively.
+
+The retained custom search scorer exposed an optimized floating-point trap:
+vectorized finite comparisons could evaluate excluded NaNs. Ranking now removes
+NaNs before the reduction and finite comparisons, then restores their mapped
+rank values separately. A native search regression checks ranks [4,1,3,2] and
+best-candidate selection for [NaN,+Inf,-Inf,1]. The full retained sklearn oracle
+passes in both profiles. The Pipeline zero-weight guard now expects the precise
+Ridge centering diagnostic already produced by the child estimator.
+
+The final cross-profile verification checks 96 unchanged watched files, all
+child-report hashes, 28 current primary sklearn source files and the independent
+SciPy rank reference. Both profiles use archive SHA-256:
+c2cce7bb024c0cb54246588b85b404e9dffd4e496cc44ea9fc5f5de181576e3f.
+Reports: validation/results/hist_adapters_v3_checked.json,
+validation/results/hist_adapters_v3_optimized.json and
+validation/results/hist_adapters_verification.json. The optimized scope is the
+14 modules recorded in these reports; whole-library optimized or complete
+sklearn API parity is not claimed. Original adapter contributions remain MIT,
+with existing algorithm and third-party notices retained.

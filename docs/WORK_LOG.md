@@ -13670,3 +13670,37 @@ hist_categorical_final_optimized.json and hist_categorical_verification.json.
 The reference checker now includes node gains, validation scores and recursion
 in its maximum-error statistic. Other documented API gaps, custom scorer/loss
 objects, dataframe/string frontends and whole-project sklearn parity remain open.
+
+
+## 2026-11-29 - Histogram boosting workflow adapters verified
+
+Implementation commits 36b2dce and 6ca0a6c integrate histogram gradient boosting
+with Pipeline, CV and grid/random parameter search, including fresh constructor
+clones, class/response metadata, sample weights and explicit None parameters.
+Commit 7f276ca fixes the retained optimized search NaN/Inf ranking trap and adds
+a native regression. It also updates a stale Pipeline zero-weight diagnostic
+expectation and documents child-owned feature-value validation.
+
+The first optimized adapter audit needed the Pipeline helper object in its
+isolated link. The next complete retained audit exposed the genuine vectorized
+NaN finite-comparison trap. Both issues were fixed; incomplete earlier reports
+are preserved and are not used as final verification evidence.
+
+Final checked fpm build completed successfully. Both final profiles passed:
+373 checked native programs; 25 selected native programs against 14 isolated
+-O3 -funroll-loops modules; all 31 comparison/guard reports and 393 isolated
+guards per profile. New adapters: 232 fixtures / 6,296 groups, max absolute error
+1.1102230246251565e-15 in each profile. Expanded histogram scoring: 868 fixtures /
+34,403 groups / 54,203 leaf paths. Retained Pipeline 756, search 270, CV 288,
+OOF prediction 222, learning curve 360, validation curve 264 and permutation
+score 240 fixtures pass in both profiles, alongside all retained histogram,
+categorical, recursive-PDP and resampling suites.
+
+Final verification checks 96 watched files, all child-report hashes, 28 current
+primary sklearn source hashes and the SciPy rank reference. Archive SHA-256:
+c2cce7bb024c0cb54246588b85b404e9dffd4e496cc44ea9fc5f5de181576e3f.
+Evidence: validation/results/hist_adapters_v3_checked.json,
+hist_adapters_v3_optimized.json and hist_adapters_verification.json.
+The project remains MIT with existing attribution; no external repository or
+extension algorithm was imported. Work continues within the documented native
+interfaces; estimator-name coverage does not imply complete sklearn API parity.
