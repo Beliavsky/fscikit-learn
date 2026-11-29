@@ -6162,15 +6162,26 @@ classification, weights, missing values, warm starts, duplicate and overlapping
 groups, omitted-feature groups, pairwise constraints and equal-gain ties.
 No sorted/adapted sklearn reference is used.
 
-Including retained histogram fixtures, both profiles pass 121,606 literal
-sklearn comparison groups across 2,601 fixtures and 86 input guards. The set
+Including retained histogram fixtures, both profiles pass 142,718 literal
+sklearn comparison groups across 3,001 fixtures and 97 input guards. The set
 helper separately passes 7,832 exact CPython comparisons / 6,345,121 integer
 values across 64 operation sequences, including collision and resize cases
-through 80,000 keys. PCG64 retains 785,120 exact NumPy value checks. All 368
-native tests pass in the checked build; five relevant native tests also pass
-with the set, PCG64, tree and boosting modules rebuilt at `-O3`. Both profiles
+through 80,000 keys. PCG64 retains 785,120 exact NumPy value checks. All 369
+native tests pass in the checked build; nine relevant native tests also pass
+with the resampling, set, PCG64, tree and boosting modules rebuilt at `-O3`. Both profiles
 use the same checked dependency archive. These checks target the documented
 interfaces and versions; they do not establish whole-project sklearn parity.
+
+Validation-holdout checks pass 400 sklearn 1.6.1 model fixtures / 21,112
+comparison groups / 39,218 leaf paths per profile, including score histories,
+stopping iterations, bin maps, split structure, predictions and probabilities.
+Cases cover all supported losses, class balancing, missing values, feature
+sampling/constraints, absolute validation counts, changed validation sizes and
+stopping flags during warm starts, and infinite/NaN validation losses.
+The split/RNG audit additionally passes 2,408 exact groups across 344 valid
+cases and 216 matched rejections, including full uint32 seeds and RNG state
+continuation. The retained splitter suite passes 820 fixtures / 20,820 sklearn
+result groups plus 2,460 input-identity checks in each profile.
 
 This increment implements numeric splits. Categorical splits, dtype/category
 discovery, custom loss/scorer objects, parallel backends and

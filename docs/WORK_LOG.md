@@ -13506,3 +13506,42 @@ hist_set_order_final_optimized.json and hist_set_order_verification.json.
 This is a scoped optimized audit, not a full optimized package or a claim
 of whole-project sklearn parity. Categorical histogram splits and validation
 holdout early stopping remain outside the native histogram interface.
+
+
+## 2026-11-28 - Histogram validation holdouts and loss-based stopping
+
+Implementation commit: 2900c1c. Added validation_fraction=.1 default for
+enabled loss stopping, zero for Python None/training-loss stopping, and
+positive validation_count for an exact count (overriding the fraction).
+Classification holdouts are stratified. Binning and baseline fitting use
+only training rows. Validation-score histories include the intercept-only
+model on cold fits and persist through warm starts, including changes to
+validation controls and enabling/disabling stopping. Original uint32 split
+and feature seeds are retained during warm fits. Shuffle/stratified-shuffle
+splitters accept and advance an optional legacy rng_state object.
+
+Loss evaluation and stopping retain source IEEE infinity/NaN behavior for
+finite extreme validation targets, including zero-weight infinite losses.
+Used train/validation partitions require positive total weight. Training-only
+legacy reference drivers now explicitly select validation_fraction=0. Main
+package license remains MIT with existing sklearn BSD attribution extended.
+
+Final fpm checked build passed (hist_validation_build.log). All 369 native
+test programs passed. Nine relevant native tests also passed with resampling,
+feature sets, PCG64, histogram tree and boosting rebuilt at -O3 -funroll-loops.
+Per-profile new model checks: 400 fixtures / 21,112 groups / 39,218 leaf paths,
+with rtol=atol=3e-10, exact integer tree/class/bin checks, and matching IEEE
+score states. Split/RNG checks: 344 valid cases / 2,408 exact groups plus 216
+matched rejections. Retained resampling: 820 fixtures / 20,820 literal sklearn
+result groups plus 2,460 input-identity checks. Each profile also passed all
+retained histogram suites, for a total 142,718 literal histogram comparison
+groups across 3,001 fixtures, and 97 histogram/RNG input guards. Retained
+NumPy/CPython RNG and set-layout checks passed without adaptation.
+
+Both profiles verify identical watched source/script/license hashes and use
+the same checked archive: 90faf8cbfd40382c3e5a418469994b4fb18f3cd7dd1a15b9a59c49b33698cdda.
+Reports: validation/results/hist_validation_final_checked.json,
+hist_validation_final_optimized.json and hist_validation_verification.json.
+This is a scoped optimized audit, not a full optimized package or whole-
+project sklearn parity. Auto stopping, custom scorers, categorical histogram
+splits and recursive partial dependence remain outside this native interface.
