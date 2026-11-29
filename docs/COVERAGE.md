@@ -17799,10 +17799,23 @@ for real64/real32/int32/int64/logical inputs, scalar/vector and matrix axes,
 C-order flattening, negative axis aliases, Source empty-axis failures and
 optional instability-warning flag. The reference reduction follows native
 Fortran-contiguous storage with NumPy 2.2.6 default 8192-element buffering.
-Private checked preflight passes 1,385 fixtures: 1,295 successful / 90 Source
+Checked and scoped O3 audits each pass 1,385 fixtures: 1,295 successful / 90 Source
 failures, 3,885 groups / 4,248,740 exact prefix values and signed zeros,
 137 exact instability flags, 173 warning fixtures and eight standalone
 Source guards. Million-element vector/flattened/axis sums check four million
-prefixes with peak memory 33,230,848 bytes. Full fpm checked build is running;
-final checked/scoped O3 audits pending. No new core estimator type or
+prefixes with peak memory below 34 MB in both profiles. Full fpm checked
+build and final checked/scoped O3 audits pass. No new core estimator type or
 algorithm extension. Audit: validation/check_stable_cumsum_profiles.py.
+
+Final stable_cumsum evidence (2026-11-29): all prefix values, signed zeros,
+input values and instability flags match exactly in each profile. Eight
+standalone Source guards and 90 corpus Source failures pass. Four native
+programs (new cumulative and retained numeric, weighted-mode, sparse-dot),
+facade and example pass. Million-element memory: 33,210,368 checked /
+33,193,984 O3 process bytes below 128 MiB; four million prefix identities
+checked across int64, matrix flattening and both axes. Twenty-five watched
+files, one sklearn source, two supporting NumPy sources, four runtime
+binaries, default 8192-element buffer, compiler, shim, Python, child reports
+and archive hashes rechecked. O3 scope: cumulative module, extmath exports
+and facade against checked dependencies. Evidence:
+validation/results/stable_cumsum_verification.json. Core type count 223.

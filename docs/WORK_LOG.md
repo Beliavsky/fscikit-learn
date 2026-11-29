@@ -14928,3 +14928,24 @@ flatten/axis probe checks four million prefixes, peak 33,230,848 bytes below
 Documented native warning-flag and Fortran-layout adapters; no new type,
 algorithm extension or dependency. MIT native and existing sklearn/NumPy
 notices retained. No push.
+
+
+2026-11-29: Completed stable_cumsum verification for 62eb9db.
+Full fpm checked build succeeded. Checked and scoped O3 audits each pass
+1,385 fixtures: 1,295 successes / 90 reproduced Source failures, 3,885 result
+groups and 4,248,740 exactly matching prefixes including signed zeros and
+all dtype/axis cases. All 137 instability flags match Source; 173 warning
+fixtures recorded. Eight standalone Source guard failures pass. Four native
+programs, facade and example pass in each profile, including complete IEEE
+state and noncontiguous sections. Million-element vector/flatten/axis probe
+checks four million prefix identities with peak process memory 33,210,368
+checked / 33,193,984 O3 bytes, below 128 MiB. Final evidence rechecks 25 watched
+files, one sklearn source, two supporting NumPy sources, four runtime binaries,
+default 8192-element NumPy buffer, compiler, locale shim, Python, child reports
+and archive. O3 scope is cumulative module, extmath and facade against checked
+dependencies. Archive SHA256:
+eaaf39bb4c59884eb1ff074633568de3a68dbb7249ee2d445df4dd260515038c
+Reports validation/results/stable_cumsum_final_{checked,optimized}.json and
+validation/results/stable_cumsum_verification.json. Core type count remains
+223. Native MIT and existing sklearn/NumPy notices retained; no new extension,
+runtime dependency or push.
