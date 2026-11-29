@@ -3731,3 +3731,16 @@ Statistician 37(3), 242-247 (1983). Native CSR axis, scalar/count, owned-output,
 implicit-weight and IEEE-state adapters are original MIT contributions. The
 existing native NumPy reduction helper is reused with its retained notices.
 NumPy/SciPy/sklearn are development oracles, not new runtime dependencies.
+
+
+Public CSR extrema and scaling (2026-11-29)
+
+min_max_axis and the general/CSR row/column scaling names follow scikit-learn
+1.6.1 utils/sparsefuncs.py and utils/fixes.py under retained BSD-3-Clause terms
+(LICENSES/scikit-learn-COPYING). Reduction and canonicalization behavior follows
+SciPy 1.15.3 sparse/_data.py, _compressed.py, _csr.py, _csc.py and _coo.py; its
+retained terms are LICENSES/scipy-COPYING and LICENSES/scipy-sparsetools-BSD.
+The implementation reuses existing native CSR sort helpers, with original MIT
+axis/storage adapters, direct factor loops and IEEE-state isolation. No new
+upstream source is vendored or runtime dependency introduced. NumPy/SciPy are
+development reference oracles; existing NumPy notices remain applicable.

@@ -13820,3 +13820,51 @@ sparse storage and Python objects are outside this binding. Uniform weights
 are implicit, so unweighted row statistics use workspace proportional to
 rows plus stored entries, rather than columns or the dense design. Imports:
 sklearn_sparse_moments or sklearn. Run fpm run --example sparse_moments_example.
+
+
+Public CSR extrema and in-place scaling
+
+call min_max_axis(x,axis,mins,maxs,ignore_nan) returns independent owned
+real64 minima/maxima vectors for a native real64 CSR matrix. axis=0 reduces
+rows to columns; axis=1 reduces columns to rows. Source's negative aliases
+-2 and -1 are accepted. ignore_nan is optional and defaults to false. A zero
+reduced dimension rejects even if the output dimension is also empty; a zero
+output dimension is accepted when the reduced dimension is positive.
+
+The CSR caller x is intent(inout), retaining Source's axis-dependent storage
+behavior. Column extrema leave caller pointers/indices/data unchanged: the
+native owned copy coalesces each coordinate in original stored order, as
+Source's stable CSR-to-CSC conversion does. Row extrema sort and coalesce
+caller storage using the existing reference-wheel sorter, retaining SciPy's
+duplicate tie/summation order. Unsorted duplicates can therefore produce
+different floating-point sums on the two axes. Explicit zero entries remain
+in canonical caller storage. Both outputs include implicit zeros.
+
+Without ignore_nan, any NaN after coalescing propagates to both extrema. With
+ignore_nan, all-NaN fully stored rows/columns return NaN, while a remaining
+implicit zero contributes a finite zero. Output zero extrema are positive zero,
+matching SciPy's sparse-intermediate to dense conversion. Input infinities and
+overflowing duplicate sums follow the configured Source/compiler behavior.
+Source cached-format flags are not stored by the native CSR helper; the
+reference constructs its flags from the actual arrays. Scalar axis=None,
+CSC and float32 sparse storage are not bound.
+
+call inplace_row_scale(x,scale) and call inplace_column_scale(x,scale) multiply
+each stored real64 value by its corresponding row/column factor. Explicit
+CSR aliases inplace_csr_row_scale and inplace_csr_column_scale call the same
+native routines. Factors are rank-one real32/real64, int8/int16/default
+INTEGER/int64 or logical arrays, with exactly the corresponding dimension's
+length. Their multiplication follows NumPy promotion into real64 data.
+Complex factors reject, including empty factors, since their result cannot
+cast into real64 under Source's same-kind rule. Character/object/unsigned
+factors and other sparse formats are outside this binding.
+
+Scaling leaves indices, pointers, stored length, order, duplicates and explicit
+zeros unchanged. NaNs/infinities, zero times infinity, signed zeros and finite
+overflow/underflow are retained. Native loops avoid Source's repeated/gathered
+factor temporary. Scale storage and writable CSR data must not overlap under
+Fortran argument association rules. Both extrema and scaling preserve caller
+IEEE flags and halting modes; Source warnings are recorded in validation
+rather than emitted natively. Invalid native CSR arrays reject before access.
+Imports: sklearn_sparse_operations or sklearn. Run
+fpm run --example sparse_operations_example for facade usage.

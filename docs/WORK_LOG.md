@@ -15222,3 +15222,24 @@ MIT native adapters and existing sklearn notice retained.
   results). O3 recompiles sparse_moments and facade against checked dependencies.
 - MIT project terms and retained sklearn/variance-method attribution. Core
   types 223; no new model, algorithm extension, runtime dependency or push.
+
+
+2026-11-29 Public sparse extrema and scaling implementation
+- Previous goal turn made verified progress: sparse moments implementation
+  74ce36e, boundary correction 4c46326 and final verification 1e9968d.
+- Added min_max_axis and general/explicit-CSR row/column scaling names. Native
+  real64 CSR plus real32/real64, int8/int16/default/int64 and logical factors.
+- Column extrema retain caller raw arrays, using stable duplicate sums as in
+  CSR-to-CSC conversion. Row extrema expose Source sort/coalescing mutation,
+  including long-row duplicate tie order. NaN/implicit-zero and signed-zero
+  behavior retained, with owned output and complete IEEE-state preservation.
+- Direct factor loops avoid repeated/gathered temporaries; scaling never sorts
+  or coalesces raw duplicates/explicit zeros. Unsupported complex casts reject.
+- Private checked: 2446 inputs, 2176 accepted / 7008 groups / 369272 exact
+  values, 270 Source failures, one native CSR guard, 254 warning fixtures,
+  600 canonicalized CSR cases and 1102 changed CSR data/layout cases.
+- Native unit passed; 100000-by-100000000 row scaling/extrema probe coalesces
+  300000 entries to 200000, peak 23994368 bytes below 128 MiB; dense equivalent
+  80000000000000 bytes is never materialized.
+- Full canonical fpm checked build is live; checked/scoped O3 and immutable
+  evidence audit pending. Core types 223; no new algorithm extension.

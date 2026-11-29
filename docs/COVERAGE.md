@@ -119,6 +119,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
 | extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet`, `svd_flip`, `density`, `cartesian`, `safe_sqr`, `make_nonnegative`; `safe_sqr_inplace` adapter; `cartesian_axis`, `cartesian_into` storage adapters | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| sparse_operations | `min_max_axis`, `inplace_row_scale`, `inplace_column_scale`, `inplace_csr_row_scale`, `inplace_csr_column_scale` | CSR extrema with Source axis-dependent canonicalization, NaN/implicit-zero rules, typed stored-entry scaling and IEEE-state preservation |
 | sparse_moments | `mean_variance_axis`, `incr_mean_variance_axis` | Weighted real64 CSR moments on both axes, NaN counts, corrected two-pass variance, incremental Source state mutation and implicit uniform weights |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
@@ -17999,3 +18000,19 @@ actual sparsefuncs_fast Cython extension), compiler/Python/shim/archive and
 child-report hashes. O3 scope is sparse_moments/facade against checked
 dependencies. Evidence: validation/results/sparse_moments_verification.json.
 Core type count remains 223; no new algorithm extension or runtime dependency.
+
+
+Public CSR extrema/scaling implementation (2026-11-29): min_max_axis on both
+axes (including negative aliases), NaN policy, implicit/explicit zeros, positive
+output zeros and Source axis-dependent caller canonicalization. Four scaling
+entry points cover real32/real64, signed integer 8/16/default/64 and logical
+factors into real64 CSR data, preserving raw storage and IEEE state.
+Private checked preflight: 2446 fixtures, 2176 successful cases / 7008 groups /
+369272 exact values, 270 Source failures, one native CSR guard and 254 Source
+warning fixtures. Includes 600 canonicalized CSR cases, 1102 changed-data or
+layout cases, long-row unstable-sort tie order and every finite IEEE float
+exponent with boundary mantissas for scaling. The 100000-by-100000000 row probe
+scales 300000 raw entries and coalesces to 200000, peak 23,994,368 bytes under
+128 MiB, avoiding an 80 TB dense design. Full fpm checked build is running;
+final checked/scoped O3 audits pending. No new model type or algorithm extension.
+Audit: validation/check_sparse_operations_profiles.py.
