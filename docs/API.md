@@ -5701,6 +5701,25 @@ The helper is native Fortran and adds no Python runtime dependency. Its
 CPython-derived operations retain the PSF terms in
 `LICENSES/cpython-LICENSE.txt`; the main package remains MIT licensed.
 
+The current audit passes 432 high-index/group-order fixtures against
+unmodified sklearn 1.6.1: 58,284 comparison groups and 36,665 leaf paths per
+profile, with maximum absolute error 1.78e-15 at rtol=atol=3e-10 and exact
+split-feature/child-link checks. It includes the original 36-case diagnostic,
+whose 21 earlier seed-order differences are resolved. Expanded cases cover
+classification, weights, missing values, warm starts, duplicate and overlapping
+groups, omitted-feature groups, pairwise constraints and equal-gain ties.
+No sorted/adapted sklearn reference is used.
+
+Including retained histogram fixtures, both profiles pass 121,606 literal
+sklearn comparison groups across 2,601 fixtures and 86 input guards. The set
+helper separately passes 7,832 exact CPython comparisons / 6,345,121 integer
+values across 64 operation sequences, including collision and resize cases
+through 80,000 keys. PCG64 retains 785,120 exact NumPy value checks. All 368
+native tests pass in the checked build; five relevant native tests also pass
+with the set, PCG64, tree and boosting modules rebuilt at `-O3`. Both profiles
+use the same checked dependency archive. These checks target the documented
+interfaces and versions; they do not establish whole-project sklearn parity.
+
 This increment implements numeric splits. Categorical splits, dtype/category
 discovery, custom loss/scorer objects, parallel backends and
 recursive partial dependence are not yet provided. The default native

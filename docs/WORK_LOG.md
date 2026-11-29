@@ -13467,3 +13467,42 @@ Reports: validation/results/hist_features_final_checked.json,
 hist_features_final_optimized.json and hist_features_verification.json.
 Categorical histogram splits and validation-holdout early stopping remain
 outside the current native histogram interface.
+
+
+## 2026-11-28 - Literal sklearn interaction-group iteration order
+
+Implementation commit: c64aa27. Closed the high-index seeded-mask discrepancy
+introduced by sorting feature candidates. A native nonnegative-integer set
+helper reproduces CPython 3.13.3 probing, resizing, insertion, merging, copy
+and set-difference layouts. Histogram group normalization retains set tables
+for omitted-feature groups; tree growth reuses those tables to construct
+allowed-feature arrays. Their order controls mask positions and gain ties.
+The public one-based feature-group API is unchanged. No Python runtime is
+required. Main package license remains MIT; CPython's license agreements,
+copyright and a translation change summary are retained with attribution.
+
+Final fpm checked build passed (hist_set_order_build.log). All 368 native
+tests passed; five relevant tests also passed with feature sets, PCG64,
+histogram tree and boosting rebuilt at -O3 -funroll-loops. Each profile passed
+432 high-index fixtures / 58,284 literal sklearn groups / 36,665 leaf paths,
+including the exact original 36-case diagnostic. All 21 prior literal
+seed-order discrepancies are resolved; the diagnostic no longer sorts or
+patches sklearn. Maximum high-index absolute error 1.7763568394002505e-15, with
+rtol=atol=3e-10 and exact integer tree structure and class predictions.
+
+Retained checks per profile: 1,104 feature-sampling fixtures / 44,316 groups;
+336 interaction fixtures / 12,320 groups; 487 boosting fixtures / 5,234 groups;
+242 tree fixtures / 1,452 groups; and 86 input guards. Total literal sklearn
+comparison groups: 121,606 across 2,601 fixtures. Separate native set checks
+passed 7,832 exact groups / 6,345,121 integer values / 64 sequences, covering
+random operations, collision-heavy keys, copies, deleted slots, and resize
+thresholds through 80,000 keys. PCG64 retains 152,880 exact groups / 785,120
+values / 112 seeds against NumPy 2.2.6.
+
+Both profiles verify identical watched source/script/license hashes and use
+the same checked archive: 5be84c209a59153419cd18885d5819b4961231628f71458150cc2571b002b06c.
+Reports: validation/results/hist_set_order_final_checked.json,
+hist_set_order_final_optimized.json and hist_set_order_verification.json.
+This is a scoped optimized audit, not a full optimized package or a claim
+of whole-project sklearn parity. Categorical histogram splits and validation
+holdout early stopping remain outside the native histogram interface.
