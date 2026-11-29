@@ -14117,3 +14117,36 @@ exercise C buffer growth and raw byte preservation. Strengthened preflight now
 passes 736 valid cases / 3,334 groups and 24 matched rejections, with exact data
 and HashingVectorizer integration. C-character kinds are explicit in bindings;
 README documents the C99 build prerequisite. Final canonical/profile runs follow.
+
+
+## 2026-11-29 - Verified folder dataset loader audits
+
+Implementation commits 2dfba58,1721291,093bbca passed the final full canonical
+checked fpm build, including C99 -Wall -Wextra -Werror filesystem compilation.
+Checked and scoped optimized audits each pass five retained native text/data
+programs, both facade access paths, C strict-warning checks and 736 valid source
+fixtures / 3,334 field groups / 24 matched rejections. Each compares 6,299,701
+metadata/content bytes exactly; labels and ordering are exact, and four
+HashingVectorizer integration cases have maximum numerical error zero.
+The 662-file fixture manifest agrees across profiles. Valid/broken Windows
+junctions were both exercised. Exact-64-KiB binary and larger text reads,
+repeated loads, independent ownership and read-before-decode precedence pass.
+
+The codec/ordering and I/O-phase reviews corrected real differences from source
+before final validation; no oracle or tolerance was weakened. Other Python
+codecs/RandomState objects and malformed filesystem names remain explicit limits.
+UTF-8/ASCII/Latin-1 normalized alias contracts use retained CPython PSF notices;
+native code remains MIT with sklearn BSD attribution. README now identifies
+Fortran and C99 build prerequisites. No new algorithm extension or runtime
+package dependency is added.
+
+Optimized scope: file loader, datasets/top-level facades and filesystem C helper,
+with checked backend archive and trapping harnesses. No complete native-suite run
+or whole-project optimized claim. Verification checks 20 watched files, three
+primary sklearn files, two CPython codec files, both compilers, Python executable,
+shim, child-report hashes and matching archive:
+a7c0ce2660ce0f8ce884789574badfb231726647d73564b164857d679ffcbb8c.
+Evidence: validation/results/load_files_final_checked.json,
+load_files_final_optimized.json and load_files_verification.json.
+The broad translation goal remains active; sparse/composition, remote loaders,
+additional codecs and broader API parity remain incomplete or unproven.

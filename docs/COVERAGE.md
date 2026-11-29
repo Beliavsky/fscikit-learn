@@ -17324,3 +17324,13 @@ Windows Unicode/wide filesystem access and POSIX directory/file primitives.
 Valid/broken directory junctions are covered on Windows. Other codecs, Python
 Bunch/RandomState objects and malformed filename encodings remain outside scope.
 No new algorithm extension or runtime package dependency is introduced.
+
+
+Verified folder loader (2026-11-29): final canonical checked fpm build;
+checked/scoped optimized audits each pass five retained native programs and
+facade probes, 736 valid fixtures / 3,334 groups, and 24 matched rejections.
+6,299,701 metadata/content bytes, labels and ordering match exactly; four
+HashingVectorizer integration cases have zero error. Large-file buffer growth,
+read/decode error precedence and valid/broken Windows junctions are covered.
+C99 strict warnings and C/Fortran optimized helpers pass. Evidence:
+`validation/results/load_files_verification.json`.
