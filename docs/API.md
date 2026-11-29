@@ -13048,3 +13048,43 @@ call train_test_split(size(y),train,test,test_size=2,train_size=6, &
 x_train=x(train,:)
 y_train=y(train)
 ```
+
+
+Sampling without replacement (2026-11-29)
+
+sample_without_replacement is exported by sklearn_random and sklearn. It
+returns an owned native integer array of sampled VALUES in [0,n_population),
+so these values are zero based, unlike the one-based row-index split APIs.
+n_population/n_samples are native integers with 0 <= n_samples <= n_population.
+The empty population with zero samples is valid.
+
+method defaults to 'auto'. It accepts the exact source names 'auto',
+ 'tracking_selection', 'reservoir_sampling' and 'pool' (trim fixed-width
+Fortran strings before passing them). Source 1.6.1 dispatch is retained:
+strict .01 < ratio < .99 uses a full permutation in auto mode; otherwise
+auto uses tracking below .2 and reservoir above. Explicit tracking_selection
+also switches to reservoir at ratio >= .2. The source does not promise a
+random order for every method; native output order matches the pinned
+reference. No extra final shuffle is applied.
+
+Integer random_state seeds restart on every call; the default native seed
+is zero. An int64 seed covers the full uint32 range through 4294967295.
+Passing random_state=state with a seeded legacy_random_state instead advances
+that caller's stream, preserving pending Gaussian state. Python None/global
+RNG and general Python dtype coercion are outside this binding.
+
+Tracking uses O(n_samples) open-addressed membership storage; pool and
+permutation use O(n_population) storage; reservoir uses O(n_samples) storage
+and loops over the remaining population. Explicit empty reservoir draws
+still consume random integers as in source. Native population/sample counts
+must fit default integer indices and allocated outputs must fit memory.
+
+```fortran
+use sklearn, only: sample_without_replacement
+use sklearn_legacy_rng, only: legacy_random_state
+integer, allocatable :: values(:)
+type(legacy_random_state) :: state
+values=sample_without_replacement(10,5,random_state=42) ! 8,1,5,0,7
+call state%seed(42)
+values=sample_without_replacement(100,3,random_state=state)
+```

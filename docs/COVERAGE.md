@@ -17466,3 +17466,14 @@ Retained KFold and all five-seed resampling suites pass. Int64 count dispatch,
 owned outputs and intrinsic RNG preservation are verified. Two primary
 sklearn sources and two NumPy RNG binaries are pinned; no certificates.
 Evidence: validation/results/train_test_verification.json.
+
+
+Sampling without replacement (2026-11-29): add sklearn utils.random's
+sample_without_replacement with auto/permutation, tracking, reservoir and
+pool methods, source boundary dispatch, zero-based sampled values, full
+uint32 seeds and mutable native RNG-state adapters. Core type count remains
+223; no algorithm extension. Preflight: 1,284 fixtures / 10,272 groups /
+1,001,112 sampled values match installed source, including RNG continuations
+and cached Gaussian behavior. Large population 2,147,483,647 / 32 samples
+uses 9,248,768 peak bytes in preflight. Eight source rejection cases and one
+native unseeded-state guard pass. Audit: validation/check_sampling_profiles.py.

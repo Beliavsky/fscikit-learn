@@ -3498,3 +3498,16 @@ utils/extmath.py (BSD-3-Clause, LICENSES/scikit-learn-COPYING). Native typed
 size arguments and index-return adapters are MIT integration contributions.
 Existing NumPy RandomState/MT19937 attribution and licenses are retained;
 no additional third-party implementation or runtime dependency is imported.
+
+
+sample_without_replacement: src/sklearn_random.f90 translates scikit-learn
+1.6.1 utils/_random.pyx and utils/random.py. Authors: the scikit-learn
+developers; BSD-3-Clause terms are retained in LICENSES/scikit-learn-COPYING.
+The source credits Python core random.sample for tracking/pool algorithms,
+and Robert Kern for the reservoir implementation at
+http://mail.scipy.org/pipermail/numpy-discussion/2010-December/054289.html.
+Those credits are retained; existing Python license notices are available in
+LICENSES/Python-3.13.3-LICENSE. The existing NumPy MT19937/RandomState license
+notices remain. Native open-addressed storage, typed seed/state dispatch and
+independent integration/validation are MIT contributions. No external Fortran
+repository or additional runtime dependency is imported.

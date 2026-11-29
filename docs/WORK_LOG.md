@@ -14390,3 +14390,17 @@ sklearn_resampling/model_selection/sklearn facade with checked dependencies;
 no whole-project optimized claim. Core type count remains 223. MIT project
 license and existing BSD/NumPy attribution retained. Local commits only.
 The broader translation goal remains active and incomplete.
+
+
+2026-11-29: add sample_without_replacement from sklearn utils.random, with
+source auto boundaries and tracking_selection reservoir fallback, explicit
+pool/reservoir methods, zero-based owned values, full uint32 int64 seeds and
+mutable legacy_random_state adapter. Tracking uses O(samples) hash storage.
+Empty reservoir draws retain source stream advancement; pending Gaussian
+cache is preserved. Native bounds/uniqueness/ownership/intrinsic-RNG tests
+pass. Preflight: 1,284 fixtures / 10,272 groups / 1,001,112 sampled integers,
+exact uniform/raw continuation and zero normal error. Large population
+2,147,483,647 / 32 samples peaks at 9,248,768 bytes; eight source rejections
+and one native state guard pass. Full fpm build is running; checked/scoped
+O3 and retained RNG/resampling audits follow. Core types remain 223.
+MIT project license, sklearn BSD and Python/Robert Kern/NumPy credits retained.
