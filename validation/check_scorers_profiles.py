@@ -1,0 +1,103 @@
+"""Frozen checked/scoped O3 scorer integration and reference comparisons."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+MODULES = ['sklearn_named_metrics', 'sklearn_search_adapters', 'sklearn_scorers', 'sklearn']
+TESTS = ['test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
+         'test_classification_metrics', 'test_probability_metrics', 'test_ranking',
+         'test_likelihood_ratios', 'test_pa_validation_search', 'test_perceptron_search']
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    for name in ['objects', 'archive', 'compiler', 'shim', 'report']:
+        ap.add_argument('--'+name, type=Path, required=True)
+    ap.add_argument('--profile', choices=['checked', 'optimized'], required=True)
+    a = ap.parse_args()
+    for name in ['objects', 'archive', 'compiler', 'shim', 'report']:
+        setattr(a, name, getattr(a, name).resolve())
+    os.environ['PATH'] = str(a.compiler.parent)+os.pathsep+os.environ.get('PATH', '')
+    sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
+    import sklearn
+    import numpy
+    import scipy
+    src = Path(sklearn.__file__).parent
+    paths = [ROOT/'src'/f'{n}.f90' for n in MODULES]
+    paths += [ROOT/'test'/f'{n}.f90' for n in TESTS]
+    paths += [ROOT/'app/reference_scorers_driver.f90', ROOT/'example/scorers_example.f90',
+        Path(__file__), ROOT/'validation/compare_scorers.py', ROOT/'LICENSE',
+        ROOT/'LICENSES/scikit-learn-COPYING', ROOT/'THIRD_PARTY_NOTICES.md']
+    # Freeze every native dependency too: scorer semantics delegate to metrics
+    # and estimator responses throughout this package.
+    paths += list((ROOT/'src').glob('sklearn_*.f90'))
+    paths += [src/p for p in ['metrics/_scorer.py', 'utils/_response.py',
+        'metrics/_classification.py', 'metrics/_regression.py', 'metrics/_ranking.py',
+        'metrics/cluster/_supervised.py', 'base.py']]
+    paths += [a.compiler, a.shim, a.archive, Path(sys.executable)]
+    inputs = {str(p.resolve()): sha(p) for p in paths}
+    result = dict(verification_complete=False, profile=a.profile, inputs_sha256=inputs,
+        sklearn=sklearn.__version__, numpy=numpy.__version__, scipy=scipy.__version__,
+        optimized_scope=MODULES if a.profile=='optimized' else [], native=[])
+    def save():
+        a.report.write_text(json.dumps(result, indent=2)+'\n')
+    save()
+    with tempfile.TemporaryDirectory(prefix='scorer-audit-', dir=a.report.parent) as d:
+        work = Path(d)
+        archive = work/'checked.a'
+        shutil.copyfile(a.archive, archive)
+        assert sha(archive) == inputs[str(a.archive)]
+        flags = ['-J'+str(work), '-I'+str(work), '-I'+str(a.objects)]
+        mode = ['-O3', '-funroll-loops'] if a.profile=='optimized' else ['-fcheck=all',
+            '-fbacktrace', '-ffpe-trap=invalid,zero,overflow']
+        objects = []
+        # Always rebuild changed modules into an isolated directory. This also
+        # permits preflight against the last completed dependency archive.
+        for n in MODULES:
+            obj = work/f'{n}.o'
+            subprocess.run([str(a.compiler), *mode, *flags, '-c',
+                str(ROOT/'src'/f'{n}.f90'), '-o', str(obj)], check=True)
+            objects.append(obj)
+        result['objects_sha256'] = {p.name:sha(p) for p in objects}
+        def link(source, out):
+            subprocess.run([str(a.compiler), '-fcheck=all', '-fbacktrace',
+                '-ffpe-trap=invalid,zero,overflow', *flags, str(source),
+                *map(str, reversed(objects)), str(archive), '-static-libgfortran',
+                str(a.shim), '-Wl,--wrap=setlocale', '-o', str(out)], check=True)
+        for n in TESTS:
+            exe = work/f'{n}.exe'
+            link(ROOT/'test'/f'{n}.f90', exe)
+            digest = sha(exe)
+            p = subprocess.run([str(exe)], capture_output=True, text=True, timeout=180)
+            assert p.returncode==0, (n, p.stdout, p.stderr)
+            assert sha(exe)==digest
+            result['native'].append(dict(name=n, executable_sha256=digest,
+                stdout=p.stdout, stderr=p.stderr, returncode=p.returncode))
+            save()
+        example = work/'example.exe'
+        link(ROOT/'example/scorers_example.f90', example)
+        p = subprocess.run([str(example)], capture_output=True, text=True, check=True)
+        result['facade_example'] = dict(executable_sha256=sha(example), stdout=p.stdout)
+        driver = work/'reference_scorers_driver.exe'
+        link(ROOT/'app/reference_scorers_driver.f90', driver)
+        child = a.report.with_name(a.report.stem+'_comparison.json')
+        subprocess.run([sys.executable, str(ROOT/'validation/compare_scorers.py'),
+            '--exe', str(driver), '--report', str(child)], check=True)
+        result['comparison'] = dict(report=str(child), sha256=sha(child),
+            result=json.loads(child.read_text()))
+    assert all(sha(p)==digest for p,digest in inputs.items())
+    result['verification_complete'] = True
+    save()
+    print(json.dumps(dict(profile=a.profile, native_tests=len(TESTS),
+        verification_complete=True, comparison=result['comparison']['result']['cases'])))
+
+
+if __name__=='__main__':
+    main()

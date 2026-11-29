@@ -15314,3 +15314,16 @@ MIT native adapters and existing sklearn notice retained.
   results). Scoped O3 recompiles count_dot/sparse_counts/facade; dependencies
   stay checked. MIT project and original adapters, retained sklearn/OpenBLAS/
   UT Austin BSD attribution. Core types 223; no new ML extension or push.
+
+
+2026-11-29 - Named model-selection scorer expansion
+- Add 47 sklearn scorer names, get_scorer/get_scorer_names and owned
+  named_scorer with typed real/integer target score methods.
+- Shared native search/CV dispatch now exposes 13 regression scorers,
+  classification summaries, clustering agreement, likelihood ratios,
+  average precision and Brier score. Preserve estimator-specific auto score.
+- Follow binary probability compression, positive-label sign reversal and
+  Source named scorer weight acceptance (including unweighted-only likelihood
+  wrappers). Partial API exclusions and adapter registry documented explicitly.
+- Native integration covers independent scorer copies, evaluation weights,
+  fold scores and grid selection. MIT adapters, retained sklearn BSD notices.

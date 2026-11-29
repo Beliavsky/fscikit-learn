@@ -13917,3 +13917,43 @@ storage are accepted. Outputs and read-only inputs must not overlap under
 Fortran argument association rules. Only the native CSR storage is bound.
 Imports: sklearn_sparse_counts or sklearn. Run
 fpm run --example count_nonzero_example for facade usage.
+
+Named model-selection scorers (2026-11-29)
+
+Import named_scorer, get_scorer and get_scorer_names from sklearn_scorers or
+sklearn. get_scorer_names() returns a sorted owned character(64) array of
+47 bound scikit-learn 1.6.1 names. scorer=get_scorer('neg_median_absolute_error')
+creates an independent configuration; value=scorer%score(model,x,y[,sample_weight])
+accepts real(dp) or default-integer vector targets. scorer%name() returns its
+name. Explicit scorer names also work through existing search%scoring,
+cross_validation_options%scoring and multimetric search_scorer%scoring.
+
+The registry includes all 13 named single-output regression scorers, accuracy,
+balanced accuracy, Matthews correlation, binary/macro/micro/weighted precision,
+recall/F1/Jaccard, nine clustering agreement scorers, the two likelihood-ratio
+scorers, neg_log_loss, binary roc_auc, binary average_precision and
+neg_brier_score. Loss scorers negate their metrics so larger scores are better.
+Classification response choice follows sklearn: ROC AUC/AP prefer a decision
+function and fall back to probabilities; AP's positive label is 1 (including
+sign reversal when it is the first fitted class). Binary log loss receives
+only the positive probability column, as in sklearn's response processing.
+Multiclass neg_log_loss passes the full probability matrix.
+
+This is a partial get_scorer binding. Four *_samples scorers, four multiclass
+ROC AUC names and top_k_accuracy are unbound. Targets/responses are vectors
+except multiclass probability matrices; multilabel/multioutput estimators,
+metadata routing, arbitrary Python keyword dictionaries, callable factory
+inputs, make_scorer and check_scoring are unbound. Model dispatch is the native
+search adapter registry (including supported Pipelines); listing a clustering
+metric does not add KMeans or other unsupervised models to that registry.
+Clustering metrics can score supported classifiers' predicted labels.
+
+Direct scorer%score accepts evaluation sample weights where the Source named
+scorer does. max_error, clustering and named likelihood-ratio scorers reject
+weights. Existing search/CV weight arguments still govern training; evaluation
+weight routing is not added to those APIs. The 'auto' path retains the existing
+estimator-specific score behavior. An uninitialized named_scorer must be
+assigned from get_scorer before scoring. Explicit classification scorers accept
+real targets only when exactly integral and representable as native integers.
+Factory objects are ABI adapters, not new estimator algorithms or extensions.
+Example: fpm run --example scorers_example.

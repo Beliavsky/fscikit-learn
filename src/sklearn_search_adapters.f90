@@ -26,7 +26,8 @@ module sklearn_search_adapters
   use sklearn_svm, only: svc,linear_svc
   use sklearn_weighted_linear, only: weighted_linear
   use sklearn_composite_scores, only: regression_score
-  use sklearn_metrics, only: accuracy_score,balanced_accuracy_score,f1_score,roc_auc_score
+  use sklearn_metrics, only: accuracy_score,roc_auc_score,average_precision_score,brier_score_loss,log_loss
+  use sklearn_named_metrics,only:known_scorer,is_regression_scorer,named_regression_score,named_label_score
   use sklearn_ieee_math, only: ieee_mean,ieee_product,ieee_difference
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite
   implicit none
@@ -34,6 +35,7 @@ module sklearn_search_adapters
   public :: search_classifier,set_search_params,fit_search_native,search_regression,search_labels
   public :: reset_search_clone,check_meta_x,check_meta_xy
   public :: search_probabilities,search_decisions,search_classes,native_search_score
+  public :: native_scorer_score
 contains
   subroutine check_meta_x(x)
     ! Meta-estimators check indexability; the child owns NaN/Inf validation.
@@ -999,68 +1001,106 @@ contains
     class default;available=base_decision(model)
     end select
   end function
+  function integral_target(y) result(labels_)
+    real(dp),intent(in)::y(:)
+    integer,allocatable::labels_(:)
+    call require(all(ieee_is_finite(y)),'classification target must be finite')
+    call require(all(y>=-real(huge(1),dp)).and.all(y<=real(huge(1),dp)), &
+      'classification target outside native integer range')
+    call require(all(y==anint(y)),'classification scorer requires integral labels')
+    labels_=int(y)
+  end function
   real(dp) function native_search_score(model,x,scoring,yr,yi) result(value)
-    class(*), intent(in) :: model
-    real(dp), intent(in) :: x(:,:)
-    character(*), intent(in) :: scoring
-    real(dp), optional, intent(in) :: yr(:)
-    integer, optional, intent(in) :: yi(:)
-    real(dp), allocatable :: prediction(:),prob(:,:),response(:,:),loss(:)
-    integer, allocatable :: predicted(:),classes(:)
-    integer :: i,k
+    class(*),intent(in)::model
+    real(dp),intent(in)::x(:,:)
+    character(*),intent(in)::scoring
+    real(dp),optional,intent(in)::yr(:)
+    integer,optional,intent(in)::yi(:)
+    value=native_scorer_score(model,x,scoring,yr,yi)
+  end function
+  real(dp) function native_scorer_score(model,x,scoring,yr,yi,sample_weight) result(value)
+    class(*),intent(in)::model
+    real(dp),intent(in)::x(:,:)
+    character(*),intent(in)::scoring
+    real(dp),optional,intent(in)::yr(:),sample_weight(:)
+    integer,optional,intent(in)::yi(:)
+    real(dp),allocatable::target(:),prediction(:),prob(:,:),response(:,:)
+    integer,allocatable::observed(:),predicted(:),classes(:)
+    integer::positive
+    value=0
+    call require(present(yr).neqv.present(yi),'search scoring requires exactly one target')
+    if(scoring=='auto') then
+      call require(.not.present(sample_weight),'auto scoring weights are not bound')
+      if(present(yi)) then
+        predicted=search_labels(model,x);value=accuracy_score(yi,predicted);return
+      end if
+      select type(model)
+      type is(pipeline);value=model%score(x,yr);return
+      type is(transformed_target_regressor);value=model%score(x,yr);return
+      class is(tweedie_regressor);value=model%score(x,yr);return
+      end select
+      prediction=search_regression(model,x);value=regression_score(yr,prediction,context='search');return
+    end if
+    call require(known_scorer(scoring),'unsupported native named scorer')
+    if(is_regression_scorer(scoring)) then
+      if(present(yr)) then
+        target=yr
+      else
+        target=real(yi,dp)
+      end if
+      if(search_classifier(model)) then
+        predicted=search_labels(model,x);prediction=real(predicted,dp)
+      else
+        prediction=search_regression(model,x)
+      end if
+      value=named_regression_score(scoring,target,prediction,sample_weight);return
+    end if
     if(present(yi)) then
-      select case(scoring)
-      case('auto','accuracy','balanced_accuracy','f1_macro','f1_weighted')
-        predicted=search_labels(model,x)
-        select case(scoring)
-        case('auto','accuracy');value=accuracy_score(yi,predicted)
-        case('balanced_accuracy');value=balanced_accuracy_score(yi,predicted)
-        case('f1_macro');value=f1_score(yi,predicted,average='macro')
-        case('f1_weighted');value=f1_score(yi,predicted,average='weighted')
-        end select
-      case('neg_log_loss')
-        prob=search_probabilities(model,x);classes=unique_labels(yi)
-        call require(size(prob,1)==size(yi).and.size(prob,2)==size(classes),'search log loss class count mismatch')
-        call require(size(classes)>=2,'search log loss requires multiple classes')
-        prob=max(epsilon(1._dp),min(1-epsilon(1._dp),prob));allocate(loss(size(yi)))
-        do i=1,size(yi)
-          k=label_index(classes,yi(i));call require(k>0,'search scoring label is unknown')
-          loss(i)=log(prob(i,k))
-        end do
-        value=ieee_mean(loss)
-      case('roc_auc')
-        classes=search_classes(model);call require(size(classes)==2,'search roc_auc requires binary classification')
+      observed=yi
+    else
+      observed=integral_target(yr)
+    end if
+    select case(scoring)
+    case('neg_log_loss','roc_auc','average_precision','neg_brier_score')
+      call require(search_classifier(model),'probability/decision scorer requires a classifier')
+      classes=search_classes(model)
+      call require(size(classes)>=2,'response scorer requires at least two fitted classes')
+      positive=classes(size(classes))
+      if(scoring=='average_precision') then
+        positive=1;call require(any(classes==1),'average_precision requires fitted positive label 1')
+      end if
+      if(scoring=='roc_auc'.or.scoring=='average_precision') then
+        call require(size(classes)==2,'binary response scorer requires two fitted classes')
         if(has_decision(model)) then
           response=search_decisions(model,x)
+          if(positive==classes(1)) response=-response
         else
-          prob=search_probabilities(model,x);response=prob(:,2:2)
+          prob=search_probabilities(model,x)
+          response=prob(:,label_index(classes,positive):label_index(classes,positive))
         end if
-        value=roc_auc_score(yi,response(:,1),pos_label=classes(2))
-      case default
-        call require(.false.,'unsupported native classification search scorer')
-      end select
-    else
-      call require(present(yr),'search scoring requires a target')
-      if(scoring=='auto') then
-        select type(model)
-        type is(pipeline);value=model%score(x,yr);return
-        type is(transformed_target_regressor);value=model%score(x,yr);return
-        class is(tweedie_regressor);value=model%score(x,yr);return
-        end select
+        if(scoring=='roc_auc') then
+          value=roc_auc_score(observed,response(:,1),pos_label=positive,sample_weight=sample_weight)
+        else
+          value=average_precision_score(observed,response(:,1),pos_label=positive,sample_weight=sample_weight)
+        end if
+      else
+        prob=search_probabilities(model,x)
+        if(scoring=='neg_brier_score') then
+          call require(size(classes)==2,'neg_brier_score requires binary classification')
+          value=-brier_score_loss(observed,prob(:,2),sample_weight=sample_weight)
+        else if(size(classes)==2) then
+          value=-log_loss(observed,prob(:,2),sample_weight=sample_weight)
+        else
+          value=-log_loss(observed,prob,sample_weight=sample_weight)
+        end if
       end if
-      prediction=search_regression(model,x)
-      select case(scoring)
-      case('auto','r2');value=regression_score(yr,prediction,context='search')
-      case('neg_mean_squared_error','neg_root_mean_squared_error')
-        allocate(loss(size(yr)))
-        do i=1,size(yr)
-          loss(i)=ieee_difference(yr(i),prediction(i));loss(i)=ieee_product(loss(i),loss(i))
-        end do
-        value=-ieee_mean(loss)
-        if(scoring=='neg_root_mean_squared_error') value=-sqrt(-value)
-      case('neg_mean_absolute_error');value=-ieee_mean(abs(yr-prediction))
-      case default;call require(.false.,'unsupported native regression search scorer')
-      end select
-    end if
+    case default
+      if(search_classifier(model)) then
+        predicted=search_labels(model,x)
+      else
+        prediction=search_regression(model,x);predicted=integral_target(prediction)
+      end if
+      value=named_label_score(scoring,observed,predicted,sample_weight)
+    end select
   end function
 end module

@@ -3760,3 +3760,13 @@ development downloads. No assembly, C++ or BLAS runtime dependency is added.
 Native CSR/count operands, owned polymorphic results, typed/broadcast adapters,
 modular integer arithmetic, backend controls and IEEE isolation are original
 MIT contributions. NumPy/SciPy remain development reference oracles.
+
+Named scorer registry and response dispatch (2026-11-29)
+
+The scorer names, loss signs, averaging defaults, response preference and
+positive-label processing follow scikit-learn 1.6.1 metrics/_scorer.py and
+utils/_response.py, under BSD-3-Clause (LICENSES/scikit-learn-COPYING).
+Metric implementations retain their existing attribution. The owned native
+configuration, explicit typed target methods and estimator dispatch integration
+are original MIT contributions. No upstream Fortran project is imported;
+scikit-learn/NumPy/SciPy remain development validation dependencies only.

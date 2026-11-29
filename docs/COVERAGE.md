@@ -18064,3 +18064,16 @@ OpenBLAS references, eight runtime binaries, compiler/Python/shim/archive and
 child reports. O3 scope is count_dot/sparse_counts/facade against checked
 dependencies. Evidence: validation/results/count_nonzero_verification.json.
 Core type count 223; backend controls are identified native ABI adapters.
+
+Named scorer integration (2026-11-29)
+
+Added a 47-name subset of sklearn 1.6.1 get_scorer/get_scorer_names, with an
+owned named_scorer and shared dispatch for native search and cross-validation.
+Adds regression losses/deviances and explained variance, classification
+precision/recall/Jaccard/Matthews, clustering agreement, likelihood ratios,
+average precision and Brier scoring to named model selection. All 13 Source
+named single-output regression scorers are bound. Existing binary ROC AUC and
+log-loss paths now use the metric implementations and Source response policy.
+See API.md for omitted names, vector-target/model registry boundaries and
+training versus evaluation sample-weight routing. Core estimator count remains
+223; these are Source scorer utilities and typed adapters, not ML extensions.
