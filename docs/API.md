@@ -13205,3 +13205,51 @@ matrices; it never materializes the full dense input. Rank-deficient problems
 can yield nonunique null-space completions, so those validation cases certify
 orthonormality and capture of the Source input range rather than prescribing
 arbitrary null coordinates. Existing randomized SVD arithmetic is preserved.
+
+
+## Public randomized_svd
+
+Import randomized_svd and randomized_svd_result from sklearn, sklearn_extmath
+or sklearn_randomized_svd. The function accepts a dense real64 matrix or
+csr_matrix and returns owned arrays u, s and vt:
+
+```fortran
+use sklearn, only: randomized_svd,randomized_svd_result
+type(randomized_svd_result) :: factors
+factors=randomized_svd(a,n_components=3,n_oversamples=5,n_iter=2, &
+    power_iteration_normalizer='QR',transpose=.false.,random_state=42)
+! Approximation: matmul(factors%u*spread(factors%s,1,size(a,1)),factors%vt)
+```
+
+For an m by n input the result shapes are (m,k), (k), (k,n), with
+k=min(n_components,m,n). Positive component requests larger than the matrix
+rank dimensions are clipped as in Source. n_oversamples defaults to 10 and
+must be nonnegative. Omitting n_iter selects Source 'auto': seven iterations
+when n_components < 0.1*min(m,n), otherwise four. Explicit n_iter must be
+nonnegative. Normalizer names are exactly 'auto', 'none', 'LU' or 'QR'; auto
+uses none for at most two iterations, otherwise pivoted LU. Omitting logical
+transpose selects automatic transposition for m<n; .true. or .false. forces
+the orientation. These choices retain Gaussian draw counts even when the
+requested factor count exceeds the matrix dimensions.
+
+flip_sign defaults to .true., orienting the largest-magnitude element of each
+returned U column positively, including the transposed path. With .false.,
+factor signs follow the native SVD backend and can differ from SciPy. Repeated
+or zero singular subspaces also have nonunique bases. Native null completions
+are orthonormal, and validation explicitly certifies those factorization
+properties instead of prescribing arbitrary Source null coordinates.
+
+random_state accepts a nonnegative default integer seed, an int64 seed in
+[0,2**32-1], or a seeded mutable legacy_random_state. Omission uses native
+seed 0; mutable states preserve NumPy Gaussian caching and subsequent normal,
+uniform and raw draws. Python's global None state is not represented.
+
+Zero feature dimensions return empty factors. Zero sample dimensions are
+accepted with flip_sign=.false.; Source rejects them when sign selection is
+enabled, and the native binding reports a controlled error. Dense/CSR data
+must be finite, CSR storage valid, and sample/basis arrays fit native index
+capacity. This real64 binding excludes complex, real32, object/device arrays
+and the SciPy-specific svd_lapack_driver option. The existing native Jacobi
+backend supplies the reduced SVD; no LAPACK runtime is required. Sparse input
+uses CSR products and narrow dense factors, never a dense copy of the design.
+Run the example with fpm run --example randomized_svd_example.

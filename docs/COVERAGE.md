@@ -118,7 +118,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
-| extmath | `weighted_mode`, `randomized_range_finder` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd` | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
@@ -17567,3 +17567,16 @@ binaries, compiler, shim, Python, child reports and archive hashes rechecked.
 O3 scope: randomized SVD core, range wrappers, extmath and sklearn facade;
 other dependencies use the checked archive. Evidence:
 validation/results/randomized_range_verification.json. Core count remains 223.
+
+
+Public randomized_svd utility (2026-11-29): dense/CSR real64, optional power
+iterations/oversampling/normalization, automatic or forced transpose, sign
+selection, owned economy factors and full uint32 scalar/mutable RNG states.
+The native Jacobi backend supplies orthonormal null completions. Existing
+estimator calls retain prior QR/null behavior; the public contract is opt-in
+inside the shared backend. Source-specific LAPACK driver choice and non-real64
+input types are outside this binding. Repeated/null subspaces and unflipped
+backend signs are explicitly identified in comparison reports. Twelve guards
+include nine Source rejections and three native storage/allocation guards.
+Preflight comparisons and full checked build are running. No additional core
+estimator type or extension. Audit: validation/check_randomized_svd_public_profiles.py.

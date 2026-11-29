@@ -3546,3 +3546,15 @@ pivoted LU, Householder QR and attributed NumPy-compatible RNG are reused;
 no new SciPy source or runtime dependency is incorporated. The range path
 retains LAPACK's identity-reflector convention for already triangular columns;
 existing randomized SVD calls preserve their previous QR behavior.
+
+
+### Public randomized SVD
+
+sklearn_randomized_svd and its opt-in public backend contract follow
+scikit-learn 1.6.1 utils/extmath.py randomized_svd and svd_flip, including
+iteration/transpose routing, sign decisions and RNG draw order. Source is
+BSD-3-Clause; LICENSES/scikit-learn-COPYING and the existing randomized range
+finder research citations apply. Native typed results, scalar/state RNG
+wrappers, Jacobi reduced SVD orientation and orthonormal null completions are
+MIT contributions. Existing attributed native LU/QR and NumPy-compatible RNG
+are reused. No additional SciPy/LAPACK source or runtime is incorporated.

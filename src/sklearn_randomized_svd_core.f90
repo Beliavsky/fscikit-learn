@@ -148,31 +148,47 @@ contains
       q(j:,:)=q(j:,:)-tau(j)*spread(vectors(j:,j),2,r)*spread(product,1,m-j+1)
     end do
   end function
-  subroutine randomized_svd_dense(x,k,rng,s,u,vt,n_iter,n_oversamples,power_iteration_normalizer,flip_sign)
+  subroutine randomized_svd_dense(x,k,rng,s,u,vt,n_iter,n_oversamples,power_iteration_normalizer,flip_sign, &
+      transpose_input,source_contract)
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: k
     integer, optional, intent(in) :: n_iter,n_oversamples
     character(*), optional, intent(in) :: power_iteration_normalizer
     logical, optional, intent(in) :: flip_sign
+    logical,optional,intent(in)::transpose_input,source_contract
     type(legacy_random_state), intent(inout) :: rng
     real(dp), allocatable, intent(out) :: s(:),u(:,:),vt(:,:)
-    call check_x(x)
+    if(present(source_contract))then
+      if(source_contract)then
+        call require(all(ieee_is_finite(x)),'randomized SVD input must be finite')
+      else
+        call check_x(x)
+      end if
+    else
+      call check_x(x)
+    end if
     call randomized_svd_body(size(x,1),size(x,2),k,rng,s,u,vt,n_iter,n_oversamples, &
-      power_iteration_normalizer,flip_sign,x=x)
+      power_iteration_normalizer,flip_sign,transpose_input,source_contract,x=x)
   end subroutine
-  subroutine randomized_svd_sparse(x,k,rng,s,u,vt,n_iter,n_oversamples,power_iteration_normalizer,flip_sign)
+  subroutine randomized_svd_sparse(x,k,rng,s,u,vt,n_iter,n_oversamples,power_iteration_normalizer,flip_sign, &
+      transpose_input,source_contract)
     type(csr_matrix), intent(in) :: x
     integer, intent(in) :: k
     integer, optional, intent(in) :: n_iter,n_oversamples
     character(*), optional, intent(in) :: power_iteration_normalizer
     logical, optional, intent(in) :: flip_sign
+    logical,optional,intent(in)::transpose_input,source_contract
     type(legacy_random_state), intent(inout) :: rng
     real(dp), allocatable, intent(out) :: s(:),u(:,:),vt(:,:)
     call x%validate()
-    call require(x%n_rows>0.and.x%n_cols>0,'randomized SVD CSR shape must be nonempty')
+    if(present(source_contract))then
+      if(.not.source_contract)call require(x%n_rows>0.and.x%n_cols>0,'randomized SVD CSR shape must be nonempty')
+    else
+      call require(x%n_rows>0.and.x%n_cols>0,'randomized SVD CSR shape must be nonempty')
+    end if
     call require(all(ieee_is_finite(x%data)),'randomized SVD CSR data must be finite')
     call randomized_svd_body(x%n_rows,x%n_cols,k,rng,s,u,vt,n_iter,n_oversamples, &
-      power_iteration_normalizer,flip_sign,sparse_x=x)
+      power_iteration_normalizer,flip_sign,transpose_input,source_contract,sparse_x=x)
   end subroutine
   function csr_product(x,right,transposed) result(product)
     type(csr_matrix), intent(in) :: x
@@ -195,7 +211,7 @@ contains
     end if
   end function
   subroutine randomized_svd_body(n_rows,n_cols,k,rng,s,u,vt,n_iter,n_oversamples,power_iteration_normalizer,flip_sign, &
-      x,sparse_x)
+      transpose_input,source_contract,x,sparse_x)
     real(dp), optional, intent(in) :: x(:,:)
     type(csr_matrix), optional, intent(in) :: sparse_x
     integer, intent(in) :: n_rows,n_cols
@@ -203,21 +219,30 @@ contains
     integer, optional, intent(in) :: n_iter,n_oversamples
     character(*), optional, intent(in) :: power_iteration_normalizer
     logical, optional, intent(in) :: flip_sign
+    logical,optional,intent(in)::transpose_input,source_contract
     type(legacy_random_state), intent(inout) :: rng
     real(dp), allocatable, intent(out) :: s(:),u(:,:),vt(:,:)
     real(dp), allocatable :: a(:,:),q(:,:),b(:,:),left(:,:),right(:,:),values(:),work_u(:,:),work_v(:,:),next(:,:)
     integer :: i,j,iterations,m,p,r,keep,index,extra
     character(8) :: normalizer
     logical :: orient
-    logical :: transposed
+    logical :: transposed,public_contract
+    public_contract=.false.;if(present(source_contract))public_contract=source_contract
     extra=10;if(present(n_oversamples)) extra=n_oversamples
     call require(extra>=0,'randomized SVD oversampling must be nonnegative')
     call require(k>=1.and.k<=huge(k)-extra,'invalid randomized SVD component count')
     if(present(n_iter)) call require(n_iter>=0,'randomized SVD iteration count must be nonnegative')
     normalizer='auto';if(present(power_iteration_normalizer)) normalizer=power_iteration_normalizer
     call require(any(normalizer==[character(8)::'auto','none','LU','QR']),'unsupported randomized SVD normalizer')
+    if(public_contract.and.present(power_iteration_normalizer))then
+      select case(normalizer)
+      case('auto','none');call require(len(power_iteration_normalizer)==4,'unsupported randomized SVD normalizer')
+      case('LU','QR');call require(len(power_iteration_normalizer)==2,'unsupported randomized SVD normalizer')
+      end select
+    end if
     orient=.true.;if(present(flip_sign)) orient=flip_sign
     transposed=n_rows<n_cols
+    if(present(transpose_input))transposed=transpose_input
     if(present(x)) then
       if(transposed) then
         a=transpose(x)
@@ -225,7 +250,15 @@ contains
         a=x
       end if
     end if
-    m=max(n_rows,n_cols);p=min(n_rows,n_cols);allocate(q(p,k+extra))
+    m=n_rows;p=n_cols
+    if(transposed)then
+      m=n_cols;p=n_rows
+    end if
+    if(public_contract)then
+      call require(int(p,int64)*(k+extra)<=huge(0),'randomized SVD sample exceeds native array range')
+      call require(int(m,int64)*min(m,k+extra)<=huge(0),'randomized SVD basis exceeds native array range')
+    end if
+    allocate(q(p,k+extra))
     do i=1,p
       do j=1,k+extra
         q(i,j)=rng%normal()
@@ -246,7 +279,7 @@ contains
       select case(normalizer)
       case('none');q=next
       case('LU');q=lu_basis(next)
-      case('QR');q=qr_basis(next)
+      case('QR');q=qr_basis(next,source_reflector=public_contract)
       end select
       if(present(sparse_x)) then
         next=csr_product(sparse_x,q,.not.transposed)
@@ -256,20 +289,34 @@ contains
       select case(normalizer)
       case('none');q=next
       case('LU');q=lu_basis(next)
-      case('QR');q=qr_basis(next)
+      case('QR');q=qr_basis(next,source_reflector=public_contract)
       end select
     end do
     if(present(sparse_x)) then
-      next=csr_product(sparse_x,q,transposed);q=qr_basis(next)
+      next=csr_product(sparse_x,q,transposed);q=qr_basis(next,source_reflector=public_contract)
       b=transpose(csr_product(sparse_x,q,.not.transposed))
     else
-      q=qr_basis(matmul(a,q));b=matmul(transpose(q),a)
+      q=qr_basis(matmul(a,q),source_reflector=public_contract);b=matmul(transpose(q),a)
     end if
     r=size(b,1)
-    ! SVD of B.T keeps the Jacobi system at the sampled range dimension.
-    allocate(values(r),work_u(p,r),work_v(r,r))
-    call dense_svd(transpose(b),values,work_u,work_v)
-    left=matmul(q,work_v); right=work_u; keep=min(k,r,p)
+    if(public_contract.and.min(r,p)==0)then
+      call require(.not.orient.or.n_rows>0,'randomized SVD sign selection requires nonempty sample axis')
+      allocate(s(0),u(n_rows,0),vt(0,n_cols));return
+    end if
+    if(public_contract.and.r>p)then
+      ! A forced orientation can make B tall. Keep the Jacobi system thin.
+      allocate(values(p),work_u(r,p),work_v(p,p))
+      call dense_svd(b,values,work_u,work_v)
+      call complete_null_columns(work_u)
+      left=matmul(q,work_u);right=work_v
+    else
+      ! SVD of B.T keeps the Jacobi system at the sampled range dimension.
+      allocate(values(r),work_u(p,r),work_v(r,r))
+      call dense_svd(transpose(b),values,work_u,work_v)
+      if(public_contract)call complete_null_columns(work_u)
+      left=matmul(q,work_v); right=work_u
+    end if
+    keep=min(k,r,p)
     do j=1,keep
       if(.not.orient) cycle
       if(transposed) then
@@ -287,5 +334,27 @@ contains
     else
       u=left(:,:keep); vt=transpose(right(:,:keep))
     end if
+  end subroutine
+  subroutine complete_null_columns(vectors)
+    real(dp),intent(inout)::vectors(:,:)
+    real(dp),allocatable::column(:)
+    real(dp)::norm
+    integer::j,i,pass
+    ! Jacobi stores zero columns for zero singular values. Public economy SVD
+    ! needs orthonormal null completions, which are not uniquely prescribed.
+    allocate(column(size(vectors,1)))
+    do j=1,size(vectors,2)
+      if(any(vectors(:,j)/=0))cycle
+      do i=1,size(vectors,1)
+        column=0;column(i)=1
+        do pass=1,2
+          column=column-matmul(vectors(:,:j-1),matmul(transpose(vectors(:,:j-1)),column))
+        end do
+        norm=sqrt(sum(column*column))
+        if(norm<=1.e-8_dp)cycle
+        vectors(:,j)=column/norm;exit
+      end do
+      call require(any(vectors(:,j)/=0),'randomized SVD null completion failed')
+    end do
   end subroutine
 end module

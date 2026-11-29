@@ -14547,3 +14547,26 @@ randomized_range_finder final verification (2026-11-29)
   artifacts). O3 rebuilds core/range/extmath/facade against checked dependencies.
 - MIT license and BSD attribution retained. Core type count stays 223. Broader
   translation remains active; no remote push performed.
+
+
+Public randomized_svd implementation (2026-11-29)
+- Previous goal turn classified as progress: public range finder, source and
+  memory verification, commits de02f0f / f73849f completed.
+- Added dense/CSR public result function, n_components/oversampling/iteration
+  controls, automatic/forced transpose, sign selection and scalar/state RNG.
+  Existing shared backend calls preserve prior behavior; the public wrapper
+  opts into Source QR identity reflectors and orthonormal null completions.
+- Forced orientations can produce a tall reduced matrix; the public backend
+  chooses the thinner native Jacobi system and completes zero singular
+  columns so both factors remain orthonormal.
+- Native unit and 48 retained SVD fixtures / 192 groups pass. Source comparison
+  exposed zero-row input with flip_sign=True rejecting inside svd_flip; the
+  native binding now matches that controlled failure. Zero columns remain
+  accepted; zero rows with flip_sign=False remain accepted.
+- Twelve guards pass: nine Source parameter/input failures and three native
+  storage/capacity guards. Initial 50,000 by 100,000 CSR probe (both forced
+  orientations) peaks at 43,745,280 bytes, below the 128 MiB limit; equivalent
+  dense design would require 40 GB.
+- Full checked fpm build and revised comparison preflight are running.
+  Final checked/scoped O3 audits pending. MIT and BSD attribution retained;
+  no estimator count increment or extension, no push.
