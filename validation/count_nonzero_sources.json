@@ -1,0 +1,29 @@
+{
+  "openblas": "0.3.29",
+  "sources": {
+    "zdot.c": {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/zdot.c",
+      "sha256": "b7b0a59823feb6db77c69ae85f8cd7822e573be5ea394f36af3ff8b7541ecc4f"
+    },
+    "zdot_microk_haswell-2.c": {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/zdot_microk_haswell-2.c",
+      "sha256": "3e98eb5d5735308b1827e36654b2d3761a979e8fba7afa76708bf903a42d344b"
+    },
+    "blas_l1_thread.c": {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/driver/others/blas_l1_thread.c",
+      "sha256": "f93be78daa900b39a46f45036afe15c3509417dee2c7022c78931f937b9fa4be"
+    },
+    "ddot.c": {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/ddot.c",
+      "sha256": "b51f4e012e2793bcb983f9599462ebc4c663d6210d12a44c6fa6f9dcc1e7c243"
+    },
+    "ddot_microk_skylakex-2.c": {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/ddot_microk_skylakex-2.c",
+      "sha256": "c1b487deedcaf34e47c265c3bb941e7f5fe105e5fa707e1e0aac22981efc57ba"
+    }
+  },
+  "license": {
+    "path": "LICENSES/OpenBLAS-count-dot-BSD",
+    "sha256": "60cba70398dfaf3c85927580b77cd9093d1438e927bd07c3beb697cd5101d1e6"
+  }
+}

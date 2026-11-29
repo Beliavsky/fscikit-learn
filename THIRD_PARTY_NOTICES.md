@@ -3744,3 +3744,19 @@ The implementation reuses existing native CSR sort helpers, with original MIT
 axis/storage adapters, direct factor loops and IEEE-state isolation. No new
 upstream source is vendored or runtime dependency introduced. NumPy/SciPy are
 development reference oracles; existing NumPy notices remain applicable.
+
+
+Public CSR count_nonzero and reference dot order (2026-11-29)
+
+count_nonzero follows scikit-learn 1.6.1 utils/sparsefuncs.py under retained
+BSD-3-Clause terms (LICENSES/scikit-learn-COPYING). Private scalar reconstructions
+of double/complex dot order follow OpenBLAS 0.3.29 kernel/x86_64/ddot.c,
+ddot_microk_skylakex-2.c, zdot.c, zdot_microk_haswell-2.c and
+driver/others/blas_l1_thread.c. Copyright (c) 2014, 2015 The OpenBLAS Project;
+level-one partitioning Copyright 2009, 2010 The University of Texas at Austin.
+Full retained BSD notices are LICENSES/OpenBLAS-count-dot-BSD. Official source
+URLs and SHA256 pins are validation/count_nonzero_sources.json, with ignored
+development downloads. No assembly, C++ or BLAS runtime dependency is added.
+Native CSR/count operands, owned polymorphic results, typed/broadcast adapters,
+modular integer arithmetic, backend controls and IEEE isolation are original
+MIT contributions. NumPy/SciPy remain development reference oracles.

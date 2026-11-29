@@ -15264,3 +15264,29 @@ MIT native adapters and existing sklearn notice retained.
   local results). O3 scope is sparse_operations/facade, dependencies checked.
 - MIT project and original adapters with retained sklearn/SciPy attribution.
   Core types 223; no new model, extension, runtime dependency or push.
+
+
+2026-11-29 Public count_nonzero implementation
+- Previous goal turn made verified progress: CSR extrema/scaling f9582ad and
+  final verification f0062e7 with complete checked/O3 evidence.
+- Added CSR scalar/axis stored-entry counts and nine numeric weight types.
+  Counts ignore data values, retaining raw duplicates/explicit zeros/NaNs.
+- Source dtype promotion, modular int32/64, complex component products, empty
+  weighted-bincount integer dtype and one-row broadcasting are preserved.
+- Added portable reference OpenBLAS real/complex reductions: unit/non-unit
+  stride, fused pair/accumulator order, and threaded partition/sum order.
+  Source compiler contracts the first non-unit product into the rounded third
+  product; targeted independent probe and permanent fixture retain that bit.
+- Scalar blas_threads is an identified numerical backend adapter (default 8),
+  not a new ML algorithm or runtime BLAS dependency.
+- Pinned five official OpenBLAS sources and retained full 2014/2015 OpenBLAS
+  and 2009/2010 UT Austin BSD notices. Other native adapters are MIT.
+- Checked -ftrapv preflight: 4789 inputs, 4572 accepted / 13716 groups / 20682
+  exact results, 217 Source failures, invalid-CSR plus two thread-control
+  guards, 360 warning fixtures. Input bits are asserted unchanged in native
+  harnesses. Both stride directions, typed casts, 1/2/3/4/8/16 threads and
+  SIMD/10000-element/partition boundaries covered. Native unit passes.
+- 100000-by-100000000 CSR: 300000 entries, three scalar and 300000 row values
+  checked; 26021888 peak bytes below 128 MiB, no 80 TB dense design.
+- Full fpm checked build is live; final checked/scoped O3 and immutable audit
+  pending. Core types remain 223; no new algorithm extension or push.

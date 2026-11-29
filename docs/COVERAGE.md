@@ -119,6 +119,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
 | extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet`, `svd_flip`, `density`, `cartesian`, `safe_sqr`, `make_nonnegative`; `safe_sqr_inplace` adapter; `cartesian_axis`, `cartesian_into` storage adapters | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| sparse_counts | `count_nonzero` | CSR stored-entry totals/axis counts, nine numeric weight dtypes, Source promotion/broadcasting, modular integers and portable reference BLAS reduction order |
 | sparse_operations | `min_max_axis`, `inplace_row_scale`, `inplace_column_scale`, `inplace_csr_row_scale`, `inplace_csr_column_scale` | CSR extrema with Source axis-dependent canonicalization, NaN/implicit-zero rules, typed stored-entry scaling and IEEE-state preservation |
 | sparse_moments | `mean_variance_axis`, `incr_mean_variance_axis` | Weighted real64 CSR moments on both axes, NaN counts, corrected two-pass variance, incremental Source state mutation and implicit uniform weights |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
@@ -18030,3 +18031,22 @@ Python sources, six runtime binaries, compiler/Python/shim/archive and child
 reports. O3 scope is sparse_operations/facade against checked dependencies.
 Evidence: validation/results/sparse_operations_verification.json. Core type
 count remains 223; no new algorithm extension or runtime dependency.
+
+
+Public count_nonzero implementation (2026-11-29): scalar/axis CSR stored-entry
+counts, negative axis aliases and nine numeric weight dtypes. Source result
+promotion, integer wrap, empty weighted bincount dtype, row broadcasting and
+complex/nonfinite behavior are retained. Data values and all input bits remain
+unchanged. Portable real/complex totals reproduce reference OpenBLAS unit/
+non-unit stride, fused-pair order and threading partitions without runtime BLAS.
+Private checked -ftrapv preflight: 4789 inputs, 4572 accepted / 13716 groups /
+20682 exact returned values, 217 Source failures, invalid-CSR guard and two
+backend-control guards. Includes thread settings 1/2/3/4/8/16, sizes spanning
+SIMD and 10000-element thresholds, positive/negative stride, modular int32/64,
+row/weight legacy shape behavior and 360 Source warning fixtures. Native
+regression passes. The 100000-by-100000000 CSR probe checks three scalar and
+300000 row values with peak 26,021,888 bytes below 128 MiB, avoiding an 80 TB
+dense design. Full fpm checked build is running; final checked/scoped O3 audits
+pending. No new model type or algorithm extension; backend control is an ABI
+adapter to Source thread-pool configuration.
+Audit: validation/check_count_nonzero_profiles.py.

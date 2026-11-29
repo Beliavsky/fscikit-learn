@@ -10,6 +10,7 @@ module sklearn
   use sklearn_extmath,only:make_nonnegative
   use sklearn_extmath,only:safe_sqr,safe_sqr_inplace
   use sklearn_extmath,only:cartesian,cartesian_axis,cartesian_into
+  use sklearn_sparse_counts,only:count_nonzero
   use sklearn_sparse_operations,only:min_max_axis,inplace_column_scale,inplace_row_scale
   use sklearn_sparse_operations,only:inplace_csr_column_scale,inplace_csr_row_scale
   use sklearn_sparse_moments,only:mean_variance_axis,incr_mean_variance_axis

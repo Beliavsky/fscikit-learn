@@ -13868,3 +13868,52 @@ IEEE flags and halting modes; Source warnings are recorded in validation
 rather than emitted natively. Invalid native CSR arrays reject before access.
 Imports: sklearn_sparse_operations or sklearn. Run
 fpm run --example sparse_operations_example for facade usage.
+
+
+Public stored-entry count_nonzero
+
+call count_nonzero(x,out) returns a scalar total for native real64 CSR storage;
+call count_nonzero(x,out,axis=axis) returns a vector, with axis=0 for columns
+and axis=1 for rows. Negative aliases -2/-1 are accepted. Declare out as an
+owned class(*),allocatable scalar or vector and consume its dynamic type with
+SELECT TYPE. The routine counts stored entries, including explicit zeros,
+NaNs, infinities and duplicates; it neither reads data values nor coalesces.
+Unweighted results use int64, matching Source intp/Python-integer values on
+the 64-bit reference platform. Input pointers, indices and data stay unchanged.
+
+The optional sample_weight is a numeric rank-one array. Scalar totals and row
+results retain Source promotion: real32/real64 weights give real64; signed
+int8/int16/default INTEGER and logical give default int32; int64 gives int64;
+complex64/complex128 give complex128. Integer products and sums preserve their
+low-width bits with defined modular arithmetic. Negative wrapped counts are
+therefore retained. Complex arithmetic includes the zero imaginary component
+of the integer row counts, preserving Source's nonfinite component behavior.
+
+Weighted columns with stored entries return real64 for real/integer/logical
+weights; complex weights reject under bincount's safe-cast rule. With no stored
+entries, Source's bincount fast path returns int64, even for complex weights.
+Scalar-total weight vectors must match the row count. Row results retain
+NumPy broadcasting: either dimension may be one, so a single-row matrix can
+produce an output following the weight-vector length, including zero. Column
+weights match row count, except Source's one-row/zero-entry repeat permits
+any weight length. Scalar, higher-rank, character/object, unsigned and
+extended-precision weights are not bound.
+
+Real/complex totals emulate the configured NumPy 2.2.6 OpenBLAS 0.3.29
+SkylakeX reduction: unit/non-unit stride kernels, fused products, and the
+10000-element threading threshold. The scalar binding accepts optional
+blas_threads (1..64, default 8), a native numerical-backend adapter corresponding
+to configuring the Source BLAS thread pool. The emulation itself is serial
+and does not require BLAS at runtime. Negative-stride/cast-copy and positive
+non-unit-stride paths follow the reference; other BLAS builds or thread
+settings can differ in final rounding. Integer reductions are exact modulo
+their output width. Row/column results do not use BLAS.
+
+Zero row counts still multiply nonfinite weights for weighted row/total
+operations. Weighted column accumulation visits stored indices only. All
+routines preserve complete caller IEEE flags and halting modes; Python
+warnings are recorded by validation rather than emitted. Empty shapes and
+storage are accepted. Outputs and read-only inputs must not overlap under
+Fortran argument association rules. Only the native CSR storage is bound.
+Imports: sklearn_sparse_counts or sklearn. Run
+fpm run --example count_nonzero_example for facade usage.
