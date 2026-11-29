@@ -17649,8 +17649,7 @@ Count feature-name sets match the real64 Source binding in this corpus.
 Eighteen standalone guards include 14 Source failures and four native
 storage/byte/capacity guards. Thirty thousand documents, 60,195 unigram/bigram
 features and 150,000 entries peak at 44,961,792 bytes versus 128 MiB; a dense
-training matrix would require 14,446,800,000 bytes. Full checked build and checked/scoped O3 audits pass (verified record below). ASCII/tokenizer/fixed-vocabulary and
-metadata-routing limits remain explicit. No additional core type or extension.
+training matrix would require 14,446,800,000 bytes. Full checked build and checked/scoped O3 audits pass (verified record below). ASCII/tokenizer and metadata-routing limits remain explicit; fixed vocabularies are supported below. No additional core type or extension.
 Audit: validation/check_text_csr_profiles.py.
 
 
@@ -17683,6 +17682,21 @@ values and 538,418 exact text bytes with measured error zero; seven Source
 failures and 363 warning fixtures recorded. Fifteen standalone guards include
 12 Source failures and three native storage/index-length guards. Large fixed
 counting/TF-IDF and sparse inverse on 30,000 docs / 60,000 supplied features
-peak at 37,302,272 bytes versus 128 MiB; dense equivalent 14.4 GB. Full checked
-build running; checked/scoped O3 audits pending. No additional core type or
+peak at 37,302,272 bytes versus 128 MiB; dense equivalent 14.4 GB. Full checked build and
+checked/scoped O3 audits pass (verified record below). No additional core type or
 extension. Audit: validation/check_text_fixed_profiles.py.
+
+
+Verified fixed/inverse text APIs (2026-11-29): full checked fpm build succeeds.
+Checked and scoped O3 audits each pass 1,162 configurations / 17,512 groups,
+228,541 values, 538,418 new exact text bytes and 63,209 retained name bytes.
+New fixed/inverse and both retained text suites have measured error zero.
+Forty-three Source failure fixtures and 536 Source warning fixtures are
+recorded. Fifteen standalone guards (12 Source, three native), four native
+programs, facade and example pass. Thirty thousand docs / 60,000 fixed features
+and sparse inverse peak at 37,330,944 checked / 37,179,392 O3 bytes versus
+128 MiB; dense equivalent 14.4 GB. Thirty-two watched files, four sklearn
+sources, three supporting sources, five numerical runtime binaries, compiler,
+shim, Python, child reports and archive hashes rechecked. O3 scope is text
+module plus facade, against checked dependencies. Evidence:
+validation/results/text_fixed_verification.json. Core count remains 223.

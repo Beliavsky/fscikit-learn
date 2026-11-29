@@ -14750,3 +14750,27 @@ Fixed text vocabulary/inverse implementation (2026-11-29)
 - Full checked build running; final checked/scoped O3 plus retained learned
   text/TF-IDF reference audits pending. MIT/upstream attribution preserved;
   no extra core type or extension, no push.
+
+
+Fixed vocabulary/inverse text final verification (2026-11-29)
+- Implementation commit 4a9e450. Full checked fpm build completed successfully.
+- Checked and scoped O3 each pass 1,162 configurations / 17,512 groups:
+  696 new fixed/inverse / 12,752, 304 retained learned text / 3,880 and
+  162 retained TF-IDF / 880. Compared 228,541 values and 601,627 exact bytes
+  (538,418 new text plus 63,209 retained names); measured maximum errors zero.
+- Forty-three Source failures and 536 Source warning fixtures explicitly
+  recorded. Fifteen standalone guards pass (12 Source, three native). New
+  fixed/inverse, prior text CSR/state, original text and hashing native tests,
+  facade probe and example pass in both profiles.
+- Fixed Count/TF-IDF plus sparse inverse at 30,000 docs / 60,000 reversed
+  feature IDs / 60,000 entries peak at 37,330,944 checked / 37,179,392 O3 bytes
+  against 134,217,728 limit. Dense matrix equivalent is 14,400,000,000 bytes.
+- Evidence audit rechecks 32 watched files, four sklearn sources, three
+  supporting sources, five numerical runtime binaries, compiler, shim,
+  Python, child reports and immutable archive.
+  Archive SHA256 c5cd6ef3cce1ebb03935ab6875e2a89d61e5b7fe2b084f250a1c54dc1cdd788d.
+  Reports: validation/results/text_fixed_final_{checked,optimized}.json and
+  validation/results/text_fixed_verification.json (ignored local artifacts).
+  O3 scope is text module and facade; dependencies remain checked.
+- MIT and upstream notices retained. No new public algorithm/type extension;
+  core count remains 223. Broader translation goal active. No push.
