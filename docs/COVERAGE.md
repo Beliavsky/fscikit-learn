@@ -17549,5 +17549,21 @@ uint32 scalar seeds and mutable cached-Gaussian RNG states. Preflight passes
 completions use explicit orthogonality/range-capture certificates. Retained
 SVD core: 48 fixtures / 192 groups. Seven guards include three Source failures
 and four finite/storage/capacity binding guards. No additional core type or
-extension. Full build and checked/scoped O3 verification pending. Audit:
+extension. Full build and checked/scoped O3 verification pass (verified record below). Audit:
 validation/check_randomized_range_profiles.py.
+
+
+Verified randomized_range_finder (2026-11-29): full checked fpm build succeeds.
+Checked and scoped O3 audits each pass 902 fixtures / 4,802 comparison groups,
+including 854 new range fixtures and 48 retained SVD fixtures. All RNG normal,
+uniform and raw continuations match exactly. Direct basis error is at most
+3.34e-15; 174 nonunique null completions satisfy explicit orthogonality and
+range-capture certificates (capture residual below 1.91e-11, bound 2e-10).
+Three Source rejections, four native binding guards, four native programs
+and facade probe pass. A 50,000 by 100,000 CSR matrix (40 GB dense equivalent)
+peaks at 21,622,784 checked / 21,229,568 scoped optimized bytes, below 128 MiB.
+Twenty-eight watched files, four sklearn sources, three numerical runtime
+binaries, compiler, shim, Python, child reports and archive hashes rechecked.
+O3 scope: randomized SVD core, range wrappers, extmath and sklearn facade;
+other dependencies use the checked archive. Evidence:
+validation/results/randomized_range_verification.json. Core count remains 223.

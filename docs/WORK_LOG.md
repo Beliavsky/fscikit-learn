@@ -14525,3 +14525,25 @@ Public randomized_range_finder implementation (2026-11-29)
   require 40 GB; final audits will measure its peak against a 128 MiB limit.
 - Full checked build is running; final checked/scoped O3 audits pending.
   MIT and retained BSD attribution preserved; no extra core type or extension.
+
+
+randomized_range_finder final verification (2026-11-29)
+- Implementation commit de02f0f. Full checked fpm build completed successfully.
+- Checked and scoped O3 audits each pass 902 fixtures / 4,802 groups, including
+  854 range fixtures / 4,610 groups and 48 retained SVD fixtures / 192 groups.
+  Three Source rejections and four native finite/storage/capacity guards pass.
+- Four native programs (range, PCA solvers, FactorAnalysis options, weighted
+  mode) and facade probe pass in both profiles. RNG continuations are exact.
+  Maximum direct range basis errors: checked 2.28e-15, O3 3.34e-15. The 174
+  nonunique null completion certificates all pass the predeclared 2e-10 bound;
+  largest checked capture residual is 1.91e-11 and O3 is 1.41e-11.
+- Large CSR memory peak: 21,622,784 checked / 21,229,568 O3 bytes against
+  134,217,728 limit; dense equivalent is 40,000,000,000 bytes.
+- Evidence audit rechecks 28 watched files, four sklearn sources, three NumPy/
+  SciPy runtime binaries, compiler, shim, Python, child reports and archive.
+  Archive SHA256 edff7de1026d4c430b4403372b3e71e79ac6c4d5aa6fc0346e66bd6fa37b6bd3.
+  Reports: validation/results/randomized_range_final_{checked,optimized}.json
+  and validation/results/randomized_range_verification.json (ignored local
+  artifacts). O3 rebuilds core/range/extmath/facade against checked dependencies.
+- MIT license and BSD attribution retained. Core type count stays 223. Broader
+  translation remains active; no remote push performed.
