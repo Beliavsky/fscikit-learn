@@ -17578,5 +17578,23 @@ inside the shared backend. Source-specific LAPACK driver choice and non-real64
 input types are outside this binding. Repeated/null subspaces and unflipped
 backend signs are explicitly identified in comparison reports. Twelve guards
 include nine Source rejections and three native storage/allocation guards.
-Preflight comparisons and full checked build are running. No additional core
+Full checked build and checked/scoped O3 audits pass (verified record below). No additional core
 estimator type or extension. Audit: validation/check_randomized_svd_public_profiles.py.
+
+
+Verified public randomized_svd (2026-11-29): full checked fpm build succeeds.
+Checked and scoped O3 audits each pass 1,804 fixtures / 11,696 comparison groups:
+902 public SVD fixtures / 6,894 groups, 854 retained range fixtures / 4,610 groups
+and 48 retained SVD fixtures / 192 groups. RNG continuations match exactly.
+Public factor comparisons include 59,792 values; largest compared spectrum
+error is 2.14e-14 and largest aligned factor error is below 2.77e-14. Reports
+explicitly identify 102 repeated/null factor certificates and 384 unflipped
+backend-sign alignments. Nine Source rejections, three native storage/capacity
+guards, four native programs, facade and example pass. Both forced CSR
+orientations on 50,000 by 100,000 input peak at 42,184,704 checked / 41,779,200
+O3 bytes, below 128 MiB; equivalent dense input is 40 GB. Thirty-two watched
+files, four sklearn sources, three numerical runtime binaries, compiler, shim,
+Python, child reports and archive hashes rechecked. O3 scope is randomized SVD
+core/range/public wrappers, extmath and facade; other dependencies remain
+checked. Evidence: validation/results/randomized_svd_public_verification.json.
+Core estimator/transformer/splitter count remains 223; no public extension.

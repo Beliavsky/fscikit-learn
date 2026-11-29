@@ -14579,3 +14579,29 @@ Public SVD automatic iteration coverage (2026-11-29)
   scalar/mutable full-width RNG adapters. All pass in private checked probe.
 - Full public corpus is now 902 fixtures / 6,894 groups. This supplements the
   original 878-case preflight; final audits run the combined corpus directly.
+
+
+Public randomized_svd final verification (2026-11-29)
+- Implementation 4ee14a7 and auto-seven-iteration coverage 54d1a94 committed.
+  Full checked fpm build completed. Both checked and scoped O3 audits pass.
+- Each profile: 1,804 fixtures / 11,696 groups, including 902 public SVD / 6,894,
+  854 retained range / 4,610 and 48 retained SVD / 192. All subsequent normal,
+  uniform and raw RNG draws match exactly. Public factor values: 59,792.
+- Maximum compared public spectrum error: 2.14e-14; aligned left/right factor
+  error below 2.77e-14. Reports explicitly retain 102 repeated/null factor
+  certificates and 384 unflipped backend-sign alignments. No relaxed tests.
+- Nine Source rejections, three native storage/capacity guards, four native
+  programs (public SVD, public range, PCA solvers, FactorAnalysis options),
+  facade probe and executable example all pass in both profiles.
+- Both forced orientations of 50,000 by 100,000 CSR input peak at 42,184,704
+  checked / 41,779,200 O3 bytes versus 134,217,728 limit; dense design would
+  occupy 40,000,000,000 bytes. No dense design allocation.
+- Evidence audit rechecks 32 watched files, four sklearn sources, three NumPy/
+  SciPy runtime binaries, compiler, shim, Python, child reports and archive.
+  Archive SHA256 5706c8cf406a3450f7abdc3dda78257ec049a85e2ac3d1a13fabd8965360f337.
+  Reports: validation/results/randomized_svd_public_final_{checked,optimized}.json
+  and validation/results/randomized_svd_public_verification.json (ignored local
+  artifacts). O3 rebuilds SVD core/range/public/extmath/facade against checked
+  dependencies. Existing estimator numerical paths retain their contracts.
+- MIT and retained BSD attribution unchanged. No additional estimator type or
+  extension; core count remains 223. Broader goal stays active. No push.
