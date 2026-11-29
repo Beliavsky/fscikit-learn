@@ -1,4 +1,4 @@
-"""ASCII HashingVectorizer against sklearn 1.6.1, including exact CSR/analyzers."""
+"""UTF-8 HashingVectorizer against sklearn 1.6.1, including exact CSR/analyzers."""
 import argparse
 import hashlib
 import itertools
@@ -24,7 +24,7 @@ REJECTIONS = {
     'gram_order': 'invalid ngram range', 'token_length': 'token_min_length must be positive',
     'analyzer': 'unknown analyzer', 'norm': 'unknown norm',
     'stop_conflict': 'choose English or custom stop words',
-    'unicode': 'currently requires ASCII text', 'unicode_stop': 'currently requires ASCII text',
+    'invalid_utf8': 'valid UTF-8', 'invalid_utf8_stop': 'valid UTF-8',
     'unallocated': 'document is unallocated', 'empty': 'document sequence must be nonempty',
     'fit_control': 'n_features must be positive', 'partial_control': 'unknown norm',
 }
@@ -35,7 +35,8 @@ def digest(path):
 
 
 def encode(text):
-    return str(len(text))+'\n'+(' '.join(str(ord(c)) for c in text)+'\n' if text else '')
+    data=text.encode('utf-8')
+    return str(len(data))+'\n'+(' '.join(map(str,data))+'\n' if data else '')
 
 
 def parse(output):
@@ -50,7 +51,7 @@ def parse(output):
     for _ in range(count):
         words = []
         for _ in range(int(next(tokens))):
-            words.append(''.join(chr(int(next(tokens))) for _ in range(int(next(tokens)))))
+            words.append(bytes(int(next(tokens)) for _ in range(int(next(tokens)))).decode('utf-8'))
         documents.append(words)
     assert next(tokens, None) is None
     return matrix, documents
@@ -79,7 +80,7 @@ def reconstruct(analyzed, width, sign, binary, norm):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--executable', required=True, type=Path)
-    parser.add_argument('--profile', choices=['development', 'checked', 'release'], default='development')
+    parser.add_argument('--profile', choices=['development', 'checked', 'release', 'optimized'], default='development')
     parser.add_argument('--report', required=True, type=Path)
     args = parser.parse_args()
     exe = args.executable.resolve()
@@ -155,12 +156,12 @@ def main():
         proc = subprocess.run([str(exe), name], text=True, capture_output=True)
         assert proc.returncode != 0 and message in proc.stdout+proc.stderr, (name, proc.stdout, proc.stderr)
         assert 'SIGFPE' not in proc.stderr and 'Fortran runtime error' not in proc.stderr, (name, proc.stderr)
-    report = dict(profile=args.profile, sklearn_version=sklearn.__version__, fixtures=len(fixtures),
+    report = dict(verification_complete=True,comparison_groups=len(checks),profile=args.profile, sklearn_version=sklearn.__version__, fixtures=len(fixtures),
                   checks=checks, analyzer_fingerprints=fingerprints, rejections=list(REJECTIONS),
                   executable=str(exe), executable_sha256=digest(exe), validator_sha256=digest(__file__),
                   source_sha256={'feature_extraction/text.py': digest(source_text.__file__),
                     'feature_extraction/_stop_words.py': digest(Path(source_text.__file__).with_name('_stop_words.py'))},
-                  limitations=['ASCII analysis only; Unicode input and Unicode stop words receive diagnostics.',
+                  limitations=['Unicode 15.1 UTF-8 analysis; malformed UTF-8 rejects.',
                                'Character-array inputs discard right-padding spaces; feature_string inputs preserve all bytes.',
                                'token_min_length encodes a word regex; custom callables/regex and accent decoding are absent.'])
     args.report.parent.mkdir(parents=True, exist_ok=True)

@@ -32,7 +32,7 @@ program text_csr_invalid_driver
     tf%sublinear_tf=.true.;x=csr_from_arrays(1,1,[1,2],[1],[0._dp]);matrix=tf%fit_transform(x)
   case('idf_storage');call tf%fit(x)
   case('unallocated');call count%fit(missing)
-  case('ascii');call count%fit([character(8)::'caf'//achar(233)])
+  case('utf8');call count%fit([character(8)::'caf'//achar(233)])
   case('capacity')
     allocate(large(50000))
     do i=1,size(large);write(word,'("word",i8.8)')i;large(i)%text=trim(word);end do

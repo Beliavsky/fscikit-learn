@@ -3602,3 +3602,22 @@ encoder. Sparse inverse retains the SciPy nonzero-entry ordering observed by
 Source. Trailing NUL removal follows Source's NumPy Unicode-array conversion;
 exact getters preserve original labels. Existing upstream notices apply; no
 additional external source/runtime is incorporated. Native adapters are MIT.
+
+
+### Unicode 15.1 shared text analysis
+
+The shared analyzers follow sklearn 1.6.1 text.py Unicode preprocessing,
+word/character n-gram and stop-word contracts (retained sklearn BSD notice).
+Generated word/space/lowercase data follow Python 3.13.3 Unicode 15.1 behavior.
+Cased and Case_Ignorable properties come from Unicode 15.1
+DerivedCoreProperties.txt; SpecialCasing.txt and CPython v3.13.3 unicodeobject.c
+are pinned development references for contextual mappings. Data copyright
+(c) 2023 Unicode, Inc.; retained Unicode License V3 is in
+LICENSES/Unicode-15.1-LICENSE.txt. Python terms remain in
+LICENSES/Python-3.13.3-LICENSE; the additional CNRI/Secret Labs/Fredrik Lundh
+notice from unicodeobject.c is in LICENSES/CPython-unicode-NOTICE.txt.
+Source revisions/URLs/SHA256 and canonical license SHA256 are recorded in
+validation/unicode_text_sources.json. Missing development references are
+fetched with hash verification into ignored results. Generated Fortran tables
+are committed; no reference C code, Python or Unicode runtime is linked.
+Native UTF-8 decoding/encoding, lookup/context mechanics and adapters are MIT.

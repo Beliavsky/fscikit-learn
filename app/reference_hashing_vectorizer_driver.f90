@@ -24,8 +24,8 @@ program reference_hashing_vectorizer_driver
     case('analyzer');model%analyzer='invalid'
     case('norm');model%norm='invalid'
     case('stop_conflict');model%english_stop_words=.true.;model%stop_words=['foo']
-    case('unicode');docs(1)%text=achar(195)//achar(169)
-    case('unicode_stop');model%stop_words=[achar(195)//achar(169)]
+    case('invalid_utf8');docs(1)%text=achar(233)
+    case('invalid_utf8_stop');model%stop_words=[achar(233)]
     case('unallocated');deallocate(docs(1)%text)
     case('empty');deallocate(docs);allocate(docs(0))
     case('fit_control');model%n_features=0;call model%fit();error stop 'invalid fit accepted'

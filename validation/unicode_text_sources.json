@@ -1,0 +1,24 @@
+{
+  "unicode": "15.1.0",
+  "python": "3.13.3",
+  "sources": {
+    "DerivedCoreProperties.txt": {
+      "url": "https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt",
+      "sha256": "f55d0db69123431a7317868725b1fcbf1eab6b265d756d1bd7f0f6d9f9ee108b"
+    },
+    "SpecialCasing.txt": {
+      "url": "https://www.unicode.org/Public/15.1.0/ucd/SpecialCasing.txt",
+      "sha256": "55a477efd933a52cd27e6a9bf70265bb2d8814af31aab07767abc8eb421f27ef"
+    },
+    "unicodeobject.c": {
+      "url": "https://raw.githubusercontent.com/python/cpython/v3.13.3/Objects/unicodeobject.c",
+      "sha256": "1409afb7a01c6864f23228d228c25ccb15e623e12c8bebf2bdf545f566f5800f"
+    }
+  },
+  "license": {
+    "path": "LICENSES/Unicode-15.1-LICENSE.txt",
+    "url": "https://www.unicode.org/license.txt",
+    "sha256": "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
+    "canonical_line_endings": "LF"
+  }
+}

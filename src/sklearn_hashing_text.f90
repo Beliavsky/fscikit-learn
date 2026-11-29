@@ -5,6 +5,7 @@ module sklearn_hashing_text
   use sklearn_common, only: dp,require
   use sklearn_feature_extraction, only: feature_string,feature_row,feature_hasher
   use sklearn_sparse, only: csr_matrix
+  use sklearn_unicode_text,only:unicode_decode,unicode_encode,unicode_lower,unicode_word,unicode_space
   use, intrinsic :: iso_fortran_env, only: int64
   implicit none
   private
@@ -83,13 +84,10 @@ module sklearn_hashing_text
     'why','will','with','within','without','would', &
     'yet','you','your','yours','yourself','yourselves']
 contains
-  subroutine ascii_text(text)
-    character(*), intent(in) :: text
-    integer :: i
-    call require(len(text)<huge(1),'HashingVectorizer document exceeds integer range')
-    do i=1,len(text)
-      call require(iachar(text(i:i))<128,'HashingVectorizer currently requires ASCII text')
-    end do
+  subroutine valid_text(text)
+    character(*),intent(in)::text
+    integer,allocatable::points(:)
+    points=unicode_decode(text)
   end subroutine
   subroutine controls(self)
     class(hashing_vectorizer), intent(in) :: self
@@ -103,7 +101,7 @@ contains
       'HashingVectorizer choose English or custom stop words')
     if(allocated(self%stop_words)) then
       do i=1,size(self%stop_words)
-        call ascii_text(self%stop_words(i))
+        call valid_text(self%stop_words(i))
       end do
     end if
   end subroutine
@@ -131,17 +129,6 @@ contains
     end if
     used=used+1;buffer(used)%text=text
   end subroutine
-  logical function whitespace(ch) result(yes)
-    character, intent(in) :: ch
-    integer :: c
-    c=iachar(ch);yes=(c>=9.and.c<=13).or.(c>=28.and.c<=32)
-  end function
-  logical function word_character(ch) result(yes)
-    character, intent(in) :: ch
-    integer :: c
-    c=iachar(ch)
-    yes=(c>=65.and.c<=90).or.(c>=97.and.c<=122).or.(c>=48.and.c<=57).or.c==95
-  end function
   logical function stopped(self,word) result(yes)
     class(hashing_vectorizer), intent(in) :: self
     character(*), intent(in) :: word
@@ -150,88 +137,77 @@ contains
     if(self%english_stop_words) yes=english_word(word)
   end function
   function analyze_text(self,document) result(tokens)
-    class(hashing_vectorizer), intent(in) :: self
-    character(*), intent(in) :: document
-    type(feature_string), allocatable :: tokens(:),buffer(:),words(:),word_buffer(:)
-    character(:), allocatable :: text,normalized,gram,padded
-    integer :: i,j,n,start,used,nwords,length,run,last,c
-    call controls(self);call ascii_text(document)
-    text=document;length=len(text)
-    if(self%lowercase) then
-      do i=1,length
-        c=iachar(text(i:i));if(c>=65.and.c<=90) text(i:i)=achar(c+32)
-      end do
-    end if
-    used=0;nwords=0;allocate(buffer(16),word_buffer(16))
-    if(self%analyzer=='word') then
+    class(hashing_vectorizer),intent(in)::self
+    character(*),intent(in)::document
+    type(feature_string),allocatable::tokens(:),buffer(:),words(:),word_buffer(:)
+    character(:),allocatable::gram
+    integer,allocatable::text(:),normalized(:),padded(:)
+    integer::i,j,n,start,used,nwords,length,run,last
+    call controls(self);text=unicode_decode(document)
+    if(self%lowercase)text=unicode_lower(text)
+    length=size(text);used=0;nwords=0;allocate(buffer(16),word_buffer(16))
+    if(self%analyzer=='word')then
       i=1
       do while(i<=length)
-        if(.not.word_character(text(i:i))) then
+        if(.not.unicode_word(text(i)))then
           i=i+1;cycle
         end if
         start=i;i=i+1
         do while(i<=length)
-          if(.not.word_character(text(i:i))) exit
+          if(.not.unicode_word(text(i)))exit
           i=i+1
         end do
-        if(i-start<self%token_min_length) cycle
-        if(stopped(self,text(start:i-1))) cycle
-        call append(word_buffer,nwords,text(start:i-1))
+        if(i-start<self%token_min_length)cycle
+        gram=unicode_encode(text(start:i-1));if(stopped(self,gram))cycle
+        call append(word_buffer,nwords,gram)
       end do
       words=word_buffer(:nwords)
       do n=self%ngram_min,min(self%ngram_max,nwords)
         do i=1,nwords-n+1
           gram=words(i)%text
-          do j=i+1,i+n-1
-            gram=gram//' '//words(j)%text
-          end do
+          do j=i+1,i+n-1;gram=gram//' '//words(j)%text;end do
           call append(buffer,used,gram)
         end do
       end do
     else
-      ! Python re.sub(r'\s\s+', ' ', text) preserves a SINGLE whitespace byte.
-      allocate(character(length)::normalized);i=1;last=0
+      ! Python Unicode re.sub(r'\s\s+', ' ', text) preserves single whitespace.
+      allocate(normalized(length));i=1;last=0
       do while(i<=length)
-        if(whitespace(text(i:i))) then
+        if(unicode_space(text(i)))then
           start=i;i=i+1
           do while(i<=length)
-            if(.not.whitespace(text(i:i))) exit
+            if(.not.unicode_space(text(i)))exit
             i=i+1
           end do
-          run=i-start;last=last+1
-          normalized(last:last)=text(start:start)
-          if(run>=2) normalized(last:last)=' '
+          run=i-start;last=last+1;normalized(last)=text(start)
+          if(run>=2)normalized(last)=32
         else
-          last=last+1;normalized(last:last)=text(i:i);i=i+1
+          last=last+1;normalized(last)=text(i);i=i+1
         end if
       end do
       text=normalized(:last);length=last
-      if(self%analyzer=='char') then
+      if(self%analyzer=='char')then
         do n=self%ngram_min,min(self%ngram_max,length)
-          do i=1,length-n+1
-            call append(buffer,used,text(i:i+n-1))
-          end do
+          do i=1,length-n+1;call append(buffer,used,unicode_encode(text(i:i+n-1)));end do
         end do
       else
         i=1
         do while(i<=length)
-          if(whitespace(text(i:i))) then
+          if(unicode_space(text(i)))then
             i=i+1;cycle
           end if
           start=i;i=i+1
           do while(i<=length)
-            if(whitespace(text(i:i))) exit
+            if(unicode_space(text(i)))exit
             i=i+1
           end do
           call require(i-start<huge(1)-2,'HashingVectorizer padded word exceeds integer range')
-          padded=' '//text(start:i-1)//' '
-          n=self%ngram_min
+          padded=[32,text(start:i-1),32];n=self%ngram_min
           do
-            do j=1,max(1,len(padded)-n+1)
-              last=min(n,len(padded)-j+1)
-              call append(buffer,used,padded(j:j+last-1))
+            do j=1,max(1,size(padded)-n+1)
+              last=min(n,size(padded)-j+1);call append(buffer,used,unicode_encode(padded(j:j+last-1)))
             end do
-            if(n>=len(padded).or.n==self%ngram_max) exit
+            if(n>=size(padded).or.n==self%ngram_max)exit
             n=n+1
           end do
         end do

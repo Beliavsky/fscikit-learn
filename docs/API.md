@@ -13422,3 +13422,38 @@ trailing spaces remain meaningful in both paths. Pointer/index/byte capacities
 retain the existing native storage limits. No Python mapping object or set
 input is represented; integer index arrays provide the mapping adaptation.
 Run fpm run --example text_fixed_example for prefit counting and inverse terms.
+
+
+## Unicode text analysis (Unicode 15.1)
+
+HashingVectorizer, CountVectorizer and TfidfVectorizer now share UTF-8 Unicode
+analysis matching the local Python 3.13.3 / Unicode 15.1 / sklearn 1.6.1 baseline.
+feature_string documents preserve exact UTF-8 bytes; character convenience
+arrays trim Fortran right-padding spaces. Custom stop words can also be UTF-8.
+Malformed UTF-8, overlong encodings, surrogate encodings and out-of-range
+scalars reject with controlled diagnostics. Other encodings and decode-error
+replacement/ignore modes remain outside this text binding.
+
+The word analyzer uses Python Unicode alphanumeric characters plus underscore.
+token_min_length counts code points, corresponding to the supported Unicode
+word-regex minimum. Combining marks follow Python regex behavior, so they can
+split word runs. Lowercasing uses full Unicode mappings, including the two-code
+point dotted-I mapping and contextual Greek final sigma with Cased and
+Case_Ignorable context. It is locale-independent lowercase, not case folding.
+
+Character and char_wb n-grams count Unicode code points rather than UTF-8 bytes.
+Unicode whitespace follows Python; multiple whitespace code points collapse
+to an ASCII space in character analysis while a single whitespace point is
+preserved. Within-word splitting recognizes Unicode whitespace and adds the
+same ASCII boundary spaces as Source. Tokens and learned names remain UTF-8,
+and hashes consume those UTF-8 bytes as in sklearn FeatureHasher.
+
+The bundled property/lowercase tables are generated from Python 3.13.3
+behavior and pinned Unicode 15.1 data. No Python, Unicode library or platform
+locale is required at package runtime. Regenerate or verify with
+validation/generate_unicode_text.py and --check using the pinned Python.
+The generator checks source hashes and Unicode/runtime versions. Unicode and
+Python notices accompany the generated data; native UTF-8/mechanics are MIT.
+Accent stripping/normalization, arbitrary regexes/tokenizer callbacks and
+Python array/device integration remain outside the analyzer binding.
+Run fpm run --example unicode_text_example for shared Unicode counting.

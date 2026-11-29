@@ -17700,3 +17700,21 @@ sources, three supporting sources, five numerical runtime binaries, compiler,
 shim, Python, child reports and archive hashes rechecked. O3 scope is text
 module plus facade, against checked dependencies. Evidence:
 validation/results/text_fixed_verification.json. Core count remains 223.
+
+
+Unicode shared text analyzers (2026-11-29): strict UTF-8 decoding, Unicode 15.1
+word/whitespace properties, full lower mappings and contextual Greek final
+sigma, code-point character/char_wb grams, UTF-8 stops/names/hash input.
+All three text vectorizers use the shared path; document ASCII restriction
+is removed. Static bundled tables add no Python/Unicode runtime dependency.
+Exhaustive private probe checks all 1,114,112 code points / 6,684,672 fields,
+including 1,112,064 valid scalar UTF-8 round trips, against Python regex/lower
+and pinned Cased/Case_Ignorable properties. A multilingual corpus passes
+513 model fixtures / 2,907 groups, 191,429 values and 92,891 exact text bytes,
+with measured error zero. It covers Latin, Greek, Cyrillic, CJK, Arabic,
+Indic, supplementary characters, combining marks, unusual whitespace and
+context boundaries for every Case_Ignorable range. Forty-six guards cover
+45 Source decode/encode failures and one native stop representation guard.
+Retained ASCII hashing corpus and full checked build are running; final
+checked/scoped O3 audits pending. No new core type or algorithm extension.
+Audit: validation/check_unicode_text_profiles.py.

@@ -36,8 +36,8 @@ def main():
         'grams':'invalid ngram range','idf_unfitted':'TF-IDF transformer is not fitted','idf_norm':'unsupported TF-IDF norm',
         'idf_width':'TF-IDF feature count mismatch','idf_finite':'X contains NaN or infinity','idf_zero':'normalization requires finite',
         'idf_storage':'CSR arrays are unallocated','unallocated':'document is unallocated',
-        'ascii':'requires ASCII text','capacity':'text dense result exceeds native range'}
-    native={'idf_storage','unallocated','ascii','capacity'}
+        'utf8':'valid UTF-8','capacity':'text dense result exceeds native range'}
+    native={'idf_storage','unallocated','utf8','capacity'}
     for name,message in messages.items():
         error=None
         if name not in native:

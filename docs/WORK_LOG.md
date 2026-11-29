@@ -14774,3 +14774,32 @@ Fixed vocabulary/inverse text final verification (2026-11-29)
   O3 scope is text module and facade; dependencies remain checked.
 - MIT and upstream notices retained. No new public algorithm/type extension;
   core count remains 223. Broader translation goal active. No push.
+
+
+Shared Unicode text analysis implementation (2026-11-29)
+- Previous goal turn classified as progress: fixed vocabulary/inverse APIs and
+  source/memory verification committed as 4a9e450 / 4931ddd.
+- Inspected current shared analyzer and local Python Unicode 15.1 runtime.
+  Generated compact Unicode word/space/lowercase data from Python 3.13.3,
+  plus pinned Unicode 15.1 Cased/Case_Ignorable data. Source files, license
+  hashes and additional CPython notice retained. Generated table source is
+  42,207 bytes; runtime stays native Fortran with bundled static data.
+- Added strict UTF-8 codec, range lookups, full lowercase expansion and Greek
+  final-sigma context. Shared word analysis now uses Unicode categories;
+  character/char_wb analysis operates on code points. Hashing receives UTF-8
+  tokens; learned/fixed vocabulary lookups retain exact UTF-8 bytes.
+- Exhaustive native property/codec probe versus independent Python regex/lower
+  and pinned derived properties: all 1,114,112 code points / 6,684,672 fields
+  match exactly; all 1,112,064 valid scalars round-trip UTF-8. Counts: 138,558
+  word characters, 29 whitespace, 4,526 Cased, 2,707 Case_Ignorable, one full
+  lowercase expansion mapping.
+- Multilingual preflight: 171 analyzer configs across three models, 513 model
+  fixtures / 2,907 groups, 191,429 values and 92,891 exact text bytes, measured
+  error zero. Context corpus samples every Case_Ignorable range boundary.
+- Forty-six guards pass: 42 malformed-byte/model pairs, three Source scalar
+  encode rejections and one native stop representation guard. Prior ASCII
+  rejection cases now validate malformed UTF-8; valid Unicode is accepted.
+- Full retained ASCII hash corpus and checked fpm build running. Final checked/
+  scoped O3 and retained learned-text/TF-IDF checks pending. No new estimator
+  type/algorithm extension. MIT original code and upstream data terms retained;
+  no remote push.
