@@ -14304,3 +14304,23 @@ Preflight: 768 fixtures / 13,152 exact groups / 1,394,786 indices, including
 and native group partition/replay/ownership checks pass. No new core type
 or algorithm extension. MIT/BSD/NumPy/ordering notices retained. Canonical
 checked build and checked/scoped O3 plus retained splitter audits follow.
+
+GroupKFold final verification (2026-11-29): implementation a63a1e8.
+Canonical checked fpm build completed. Checked/scoped O3 audits each pass
+four native programs and sklearn facade probe, 768 new fixtures / 13,152
+exact groups / 1,394,786 indices, five source-matched rejection cases,
+1,168 retained StratifiedGroupKFold fixtures / 17,980 exact groups, and
+820 retained resampling fixtures / 23,280 groups across all five seeds.
+Combined: 2,756 fixtures / 54,412 groups per profile. All 768 count vectors
+prove installed integer/real argsort equivalence; 137 fixtures expose the
+former descending-label tie-order defect. No numerical certificates.
+Final verification rechecks 30 watched files, primary sklearn splitter
+source, compiler/Python/shim, NumPy runtime binary/CPU features, child-report
+hashes and canonical archive
+37b17fea472bd3ab44ca9bf47e8c05e135a8d1693adfa052ec862e49668f5928.
+Evidence: validation/results/group_kfold_final_checked.json,
+group_kfold_final_optimized.json and group_kfold_verification.json.
+O3 scope is sklearn_numpy_ordering/model_selection/sklearn facade linked
+to checked dependencies, not the whole project. Core type count remains
+223. MIT project license and existing third-party notices retained. Local
+commits only; broader sklearn API translation remains active and incomplete.

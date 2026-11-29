@@ -17420,3 +17420,12 @@ Initial corpus: 768 fixtures / 13,152 exact groups / 1,394,786 ordered indices;
 and real64 argsort equivalence for its count vector. Five source-matched
 rejections and native replay/group-disjointness/ownership checks pass.
 Audit: validation/check_group_kfold_profiles.py. Core type count remains 223.
+
+Verified GroupKFold update (2026-11-29): full checked fpm build and
+checked/scoped O3 audits each pass 2,756 fixtures / 54,412 exact groups,
+five source rejections, four native programs and facade probe. New corpus
+compares 1,394,786 indices and proves integer/real argsort equivalence for
+all 768 count vectors; 137 fixtures expose the former tie-order defect.
+All retained stratified-group and resampling suites pass. NumPy runtime
+binary/CPU provenance is pinned; no numerical certificates. Evidence:
+validation/results/group_kfold_verification.json.
