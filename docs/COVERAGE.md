@@ -17921,6 +17921,20 @@ exact values, exhaustive int8/int16 domains plus random wide integers and all
 finite real exponent ranges. Ten Source failures and one native invalid-CSR
 guard; 162 Source warning fixtures. The 100000-by-100000000 CSR probe has
 200000 stored entries and checks owned/in-place storage with peak 18,108,416
-bytes (128 MiB limit, 80 TB dense equivalent). Full fpm build is running; final
-checked/scoped O3 audits pending. No new model type or algorithm extension.
+bytes (128 MiB limit, 80 TB dense equivalent). Full fpm build and final
+checked/scoped O3 audits passed. No new model type or algorithm extension.
 Audit: validation/check_safe_square_profiles.py.
+
+Final safe_sqr verification (2026-11-29): expanded each profile to 412 fixtures /
+1,236 groups / 936,656 exact values, including every finite real32/real64 IEEE
+exponent with both signs and boundary mantissas, exhaustive int8/int16 values
+and random int32/int64 values. Decimal oracle transfer uses 20 fractional
+digits to avoid compiler input-reader rounding at binary boundary values;
+input round-trips are checked exactly. Ten Source failures, one native CSR
+guard and 170 Source warning fixtures; six native regressions, facade and
+example pass. The 80 TB-equivalent CSR probe peaks at 18,051,072 checked /
+18,083,840 scoped O3 bytes below 128 MiB. Final immutable audit rechecks 28
+repository files, one sklearn source, seven supporting Python sources and five
+runtime binaries plus archive/compiler/Python/shim and child-report hashes.
+O3 scope is safe-square/extmath/facade against checked dependencies. Evidence:
+validation/results/safe_square_verification.json. Core type count remains 223.

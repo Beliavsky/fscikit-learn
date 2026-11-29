@@ -15096,3 +15096,24 @@ MIT native adapters and existing sklearn notice retained.
 - Full canonical fpm checked build is live; final checked/scoped O3 profiles
   and immutable evidence audit are pending. New example and native regression
   unit passed in private preflight. No new estimator type; core count 223.
+
+
+2026-11-29 safe_sqr final verification
+- Implementation 2e3ec9a; complete canonical fpm checked build passed.
+- Expanded references to every finite IEEE real32/real64 exponent, both signs
+  and boundary mantissas. Short decimal repr found compiler input-reader
+  rounding at max-mantissa boundaries; 20 fractional digits fixes transport,
+  verified by exact input echo. No implementation adjustment or tolerance.
+- Checked and scoped O3 each pass 412 fixtures / 1236 groups / 936656 exact
+  values, ten Source failures, one native invalid-CSR guard, 170 warning
+  fixtures, six native regressions and facade/example probes.
+- CSR 100000-by-100000000, 200000 stored entries: 400000 squared-value checks,
+  18051072 checked / 18083840 O3 peak bytes below 134217728. No densification.
+- Independent immutable evidence audit passes 28 repository inputs, one
+  sklearn source, seven supporting sources, five runtime binaries, compiler,
+  Python, shim, archive and child-report hashes. Archive SHA256:
+  e20103b7c6c68b410a4caccb6c999a35df06b52dec5dccfbdb7956dd4f8684d6
+- Evidence: validation/results/safe_square_verification.json (ignored local
+  results). O3 scope: safe-square/extmath/facade against checked dependencies.
+- MIT project terms and retained sklearn BSD attribution. Core types 223,
+  no new model or algorithm extension, no runtime dependency, no push.

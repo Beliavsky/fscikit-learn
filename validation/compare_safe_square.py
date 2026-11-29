@@ -10,7 +10,7 @@ sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 def exact(a,b):
     assert a.dtype==b.dtype and a.shape==b.shape,(a.dtype,b.dtype,a.shape,b.shape)
-    assert np.array_equal(a,b,equal_nan=True),(a,b)
+    assert np.array_equal(a,b,equal_nan=True),[(int(i),a.flat[i].item(),b.flat[i].item()) for i in np.flatnonzero(a.ravel()!=b.ravel())[:12]]
     if a.dtype.kind=='f':assert np.array_equal(np.signbit(a[a==0]),np.signbit(b[b==0]))
 
 def fixtures():
@@ -36,6 +36,12 @@ def fixtures():
         arrays=[v,v.reshape(1,-1),v.reshape(-1,1),v.reshape(4,4)]
         for n in [1,3,17,129]:
             arrays += [sample(dtype,n),sample(dtype,n).reshape(1,n),sample(dtype,3*n).reshape(3,n),sample(dtype,2*n).reshape(n,2)]
+        if dtype.kind=='f':
+            mantissa=52 if dtype.itemsize==8 else 23;exponents=2047 if dtype.itemsize==8 else 255
+            unsigned=np.uint64 if dtype.itemsize==8 else np.uint32
+            raw=[(sign<<(8*dtype.itemsize-1))|(exp<<mantissa)|fraction
+                for sign in [0,1] for exp in range(exponents) for fraction in [0,1,(1<<mantissa)-1]]
+            full=np.array(raw,dtype=unsigned).view(dtype);arrays += [full,full.reshape(6,-1)]
         if dtype.kind=='i' and dtype.itemsize<=2:
             full=np.arange(np.iinfo(dtype).min,np.iinfo(dtype).max+1,dtype=np.int32).astype(dtype)
             arrays += [full,full.reshape(16,-1)]
@@ -56,7 +62,7 @@ def main():
     ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True)
     ap.add_argument('--profile',default='checked');args=ap.parse_args();exe=args.executable.resolve();before=sha(exe)
     cases=fixtures();lines=[str(len(cases))]
-    def values(a):return ' '.join(str(int(x)) if a.dtype.kind in 'biu' else repr(float(x)) for x in a.ravel(order='F'))
+    def values(a):return ' '.join(str(int(x)) if a.dtype.kind in 'biu' else format(float(x),'.20e') for x in a.ravel(order='F'))
     for tag,a,copy in cases:
         shape=a.shape if a.ndim==2 else (len(a),1)
         lines.append(f'{tag} {a.ndim} {0 if copy else 1} {shape[0]} {shape[1]}')
@@ -87,7 +93,9 @@ def main():
         else:
             assert next(words)=='dense';t,rank,n,m=[int(next(words)) for _ in range(4)]
             assert rank==a.ndim and n*m==a.size
-            actual=read(DTYPES[t],n*m).reshape(a.shape,order='F');exact(actual,wanted)
+            actual=read(DTYPES[t],n*m).reshape(a.shape,order='F')
+            try:exact(actual,wanted)
+            except AssertionError as e:raise AssertionError((i,a.dtype.name,a.shape,copy,str(e))) from e
             assert next(words)=='input';actual_input=read(a.dtype,n*m).reshape(a.shape,order='F');exact(actual_input,reference)
             compared+=2*a.size;category=a.dtype.name+('_copy' if copy else '_inplace')
         counts[category]=counts.get(category,0)+1
