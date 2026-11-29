@@ -15059,3 +15059,21 @@ fpm checked build is running; final checked/scoped O3 audits pending. API
 records polymorphic output syntax, native numeric/index bounds and unsafe
 cast/compiler limits. Core type count stays 223, no extension/dependency/push.
 MIT native adapters and existing sklearn notice retained.
+
+
+2026-11-29 Cartesian final verification
+- Implementation commit 8636ab6. Complete fpm checked build passed.
+- Checked and scoped O3: each 405 fixtures, 1215 comparison groups and
+  109228 exact values including dtype/zeros/NaN components and immutable axes.
+- Each passes six native regressions, facade and example, four Source failures,
+  three native representation guards and 40 recorded Source warning fixtures.
+- Million-row owned and supplied grids: six million coordinate checks, peak
+  57143296 checked / 57122816 O3 bytes below 134217728 limit.
+- Final independent evidence audit passed: 27 watched repository inputs, one
+  sklearn source, two NumPy supporting sources, four runtime binaries plus
+  compiler, Python, shim, archive and child-report SHA256 checks. Archive:
+  de7558bd6eccb6f706f13ad2bef59d446b8faeb2aef40961641e8def85c5767a
+- Evidence: validation/results/cartesian_verification.json (ignored local
+  results). Scoped O3 recompiles cartesian/extmath/facade against checked
+  dependencies. Core type count 223; no new model or algorithm extension.
+- MIT project terms and retained sklearn BSD attribution; no push performed.

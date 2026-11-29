@@ -17894,6 +17894,17 @@ including all 81 dtype promotion pairs (nonempty and empty), all 81 supplied
 cast pairs and 81 three-axis type pairs. Forty Source warning fixtures, four
 Source failures and three native representation guards. Million-row owned and
 buffer grids check six million coordinates with peak memory 57,208,832 bytes
-below 128 MiB. Full fpm checked build is running; final checked/scoped O3 audits
-pending. No new estimator type, algorithm extension or runtime dependency.
+below 128 MiB. Full fpm checked build and final checked/scoped O3 audits
+passed. No new estimator type, algorithm extension or runtime dependency.
 Audit: validation/check_cartesian_profiles.py.
+
+Final Cartesian verification (2026-11-29): both profiles pass 405 fixtures /
+1,215 comparison groups / 109,228 exact values including dtype, signed zeros,
+NaN components and unchanged input axes. Each passes six native regression
+programs, facade/example probes, four Source failures and three native guards.
+Million-row owned and supplied grids check six million coordinates; peak
+57,143,296 checked / 57,122,816 scoped O3 bytes (128 MiB limit). Frozen evidence
+rechecks 27 repository files, one sklearn source, two supporting NumPy sources,
+four runtime binaries, compiler, Python, locale shim, archive and child reports.
+O3 scope is cartesian/extmath/facade against checked dependencies. Evidence:
+validation/results/cartesian_verification.json. Core type count remains 223.
