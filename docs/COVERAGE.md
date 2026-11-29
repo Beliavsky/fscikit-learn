@@ -17240,3 +17240,12 @@ no extension algorithm or new dependency is introduced.
 The new reproducible audit is `validation/check_calibrated_boosting_profiles.py`.
 Its optimized scope is the calibration module and its facades, linked against the
 checked backend archive. Numerical/tie and one-class limits are in API.md.
+
+
+Verified boosting calibration increment (2026-11-29): canonical checked build,
+five selected native tests and facade probe per profile; checked/scoped optimized
+source audits each cover 1,296 valid fixtures / 20,726 groups and 70 rejections.
+New probabilities differ by at most 7.123e-8. Six source-exact argmax tie cases
+and 25 isotonic representation differences are recorded explicitly; complete
+trajectory/label parity is not claimed. Evidence is in
+`validation/results/calibrated_boosting_verification.json`.

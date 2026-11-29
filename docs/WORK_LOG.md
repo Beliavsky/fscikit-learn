@@ -13895,3 +13895,32 @@ Six source-exact argmax tie configurations expose native Newton optimizer
 gaps (maximum 1.115e-9); 25 isotonic knot-count differences have equivalent
 fitted functions on the union of native/source knots and query scores.
 Final canonical and scoped optimized audits follow separately.
+
+
+## 2026-11-29 - Verified boosting calibration audits
+
+Implementation commit 4eba935 passed the canonical checked fpm build. Checked
+and scoped optimized audits each passed five selected native programs and the
+facade probe; 486 new valid fixtures / 6,966 groups; 36 source one-class margin
+failures; nine additional matched input rejections; retained five-seed corpus
+810 fixtures / 13,760 groups and 25 retained calibration guards. Total per
+profile: 1,296 valid fixtures / 20,726 groups and 70 rejection checks.
+
+New probability maximum absolute difference is 7.122810502524501e-8 and source
+objective maximum gradient 8.409979054208936e-12 in both profiles. Base query
+and caller responses differ by at most 4.440892098500626e-16. Six source-exact
+tie configurations permit different native labels (native optimizer gap at
+most 1.115e-9), explicitly certified separately from exact prediction parity.
+Twenty-five isotonic knot-count differences pass fitted-function comparison
+on all native/source knots and query scores. Four existing retained tie
+certificates remain explicit; the old numerical oracle was not changed.
+
+Optimized scope: calibration module and two facades, with checked child archive
+and trapping harnesses. No complete native-suite run or whole-project optimized
+claim is made. Final verification checks 24 watched files, eight current primary
+sklearn sources, compiler/shim hashes, child-report hashes and matching archive:
+7c7a3a5d5a96c866452d75dc16c9773e04f6cf4479e63a1b37b0ae01bba22f70.
+Evidence: validation/results/calibrated_boosting_final_checked.json,
+calibrated_boosting_final_optimized.json and calibrated_boosting_verification.json.
+The broader translation goal remains active; further sparse, composition,
+loader and API parity work remains incomplete or unproven.
