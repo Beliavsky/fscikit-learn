@@ -6,6 +6,8 @@ module sklearn_matrix_responses
  use sklearn_base_dispatch,only:base_decision
  use sklearn_multiclass,only:one_vs_rest_classifier
  use sklearn_multioutput,only:multi_output_classifier,classifier_chain,multioutput_probability,label_set
+ use sklearn_tree,only:decision_tree_classifier,tree_probability
+ use sklearn_ensemble,only:random_forest_classifier
  implicit none
  private
  public::matrix_response_score,is_matrix_response_scorer
@@ -62,6 +64,7 @@ contains
   logical,intent(out)::vector
   real(dp),allocatable::response(:,:)
   type(multioutput_probability),allocatable::prob(:)
+  type(tree_probability),allocatable::tree_prob(:)
   integer::kind,first,last,column,i
   logical::prefer_decision,decision,list
   vector=.false.;decision=.false.;list=.true.;column=0
@@ -76,6 +79,20 @@ contains
    call require(size(model%estimators_)>0,'classifier chain is empty')
    call require(allocated(model%estimators_(1)%estimator_),'classifier chain base is unallocated')
    decision=prefer_decision.and.base_decision(model%estimators_(1)%estimator_)
+  class is(decision_tree_classifier)
+   if(model%n_outputs_==1) then
+    list=.false.;call vector_metadata(model%classes_,name,kind,first,last,column)
+   else
+    call require(allocated(model%classes_multi_),'tree classifier is not fitted')
+    call list_metadata(model%classes_multi_,kind,first,last,column)
+   end if
+  class is(random_forest_classifier)
+   if(model%n_outputs_==1) then
+    list=.false.;call vector_metadata(model%classes_,name,kind,first,last,column)
+   else
+    call require(allocated(model%classes_multi_),'forest classifier is not fitted')
+    call list_metadata(model%classes_multi_,kind,first,last,column)
+   end if
   type is(one_vs_rest_classifier)
    list=.false.
    call require(allocated(model%classes_).and.allocated(model%estimators_),'OVR classifier is not fitted')
@@ -114,6 +131,26 @@ contains
    else
     response=model%predict_proba(x)
    end if
+  class is(decision_tree_classifier)
+   if(model%n_outputs_==1) then
+    response=model%predict_proba(x)
+   else
+    call require(kind==3,'Source tree probability list is not compressed for this class metadata')
+    tree_prob=model%predict_proba_multi(x);allocate(response(size(x,1),size(tree_prob)))
+    do i=1,size(tree_prob)
+     response(:,i)=tree_prob(i)%values(:,size(tree_prob(i)%values,2))
+    end do
+   end if
+  class is(random_forest_classifier)
+   if(model%n_outputs_==1) then
+    response=model%predict_proba(x)
+   else
+    call require(kind==3,'Source forest probability list is not compressed for this class metadata')
+    tree_prob=model%predict_proba_multi(x);allocate(response(size(x,1),size(tree_prob)))
+    do i=1,size(tree_prob)
+     response(:,i)=tree_prob(i)%values(:,size(tree_prob(i)%values,2))
+    end do
+   end if
   type is(one_vs_rest_classifier)
    if(decision) then
     response=model%decision_function(x)
@@ -131,6 +168,20 @@ contains
    end if
   end if
  end function
+ subroutine vector_metadata(classes,name,kind,first,last,column)
+  integer,allocatable,intent(in)::classes(:)
+  character(*),intent(in)::name
+  integer,intent(out)::kind,first,last,column
+  call require(allocated(classes),'matrix classifier is not fitted')
+  call require(size(classes)>0,'matrix classifier classes are empty')
+  kind=2;if(size(classes)<=2) kind=1
+  first=classes(1);last=classes(size(classes))
+  if(name=='average_precision') then
+   call require(any(classes==1),'average_precision positive label 1 is absent from fitted classes')
+   last=1
+  end if
+  column=label_index(classes,last)
+ end subroutine
  real(dp) function matrix_response_score(model,x,name,y,sample_weight) result(value)
   class(*),intent(in)::model
   real(dp),intent(in)::x(:,:)

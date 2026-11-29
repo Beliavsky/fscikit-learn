@@ -18,6 +18,8 @@ Trees and forests also support integer, fractional, `sqrt`, `log2`, and all-feat
 budgets through `set_max_features`, including typed parameter searches.
 Classic regression boosting supports weighted squared, absolute, quantile and
 Huber losses, staged outputs, and composition through the shared estimator registry.
+Matrix-target cross-validation supports 21 estimator types, with multiple scores,
+out-of-fold predictions and probability lists; see [API details](docs/API.md).
 
 ## Build and test
 

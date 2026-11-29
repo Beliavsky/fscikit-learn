@@ -18211,3 +18211,17 @@ checked. Evidence: validation/results/matrix_responses_verification.json
 (ignored local results). Classifier matrix response scoring is bound; matrix
 search/CV fitting, matrix Pipelines and general metadata routing remain gaps.
 Core estimator count remains 223, scorer catalog count 56; no ML extensions.
+
+
+Matrix-target model selection (2026-11-29)
+
+Add rank-two real/integer/logical cross_validate/cross_val_score/cross_val_predict
+and integer cross_val_predict_class. Native fit/predict dispatch covers 21 existing
+estimator types, with typed matrix callbacks, wrapper base prototypes, multiple
+metrics, returned models/indices, missing-class output alignment, fit weights,
+warm-start clone isolation and precomputed-kernel slicing. Expand matrix named
+scoring to the same prediction registry and tree/forest classifier responses.
+Source-specific metadata/shape errors are preserved; see API.md for limits.
+Matrix CV is now bound for this registry. Matrix search/curves/Pipelines, sparse
+matrix-CV features and general metadata routing remain gaps. No new estimator
+type or non-sklearn algorithm is counted; the core type count remains 223.

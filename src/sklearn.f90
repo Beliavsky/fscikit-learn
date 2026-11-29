@@ -36,6 +36,8 @@ module sklearn
   use sklearn_model_selection
   use sklearn_search
   use sklearn_validation, only: cross_validate,cross_val_predict,cross_val_predict_class, &
+    matrix_cv_prediction,cv_score_real_matrix_adapter=>score_real_matrix, &
+    cv_score_integer_matrix_adapter=>score_integer_matrix,cv_score_logical_matrix_adapter=>score_logical_matrix, &
     cross_validation_options,cross_validation_result,cv_estimator,learning_curve,validation_curve, &
     permutation_test_score,learning_curve_options,learning_curve_result,validation_curve_result,permutation_score_result
   use sklearn_threshold
@@ -64,6 +66,10 @@ module sklearn
   use sklearn_multioutput
   use sklearn_frozen, only: frozen_estimator,frozen_parameters
   implicit none
+  interface cross_val_score
+    procedure::cv_score_real_matrix_adapter,cv_score_integer_matrix_adapter,cv_score_logical_matrix_adapter
+  end interface
   public
   private::fit_huber_column_subset
+  private::cv_score_real_matrix_adapter,cv_score_integer_matrix_adapter,cv_score_logical_matrix_adapter
 end module

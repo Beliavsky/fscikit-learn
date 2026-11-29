@@ -8409,3 +8409,13 @@ reproductions and original failed probe reports remain under ignored
 four examples, both public metric grids and 23 input checks pass. The full checked
 audit passes 302 jobs and 501 compiled-unit fingerprints (200 library units).
 Implementation is committed as da27942; optimized verification is running.
+
+
+Matrix-target CV validation: compare_matrix_validation.py fits actual sklearn
+estimators and compares multi-metric scores, train/test indices, default and
+explicit folds, out-of-fold arrays/lists, class-column order, weights, precomputed
+kernels and cloned warm starts across 21 estimator types. It requires explicit
+native diagnostics for matching Source errors and records executable/script
+hashes. test_matrix_validation checks the facade, ownership, callbacks, weights,
+OOF alignment and kernel slicing. check_scorers_profiles.py runs this corpus and
+test with the existing scorer suites under checked and scoped O3 compilation.

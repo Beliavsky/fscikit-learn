@@ -14076,3 +14076,53 @@ before checking curve lengths. AP retains its curve length checks. Scores
 must remain finite and row counts must match. Single-column multiclass OVR
 ROC is bound; Source's single-column multiclass OVO indexing failure is kept.
 Use vector labels for the working OVO API.
+
+
+Matrix-target cross-validation (2026-11-29)
+
+cross_validate, cross_val_score and cross_val_predict accept rank-two real(dp),
+integer and logical targets. cross_val_predict_class also accepts integer
+matrix targets. These overloads are available through the sklearn facade.
+Reuse cross_validation_options, including cv/cv_splits, scorers, train scores,
+returned estimators and indices. Only error_score='raise' is bound.
+
+Native matrix fit/predict adapters cover 21 estimator types: MultiOutputClassifier,
+ClassifierChain, OneVsRestClassifier, MultiOutputRegressor, RegressorChain,
+LinearRegression, Ridge, KernelRidge, GaussianProcessRegressor, MultiTaskElasticNet,
+MultiTaskLasso, their two CV variants, and classifier/regressor variants of
+DecisionTree, ExtraTree, RandomForest and ExtraTrees. Supply a prototype in
+options%matrix_base_estimator for wrappers. Each fold clones/reset-fits the model
+and base prototype; caller fitted state is preserved. Multi-task warm starts are
+cold cloned. Precomputed KernelRidge slices both kernel axes for training and
+uses test rows/train columns for held-out predictions.
+
+Matrix named prediction scorers now use this registry. Tree/forest classifiers
+also support the nine named probability/decision scorers, using their available
+probability responses and Source class-metadata processing.
+
+cross_val_predict returns matrix_cv_prediction. values stores an array response;
+vector_response indicates Source's one-dimensional result while native storage
+retains a single column. outputs stores probability/log-probability lists with
+one values/classes container per target. Confidence outputs encode classes per
+output before fitting and restore global original labels in returned metadata.
+Missing training classes receive zero proba or -huge log-proba/decision padding.
+Source array/list ordering and single-column shape failures are retained.
+
+Fit sample weights are sliced by training indices; default scoring is unweighted,
+as with Source metadata routing disabled. ClassifierChain and OneVsRestClassifier
+reject fit weights in that mode; RegressorChain accepts them. Weighted independent
+regression supports LinearRegression/Ridge bases. sklearn 1.6.1 automatic CV
+scoring fails on MultiTaskElasticNet/Lasso check_input metadata; this rejection
+is retained. Use an explicit named scorer for those two types. CV subclasses work.
+
+Custom adapters use matrix_fit_func(model,x,y[,sample_weight]),
+matrix_scorer_func(model,x,y,name,scoring), and
+matrix_response_func(model,x,method) returning matrix_cv_prediction. Targets
+passed to these callbacks are real(dp) matrices. Set task for a custom classifier
+and matrix_pairwise for custom precomputed input. Vector callbacks are rejected
+for matrix targets. Confidence callbacks provide per-output classes with lists
+or array_classes with arrays, using the encoded labels supplied to fit.
+
+Matrix search, matrix learning/validation curves, matrix Pipelines, sparse X,
+string labels and general metadata routing remain unbound. This section
+supersedes the earlier blanket matrix-CV gap; core estimator count stays 223.

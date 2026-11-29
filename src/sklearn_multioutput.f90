@@ -4,7 +4,7 @@ module sklearn_multioutput
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit,gradient_boosting_regressor,gradient_boosting_classifier
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels
-  use sklearn_linear_model, only: linear_regression,logistic_regression
+  use sklearn_linear_model, only: linear_regression,logistic_regression,ridge
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb
   use sklearn_sgd, only: sgd_regressor,sgd_classifier
   use sklearn_sgd_clone, only: clone_sgd_parameters,reset_sgd_fit
@@ -103,6 +103,10 @@ contains
       call require(.not.streaming,'multioutput regressor base has no native partial_fit'); return
     type is(sgd_regressor)
       return
+    type is(linear_regression)
+      call require(.not.streaming,'multioutput linear base has no partial_fit');return
+    type is(ridge)
+      call require(.not.streaming,'multioutput ridge base has no partial_fit');return
     class is(linear_regression)
     type is(kneighbors_regressor)
     class is(decision_tree_regressor)
@@ -134,6 +138,10 @@ contains
         call reset_boosting_fit(model)
         call model%fit(x,y,weights)
       end if
+    type is(linear_regression)
+      call model%fit(x,y,weights)
+    type is(ridge)
+      call model%fit(x,y,weights)
     class is(linear_regression)
       call reset_sgd_fit(model)
       call model%fit(x,y)

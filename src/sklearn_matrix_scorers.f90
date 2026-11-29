@@ -5,6 +5,7 @@ module sklearn_matrix_scorers
  use sklearn_named_metrics,only:known_scorer,is_regression_scorer,named_label_score
  use sklearn_metrics
  use sklearn_matrix_responses,only:is_matrix_response_scorer,matrix_response_score
+ use sklearn_matrix_models,only:matrix_model_predict
  use sklearn_multiclass,only:one_vs_rest_classifier
  use sklearn_multioutput,only:multi_output_classifier,classifier_chain,multi_output_regressor,regressor_chain
  use,intrinsic::ieee_arithmetic,only:ieee_is_finite
@@ -35,20 +36,7 @@ contains
    value=matrix_response_score(model,x,scoring,observed,sample_weight)
    return
   end if
-  select type(model)
-  type is(multi_output_regressor);prediction=model%predict(x)
-  type is(regressor_chain);prediction=model%predict(x)
-  type is(multi_output_classifier);predicted=model%predict(x);prediction=real(predicted,dp)
-  type is(classifier_chain);predicted=model%predict(x);prediction=real(predicted,dp)
-  type is(one_vs_rest_classifier)
-   if(model%multilabel_) then
-    predicted=model%predict_indicator(x)
-   else
-    predicted=reshape(model%predict(x),[size(x,1),1])
-   end if
-   prediction=real(predicted,dp)
-  class default;call require(.false.,'model has no bound matrix prediction scorer adapter')
-  end select
+  prediction=matrix_model_predict(model,x)
   if(is_regression_scorer(scoring)) then
    select case(scoring)
    case('d2_absolute_error_score')

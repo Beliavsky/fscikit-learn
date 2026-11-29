@@ -3801,3 +3801,11 @@ BSD-3-Clause retained license: LICENSES/scikit-learn-COPYING. Existing NumPy
 reduction attribution applies. Typed model registries, owned response/raw
 arrays and native error/quiet-arithmetic integration are MIT contributions.
 No additional runtime dependency or external Fortran repository is imported.
+
+Matrix-target cross-validation follows scikit-learn 1.6.1
+model_selection/_validation.py and _split.py, base.py, metrics/_scorer.py,
+utils/_response.py, multioutput.py and multiclass.py. Fold cloning, target
+encoding, response ordering, default routing and scoring contracts retain the
+existing BSD attribution in LICENSES/scikit-learn-COPYING. The typed matrix
+registry, callback ABI, response containers and facade integration are original
+MIT contributions. No external Fortran implementation is imported.

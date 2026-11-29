@@ -11,8 +11,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_named_metrics', 'sklearn_search_adapters', 'sklearn_matrix_responses', 'sklearn_matrix_scorers', 'sklearn_scorers', 'sklearn']
-TESTS = ['test_matrix_responses', 'test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
+MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_named_metrics', 'sklearn_search_adapters', 'sklearn_multioutput', 'sklearn_matrix_models', 'sklearn_matrix_responses', 'sklearn_matrix_scorers', 'sklearn_scorers', 'sklearn_validation', 'sklearn']
+TESTS = ['test_matrix_validation', 'test_matrix_responses', 'test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
          'test_classification_metrics', 'test_probability_metrics', 'test_ranking',
          'test_likelihood_ratios', 'test_pa_validation_search', 'test_perceptron_search']
 
@@ -38,6 +38,7 @@ def main():
         ROOT/'validation/compare_multilabel_scoring.py', ROOT/'example/scorers_example.f90',
         ROOT/'example/multilabel_scoring_example.f90', ROOT/'app/reference_matrix_responses_driver.f90',
         ROOT/'validation/compare_matrix_responses.py',ROOT/'validation/compare_ranking_widths.py',
+        ROOT/'app/reference_matrix_validation_driver.f90', ROOT/'validation/compare_matrix_validation.py',
         Path(__file__), ROOT/'validation/compare_scorers.py', ROOT/'LICENSE',
         ROOT/'LICENSES/scikit-learn-COPYING', ROOT/'LICENSES/numpy-COPYING', ROOT/'THIRD_PARTY_NOTICES.md']
     # Freeze every native dependency too: scorer semantics delegate to metrics
@@ -47,7 +48,7 @@ def main():
         'metrics/_classification.py', 'metrics/_regression.py', 'metrics/_ranking.py',
         'metrics/cluster/_supervised.py', 'metrics/_base.py', 'base.py',
         'utils/validation.py','utils/multiclass.py','utils/_encode.py','preprocessing/_label.py',
-        'multioutput.py','multiclass.py']]
+        'multioutput.py','multiclass.py','model_selection/_validation.py','model_selection/_split.py']]
     paths += [Path(numpy.__file__).parent/p for p in ['_core/_methods.py','_core/fromnumeric.py',
         'lib/_function_base_impl.py']]
     import numpy._core._multiarray_umath
@@ -140,6 +141,7 @@ def main():
             ('multiclass_comparison','reference_multiclass_auc_driver','compare_multiclass_auc'),
             ('multilabel_comparison','reference_multilabel_scoring_driver','compare_multilabel_scoring'),
             ('matrix_responses_comparison','reference_matrix_responses_driver','compare_matrix_responses'),
+            ('matrix_validation_comparison','reference_matrix_validation_driver','compare_matrix_validation'),
             ('widths_comparison','reference_multilabel_scoring_driver','compare_ranking_widths')]
         for driver in dict.fromkeys(driver for key,driver,script in suites):
             link(ROOT/'app'/(driver+'.f90'),work/(driver+'.exe'))

@@ -20,15 +20,41 @@ module sklearn_validation
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
   use sklearn_sgd_clone, only: reset_sgd_fit
   use sklearn_dummy, only: dummy_classifier
+  use sklearn_matrix_models,only:matrix_model_classifier,matrix_model_pairwise,matrix_model_fit, &
+    matrix_model_predict,matrix_model_score,matrix_integer_labels,matrix_model_response,matrix_model_check_scoring, &
+    matrix_cv_prediction=>matrix_prediction,label_set
+  use sklearn_matrix_scorers,only:native_matrix_score
+  use sklearn_classification_metrics,only:sorted_classes
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf
   implicit none
   private
   public :: cross_validate,cross_val_predict,cross_val_predict_class,cross_val_score
   public :: cross_validation_options,cross_validation_result,cv_estimator,search_scorer
+  public :: matrix_cv_prediction
+  public :: score_real_matrix,score_integer_matrix,score_logical_matrix ! Facade generic extensions.
   public :: learning_curve,validation_curve,permutation_test_score
   public :: learning_curve_options,learning_curve_result,validation_curve_result,permutation_score_result
   abstract interface
+    subroutine cv_matrix_fit_function(model,x,y,sample_weight)
+      import dp
+      class(*),intent(inout)::model
+      real(dp),intent(in)::x(:,:),y(:,:)
+      real(dp),optional,intent(in)::sample_weight(:)
+    end subroutine
+    real(dp) function cv_matrix_score_function(model,x,y,name,scoring) result(value)
+      import dp
+      class(*),intent(in)::model
+      real(dp),intent(in)::x(:,:),y(:,:)
+      character(*),intent(in)::name,scoring
+    end function
+    function cv_matrix_response_function(model,x,method) result(values)
+      import dp,matrix_cv_prediction
+      class(*),intent(in)::model
+      real(dp),intent(in)::x(:,:)
+      character(*),intent(in)::method
+      type(matrix_cv_prediction)::values
+    end function
     subroutine cv_fit_function(model,x,yr,yi,sample_weight)
       import dp
       class(*), intent(inout) :: model
@@ -65,6 +91,11 @@ module sklearn_validation
     procedure(cv_score_function), pointer, nopass :: scorer_func=>null()
     procedure(cv_response_function), pointer, nopass :: response_func=>null()
     procedure(cv_classes_function), pointer, nopass :: classes_func=>null()
+    class(*),allocatable::matrix_base_estimator
+    procedure(cv_matrix_fit_function),pointer,nopass::matrix_fit_func=>null()
+    procedure(cv_matrix_score_function),pointer,nopass::matrix_scorer_func=>null()
+    procedure(cv_matrix_response_function),pointer,nopass::matrix_response_func=>null()
+    logical::matrix_pairwise=.false.
     logical :: return_train_score=.false.,return_estimator=.false.,return_indices=.false.
   end type
   type :: cv_estimator
@@ -127,12 +158,18 @@ module sklearn_validation
   end interface
   interface cross_validate
     module procedure validate_real,validate_integer,validate_unsupervised
+    module procedure validate_real_matrix,validate_integer_matrix,validate_logical_matrix
   end interface
   interface cross_val_predict
     module procedure predict_real,predict_integer
+    module procedure predict_real_matrix,predict_integer_matrix,predict_logical_matrix
   end interface
   interface cross_val_score
     module procedure score_real,score_integer,score_unsupervised
+    module procedure score_real_matrix,score_integer_matrix,score_logical_matrix
+  end interface
+  interface cross_val_predict_class
+    module procedure cross_val_predict_class,predict_class_matrix
   end interface
 contains
   function labels_from_real(y) result(labels)
@@ -963,5 +1000,360 @@ contains
     real(dp), optional, intent(in) :: sample_weight(:)
     type(permutation_score_result) :: results
     results=permutation_core(estimator,x,options,n_permutations,random_state,groups,sample_weight,integer_y=y)
+  end function
+
+  subroutine prepare_matrix(estimator,x,y,options,settings,classifier,folds)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:),y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    type(cross_validation_options),intent(out)::settings
+    logical,intent(out)::classifier
+    type(index_split),allocatable,intent(out)::folds(:)
+    type(kfold)::splitter
+    integer,allocatable::labels(:,:)
+    integer::i
+    call check_xy(x,size(y,1));call require(size(y,2)>0,'CV matrix target has no outputs')
+    call require(all(ieee_is_finite(y)),'CV targets must be finite')
+    if(present(options)) settings=options
+    call require(settings%error_score=='raise','CV supports only error_score=raise')
+    call require(.not.associated(settings%fit_func).and..not.associated(settings%scorer_func), &
+      'matrix CV requires matrix callbacks instead of vector target callbacks')
+    call require(.not.associated(settings%response_func).and..not.associated(settings%classes_func), &
+      'matrix CV requires matrix_response_func for custom responses')
+    select case(settings%task)
+    case('auto');classifier=matrix_model_classifier(estimator)
+    case('classification');classifier=.true.
+    case('regression');classifier=.false.
+    case default;call require(.false.,'CV task must be auto, classification or regression')
+    end select
+    if(classifier) labels=matrix_integer_labels(y)
+    settings%matrix_pairwise=settings%matrix_pairwise.or.matrix_model_pairwise(estimator)
+    if(settings%matrix_pairwise) call require(size(x,1)==size(x,2),'pairwise CV requires a square X')
+    if(allocated(settings%cv_splits)) then
+      folds=settings%cv_splits
+    else if(classifier.and.size(y,2)==1) then
+      folds=classification_folds(labels(:,1),settings%cv)
+    else
+      splitter%n_splits=settings%cv;folds=splitter%split(size(x,1))
+    end if
+    call require(size(folds)>0,'CV requires at least one split')
+    do i=1,size(folds)
+      call require(allocated(folds(i)%train).and.allocated(folds(i)%test),'CV indices are unallocated')
+      call require(size(folds(i)%train)>0.and.size(folds(i)%test)>0,'CV splits must be nonempty')
+      call require(all(folds(i)%train>=1).and.all(folds(i)%train<=size(x,1)),'CV train index out of bounds')
+      call require(all(folds(i)%test>=1).and.all(folds(i)%test<=size(x,1)),'CV test index out of bounds')
+    end do
+  end subroutine
+  function matrix_slice_x(x,rows,train,pairwise) result(values)
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::rows(:),train(:)
+    logical,intent(in)::pairwise
+    real(dp),allocatable::values(:,:)
+    if(pairwise) then
+      values=x(rows,train)
+    else
+      values=x(rows,:)
+    end if
+  end function
+  subroutine fit_matrix_fold(estimator,model,x,y,settings,weights)
+    class(*),intent(in)::estimator
+    class(*),allocatable,intent(out)::model
+    real(dp),intent(in)::x(:,:),y(:,:)
+    real(dp),optional,intent(in)::weights(:)
+    type(cross_validation_options),intent(in)::settings
+    allocate(model,source=estimator)
+    if(associated(settings%matrix_fit_func)) then
+      call reset_search_clone(model)
+      call settings%matrix_fit_func(model,x,y,weights)
+    else
+      call matrix_model_fit(model,x,y,weights,settings%matrix_base_estimator)
+    end if
+  end subroutine
+  real(dp) function evaluate_matrix(scorer,model,x,y,settings) result(value)
+    type(search_scorer),intent(in)::scorer
+    class(*),intent(in)::model
+    real(dp),intent(in)::x(:,:),y(:,:)
+    type(cross_validation_options),intent(in)::settings
+    call require(.not.associated(scorer%func),'matrix CV cannot call a vector scorer')
+    if(associated(settings%matrix_scorer_func)) then
+      value=settings%matrix_scorer_func(model,x,y,trim(scorer%name),trim(scorer%scoring))
+    else if(scorer%scoring=='auto') then
+      value=matrix_model_score(model,x,y)
+    else
+      value=native_matrix_score(model,x,scorer%scoring,y)
+    end if
+  end function
+  function validate_matrix_core(estimator,x,y,options,sample_weight) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:),y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(cross_validation_result)::results
+    type(cross_validation_options)::settings
+    type(index_split),allocatable::folds(:)
+    type(search_scorer),allocatable::scorers(:)
+    real(dp),allocatable::weights(:),train_x(:,:),test_x(:,:)
+    class(*),allocatable::model
+    logical::classifier
+    integer::i,j,nf,nm
+    integer(int64)::start
+    call prepare_matrix(estimator,x,y,options,settings,classifier,folds)
+    call check_weights(sample_weight,size(x,1))
+    scorers=configure_scorers(settings,.true.)
+    do i=1,size(scorers)
+      call require(.not.associated(scorers(i)%func),'matrix CV cannot use vector scorer callbacks')
+      if(scorers(i)%scoring=='auto'.and..not.associated(settings%matrix_scorer_func)) &
+        call matrix_model_check_scoring(estimator)
+    end do
+    nf=size(folds);nm=size(scorers);results%n_splits=nf;results%n_features_in=size(x,2)
+    allocate(results%test_score(nf,nm),results%fit_time(nf),results%score_time(nf))
+    results%metric_names=scorers%name
+    if(settings%return_train_score) allocate(results%train_score(nf,nm))
+    if(settings%return_estimator) allocate(results%estimators(nf))
+    if(settings%return_indices) results%indices=folds
+    do i=1,nf
+      associate(fold=>folds(i))
+        train_x=matrix_slice_x(x,fold%train,fold%train,settings%matrix_pairwise)
+        test_x=matrix_slice_x(x,fold%test,fold%train,settings%matrix_pairwise)
+        if(present(sample_weight)) weights=sample_weight(fold%train)
+        call system_clock(start)
+        call fit_matrix_fold(estimator,model,train_x,y(fold%train,:),settings,weights)
+        results%fit_time(i)=clock_elapsed(start);call system_clock(start)
+        do j=1,nm
+          results%test_score(i,j)=evaluate_matrix(scorers(j),model,test_x,y(fold%test,:),settings)
+        end do
+        results%score_time(i)=clock_elapsed(start)
+        if(settings%return_train_score) then
+          do j=1,nm
+            results%train_score(i,j)=evaluate_matrix(scorers(j),model,train_x,y(fold%train,:),settings)
+          end do
+        end if
+        if(settings%return_estimator) call move_alloc(model,results%estimators(i)%model)
+      end associate
+    end do
+  end function
+  subroutine matrix_prediction_order(values,classes,nclasses,method,vector)
+    real(dp),allocatable,intent(inout)::values(:,:)
+    integer,intent(in)::classes(:),nclasses
+    character(*),intent(in)::method
+    logical,intent(in)::vector
+    real(dp),allocatable::aligned(:,:)
+    integer::j
+    if(size(classes)==nclasses) return
+    if(method=='decision_function') then
+      if(.not.vector) call require(size(values,2)==size(classes),'irregular missing-class decision output')
+      call require(size(classes)>2,'missing-class decision output has at most two classes')
+    end if
+    call require(all(classes>=0).and.all(classes<nclasses),'CV prediction class index exceeds global width')
+    call require(size(values,2)==size(classes).or.size(values,2)==1,'CV prediction class/column counts differ')
+    allocate(aligned(size(values,1),nclasses));aligned=0
+    if(method/='predict_proba') aligned=-huge(1._dp)
+    do j=1,size(classes)
+      aligned(:,classes(j)+1)=values(:,min(j,size(values,2)))
+    end do
+    call move_alloc(aligned,values)
+  end subroutine
+  function predict_matrix_core(estimator,x,y,options,sample_weight) result(predictions)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:),y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(matrix_cv_prediction)::predictions,part
+    type(cross_validation_options)::settings
+    type(index_split),allocatable::folds(:)
+    type(label_set),allocatable::global(:)
+    class(*),allocatable::model
+    real(dp),allocatable::target(:,:),weights(:),train_x(:,:),test_x(:,:)
+    integer,allocatable::labels(:,:),visits(:)
+    integer::i,j,k,n,q
+    logical::classifier,encode,first,list
+    call prepare_matrix(estimator,x,y,options,settings,classifier,folds)
+    call check_weights(sample_weight,size(x,1))
+    call require(any(settings%method==[character(24)::'predict','predict_proba','predict_log_proba','decision_function']), &
+      'CV unsupported response method')
+    call require(classifier.or.settings%method=='predict','CV classifier response requires a classifier')
+    n=size(x,1);allocate(visits(n));visits=0
+    do i=1,size(folds)
+      do j=1,size(folds(i)%test)
+        k=folds(i)%test(j);visits(k)=visits(k)+1
+      end do
+    end do
+    call require(all(visits==1),'cross_val_predict requires test indices to form a partition')
+    encode=classifier.and.settings%method/='predict';target=y
+    if(encode) then
+      labels=matrix_integer_labels(y);allocate(global(size(y,2)))
+      do q=1,size(y,2)
+        global(q)%values=sorted_classes(labels(:,q))
+        do i=1,n
+          target(i,q)=real(label_index(global(q)%values,labels(i,q))-1,dp)
+        end do
+      end do
+      predictions%classes=global
+    end if
+    first=.true.
+    do i=1,size(folds)
+      associate(fold=>folds(i))
+        train_x=matrix_slice_x(x,fold%train,fold%train,settings%matrix_pairwise)
+        test_x=matrix_slice_x(x,fold%test,fold%train,settings%matrix_pairwise)
+        if(present(sample_weight)) weights=sample_weight(fold%train)
+        call fit_matrix_fold(estimator,model,train_x,target(fold%train,:),settings,weights)
+        if(associated(settings%matrix_response_func)) then
+          part=settings%matrix_response_func(model,test_x,trim(settings%method))
+        else
+          part=matrix_model_response(model,test_x,trim(settings%method))
+        end if
+        list=allocated(part%outputs)
+        call require(list.neqv.allocated(part%values),'matrix CV response must be one array or one list')
+        if(list) then
+          call require(size(part%outputs)==size(y,2),'matrix CV response list output count differs')
+          do q=1,size(part%outputs)
+            call require(allocated(part%outputs(q)%values),'CV response output is unallocated')
+            call require(size(part%outputs(q)%values,1)==size(fold%test),'CV response row count differs')
+            if(encode) then
+              call require(allocated(part%outputs(q)%classes),'CV response output classes are unallocated')
+              call matrix_prediction_order(part%outputs(q)%values,part%outputs(q)%classes, &
+                size(global(q)%values),trim(settings%method),.false.)
+            end if
+          end do
+          if(first) then
+            allocate(predictions%outputs(size(part%outputs)))
+            do q=1,size(part%outputs)
+              allocate(predictions%outputs(q)%values(n,size(part%outputs(q)%values,2)))
+              if(encode) predictions%outputs(q)%classes=global(q)%values
+            end do
+          end if
+          call require(allocated(predictions%outputs),'CV folds mix array and list responses')
+          do q=1,size(part%outputs)
+            call require(size(predictions%outputs(q)%values,2)==size(part%outputs(q)%values,2),'CV output widths differ')
+            predictions%outputs(q)%values(fold%test,:)=part%outputs(q)%values
+          end do
+        else
+          call require(size(part%values,1)==size(fold%test),'CV response row count differs')
+          if(encode) then
+            call require(allocated(part%array_classes),'CV array response classes are unallocated')
+            call matrix_prediction_order(part%values,part%array_classes,size(y,2),trim(settings%method), &
+              part%vector_response)
+          end if
+          if(first) then
+            allocate(predictions%values(n,size(part%values,2)))
+            predictions%vector_response=part%vector_response
+          end if
+          call require(allocated(predictions%values),'CV folds mix list and array responses')
+          call require(size(predictions%values,2)==size(part%values,2),'CV response widths differ')
+          call require(predictions%vector_response.eqv.part%vector_response,'CV response ranks differ')
+          predictions%values(fold%test,:)=part%values
+        end if
+        first=.false.
+      end associate
+    end do
+  end function
+  function validate_real_matrix(estimator,x,y,options,sample_weight) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(cross_validation_result)::results
+    results=validate_matrix_core(estimator,x,y,options,sample_weight)
+  end function
+  function score_real_matrix(estimator,x,y,options,sample_weight) result(scores)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::scores(:)
+    type(cross_validation_result)::results
+    type(cross_validation_options)::settings
+    call require_single_scorer(options);settings=score_settings(options)
+    results=validate_matrix_core(estimator,x,y,settings,sample_weight)
+    scores=results%test_score(:,1)
+  end function
+  function predict_real_matrix(estimator,x,y,options,sample_weight) result(predictions)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(matrix_cv_prediction)::predictions
+    predictions=predict_matrix_core(estimator,x,y,options,sample_weight)
+  end function
+  function validate_integer_matrix(estimator,x,y,options,sample_weight) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(cross_validation_result)::results
+    results=validate_matrix_core(estimator,x,real(y,dp),options,sample_weight)
+  end function
+  function score_integer_matrix(estimator,x,y,options,sample_weight) result(scores)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::scores(:)
+    type(cross_validation_result)::results
+    type(cross_validation_options)::settings
+    call require_single_scorer(options);settings=score_settings(options)
+    results=validate_matrix_core(estimator,x,real(y,dp),settings,sample_weight)
+    scores=results%test_score(:,1)
+  end function
+  function predict_integer_matrix(estimator,x,y,options,sample_weight) result(predictions)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(matrix_cv_prediction)::predictions
+    predictions=predict_matrix_core(estimator,x,real(y,dp),options,sample_weight)
+  end function
+  function validate_logical_matrix(estimator,x,y,options,sample_weight) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    logical,intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(cross_validation_result)::results
+    results=validate_matrix_core(estimator,x,merge(1._dp,0._dp,y),options,sample_weight)
+  end function
+  function score_logical_matrix(estimator,x,y,options,sample_weight) result(scores)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    logical,intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::scores(:)
+    type(cross_validation_result)::results
+    type(cross_validation_options)::settings
+    call require_single_scorer(options);settings=score_settings(options)
+    results=validate_matrix_core(estimator,x,merge(1._dp,0._dp,y),settings,sample_weight)
+    scores=results%test_score(:,1)
+  end function
+  function predict_logical_matrix(estimator,x,y,options,sample_weight) result(predictions)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    logical,intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(matrix_cv_prediction)::predictions
+    predictions=predict_matrix_core(estimator,x,merge(1._dp,0._dp,y),options,sample_weight)
+  end function
+  function predict_class_matrix(estimator,x,y,options,sample_weight) result(predictions)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    integer,allocatable::predictions(:,:)
+    type(matrix_cv_prediction)::result
+    type(cross_validation_options)::settings
+    if(present(options)) settings=options
+    call require(settings%method=='predict','cross_val_predict_class requires method=predict')
+    if(settings%task=='auto') call require(matrix_model_classifier(estimator),'class prediction requires a classifier')
+    call require(settings%task/='regression','class prediction requires a classifier')
+    result=predict_matrix_core(estimator,x,real(y,dp),settings,sample_weight)
+    predictions=matrix_integer_labels(result%values)
   end function
 end module

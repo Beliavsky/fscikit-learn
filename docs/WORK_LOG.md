@@ -15428,3 +15428,13 @@ MIT native adapters and existing sklearn notice retained.
   Evidence: validation/results/matrix_responses_verification.json (ignored
   local results). Matrix classifier response scoring is bound; matrix CV/search
   fitting remains unbound. MIT adapters, retained sklearn/NumPy BSD attribution.
+
+
+2026-11-29: Add matrix-target cross-validation to the facade and validation
+module, with native dispatch for 21 existing estimator types, typed callbacks,
+per-output probability containers, weights, multi-metric scores and kernel
+slicing. Add weighted LinearRegression/Ridge independent-output bases and
+matrix named scoring for tree/forest families. Preserve Source default routing,
+shape/class-order errors and the MultiTask automatic-scoring metadata bug.
+Add actual-fit sklearn CV oracle and native callback/ownership/OOF tests.
+Validation results will be recorded after checked and optimized audits finish.
