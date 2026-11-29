@@ -13704,3 +13704,37 @@ hist_adapters_v3_optimized.json and hist_adapters_verification.json.
 The project remains MIT with existing attribution; no external repository or
 extension algorithm was imported. Work continues within the documented native
 interfaces; estimator-name coverage does not imply complete sklearn API parity.
+
+
+## 2026-11-29 - Dense positive-definite matrix samples
+
+Previous goal turn made verified progress through histogram workflow adapters.
+Inspected current source coverage and installed sklearn 1.6.1 and identified the
+missing public datasets.make_spd_matrix function. Commit 7edc8e6 adds its uniform
+Gram-basis / all-ones-plus-uniform-diagonal construction, integer-seed and
+advancing legacy_random_state interfaces, datasets/facade exports, native tests,
+reference driver and reproducible profile audits. Existing SciFort-derived
+Jacobi SVD and attribution are reused; no new dependency or extension algorithm.
+
+The source output depends on SVD basis signs. Native V is used on both sides
+for a complete orthonormal PSD basis and symmetry near rank deficiency. This is
+a recorded coordinate limitation: 47/216 literal matrices match SciPy DGESDD;
+169 do not, with all mismatches preserved against the unchanged sklearn oracle.
+All 216 pass explicit spectral/native-construction certificates. Those
+certificates are not represented as literal coordinate parity.
+
+Canonical fpm checked build succeeded. Final checked and scoped optimized
+profiles each passed 12 affected native programs, the public facade probe,
+216 new fixtures / 2,376 required groups / four matched rejections, and retained
+geometric coverage of 7,460 fixtures / 48,720 groups / 33 diagnostics, including
+8,370 source nonfinite values. Optimized scope: nystroem_svd, spd_datasets,
+datasets and facade; checked/trapping harnesses. No full-project optimized or
+full native-suite rerun is claimed for this increment.
+
+Cross-profile verification checks 27 watched files, compiler/shim, current
+primary sklearn source and child-report hashes. Archive SHA-256:
+76aa78978040499603df474a5df7c9f26f8c06a0f137fc7702ede7f2269d0588.
+Reports: validation/results/spd_datasets_final_checked.json,
+spd_datasets_final_optimized.json and spd_datasets_verification.json.
+Goal remains active; seeded SPD coordinate parity and broader API/data-loader
+gaps remain open. MIT and existing sklearn/SciFort notices are retained.

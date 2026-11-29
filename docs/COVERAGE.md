@@ -17043,3 +17043,24 @@ native matrix construction, symmetry, positive Cholesky factors, and unchanged
 source spectra, trace and log determinant. Spectral certificates are not
 claimed as literal matrix-coordinate parity. Native omitted seed means zero;
 Python None/global RNG behavior is outside the typed interface.
+
+
+Dense SPD final verification (2026-11-29): canonical checked fpm build completed
+successfully. Both checked and scoped optimized profiles passed the facade
+export probe, all 12 affected native programs, 216 new fixtures / 2,376 required
+groups / four matched input rejections, and all 7,460 retained geometric
+fixtures / 48,720 groups / 33 diagnostics (including 8,370 nonfinite source
+values). The optimized profile recompiles sklearn_nystroem_svd,
+sklearn_spd_datasets, sklearn_datasets and the sklearn facade with
+-O3 -funroll-loops; executable harnesses retain checks and floating-point traps.
+No whole-library optimized or full-native-suite claim is made for this batch.
+
+Both profiles have 47 literal matrix-coordinate matches and the same 169
+explicit SVD-coordinate gaps. All 216 satisfy the required spectral and native
+construction checks. Verification confirms 27 unchanged watched files, current
+primary sklearn source, compiler/shim hashes, child-report hashes and archive
+76aa78978040499603df474a5df7c9f26f8c06a0f137fc7702ede7f2269d0588.
+Evidence: validation/results/spd_datasets_final_checked.json,
+spd_datasets_final_optimized.json and spd_datasets_verification.json.
+Implementation commit: 7edc8e6. The new generator is functional; literal seeded
+matrix parity remains incomplete as described above.
