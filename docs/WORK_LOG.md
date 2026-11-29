@@ -13624,3 +13624,49 @@ Reports: validation/results/hist_scoring_final_checked.json,
 hist_scoring_final_optimized.json and hist_scoring_verification.json.
 Other documented API gaps, categorical histogram splits, custom scorer objects
 and whole-project sklearn parity remain open.
+
+
+## Categorical histogram boosting verification (2026-11-28)
+
+Dense real64 histogram boosting now supports explicitly selected categorical
+features, ordinal level discovery before holdout splitting, categorical-first
+internal column order, category-set Newton splits, and raw/binned bitset routing.
+Logical categorical_features masks and one-based categorical_indices are
+available; duplicate indices are allowed. Finite negative/fractional levels,
+missing/all-missing columns, unseen prediction levels, class/sample weights,
+monotonic numeric features, interactions, feature sampling and warm vocabulary
+changes follow the pinned sklearn 1.6.1 behavior. Stored predictor and fresh
+training-update partitions preserve the Source one-category/missing bitset
+behavior. Automatic dtype discovery and string feature matrices remain outside
+the dense real64 interface. MIT licensing and retained BSD attribution continue.
+Implementation commit: 18fbedc.
+
+The coherent GNU 15.2 checked fpm build (hist_categorical_build.log) exits zero;
+all 372 native test programs pass. Fourteen relevant native programs also pass
+with eight binning/tree/boosting/inspection/resampling/RNG modules rebuilt at
+-O3 -funroll-loops. This is a scoped optimized audit. Each profile passes 284
+unmodified sklearn fixtures / 31,916 comparison groups / 12,920 leaf paths.
+Checks include 2,668 categorical split nodes, 223 one-category/missing nodes,
+134 recursive-PDP fixtures and 32 warm vocabulary-change fixtures. Node counts,
+depths, split features, child links, classes, bin maps and category membership
+masks compare exactly; values, gains, score histories and predictions compare
+at rtol=atol=3e-10. Binned/raw masks comprise 1,366,016 exact binary membership
+values. Maximum observed absolute error is 6.22e-15 in both profiles.
+
+All 17 new isolated guards pass: six matched sklearn rejections and eleven
+explicit native preconditions for representations and low-level encoded data.
+All retained histogram/interaction/feature-order/set-layout/PCG64, validation,
+PDP and resampling suites pass, including 852 scorer fixtures, 384 histogram PDP
+fixtures, 835 callback PDP fixtures and 820 resampling fixtures. In total all
+172 isolated guards pass (17 categorical, 7 scoring, 20 histogram PDP, 31
+callback PDP and 97 histogram guards). Prior PDP reshape-recovery identity
+checks remain separately labeled and are not claimed as literal public parity.
+
+The final cross-profile audit verifies 62 unchanged watched files, current
+primary reference source hashes, all child-report hashes and the same archive:
+493d87d56115b063c52f754e0db63b62790a200c0a291f0a6f658ccf7b166d41.
+Reports: validation/results/hist_categorical_final_checked.json,
+hist_categorical_final_optimized.json and hist_categorical_verification.json.
+The reference checker now includes node gains, validation scores and recursion
+in its maximum-error statistic. Other documented API gaps, custom scorer/loss
+objects, dataframe/string frontends and whole-project sklearn parity remain open.

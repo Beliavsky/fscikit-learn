@@ -102,6 +102,13 @@ def initial_x(c,x):
     return result
 
 
+
+def finite_error(actual,expected):
+    actual,expected=np.broadcast_arrays(actual,expected)
+    finite=np.isfinite(actual)&np.isfinite(expected)
+    return float(np.max(np.abs(actual[finite]-expected[finite]),initial=0))
+
+
 def group_sets(interaction,p):
     if interaction is None:return [set(range(p))]
     if interaction=='no_interactions':groups=[{j} for j in range(p)]
@@ -172,12 +179,13 @@ def main():
             if idx in [0,8,9] or idx==5 and c['kind']:np.testing.assert_array_equal(actual,want,err_msg=str(c))
             else:
                 np.testing.assert_allclose(actual,want,rtol=3e-10,atol=3e-10,err_msg=f'{c}, field {idx}')
-                max_error=max(max_error,float(np.max(abs(actual-want),initial=0)))
+                max_error=max(max_error,finite_error(actual,want))
             checks+=1
         for j in range(p):np.testing.assert_array_equal(a(10+j),model._bin_mapper.bin_thresholds_[j]);checks+=1
         for k in range(nt):
             np.testing.assert_array_equal(a(10+p+k),[len(t[k].nodes) for t in model._predictors]);checks+=1
         np.testing.assert_allclose(a(10+p+nt),model.validation_score_,rtol=3e-10,atol=3e-10,equal_nan=True)
+        max_error=max(max_error,finite_error(a(10+p+nt),model.validation_score_))
         checks+=1
         offset=11+p+nt
         allowed=group_sets(interaction,p)
@@ -206,11 +214,13 @@ def main():
                 tree=model._predictors[stage][k];nodes=tree.nodes
                 np.testing.assert_array_equal(a(offset),nodes['is_categorical']);offset+=1;checks+=1
                 np.testing.assert_array_equal(a(offset),np.where(nodes['is_leaf'],0,nodes['bin_threshold']+1));offset+=1;checks+=1
-                np.testing.assert_allclose(a(offset),nodes['num_threshold'],rtol=3e-10,atol=3e-10);offset+=1;checks+=1
+                np.testing.assert_allclose(a(offset),nodes['num_threshold'],rtol=3e-10,atol=3e-10)
+                max_error=max(max_error,finite_error(a(offset),nodes['num_threshold']));offset+=1;checks+=1
                 for field in ['count','depth']:
                     np.testing.assert_array_equal(a(offset),nodes[field]);offset+=1;checks+=1
                 for field in ['value','gain']:
-                    np.testing.assert_allclose(a(offset),nodes[field],rtol=3e-10,atol=3e-10);offset+=1;checks+=1
+                    np.testing.assert_allclose(a(offset),nodes[field],rtol=3e-10,atol=3e-10)
+                    max_error=max(max_error,finite_error(a(offset),nodes[field]));offset+=1;checks+=1
                 for node in nodes:
                     if not node['is_categorical']:continue
                     category_nodes+=1;one_category_nodes+=int(np.isinf(node['num_threshold']))
@@ -225,6 +235,7 @@ def main():
             feature=c['categorical'][0] if c['categorical'] else 0
             recursion=model._compute_partial_dependence_recursion(q[:,[feature]],np.array([feature],dtype=np.int32))
             np.testing.assert_allclose(a(offset),recursion.ravel(order='F'),rtol=3e-10,atol=3e-10,equal_nan=True)
+            max_error=max(max_error,finite_error(a(offset),recursion.ravel(order='F')))
         offset+=1;checks+=1
         assert offset==len(lines),(offset,len(lines))
         cases+=1;seen_scores.add(c['scoring'])
