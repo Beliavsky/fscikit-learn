@@ -13545,3 +13545,36 @@ hist_validation_final_optimized.json and hist_validation_verification.json.
 This is a scoped optimized audit, not a full optimized package or whole-
 project sklearn parity. Auto stopping, custom scorers, categorical histogram
 splits and recursive partial dependence remain outside this native interface.
+
+
+## Histogram recursive partial dependence verification (2026-11-28)
+
+Histogram gradient boosting now supplies recursive partial-dependence averages
+through both estimator methods and the public inspection generic. Automatic
+method selection, brute/recursive selection, classifier responses, ICE fallback,
+explicit fitting-weight restrictions and their persistence across refits follow
+sklearn 1.6.1. Recursive values omit the baseline prediction and use raw tree
+contributions. The callback API remains available, with an optional recursion
+callback. Attribution is retained in THIRD_PARTY_NOTICES.md; the package remains
+MIT licensed.
+
+The final GNU 15.2 checked rebuild exits zero and all 370 native test programs
+pass. Twelve relevant native programs also pass with seven histogram,
+inspection, resampling and RNG modules rebuilt at -O3 -funroll-loops; this is a
+scoped optimized audit. Each profile passes 384 new fixtures / 1,532 comparison
+groups: 1,406 literal sklearn result groups and 126 explicitly labeled response
+identity groups for 22 upstream binary-output reshape failures. Ninety expected
+rejections and 20 dedicated guards pass. Floating tolerances are rtol=atol=3e-10;
+maximum observed absolute error is 2.45e-15. Source reshape failures are recorded
+separately and do not count as literal public-API parity.
+
+Retained callback PDP checks pass 835 fixtures / 13,395 groups and all 31 input
+guards in both profiles. An explicit nonfinite-percentile failure branch fixes
+the optimized NaN-percentile floating trap found during the first audit. All
+retained histogram, feature-order/set-layout, PCG64, validation-split and
+resampling suites pass, including 97 histogram input guards. The final audits
+verify matching identities for 51 watched files and the same checked archive:
+400e30c742962d6a250dd57e38a43f8169c39eda501f0471073777e7317d3429.
+Reports: validation/results/hist_pdp_v2_checked.json,
+hist_pdp_v2_optimized.json and hist_pdp_verification.json. Implementation commits:
+5423166 and c28b2df. Other documented API gaps and full sklearn parity remain open.
