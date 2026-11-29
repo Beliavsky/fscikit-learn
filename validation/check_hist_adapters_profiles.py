@@ -57,7 +57,7 @@ def main():
             'validation/check_validation_invalid_inputs.py','validation/check_pipeline_invalid_inputs.py',
             'app/reference_pipeline_driver.f90','app/reference_search_driver.f90','app/reference_validation_driver.f90',
             'app/reference_curve_driver.f90','app/search_invalid_driver.f90','app/validation_invalid_driver.f90',
-            'app/pipeline_invalid_driver.f90']
+            'app/pipeline_invalid_driver.f90','app/reference_pipeline_models.f90','app/curve_invalid_driver.f90','validation/check_curve_invalid_inputs.py']
     paths=list(dict.fromkeys(paths))
     inputs={p:sha(ROOT/p) for p in paths}
     result=dict(verification_complete=False,profile=args.profile,archive_sha256=digest,inputs_sha256=inputs,
@@ -67,7 +67,7 @@ def main():
     checkpoint()
     programs=sorted(p for p in (ROOT/'test').glob('*.f90') if re.search(r'^\s*program\s',p.read_text(),re.I|re.M)) if args.all_native else [ROOT/'test'/p for p in ['test_hist_adapters.f90','test_parameter_space.f90','test_pipeline.f90','test_pipeline_supervised.f90','test_search.f90','test_validation.f90','test_learning_curves.f90','test_sgd_clone.f90','test_cv_clone.f90','test_bagging.f90','test_voting.f90','test_hist_categorical.f90','test_hist_scoring.f90','test_hist_interactions.f90','test_hist_boosting.f90','test_hist_features.f90','test_pcg64_rng.f90','test_feature_sets.f90','test_hist_validation.f90','test_resampling.f90','test_array_resampling.f90','test_group_splitters.f90','test_hist_pdp.f90','test_partial_dependence.f90','test_inspection.f90']]
     drivers=[ROOT/'app'/p for p in ['reference_hist_interactions_driver.f90','reference_hist_boosting_driver.f90',
-                                  'reference_histogram_tree_driver.f90','hist_boosting_invalid_driver.f90','reference_hist_features_driver.f90','reference_pcg64_driver.f90','reference_feature_sets_driver.f90','reference_hist_validation_driver.f90','reference_hist_validation_split_driver.f90','reference_resampling_driver.f90','reference_hist_pdp_driver.f90','hist_pdp_invalid_driver.f90','reference_dependence_driver.f90','invalid_input_driver.f90','reference_hist_scoring_driver.f90','hist_scoring_invalid_driver.f90','reference_hist_categorical_driver.f90','hist_categorical_invalid_driver.f90','reference_hist_adapters_driver.f90','hist_adapters_invalid_driver.f90','reference_pipeline_driver.f90','reference_search_driver.f90','reference_validation_driver.f90','reference_curve_driver.f90','search_invalid_driver.f90','validation_invalid_driver.f90','pipeline_invalid_driver.f90']]
+                                  'reference_histogram_tree_driver.f90','hist_boosting_invalid_driver.f90','reference_hist_features_driver.f90','reference_pcg64_driver.f90','reference_feature_sets_driver.f90','reference_hist_validation_driver.f90','reference_hist_validation_split_driver.f90','reference_resampling_driver.f90','reference_hist_pdp_driver.f90','hist_pdp_invalid_driver.f90','reference_dependence_driver.f90','invalid_input_driver.f90','reference_hist_scoring_driver.f90','hist_scoring_invalid_driver.f90','reference_hist_categorical_driver.f90','hist_categorical_invalid_driver.f90','reference_hist_adapters_driver.f90','hist_adapters_invalid_driver.f90','reference_pipeline_driver.f90','reference_search_driver.f90','reference_validation_driver.f90','reference_curve_driver.f90','search_invalid_driver.f90','validation_invalid_driver.f90','pipeline_invalid_driver.f90','curve_invalid_driver.f90']]
     with tempfile.TemporaryDirectory(prefix='hist-interactions-',dir=args.report.parent) as temporary:
         work=Path(temporary)
         if args.profile=='optimized':
@@ -78,9 +78,14 @@ def main():
                 obj=work/(module+'.o');objects.append(obj)
                 subprocess.run([str(args.compiler),'-O3','-funroll-loops',*flags,'-c',str(ROOT/'src'/(module+'.f90')),'-o',str(obj)],check=True)
             result['optimized_object_sha256']={p.name:sha(p) for p in objects}
+            helper=ROOT/'app/reference_pipeline_models.f90'
+            helper_object=work/'reference_pipeline_models.o'
+            subprocess.run([str(args.compiler),'-fcheck=all','-fbacktrace','-ffpe-trap=invalid,zero,overflow',
+                            *flags,'-c',str(helper),'-o',str(helper_object)],check=True)
             for p in programs+drivers:
                 subprocess.run([str(args.compiler),'-fcheck=all','-fbacktrace','-ffpe-trap=invalid,zero,overflow',*flags,
-                    str(p),*map(str,reversed(objects)),str(frozen),'-static-libgfortran',str(args.shim),'-Wl,--wrap=setlocale',
+                    str(p),*([str(helper_object)] if p.stem=='reference_pipeline_driver' else []),
+                    *map(str,reversed(objects)),str(frozen),'-static-libgfortran',str(args.shim),'-Wl,--wrap=setlocale',
                     '-o',str(work/(p.stem+'.exe'))],check=True)
         def executable(p):return work/(p.stem+'.exe') if args.profile=='optimized' else args.binaries/p.relative_to(ROOT).with_suffix('.exe')
         def native(p):
@@ -161,7 +166,8 @@ def main():
                                   ('permutation_test_score','compare_permutation_test_score.py',drivers[23]),
                                   ('search_invalid','check_search_invalid_inputs.py',drivers[24]),
                                   ('validation_invalid','check_validation_invalid_inputs.py',drivers[25]),
-                                  ('pipeline_invalid','check_pipeline_invalid_inputs.py',drivers[26])]:
+                                  ('pipeline_invalid','check_pipeline_invalid_inputs.py',drivers[26]),
+                                  ('curve_invalid','check_curve_invalid_inputs.py',drivers[27])]:
             subprocess.run([sys.executable,str(ROOT/'validation'/script),'--executable',str(executable(driver)),
                             '--profile',profile],check=True)
             original=ROOT/'validation/results'/f'{key}_{profile}.json'
