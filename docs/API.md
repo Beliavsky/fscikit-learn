@@ -12560,3 +12560,60 @@ those literal coordinate gaps separately from successful spectral and
 construction certificates; it does not rotate or replace the sklearn oracle.
 
 Example: `a = make_spd_matrix(12, random_state=42)`.
+
+
+## SVMlight / libsvm dataset files
+
+`load_svmlight_file(path, ...)` returns an owned `svmlight_dataset`.
+`load_svmlight_files(paths, ...)` returns an allocated array of these results
+with a common feature width. Both are exported from `sklearn_datasets` and the
+`sklearn` facade. Each result contains `x` (one-based real64 `csr_matrix`),
+`y` (ordinary real targets), `labels` (an array of `svmlight_labels`, each owning
+`values`), `query_id` (int64) and the logical `multilabel` indicator. In multilabel
+mode `y` has length zero; otherwise `labels` has length zero. Empty label sets
+and duplicate labels are retained; label tuples are sorted. With `query_id`
+enabled, only IDs actually present are returned, preserving sklearn's behavior
+for files with missing IDs rather than padding to row count.
+
+Reader options are `n_features`, `multilabel`, `zero_based`, `query_id`, `offset`
+and `length`. `zero_based` accepts logical true/false or the string 'auto'
+(default). Auto selects one-based input only if every file has at least one
+stored index and every observed index is positive. Otherwise input is treated
+as zero-based. CSR output always uses one-based indices. Explicit zeros and
+nonfinite text values are retained. Feature indices must be sorted, unique,
+nonnegative, and positive when one-based input is requested. Empty/comment-only
+files produce zero rows with at least one inferred feature. Requested feature
+widths cannot be smaller than the shared inferred width.
+
+`offset` and `length` are int64 byte counts; their defaults are zero and -1.
+A positive offset seeks past that many bytes and discards the current line,
+even when the offset lands at a line boundary. A positive length stops after a
+data record crosses the offset+length threshold. Blank/comment lines do not
+trigger the stop. Byte ranges require explicit `n_features`; auto then means
+zero-based input, matching the source. LF, CRLF, arbitrary-length lines, inline
+comments, ASCII whitespace and qid fields are supported.
+
+`dump_svmlight_file(x, y, path, ...)` accepts dense or CSR `x`, real vector
+ordinary targets, or real matrix indicator targets with `multilabel=.true.`.
+A one-column ordinary matrix is a native rank adapter. Options are logical
+`zero_based` (default true), `comment`, integer/default-integer-or-int64
+`query_id` and `multilabel` (default false). Indicator label positions are always
+zero-based, independently of feature index base. Feature/target values must be
+finite. Dense zeros are omitted; CSR explicit zeros and duplicate stored entries
+are retained, and rows are sorted without changing caller arrays. Duplicate
+features in a dumped CSR record will be rejected by either library's loader.
+
+Writer numeric text has 16 significant decimal digits in scientific notation;
+comment headers identify fscikit-learn. Numeric/structural interchange, rather
+than byte-for-byte sklearn text formatting, is the contract. Native formatted
+output uses the platform newline. With no query ID, a multilabel record with
+no labels and no features becomes blank and is skipped when reloaded, as in
+the source format. Python's short-list NaN label ordering is reproduced;
+arbitrary long NaN-containing label tuples do not have a claimed CPython sort
+trajectory match. Ordinary nonfinite targets/features are accepted by readers.
+
+Scope: plain files specified by paths, real64 values, native default-integer
+CSR row/column storage and int64 query IDs. Feature indices must be smaller
+than `huge(1)` before base conversion. Compression, Python file objects/file
+descriptors, alternate dtypes and sparse indicator-target inputs are not
+provided. Diagnostics use the package's terminating `require` convention.

@@ -3355,3 +3355,13 @@ BSD-3-Clause notice. Its native interface and RNG adapters are MIT contributions
 It reuses the existing SciFort-derived Jacobi SVD in sklearn_nystroem_svd;
 SciFort's copyright and LICENSES/scifort-linalg-LICENSE.md remain applicable.
 No additional upstream source or runtime dependency is imported by this change.
+
+
+SVMlight/libsvm dataset parsing and writing follow scikit-learn 1.6.1
+`datasets/_svmlight_format_io.py` and `_svmlight_format_fast.pyx`, under the
+existing BSD-3-Clause notice. Native owned result types, real64 text adapters
+and Fortran I/O are MIT contributions. Short-list label sorting adapts
+count_run/binarysort from CPython 3.13.3 `Objects/listobject.c` (PSF license):
+https://github.com/python/cpython/blob/v3.13.3/Objects/listobject.c.
+The existing LICENSES/cpython-LICENSE.txt retains the PSF terms and notices.
+No new runtime dependency or extension algorithm is imported.

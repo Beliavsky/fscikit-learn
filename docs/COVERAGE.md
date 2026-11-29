@@ -17064,3 +17064,24 @@ Evidence: validation/results/spd_datasets_final_checked.json,
 spd_datasets_final_optimized.json and spd_datasets_verification.json.
 Implementation commit: 7edc8e6. The new generator is functional; literal seeded
 matrix parity remains incomplete as described above.
+
+
+## SVMlight / libsvm sparse dataset interchange
+
+Added load_svmlight_file, load_svmlight_files and dump_svmlight_file, with owned
+svmlight_dataset/label-set storage, shared multi-file feature widths and exact
+source index-base heuristics. Readers preserve CSR zeros, multilabel tuples,
+query IDs and nonfinite values and support int64 byte-range controls. Writers
+accept dense/CSR features and vector/indicator-matrix targets, sorting copied
+rows while retaining stored zeros and duplicates. Documentation distinguishes
+portable numeric/structural interchange from source byte formatting and records
+plain-file, dtype, index-width and long NaN label-sort limitations.
+
+The preflight corpus compares unmodified sklearn 1.6.1: 708 cases, 478 valid,
+4,836 groups, 216 source writer round-trips and 230 matched parser rejections.
+Twenty further guards pass: 17 source exceptions and three native preconditions
+for malformed CSR storage, native index width, and a multilabel vector target.
+That target shape crashes the pinned source writer; source guards run in
+isolated workers and crashes are recorded separately from exceptions. Short
+NaN-label sorting follows CPython 3.13.3 natural-run/binary-insertion behavior;
+PSF notices join the existing sklearn BSD and project MIT attribution.
