@@ -18179,3 +18179,35 @@ ranking to Source's unequal-width behavior and preserve constant ROC early
 returns. Matrix-target CV/search fitting, Pipelines and general metadata
 routing remain gaps; API.md describes response restrictions and Source bugs.
 Core type count stays 223 and catalog count 56; no ML extensions added.
+
+Matrix response scoring verification (2026-11-29)
+
+Full checked fpm build passes. Checked and scoped O3 each pass fourteen native
+tests, five facade checks and 6,287 oracle cases: 2,142 scalar named / 592
+multiclass / 1,413 multilabel / 1,260 matrix response / 880 ranking-width cases.
+All 56 catalog names have accepted comparisons. Seven fpm-built native tests
+and the updated multilabel facade example also pass directly.
+
+The new response suite covers 72 fixtures and nine names across all three
+matrix classifier adapters, with NB and SGD decision/proba capabilities,
+constant/foreign/multiclass labels and weighting. Actual sklearn wrapper
+availability and shapes are checked in 140 probes (72 method failures, two
+additional fit rejections); scoring then uses frozen native response values.
+There are 456 accepted scores and 804 explicit matching rejections; maximum
+absolute score difference is 4.930380657631324e-32. This is response/scorer
+semantics, not general estimator-fit numerical parity.
+
+The width suite has 388 accepted / 492 matching rejections; all 450 returned
+values match exactly, including multiclass AP vector/column/raw paths. Existing
+multiclass and multilabel suites remain exact; largest scalar named-score
+difference is 6.661338147750939e-16. Explicit native validation messages are
+required for rejections. Scope is typed Source-compatible behavior, including
+constant ROC early returns and Source's one-column multiclass OVO failure.
+
+Independent audit verifies 302 frozen inputs, completed archive/build-log and
+parent/child report hashes. O3 scope adds matrix_responses to ranking/metrics/
+named_metrics/search_adapters/matrix_scorers/scorers/facade; dependencies stay
+checked. Evidence: validation/results/matrix_responses_verification.json
+(ignored local results). Classifier matrix response scoring is bound; matrix
+search/CV fitting, matrix Pipelines and general metadata routing remain gaps.
+Core estimator count remains 223, scorer catalog count 56; no ML extensions.

@@ -104,8 +104,7 @@ def main():
         p = subprocess.run([str(example)], capture_output=True, text=True, check=True)
         result['facade_example'] = dict(executable_sha256=sha(example), stdout=p.stdout)
         example = work/'multilabel_example.exe'
-        link(ROOT/'example/multilabel_scoring_example.f90', ROOT/'app/reference_matrix_responses_driver.f90',
-        ROOT/'validation/compare_matrix_responses.py',ROOT/'validation/compare_ranking_widths.py', example)
+        link(ROOT/'example/multilabel_scoring_example.f90', example)
         p = subprocess.run([str(example)], capture_output=True, text=True, check=True)
         result['multilabel_example'] = dict(executable_sha256=sha(example), stdout=p.stdout)
         facade_source = work/'facade_auc.f90'

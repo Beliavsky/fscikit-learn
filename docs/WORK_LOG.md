@@ -15410,3 +15410,21 @@ MIT native adapters and existing sklearn notice retained.
 - Extend the facade example and add native tests plus wrapper availability/
   shape and ranking-width oracles. Matrix CV/search and metadata routing remain
   unbound. MIT integration, retained sklearn/NumPy BSD terms; core count 223.
+
+- Final checked fpm build succeeded. Seven fpm-built scorer/ranking/search/CV
+  programs and the updated multilabel facade example passed directly.
+- Checked and scoped O3 each pass fourteen native tests, five facade checks and
+  6,287 oracle cases: scalar 2,142 / multiclass 592 / multilabel 1,413 / matrix
+  response 1,260 / ranking widths 880. All 56 names have accepted comparisons.
+- Response oracle: 72 fixtures, 140 actual Source wrapper method/shape probes,
+  72 method failures and two Source-matching fit rejections. Scoring: 456 accepted,
+  804 explicit rejections; maximum difference 4.930380657631324e-32.
+- Width oracle: 388 accepted, 492 rejections, all 450 returned values exact.
+  Existing matrix suites remain exact; max scalar difference 6.661338147750939e-16.
+- Corrected a verification-runner linker argument list and checked all linker
+  call signatures, then reran both complete profiles. Audit rehashes 302 inputs
+  and archive/build-log/report hashes. Archive SHA256:
+  a318a750398afda2da957fc8b4ea5502feb29c4c7ebe794383f198fef5b18c5b
+  Evidence: validation/results/matrix_responses_verification.json (ignored
+  local results). Matrix classifier response scoring is bound; matrix CV/search
+  fitting remains unbound. MIT adapters, retained sklearn/NumPy BSD attribution.
