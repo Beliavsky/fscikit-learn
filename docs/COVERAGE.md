@@ -17085,3 +17085,34 @@ That target shape crashes the pinned source writer; source guards run in
 isolated workers and crashes are recorded separately from exceptions. Short
 NaN-label sorting follows CPython 3.13.3 natural-run/binary-insertion behavior;
 PSF notices join the existing sklearn BSD and project MIT attribution.
+
+
+SVMlight final verification (2026-11-29): canonical checked fpm build succeeded.
+The final checked and scoped optimized audits each passed all 13 affected native
+programs and public facade read/write probes. The optimized scope is
+sklearn_svmlight, sklearn_datasets and sklearn; harnesses keep bounds checks,
+backtraces and invalid/zero/overflow traps. Full-project native/optimized parity
+is not claimed for this batch.
+
+The new corpus passes 708 cases: 478 valid cases, 4,836 comparison groups,
+216 writer round-trips and 230 matched parser rejections. All 20 additional
+guards pass, with 17 matched source exceptions and three explicit native
+preconditions. The malformed multilabel-vector target crashes the pinned
+source in its isolated worker and is safely rejected natively; that crash is
+not counted as an ordinary matched exception. Writer tests cover sorted and
+unsorted CSR rows, stored zeros, caller-array preservation, dense inputs,
+indicator targets, 64-bit query IDs, both index bases and comments. Numeric and
+structural results are checked; byte-format equivalence is not claimed.
+
+Both profiles retain the 216-fixture / 2,376-group SPD suite (unchanged 47
+literal matrices and 169 recorded SVD-coordinate gaps) and all 7,460 geometric
+fixtures / 48,720 groups / 33 diagnostics, including 8,370 nonfinite source
+values. Per profile totals: 55,932 groups and 287 rejection checks, counting
+native preconditions separately from source exceptions.
+
+Verification confirms 31 unchanged watched files, three current primary sklearn
+sources, compiler/shim and child-report hashes, matching required inventories
+and archive 224966fd87d6917d1b37c92a994f55c3994a4f4ce754ac4d1be750cb2225769d.
+Evidence: validation/results/svmlight_final_checked.json,
+svmlight_final_optimized.json and svmlight_verification.json.
+Implementation commit: 369136c. MIT, sklearn BSD and CPython PSF notices remain.

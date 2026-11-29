@@ -13738,3 +13738,48 @@ Reports: validation/results/spd_datasets_final_checked.json,
 spd_datasets_final_optimized.json and spd_datasets_verification.json.
 Goal remains active; seeded SPD coordinate parity and broader API/data-loader
 gaps remain open. MIT and existing sklearn/SciFort notices are retained.
+
+
+## 2026-11-29 - SVMlight / libsvm sparse file interchange
+
+Previous goal turn made verified progress by adding dense SPD samples with
+explicit coordinate limits. Inspected current missing sklearn public functions
+and translated load_svmlight_file, load_svmlight_files and dump_svmlight_file.
+Commit 369136c adds the native parser/writer, owned result/label-set types,
+datasets/facade exports, native tests, reference/guard drivers, profile audits,
+API/scope documentation and sklearn/CPython license attribution.
+
+The implementation handles shared multi-file widths and auto index bases,
+real64 ordinary/multilabel targets, int64 qids and byte ranges, comments and
+nonfinite reader literals. Dense/CSR writers preserve caller state and CSR
+stored zeros while sorting rows. Native CSR indices remain one-based. Plain
+paths, native index width and real64 are explicit limits. Source byte formatting
+and arbitrary long NaN-label Timsort trajectories are not claimed. New source
+work remains MIT with retained BSD and PSF terms, without a new dependency or
+extension algorithm.
+
+Preflight caught accepted numeric underscores and CPython 3.13.3 NaN label
+natural-run handling; both were fixed against unchanged source results. A
+malformed source multilabel-vector writer case crashed Python. Source guard
+calls now run in isolated workers; its access violation is recorded separately
+from exceptions. Native guards reject this shape, malformed CSR and columns
+outside native width. No source crash is counted as ordinary matched parity.
+
+Canonical checked fpm build completed successfully. Final checked and scoped
+optimized profiles each pass 13 affected native programs, facade probes, 708
+new cases / 4,836 groups / 216 dumps / 230 matched parser rejections, and 20
+additional guards (17 source exceptions, three native preconditions). The
+optimized scope is svmlight, datasets and facade; checked/trapping harnesses.
+Retained SPD: 216 fixtures / 2,376 groups / four guards, unchanged 47 literal
+matrices and 169 SVD-coordinate gaps. Retained geometry: 7,460 fixtures /
+48,720 groups / 33 diagnostics / 8,370 nonfinite source values. Totals per
+profile are 55,932 groups and 287 rejection checks. A full native-suite or
+whole-library optimized rerun is not claimed for this increment.
+
+Cross-profile verification checks 31 watched files, three current primary
+sklearn sources, compiler/shim and child-report hashes, matching required
+inventories and archive SHA-256:
+224966fd87d6917d1b37c92a994f55c3994a4f4ce754ac4d1be750cb2225769d.
+Evidence: validation/results/svmlight_final_checked.json,
+svmlight_final_optimized.json and svmlight_verification.json.
+Goal remains active; broader sparse/meta-estimator, loader and API gaps remain.
