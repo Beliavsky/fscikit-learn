@@ -15349,3 +15349,20 @@ MIT native adapters and existing sklearn notice retained.
   now 52/56 names. Four multilabel *_samples names remain unbound.
 - Keep 223 core types and existing binary calling convention; MIT integration
   with retained sklearn/NumPy BSD attribution. Source-oracle evidence follows.
+
+- Final verified build: full checked fpm build succeeded. Six fpm-built native
+  scorer/ranking/search/CV tests passed directly. Checked and scoped O3 each
+  pass twelve native tests, two facade checks and 2,590 Source cases.
+- Named scores: 1,998 total / 1,595 accepted / 403 explicit Source-matching
+  rejections / 102 warning fixtures / three native guards. Max absolute
+  difference 6.661338147750939e-16. All 52 names exercised.
+- Multiclass API: 592 total / 430 accepted / 162 explicit rejections / 68 warning
+  fixtures; all 929 values exactly match. Wide 128/129-class, raw, binary,
+  absent-class, signed/zero weight and probability-boundary cases included.
+- Corrected an extra argument list in the verification runner before its
+  reference phase, then reran both complete profiles successfully. Independent
+  audit rehashes 280 inputs, archive/build log and parent/child reports.
+  Archive SHA256:
+  04cdc6ab4e229f8d4e5907fefd4048122439991c9c5e7d1d1e50c8992d6a9689
+  Evidence: validation/results/multiclass_scorers_verification.json (ignored
+  local results). MIT adapters and retained sklearn/NumPy BSD attribution.

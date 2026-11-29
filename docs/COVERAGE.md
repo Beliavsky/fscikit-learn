@@ -18105,3 +18105,26 @@ covers 52 of 56 sklearn 1.6.1 names, adding four multiclass ROC AUC names and
 top_k_accuracy with Source response preference and binary compression. Four
 *_samples names remain unbound. Core estimator count stays 223. API.md records
 multilabel, type, partial-AUC, index and inherited weight-mass limitations.
+
+Multiclass ranking verification (2026-11-29)
+
+Full checked fpm build passes. Checked and scoped O3 each pass twelve native
+test programs, the scorer facade example, a multiclass facade probe and 2,590
+Source-oracle cases. Named scoring: 1,998 cases, 1,595 accepted scores, 403
+matching explicit rejections, 102 warning fixtures and three native guards.
+Multiclass API: 592 cases, 430 accepted results, 162 matching explicit
+rejections, 68 warning fixtures and 929 returned values matching exactly.
+The largest named-score difference is 6.661338147750939e-16 within declared
+3e-12 relative / 3e-13 absolute bounds. Rejections require a native validation
+message; process crashes do not count as matching Source failures.
+
+Oracle coverage includes all 52 bound names, native proba and decision
+responses, multiclass CV, OVO/OVR defaults and weights, ties, zero/signed
+weights, missing classes, explicit label errors, 128/129-class reductions,
+raw results, binary matrix behavior and probability-sum boundaries. This is
+metric/scorer semantics on native responses, not overall estimator parity.
+Independent audit verifies 280 frozen inputs and report hashes. O3 scope is
+ranking/metrics/named_metrics/search_adapters/scorers/facade with checked
+dependencies. Evidence: validation/results/multiclass_scorers_verification.json
+(ignored local results). Core estimator count remains 223; bound scorer count
+is 52/56. Four multilabel samples scorers and other API limits remain above.

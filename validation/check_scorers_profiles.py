@@ -102,8 +102,7 @@ def main():
         p = subprocess.run([str(facade_exe)], capture_output=True, text=True, check=True)
         result['facade_auc'] = dict(executable_sha256=sha(facade_exe), stdout=p.stdout)
         driver = work/'reference_scorers_driver.exe'
-        link(ROOT/'app/reference_scorers_driver.f90', ROOT/'app/reference_multiclass_auc_driver.f90',
-        ROOT/'validation/compare_multiclass_auc.py', driver)
+        link(ROOT/'app/reference_scorers_driver.f90', driver)
         child = a.report.with_name(a.report.stem+'_comparison.json')
         subprocess.run([sys.executable, str(ROOT/'validation/compare_scorers.py'),
             '--exe', str(driver), '--report', str(child)], check=True)
