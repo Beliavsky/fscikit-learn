@@ -14335,3 +14335,23 @@ invariance, rare classes and caller intrinsic RNG preservation. Nine source
 rejection cases pass. Source fixture corpus and canonical checked build are
 running; final checked/scoped optimized and retained splitter audits follow.
 No new core type; MIT/BSD/NumPy notices retained.
+
+KFold/StratifiedKFold final verification (2026-11-29): implementation 2f5b1dd.
+Canonical fpm checked build passed. Checked/scoped O3 audits each pass five
+native tests (new parity, selection, resampling, validation and cross-val
+predict) plus public facade probe, 2,390 new fixtures / 32,990 exact groups /
+583,520 indices across five seeds, nine source rejection cases, and 820
+retained resampling fixtures / 23,280 groups across all five seeds. Combined:
+3,210 fixtures / 56,270 groups per profile. 630 rare-class warning fixtures
+match; 228 fixtures expose the former sorted-class allocation defect. Native
+checks confirm class-relabeling invariance and intrinsic RNG preservation.
+No numerical certificates. Final verification rechecks 23 watched files,
+primary sklearn splitter source, compiler/Python/shim, child reports and
+canonical archive
+9792c0c08d6b28835035dbdb5945daf3a10262ac9deea3393ba3e2209cc36994.
+Evidence: validation/results/kfold_final_checked.json,
+kfold_final_optimized.json and kfold_verification.json. O3 scope is
+sklearn_resampling/model_selection/sklearn facade with checked dependencies;
+no whole-project optimized parity claim. Core type count remains 223.
+MIT project license and sklearn/NumPy notices retained. Local commits only.
+The broader sklearn translation goal remains active and incomplete.

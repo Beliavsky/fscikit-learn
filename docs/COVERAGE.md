@@ -17438,3 +17438,12 @@ label-renaming invariance. Shuffled paths reuse existing repeated splitters
 with a single repeat. Initial native checks preserve intrinsic RNG state.
 No algorithm extension or new core type. Source audit:
 validation/check_kfold_profiles.py.
+
+Verified KFold/StratifiedKFold update (2026-11-29): full checked fpm build;
+checked/scoped O3 audits each pass 3,210 fixtures / 56,270 exact groups,
+nine source rejection cases, five native tests and facade probe. New corpus
+compares 583,520 ordered indices across five seeds, matches 630 rare-class
+warning fixtures and includes 228 former class-order defect witnesses.
+All retained resampling fixtures pass. Caller RNG preservation and label
+renaming are tested; no numerical certificates. Evidence:
+validation/results/kfold_verification.json.
