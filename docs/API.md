@@ -5678,17 +5678,6 @@ old trees retain their structure. Derived-type assignment copies groups and
 fitted trees independently. `histogram_feature_group` is exported by
 `sklearn_hist_gradient_boosting`, `sklearn_ensemble` and `sklearn`.
 
-The interaction-constraint audit compares 336 configurations with installed
-sklearn 1.6.1, including every staged raw prediction, final predictions and
-probabilities, split features, child links and 20,851 leaf paths. Regression
-losses, binary/multiclass targets, missing values, weights, monotonic controls,
-overlapping/duplicate/empty groups, omitted features and changed warm-start
-constraints are covered. Both checked and scoped `-O3` histogram modules pass
-19,006 comparison groups including retained boosting/tree fixtures, plus 74
-input guards per profile. All 365 native tests pass in the final checked
-build. The optimized audit uses frozen checked dependencies; it is not a
-whole-package optimized build or a claim of complete sklearn parity.
-
 `max_features` is a real fraction in `(0,1]`, default `1`. At each eligible
 node, the grower selects `max(1,ceiling(max_features*n_allowed_features))`
 features without replacement, after applying interaction constraints. The
@@ -5702,25 +5691,15 @@ across boosting iterations and warm starts, including changes to the fraction.
 Estimator assignment independently copies its state and cached half-word.
 Refitting without warm start reseeds it. No NumPy/Python runtime is required.
 
-Feature candidates use ascending native indices. Python set iteration can
-order noncontiguous high-index interaction groups differently. Such groups
-still have uniform sampling and obey their path constraints, but exact seeded
-sklearn tree/prediction parity is not claimed for those group layouts. The
-ordering diagnostic records literal sklearn differences separately from its
-explicitly adapted reference with sorted allowed-feature arrays.
-
-The feature-sampling audit passes 1,104 literal sklearn 1.6.1 fixtures /
-44,316 comparison groups and 69,318 leaf paths per profile, including early
-stopping, constant features/targets, weights, missing values, interaction
-constraints and changed fractions during warm starts. Maximum absolute error
-is 1.78e-15 at rtol=atol=3e-10; integer split structure is checked exactly.
-With retained histogram fixtures, each profile passes 63,322 literal sklearn
-comparison groups plus 85 input guards. PCG64 separately passes 785,120 exact
-values / 152,880 groups across 112 seeds against NumPy 2.2.6. The high-index
-ordering diagnostic passes 828 adapted-reference groups across 36 fixtures
-and records 21 literal seed-order gaps. All 367 native tests pass in the final
-checked build; four histogram/RNG tests also pass with the three changed
-modules compiled at `-O3`. Both profiles use the same checked dependencies.
+Constraint groups retain the nonnegative-integer set layout used by
+CPython 3.13.3. Feature arrays correspond to Python list/tuple groups;
+duplicate entries collapse, merges preserve set iteration order, and omitted
+features use sklearn's set-difference rule. The same ordering controls both
+sample-mask positions and equal-gain feature ties. This reproduces seeded
+high-index group cases that previously differed when indices were sorted.
+The helper is native Fortran and adds no Python runtime dependency. Its
+CPython-derived operations retain the PSF terms in
+`LICENSES/cpython-LICENSE.txt`; the main package remains MIT licensed.
 
 This increment implements numeric splits. Categorical splits, dtype/category
 discovery, custom loss/scorer objects, parallel backends and

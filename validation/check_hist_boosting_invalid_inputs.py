@@ -7,6 +7,7 @@ import subprocess
 from compare_hist_boosting import ROOT,FLAGS
 
 CASES={
+    'feature_set_negative':'feature set requires nonnegative indices',
     'features_zero':'max_features must be in (0,1]',
     'features_negative':'max_features must be in (0,1]',
     'features_large':'max_features must be in (0,1]',

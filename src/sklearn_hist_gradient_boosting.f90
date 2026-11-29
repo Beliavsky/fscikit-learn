@@ -7,6 +7,7 @@ module sklearn_hist_gradient_boosting
   use sklearn_histogram_tree
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_pcg64_rng, only: pcg64_random_state
+  use sklearn_feature_sets, only: feature_index_set
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_total
   use, intrinsic :: iso_fortran_env, only: real32,int16,int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
@@ -86,11 +87,14 @@ contains
         'HistGradientBoosting monotonic constraints must be -1,0,1')
     end if
   end subroutine
-  function resolve_interactions(self,p) result(groups)
+  function resolve_interactions(self,p,sets) result(groups)
     class(histogram_boosting), intent(in) :: self
     integer, intent(in) :: p
     type(histogram_feature_group), allocatable :: groups(:),supplied(:)
-    logical :: covered(p)
+    type(feature_index_set), allocatable, intent(out) :: sets(:)
+    type(feature_index_set), allocatable :: supplied_sets(:)
+    type(feature_index_set) :: all_features,combined,rest
+    integer, allocatable :: remainder(:)
     integer :: i,j,k,n
     call require(self%interaction_cst=='none'.or.self%interaction_cst=='no_interactions'.or. &
       self%interaction_cst=='pairwise','HistGradientBoosting invalid interaction_cst')
@@ -99,7 +103,7 @@ contains
     else
       select case(self%interaction_cst)
       case('none')
-        allocate(groups(0));return
+        allocate(groups(0),sets(0));return
       case('no_interactions')
         allocate(supplied(p))
         do i=1,p
@@ -116,19 +120,26 @@ contains
         end do
       end select
     end if
-    covered=.false.
+    allocate(supplied_sets(size(supplied)))
     do i=1,size(supplied)
       if(.not.allocated(supplied(i)%features)) allocate(supplied(i)%features(0))
       call require(all(supplied(i)%features>=1).and.all(supplied(i)%features<=p), &
         'HistGradientBoosting interaction feature must be in [1,n_features]')
       do j=1,size(supplied(i)%features)
-        covered(supplied(i)%features(j))=.true.
+        call supplied_sets(i)%add(supplied(i)%features(j)-1)
       end do
+      call combined%update(supplied_sets(i))
     end do
+    do i=0,p-1
+      call all_features%add(i)
+    end do
+    rest=all_features%difference(combined);remainder=rest%values()
     n=size(supplied)
-    allocate(groups(n+merge(1,0,any(.not.covered))))
-    groups(:n)=supplied
-    if(any(.not.covered)) groups(n+1)%features=pack([(i,i=1,p)],.not.covered)
+    allocate(groups(n+merge(1,0,size(remainder)>0)),sets(n+merge(1,0,size(remainder)>0)))
+    groups(:n)=supplied;sets(:n)=supplied_sets
+    if(size(remainder)>0) then
+      groups(n+1)%features=remainder+1;sets(n+1)=rest
+    end if
   end function
   function weights(n,sample_weight) result(w)
     integer, intent(in) :: n
@@ -294,6 +305,7 @@ contains
     integer, intent(in) :: nclasses
     type(histogram_tree), allocatable :: models(:,:)
     type(histogram_feature_group), allocatable :: groups(:)
+    type(feature_index_set), allocatable :: sets(:)
     type(legacy_random_state) :: rng
     integer(int16), allocatable :: bins(:,:)
     real(real32), allocatable :: g(:,:),h(:,:)
@@ -304,7 +316,7 @@ contains
     integer(int64) :: feature_seed
     logical :: warm
     call check_features(x);n=size(x,1);p=size(x,2);call controls(self,p)
-    groups=resolve_interactions(self,p)
+    groups=resolve_interactions(self,p,sets)
     call require(size(y)==n.and.size(w)==n,'HistGradientBoosting target count mismatch')
     call require(all(ieee_is_finite(y)),'HistGradientBoosting y must be finite')
     nt=1;if(nclasses>2) nt=nclasses
@@ -380,7 +392,7 @@ contains
       do k=1,nt
         models(stage,k)=grow_histogram_tree(bins,g(:,k),h(:,k),self%bin_mapper_,self%min_samples_leaf, &
           self%max_leaf_nodes,self%max_depth,self%l2_regularization,self%learning_rate,monotonic,groups, &
-          self%max_features,self%feature_rng_)
+          self%max_features,self%feature_rng_,sets)
         ids=binned_apply(models(stage,k),bins,self%bin_mapper_%missing_bin_)
         if(loss=='absolute_error'.or.loss=='quantile') then
           residual=y-raw(:,k)

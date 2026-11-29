@@ -2,6 +2,7 @@ program hist_boosting_invalid_driver
   use sklearn_common, only: dp,require
   use sklearn_hist_gradient_boosting
   use sklearn_pcg64_rng, only: pcg64_random_state
+  use sklearn_feature_sets, only: feature_index_set
   use sklearn_legacy_rng, only: legacy_random_state,seed_legacy_uint32
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_value,ieee_quiet_nan,ieee_positive_inf
@@ -10,6 +11,7 @@ program hist_boosting_invalid_driver
   type(hist_gradient_boosting_classifier) :: clf
   type(legacy_random_state) :: rng
   type(pcg64_random_state) :: pcg
+  type(feature_index_set) :: feature_set
   logical :: empty_mask(0)
   real(dp), allocatable :: x(:,:),q(:,:),y(:),w(:),prediction(:),proba(:,:),staged(:,:)
   integer, allocatable :: labels(:)
@@ -53,6 +55,7 @@ program hist_boosting_invalid_driver
   case('monotonic_width');reg%monotonic_cst=[1]
   case('monotonic_value');reg%monotonic_cst=[0,2]
   case('monotonic_minint');reg%monotonic_cst=[0,-huge(1)-1]
+  case('feature_set_negative');call feature_set%add(-1);stop
   case('features_zero');reg%max_features=0
   case('features_negative');reg%max_features=-.1_dp
   case('features_large');reg%max_features=1.01_dp

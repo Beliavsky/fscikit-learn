@@ -3289,3 +3289,16 @@ LICENSES/numpy-SEEDSEQUENCE-LICENSE.md (Melissa O'Neill, Robert Kern, and
 NumPy Developers). Boolean Fisher-Yates shuffle and rejection-mask intervals
 follow NumPy `_generator.pyx` and `src/distributions/distributions.c`, covered
 by the existing NumPy BSD/NCSA notices. The package license remains MIT.
+
+The integer-only feature-set helper in `src/sklearn_feature_sets.f90` adapts
+CPython 3.13.3 `Objects/setobject.c`, written and maintained by Raymond D.
+Hettinger and derived from `Objects/dictobject.c`:
+https://github.com/python/cpython/blob/v3.13.3/Objects/setobject.c
+Copyright (c) 2001-2024 Python Software Foundation; All Rights Reserved.
+The upstream license agreements are retained in LICENSES/cpython-LICENSE.txt.
+Summary of changes: translated probing, resizing, insertion, set merging and
+set difference to Fortran arrays for nonnegative feature indices only;
+removed Python objects, reference counting, callbacks, and runtime locking.
+This supplies sklearn interaction-group iteration and seeded feature-mask
+ordering without embedding Python. The main project remains MIT licensed;
+the retained PSF terms apply to the CPython-derived portions.

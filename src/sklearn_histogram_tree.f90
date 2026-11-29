@@ -4,6 +4,7 @@ module sklearn_histogram_tree
   use sklearn_common, only: dp,require
   use sklearn_histogram_binning, only: histogram_bin_mapper
   use sklearn_pcg64_rng, only: pcg64_random_state
+  use sklearn_feature_sets, only: feature_index_set
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   use, intrinsic :: iso_fortran_env, only: int16,int64,real32
   use, intrinsic :: ieee_arithmetic, only: ieee_is_nan,ieee_value,ieee_positive_inf,ieee_negative_inf
@@ -26,7 +27,7 @@ module sklearn_histogram_tree
   end type
   type :: node_work
     integer, allocatable :: ids(:),counts(:,:),active_groups(:)
-    logical, allocatable :: allowed_features(:)
+    integer, allocatable :: allowed_features(:)
     real(dp), allocatable :: gradients(:,:),hessians(:,:)
     real(dp) :: g=0,h=0,lower=0,upper=0,gl=0,hl=0,vl=0,vr=0
     integer :: feature=0,cut=0,nleft=0
@@ -61,26 +62,27 @@ contains
     integer, intent(in) :: min_leaf,monotonic(:)
     real(dp), intent(in) :: l2,fraction
     type(pcg64_random_state), optional, intent(inout) :: rng
-    logical :: selected(mapper%n_features_in_)
-    logical, allocatable :: subsample(:)
+    integer, allocatable :: candidates(:)
+    logical, allocatable :: selected(:)
     integer :: nallowed,nselected,index
     real(dp) :: gl,hl,gr,hr,vl,vr,gain
     integer :: j,b,nl,nr,direction,first,last,increment
-    node%gain=-1;selected=.true.
-    if(allocated(work%allowed_features)) selected=work%allowed_features
+    node%gain=-1
+    if(allocated(work%allowed_features)) then
+      candidates=work%allowed_features
+    else
+      candidates=[(j,j=1,mapper%n_features_in_)]
+    end if
+    nallowed=size(candidates);if(nallowed==0) return
+    allocate(selected(nallowed));selected=.true.
     if(fraction<1) then
       call require(present(rng),'histogram feature subsampling requires an RNG')
-      nallowed=count(selected);if(nallowed==0) return
       nselected=max(1,ceiling(fraction*real(nallowed,dp)))
-      allocate(subsample(nallowed));subsample=.false.;subsample(:nselected)=.true.
-      call rng%shuffle(subsample);index=0
-      do j=1,size(selected)
-        if(.not.selected(j)) cycle
-        index=index+1;selected(j)=subsample(index)
-      end do
+      selected=.false.;selected(:nselected)=.true.;call rng%shuffle(selected)
     end if
-    do j=1,mapper%n_features_in_
-      if(.not.selected(j)) cycle
+    do index=1,nallowed
+      if(.not.selected(index)) cycle
+      j=candidates(index)
       do direction=1,2
         if(direction==2.and..not.mapper%has_missing_values_(j)) cycle
         gl=0;hl=0;gr=0;hr=0;nl=0;nr=0
@@ -144,7 +146,7 @@ contains
     heap(pos)=last
   end function
   function grow_histogram_tree(bins,g,h,mapper,min_leaf,max_leaves,max_depth,l2,rate,monotonic, &
-    interaction_groups,max_features,rng) result(tree)
+    interaction_groups,max_features,rng,interaction_sets) result(tree)
     integer(int16), intent(in) :: bins(:,:)
     real(real32), intent(in) :: g(:),h(:)
     type(histogram_bin_mapper), intent(in) :: mapper
@@ -153,10 +155,14 @@ contains
     real(dp), optional, intent(in) :: max_features
     type(pcg64_random_state), optional, intent(inout) :: rng
     type(histogram_feature_group), optional, intent(in) :: interaction_groups(:)
+    type(feature_index_set), optional, target, intent(in) :: interaction_sets(:)
+    type(feature_index_set), allocatable, target :: local_sets(:)
+    type(feature_index_set), pointer :: sets(:)
+    type(feature_index_set) :: allowed
     type(histogram_tree) :: tree
     type(histogram_node), allocatable :: nodes(:)
     type(node_work), allocatable :: work(:)
-    integer, allocatable :: heap(:),map(:)
+    integer, allocatable :: heap(:),map(:),allowed_values(:)
     logical, allocatable :: left_mask(:)
     integer :: n,limit,capacity,used,leaves,nheap,id,left,right,small,large,j,k,cut,f,position
     real(dp) :: middle,fraction
@@ -173,15 +179,28 @@ contains
     if(present(interaction_groups)) then
       if(size(interaction_groups)>0) then
         work(1)%active_groups=[(j,j=1,size(interaction_groups))]
-        allocate(work(1)%allowed_features(size(bins,2)));work(1)%allowed_features=.false.
+        if(present(interaction_sets)) then
+          call require(size(interaction_sets)==size(interaction_groups),'histogram interaction set count mismatch')
+          sets=>interaction_sets
+        else
+          allocate(local_sets(size(interaction_groups)));sets=>local_sets
+        end if
+        call allowed%clear()
         do j=1,size(interaction_groups)
           call require(allocated(interaction_groups(j)%features),'histogram tree interaction group is unallocated')
           call require(all(interaction_groups(j)%features>=1).and. &
             all(interaction_groups(j)%features<=size(bins,2)),'histogram tree interaction feature out of range')
-          do k=1,size(interaction_groups(j)%features)
-            work(1)%allowed_features(interaction_groups(j)%features(k))=.true.
-          end do
+          if(.not.present(interaction_sets)) then
+            do k=1,size(interaction_groups(j)%features)
+              call local_sets(j)%add(interaction_groups(j)%features(k)-1)
+            end do
+          end if
+          call allowed%update(sets(j))
         end do
+        allowed_values=allowed%values()
+        call require(all(allowed_values>=0).and.all(allowed_values<size(bins,2)), &
+          'histogram interaction set feature out of range')
+        work(1)%allowed_features=allowed_values+1
       end if
     end if
     work(1)%g=sum(real(g,dp));work(1)%h=sum(real(h,dp))
@@ -261,18 +280,18 @@ contains
   contains
     subroutine child_interactions(parent,child,feature)
       integer, intent(in) :: parent,child,feature
-      integer :: group,idx,feature_index,retained(size(work(parent)%active_groups)),number
+      integer :: group,idx,retained(size(work(parent)%active_groups)),number
+      type(feature_index_set) :: child_allowed
       number=0
-      allocate(work(child)%allowed_features(size(bins,2)));work(child)%allowed_features=.false.
+      call child_allowed%clear()
       do idx=1,size(work(parent)%active_groups)
         group=work(parent)%active_groups(idx)
         if(.not.any(interaction_groups(group)%features==feature)) cycle
         number=number+1;retained(number)=group
-        do feature_index=1,size(interaction_groups(group)%features)
-          work(child)%allowed_features(interaction_groups(group)%features(feature_index))=.true.
-        end do
+        call child_allowed%update(sets(group))
       end do
       work(child)%active_groups=retained(:number)
+      work(child)%allowed_features=child_allowed%values()+1
     end subroutine
     recursive subroutine flatten(old)
       integer, intent(in) :: old
