@@ -8057,7 +8057,7 @@ Controls follow sklearn 1.6.1: `analyzer='word'`, `'char'` or `'char_wb'`,
 are also supported). The word analyzer uses ASCII letters, digits and underscore.
 `token_min_length=2` represents the default regex; positive N represents
 `(?u)\b\w{N,}\b` within the supported ASCII domain. Tokens and n-grams use dynamic
-storage without CountVectorizer's existing 128-character token limit.
+storage without a fixed token-length limit; learned vectorizers now also use dynamic tokens.
 
 Set `english_stop_words=.true.` for sklearn's pinned 318-word English list,
 or assign a character array to `stop_words` for a custom list. These choices

@@ -14695,3 +14695,29 @@ Learned Count/TF-IDF sparse/analyzer implementation (2026-11-29)
   custom-callback/fixed-vocabulary, metadata and dtype limits remain explicit.
   MIT contributions and retained BSD/ordering notices preserved; core type
   count remains 223, no extension or remote push.
+
+
+Learned text CSR final verification (2026-11-29)
+- Implementation commit 493f972. Full checked fpm build completed successfully.
+- Checked and scoped O3 audits each pass 466 configurations / 4,760 groups:
+  304 learned text / 3,880 plus 162 standalone TF-IDF / 880. Compared 195,431
+  values and 63,209 exact feature-name bytes; measured maximum errors zero.
+- Thirty-six Source rejection fixtures and 173 warning fixtures are recorded.
+  All 149 observed default-int64 Count feature-name sets match real64 Source
+  names. Count primary oracle explicitly uses float64 to match native storage.
+- Eighteen standalone guards (14 Source, four native), original text, new CSR
+  text/state, hashing and label-encoding native tests, facade probe and example
+  all pass in both profiles. Source storage arrays and feature bytes verified.
+- Large sparse training: 30,000 docs / 60,195 features / 150,000 entries;
+  peak 44,789,760 checked / 44,785,664 O3 bytes versus 134,217,728 limit;
+  dense training equivalent 14,446,800,000 bytes. No dense training allocation.
+- Evidence audit rechecks 30 watched files, four sklearn sources, three
+  supporting sources, five NumPy/SciPy/sklearn/BLAS runtime binaries, compiler,
+  shim, Python, child reports and archive hashes.
+  Archive SHA256 4fae6bbf634b5983e62dcf86145e27c53ff54e09ba2d30e3cb04165d0b9a5140.
+  Reports: validation/results/text_csr_final_{checked,optimized}.json and
+  validation/results/text_csr_verification.json (ignored local artifacts).
+  O3 scope is learned-text module plus facade; dependencies remain checked.
+- Updated active API/coverage text to remove obsolete dense-only and 128-byte
+  token claims. MIT and existing upstream notices retained. No additional core
+  type or extension; count remains 223. Broader goal active; no remote push.

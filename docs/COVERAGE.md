@@ -17649,7 +17649,23 @@ Count feature-name sets match the real64 Source binding in this corpus.
 Eighteen standalone guards include 14 Source failures and four native
 storage/byte/capacity guards. Thirty thousand documents, 60,195 unigram/bigram
 features and 150,000 entries peak at 44,961,792 bytes versus 128 MiB; a dense
-training matrix would require 14,446,800,000 bytes. Full checked build running;
-final checked/scoped O3 audits pending. ASCII/tokenizer/fixed-vocabulary and
+training matrix would require 14,446,800,000 bytes. Full checked build and checked/scoped O3 audits pass (verified record below). ASCII/tokenizer/fixed-vocabulary and
 metadata-routing limits remain explicit. No additional core type or extension.
 Audit: validation/check_text_csr_profiles.py.
+
+
+Verified learned text CSR (2026-11-29): full checked fpm build succeeds.
+Checked and scoped O3 audits each pass 466 configurations / 4,760 comparison
+groups, 195,431 values and 63,209 exact feature-name bytes. Learned-text and
+standalone TF-IDF maximum measured errors are both zero. Thirty-six Source
+failures and 173 Source warning fixtures are explicitly retained. All 149
+observed default-int64 Count name sets match the configured real64 oracle.
+Eighteen standalone guards (14 Source, four native), four native programs,
+facade and example pass. Thirty thousand documents with 60,195 learned
+unigram/bigram features and 150,000 entries peak at 44,789,760 checked /
+44,785,664 O3 bytes, below 128 MiB; dense equivalent is 14,446,800,000 bytes.
+Thirty watched files, four sklearn sources, three supporting sources, five
+numerical runtime binaries, compiler, shim, Python, child reports and archive
+hashes rechecked. O3 rebuilds the learned-text module and facade against
+checked dependencies. Evidence: validation/results/text_csr_verification.json.
+Core type count remains 223; no new extension or external runtime.
