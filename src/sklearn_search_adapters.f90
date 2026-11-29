@@ -1,5 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_linear_model,only:passive_aggressive_regressor,passive_aggressive_classifier,perceptron
   use sklearn_quantile,only:quantile_regressor
   use sklearn_adaboost,only:adaboost_classifier
@@ -31,9 +32,20 @@ module sklearn_search_adapters
   implicit none
   private
   public :: search_classifier,set_search_params,fit_search_native,search_regression,search_labels
-  public :: reset_search_clone
+  public :: reset_search_clone,check_meta_x,check_meta_xy
   public :: search_probabilities,search_decisions,search_classes,native_search_score
 contains
+  subroutine check_meta_x(x)
+    ! Meta-estimators check indexability; the child owns NaN/Inf validation.
+    real(dp), intent(in) :: x(:,:)
+    call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+  end subroutine
+  subroutine check_meta_xy(x,n)
+    real(dp), intent(in) :: x(:,:)
+    integer, intent(in) :: n
+    call check_meta_x(x)
+    call require(size(x,1)==n,'X and y sample counts differ')
+  end subroutine
   recursive subroutine reset_search_clone(model)
     class(*), intent(inout) :: model
     integer :: i
@@ -116,6 +128,138 @@ contains
     end if
     done=.true.
     select type(model)
+    type is(hist_gradient_boosting_regressor)
+      select case(name)
+      case('max_iter');model%max_iter=value%as_integer()
+      case('max_leaf_nodes')
+        model%max_leaf_nodes=0
+        if(value%kind/=5) then
+          model%max_leaf_nodes=value%as_integer()
+          call require(model%max_leaf_nodes>=2,'histogram search max_leaf_nodes must be at least two or None')
+        end if
+      case('max_depth')
+        model%max_depth=0
+        if(value%kind/=5) then
+          model%max_depth=value%as_integer()
+          call require(model%max_depth>0,'histogram search max_depth must be positive or None')
+        end if
+      case('min_samples_leaf');model%min_samples_leaf=value%as_integer()
+      case('max_bins');model%max_bins=value%as_integer()
+      case('random_state');model%random_state=value%as_integer()
+      case('n_iter_no_change');model%n_iter_no_change=value%as_integer()
+      case('learning_rate');model%learning_rate=value%as_real()
+      case('l2_regularization');model%l2_regularization=value%as_real()
+      case('max_features');model%max_features=value%as_real()
+      case('tol');model%tol=value%as_real()
+      case('warm_start');model%warm_start=value%as_logical()
+      case('early_stopping')
+        if(value%kind==4) then
+          call require(value%as_text()=='auto','histogram early_stopping text must be auto')
+          model%early_stopping_mode='auto'
+        else
+          model%early_stopping_mode='explicit';model%early_stopping=value%as_logical()
+        end if
+      case('early_stopping_mode');model%early_stopping_mode=value%as_text()
+      case('validation_count');model%validation_count=value%as_integer()
+      case('validation_fraction')
+        model%validation_count=0
+        select case(value%kind)
+        case(5);model%validation_fraction=0
+        case(2)
+          model%validation_count=value%as_integer();model%validation_fraction=0
+          call require(model%validation_count>0,'histogram search validation count must be positive')
+        case default
+          model%validation_fraction=value%as_real()
+          if(.not.ieee_is_finite(model%validation_fraction)) then
+            call require(.false.,'HistGradientBoosting validation_fraction must be finite');return
+          end if
+          call require(model%validation_fraction>0.and.model%validation_fraction<1, &
+            'histogram search validation fraction must be in (0,1)')
+        end select
+      case('scoring')
+        model%scoring='default';if(value%kind/=5) model%scoring=value%as_text()
+      case('loss');model%loss=value%as_text()
+      case('monotonic_cst')
+        call require(value%kind==5,'histogram search monotonic_cst replacement supports only None')
+        if(allocated(model%monotonic_cst)) deallocate(model%monotonic_cst)
+      case('categorical_features')
+        if(value%kind/=5) call require(value%as_text()=='from_dtype', &
+          'histogram categorical_features replacement supports None or from_dtype')
+        if(allocated(model%categorical_features)) deallocate(model%categorical_features)
+        if(allocated(model%categorical_indices)) deallocate(model%categorical_indices)
+      case('interaction_cst')
+        model%interaction_cst='none';if(value%kind/=5) model%interaction_cst=value%as_text()
+        if(allocated(model%interaction_groups)) deallocate(model%interaction_groups)
+      case('quantile');model%quantile=value%as_real()
+      case default;done=.false.
+      end select
+    type is(hist_gradient_boosting_classifier)
+      select case(name)
+      case('max_iter');model%max_iter=value%as_integer()
+      case('max_leaf_nodes')
+        model%max_leaf_nodes=0
+        if(value%kind/=5) then
+          model%max_leaf_nodes=value%as_integer()
+          call require(model%max_leaf_nodes>=2,'histogram search max_leaf_nodes must be at least two or None')
+        end if
+      case('max_depth')
+        model%max_depth=0
+        if(value%kind/=5) then
+          model%max_depth=value%as_integer()
+          call require(model%max_depth>0,'histogram search max_depth must be positive or None')
+        end if
+      case('min_samples_leaf');model%min_samples_leaf=value%as_integer()
+      case('max_bins');model%max_bins=value%as_integer()
+      case('random_state');model%random_state=value%as_integer()
+      case('n_iter_no_change');model%n_iter_no_change=value%as_integer()
+      case('learning_rate');model%learning_rate=value%as_real()
+      case('l2_regularization');model%l2_regularization=value%as_real()
+      case('max_features');model%max_features=value%as_real()
+      case('tol');model%tol=value%as_real()
+      case('warm_start');model%warm_start=value%as_logical()
+      case('early_stopping')
+        if(value%kind==4) then
+          call require(value%as_text()=='auto','histogram early_stopping text must be auto')
+          model%early_stopping_mode='auto'
+        else
+          model%early_stopping_mode='explicit';model%early_stopping=value%as_logical()
+        end if
+      case('early_stopping_mode');model%early_stopping_mode=value%as_text()
+      case('validation_count');model%validation_count=value%as_integer()
+      case('validation_fraction')
+        model%validation_count=0
+        select case(value%kind)
+        case(5);model%validation_fraction=0
+        case(2)
+          model%validation_count=value%as_integer();model%validation_fraction=0
+          call require(model%validation_count>0,'histogram search validation count must be positive')
+        case default
+          model%validation_fraction=value%as_real()
+          if(.not.ieee_is_finite(model%validation_fraction)) then
+            call require(.false.,'HistGradientBoosting validation_fraction must be finite');return
+          end if
+          call require(model%validation_fraction>0.and.model%validation_fraction<1, &
+            'histogram search validation fraction must be in (0,1)')
+        end select
+      case('scoring')
+        model%scoring='default';if(value%kind/=5) model%scoring=value%as_text()
+      case('loss');model%loss=value%as_text()
+      case('monotonic_cst')
+        call require(value%kind==5,'histogram search monotonic_cst replacement supports only None')
+        if(allocated(model%monotonic_cst)) deallocate(model%monotonic_cst)
+      case('categorical_features')
+        if(value%kind/=5) call require(value%as_text()=='from_dtype', &
+          'histogram categorical_features replacement supports None or from_dtype')
+        if(allocated(model%categorical_features)) deallocate(model%categorical_features)
+        if(allocated(model%categorical_indices)) deallocate(model%categorical_indices)
+      case('interaction_cst')
+        model%interaction_cst='none';if(value%kind/=5) model%interaction_cst=value%as_text()
+        if(allocated(model%interaction_groups)) deallocate(model%interaction_groups)
+      case('class_weight')
+        model%class_weight='none';if(value%kind/=5) model%class_weight=value%as_text()
+        if(allocated(model%class_weights)) deallocate(model%class_weights)
+      case default;done=.false.
+      end select
     type is(quantile_regressor)
       select case(name)
       case('quantile');model%quantile=value%as_real()

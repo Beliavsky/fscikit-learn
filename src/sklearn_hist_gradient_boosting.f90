@@ -160,12 +160,6 @@ contains
     integer, intent(in) :: p
     call require(self%early_stopping_mode=='explicit'.or.self%early_stopping_mode=='auto', &
       'HistGradientBoosting early_stopping_mode must be explicit or auto')
-    call require(any(self%scoring==[character(48)::'loss','default','r2','explained_variance', &
-      'neg_mean_squared_error','neg_root_mean_squared_error','neg_mean_absolute_error', &
-      'neg_median_absolute_error','neg_mean_absolute_percentage_error','max_error','neg_max_error', &
-      'neg_mean_squared_log_error','neg_root_mean_squared_log_error','neg_mean_poisson_deviance', &
-      'neg_mean_gamma_deviance','accuracy','balanced_accuracy','neg_log_loss','roc_auc']), &
-      'HistGradientBoosting unknown scoring')
     call require(ieee_is_finite(self%max_features),'HistGradientBoosting max_features must be finite')
     call require(self%max_features>0.and.self%max_features<=1,'HistGradientBoosting max_features must be in (0,1]')
     call require(ieee_is_finite(self%validation_fraction),'HistGradientBoosting validation_fraction must be finite')
@@ -628,7 +622,15 @@ contains
     if(self%early_stopping_mode=='auto') self%do_early_stopping_=n>10000
     if(.not.warm) then
       self%scoring_=''
-      if(self%do_early_stopping_.and.self%scoring/='loss') self%scoring_=self%scoring
+      if(self%do_early_stopping_.and.self%scoring/='loss') then
+        call require(any(self%scoring==[character(48)::'loss','default','r2','explained_variance', &
+          'neg_mean_squared_error','neg_root_mean_squared_error','neg_mean_absolute_error', &
+          'neg_median_absolute_error','neg_mean_absolute_percentage_error','max_error','neg_max_error', &
+          'neg_mean_squared_log_error','neg_root_mean_squared_log_error','neg_mean_poisson_deviance', &
+          'neg_mean_gamma_deviance','accuracy','balanced_accuracy','neg_log_loss','roc_auc']), &
+          'HistGradientBoosting unknown scoring')
+        self%scoring_=self%scoring
+      end if
     end if
     holdout=self%do_early_stopping_.and.(self%validation_fraction>0.or.self%validation_count>0)
     if(holdout) then

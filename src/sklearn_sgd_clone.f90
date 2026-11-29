@@ -1,7 +1,8 @@
 ! Parameter-only copies at native sklearn-style clone sites (MIT).
-! The historical reset_sgd_fit entry point also resets Huber warm-fit state.
+! The historical reset_sgd_fit entry point also resets Huber and histogram warm-fit state.
 ! Preserve constructor controls and discard learned state, as sklearn.base.clone.
 module sklearn_sgd_clone
+  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_perceptron,only:perceptron,clone_perceptron_parameters
   use sklearn_sgd, only: sgd_regressor,sgd_classifier
   use sklearn_linear_model,only:passive_aggressive_regressor,passive_aggressive_classifier
@@ -68,6 +69,43 @@ contains
   subroutine reset_sgd_fit(model)
     class(*), intent(inout) :: model
     select type(model)
+    type is(hist_gradient_boosting_regressor)
+      block
+        type(hist_gradient_boosting_regressor) :: copy
+        copy%max_iter=model%max_iter;copy%max_leaf_nodes=model%max_leaf_nodes;copy%max_depth=model%max_depth
+        copy%min_samples_leaf=model%min_samples_leaf;copy%max_bins=model%max_bins;copy%random_state=model%random_state
+        copy%validation_count=model%validation_count;copy%validation_fraction=model%validation_fraction
+        copy%n_iter_no_change=model%n_iter_no_change;copy%learning_rate=model%learning_rate
+        copy%l2_regularization=model%l2_regularization;copy%tol=model%tol;copy%max_features=model%max_features
+        copy%warm_start=model%warm_start;copy%early_stopping=model%early_stopping
+        copy%early_stopping_mode=model%early_stopping_mode;copy%scoring=model%scoring
+        copy%interaction_cst=model%interaction_cst;copy%loss=model%loss
+        if(allocated(model%monotonic_cst)) copy%monotonic_cst=model%monotonic_cst
+        if(allocated(model%categorical_features)) copy%categorical_features=model%categorical_features
+        if(allocated(model%categorical_indices)) copy%categorical_indices=model%categorical_indices
+        if(allocated(model%interaction_groups)) copy%interaction_groups=model%interaction_groups
+        copy%quantile=model%quantile
+        model=copy
+      end block
+    type is(hist_gradient_boosting_classifier)
+      block
+        type(hist_gradient_boosting_classifier) :: copy
+        copy%max_iter=model%max_iter;copy%max_leaf_nodes=model%max_leaf_nodes;copy%max_depth=model%max_depth
+        copy%min_samples_leaf=model%min_samples_leaf;copy%max_bins=model%max_bins;copy%random_state=model%random_state
+        copy%validation_count=model%validation_count;copy%validation_fraction=model%validation_fraction
+        copy%n_iter_no_change=model%n_iter_no_change;copy%learning_rate=model%learning_rate
+        copy%l2_regularization=model%l2_regularization;copy%tol=model%tol;copy%max_features=model%max_features
+        copy%warm_start=model%warm_start;copy%early_stopping=model%early_stopping
+        copy%early_stopping_mode=model%early_stopping_mode;copy%scoring=model%scoring
+        copy%interaction_cst=model%interaction_cst;copy%loss=model%loss
+        if(allocated(model%monotonic_cst)) copy%monotonic_cst=model%monotonic_cst
+        if(allocated(model%categorical_features)) copy%categorical_features=model%categorical_features
+        if(allocated(model%categorical_indices)) copy%categorical_indices=model%categorical_indices
+        if(allocated(model%interaction_groups)) copy%interaction_groups=model%interaction_groups
+        copy%class_weight=model%class_weight
+        if(allocated(model%class_weights)) copy%class_weights=model%class_weights
+        model=copy
+      end block
     type is(perceptron)
       model=clone_perceptron_parameters(model)
     type is(passive_aggressive_regressor)

@@ -5857,8 +5857,9 @@ Named scorers evaluate training scores on a deterministic 10,000-row sample
 when the training partition is larger; classification sampling is stratified.
 The original full uint32 binning seed initializes this separate sample, and
 weights do not affect selection. Validation scores use the full holdout. Loss
-scoring uses all training rows. A named scorer is cached on the first cold fit
-with stopping enabled. Warm-start changes between named scorers retain that
+scoring uses all training rows. A named scorer is checked and cached on the first cold fit
+with stopping enabled. Unused scorer names are ignored when stopping is
+disabled. Warm-start changes between named scorers retain that
 cached scorer, matching sklearn 1.6.1; attempting to initialize a named scorer
 only during a warm fit is rejected. Baseline class priors use NumPy's pairwise
 reduction order and geometric-mean link to preserve balanced-class tie choices.
@@ -6553,11 +6554,56 @@ or sklearn. The existing sklearn_model_selection module remains independent of
 these meta-estimators to avoid dependency cycles. Each search stores an allocated
 class(*) estimator; configure param_grid(:), with each grid containing axes(:).
 An axis has an allocatable name and values(:) of parameter_value, made by param
-(real(dp)), param(integer), param(logical), or param(character). Axes are sorted
+(real(dp)), param(integer), param(logical), param(character), or param() for None. Axes are sorted
 by name; products use rightmost-fastest order, and arrays of grids concatenate.
 A grid with no axes represents one empty parameter dictionary. Axes require
 nonempty values and unique names. Grid length()/at(i) and enumerate(), plus
 enumerate_grids(grids), expose the same 1-based candidate order.
+
+
+Histogram gradient boosting classifier/regressor models are supported as dense
+Pipeline final estimators and by the shared CV and parameter-search adapters.
+Fit weights, class metadata, probabilities and decision responses delegate to
+the child. Meta-estimators validate matrix shape and target lengths; NaN/Inf
+acceptance belongs to the child and any Pipeline preprocessing. Histogram
+numeric features therefore retain their existing nonfinite-input support.
+
+Clone sites make parameter-only histogram copies. They retain scalar controls,
+monotonic/categorical selections, interaction groups and class weights, and
+clear trees, encoders, score histories, RNG continuation and sticky explicit-fit
+weight history. A fitted warm-start template starts fresh in each CV fold,
+search candidate and refit, while ordinary Pipeline fitting retains the child's
+warm-start behavior. Caller templates remain unchanged by CV/search.
+
+Histogram scalar search controls include max_iter, max_leaf_nodes, max_depth,
+min_samples_leaf, max_bins, random_state, n_iter_no_change, learning_rate,
+l2_regularization, max_features, tol, warm_start, loss, scoring, early_stopping,
+validation_fraction, and regressor quantile/classifier class_weight. Native
+validation_count and early_stopping_mode controls are also accepted. Nested
+Pipeline names use the usual step__parameter spelling. Supply param('auto') for
+Source early_stopping='auto'; a logical value restores explicit boolean mode.
+
+Use `param()` (parameter_value kind 5) for an explicit Python None value. For
+histogram search, None clears max_depth/max_leaf_nodes limits, uses training-only
+validation, selects default estimator scoring, or clears class weights,
+monotonic constraints, categorical selections or interaction constraints.
+Numeric depth/leaf/count zeros are invalid search values; bare-estimator zero
+sentinels do not replace None in search axes. validation_fraction accepts a
+strictly positive real fraction below one, a positive integer validation count,
+or None, and replaces both native validation controls together. Array-valued
+constructor controls survive cloning; their replacement by general array-valued
+search axes remains outside scalar parameter storage. categorical_features can
+be cleared with None or 'from_dtype' for dense ndarray-style inputs. String
+interaction policies replace explicit interaction groups; replacing class_weight
+clears an existing native class_weights vector. Random-state None/object inputs
+remain outside the native integer-seed interface.
+
+Native class_weights vectors correspond to encoded class positions. The pinned
+sklearn 1.6.1 histogram classifier applies dictionary weights after label
+encoding; reference dictionaries use those encoded positions. This behavior is
+recorded explicitly by the adapter checks. Histogram classifiers have no native
+predict_log_proba method, matching the reference, so CV log-response requests
+are rejected. One-class predict_proba retains the reference's two-column result.
 
 For randomized_search_cv configure n_iter (default 10) and random_state (default
 0, nonnegative native integer). Finite spaces sample without replacement, capped
@@ -6583,7 +6629,8 @@ first appearance, as sklearn. Supply cv_splits(:) of index_split for arbitrary
 folds, including precomputed group/time splits. Indices are 1-based, nonempty and
 in range; duplicates and train/test overlap are accepted. Fit weights are sliced
 for each training fold and used for the final refit; CV scoring is unweighted,
-as with disabled source metadata routing. Dense finite X and vector y only.
+as with disabled source metadata routing. X is a dense real64 matrix and y
+is a vector; feature-value validation is delegated to the estimator.
 
 The default scoring='auto' uses estimator scoring. Built-in classifier names:
 accuracy, balanced_accuracy, f1_macro, f1_weighted, neg_log_loss and binary roc_auc.

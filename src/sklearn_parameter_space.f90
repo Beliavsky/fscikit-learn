@@ -45,9 +45,13 @@ module sklearn_parameter_space
     procedure :: at=>grid_item
   end type
   interface param
-    module procedure real_param,integer_param,logical_param,text_param
+    module procedure real_param,integer_param,logical_param,text_param,none_param
   end interface
 contains
+  function none_param() result(value)
+    type(parameter_value) :: value
+    value%kind=5
+  end function
   function real_param(number) result(value)
     real(dp), intent(in) :: number
     type(parameter_value) :: value
@@ -154,7 +158,7 @@ contains
   end function
   subroutine validate_value(value)
     type(parameter_value), intent(in) :: value
-    call require(value%kind>=1.and.value%kind<=4,'parameter value has invalid kind')
+    call require(value%kind>=1.and.value%kind<=5,'parameter value has invalid kind')
     if(value%kind==4) call require(allocated(value%text),'parameter text is unallocated')
   end subroutine
   integer function grid_length(self) result(total)

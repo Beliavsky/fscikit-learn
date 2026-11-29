@@ -1,8 +1,9 @@
 ! sklearn 1.6.1 model_selection/_validation.py and _split.py (BSD-3-Clause).
 ! Typed result/options storage and native adapters are original MIT contributions.
 module sklearn_validation
+  use sklearn_search_adapters,only:check_x=>check_meta_x,check_xy=>check_meta_xy
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit
-  use sklearn_common, only: dp,require,check_x,check_xy,unique_labels,label_index,argsort
+  use sklearn_common, only: dp,require,unique_labels,label_index,argsort
   use sklearn_model_selection, only: kfold,index_split
   use sklearn_search, only: search_scorer
   use sklearn_parameter_space, only: parameter_value,parameter_set

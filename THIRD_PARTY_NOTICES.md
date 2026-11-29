@@ -3340,3 +3340,10 @@ contract under the retained BSD-3-Clause terms. The native implementation calls
 the platform C qsort with the reference category comparator and retains the
 reference's one-category/missing predictor bitset behavior. No third-party
 repository is imported by this increment; project code remains MIT licensed.
+
+
+Histogram estimator Pipeline/CV/search integration follows scikit-learn 1.6.1
+base.py clone contracts, pipeline.py and model_selection/{_validation.py,
+_search.py}. The typed dispatch, nullable parameter representation and
+parameter-only histogram copying are original native MIT adapter code. Existing
+BSD-3-Clause algorithm attribution and the main MIT package license remain.

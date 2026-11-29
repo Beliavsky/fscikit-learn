@@ -3,9 +3,10 @@
 ! Native typed interfaces are original MIT contributions.
 module sklearn_search
   use, intrinsic :: iso_fortran_env, only: int64
-  use sklearn_common, only: dp,require,check_xy,unique_labels,argsort
+  use sklearn_common, only: dp,require,unique_labels,argsort
   use sklearn_parameter_space
   use sklearn_search_adapters
+  use sklearn_search_adapters,only:check_xy=>check_meta_xy
   use sklearn_model_selection, only: index_split,kfold
   use sklearn_ieee_math, only: ieee_mean,ieee_difference,ieee_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan

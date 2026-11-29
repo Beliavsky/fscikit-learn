@@ -1,6 +1,7 @@
 ! Internal native base dispatch shared by voting and bagging ensembles.
 ! Existing voting dispatch semantics and diagnostics are retained.
 module sklearn_base_dispatch
+  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_quantile,only:quantile_regressor
   use sklearn_classic_gradient_boosting,only:gradient_boosting_regressor,gradient_boosting_classifier
   use sklearn_model_selection, only: ridge_cv
@@ -40,6 +41,8 @@ contains
       ok=allocated(model%classes_)
     type is(kneighbors_classifier)
       ok=allocated(model%classes_)
+    type is(hist_gradient_boosting_classifier)
+      ok=allocated(model%predictors_)
     type is(gradient_boosting_classifier)
       ok=allocated(model%estimators_)
     class is(decision_tree_classifier)
@@ -58,6 +61,8 @@ contains
       ok=allocated(model%classes_)
     type is(dummy_classifier)
       ok=allocated(model%classes_)
+    type is(hist_gradient_boosting_regressor)
+      ok=allocated(model%predictors_)
     type is(gradient_boosting_regressor)
       ok=allocated(model%estimators_)
     type is(adaboost_regressor)
@@ -81,6 +86,8 @@ contains
     type is(kneighbors_classifier)
       call require(.not.present(weights),'voting base has no native weighted fit')
       call model%fit(x,y)
+    type is(hist_gradient_boosting_classifier)
+      call model%fit(x,y,weights)
     type is(gradient_boosting_classifier)
       call model%fit(x,y,weights)
     class is(decision_tree_classifier)
@@ -159,6 +166,8 @@ contains
     type is(kneighbors_regressor)
       call require(.not.present(weights),'voting base has no native weighted fit')
       call model%fit(x,y)
+    type is(hist_gradient_boosting_regressor)
+      call model%fit(x,y,weights)
     type is(gradient_boosting_regressor)
       call model%fit(x,y,weights)
     type is(adaboost_regressor)
@@ -189,6 +198,8 @@ contains
     type is(sgd_classifier)
       values=model%predict(x)
     type is(kneighbors_classifier)
+      values=model%predict(x)
+    type is(hist_gradient_boosting_classifier)
       values=model%predict(x)
     type is(gradient_boosting_classifier)
       values=model%predict(x)
@@ -230,6 +241,8 @@ contains
       values=model%predict(x)
     type is(kneighbors_regressor)
       values=model%predict(x)
+    type is(hist_gradient_boosting_regressor)
+      values=model%predict(x)
     type is(gradient_boosting_regressor)
       values=model%predict(x)
     type is(adaboost_regressor)
@@ -261,6 +274,8 @@ contains
       values=model%predict_proba(x)
     type is(kneighbors_classifier)
       values=model%predict_proba(x)
+    type is(hist_gradient_boosting_classifier)
+      values=model%predict_proba(x)
     type is(gradient_boosting_classifier)
       values=model%predict_proba(x)
     class is(decision_tree_classifier)
@@ -287,6 +302,7 @@ contains
       type is(gaussian_nb)
       type is(sgd_classifier)
       type is(kneighbors_classifier)
+      type is(hist_gradient_boosting_classifier)
       type is(gradient_boosting_classifier)
       class is(decision_tree_classifier)
       class is(multinomial_nb)
@@ -305,6 +321,7 @@ contains
       type is(sgd_regressor)
       class is(linear_regression)
       type is(kneighbors_regressor)
+      type is(hist_gradient_boosting_regressor)
       type is(gradient_boosting_regressor)
       type is(adaboost_regressor)
       class is(decision_tree_regressor)
@@ -334,8 +351,10 @@ contains
     type is(dummy_regressor)
     type is(ridge_cv)
       ok=model%cv==0
+    type is(hist_gradient_boosting_classifier)
     type is(gradient_boosting_classifier)
     class is(decision_tree_classifier)
+    type is(hist_gradient_boosting_regressor)
     type is(gradient_boosting_regressor)
     type is(adaboost_regressor)
     class is(decision_tree_regressor)
@@ -356,6 +375,7 @@ contains
     type is(sgd_classifier)
       ok=model%loss=='log_loss'.or.model%loss=='modified_huber'
     type is(kneighbors_classifier)
+    type is(hist_gradient_boosting_classifier)
     type is(gradient_boosting_classifier)
     class is(decision_tree_classifier)
     class is(multinomial_nb)
@@ -376,6 +396,8 @@ contains
     type is(sgd_classifier)
       values=model%classes_
     type is(kneighbors_classifier)
+      values=model%classes_
+    type is(hist_gradient_boosting_classifier)
       values=model%classes_
     type is(gradient_boosting_classifier)
       values=model%classes_
@@ -412,6 +434,7 @@ contains
     class is(ridge_classifier)
     type is(linear_svc)
     type is(svc)
+    type is(hist_gradient_boosting_classifier)
     type is(gradient_boosting_classifier)
     type is(adaboost_classifier)
     class default
@@ -437,6 +460,8 @@ contains
       value=model%decision_function(x)
     type is(svc)
       value=model%decision_function(x)
+    type is(hist_gradient_boosting_classifier)
+      value=model%decision_function(x)
     type is(gradient_boosting_classifier)
       value=model%decision_function(x)
     type is(adaboost_classifier)
@@ -452,11 +477,15 @@ contains
     integer :: value
     call rng%seed(seed); value=rng%integer_index(2147483647)-1
     select type(model)
+    type is(hist_gradient_boosting_classifier)
+      model%random_state=value
     type is(gradient_boosting_classifier)
       model%random_state=value
     class is(decision_tree_classifier)
       model%random_state=value
     class is(decision_tree_regressor)
+      model%random_state=value
+    type is(hist_gradient_boosting_regressor)
       model%random_state=value
     type is(gradient_boosting_regressor)
       model%random_state=value

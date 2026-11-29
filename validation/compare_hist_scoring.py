@@ -51,9 +51,10 @@ def fixtures():
     # Cached scorers retain their identity when a warm fit changes scoring.
     for c,x,q,y,w,mono,interaction,changed in base_fixtures():
         if c['seed'] not in [0,17] or c['case']!=5:continue
-        d=dict(c,max_iter=8,scoring='neg_mean_squared_error',initial_scoring='default',
-               early_mode='explicit',initial_mode='explicit')
-        yield d,x,q,y,w,mono,interaction,changed
+        for scoring in ['neg_mean_squared_error','unused_scorer']:
+            d=dict(c,max_iter=8,scoring=scoring,initial_scoring='default',
+                   early_mode='explicit',initial_mode='explicit')
+            yield d,x,q,y,w,mono,interaction,changed
     # Source's auto boundary uses original sample count, before holdout splitting.
     # Named scorers use a seeded (stratified for classification) 10,000-row subset.
     for seed,loss,n,validation,name in itertools.product([0,17],['squared_error','binary','multiclass'],
