@@ -15934,3 +15934,44 @@ The new reference corpus exercises 455 cases across eight adapter families,
 three solvers and fitted warm-start prototypes. Explicit Newton logistic final
 estimators match the existing stacking reference convention; this is not a
 claim of default L-BFGS stopping parity. Final full-build/profile evidence follows.
+
+
+### MLP meta-estimator final verification
+
+Full checked fpm compilation succeeded. All 44 packaged regression tests passed.
+Both profile commands exited zero and completed 44 native tests, five facade
+checks, 11,206 standard reference cases across eighteen suites, 756 legacy
+Pipeline fixtures (8,556 result groups), 420 legacy Ridge result groups and
+58 isolated input-contract checks. The new MLP meta suite passed all 455 cases
+per profile: 355 accepted, 100 matching source rejections, 52,363 values and
+maximum absolute difference 2.1776691561115058e-11.
+
+The nine additional checked legacy meta-estimator suites passed:
+- Voting: 1,200 fixtures / 16,965 result groups.
+- Bagging: 527 / 32,162.
+- Stacking: 193 / 3,579.
+- Independent multi-output: 255 / 3,030.
+- Regressor chains: 430 / 3,211.
+- Classifier chains: 785 / 8,665.
+- Transformed targets: 672 / 4,704.
+- Threshold wrappers: 455 / 10,535.
+- SelectFromModel: 432 / 3,888.
+Totals: 4,949 fixtures and 86,739 result groups.
+
+The independent evidence auditor exited zero, checking 428 identical frozen
+profile inputs, 1,367 unchanged legacy audit inputs, every report hash and all
+44 packaged executable hashes. Completed archive SHA256:
+baf8adae0d7e9236481933e01e485ee4927f1abeb720ee1843b6b5a2bc6442ba.
+Evidence: validation/results/mlp_meta_final_checked.json,
+mlp_meta_final_optimized.json, mlp_meta_legacy.json and
+mlp_meta_verification.json. The 32-module optimized scope rebuilds integration
+and selected backend modules against the checked archive; it is not an
+all-modules optimized build. Existing four Ridge zero-design alpha ties per
+profile and three legacy Pipeline KNN certificates retain their explicit
+certificates. No new numerical exception certificates were needed for MLP.
+
+The selector addition covers vector fit/prefit with callbacks; its MLP
+partial_fit and matrix-target fits remain open. Sparse meta-estimator graphs,
+general metadata routing and other previously recorded API gaps remain.
+Core estimator count stays 223, named scorers 56 and matrix registry 32.
+MIT integration and retained sklearn BSD notices apply.

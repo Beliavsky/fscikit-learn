@@ -18808,3 +18808,15 @@ joint MLP training for matrix targets. Stacking now rejects a missing-class
 fold whose probability width cannot be assigned to the fitted class columns,
 matching sklearn cross_val_predict. These are extensions of existing sklearn
 estimator implementations; the core estimator count remains 223.
+
+
+MLP meta-estimator final validation passed: full checked fpm compilation,
+44 packaged tests, and checked/scoped optimized profiles each containing
+44 native tests, five facade checks and 11,206 standard comparison cases.
+The 455-case MLP meta suite accepted 355 cases and matched 100 source
+rejections, checking 52,363 values with maximum error 2.18e-11 in both profiles.
+Nine existing meta-estimator reference suites also passed 4,949 fixtures and
+86,739 result groups. Evidence hashes and unchanged frozen inputs were
+independently audited. Optimized scope covers 32 integration/backend modules
+against the checked dependency archive. MLP selector partial_fit and matrix
+targets, sparse meta-estimator graphs and general metadata routing remain open.

@@ -14618,3 +14618,9 @@ MLP bases with an importance callback; the automatic getter rejects models
 without coef_ or feature_importances_, as in sklearn. Existing native callback,
 index and constructor adaptations apply. Sparse meta-estimator graphs and
 general metadata routing remain outside these dense adapter additions.
+
+
+The MLP SelectFromModel addition covers vector-target fit and prefit with an
+importance callback. MLP partial_fit and matrix-target selector fits remain
+unimplemented. This limitation does not apply to the independent-output MLP
+partial_fit adapters or joint transformed-target MLP training described above.
