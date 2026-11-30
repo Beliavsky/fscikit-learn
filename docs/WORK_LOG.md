@@ -15916,3 +15916,21 @@ archive, rather than every package module. Existing four Ridge zero-design
 alpha ties per profile retain their numerical certificates. Core estimator
 count remains 223, named scorers 56, matrix registry 32. MIT integration and
 retained BSD attribution remain in force.
+
+
+### Dense MLP meta-estimator integration
+
+Added MLP dispatch, probability metadata, fitted-state checks and bagging seed
+assignment. Voting, bagging, stacking, independent-output wrappers, chains,
+threshold wrappers, transformed targets and model-based selectors now clone
+constructor state rather than carrying trained warm-start networks into fits.
+Independent partial_fit initializes cold clones then retains optimizer state.
+The target-transform matrix branch retains one joint MLPRegressor.
+
+Native tests passed for prototype preservation, independent clone ownership,
+warm bagging growth, stacking OOF responses, first incremental fit history,
+chain feature augmentation, joint target training and threshold prefit state.
+The new reference corpus exercises 455 cases across eight adapter families,
+three solvers and fitted warm-start prototypes. Explicit Newton logistic final
+estimators match the existing stacking reference convention; this is not a
+claim of default L-BFGS stopping parity. Final full-build/profile evidence follows.

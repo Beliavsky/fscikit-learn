@@ -14595,3 +14595,26 @@ sample weights are rejected for both MLP types, as in that reference release.
 This adapter addition does not register MLP as a voting/bagging base estimator.
 Single-class probability scorers select the fitted class column and multiclass
 average precision consumes the full probability response.
+
+
+### MLP meta-estimator bases
+
+Dense MLPClassifier/MLPRegressor bases are supported by VotingClassifier/
+VotingRegressor, BaggingClassifier/BaggingRegressor, StackingClassifier/
+StackingRegressor, MultiOutputClassifier/MultiOutputRegressor and ClassifierChain/
+RegressorChain. Clones retain constructor options and discard fitted state;
+bagging assigns the source member seeds. Warm-start bagging growth preserves
+existing members. Stacking accepts MLP final estimators as well as MLP bases.
+
+Independent-output partial_fit clones an unfitted MLP on the first call and
+then retains its optimizer state. Solver availability follows sklearn 1.6.1,
+including its L-BFGS regressor availability quirk documented above. Fit sample
+weights are rejected for these MLP bases in that reference release.
+
+TransformedTargetRegressor accepts vector and joint matrix-target MLPRegressor
+fits; the matrix path retains one joint network. FixedThresholdClassifier and
+TunedThresholdClassifierCV accept MLPClassifier bases. SelectFromModel accepts
+MLP bases with an importance callback; the automatic getter rejects models
+without coef_ or feature_importances_, as in sklearn. Existing native callback,
+index and constructor adaptations apply. Sparse meta-estimator graphs and
+general metadata routing remain outside these dense adapter additions.

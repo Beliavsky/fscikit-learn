@@ -3917,3 +3917,12 @@ metrics/_scorer.py and utils/_response.py, including its solver availability
 and response-column conventions. Existing BSD attribution is retained in
 LICENSES/scikit-learn-COPYING. The Fortran adapters and validation drivers are
 MIT project contributions; no additional external Fortran code was imported.
+
+
+MLP meta-estimator adapters follow scikit-learn 1.6.1 ensemble/_voting.py,
+ensemble/_bagging.py, ensemble/_stacking.py, multioutput.py, compose/_target.py,
+model_selection/_classification_threshold.py, feature_selection/_from_model.py
+and the previously attributed neural-network and cross-validation sources.
+Existing BSD attribution remains in LICENSES/scikit-learn-COPYING. The Fortran
+dispatch, clone integration, drivers and tests are MIT project contributions.
+No additional third-party Fortran implementation was imported.

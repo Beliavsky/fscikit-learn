@@ -21,6 +21,7 @@ module sklearn_base_dispatch
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_adaboost_regression,only:adaboost_regressor
   use sklearn_adaboost, only: adaboost_classifier
+  use sklearn_neural_network,only:mlp_classifier,mlp_regressor
   implicit none
   private
   public :: train_classifier,train_regressor,labels,regression,probabilities
@@ -31,6 +32,8 @@ contains
     class(*), intent(in) :: model
     ok=.false.
     select type(model)
+    type is(mlp_classifier);ok=allocated(model%layers_)
+    type is(mlp_regressor);ok=allocated(model%layers_)
     type is(quantile_regressor)
       ok=allocated(model%coef_)
     class is(logistic_regression)
@@ -77,6 +80,9 @@ contains
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: weights(:)
     select type(model)
+    type is(mlp_classifier)
+      call require(.not.present(weights),'MLP fit has no sample_weight in sklearn 1.6.1')
+      call model%fit(x,y)
     class is(logistic_regression)
       call model%fit(x,y,weights)
     type is(gaussian_nb)
@@ -120,6 +126,9 @@ contains
     real(dp), intent(in) :: y(:)
     real(dp), intent(in), optional :: weights(:)
     select type(model)
+    type is(mlp_regressor)
+      call require(.not.present(weights),'MLP fit has no sample_weight in sklearn 1.6.1')
+      call model%fit(x,y)
     type is(quantile_regressor)
       call model%fit(x,y,weights)
     type is(sgd_regressor)
@@ -191,6 +200,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: values(:)
     select type(model)
+    type is(mlp_classifier);values=model%predict(x)
     class is(logistic_regression)
       values=model%predict(x)
     type is(gaussian_nb)
@@ -231,6 +241,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:)
     select type(model)
+    type is(mlp_regressor);values=model%predict(x)
     type is(quantile_regressor)
       values=model%predict(x)
     type is(sgd_regressor)
@@ -265,6 +276,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:,:)
     select type(model)
+    type is(mlp_classifier);values=model%predict_proba(x)
     class is(logistic_regression)
       values=model%predict_proba(x)
     type is(gaussian_nb)
@@ -297,6 +309,7 @@ contains
     ok=.true.
     if(classifier) then
       select type(model)
+      type is(mlp_classifier)
       type is(adaboost_classifier)
       class is(logistic_regression)
       type is(gaussian_nb)
@@ -317,6 +330,7 @@ contains
       end select
     else
       select type(model)
+      type is(mlp_regressor)
       type is(quantile_regressor)
       type is(sgd_regressor)
       class is(linear_regression)
@@ -370,6 +384,7 @@ contains
     class(*), intent(in) :: model
     ok=.true.
     select type(model)
+    type is(mlp_classifier)
     class is(logistic_regression)
     type is(gaussian_nb)
     type is(sgd_classifier)
@@ -389,6 +404,7 @@ contains
     class(*), intent(in) :: model
     integer, allocatable :: values(:)
     select type(model)
+    type is(mlp_classifier);values=model%classes_
     class is(logistic_regression)
       values=model%classes_
     type is(gaussian_nb)
@@ -477,6 +493,8 @@ contains
     integer :: value
     call rng%seed(seed); value=rng%integer_index(2147483647)-1
     select type(model)
+    type is(mlp_classifier);model%random_state=value
+    type is(mlp_regressor);model%random_state=value
     type is(hist_gradient_boosting_classifier)
       model%random_state=value
     type is(gradient_boosting_classifier)

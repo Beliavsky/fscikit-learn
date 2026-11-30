@@ -11,6 +11,7 @@ module sklearn_threshold
   use sklearn_composite_scores, only: score_weights
   use sklearn_ieee_math, only: ieee_mean
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
+  use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
   private
   public :: fixed_threshold_classifier,tuned_threshold_classifier_cv
@@ -134,6 +135,7 @@ contains
     else
       call reset_sgd_fit(destination)
       call reset_boosting_fit(destination)
+      call reset_mlp_fit(destination)
       if(present(w)) call require(base_weighted(base),'threshold base has no weighted fit')
       call train_classifier(destination,x,y,w)
     end if

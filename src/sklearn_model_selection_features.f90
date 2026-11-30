@@ -17,6 +17,7 @@ module sklearn_model_selection_features
   use sklearn_weighted_linear, only: weighted_linear
   use sklearn_ieee_math, only: ieee_mean,ieee_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
+  use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
   private
   public :: select_from_model
@@ -437,6 +438,7 @@ contains
   subroutine reset_incremental(model)
     class(*), intent(inout) :: model
     call reset_sgd_fit(model)
+    call reset_mlp_fit(model)
     call reset_boosting_fit(model)
     call reset_forest_fit(model)
   end subroutine

@@ -14,6 +14,7 @@ module sklearn_bagging
   use sklearn_bagging_sampling, only: sample_indices
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient,ieee_total,ieee_mean,ieee_argmax
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
+  use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
   private
   public :: bagging_classifier,bagging_regressor
@@ -136,6 +137,7 @@ contains
       allocate(self%estimator_,source=estimator)
       call reset_sgd_fit(self%estimator_)
       call reset_boosting_fit(self%estimator_)
+      call reset_mlp_fit(self%estimator_)
     else if(classifier) then
       allocate(self%estimator_,source=default_c)
     else
@@ -163,6 +165,7 @@ contains
       allocate(members(b)%estimator,source=self%estimator_)
       call reset_sgd_fit(members(b)%estimator)
       call reset_boosting_fit(members(b)%estimator)
+      call reset_mlp_fit(members(b)%estimator)
       call seed_base(members(b)%estimator,seed)
       call draw_rng%seed(seed)
       features(b)%values=sample_indices(draw_rng,p,nf,self%bootstrap_features)

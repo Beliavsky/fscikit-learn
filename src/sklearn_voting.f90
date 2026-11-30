@@ -17,6 +17,7 @@ module sklearn_voting
   use sklearn_dummy, only: dummy_classifier,dummy_regressor
   use sklearn_kernel_ridge, only: kernel_ridge
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
+  use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
   private
   public :: voting_classifier,voting_regressor,voting_estimator
@@ -173,6 +174,7 @@ contains
       self%estimators_(i)=estimators(self%active_indices_(i))
       call reset_sgd_fit(self%estimators_(i)%estimator)
       call reset_boosting_fit(self%estimators_(i)%estimator)
+      call reset_mlp_fit(self%estimators_(i)%estimator)
       call train_classifier(self%estimators_(i)%estimator,x,encoded,sample_weight)
     end do
     self%n_features_in_=size(x,2); self%configured_count_=size(estimators); self%fitted_=.true.
@@ -193,6 +195,7 @@ contains
       self%estimators_(i)=estimators(self%active_indices_(i))
       call reset_sgd_fit(self%estimators_(i)%estimator)
       call reset_boosting_fit(self%estimators_(i)%estimator)
+      call reset_mlp_fit(self%estimators_(i)%estimator)
       call train_regressor(self%estimators_(i)%estimator,x,y,sample_weight)
     end do
     self%n_features_in_=size(x,2); self%configured_count_=size(estimators); self%fitted_=.true.

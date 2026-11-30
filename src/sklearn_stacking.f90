@@ -14,6 +14,7 @@ module sklearn_stacking
   use sklearn_composite_scores, only: score_weights,regression_score
   use sklearn_ieee_math, only: ieee_mean
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
+  use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
   private
   public :: stacking_classifier,stacking_regressor,stacking_estimator
@@ -101,6 +102,7 @@ contains
     call require(base_supported(model,classifier),'unsupported native stacking base')
     call reset_sgd_fit(model)
     call reset_boosting_fit(model)
+    call reset_mlp_fit(model)
     if(present(w)) call require(supports_weights(model),'stacking base has no native weighted fit')
     ! Trees use the source float32/RNG builder even for an omitted weight vector.
     ones=1
@@ -173,6 +175,8 @@ contains
       if(enforce) then
         classes=base_classes(model)
         if(size(classes)/=k) then
+          call require(size(raw,2)==size(classes).or.size(raw,2)==1, &
+            'stacking fold response cannot be assigned to fitted classes')
           if(method=='decision_function') then
             call require(size(classes)>2,'stacking decision_function fold has too few classes')
             call require(size(raw,2)==size(classes),'stacking fold decision output shape is irregular')

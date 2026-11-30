@@ -18796,3 +18796,15 @@ reference cases plus the existing legacy Pipeline/Ridge/input suites. An
 independent audit verified 403 identical frozen inputs and all evidence hashes.
 The optimized scope comprises nineteen integration/backend modules against the
 checked dependency archive. No additional estimator names are claimed.
+
+
+### MLP bases in meta-estimators
+
+Extended dense MLP integration to voting, bagging, stacking (base/final),
+independent multi-output models, chains, transformed targets, threshold wrappers
+and callback-based SelectFromModel. MLP constructor cloning now removes fitted
+warm-start state at each adapter boundary. TransformedTargetRegressor retains
+joint MLP training for matrix targets. Stacking now rejects a missing-class
+fold whose probability width cannot be assigned to the fitted class columns,
+matching sklearn cross_val_predict. These are extensions of existing sklearn
+estimator implementations; the core estimator count remains 223.

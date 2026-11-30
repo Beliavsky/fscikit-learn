@@ -17,6 +17,8 @@ module sklearn_compose
   use sklearn_composite_scores, only: regression_score
   use sklearn_ieee_math, only: ieee_mean
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+  use sklearn_neural_network,only:mlp_regressor
+  use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
   private
   public :: column_transformer,transformer_branch,column_selector,feature_name_formatter
@@ -174,6 +176,7 @@ contains
     real(dp) :: w(size(y))
     w=1;if(present(weights)) w=weights
     call reset_sgd_fit(model)
+    call reset_mlp_fit(model)
     select type(model)
     type is(linear_regression)
       call weighted_linear(model,x,y,w,0._dp)
@@ -220,6 +223,15 @@ contains
       allocate(self%regressor_,source=prototype)
       call fit_base(self%regressor_,x,transformed(:,1),sample_weight)
     else
+      select type(prototype)
+      type is(mlp_regressor)
+        call require(.not.present(sample_weight),'MLP fit has no sample_weight in sklearn 1.6.1')
+        allocate(self%regressor_,source=prototype)
+        select type(model=>self%regressor_)
+        type is(mlp_regressor)
+          call reset_mlp_fit(model);call model%fit(x,transformed)
+        end select
+      class default
       call require(independent_targets(prototype),'TransformedTargetRegressor base has no joint multi-target fit')
       allocate(bundle%estimators_(size(transformed,2)))
       do j=1,size(transformed,2)
@@ -227,6 +239,7 @@ contains
         call fit_base(bundle%estimators_(j)%model_,x,transformed(:,j),sample_weight)
       end do
       allocate(self%regressor_,source=bundle)
+      end select
     end if
     self%training_dim_=2;self%n_outputs_=size(y,2);self%n_transformed_outputs_=size(transformed,2)
     self%n_features_in_=size(x,2)
@@ -241,6 +254,8 @@ contains
     call require(size(x,2)==self%n_features_in_,'TransformedTargetRegressor query feature width mismatch')
     allocate(values(size(x,1),self%n_transformed_outputs_))
     select type(model=>self%regressor_)
+    type is(mlp_regressor)
+      values=model%predict_multioutput(x)
     type is(target_regressor_bundle)
       do j=1,size(values,2)
         values(:,j)=regression(model%estimators_(j)%model_,x)

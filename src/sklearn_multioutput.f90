@@ -14,6 +14,8 @@ module sklearn_multioutput
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_label_binarization, only: label_set
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_quiet_nan,ieee_negative_inf
+  use sklearn_neural_network,only:mlp_classifier,mlp_regressor
+  use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
   private
   public :: regressor_chain,classifier_chain
@@ -97,6 +99,8 @@ contains
     class(*), intent(in) :: model
     logical, intent(in) :: weighted,streaming
     select type(model)
+    type is(mlp_regressor)
+      call require(.not.weighted,'MLP fit has no sample_weight in sklearn 1.6.1');return
     type is(hist_gradient_boosting_regressor)
       call require(.not.streaming,'multioutput regressor base has no native partial_fit'); return
     type is(gradient_boosting_regressor)
@@ -124,6 +128,12 @@ contains
     real(dp), intent(in), optional :: weights(:)
     logical, intent(in) :: streaming
     select type(model)
+    type is(mlp_regressor)
+      if(streaming)then
+        call model%partial_fit(x,y)
+      else
+        call reset_mlp_fit(model);call model%fit(x,y)
+      end if
     type is(hist_gradient_boosting_regressor)
       call reset_sgd_fit(model);call reset_boosting_fit(model)
       call model%fit(x,y,weights)
@@ -196,6 +206,11 @@ contains
       if(allocated(self%estimators_)) deallocate(self%estimators_)
       allocate(self%estimators_(size(y,2)))
       select type(estimator)
+      type is(mlp_regressor)
+        do j=1,size(y,2)
+          allocate(self%estimators_(j)%estimator_,source=estimator)
+          call reset_mlp_fit(self%estimators_(j)%estimator_)
+        end do
       type is(sgd_regressor)
         fresh=clone_sgdr(estimator)
         do j=1,size(y,2)
@@ -226,6 +241,7 @@ contains
     allocate(y(size(x,1),self%n_outputs_))
     do j=1,self%n_outputs_
       select type(model=>self%estimators_(j)%estimator_)
+    type is(mlp_regressor);y(:,j)=model%predict(x)
     type is(hist_gradient_boosting_regressor)
       y(:,j)=model%predict(x)
     type is(gradient_boosting_regressor)
@@ -293,6 +309,9 @@ contains
     class(*), intent(in) :: model
     logical, intent(in) :: weighted,streaming
     select type(model)
+    type is(mlp_classifier)
+      call require(.not.weighted,'MLP fit has no sample_weight in sklearn 1.6.1')
+      if(streaming) call require(model%solver/='lbfgs','L-BFGS classifier has no partial_fit');return
     type is(hist_gradient_boosting_classifier)
       call require(.not.streaming,'multioutput classifier base has no native partial_fit'); return
     type is(gradient_boosting_classifier)
@@ -322,6 +341,12 @@ contains
     logical, intent(in) :: streaming
     integer, intent(in), optional :: classes(:)
     select type(model)
+    type is(mlp_classifier)
+      if(streaming)then
+        call model%partial_fit(x,y,classes)
+      else
+        call reset_mlp_fit(model);call model%fit(x,y)
+      end if
     type is(hist_gradient_boosting_classifier)
       call reset_sgd_fit(model);call reset_boosting_fit(model)
       call model%fit(x,y,weights)
@@ -357,6 +382,7 @@ contains
     class(*), intent(in) :: model
     integer, allocatable :: labels(:)
     select type(model)
+    type is(mlp_classifier);labels=model%classes_
     type is(hist_gradient_boosting_classifier)
       labels=model%classes_
     type is(gradient_boosting_classifier)
@@ -417,6 +443,9 @@ contains
       allocate(self%estimators_(size(y,2)))
       do j=1,size(y,2)
         select type(estimator)
+        type is(mlp_classifier)
+          allocate(self%estimators_(j)%estimator_,source=estimator)
+          call reset_mlp_fit(self%estimators_(j)%estimator_)
         type is(gaussian_nb)
           nb=gaussian_nb()
           nb%var_smoothing=estimator%var_smoothing
@@ -455,6 +484,7 @@ contains
     allocate(y(size(x,1),self%n_outputs_))
     do j=1,self%n_outputs_
       select type(model=>self%estimators_(j)%estimator_)
+    type is(mlp_classifier);y(:,j)=model%predict(x)
     type is(hist_gradient_boosting_classifier)
       y(:,j)=model%predict(x)
     type is(gradient_boosting_classifier)
@@ -486,6 +516,7 @@ contains
     do j=1,self%n_outputs_
       prob(j)%classes=clf_classes(self%estimators_(j)%estimator_)
       select type(model=>self%estimators_(j)%estimator_)
+    type is(mlp_classifier);prob(j)%values=model%predict_proba(x)
     type is(hist_gradient_boosting_classifier)
       prob(j)%values=model%predict_proba(x)
     type is(gradient_boosting_classifier)
@@ -520,6 +551,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
     select type(model)
+    type is(mlp_regressor);y=model%predict(x)
     type is(hist_gradient_boosting_regressor)
       y=model%predict(x)
     type is(gradient_boosting_regressor)
@@ -692,6 +724,8 @@ contains
     end if
     if(method=='predict_log_proba') then
       select type(model)
+      type is(mlp_classifier)
+        values=model%predict_log_proba(x);return
       type is(gradient_boosting_classifier)
         values=model%predict_log_proba(x);return
       type is(gaussian_nb)
@@ -702,6 +736,12 @@ contains
     end if
     if(method=='predict') allocate(values(size(x,1),1))
     select type(model)
+    type is(mlp_classifier)
+      if(method=='predict')then
+        values(:,1)=real(model%predict(x),dp)
+      else
+        values=model%predict_proba(x)
+      end if
     type is(hist_gradient_boosting_classifier)
       if(method=='predict') then
         values(:,1)=real(model%predict(x),dp)
