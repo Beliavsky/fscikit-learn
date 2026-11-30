@@ -8427,3 +8427,13 @@ shuffled/custom folds, warm clones, precomputed kernels, nested parameters,
 incremental SGD/OVR and matching Source errors. test_matrix_curves verifies the
 facade against independent manual fits and checks matrix callbacks. Both are
 included in check_scorers_profiles.py checked/scoped O3 audits.
+
+
+compare_matrix_search.py runs actual sklearn GridSearchCV/RandomizedSearchCV
+fits and checks candidate parameters/order, split and aggregate score tables,
+exact ranks/best indices, refit metadata and array/list predictions across 21
+matrix estimator types. It includes weights, multiple metrics/grids, no/callable
+refit, randomized oversampling, warm clones, nested parameter combinations and
+candidate-dependent precomputed kernels. test_matrix_search independently
+checks fits, copy ownership, callbacks, response lists and vector/matrix reuse.
+Both join check_scorers_profiles.py checked and scoped O3 audits.

@@ -11,8 +11,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_named_metrics', 'sklearn_search_adapters', 'sklearn_multioutput', 'sklearn_matrix_models', 'sklearn_matrix_responses', 'sklearn_matrix_scorers', 'sklearn_scorers', 'sklearn_validation', 'sklearn']
-TESTS = ['test_matrix_curves', 'test_matrix_validation', 'test_matrix_responses', 'test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
+MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_named_metrics', 'sklearn_search_adapters', 'sklearn_multioutput', 'sklearn_matrix_models', 'sklearn_matrix_responses', 'sklearn_matrix_scorers', 'sklearn_scorers', 'sklearn_search', 'sklearn_validation', 'sklearn']
+TESTS = ['test_matrix_search', 'test_matrix_curves', 'test_matrix_validation', 'test_matrix_responses', 'test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
          'test_classification_metrics', 'test_probability_metrics', 'test_ranking',
          'test_likelihood_ratios', 'test_pa_validation_search', 'test_perceptron_search']
 
@@ -40,6 +40,7 @@ def main():
         ROOT/'validation/compare_matrix_responses.py',ROOT/'validation/compare_ranking_widths.py',
         ROOT/'app/reference_matrix_validation_driver.f90', ROOT/'validation/compare_matrix_validation.py',
         ROOT/'validation/compare_matrix_curves.py',
+        ROOT/'app/reference_matrix_search_driver.f90', ROOT/'validation/compare_matrix_search.py',
         Path(__file__), ROOT/'validation/compare_scorers.py', ROOT/'LICENSE',
         ROOT/'LICENSES/scikit-learn-COPYING', ROOT/'LICENSES/numpy-COPYING', ROOT/'THIRD_PARTY_NOTICES.md']
     # Freeze every native dependency too: scorer semantics delegate to metrics
@@ -53,7 +54,7 @@ def main():
         'tree/_classes.py','ensemble/_forest.py','linear_model/_base.py','linear_model/_ridge.py',
         'linear_model/_coordinate_descent.py','kernel_ridge.py','gaussian_process/_gpr.py',
         'gaussian_process/kernels.py','naive_bayes.py','linear_model/_stochastic_gradient.py',
-        'utils/_metadata_requests.py']]
+        'utils/_metadata_requests.py','model_selection/_search.py']]
     paths += list((src/'tree').glob('*.pyd')) + list((src/'linear_model').glob('_cd_fast*.pyd'))
     paths += list((src/'linear_model').glob('_sgd_fast*.pyd'))
     paths += [Path(numpy.__file__).parent/p for p in ['_core/_methods.py','_core/fromnumeric.py',
@@ -150,6 +151,7 @@ def main():
             ('matrix_responses_comparison','reference_matrix_responses_driver','compare_matrix_responses'),
             ('matrix_validation_comparison','reference_matrix_validation_driver','compare_matrix_validation'),
             ('matrix_curves_comparison','reference_matrix_validation_driver','compare_matrix_curves'),
+            ('matrix_search_comparison','reference_matrix_search_driver','compare_matrix_search'),
             ('widths_comparison','reference_multilabel_scoring_driver','compare_ranking_widths')]
         for driver in dict.fromkeys(driver for key,driver,script in suites):
             link(ROOT/'app'/(driver+'.f90'),work/(driver+'.exe'))

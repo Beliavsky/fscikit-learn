@@ -18292,3 +18292,18 @@ metadata requests. Evidence: validation/results/matrix_curves_verification.json
 (ignored local results). Implementation: 41acf02. Matrix search, Pipelines,
 sparse features and general metadata routing remain gaps; core type count 223,
 named scorer count 56, no non-sklearn ML extensions added.
+
+
+Matrix grid/randomized parameter search (2026-11-29)
+
+Bind rank-two real/integer/logical GridSearchCV/RandomizedSearchCV fitting and
+scoring through the facade and 21-estimator matrix registry. Reuse typed grids,
+multiple dictionaries, multiple scorers, candidate statistics/ranks, named/
+callable/no refitting, fit weights, explicit/default folds and seeded finite-grid
+sampling. Add owned matrix/class predictions, response lists and typed fit/
+score/response callbacks. Apply multiple nested wrapper-base parameters to fresh
+clones and recompute pairwise tags after parameter assignment. Scalar parameter
+coverage and explicit Source failures are documented in API.md; this is not the
+full Python parameter protocol. Matrix search is now bound for this registry;
+Pipelines, sparse features and general metadata routing remain gaps. Core type
+count stays 223 and scorer catalog 56. No non-sklearn ML extensions are added.

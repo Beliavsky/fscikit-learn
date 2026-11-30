@@ -3818,3 +3818,11 @@ multioutput.py, multiclass.py and utils/_metadata_requests.py. Seeded shuffling
 uses the existing NumPy legacy RandomState translation. The existing sklearn
 and NumPy BSD notices are retained. Typed rank-two overloads, callback ABI,
 parameter/base-prototype adapters and native result storage are MIT integration.
+
+
+Matrix parameter search follows scikit-learn 1.6.1 model_selection/_search.py,
+_validation.py, _split.py, base.py and the estimator/scorer source files already
+attributed above. Candidate evaluation, score aggregation/ranking, refit
+selection and estimator delegation retain the existing scikit-learn BSD notice.
+Typed matrix callbacks, external base prototypes, explicit owned response
+containers and Fortran facade adapters are original MIT integration.

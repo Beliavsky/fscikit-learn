@@ -14168,3 +14168,59 @@ can initialize each fold's custom model. Existing vector partial_fit_func is
 rejected for matrix targets. Other incremental registry types need this callback.
 Matrix search, matrix Pipelines, sparse X and general metadata routing remain
 unbound. This section supersedes earlier matrix-curves gap statements.
+
+
+Matrix GridSearchCV and RandomizedSearchCV (2026-11-29)
+
+grid_search_cv%fit and randomized_search_cv%fit accept real(dp), integer and
+logical matrix targets. They use the 21-type matrix registry, existing typed
+parameter grids/distributions, scalar constructor adapters and named scorers.
+Supply matrix_base_estimator for multioutput/reduction wrappers. Multiple root
+or nested base parameters are applied to a fresh model/base prototype per
+candidate/fold and to the final refit. Candidate order, minimum ranks, score
+means/stds, train/test splits, single/multiple metrics, finite-grid randomized
+sampling, refit=false, named refit and callable refit reuse the search contracts.
+Only error_score='raise' is bound. Fit weights are sliced for folds and passed
+in full for refitting; scoring is unweighted with default Source routing.
+ClassifierChain/OVR weight errors and MultiTask automatic-scoring errors remain.
+
+Default matrix classification with one target column uses stratified folds;
+multiple columns use KFold. Explicit cv_splits are accepted. Pairwise tags are
+recomputed after each candidate's parameters: precomputed KernelRidge receives
+square train blocks and test-row/train-column blocks. Custom pairwise models
+set matrix_pairwise. Caller fitted state and base prototypes remain unchanged;
+warm-start native models are cold cloned as in the earlier matrix CV adapters.
+
+After refitting, predict_matrix(x) returns an owned real(dp) matrix for either
+task, and predict_class_matrix(x) returns integer labels for classifiers.
+matrix_response(x,method) returns matrix_search_prediction (the same underlying
+storage type as matrix_cv_prediction), preserving arrays or per-output probability
+lists, class metadata and Source's vector_response flag. Use this method for
+predict_proba, predict_log_proba and decision_function. Source method-availability
+errors are retained. Unlike cross_val_predict, search delegates fitted responses
+without encoding class labels or forcing missing-fold probability columns.
+Existing vector predict/predict_class/proba/decision methods reject matrix fits.
+score(x,y) has all three matrix target kinds and uses the selected refit metric.
+Vector classes_ is not populated for matrix fits; response containers and the
+concrete best_estimator_ retain their native fitted class metadata.
+
+Typed callbacks: matrix_fit_func(model,x,y[,sample_weight]),
+matrix_scorer_func(model,x,y,name,scoring), and
+matrix_response_func(model,x,method) returning matrix_search_prediction. Targets
+passed to callbacks are real(dp) matrices. The global matrix scorer can dispatch
+multiple metrics using the supplied name/scoring arguments. Vector fit/scorer
+callbacks are rejected for matrix fits. Existing set_params_func and refit_func
+also work. Callable refit uses the native one-based index and omits best_score;
+score still requires a selected refit metric. Custom response callbacks return
+an array for predict_matrix. Refit=false forbids prediction, as before.
+
+Constructor parameter coverage is the scalar subset documented for matrix
+validation curves; array/object parameters need set_params_func. Matrix
+Pipelines, sparse X, Python estimator/parameter protocols and general metadata
+routing remain unbound. This section supersedes earlier matrix-search gap notes.
+
+For native classifier responses, classes stores fitted per-output label lists
+where the estimator has list metadata; array_classes stores an array class
+vector. Chain confidence responses use positional array_classes for Source CV
+ordering and retain actual fitted head labels in classes. With callable refit,
+best_score_available_ is false and the stored best_score_ remains NaN.

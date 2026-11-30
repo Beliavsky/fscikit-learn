@@ -36,6 +36,14 @@ contains
   integer::i,separator
   logical::lasso_model,wrapper
   if(.not.allocated(parameters%items)) return
+  if(size(parameters%items)>1) then
+   allocate(child%items(1))
+   do i=1,size(parameters%items)
+    child%items(1)=parameters%items(i)
+    call matrix_model_set_params(model,child,base_estimator)
+   end do
+   return
+  end if
   if(size(parameters%items)==1) then
    separator=index(parameters%items(1)%name,'__')
    if(separator>0) then
@@ -320,6 +328,29 @@ contains
   type(matrix_prediction)::result
   type(tree_probability),allocatable::prob(:)
   integer::j
+  ! Fitted labels belong to the response independently of the array/list shape.
+  ! Chain array_classes below is a positional Source CV ordering adapter;
+  ! classes retains the actual labels of every chain head.
+  select type(model)
+  type is(multi_output_classifier)
+   if(allocated(model%classes_)) result%classes=model%classes_
+  type is(classifier_chain)
+   if(allocated(model%classes_)) result%classes=model%classes_
+  type is(one_vs_rest_classifier)
+   if(allocated(model%classes_)) result%array_classes=model%classes_
+  class is(decision_tree_classifier)
+   if(model%n_outputs_==1) then
+    if(allocated(model%classes_)) result%array_classes=model%classes_
+   else
+    if(allocated(model%classes_multi_)) result%classes=model%classes_multi_
+   end if
+  class is(random_forest_classifier)
+   if(model%n_outputs_==1) then
+    if(allocated(model%classes_)) result%array_classes=model%classes_
+   else
+    if(allocated(model%classes_multi_)) result%classes=model%classes_multi_
+   end if
+  end select
   if(method=='predict') then
    result%values=matrix_model_predict(model,x)
    select type(model)

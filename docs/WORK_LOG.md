@@ -15468,3 +15468,12 @@ difference 1.360e-15 in both profiles. All 21 registry types have accepted fits.
 Audit verifies 328 frozen inputs plus report/executable/archive/build hashes.
 Evidence: validation/results/matrix_curves_verification.json (local ignored).
 Core type count remains 223; matrix search/Pipelines and sparse input remain gaps.
+
+
+2026-11-29: Add matrix GridSearchCV/RandomizedSearchCV fit/score overloads and
+native prediction/response adapters. Integrate the 21-type matrix registry,
+weighted folds, candidate-dependent pairwise slicing, multiple metrics, best
+selection/refitting and typed callbacks. Extend matrix parameter dispatch to
+multiple items, including independent nested base controls. Add actual-fit
+search table/rank/refit oracle and native ownership/manual-fit/callback tests.
+Checked and optimized verification is pending.
