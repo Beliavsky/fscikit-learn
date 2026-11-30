@@ -4039,8 +4039,10 @@ directly. See `example/self_training.f90` and
 ## CalibratedClassifierCV
 
 `calibrated_classifier_cv` is exported by `sklearn_calibration` and `sklearn`.
-Supply a configured native logistic_regression, gaussian_nb or
-kneighbors_classifier as the required estimator argument to fit:
+Supply a configured native logistic_regression, gaussian_nb, categorical_nb,
+multinomial_nb (including bernoulli_nb/complement_nb), kneighbors_classifier,
+or classic/histogram gradient-boosting classifier as the required estimator.
+Native frozen_estimator classifier wrappers are also supported. For example:
 
 ```fortran
 type(calibrated_classifier_cv) :: model
@@ -4054,13 +4056,15 @@ labels=model%predict(query)
 accuracy=model%score(query,query_labels)
 ```
 
-Inputs are dense finite real64 feature matrices with samples in rows and
-rank-one integer labels. At least two estimator classes are required.
+Inputs are dense real64 feature matrices with samples in rows and rank-one
+integer labels. Feature-value constraints follow the base, including histogram
+boosting missing-value support and categorical conversion/category bounds.
+Base-specific class-count and response-shape limits apply.
 method is sigmoid (default) or isotonic. cv defaults to five integer,
 unshuffled stratified folds; every class needs at least cv samples. The fold
 allocation reproduces sklearn's first-appearance class encoding. Native
 fold_id_ holds 1-based fold numbers. Explicit splitters/indices, a default
-LinearSVC base, general estimator cloning, FrozenEstimator, sparse data,
+LinearSVC base, general estimator cloning, sparse data,
 metadata routing, parallel fitting and arbitrary fit parameters are outside
 this native interface.
 
@@ -4075,16 +4079,21 @@ unknown calibration labels are binarized to zero, as in the source.
 
 Optional sample_weight must match the calibration rows, be finite and
 nonnegative, and have maximum weight at most huge(real64)/(16*n_samples).
-Weighted CV fitting is supported for all three bases. Logistic/Gaussian NB
-receive training-fold weights and a full-data refit receives all weights.
+Weighted CV fitting is supported. Non-frozen logistic, supported naive Bayes
+and boosting bases receive training-fold weights, and a full-data refit
+receives all weights.
 KNN does not consume training weights, as in sklearn, so its weights affect
-calibration maps only. Weighted prefit calibration supports all three bases.
+calibration maps only. Weighted prefit calibration supports the listed bases.
 Each native base fit also enforces its documented numerical working range.
 Zero-weight rows do not affect isotonic maps; every isotonic fit needs positive
 weight support. An all-zero-weight sigmoid fit returns probability .5 before
 multiclass normalization. Signed weights are outside this convex-fitting API.
 
-Logistic uses decision_function responses; Gaussian NB/KNN use probabilities.
+Logistic and boosting bases use decision_function responses; all listed naive
+Bayes bases and KNN use probabilities. Frozen wrappers follow the fitted
+child's available responses. CV base fits discard prior learned counts while
+preserving smoothing, prior, category, Bernoulli threshold and complement
+normalization controls. Prefit calibration keeps the supplied learned state.
 Binary calibration maps the second sorted class only and obtains the first
 column by complement. Multiclass fits one-vs-rest maps and normalizes each
 row; all-zero map output becomes uniform. Each ensemble member normalizes
@@ -4179,9 +4188,9 @@ behavior, which differs from applying argmax to normalized NaN posteriors.
 Infinite tail likelihoods are handled without a log-zero/divide-zero trap.
 The package does not emit Python's warning messages for undefined outputs.
 
-CalibratedClassifierCV now forwards training weights to logistic/Gaussian NB
-in every CV fold and the full-data refit; all three supported base types can
-use weighted CV. KNN retains source calibration-only weighting. Prefit behavior
+CalibratedClassifierCV forwards training weights to non-frozen logistic,
+supported naive Bayes and boosting bases in every CV fold and the full-data
+refit. KNN retains source calibration-only weighting. Prefit behavior
 is unchanged. Calibration requires finite base responses; a zero-total Gaussian
 training fit is therefore diagnosed there, while zero-total sigmoid calibration
 weights on an already valid base retain their source behavior.
