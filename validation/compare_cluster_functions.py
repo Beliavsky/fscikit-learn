@@ -17,7 +17,7 @@ def main():
  def add(op,x,*,weights=None,seeds=None,**controls):
   nonlocal cases,warnings_count
   cases+=1;sparse=isinstance(x,csr_matrix);n,p=x.shape;nnz=x.nnz if sparse else 0
-  data=[f'{op} {n} {p} {int(sparse)} {int(weights is not None)} {0 if seeds is None else len(seeds)} {nnz}']
+  data=[f'{op} {n} {p} {int(sparse)} {int(weights is not None)} {0 if seeds is None else len(seeds)} {nnz} {0 if seeds is None else seeds.shape[1]}']
   if op==1:
    c=dict(eps=.5,min_samples=5,metric='euclidean',algorithm='auto',leaf_size=30,p=2);c.update(controls)
    data += [f"{c['eps']} {c['min_samples']} {c['metric']} {c['algorithm']} {c['leaf_size']} {c['p']}"]
@@ -59,7 +59,7 @@ def main():
  x=np.arange(16,dtype=float).reshape(8,2)
  for controls in [dict(eps=0),dict(min_samples=0),dict(leaf_size=0),dict(algorithm='invalid'),dict(metric='invalid')]:add(1,x,**controls)
  for controls in [dict(bandwidth=-1),dict(bandwidth=0),dict(bandwidth=np.nan),dict(max_iter=-1),dict(min_bin_freq=0)]:add(2,x,**controls)
- add(2,x,seeds=np.empty((1,3)));add(2,x,seeds=np.full((1,2),1e8),bandwidth=.1)
+ add(2,x,seeds=np.zeros((1,3)));add(2,x,seeds=np.full((1,2),1e8),bandwidth=.1)
  payload='\n'.join(lines)+'\n';proc=subprocess.run([str(a.exe.resolve())],input=payload,capture_output=True,text=True,timeout=240)
  assert proc.returncode==0,(proc.stdout[-2500:],proc.stderr)
  rows=iter(proc.stdout.splitlines());values=0;maximum=0.;by_op={}

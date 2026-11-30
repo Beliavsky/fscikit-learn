@@ -18534,3 +18534,26 @@ mode-seeking controls to the tested native kernels. Preflight against actual
 sklearn: 382 calls, 334 accepted and 48 matching rejections, 11,547 values
 compared with exact core-index, label and center agreement. Result records
 are storage adapters and do not change the 223 core estimator count.
+
+
+DBSCAN/MeanShift functional final verification
+
+The full checked fpm build passed. All 13 packaged clustering integration
+executables passed. Independent checked and scoped -O3 audits each passed
+13 native tests, the sklearn facade check and 382 actual sklearn functional
+calls: 334 accepted and 48 matching Source rejections. All 11,547 compared
+core indices, labels and centers match exactly in both profiles.
+
+Made the invalid seed-width fixture deterministic and corrected the reference
+driver to preserve seed width separately from feature width. Rebuilt the
+driver and reran both complete audits; the three-column seed array is now
+passed intact and rejected by the native shape guard as intended. The final
+reference payload hash is
+ca15ba86a05df4c4cf68ead1d1b8b145c40fae695ee313bde0dd893578901a9d.
+
+Independent evidence audit confirmed 292 identical frozen inputs,
+report/executable hashes and completed archive hash
+ec5b196323bbd8d5c23e6da0bd9a8494d87cb4635948d9cf20990c844e2345a3.
+Local evidence: validation/results/cluster_functions_final_checked.json,
+cluster_functions_final_optimized.json and cluster_functions_verification.json.
+Core estimator count remains 223. MIT licensing and retained notices apply.

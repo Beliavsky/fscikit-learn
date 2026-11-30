@@ -9,10 +9,10 @@ program reference_cluster_functions_driver
  type(csr_matrix)::sparse,original_sparse
  real(dp),allocatable::x(:,:),original(:,:),seeds(:,:),weights(:)
  real(dp)::eps,power,bandwidth
- integer::op,n,p,storage,weighted,nseeds,nnz,ios,i,min_samples,leaf_size,given,bin,freq,all_points,limit
+ integer::op,n,p,storage,weighted,nseeds,nnz,seed_width,ios,i,min_samples,leaf_size,given,bin,freq,all_points,limit
  character(20)::metric,algorithm
  do
-  read(*,*,iostat=ios)op,n,p,storage,weighted,nseeds,nnz
+  read(*,*,iostat=ios)op,n,p,storage,weighted,nseeds,nnz,seed_width
   if(ios/=0)exit
   if(op==1)then
    read(*,*)eps,min_samples,metric,algorithm,leaf_size,power
@@ -37,7 +37,7 @@ program reference_cluster_functions_driver
    allocate(weights(n));read(*,*)weights
   end if
   if(nseeds>0)then
-   allocate(seeds(nseeds,p))
+   allocate(seeds(nseeds,seed_width))
    do i=1,nseeds
     read(*,*)seeds(i,:)
    end do

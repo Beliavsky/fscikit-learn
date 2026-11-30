@@ -14,13 +14,14 @@ def main():
  os.environ.update(OMP_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',LOKY_MAX_CPU_COUNT='2')
  sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
  import sklearn,numpy,scipy
- import numpy._core._multiarray_umath,numpy.random.mtrand,numpy.random._mt19937
+ import numpy._core._multiarray_umath,numpy.random.mtrand,numpy.random._mt19937,numpy.random._generator,numpy.random._pcg64
+ import scipy.sparse._csr,scipy.sparse._sparsetools
  src=Path(sklearn.__file__).parent
  paths=list((ROOT/'src').glob('sklearn_*.f90'))+[ROOT/'test'/(n+'.f90') for n in TESTS]
  paths += [ROOT/'app/reference_cluster_functions_driver.f90',ROOT/'validation/compare_cluster_functions.py',Path(__file__),
   ROOT/'LICENSE',ROOT/'LICENSES/scikit-learn-COPYING',ROOT/'LICENSES/numpy-COPYING',ROOT/'THIRD_PARTY_NOTICES.md',a.archive,a.compiler,a.shim,Path(sys.executable)]
  paths += [src/p for p in ['cluster/_affinity_propagation.py','cluster/_dbscan.py','cluster/_mean_shift.py','neighbors/_base.py','neighbors/_unsupervised.py','metrics/pairwise.py','utils/extmath.py','base.py','utils/validation.py']]
- paths += [Path(m.__file__) for m in [numpy._core._multiarray_umath,numpy.random.mtrand,numpy.random._mt19937]]
+ paths += [Path(m.__file__) for m in [numpy._core._multiarray_umath,numpy.random.mtrand,numpy.random._mt19937,numpy.random._generator,numpy.random._pcg64,scipy.sparse._csr,scipy.sparse._sparsetools]]
  paths += list((src/'neighbors').glob('*.pyd'))+list((src/'cluster').glob('_dbscan_inner*.pyd'))
  from threadpoolctl import threadpool_info
  paths += [Path(p['filepath']) for p in threadpool_info()]
