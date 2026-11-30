@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 import sklearn
-from check_categorical_multiclass_profiles import MODULES, PROGRAMS
+from check_categorical_multiclass_profiles import MODULES, PROGRAMS, dependency_scope
 from compare_categorical_multiclass import fixtures as categorical_fixtures
 from compare_multiclass import fixtures as retained_fixtures
 
@@ -21,6 +21,7 @@ def main():
     parser.add_argument('--archive', type=Path, required=True)
     parser.add_argument('--binaries', type=Path, required=True)
     args = parser.parse_args()
+    assert MODULES == dependency_scope()
     source = Path(sklearn.__file__).parent
     parents = {}
     counts = {}

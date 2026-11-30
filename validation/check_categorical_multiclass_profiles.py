@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,18 +13,36 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sha = lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
-MODULES = ['sklearn_multiclass','sklearn']
+MODULES = ['sklearn_multiclass', 'sklearn_matrix_models', 'sklearn_matrix_responses', 'sklearn_matrix_scorers', 'sklearn_metric_scorers', 'sklearn_scorers', 'sklearn_search', 'sklearn_validation', 'sklearn']
 PROGRAMS = ['test_categorical_multiclass','test_multiclass','test_multiclass_boosting','test_sgd_clone']
 DRIVERS = ['reference_multiclass_driver','invalid_input_driver']
 FACADE = (ROOT/'test/test_categorical_multiclass.f90').read_text().replace(
  'use sklearn_multiclass,only:', 'use sklearn,only:', 1)
 
 
+def dependency_scope():
+    files = {path.stem: path for path in (ROOT/'src').glob('sklearn*.f90')}
+    dependencies = {name: set(re.findall(r'^\s*use\s+(sklearn\w*)', path.read_text(), re.M | re.I)) & files.keys()
+        for name, path in files.items()}
+    closure = {'sklearn_multiclass'}
+    while True:
+        expanded = closure | {name for name, deps in dependencies.items() if deps & closure}
+        if expanded == closure:
+            break
+        closure = expanded
+    order = []
+    while len(order) < len(closure):
+        ready = sorted(name for name in closure-set(order) if (dependencies[name] & closure) <= set(order))
+        assert ready, 'cyclic integration dependencies'
+        order.extend(ready)
+    return order
+
 
 
 
 
 def main():
+    assert MODULES == dependency_scope(), 'refresh the affected module scope'
     ap = argparse.ArgumentParser()
     for key in ['objects', 'archive', 'compiler', 'shim', 'report']:
         ap.add_argument('--'+key, required=True, type=Path)
