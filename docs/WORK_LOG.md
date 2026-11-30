@@ -16151,3 +16151,31 @@ old diagnostic expectation were repaired using actual Source capability checks.
 Sparse wrapper graphs, general metadata routing and other documented partial
 APIs remain open. Core estimator count remains 223, named scorers 56, matrix
 registry 32. MIT licensing and retained sklearn BSD attribution apply.
+
+
+2026-11-30: Extended SelfTrainingClassifier base dispatch and warm histories.
+Replaced the three-base training/prediction switches with shared classifier
+dispatch. Clone constructor state once per wrapper fit, retaining the same
+clone for all labeling fits and the mandatory final refit, as sklearn does.
+Added direct log-probability delegation where appropriate and explicit method
+availability. Decision-only bases can use zero-iteration or fully labeled fits.
+Delegated finiteness checks to used base rows and preserved quiet NaN posterior
+semantics with source first-NaN argmax and finite-before-NaN confidence ranking.
+Moved the obsolete undefined-Gaussian rejection into positive native and
+actual-Source acceptance coverage. Added a native lifecycle/IEEE test and
+761-case differential driver/oracle over 21 configurations. Its tied-cutoff
+certificate reuses one source clone across warm internal fits, certifies every
+selected label and rank, and includes the final refit. Existing stable tie
+adaptation is identified explicitly; ordinary comparisons are not relaxed.
+Private native tests passed; a 726-case audit tail passed with maximum error
+6.380780348536064e-10 and 474 matched nonfinite values. Full audit/build and
+checked/scoped optimized evidence follow separately.
+
+Complete private checked audit: 761 cases passed (465 accepted, 296 matching
+source rejections), 122,148 values and 474 nonfinite values, maximum error
+6.380780348536064e-10. Four additional 64-row warm/prototype cutoff probes
+passed (1,746 values, ten nonfinite values, maximum error 4.441e-16), extending
+the final suite to 765 cases. The initial corpus recorded fourteen exact
+Source tied-cutoff history certificates, seven with fitted prototypes.
+All seven configured native programs are reserved for the final profiles;
+both direct self-training native tests already passed privately.

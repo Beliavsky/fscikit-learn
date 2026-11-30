@@ -2197,10 +2197,6 @@ program invalid_input_driver
     cc_case%cv=3
     cc_weights=0
     call cc_case%fit(cc_x,cc_y,cc_lr,cc_weights)
-  case('st_undefined_base')
-    st_x=0
-    call st_case%fit(st_x,st_y,st_nb)
-
   case('cc_method')
     cc_case%cv=3
     cc_case%method='unknown'

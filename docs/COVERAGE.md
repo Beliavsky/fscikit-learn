@@ -18906,3 +18906,16 @@ Source hashes, all child reports and the twelve packaged executables.
 Optimized scope covers 13 affected modules against the checked archive.
 Sparse wrapper graphs, general metadata routing and other documented partial
 APIs remain open. Core estimator count remains 223.
+
+
+SelfTrainingClassifier now uses shared native classifier dispatch for naive
+Bayes, MLP, SGD, trees, dummy and boosting bases, retaining clone-once/refit
+warm-start semantics. Decision-only classifiers support the source's fits with
+no labeling iterations. Feature validation is delegated to used base inputs;
+undefined posterior rows preserve quiet NaNs and source argmax behavior.
+A new 765-case audit spans 21 classifier configurations, warm histories,
+delegated-method availability, stopping rules and undefined probabilities.
+Exact tied k_best cutoffs retain the previously documented stable-order
+adaptation, with Source-conditioned history certificates. No estimator names
+or non-sklearn algorithms were added; core count remains 223. Final validation
+is recorded below when complete.

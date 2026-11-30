@@ -3961,3 +3961,13 @@ Constructor cloning, streaming state, sample-weight routing and response
 availability retain the existing sklearn BSD attribution in
 LICENSES/scikit-learn-COPYING. The native adapters and added tests are MIT
 project contributions; no additional Fortran implementation was imported.
+
+
+SelfTrainingClassifier expanded native base dispatch and clone/refit lifecycle
+follow scikit-learn 1.6.1 semi_supervised/_self_training.py, base.py and the
+previously attributed naive Bayes, neural-network, stochastic-gradient,
+tree, dummy and boosting classification sources. Probability availability,
+quiet IEEE states and source-conditioned warm history tests retain the sklearn
+BSD notices in LICENSES/scikit-learn-COPYING. Native adapters, stable cutoff
+ranking and added tests are MIT project contributions; no additional Fortran
+repository was imported.

@@ -75,10 +75,13 @@ def certify_history(estimator, x, y, actual, iterations, reason, threshold, crit
 
 
 def main():
+    global RESULTS
     parser = argparse.ArgumentParser()
     parser.add_argument('--executable', type=Path)
     parser.add_argument('--profile')
+    parser.add_argument('--results-dir',type=Path,default=RESULTS)
     args = parser.parse_args()
+    RESULTS=args.results_dir.resolve()
     executable = args.executable.resolve() if args.executable else resolve(args.profile)
     RESULTS.mkdir(exist_ok=True)
     checks = []

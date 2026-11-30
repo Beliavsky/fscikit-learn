@@ -601,7 +601,6 @@ CASES = {
     "wl_penalty_working": "weighted logistic penalty exceeds working range",
     "cc_gauss_zero_fit": "calibration responses must be finite",
     "cc_logistic_zero_fit": "logistic sample weights require positive total",
-    "st_undefined_base": "self-training base probabilities must be finite",
 
     "cc_method": "unknown calibration method",
     "cc_cv_zero": "calibration cv must lie between two and the sample count",

@@ -3949,8 +3949,10 @@ matrices and plot displays remain outside the ranking-functions batch. See examp
 ## Self-training classification
 
 `self_training_classifier` is available from `sklearn_semi_supervised` and
-`sklearn`. Pass a configured `logistic_regression`, `gaussian_nb` or
-`kneighbors_classifier` as the required estimator argument to fit:
+`sklearn`. Iterative labeling accepts logistic regression, Gaussian, Multinomial, Bernoulli and Complement
+naive Bayes, probability-capable SGD, MLP, KNN, CART/ExtraTree, DummyClassifier,
+AdaBoost, gradient boosting and histogram gradient boosting bases through the
+shared native classifier dispatch. Pass a configured concrete estimator to fit:
 
 ```fortran
 type(self_training_classifier) :: model
@@ -3966,12 +3968,28 @@ labels=model%predict(query)
 
 Dense real64 feature matrices have samples in rows; integer label -1 marks
 unlabeled samples. All other integer labels, including other negative labels,
-are ordinary classes. The estimator is copied and fitted internally; the input
-estimator and arrays are preserved. Its native fitting and probability
-semantics apply, including logistic's requirement for two initial classes and
-KNN's minimum initial training size. Gaussian NB and KNN also support one
-initial class. Other base-estimator types, sparse inputs, metadata routing,
-sample-weight routing and verbose output are not implemented.
+are ordinary classes. Each wrapper fit begins with a fresh clone of the constructor configuration;
+the supplied estimator and input arrays are preserved, including a fitted
+warm-start prototype. Internal labeling fits and the mandatory final fit reuse
+that same clone. Thus warm-start coefficients and optimizer/history semantics
+follow the base estimator across internal fits; a later wrapper fit starts
+fresh again. Each base retains its existing capabilities and numerical limits.
+
+A base without probabilities (Perceptron, passive aggressive classification,
+RidgeClassifier, LinearSVC, native SVC or hinge SGD) can fit when all samples
+are labeled or max_iter=0. A labeling iteration or a requested unavailable
+probability method is diagnosed. Native SVC probability calibration remains
+outside its existing implementation. Other arbitrary estimator types, sparse
+wrapper inputs, general metadata routing, fit sample weights and verbose
+output are not implemented.
+
+Feature validation is delegated to the base for rows actually used. This
+permits supported histogram-boosting NaNs and leaves unvisited unlabeled NaN
+rows unused in a zero-iteration fit. Base-defined quiet NaN probabilities are
+preserved: NaN confidence does not pass a finite threshold, and finite
+confidence precedes NaN in k_best ordering. Probability/class mismatches are
+checked before indexing, including the pinned release's single-class MLP
+probability-column quirk.
 
 `criterion='threshold'` selects probabilities strictly greater than threshold
 (default .75; finite and in [0,1)). `criterion='k_best'` labels up to k_best
@@ -3994,10 +4012,10 @@ remaining unlabeled rows retain -1. `transduction_`, `classes_`, `n_iter_`,
 the fitted result. Refit replaces prior state.
 
 `predict`, `predict_proba` and accuracy `score` delegate to the fitted classifier.
-`decision_function` is available for the logistic base and returns a matrix
-with one column for binary classification. `predict_log_proba` is supported
-for logistic and Gaussian NB; KNN has no source counterpart and is rejected.
-Unsupported delegated methods produce explicit diagnostics. A multiclass
+`decision_function` and `predict_log_proba` follow the fitted base's method
+availability; KNN and histogram boosting have no source predict_log_proba
+counterpart. Unsupported delegated methods produce explicit diagnostics.
+A multiclass
 logistic decision matrix has the usual unidentifiable common intercept;
 reference comparisons center logits per row while comparing probabilities
 directly. See `example/self_training.f90` and
