@@ -16179,3 +16179,35 @@ the final suite to 765 cases. The initial corpus recorded fourteen exact
 Source tied-cutoff history certificates, seven with fitted prototypes.
 All seven configured native programs are reserved for the final profiles;
 both direct self-training native tests already passed privately.
+
+
+2026-11-30: Self-training expanded-base final verification completed.
+Checked fpm project build and all seven selected packaged tests passed. Checked
+and scoped O3 profiles each rebuilt sklearn_self_training, sklearn_semi_supervised
+and sklearn, passing seven native tests, a public-facade probe, nineteen retained
+input checks and actual Source quiet-NaN/decision-only fit acceptance probes.
+The expanded audit passed 765 cases per profile: 469 accepted and 296 matching
+source rejections, comparing 123,894 values, including 484 matched nonfinite
+values. Maximum absolute error was 6.380780348536064e-10 in both profiles.
+All 21 classifier configurations and both selection criteria were exercised.
+Each profile recorded 16 exact tied-cutoff history certificates (9 with
+fitted prototypes), including larger 64-row cases. Certificates reuse one
+source clone across warm fits, validate each selected label and cutoff rank,
+and include the mandatory final refit. Four multiclass logistic decision cases
+retain the previously documented row-centering identity.
+The existing three-base suite also passed 495 fixtures / 4,905 groups in each
+profile, retaining its 30 explicitly certified tied-cutoff histories.
+Independent evidence verification exited zero and confirmed 268 identical
+frozen repository inputs, Source hashes, every child report, all seven packaged
+executable hashes, compiler/shim identities and completed archive SHA256:
+4c0a6ef7834bcbffba0159a6c4f03875146a42569a15cf69e8a03ab8cc103407.
+Evidence: validation/results/self_training_bases_final_checked.json,
+self_training_bases_final_optimized.json and self_training_bases_verification.json.
+Optimized scope is the three affected integration modules against the checked
+dependency archive; this is not a claim of an all-modules optimized build.
+The existing stable cutoff adaptation is identified; ordinary tolerances were
+not broadened and no new numerical exceptions were needed. General sparse
+wrappers, metadata/weight routing, SVC probability calibration and other
+previously documented backend/API limits remain open. Core estimator count
+remains 223, named scorers 56, matrix registry 32. MIT licensing and retained
+sklearn BSD attribution apply.

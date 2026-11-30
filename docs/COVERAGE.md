@@ -18919,3 +18919,19 @@ Exact tied k_best cutoffs retain the previously documented stable-order
 adaptation, with Source-conditioned history certificates. No estimator names
 or non-sklearn algorithms were added; core count remains 223. Final validation
 is recorded below when complete.
+
+
+Self-training final validation passed: checked fpm build, seven selected
+packaged tests, and checked/scoped O3 profiles each passing seven native tests,
+a facade probe, nineteen input checks and actual Source acceptance probes.
+The expanded audit passed 765 cases per profile (469 accepted, 296 matching
+rejections), comparing 123,894 values and 484 nonfinite values; maximum error
+6.381e-10. All 21 configurations were covered. Each profile recorded 16
+exact tied-cutoff certificates (9 with fitted prototypes); four multiclass
+logistic decision comparisons retain the documented centering identity.
+The prior 495-fixture / 4,905-group suite also passed, including thirty existing
+cutoff certificates. Independent verification confirmed 268 identical frozen
+repository inputs and all recorded report/executable hashes. Optimized scope
+is the three changed integration modules against the checked archive.
+General sparse wrappers, metadata/weight routing and existing native-base
+limits remain open. Core estimator count remains 223.
