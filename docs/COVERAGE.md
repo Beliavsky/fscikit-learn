@@ -18866,3 +18866,17 @@ unknown-label encoding now matches label_binarize in dense/CSR streaming;
 balanced SGD/Perceptron incremental updates after full fit follow the source.
 This extends existing estimators; core count remains 223. Full build and
 checked/optimized integration validation are pending below.
+
+
+Incremental selector final validation passed: checked fpm build, 73 packaged
+tests, and checked/scoped O3 profiles each completing 73 native tests, five
+facade checks and 12,966 standard comparisons over twenty suites. The new
+927-case selector audit matched sklearn 1.6.1 in both profiles (705 accepted,
+222 matching rejections, 91,069 values; maximum error 1.333e-15).
+The expanded naive Bayes dense/CSR corpus passed 2,690 fixtures and 104,576
+groups in each profile, with 31 input-contract checks. Existing Pipeline,
+Ridge and selector regression suites also passed. Independent verification
+confirmed 477 identical frozen inputs and all report/executable hashes.
+The optimized scope covers 50 modules against the checked dependency archive.
+Sparse selector graphs, general metadata routing and other documented partial
+APIs remain open. Core estimator count remains 223.

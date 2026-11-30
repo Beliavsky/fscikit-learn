@@ -16061,3 +16061,28 @@ Private checked selector audit: 927 cases, 705 accepted, 222 matching source
 rejections, 91,069 values, max error 1.3322676295501878e-15. Two new native
 tests pass. Full integration validation is recorded separately when complete.
 No new estimator names or third-party Fortran code were imported.
+
+
+2026-11-30: Incremental selector final verification completed.
+Checked fpm build and all 73 packaged tests passed. Checked and scoped O3
+profiles each passed 73 native tests, five facade checks and 12,966 standard
+comparisons over twenty suites. The new six-base streaming selector audit
+passed 927 cases in each profile: 705 accepted, 222 matching source rejections,
+91,069 values, maximum absolute difference 1.3322676295501878e-15 in both.
+Each profile also passed 756 legacy Pipeline fixtures (8,556 groups), 420
+Ridge groups, 58 Pipeline input checks, 432 legacy selector fixtures (3,888
+groups) and 47 selector input checks. The expanded dense/CSR naive Bayes audit
+passed 2,690 fixtures, 6,338 snapshots and 104,576 comparison groups per profile,
+including 36,238 undefined-field checks, 864 batch-equivalence cases and 31
+input-contract checks (one source-verified acceptance).
+Independent evidence verification exited zero, confirming 477 identical frozen
+inputs, child reports, all 73 packaged executable hashes and completed archive
+SHA256: 519fe4bd62e5ee68a982ac206cf2342ae95c18441d9927f264f173dbd3138bac.
+Evidence: validation/results/incremental_selector_final_checked.json,
+incremental_selector_final_optimized.json and incremental_selector_verification.json.
+The optimized scope is 50 integration/backend modules against the checked
+archive; it is not an all-modules optimized build. Existing Ridge alpha ties
+and Pipeline KNN numerical certificates remain explicit. No new numerical
+exceptions were needed. Sparse selector graphs and general metadata routing
+remain open. Core estimator count remains 223; named scorers 56; matrix
+registry 32. MIT licensing and retained sklearn BSD attribution apply.
