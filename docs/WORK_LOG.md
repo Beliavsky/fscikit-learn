@@ -15458,3 +15458,13 @@ Bind working native incremental regression/one-column OVR paths and retain
 Source's flattened-class and full unsliced-weight failures. Add actual-fit
 curve oracle and native facade/manual-fit/callback integration tests. Checked
 and optimized verification is pending.
+
+
+2026-11-29: Matrix curves verification completed after implementation 41acf02.
+Full checked fpm build and nine packaged native tests pass. Checked/scoped O3
+each pass 16 native tests, five facade checks and 6,576 oracle cases. New curves:
+130 cases / 107 accepted / 23 matching Source errors, 2,115 values, max absolute
+difference 1.360e-15 in both profiles. All 21 registry types have accepted fits.
+Audit verifies 328 frozen inputs plus report/executable/archive/build hashes.
+Evidence: validation/results/matrix_curves_verification.json (local ignored).
+Core type count remains 223; matrix search/Pipelines and sparse input remain gaps.

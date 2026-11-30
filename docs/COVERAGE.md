@@ -18261,3 +18261,34 @@ callback; sklearn 1.6.1 class-format and unsliced-weight failures are retained.
 Scalar KRR/GPR/multi-task parameter adapters supplement existing native setters.
 Core type count stays 223; matrix search/Pipelines, sparse features and general
 metadata routing remain gaps. No non-sklearn ML extensions are added.
+
+
+Matrix learning/validation curve verification (2026-11-29)
+
+The full checked fpm build passes. Checked and scoped O3 each pass 16 native
+tests, five facade checks and 6,576 oracle cases in seven suites. Nine fpm-built
+native programs also pass directly. The new actual-fit curve corpus passes
+130 cases (107 accepted, 23 matching Source errors), checking 2,115 returned
+values with maximum absolute difference 1.3600232051658168e-15 in both profiles.
+All 21 matrix registry types have accepted learning-curve comparisons; accepted
+validation sweeps cover the parameter bindings listed in API.md, including
+nested ridge bases and scalar multi-task CV controls. This is a typed subset
+of constructor parameters; array/object-valued ranges need a custom setter.
+
+The curve suite covers default/custom folds, fractional/count size sorting and
+deduplication, seeded shuffling, weighted prefixes, warm prototype cloning,
+pairwise kernels and changing kernel tags, real/integer/logical target bindings,
+incremental SGD regression and one-column OVR, Source class-format/weight errors,
+and automatic multi-task metadata failures. Native tests independently compare
+weighted fits and pairwise predictions and verify custom callbacks and timings.
+The previous 6,446 scorer/CV comparisons still pass. Existing matrix CV maximum
+absolute difference remains 5.329070518200751e-15; scalar named scores remain
+within 6.661338147750939e-16, with exact multiclass/multilabel/width returns.
+
+Independent audit verifies 328 frozen files per profile, parent/child report
+hashes, packaged executable hashes, and the successful build/archive evidence.
+Source fingerprints now include SGD's Python/compiled implementations and
+metadata requests. Evidence: validation/results/matrix_curves_verification.json
+(ignored local results). Implementation: 41acf02. Matrix search, Pipelines,
+sparse features and general metadata routing remain gaps; core type count 223,
+named scorer count 56, no non-sklearn ML extensions added.
