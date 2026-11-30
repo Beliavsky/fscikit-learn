@@ -2,9 +2,9 @@ program reference_matrix_validation_driver
  use sklearn_common,only:dp,require
  use sklearn_validation,only:cross_validate,cross_val_score,cross_val_predict,cross_validation_options, &
   cross_validation_result,matrix_cv_prediction,learning_curve,validation_curve,learning_curve_options, &
-  learning_curve_result,validation_curve_result
+  learning_curve_result,validation_curve_result,permutation_test_score,permutation_score_result
  use sklearn_parameter_space,only:parameter_value,param
- use sklearn_sgd,only:sgd_regressor
+ use sklearn_sgd,only:sgd_regressor,sgd_classifier
  use sklearn_matrix_models,only:matrix_model_fit,matrix_model_predict
  use sklearn_multioutput,only:multi_output_classifier,classifier_chain,multi_output_regressor,regressor_chain
  use sklearn_multiclass,only:one_vs_rest_classifier
@@ -16,6 +16,7 @@ program reference_matrix_validation_driver
  use sklearn_tree,only:decision_tree_classifier,extra_tree_classifier,decision_tree_regressor,extra_tree_regressor
  use sklearn_ensemble,only:random_forest_classifier,extra_trees_classifier,random_forest_regressor,extra_trees_regressor
  use,intrinsic::iso_fortran_env,only:int64
+ use,intrinsic::ieee_arithmetic,only:ieee_value,ieee_quiet_nan,ieee_positive_inf,ieee_negative_inf
  implicit none
  class(*),allocatable::model
  type(gaussian_nb)::nb
@@ -25,6 +26,9 @@ program reference_matrix_validation_driver
  type(learning_curve_options)::learning_options
  type(learning_curve_result)::learning
  type(validation_curve_result)::curve
+ type(permutation_score_result)::permutation
+ integer::nperm,permutation_seed,ngroups
+ integer,allocatable::groups(:)
  type(parameter_value),allocatable::parameters(:)
  type(cross_validation_options)::options
  type(cross_validation_result)::cv
@@ -92,6 +96,8 @@ program reference_matrix_validation_driver
  case(19);allocate(extra_trees_regressor::model)
  case(20);allocate(multi_task_elastic_net_cv::model)
  case(21);allocate(multi_task_lasso_cv::model)
+ case(22);allocate(sgd_regressor::model)
+ case(23);allocate(sgd_classifier::model)
  case default;call require(.false.,'unknown matrix CV driver model')
  end select
  if(modelkind<=5) then
@@ -108,6 +114,12 @@ program reference_matrix_validation_driver
   end if
  end if
  select type(model)
+ type is(sgd_regressor)
+  model%warm_start=warm==1;model%random_state=42;model%shuffle=.false.
+  model%learning_rate='constant';model%eta0=.01_dp;model%penalty='none';model%max_iter=5;model%tol=-1
+ type is(sgd_classifier)
+  model%warm_start=warm==1;model%random_state=42;model%shuffle=.false.;model%loss='log_loss'
+  model%learning_rate='constant';model%eta0=.01_dp;model%penalty='none';model%max_iter=5;model%tol=-1
  type is(ridge);model%alpha=.3_dp
  type is(kernel_ridge)
   model%alpha=.3_dp;if(p==n) model%kernel='precomputed'
@@ -129,8 +141,41 @@ program reference_matrix_validation_driver
  class is(multi_task_elastic_net_cv)
   model%cv=3;model%alphas=[.02_dp,.1_dp,.5_dp];model%l1_ratios=[.3_dp,.8_dp]
  end select
- if(warm==1) call matrix_model_fit(model,x,y,weights,options%matrix_base_estimator)
+ if(warm==1) then
+  select type(model)
+  type is(sgd_regressor);call model%fit(x,y(:,1),weights)
+  type is(sgd_classifier);call model%fit(x,int(y(:,1)),weights)
+  class default;call matrix_model_fit(model,x,y,weights,options%matrix_base_estimator)
+  end select
+ end if
  select case(operation)
+ case('permutation','permutation_vector')
+  read(*,*)nperm,permutation_seed,ngroups
+  if(ngroups>=0) then
+   allocate(groups(ngroups));read(*,*)groups
+  end if
+  if(any(options%scoring==[character(64)::'nan_score','inf_score','negative_inf_score'])) then
+   if(operation=='permutation_vector') then
+    options%scorer_func=>special_vector_score
+   else
+    options%matrix_scorer_func=>special_score
+   end if
+  end if
+  if(operation=='permutation_vector') then
+   select case(targetkind)
+   case(0);permutation=permutation_test_score(model,x,int(y(:,1)),options,nperm,permutation_seed,groups,weights)
+   case(1);permutation=permutation_test_score(model,x,y(:,1),options,nperm,permutation_seed,groups,weights)
+   end select
+  else
+   select case(targetkind)
+   case(0);permutation=permutation_test_score(model,x,int(y),options,nperm,permutation_seed,groups,weights)
+   case(1);permutation=permutation_test_score(model,x,y,options,nperm,permutation_seed,groups,weights)
+   case(2);permutation=permutation_test_score(model,x,y/=0,options,nperm,permutation_seed,groups,weights)
+   end select
+  end if
+  write(*,*)size(permutation%permutation_scores)
+  write(*,'(*(es26.17e3,1x))')permutation%score,permutation%pvalue
+  write(*,'(*(es26.17e3,1x))')permutation%permutation_scores
  case('learning')
   learning_options%cross_validation_options=options
   read(*,*)nvalues,valuekind,shuffle_flag,seed,incremental
@@ -226,4 +271,27 @@ program reference_matrix_validation_driver
    end do
   end if
  end select
+contains
+ real(dp) function special_score(estimator,features,targets,name,scoring) result(value)
+  class(*),intent(in)::estimator
+  real(dp),intent(in)::features(:,:),targets(:,:)
+  character(*),intent(in)::name,scoring
+  value=special_value(scoring)
+ end function
+ real(dp) function special_vector_score(estimator,features,yr,yi) result(value)
+  class(*),intent(in)::estimator
+  real(dp),intent(in)::features(:,:)
+  real(dp),optional,intent(in)::yr(:)
+  integer,optional,intent(in)::yi(:)
+  value=special_value(options%scoring)
+ end function
+ real(dp) function special_value(scoring) result(value)
+  character(*),intent(in)::scoring
+  select case(scoring)
+  case('nan_score');value=ieee_value(0._dp,ieee_quiet_nan)
+  case('inf_score');value=ieee_value(0._dp,ieee_positive_inf)
+  case('negative_inf_score');value=ieee_value(0._dp,ieee_negative_inf)
+  case default;call require(.false.,'unknown special permutation scorer')
+  end select
+ end function
 end program

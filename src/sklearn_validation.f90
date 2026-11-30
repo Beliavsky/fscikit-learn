@@ -166,6 +166,7 @@ module sklearn_validation
   end interface
   interface permutation_test_score
     module procedure permutation_real,permutation_integer
+    module procedure permutation_real_matrix,permutation_integer_matrix,permutation_logical_matrix
   end interface
   interface cross_validate
     module procedure validate_real,validate_integer,validate_unsupervised
@@ -299,13 +300,16 @@ contains
     allocate(model,source=estimator)
     call fit_existing(model,x,settings,yr,yi,weights,original_integer)
   end subroutine
-  subroutine fit_existing(model,x,settings,yr,yi,weights,original_integer)
+  subroutine fit_existing(model,x,settings,yr,yi,weights,original_integer,reset_fit)
     class(*), intent(inout) :: model
     real(dp), intent(in) :: x(:,:)
     type(cross_validation_options), intent(in) :: settings
     real(dp), optional, intent(in) :: yr(:),weights(:)
     integer, optional, intent(in) :: yi(:),original_integer(:)
-    call reset_search_clone(model)
+    logical,optional,intent(in)::reset_fit
+    logical::cold
+    cold=.true.;if(present(reset_fit)) cold=reset_fit
+    if(cold) call reset_search_clone(model)
     if(associated(settings%fit_func)) then
       call settings%fit_func(model,x,yr,yi,weights)
     else if(.not.present(yr).and..not.present(yi)) then
@@ -948,7 +952,7 @@ contains
         train_labels=yi(folds(i)%train);test_labels=yi(folds(i)%test)
       end if
       if(present(sample_weight)) weights=sample_weight(folds(i)%train)
-      call fit_existing(model,x(folds(i)%train,:),settings,train_y,train_labels,weights,original_integer)
+      call fit_existing(model,x(folds(i)%train,:),settings,train_y,train_labels,weights,original_integer,reset_fit=i==1)
       scores(i)=evaluate(scorers(1),model,x(folds(i)%test,:),test_y,test_labels)
     end do
     score=ieee_mean(scores)
@@ -1565,5 +1569,111 @@ contains
     procedure(curve_parameter_function),optional::set_params_func
     type(validation_curve_result)::results
     results=curve_matrix_core(estimator,x,merge(1._dp,0._dp,y),param_name,param_range,options,sample_weight,set_params_func)
+  end function
+
+  real(dp) function permutation_matrix_average(estimator,x,y,options,sample_weight) result(score)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:),y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(cross_validation_options)::settings
+    type(index_split),allocatable::folds(:)
+    type(search_scorer),allocatable::scorers(:)
+    class(*),allocatable::model
+    real(dp),allocatable::weights(:),scores(:),train_x(:,:),test_x(:,:)
+    integer::i
+    logical::classifier
+    call prepare_matrix(estimator,x,y,options,settings,classifier,folds)
+    call check_weights(sample_weight,size(x,1));scorers=configure_scorers(settings,.true.)
+    call require(.not.associated(scorers(1)%func),'matrix permutation tests require matrix scorer callbacks')
+    if(scorers(1)%scoring=='auto'.and..not.associated(settings%matrix_scorer_func)) &
+      call matrix_model_check_scoring(estimator)
+    allocate(scores(size(folds)));allocate(model,source=estimator)
+    ! Source clones once per permutation, then repeatedly calls fit on that
+    ! same object. Warm-start estimators intentionally retain cross-fold state.
+    if(associated(settings%matrix_fit_func)) call reset_search_clone(model)
+    do i=1,size(folds)
+      associate(fold=>folds(i))
+        train_x=matrix_slice_x(x,fold%train,fold%train,settings%matrix_pairwise)
+        test_x=matrix_slice_x(x,fold%test,fold%train,settings%matrix_pairwise)
+        if(present(sample_weight)) weights=sample_weight(fold%train)
+        if(associated(settings%matrix_fit_func)) then
+          call settings%matrix_fit_func(model,train_x,y(fold%train,:),weights)
+        else
+          call matrix_model_fit(model,train_x,y(fold%train,:),weights,settings%matrix_base_estimator,reset_fit=i==1)
+        end if
+        scores(i)=evaluate_matrix(scorers(1),model,test_x,y(fold%test,:),settings)
+      end associate
+    end do
+    score=ieee_mean(scores)
+  end function
+  function permutation_matrix_core(estimator,x,y,options,n_permutations,random_state,groups,sample_weight) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:),y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    integer,optional,intent(in)::n_permutations,random_state,groups(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(permutation_score_result)::results
+    type(legacy_random_state)::rng
+    integer,allocatable::ids(:),levels(:),members(:),shuffled(:)
+    integer::nperm,seed,i,j,exceed
+    nperm=100;seed=0
+    if(present(n_permutations)) nperm=n_permutations
+    if(present(random_state)) seed=random_state
+    call require(nperm>0,'permutation_test_score n_permutations must be positive')
+    call require_single_scorer(options);call rng%seed(seed)
+    if(present(groups)) then
+      call require(size(groups)==size(x,1),'permutation_test_score group count mismatch')
+      levels=unique_labels(groups)
+    end if
+    results%score=permutation_matrix_average(estimator,x,y,options,sample_weight)
+    allocate(results%permutation_scores(nperm));exceed=0
+    do i=1,nperm
+      ids=[(j,j=1,size(x,1))]
+      if(present(groups)) then
+        do j=1,size(levels)
+          members=pack(ids,groups==levels(j));shuffled=members
+          call permute_indices(shuffled,rng);ids(members)=shuffled
+        end do
+      else
+        call permute_indices(ids,rng)
+      end if
+      ! Keep every target column paired with its original row.
+      results%permutation_scores(i)=permutation_matrix_average(estimator,x,y(ids,:),options,sample_weight)
+      if(.not.ieee_is_nan(results%score).and..not.ieee_is_nan(results%permutation_scores(i))) then
+        if(results%permutation_scores(i)>=results%score) exceed=exceed+1
+      end if
+    end do
+    results%pvalue=(real(exceed,dp)+1)/(real(nperm,dp)+1)
+  end function
+  function permutation_real_matrix(estimator,x,y,options,n_permutations,random_state,groups,sample_weight) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    integer,optional,intent(in)::n_permutations,random_state,groups(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(permutation_score_result)::results
+    results=permutation_matrix_core(estimator,x,y,options,n_permutations,random_state,groups,sample_weight)
+  end function
+  function permutation_integer_matrix(estimator,x,y,options,n_permutations,random_state,groups,sample_weight) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    integer,optional,intent(in)::n_permutations,random_state,groups(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(permutation_score_result)::results
+    results=permutation_matrix_core(estimator,x,real(y,dp),options,n_permutations,random_state,groups,sample_weight)
+  end function
+  function permutation_logical_matrix(estimator,x,y,options,n_permutations,random_state,groups,sample_weight) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    logical,intent(in)::y(:,:)
+    type(cross_validation_options),optional,intent(in)::options
+    integer,optional,intent(in)::n_permutations,random_state,groups(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(permutation_score_result)::results
+    results=permutation_matrix_core(estimator,x,merge(1._dp,0._dp,y),options,n_permutations,random_state,groups,sample_weight)
   end function
 end module

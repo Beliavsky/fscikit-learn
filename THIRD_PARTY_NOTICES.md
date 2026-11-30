@@ -3826,3 +3826,11 @@ attributed above. Candidate evaluation, score aggregation/ranking, refit
 selection and estimator delegation retain the existing scikit-learn BSD notice.
 Typed matrix callbacks, external base prototypes, explicit owned response
 containers and Fortran facade adapters are original MIT integration.
+
+
+Matrix permutation significance tests follow scikit-learn 1.6.1
+model_selection/_validation.py permutation_test_score, _permutation_test_score
+and _shuffle, with existing _split.py and NumPy legacy RandomState translations.
+Joint/grouped target shuffling, repeated fit lifecycle and p-value comparisons
+retain the existing sklearn/NumPy BSD notices. Typed matrix callback plumbing,
+owned result storage and Fortran overloads are original MIT contributions.

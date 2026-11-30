@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_named_metrics', 'sklearn_search_adapters', 'sklearn_multioutput', 'sklearn_matrix_models', 'sklearn_matrix_responses', 'sklearn_matrix_scorers', 'sklearn_scorers', 'sklearn_search', 'sklearn_validation', 'sklearn']
-TESTS = ['test_matrix_search', 'test_matrix_curves', 'test_matrix_validation', 'test_matrix_responses', 'test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
+TESTS = ['test_matrix_permutation', 'test_matrix_search', 'test_matrix_curves', 'test_matrix_validation', 'test_matrix_responses', 'test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
          'test_classification_metrics', 'test_probability_metrics', 'test_ranking',
          'test_likelihood_ratios', 'test_pa_validation_search', 'test_perceptron_search']
 
@@ -41,6 +41,9 @@ def main():
         ROOT/'app/reference_matrix_validation_driver.f90', ROOT/'validation/compare_matrix_validation.py',
         ROOT/'validation/compare_matrix_curves.py',
         ROOT/'app/reference_matrix_search_driver.f90', ROOT/'validation/compare_matrix_search.py',
+        ROOT/'validation/compare_matrix_permutation.py', ROOT/'app/reference_curve_driver.f90',
+        ROOT/'validation/compare_permutation_test_score.py', ROOT/'validation/curve_reference.py',
+        ROOT/'validation/compare_function_transformer.py',
         Path(__file__), ROOT/'validation/compare_scorers.py', ROOT/'LICENSE',
         ROOT/'LICENSES/scikit-learn-COPYING', ROOT/'LICENSES/numpy-COPYING', ROOT/'THIRD_PARTY_NOTICES.md']
     # Freeze every native dependency too: scorer semantics delegate to metrics
@@ -54,18 +57,25 @@ def main():
         'tree/_classes.py','ensemble/_forest.py','linear_model/_base.py','linear_model/_ridge.py',
         'linear_model/_coordinate_descent.py','kernel_ridge.py','gaussian_process/_gpr.py',
         'gaussian_process/kernels.py','naive_bayes.py','linear_model/_stochastic_gradient.py',
-        'utils/_metadata_requests.py','model_selection/_search.py']]
+        'utils/_metadata_requests.py','model_selection/_search.py','pipeline.py','preprocessing/_data.py',
+        'neighbors/_base.py','neighbors/_regression.py','neighbors/_classification.py',
+        'linear_model/_logistic.py','linear_model/_linear_loss.py','_loss/loss.py']]
     paths += list((src/'tree').glob('*.pyd')) + list((src/'linear_model').glob('_cd_fast*.pyd'))
     paths += list((src/'linear_model').glob('_sgd_fast*.pyd'))
+    paths += list((src/'neighbors').glob('*.pyd')) + list((src/'_loss').glob('*.pyd'))
+    paths += list((src/'metrics/_pairwise_distances_reduction').glob('*.pyd'))
     paths += [Path(numpy.__file__).parent/p for p in ['_core/_methods.py','_core/fromnumeric.py',
         'lib/_function_base_impl.py']]
     import numpy._core._multiarray_umath
     import numpy.random._generator
     import numpy.random._pcg64
+    import numpy.random.mtrand
+    import numpy.random._mt19937
     import scipy.special._ufuncs
     from threadpoolctl import threadpool_info
     paths += [Path(numpy._core._multiarray_umath.__file__),
               Path(numpy.random._generator.__file__),Path(numpy.random._pcg64.__file__),
+              Path(numpy.random.mtrand.__file__),Path(numpy.random._mt19937.__file__),
               Path(scipy.special._ufuncs.__file__), Path(sys.base_prefix)/'python313.dll']
     paths += [Path(pool['filepath']) for pool in threadpool_info()]
     paths += [a.compiler, a.shim, a.archive, Path(sys.executable)]
@@ -152,14 +162,17 @@ def main():
             ('matrix_validation_comparison','reference_matrix_validation_driver','compare_matrix_validation'),
             ('matrix_curves_comparison','reference_matrix_validation_driver','compare_matrix_curves'),
             ('matrix_search_comparison','reference_matrix_search_driver','compare_matrix_search'),
+            ('matrix_permutation_comparison','reference_matrix_validation_driver','compare_matrix_permutation'),
+            ('legacy_permutation_comparison','reference_curve_driver','compare_permutation_test_score'),
             ('widths_comparison','reference_multilabel_scoring_driver','compare_ranking_widths')]
         for driver in dict.fromkeys(driver for key,driver,script in suites):
             link(ROOT/'app'/(driver+'.f90'),work/(driver+'.exe'))
         def compare(suite):
             key,driver,script=suite
             child=a.report.with_name(a.report.stem+'_'+key+'.json')
+            extra=['--profile','release' if a.profile=='optimized' else 'checked'] if script=='compare_permutation_test_score' else []
             subprocess.run([sys.executable,str(ROOT/'validation'/(script+'.py')),
-                '--exe',str(work/(driver+'.exe')),'--report',str(child)],check=True)
+                '--exe',str(work/(driver+'.exe')),'--report',str(child),*extra],check=True)
             return key,dict(report=str(child),sha256=sha(child),result=json.loads(child.read_text()))
         with ThreadPoolExecutor(max_workers=3) as pool:
             for key,child in pool.map(compare,suites):

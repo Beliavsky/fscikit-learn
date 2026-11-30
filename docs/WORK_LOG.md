@@ -15489,3 +15489,12 @@ Independent audit checks 332 frozen inputs and report/archive/executable hashes.
 Evidence: validation/results/matrix_search_verification.json (local ignored).
 The Source _search.py fingerprint and scoped search module are included. Core
 count stays 223; matrix Pipelines, sparse X and general routing remain gaps.
+
+
+2026-11-29: Add matrix permutation_test_score overloads and actual-fit oracle.
+Preserve joint/grouped row shuffling, weights, kernel slicing and Source's warm
+model reuse across folds, with a cold clone per permutation. Correct vector
+permutation fold-state resets while leaving CV/search/curve defaults unchanged.
+Add native callback lifecycle/row-coupling tests and vector warm forest/SGD
+comparisons. Normalize legacy curve oracle CLI/report metadata so the existing
+vector permutation corpus joins the frozen checked/O3 audit. Verification pending.

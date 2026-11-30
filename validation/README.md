@@ -8437,3 +8437,14 @@ refit, randomized oversampling, warm clones, nested parameter combinations and
 candidate-dependent precomputed kernels. test_matrix_search independently
 checks fits, copy ownership, callbacks, response lists and vector/matrix reuse.
 Both join check_scorers_profiles.py checked and scoped O3 audits.
+
+
+compare_matrix_permutation.py fits actual sklearn permutation tests across all
+21 matrix registry types and vector warm forest/SGD variants. It checks observed
+and shuffled scores, exact p-values, grouped/singleton permutations, weighted
+fits, kernel blocks, regenerated classifier folds, NaN/infinite scoring and
+matching Source rejections. test_matrix_permutation independently checks row
+coupling, weight alignment, warm fold reuse and clone/callback ownership.
+The established vector permutation comparator now accepts --exe/--report and
+joins check_scorers_profiles.py alongside the new corpus. Legacy report
+warning_cases is null (not measured per fixture); warning_count is retained.

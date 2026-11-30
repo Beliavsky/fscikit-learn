@@ -18339,3 +18339,16 @@ Implementation: 0980498. Matrix search is bound for the documented scalar
 parameter/estimator subset; matrix Pipelines, sparse feature input and general
 metadata routing remain gaps. Core type count 223 and scorer catalog 56 stay
 unchanged; no non-sklearn ML extensions are added.
+
+
+Matrix permutation significance tests (2026-11-29)
+
+Bind real/integer/logical matrix permutation_test_score through the 21-estimator
+matrix registry. Preserve joint target-row shuffles, within-group shuffles,
+legacy seeded RNG order, train-sliced fit weights, precomputed-kernel blocks,
+regenerated default classifier folds, callback scoring and corrected p-values.
+Match Source's clone-per-permutation and reuse-across-folds lifecycle, including
+warm forests and multi-task models. Correct the existing vector path's warm
+fold state too, with forest/SGD comparisons. Native tests check paired columns,
+feature/weight alignment, singleton groups, ties, callbacks and clone ownership.
+Core count remains 223; no non-sklearn algorithms are introduced.

@@ -205,14 +205,17 @@ contains
   type is(kernel_ridge);value=model%kernel=='precomputed'
   end select
  end function
- subroutine matrix_model_fit(model,x,y,weights,base_estimator)
+ subroutine matrix_model_fit(model,x,y,weights,base_estimator,reset_fit)
   class(*),intent(inout)::model
   real(dp),intent(in)::x(:,:),y(:,:)
   real(dp),optional,intent(in)::weights(:)
   class(*),optional,intent(in)::base_estimator
+  logical,optional,intent(in)::reset_fit
   class(*),allocatable::base
   integer,allocatable::labels(:,:)
-  call reset_search_clone(model)
+  logical::cold
+  cold=.true.;if(present(reset_fit)) cold=reset_fit
+  if(cold) call reset_search_clone(model)
   if(present(base_estimator)) then
    allocate(base,source=base_estimator);call reset_search_clone(base)
   end if
@@ -243,8 +246,10 @@ contains
    call model%fit(x,y)
   class is(multi_task_elastic_net)
    call require(.not.present(weights),'multi-task fit does not accept sample_weight')
-   if(allocated(model%coef_)) deallocate(model%coef_)
-   if(allocated(model%intercept_)) deallocate(model%intercept_)
+   if(cold) then
+    if(allocated(model%coef_)) deallocate(model%coef_)
+    if(allocated(model%intercept_)) deallocate(model%intercept_)
+   end if
    call model%fit(x,y)
   class is(decision_tree_classifier);call model%fit(x,labels,weights)
   class is(decision_tree_regressor);call model%fit(x,y,weights)

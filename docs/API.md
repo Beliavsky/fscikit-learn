@@ -14224,3 +14224,39 @@ where the estimator has list metadata; array_classes stores an array class
 vector. Chain confidence responses use positional array_classes for Source CV
 ordering and retain actual fitted head labels in classes. With callable refit,
 best_score_available_ is false and the stored best_score_ remains NaN.
+
+
+Matrix permutation significance tests (2026-11-29)
+
+permutation_test_score accepts real(dp), integer and logical matrix targets
+through the sklearn facade. Use the existing cross_validation_options,
+permutation_score_result, native 21-estimator matrix registry and typed matrix
+fit/scorer callbacks. The result stores the observed mean CV score, the owned
+permutation score vector and the corrected p-value
+(count(permutation_scores >= score) + 1) / (n_permutations + 1). Only one scorer and error_score='raise' are bound.
+
+Rows are shuffled jointly across every target column. Integer groups restrict
+shuffling to rows within each sorted group; singleton groups retain the targets.
+The seeded legacy RNG matches Source's permutation sequence. Fit sample weights
+stay associated with the original feature rows and are sliced by train indices,
+while scoring is unweighted under default metadata routing. KernelRidge
+precomputed input uses train/train and test/train blocks. Explicit folds remain
+fixed; default one-column classifier folds are regenerated for each shuffled
+target as in Source. Other matrix targets use KFold.
+
+Source 1.6.1 clones once for the observed test and once per permutation, then
+reuses that fitted model across folds. Warm-start forest/multi-task state can
+therefore carry between folds within the same permutation. This behavior is
+retained; a new cold clone starts each permutation and the caller prototype is
+preserved. The existing vector permutation path now retains this same fold
+state, correcting its earlier unconditional clone-state reset. Other CV, curve
+and search fitting keeps its existing clone behavior.
+
+NaN scores do not exceed any observed score (nor is any score >= observed NaN);
+infinite scores retain ordinary comparisons. Reductions remain quiet under the
+checked floating-point traps. Positive n_permutations, a nonnegative native
+integer seed and matching group/weight row counts are required. Native group
+labels and classification labels use default integers. Metadata-routing errors,
+unsupported fit weights and automatic multi-task scoring failures remain as
+documented earlier. Matrix Pipelines, sparse X, string groups/labels and general
+Python estimator/metadata protocols remain unbound.

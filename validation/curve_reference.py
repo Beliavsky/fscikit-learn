@@ -129,8 +129,12 @@ def matrix(lines):
 def run(mode):
     global trace,fit_calls,partial_calls,set_calls,score_calls,trace_partial
     parser=argparse.ArgumentParser();parser.add_argument('--profile',choices=['checked','release'],default='checked')
-    parser.add_argument('--executable',type=Path);args=parser.parse_args()
+    parser.add_argument('--executable','--exe',dest='executable',type=Path)
+    parser.add_argument('--report',type=Path);args=parser.parse_args()
     exe=args.executable.resolve() if args.executable else resolve(args.profile,'reference_curve_driver')
+    sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
+    frozen={str(p.resolve()):sha(p) for p in [exe,Path(__file__),Path(sys.argv[0]),
+                                            Path(__file__).with_name('compare_function_transformer.py')]}
     checks=[];errors={};warning_counts={};count=0
     for c,x,yr,yi,weights,groups in fixtures(mode):
         family,config=c['family'],c['config'];incremental=bool(c['incremental'])
@@ -254,6 +258,12 @@ def run(mode):
                 entry_sha256=hashlib.sha256(Path(sys.argv[0]).read_bytes()).hexdigest(),
                 source_sha256={p:hashlib.sha256((source/p).read_bytes()).hexdigest() for p in
                                ['model_selection/_validation.py','model_selection/_split.py']})
-    (ROOT/'validation/results').mkdir(exist_ok=True)
-    (ROOT/'validation/results'/f'{stem}_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+    assert all(sha(p)==digest for p,digest in frozen.items())
+    rejections=sum(c['name']=='source_rejection' for c in checks)
+    report.update(verification_complete=True,cases=count,accepted=count-rejections,source_rejections=rejections,
+                  warning_cases=None,warning_count=sum(warning_counts.values()),
+                  max_absolute_error=max(errors.values(),default=0.),inputs_sha256=frozen)
+    output=args.report if args.report else ROOT/'validation/results'/f'{stem}_{args.profile}.json'
+    output.parent.mkdir(parents=True,exist_ok=True)
+    output.write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
     print(f'{len(checks)} {stem} groups / {count} fixtures passed')
