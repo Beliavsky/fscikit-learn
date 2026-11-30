@@ -18880,3 +18880,13 @@ confirmed 477 identical frozen inputs and all report/executable hashes.
 The optimized scope covers 50 modules against the checked dependency archive.
 Sparse selector graphs, general metadata routing and other documented partial
 APIs remain open. Core estimator count remains 223.
+
+
+Independent multioutput wrappers now train and stream MultinomialNB,
+BernoulliNB, ComplementNB, Perceptron and passive aggressive bases. Discrete
+NB fit weights are forwarded. Constructor-only clones exclude pretrained
+counts and optimizer history on the first update, preserving later chunks.
+Shared chain dispatch also supports passive aggressive regression and
+Perceptron/passive aggressive classification with predict/decision_function
+and source response availability. Existing vector/column target restrictions
+and metadata-routing limitations remain documented. Full validation follows.

@@ -4179,20 +4179,25 @@ net and its other native descendants), `sgd_regressor`, `kneighbors_regressor`
 and the `decision_tree_regressor` hierarchy (including ExtraTree). Classification accepts `logistic_regression`,
 `gaussian_nb`, `sgd_classifier`, `kneighbors_classifier`,
 the `decision_tree_classifier` hierarchy (including ExtraTree), and the `multinomial_nb` hierarchy (including
-Bernoulli and Complement NB). Other bases are explicitly rejected. Each base
+Bernoulli and Complement NB), Perceptron and PassiveAggressiveClassifier.
+Regression additionally accepts PassiveAggressiveRegressor. Other bases are explicitly rejected. Each base
 keeps its existing capabilities, optimization choices and numerical limits.
 There is no arbitrary Python-style estimator protocol, sparse support, parallel
 backend or metadata routing. Chain interfaces are described below.
 
-Training weights are supported for SGD and tree regression, and logistic, Gaussian NB,
-SGD and tree classification. Passing weights to another supported base is diagnosed;
-this wrapper does not add weights to an unweighted native implementation.
-`partial_fit(x,y,estimator,sample_weight)` supports SGD regression;
-classifier `partial_fit(x,y,estimator,classes,sample_weight)` supports Gaussian
-NB and SGD. The first call requires an estimator; it clones configuration and
-clears pretrained state. Later calls continue the stored models, so estimator
-is optional. Classifier classes is a `label_set(:)` whose `values` contain each
-output's full class set, required by the base on its first streaming call.
+Training weights are supported for SGD and tree regression, and logistic,
+Gaussian/discrete naive Bayes, Perceptron, SGD and tree classification.
+PassiveAggressiveClassifier and PassiveAggressiveRegressor support full fit
+and streaming but reject training sample weights, as in sklearn 1.6.1.
+`partial_fit(x,y,estimator,sample_weight)` supports SGD, MLP and passive
+aggressive regression. Classifier `partial_fit(x,y,estimator,classes,sample_weight)`
+supports GaussianNB, MultinomialNB, BernoulliNB, ComplementNB, SGD, MLP,
+Perceptron and PassiveAggressiveClassifier. MLP bases reject sample weights
+in sklearn 1.6.1. First updates clone constructor configuration and clear
+pretrained state; later calls continue the stored models, so estimator is
+optional. Full fit always makes fresh clones, including warm-start bases.
+Classifier classes is a `label_set(:)` whose `values` contain each output's
+full class set, required by the base on its first streaming call.
 The list must cover all outputs; later calls follow the base's class checks.
 Averaged SGD classification streaming inherits the base's requirement for
 `fit_intercept=.false.`. Feature counts must stay fixed. Matching sklearn 1.6.1,
@@ -4205,7 +4210,8 @@ are available directly in each fitted base or in `predict_proba(x)`, an array
 of `multioutput_probability` with per-output `classes(:)` and
 `values(n_query,n_classes)`. Different outputs may have different class counts;
 there is no padding. Base-defined quiet NaN probabilities remain quiet NaNs.
-A base without probabilities (e.g. hinge SGD) diagnoses predict_proba.
+A base without probabilities (Perceptron, passive aggressive classifiers or
+hinge SGD) diagnoses predict_proba.
 Classification score is exact subset accuracy: every output in a row must
 match; like source, this score has no sample_weight argument.
 

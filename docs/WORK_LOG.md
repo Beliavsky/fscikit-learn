@@ -16086,3 +16086,20 @@ and Pipeline KNN numerical certificates remain explicit. No new numerical
 exceptions were needed. Sparse selector graphs and general metadata routing
 remain open. Core estimator count remains 223; named scorers 56; matrix
 registry 32. MIT licensing and retained sklearn BSD attribution apply.
+
+
+2026-11-30: Extended independent multioutput streaming to discrete naive Bayes,
+Perceptron and both passive aggressive estimators. Full-fit and partial-fit
+weight capability checks follow sklearn 1.6.1; discrete NB now receives fit
+weights. Fresh parameter-only clones exclude learned prototype state and
+retain constructor controls. Shared chain dispatch supports the corresponding
+prediction and decision responses; unavailable probabilities are diagnosed.
+Added native clone/history tests, a 948-case differential audit and focused
+checked/O3 profile reproduction covering retained multioutput, chain, boosting,
+MLP and matrix contracts. Full build and audit results are recorded below.
+
+Complete private checked preflight: all 948 cases passed, with 680 accepted
+and 268 matching source rejections, comparing 145,464 values. Maximum absolute
+difference was 3.552713678800501e-15. Coverage includes six base kinds, thirteen
+accepted lifecycle/chain operations and one/two/three output widths. The native
+clone/history test passed. Full fpm build and both final profiles follow.

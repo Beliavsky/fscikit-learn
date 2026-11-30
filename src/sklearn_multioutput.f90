@@ -4,10 +4,11 @@ module sklearn_multioutput
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit,gradient_boosting_regressor,gradient_boosting_classifier
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels
-  use sklearn_linear_model, only: linear_regression,logistic_regression,ridge
-  use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb
+  use sklearn_linear_model, only: linear_regression,logistic_regression,ridge,perceptron, &
+    passive_aggressive_classifier,passive_aggressive_regressor
+  use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,bernoulli_nb,complement_nb
   use sklearn_sgd, only: sgd_regressor,sgd_classifier
-  use sklearn_sgd_clone, only: clone_sgd_parameters,reset_sgd_fit
+  use sklearn_sgd_clone, only: reset_sgd_fit
   use sklearn_neighbors, only: kneighbors_regressor,kneighbors_classifier
   use sklearn_tree, only: decision_tree_regressor,decision_tree_classifier
   use sklearn_model_selection, only: kfold,index_split
@@ -95,6 +96,38 @@ contains
     call require(outputs>0,'multioutput targets must have at least one column')
   end subroutine
 
+  subroutine reset_independent_fit(model)
+    class(*),intent(inout)::model
+    type(gaussian_nb)::gaussian
+    type(multinomial_nb)::multinomial
+    type(bernoulli_nb)::bernoulli
+    type(complement_nb)::complement
+    call reset_sgd_fit(model)
+    call reset_mlp_fit(model)
+    select type(model)
+    type is(gaussian_nb)
+      gaussian%var_smoothing=model%var_smoothing
+      if(allocated(model%priors))gaussian%priors=model%priors
+      model=gaussian
+    type is(multinomial_nb)
+      call copy_discrete_parameters(model,multinomial);model=multinomial
+    type is(bernoulli_nb)
+      call copy_discrete_parameters(model,bernoulli)
+      bernoulli%binarize=model%binarize;bernoulli%binarize_threshold=model%binarize_threshold
+      model=bernoulli
+    type is(complement_nb)
+      call copy_discrete_parameters(model,complement);complement%norm=model%norm
+      model=complement
+    end select
+  end subroutine
+  subroutine copy_discrete_parameters(source,destination)
+    class(multinomial_nb),intent(in)::source
+    class(multinomial_nb),intent(inout)::destination
+    destination%alpha=source%alpha;destination%force_alpha=source%force_alpha
+    destination%fit_prior=source%fit_prior
+    if(allocated(source%alpha_per_feature))destination%alpha_per_feature=source%alpha_per_feature
+    if(allocated(source%class_prior))destination%class_prior=source%class_prior
+  end subroutine
   subroutine reg_supported(model,weighted,streaming)
     class(*), intent(in) :: model
     logical, intent(in) :: weighted,streaming
@@ -105,6 +138,8 @@ contains
       call require(.not.streaming,'multioutput regressor base has no native partial_fit'); return
     type is(gradient_boosting_regressor)
       call require(.not.streaming,'multioutput regressor base has no native partial_fit'); return
+    type is(passive_aggressive_regressor)
+      call require(.not.weighted,'passive aggressive fit has no sample_weight');return
     type is(sgd_regressor)
       return
     type is(linear_regression)
@@ -140,6 +175,12 @@ contains
     type is(gradient_boosting_regressor)
       call reset_sgd_fit(model);call reset_boosting_fit(model)
       call model%fit(x,y,weights)
+    type is(passive_aggressive_regressor)
+      if(streaming)then
+        call model%partial_fit(x,y)
+      else
+        call reset_sgd_fit(model);call model%fit(x,y)
+      end if
     type is(sgd_regressor)
       if(streaming) then
         call model%partial_fit(x,y,weights)
@@ -161,18 +202,6 @@ contains
       call model%fit(x,y,weights)
     end select
   end subroutine
-
-  function clone_sgdr(source) result(model)
-    type(sgd_regressor), intent(in) :: source
-    type(sgd_regressor) :: model
-    model=clone_sgd_parameters(source)
-  end function
-
-  function clone_sgdc(source) result(model)
-    type(sgd_classifier), intent(in) :: source
-    type(sgd_classifier) :: model
-    model=clone_sgd_parameters(source)
-  end function
 
   subroutine reg_fit(self,x,y,estimator,sample_weight)
     class(multi_output_regressor), intent(inout) :: self
@@ -196,7 +225,6 @@ contains
     real(dp), intent(in) :: x(:,:),y(:,:)
     class(*), intent(in), optional :: estimator
     real(dp), intent(in), optional :: sample_weight(:)
-    type(sgd_regressor) :: fresh
     integer :: j
     logical :: first
     call independent_targets(x,size(y,1),size(y,2)); call check_x(y); first=.not.self%fitted_
@@ -205,18 +233,10 @@ contains
       call reg_supported(estimator,present(sample_weight),.true.)
       if(allocated(self%estimators_)) deallocate(self%estimators_)
       allocate(self%estimators_(size(y,2)))
-      select type(estimator)
-      type is(mlp_regressor)
-        do j=1,size(y,2)
-          allocate(self%estimators_(j)%estimator_,source=estimator)
-          call reset_mlp_fit(self%estimators_(j)%estimator_)
-        end do
-      type is(sgd_regressor)
-        fresh=clone_sgdr(estimator)
-        do j=1,size(y,2)
-          allocate(self%estimators_(j)%estimator_,source=fresh)
-        end do
-      end select
+      do j=1,size(y,2)
+        allocate(self%estimators_(j)%estimator_,source=estimator)
+        call reset_independent_fit(self%estimators_(j)%estimator_)
+      end do
     else
       call require(size(x,2)==self%n_features_in_,'multioutput feature count mismatch')
       call require(size(y,2)<=self%n_outputs_,'multioutput partial_fit cannot add targets')
@@ -247,6 +267,8 @@ contains
     type is(gradient_boosting_regressor)
       y(:,j)=model%predict(x)
       class is(linear_regression)
+        y(:,j)=model%predict(x)
+      type is(passive_aggressive_regressor)
         y(:,j)=model%predict(x)
       type is(sgd_regressor)
         y(:,j)=model%predict(x)
@@ -316,6 +338,12 @@ contains
       call require(.not.streaming,'multioutput classifier base has no native partial_fit'); return
     type is(gradient_boosting_classifier)
       call require(.not.streaming,'multioutput classifier base has no native partial_fit'); return
+    type is(perceptron)
+      return
+    type is(passive_aggressive_classifier)
+      call require(.not.weighted,'passive aggressive fit has no sample_weight');return
+    class is(multinomial_nb)
+      return
     type is(gaussian_nb)
       return
     type is(sgd_classifier)
@@ -325,7 +353,6 @@ contains
     type is(kneighbors_classifier)
     class is(decision_tree_classifier)
       call require(.not.streaming,'multioutput classifier base has no native partial_fit'); return
-    class is(multinomial_nb)
     class default
       call require(.false.,'unsupported multioutput classifier base')
     end select
@@ -353,6 +380,18 @@ contains
     type is(gradient_boosting_classifier)
       call reset_sgd_fit(model);call reset_boosting_fit(model)
       call model%fit(x,y,weights)
+    type is(perceptron)
+      if(streaming)then
+        call model%partial_fit(x,y,classes,weights)
+      else
+        call reset_sgd_fit(model);call model%fit(x,y,weights)
+      end if
+    type is(passive_aggressive_classifier)
+      if(streaming)then
+        call model%partial_fit(x,y,classes)
+      else
+        call reset_sgd_fit(model);call model%fit(x,y)
+      end if
     type is(gaussian_nb)
       if(streaming) then
         call model%partial_fit(x,y,classes,weights)
@@ -374,7 +413,11 @@ contains
     class is(decision_tree_classifier)
       call model%fit(x,y,weights)
     class is(multinomial_nb)
-      call model%fit(x,y)
+      if(streaming)then
+        call model%partial_fit(x,y,classes,weights)
+      else
+        call model%fit(x,y,weights)
+      end if
     end select
   end subroutine
 
@@ -387,6 +430,8 @@ contains
       labels=model%classes_
     type is(gradient_boosting_classifier)
       labels=model%classes_
+    type is(perceptron);labels=model%classes_
+    type is(passive_aggressive_classifier);labels=model%classes_
     type is(gaussian_nb)
       labels=model%classes_
     type is(sgd_classifier)
@@ -429,8 +474,6 @@ contains
     class(*), intent(in), optional :: estimator
     type(label_set), intent(in), optional :: classes(:)
     real(dp), intent(in), optional :: sample_weight(:)
-    type(gaussian_nb) :: nb
-    type(sgd_classifier) :: sgd
     logical :: first
     integer :: j
     call independent_targets(x,size(y,1),size(y,2)); first=.not.self%fitted_
@@ -442,18 +485,8 @@ contains
       if(allocated(self%classes_)) deallocate(self%classes_)
       allocate(self%estimators_(size(y,2)))
       do j=1,size(y,2)
-        select type(estimator)
-        type is(mlp_classifier)
-          allocate(self%estimators_(j)%estimator_,source=estimator)
-          call reset_mlp_fit(self%estimators_(j)%estimator_)
-        type is(gaussian_nb)
-          nb=gaussian_nb()
-          nb%var_smoothing=estimator%var_smoothing
-          if(allocated(estimator%priors)) nb%priors=estimator%priors
-          allocate(self%estimators_(j)%estimator_,source=nb)
-        type is(sgd_classifier)
-          sgd=clone_sgdc(estimator); allocate(self%estimators_(j)%estimator_,source=sgd)
-        end select
+        allocate(self%estimators_(j)%estimator_,source=estimator)
+        call reset_independent_fit(self%estimators_(j)%estimator_)
       end do
     else
       call require(size(x,2)==self%n_features_in_,'multioutput feature count mismatch')
@@ -489,6 +522,8 @@ contains
       y(:,j)=model%predict(x)
     type is(gradient_boosting_classifier)
       y(:,j)=model%predict(x)
+      type is(perceptron);y(:,j)=model%predict(x)
+      type is(passive_aggressive_classifier);y(:,j)=model%predict(x)
       type is(gaussian_nb)
         y(:,j)=model%predict(x)
       type is(sgd_classifier)
@@ -516,6 +551,10 @@ contains
     do j=1,self%n_outputs_
       prob(j)%classes=clf_classes(self%estimators_(j)%estimator_)
       select type(model=>self%estimators_(j)%estimator_)
+      type is(perceptron)
+        call require(.false.,'multioutput Perceptron has no predict_proba')
+      type is(passive_aggressive_classifier)
+        call require(.false.,'multioutput passive aggressive classifier has no predict_proba')
     type is(mlp_classifier);prob(j)%values=model%predict_proba(x)
     type is(hist_gradient_boosting_classifier)
       prob(j)%values=model%predict_proba(x)
@@ -557,6 +596,8 @@ contains
     type is(gradient_boosting_regressor)
       y=model%predict(x)
     class is(linear_regression)
+      y=model%predict(x)
+    type is(passive_aggressive_regressor)
       y=model%predict(x)
     type is(sgd_regressor)
       y=model%predict(x)
@@ -683,6 +724,10 @@ contains
       select type(model)
       type is(hist_gradient_boosting_classifier)
         available=method=='predict_proba'
+      type is(perceptron)
+        available=.false.
+      type is(passive_aggressive_classifier)
+        available=.false.
       type is(sgd_classifier)
         available=model%loss=='log_loss'.or.model%loss=='modified_huber'
       type is(kneighbors_classifier)
@@ -695,6 +740,10 @@ contains
       type is(gradient_boosting_classifier)
         available=.true.
       class is(logistic_regression)
+        available=.true.
+      type is(perceptron)
+        available=.true.
+      type is(passive_aggressive_classifier)
         available=.true.
       type is(sgd_classifier)
         available=.true.
@@ -717,6 +766,10 @@ contains
         values=model%decision_function(x)
       class is(logistic_regression)
         values=model%decision_function(x)
+      type is(perceptron)
+        values=model%decision_function(x)
+      type is(passive_aggressive_classifier)
+        values=model%decision_function(x)
       type is(sgd_classifier)
         values=model%decision_function(x)
       end select
@@ -736,6 +789,10 @@ contains
     end if
     if(method=='predict') allocate(values(size(x,1),1))
     select type(model)
+    type is(perceptron)
+      values(:,1)=real(model%predict(x),dp)
+    type is(passive_aggressive_classifier)
+      values(:,1)=real(model%predict(x),dp)
     type is(mlp_classifier)
       if(method=='predict')then
         values(:,1)=real(model%predict(x),dp)

@@ -3951,3 +3951,13 @@ linear_model/_passive_aggressive.py. This includes first-call cloning,
 label-binarization counts and post-fit balanced streaming behavior. Existing
 BSD attribution is retained in LICENSES/scikit-learn-COPYING. The Fortran
 adapters, regression drivers and differential tests are MIT contributions.
+
+
+Independent multioutput and chain adapters for discrete naive Bayes,
+Perceptron and passive aggressive estimators follow scikit-learn 1.6.1
+multioutput.py, base.py, naive_bayes.py, linear_model/_perceptron.py,
+linear_model/_passive_aggressive.py and linear_model/_stochastic_gradient.py.
+Constructor cloning, streaming state, sample-weight routing and response
+availability retain the existing sklearn BSD attribution in
+LICENSES/scikit-learn-COPYING. The native adapters and added tests are MIT
+project contributions; no additional Fortran implementation was imported.
