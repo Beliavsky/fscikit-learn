@@ -16360,3 +16360,15 @@ read or linked by a profile while fpm is live. Evidence is in
 C:/fortran/fscikit-calibration/validation/results/discrete_calibration_preflight_checked.json
 and its discrete/retained child reports. Final package evidence will use
 validation/results/discrete_calibration_final_* names.
+
+
+Discrete calibration full checked fpm build exited zero. All five selected
+packaged programs passed: test_discrete_calibration, test_calibrated,
+test_calibrated_boosting, test_frozen and test_categorical_multiclass. Final
+checked/scoped-O3 audits are running against the completed archive, with
+independent verification queued. The isolated discrete-multiclass preflight
+also started only after the same fpm process handle signaled zero exit.
+That branch added nonuniform output-code fit weights in cae012f after review
+found the inherited categorical fixtures excluded weighted code fits. All
+840 revised Python workflows passed; native comparison is now in progress.
+No main-worktree frozen sources were changed during these checks.
