@@ -3834,3 +3834,11 @@ and _shuffle, with existing _split.py and NumPy legacy RandomState translations.
 Joint/grouped target shuffling, repeated fit lifecycle and p-value comparisons
 retain the existing sklearn/NumPy BSD notices. Typed matrix callback plumbing,
 owned result storage and Fortran overloads are original MIT contributions.
+
+
+Neighbor/dummy matrix adapters follow scikit-learn 1.6.1 neighbors/_base.py,
+_classification.py, _regression.py, dummy.py, metrics/_scorer.py,
+utils/_response.py and the previously attributed model_selection contracts.
+Existing sklearn and NumPy BSD notices remain retained. The native component
+implementations are reused; registry, typed response conversion, parameter
+mapping and model-selection integration are original MIT contributions.

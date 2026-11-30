@@ -4,6 +4,9 @@ module sklearn_matrix_responses
  use sklearn_common,only:dp,require,label_index
  use sklearn_metrics,only:roc_auc_score,average_precision_score,log_loss,brier_score_loss,top_k_accuracy_score
  use sklearn_base_dispatch,only:base_decision
+ use sklearn_matrix_models,only:matrix_model_response,matrix_prediction
+ use sklearn_neighbors,only:kneighbors_classifier,radius_neighbors_classifier
+ use sklearn_dummy,only:dummy_classifier
  use sklearn_multiclass,only:one_vs_rest_classifier
  use sklearn_multioutput,only:multi_output_classifier,classifier_chain,multioutput_probability,label_set
  use sklearn_tree,only:decision_tree_classifier,tree_probability
@@ -65,11 +68,38 @@ contains
   real(dp),allocatable::response(:,:)
   type(multioutput_probability),allocatable::prob(:)
   type(tree_probability),allocatable::tree_prob(:)
+  type(matrix_prediction)::native_response
+  type(label_set),allocatable::dummy_classes(:)
   integer::kind,first,last,column,i
   logical::prefer_decision,decision,list
   vector=.false.;decision=.false.;list=.true.;column=0
   prefer_decision=name=='roc_auc'.or.name=='average_precision'.or.name=='top_k_accuracy'
   select type(model)
+  type is(kneighbors_classifier)
+   if(model%outputs_2d_) then
+    call require(allocated(model%classes_multi_),'neighbor classifier is not fitted')
+    call list_metadata(model%classes_multi_,kind,first,last,column)
+   else
+    list=.false.;call vector_metadata(model%classes_,name,kind,first,last,column)
+   end if
+  type is(radius_neighbors_classifier)
+   if(model%outputs_2d_) then
+    call require(allocated(model%classes_multi_),'neighbor classifier is not fitted')
+    call list_metadata(model%classes_multi_,kind,first,last,column)
+   else
+    list=.false.;call vector_metadata(model%classes_,name,kind,first,last,column)
+   end if
+  type is(dummy_classifier)
+   if(model%n_outputs_==1) then
+    list=.false.;call vector_metadata(model%classes_,name,kind,first,last,column)
+   else
+    call require(allocated(model%distributions_),'dummy classifier is not fitted')
+    allocate(dummy_classes(size(model%distributions_)))
+    do i=1,size(dummy_classes)
+     dummy_classes(i)%values=model%distributions_(i)%classes
+    end do
+    call list_metadata(dummy_classes,kind,first,last,column)
+   end if
   type is(multi_output_classifier)
    call require(allocated(model%classes_),'multioutput classifier is not fitted')
    call list_metadata(model%classes_,kind,first,last,column)
@@ -118,6 +148,39 @@ contains
   if(name=='average_precision'.and.list.and.(kind==1.or.kind==2)) &
    call require(.false.,'Source class-list metadata cannot validate an explicit positive label')
   select type(model)
+  type is(kneighbors_classifier)
+   native_response=matrix_model_response(model,x,'predict_proba')
+   if(allocated(native_response%outputs)) then
+    call require(kind==3,'Source classifier probability list is not compressed for this metadata')
+    allocate(response(size(x,1),size(native_response%outputs)))
+    do i=1,size(native_response%outputs)
+     response(:,i)=native_response%outputs(i)%values(:,size(native_response%outputs(i)%values,2))
+    end do
+   else
+    response=native_response%values
+   end if
+  type is(radius_neighbors_classifier)
+   native_response=matrix_model_response(model,x,'predict_proba')
+   if(allocated(native_response%outputs)) then
+    call require(kind==3,'Source classifier probability list is not compressed for this metadata')
+    allocate(response(size(x,1),size(native_response%outputs)))
+    do i=1,size(native_response%outputs)
+     response(:,i)=native_response%outputs(i)%values(:,size(native_response%outputs(i)%values,2))
+    end do
+   else
+    response=native_response%values
+   end if
+  type is(dummy_classifier)
+   native_response=matrix_model_response(model,x,'predict_proba')
+   if(allocated(native_response%outputs)) then
+    call require(kind==3,'Source classifier probability list is not compressed for this metadata')
+    allocate(response(size(x,1),size(native_response%outputs)))
+    do i=1,size(native_response%outputs)
+     response(:,i)=native_response%outputs(i)%values(:,size(native_response%outputs(i)%values,2))
+    end do
+   else
+    response=native_response%values
+   end if
   type is(multi_output_classifier)
    call require(kind==3,'Source probability list is not compressed for this class metadata')
    prob=model%predict_proba(x)

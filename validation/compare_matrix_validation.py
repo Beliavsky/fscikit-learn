@@ -17,11 +17,17 @@ from sklearn.linear_model import LinearRegression,Ridge,MultiTaskElasticNet,Mult
 from sklearn.kernel_ridge import KernelRidge
 from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF
+from sklearn.neighbors import KNeighborsClassifier,KNeighborsRegressor,RadiusNeighborsClassifier,RadiusNeighborsRegressor
+from sklearn.dummy import DummyClassifier,DummyRegressor
 from sklearn.tree import DecisionTreeClassifier,ExtraTreeClassifier,DecisionTreeRegressor,ExtraTreeRegressor
 from sklearn.ensemble import RandomForestClassifier,ExtraTreesClassifier,RandomForestRegressor,ExtraTreesRegressor
 
 
 def estimator(kind,p,basekind,warm):
+    if kind in [24,25]:return (KNeighborsClassifier if kind==24 else KNeighborsRegressor)(n_neighbors=3,algorithm='brute',metric='precomputed' if p>3 else 'minkowski')
+    if kind in [26,27]:return (RadiusNeighborsClassifier if kind==26 else RadiusNeighborsRegressor)(radius=3.,algorithm='brute',metric='precomputed' if p>3 else 'minkowski')
+    if kind==28:return DummyClassifier(random_state=42,constant=0)
+    if kind==29:return DummyRegressor(constant=0.,quantile=.5)
     if kind==1:return MultiOutputClassifier(GaussianNB())
     if kind==2:return ClassifierChain(GaussianNB())
     if kind==3:return OneVsRestClassifier(GaussianNB())

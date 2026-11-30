@@ -15511,3 +15511,12 @@ Audit validates 360 frozen inputs and report/archive/executable/build hashes.
 Evidence: validation/results/matrix_permutation_verification.json (local ignored).
 Vector and matrix permutation tests now preserve Source warm fold-state reuse.
 Other CV/search/curve clone defaults remain unchanged; core type count stays 223.
+
+
+2026-11-29: Add six neighbor/dummy types to the matrix model-selection registry
+(27 total), with fits, prediction/response shapes, metadata, scalar constructor
+controls and precomputed-distance tags. Extend matrix probability scorer
+processing to KNN/radius/Dummy classifiers. Preserve Source empty-radius and
+multioutput-constant errors. Add actual-fit oracle across eight model-selection
+operations and native independent-fit/metadata/distance/constant integration
+tests. Full checked and optimized verification pending.

@@ -18391,3 +18391,16 @@ validation/results/matrix_permutation_verification.json (ignored local results).
 Implementation: 7066d9b. Matrix Pipelines, sparse X, string labels/groups and
 general metadata/estimator protocols remain gaps. Core type count stays 223
 and scorer catalog 56; no non-sklearn algorithms are added.
+
+
+Neighbor/dummy matrix model selection (2026-11-29)
+
+Extend the native matrix registry from 21 to 27 existing estimator types with
+KNN/radius classification/regression and DummyClassifier/Regressor. Bind model
+selection fits, predictions, scalar parameters, response arrays/lists and the
+nine named probability scorers for classifiers. Preserve one-column ranks,
+class metadata, fit-weight restrictions, precomputed-distance slicing, radius
+outliers and multioutput dummy constant shape rules. The existing component
+algorithms are reused; core count remains 223 and catalog 56. Source numerical/
+API limits and typed constructor defaults are listed in API.md. Matrix
+Pipelines, sparse feature input and general metadata routing remain gaps.

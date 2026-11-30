@@ -8448,3 +8448,14 @@ coupling, weight alignment, warm fold reuse and clone/callback ownership.
 The established vector permutation comparator now accepts --exe/--report and
 joins check_scorers_profiles.py alongside the new corpus. Legacy report
 warning_cases is null (not measured per fixture); warning_count is retained.
+
+
+compare_neighbor_dummy_matrix.py compares actual sklearn fits across the six
+added matrix registry types and eight operations: validation/scoring, OOF
+predictions, learning/validation curves, permutations and grid/random search.
+It checks probability methods and nine scorer names, distance weighting,
+precomputed distances, radius outliers, stochastic dummy strategies, weights,
+column ranks, dtype bindings and scalar/array constants. It takes --exe and
+--search-exe for the two immutable reference drivers. test_neighbor_dummy_matrix
+checks independent fits and distance blocks, response metadata and constants.
+Both join the existing checked/scoped-O3 scorer integration audits.

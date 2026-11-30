@@ -6,6 +6,9 @@ module sklearn_matrix_models
  use sklearn_parameter_space,only:parameter_set
  use sklearn_multioutput,only:multi_output_classifier,multi_output_regressor,classifier_chain,regressor_chain, &
   multioutput_probability,label_set
+ use sklearn_neighbors,only:kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier, &
+  radius_neighbors_regressor,neighbor_probability
+ use sklearn_dummy,only:dummy_classifier,dummy_regressor,dummy_probability
  use sklearn_multiclass,only:one_vs_rest_classifier
  use sklearn_linear_model,only:linear_regression,ridge
  use sklearn_kernel_ridge,only:kernel_ridge
@@ -68,6 +71,64 @@ contains
   type is(multi_task_lasso);lasso_model=.true.
   end select
   select type(model)
+  type is(radius_neighbors_classifier)
+   do i=1,size(parameters%items)
+    associate(item=>parameters%items(i))
+     select case(item%name)
+     case('radius');model%radius=item%value%as_real()
+     case('weights');model%weights=item%value%as_text()
+     case('metric');model%metric=item%value%as_text()
+     case('p');model%p=item%value%as_real()
+     case('outlier_label')
+      select case(item%value%kind)
+      case(5);model%outlier_mode='error'
+      case(4)
+       call require(item%value%as_text()=='most_frequent','invalid radius outlier mode')
+       model%outlier_mode='most_frequent'
+      case default
+       model%outlier_mode='label';model%outlier_label=item%value%as_integer()
+       if(allocated(model%outlier_labels)) deallocate(model%outlier_labels)
+      end select
+     case default;call require(.false.,'unsupported matrix radius_neighbors_classifier parameter')
+     end select
+    end associate
+   end do
+  type is(radius_neighbors_regressor)
+   do i=1,size(parameters%items)
+    associate(item=>parameters%items(i))
+     select case(item%name)
+     case('radius');model%radius=item%value%as_real()
+     case('weights');model%weights=item%value%as_text()
+     case('metric');model%metric=item%value%as_text()
+     case('p');model%p=item%value%as_real()
+     case default;call require(.false.,'unsupported matrix radius_neighbors_regressor parameter')
+     end select
+    end associate
+   end do
+  type is(dummy_classifier)
+   do i=1,size(parameters%items)
+    associate(item=>parameters%items(i))
+     select case(item%name)
+     case('strategy');model%strategy=item%value%as_text()
+     case('random_state');model%random_state=item%value%as_integer()
+     case('constant');model%constant=item%value%as_integer()
+      if(allocated(model%constant_values)) deallocate(model%constant_values)
+     case default;call require(.false.,'unsupported matrix dummy_classifier parameter')
+     end select
+    end associate
+   end do
+  type is(dummy_regressor)
+   do i=1,size(parameters%items)
+    associate(item=>parameters%items(i))
+     select case(item%name)
+     case('strategy');model%strategy=item%value%as_text()
+     case('quantile');model%quantile=item%value%as_real()
+     case('constant');model%constant=item%value%as_real()
+      if(allocated(model%constant_values)) deallocate(model%constant_values)
+     case default;call require(.false.,'unsupported matrix dummy_regressor parameter')
+     end select
+    end associate
+   end do
   type is(kernel_ridge)
    do i=1,size(parameters%items)
     associate(item=>parameters%items(i))
@@ -191,6 +252,9 @@ contains
   class(*),intent(in)::model
   value=.false.
   select type(model)
+  type is(kneighbors_classifier);value=.true.
+  type is(radius_neighbors_classifier);value=.true.
+  type is(dummy_classifier);value=.true.
   type is(multi_output_classifier);value=.true.
   type is(classifier_chain);value=.true.
   type is(one_vs_rest_classifier);value=.true.
@@ -203,6 +267,10 @@ contains
   value=.false.
   select type(model)
   type is(kernel_ridge);value=model%kernel=='precomputed'
+  type is(kneighbors_classifier);value=model%metric=='precomputed'
+  type is(kneighbors_regressor);value=model%metric=='precomputed'
+  type is(radius_neighbors_classifier);value=model%metric=='precomputed'
+  type is(radius_neighbors_regressor);value=model%metric=='precomputed'
   end select
  end function
  subroutine matrix_model_fit(model,x,y,weights,base_estimator,reset_fit)
@@ -238,6 +306,22 @@ contains
   type is(regressor_chain)
    call require(allocated(base),'matrix CV wrapper requires matrix_base_estimator')
    call model%fit(x,y,base,weights)
+  type is(kneighbors_classifier)
+   call require(.not.present(weights),'KNeighborsClassifier fit does not accept sample_weight');call model%fit(x,labels)
+  type is(radius_neighbors_classifier)
+   call require(.not.present(weights),'RadiusNeighborsClassifier fit does not accept sample_weight');call model%fit(x,labels)
+  type is(kneighbors_regressor)
+   call require(.not.present(weights),'KNeighborsRegressor fit does not accept sample_weight');call model%fit(x,y)
+  type is(radius_neighbors_regressor)
+   call require(.not.present(weights),'RadiusNeighborsRegressor fit does not accept sample_weight');call model%fit(x,y)
+  type is(dummy_classifier)
+   if(model%strategy=='constant'.and.size(y,2)>1) &
+    call require(allocated(model%constant_values),'Source multioutput dummy constant requires an output array')
+   call model%fit(x,labels,weights)
+  type is(dummy_regressor)
+   if(model%strategy=='constant'.and.size(y,2)>1) &
+    call require(allocated(model%constant_values),'Source multioutput dummy constant requires an output array')
+   call model%fit(x,y,weights)
   type is(linear_regression);call model%fit(x,y,weights)
   type is(ridge);call model%fit(x,y,weights)
   type is(kernel_ridge);call model%fit(x,y,weights)
@@ -273,6 +357,12 @@ contains
    else
     values=reshape(real(model%predict(x),dp),[size(x,1),1])
    end if
+  type is(kneighbors_classifier);values=real(model%predict_matrix(x),dp)
+  type is(radius_neighbors_classifier);values=real(model%predict_matrix(x),dp)
+  type is(kneighbors_regressor);values=model%predict_matrix(x)
+  type is(radius_neighbors_regressor);values=model%predict_matrix(x)
+  type is(dummy_classifier);values=real(model%predict_multi(x),dp)
+  type is(dummy_regressor);values=model%predict_multi(x)
   type is(linear_regression);values=model%predict_matrix(x)
   type is(ridge);values=model%predict_matrix(x)
   type is(kernel_ridge);values=model%predict_multi(x)
@@ -297,6 +387,12 @@ contains
   type is(multi_output_classifier);value=model%score(x,labels)
   type is(classifier_chain);value=model%score(x,labels)
   type is(one_vs_rest_classifier);value=model%score(x,labels)
+  type is(kneighbors_classifier);value=model%score(x,labels)
+  type is(radius_neighbors_classifier);value=model%score(x,labels)
+  type is(kneighbors_regressor);value=model%score(x,y)
+  type is(radius_neighbors_regressor);value=model%score(x,y)
+  type is(dummy_classifier);value=model%score(x,labels)
+  type is(dummy_regressor);value=model%score(x,y)
   type is(linear_regression);value=model%score(x,y)
   type is(ridge);value=model%score(x,y)
   type is(kernel_ridge);value=model%score(x,y)
@@ -332,11 +428,36 @@ contains
   character(*),intent(in)::method
   type(matrix_prediction)::result
   type(tree_probability),allocatable::prob(:)
+  type(neighbor_probability),allocatable::neighbor_prob(:)
+  type(dummy_probability),allocatable::dummy_prob(:)
   integer::j
   ! Fitted labels belong to the response independently of the array/list shape.
   ! Chain array_classes below is a positional Source CV ordering adapter;
   ! classes retains the actual labels of every chain head.
   select type(model)
+  type is(kneighbors_classifier)
+   if(model%outputs_2d_) then
+    if(allocated(model%classes_multi_)) result%classes=model%classes_multi_
+   else
+    if(allocated(model%classes_)) result%array_classes=model%classes_
+   end if
+  type is(radius_neighbors_classifier)
+   if(model%outputs_2d_) then
+    if(allocated(model%classes_multi_)) result%classes=model%classes_multi_
+   else
+    if(allocated(model%classes_)) result%array_classes=model%classes_
+   end if
+  type is(dummy_classifier)
+   if(allocated(model%distributions_)) then
+    if(model%n_outputs_==1) then
+     result%array_classes=model%distributions_(1)%classes
+    else
+     allocate(result%classes(model%n_outputs_))
+     do j=1,model%n_outputs_
+      result%classes(j)%values=model%distributions_(j)%classes
+     end do
+    end if
+   end if
   type is(multi_output_classifier)
    if(allocated(model%classes_)) result%classes=model%classes_
   type is(classifier_chain)
@@ -359,6 +480,10 @@ contains
   if(method=='predict') then
    result%values=matrix_model_predict(model,x)
    select type(model)
+   type is(kneighbors_classifier);result%vector_response=.not.model%outputs_2d_
+   type is(radius_neighbors_classifier);result%vector_response=.not.model%outputs_2d_
+   type is(dummy_classifier);result%vector_response=model%n_outputs_==1
+   type is(dummy_regressor);result%vector_response=model%n_outputs_==1
    type is(ridge);result%vector_response=size(result%values,2)==1
    type is(gaussian_process_regressor);result%vector_response=size(result%values,2)==1
    type is(one_vs_rest_classifier);result%vector_response=.not.model%multilabel_
@@ -371,6 +496,33 @@ contains
   end if
   call require(matrix_model_classifier(model),'confidence response requires a classifier')
   select type(model)
+  type is(kneighbors_classifier)
+   call require(method=='predict_proba','KNeighborsClassifier lacks requested response method')
+   if(model%outputs_2d_) then
+    neighbor_prob=model%predict_proba_multioutput(x)
+   else
+    result%values=model%predict_proba(x)
+   end if
+  type is(radius_neighbors_classifier)
+   call require(method=='predict_proba','RadiusNeighborsClassifier lacks requested response method')
+   if(model%outputs_2d_) then
+    neighbor_prob=model%predict_proba_multioutput(x)
+   else
+    result%values=model%predict_proba(x)
+   end if
+  type is(dummy_classifier)
+   call require(method=='predict_proba'.or.method=='predict_log_proba','DummyClassifier lacks requested response method')
+   if(model%n_outputs_==1) then
+    result%values=model%predict_proba(x)
+    if(method=='predict_log_proba') call quiet_log(result%values)
+   else
+    dummy_prob=model%predict_proba_multi(x);allocate(result%outputs(size(dummy_prob)))
+    do j=1,size(dummy_prob)
+     result%outputs(j)%values=dummy_prob(j)%values
+     result%outputs(j)%classes=model%distributions_(j)%classes
+     if(method=='predict_log_proba') call quiet_log(result%outputs(j)%values)
+    end do
+   end if
   type is(multi_output_classifier)
    call require(method=='predict_proba','multioutput classifier exposes only predict_proba')
    result%outputs=model%predict_proba(x)
@@ -415,5 +567,12 @@ contains
     end do
    end if
   end select
+  if(allocated(neighbor_prob)) then
+   allocate(result%outputs(size(neighbor_prob)))
+   do j=1,size(neighbor_prob)
+    result%outputs(j)%values=neighbor_prob(j)%values
+    result%outputs(j)%classes=neighbor_prob(j)%classes
+   end do
+  end if
  end function
 end module

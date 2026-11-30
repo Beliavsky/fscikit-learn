@@ -1,12 +1,14 @@
 program reference_matrix_search_driver
  use sklearn_search,only:grid_search_cv,randomized_search_cv,search_cv_results
+ use sklearn_neighbors,only:kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier,radius_neighbors_regressor
+ use sklearn_dummy,only:dummy_classifier,dummy_regressor
  use sklearn_common,only:dp,require
  use sklearn_validation,only:cross_validate,cross_val_score,cross_val_predict,cross_validation_options, &
   cross_validation_result,matrix_cv_prediction,learning_curve,validation_curve,learning_curve_options, &
   learning_curve_result,validation_curve_result
- use sklearn_parameter_space,only:parameter_value,param
+ use sklearn_parameter_space,only:parameter_value,param,parameter_set
  use sklearn_sgd,only:sgd_regressor
- use sklearn_matrix_models,only:matrix_model_fit,matrix_model_predict
+ use sklearn_matrix_models,only:matrix_model_fit,matrix_model_predict,matrix_model_set_params
  use sklearn_multioutput,only:multi_output_classifier,classifier_chain,multi_output_regressor,regressor_chain
  use sklearn_multiclass,only:one_vs_rest_classifier
  use sklearn_naive_bayes,only:gaussian_nb
@@ -18,6 +20,10 @@ program reference_matrix_search_driver
  use sklearn_ensemble,only:random_forest_classifier,extra_trees_classifier,random_forest_regressor,extra_trees_regressor
  use,intrinsic::iso_fortran_env,only:int64
  implicit none
+ type(parameter_set)::controls
+ integer::ncontrols,control_kind,control_index
+ integer(int64)::control_bits
+ real(dp)::control_number
  class(grid_search_cv),allocatable::search
  integer::ngrids,niter,search_seed,refitmode,returntrain,g,h,axis,naxis,nc,nf,nm,k,t
  character(64)::refit_name,response_name
@@ -96,6 +102,12 @@ program reference_matrix_search_driver
  case(19);allocate(extra_trees_regressor::model)
  case(20);allocate(multi_task_elastic_net_cv::model)
  case(21);allocate(multi_task_lasso_cv::model)
+ case(24);allocate(kneighbors_classifier::model)
+ case(25);allocate(kneighbors_regressor::model)
+ case(26);allocate(radius_neighbors_classifier::model)
+ case(27);allocate(radius_neighbors_regressor::model)
+ case(28);allocate(dummy_classifier::model)
+ case(29);allocate(dummy_regressor::model)
  case default;call require(.false.,'unknown matrix CV driver model')
  end select
  if(modelkind<=5) then
@@ -110,6 +122,46 @@ program reference_matrix_search_driver
   else
    allocate(options%matrix_base_estimator,source=linear)
   end if
+ end if
+ select type(model)
+ type is(kneighbors_classifier)
+  model%n_neighbors=3;if(p==n) model%metric='precomputed'
+ type is(kneighbors_regressor)
+  model%n_neighbors=3;if(p==n) model%metric='precomputed'
+ type is(radius_neighbors_classifier)
+  model%radius=3;if(p==n) model%metric='precomputed'
+ type is(radius_neighbors_regressor)
+  model%radius=3;if(p==n) model%metric='precomputed'
+ type is(dummy_classifier);model%random_state=42
+ end select
+ if(modelkind>=24) then
+  read(*,*)ncontrols;allocate(controls%items(1))
+  do control_index=1,ncontrols
+   read(*,*)param_name,control_kind;controls%items(1)%name=trim(param_name)
+   select case(control_kind)
+   case(4);read(*,*)name;controls%items(1)%value=param(trim(name))
+   case(5);controls%items(1)%value=param()
+   case(6)
+    read(*,*)nvalues
+    deallocate(bits);allocate(bits(nvalues))
+    if(allocated(values)) deallocate(values)
+    allocate(values(nvalues));read(*,*)bits;values=transfer(bits,values)
+    select type(model)
+    type is(dummy_classifier);model%constant_values=int(values)
+    type is(dummy_regressor);model%constant_values=values
+    class default;call require(.false.,'array controls require a dummy estimator')
+    end select
+    cycle
+   case default
+    read(*,*)control_bits;control_number=transfer(control_bits,control_number)
+    select case(control_kind)
+    case(1);controls%items(1)%value=param(control_number)
+    case(2);controls%items(1)%value=param(int(control_number))
+    case(3);controls%items(1)%value=param(control_number/=0)
+    end select
+   end select
+   call matrix_model_set_params(model,controls)
+  end do
  end if
  select type(model)
  type is(ridge);model%alpha=.3_dp

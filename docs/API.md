@@ -14260,3 +14260,43 @@ labels and classification labels use default integers. Metadata-routing errors,
 unsupported fit weights and automatic multi-task scoring failures remain as
 documented earlier. Matrix Pipelines, sparse X, string groups/labels and general
 Python estimator/metadata protocols remain unbound.
+
+
+Neighbor and dummy matrix model-selection adapters (2026-11-29)
+
+The native matrix fit/predict/scoring registry now covers 27 estimator types.
+Add KNeighborsClassifier, KNeighborsRegressor, RadiusNeighborsClassifier,
+RadiusNeighborsRegressor, DummyClassifier and DummyRegressor to the earlier
+21 types. They work with matrix cross_validate/cross_val_score/cross_val_predict,
+learning_curve, validation_curve, permutation_test_score and grid/randomized
+search, using the existing real/integer/logical target overloads. This extends
+existing sklearn algorithms; it adds no core estimator type.
+
+Neighbor classifiers preserve Source's single-column flattening and probability
+arrays; multiple outputs return owned per-output probability lists and class
+labels. Neighbor regressors preserve two-dimensional single-column predictions.
+Dummy classifiers/regressors mark one-output predictions as Source vectors while
+native storage remains a single column. Dummy predict_log_proba works for arrays
+and lists; neighbors reject that absent method and decision_function. All three
+classifier adapters support the nine named probability/decision scorers using
+the established Source response-metadata processing and method fallback rules.
+Missing training classes use the existing OOF column alignment. Source's
+single-column CV probability ordering failures are retained.
+
+Neighbor metric='precomputed' activates square train/train and test/train
+slicing, including learning prefixes and parameter-dependent search/validation
+candidates. Neighbor fit sample weights are rejected as in Source; dummy fits
+accept them. Radius outlier behavior follows the fitted native component:
+error, scalar outlier label, or most_frequent; regression predictions with empty
+neighborhoods retain NaN and named score rejection where Source rejects it.
+
+Scalar constructor adapters include existing KNN n_neighbors/weights/metric/p,
+radius radius/weights/metric/p and classifier outlier_label (None, integer or
+most_frequent), plus dummy strategy/constant, classifier random_state and
+regressor quantile. Typed dummy configuration supplies constant=0 and quantile=.5
+as explicit values. Multioutput constant strategies require constant_values(:)
+in the prototype; scalar constant parameters for multiple outputs are rejected
+as in Source. Array-valued parameter grids need an explicit set_params_func.
+Neighbor classification/regression uses the native brute backend documented by
+the component APIs. Sparse features, matrix Pipelines, string labels/groups and
+general estimator/metadata protocols remain outside this model-selection binding.
