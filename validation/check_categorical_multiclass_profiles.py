@@ -18,6 +18,21 @@ PROGRAMS = ['test_categorical_multiclass','test_multiclass','test_multiclass_boo
 DRIVERS = ['reference_multiclass_driver','invalid_input_driver']
 FACADE = (ROOT/'test/test_categorical_multiclass.f90').read_text().replace(
  'use sklearn_multiclass,only:', 'use sklearn,only:', 1)
+FACADE = FACADE.replace('  implicit none',
+    '  use sklearn_matrix_scorers,only:native_matrix_score\n  implicit none', 1)
+FACADE = FACADE.replace("  print *,'categorical multiclass: PASS'", '''  block
+    real(dp)::expected_score
+    prob=ovr%predict_proba(x);expected_score=0
+    do i=1,size(y)
+      j=findloc(ovr%classes_,y(i),dim=1)
+      expected_score=expected_score+log(prob(i,j))/real(size(y),dp)
+    end do
+    call require(abs(native_matrix_score(ovr,x,'neg_log_loss',reshape(real(y,dp),[18,1])) &
+      -expected_score)<1.e-12_dp,'categorical OVR matrix probability scorer')
+    call require(abs(native_matrix_score(ovr,x,'accuracy',reshape(real(y,dp),[18,1]),weights) &
+      -ovr%score(x,y,weights))<1.e-13_dp,'categorical OVR matrix label scorer')
+  end block
+  print *,'categorical multiclass facade and matrix scorers: PASS' ''', 1)
 
 
 def dependency_scope():
