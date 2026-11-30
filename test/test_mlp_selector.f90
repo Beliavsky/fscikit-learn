@@ -1,7 +1,10 @@
 program test_mlp_selector
  use sklearn,only:dp,mlp_classifier,mlp_regressor,select_from_model
+ use sklearn_naive_bayes,only:gaussian_nb
  use sklearn_common,only:require
  implicit none
+ type(gaussian_nb)::bayes
+ type(select_from_model)::bayes_selector
  type(mlp_classifier)::classifier,equivalent
  type(mlp_regressor)::regressor
  type(select_from_model)::selector,reg_selector
@@ -61,6 +64,18 @@ program test_mlp_selector
  call require(all(classifier%predict_proba(x)==equivalent%predict_proba(x)), &
   'two nonzero indicator values train as boolean positives')
  call require(classifier%score(x,3*yi+2)==0,'nonstandard indicator score compares original target entries')
+ call bayes%fit(x,yi(:,1))
+ allocate(bayes_selector%estimator,source=bayes)
+ call bayes_selector%partial_fit(x(:12,:),real(yi(:12,1),dp),classes=[0,1])
+ select type(child=>bayes_selector%estimator_)
+ type is(gaussian_nb)
+  call require(sum(child%class_count_)==12,'selector first GaussianNB partial fit discards fitted prototype counts')
+ end select
+ call bayes_selector%partial_fit(x(13:24,:),yi(13:24,1:1),classes=[0,1])
+ select type(child=>bayes_selector%estimator_)
+ type is(gaussian_nb)
+  call require(sum(child%class_count_)==24,'selector GaussianNB streaming retains prior chunk counts')
+ end select
  print *,'MLP selector matrix and incremental lifecycle tests passed'
 contains
  subroutine importance(model,values,matrix)

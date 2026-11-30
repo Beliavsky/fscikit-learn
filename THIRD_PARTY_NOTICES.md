@@ -3935,3 +3935,9 @@ utils/multiclass.py. This includes prefit copying, partial-fit method
 availability, first-call cloning and boolean multilabel training conversion.
 Retained BSD attribution remains in LICENSES/scikit-learn-COPYING. The Fortran
 adapters, driver and differential tests are MIT project contributions.
+
+
+The GaussianNB SelectFromModel streaming adapter follows the same sklearn 1.6.1
+feature-selection clone contract and naive_bayes.py constructor/update interface.
+Existing sklearn BSD notices cover these sources; the Fortran adapter and
+additional reference tests are MIT project contributions.

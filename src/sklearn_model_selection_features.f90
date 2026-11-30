@@ -9,7 +9,7 @@ module sklearn_model_selection_features
   use sklearn_feature_extraction, only: feature_string
   use sklearn_linear_model, only: linear_regression,ridge,elastic_net,lasso,elastic_net_cv,lasso_cv, &
     logistic_regression,sgd_regressor,sgd_classifier,multi_task_elastic_net,multi_task_lasso, &
-    multi_task_elastic_net_cv,multi_task_lasso_cv,perceptron,passive_aggressive_classifier,ridge_classifier
+    multi_task_elastic_net_cv,multi_task_lasso_cv,perceptron,passive_aggressive_classifier,passive_aggressive_regressor,ridge_classifier
   use sklearn_tree, only: decision_tree_regressor,decision_tree_classifier
   use sklearn_ensemble, only: random_forest_regressor,random_forest_classifier, &
     gradient_boosting_regressor,gradient_boosting_classifier,reset_forest_fit
@@ -17,6 +17,7 @@ module sklearn_model_selection_features
   use sklearn_weighted_linear, only: weighted_linear
   use sklearn_ieee_math, only: ieee_mean,ieee_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
+  use sklearn_naive_bayes,only:gaussian_nb,multinomial_nb
   use sklearn_neural_network,only:mlp_classifier,mlp_regressor
   use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
@@ -366,6 +367,7 @@ contains
       type is(mlp_regressor);self%n_features_in_=model%n_features_in_
       type is(sgd_classifier);self%n_features_in_=model%n_features_in_
       type is(sgd_regressor);self%n_features_in_=model%n_features_in_
+      type is(gaussian_nb);self%n_features_in_=model%n_features_in_
       end select
     end if
     if(associated(self%max_features_func)) self%max_features_=self%max_features_func(x)
@@ -453,10 +455,17 @@ contains
   end subroutine
   subroutine reset_incremental(model)
     class(*), intent(inout) :: model
+    type(gaussian_nb)::bayes
     call reset_sgd_fit(model)
     call reset_mlp_fit(model)
     call reset_boosting_fit(model)
     call reset_forest_fit(model)
+    select type(model)
+    type is(gaussian_nb)
+      bayes%var_smoothing=model%var_smoothing
+      if(allocated(model%priors))bayes%priors=model%priors
+      model=bayes
+    end select
   end subroutine
   subroutine fit_regression(self,x,y,estimator,sample_weight,feature_names)
     class(select_from_model), intent(inout) :: self
@@ -562,6 +571,15 @@ contains
       type is(mlp_regressor)
         ! Source 1.6.1 exposes the bound solver-check method without calling
         ! it, so the regressor also exposes L-BFGS partial_fit.
+      type is(gaussian_nb)
+      class is(multinomial_nb)
+        call require(self%prefit,'SelectFromModel incremental updates for this base are not implemented')
+      type is(perceptron)
+        call require(self%prefit,'SelectFromModel incremental updates for this base are not implemented')
+      type is(passive_aggressive_classifier)
+        call require(self%prefit,'SelectFromModel incremental updates for this base are not implemented')
+      type is(passive_aggressive_regressor)
+        call require(self%prefit,'SelectFromModel incremental updates for this base are not implemented')
       class default
         call require(.false.,'SelectFromModel base has no native partial_fit')
       end select
@@ -581,6 +599,8 @@ contains
       type is(sgd_regressor)
         call require(.not.present(classes),'SGDRegressor partial_fit has no classes parameter')
         call model%partial_fit(x,y,sample_weight)
+      type is(gaussian_nb)
+        target=selector_labels(reshape(y,[size(y),1]));call model%partial_fit(x,target(:,1),classes,sample_weight)
       type is(sgd_classifier)
         target=selector_labels(reshape(y,[size(y),1]));call model%partial_fit(x,target(:,1),classes,sample_weight)
       type is(mlp_regressor)
@@ -606,6 +626,8 @@ contains
     call prepare(self,x,feature_names=feature_names,incremental=.true.)
     if(.not.self%prefit) then
       select type(model=>self%estimator_)
+      type is(gaussian_nb)
+        call model%partial_fit(x,y,classes,sample_weight)
       type is(sgd_classifier)
         call model%partial_fit(x,y,classes,sample_weight)
       type is(sgd_regressor)
@@ -641,6 +663,9 @@ contains
       type is(mlp_classifier)
         call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
         call model%partial_fit(x,selector_labels(y),classes)
+      type is(gaussian_nb)
+        call require(size(y,2)==1,'GaussianNB partial_fit requires a vector or column target')
+        labels=selector_labels(y);call model%partial_fit(x,labels(:,1),classes,sample_weight)
       type is(sgd_classifier)
         call require(size(y,2)==1,'SGDClassifier partial_fit requires a vector or column target')
         labels=selector_labels(y);call model%partial_fit(x,labels(:,1),classes,sample_weight)

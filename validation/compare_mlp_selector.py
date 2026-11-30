@@ -8,6 +8,7 @@ from sklearn.feature_selection import SelectFromModel
 from sklearn.feature_selection._base import _get_feature_importances
 from sklearn.neural_network import MLPClassifier,MLPRegressor
 from sklearn.linear_model import SGDClassifier,SGDRegressor
+from sklearn.naive_bayes import GaussianNB
 
 
 def main():
@@ -17,8 +18,8 @@ def main():
  def case(task,form=3,dtype=0,op=0,solver='sgd',warm=False,weighted=False,getter=1,cap=-1,cmode=0,early=False,shuffle=False,variant=0,order=1,threshold='auto'):
   nonlocal cases,accepted,rejected,warning_cases,values,maximum
   cases+=1;n=36;p=5;q=3 if form==3 else 1;x=rng.normal(size=(n,p));query=rng.normal(size=(7,p))
-  y=rng.integers(0,2,size=(n,q)) if task in [0,2] else x@rng.normal(size=(p,q))+rng.normal(0,.08,(n,q))
-  if task in [0,2]:
+  y=rng.integers(0,2,size=(n,q)) if task in [0,2,4] else x@rng.normal(size=(p,q))+rng.normal(0,.08,(n,q))
+  if task in [0,2,4]:
    for chunk in range(3):
     for j in range(q):y[chunk*12:chunk*12+6,j]=np.arange(6)%2
   if variant==1:y[:]=0
@@ -35,6 +36,7 @@ def main():
   if variant==12 and w is not None:w[0]=np.nan
   if variant==9:x[:]=np.nan
   base=(MLPClassifier if task==0 else MLPRegressor)(hidden_layer_sizes=(4,),activation='tanh',solver=solver,random_state=42,max_iter=4,batch_size=7,shuffle=shuffle,alpha=.01,learning_rate_init=.02,tol=1e-8,n_iter_no_change=100,momentum=.4,warm_start=warm,early_stopping=early) if task in [0,1] else (SGDClassifier if task==2 else SGDRegressor)(**(dict(loss='log_loss') if task==2 else {}),max_iter=4,tol=None,shuffle=False,warm_start=warm,learning_rate='constant',eta0=.02,random_state=42)
+  if task==4:base=GaussianNB()
   target=y[:,0] if form==0 else y
   classes=np.arange(q) if form==3 else np.unique(y[:,0])
   expected=[];error=None;ctx=(cases,task,form,dtype,op,solver,warm,weighted,getter,cap,cmode,early,shuffle,variant,order,threshold);cap_calls=0
@@ -45,10 +47,13 @@ def main():
     if task==0:add(child.classes_,'classes',True)
     for coef,bias in zip(child.coefs_,child.intercepts_):add(coef,'weights');add(bias,'bias')
     if hasattr(child,'loss_curve_'):add(child.loss_curve_,'loss history')
+   elif task==4:
+    add(child.classes_,'NB classes',True);add(child.theta_,'NB means');add(child.var_,'NB variances')
+    add(child.class_count_,'NB counts');add(child.class_prior_,'NB priors')
    else:
     add([child.n_iter_,child.t_],'SGD metadata',True);add(child.coef_,'SGD coefficients');add(child.intercept_,'SGD bias')
   def importance(child):
-   raw=child.coefs_[0].T if task in [0,1] else np.atleast_2d(child.coef_)
+   raw=child.coefs_[0].T if task in [0,1] else child.theta_ if task==4 else np.atleast_2d(child.coef_)
    return raw if getter==1 else np.sum(np.abs(raw),axis=0)
   def feature_cap(data):
    nonlocal cap_calls
@@ -62,7 +67,7 @@ def main():
   with warnings.catch_warnings(record=True) as caught:
    warnings.simplefilter('always')
    try:
-    if warm or op>=5:base.fit(np.zeros_like(x) if variant==9 else x,target)
+    if warm or op>=5:base.fit(np.zeros_like(x) if variant==9 else x,y[:,0] if task==4 else target)
     model=SelectFromModel(base,prefit=op>=5,importance_getter='auto' if getter==2 else importance,norm_order=order,max_features=feature_cap if cap==-2 else None if cap==-1 else cap,threshold=None if threshold=='auto' else .1 if threshold=='value' else threshold)
     kw={} if w is None else dict(sample_weight=w)
     if op in [0,1,3,5]:
@@ -75,7 +80,7 @@ def main():
       if variant==10 and i>0:chunk=chunk[:,:p-1]
       if variant==11 and i>0:chunk=chunk[:0]
       kw={} if w is None else dict(sample_weight=w[sl])
-      if cmode!=1 and (task in [0,2] or cmode==4):kw['classes']=classes+100 if cmode==2 or (cmode==3 and i>0) else classes
+      if cmode!=1 and (task in [0,2,4] or cmode==4):kw['classes']=classes+100 if cmode==2 or (cmode==3 and i>0) else classes
       model.partial_fit(chunk,target[sl],**kw);snapshot()
      if op==4:
       model.fit(x,target,**({} if w is None else dict(sample_weight=w)));snapshot()
@@ -121,6 +126,15 @@ def main():
   for form in [0,1,3]:
    for dtype in [0,1]:
     for op in [0,1,2,3,4,5,6]:case(task,form,dtype,op,weighted=True)
+ for form in [0,1,3]:
+  for dtype in [0,1]:
+   for variant in [0,9,10,11,12]:case(4,form,dtype,op=6,weighted=True,cap=-2,cmode=2,variant=variant)
+ for form in [0,1,3]:
+  for dtype in [0,1]:
+   for op in [0,1,2,3,4]:case(4,form,dtype,op=op,weighted=True)
+ for form in [0,1]:
+  for op in [2,3,4]:case(4,form,op=op,warm=True,weighted=True)
+ for variant in [1,2,3,4,5,6,7]:case(4,form=0,op=2,variant=variant,weighted=True)
  assert all(sha(p)==digest for p,digest in frozen.items())
  report=dict(verification_complete=True,sklearn=sklearn.__version__,from_case=a.from_case,cases=cases-a.from_case+1,accepted=accepted,source_rejections=rejected,warning_cases=warning_cases,values_checked=values,max_absolute_error=maximum,accepted_by_task=by_task,accepted_by_operation=by_op,accepted_by_form=by_form,inputs_sha256=frozen,tolerance=dict(rtol=2e-8,atol=2e-10))
  a.report.write_text(json.dumps(report,indent=2)+'\n');print(json.dumps({k:v for k,v in report.items() if k!='inputs_sha256'}))

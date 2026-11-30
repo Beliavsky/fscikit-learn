@@ -15997,3 +15997,13 @@ reset, cap-callback lifetime and nonstandard indicator training/score behavior.
 The expanded audit covers 760 cases over seven lifecycle operations, three
 MLP solvers, real/integer vector/column/joint targets, SGD compatibility and
 source-matched acceptance/rejections. Final build/profile evidence follows.
+
+
+During review, the new partial-fit availability gate was found to be too narrow
+for existing non-MLP prefit no-ops. Stopped the live fpm build before editing
+source and verified that the process and compiler children were terminal.
+Preserved native incremental-base prefit availability and added actual
+GaussianNB vector/column selector updates, including weighted moments and a
+constructor-only first clone. Added GaussianNB differential cases and native
+count-history ownership assertions. The resumed final build/profile evidence
+will use the completed source state.

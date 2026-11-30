@@ -1,5 +1,6 @@
 program reference_mlp_selector_driver
  use sklearn,only:dp,mlp_classifier,mlp_regressor,sgd_classifier,sgd_regressor,select_from_model
+ use sklearn_naive_bayes,only:gaussian_nb
  use sklearn_common,only:require,unique_labels
  use,intrinsic::iso_fortran_env,only:int64
  use,intrinsic::ieee_arithmetic,only:ieee_is_finite
@@ -7,6 +8,7 @@ program reference_mlp_selector_driver
  type(select_from_model)::model
  type(mlp_classifier)::classifier
  type(mlp_regressor)::regressor
+ type(gaussian_nb)::bayes
  type(sgd_classifier)::sgdc
  type(sgd_regressor)::sgdr
  class(*),allocatable::prototype
@@ -52,8 +54,9 @@ program reference_mlp_selector_driver
  case(1);allocate(prototype,source=regressor)
  case(2);allocate(prototype,source=sgdc)
  case(3);allocate(prototype,source=sgdr)
+ case(4);allocate(prototype,source=bayes)
  end select
- if(task==0.or.task==2)then
+ if(task==0.or.task==2.or.task==4)then
   if(form/=0.and.q>1)then
    classes=[(j-1,j=1,q)]
   else
@@ -81,7 +84,7 @@ program reference_mlp_selector_driver
   do i=1,3
    lo=1+(i-1)*n/3;hi=i*n/3
    if(allocated(weights))w=weights(lo:hi)
-   if(cmode/=1.and.((task==0.or.task==2).or.cmode==4))then
+   if(cmode/=1.and.((task==0.or.task==2.or.task==4).or.cmode==4))then
     declared=classes
     if(cmode==2.or.(cmode==3.and.i>1))declared=classes+100
    end if
@@ -99,7 +102,7 @@ program reference_mlp_selector_driver
  if(warm/=0.or.op>=5)call state(prototype)
 contains
  subroutine pretrain()
-  if((task==0.or.task==2).and.dtype==0)then
+  if((task==0.or.task==2.or.task==4).and.dtype==0)then
    call require(all(ieee_is_finite(y)),'classifier target contains NaN or infinity')
    call require(all(modulo(y,1._dp)==0),'classifier target must be integral')
   end if
@@ -116,6 +119,7 @@ contains
    else
     call base%fit(query_training(),y)
    end if
+  type is(gaussian_nb);call base%fit(query_training(),yi(:,1))
   type is(sgd_classifier)
    call require(form==0.or.q==1,'SGDClassifier training requires a vector or column target')
    call base%fit(query_training(),yi(:,1))
@@ -205,6 +209,9 @@ contains
    call emit([base%n_iter_,int(base%t_),base%n_outputs_,base%n_features_in_])
    do k=1,size(base%layers_);call emit(base%layers_(k)%weights);call emit(base%layers_(k)%bias);end do
    if(allocated(base%loss_curve_))call emit(base%loss_curve_)
+  type is(gaussian_nb)
+   call emit(base%classes_);call emit(base%theta_);call emit(base%var_)
+   call emit(base%class_count_);call emit(base%class_prior_)
   type is(sgd_classifier)
    call emit([real(base%n_iter_,dp),base%t_]);call emit(base%coef_);call emit(base%intercept_)
   type is(sgd_regressor)
@@ -219,6 +226,7 @@ contains
   select type(base)
   type is(mlp_classifier);raw=transpose(base%layers_(1)%weights)
   type is(mlp_regressor);raw=transpose(base%layers_(1)%weights)
+  type is(gaussian_nb);raw=base%theta_
   type is(sgd_classifier);raw=base%coef_
   type is(sgd_regressor);raw=reshape(base%coef_,[1,size(base%coef_)])
   end select

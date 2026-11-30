@@ -14637,3 +14637,12 @@ Sparse selector graphs and general metadata routing remain unimplemented.
 MLP multilabel training accepts integer indicator matrices with at most two
 distinct entries, as in sklearn, and casts nonzero entries to boolean positives.
 Scores compare the original target entries with predicted 0/1 indicators.
+
+
+GaussianNB selector bases also support vector and single-column partial_fit
+with real/integer class targets and sample weights. Constructor parameters are
+cloned on the first call; subsequent chunks retain class counts and moments.
+An importance callback is needed for feature selection. Prefit partial-fit
+no-ops remain available for the existing naive Bayes, perceptron and passive
+aggressive bases that expose partial_fit. Training updates through the selector for MultinomialNB, BernoulliNB,
+ComplementNB, Perceptron and passive aggressive bases remain unimplemented.

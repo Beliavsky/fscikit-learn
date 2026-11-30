@@ -18833,3 +18833,10 @@ availability and prefit no-op semantics. Native MLP indicator fit/partial/score
 now accept two-valued nonstandard integer matrices with source boolean training
 and original-entry subset scores. Sparse selector graphs and general metadata
 routing remain open; no new estimator names or non-sklearn algorithms are added.
+
+
+The selector streaming extension also includes GaussianNB vector/column updates
+with weighted class moments, first-call constructor cloning and prefit no-op
+compatibility. Other existing partial-fit-capable naive Bayes, perceptron and
+passive aggressive bases retain prefit no-op compatibility; their non-prefit
+selector streaming remains open.
