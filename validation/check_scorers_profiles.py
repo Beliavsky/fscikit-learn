@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[1]
 MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_ridge_classification', 'sklearn_named_metrics', 'sklearn_mlp_adapters', 'sklearn_matrix_regression', 'sklearn_response_storage', 'sklearn_matrix_classification', 'sklearn_pipeline', 'sklearn_search_adapters', 'sklearn_multioutput', 'sklearn_matrix_models', 'sklearn_matrix_responses', 'sklearn_matrix_scorers', 'sklearn_metric_scorers', 'sklearn_scorers', 'sklearn_search', 'sklearn_validation', 'sklearn']
-TESTS = ['test_pipeline_classification', 'test_ridge_classification', 'test_ridge_matrix_classification', 'test_bagging', 'test_stacking', 'test_frozen', 'test_make_scorer', 'test_pipeline_selection', 'test_pipeline_matrix', 'test_pipeline', 'test_pipeline_supervised', 'test_mlp_matrix', 'test_neighbor_dummy_matrix', 'test_matrix_permutation', 'test_matrix_search', 'test_matrix_curves', 'test_matrix_validation', 'test_matrix_responses', 'test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
+TESTS = ['test_mlp_vector_selection', 'test_pipeline_classification', 'test_ridge_classification', 'test_ridge_matrix_classification', 'test_bagging', 'test_stacking', 'test_frozen', 'test_make_scorer', 'test_pipeline_selection', 'test_pipeline_matrix', 'test_pipeline', 'test_pipeline_supervised', 'test_mlp_matrix', 'test_neighbor_dummy_matrix', 'test_matrix_permutation', 'test_matrix_search', 'test_matrix_curves', 'test_matrix_validation', 'test_matrix_responses', 'test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
          'test_classification_metrics', 'test_probability_metrics', 'test_ranking',
          'test_likelihood_ratios', 'test_pa_validation_search', 'test_perceptron_search']
 
@@ -44,6 +44,7 @@ def main():
         ROOT/'validation/compare_matrix_permutation.py', ROOT/'app/reference_curve_driver.f90',
         ROOT/'validation/compare_permutation_test_score.py', ROOT/'validation/curve_reference.py',
         ROOT/'validation/compare_function_transformer.py',
+        ROOT/'app/reference_mlp_vector_driver.f90', ROOT/'validation/compare_mlp_vector_selection.py',
         ROOT/'app/reference_make_scorer_driver.f90', ROOT/'validation/compare_make_scorer.py',
         ROOT/'validation/compare_pipeline_classification.py',ROOT/'validation/compare_ridge_matrix_classification.py',
         ROOT/'app/reference_ridge_matrix_classification_driver.f90',ROOT/'app/reference_ridge_classification_driver.f90',
@@ -165,7 +166,7 @@ def main():
         link(facade_source, facade_exe)
         p = subprocess.run([str(facade_exe)], capture_output=True, text=True, check=True)
         result['facade_matrix_responses'] = dict(executable_sha256=sha(facade_exe), stdout=p.stdout)
-        suites = [('comparison','reference_scorers_driver','compare_scorers'),
+        suites = [('mlp_vector_comparison','reference_mlp_vector_driver','compare_mlp_vector_selection'),('comparison','reference_scorers_driver','compare_scorers'),
             ('multiclass_comparison','reference_multiclass_auc_driver','compare_multiclass_auc'),
             ('multilabel_comparison','reference_multilabel_scoring_driver','compare_multilabel_scoring'),
             ('matrix_responses_comparison','reference_matrix_responses_driver','compare_matrix_responses'),

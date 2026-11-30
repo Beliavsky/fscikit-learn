@@ -22,7 +22,8 @@ module sklearn_search_adapters
   use sklearn_decomposition, only: pca
   use sklearn_feature_selection, only: select_k_best,variance_threshold,select_from_model
   use sklearn_pipeline, only: pipeline
-  use sklearn_mlp_adapters,only:reset_mlp_fit
+  use sklearn_mlp_adapters,only:reset_mlp_fit,set_mlp_params
+  use sklearn_neural_network,only:mlp_classifier,mlp_regressor
   use sklearn_matrix_regression,only:reset_matrix_regressor_clone
   use sklearn_ridge_classification,only:ridge_classifier,ridge_classifier_cv
   use sklearn_compose, only: transformed_target_regressor
@@ -73,6 +74,8 @@ contains
     class(*), intent(in) :: model
     classifier=base_supported(model,.true.)
     select type(model)
+    type is(mlp_classifier)
+      classifier=.true.
     type is(pipeline)
       call require(allocated(model%steps),'search Pipeline steps are unallocated')
       call require(size(model%steps)>0,'search Pipeline must have steps')
@@ -90,6 +93,15 @@ contains
     type(parameter_value), intent(in) :: value
     integer :: separator,step
     logical :: done
+    type(parameter_set)::mlp_parameters
+    select type(model)
+    type is(mlp_classifier)
+      allocate(mlp_parameters%items(1));mlp_parameters%items(1)%name=name;mlp_parameters%items(1)%value=value
+      call set_mlp_params(model,mlp_parameters);return
+    type is(mlp_regressor)
+      allocate(mlp_parameters%items(1));mlp_parameters%items(1)%name=name;mlp_parameters%items(1)%value=value
+      call set_mlp_params(model,mlp_parameters);return
+    end select
     separator=index(name,'__')
     if(separator>0) then
       call require(separator>1.and.separator+1<len(name),'search invalid nested parameter name')
@@ -937,6 +949,9 @@ contains
     real(dp) :: w(size(x,1))
     if(present(yi)) then
       select type(model)
+      type is(mlp_classifier)
+        call require(.not.present(sample_weight),'MLP fit has no sample_weight in sklearn 1.6.1')
+        call model%fit(x,yi)
       type is(pipeline)
         call model%fit(x,yi,sample_weight)
       class is(random_forest_classifier)
@@ -949,6 +964,9 @@ contains
     else
       call require(present(yr),'search fitting requires a target')
       select type(model)
+      type is(mlp_regressor)
+        call require(.not.present(sample_weight),'MLP fit has no sample_weight in sklearn 1.6.1')
+        call model%fit(x,yr)
       type is(pipeline)
         call model%fit(x,yr,sample_weight)
       type is(transformed_target_regressor)
@@ -973,6 +991,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
     select type(model)
+    type is(mlp_regressor);y=model%predict(x)
     type is(pipeline);y=model%predict(x)
     type is(transformed_target_regressor);y=model%predict(x)
     class is(random_forest_regressor);y=model%predict(x)
@@ -985,6 +1004,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
     select type(model)
+    type is(mlp_classifier);y=model%predict(x)
     type is(pipeline);y=model%predict_class(x)
     class is(random_forest_classifier);y=model%predict(x)
     type is(gradient_boosting_classifier);y=model%predict(x)
@@ -996,6 +1016,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:,:)
     select type(model)
+    type is(mlp_classifier);y=model%predict_proba(x)
     type is(pipeline);y=model%predict_proba(x)
     class is(random_forest_classifier);y=model%predict_proba(x)
     type is(gradient_boosting_classifier);y=model%predict_proba(x)
@@ -1016,6 +1037,7 @@ contains
     class(*), intent(in) :: model
     integer, allocatable :: classes(:)
     select type(model)
+    type is(mlp_classifier);classes=model%classes_
     type is(pipeline);classes=model%bridge_classes()
     class is(random_forest_classifier);classes=model%classes_
     type is(gradient_boosting_classifier);classes=model%classes_
@@ -1095,54 +1117,62 @@ contains
       'roc_auc_ovo_weighted','roc_auc_ovr','roc_auc_ovr_weighted','top_k_accuracy')
       call require(search_classifier(model),'probability/decision scorer requires a classifier')
       classes=search_classes(model)
-      call require(size(classes)>=2,'response scorer requires at least two fitted classes')
+      call require(size(classes)>=1,'response scorer requires fitted classes')
       positive=classes(size(classes))
       if(scoring=='average_precision') then
         positive=1;call require(any(classes==1),'average_precision requires fitted positive label 1')
       end if
       if(scoring=='roc_auc'.or.scoring=='average_precision'.or.scoring=='top_k_accuracy') then
-        if(scoring/='top_k_accuracy') &
-          call require(size(classes)==2,'binary response scorer requires two fitted classes')
+        if(scoring=='roc_auc') &
+          call require(size(classes)<=2,'binary response scorer requires binary fitted classes')
         if(has_decision(model)) then
           response=search_decisions(model,x)
           if(size(classes)==2.and.positive==classes(1)) response=-response
         else
           prob=search_probabilities(model,x)
-          if(size(classes)==2) then
+          if(size(classes)<=2) call require(size(prob,2)>=2, &
+            'binary probability response requires two columns')
+          if(size(classes)<=2) then
             response=prob(:,label_index(classes,positive):label_index(classes,positive))
           else
             response=prob
           end if
         end if
         if(scoring=='top_k_accuracy') then
-          if(size(classes)==2) then
+          if(size(classes)<=2) then
             value=top_k_accuracy_score(observed,response(:,1),sample_weight=sample_weight)
           else
             value=top_k_accuracy_score(observed,response,sample_weight=sample_weight)
           end if
         else if(scoring=='roc_auc') then
-          value=roc_auc_score(observed,response(:,1),pos_label=positive,sample_weight=sample_weight)
+          value=roc_auc_score(observed,response(:,1),sample_weight=sample_weight)
         else
-          value=average_precision_score(observed,response(:,1),pos_label=positive,sample_weight=sample_weight)
+          if(size(classes)<=2)then
+            value=average_precision_score(observed,response(:,1),pos_label=positive,sample_weight=sample_weight)
+          else
+            value=average_precision_score(observed,response,pos_label=positive,sample_weight=sample_weight)
+          end if
         end if
       else
         prob=search_probabilities(model,x)
+        if(size(classes)<=2) call require(size(prob,2)>=2, &
+          'binary probability response requires two columns')
         if(index(scoring,'roc_auc_')==1) then
           method='ovr';if(index(scoring,'ovo')>0) method='ovo'
           average='macro';if(index(scoring,'weighted')>0) average='weighted'
-          if(size(classes)==2) then
+          if(size(classes)<=2) then
             ! Source compresses binary probabilities before calling the metric;
             ! multi_class/average kwargs then have no effect, even for ovo.
-            value=roc_auc_score(observed,prob(:,2),sample_weight=sample_weight)
+            value=roc_auc_score(observed,prob(:,size(classes)),sample_weight=sample_weight)
           else
             value=roc_auc_score(observed,prob,average=trim(average),multi_class=trim(method), &
               sample_weight=sample_weight)
           end if
         else if(scoring=='neg_brier_score') then
-          call require(size(classes)==2,'neg_brier_score requires binary classification')
-          value=-brier_score_loss(observed,prob(:,2),sample_weight=sample_weight)
-        else if(size(classes)==2) then
-          value=-log_loss(observed,prob(:,2),sample_weight=sample_weight)
+          call require(size(classes)<=2,'neg_brier_score requires binary classification')
+          value=-brier_score_loss(observed,prob(:,size(classes)),sample_weight=sample_weight)
+        else if(size(classes)<=2) then
+          value=-log_loss(observed,prob(:,size(classes)),sample_weight=sample_weight)
         else
           value=-log_loss(observed,prob,sample_weight=sample_weight)
         end if

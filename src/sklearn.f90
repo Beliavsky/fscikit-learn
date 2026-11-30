@@ -36,7 +36,7 @@ module sklearn
   use sklearn_model_selection
   use sklearn_search
   use sklearn_validation, only: cross_validate,cross_val_predict,cross_val_predict_class, &
-    matrix_cv_prediction,cv_score_real_matrix_adapter=>score_real_matrix, &
+    matrix_cv_prediction,cv_validation_score=>cross_val_score,cv_score_real_matrix_adapter=>score_real_matrix, &
     cv_score_integer_matrix_adapter=>score_integer_matrix,cv_score_logical_matrix_adapter=>score_logical_matrix, &
     cross_validation_options,cross_validation_result,cv_estimator,learning_curve,validation_curve, &
     permutation_test_score,learning_curve_options,learning_curve_result,validation_curve_result,permutation_score_result
@@ -67,9 +67,87 @@ module sklearn
   use sklearn_frozen, only: frozen_estimator,frozen_parameters
   implicit none
   interface cross_val_score
+    procedure::cv_vector_real_options
+    procedure::cv_mlp_classifier_real
+    procedure::cv_mlp_regressor_real
+    procedure::cv_pipeline_real
+    procedure::cv_vector_integer_options
+    procedure::cv_mlp_classifier_integer
+    procedure::cv_mlp_regressor_integer
+    procedure::cv_pipeline_integer
     procedure::cv_score_real_matrix_adapter,cv_score_integer_matrix_adapter,cv_score_logical_matrix_adapter
   end interface
   public
   private::fit_huber_column_subset
   private::cv_score_real_matrix_adapter,cv_score_integer_matrix_adapter,cv_score_logical_matrix_adapter
+  private::cv_validation_score
+  private::cv_vector_real_options
+  private::cv_mlp_classifier_real
+  private::cv_mlp_regressor_real
+  private::cv_pipeline_real
+  private::cv_vector_integer_options
+  private::cv_mlp_classifier_integer
+  private::cv_mlp_regressor_integer
+  private::cv_pipeline_integer
+contains
+  function cv_vector_real_options(estimator,x,y,options,sample_weight)result(scores)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    type(cross_validation_options),intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::scores(:)
+    scores=cv_validation_score(estimator,x,y,options,sample_weight)
+  end function
+  function cv_mlp_classifier_real(estimator,x,y)result(scores)
+    class(mlp_classifier),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    real(dp),allocatable::scores(:)
+    scores=cv_validation_score(estimator,x,y)
+  end function
+  function cv_mlp_regressor_real(estimator,x,y)result(scores)
+    class(mlp_regressor),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    real(dp),allocatable::scores(:)
+    scores=cv_validation_score(estimator,x,y)
+  end function
+  function cv_pipeline_real(estimator,x,y)result(scores)
+    class(pipeline),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    real(dp),allocatable::scores(:)
+    scores=cv_validation_score(estimator,x,y)
+  end function
+  function cv_vector_integer_options(estimator,x,y,options,sample_weight)result(scores)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    type(cross_validation_options),intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::scores(:)
+    scores=cv_validation_score(estimator,x,y,options,sample_weight)
+  end function
+  function cv_mlp_classifier_integer(estimator,x,y)result(scores)
+    class(mlp_classifier),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),allocatable::scores(:)
+    scores=cv_validation_score(estimator,x,y)
+  end function
+  function cv_mlp_regressor_integer(estimator,x,y)result(scores)
+    class(mlp_regressor),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),allocatable::scores(:)
+    scores=cv_validation_score(estimator,x,y)
+  end function
+  function cv_pipeline_integer(estimator,x,y)result(scores)
+    class(pipeline),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),allocatable::scores(:)
+    scores=cv_validation_score(estimator,x,y)
+  end function
 end module

@@ -18777,3 +18777,14 @@ an all-modules optimized-build claim. Core estimator count remains 223, named
 scorers 56 and the matrix registry 32. Sparse graphs, supervised matrix-prefix
 forwarding, general metadata routing and other documented partial API limits
 remain. MIT integration and retained sklearn/NumPy BSD notices apply.
+
+
+### Vector MLP integration
+
+Extended the existing MLPClassifier/MLPRegressor implementations to vector-target
+scoring, CV responses, learning/validation curves, permutation tests and grid/
+random search, including nested Pipeline parameters and cold cloning. Added
+266 actual sklearn 1.6.1 comparisons: 224 accepted, 42 matching rejections,
+6,676 compared values across nine operation groups. This closes an integration
+gap; it adds no estimator names to the existing core count of 223. MLP meta-
+estimator base registration and other documented partial APIs remain open.

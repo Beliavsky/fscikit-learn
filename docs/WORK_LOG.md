@@ -15876,3 +15876,16 @@ an all-modules optimized-build claim. Core estimator count remains 223, named
 scorers 56 and the matrix registry 32. Sparse graphs, supervised matrix-prefix
 forwarding, general metadata routing and other documented partial API limits
 remain. MIT integration and retained sklearn/NumPy BSD notices apply.
+
+
+### Vector MLP scoring and model selection
+
+Registered native MLP classifiers/regressors in the vector search/scoring
+adapters and validation response/incremental paths. Added modern vector CV
+facade overloads without changing legacy splitter calls. Nested Pipeline search
+uses existing MLP parameter validation and constructor-state reset. Corrected
+multiclass average precision and one-fitted-class probability scorer handling.
+The independent 266-case reference audit passed (224 accepted, 42 matching
+rejections; 6,676 values; maximum difference 1.46e-14). Native tests check clone
+ownership, OOF probabilities, prototype preservation and nested alpha search.
+Full checked/profile verification follows in the next recorded result.

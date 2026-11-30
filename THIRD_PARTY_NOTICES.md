@@ -3909,3 +3909,11 @@ and penalty refitting. Ridge weighted centering additionally follows NumPy
 2.2.6 pairwise reduction in loops_utils.h.src; existing NumPy BSD notices are
 retained. Typed response records, module boundaries and Pipeline bridges are
 original MIT integration. No external Fortran implementation is imported.
+
+
+Vector MLP model-selection integration follows scikit-learn 1.6.1
+neural_network/_multilayer_perceptron.py, model_selection/_validation.py,
+metrics/_scorer.py and utils/_response.py, including its solver availability
+and response-column conventions. Existing BSD attribution is retained in
+LICENSES/scikit-learn-COPYING. The Fortran adapters and validation drivers are
+MIT project contributions; no additional external Fortran code was imported.

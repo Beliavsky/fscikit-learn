@@ -27,6 +27,7 @@ module sklearn_validation
     matrix_cv_prediction=>matrix_prediction,label_set
   use sklearn_matrix_scorers,only:native_matrix_score
   use sklearn_mlp_adapters,only:reset_mlp_fit
+  use sklearn_neural_network,only:mlp_classifier,mlp_regressor
   use sklearn_classification_metrics,only:sorted_classes
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf
@@ -525,6 +526,7 @@ contains
     type(pipeline) :: prefix
     integer :: n
     select type(model)
+    type is(mlp_classifier);values=model%predict_log_proba(x)
     type is(pipeline)
       n=size(model%steps)
       call require(model%steps(n)%action=='model','CV Pipeline final passthrough has no log probabilities')
@@ -706,6 +708,10 @@ contains
     class(*), intent(in) :: estimator
     supported=.true.
     select type(estimator)
+    type is(mlp_classifier);supported=estimator%solver/='lbfgs'
+    ! Source 1.6.1 regressor's available_if checks the bound method rather
+    ! than calling it, so L-BFGS partial_fit is exposed and runs full solves.
+    type is(mlp_regressor)
     type is(sgd_regressor)
     type is(sgd_classifier)
     type is(gaussian_nb)
@@ -719,6 +725,8 @@ contains
     type(sgd_classifier) :: classifier
     type(gaussian_nb) :: bayes
     select type(model)
+    type is(mlp_classifier);call reset_mlp_fit(model)
+    type is(mlp_regressor);call reset_mlp_fit(model)
     type is(sgd_regressor)
       call reset_sgd_fit(model)
       call reset_boosting_fit(model)
@@ -742,6 +750,14 @@ contains
       call settings%partial_fit_func(model,x,yr,yi,classes,weights)
     else
       select type(model)
+      type is(mlp_classifier)
+        call require(.not.present(weights),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+        call require(present(yi),'incremental classification requires integer targets')
+        call model%partial_fit(x,yi,classes)
+      type is(mlp_regressor)
+        call require(.not.present(weights),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+        call require(present(yr),'incremental regression requires real targets')
+        call model%partial_fit(x,yr)
       type is(sgd_regressor)
         call require(present(yr),'incremental regression requires real targets');call model%partial_fit(x,yr,weights)
       type is(sgd_classifier)

@@ -14575,3 +14575,23 @@ cases are separately certified against every candidate loss and the fitted
 state, and are not presented as literal alpha parity. Other stored errors,
 coefficients, margins and predictions are checked against actual sklearn.
 Core estimator count remains 223; the matrix registry grows to 32 types.
+
+
+### Vector MLP model selection
+
+MLPClassifier and MLPRegressor now participate in named scoring, cross_validate,
+cross_val_score, cross_val_predict, learning_curve, validation_curve,
+permutation_test_score, GridSearchCV and RandomizedSearchCV with vector targets.
+Pipeline tails and nested model parameters use the same adapters. CV and search
+reset fitted MLP state before each clone, including warm_start prototypes.
+The sklearn facade accepts cross_val_score(estimator,x,y,options) for the modern
+vector registry; MLP and Pipeline also accept the three-argument default call.
+Existing legacy splitter overloads remain available.
+
+Incremental learning curves support stochastic MLP classifiers and regressors.
+The reference is sklearn 1.6.1: its regressor also exposes L-BFGS partial_fit and
+runs a full solve per chunk, while its classifier rejects that solver. Fit
+sample weights are rejected for both MLP types, as in that reference release.
+This adapter addition does not register MLP as a voting/bagging base estimator.
+Single-class probability scorers select the fitted class column and multiclass
+average precision consumes the full probability response.
