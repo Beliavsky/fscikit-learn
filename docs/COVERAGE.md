@@ -19040,6 +19040,12 @@ limits remain open. MIT licensing and retained sklearn BSD attribution apply.
 CalibratedClassifierCV now accepts CategoricalNB, MultinomialNB, BernoulliNB
 and ComplementNB bases, including weighted CV, full-data refits and prefit
 calibration. Constructor controls are retained and caller state is preserved.
-Five native programs passed isolated checked preflight. Reference comparisons
-are running; full package and final checked/scoped-O3 validation are pending.
+Isolated checked preflight passed five native programs, a facade probe and
+25 input guards. The new suite passed 1,020 fixtures / 17,400 groups; the
+retained suite passed 810 fixtures / 13,760 groups. Ten new and four retained
+argmax tie cases are explicitly recorded. Raw discrete NB responses use
+3e-12 comparisons; sigmoid maps retain the existing independent objective/
+gradient certificates. All 265 frozen repository inputs remained unchanged.
+The full checked fpm build is running, with final checked/scoped-O3 profiles
+and independent verification queued behind its successful completion.
 This adds no core estimator or extension beyond scikit-learn.

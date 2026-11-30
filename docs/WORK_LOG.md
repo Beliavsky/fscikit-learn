@@ -16341,3 +16341,22 @@ The new and retained calibration reference suites are still running there.
 The shared archive remains unchanged until that preflight finishes; full fpm
 and final checked/scoped-O3 calibration validation are pending. Core count is
 unchanged; MIT licensing and retained BSD attribution remain in place.
+
+
+Discrete calibration isolated checked preflight exited zero (exec session
+69430). Five native programs, a facade probe and all 25 retained input guards
+passed. The new suite passed 1,020 fixtures / 17,400 groups, with ten recorded
+source argmax tie cases; the retained suite passed 810 fixtures / 13,760
+groups, with four recorded tie cases. All 265 frozen repository inputs stayed
+unchanged. Raw discrete NB responses use 3e-12 comparisons; sigmoid maps keep
+the existing independent objective/gradient certificates. The controller
+verified completed child reports, their executable hashes, all frozen inputs
+and the unchanged dependency archive before starting a checked full fpm build.
+Final checked/scoped-O3 profiles and independent verification are queued.
+The initial controller attach raced with preflight completion; the replacement
+uses the observed zero exit and completed report evidence instead of a stale
+process ID. Cache-sensitive fpm flag spelling is retained. No fpm archive is
+read or linked by a profile while fpm is live. Evidence is in
+C:/fortran/fscikit-calibration/validation/results/discrete_calibration_preflight_checked.json
+and its discrete/retained child reports. Final package evidence will use
+validation/results/discrete_calibration_final_* names.
