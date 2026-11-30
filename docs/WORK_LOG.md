@@ -16222,3 +16222,25 @@ fold grids and interpolation behavior without trapping quiet NaNs. Removed
 two obsolete rejection tests and replaced them with positive compatibility
 coverage. Three checked native categorical programs passed private preflight;
 full fpm build and frozen checked/scoped-O3 audits are in progress.
+The initial full build was deliberately stopped to revise a selector reference
+fixture: unsmoothed log probabilities yielded infinite callback importances,
+which are outside the existing native selector contract. The reference callback
+now uses finite category-index-weighted counts. Full package build restarted
+after commit facf5d3; no archive was used while that build was active.
+
+Completed categorical adapter verification: full checked fpm build exited zero.
+Checked/scoped-O3 (32 affected modules against the checked dependency archive)
+each passed 12 native programs, a facade probe, 31 retained input checks, all
+547 new source cases (413 accepted / 134 rejected) and 280,739 retained groups.
+New comparisons checked 175,904 values, including 6,867 nonfinite values, with
+maximum absolute error 1.1224188245506639e-10 in both profiles. Two exact tied
+k-best certificates retain the existing stable selection adaptation and replay
+source refits. The source callback uses finite category-index-weighted counts;
+nonfinite callback importances remain an identified native selector limit.
+The independent verifier exited zero, checking 312 identical frozen repository
+inputs, Source/compiler/shim and child report hashes, all 12 packaged programs
+and completed archive SHA256: 6e1d7c2ef3d82b20b67117e7dadd6ec871df4060c077590fe5220bf8588e6ecd.
+Evidence: validation/results/categorical_compat_final_checked.json,
+categorical_compat_final_optimized.json and categorical_compat_verification.json.
+No core estimator was added; this batch closes dtype/counting and dense-wrapper
+compatibility gaps. MIT license and retained sklearn attribution remain in place.

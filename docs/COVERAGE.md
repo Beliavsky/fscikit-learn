@@ -18938,3 +18938,37 @@ repository inputs and all recorded report/executable hashes. Optimized scope
 is the three changed integration modules against the checked archive.
 General sparse wrappers, metadata/weight routing and existing native-base
 limits remain open. Core estimator count remains 223.
+
+## CategoricalNB dense adapters and dtype compatibility
+
+CategoricalNB now participates in dense shared classifier dispatch for voting,
+bagging, stacking, fixed/tuned thresholds and self-training, and callback-based
+SelectFromModel fit, prefit and partial_fit. Incremental selectors clone constructor
+controls while discarding prototype counts, then retain subsequent batch state.
+Finite feature values are truncated toward zero before checking nonnegativity.
+Partial-fit indicator rows follow sklearn label_binarize, including undeclared
+labels and category widths contributed by rows that receive no class counts.
+Fixed/tuned threshold wrappers preserve undefined probabilities, automatic grids
+and interpolation behavior under checked floating-point execution.
+
+Validation on 2026-11-30: full checked fpm build passed. Checked and scoped-O3
+audits each passed 12 native programs plus a facade probe and 31 retained input
+checks. The new 547-case sklearn 1.6.1 comparison covers 413 accepted cases and
+134 source rejections, checking 175,904 values including 6,867 nonfinite values.
+Maximum finite absolute error was 1.1224188245506639e-10 in both profiles. Two
+k-best histories use the existing explicitly certified stable tied-cutoff
+adaptation, replaying source fits and the mandatory final refit.
+Each profile also passed 280,739 retained groups: 220,372 signed categorical,
+480 original categorical, 53,460 smoothing, 4,320 weighted-score and 2,107
+threshold groups. The wide signed-category memory/guard probe also passed.
+
+The optimized scope is the 32 affected integration modules against the checked
+dependency archive, not an all-modules optimized build. Source/compiler/shim,
+archive and 312 frozen repository inputs were verified, along with child report
+hashes and all 12 packaged test executables. Reproduce the focused profiles with
+validation/check_categorical_compat_profiles.py. Evidence is stored under
+validation/results/categorical_compat_final_{checked,optimized}.json and
+categorical_compat_verification.json. Selector importance callbacks must return
+finite values. Private multioutput/chain categorical registries and general
+sparse/meta-estimator routing remain outside this addition. MIT licensing and
+retained scikit-learn BSD attribution apply.

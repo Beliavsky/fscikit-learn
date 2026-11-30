@@ -121,14 +121,16 @@ def main():
         # Original categorical tests use shared scratch filenames, so profiles run sequentially.
         for name,script,option,driver in suites:
             child=args.report.with_name(args.report.stem+'_'+name+'.json')
-            subprocess.run([sys.executable,str(ROOT/'validation'/script),option,
-                            str(work/(driver+'.exe')),'--report',str(child)],check=True)
+            command=[sys.executable,str(ROOT/'validation'/script),option,str(work/(driver+'.exe')),'--report',str(child)]
+            if name in ['original','smoothing']:
+                command+=['--profile','release' if args.profile=='optimized' else 'checked']
+            subprocess.run(command,check=True)
             result['comparisons'][name]=dict(report=str(child),sha256=sha(child));checkpoint()
-        legacy=work/'threshold_legacy'
+        legacy=work/'threshold_legacy';legacy_profile='release' if args.profile=='optimized' else 'checked'
         subprocess.run([sys.executable,str(ROOT/'validation/compare_threshold.py'),'--executable',
-                        str(work/'reference_threshold_driver.exe'),'--results-dir',str(legacy),'--seeds','42'],check=True)
+                        str(work/'reference_threshold_driver.exe'),'--results-dir',str(legacy),'--seeds','42','--profile',legacy_profile],check=True)
         child=args.report.with_name(args.report.stem+'_threshold_legacy.json')
-        shutil.copyfile(legacy/'threshold_checked.json',child)
+        shutil.copyfile(legacy/('threshold_'+legacy_profile+'.json'),child)
         result['comparisons']['threshold_legacy']=dict(report=str(child),sha256=sha(child));checkpoint()
     assert sha(args.archive) == digest
     assert all(sha(ROOT/p) == value for p, value in inputs.items())
