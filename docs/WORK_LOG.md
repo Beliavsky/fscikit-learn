@@ -16426,3 +16426,21 @@ preserved while resolving the documentation-only merge conflict. The archive
 is no longer used by a live prior audit; full package and final checked/
 scoped-O3 validation for this integration follow. Native sparse reductions
 remain pending despite the separately recorded Python-only CSR probe.
+
+2026-11-30: Completed final weighted/streaming discrete NB multiclass validation.
+Controller exec session 43123 terminated with exit code 0: full checked fpm
+package build, five selected packaged tests, checked/scoped-O3 profiles and
+independent verification all passed. Each nine-module profile passed five
+native programs, facade/matrix scorers, 97 retained guards and 3,050 fixtures /
+63,330 comparison groups (840/26,880 new; 280/8,960 categorical; 1,930/27,490
+broader retained). New certificates: zero; retained certificates: two and five.
+Independent verifier confirmed 274 frozen repository inputs and all child,
+compiler, shim and archive hashes, then reran the five packaged tests.
+Verified archive SHA-256:
+f7495ea44e16ed4c36cfb1e9dd45890cbc637fae8aedd22102a1e5a7673b06b4.
+Evidence: validation/results/discrete_multiclass_final_{checked,optimized}.json
+and discrete_multiclass_final_verification.json. Optimized scope is nine
+integration modules against the checked dependency archive. Core count remains
+223; MIT and retained BSD attribution unchanged. No native sparse multiclass
+implementation was started. Stopping after this completed addition at the
+user's explicit request due to the remaining weekly usage limit. No push.

@@ -19059,3 +19059,36 @@ evidence is under validation/results/discrete_calibration_final_{checked,optimiz
 and discrete_calibration_final_verification.json. Core count remains 223;
 MIT licensing and retained sklearn BSD attribution apply.
 This adds no core estimator or extension beyond scikit-learn.
+
+## Weighted and streaming discrete naive Bayes multiclass reductions
+
+MultinomialNB, BernoulliNB and ComplementNB now support weighted dense batch
+fits through OneVsRestClassifier, OneVsOneClassifier and OutputCodeClassifier.
+OVR and OVO also support partial_fit. Fresh clones preserve constructor
+controls for smoothing, priors, binarization and normalization while excluding
+previously learned state; subsequent streaming calls retain accumulated counts.
+
+The full checked fpm package compiled and all five selected packaged tests
+passed. Final checked and scoped-O3 profiles each rebuilt nine affected modules,
+passed five native programs, a facade/matrix-scorer probe and 97 retained guards.
+Each profile passed 840 new fixtures / 26,880 comparison groups, 280 retained
+categorical fixtures / 8,960 groups, and 1,930 broader retained fixtures /
+27,490 groups across five seeds. No new numerical certificates were needed;
+two categorical tie certificates and five prior boundary certificates remain
+explicitly recorded. Discrete NB responses and fitted tables use 3e-12 checks.
+
+Independent verification confirmed 274 frozen repository inputs, source,
+compiler, shim, archive, report and executable hashes, then reran all five
+packaged tests. The verified archive SHA-256 is
+f7495ea44e16ed4c36cfb1e9dd45890cbc637fae8aedd22102a1e5a7673b06b4.
+Optimization covers the nine integration modules against the checked dependency
+archive. Reproduce with validation/check_discrete_multiclass_profiles.py and
+validation/audit_discrete_multiclass.py. Final evidence is under
+validation/results/discrete_multiclass_final_{checked,optimized}.json and
+discrete_multiclass_final_verification.json.
+
+This closes wrapper coverage gaps and adds no core estimator or extension
+beyond scikit-learn; the core count remains 223. The sparse multiclass probe is
+reference-only and does not establish native sparse wrapper support. Existing
+API/backend limits continue to apply. MIT licensing and retained scikit-learn
+BSD attribution apply.
