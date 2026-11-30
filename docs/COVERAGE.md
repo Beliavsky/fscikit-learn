@@ -19047,6 +19047,15 @@ argmax tie cases are explicitly recorded. Raw discrete NB responses use
 3e-12 comparisons; sigmoid maps retain the existing independent objective/
 gradient certificates. All 265 frozen repository inputs remained unchanged.
 The full checked fpm package compiled and all five selected packaged tests
-passed. Final three-module checked/scoped-O3 profiles are running; independent
-verification follows their successful completion.
+passed. Final three-module checked/scoped-O3 profiles each passed five native
+programs, a public facade probe and 25 input guards. Each passed 1,020 new
+fixtures / 17,400 groups and 810 retained fixtures / 13,760 groups, retaining
+the ten new and four prior argmax tie cases explicitly. Independent verification
+confirmed 265 identical frozen repository inputs, Source/compiler/shim/archive
+and report/executable hashes, and reran all five packaged programs. Optimized
+scope is the three affected modules against the checked dependency archive.
+Reproduce with validation/check_discrete_calibration_profiles.py. Final
+evidence is under validation/results/discrete_calibration_final_{checked,optimized}.json
+and discrete_calibration_final_verification.json. Core count remains 223;
+MIT licensing and retained sklearn BSD attribution apply.
 This adds no core estimator or extension beyond scikit-learn.

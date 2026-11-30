@@ -16372,3 +16372,20 @@ That branch added nonuniform output-code fit weights in cae012f after review
 found the inherited categorical fixtures excluded weighted code fits. All
 840 revised Python workflows passed; native comparison is now in progress.
 No main-worktree frozen sources were changed during these checks.
+
+
+Discrete calibration final verification completed: checked/scoped-O3 each
+rebuilt the three affected modules and passed five native programs, a facade
+probe and 25 retained guards. Each passed 1,020 new fixtures / 17,400 groups
+and 810 retained fixtures / 13,760 groups. Ten new and four retained source
+argmax tie cases remain identified. Independent verification exited zero,
+confirmed 265 identical frozen repository inputs, Source/compiler/shim/archive
+and child report/executable hashes, then reran all five packaged programs.
+Archive SHA256: e69e1d084823b6dd5143c86005f3b53823fb103c080dc4b1545c8f87d9a43ce7.
+Evidence: validation/results/discrete_calibration_final_checked.json,
+discrete_calibration_final_optimized.json and
+discrete_calibration_final_verification.json. The optimized scope is three
+integration modules against the checked dependency archive. MIT licensing
+and retained sklearn BSD attribution remain in place; no core type was added.
+The isolated weighted/streaming discrete multiclass preflight is still using
+this archive, so no further package build starts until its terminal result.
