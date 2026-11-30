@@ -2,6 +2,8 @@
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
   use sklearn_common, only: dp,require,check_xy
+  use sklearn_matrix_regression,only:matrix_regressor_supported,matrix_regressor_requires_matrix, &
+    fit_matrix_regressor,predict_matrix_regressor,score_matrix_regressor
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb
   use sklearn_sgd, only: sgd_classifier
   use sklearn_neighbors, only: kneighbors_classifier
@@ -131,7 +133,7 @@ contains
     type is(transformed_target_regressor)
       kind=2
     class default
-      if(base_supported(model,.false.)) kind=2
+      if(base_supported(model,.false.).or.matrix_regressor_supported(model)) kind=2
       if(base_supported(model,.true.)) kind=1
     end select
   end function
@@ -286,6 +288,10 @@ contains
     real(dp), optional, intent(in) :: weights(:)
     type(feature_string), optional, intent(in) :: names(:)
     real(dp) :: w(size(y)),alpha
+    if(matrix_regressor_supported(model).and..not.base_supported(model,.false.))then
+      call require(.not.matrix_regressor_requires_matrix(model),'Pipeline multi-task regressor requires matrix targets')
+      call fit_matrix_regressor(model,x,reshape(y,[size(y),1]),weights);return
+    end if
     select type(model)
     type is(pipeline)
       call model%fit(x,y,weights,feature_names=names)
@@ -390,7 +396,7 @@ contains
               type is(pipeline)
                 call model%fit(work,ym,weights,feature_names=names)
               class default
-                call require(.false.,'Pipeline matrix targets require a native matrix-target final estimator')
+                call fit_matrix_regressor(model,work,ym,weights)
               end select
             else
               call require(present(yr).or.present(yi),'Pipeline regressor requires a target')
@@ -502,7 +508,12 @@ contains
   recursive function regression_values(model,x) result(y)
     class(*), intent(in) :: model
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: y(:)
+    real(dp), allocatable :: y(:),matrix(:,:)
+    if(matrix_regressor_supported(model))then
+      matrix=predict_matrix_regressor(model,x)
+      call require(size(matrix,2)==1,'Pipeline vector prediction requires one output; use predict_matrix')
+      y=matrix(:,1);return
+    end if
     select type(model)
     type is(frozen_estimator)
       y=model%predict(x)
@@ -540,7 +551,11 @@ contains
       y=model%predict_matrix(z)
     class default
       call require(estimator_kind(model)==2,'Pipeline matrix predict requires a regressor')
-      vector=regression(model,z);y=reshape(vector,[size(vector),1])
+      if(matrix_regressor_supported(model))then
+        y=predict_matrix_regressor(model,z)
+      else
+        vector=regression(model,z);y=reshape(vector,[size(vector),1])
+      end if
     end select
   end function
   recursive function classifier_values(model,x) result(y)
@@ -666,7 +681,7 @@ contains
     type is(transformed_target_regressor)
       value=model%score(z,y,sample_weight)
     class default
-      call require(.false.,'Pipeline matrix score requires a native matrix-target final estimator')
+      value=score_matrix_regressor(model,z,y,sample_weight)
     end select
   end function
   recursive logical function inverse_supported(model) result(available)

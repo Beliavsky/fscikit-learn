@@ -15687,3 +15687,19 @@ report/executable hashes and completed archive hash
 Local evidence: validation/results/spectral_function_final_checked.json,
 spectral_function_final_optimized.json and spectral_function_verification.json.
 Core type count remains 223. MIT licensing and retained notices apply.
+
+
+Pipeline matrix regression: added a low-level typed regression bridge without
+introducing Pipeline/search dependency cycles. Sixteen existing native tails
+now fit matrix targets and provide matrix predictions and weighted R2 scores.
+Added recognition and single-output vector bridging for newly supported
+tails, preserved raw warm-start fits, and reset pretrained MLP tail state
+recursively when model selection clones Pipeline prototypes.
+New preflight passes 324 actual sklearn calls (300 accepted / 24 rejected),
+4228 values, max absolute error 1.370e-12. Rank-changing refits and four
+pretrained Pipeline vector-CV cases are included. Native manual-fit, score,
+rank-state and clone-isolation tests pass. Legacy Pipeline preflight passes
+756 fixtures / 8556 groups; updated 58 guards retain a genuinely unsupported
+Poisson matrix tail and score-shape validation in place of obsolete Ridge
+matrix rejection assumptions. No SciFort dependency was added: its iterative
+eigsh is explicitly a different solver, not an ARPACK implementation.

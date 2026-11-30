@@ -3881,3 +3881,11 @@ SciPy csgraph Laplacian contracts. Existing sklearn/SciPy attribution and
 BSD notices are retained. The native dense eigensolver remains the existing
 implementation; typed generic entry points and owned dense/CSR adapters are
 original MIT contributions.
+
+
+Matrix regression Pipeline routing, repeated-fit behavior and weighted score
+contracts follow sklearn 1.6.1 pipeline.py and the existing regressor/metric
+translations. Constructor-only MLP resets follow the already attributed
+model-selection and neural-network contracts. The lower-level typed matrix
+regression dispatch and explicit Fortran matrix methods are original MIT
+integration. Existing BSD notices remain retained.

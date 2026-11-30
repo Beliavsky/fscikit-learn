@@ -18593,3 +18593,14 @@ report/executable hashes and completed archive hash
 Local evidence: validation/results/spectral_function_final_checked.json,
 spectral_function_final_optimized.json and spectral_function_verification.json.
 Core type count remains 223. MIT licensing and retained notices apply.
+
+
+Raw Pipeline dense matrix regression now supports 16 existing native tails,
+unsupervised/PCA and nested prefixes, weighted fits and weighted matrix R2,
+repeated warm fits and target-rank refits. Recursive cold clone resets now
+clear pretrained MLP tail state. New preflight: 324 cases, 300 accepted,
+24 matching Source rejections, 4,228 compared values and maximum absolute
+difference 1.370e-12. The previous Pipeline corpus also passes all 756
+fixtures / 8,556 checks, including existing KNN certificates; 58 guards pass.
+Matrix Pipeline CV/search registration and supervised matrix-prefix target
+forwarding remain explicit gaps. Core estimator count remains 223.

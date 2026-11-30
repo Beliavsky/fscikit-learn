@@ -14422,3 +14422,32 @@ agreement, sign changes, and valid basis differences verified by eigenvalue,
 residual and orthogonality certificates. Partial repeated eigenspaces can
 have different projectors despite matching eigenvalues; those differences
 remain explicitly reported rather than asserted to match Source coordinates.
+
+
+Dense matrix-target regression Pipelines
+
+Pipeline.fit(x,y_matrix,...) now supports 16 existing native regressor tails:
+LinearRegression, Ridge, KernelRidge, GaussianProcessRegressor, MultiTask
+ElasticNet/Lasso and their CV variants, DecisionTree/ExtraTree regressors,
+RandomForest/ExtraTrees regressors, KNeighbors/RadiusNeighbors regressors,
+DummyRegressor and MLPRegressor. predict_matrix returns owned sample-by-output
+arrays; score(x,y_matrix,sample_weight) uses uniform-average R2.
+
+Existing unsupervised preprocessing, PCA and nested Pipeline prefixes work
+with these tails. Fit weights route to the final estimator, corresponding
+to Python's final-step sample_weight keyword route; they are rejected when
+the Source 1.6.1 estimator does not support them. Score weights remain
+available independently of fit-weight support.
+
+Raw repeated fits preserve the tail's warm-start behavior. Model-selection
+cold clones now clear learned MLP weights and optimizer state recursively
+inside Pipeline steps. Vector-to-matrix and matrix-to-vector refits are
+validated; vector predict requires one output, and predict_matrix handles
+multiple outputs. Multi-task models continue to require matrix training
+targets, matching their Python counterparts.
+
+This change binds raw Pipeline fitting/prediction/scoring. General matrix-
+target CV/search registration for Pipeline, matrix classification Pipelines,
+sparse Pipeline inputs and forwarding matrix targets to supervised prefix
+transformers remain unbound. Existing vector-target supervised prefixes and
+existing transformed-target/frozen tails retain their previous contracts.

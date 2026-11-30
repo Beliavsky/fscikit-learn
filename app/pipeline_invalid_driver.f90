@@ -2,7 +2,7 @@ program pipeline_invalid_driver
   use sklearn_pipeline
   use sklearn_preprocessing, only: standard_scaler,simple_imputer
   use sklearn_feature_selection, only: select_k_best
-  use sklearn_linear_model, only: ridge,logistic_regression
+  use sklearn_linear_model, only: ridge,logistic_regression,poisson_regressor
   use sklearn_compose, only: column_transformer
   use sklearn_common, only: dp,require
   use sklearn_feature_extraction, only: feature_string
@@ -12,6 +12,7 @@ program pipeline_invalid_driver
   type(standard_scaler) :: scaler
   type(simple_imputer) :: imputer
   type(select_k_best) :: selection
+  type(poisson_regressor)::unsupported_matrix
   type(ridge) :: base
   type(logistic_regression) :: classifier
   type(column_transformer) :: column
@@ -107,6 +108,7 @@ program pipeline_invalid_driver
   case('zero_weight')
     w=0;call model%fit(x,y,w)
   case('matrix_target_unsupported')
+    deallocate(model%steps(2)%model);allocate(model%steps(2)%model,source=unsupported_matrix)
     call model%fit(x,x)
   case('matrix_score_unsupported')
     call model%fit(x,y);value=model%score(x,x)
