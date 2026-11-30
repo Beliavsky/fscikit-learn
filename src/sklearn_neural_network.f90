@@ -775,7 +775,8 @@ contains
     if(size(y,2)==1) then
       call mlpc_fit(self,x,y(:,1),sparse);return
     end if
-    call require(all(y==0.or.y==1),'MLP indicator targets must be zero or one')
+    call require(size(unique_labels(reshape(y,[size(y)])))<=2, &
+      'MLP indicator targets must have at most two distinct integers')
     if(self%warm_start.and.allocated(self%layers_)) then
       call require(self%multilabel_,'MLP warm fit target kind mismatch')
       call require(size(y,2)==self%n_outputs_,'MLP warm fit indicator width mismatch')
@@ -783,7 +784,7 @@ contains
       call require(all(self%classes_==[(j-1,j=1,size(y,2))]),'MLP warm fit class set mismatch')
     end if
     self%multilabel_=.true.;self%single_class_=.false.;self%classes_=[(j-1,j=1,size(y,2))]
-    call train(self,x,real(y,dp),.true.,sparse=sparse)
+    call train(self,x,real(merge(1,0,y/=0),dp),.true.,sparse=sparse)
   end subroutine
   function mlpc_predict_indicator(self,x) result(y)
     class(mlp_classifier), intent(in) :: self
@@ -802,7 +803,8 @@ contains
     if(size(y,2)==1.and..not.self%multilabel_) then
       v=mlpc_score(self,x,y(:,1));return
     end if
-    call require(all(y==0.or.y==1),'MLP indicator targets must be zero or one')
+    call require(size(unique_labels(reshape(y,[size(y)])))<=2, &
+      'MLP indicator targets must have at most two distinct integers')
     prediction=self%predict_indicator(x)
     call require(size(y,2)==size(prediction,2),'MLP indicator score width mismatch')
     v=real(count(all(y==prediction,dim=2)),dp)/size(y,1)
@@ -977,7 +979,8 @@ contains
     end if
     call partial_classes(self,classes);call check_mlp_input(x,sparse,size(y,1))
     call require(size(y,2)>0,'MLP indicator target width must be positive')
-    call require(all(y==0.or.y==1),'MLP indicator targets must be zero or one')
+    call require(size(unique_labels(reshape(y,[size(y)])))<=2, &
+      'MLP indicator targets must have at most two distinct integers')
     if(allocated(self%layers_)) then
       call require(self%multilabel_,'MLP partial_fit target kind mismatch')
       call require(size(y,2)==self%n_outputs_,'MLP warm fit indicator width mismatch')
@@ -986,7 +989,7 @@ contains
     do j=0,size(y,2)-1
       call require(any(self%classes_==j),'MLP partial_fit contains an undeclared class')
     end do
-    self%multilabel_=.true.;self%single_class_=.false.;call train(self,x,real(y,dp),.true.,.true.,sparse)
+    self%multilabel_=.true.;self%single_class_=.false.;call train(self,x,real(merge(1,0,y/=0),dp),.true.,.true.,sparse)
   end subroutine
   subroutine mlpr_partial_vector(self,x,y,sparse)
     type(csr_matrix), optional, intent(in) :: sparse
@@ -1132,7 +1135,8 @@ contains
     if(size(y,2)==1.and..not.self%multilabel_) then
       v=mlpc_score_csr(self,x,y(:,1));return
     end if
-    call require(all(y==0.or.y==1),'MLP indicator targets must be zero or one')
+    call require(size(unique_labels(reshape(y,[size(y)])))<=2, &
+      'MLP indicator targets must have at most two distinct integers')
     prediction=self%predict_indicator(x)
     call require(size(y,2)==size(prediction,2),'MLP indicator score width mismatch')
     v=real(count(all(y==prediction,dim=2)),dp)/size(y,1)

@@ -18820,3 +18820,16 @@ Nine existing meta-estimator reference suites also passed 4,949 fixtures and
 independently audited. Optimized scope covers 32 integration/backend modules
 against the checked dependency archive. MLP selector partial_fit and matrix
 targets, sparse meta-estimator graphs and general metadata routing remain open.
+
+
+### SelectFromModel MLP matrix and streaming targets
+
+Closed the previously recorded MLP selector matrix/streaming gap: vector,
+column and joint matrix fit, fit_transform and partial_fit now use the native
+MLP backends. Streaming clones constructor state once and retains optimizer
+history; subsequent full fits clone again. Added real/integer target adapters,
+single-column forwarding to vector bases including SGD, source solver/argument
+availability and prefit no-op semantics. Native MLP indicator fit/partial/score
+now accept two-valued nonstandard integer matrices with source boolean training
+and original-entry subset scores. Sparse selector graphs and general metadata
+routing remain open; no new estimator names or non-sklearn algorithms are added.

@@ -15975,3 +15975,25 @@ partial_fit and matrix-target fits remain open. Sparse meta-estimator graphs,
 general metadata routing and other previously recorded API gaps remain.
 Core estimator count stays 223, named scorers 56 and matrix registry 32.
 MIT integration and retained sklearn BSD notices apply.
+
+
+### Selector MLP joint targets and incremental learning
+
+Implemented SelectFromModel matrix-target fit/fit_transform and vector/matrix
+partial_fit for MLPClassifier/MLPRegressor, with integer/real generic overloads.
+Added single-column routing to supported vector bases and SGD streaming target
+conversion. Existing matrix positional feature_names arguments are retained;
+optional matrix fit weights use a trailing sample_weight keyword argument.
+Prefit copies retain fitted state and ignore training data/kwargs on later
+partial calls. Method availability precedes the prefit fast path, including
+sklearn 1.6.1's classifier/regressor L-BFGS availability difference.
+
+The source audit exposed an underlying MLP indicator restriction: sklearn
+accepts integer matrices with fewer than three distinct values and casts the
+label-binarizer response to bool. Native fit and partial_fit now use that
+conversion; dense/CSR subset scores compare original entries. Native tests
+cover joint ownership, prototype preservation, optimizer continuation, refit
+reset, cap-callback lifetime and nonstandard indicator training/score behavior.
+The expanded audit covers 760 cases over seven lifecycle operations, three
+MLP solvers, real/integer vector/column/joint targets, SGD compatibility and
+source-matched acceptance/rejections. Final build/profile evidence follows.

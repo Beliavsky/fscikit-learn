@@ -3926,3 +3926,12 @@ and the previously attributed neural-network and cross-validation sources.
 Existing BSD attribution remains in LICENSES/scikit-learn-COPYING. The Fortran
 dispatch, clone integration, drivers and tests are MIT project contributions.
 No additional third-party Fortran implementation was imported.
+
+
+SelectFromModel MLP joint and incremental adapters follow scikit-learn 1.6.1
+feature_selection/_from_model.py, feature_selection/_base.py,
+neural_network/_multilayer_perceptron.py, preprocessing/_label.py and
+utils/multiclass.py. This includes prefit copying, partial-fit method
+availability, first-call cloning and boolean multilabel training conversion.
+Retained BSD attribution remains in LICENSES/scikit-learn-COPYING. The Fortran
+adapters, driver and differential tests are MIT project contributions.

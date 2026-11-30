@@ -17,6 +17,7 @@ module sklearn_model_selection_features
   use sklearn_weighted_linear, only: weighted_linear
   use sklearn_ieee_math, only: ieee_mean,ieee_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
+  use sklearn_neural_network,only:mlp_classifier,mlp_regressor
   use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
   private
@@ -44,13 +45,14 @@ module sklearn_model_selection_features
     procedure(feature_cap_function), pointer, nopass :: max_features_func=>null()
     type(feature_string), allocatable :: feature_names_in_(:)
   contains
-    procedure :: fit_prefit,fit_regression,fit_classification,fit_multioutput
-    generic :: fit=>fit_prefit,fit_regression,fit_classification,fit_multioutput
-    procedure :: partial_fit_regression,partial_fit_classification
-    generic :: partial_fit=>partial_fit_regression,partial_fit_classification
+    procedure :: fit_prefit,fit_regression,fit_classification,fit_multioutput,fit_integer_matrix
+    generic :: fit=>fit_prefit,fit_regression,fit_classification,fit_multioutput,fit_integer_matrix
+    procedure :: partial_fit_regression,partial_fit_classification,partial_fit_multioutput,partial_fit_integer_matrix
+    generic :: partial_fit=>partial_fit_regression,partial_fit_classification,partial_fit_multioutput,partial_fit_integer_matrix
     procedure :: fit_transform_regression,fit_transform_classification,fit_transform_prefit,fit_transform_multioutput
+    procedure :: fit_transform_integer_matrix
     generic :: fit_transform=>fit_transform_regression,fit_transform_classification, &
-      fit_transform_prefit,fit_transform_multioutput
+      fit_transform_prefit,fit_transform_multioutput,fit_transform_integer_matrix
     procedure :: transform, inverse_transform,get_support,get_support_indices,get_feature_names_out
     procedure :: threshold_value,feature_importances
   end type
@@ -331,17 +333,20 @@ contains
     logical :: first
     integer :: i
     type(feature_string), allocatable :: names(:)
-    call check_x(x);call controls(self)
+    call controls(self)
     first=.true.
     if(present(incremental)) then
       if(incremental) first=.not.allocated(self%estimator_)
     end if
     if(.not.first) then
+      if(self%prefit)return
+      call check_x(x)
       call require(.not.present(estimator),'SelectFromModel cannot replace estimator during partial_fit')
       call require(size(x,2)==self%n_features_in_,'SelectFromModel partial_fit feature count mismatch')
       if(present(feature_names)) names=self%get_feature_names_out(feature_names)
       return
     end if
+    if(.not.self%prefit)call check_x(x)
     if(present(estimator)) then
       if(allocated(self%estimator)) deallocate(self%estimator)
       allocate(self%estimator,source=estimator)
@@ -355,12 +360,23 @@ contains
       call reset_incremental(self%estimator_)
     end if
     self%n_features_in_=size(x,2);self%max_features_=self%max_features
+    if(self%prefit)then
+      select type(model=>self%estimator_)
+      type is(mlp_classifier);self%n_features_in_=model%n_features_in_
+      type is(mlp_regressor);self%n_features_in_=model%n_features_in_
+      type is(sgd_classifier);self%n_features_in_=model%n_features_in_
+      type is(sgd_regressor);self%n_features_in_=model%n_features_in_
+      end select
+    end if
     if(associated(self%max_features_func)) self%max_features_=self%max_features_func(x)
     call require(self%max_features_>=-1.and.self%max_features_<=size(x,2), &
       'SelectFromModel max_features exceeds feature count')
     if(associated(self%max_features_func)) call require(self%max_features_>=0, &
       'SelectFromModel max_features callback must return a nonnegative count')
     if(allocated(self%feature_names_in_)) deallocate(self%feature_names_in_)
+    if(present(incremental))then
+      if(incremental.and.self%prefit)return
+    end if
     if(present(feature_names)) then
       call require(size(feature_names)==size(x,2),'SelectFromModel feature name count mismatch')
       do i=1,size(feature_names)
@@ -478,35 +494,104 @@ contains
       end if
     end if
   end subroutine
-  subroutine fit_multioutput(self,x,y,estimator,feature_names)
+  function selector_labels(y) result(labels)
+    real(dp),intent(in)::y(:,:)
+    integer,allocatable::labels(:,:)
+    call check_x(y)
+    call require(all(y>=-real(huge(1),dp)-1).and.all(y<=real(huge(1),dp)), &
+      'SelectFromModel classifier label exceeds integer range')
+    call require(all(modulo(y,1._dp)==0),'SelectFromModel classifier targets must be integral')
+    labels=int(y)
+  end function
+  subroutine fit_multioutput(self,x,y,estimator,feature_names,sample_weight)
     class(select_from_model), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
     class(*), optional, intent(in) :: estimator
     type(feature_string), optional, intent(in) :: feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    integer,allocatable::labels(:,:)
     call prepare(self,x,estimator,feature_names)
     if(.not.self%prefit) then
       select type(model=>self%estimator_)
+      type is(mlp_regressor)
+        call require(.not.present(sample_weight),'MLP fit has no sample_weight in sklearn 1.6.1')
+        call model%fit(x,y)
+      type is(mlp_classifier)
+        call require(.not.present(sample_weight),'MLP fit has no sample_weight in sklearn 1.6.1')
+        call model%fit(x,selector_labels(y))
       class is(multi_task_elastic_net)
+        call require(.not.present(sample_weight),'multi-task fit has no sample_weight in sklearn 1.6.1')
         ! A copied warm-start state must not alter sklearn clone semantics.
         if(allocated(model%coef_)) deallocate(model%coef_)
         call model%fit(x,y)
       class default
-        call require(.false.,'SelectFromModel matrix targets require a native multi-task estimator')
+        call require(size(y,2)==1,'SelectFromModel joint matrix targets require a native multi-task or MLP estimator')
+        if(is_classifier(model))then
+          labels=selector_labels(y);call fit_classifier_model(model,x,labels(:,1),sample_weight)
+        else
+          call fit_regressor_model(model,x,y(:,1),sample_weight)
+        end if
       end select
     end if
   end subroutine
-  subroutine partial_fit_regression(self,x,y,sample_weight,feature_names)
+  subroutine fit_integer_matrix(self,x,y,estimator,feature_names,sample_weight)
+    class(select_from_model),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call self%fit_multioutput(x,real(y,dp),estimator,feature_names,sample_weight)
+  end subroutine
+  subroutine check_partial_estimator(self)
+    class(select_from_model),intent(in)::self
+    if(allocated(self%estimator_))then
+      call available(self%estimator_)
+    else
+      call require(allocated(self%estimator),'SelectFromModel estimator is unallocated')
+      call available(self%estimator)
+    end if
+  contains
+    subroutine available(model)
+      class(*),intent(in)::model
+      select type(model)
+      type is(sgd_regressor)
+      type is(sgd_classifier)
+      type is(mlp_classifier)
+        call require(model%solver/='lbfgs','L-BFGS MLPClassifier has no partial_fit')
+      type is(mlp_regressor)
+        ! Source 1.6.1 exposes the bound solver-check method without calling
+        ! it, so the regressor also exposes L-BFGS partial_fit.
+      class default
+        call require(.false.,'SelectFromModel base has no native partial_fit')
+      end select
+    end subroutine
+  end subroutine
+  subroutine partial_fit_regression(self,x,y,sample_weight,feature_names,classes)
     class(select_from_model), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: sample_weight(:)
     type(feature_string), optional, intent(in) :: feature_names(:)
+    integer,optional,intent(in)::classes(:)
+    integer,allocatable::target(:,:)
+    call check_partial_estimator(self)
     call prepare(self,x,feature_names=feature_names,incremental=.true.)
     if(.not.self%prefit) then
       select type(model=>self%estimator_)
       type is(sgd_regressor)
+        call require(.not.present(classes),'SGDRegressor partial_fit has no classes parameter')
         call model%partial_fit(x,y,sample_weight)
+      type is(sgd_classifier)
+        target=selector_labels(reshape(y,[size(y),1]));call model%partial_fit(x,target(:,1),classes,sample_weight)
+      type is(mlp_regressor)
+        call require(.not.present(classes),'MLPRegressor partial_fit has no classes parameter')
+        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+        call model%partial_fit(x,y)
+      type is(mlp_classifier)
+        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+        target=selector_labels(reshape(y,[size(y),1]));call model%partial_fit(x,target(:,1),classes)
       class default
-        call require(.false.,'SelectFromModel partial_fit requires a native SGD estimator')
+        call require(.false.,'SelectFromModel partial_fit target/model mismatch')
       end select
     end if
   end subroutine
@@ -517,15 +602,65 @@ contains
     integer, optional, intent(in) :: classes(:)
     real(dp), optional, intent(in) :: sample_weight(:)
     type(feature_string), optional, intent(in) :: feature_names(:)
+    call check_partial_estimator(self)
     call prepare(self,x,feature_names=feature_names,incremental=.true.)
     if(.not.self%prefit) then
       select type(model=>self%estimator_)
       type is(sgd_classifier)
         call model%partial_fit(x,y,classes,sample_weight)
+      type is(sgd_regressor)
+        call require(.not.present(classes),'SGDRegressor partial_fit has no classes parameter')
+        call model%partial_fit(x,real(y,dp),sample_weight)
+      type is(mlp_classifier)
+        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+        call model%partial_fit(x,y,classes)
+      type is(mlp_regressor)
+        call require(.not.present(classes),'MLPRegressor partial_fit has no classes parameter')
+        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+        call model%partial_fit(x,real(y,dp))
       class default
-        call require(.false.,'SelectFromModel partial_fit requires a native SGD estimator')
+        call require(.false.,'SelectFromModel partial_fit target/model mismatch')
       end select
     end if
+  end subroutine
+  subroutine partial_fit_multioutput(self,x,y,classes,sample_weight,feature_names)
+    class(select_from_model),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:,:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    integer,allocatable::labels(:,:)
+    call check_partial_estimator(self)
+    call prepare(self,x,feature_names=feature_names,incremental=.true.)
+    if(.not.self%prefit)then
+      select type(model=>self%estimator_)
+      type is(mlp_regressor)
+        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+        call require(.not.present(classes),'MLPRegressor partial_fit has no classes parameter')
+        call model%partial_fit(x,y)
+      type is(mlp_classifier)
+        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+        call model%partial_fit(x,selector_labels(y),classes)
+      type is(sgd_classifier)
+        call require(size(y,2)==1,'SGDClassifier partial_fit requires a vector or column target')
+        labels=selector_labels(y);call model%partial_fit(x,labels(:,1),classes,sample_weight)
+      type is(sgd_regressor)
+        call require(size(y,2)==1,'SGDRegressor partial_fit requires a vector or column target')
+        call require(.not.present(classes),'SGDRegressor partial_fit has no classes parameter')
+        call model%partial_fit(x,y(:,1),sample_weight)
+      class default
+        call require(.false.,'SelectFromModel matrix partial_fit requires a native MLP estimator')
+      end select
+    end if
+  end subroutine
+  subroutine partial_fit_integer_matrix(self,x,y,classes,sample_weight,feature_names)
+    class(select_from_model),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    call self%partial_fit_multioutput(x,real(y,dp),classes,sample_weight,feature_names)
   end subroutine
   function transform(self,x) result(z)
     class(select_from_model), intent(in) :: self
@@ -607,12 +742,23 @@ contains
     real(dp), allocatable :: z(:,:)
     call self%fit_classification(x,y,estimator,sample_weight,feature_names);z=self%transform(x)
   end function
-  function fit_transform_multioutput(self,x,y,estimator,feature_names) result(z)
+  function fit_transform_multioutput(self,x,y,estimator,feature_names,sample_weight) result(z)
     class(select_from_model), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
     class(*), optional, intent(in) :: estimator
     type(feature_string), optional, intent(in) :: feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     real(dp), allocatable :: z(:,:)
-    call self%fit_multioutput(x,y,estimator,feature_names);z=self%transform(x)
+    call self%fit_multioutput(x,y,estimator,feature_names,sample_weight);z=self%transform(x)
+  end function
+  function fit_transform_integer_matrix(self,x,y,estimator,feature_names,sample_weight) result(z)
+    class(select_from_model),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::z(:,:)
+    call self%fit_integer_matrix(x,y,estimator,feature_names,sample_weight);z=self%transform(x)
   end function
 end module

@@ -38,7 +38,7 @@ CASES = {
     'transform_width': 'transform feature count mismatch',
     'inverse_width': 'inverse feature count mismatch',
     'inverse_empty': 'X must be nonempty',
-    'empty_x': 'X must be nonempty',
+    'empty_x': None,
     'nonfinite_x': 'X contains NaN or infinity',
     'direct_names': 'feature names require fit',
     'name_count': 'feature name count mismatch',
@@ -49,8 +49,8 @@ CASES = {
     'weight_count': 'weight count mismatch',
     'weight_nan': 'weights must be finite',
     'weight_negative': 'weights must be nonnegative',
-    'matrix_base': 'matrix targets require a native multi-task estimator',
-    'partial_base': 'partial_fit requires a native SGD estimator',
+    'matrix_base': None,
+    'partial_base': 'base has no native partial_fit',
     'classifier_continuous': 'classifier targets must be integral',
     'classifier_large': 'classifier label exceeds integer range',
     'no_auto_importance': 'unsupported importance estimator; use a callback',
@@ -61,18 +61,32 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--profile', choices=['checked', 'release'], default='checked')
     parser.add_argument('--executable', type=Path)
+    parser.add_argument('--report',type=Path)
     args = parser.parse_args()
     exe = args.executable.resolve() if args.executable else resolve(args.profile, 'model_selector_invalid_driver')
     checks = []
     for name, message in CASES.items():
         run = subprocess.run([str(exe), name], cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        assert run.returncode != 0 and 'fscikit-learn:' in run.stdout and message in run.stdout, (name, run.stdout)
-        checks.append(dict(name=name, expected=message, passed=True))
+        if message is None:
+            import numpy as np
+            from sklearn.feature_selection import SelectFromModel
+            from sklearn.linear_model import LinearRegression
+            x=np.arange(1,19,dtype=float).reshape((6,3),order='F')/10
+            base=LinearRegression();base.coef_=np.array([1.,2.,3.]);base.intercept_=0.;base.n_features_in_=3
+            source=SelectFromModel(base,prefit=name=='empty_x')
+            source.fit(x[:0] if name=='empty_x' else x,np.arange(1.,7.).reshape(6,1))
+            assert source.transform(x).shape[0]==6
+            assert run.returncode==0 and 'model selector accepted case:' in run.stdout,(name,run.stdout)
+        else:
+            assert run.returncode != 0 and 'fscikit-learn:' in run.stdout and message in run.stdout, (name, run.stdout)
+        checks.append(dict(name=name, expected=message, accepted=message is None, passed=True))
     report = dict(profile=args.profile, checks=checks, native_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                   validator_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
     (ROOT/'validation/results').mkdir(exist_ok=True)
-    (ROOT/'validation/results'/f'model_selector_invalid_{args.profile}.json').write_text(json.dumps(report, indent=2)+'\n')
-    print(f'{len(checks)} isolated SelectFromModel invalid-input checks passed')
+    destination=args.report or ROOT/'validation/results'/f'model_selector_invalid_{args.profile}.json'
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    destination.write_text(json.dumps(report, indent=2)+'\n')
+    print(f'{len(checks)} isolated SelectFromModel input-contract checks passed')
 
 
 if __name__ == '__main__':

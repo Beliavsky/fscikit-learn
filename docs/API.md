@@ -14620,7 +14620,20 @@ index and constructor adaptations apply. Sparse meta-estimator graphs and
 general metadata routing remain outside these dense adapter additions.
 
 
-The MLP SelectFromModel addition covers vector-target fit and prefit with an
-importance callback. MLP partial_fit and matrix-target selector fits remain
-unimplemented. This limitation does not apply to the independent-output MLP
-partial_fit adapters or joint transformed-target MLP training described above.
+SelectFromModel supports vector, single-column and joint matrix targets with
+MLPClassifier/MLPRegressor bases, including fit_transform and partial_fit.
+Real and integer targets have typed overloads. Classifier partial_fit accepts
+classes= on the first call; multilabel declarations use the output indices.
+Subsequent partial fits retain optimizer state, while fit makes a new clone.
+Prefit partial fits retain their copied model and ignore forwarded training data
+and fit parameters, subject to source method availability. The sklearn 1.6.1
+classifier rejects L-BFGS partial_fit; its regressor exposes it as documented
+above. Fit sample weights are unsupported for these MLP bases in that release.
+Matrix fit/fit_transform retain the existing positional feature_names argument;
+use sample_weight= for the optional matrix fit-weight argument. Single-column
+targets also dispatch to supported vector bases, including incremental SGD.
+Sparse selector graphs and general metadata routing remain unimplemented.
+
+MLP multilabel training accepts integer indicator matrices with at most two
+distinct entries, as in sklearn, and casts nonzero entries to boolean positives.
+Scores compare the original target entries with predicted 0/1 indicators.

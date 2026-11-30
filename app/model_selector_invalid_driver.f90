@@ -122,6 +122,12 @@ program model_selector_invalid_driver
     error stop 'unknown model selector invalid case'
   end select
   z=model%transform(x)
+  if(test_case=='empty_x'.or.test_case=='matrix_base')then
+    mask=model%get_support()
+    if(size(mask)/=3.or.size(z,1)/=6)error stop 'accepted selector case has an invalid result shape'
+    print *,'model selector accepted case: '//trim(test_case)
+    stop
+  end if
   error stop 'model selector invalid case unexpectedly accepted'
 contains
   integer function cap(data) result(count)
