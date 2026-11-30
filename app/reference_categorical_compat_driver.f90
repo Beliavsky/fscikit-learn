@@ -165,12 +165,17 @@ contains
   class(*),intent(in)::base
   real(dp),allocatable,intent(out)::values(:,:)
   logical,intent(out)::matrix
-  integer::k
+  integer::k,j
   matrix=.true.
   select type(base)
   type is(categorical_nb)
    allocate(values(size(base%classes_),base%n_features_in_))
-   do k=1,base%n_features_in_;values(:,k)=sum(base%feature_log_prob_(k)%values,dim=2);end do
+   values=0
+   do k=1,base%n_features_in_
+    do j=1,size(base%category_count_(k)%values,2)
+     values(:,k)=values(:,k)+real(j-1,dp)*base%category_count_(k)%values(:,j)
+    end do
+   end do
   end select
  end subroutine
  subroutine bits(values,n)

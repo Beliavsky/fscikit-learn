@@ -1867,7 +1867,8 @@ and out-of-range category rules.
 CategoricalNB participates in shared dense classifier dispatch for voting, bagging,
 stacking, threshold wrappers and self-training. SelectFromModel supports fit,
 prefit and partial_fit with an explicit importance callback; CategoricalNB has
-no automatic coefficient or feature-importance attribute. Its private multioutput
+no automatic coefficient or feature-importance attribute. Importance callbacks
+must return finite values under the existing native selector contract. Its private multioutput
 and classifier-chain adapters are not yet registered. Fixed-threshold prediction
 preserves NaN probabilities and assigns such rows to the negative class. Tuned
 thresholds propagate undefined automatic grids and interpolated scores.

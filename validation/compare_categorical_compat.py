@@ -60,7 +60,7 @@ def main():
   def stage(model):
    state(model);add(model.predict_joint_log_proba(query),'joint likelihood');add(model.predict_log_proba(query),'log probabilities')
    add(model.predict_proba(query),'probabilities');add(model.predict(query),'predictions',True);add(model.score(query,np.full(7,model.classes_[0])),'score')
-  def importance(model):return np.stack([np.sum(v,axis=1) for v in model.feature_log_prob_],axis=1)
+  def importance(model):return np.stack([v@np.arange(v.shape[1],dtype=float) for v in model.category_count_],axis=1)
   with warnings.catch_warnings(record=True) as caught,sklearn.config_context(enable_metadata_routing=family in [4,5] and weighted):
    warnings.simplefilter('always')
    try:
