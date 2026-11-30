@@ -3850,3 +3850,10 @@ and the previously attributed model_selection and scorer contracts. Existing
 sklearn and NumPy BSD notices are retained. Constructor-only copies, explicit
 Fortran parameter mapping and typed registry integration are original MIT
 contributions. Project licensing remains MIT with retained third-party notices.
+
+
+Covariance precision storage, getters and Gaussian scoring follow sklearn
+1.6.1 covariance/_empirical_covariance.py and SciPy linalg.pinvh cutoff
+semantics. Existing sklearn BSD attribution is retained. Native owned-array
+storage, cache lifecycle and typed Fortran tests are original MIT work; no
+additional SciPy source code is imported.

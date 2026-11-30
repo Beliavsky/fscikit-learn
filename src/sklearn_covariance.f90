@@ -1,4 +1,5 @@
-! Dense covariance estimators. Shrinkage formulas follow sklearn/covariance/
+! Dense covariance estimators. Storage/getter/score contracts follow sklearn's
+! covariance/_empirical_covariance.py; shrinkage formulas follow covariance/
 ! _shrunk_covariance.py (scikit-learn 1.6.1, BSD-3-Clause; see THIRD_PARTY_NOTICES).
 module sklearn_covariance
   use sklearn_covariance_functions,only:log_likelihood,covariance_estimate, &
@@ -28,9 +29,10 @@ module sklearn_covariance
     logical :: converged=.false.
   end type
   type :: empirical_covariance
-    logical :: assume_centered=.false.
+    logical :: assume_centered=.false.,store_precision=.true.
     real(dp), allocatable :: location_(:),covariance_(:,:),precision_(:,:)
   contains
+    procedure :: get_precision=>cov_get_precision
     procedure :: fit=>empirical_fit
     procedure :: mahalanobis=>cov_mahalanobis
     procedure :: score=>cov_score
@@ -651,12 +653,13 @@ contains
     class(graphical_lasso_cv), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp) :: centered(size(x,1),size(x,2))
+    real(dp),allocatable :: precision(:,:)
     logical :: modes(3),flags(3)
-    call require(allocated(self%precision_),'GraphicalLassoCV is not fitted')
+    precision=self%get_precision()
     call check_x(x); call require(size(x,2)==self%n_features_in_,'GraphicalLassoCV query feature count mismatch')
     call graph_cv_fp_begin(modes,flags)
     centered=x-spread(self%location_,1,size(x,1))
-    value=graph_cv_likelihood(graph_cv_cov(centered,.true.),self%precision_)
+    value=graph_cv_likelihood(graph_cv_cov(centered,.true.),precision)
     call graph_cv_fp_end(modes,flags)
   end function
 
@@ -670,15 +673,35 @@ contains
     self%covariance_=matmul(transpose(centered),centered)/size(x,1)
     call set_precision(self)
   end subroutine
+  function covariance_precision(covariance) result(precision)
+    real(dp), intent(in) :: covariance(:,:)
+    real(dp), allocatable :: precision(:,:)
+    real(dp) :: values(size(covariance,1)),vectors(size(covariance,1),size(covariance,1))
+    real(dp) :: inverse(size(covariance,1)),cutoff
+    integer :: j
+    call symmetric_eigen(covariance,values,vectors)
+    cutoff=epsilon(1._dp)*size(values)*maxval(abs(values)); inverse=0
+    do j=1,size(values)
+      if(abs(values(j))>cutoff) inverse(j)=1/values(j)
+    end do
+    precision=matmul(vectors*spread(inverse,1,size(values)),transpose(vectors))
+  end function
   subroutine set_precision(self)
     class(empirical_covariance), intent(inout) :: self
-    real(dp) :: values(size(self%covariance_,1)),vectors(size(self%covariance_,1),size(self%covariance_,1))
-    real(dp) :: inverse(size(self%covariance_,1)),cutoff
-    call symmetric_eigen(self%covariance_,values,vectors)
-    cutoff=epsilon(1._dp)*size(values)*maxval(abs(values)); inverse=0
-    where(values>cutoff) inverse=1/max(values,tiny(1._dp))
-    self%precision_=matmul(vectors*spread(inverse,1,size(values)),transpose(vectors))
+    if(allocated(self%precision_)) deallocate(self%precision_)
+    if(self%store_precision) self%precision_=covariance_precision(self%covariance_)
   end subroutine
+  function cov_get_precision(self) result(precision)
+    class(empirical_covariance), intent(in) :: self
+    real(dp), allocatable :: precision(:,:)
+    call require(allocated(self%covariance_),'covariance estimator is not fitted')
+    if(self%store_precision) then
+      call require(allocated(self%precision_),'stored covariance precision is unavailable')
+      precision=self%precision_
+    else
+      precision=covariance_precision(self%covariance_)
+    end if
+  end function
   subroutine shrink(self,amount)
     class(empirical_covariance), intent(inout) :: self
     real(dp), intent(in) :: amount
@@ -744,17 +767,20 @@ contains
     class(empirical_covariance), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp) :: distances(size(x,1)),centered(size(x,1),size(x,2))
-    call require(allocated(self%precision_),'covariance estimator is not fitted')
+    real(dp), allocatable :: precision(:,:)
+    precision=self%get_precision()
     call check_xy(transpose(x),size(self%location_)); centered=x-spread(self%location_,1,size(x,1))
-    distances=max(0._dp,sum(matmul(centered,self%precision_)*centered,dim=2))
+    distances=max(0._dp,sum(matmul(centered,precision)*centered,dim=2))
   end function
   real(dp) function cov_score(self,x) result(v)
     class(empirical_covariance), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp) :: values(size(x,2)),vectors(size(x,2),size(x,2)),distances(size(x,1))
-    distances=self%mahalanobis(x); call symmetric_eigen(self%precision_,values,vectors)
-    call require(all(values>0),'log likelihood undefined for singular precision')
-    v=0.5_dp*(sum(log(values))-size(x,2)*log(2*acos(-1._dp))-sum(distances)/size(x,1))
+    real(dp), allocatable :: centered(:,:),precision(:,:),test_cov(:,:)
+    precision=self%get_precision()
+    call check_x(x);call require(size(x,2)==size(self%location_),'covariance score feature count mismatch')
+    centered=x-spread(self%location_,1,size(x,1))
+    test_cov=empirical_array(centered,assume_centered=.true.)
+    v=log_likelihood(test_cov,precision)
   end function
   real(dp) function cov_error(self,comp_cov,norm,scaling,squared) result(v)
     class(empirical_covariance), intent(in) :: self

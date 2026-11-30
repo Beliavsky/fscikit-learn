@@ -15555,3 +15555,12 @@ hashes were independently audited. The registry contains 29 matrix estimator
 types; core estimator count 223 and scorer-name count 56 remain unchanged.
 Reports: validation/results/mlp_matrix_final_checked.json,
 mlp_matrix_final_optimized.json and mlp_matrix_verification.json (local evidence).
+
+
+Covariance precision integration: added store_precision to the empirical
+estimator family and an owned get_precision getter. Fitting drops or restores
+cached precision according to the control. Mahalanobis and score use the
+getter; singular scores now follow existing log_likelihood behavior.
+Preflight passed all 864 sklearn 1.6.1 cases and 53,568 compared values with
+maximum absolute difference 1.802e-12. Added native cache, ownership, refit,
+singular-score, IEEE-state and invalid-operation tests; preparing full builds.

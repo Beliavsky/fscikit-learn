@@ -18460,3 +18460,13 @@ hashes were independently audited. The registry contains 29 matrix estimator
 types; core estimator count 223 and scorer-name count 56 remain unchanged.
 Reports: validation/results/mlp_matrix_final_checked.json,
 mlp_matrix_final_optimized.json and mlp_matrix_verification.json (local evidence).
+
+
+Covariance precision integration adds store_precision and owned get_precision
+to the empirical/shrinkage estimator family. Scoring and Mahalanobis distances
+accept on-demand precision, refits update cache ownership, and singular scores
+follow public log_likelihood semantics instead of raising for zero eigenvalues.
+The 864-case actual sklearn preflight covers four estimator types, both
+centering/storage modes, singular/zero/constant/scaled data and repeated fits:
+53,568 values compared, maximum absolute error 1.802e-12. Core type count 223
+is unchanged.

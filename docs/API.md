@@ -14324,3 +14324,25 @@ accepts a positive integer or 'auto'. Source 1.6.1 rejects MLP fit weights.
 Multilabel target conversion follows Source boolean label-binarizer semantics;
 multiclass-multioutput targets are rejected. Matrix callback and dense scope
 limitations of the existing registry continue to apply.
+
+
+Covariance precision storage and on-demand evaluation
+
+EmpiricalCovariance, ShrunkCovariance, LedoitWolf and OAS now accept the native
+store_precision logical control (default true). With false, precision_ is
+unallocated after fit and get_precision() computes an owned symmetric
+pseudoinverse from covariance_ on each call. Refitting releases a previous
+precision cache, or restores it when storage is reenabled. The getter never
+populates a disabled cache and never returns an alias of fitted storage.
+
+score and mahalanobis work with either storage mode. score uses the empirical
+covariance of queries centered by fitted location and the existing public
+log_likelihood function; a singular precision can therefore return negative
+infinity with IEEE state preserved, as in sklearn 1.6.1. Invalid query widths,
+empty queries and unfitted getters are rejected. The inherited getter is also
+available for GraphicalLasso and GraphicalLassoCV; their solver precision
+storage and constructor scope are unchanged.
+
+The native Jacobi symmetric eigensolver and its existing numerical limits
+remain in use; this work does not add a general LAPACK replacement. Python
+None precision storage is represented by an unallocated Fortran array.
