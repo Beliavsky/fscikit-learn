@@ -16374,3 +16374,16 @@ native test and facade/matrix-scorer probe passed syntax checks. All 840
 Python-only reference workflows passed. Native execution and frozen profile
 audits await the main calibration fpm process releasing its archive.
 No main-worktree frozen sources or live build artifacts were changed.
+
+
+Prepared sparse multiclass reference evidence without changing active frozen
+inputs. probe_sparse_multiclass_reference.py records 180 Python-only workflows
+for three NB families, OVR/OVO/output code, weighted/batch/streaming paths,
+canonical CSR, raw unsorted duplicates/explicit zeros, and NaN storage. It
+records 60 source fit rejections, 14 query failures, and six accepted outputs
+with nonfinite probabilities. Twelve constant-head NaN fits/queries are
+explicitly asserted to succeed; every input CSR array stayed byte-identical.
+Source _ConstantPredictor uses ensure_all_finite=False and accept_sparse=True.
+Future sparse reductions must delegate value validation and preserve raw CSR
+storage semantics. This is reference preparation; native sparse reductions
+remain pending. Source file hashes are recorded with the probe evidence.
