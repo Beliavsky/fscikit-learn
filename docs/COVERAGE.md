@@ -18445,3 +18445,18 @@ outputs, confidence methods, nine probability scorers, cold/warm clones,
 incremental learning, searches, solver/activation controls and matching errors.
 Preflight: 124 accepted cases and 26 matching Source rejections; 8,060 compared
 values, maximum absolute error 8.881784197001252e-15.
+
+
+MLP matrix final verification
+
+The full checked fpm build passed. Thirteen packaged integration executables
+passed. Independent checked and scoped -O3 audits each passed 20 native tests,
+five facade checks and all 7,440 actual sklearn comparison cases across twelve
+suites. Each audit includes 150 MLP cases (124 accepted, 26 matching Source
+rejections) and 8,060 MLP values compared; maximum absolute error below 1e-12.
+Both profiles verified the same 369 frozen inputs, including the completed
+archive and relevant sklearn neural-network sources. Evidence and executable
+hashes were independently audited. The registry contains 29 matrix estimator
+types; core estimator count 223 and scorer-name count 56 remain unchanged.
+Reports: validation/results/mlp_matrix_final_checked.json,
+mlp_matrix_final_optimized.json and mlp_matrix_verification.json (local evidence).
