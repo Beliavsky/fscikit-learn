@@ -15477,3 +15477,15 @@ selection/refitting and typed callbacks. Extend matrix parameter dispatch to
 multiple items, including independent nested base controls. Add actual-fit
 search table/rank/refit oracle and native ownership/manual-fit/callback tests.
 Checked and optimized verification is pending.
+
+
+2026-11-29: Matrix search verification completed after implementation 0980498.
+Full checked fpm build and ten packaged tests pass. Checked/scoped O3 each pass
+17 native tests, five facade checks and 6,715 oracle cases. New actual-fit search:
+139 cases / 125 accepted / 14 matching Source failures; 11,731 values, max
+absolute difference 1.421e-14 in both profiles. Parameter order, ranks and best
+indices match exactly; all 21 registry types have accepted search comparisons.
+Independent audit checks 332 frozen inputs and report/archive/executable hashes.
+Evidence: validation/results/matrix_search_verification.json (local ignored).
+The Source _search.py fingerprint and scoped search module are included. Core
+count stays 223; matrix Pipelines, sparse X and general routing remain gaps.

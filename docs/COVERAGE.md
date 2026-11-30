@@ -18307,3 +18307,35 @@ coverage and explicit Source failures are documented in API.md; this is not the
 full Python parameter protocol. Matrix search is now bound for this registry;
 Pipelines, sparse features and general metadata routing remain gaps. Core type
 count stays 223 and scorer catalog 56. No non-sklearn ML extensions are added.
+
+
+Matrix parameter-search verification (2026-11-29)
+
+The full checked fpm build passes. Checked and scoped O3 audits each pass
+17 native tests, five facade checks and 6,715 oracle cases in eight suites.
+Ten packaged native tests also pass directly. The new actual-fit search suite
+passes 139 cases (125 accepted and 14 matching Source errors), checking 11,731
+values with maximum absolute difference 1.4210854715202004e-14 in both profiles.
+All candidate parameters/order, integer ranks and best indices match exactly.
+Every one of the 21 registry types has accepted comparisons. There are 100
+accepted grid and 25 accepted randomized searches, including candidate score
+means/stds, all fold scores, full-data refit predictions and probability lists.
+
+Coverage includes single/multiple metrics and grids, default/custom folds,
+weighted training, non-refit and callable-refit modes, warm prototype cloning,
+randomized finite-grid oversampling, empty dictionaries, multiple root/nested
+base controls, and candidate-dependent precomputed-kernel tags. Foreign-label
+single-column classifier probability responses also match. Native tests verify
+independent weighted fits, kernel slicing, fitted-copy ownership, base-prototype
+isolation, response metadata, typed callbacks and matrix/vector reuse.
+
+The previous 6,576 scorer/CV/curve cases still pass. Independent evidence checks
+verify 332 frozen inputs per profile, parent/child report hashes, all packaged
+executable hashes, and successful build/archive evidence. Scoped O3 now includes
+search along with the existing registry, metrics, scorer, validation and facade
+modules; dependencies outside that scope retain checked compilation. Evidence:
+validation/results/matrix_search_verification.json (ignored local results).
+Implementation: 0980498. Matrix search is bound for the documented scalar
+parameter/estimator subset; matrix Pipelines, sparse feature input and general
+metadata routing remain gaps. Core type count 223 and scorer catalog 56 stay
+unchanged; no non-sklearn ML extensions are added.
