@@ -18681,3 +18681,34 @@ passed; an expanded positive-label audit and final profile checks follow.
 Core estimator count remains 223 and named scorer count 56. This adds a
 sklearn utility and native adapters, with MIT integration and retained BSD
 notices; it does not add a non-sklearn learning algorithm.
+
+
+2026-11-30: make_scorer final verification
+
+The full checked fpm build and all 25 packaged integration tests passed.
+Independent checked and scoped -O3 audits each passed 25 native integration
+tests, five facade/example checks and 9,324 sklearn reference cases across
+14 suites. The new make_scorer corpus contributes 1,380 cases: 738 accepted
+results and 642 matching Source rejections, checking 1,440 numerical values
+with maximum absolute difference 7.106e-14 in both profiles. Direct scorer
+semantics use actual sklearn make_scorer on frozen native responses; this
+isolates response processing from estimator accuracy. Additional cases use
+actual sklearn/native CV, curves, permutation and grid/randomized fits.
+
+The eight direct fixture families cover regressor, probability, margin,
+multiclass, multilabel, ragged probability-list and one-class responses.
+Defaults, scalar/list preferences, signed losses, weighted callbacks, owned
+parameters and integer/real/logical/None/invalid positive labels are covered.
+Native tests also verify mixed named/custom scoring and matrix Pipeline CV.
+
+Independent evidence audit rechecked 379 identical frozen inputs, all saved
+reports, packaged executables and completed archive hash
+61dabc1500fc02380d66196eed442a4a3d03de0608969daf78c7c25192198420.
+Evidence: validation/results/make_scorer_final_checked.json,
+make_scorer_final_optimized.json and make_scorer_verification.json.
+The -O3 scope rebuilds the sixteen scorer/model-selection integration modules
+against checked estimator dependencies; this is not a claim that every package
+module was compiled at -O3. Dense native registries, scalar parameter_set
+kwargs and explicit callback representation limits are documented in API.md.
+Core estimator count remains 223 and named scorer count remains 56. MIT
+integration and retained scikit-learn BSD attribution remain unchanged.
