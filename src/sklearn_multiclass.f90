@@ -10,7 +10,7 @@ module sklearn_multiclass
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
   use sklearn_sgd_clone, only: clone_sgd_parameters,reset_sgd_fit
   use sklearn_svm, only: svc,linear_svc
-  use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb
+  use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,categorical_nb
   use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
   use sklearn_legacy_rng, only: legacy_random_state
@@ -124,6 +124,7 @@ contains
     type is(hist_gradient_boosting_classifier)
     type is(gradient_boosting_classifier)
     class is(logistic_regression)
+    type is(categorical_nb)
     type is(gaussian_nb)
     class is(multinomial_nb)
     type is(kneighbors_classifier)
@@ -147,6 +148,8 @@ contains
       call require(.not.streaming,'multiclass base has no native partial_fit'); return
     type is(gradient_boosting_regressor)
       call require(.not.streaming,'multiclass base has no native partial_fit'); return
+    type is(categorical_nb)
+      return
     type is(gaussian_nb)
       return
     type is(sgd_classifier)
@@ -216,6 +219,12 @@ contains
       call model%fit(x,y,weights)
     type is(gradient_boosting_regressor)
       call model%fit(x,real(y,dp),weights)
+    type is(categorical_nb)
+      if(streaming) then
+        call model%partial_fit(x,y,[0,1],weights)
+      else
+        call model%fit(x,y,weights)
+      end if
     type is(gaussian_nb)
       if(streaming) then
         call model%partial_fit(x,y,[0,1],weights)
@@ -269,8 +278,15 @@ contains
     type(binary_estimator), intent(out) :: slot
     class(*), intent(in) :: base
     type(gaussian_nb) :: nb
+    type(categorical_nb) :: categorical
     type(sgd_classifier) :: clf
     select type(base)
+    type is(categorical_nb)
+      categorical%alpha=base%alpha;categorical%force_alpha=base%force_alpha
+      categorical%fit_prior=base%fit_prior;categorical%min_categories=base%min_categories
+      if(allocated(base%class_prior)) categorical%class_prior=base%class_prior
+      if(allocated(base%min_categories_per_feature)) categorical%min_categories_per_feature=base%min_categories_per_feature
+      allocate(slot%estimator_,source=categorical)
     type is(gaussian_nb)
       nb%var_smoothing=base%var_smoothing
       if(allocated(base%priors)) nb%priors=base%priors
@@ -311,6 +327,8 @@ contains
       values=model%predict(x)
     class is(logistic_regression)
       values=model%predict(x)
+    type is(categorical_nb)
+      values=real(model%predict(x),dp)
     type is(gaussian_nb)
       values=real(model%predict(x),dp)
     type is(sgd_classifier)
@@ -384,6 +402,8 @@ contains
     type is(gradient_boosting_classifier)
       matrix=model%predict_proba(x)
     class is(logistic_regression)
+      matrix=model%predict_proba(x)
+    type is(categorical_nb)
       matrix=model%predict_proba(x)
     type is(gaussian_nb)
       matrix=model%predict_proba(x)

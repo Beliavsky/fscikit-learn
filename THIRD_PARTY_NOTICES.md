@@ -3983,3 +3983,9 @@ Categorical MultiOutputClassifier and ClassifierChain adapters follow sklearn
 response-method selection and cross-validation contracts. Original native
 Fortran dispatch and clone plumbing remain MIT licensed; the existing sklearn
 BSD notices in LICENSES/scikit-learn-COPYING remain applicable.
+
+
+CategoricalNB multiclass reductions follow scikit-learn 1.6.1 multiclass.py,
+naive_bayes.py and base.py (BSD-3-Clause; retained in
+LICENSES/scikit-learn-COPYING). The native OVR/OVO/output-code dispatch and
+constructor-only categorical streaming clones are original MIT Fortran code.

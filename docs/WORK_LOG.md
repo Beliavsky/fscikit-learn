@@ -16276,3 +16276,10 @@ error, consistent with the existing binary query-response restriction.
 Implementation commit: 241c70d. This closes categorical private-dispatch gaps;
 no new core estimator or extension beyond sklearn was introduced. MIT license
 and retained sklearn BSD attribution remain in place. Broader API gaps remain.
+
+
+2026-11-30: Added CategoricalNB to OVR, OVO and output-code private dispatch.
+OVR/OVO support weighted batch and clone-safe incremental fitting; streaming
+clones retain smoothing, prior and category controls while clearing counts.
+New native and retained multiclass tests pass in a private checked build.
+Full-state source comparisons and package/profile validation follow.

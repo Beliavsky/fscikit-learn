@@ -7,6 +7,7 @@ program reference_multiclass_driver
   type(output_code_classifier) :: code
   type(logistic_regression) :: lr
   type(gaussian_nb) :: nb
+  type(categorical_nb) :: categorical
   type(sgd_classifier) :: sgd
   type(kneighbors_classifier) :: knn
   type(decision_tree_classifier) :: tree
@@ -72,6 +73,12 @@ program reference_multiclass_driver
   knn_reg%n_neighbors=3; knn_reg%weights='distance'
   tree_reg%max_depth=2; tree_reg%min_samples_leaf=4
   ridge_cv_base%alphas=[.1_dp,.7_dp,2._dp]
+  categorical%alpha=.4_dp;categorical%min_categories=8
+  if(average==1.or.average==2) categorical%alpha=0
+  if(average==2) categorical%force_alpha=.false.
+  if(average==3) categorical%fit_prior=.false.
+  if(average==4) categorical%class_prior=[.3_dp,.7_dp]
+  if(average==5) categorical%min_categories_per_feature=[8,9,10]
   select case(choice)
   case(0)
     allocate(base,source=lr)
@@ -109,6 +116,8 @@ program reference_multiclass_driver
     allocate(base,source=knn_reg)
   case(17)
     allocate(base,source=tree_reg)
+  case(19)
+    allocate(base,source=categorical)
   case(18)
     allocate(base,source=ridge_cv_base)
   end select
@@ -255,7 +264,7 @@ contains
     end do
   end subroutine
   logical function base_proba()
-    base_proba=any(choice==[0,1,2,3,4,5,6,7])
+    base_proba=any(choice==[0,1,2,3,4,5,6,7,19])
     if(choice==2.and.loss==1) base_proba=.false.
   end function
   logical function base_margin()
@@ -278,6 +287,8 @@ contains
     class(*), intent(inout) :: model
     select type(model)
     type is(logistic_regression)
+      call model%fit(x,pre_y)
+    type is(categorical_nb)
       call model%fit(x,pre_y)
     type is(gaussian_nb)
       call model%fit(x,pre_y)
@@ -316,6 +327,8 @@ contains
     select type(model)
     type is(logistic_regression)
       r=real(model%predict(q),dp)
+    type is(categorical_nb)
+      r=real(model%predict(q),dp)
     type is(gaussian_nb)
       r=real(model%predict(q),dp)
     type is(sgd_classifier)
@@ -353,6 +366,8 @@ contains
     select type(model)
     type is(logistic_regression)
       a=model%decision_function(q); r=a(:,1)
+    type is(categorical_nb)
+      a=model%predict_proba(q); r=a(:,2)
     type is(gaussian_nb)
       a=model%predict_proba(q); r=a(:,2)
     type is(sgd_classifier)
@@ -390,6 +405,8 @@ contains
     select type(model)
     type is(logistic_regression)
       a=model%predict_proba(q)
+    type is(categorical_nb)
+      a=model%predict_proba(q)
     type is(gaussian_nb)
       a=model%predict_proba(q)
     type is(sgd_classifier)
@@ -403,6 +420,22 @@ contains
     end select
     r=a(:,2)
   end function
+  function categorical_tables(model,counts) result(values)
+    type(categorical_nb),intent(in)::model
+    logical,intent(in)::counts
+    real(dp),allocatable::values(:,:)
+    integer::j,first,last
+    allocate(values(size(model%classes_),sum(model%n_categories_)));first=1
+    do j=1,size(model%n_categories_)
+      last=first+model%n_categories_(j)-1
+      if(counts)then
+        values(:,first:last)=model%category_count_(j)%values
+      else
+        values(:,first:last)=model%feature_log_prob_(j)%values
+      end if
+      first=last+1
+    end do
+  end function
   subroutine model_state(model)
     class(*), intent(in) :: model
     integer :: j
@@ -412,6 +445,14 @@ contains
       write(output,*) model%classes_
       write(output,*) 1,size(model%coef_,1),size(model%coef_,2)
       call matrix(model%coef_); call vector(model%intercept_)
+    type is(categorical_nb)
+      write(output,*) size(model%classes_)
+      write(output,*) model%classes_
+      write(output,*) 12,size(model%classes_),sum(model%n_categories_)
+      call matrix(categorical_tables(model,.false.))
+      call matrix(categorical_tables(model,.true.))
+      call vector(model%class_log_prior_);call vector(model%class_count_)
+      call vector(real(model%n_categories_,dp))
     type is(gaussian_nb)
       write(output,*) size(model%classes_)
       write(output,*) model%classes_

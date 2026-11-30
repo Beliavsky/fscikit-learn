@@ -279,6 +279,8 @@ def main():
                     values.append(vector())
                 elif flag == 2:
                     values.extend([matrix(rows), vector(), vector()])
+                elif flag == 12:
+                    values.extend([matrix(rows), vector(), vector(), vector()])
                 elif flag == 8:
                     values.extend([vector(), vector()])
                 return flag, labels, values
@@ -388,7 +390,14 @@ def main():
                                 np.testing.assert_array_equal(head_labels, source.classes_)
                             else:
                                 assert not len(head_labels)
-                            if flag in [1, 3, 9, 11]:
+                            if flag == 12:
+                                expected_values = [np.concatenate(source.feature_log_prob_, axis=1),
+                                    np.concatenate(source.category_count_, axis=1), source.class_log_prior_,
+                                    source.class_count_, source.n_categories_]
+                                for actual_value, expected_value in zip(values, expected_values):
+                                    np.testing.assert_allclose(actual_value, expected_value,
+                                        atol=3.e-12, rtol=3.e-12, equal_nan=True)
+                            elif flag in [1, 3, 9, 11]:
                                 np.testing.assert_allclose(values[0], np.atleast_2d(source.coef_), atol=3.e-7, rtol=3.e-7)
                                 tail = np.r_[source.intercept_, source.t_] if flag in [3, 11] else np.atleast_1d(source.intercept_)
                                 np.testing.assert_allclose(values[1], tail, atol=3.e-7, rtol=3.e-7)
