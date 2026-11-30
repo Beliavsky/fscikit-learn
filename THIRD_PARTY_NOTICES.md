@@ -3873,3 +3873,11 @@ cluster/_dbscan.py and cluster/_mean_shift.py. Existing DBSCAN/MeanShift
 algorithm translations and BSD attribution remain retained. Fixed owned
 result records, dense/CSR generic interfaces and Fortran constructor
 disambiguation are original MIT integration.
+
+
+Functional spectral embedding, normalization/first-vector controls and
+Laplacian scaling follow sklearn 1.6.1 manifold/_spectral_embedding.py and
+SciPy csgraph Laplacian contracts. Existing sklearn/SciPy attribution and
+BSD notices are retained. The native dense eigensolver remains the existing
+implementation; typed generic entry points and owned dense/CSR adapters are
+original MIT contributions.

@@ -18557,3 +18557,15 @@ ec5b196323bbd8d5c23e6da0bd9a8494d87cb4635948d9cf20990c844e2345a3.
 Local evidence: validation/results/cluster_functions_final_checked.json,
 cluster_functions_final_optimized.json and cluster_functions_verification.json.
 Core estimator count remains 223. MIT licensing and retained notices apply.
+
+
+Spectral embedding adds the dense/CSR public functional API and unnormalized
+D-A Laplacians. Existing estimator calls retain normalized behavior. The
+2,019-case preflight has 1,383 accepted calls and 636 matching Source errors,
+covering graph shapes, dimensions, self-loops, asymmetry, disconnected/zero
+graphs, signed affinities, normalization and first-vector selection.
+991 cases match coordinates directly, 67 require only sign adaptation and
+325 retain explicitly certified basis differences. These are not 1,383 strict
+coordinate matches. Maximum eigenpair residual is 3.641e-15, orthogonality
+error 4.276e-15 and Source eigenvalue difference 5.330e-15. The native dense
+eigensolver and CSR densification limits remain explicit. Core count 223.

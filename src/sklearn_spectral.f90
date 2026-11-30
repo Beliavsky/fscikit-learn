@@ -23,10 +23,39 @@ module sklearn_spectral
     procedure :: fit_transform_dense=>embedding_fit_transform,fit_transform_csr=>embedding_fit_transform_csr
     generic :: fit_transform=>fit_transform_dense,fit_transform_csr
   end type
+  interface spectral_embedding
+    module procedure spectral_embedding_dense_function,spectral_embedding_sparse_function
+  end interface
   interface spectral_affinity_matrix
     module procedure affinity_dense,affinity_csr,affinity_dense_controls,affinity_csr_controls
   end interface
 contains
+  function spectral_embedding_dense_function(adjacency,n_components,norm_laplacian,drop_first) result(embedding)
+    real(dp),intent(in)::adjacency(:,:)
+    integer,optional,intent(in)::n_components
+    logical,optional,intent(in)::norm_laplacian,drop_first
+    real(dp),allocatable::embedding(:,:)
+    integer::count,connected
+    logical::normalized,drop
+    call check_x(adjacency)
+    count=8;if(present(n_components))count=n_components
+    normalized=.true.;if(present(norm_laplacian))normalized=norm_laplacian
+    drop=.true.;if(present(drop_first))drop=drop_first
+    embedding=spectral_vectors_from_affinity(adjacency,count,drop,connected,.false.,normalized)
+  end function
+  function spectral_embedding_sparse_function(adjacency,n_components,norm_laplacian,drop_first) result(embedding)
+    type(csr_matrix),intent(in)::adjacency
+    integer,optional,intent(in)::n_components
+    logical,optional,intent(in)::norm_laplacian,drop_first
+    real(dp),allocatable::embedding(:,:),dense(:,:)
+    integer::count,connected
+    logical::normalized,drop
+    call adjacency%validate();dense=adjacency%to_dense();call check_x(dense)
+    count=8;if(present(n_components))count=n_components
+    normalized=.true.;if(present(norm_laplacian))normalized=norm_laplacian
+    drop=.true.;if(present(drop_first))drop=drop_first
+    embedding=spectral_vectors_from_affinity(dense,count,drop,connected,.true.,normalized)
+  end function
   function spectral_discretize(vectors,random_state,n_iter_max,max_svd_restarts,rng)result(labels)
     ! sklearn.cluster._spectral.discretize (BSD-3-Clause).
     real(dp),intent(in)::vectors(:,:)
@@ -183,10 +212,11 @@ contains
     real(dp),allocatable::z(:,:)
     z=spectral_vectors_from_affinity(a,n_components,drop_first,n_connected,.false.)
   end function
-  function spectral_vectors_from_affinity(a,n_components,drop_first,n_connected,source_sparse) result(z)
+  function spectral_vectors_from_affinity(a,n_components,drop_first,n_connected,source_sparse,norm_laplacian) result(z)
     real(dp), intent(in) :: a(:,:)
     integer, intent(in) :: n_components
     logical, intent(in) :: drop_first,source_sparse
+    logical,optional,intent(in)::norm_laplacian
     integer, intent(out) :: n_connected
     real(dp), allocatable :: z(:,:)
     real(dp) :: lap(size(a,1),size(a,1)),degree(size(a,1)),values(size(a,1)),v(size(a,1),size(a,1))
@@ -194,8 +224,9 @@ contains
     integer :: n,i,j,first,queue(size(a,1)),head,tail,k,c
     integer,allocatable::selected(:),order(:)
     real(dp)::difference,tolerance
-    logical::symmetric
+    logical::symmetric,normalized
     real(dp)::adj(size(a,1),size(a,2))
+    normalized=.true.;if(present(norm_laplacian))normalized=norm_laplacian
     n=size(a,1); first=1
     if(drop_first) first=2
     call require(n_components>0,'invalid spectral n_components')
@@ -235,17 +266,25 @@ contains
       degree(i)=-ieee_total(lap(i,:))
     end do
     call require(.not.any(ieee_is_nan(degree)),'spectral graph degrees must be real')
-    call require(all(degree>=0),'spectral graph has negative degrees')
-    degree=sqrt(degree);where(degree==0)degree=1
-    do j=1,n
-      do i=1,n
-        lap(i,j)=ieee_quotient(ieee_quotient(lap(i,j),degree(i)),degree(j))
+    if(normalized)then
+      call require(all(degree>=0),'spectral graph has negative degrees')
+      degree=sqrt(degree);where(degree==0)degree=1
+      do j=1,n
+        do i=1,n
+          lap(i,j)=ieee_quotient(ieee_quotient(lap(i,j),degree(i)),degree(j))
+        end do
       end do
-    end do
-    ! Source default ARPACK's _set_diag sets one even on isolated vertices.
-    do i=1,n
-      lap(i,i)=1
-    end do
+      ! Source default ARPACK's _set_diag sets one even on isolated vertices.
+      do i=1,n
+        lap(i,i)=1
+      end do
+    else
+      ! Unnormalized graph Laplacian: D-A, with adjacency self-loops ignored.
+      do i=1,n
+        lap(i,i)=degree(i)
+      end do
+      degree=1
+    end if
     call check_x(lap)
     call symmetric_eigen(-lap,values,v)
     ! Shift-invert ARPACK selects values nearest sigma=1 before ordering them.

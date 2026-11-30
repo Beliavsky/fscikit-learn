@@ -15651,3 +15651,15 @@ ec5b196323bbd8d5c23e6da0bd9a8494d87cb4635948d9cf20990c844e2345a3.
 Local evidence: validation/results/cluster_functions_final_checked.json,
 cluster_functions_final_optimized.json and cluster_functions_verification.json.
 Core estimator count remains 223. MIT licensing and retained notices apply.
+
+
+Spectral function: added dense/CSR spectral_embedding generics, default
+functional dimensions, norm_laplacian and drop_first controls. Added D-A
+unnormalized Laplacians, allowing negative graph degrees in that path while
+retaining normalized-degree validation and existing normalized estimator calls.
+Preflight: 2019 sklearn cases / 1383 accepted / 636 matching rejections.
+Coordinates: 991 direct, 67 sign-adapted, 325 certified basis differences;
+max residual 3.641e-15 and max Source eigenvalue difference 5.330e-15.
+Repeated-eigenspace differences and dense Jacobi/CSR densification remain
+explicitly documented. Native path-eigenpair, scaling, CSR duplicate-edge,
+constructor and normalized-estimator regression tests pass.

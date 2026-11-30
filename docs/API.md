@@ -14397,3 +14397,28 @@ Both functions preserve caller arrays, use the existing native algorithms and
 return fixed result records in place of Python tuples. Constructors remain
 available under the same generic names. Python n_jobs and metric_params
 dictionaries are not part of these typed serial interfaces.
+
+
+Functional spectral embedding and unnormalized Laplacians
+
+The spectral_embedding generic accepts a dense adjacency matrix or csr_matrix
+and optional n_components (default 8), norm_laplacian (default true), and
+drop_first (default true). It returns an owned real64 embedding matrix.
+The estimator constructor under the same name remains available.
+
+Normalized embedding retains the existing Source-compatible degree scaling
+and isolated-vertex diagonal handling. norm_laplacian=false now constructs
+D-A with adjacency self-loops ignored and returns ordinary orthonormal
+eigenvectors, including signed graphs with negative degrees. drop_first=false
+retains the first selected vector. Dense full-spectrum dimension clipping and
+CSR ARPACK dimension rejections follow the installed sklearn baseline.
+
+The implementation uses the existing dense Jacobi eigensolver for both input
+formats; CSR is converted to a dense adjacency. Python eigen_solver, eigen_tol
+and random_state controls are not exposed by this deterministic backend.
+ARPACK trajectories and random bases inside repeated eigenspaces are not
+translated by this change. Comparison reports distinguish direct coordinate
+agreement, sign changes, and valid basis differences verified by eigenvalue,
+residual and orthogonality certificates. Partial repeated eigenspaces can
+have different projectors despite matching eigenvalues; those differences
+remain explicitly reported rather than asserted to match Source coordinates.
