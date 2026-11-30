@@ -16121,3 +16121,33 @@ OLS-specific diagnostic states that the linear base has no partial_fit.
 Updated that expectation without changing its rejection or the algorithm;
 the profile gate also verifies that Source MultiOutputRegressor with OLS does
 not expose partial_fit. All twelve rebuilt packaged tests pass.
+
+
+2026-11-30: Independent multioutput/chain final validation completed.
+The checked fpm project build and all 12 selected packaged tests passed.
+Checked and scoped O3 profiles each rebuilt the 13 affected modules and passed
+12 native tests, a public-facade probe, all 113 retained input-contract checks,
+and actual Source weight-capability/OLS partial-fit availability probes.
+The new audit passed all 948 cases in each profile: 680 accepted, 268 matching
+source rejections, 145,464 compared values, maximum absolute difference
+3.552713678800501e-15 in both profiles. It covers six base kinds, thirteen
+accepted lifecycle/chain operations and one/two/three output widths.
+The retained MLP meta audit passed 455 cases per profile (355 accepted,
+100 matching rejections; 52,363 values; maximum error 2.1776691561115058e-11).
+Both profiles also passed 405 boosting multioutput/chain fixtures (6,741 groups),
+20 matched boosting rejection checks, 255 independent-output fixtures (3,030
+groups), 430 regressor-chain fixtures (3,211 groups) and 785 classifier-chain
+fixtures (8,665 groups): 1,875 retained fixtures and 21,647 groups per profile.
+Independent evidence verification exited zero and confirmed 298 identical
+frozen repository inputs, Source hashes, all child-report hashes, all twelve
+packaged executable hashes and completed archive SHA256:
+286dc9076088bddd274b112f47b63a9b215728fe23225f548a639cdbf3ce59a0.
+Evidence: validation/results/incremental_multioutput_final_checked.json,
+incremental_multioutput_final_optimized.json and incremental_multioutput_verification.json.
+The optimized scope is the 13 affected integration modules against the checked
+dependency archive; this is not an all-modules optimized-build claim. No new
+numerical exceptions were needed. Stale weighted-OLS rejection probes and one
+old diagnostic expectation were repaired using actual Source capability checks.
+Sparse wrapper graphs, general metadata routing and other documented partial
+APIs remain open. Core estimator count remains 223, named scorers 56, matrix
+registry 32. MIT licensing and retained sklearn BSD attribution apply.

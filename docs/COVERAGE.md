@@ -18890,3 +18890,19 @@ Shared chain dispatch also supports passive aggressive regression and
 Perceptron/passive aggressive classification with predict/decision_function
 and source response availability. Existing vector/column target restrictions
 and metadata-routing limitations remain documented. Full validation follows.
+
+
+Independent multioutput/chain validation completed: checked fpm project build,
+12 selected packaged tests, and checked/scoped O3 profiles each passing
+12 native tests, a facade probe, 113 input checks and Source capability probes.
+The new audit passed 948 cases per profile (680 accepted, 268 matching source
+rejections), comparing 145,464 values with maximum error 3.553e-15.
+Retained validation passed 455 MLP meta cases, 1,875 multioutput/chain fixtures
+(21,647 groups) and 20 boosting input checks in each profile. Historical
+weighted-OLS rejection probes now use an actually unweighted KNN base, while
+positive weighted-OLS tests and actual Source fits verify its acceptance.
+Independent verification confirmed 298 identical frozen repository inputs,
+Source hashes, all child reports and the twelve packaged executables.
+Optimized scope covers 13 affected modules against the checked archive.
+Sparse wrapper graphs, general metadata routing and other documented partial
+APIs remain open. Core estimator count remains 223.

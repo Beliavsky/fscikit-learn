@@ -4185,8 +4185,9 @@ keeps its existing capabilities, optimization choices and numerical limits.
 There is no arbitrary Python-style estimator protocol, sparse support, parallel
 backend or metadata routing. Chain interfaces are described below.
 
-Training weights are supported for SGD and tree regression, and logistic,
-Gaussian/discrete naive Bayes, Perceptron, SGD and tree classification.
+Training weights are supported for LinearRegression, Ridge, SGD, tree and
+boosting regression, and logistic, Gaussian/discrete naive Bayes, Perceptron,
+SGD, tree and boosting classification, subject to each native base's limits.
 PassiveAggressiveClassifier and PassiveAggressiveRegressor support full fit
 and streaming but reject training sample weights, as in sklearn 1.6.1.
 `partial_fit(x,y,estimator,sample_weight)` supports SGD, MLP and passive
