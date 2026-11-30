@@ -1,6 +1,7 @@
 """CalibratedClassifierCV workflows and independent fitted-map certificates."""
 from pathlib import Path
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -40,8 +41,8 @@ def response(model, x):
     return proba[:, 1:2] if proba.shape[1] == 2 else proba
 
 
-def close(a, b, base, context):
-    tolerance = 3.e-6 if base == 2 else 2.e-6
+def close(a, b, base, context, raw=False):
+    tolerance = 3.e-12 if raw and base >= 3 else 3.e-6 if base == 2 else 2.e-6
     np.testing.assert_allclose(a, b, atol=tolerance, rtol=tolerance, err_msg=str(context))
 
 
@@ -56,6 +57,7 @@ def main():
     args = parser.parse_args()
     if args.results_dir:RESULTS = args.results_dir.resolve()
     executable = args.executable.resolve() if args.executable else resolve(args.profile)
+    executable_digest = hashlib.sha256(executable.read_bytes()).hexdigest()
     RESULTS.mkdir(parents=True, exist_ok=True)
     checks = []
     cases = 0
@@ -183,8 +185,8 @@ def main():
                             source_scores = (source_oof if not ensemble and not prefit
                                 else response(pair.estimator, cx[subset]))
                             query_reference = response(pair.estimator, cq)
-                            close(scores, source_scores, base, context)
-                            close(query_scores, query_reference, base, context)
+                            close(scores, source_scores, base, context, raw=True)
+                            close(query_scores, query_reference, base, context, raw=True)
                             record(f'calibration_response_{f}'); record(f'query_response_{f}')
                             current = np.zeros_like(probability)
                             for c in range(q):
@@ -228,13 +230,15 @@ def main():
                         record('composition', 'independent_identity')
                         before, after = matrix(m), matrix(m)
                         np.testing.assert_array_equal(before, after); record('base_preserved', 'input_identity')
-                        close(before, estimator.predict_proba(cq), base, context); record('input_base_probability')
+                        close(before, estimator.predict_proba(cq), base, context, raw=True); record('input_base_probability')
                         np.testing.assert_array_equal(vector(int), cy)
                         np.testing.assert_array_equal(matrix(n), cx); record('data_preserved', 'input_identity')
                         assert list(lines) == []
                         cases += 1
         print(f'seed {seed}: calibration passed', flush=True)
+    assert hashlib.sha256(executable.read_bytes()).hexdigest() == executable_digest
     (RESULTS / 'calibrated.json').write_text(json.dumps(dict(sklearn=sklearn.__version__, fixtures=cases,
+        discrete_only=args.discrete_only, executable_sha256=executable_digest,
         checks=checks, prediction_ties=prediction_ties), indent=2)+'\n')
     print(f'{len(checks)} calibration groups across {cases} fixtures passed')
 
