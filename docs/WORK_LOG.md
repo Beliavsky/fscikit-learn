@@ -15663,3 +15663,27 @@ max residual 3.641e-15 and max Source eigenvalue difference 5.330e-15.
 Repeated-eigenspace differences and dense Jacobi/CSR densification remain
 explicitly documented. Native path-eigenpair, scaling, CSR duplicate-edge,
 constructor and normalized-estimator regression tests pass.
+
+
+Spectral functional final verification
+
+The full checked fpm build and all 14 packaged clustering tests passed.
+Independent checked and scoped -O3 audits each passed 14 native tests, the
+sklearn facade check and all 2,019 reference cases: 1,383 accepted calls and
+636 matching Source rejections, with 33,393 embedding values examined.
+
+Both profiles record 991 direct coordinate matches, 67 sign-adapted matches
+and 325 certified basis differences. This is not a claim of strict coordinate
+parity for all accepted calls. Basis-difference records include coordinate
+and projector gaps; partial repeated eigenspaces can have different projectors.
+All accepted outputs pass independent Laplacian eigenpair residual and
+orthogonality checks, with maximum errors 3.641e-15 and 4.276e-15; maximum
+Source eigenvalue difference is 5.330e-15. Dense Jacobi and CSR densification
+remain the declared backend scope.
+
+Independent evidence audit confirmed 298 identical frozen inputs, saved
+report/executable hashes and completed archive hash
+149f70e9e024ef5b318cc58587241589b6ae2c41b6417d31a456ceb985ffd75a.
+Local evidence: validation/results/spectral_function_final_checked.json,
+spectral_function_final_optimized.json and spectral_function_verification.json.
+Core type count remains 223. MIT licensing and retained notices apply.
