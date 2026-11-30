@@ -3977,3 +3977,9 @@ scikit-learn 1.6.1 naive_bayes.py and preprocessing/_label.py. Shared categorica
 classifier adapters follow the corresponding voting, bagging, stacking, threshold,
 self-training and callback SelectFromModel contracts. Existing scikit-learn BSD
 notices remain applicable; original Fortran implementation is MIT licensed.
+
+Categorical MultiOutputClassifier and ClassifierChain adapters follow sklearn
+1.6.1 multioutput.py cloning, partial-fit class metadata, probability outputs,
+response-method selection and cross-validation contracts. Original native
+Fortran dispatch and clone plumbing remain MIT licensed; the existing sklearn
+BSD notices in LICENSES/scikit-learn-COPYING remain applicable.

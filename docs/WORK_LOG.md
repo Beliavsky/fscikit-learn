@@ -16244,3 +16244,11 @@ Evidence: validation/results/categorical_compat_final_checked.json,
 categorical_compat_final_optimized.json and categorical_compat_verification.json.
 No core estimator was added; this batch closes dtype/counting and dense-wrapper
 compatibility gaps. MIT license and retained sklearn attribution remain in place.
+
+2026-11-30: Continued categorical integration with MultiOutputClassifier and
+ClassifierChain, including clone-safe partial fitting and direct stable log
+responses. Three checked native programs passed private preflight. The 360-case
+source comparison passed 246 accepted cases / 114 source rejections, including
+valid weighted log-probability chain links with and without cross-validation.
+Maximum preflight finite error was 7.771561172376096e-16. Package target builds
+and frozen checked/scoped optimized audits follow.

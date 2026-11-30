@@ -6,7 +6,7 @@ module sklearn_multioutput
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels
   use sklearn_linear_model, only: linear_regression,logistic_regression,ridge,perceptron, &
     passive_aggressive_classifier,passive_aggressive_regressor
-  use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,bernoulli_nb,complement_nb
+  use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,bernoulli_nb,complement_nb,categorical_nb
   use sklearn_sgd, only: sgd_regressor,sgd_classifier
   use sklearn_sgd_clone, only: reset_sgd_fit
   use sklearn_neighbors, only: kneighbors_regressor,kneighbors_classifier
@@ -98,6 +98,7 @@ contains
 
   subroutine reset_independent_fit(model)
     class(*),intent(inout)::model
+    type(categorical_nb)::categorical
     type(gaussian_nb)::gaussian
     type(multinomial_nb)::multinomial
     type(bernoulli_nb)::bernoulli
@@ -105,6 +106,12 @@ contains
     call reset_sgd_fit(model)
     call reset_mlp_fit(model)
     select type(model)
+    type is(categorical_nb)
+      categorical%alpha=model%alpha;categorical%force_alpha=model%force_alpha
+      categorical%fit_prior=model%fit_prior;categorical%min_categories=model%min_categories
+      if(allocated(model%class_prior))categorical%class_prior=model%class_prior
+      if(allocated(model%min_categories_per_feature))categorical%min_categories_per_feature=model%min_categories_per_feature
+      model=categorical
     type is(gaussian_nb)
       gaussian%var_smoothing=model%var_smoothing
       if(allocated(model%priors))gaussian%priors=model%priors
@@ -344,6 +351,8 @@ contains
       call require(.not.weighted,'passive aggressive fit has no sample_weight');return
     class is(multinomial_nb)
       return
+    type is(categorical_nb)
+      return
     type is(gaussian_nb)
       return
     type is(sgd_classifier)
@@ -392,6 +401,12 @@ contains
       else
         call reset_sgd_fit(model);call model%fit(x,y)
       end if
+    type is(categorical_nb)
+      if(streaming) then
+        call model%partial_fit(x,y,classes,weights)
+      else
+        call model%fit(x,y,weights)
+      end if
     type is(gaussian_nb)
       if(streaming) then
         call model%partial_fit(x,y,classes,weights)
@@ -432,6 +447,8 @@ contains
       labels=model%classes_
     type is(perceptron);labels=model%classes_
     type is(passive_aggressive_classifier);labels=model%classes_
+    type is(categorical_nb)
+      labels=model%classes_
     type is(gaussian_nb)
       labels=model%classes_
     type is(sgd_classifier)
@@ -524,6 +541,8 @@ contains
       y(:,j)=model%predict(x)
       type is(perceptron);y(:,j)=model%predict(x)
       type is(passive_aggressive_classifier);y(:,j)=model%predict(x)
+      type is(categorical_nb)
+        y(:,j)=model%predict(x)
       type is(gaussian_nb)
         y(:,j)=model%predict(x)
       type is(sgd_classifier)
@@ -560,6 +579,8 @@ contains
       prob(j)%values=model%predict_proba(x)
     type is(gradient_boosting_classifier)
       prob(j)%values=model%predict_proba(x)
+      type is(categorical_nb)
+        prob(j)%values=model%predict_proba(x)
       type is(gaussian_nb)
         prob(j)%values=model%predict_proba(x)
       type is(sgd_classifier)
@@ -781,6 +802,8 @@ contains
         values=model%predict_log_proba(x);return
       type is(gradient_boosting_classifier)
         values=model%predict_log_proba(x);return
+      type is(categorical_nb)
+        values=model%predict_log_proba(x); return
       type is(gaussian_nb)
         values=model%predict_log_proba(x); return
       class is(multinomial_nb)
@@ -812,6 +835,12 @@ contains
         values=model%predict_proba(x)
       end if
     class is(logistic_regression)
+      if(method=='predict') then
+        values(:,1)=real(model%predict(x),dp)
+      else
+        values=model%predict_proba(x)
+      end if
+    type is(categorical_nb)
       if(method=='predict') then
         values(:,1)=real(model%predict(x),dp)
       else

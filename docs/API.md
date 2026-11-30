@@ -1868,8 +1868,12 @@ CategoricalNB participates in shared dense classifier dispatch for voting, baggi
 stacking, threshold wrappers and self-training. SelectFromModel supports fit,
 prefit and partial_fit with an explicit importance callback; CategoricalNB has
 no automatic coefficient or feature-importance attribute. Importance callbacks
-must return finite values under the existing native selector contract. Its private multioutput
-and classifier-chain adapters are not yet registered. Fixed-threshold prediction
+must return finite values under the existing native selector contract. MultiOutputClassifier supports categorical batch and incremental fits, with
+per-output classes and ragged probabilities. ClassifierChain supports categorical
+fit and available predict/probability/log-probability chain methods, optional
+cross-validation and explicit/random output order. Categorical bases have no
+decision_function. Appended chain responses obey the same category casting and
+range checks as other categorical input. Fixed-threshold prediction
 preserves NaN probabilities and assigns such rows to the negative class. Tuned
 thresholds propagate undefined automatic grids and interpolated scores.
 
