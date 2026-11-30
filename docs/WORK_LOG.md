@@ -15741,3 +15741,28 @@ prototype preservation and independent cold-clone fits. Full checked build
 and checked/scoped optimized regression verification follow separately.
 Core estimator count remains 223; this extends existing sklearn contracts.
 MIT licensing and retained third-party notices continue to apply.
+
+
+2026-11-30: Matrix Pipeline model-selection final verification
+
+The full checked fpm build and all 24 packaged integration tests passed.
+Independent checked and scoped -O3 audits each passed 24 native tests,
+five facade/example checks and 7,944 sklearn reference cases in 13 suites.
+The new Pipeline suite contributes 504 cases (462 accepted / 42 matching
+Source rejections), 28,495 compared values and maximum absolute difference
+3.706e-12 in both profiles. All sixteen matrix regressor tails and all
+eight model-selection operations have accepted cases. Nested preprocessing
+parameters, pairwise candidate switching, target-rank shape, warm prototype
+isolation and returned fold ownership are covered.
+
+Independent evidence verification confirmed 375 identical frozen inputs,
+all saved reports and packaged executables, and the completed archive hash
+2f300adcd191650b10e9dbf26fec8fe78fb40b695e0fb4382b776afcbd96d41f.
+Local evidence: validation/results/pipeline_selection_final_checked.json,
+pipeline_selection_final_optimized.json and pipeline_selection_verification.json.
+This closes dense matrix Pipeline model-selection registration for the
+listed regression tails. Matrix classifier/frozen/transformed-target tails,
+sparse inputs and supervised matrix-target prefix forwarding remain unbound
+in this adapter. Core estimator count remains 223, with 56 named scorers;
+the matrix model-selection registry now contains 30 estimator types.
+MIT licensing and retained third-party notices apply.
