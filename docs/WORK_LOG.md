@@ -16314,3 +16314,30 @@ and prefit choices, and optional weights. Native calibration dispatch for
 these four bases remains pending; this is reference preparation, not a claim
 of completed Fortran support. Both edited reference files were confirmed
 outside the active multiclass audits frozen input sets before editing.
+
+
+Categorical multiclass final verification completed before the calibration
+merge: checked/scoped-O3 each rebuilt nine affected integration modules,
+passed four native programs, a facade plus matrix accuracy/log-loss probe,
+and 97 input guards. Each passed 280 new fixtures / 8,960 groups and 1,930
+retained fixtures / 27,490 groups. The new suite records two certificates for
+one exact output-code distance tie; the retained suite records five numerical
+boundary certificates. Independent verification exited zero, confirmed 272
+identical frozen repository inputs, Source/compiler/shim/report/executable
+hashes, and reran all four packaged programs. Archive SHA256:
+f04d317ddeeef57f3b4f4faa326eefeec6810be8e46542f7a5f1540718c862d7.
+Evidence: validation/results/categorical_multiclass_final_checked.json,
+categorical_multiclass_final_optimized.json and
+categorical_multiclass_final_verification.json. Optimized scope is nine
+integration modules against the checked dependency archive.
+
+Merged discrete calibration commits 6a68f09 and 705f191 by fast-forward after
+that verification completed. Categorical, multinomial, Bernoulli and complement
+NB now participate in CalibratedClassifierCV native dispatch. An isolated
+C:/fortran/fscikit-calibration worktree kept both audits' frozen inputs intact.
+Its checked preflight has passed five native programs, including constructor/
+count isolation, training-fold weights, prefit counts and probability checks.
+The new and retained calibration reference suites are still running there.
+The shared archive remains unchanged until that preflight finishes; full fpm
+and final checked/scoped-O3 calibration validation are pending. Core count is
+unchanged; MIT licensing and retained BSD attribution remain in place.

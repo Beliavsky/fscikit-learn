@@ -19015,6 +19015,31 @@ partial_fit, with constructor-only initial clones and retained later counts.
 Output-code probability bases use zero/one code books. Categorical controls,
 category conversion and underlying input restrictions continue to apply.
 The full checked fpm package compiled and all four selected packaged tests
-passed. Expanded private checked preflight passed 280 fixtures / 8,960 groups
-across five seeds. Final frozen checked/scoped-O3 profile audits are running. This closes a
-wrapper registry gap and adds no core estimator or non-sklearn extension.
+passed. Final checked/scoped-O3 profiles each rebuilt all nine affected modules,
+passed four native programs, a facade/matrix-scorer probe and 97 input guards.
+Each profile passed 280 new fixtures / 8,960 groups and 1,930 retained fixtures /
+27,490 groups across five seeds. Two new certificates describe one exact
+output-code distance tie at two reconstruction levels; five retained numerical
+boundary certificates remain explicitly identified. Categorical raw responses
+and fitted category tables are compared within 3e-12.
+
+Independent verification checked 272 identical frozen repository inputs,
+source/compiler/shim/archive and child report/executable hashes, and reran all
+four packaged tests. Optimization covers the nine integration modules against
+the checked dependency archive, not an all-modules optimized build. Reproduce
+with validation/check_categorical_multiclass_profiles.py; final evidence is
+under validation/results/categorical_multiclass_final_{checked,optimized}.json
+and categorical_multiclass_final_verification.json. This closes a wrapper
+registry gap and adds no core estimator or non-sklearn extension. Core count
+remains 223; broader sparse wrappers, metadata routing and documented backend
+limits remain open. MIT licensing and retained sklearn BSD attribution apply.
+
+
+## Discrete naive Bayes calibration
+
+CalibratedClassifierCV now accepts CategoricalNB, MultinomialNB, BernoulliNB
+and ComplementNB bases, including weighted CV, full-data refits and prefit
+calibration. Constructor controls are retained and caller state is preserved.
+Five native programs passed isolated checked preflight. Reference comparisons
+are running; full package and final checked/scoped-O3 validation are pending.
+This adds no core estimator or extension beyond scikit-learn.
