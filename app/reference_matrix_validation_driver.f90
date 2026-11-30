@@ -1,7 +1,10 @@
 program reference_matrix_validation_driver
  use sklearn_common,only:dp,require
  use sklearn_validation,only:cross_validate,cross_val_score,cross_val_predict,cross_validation_options, &
-  cross_validation_result,matrix_cv_prediction
+  cross_validation_result,matrix_cv_prediction,learning_curve,validation_curve,learning_curve_options, &
+  learning_curve_result,validation_curve_result
+ use sklearn_parameter_space,only:parameter_value,param
+ use sklearn_sgd,only:sgd_regressor
  use sklearn_matrix_models,only:matrix_model_fit,matrix_model_predict
  use sklearn_multioutput,only:multi_output_classifier,classifier_chain,multi_output_regressor,regressor_chain
  use sklearn_multiclass,only:one_vs_rest_classifier
@@ -18,11 +21,19 @@ program reference_matrix_validation_driver
  type(gaussian_nb)::nb
  type(linear_regression)::linear
  type(ridge)::ridge_base
+ type(sgd_regressor)::streaming_base
+ type(learning_curve_options)::learning_options
+ type(learning_curve_result)::learning
+ type(validation_curve_result)::curve
+ type(parameter_value),allocatable::parameters(:)
  type(cross_validation_options)::options
  type(cross_validation_result)::cv
  type(matrix_cv_prediction)::prediction
  character(24)::operation,method
  character(64)::name
+ character(64)::param_name
+ integer::nvalues,valuekind,shuffle_flag,seed,incremental
+ real(dp),allocatable::values(:)
  integer::modelkind,basekind,n,p,q,nfolds,nweights,targetkind,custom,warm,nmetrics,i,j,a,b
  integer(int64),allocatable::bits(:)
  real(dp),allocatable::x(:,:),y(:,:),weights(:),scores(:),part(:,:)
@@ -88,6 +99,10 @@ program reference_matrix_validation_driver
    allocate(options%matrix_base_estimator,source=nb)
   else if(basekind==2) then
    ridge_base%alpha=.3_dp;allocate(options%matrix_base_estimator,source=ridge_base)
+  else if(basekind==3) then
+   streaming_base%random_state=42;streaming_base%shuffle=.false.
+   streaming_base%learning_rate='constant';streaming_base%eta0=.01_dp;streaming_base%penalty='none'
+   allocate(options%matrix_base_estimator,source=streaming_base)
   else
    allocate(options%matrix_base_estimator,source=linear)
   end if
@@ -116,6 +131,56 @@ program reference_matrix_validation_driver
  end select
  if(warm==1) call matrix_model_fit(model,x,y,weights,options%matrix_base_estimator)
  select case(operation)
+ case('learning')
+  learning_options%cross_validation_options=options
+  read(*,*)nvalues,valuekind,shuffle_flag,seed,incremental
+  deallocate(bits);allocate(bits(nvalues),values(nvalues));read(*,*)bits;values=transfer(bits,values)
+  if(valuekind==1) then
+   learning_options%train_sizes=values
+  else
+   learning_options%train_counts=int(values)
+  end if
+  learning_options%shuffle=shuffle_flag==1;learning_options%random_state=seed
+  learning_options%exploit_incremental_learning=incremental==1;learning_options%return_times=.true.
+  select case(targetkind)
+  case(0);learning=learning_curve(model,x,int(y),learning_options,weights)
+  case(1);learning=learning_curve(model,x,y,learning_options,weights)
+  case(2);learning=learning_curve(model,x,y/=0,learning_options,weights)
+  end select
+  call require(all(learning%fit_time>=0).and.all(learning%score_time>=0),'curve timings must be nonnegative')
+  write(*,*)size(learning%train_sizes),size(learning%folds)
+  write(*,*)learning%train_sizes
+  do i=1,size(learning%train_sizes)
+   write(*,'(*(es26.17e3,1x))')learning%train_score(i,:)
+   write(*,'(*(es26.17e3,1x))')learning%test_score(i,:)
+  end do
+ case('curve')
+  read(*,*)param_name,nvalues,valuekind
+  allocate(parameters(nvalues))
+  if(valuekind==4) then
+   do i=1,nvalues
+    read(*,*)name;parameters(i)=param(trim(name))
+   end do
+  else
+   deallocate(bits);allocate(bits(nvalues),values(nvalues));read(*,*)bits;values=transfer(bits,values)
+   do i=1,nvalues
+    select case(valuekind)
+    case(1);parameters(i)=param(values(i))
+    case(2);parameters(i)=param(int(values(i)))
+    case(3);parameters(i)=param(values(i)/=0)
+    end select
+   end do
+  end if
+  select case(targetkind)
+  case(0);curve=validation_curve(model,x,int(y),trim(param_name),parameters,options,weights)
+  case(1);curve=validation_curve(model,x,y,trim(param_name),parameters,options,weights)
+  case(2);curve=validation_curve(model,x,y/=0,trim(param_name),parameters,options,weights)
+  end select
+  write(*,*)size(curve%param_range),size(curve%folds)
+  do i=1,size(curve%param_range)
+   write(*,'(*(es26.17e3,1x))')curve%train_score(i,:)
+   write(*,'(*(es26.17e3,1x))')curve%test_score(i,:)
+  end do
  case('validate')
   options%return_train_score=.true.;options%return_indices=.true.;options%return_estimator=.true.
   select case(targetkind)

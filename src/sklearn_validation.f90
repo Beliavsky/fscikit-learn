@@ -22,6 +22,7 @@ module sklearn_validation
   use sklearn_dummy, only: dummy_classifier
   use sklearn_matrix_models,only:matrix_model_classifier,matrix_model_pairwise,matrix_model_fit, &
     matrix_model_predict,matrix_model_score,matrix_integer_labels,matrix_model_response,matrix_model_check_scoring, &
+    matrix_model_partial_reset,matrix_model_partial_fit,matrix_model_set_params, &
     matrix_cv_prediction=>matrix_prediction,label_set
   use sklearn_matrix_scorers,only:native_matrix_score
   use sklearn_classification_metrics,only:sorted_classes
@@ -36,6 +37,13 @@ module sklearn_validation
   public :: learning_curve,validation_curve,permutation_test_score
   public :: learning_curve_options,learning_curve_result,validation_curve_result,permutation_score_result
   abstract interface
+    subroutine cv_matrix_partial_function(model,x,y,classes,sample_weight)
+      import dp
+      class(*),intent(inout)::model
+      real(dp),intent(in)::x(:,:),y(:,:)
+      integer,optional,intent(in)::classes(:)
+      real(dp),optional,intent(in)::sample_weight(:)
+    end subroutine
     subroutine cv_matrix_fit_function(model,x,y,sample_weight)
       import dp
       class(*),intent(inout)::model
@@ -126,6 +134,7 @@ module sklearn_validation
     end subroutine
   end interface
   type, extends(cross_validation_options) :: learning_curve_options
+    procedure(cv_matrix_partial_function),pointer,nopass::matrix_partial_fit_func=>null()
     real(dp), allocatable :: train_sizes(:)
     integer, allocatable :: train_counts(:)
     logical :: shuffle=.false.,exploit_incremental_learning=.false.,return_times=.false.
@@ -149,9 +158,11 @@ module sklearn_validation
   end type
   interface learning_curve
     module procedure learning_real,learning_integer,learning_unsupervised
+    module procedure learning_real_matrix,learning_integer_matrix,learning_logical_matrix
   end interface
   interface validation_curve
     module procedure curve_real,curve_integer,curve_unsupervised
+    module procedure curve_real_matrix,curve_integer_matrix,curve_logical_matrix
   end interface
   interface permutation_test_score
     module procedure permutation_real,permutation_integer
@@ -1002,13 +1013,14 @@ contains
     results=permutation_core(estimator,x,options,n_permutations,random_state,groups,sample_weight,integer_y=y)
   end function
 
-  subroutine prepare_matrix(estimator,x,y,options,settings,classifier,folds)
+  subroutine prepare_matrix(estimator,x,y,options,settings,classifier,folds,infer_pairwise)
     class(*),intent(in)::estimator
     real(dp),intent(in)::x(:,:),y(:,:)
     type(cross_validation_options),optional,intent(in)::options
     type(cross_validation_options),intent(out)::settings
     logical,intent(out)::classifier
     type(index_split),allocatable,intent(out)::folds(:)
+    logical,optional,intent(in)::infer_pairwise
     type(kfold)::splitter
     integer,allocatable::labels(:,:)
     integer::i
@@ -1027,7 +1039,11 @@ contains
     case default;call require(.false.,'CV task must be auto, classification or regression')
     end select
     if(classifier) labels=matrix_integer_labels(y)
-    settings%matrix_pairwise=settings%matrix_pairwise.or.matrix_model_pairwise(estimator)
+    if(present(infer_pairwise)) then
+      if(infer_pairwise) settings%matrix_pairwise=settings%matrix_pairwise.or.matrix_model_pairwise(estimator)
+    else
+      settings%matrix_pairwise=settings%matrix_pairwise.or.matrix_model_pairwise(estimator)
+    end if
     if(settings%matrix_pairwise) call require(size(x,1)==size(x,2),'pairwise CV requires a square X')
     if(allocated(settings%cv_splits)) then
       folds=settings%cv_splits
@@ -1355,5 +1371,199 @@ contains
     call require(settings%task/='regression','class prediction requires a classifier')
     result=predict_matrix_core(estimator,x,real(y,dp),settings,sample_weight)
     predictions=matrix_integer_labels(result%values)
+  end function
+
+  function learning_matrix_core(estimator,x,y,options,sample_weight) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:),y(:,:)
+    type(learning_curve_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(learning_curve_result)::results
+    type(learning_curve_options)::settings
+    type(cross_validation_options)::base
+    type(index_split),allocatable::folds(:)
+    type(search_scorer),allocatable::scorers(:)
+    type(legacy_random_state)::rng
+    class(*),allocatable::model
+    real(dp),allocatable::weights(:),train_x(:,:),test_x(:,:),partial_x(:,:)
+    integer,allocatable::ids(:),classes(:),labels(:,:)
+    integer::i,j,nt,nf,ns,previous,first
+    integer(int64)::start
+    real(dp)::fit_time,score_time
+    logical::classifier
+    if(present(options)) settings=options
+    call require(settings%random_state>=0,'learning_curve random_state must be nonnegative')
+    call require_single_scorer(settings%cross_validation_options)
+    call require(.not.associated(settings%partial_fit_func),'matrix learning_curve requires matrix_partial_fit_func')
+    call prepare_matrix(estimator,x,y,settings%cross_validation_options,base,classifier,folds)
+    call check_weights(sample_weight,size(x,1));scorers=configure_scorers(base,.true.)
+    if(scorers(1)%scoring=='auto'.and..not.associated(base%matrix_scorer_func)) &
+      call matrix_model_check_scoring(estimator)
+    results%train_sizes=absolute_train_sizes(settings,size(folds(1)%train))
+    nf=size(folds);ns=size(results%train_sizes)
+    if(settings%shuffle) then
+      call rng%seed(settings%random_state)
+      do i=1,nf
+        call permute_indices(folds(i)%train,rng)
+      end do
+    end if
+    results%folds=folds
+    allocate(results%train_score(ns,nf),results%test_score(ns,nf),results%actual_train_sizes(ns,nf))
+    if(settings%return_times) allocate(results%fit_time(ns,nf),results%score_time(ns,nf))
+    if(classifier) then
+      labels=matrix_integer_labels(y);classes=unique_labels(reshape(labels,[size(labels)]))
+    end if
+    do i=1,nf
+      if(settings%exploit_incremental_learning) then
+        if(allocated(model)) deallocate(model)
+        allocate(model,source=estimator);call matrix_model_partial_reset(model)
+        if(associated(settings%incremental_init_func)) call settings%incremental_init_func(model)
+      end if
+      previous=0
+      do j=1,ns
+        nt=min(results%train_sizes(j),size(folds(i)%train));ids=folds(i)%train(:nt)
+        results%actual_train_sizes(j,i)=nt
+        train_x=matrix_slice_x(x,ids,ids,base%matrix_pairwise)
+        test_x=matrix_slice_x(x,folds(i)%test,ids,base%matrix_pairwise)
+        if(settings%exploit_incremental_learning) then
+          first=min(previous,size(folds(i)%train))+1
+          partial_x=matrix_slice_x(x,folds(i)%train(first:nt),folds(i)%train(first:nt),base%matrix_pairwise)
+          call system_clock(start)
+          ! sklearn 1.6.1 forwards full, unsliced fit parameters on this path.
+          if(associated(settings%matrix_partial_fit_func)) then
+            call settings%matrix_partial_fit_func(model,partial_x,y(folds(i)%train(first:nt),:),classes,sample_weight)
+          else
+            call matrix_model_partial_fit(model,partial_x,y(folds(i)%train(first:nt),:), &
+              base%matrix_base_estimator,classes,sample_weight)
+          end if
+        else
+          if(present(sample_weight)) weights=sample_weight(ids)
+          call system_clock(start)
+          call fit_matrix_fold(estimator,model,train_x,y(ids,:),base,weights)
+        end if
+        fit_time=clock_elapsed(start);call system_clock(start)
+        results%test_score(j,i)=evaluate_matrix(scorers(1),model,test_x,y(folds(i)%test,:),base)
+        score_time=clock_elapsed(start)
+        results%train_score(j,i)=evaluate_matrix(scorers(1),model,train_x,y(ids,:),base)
+        if(settings%exploit_incremental_learning) score_time=clock_elapsed(start)
+        if(settings%return_times) then
+          results%fit_time(j,i)=fit_time;results%score_time(j,i)=score_time
+        end if
+        previous=results%train_sizes(j)
+      end do
+    end do
+  end function
+  function curve_matrix_core(estimator,x,y,param_name,param_range,options,sample_weight,set_params_func) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:),y(:,:)
+    character(*),intent(in)::param_name
+    type(parameter_value),intent(in)::param_range(:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    procedure(curve_parameter_function),optional::set_params_func
+    type(validation_curve_result)::results
+    type(cross_validation_options)::settings,fit_settings
+    type(index_split),allocatable::folds(:)
+    type(search_scorer),allocatable::scorers(:)
+    type(parameter_set)::parameters
+    class(*),allocatable::prototype,model
+    real(dp),allocatable::weights(:),train_x(:,:),test_x(:,:)
+    integer::i,j
+    logical::classifier
+    call require(size(param_range)>0,'validation_curve param_range must be nonempty')
+    call require_single_scorer(options)
+    call prepare_matrix(estimator,x,y,options,settings,classifier,folds,infer_pairwise=.false.)
+    call check_weights(sample_weight,size(x,1));scorers=configure_scorers(settings,.true.)
+    if(scorers(1)%scoring=='auto'.and..not.associated(settings%matrix_scorer_func)) &
+      call matrix_model_check_scoring(estimator)
+    results%folds=folds;results%param_range=param_range
+    allocate(results%train_score(size(param_range),size(folds)),results%test_score(size(param_range),size(folds)))
+    allocate(parameters%items(1));parameters%items(1)%name=param_name
+    do i=1,size(folds)
+      if(present(sample_weight)) weights=sample_weight(folds(i)%train)
+      do j=1,size(param_range)
+        if(allocated(prototype)) deallocate(prototype)
+        allocate(prototype,source=estimator);parameters%items(1)%value=param_range(j)
+        fit_settings=settings
+        if(present(set_params_func)) then
+          call set_params_func(prototype,parameters)
+        else
+          call matrix_model_set_params(prototype,parameters,fit_settings%matrix_base_estimator)
+        end if
+        ! Parameters may change pairwise tags, e.g. KernelRidge kernel.
+        call require(.not.(settings%matrix_pairwise.or.matrix_model_pairwise(prototype)).or.size(x,1)==size(x,2), &
+          'pairwise curve requires square X')
+        train_x=matrix_slice_x(x,folds(i)%train,folds(i)%train, &
+          settings%matrix_pairwise.or.matrix_model_pairwise(prototype))
+        test_x=matrix_slice_x(x,folds(i)%test,folds(i)%train, &
+          settings%matrix_pairwise.or.matrix_model_pairwise(prototype))
+        call fit_matrix_fold(prototype,model,train_x,y(folds(i)%train,:),fit_settings,weights)
+        results%test_score(j,i)=evaluate_matrix(scorers(1),model,test_x,y(folds(i)%test,:),settings)
+        results%train_score(j,i)=evaluate_matrix(scorers(1),model,train_x,y(folds(i)%train,:),settings)
+      end do
+    end do
+  end function
+  function learning_real_matrix(estimator,x,y,options,sample_weight) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    type(learning_curve_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(learning_curve_result)::results
+    results=learning_matrix_core(estimator,x,y,options,sample_weight)
+  end function
+  function curve_real_matrix(estimator,x,y,param_name,param_range,options,sample_weight,set_params_func) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    character(*),intent(in)::param_name
+    type(parameter_value),intent(in)::param_range(:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    procedure(curve_parameter_function),optional::set_params_func
+    type(validation_curve_result)::results
+    results=curve_matrix_core(estimator,x,y,param_name,param_range,options,sample_weight,set_params_func)
+  end function
+  function learning_integer_matrix(estimator,x,y,options,sample_weight) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    type(learning_curve_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(learning_curve_result)::results
+    results=learning_matrix_core(estimator,x,real(y,dp),options,sample_weight)
+  end function
+  function curve_integer_matrix(estimator,x,y,param_name,param_range,options,sample_weight,set_params_func) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    character(*),intent(in)::param_name
+    type(parameter_value),intent(in)::param_range(:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    procedure(curve_parameter_function),optional::set_params_func
+    type(validation_curve_result)::results
+    results=curve_matrix_core(estimator,x,real(y,dp),param_name,param_range,options,sample_weight,set_params_func)
+  end function
+  function learning_logical_matrix(estimator,x,y,options,sample_weight) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    logical,intent(in)::y(:,:)
+    type(learning_curve_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(learning_curve_result)::results
+    results=learning_matrix_core(estimator,x,merge(1._dp,0._dp,y),options,sample_weight)
+  end function
+  function curve_logical_matrix(estimator,x,y,param_name,param_range,options,sample_weight,set_params_func) result(results)
+    class(*),intent(in)::estimator
+    real(dp),intent(in)::x(:,:)
+    logical,intent(in)::y(:,:)
+    character(*),intent(in)::param_name
+    type(parameter_value),intent(in)::param_range(:)
+    type(cross_validation_options),optional,intent(in)::options
+    real(dp),optional,intent(in)::sample_weight(:)
+    procedure(curve_parameter_function),optional::set_params_func
+    type(validation_curve_result)::results
+    results=curve_matrix_core(estimator,x,merge(1._dp,0._dp,y),param_name,param_range,options,sample_weight,set_params_func)
   end function
 end module

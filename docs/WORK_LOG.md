@@ -15449,3 +15449,12 @@ Independent audit validates 323 frozen inputs and report/archive/executable
 hashes. Local evidence: validation/results/matrix_validation_verification.json.
 Expanded fitting-source fingerprints include trees/forests, linear/multi-task,
 kernel/Gaussian-process and NB implementations and tree/CD compiled extensions.
+
+
+2026-11-29: Extend matrix model selection to learning/validation curves, sharing
+the 21-type registry. Add seeded shuffled prefixes, weights, kernel slicing,
+per-parameter clones, nested base parameters and typed incremental callbacks.
+Bind working native incremental regression/one-column OVR paths and retain
+Source's flattened-class and full unsliced-weight failures. Add actual-fit
+curve oracle and native facade/manual-fit/callback integration tests. Checked
+and optimized verification is pending.

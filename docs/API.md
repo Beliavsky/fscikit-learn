@@ -14126,3 +14126,45 @@ or array_classes with arrays, using the encoded labels supplied to fit.
 Matrix search, matrix learning/validation curves, matrix Pipelines, sparse X,
 string labels and general metadata routing remain unbound. This section
 supersedes the earlier blanket matrix-CV gap; core estimator count stays 223.
+
+
+Matrix learning and validation curves (2026-11-29)
+
+learning_curve and validation_curve accept real(dp), integer and logical matrix
+targets through the sklearn facade. They share the 21-type matrix fit/scoring
+registry, matrix_base_estimator, explicit/default CV folds, typed fit/score
+callbacks, fit weights and error_score='raise' contract. Learning curves sort
+and deduplicate fractional train_sizes or absolute train_counts against the
+first fold, select training prefixes, optionally shuffle each fold with the
+seeded legacy RNG, and return actual_train_sizes, train/test scores, folds and
+optional nonnegative fit/score times. Every nonincremental prefix is a fresh
+clone; caller fitted state is preserved. Precomputed kernels use square prefix
+training blocks and test-row/prefix-column blocks.
+
+validation_curve applies each parameter to a fresh prototype before fitting.
+Use existing tree/forest/linear parameter adapters, scalar KernelRidge parameters
+(alpha, gamma, coef0, degree, kernel), GPR alpha/normalize_y/random_state/restart
+count, or scalar multi-task controls. Multi-task CV accepts cv, n_alphas, eps,
+l1_ratio for ElasticNetCV, tol, max_iter, fit_intercept, random_state and selection;
+its alpha is selected internally. Array-valued parameter ranges need a custom
+setter. Nested estimator__ parameters for independent-output/OVR wrappers and
+base_estimator__ parameters for chains update a fresh base prototype per fit.
+set_params_func(model,parameters) supports other parameter representations.
+Kernel changes recompute the pairwise slicing mode after parameter assignment.
+
+exploit_incremental_learning supports MultiOutputRegressor with a native SGD
+base, and single-column OneVsRestClassifier with a partial-fit-capable base.
+Each fold starts fresh, updates only new prefix rows and scores the accumulated
+prefix. As in sklearn 1.6.1, fit parameters on this incremental path remain
+unsliced; full-length sample weights therefore usually produce a size error.
+Source supplies flattened unique classes: MultiOutputClassifier rejects these
+scalar class entries, and multilabel OVR fails its fitted-format check. These
+Source errors are preserved rather than silently changing classes to lists.
+
+learning_curve_options%matrix_partial_fit_func(model,x,y[,classes,sample_weight])
+provides a typed incremental callback; x/y are the new block, y is real(dp),
+classes is the optional flattened integer class vector. incremental_init_func
+can initialize each fold's custom model. Existing vector partial_fit_func is
+rejected for matrix targets. Other incremental registry types need this callback.
+Matrix search, matrix Pipelines, sparse X and general metadata routing remain
+unbound. This section supersedes earlier matrix-curves gap statements.

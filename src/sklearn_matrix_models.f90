@@ -2,14 +2,15 @@
 ! Native storage, explicit base-estimator argument and registry are MIT integration.
 module sklearn_matrix_models
  use sklearn_common,only:dp,require
- use sklearn_search_adapters,only:reset_search_clone
+ use sklearn_search_adapters,only:reset_search_clone,set_search_params
+ use sklearn_parameter_space,only:parameter_set
  use sklearn_multioutput,only:multi_output_classifier,multi_output_regressor,classifier_chain,regressor_chain, &
   multioutput_probability,label_set
  use sklearn_multiclass,only:one_vs_rest_classifier
  use sklearn_linear_model,only:linear_regression,ridge
  use sklearn_kernel_ridge,only:kernel_ridge
  use sklearn_gaussian_process,only:gaussian_process_regressor
- use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso
+ use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso,multi_task_elastic_net_cv,multi_task_lasso_cv
  use sklearn_tree,only:decision_tree_classifier,decision_tree_regressor,tree_probability
  use sklearn_ensemble,only:random_forest_classifier,random_forest_regressor
  use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_negative_inf
@@ -18,6 +19,7 @@ module sklearn_matrix_models
  public::matrix_model_classifier,matrix_model_pairwise,matrix_model_fit,matrix_model_predict,matrix_model_score
  public::matrix_integer_labels,matrix_model_response,matrix_prediction,label_set,multioutput_probability
  public::matrix_model_check_scoring
+ public::matrix_model_partial_reset,matrix_model_partial_fit,matrix_model_set_params
  type::matrix_prediction
   real(dp),allocatable::values(:,:)
   type(multioutput_probability),allocatable::outputs(:)
@@ -26,6 +28,137 @@ module sklearn_matrix_models
   logical::vector_response=.false.
  end type
 contains
+ recursive subroutine matrix_model_set_params(model,parameters,base_estimator)
+  class(*),intent(inout)::model
+  type(parameter_set),intent(in)::parameters
+  class(*),allocatable,optional,intent(inout)::base_estimator
+  type(parameter_set)::child
+  integer::i,separator
+  logical::lasso_model,wrapper
+  if(.not.allocated(parameters%items)) return
+  if(size(parameters%items)==1) then
+   separator=index(parameters%items(1)%name,'__')
+   if(separator>0) then
+    wrapper=.false.
+    select type(model)
+    type is(multi_output_classifier);wrapper=parameters%items(1)%name(:separator-1)=='estimator'
+    type is(multi_output_regressor);wrapper=parameters%items(1)%name(:separator-1)=='estimator'
+    type is(one_vs_rest_classifier);wrapper=parameters%items(1)%name(:separator-1)=='estimator'
+    type is(classifier_chain);wrapper=parameters%items(1)%name(:separator-1)=='base_estimator'
+    type is(regressor_chain);wrapper=parameters%items(1)%name(:separator-1)=='base_estimator'
+    end select
+    call require(wrapper,'unsupported matrix nested parameter name')
+    call require(present(base_estimator),'nested matrix parameter requires a base estimator')
+    call require(allocated(base_estimator),'nested matrix base estimator is unallocated')
+    child=parameters;child%items(1)%name=parameters%items(1)%name(separator+2:)
+    call matrix_model_set_params(base_estimator,child);return
+   end if
+  end if
+  lasso_model=.false.
+  select type(model)
+  type is(multi_task_lasso_cv);lasso_model=.true.
+  type is(multi_task_lasso);lasso_model=.true.
+  end select
+  select type(model)
+  type is(kernel_ridge)
+   do i=1,size(parameters%items)
+    associate(item=>parameters%items(i))
+     select case(item%name)
+     case('alpha')
+      model%alpha=item%value%as_real()
+      if(allocated(model%alpha_values)) deallocate(model%alpha_values)
+     case('gamma');model%gamma=item%value%as_real()
+     case('coef0');model%coef0=item%value%as_real()
+     case('degree');model%degree=item%value%as_integer()
+     case('kernel');model%kernel=item%value%as_text()
+     case default;call require(.false.,'unsupported matrix KernelRidge parameter')
+     end select
+    end associate
+   end do
+  type is(gaussian_process_regressor)
+   do i=1,size(parameters%items)
+    associate(item=>parameters%items(i))
+     select case(item%name)
+     case('alpha')
+      model%alpha=item%value%as_real()
+      if(allocated(model%alpha_values)) deallocate(model%alpha_values)
+     case('normalize_y');model%normalize_y=item%value%as_logical()
+     case('n_restarts_optimizer');model%n_restarts_optimizer=item%value%as_integer()
+     case('random_state');model%random_state=item%value%as_integer()
+     case default;call require(.false.,'unsupported matrix GPR parameter')
+     end select
+    end associate
+   end do
+  class is(multi_task_elastic_net_cv)
+   do i=1,size(parameters%items)
+    associate(item=>parameters%items(i))
+     select case(item%name)
+     case('cv');model%cv=item%value%as_integer()
+     case('n_alphas');model%n_alphas=item%value%as_integer()
+     case('eps');model%eps=item%value%as_real()
+     case('l1_ratio')
+      call require(.not.lasso_model,'MultiTaskLassoCV does not expose l1_ratio')
+      model%l1_ratios=[item%value%as_real()]
+     case('tol');model%tol=item%value%as_real()
+     case('max_iter');model%max_iter=item%value%as_integer()
+     case('fit_intercept');model%fit_intercept=item%value%as_logical()
+     case('random_state');model%random_state=item%value%as_integer()
+     case('selection');model%selection=item%value%as_text()
+     case default;call require(.false.,'unsupported matrix multi-task CV parameter')
+     end select
+    end associate
+   end do
+  class is(multi_task_elastic_net)
+   do i=1,size(parameters%items)
+    associate(item=>parameters%items(i))
+     select case(item%name)
+     case('alpha');model%alpha=item%value%as_real()
+     case('l1_ratio')
+      call require(.not.lasso_model,'MultiTaskLasso does not expose l1_ratio')
+      model%l1_ratio=item%value%as_real()
+     case('tol');model%tol=item%value%as_real()
+     case('max_iter');model%max_iter=item%value%as_integer()
+     case('warm_start');model%warm_start=item%value%as_logical()
+     case('fit_intercept');model%fit_intercept=item%value%as_logical()
+     case('random_state');model%random_state=item%value%as_integer()
+     case('selection');model%selection=item%value%as_text()
+     case default;call require(.false.,'unsupported matrix multi-task parameter')
+     end select
+    end associate
+   end do
+  class default;call set_search_params(model,parameters)
+  end select
+ end subroutine
+ subroutine matrix_model_partial_reset(model)
+  class(*),intent(inout)::model
+  call reset_search_clone(model)
+  select type(model)
+  type is(multi_output_regressor);model=multi_output_regressor()
+  type is(multi_output_classifier);model=multi_output_classifier()
+  type is(one_vs_rest_classifier);model=one_vs_rest_classifier()
+  end select
+ end subroutine
+ subroutine matrix_model_partial_fit(model,x,y,base_estimator,classes,weights)
+  class(*),intent(inout)::model
+  real(dp),intent(in)::x(:,:),y(:,:)
+  class(*),optional,intent(in)::base_estimator
+  integer,optional,intent(in)::classes(:)
+  real(dp),optional,intent(in)::weights(:)
+  class(*),allocatable::base
+  integer,allocatable::labels(:,:)
+  call require(present(base_estimator),'matrix incremental wrapper requires matrix_base_estimator')
+  allocate(base,source=base_estimator);call reset_search_clone(base)
+  select type(model)
+  type is(multi_output_regressor);call model%partial_fit(x,y,base,weights)
+  type is(multi_output_classifier)
+   call require(.false.,'Source learning_curve supplies scalar classes instead of per-output class lists')
+  type is(one_vs_rest_classifier)
+   call require(size(y,2)==1,'Source incremental learning_curve OVR is not fitted with multilabel input')
+   call require(.not.present(weights),'Source OVR partial_fit weights require metadata routing')
+   labels=matrix_integer_labels(y);call model%partial_fit(x,labels(:,1),base,classes)
+  class default;call require(.false.,'matrix estimator has no native partial_fit adapter')
+  end select
+ end subroutine
  subroutine matrix_model_check_scoring(model)
   class(*),intent(in)::model
   ! sklearn 1.6.1 check_scoring(None) fails while constructing metadata requests

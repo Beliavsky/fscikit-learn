@@ -18247,3 +18247,17 @@ the listed scope retain checked compilation. Evidence is stored locally in
 validation/results/matrix_validation_verification.json (ignored results).
 Core type count remains 223 and named scorer count 56; matrix search, curves,
 Pipelines, sparse feature inputs and general metadata routing remain gaps.
+
+
+Matrix learning/validation curves (2026-11-29)
+
+Bind learning_curve and validation_curve for real/integer/logical matrix targets
+through the facade and existing 21-estimator matrix registry. Include weighted
+prefix fits, training-size normalization, seeded fold shuffling, returned folds/
+scores/times, warm-start clone isolation, custom fit/score/parameter callbacks,
+nested wrapper-base parameters and precomputed-kernel prefix slicing. Incremental
+learning binds SGD-based MultiOutputRegressor and single-column OVR, plus a typed
+callback; sklearn 1.6.1 class-format and unsliced-weight failures are retained.
+Scalar KRR/GPR/multi-task parameter adapters supplement existing native setters.
+Core type count stays 223; matrix search/Pipelines, sparse features and general
+metadata routing remain gaps. No non-sklearn ML extensions are added.

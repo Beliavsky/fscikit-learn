@@ -8419,3 +8419,11 @@ native diagnostics for matching Source errors and records executable/script
 hashes. test_matrix_validation checks the facade, ownership, callbacks, weights,
 OOF alignment and kernel slicing. check_scorers_profiles.py runs this corpus and
 test with the existing scorer suites under checked and scoped O3 compilation.
+
+
+compare_matrix_curves.py fits actual sklearn learning/validation curves across
+21 matrix estimator types. It checks sizes, score matrices, weighted fits,
+shuffled/custom folds, warm clones, precomputed kernels, nested parameters,
+incremental SGD/OVR and matching Source errors. test_matrix_curves verifies the
+facade against independent manual fits and checks matrix callbacks. Both are
+included in check_scorers_profiles.py checked/scoped O3 audits.

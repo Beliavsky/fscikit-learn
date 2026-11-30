@@ -3809,3 +3809,12 @@ encoding, response ordering, default routing and scoring contracts retain the
 existing BSD attribution in LICENSES/scikit-learn-COPYING. The typed matrix
 registry, callback ABI, response containers and facade integration are original
 MIT contributions. No external Fortran implementation is imported.
+
+
+Matrix learning/validation curves follow scikit-learn 1.6.1
+model_selection/_validation.py (learning_curve, validation_curve,
+_translate_train_sizes, _incremental_fit_estimator), _split.py, base.py,
+multioutput.py, multiclass.py and utils/_metadata_requests.py. Seeded shuffling
+uses the existing NumPy legacy RandomState translation. The existing sklearn
+and NumPy BSD notices are retained. Typed rank-two overloads, callback ABI,
+parameter/base-prototype adapters and native result storage are MIT integration.
