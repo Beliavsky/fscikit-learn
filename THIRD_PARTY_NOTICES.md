@@ -3995,3 +3995,9 @@ Discrete naive Bayes calibration adapters follow scikit-learn 1.6.1
 calibration.py and naive_bayes.py (BSD-3-Clause; retained in
 LICENSES/scikit-learn-COPYING). Explicit native categorical and multinomial-
 family dispatch, including Bernoulli and complement bases, is MIT integration.
+
+
+Weighted and incremental multinomial/Bernoulli/complement multiclass reductions
+follow scikit-learn 1.6.1 multiclass.py, naive_bayes.py and base.py under the
+retained BSD-3-Clause notice in LICENSES/scikit-learn-COPYING. Constructor-only
+native polymorphic clones and explicit weight dispatch are MIT integration.

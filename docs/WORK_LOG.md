@@ -16360,3 +16360,17 @@ read or linked by a profile while fpm is live. Evidence is in
 C:/fortran/fscikit-calibration/validation/results/discrete_calibration_preflight_checked.json
 and its discrete/retained child reports. Final package evidence will use
 validation/results/discrete_calibration_final_* names.
+
+
+2026-11-30: Isolated feature/discrete-multiclass adds weighted batch and
+OVR/OVO partial-fit dispatch for multinomial/Bernoulli/complement NB. Initial
+streaming heads use MOLD allocation plus explicit constructor controls,
+including vector alpha, fixed priors, Bernoulli binarization and complement
+normalization; learned counts remain default-initialized. Reference output
+now compares class/feature counts and complement totals as well as log tables.
+A new native test covers subtype identity, pooled-versus-streaming counts,
+prototype preservation and weighted OVO/output-code paths. Module, driver,
+native test and facade/matrix-scorer probe passed syntax checks. All 840
+Python-only reference workflows passed. Native execution and frozen profile
+audits await the main calibration fpm process releasing its archive.
+No main-worktree frozen sources or live build artifacts were changed.

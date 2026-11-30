@@ -252,7 +252,7 @@ def main():
     for seed in args.seed or [0, 7, 42, 2026, 314159]:
         for cfg, x, y, query, truth, w, sw, cuts, declared, estimator in fixtures(seed):
             n, p = x.shape; m, t = truth.shape; mode = cfg['mode']; context = (seed, mode, cfg['base'], cfg['case'])
-            response_tolerance = 3.e-12 if cfg['base'] == 19 else 3.e-7
+            response_tolerance = 3.e-12 if cfg['base'] in [5,6,7,19] else 3.e-7
             data, output = RESULTS/'multiclass_input.txt', RESULTS/'multiclass_actual.txt'
             with data.open('w') as stream:
                 stream.write(' '.join(map(str, [mode, cfg['base'], cfg['kind'], n, p, m, t, len(cuts), int(cfg['weighted']),
@@ -282,6 +282,9 @@ def main():
                     values.append(vector())
                 elif flag == 2:
                     values.extend([matrix(rows), vector(), vector()])
+                elif flag == 13:
+                    values.extend([vector(), matrix(rows), vector()])
+                    if cfg['base'] == 7:values.append(vector())
                 elif flag == 12:
                     values.extend([matrix(rows), vector(), vector(), vector()])
                 elif flag == 8:
@@ -393,7 +396,14 @@ def main():
                                 np.testing.assert_array_equal(head_labels, source.classes_)
                             else:
                                 assert not len(head_labels)
-                            if flag == 12:
+                            if flag == 13:
+                                expected_values = [source.feature_log_prob_, source.class_log_prior_,
+                                    source.feature_count_, source.class_count_]
+                                if cfg['base'] == 7:expected_values.append(source.feature_all_)
+                                for actual_value, expected_value in zip(values, expected_values):
+                                    np.testing.assert_allclose(actual_value, expected_value,
+                                        atol=3.e-12, rtol=3.e-12, equal_nan=True)
+                            elif flag == 12:
                                 expected_values = [np.concatenate(source.feature_log_prob_, axis=1),
                                     np.concatenate(source.category_count_, axis=1), source.class_log_prior_,
                                     source.class_count_, source.n_categories_]

@@ -79,6 +79,9 @@ program reference_multiclass_driver
   if(average==3) categorical%fit_prior=.false.
   if(average==4) categorical%class_prior=[.3_dp,.7_dp]
   if(average==5) categorical%min_categories_per_feature=[8,9,10]
+  if(any(choice==[5,6,7]))then
+    call configure_discrete(mnb,average);call configure_discrete(bnb,average);call configure_discrete(cnb,average)
+  end if
   select case(choice)
   case(0)
     allocate(base,source=lr)
@@ -144,6 +147,26 @@ program reference_multiclass_driver
   end do
   call vector(w); close(output)
 contains
+  subroutine configure_discrete(model,config)
+    class(multinomial_nb),intent(inout)::model
+    integer,intent(in)::config
+    select case(config)
+    case(1)
+      model%fit_prior=.false.
+    case(2)
+      model%class_prior=[.3_dp,.7_dp]
+    case(3,7)
+      model%alpha=1.e-12_dp;model%force_alpha=config==7
+    case(4)
+      model%alpha_per_feature=[.2_dp,.4_dp,.7_dp]
+    end select
+    select type(model)
+    type is(bernoulli_nb)
+      if(config==5) model%binarize=.false.
+    type is(complement_nb)
+      if(config==6) model%norm=.false.
+    end select
+  end subroutine
   subroutine vector(a)
     real(dp), intent(in) :: a(:)
     write(output,'(*(es25.16e3,1x))') a
@@ -482,8 +505,13 @@ contains
     class is(multinomial_nb)
       write(output,*) size(model%classes_)
       write(output,*) model%classes_
-      write(output,*) 4,size(model%feature_log_prob_,1),size(model%feature_log_prob_,2)
+      write(output,*) 13,size(model%feature_log_prob_,1),size(model%feature_log_prob_,2)
       call matrix(model%feature_log_prob_); call vector(model%class_log_prior_)
+      call matrix(model%feature_count_);call vector(model%class_count_)
+      select type(model)
+      type is(complement_nb)
+        call vector(model%feature_all_)
+      end select
     type is(perceptron)
       write(output,*) size(model%classes_)
       write(output,*) model%classes_
