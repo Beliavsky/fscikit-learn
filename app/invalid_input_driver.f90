@@ -1858,7 +1858,7 @@ program invalid_input_driver
   case('rch_unsupported')
     call rc_case%fit(mo_x,mo_y,1)
   case('rch_weight_base')
-    call rc_case%fit(mo_x,mo_y,mo_lr,mo_w)
+    call rc_case%fit(mo_x,mo_y,knn,mo_w)
   case('rch_cv_one')
     rc_case%cv=1
     call rc_case%fit(mo_x,mo_y,mo_lr)
@@ -1976,7 +1976,7 @@ program invalid_input_driver
     mo_p=mo_r%predict(mo_x(:,:1))
 
   case('mo_r_weight_base')
-    call mo_r%fit(mo_x,mo_y,mo_lr,mo_w)
+    call mo_r%fit(mo_x,mo_y,knn,mo_w)
 
   case('mo_r_partial_base')
     call mo_r%partial_fit(mo_x,mo_y,mo_lr)

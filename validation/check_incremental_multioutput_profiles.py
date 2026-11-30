@@ -55,7 +55,7 @@ def main():
                'model_selection/_validation.py', 'model_selection/_split.py',
                'ensemble/_hist_gradient_boosting/gradient_boosting.py', 'ensemble/_gb.py','naive_bayes.py',
                'preprocessing/_label.py','linear_model/_stochastic_gradient.py','linear_model/_perceptron.py',
-               'linear_model/_passive_aggressive.py','neural_network/_multilayer_perceptron.py']}
+               'linear_model/_passive_aggressive.py','neural_network/_multilayer_perceptron.py','linear_model/_base.py','neighbors/_regression.py']}
     result = dict(verification_complete=False, profile=args.profile, sklearn=sklearn.__version__, archive_sha256=digest,
                   inputs_sha256=inputs, source_sha256=sources, compiler_sha256=sha(args.compiler),
                   shim_sha256=sha(args.shim), optimized_scope=MODULES if args.profile == 'optimized' else [],
@@ -83,6 +83,7 @@ def main():
         result['objects_sha256'] = {p.name:sha(p) for p in objects}
         for folder, programs in [('test', PROGRAMS), ('app', DRIVERS)]:
             for program in programs:link(ROOT/folder/(program+'.f90'), work/(program+'.exe'))
+        result['drivers_sha256']={n:sha(work/(n+'.exe')) for n in DRIVERS}
         probe = work/'facade_probe.f90'
         probe.write_text(FACADE)
         link(probe, work/'facade_probe.exe')
@@ -100,6 +101,36 @@ def main():
             return dict(program=program, binary_sha256=before, passed=True)
         with ThreadPoolExecutor(max_workers=4) as pool:result['native'] = list(pool.map(native, PROGRAMS))
         checkpoint()
+        sys.path.insert(0, str(ROOT/'validation'))
+        from check_invalid_inputs import CASES
+        # Validate the repaired weight-capability probes against actual source fits.
+        import numpy as np
+        from sklearn.linear_model import LinearRegression
+        from sklearn.neighbors import KNeighborsRegressor
+        from sklearn.multioutput import MultiOutputRegressor,RegressorChain
+        rows=np.arange(1,37);x=np.column_stack([rows%5+1,rows%7+1,rows%3+1]).astype(float)
+        y=np.column_stack([2*x[:,0]-x[:,1]+1,x[:,1]+x[:,2]-2]);weights=rows/36
+        capabilities=[]
+        for constructor in [MultiOutputRegressor,RegressorChain]:
+            model=constructor(LinearRegression()).fit(x,y,sample_weight=weights)
+            error=float(np.max(np.abs(model.predict(x)-y)));assert error<1e-10
+            capabilities.append(dict(wrapper=constructor.__name__,base='LinearRegression',accepted=True,max_error=error))
+            try:constructor(KNeighborsRegressor()).fit(x,y,sample_weight=weights)
+            except (TypeError,ValueError) as exc:
+                capabilities.append(dict(wrapper=constructor.__name__,base='KNeighborsRegressor',accepted=False,error=type(exc).__name__))
+            else:raise AssertionError('source KNN regression accepted fit sample_weight')
+        result['source_weight_capabilities']=capabilities
+        checks = []
+        binary = executable(DRIVERS[5], 'app');before = sha(binary)
+        for case, expected in CASES.items():
+            if not case.startswith(('mo_', 'rch_', 'cch_')):continue
+            run = subprocess.run([str(binary), case], text=True, capture_output=True)
+            output = run.stdout+run.stderr
+            assert run.returncode != 0 and 'fscikit-learn:' in output and expected in output, (case, output[-2000:])
+            assert 'SIGFPE' not in output and 'Fortran runtime error' not in output, (case, output[-2000:])
+            checks.append(dict(case=case, expected=expected, passed=True))
+        assert len(checks) == 113 and sha(binary) == before
+        result['retained_guards'] = dict(checks=checks, executable_sha256=before);checkpoint()
         for key,script,driver in [('incremental','compare_incremental_multioutput.py',DRIVERS[6]),
                                   ('mlp_meta','compare_mlp_meta.py',DRIVERS[7])]:
             report=args.report.with_name(args.report.stem+'_'+key+'.json')
@@ -123,19 +154,6 @@ def main():
             copied=args.report.with_name(args.report.stem+'_'+key+'.json')
             shutil.copyfile(legacy/filename,copied)
             result['comparisons'][key]=dict(report=str(copied),sha256=sha(copied));checkpoint()
-        sys.path.insert(0, str(ROOT/'validation'))
-        from check_invalid_inputs import CASES
-        checks = []
-        binary = executable(DRIVERS[5], 'app');before = sha(binary)
-        for case, expected in CASES.items():
-            if not case.startswith(('mo_', 'rch_', 'cch_')):continue
-            run = subprocess.run([str(binary), case], text=True, capture_output=True)
-            output = run.stdout+run.stderr
-            assert run.returncode != 0 and 'fscikit-learn:' in output and expected in output, (case, output[-2000:])
-            assert 'SIGFPE' not in output and 'Fortran runtime error' not in output, (case, output[-2000:])
-            checks.append(dict(case=case, expected=expected, passed=True))
-        assert len(checks) == 113 and sha(binary) == before
-        result['retained_guards'] = dict(checks=checks, executable_sha256=before);checkpoint()
     assert sha(args.archive) == digest
     assert all(sha(ROOT/p) == value for p, value in inputs.items())
     assert all(sha(source/p) == value for p, value in sources.items())

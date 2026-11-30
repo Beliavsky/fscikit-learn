@@ -16103,3 +16103,14 @@ and 268 matching source rejections, comparing 145,464 values. Maximum absolute
 difference was 3.552713678800501e-15. Coverage includes six base kinds, thirteen
 accepted lifecycle/chain operations and one/two/three output widths. The native
 clone/history test passed. Full fpm build and both final profiles follow.
+
+
+Final retained-gate audit exposed two historical probes that still expected
+weighted LinearRegression to fail in independent regression and RegressorChain.
+Current OLS support and installed sklearn 1.6.1 accept both. Changed those
+weight-rejection probes to KNeighborsRegressor, which source actually rejects,
+and added positive weighted OLS identity checks to the native test. Actual
+source fits confirm both OLS acceptances (maximum prediction error
+5.329070518200751e-15) and both KNN rejections. Moved retained guards before
+long reference suites and recorded all eight reference-driver hashes.
+These are validation repairs; no algorithm tolerance or backend was changed.

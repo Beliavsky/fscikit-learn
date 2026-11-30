@@ -1,11 +1,14 @@
 program test_incremental_multioutput
  use sklearn_common,only:dp,require
- use sklearn_multioutput,only:multi_output_classifier,multi_output_regressor,label_set
+ use sklearn_multioutput,only:multi_output_classifier,multi_output_regressor,label_set,regressor_chain
  use sklearn_naive_bayes,only:multinomial_nb,bernoulli_nb,complement_nb
- use sklearn_linear_model,only:perceptron,passive_aggressive_classifier,passive_aggressive_regressor
+ use sklearn_linear_model,only:perceptron,passive_aggressive_classifier,passive_aggressive_regressor,linear_regression
  implicit none
  type(multi_output_classifier)::mc
  type(multi_output_regressor)::mr
+ type(regressor_chain)::chain
+ type(linear_regression)::ols
+ real(dp),allocatable::predicted(:,:)
  type(multinomial_nb)::m
  type(bernoulli_nb)::b
  type(complement_nb)::c
@@ -76,5 +79,13 @@ program test_incremental_multioutput
   end select
  end do
  call require(p%t_==145.and.pac%t_==145.and.par%t_==145,'wrapper modified a fitted linear prototype')
+ ! Weighted OLS is supported: rejection probes must use an unweighted base.
+ y(:,1)=2*x(:,1)-x(:,2)+1;y(:,2)=x(:,2)+x(:,3)-2
+ call mr%fit(x,y,ols,sample_weight=[(real(i,dp)/36,i=1,36)])
+ predicted=mr%predict(x)
+ call require(maxval(abs(predicted-y))<1.e-10_dp,'weighted independent OLS fit failed')
+ call chain%fit(x,y,ols,sample_weight=[(real(i,dp)/36,i=1,36)])
+ predicted=chain%predict(x)
+ call require(maxval(abs(predicted-y))<1.e-10_dp,'weighted OLS chain fit failed')
  print *,'incremental multioutput tests passed'
 end program
