@@ -15766,3 +15766,17 @@ sparse inputs and supervised matrix-target prefix forwarding remain unbound
 in this adapter. Core estimator count remains 223, with 56 named scorers;
 the matrix model-selection registry now contains 30 estimator types.
 MIT licensing and retained third-party notices apply.
+
+
+2026-11-30: Custom metric scorer implementation
+
+Added make_scorer with typed callbacks, owned scalar parameters, loss-sign
+reversal, ordered response-method selection, binary positive-class processing
+and matrix/list response storage. Single custom metrics and mixed named/custom
+scorer lists integrate with CV, curves, permutation tests and grid/randomized
+search. Native tests cover weights, copied parameters, fold scoring, ranking
+and positive probability/margin selection. Initial 1,110-case Source preflight
+passed; an expanded positive-label audit and final profile checks follow.
+Core estimator count remains 223 and named scorer count 56. This adds a
+sklearn utility and native adapters, with MIT integration and retained BSD
+notices; it does not add a non-sklearn learning algorithm.

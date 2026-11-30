@@ -11,8 +11,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_named_metrics', 'sklearn_mlp_adapters', 'sklearn_matrix_regression', 'sklearn_pipeline', 'sklearn_search_adapters', 'sklearn_multioutput', 'sklearn_matrix_models', 'sklearn_matrix_responses', 'sklearn_matrix_scorers', 'sklearn_scorers', 'sklearn_search', 'sklearn_validation', 'sklearn']
-TESTS = ['test_pipeline_selection', 'test_pipeline_matrix', 'test_pipeline', 'test_pipeline_supervised', 'test_mlp_matrix', 'test_neighbor_dummy_matrix', 'test_matrix_permutation', 'test_matrix_search', 'test_matrix_curves', 'test_matrix_validation', 'test_matrix_responses', 'test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
+MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_named_metrics', 'sklearn_mlp_adapters', 'sklearn_matrix_regression', 'sklearn_pipeline', 'sklearn_search_adapters', 'sklearn_multioutput', 'sklearn_matrix_models', 'sklearn_matrix_responses', 'sklearn_matrix_scorers', 'sklearn_metric_scorers', 'sklearn_scorers', 'sklearn_search', 'sklearn_validation', 'sklearn']
+TESTS = ['test_make_scorer', 'test_pipeline_selection', 'test_pipeline_matrix', 'test_pipeline', 'test_pipeline_supervised', 'test_mlp_matrix', 'test_neighbor_dummy_matrix', 'test_matrix_permutation', 'test_matrix_search', 'test_matrix_curves', 'test_matrix_validation', 'test_matrix_responses', 'test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
          'test_classification_metrics', 'test_probability_metrics', 'test_ranking',
          'test_likelihood_ratios', 'test_pa_validation_search', 'test_perceptron_search']
 
@@ -44,6 +44,7 @@ def main():
         ROOT/'validation/compare_matrix_permutation.py', ROOT/'app/reference_curve_driver.f90',
         ROOT/'validation/compare_permutation_test_score.py', ROOT/'validation/curve_reference.py',
         ROOT/'validation/compare_function_transformer.py',
+        ROOT/'app/reference_make_scorer_driver.f90', ROOT/'validation/compare_make_scorer.py',
         ROOT/'validation/compare_neighbor_dummy_matrix.py', ROOT/'validation/compare_mlp_matrix.py', ROOT/'validation/compare_pipeline_selection.py',
         Path(__file__), ROOT/'validation/compare_scorers.py', ROOT/'LICENSE',
         ROOT/'LICENSES/scikit-learn-COPYING', ROOT/'LICENSES/numpy-COPYING', ROOT/'THIRD_PARTY_NOTICES.md']
@@ -169,6 +170,7 @@ def main():
             ('neighbor_dummy_comparison','reference_matrix_validation_driver','compare_neighbor_dummy_matrix'),
             ('mlp_matrix_comparison','reference_matrix_validation_driver','compare_mlp_matrix'),
             ('pipeline_selection_comparison','reference_matrix_validation_driver','compare_pipeline_selection'),
+            ('make_scorer_comparison','reference_make_scorer_driver','compare_make_scorer'),
             ('widths_comparison','reference_multilabel_scoring_driver','compare_ranking_widths')]
         for driver in dict.fromkeys(driver for key,driver,script in suites):
             link(ROOT/'app'/(driver+'.f90'),work/(driver+'.exe'))

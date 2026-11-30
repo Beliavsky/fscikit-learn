@@ -6,6 +6,7 @@ module sklearn_validation
   use sklearn_common, only: dp,require,unique_labels,label_index,argsort
   use sklearn_model_selection, only: kfold,index_split
   use sklearn_search, only: search_scorer
+  use sklearn_metric_scorers,only:metric_scorer
   use sklearn_parameter_space, only: parameter_value,parameter_set
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_ieee_math, only: ieee_mean
@@ -94,6 +95,7 @@ module sklearn_validation
     integer :: cv=5
     type(index_split), allocatable :: cv_splits(:)
     character(64) :: scoring='auto'
+    type(metric_scorer)::metric
     character(24) :: method='predict',task='auto',error_score='raise'
     type(search_scorer), allocatable :: scorers(:)
     procedure(cv_fit_function), pointer, nopass :: fit_func=>null()
@@ -335,12 +337,18 @@ contains
     type(search_scorer), allocatable :: scorers(:)
     integer :: i,j
     if(allocated(settings%scorers)) then
+      call require(.not.settings%metric%configured(),'CV choose one metric or a scorer list')
       call require(.not.associated(settings%scorer_func),'CV choose scorers or scorer_func')
       call require(size(settings%scorers)>0,'CV scorers must be nonempty');scorers=settings%scorers
     else
       allocate(scorers(1));scorers(1)%scoring=settings%scoring;scorers(1)%func=>settings%scorer_func
+      scorers(1)%metric=settings%metric
     end if
     do i=1,size(scorers)
+      if(scorers(i)%metric%configured())then
+        call require(.not.associated(scorers(i)%func),'CV choose metric scorer or estimator callback')
+        call require(.not.associated(settings%matrix_scorer_func),'CV choose metric scorer or matrix callback')
+      end if
       call require(len_trim(scorers(i)%name)>0,'CV scorer names must be nonempty')
       do j=1,i-1
         call require(scorers(i)%name/=scorers(j)%name,'CV scorer names must be unique')
@@ -354,7 +362,13 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: yr(:)
     integer, optional, intent(in) :: yi(:)
-    if(associated(scorer%func)) then
+    if(scorer%metric%configured())then
+      if(present(yr))then
+        value=scorer%metric%score(model,x,yr)
+      else
+        value=scorer%metric%score(model,x,yi)
+      end if
+    else if(associated(scorer%func)) then
       value=scorer%func(model,x,yr,yi)
     else
       value=native_search_score(model,x,scorer%scoring,yr,yi)
@@ -1098,7 +1112,9 @@ contains
     real(dp),intent(in)::x(:,:),y(:,:)
     type(cross_validation_options),intent(in)::settings
     call require(.not.associated(scorer%func),'matrix CV cannot call a vector scorer')
-    if(associated(settings%matrix_scorer_func)) then
+    if(scorer%metric%configured())then
+      value=scorer%metric%score(model,x,y)
+    else if(associated(settings%matrix_scorer_func)) then
       value=settings%matrix_scorer_func(model,x,y,trim(scorer%name),trim(scorer%scoring))
     else if(scorer%scoring=='auto') then
       value=matrix_model_score(model,x,y)
@@ -1125,7 +1141,8 @@ contains
     scorers=configure_scorers(settings,.true.)
     do i=1,size(scorers)
       call require(.not.associated(scorers(i)%func),'matrix CV cannot use vector scorer callbacks')
-      if(scorers(i)%scoring=='auto'.and..not.associated(settings%matrix_scorer_func)) &
+      if(scorers(i)%scoring=='auto'.and..not.scorers(i)%metric%configured().and. &
+        .not.associated(settings%matrix_scorer_func)) &
         call matrix_model_check_scoring(estimator)
     end do
     nf=size(folds);nm=size(scorers);results%n_splits=nf;results%n_features_in=size(x,2)
@@ -1404,7 +1421,8 @@ contains
     call require(.not.associated(settings%partial_fit_func),'matrix learning_curve requires matrix_partial_fit_func')
     call prepare_matrix(estimator,x,y,settings%cross_validation_options,base,classifier,folds)
     call check_weights(sample_weight,size(x,1));scorers=configure_scorers(base,.true.)
-    if(scorers(1)%scoring=='auto'.and..not.associated(base%matrix_scorer_func)) &
+    if(scorers(1)%scoring=='auto'.and..not.scorers(1)%metric%configured().and. &
+      .not.associated(base%matrix_scorer_func)) &
       call matrix_model_check_scoring(estimator)
     results%train_sizes=absolute_train_sizes(settings,size(folds(1)%train))
     nf=size(folds);ns=size(results%train_sizes)
@@ -1481,7 +1499,8 @@ contains
     call require_single_scorer(options)
     call prepare_matrix(estimator,x,y,options,settings,classifier,folds,infer_pairwise=.false.)
     call check_weights(sample_weight,size(x,1));scorers=configure_scorers(settings,.true.)
-    if(scorers(1)%scoring=='auto'.and..not.associated(settings%matrix_scorer_func)) &
+    if(scorers(1)%scoring=='auto'.and..not.scorers(1)%metric%configured().and. &
+      .not.associated(settings%matrix_scorer_func)) &
       call matrix_model_check_scoring(estimator)
     results%folds=folds;results%param_range=param_range
     allocate(results%train_score(size(param_range),size(folds)),results%test_score(size(param_range),size(folds)))
@@ -1589,7 +1608,8 @@ contains
     call prepare_matrix(estimator,x,y,options,settings,classifier,folds)
     call check_weights(sample_weight,size(x,1));scorers=configure_scorers(settings,.true.)
     call require(.not.associated(scorers(1)%func),'matrix permutation tests require matrix scorer callbacks')
-    if(scorers(1)%scoring=='auto'.and..not.associated(settings%matrix_scorer_func)) &
+    if(scorers(1)%scoring=='auto'.and..not.scorers(1)%metric%configured().and. &
+      .not.associated(settings%matrix_scorer_func)) &
       call matrix_model_check_scoring(estimator)
     allocate(scores(size(folds)));allocate(model,source=estimator)
     ! Source clones once per permutation, then repeatedly calls fit on that

@@ -15,6 +15,7 @@ module sklearn_matrix_responses
  implicit none
  private
  public::matrix_response_score,is_matrix_response_scorer
+ public::list_metadata
 contains
  logical function is_matrix_response_scorer(name) result(value)
   character(*),intent(in)::name

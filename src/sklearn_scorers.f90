@@ -5,9 +5,11 @@ module sklearn_scorers
  use sklearn_named_metrics,only:known_scorer,get_scorer_names
  use sklearn_search_adapters,only:native_scorer_score
  use sklearn_matrix_scorers,only:native_matrix_score
+ use sklearn_metric_scorers,only:make_scorer,metric_scorer,metric_response
  implicit none
  private
  public::named_scorer,get_scorer,get_scorer_names
+ public::make_scorer,metric_scorer,metric_response
  type::named_scorer
   private
   character(64)::scoring=''

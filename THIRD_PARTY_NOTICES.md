@@ -3889,3 +3889,12 @@ translations. Constructor-only MLP resets follow the already attributed
 model-selection and neural-network contracts. The lower-level typed matrix
 regression dispatch and explicit Fortran matrix methods are original MIT
 integration. Existing BSD notices remain retained.
+
+
+Custom metric scorers in src/sklearn_metric_scorers.f90 follow scikit-learn
+1.6.1 metrics/_scorer.py (make_scorer, _Scorer) and utils/_response.py:
+response-method preference, sign reversal, fitted-class validation, binary
+probability extraction/margin orientation and multilabel probability handling.
+The typed callback interface, owned parameter storage and native CV/search
+integration are original MIT contributions. Existing scikit-learn BSD notices
+remain in LICENSES/scikit-learn-COPYING. No external Fortran code is imported.

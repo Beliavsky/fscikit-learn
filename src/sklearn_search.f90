@@ -12,6 +12,7 @@ module sklearn_search
     matrix_model_pairwise,matrix_integer_labels,matrix_model_score,matrix_model_predict,matrix_model_response, &
     matrix_model_check_scoring,matrix_search_prediction=>matrix_prediction
   use sklearn_matrix_scorers,only:native_matrix_score
+  use sklearn_metric_scorers,only:metric_scorer
   use sklearn_mlp_adapters,only:reset_mlp_fit
   use sklearn_ieee_math, only: ieee_mean,ieee_difference,ieee_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_positive_inf
@@ -77,6 +78,7 @@ module sklearn_search
   type :: search_scorer
     character(64) :: name='score',scoring='auto'
     procedure(search_score_function), pointer, nopass :: func=>null()
+    type(metric_scorer)::metric
   end type
   type :: grid_search_cv
     class(*), allocatable :: estimator,best_estimator_
@@ -89,6 +91,7 @@ module sklearn_search
     type(index_split), allocatable :: cv_splits(:),folds_(:)
     type(search_scorer), allocatable :: scorers(:),scorers_(:)
     character(64) :: scoring='auto',refit_metric=''
+    type(metric_scorer)::metric
     character(16) :: task='auto',error_score='raise'
     integer :: cv=5,n_splits_=0,n_features_in_=0,best_index_=0,refit_metric_=0
     logical :: refit=.true.,return_train_score=.false.,multimetric_=.false.,best_score_available_=.false.
@@ -201,14 +204,20 @@ contains
     if(allocated(self%scorers_)) deallocate(self%scorers_)
     self%multimetric_=allocated(self%scorers)
     if(self%multimetric_) then
+      call require(.not.self%metric%configured(),'search choose one metric or a scorer list')
       call require(.not.associated(self%scorer_func),'search choose scorer_func or scorers')
       call require(size(self%scorers)>0,'search scorers must be nonempty');self%scorers_=self%scorers
     else
       allocate(self%scorers_(1));self%scorers_(1)%scoring=self%scoring
       self%scorers_(1)%func=>self%scorer_func
+      self%scorers_(1)%metric=self%metric
     end if
     self%refit_metric_=0
     do i=1,size(self%scorers_)
+      if(self%scorers_(i)%metric%configured())then
+        call require(.not.associated(self%scorers_(i)%func),'search choose metric scorer or estimator callback')
+        call require(.not.associated(self%matrix_scorer_func),'search choose metric scorer or matrix callback')
+      end if
       call require(len_trim(self%scorers_(i)%name)>0,'search scorer name must be nonempty')
       do j=1,i-1
         call require(self%scorers_(i)%name/=self%scorers_(j)%name,'search scorer names must be unique')
@@ -225,7 +234,13 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: yr(:)
     integer, optional, intent(in) :: yi(:)
-    if(associated(scorer%func)) then
+    if(scorer%metric%configured())then
+      if(present(yr))then
+        value=scorer%metric%score(model,x,yr)
+      else
+        value=scorer%metric%score(model,x,yi)
+      end if
+    else if(associated(scorer%func)) then
       value=scorer%func(model,x,yr,yi)
     else
       value=native_search_score(model,x,scorer%scoring,yr,yi)
@@ -522,7 +537,9 @@ contains
     class(*),intent(in)::model
     real(dp),intent(in)::x(:,:),y(:,:)
     call require(.not.associated(scorer%func),'matrix search cannot call a vector scorer')
-    if(associated(self%matrix_scorer_func)) then
+    if(scorer%metric%configured())then
+      value=scorer%metric%score(model,x,y)
+    else if(associated(self%matrix_scorer_func)) then
       value=self%matrix_scorer_func(model,x,y,trim(scorer%name),trim(scorer%scoring))
     else if(scorer%scoring=='auto') then
       value=matrix_model_score(model,x,y)
@@ -578,7 +595,8 @@ contains
     call validate_folds(self%folds_,size(x,1));call configure_scorers(self)
     do k=1,size(self%scorers_)
       call require(.not.associated(self%scorers_(k)%func),'matrix search cannot use vector scorer callbacks')
-      if(self%scorers_(k)%scoring=='auto'.and..not.associated(self%matrix_scorer_func)) &
+      if(self%scorers_(k)%scoring=='auto'.and..not.self%scorers_(k)%metric%configured().and. &
+        .not.associated(self%matrix_scorer_func)) &
         call matrix_model_check_scoring(self%estimator)
     end do
     nc=size(candidates);nf=size(self%folds_);nm=size(self%scorers_)

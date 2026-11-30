@@ -14472,3 +14472,52 @@ weights and incremental learning are rejected. Classifier, frozen and
 transformed-target tails, sparse inputs, supervised matrix-target prefix
 forwarding and estimator-object replacement grids remain outside this
 matrix Pipeline model-selection adapter. Raw Pipeline contracts are retained.
+
+
+2026-11-30: Custom metric scorers (make_scorer)
+
+use sklearn, only: make_scorer, metric_scorer, metric_response, parameter_set
+scorer=make_scorer(metric,greater_is_better=.false.,kwargs=parameters)
+value=scorer%score(model,x,y,sample_weight)
+options%metric=scorer
+search%metric=scorer
+
+make_scorer wraps a native metric callback, follows the sklearn 1.6.1 sign
+convention, and copies scalar keyword parameters into owned storage. The
+callback signature is real(dp) function metric(y,response,kwargs,sample_weight),
+with y(:,:) real(dp), response type(metric_response), kwargs type(parameter_set),
+and optional real(dp) sample_weight(:). Rank-one targets are passed as a single
+column; integer/logical labels are converted to real(dp). Response arrays are
+owned values(:,:) with vector_response indicating the native vector binding.
+Uncompressed probability lists use outputs(:)%values and outputs(:)%classes.
+The callback supplies metric-specific validation and must remain callable for
+the lifetime of the scorer. It can use module procedures/state for additional
+native context. Callback results are scalar real(dp).
+
+response_method accepts a scalar method or an ordered character array. The
+three bound methods are predict (default), predict_proba and decision_function.
+The first available method is selected. Binary probability columns and margin
+orientation follow fitted classes and scalar pos_label in kwargs. Multilabel
+probability lists with Source indicator-class metadata are compressed to their
+last probability column per output; other list metadata is preserved or
+rejected as in Source. Integer classes accept matching integer, integral-real
+and logical positive labels. Regressors require the selected predict method.
+
+Set cross_validation_options%metric, learning_curve_options%metric or
+search%metric for a single custom scorer. Cross-validation, scalar score,
+learning/validation curves, permutation tests and both search types share
+this dispatch. For multimetric CV/search, set search_scorer%metric inside
+scorers(:), with distinct names; named scorers can appear alongside custom
+ones. Choose a single metric or a scorer list, and choose metric callbacks
+or estimator-level callbacks. Search refitting follows the selected scorer.
+Direct scorer calls forward optional evaluation weights; model-selection fit
+weights retain the existing training-only policy and are not evaluation weights.
+
+This is a typed translation for the existing dense native model/response
+registries. Python signature introspection, arbitrary Python kwargs/objects,
+metadata requests/routing, sparse scorer inputs and response-method caching
+across separate metrics are not bound. Scalar kwargs use parameter_set;
+pass pos_label explicitly when a metric's Python signature has that default.
+A missing response_method argument represents Python's predict default;
+Python None's deprecation warning has no separate native representation.
+The 56-name get_scorer catalog and core estimator count are unchanged.

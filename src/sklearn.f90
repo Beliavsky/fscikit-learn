@@ -1,6 +1,6 @@
 ! Convenience facade; individual sklearn_* modules may also be imported.
 module sklearn
-  use sklearn_scorers,only:named_scorer,get_scorer,get_scorer_names
+  use sklearn_scorers,only:named_scorer,get_scorer,get_scorer_names,make_scorer,metric_scorer,metric_response
   use sklearn_extmath,only:weighted_mode,weighted_mode_result,randomized_range_finder
   use sklearn_extmath,only:randomized_svd,randomized_svd_result
   use sklearn_extmath,only:safe_sparse_dot
