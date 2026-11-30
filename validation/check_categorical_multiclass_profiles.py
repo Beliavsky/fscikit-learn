@@ -36,7 +36,7 @@ def main():
     os.environ['OPENBLAS_NUM_THREADS'] = '1'
     paths = [f'src/{m}.f90' for m in MODULES]
     paths += [f'test/{p}.f90' for p in PROGRAMS]+[f'app/{p}.f90' for p in DRIVERS]
-    paths += ['validation/check_categorical_multiclass_profiles.py','validation/compare_categorical_multiclass.py',
+    paths += ['validation/audit_categorical_multiclass.py','validation/check_categorical_multiclass_profiles.py','validation/compare_categorical_multiclass.py',
               'validation/compare_multiclass.py','validation/compare_classifier_chains.py',
               'validation/check_invalid_inputs.py','THIRD_PARTY_NOTICES.md','LICENSE','LICENSES/scikit-learn-COPYING']
     paths += [str(p.relative_to(ROOT)) for p in (ROOT/'src').glob('sklearn_*.f90')]

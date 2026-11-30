@@ -19005,3 +19005,15 @@ categorical_multioutput_verification.json. No new core estimator was added;
 core count remains 223. General sparse wrappers, metadata routing and previously
 documented API/backend limits remain open. MIT licensing and retained
 scikit-learn BSD attribution apply.
+
+
+## CategoricalNB multiclass reductions
+
+CategoricalNB now participates in dense OneVsRestClassifier, OneVsOneClassifier
+and OutputCodeClassifier dispatch. OVR/OVO support weighted batch fitting and
+partial_fit, with constructor-only initial clones and retained later counts.
+Output-code probability bases use zero/one code books. Categorical controls,
+category conversion and underlying input restrictions continue to apply.
+Checked private native tests passed; complete package and frozen reference
+profile results will be recorded after validation finishes. This closes a
+wrapper registry gap and adds no core estimator or non-sklearn extension.

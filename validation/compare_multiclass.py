@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import copy
+import hashlib
 import json
 import os
 import subprocess
@@ -246,10 +247,12 @@ def main():
     args = parser.parse_args()
     if args.results_dir is not None:RESULTS=args.results_dir.resolve()
     executable = args.executable.resolve() if args.executable else resolve(args.profile)
+    executable_digest = hashlib.sha256(executable.read_bytes()).hexdigest()
     RESULTS.mkdir(exist_ok=True); checks = []; certificates = []; fixture_count = 0
     for seed in args.seed or [0, 7, 42, 2026, 314159]:
         for cfg, x, y, query, truth, w, sw, cuts, declared, estimator in fixtures(seed):
             n, p = x.shape; m, t = truth.shape; mode = cfg['mode']; context = (seed, mode, cfg['base'], cfg['case'])
+            response_tolerance = 3.e-12 if cfg['base'] == 19 else 3.e-7
             data, output = RESULTS/'multiclass_input.txt', RESULTS/'multiclass_actual.txt'
             with data.open('w') as stream:
                 stream.write(' '.join(map(str, [mode, cfg['base'], cfg['kind'], n, p, m, t, len(cuts), int(cfg['weighted']),
@@ -352,23 +355,23 @@ def main():
                             np.testing.assert_allclose(confidence, certified_confidence, atol=3.e-12, rtol=3.e-12)
                             if hp:
                                 np.testing.assert_allclose(native_probability, certified_probability, atol=3.e-12, rtol=3.e-12)
-                            if not np.allclose(confidence, wanted_confidence, atol=3.e-7, rtol=3.e-7) or not np.allclose(
-                                    pred, wanted_prediction, atol=3.e-7 if is_regressor(source) else 0,
-                                    rtol=3.e-7 if is_regressor(source) else 0):
+                            if not np.allclose(confidence, wanted_confidence, atol=response_tolerance, rtol=response_tolerance) or not np.allclose(
+                                    pred, wanted_prediction, atol=response_tolerance if is_regressor(source) else 0,
+                                    rtol=response_tolerance if is_regressor(source) else 0):
                                 assert stats['ties'] > 0
                                 component_alternative = True; response_oracle = 'source_binary_cart_certificate'
                                 certificates.append(dict(seed=seed, mode=mode, base=cfg['base'], case=cfg['case'],
                                     stage=stage, head=j, kind='tree', **stats))
                                 wanted_prediction, wanted_confidence, wanted_probability = certified_pred, certified_confidence, certified_probability
-                        np.testing.assert_allclose(confidence, wanted_confidence, atol=3.e-7, rtol=3.e-7,
+                        np.testing.assert_allclose(confidence, wanted_confidence, atol=response_tolerance, rtol=response_tolerance,
                             equal_nan=True, err_msg=str((context, stage, j, 'confidence')))
                         if not is_regressor(source) and not np.array_equal(pred, wanted_prediction):
                             witness = certify_label_boundary(pred, source, query)
                             assert witness; component_alternative = True; response_oracle = 'source_label_boundary'
                             certificates.append(dict(seed=seed, mode=mode, base=cfg['base'], case=cfg['case'],
                                 stage=stage, head=j, kind='head_boundary', witnesses=witness)); wanted_prediction = pred
-                        np.testing.assert_allclose(pred, wanted_prediction, atol=3.e-7 if is_regressor(source) else 0,
-                            rtol=3.e-7 if is_regressor(source) else 0, equal_nan=True,
+                        np.testing.assert_allclose(pred, wanted_prediction, atol=response_tolerance if is_regressor(source) else 0,
+                            rtol=response_tolerance if is_regressor(source) else 0, equal_nan=True,
                             err_msg=str((context, stage, j, 'head prediction')))
                         if mode == 1 and is_regressor(source) and not component_alternative:
                             source_pred = source.predict(query)
@@ -382,7 +385,7 @@ def main():
                                     stage=stage, head=j, kind='vote_boundary', gaps=gaps.tolist(), bounds=bounds.tolist()))
                         if hp:
                             np.testing.assert_allclose(native_probability, wanted_probability,
-                                atol=3.e-7, rtol=3.e-7, equal_nan=True)
+                                atol=response_tolerance, rtol=response_tolerance, equal_nan=True)
                         record('head_response_'+str(j), stage, response_oracle)
                         if state is not None:
                             flag, head_labels, values = state
@@ -398,9 +401,9 @@ def main():
                                     np.testing.assert_allclose(actual_value, expected_value,
                                         atol=3.e-12, rtol=3.e-12, equal_nan=True)
                             elif flag in [1, 3, 9, 11]:
-                                np.testing.assert_allclose(values[0], np.atleast_2d(source.coef_), atol=3.e-7, rtol=3.e-7)
+                                np.testing.assert_allclose(values[0], np.atleast_2d(source.coef_), atol=response_tolerance, rtol=response_tolerance)
                                 tail = np.r_[source.intercept_, source.t_] if flag in [3, 11] else np.atleast_1d(source.intercept_)
-                                np.testing.assert_allclose(values[1], tail, atol=3.e-7, rtol=3.e-7)
+                                np.testing.assert_allclose(values[1], tail, atol=response_tolerance, rtol=response_tolerance)
                             elif flag == 2:
                                 for actual, wanted in zip(values, [source.theta_, source.var_, source.class_prior_, source.class_count_]):
                                     np.testing.assert_allclose(actual, wanted, atol=3.e-8, rtol=3.e-8, equal_nan=True)
@@ -429,7 +432,7 @@ def main():
                                 source_dual = np.zeros(len(train_x)); source_dual[source.support_] = source.dual_coef_[0]
                                 objective = alpha.sum()-.5*dual@gram@dual
                                 optimum = (source_dual*signed).sum()-.5*source_dual@gram@source_dual
-                                assert objective >= optimum-3.e-7*max(1., abs(optimum))
+                                assert objective >= optimum-response_tolerance*max(1., abs(optimum))
                             else:
                                 raise AssertionError(('unexpected native head state', flag))
                             state_oracle = 'source_cart_certificate' if flag in [5, 7] else 'source_svm_optimality' if flag == 8 else 'sklearn'
@@ -462,19 +465,19 @@ def main():
                         if probability is not None:
                             np.testing.assert_allclose(probability, proxy.predict_proba(query), atol=3.e-12, rtol=3.e-12, equal_nan=True)
                             wanted = expected.predict_proba(query); oracle = 'sklearn'
-                            if not np.allclose(probability, wanted, atol=3.e-7, rtol=3.e-7, equal_nan=True):
+                            if not np.allclose(probability, wanted, atol=response_tolerance, rtol=response_tolerance, equal_nan=True):
                                 assert any(head.get('alternative', False) for head in heads)
                                 wanted = proxy.predict_proba(query); oracle = 'source_certified_head_reduction'
-                            np.testing.assert_allclose(probability, wanted, atol=3.e-7, rtol=3.e-7, equal_nan=True)
+                            np.testing.assert_allclose(probability, wanted, atol=response_tolerance, rtol=response_tolerance, equal_nan=True)
                             record('probability', stage, oracle)
                         if decision is not None:
                             np.testing.assert_allclose(decision, source_matrix(proxy.decision_function(query), m),
                                 atol=3.e-12, rtol=3.e-12, equal_nan=True)
                             wanted = source_matrix(expected.decision_function(query), m); oracle = 'sklearn'
-                            if not np.allclose(decision, wanted, atol=3.e-7, rtol=3.e-7, equal_nan=True):
+                            if not np.allclose(decision, wanted, atol=response_tolerance, rtol=response_tolerance, equal_nan=True):
                                 assert any(head.get('alternative', False) for head in heads)
                                 wanted = source_matrix(proxy.decision_function(query), m); oracle = 'source_certified_head_reduction'
-                            np.testing.assert_allclose(decision, wanted, atol=3.e-7, rtol=3.e-7, equal_nan=True)
+                            np.testing.assert_allclose(decision, wanted, atol=response_tolerance, rtol=response_tolerance, equal_nan=True)
                             record('decision', stage, oracle)
                         target = truth if multi else truth[:, 0]
                         scorer = expected if prediction_oracle == 'sklearn' else copy.deepcopy(proxy)
@@ -504,7 +507,8 @@ def main():
             np.testing.assert_array_equal(matrix(n, int), y); np.testing.assert_array_equal(vector(), w)
             assert list(lines) == []; record('input_preserved', oracle='input_identity'); fixture_count += 1
         print(f'seed {seed}: multiclass reductions passed', flush=True)
-    (RESULTS/'multiclass.json').write_text(json.dumps(dict(sklearn=sklearn.__version__, fixtures=fixture_count,
+    assert hashlib.sha256(executable.read_bytes()).hexdigest() == executable_digest
+    (RESULTS/'multiclass.json').write_text(json.dumps(dict(sklearn=sklearn.__version__, executable_sha256=executable_digest, fixtures=fixture_count,
         checks=checks, certificates=certificates), indent=2)+'\n')
     print(f'{len(checks)} multiclass groups across {fixture_count} fixtures passed')
 
