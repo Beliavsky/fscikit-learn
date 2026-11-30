@@ -18969,6 +18969,39 @@ hashes and all 12 packaged test executables. Reproduce the focused profiles with
 validation/check_categorical_compat_profiles.py. Evidence is stored under
 validation/results/categorical_compat_final_{checked,optimized}.json and
 categorical_compat_verification.json. Selector importance callbacks must return
-finite values. Private multioutput/chain categorical registries and general
-sparse/meta-estimator routing remain outside this addition. MIT licensing and
+finite values. Categorical multioutput/chain integration is covered below;
+general sparse/meta-estimator routing remains open. MIT licensing and
 retained scikit-learn BSD attribution apply.
+
+
+## CategoricalNB multioutput and classifier chains
+
+CategoricalNB now supports MultiOutputClassifier batch and incremental fits,
+per-output class lists and ragged probabilities. Initial partial fits clone
+constructor controls and discard prototype counts; subsequent updates retain
+state. ClassifierChain accepts categorical bases with available label,
+probability and stable log-probability responses, explicit/random order and
+optional cross-validation. Weighted full fits and unweighted internal CV fits
+follow sklearn 1.6.1. Existing native base and chain response limits apply.
+
+The full checked fpm package compiled, and all eight selected packaged tests
+passed. Checked and scoped-O3 profiles each rebuilt 13 integration modules,
+passed eight native programs, a public facade probe and 113 retained input
+checks. The new comparison passed 360 cases (246 accepted / 114 source
+rejections), comparing 166,292 values including 1,554 nonfinite values; maximum
+finite absolute error was 7.771561172376096e-16 in both profiles.
+Each profile also passed 948 retained incremental cases (680 accepted / 268
+source rejections; 145,464 values; maximum error 3.552713678800501e-15),
+plus 1,040 existing fixtures comprising 11,695 multioutput/classifier-chain
+checks. Optimization covers the 13 integration modules against the checked
+dependency archive, not an all-modules optimized build.
+
+Independent verification confirmed 283 identical frozen repository inputs,
+source/compiler/shim/archive and child report/executable hashes, then reran all
+eight packaged tests. Reproduce with
+validation/check_categorical_multioutput_profiles.py. Evidence is under
+validation/results/categorical_multioutput_final_{checked,optimized}.json and
+categorical_multioutput_verification.json. No new core estimator was added;
+core count remains 223. General sparse wrappers, metadata routing and previously
+documented API/backend limits remain open. MIT licensing and retained
+scikit-learn BSD attribution apply.

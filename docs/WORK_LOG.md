@@ -16252,3 +16252,27 @@ source comparison passed 246 accepted cases / 114 source rejections, including
 valid weighted log-probability chain links with and without cross-validation.
 Maximum preflight finite error was 7.771561172376096e-16. Package target builds
 and frozen checked/scoped optimized audits follow.
+
+
+Completed categorical multioutput/chain verification: full checked fpm package
+compiled and all eight selected tests passed. Checked/scoped-O3 profiles each
+rebuilt 13 integration modules and passed eight native programs, a facade probe
+and 113 retained input checks. All 360 new cases passed (246 accepted / 114
+source rejections), comparing 166,292 values including 1,554 nonfinite values;
+maximum finite error was 7.771561172376096e-16 in both profiles. Retained audits
+passed 948 incremental cases (680 accepted / 268 rejections; 145,464 values;
+maximum error 3.552713678800501e-15), plus 255 multioutput fixtures / 3,030 checks
+and 785 classifier-chain fixtures / 8,665 checks. O3 scope is the 13 affected
+integration modules against the checked dependency archive.
+Independent verifier exited zero, confirmed 283 identical frozen repository
+inputs, Source/compiler/shim and all recorded report/executable hashes, and
+reran all eight packaged tests. Completed archive SHA256:
+1aabb96df99b0405551d580d146e189786c8ccfb7e712729db3b957fcad0a126.
+Evidence: validation/results/categorical_multioutput_final_checked.json,
+categorical_multioutput_final_optimized.json and
+categorical_multioutput_verification.json. Source probe confirmed that a
+single-output three-class chain rejects predict_proba with a response-shape
+error, consistent with the existing binary query-response restriction.
+Implementation commit: 241c70d. This closes categorical private-dispatch gaps;
+no new core estimator or extension beyond sklearn was introduced. MIT license
+and retained sklearn BSD attribution remain in place. Broader API gaps remain.

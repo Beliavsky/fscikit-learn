@@ -1868,7 +1868,8 @@ CategoricalNB participates in shared dense classifier dispatch for voting, baggi
 stacking, threshold wrappers and self-training. SelectFromModel supports fit,
 prefit and partial_fit with an explicit importance callback; CategoricalNB has
 no automatic coefficient or feature-importance attribute. Importance callbacks
-must return finite values under the existing native selector contract. MultiOutputClassifier supports categorical batch and incremental fits, with
+must return finite values under the existing native selector contract.
+MultiOutputClassifier supports categorical batch and incremental fits, with
 per-output classes and ragged probabilities. ClassifierChain supports categorical
 fit and available predict/probability/log-probability chain methods, optional
 cross-validation and explicit/random output order. Categorical bases have no
@@ -4209,10 +4210,12 @@ to inspect its parameters. Both wrappers expose `n_outputs_` and `n_features_in_
 Regression accepts the `linear_regression` hierarchy (including ridge, elastic
 net and its other native descendants), `sgd_regressor`, `kneighbors_regressor`
 and the `decision_tree_regressor` hierarchy (including ExtraTree). Classification accepts `logistic_regression`,
-`gaussian_nb`, `sgd_classifier`, `kneighbors_classifier`,
+`gaussian_nb`, `categorical_nb`, `sgd_classifier`, `kneighbors_classifier`,
 the `decision_tree_classifier` hierarchy (including ExtraTree), and the `multinomial_nb` hierarchy (including
 Bernoulli and Complement NB), Perceptron and PassiveAggressiveClassifier.
-Regression additionally accepts PassiveAggressiveRegressor. Other bases are explicitly rejected. Each base
+Regression additionally accepts PassiveAggressiveRegressor. Both wrappers also
+accept their MLP and classic/histogram gradient-boosting base types. Other bases
+are explicitly rejected. Each base
 keeps its existing capabilities, optimization choices and numerical limits.
 There is no arbitrary Python-style estimator protocol, sparse support, parallel
 backend or metadata routing. Chain interfaces are described below.
@@ -4224,7 +4227,7 @@ PassiveAggressiveClassifier and PassiveAggressiveRegressor support full fit
 and streaming but reject training sample weights, as in sklearn 1.6.1.
 `partial_fit(x,y,estimator,sample_weight)` supports SGD, MLP and passive
 aggressive regression. Classifier `partial_fit(x,y,estimator,classes,sample_weight)`
-supports GaussianNB, MultinomialNB, BernoulliNB, ComplementNB, SGD, MLP,
+supports GaussianNB, CategoricalNB, MultinomialNB, BernoulliNB, ComplementNB, SGD, MLP,
 Perceptron and PassiveAggressiveClassifier. MLP bases reject sample weights
 in sklearn 1.6.1. First updates clone constructor configuration and clear
 pretrained state; later calls continue the stored models, so estimator is
@@ -4328,11 +4331,14 @@ production sources were unchanged afterward.
 
 `classifier_chain%fit(x,y,estimator,sample_weight,splits)` accepts dense real64
 features and integer `y(n_samples,n_outputs)`. The native base families are
-logistic regression, Gaussian NB, SGD classification, KNN, decision trees,
-and the multinomial/Bernoulli/Complement NB hierarchy. Each stage is fitted
+logistic regression, Gaussian/categorical NB, SGD classification, KNN, decision
+trees, the multinomial/Bernoulli/Complement NB hierarchy, Perceptron, passive
+aggressive classification, MLP, and classic/histogram gradient boosting.
+Each stage is fitted
 independently on original features plus earlier chain targets/features;
 the supplied template and input arrays are preserved. Weights are supported
-by logistic, Gaussian NB, SGD and tree bases (including ExtraTree). This implements the numerical
+according to each base's fit capabilities, including categorical NB.
+This implements the numerical
 behavior of sklearn's metadata-routed weighted full fits; it does not expose
 a general metadata-routing framework. Internal CV fits remain unweighted,
 as in source. Base parameters, numerical limits and available responses
@@ -4351,8 +4357,10 @@ predict_proba, predict_log_proba or decision_function. Alternatively allocate
 `character(20) :: chain_methods(:)` with ordered preferences; when allocated
 this list takes precedence over chain_method. Fitted `chain_method_` records
 the first available method. All supported bases predict labels. Probabilities
-are available except for unsupported SGD losses; KNN lacks log probabilities.
-Decision scores require logistic or SGD classification. Native stable NB log
+are unavailable for Perceptron, passive aggressive classification and unsupported
+SGD losses. KNN and histogram boosting lack log probabilities. Decision scores
+require logistic/SGD classification, Perceptron, passive aggressive classification
+or classic/histogram gradient boosting. Native stable NB log
 probabilities are used directly; other available log responses follow source
 log(predict_proba), including quiet negative infinity for zero probabilities.
 
