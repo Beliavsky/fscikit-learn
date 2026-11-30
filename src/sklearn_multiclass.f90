@@ -10,7 +10,7 @@ module sklearn_multiclass
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
   use sklearn_sgd_clone, only: clone_sgd_parameters,reset_sgd_fit
   use sklearn_svm, only: svc,linear_svc
-  use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,categorical_nb
+  use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,bernoulli_nb,complement_nb,categorical_nb
   use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
   use sklearn_legacy_rng, only: legacy_random_state
@@ -172,8 +172,7 @@ contains
     class is(decision_tree_classifier)
       call require(.not.streaming,'multiclass base has no native partial_fit'); return
     class is(multinomial_nb)
-      call require(.not.streaming,'multiclass base has no native partial_fit')
-      call require(.not.weighted,'multiclass base has no native weighted fit'); return
+      return
     class is(linear_regression)
       call require(.not.streaming,'multiclass base has no native partial_fit')
       call require(.not.weighted,'multiclass base has no native weighted fit'); return
@@ -264,7 +263,11 @@ contains
     class is(decision_tree_classifier)
       call model%fit(x,y,weights)
     class is(multinomial_nb)
-      call model%fit(x,y)
+      if(streaming) then
+        call model%partial_fit(x,y,[0,1],weights)
+      else
+        call model%fit(x,y,weights)
+      end if
     class is(linear_regression)
       call model%fit(x,real(y,dp))
     type is(kneighbors_regressor)
@@ -281,6 +284,27 @@ contains
     type(categorical_nb) :: categorical
     type(sgd_classifier) :: clf
     select type(base)
+    class is(multinomial_nb)
+      ! MOLD allocates the dynamic type with default-initialized learned state.
+      allocate(slot%estimator_,mold=base)
+      select type(copy=>slot%estimator_)
+      class is(multinomial_nb)
+        copy%alpha=base%alpha;copy%force_alpha=base%force_alpha;copy%fit_prior=base%fit_prior
+        if(allocated(base%alpha_per_feature)) copy%alpha_per_feature=base%alpha_per_feature
+        if(allocated(base%class_prior)) copy%class_prior=base%class_prior
+      end select
+      select type(base)
+      type is(bernoulli_nb)
+        select type(copy=>slot%estimator_)
+        type is(bernoulli_nb)
+          copy%binarize=base%binarize;copy%binarize_threshold=base%binarize_threshold
+        end select
+      type is(complement_nb)
+        select type(copy=>slot%estimator_)
+        type is(complement_nb)
+          copy%norm=base%norm
+        end select
+      end select
     type is(categorical_nb)
       categorical%alpha=base%alpha;categorical%force_alpha=base%force_alpha
       categorical%fit_prior=base%fit_prior;categorical%min_categories=base%min_categories

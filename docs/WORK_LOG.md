@@ -16389,3 +16389,40 @@ integration modules against the checked dependency archive. MIT licensing
 and retained sklearn BSD attribution remain in place; no core type was added.
 The isolated weighted/streaming discrete multiclass preflight is still using
 this archive, so no further package build starts until its terminal result.
+
+2026-11-30: Isolated feature/discrete-multiclass adds weighted batch and
+OVR/OVO partial-fit dispatch for multinomial/Bernoulli/complement NB. Initial
+streaming heads use MOLD allocation plus explicit constructor controls,
+including vector alpha, fixed priors, Bernoulli binarization and complement
+normalization; learned counts remain default-initialized. Reference output
+now compares class/feature counts and complement totals as well as log tables.
+A new native test covers subtype identity, pooled-versus-streaming counts,
+prototype preservation and weighted OVO/output-code paths. Module, driver,
+native test and facade/matrix-scorer probe passed syntax checks. All 840
+Python-only reference workflows passed. Native execution and frozen profile
+audits await the main calibration fpm process releasing its archive.
+No main-worktree frozen sources or live build artifacts were changed.
+
+
+Prepared sparse multiclass reference evidence without changing active frozen
+inputs. probe_sparse_multiclass_reference.py records 180 Python-only workflows
+for three NB families, OVR/OVO/output code, weighted/batch/streaming paths,
+canonical CSR, raw unsorted duplicates/explicit zeros, and NaN storage. It
+records 60 source fit rejections, 14 query failures, and six accepted outputs
+with nonfinite probabilities. Twelve constant-head NaN fits/queries are
+explicitly asserted to succeed; every input CSR array stayed byte-identical.
+Source _ConstantPredictor uses ensure_all_finite=False and accept_sparse=True.
+Future sparse reductions must delegate value validation and preserve raw CSR
+storage semantics. This is reference preparation; native sparse reductions
+remain pending. Source file hashes are recorded with the probe evidence.
+
+
+Merged feature/discrete-multiclass after its isolated checked preflight exited
+zero (exec session 20297). Five native programs, a facade with matrix scorers
+and 97 retained guards passed. New comparisons passed 840 fixtures / 26,880
+groups, retained categorical comparisons passed 280 / 8,960, and the general
+retained suite passed 1,930 / 27,490. Both branches work-log additions were
+preserved while resolving the documentation-only merge conflict. The archive
+is no longer used by a live prior audit; full package and final checked/
+scoped-O3 validation for this integration follow. Native sparse reductions
+remain pending despite the separately recorded Python-only CSR probe.

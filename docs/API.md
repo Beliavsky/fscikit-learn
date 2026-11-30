@@ -4436,8 +4436,10 @@ RidgeClassifierCV), LinearSVC and SVC. OVR and OVO also support the native
 linear-regression hierarchy (including Ridge), SGD regression, KNN regression
 and decision-tree regression. Output-code bases must supply a decision
 function or probabilities. Training weights are available with logistic,
-Gaussian/categorical NB, SGD classification/regression, ridge classification, LinearSVC, SVC
-and both tree families (including ExtraTree). Other bases reject weights; their existing native limits still apply.
+Gaussian/categorical/multinomial/Bernoulli/complement NB, SGD classification/
+regression, Perceptron, ridge classification, LinearSVC, SVC, both tree families
+(including ExtraTree), and classic/histogram boosting bases. Other bases reject
+weights; their existing native limits still apply.
 This is explicit native dispatch, without an arbitrary Python estimator,
 metadata-routing, sparse or precomputed-kernel protocol.
 
@@ -4469,13 +4471,16 @@ second class's column; multiclass decisions return one column per class.
 Multiclass ties choose the first class. It provides `predict`,
 `decision_function` and `score`, without a probability interface.
 
-OVR and OVO `partial_fit(x,y,estimator,classes,sample_weight)` support Gaussian/
-categorical NB, SGD classification and Perceptron. On the first call supply the global class set;
+OVR and OVO `partial_fit(x,y,estimator,classes,sample_weight)` support Gaussian,
+categorical, multinomial, Bernoulli and complement NB, SGD classification and
+Perceptron. On the first call supply the global class set;
 subsequent sets must match. Empty OVO pairs are skipped, and querying a pair
 that has never received rows is diagnosed. Fresh multilabel partial_fit is
 unsupported in sklearn 1.6.1; native multilabel streaming requires an initial
-fit and nonconstant heads. Initial categorical streaming heads copy constructor
-controls and discard prototype counts; later batches retain learned state.
+fit and nonconstant heads. Initial NB streaming heads copy constructor controls
+and discard prototype counts; later batches retain learned state. Multinomial-
+family clones preserve scalar/feature-wise smoothing, fixed/empirical priors,
+Bernoulli binarization controls and complement normalization.
 Constant heads and SGD regression do not support
 these streaming calls. Averaged SGD retains its native partial-fit limits.
 
