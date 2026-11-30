@@ -63,6 +63,9 @@ def main():
         'metrics/_classification.py', 'metrics/_regression.py', 'metrics/_ranking.py',
         'metrics/cluster/_supervised.py', 'metrics/_base.py', 'base.py',
         'utils/validation.py','utils/multiclass.py','utils/_encode.py','preprocessing/_label.py',
+        'ensemble/_voting.py','ensemble/_bagging.py','ensemble/_stacking.py','ensemble/_base.py',
+        'utils/metaestimators.py','utils/random.py','compose/_target.py','feature_selection/_from_model.py',
+        'feature_selection/_base.py','model_selection/_classification_threshold.py',
         'multioutput.py','multiclass.py','model_selection/_validation.py','model_selection/_split.py',
         'tree/_classes.py','ensemble/_forest.py','linear_model/_base.py','linear_model/_ridge.py',
         'linear_model/_coordinate_descent.py','kernel_ridge.py','gaussian_process/_gpr.py',
@@ -72,6 +75,7 @@ def main():
         'preprocessing/_target_encoder.py','feature_selection/_univariate_selection.py',
         'linear_model/_logistic.py','linear_model/_linear_loss.py','_loss/loss.py','dummy.py','neural_network/_multilayer_perceptron.py',
         'neural_network/_stochastic_optimizers.py','neural_network/_base.py']]
+    paths += list((src/'utils').glob('_random*.pyd'))
     paths += list((src/'tree').glob('*.pyd')) + list((src/'linear_model').glob('_cd_fast*.pyd'))
     paths += list((src/'linear_model').glob('_sgd_fast*.pyd'))
     paths += list((src/'neighbors').glob('*.pyd')) + list((src/'_loss').glob('*.pyd'))
