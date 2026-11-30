@@ -3989,3 +3989,9 @@ CategoricalNB multiclass reductions follow scikit-learn 1.6.1 multiclass.py,
 naive_bayes.py and base.py (BSD-3-Clause; retained in
 LICENSES/scikit-learn-COPYING). The native OVR/OVO/output-code dispatch and
 constructor-only categorical streaming clones are original MIT Fortran code.
+
+
+Discrete naive Bayes calibration adapters follow scikit-learn 1.6.1
+calibration.py and naive_bayes.py (BSD-3-Clause; retained in
+LICENSES/scikit-learn-COPYING). Explicit native categorical and multinomial-
+family dispatch, including Bernoulli and complement bases, is MIT integration.

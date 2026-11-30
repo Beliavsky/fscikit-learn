@@ -7,7 +7,7 @@ module sklearn_calibrated_classifier
   use sklearn_sgd_clone,only:reset_sgd_fit
   use sklearn_metrics, only: accuracy_score
   use sklearn_linear_model, only: logistic_regression
-  use sklearn_naive_bayes, only: gaussian_nb
+  use sklearn_naive_bayes, only: gaussian_nb,categorical_nb,multinomial_nb
   use sklearn_neighbors, only: kneighbors_classifier
   use sklearn_isotonic, only: isotonic_regression
   use sklearn_frozen, only: frozen_estimator
@@ -74,6 +74,10 @@ contains
       call model%fit(x,y,sample_weight)
     class is(logistic_regression)
       call model%fit(x,y,sample_weight)
+    type is(categorical_nb)
+      call model%fit(x,y,sample_weight)
+    class is(multinomial_nb)
+      call model%fit(x,y,sample_weight)
     type is(gaussian_nb)
       call model%fit(x,y,sample_weight)
     type is(kneighbors_classifier)
@@ -96,6 +100,12 @@ contains
     type is(frozen_estimator)
       labels=model%get_classes()
     class is(logistic_regression)
+      call require(allocated(model%classes_),'prefit calibration estimator is not fitted')
+      labels=model%classes_
+    type is(categorical_nb)
+      call require(allocated(model%classes_),'prefit calibration estimator is not fitted')
+      labels=model%classes_
+    class is(multinomial_nb)
       call require(allocated(model%classes_),'prefit calibration estimator is not fitted')
       labels=model%classes_
     type is(gaussian_nb)
@@ -130,6 +140,10 @@ contains
       end if
     class is(logistic_regression)
       values=model%decision_function(x)
+    type is(categorical_nb)
+      prob=model%predict_proba(x)
+    class is(multinomial_nb)
+      prob=model%predict_proba(x)
     type is(gaussian_nb)
       prob=model%predict_proba(x)
     type is(kneighbors_classifier)
@@ -284,6 +298,8 @@ contains
       call require(estimator%has_method('decision_function').or.estimator%has_method('predict_proba'), &
         'frozen calibration estimator has no responses')
     class is(logistic_regression)
+    type is(categorical_nb)
+    class is(multinomial_nb)
     type is(gaussian_nb)
     type is(kneighbors_classifier)
     class default
