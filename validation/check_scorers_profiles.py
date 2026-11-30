@@ -48,7 +48,11 @@ def main():
         'metrics/_classification.py', 'metrics/_regression.py', 'metrics/_ranking.py',
         'metrics/cluster/_supervised.py', 'metrics/_base.py', 'base.py',
         'utils/validation.py','utils/multiclass.py','utils/_encode.py','preprocessing/_label.py',
-        'multioutput.py','multiclass.py','model_selection/_validation.py','model_selection/_split.py']]
+        'multioutput.py','multiclass.py','model_selection/_validation.py','model_selection/_split.py',
+        'tree/_classes.py','ensemble/_forest.py','linear_model/_base.py','linear_model/_ridge.py',
+        'linear_model/_coordinate_descent.py','kernel_ridge.py','gaussian_process/_gpr.py',
+        'gaussian_process/kernels.py','naive_bayes.py']]
+    paths += list((src/'tree').glob('*.pyd')) + list((src/'linear_model').glob('_cd_fast*.pyd'))
     paths += [Path(numpy.__file__).parent/p for p in ['_core/_methods.py','_core/fromnumeric.py',
         'lib/_function_base_impl.py']]
     import numpy._core._multiarray_umath

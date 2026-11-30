@@ -18225,3 +18225,25 @@ Source-specific metadata/shape errors are preserved; see API.md for limits.
 Matrix CV is now bound for this registry. Matrix search/curves/Pipelines, sparse
 matrix-CV features and general metadata routing remain gaps. No new estimator
 type or non-sklearn algorithm is counted; the core type count remains 223.
+
+
+Matrix-target CV verification (2026-11-29)
+
+The complete checked fpm build passes. Checked and scoped O3 audits each pass
+15 native tests, five facade checks and 6,446 oracle cases across six suites.
+Eight packaged native tests also pass directly. The new actual-fit matrix CV
+suite passes 159 cases: 125 accepted and 34 matching Source rejections, with
+7,870 values checked across all 21 registered estimator types. Largest absolute
+difference is 5.329070518200751e-15 in each compilation profile. It covers
+train/test scores, explicit/default indices, array/list prediction shapes,
+class-column alignment, weighted fits, precomputed kernels, warm-start cloning
+and tree/forest probability scoring.
+
+The existing 6,287 scorer/ranking/response comparisons still pass. Independent
+evidence checks verify 323 frozen files per profile, parent/child report hashes,
+all packaged executable hashes and the completed archive/build log. Scoped O3
+also rebuilds multioutput, matrix_models and validation; dependencies outside
+the listed scope retain checked compilation. Evidence is stored locally in
+validation/results/matrix_validation_verification.json (ignored results).
+Core type count remains 223 and named scorer count 56; matrix search, curves,
+Pipelines, sparse feature inputs and general metadata routing remain gaps.

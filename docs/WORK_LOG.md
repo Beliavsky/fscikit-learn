@@ -15438,3 +15438,14 @@ matrix named scoring for tree/forest families. Preserve Source default routing,
 shape/class-order errors and the MultiTask automatic-scoring metadata bug.
 Add actual-fit sklearn CV oracle and native callback/ownership/OOF tests.
 Validation results will be recorded after checked and optimized audits finish.
+
+
+2026-11-29: Matrix CV verification completed after implementation ee36dd3.
+Full checked fpm build, eight packaged tests, and checked/scoped-O3 audits pass.
+Each profile passes 15 native tests, five facade checks and 6,446 oracle cases;
+159 new actual-fit matrix CV cases cover 21 estimator types (125 accepted,
+34 matching Source rejections; 7,870 values; max absolute error 5.329e-15).
+Independent audit validates 323 frozen inputs and report/archive/executable
+hashes. Local evidence: validation/results/matrix_validation_verification.json.
+Expanded fitting-source fingerprints include trees/forests, linear/multi-task,
+kernel/Gaussian-process and NB implementations and tree/CD compiled extensions.
