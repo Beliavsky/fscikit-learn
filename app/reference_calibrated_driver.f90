@@ -1,8 +1,13 @@
 program reference_calibrated_driver
-  use sklearn, only: dp,calibrated_classifier_cv,gaussian_nb,kneighbors_classifier,logistic_regression
+  use sklearn, only: dp,calibrated_classifier_cv,gaussian_nb,kneighbors_classifier,logistic_regression, &
+    categorical_nb,multinomial_nb,bernoulli_nb,complement_nb
   implicit none
   type(calibrated_classifier_cv) :: model
   type(gaussian_nb) :: nb
+  type(categorical_nb) :: cat
+  type(multinomial_nb) :: mnb
+  type(bernoulli_nb) :: bnb
+  type(complement_nb) :: cnb
   type(kneighbors_classifier) :: knn
   type(logistic_regression) :: lr
   class(*), allocatable :: estimator,work
@@ -29,6 +34,9 @@ program reference_calibrated_driver
   model%ensemble=ensemble==1; model%prefit=prefit==1
   lr%c=.7_dp; lr%tol=1.e-10_dp; lr%max_iter=500
   knn%n_neighbors=3; if(weighting==1) knn%weights='distance'
+  cat%alpha=.4_dp;cat%min_categories=8
+  mnb%alpha=.4_dp;bnb%alpha=.4_dp;bnb%binarize_threshold=1.5_dp
+  cnb%alpha=.4_dp;cnb%norm=weighting==1
   select case(base)
   case(0)
     call nb%fit(train_x,train_y); allocate(estimator,source=nb)
@@ -36,6 +44,14 @@ program reference_calibrated_driver
     call knn%fit(train_x,train_y); allocate(estimator,source=knn)
   case(2)
     call lr%fit(train_x,train_y); allocate(estimator,source=lr)
+  case(3)
+    call cat%fit(train_x,train_y); allocate(estimator,source=cat)
+  case(4)
+    call mnb%fit(train_x,train_y); allocate(estimator,source=mnb)
+  case(5)
+    call bnb%fit(train_x,train_y); allocate(estimator,source=bnb)
+  case(6)
+    call cnb%fit(train_x,train_y); allocate(estimator,source=cnb)
   end select
   before=base_probability(estimator,query)
   if(weighted==1) then
@@ -106,6 +122,10 @@ contains
     integer, intent(in) :: c(:)
     real(dp), intent(in), optional :: w(:)
     select type(a)
+    type is(categorical_nb)
+      call a%fit(b,c,w)
+    class is(multinomial_nb)
+      call a%fit(b,c,w)
     type is(gaussian_nb)
       call a%fit(b,c,w)
     type is(kneighbors_classifier)
@@ -119,6 +139,10 @@ contains
     real(dp), intent(in) :: b(:,:)
     real(dp), allocatable :: v(:,:)
     select type(a)
+    type is(categorical_nb)
+      v=a%predict_proba(b)
+    class is(multinomial_nb)
+      v=a%predict_proba(b)
     type is(gaussian_nb)
       v=a%predict_proba(b)
     type is(kneighbors_classifier)

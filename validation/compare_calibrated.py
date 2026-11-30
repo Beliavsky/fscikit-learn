@@ -12,7 +12,7 @@ from scipy.special import expit
 from sklearn.calibration import CalibratedClassifierCV, _sigmoid_calibration
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
-from sklearn.naive_bayes import GaussianNB
+from sklearn.naive_bayes import GaussianNB, CategoricalNB, MultinomialNB, BernoulliNB, ComplementNB
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
 
@@ -50,6 +50,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--executable', type=Path)
     parser.add_argument('--profile')
+    parser.add_argument('--discrete-only', action='store_true')
     parser.add_argument('--results-dir', type=Path)
     parser.add_argument('--seed', type=int, action='append')
     args = parser.parse_args()
@@ -71,7 +72,11 @@ def main():
             y, ty = labels[target], labels[training_target]
             query = rng.normal(size=(m, p)) * 3
             # Deliberately begin with a non-smallest label: source fold encoding is by appearance.
-            for base in range(3):
+            if args.discrete_only:
+                x = rng.integers(0, 5, size=x.shape).astype(float)+rng.uniform(0, .9, x.shape)
+                tx = rng.integers(0, 5, size=tx.shape).astype(float)+rng.uniform(0, .9, tx.shape)
+                query = rng.integers(0, 7, size=query.shape).astype(float)+rng.uniform(0, .9, query.shape)
+            for base in (range(3, 7) if args.discrete_only else range(3)):
                 for method in ['sigmoid', 'isotonic']:
                     for mode in range(11):
                         prefit = mode in [2, 3, 7, 8, 10]
@@ -102,6 +107,14 @@ def main():
                         elif base == 1:
                             estimator = KNeighborsClassifier(n_neighbors=3,
                                 weights='distance' if weighting else 'uniform', algorithm='brute').fit(tx, ty)
+                        elif base == 3:
+                            estimator = CategoricalNB(alpha=.4, min_categories=8).fit(tx, ty)
+                        elif base == 4:
+                            estimator = MultinomialNB(alpha=.4).fit(tx, ty)
+                        elif base == 5:
+                            estimator = BernoulliNB(alpha=.4, binarize=1.5).fit(tx, ty)
+                        elif base == 6:
+                            estimator = ComplementNB(alpha=.4, norm=bool(weighting)).fit(tx, ty)
                         else:
                             estimator = LogisticRegression(C=.7, max_iter=500, tol=1.e-10, solver='newton-cg').fit(tx, ty)
                         data, output = RESULTS / 'calibrated_input.txt', RESULTS / 'calibrated_actual.txt'

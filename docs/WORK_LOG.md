@@ -16302,3 +16302,15 @@ test_multiclass_boosting and test_sgd_clone. The dependent controller retained
 the original fpm process handle and confirmed its zero exit status before
 starting both frozen nine-module checked/scoped-O3 audits. No archive was
 read or linked by those audits while fpm was live. Final audits are running.
+
+
+Prepared the next discrete-NB calibration integration while multiclass frozen
+audits run. reference_calibrated_driver now has opt-in categorical, multinomial,
+Bernoulli and complement bases, and compare_calibrated.py --discrete-only
+selects their workflows without changing the default retained suite. Driver
+and validator syntax checks passed. A separate Python-only preflight passed
+192 source workflows spanning 2/3/4 classes, sigmoid/isotonic maps, ensemble
+and prefit choices, and optional weights. Native calibration dispatch for
+these four bases remains pending; this is reference preparation, not a claim
+of completed Fortran support. Both edited reference files were confirmed
+outside the active multiclass audits frozen input sets before editing.
