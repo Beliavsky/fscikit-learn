@@ -9,6 +9,10 @@ def fixtures(seed):
     for base in [5, 6, 7]:
         for cfg, x, y, query, truth, w, sw, cuts, declared, _ in categorical_fixtures(seed):
             cfg = dict(cfg, base=base)
+            if cfg['mode'] == 2:
+                cfg['weighted'] = True
+                w = .1+(np.arange(len(x)) % 11)/7
+                w[::7] = 0
             case = cfg['case']
             config = {11: 1, 12: 2, 13: 3, 16: 4, 17: 7,
                 18: 1, 19: 2, 20: 4, 21: 3, 22: 2, 23: 4}.get(case, 0)
