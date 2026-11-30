@@ -18627,3 +18627,18 @@ pipeline_matrix_final_optimized.json and pipeline_matrix_verification.json.
 Matrix-target Pipeline CV/search registration remains unbound; this batch
 extends raw fitting/prediction/scoring and corrects vector-CV MLP cloning.
 Core estimator count remains 223. MIT licensing and retained notices apply.
+
+
+2026-11-30: Matrix Pipeline model-selection implementation
+
+Dense matrix Pipeline CV, prediction, learning/validation curves, permutation
+tests and grid/randomized search now support the sixteen existing native
+regression tails, including nested and unsupervised/PCA prefixes, nested
+scalar parameters and precomputed pairwise inputs. Multi-task cold clones
+clear learned warm-start state. New preflight passed 504 sklearn 1.6.1 cases:
+462 accepted, 42 matching rejections and 28,495 numerical values, with a
+maximum absolute difference of 3.706e-12. Native tests verify fold ownership,
+prototype preservation and independent cold-clone fits. Full checked build
+and checked/scoped optimized regression verification follow separately.
+Core estimator count remains 223; this extends existing sklearn contracts.
+MIT licensing and retained third-party notices continue to apply.

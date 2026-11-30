@@ -23,6 +23,7 @@ module sklearn_search_adapters
   use sklearn_feature_selection, only: select_k_best,variance_threshold,select_from_model
   use sklearn_pipeline, only: pipeline
   use sklearn_mlp_adapters,only:reset_mlp_fit
+  use sklearn_matrix_regression,only:reset_matrix_regressor_clone
   use sklearn_compose, only: transformed_target_regressor
   use sklearn_svm, only: svc,linear_svc
   use sklearn_weighted_linear, only: weighted_linear
@@ -61,7 +62,7 @@ contains
         end do
       end if
     class default
-      call reset_mlp_fit(model)
+      call reset_mlp_fit(model);call reset_matrix_regressor_clone(model)
       call reset_sgd_fit(model)
       call reset_boosting_fit(model)
       call reset_forest_fit(model)

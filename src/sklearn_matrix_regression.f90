@@ -5,7 +5,7 @@ module sklearn_matrix_regression
  use sklearn_linear_model,only:linear_regression,ridge
  use sklearn_kernel_ridge,only:kernel_ridge
  use sklearn_gaussian_process,only:gaussian_process_regressor
- use sklearn_multitask,only:multi_task_elastic_net
+ use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso,multi_task_elastic_net_cv,multi_task_lasso_cv
  use sklearn_tree,only:decision_tree_regressor
  use sklearn_ensemble,only:random_forest_regressor
  use sklearn_neighbors,only:kneighbors_regressor,radius_neighbors_regressor
@@ -15,8 +15,41 @@ module sklearn_matrix_regression
  implicit none
  private
  public::matrix_regressor_supported,matrix_regressor_requires_matrix
- public::fit_matrix_regressor,predict_matrix_regressor,score_matrix_regressor
+ public::fit_matrix_regressor,predict_matrix_regressor,score_matrix_regressor,reset_matrix_regressor_clone
 contains
+ subroutine copy_constructor(source,target)
+  class(multi_task_elastic_net),intent(in)::source
+  class(multi_task_elastic_net),intent(inout)::target
+  target%alpha=source%alpha;target%l1_ratio=source%l1_ratio;target%tol=source%tol
+  target%max_iter=source%max_iter;target%random_state=source%random_state;target%selection=source%selection
+  target%fit_intercept=source%fit_intercept;target%warm_start=source%warm_start
+ end subroutine
+ subroutine copy_cv_constructor(source,target)
+  class(multi_task_elastic_net_cv),intent(in)::source
+  class(multi_task_elastic_net_cv),intent(inout)::target
+  call copy_constructor(source,target)
+  target%cv=source%cv;target%n_alphas=source%n_alphas;target%eps=source%eps
+  if(allocated(source%alphas))target%alphas=source%alphas
+  if(allocated(source%l1_ratios))target%l1_ratios=source%l1_ratios
+  if(allocated(source%test_fold))target%test_fold=source%test_fold
+ end subroutine
+ subroutine reset_matrix_regressor_clone(model)
+  class(*),intent(inout)::model
+  type(multi_task_elastic_net)::enet
+  type(multi_task_lasso)::lasso
+  type(multi_task_elastic_net_cv)::enet_cv
+  type(multi_task_lasso_cv)::lasso_cv
+  select type(model)
+  type is(multi_task_elastic_net)
+   call copy_constructor(model,enet);model=enet
+  type is(multi_task_lasso)
+   call copy_constructor(model,lasso);model=lasso
+  type is(multi_task_elastic_net_cv)
+   call copy_cv_constructor(model,enet_cv);model=enet_cv
+  type is(multi_task_lasso_cv)
+   call copy_cv_constructor(model,lasso_cv);model=lasso_cv
+  end select
+ end subroutine
  logical function matrix_regressor_supported(model)result(ok)
   class(*),intent(in)::model
   ok=.true.

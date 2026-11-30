@@ -4,6 +4,8 @@ module sklearn_matrix_models
  use sklearn_common,only:dp,require,unique_labels
  use sklearn_search_adapters,only:reset_search_clone,set_search_params
  use sklearn_parameter_space,only:parameter_set
+ use sklearn_pipeline,only:pipeline
+ use sklearn_matrix_regression,only:matrix_regressor_supported
  use sklearn_multioutput,only:multi_output_classifier,multi_output_regressor,classifier_chain,regressor_chain, &
   multioutput_probability,label_set
  use sklearn_neighbors,only:kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier, &
@@ -39,7 +41,7 @@ contains
   type(parameter_set),intent(in)::parameters
   class(*),allocatable,optional,intent(inout)::base_estimator
   type(parameter_set)::child
-  integer::i,separator
+  integer::i,separator,step
   logical::lasso_model,wrapper
   if(.not.allocated(parameters%items)) return
   if(size(parameters%items)>1) then
@@ -50,6 +52,20 @@ contains
    end do
    return
   end if
+  select type(model)
+  type is(pipeline)
+   do i=1,size(parameters%items)
+    separator=index(parameters%items(i)%name,'__')
+    call require(separator>1.and.separator+1<len(parameters%items(i)%name),'matrix Pipeline requires a nested parameter')
+    step=model%named_step_index(parameters%items(i)%name(:separator-1))
+    call require(step>0,'matrix Pipeline parameter names an unknown step')
+    call require(model%steps(step)%action=='model','matrix Pipeline cannot parameterize passthrough')
+    call require(allocated(model%steps(step)%model),'matrix Pipeline child is unallocated')
+    child=parameters;child%items(1)%name=parameters%items(i)%name(separator+2:)
+    call matrix_model_set_params(model%steps(step)%model,child)
+   end do
+   return
+  end select
   if(size(parameters%items)==1) then
    separator=index(parameters%items(1)%name,'__')
    if(separator>0) then
@@ -277,6 +293,7 @@ contains
   class(*),intent(in)::model
   value=.false.
   select type(model)
+  type is(pipeline);value=model%bridge_kind()==1
   type is(mlp_classifier);value=.true.
   type is(kneighbors_classifier);value=.true.
   type is(radius_neighbors_classifier);value=.true.
@@ -288,15 +305,37 @@ contains
   class is(random_forest_classifier);value=.true.
   end select
  end function
- logical function matrix_model_pairwise(model) result(value)
+ recursive logical function matrix_model_pairwise(model) result(value)
   class(*),intent(in)::model
   value=.false.
   select type(model)
+  type is(pipeline)
+   if(allocated(model%steps))then
+    if(size(model%steps)>0)then
+     if(model%steps(1)%action=='model'.and.allocated(model%steps(1)%model)) &
+      value=matrix_model_pairwise(model%steps(1)%model)
+    end if
+   end if
   type is(kernel_ridge);value=model%kernel=='precomputed'
   type is(kneighbors_classifier);value=model%metric=='precomputed'
   type is(kneighbors_regressor);value=model%metric=='precomputed'
   type is(radius_neighbors_classifier);value=model%metric=='precomputed'
   type is(radius_neighbors_regressor);value=model%metric=='precomputed'
+  end select
+ end function
+ recursive logical function pipeline_matrix_tail_supported(model) result(ok)
+  class(*),intent(in)::model
+  integer::last
+  ok=.false.
+  select type(model)
+  type is(pipeline)
+   if(.not.allocated(model%steps))return
+   last=size(model%steps);if(last==0)return
+   if(model%steps(last)%action/='model')return
+   if(.not.allocated(model%steps(last)%model))return
+   ok=pipeline_matrix_tail_supported(model%steps(last)%model)
+  class default
+   ok=matrix_regressor_supported(model)
   end select
  end function
  subroutine matrix_model_fit(model,x,y,weights,base_estimator,reset_fit)
@@ -317,6 +356,9 @@ contains
   end if
   if(matrix_model_classifier(model)) labels=matrix_integer_labels(y)
   select type(model)
+  type is(pipeline)
+   call require(pipeline_matrix_tail_supported(model),'matrix Pipeline model selection requires a registered regressor tail')
+   call model%fit(x,y,weights)
   type is(multi_output_classifier)
    call require(allocated(base),'matrix CV wrapper requires matrix_base_estimator')
    call model%fit(x,labels,base,weights)
@@ -381,6 +423,7 @@ contains
   real(dp),intent(in)::x(:,:)
   real(dp),allocatable::values(:,:)
   select type(model)
+  type is(pipeline);values=model%predict_matrix(x)
   type is(multi_output_regressor);values=model%predict(x)
   type is(regressor_chain);values=model%predict(x)
   type is(multi_output_classifier);values=real(model%predict(x),dp)
@@ -423,6 +466,7 @@ contains
   value=0
   if(matrix_model_classifier(model)) labels=matrix_integer_labels(y)
   select type(model)
+  type is(pipeline);value=model%score(x,y)
   type is(multi_output_regressor);value=model%score(x,y)
   type is(regressor_chain);value=model%score(x,y)
   type is(multi_output_classifier);value=model%score(x,labels)
@@ -465,6 +509,33 @@ contains
    end do
   end do
  end subroutine
+ recursive logical function predict_vector_shape(model,noutputs)result(vector)
+  class(*),intent(in)::model
+  integer,intent(in)::noutputs
+  vector=.false.
+  select type(model)
+  type is(pipeline)
+   if(allocated(model%steps))then
+    if(size(model%steps)>0)then
+     if(allocated(model%steps(size(model%steps))%model)) &
+      vector=predict_vector_shape(model%steps(size(model%steps))%model,noutputs)
+    end if
+   end if
+  type is(mlp_classifier);vector=.not.model%multilabel_
+  type is(mlp_regressor);vector=model%n_outputs_==1
+  type is(kneighbors_classifier);vector=.not.model%outputs_2d_
+  type is(radius_neighbors_classifier);vector=.not.model%outputs_2d_
+  type is(dummy_classifier);vector=model%n_outputs_==1
+  type is(dummy_regressor);vector=model%n_outputs_==1
+  type is(ridge);vector=noutputs==1
+  type is(gaussian_process_regressor);vector=noutputs==1
+  type is(one_vs_rest_classifier);vector=.not.model%multilabel_
+  class is(decision_tree_classifier);vector=model%n_outputs_==1
+  class is(decision_tree_regressor);vector=model%n_outputs_==1
+  class is(random_forest_classifier);vector=model%n_outputs_==1
+  class is(random_forest_regressor);vector=model%n_outputs_==1
+  end select
+ end function
  function matrix_model_response(model,x,method) result(result)
   class(*),intent(in)::model
   real(dp),intent(in)::x(:,:)
@@ -524,21 +595,7 @@ contains
   end select
   if(method=='predict') then
    result%values=matrix_model_predict(model,x)
-   select type(model)
-   type is(mlp_classifier);result%vector_response=.not.model%multilabel_
-   type is(mlp_regressor);result%vector_response=model%n_outputs_==1
-   type is(kneighbors_classifier);result%vector_response=.not.model%outputs_2d_
-   type is(radius_neighbors_classifier);result%vector_response=.not.model%outputs_2d_
-   type is(dummy_classifier);result%vector_response=model%n_outputs_==1
-   type is(dummy_regressor);result%vector_response=model%n_outputs_==1
-   type is(ridge);result%vector_response=size(result%values,2)==1
-   type is(gaussian_process_regressor);result%vector_response=size(result%values,2)==1
-   type is(one_vs_rest_classifier);result%vector_response=.not.model%multilabel_
-   class is(decision_tree_classifier);result%vector_response=model%n_outputs_==1
-   class is(decision_tree_regressor);result%vector_response=model%n_outputs_==1
-   class is(random_forest_classifier);result%vector_response=model%n_outputs_==1
-   class is(random_forest_regressor);result%vector_response=model%n_outputs_==1
-   end select
+   result%vector_response=predict_vector_shape(model,size(result%values,2))
    return
   end if
   call require(matrix_model_classifier(model),'confidence response requires a classifier')

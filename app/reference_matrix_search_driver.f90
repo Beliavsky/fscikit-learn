@@ -4,6 +4,9 @@ program reference_matrix_search_driver
  use sklearn_dummy,only:dummy_classifier,dummy_regressor
  use sklearn_neural_network,only:mlp_classifier,mlp_regressor
  use sklearn_common,only:dp,require
+ use sklearn_pipeline,only:pipeline
+ use sklearn_preprocessing,only:standard_scaler
+ use sklearn_decomposition,only:pca
  use sklearn_validation,only:cross_validate,cross_val_score,cross_val_predict,cross_validation_options, &
   cross_validation_result,matrix_cv_prediction,learning_curve,validation_curve,learning_curve_options, &
   learning_curve_result,validation_curve_result
@@ -21,6 +24,11 @@ program reference_matrix_search_driver
  use sklearn_ensemble,only:random_forest_classifier,extra_trees_classifier,random_forest_regressor,extra_trees_regressor
  use,intrinsic::iso_fortran_env,only:int64
  implicit none
+ type(pipeline)::matrix_pipeline,inner_pipeline
+ type(standard_scaler)::pipeline_scaler
+ type(pca)::pipeline_projection
+ integer::requested_kind,pipeline_prefix,pipeline_tail
+ logical::pipeline_requested
  type(parameter_set)::controls
  integer::ncontrols,control_kind,control_index
  integer(int64)::control_bits
@@ -51,6 +59,8 @@ program reference_matrix_search_driver
  integer,allocatable::labels(:,:)
  read(*,*)operation,method
  read(*,*)modelkind,basekind,n,p,q,nfolds,nweights,targetkind,custom,warm,nmetrics
+ requested_kind=modelkind;pipeline_requested=modelkind>=32.and.modelkind<=35
+ if(pipeline_requested)modelkind=basekind
  allocate(x(n,p),y(n,q),bits(p))
  do i=1,n
   read(*,*)bits;x(i,:)=transfer(bits,x(i,:))
@@ -147,7 +157,7 @@ program reference_matrix_search_driver
   model%radius=3;if(p==n) model%metric='precomputed'
  type is(dummy_classifier);model%random_state=42
  end select
- if(modelkind>=24) then
+ if(modelkind>=24.and..not.pipeline_requested) then
   read(*,*)ncontrols;allocate(controls%items(1))
   do control_index=1,ncontrols
    read(*,*)param_name,control_kind;controls%items(1)%name=trim(param_name)
@@ -200,6 +210,48 @@ program reference_matrix_search_driver
  class is(multi_task_elastic_net_cv)
   model%cv=3;model%alphas=[.02_dp,.1_dp,.5_dp];model%l1_ratios=[.3_dp,.8_dp]
  end select
+ if(pipeline_requested)then
+  pipeline_prefix=requested_kind-32
+  if(pipeline_prefix==3)then
+   allocate(inner_pipeline%steps(2));inner_pipeline%steps(1)%name='scale'
+   allocate(inner_pipeline%steps(1)%model,source=pipeline_scaler)
+   inner_pipeline%steps(2)%name='model';allocate(inner_pipeline%steps(2)%model,source=model)
+   allocate(matrix_pipeline%steps(2));matrix_pipeline%steps(1)%name='skip'
+   matrix_pipeline%steps(1)%action='passthrough';matrix_pipeline%steps(2)%name='nested'
+   allocate(matrix_pipeline%steps(2)%model,source=inner_pipeline)
+  else
+   pipeline_tail=1;if(pipeline_prefix>=1)pipeline_tail=2;if(pipeline_prefix==2)pipeline_tail=3
+   allocate(matrix_pipeline%steps(pipeline_tail));matrix_pipeline%steps(pipeline_tail)%name='model'
+   allocate(matrix_pipeline%steps(pipeline_tail)%model,source=model)
+   if(pipeline_prefix>=1)then
+    matrix_pipeline%steps(1)%name='scale';allocate(matrix_pipeline%steps(1)%model,source=pipeline_scaler)
+   end if
+   if(pipeline_prefix==2)then
+    pipeline_projection%n_components=2;matrix_pipeline%steps(2)%name='pca'
+    allocate(matrix_pipeline%steps(2)%model,source=pipeline_projection)
+   end if
+  end if
+  deallocate(model);allocate(model,source=matrix_pipeline)
+  read(*,*)ncontrols
+  do control_index=1,ncontrols
+   if(allocated(controls%items))deallocate(controls%items)
+   allocate(controls%items(1));read(*,*)param_name,control_kind;controls%items(1)%name=trim(param_name)
+   select case(control_kind)
+   case(4)
+    read(*,'(a)')name;controls%items(1)%value=param(trim(name))
+   case(5);controls%items(1)%value=param()
+   case default
+    call require(control_kind/=6,'Pipeline reference driver requires scalar controls')
+    read(*,*)control_bits;control_number=transfer(control_bits,control_number)
+    select case(control_kind)
+    case(1);controls%items(1)%value=param(control_number)
+    case(2);controls%items(1)%value=param(int(control_number))
+    case(3);controls%items(1)%value=param(control_number/=0)
+    end select
+   end select
+   call matrix_model_set_params(model,controls)
+  end do
+ end if
  if(warm==1) call matrix_model_fit(model,x,y,weights,options%matrix_base_estimator)
 
  read(*,*)ngrids,niter,search_seed,refitmode,returntrain,refit_name,response_name

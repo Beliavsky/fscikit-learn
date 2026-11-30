@@ -14451,3 +14451,24 @@ target CV/search registration for Pipeline, matrix classification Pipelines,
 sparse Pipeline inputs and forwarding matrix targets to supervised prefix
 transformers remain unbound. Existing vector-target supervised prefixes and
 existing transformed-target/frozen tails retain their previous contracts.
+
+
+2026-11-30: Matrix-target Pipeline model selection
+
+The dense matrix-target cross_validate, cross_val_score, cross_val_predict,
+learning_curve, validation_curve, permutation_test_score, GridSearchCV and
+RandomizedSearchCV adapters now accept Pipeline with the sixteen native
+matrix regressor tails listed above. Unsupervised/PCA and nested prefixes
+are supported. Scalar parameter paths recurse through named steps, including
+preprocessing controls and final-estimator controls. Returned fold estimators
+own fitted state; cold clones discard learned multi-task warm-start state
+while preserving constructor settings and explicit CV grids/folds.
+
+Pairwise slicing follows sklearn 1.6.1 Pipeline's first-step tag, including
+candidate-specific precomputed-kernel grids. An initial passthrough step
+retains the Source nonpairwise tag. One-column prediction shape follows the
+final estimator. Fit weights route to the final estimator; unsupported
+weights and incremental learning are rejected. Classifier, frozen and
+transformed-target tails, sparse inputs, supervised matrix-target prefix
+forwarding and estimator-object replacement grids remain outside this
+matrix Pipeline model-selection adapter. Raw Pipeline contracts are retained.
