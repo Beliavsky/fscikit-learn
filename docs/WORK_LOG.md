@@ -15531,3 +15531,12 @@ accepted fits; matrix registry grows from 21 to 27 existing estimator types.
 Independent audit checks 363 frozen inputs and report/archive/executable hashes.
 Evidence: validation/results/neighbor_dummy_verification.json (local ignored).
 Core type count remains 223; matrix Pipelines, sparse X and routing remain gaps.
+
+
+MLP matrix integration: added constructor-only clone/reset and scalar parameter
+adapters in sklearn_mlp_adapters, and bound existing MLPClassifier/Regressor
+to dense matrix fitting, prediction, probability scoring, CV, curves, searches
+and permutation testing. Preserved warm repeated-fit permutation lifecycle
+and sklearn 1.6.1 rejection behavior. Preflight oracle: 150 cases, 124 accepted,
+26 matching Source errors, 8060 values, maximum absolute error 8.882e-15.
+Added a native pretrained-prototype isolation and manual-fold integration test.

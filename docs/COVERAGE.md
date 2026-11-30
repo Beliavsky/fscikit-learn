@@ -18435,3 +18435,13 @@ Evidence: validation/results/neighbor_dummy_verification.json (ignored local
 results). Implementation: 66a63e3. This adds matrix bindings for six existing
 algorithms; core type count remains 223 and scorer catalog 56. Matrix Pipelines,
 sparse model-selection inputs and general metadata routing remain gaps.
+
+
+MLP matrix adapters: MLPClassifier and MLPRegressor extend the registry from
+27 to 29 concrete types; the core estimator count remains 223. This integrates
+existing algorithms with dense matrix model selection, rather than adding new
+estimator classes. The 150-case actual sklearn 1.6.1 oracle covers one to three
+outputs, confidence methods, nine probability scorers, cold/warm clones,
+incremental learning, searches, solver/activation controls and matching errors.
+Preflight: 124 accepted cases and 26 matching Source rejections; 8,060 compared
+values, maximum absolute error 8.881784197001252e-15.

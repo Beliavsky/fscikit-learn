@@ -7,6 +7,7 @@ module sklearn_matrix_responses
  use sklearn_matrix_models,only:matrix_model_response,matrix_prediction
  use sklearn_neighbors,only:kneighbors_classifier,radius_neighbors_classifier
  use sklearn_dummy,only:dummy_classifier
+ use sklearn_neural_network,only:mlp_classifier
  use sklearn_multiclass,only:one_vs_rest_classifier
  use sklearn_multioutput,only:multi_output_classifier,classifier_chain,multioutput_probability,label_set
  use sklearn_tree,only:decision_tree_classifier,tree_probability
@@ -75,6 +76,8 @@ contains
   vector=.false.;decision=.false.;list=.true.;column=0
   prefer_decision=name=='roc_auc'.or.name=='average_precision'.or.name=='top_k_accuracy'
   select type(model)
+  type is(mlp_classifier)
+   list=.false.;call vector_metadata(model%classes_,name,kind,first,last,column)
   type is(kneighbors_classifier)
    if(model%outputs_2d_) then
     call require(allocated(model%classes_multi_),'neighbor classifier is not fitted')
@@ -148,6 +151,8 @@ contains
   if(name=='average_precision'.and.list.and.(kind==1.or.kind==2)) &
    call require(.false.,'Source class-list metadata cannot validate an explicit positive label')
   select type(model)
+  type is(mlp_classifier)
+   response=model%predict_proba(x)
   type is(kneighbors_classifier)
    native_response=matrix_model_response(model,x,'predict_proba')
    if(allocated(native_response%outputs)) then

@@ -1,7 +1,7 @@
 ! Typed matrix-estimator adapters for sklearn model-selection contracts (BSD reference).
 ! Native storage, explicit base-estimator argument and registry are MIT integration.
 module sklearn_matrix_models
- use sklearn_common,only:dp,require
+ use sklearn_common,only:dp,require,unique_labels
  use sklearn_search_adapters,only:reset_search_clone,set_search_params
  use sklearn_parameter_space,only:parameter_set
  use sklearn_multioutput,only:multi_output_classifier,multi_output_regressor,classifier_chain,regressor_chain, &
@@ -9,6 +9,9 @@ module sklearn_matrix_models
  use sklearn_neighbors,only:kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier, &
   radius_neighbors_regressor,neighbor_probability
  use sklearn_dummy,only:dummy_classifier,dummy_regressor,dummy_probability
+ use sklearn_neural_network,only:mlp_classifier,mlp_regressor
+ use sklearn_mlp_adapters,only:reset_mlp_fit,set_mlp_params
+ use sklearn_metrics,only:accuracy_score
  use sklearn_multiclass,only:one_vs_rest_classifier
  use sklearn_linear_model,only:linear_regression,ridge
  use sklearn_kernel_ridge,only:kernel_ridge
@@ -71,6 +74,8 @@ contains
   type is(multi_task_lasso);lasso_model=.true.
   end select
   select type(model)
+  type is(mlp_classifier);call set_mlp_params(model,parameters)
+  type is(mlp_regressor);call set_mlp_params(model,parameters)
   type is(radius_neighbors_classifier)
    do i=1,size(parameters%items)
     associate(item=>parameters%items(i))
@@ -200,7 +205,7 @@ contains
  end subroutine
  subroutine matrix_model_partial_reset(model)
   class(*),intent(inout)::model
-  call reset_search_clone(model)
+  call reset_search_clone(model);call reset_mlp_fit(model)
   select type(model)
   type is(multi_output_regressor);model=multi_output_regressor()
   type is(multi_output_classifier);model=multi_output_classifier()
@@ -215,13 +220,23 @@ contains
   real(dp),optional,intent(in)::weights(:)
   class(*),allocatable::base
   integer,allocatable::labels(:,:)
-  call require(present(base_estimator),'matrix incremental wrapper requires matrix_base_estimator')
-  allocate(base,source=base_estimator);call reset_search_clone(base)
+  if(present(base_estimator)) then
+   allocate(base,source=base_estimator);call reset_search_clone(base)
+  end if
   select type(model)
-  type is(multi_output_regressor);call model%partial_fit(x,y,base,weights)
+  type is(mlp_classifier)
+   call require(.not.present(weights),'MLP partial_fit does not accept sample_weight')
+   labels=matrix_mlp_labels(y);call model%partial_fit(x,labels,classes)
+  type is(mlp_regressor)
+   call require(.not.present(weights),'MLP partial_fit does not accept sample_weight')
+   call model%partial_fit(x,y)
+  type is(multi_output_regressor)
+   call require(allocated(base),'matrix incremental wrapper requires matrix_base_estimator')
+   call model%partial_fit(x,y,base,weights)
   type is(multi_output_classifier)
    call require(.false.,'Source learning_curve supplies scalar classes instead of per-output class lists')
   type is(one_vs_rest_classifier)
+   call require(allocated(base),'matrix incremental wrapper requires matrix_base_estimator')
    call require(size(y,2)==1,'Source incremental learning_curve OVR is not fitted with multilabel input')
    call require(.not.present(weights),'Source OVR partial_fit weights require metadata routing')
    labels=matrix_integer_labels(y);call model%partial_fit(x,labels(:,1),base,classes)
@@ -239,6 +254,16 @@ contains
    call require(.false.,'Source MultiTaskLasso automatic CV scoring has invalid check_input metadata')
   end select
  end subroutine
+ function matrix_mlp_labels(y) result(labels)
+  real(dp),intent(in)::y(:,:)
+  integer,allocatable::labels(:,:),classes(:)
+  labels=matrix_integer_labels(y)
+  if(size(y,2)>1) then
+   classes=unique_labels(reshape(labels,[size(labels)]))
+   call require(size(classes)<=2,'MLP does not accept multiclass-multioutput targets')
+   labels=merge(1,0,labels/=0)
+  end if
+ end function
  function matrix_integer_labels(y) result(labels)
   real(dp),intent(in)::y(:,:)
   integer,allocatable::labels(:,:)
@@ -252,6 +277,7 @@ contains
   class(*),intent(in)::model
   value=.false.
   select type(model)
+  type is(mlp_classifier);value=.true.
   type is(kneighbors_classifier);value=.true.
   type is(radius_neighbors_classifier);value=.true.
   type is(dummy_classifier);value=.true.
@@ -283,7 +309,9 @@ contains
   integer,allocatable::labels(:,:)
   logical::cold
   cold=.true.;if(present(reset_fit)) cold=reset_fit
-  if(cold) call reset_search_clone(model)
+  if(cold) then
+   call reset_search_clone(model);call reset_mlp_fit(model)
+  end if
   if(present(base_estimator)) then
    allocate(base,source=base_estimator);call reset_search_clone(base)
   end if
@@ -306,6 +334,12 @@ contains
   type is(regressor_chain)
    call require(allocated(base),'matrix CV wrapper requires matrix_base_estimator')
    call model%fit(x,y,base,weights)
+  type is(mlp_classifier)
+   call require(.not.present(weights),'MLP fit does not accept sample_weight in Source 1.6.1')
+   labels=matrix_mlp_labels(y);call model%fit(x,labels)
+  type is(mlp_regressor)
+   call require(.not.present(weights),'MLP fit does not accept sample_weight in Source 1.6.1')
+   call model%fit(x,y)
   type is(kneighbors_classifier)
    call require(.not.present(weights),'KNeighborsClassifier fit does not accept sample_weight');call model%fit(x,labels)
   type is(radius_neighbors_classifier)
@@ -357,6 +391,13 @@ contains
    else
     values=reshape(real(model%predict(x),dp),[size(x,1),1])
    end if
+  type is(mlp_classifier)
+   if(model%multilabel_) then
+    values=real(model%predict_indicator(x),dp)
+   else
+    values=reshape(real(model%predict(x),dp),[size(x,1),1])
+   end if
+  type is(mlp_regressor);values=model%predict_multioutput(x)
   type is(kneighbors_classifier);values=real(model%predict_matrix(x),dp)
   type is(radius_neighbors_classifier);values=real(model%predict_matrix(x),dp)
   type is(kneighbors_regressor);values=model%predict_matrix(x)
@@ -387,6 +428,8 @@ contains
   type is(multi_output_classifier);value=model%score(x,labels)
   type is(classifier_chain);value=model%score(x,labels)
   type is(one_vs_rest_classifier);value=model%score(x,labels)
+  type is(mlp_classifier);value=accuracy_score(labels,matrix_integer_labels(matrix_model_predict(model,x)))
+  type is(mlp_regressor);value=model%score(x,y)
   type is(kneighbors_classifier);value=model%score(x,labels)
   type is(radius_neighbors_classifier);value=model%score(x,labels)
   type is(kneighbors_regressor);value=model%score(x,y)
@@ -435,6 +478,8 @@ contains
   ! Chain array_classes below is a positional Source CV ordering adapter;
   ! classes retains the actual labels of every chain head.
   select type(model)
+  type is(mlp_classifier)
+   if(allocated(model%classes_)) result%array_classes=model%classes_
   type is(kneighbors_classifier)
    if(model%outputs_2d_) then
     if(allocated(model%classes_multi_)) result%classes=model%classes_multi_
@@ -480,6 +525,8 @@ contains
   if(method=='predict') then
    result%values=matrix_model_predict(model,x)
    select type(model)
+   type is(mlp_classifier);result%vector_response=.not.model%multilabel_
+   type is(mlp_regressor);result%vector_response=model%n_outputs_==1
    type is(kneighbors_classifier);result%vector_response=.not.model%outputs_2d_
    type is(radius_neighbors_classifier);result%vector_response=.not.model%outputs_2d_
    type is(dummy_classifier);result%vector_response=model%n_outputs_==1
@@ -496,6 +543,13 @@ contains
   end if
   call require(matrix_model_classifier(model),'confidence response requires a classifier')
   select type(model)
+  type is(mlp_classifier)
+   call require(method=='predict_proba'.or.method=='predict_log_proba','MLPClassifier lacks requested response method')
+   if(method=='predict_proba') then
+    result%values=model%predict_proba(x)
+   else
+    result%values=model%predict_log_proba(x)
+   end if
   type is(kneighbors_classifier)
    call require(method=='predict_proba','KNeighborsClassifier lacks requested response method')
    if(model%outputs_2d_) then

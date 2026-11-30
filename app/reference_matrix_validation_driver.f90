@@ -1,6 +1,7 @@
 program reference_matrix_validation_driver
  use sklearn_neighbors,only:kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier,radius_neighbors_regressor
  use sklearn_dummy,only:dummy_classifier,dummy_regressor
+ use sklearn_neural_network,only:mlp_classifier,mlp_regressor
  use sklearn_common,only:dp,require
  use sklearn_validation,only:cross_validate,cross_val_score,cross_val_predict,cross_validation_options, &
   cross_validation_result,matrix_cv_prediction,learning_curve,validation_curve,learning_curve_options, &
@@ -110,6 +111,8 @@ program reference_matrix_validation_driver
  case(27);allocate(radius_neighbors_regressor::model)
  case(28);allocate(dummy_classifier::model)
  case(29);allocate(dummy_regressor::model)
+ case(30);allocate(mlp_classifier::model)
+ case(31);allocate(mlp_regressor::model)
  case default;call require(.false.,'unknown matrix CV driver model')
  end select
  if(modelkind<=5) then
@@ -125,6 +128,16 @@ program reference_matrix_validation_driver
    allocate(options%matrix_base_estimator,source=linear)
   end if
  end if
+ select type(model)
+ type is(mlp_classifier)
+  model%hidden_layer_sizes=[3];model%activation='tanh';model%solver='sgd';model%random_state=42
+  model%max_iter=4;model%batch_size=7;model%shuffle=.false.;model%alpha=.01_dp;model%learning_rate_init=.02_dp
+  model%tol=1.e-8_dp;model%n_iter_no_change=100;model%momentum=.4_dp;model%warm_start=warm==1
+ type is(mlp_regressor)
+  model%hidden_layer_sizes=[3];model%activation='tanh';model%solver='sgd';model%random_state=42
+  model%max_iter=4;model%batch_size=7;model%shuffle=.false.;model%alpha=.01_dp;model%learning_rate_init=.02_dp
+  model%tol=1.e-8_dp;model%n_iter_no_change=100;model%momentum=.4_dp;model%warm_start=warm==1
+ end select
  select type(model)
  type is(kneighbors_classifier)
   model%n_neighbors=3;if(p==n) model%metric='precomputed'
@@ -151,6 +164,8 @@ program reference_matrix_validation_driver
     select type(model)
     type is(dummy_classifier);model%constant_values=int(values)
     type is(dummy_regressor);model%constant_values=values
+    type is(mlp_classifier);model%hidden_layer_sizes=int(values)
+    type is(mlp_regressor);model%hidden_layer_sizes=int(values)
     class default;call require(.false.,'array controls require a dummy estimator')
     end select
     cycle

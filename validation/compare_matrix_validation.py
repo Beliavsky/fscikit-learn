@@ -19,11 +19,13 @@ from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF
 from sklearn.neighbors import KNeighborsClassifier,KNeighborsRegressor,RadiusNeighborsClassifier,RadiusNeighborsRegressor
 from sklearn.dummy import DummyClassifier,DummyRegressor
+from sklearn.neural_network import MLPClassifier,MLPRegressor
 from sklearn.tree import DecisionTreeClassifier,ExtraTreeClassifier,DecisionTreeRegressor,ExtraTreeRegressor
 from sklearn.ensemble import RandomForestClassifier,ExtraTreesClassifier,RandomForestRegressor,ExtraTreesRegressor
 
 
 def estimator(kind,p,basekind,warm):
+    if kind in [30,31]:return (MLPClassifier if kind==30 else MLPRegressor)(hidden_layer_sizes=(3,),activation='tanh',solver='sgd',random_state=42,max_iter=4,batch_size=7,shuffle=False,alpha=.01,learning_rate_init=.02,tol=1e-8,n_iter_no_change=100,momentum=.4,warm_start=warm)
     if kind in [24,25]:return (KNeighborsClassifier if kind==24 else KNeighborsRegressor)(n_neighbors=3,algorithm='brute',metric='precomputed' if p>3 else 'minkowski')
     if kind in [26,27]:return (RadiusNeighborsClassifier if kind==26 else RadiusNeighborsRegressor)(radius=3.,algorithm='brute',metric='precomputed' if p>3 else 'minkowski')
     if kind==28:return DummyClassifier(random_state=42,constant=0)

@@ -14300,3 +14300,27 @@ as in Source. Array-valued parameter grids need an explicit set_params_func.
 Neighbor classification/regression uses the native brute backend documented by
 the component APIs. Sparse features, matrix Pipelines, string labels/groups and
 general estimator/metadata protocols remain outside this model-selection binding.
+
+
+MLP matrix model selection (scikit-learn 1.6.1 contracts)
+
+MLPClassifier and MLPRegressor now join the typed matrix estimator registry
+(29 concrete estimator types). Dense one-column and multiple-output targets
+work with cross_validate, cross_val_score, cross_val_predict, learning_curve,
+validation_curve, permutation_test_score, GridSearchCV and RandomizedSearchCV.
+Classifier confidence responses are owned arrays with class metadata. Native
+MLP numerical kernels and their existing solver limitations are unchanged.
+
+Cold folds and search candidates copy constructor controls and discard all
+fitted network, optimizer and early-stopping state, even with warm_start.
+Permutation tests preserve Source repeated-fit warm state within each
+permutation. Incremental curves support stochastic solvers; Source rejection
+of three-column classifier targets with flattened classes is preserved.
+
+Scalar constructor parameters are available in matrix grids and curves.
+hidden_layer_sizes as an integer selects one hidden layer; use an estimator
+prototype or typed parameter callback for array architectures. batch_size
+accepts a positive integer or 'auto'. Source 1.6.1 rejects MLP fit weights.
+Multilabel target conversion follows Source boolean label-binarizer semantics;
+multiclass-multioutput targets are rejected. Matrix callback and dense scope
+limitations of the existing registry continue to apply.

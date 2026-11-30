@@ -12,6 +12,7 @@ module sklearn_search
     matrix_model_pairwise,matrix_integer_labels,matrix_model_score,matrix_model_predict,matrix_model_response, &
     matrix_model_check_scoring,matrix_search_prediction=>matrix_prediction
   use sklearn_matrix_scorers,only:native_matrix_score
+  use sklearn_mlp_adapters,only:reset_mlp_fit
   use sklearn_ieee_math, only: ieee_mean,ieee_difference,ieee_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_positive_inf
   implicit none
@@ -500,7 +501,7 @@ contains
     logical,intent(out)::pairwise
     class(*),allocatable::base
     real(dp),allocatable::features(:,:)
-    allocate(model,source=self%estimator);call reset_search_clone(model)
+    allocate(model,source=self%estimator);call reset_search_clone(model);call reset_mlp_fit(model)
     if(allocated(self%matrix_base_estimator)) allocate(base,source=self%matrix_base_estimator)
     if(associated(self%set_params_func)) then
       call self%set_params_func(model,parameters)

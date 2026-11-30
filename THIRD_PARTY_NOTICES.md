@@ -3842,3 +3842,11 @@ utils/_response.py and the previously attributed model_selection contracts.
 Existing sklearn and NumPy BSD notices remain retained. The native component
 implementations are reused; registry, typed response conversion, parameter
 mapping and model-selection integration are original MIT contributions.
+
+
+MLP matrix adapters follow scikit-learn 1.6.1 neural_network/
+_multilayer_perceptron.py, _stochastic_optimizers.py, preprocessing/_label.py
+and the previously attributed model_selection and scorer contracts. Existing
+sklearn and NumPy BSD notices are retained. Constructor-only copies, explicit
+Fortran parameter mapping and typed registry integration are original MIT
+contributions. Project licensing remains MIT with retained third-party notices.

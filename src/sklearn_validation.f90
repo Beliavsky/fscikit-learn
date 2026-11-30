@@ -25,6 +25,7 @@ module sklearn_validation
     matrix_model_partial_reset,matrix_model_partial_fit,matrix_model_set_params, &
     matrix_cv_prediction=>matrix_prediction,label_set
   use sklearn_matrix_scorers,only:native_matrix_score
+  use sklearn_mlp_adapters,only:reset_mlp_fit
   use sklearn_classification_metrics,only:sorted_classes
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf
@@ -309,7 +310,9 @@ contains
     logical,optional,intent(in)::reset_fit
     logical::cold
     cold=.true.;if(present(reset_fit)) cold=reset_fit
-    if(cold) call reset_search_clone(model)
+    if(cold) then
+      call reset_search_clone(model);call reset_mlp_fit(model)
+    end if
     if(associated(settings%fit_func)) then
       call settings%fit_func(model,x,yr,yi,weights)
     else if(.not.present(yr).and..not.present(yi)) then
@@ -1083,7 +1086,7 @@ contains
     type(cross_validation_options),intent(in)::settings
     allocate(model,source=estimator)
     if(associated(settings%matrix_fit_func)) then
-      call reset_search_clone(model)
+      call reset_search_clone(model);call reset_mlp_fit(model)
       call settings%matrix_fit_func(model,x,y,weights)
     else
       call matrix_model_fit(model,x,y,weights,settings%matrix_base_estimator)
@@ -1591,7 +1594,9 @@ contains
     allocate(scores(size(folds)));allocate(model,source=estimator)
     ! Source clones once per permutation, then repeatedly calls fit on that
     ! same object. Warm-start estimators intentionally retain cross-fold state.
-    if(associated(settings%matrix_fit_func)) call reset_search_clone(model)
+    if(associated(settings%matrix_fit_func)) then
+      call reset_search_clone(model);call reset_mlp_fit(model)
+    end if
     do i=1,size(folds)
       associate(fold=>folds(i))
         train_x=matrix_slice_x(x,fold%train,fold%train,settings%matrix_pairwise)
