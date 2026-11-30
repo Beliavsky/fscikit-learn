@@ -3,8 +3,9 @@
 module sklearn_matrix_responses
  use sklearn_common,only:dp,require,label_index
  use sklearn_metrics,only:roc_auc_score,average_precision_score,log_loss,brier_score_loss,top_k_accuracy_score
- use sklearn_base_dispatch,only:base_decision
+ use sklearn_base_dispatch,only:base_decision,base_supported,base_classes,decisions,probabilities
  use sklearn_matrix_models,only:matrix_model_response,matrix_prediction
+ use sklearn_pipeline,only:pipeline
  use sklearn_neighbors,only:kneighbors_classifier,radius_neighbors_classifier
  use sklearn_dummy,only:dummy_classifier
  use sklearn_neural_network,only:mlp_classifier
@@ -62,7 +63,7 @@ contains
    end do
   end if
  end subroutine
- function matrix_response(model,x,name,vector) result(response)
+ recursive function matrix_response(model,x,name,vector) result(response)
   class(*),intent(in)::model
   real(dp),intent(in)::x(:,:)
   character(*),intent(in)::name
@@ -74,6 +75,11 @@ contains
   type(label_set),allocatable::dummy_classes(:)
   integer::kind,first,last,column,i
   logical::prefer_decision,decision,list
+  select type(model)
+  type is(pipeline)
+   response=matrix_response(model%steps(size(model%steps))%model,model%transform_prefix(x),name,vector)
+   return
+  end select
   vector=.false.;decision=.false.;list=.true.;column=0
   prefer_decision=name=='roc_auc'.or.name=='average_precision'.or.name=='top_k_accuracy'
   select type(model)
@@ -147,7 +153,14 @@ contains
     end if
    end if
   class default
-   call require(.false.,'matrix response scorer requires a supported classifier')
+   call require(base_supported(model,.true.),'matrix response scorer requires a supported classifier')
+   list=.false.
+   block
+    integer,allocatable::native_classes(:)
+    native_classes=base_classes(model)
+    call vector_metadata(native_classes,name,kind,first,last,column)
+   end block
+   decision=prefer_decision.and.base_decision(model)
   end select
   if(name=='average_precision'.and.list.and.(kind==1.or.kind==2)) &
    call require(.false.,'Source class-list metadata cannot validate an explicit positive label')
@@ -225,6 +238,12 @@ contains
     response=model%decision_function(x)
    else
     response=model%predict_proba(x)
+   end if
+  class default
+   if(decision)then
+    response=decisions(model,x)
+   else
+    response=probabilities(model,x)
    end if
   end select
   if(kind==1) then

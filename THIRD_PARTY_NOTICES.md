@@ -3898,3 +3898,14 @@ probability extraction/margin orientation and multilabel probability handling.
 The typed callback interface, owned parameter storage and native CV/search
 integration are original MIT contributions. Existing scikit-learn BSD notices
 remain in LICENSES/scikit-learn-COPYING. No external Fortran code is imported.
+
+
+Matrix classification Pipelines and multilabel ridge classifiers follow
+scikit-learn 1.6.1 pipeline.py, linear_model/_ridge.py, preprocessing/_label.py,
+utils/class_weight.py, model_selection/_validation.py and utils/_response.py.
+This includes LabelBinarizer nonzero-value preservation, multiplicative
+balanced class weights, subset accuracy, response metadata, cross-validation
+and penalty refitting. Ridge weighted centering additionally follows NumPy
+2.2.6 pairwise reduction in loops_utils.h.src; existing NumPy BSD notices are
+retained. Typed response records, module boundaries and Pipeline bridges are
+original MIT integration. No external Fortran implementation is imported.

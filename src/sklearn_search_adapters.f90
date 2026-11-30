@@ -24,6 +24,7 @@ module sklearn_search_adapters
   use sklearn_pipeline, only: pipeline
   use sklearn_mlp_adapters,only:reset_mlp_fit
   use sklearn_matrix_regression,only:reset_matrix_regressor_clone
+  use sklearn_ridge_classification,only:ridge_classifier,ridge_classifier_cv
   use sklearn_compose, only: transformed_target_regressor
   use sklearn_svm, only: svc,linear_svc
   use sklearn_weighted_linear, only: weighted_linear
@@ -76,7 +77,7 @@ contains
       call require(allocated(model%steps),'search Pipeline steps are unallocated')
       call require(size(model%steps)>0,'search Pipeline must have steps')
       call require(allocated(model%steps(size(model%steps))%model),'search Pipeline final model is unallocated')
-      classifier=search_classifier(model%steps(size(model%steps))%model)
+      classifier=model%bridge_kind()==1
     class is(random_forest_classifier)
       classifier=.true.
     type is(gradient_boosting_classifier)
@@ -427,6 +428,30 @@ contains
       case('validation_fraction');model%validation_fraction=value%as_real()
       case('loss');model%loss=value%as_text()
       case('epsilon');model%epsilon=value%as_real()
+      case default;done=.false.
+      end select
+    type is(ridge_classifier_cv)
+      select case(name)
+      case('fit_intercept');model%fit_intercept=value%as_logical()
+      case('store_cv_results');model%store_cv_results=value%as_logical()
+      case('class_weight')
+        model%class_weight_balanced=.false.
+        if(value%kind/=5)then
+          call require(value%as_text()=='balanced','RidgeClassifierCV class_weight requires balanced or None')
+          model%class_weight_balanced=.true.
+        end if
+      case default;done=.false.
+      end select
+    type is(ridge_classifier)
+      select case(name)
+      case('alpha');model%alpha=value%as_real()
+      case('fit_intercept');model%fit_intercept=value%as_logical()
+      case('class_weight')
+        model%class_weight_balanced=.false.
+        if(value%kind/=5)then
+          call require(value%as_text()=='balanced','RidgeClassifier class_weight requires balanced or None')
+          model%class_weight_balanced=.true.
+        end if
       case default;done=.false.
       end select
     class is(linear_regression)
@@ -991,7 +1016,7 @@ contains
     class(*), intent(in) :: model
     integer, allocatable :: classes(:)
     select type(model)
-    type is(pipeline);classes=search_classes(model%steps(size(model%steps))%model)
+    type is(pipeline);classes=model%bridge_classes()
     class is(random_forest_classifier);classes=model%classes_
     type is(gradient_boosting_classifier);classes=model%classes_
     class default;classes=base_classes(model)

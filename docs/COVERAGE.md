@@ -18712,3 +18712,28 @@ module was compiled at -O3. Dense native registries, scalar parameter_set
 kwargs and explicit callback representation limits are documented in API.md.
 Core estimator count remains 223 and named scorer count remains 56. MIT
 integration and retained scikit-learn BSD attribution remain unchanged.
+
+
+2026-11-30: Pipeline classification and multilabel Ridge implementation
+
+Added dense matrix classification Pipeline fit/predict, class metadata,
+array/list probabilities, weighted subset accuracy and native model-selection
+integration. Ten joint-output classifier tails are bound, alongside existing
+one-column vector classifier bindings. Shared response storage avoids a
+Pipeline/model-selection module cycle. The former matrix classifier predict
+guard now verifies a newly supported vector-equivalent acceptance.
+
+Extended RidgeClassifier and RidgeClassifierCV with multilabel fitting,
+weighted scoring, per-output margins, analytic CV history, single-class fits
+and target-rank refits. Balanced class weights and LabelBinarizer's handling
+of noncanonical indicators follow sklearn. Preflight passed 651 Pipeline/
+model-selection cases (530 accepted / 121 Source rejections; 34,025 values)
+and 510 Ridge backend cases (388 accepted / 122 rejections; 68,076 values).
+Largest numerical differences are 2.721e-15 and 4.903e-12 respectively. Four
+zero-design CV alpha ties have explicit equivalent-objective certificates.
+
+Native Pipeline and old/new Ridge tests pass, including independent LOO
+refits and copied fold state. Full checked build, checked/scoped optimized
+regressions and legacy Pipeline/Ridge corpora follow separately. Core count
+remains 223, the named scorer catalog 56, and the matrix registry 32. Native
+integration is MIT with existing Source BSD notices retained.

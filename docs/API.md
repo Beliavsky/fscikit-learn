@@ -14521,3 +14521,57 @@ pass pos_label explicitly when a metric's Python signature has that default.
 A missing response_method argument represents Python's predict default;
 Python None's deprecation warning has no separate native representation.
 The 56-name get_scorer catalog and core estimator count are unchanged.
+
+
+2026-11-30: Matrix classification Pipelines and multilabel ridge classifiers
+
+Pipeline.fit accepts integer or real sample-by-output targets. Joint-output
+classification binds DecisionTree/ExtraTree, RandomForest/ExtraTrees,
+KNeighbors/RadiusNeighbors, Dummy, MLP, RidgeClassifier and RidgeClassifierCV
+backends. Existing native vector classifier bindings also accept a one-column
+matrix through Pipeline. MLP and ridge multiple-output targets must satisfy
+their Source multilabel-indicator contract; tree/forest/neighbor/dummy fits
+can accept multiclass multiple outputs, whose default accuracy scoring still
+rejects them when sklearn accuracy_score does.
+
+predict_class_matrix returns integer labels; predict_matrix also returns
+classification labels as real(dp). Vector predict_class requires one output.
+predict_proba and predict_log_proba retain array responses; use the explicit
+predict_proba_multioutput / predict_log_proba_multioutput methods for owned
+probability lists. Availability follows the final estimator. response_matrix
+returns the common owned response record (also exported as metric_response
+and matrix_cv_prediction); values carries arrays and outputs carries lists,
+with fitted class metadata and vector_response shape information. Fit-time
+classes_ stores vector classes and classes_multi_ stores class lists. Refit
+transitions clear stale class metadata; nested pipelines delegate responses.
+transform_prefix is a native helper for model-selection response dispatch.
+
+Dense matrix CV/OOF prediction, learning and validation curves, permutation
+tests, grid/randomized search, named scorers and custom metric scorers now
+accept these classification Pipelines. Parameter paths recurse through steps;
+precomputed input slicing follows the first-step Pipeline tag. Existing
+unsupervised/PCA prefixes and nested graphs work. Fit weights route to the
+last estimator and reject unsupported estimators as in sklearn 1.6.1.
+Supervised matrix-target prefix forwarding, sparse graph inputs, general
+metadata routing and frozen/meta-estimator matrix tails remain unbound.
+Underlying estimator-specific partial API and numerical limits still apply.
+
+RidgeClassifier and RidgeClassifierCV additionally accept integer matrix
+indicators directly, provide predict_matrix and weighted matrix score, and
+register in native matrix model selection. Their classes are output positions
+for multilabel fits, with per-output strict-zero decision thresholds. The
+shared weighted SVD solve handles signed LabelBinarizer targets; noncanonical
+nonzero indicator values are retained as in Source, and zero becomes -1.
+Balanced weights multiply per-output class factors before row weights.
+Explicit class weights for multilabel fits are rejected, matching Source's
+normal class_weight validation; one-output explicit weights remain supported.
+Single-class vector/column targets and vector/matrix refits are supported.
+
+The CV variant preserves per-output/per-alpha stored LOO errors and refits the
+selected alpha. Weighted centering uses NumPy-compatible single-column
+reductions. On exactly zero designs, penalty losses are mathematically equal;
+solver/reduction roundoff can select a different alpha from sklearn. These
+cases are separately certified against every candidate loss and the fitted
+state, and are not presented as literal alpha parity. Other stored errors,
+coefficients, margins and predictions are checked against actual sklearn.
+Core estimator count remains 223; the matrix registry grows to 32 types.

@@ -4,6 +4,11 @@ module sklearn_pipeline
   use sklearn_common, only: dp,require,check_xy
   use sklearn_matrix_regression,only:matrix_regressor_supported,matrix_regressor_requires_matrix, &
     fit_matrix_regressor,predict_matrix_regressor,score_matrix_regressor
+  use sklearn_matrix_classification,only:matrix_classifier_supported,matrix_classifier_method, &
+    fit_matrix_classifier,classifier_metadata,classifier_matrix_response,classifier_integer_labels
+  use sklearn_response_storage,only:matrix_prediction
+  use sklearn_multioutput,only:label_set,multioutput_probability
+  use sklearn_metrics,only:accuracy_score
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb
   use sklearn_sgd, only: sgd_classifier
   use sklearn_neighbors, only: kneighbors_classifier
@@ -42,6 +47,7 @@ module sklearn_pipeline
     type(pipeline_step), allocatable :: steps(:)
     integer :: n_features_in_=0,n_features_out_=-1,estimator_kind_=0,target_rank_=0
     integer, allocatable :: classes_(:)
+    type(label_set),allocatable::classes_multi_(:)
     type(feature_string), allocatable :: feature_names_in_(:)
     logical, private :: fitted_=.false.
   contains
@@ -61,8 +67,8 @@ module sklearn_pipeline
     procedure :: bridge_score_integer=>score_integer
     procedure :: bridge_score_matrix=>score_matrix
     procedure :: fit_data=>fit_unsupervised
-    procedure, private :: fit_regression,fit_classification,fit_matrix
-    generic :: fit=>fit_data,fit_regression,fit_classification,fit_matrix
+    procedure, private :: fit_regression,fit_classification,fit_matrix,fit_integer_matrix
+    generic :: fit=>fit_data,fit_regression,fit_classification,fit_matrix,fit_integer_matrix
     procedure :: fit_map_data=>fit_transform_unsupervised
     procedure, private :: fit_transform_regression,fit_transform_classification
     generic :: fit_transform=>fit_map_data,fit_transform_regression,fit_transform_classification
@@ -75,12 +81,17 @@ module sklearn_pipeline
     procedure :: get_feature_names_out=>pipeline_names
     procedure :: predict=>pipeline_predict
     procedure :: predict_matrix=>pipeline_predict_matrix
+    procedure :: predict_class_matrix=>pipeline_class_matrix
+    procedure :: response_matrix=>pipeline_response_matrix
+    procedure :: transform_prefix=>pipeline_prefix
+    procedure :: predict_proba_multioutput=>pipeline_proba_multi
+    procedure :: predict_log_proba_multioutput=>pipeline_log_proba_multi
     procedure :: predict_class=>pipeline_labels
     procedure :: predict_proba=>pipeline_proba
     procedure :: predict_log_proba=>pipeline_log_proba
     procedure :: decision_function=>pipeline_decisions
-    procedure, private :: score_real,score_integer,score_matrix
-    generic :: score=>score_real,score_integer,score_matrix
+    procedure, private :: score_real,score_integer,score_matrix,score_integer_matrix
+    generic :: score=>score_real,score_integer,score_matrix,score_integer_matrix
     procedure :: named_step_index
     procedure :: slice=>pipeline_slice
   end type
@@ -134,7 +145,7 @@ contains
       kind=2
     class default
       if(base_supported(model,.false.).or.matrix_regressor_supported(model)) kind=2
-      if(base_supported(model,.true.)) kind=1
+      if(base_supported(model,.true.).or.matrix_classifier_supported(model)) kind=1
     end select
   end function
   subroutine validate(self,transform_final)
@@ -336,6 +347,7 @@ contains
     integer :: i,n,kind
     call validate(self,transform_final);self%fitted_=.false.
     if(allocated(self%classes_)) deallocate(self%classes_)
+    if(allocated(self%classes_multi_))deallocate(self%classes_multi_)
     if(allocated(self%feature_names_in_)) deallocate(self%feature_names_in_)
     if(present(feature_names)) then
       checked=input_names(size(x,2),feature_names);names=checked;self%feature_names_in_=checked
@@ -371,8 +383,15 @@ contains
           end select
           select case(kind)
           case(1)
-            call require(present(yi).or.present(yr),'Pipeline classifier requires a vector target')
-            if(present(yi)) then
+            call require(present(yi).or.present(yr).or.present(ym),'Pipeline classifier requires a target')
+            if(present(ym))then
+              select type(model=>step%model)
+              type is(pipeline);call model%fit(work,ym,weights,feature_names=names)
+              class default;call fit_matrix_classifier(model,work,ym,weights)
+              end select
+              call record_classes(self,step%model)
+              cycle
+            else if(present(yi)) then
               target=yi
             else
               target=integer_labels(yr)
@@ -384,10 +403,14 @@ contains
               else
                 call model%fit(work,yr,weights,feature_names=names)
               end if
-              self%classes_=model%classes_
             class default
-              call train_classifier(model,work,target,weights);self%classes_=base_classes(model)
+              if(matrix_classifier_supported(model))then
+                call fit_matrix_classifier(model,work,reshape(real(target,dp),[size(target),1]),weights)
+              else
+                call train_classifier(model,work,target,weights)
+              end if
             end select
+            call record_classes(self,step%model)
           case(2)
             if(present(ym)) then
               select type(model=>step%model)
@@ -425,6 +448,20 @@ contains
     end associate
     z=work;self%fitted_=.true.
   end subroutine
+  subroutine record_classes(self,model)
+    class(pipeline),intent(inout)::self
+    class(*),intent(in)::model
+    type(matrix_prediction)::metadata
+    select type(model)
+    type is(pipeline)
+      if(allocated(model%classes_))self%classes_=model%classes_
+      if(allocated(model%classes_multi_))self%classes_multi_=model%classes_multi_
+    class default
+      metadata=classifier_metadata(model)
+      if(allocated(metadata%array_classes))self%classes_=metadata%array_classes
+      if(allocated(metadata%classes))self%classes_multi_=metadata%classes
+    end select
+  end subroutine
   recursive subroutine fit_unsupervised(self,x,feature_names)
     class(pipeline), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -458,6 +495,14 @@ contains
     type(feature_string), optional, intent(in) :: feature_names(:)
     real(dp), allocatable :: discarded(:,:)
     call fit_core(self,x,feature_names,.false.,discarded,ym=y,weights=sample_weight)
+  end subroutine
+  recursive subroutine fit_integer_matrix(self,x,y,sample_weight,feature_names)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    call self%fit(x,real(y,dp),sample_weight,feature_names)
   end subroutine
   recursive function fit_transform_unsupervised(self,x,feature_names) result(z)
     class(pipeline), intent(inout) :: self
@@ -550,13 +595,64 @@ contains
     type is(transformed_target_regressor)
       y=model%predict_matrix(z)
     class default
-      call require(estimator_kind(model)==2,'Pipeline matrix predict requires a regressor')
-      if(matrix_regressor_supported(model))then
+      if(estimator_kind(model)==1)then
+        block
+          type(matrix_prediction)::response
+          response=classifier_matrix_response(model,z,'predict');y=response%values
+        end block
+      else if(matrix_regressor_supported(model))then
         y=predict_matrix_regressor(model,z)
       else
         vector=regression(model,z);y=reshape(vector,[size(vector),1])
       end if
     end select
+  end function
+  recursive function pipeline_response_matrix(self,x,method)result(response)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    real(dp),allocatable::z(:,:)
+    integer::n
+    z=through(self,x,.false.);n=size(self%steps)
+    call require(self%steps(n)%action=='model','Pipeline final passthrough has no response')
+    select type(model=>self%steps(n)%model)
+    type is(pipeline);response=model%response_matrix(z,method)
+    class default
+      call require(estimator_kind(model)==1,'Pipeline classification response requires a classifier')
+      response=classifier_matrix_response(model,z,method)
+    end select
+  end function
+  recursive function pipeline_class_matrix(self,x)result(values)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer,allocatable::values(:,:)
+    type(matrix_prediction)::response
+    response=self%response_matrix(x,'predict');values=int(response%values)
+  end function
+  recursive function pipeline_prefix(self,x)result(z)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    z=through(self,x,.false.)
+  end function
+  recursive function pipeline_proba_multi(self,x)result(values)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(multioutput_probability),allocatable::values(:)
+    type(matrix_prediction)::response
+    response=self%response_matrix(x,'predict_proba')
+    call require(allocated(response%outputs),'Pipeline probability response is an array; use predict_proba')
+    values=response%outputs
+  end function
+  recursive function pipeline_log_proba_multi(self,x)result(values)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(multioutput_probability),allocatable::values(:)
+    type(matrix_prediction)::response
+    response=self%response_matrix(x,'predict_log_proba')
+    call require(allocated(response%outputs),'Pipeline log probability response is an array; use predict_log_proba')
+    values=response%outputs
   end function
   recursive function classifier_values(model,x) result(y)
     class(*), intent(in) :: model
@@ -568,7 +664,16 @@ contains
     type is(pipeline)
       y=model%predict_class(x)
     class default
-      y=labels(model,x)
+      if(matrix_classifier_supported(model))then
+        block
+          type(matrix_prediction)::response
+          response=classifier_matrix_response(model,x,'predict')
+          call require(size(response%values,2)==1,'Pipeline vector labels require one output; use predict_class_matrix')
+          y=int(response%values(:,1))
+        end block
+      else
+        y=labels(model,x)
+      end if
     end select
   end function
   recursive function pipeline_labels(self,x) result(y)
@@ -589,14 +694,19 @@ contains
     integer :: n
     z=through(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no predict_proba')
+    call require(self%bridge_supports('predict_proba'),'Pipeline final estimator has no predict_proba')
     select type(model=>self%steps(n)%model)
     type is(frozen_estimator)
       y=model%predict_proba(z)
     type is(pipeline)
       y=model%predict_proba(z)
     class default
-      call require(base_proba(model),'Pipeline final estimator has no predict_proba')
-      y=probabilities(model,z)
+      block
+        type(matrix_prediction)::response
+        response=classifier_matrix_response(model,z,'predict_proba')
+        call require(allocated(response%values),'Pipeline probability response is a list; use predict_proba_multioutput')
+        y=response%values
+      end block
     end select
   end function
   recursive function pipeline_decisions(self,x) result(y)
@@ -681,8 +791,24 @@ contains
     type is(transformed_target_regressor)
       value=model%score(z,y,sample_weight)
     class default
-      value=score_matrix_regressor(model,z,y,sample_weight)
+      if(estimator_kind(model)==1)then
+        block
+          type(matrix_prediction)::response
+          integer,allocatable::observed(:,:)
+          observed=classifier_integer_labels(y);response=classifier_matrix_response(model,z,'predict')
+          value=accuracy_score(observed,int(response%values),sample_weight=sample_weight)
+        end block
+      else
+        value=score_matrix_regressor(model,z,y,sample_weight)
+      end if
     end select
+  end function
+  recursive real(dp) function score_integer_matrix(self,x,y,sample_weight)result(value)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=self%score(x,real(y,dp),sample_weight)
   end function
   recursive logical function inverse_supported(model) result(available)
     class(*), intent(in) :: model
@@ -853,6 +979,7 @@ contains
       selected%estimator_kind_=estimator_kind(selected%steps(size(selected%steps))%model)
     end if
     if(selected%estimator_kind_==1.and.allocated(self%classes_)) selected%classes_=self%classes_
+    if(selected%estimator_kind_==1.and.allocated(self%classes_multi_))selected%classes_multi_=self%classes_multi_
   end function
   logical function pipeline_is_fitted(self) result(ok)
     class(pipeline), intent(in) :: self
@@ -873,12 +1000,16 @@ contains
   recursive function pipeline_classes(self) result(values)
     class(pipeline), intent(in) :: self
     integer, allocatable :: values(:)
+    type(matrix_prediction)::metadata
     call require(self%fitted_,'Pipeline is not fitted')
     call require(allocated(self%classes_),'Pipeline is not a classifier')
     select type(model=>self%steps(size(self%steps))%model)
     type is(frozen_estimator);values=model%get_classes()
     type is(pipeline);values=model%bridge_classes()
-    class default;values=base_classes(model)
+    class default
+      metadata=classifier_metadata(model)
+      call require(allocated(metadata%array_classes),'Pipeline class metadata is a list; use classes_multi_')
+      values=metadata%array_classes
     end select
   end function
   recursive logical function pipeline_supports(self,name) result(ok)
@@ -901,11 +1032,7 @@ contains
       type is(frozen_estimator);ok=model%has_method(name)
       type is(kneighbors_classifier);ok=name=='predict_proba'
       class default
-        if(name=='decision_function') then
-          ok=base_decision(model)
-        else
-          ok=base_proba(model)
-        end if
+        ok=matrix_classifier_method(model,name)
       end select
     end select
   end function
@@ -924,19 +1051,11 @@ contains
     class is(multinomial_nb);y=model%predict_log_proba(z)
     type is(sgd_classifier);y=model%predict_log_proba(z)
     class default
-      y=probabilities(model,z)
       block
-        use, intrinsic :: ieee_arithmetic, only: ieee_value,ieee_negative_inf
-        integer :: i,j
-        do j=1,size(y,2)
-          do i=1,size(y,1)
-            if(y(i,j)==0) then
-              y(i,j)=ieee_value(0._dp,ieee_negative_inf)
-            else
-              y(i,j)=log(y(i,j))
-            end if
-          end do
-        end do
+        type(matrix_prediction)::response
+        response=classifier_matrix_response(model,z,'predict_log_proba')
+        call require(allocated(response%values),'Pipeline log response is a list; use predict_log_proba_multioutput')
+        y=response%values
       end block
     end select
   end function

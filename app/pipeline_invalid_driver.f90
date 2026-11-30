@@ -75,6 +75,11 @@ program pipeline_invalid_driver
   case('matrix_predict_classifier')
     call classifier_tail();call model%fit(x,classes)
     z=model%predict_matrix(x)
+    labels=model%predict_class(x)
+    call require(all(shape(z)==[size(x,1),1]),'classifier matrix prediction shape')
+    call require(all(z(:,1)==real(labels,dp)),'classifier matrix prediction matches vector labels')
+    print *,'matrix classifier prediction accepted'
+    stop
   case('probability_regressor')
     call model%fit(x,y);z=model%predict_proba(x)
   case('decision_regressor')

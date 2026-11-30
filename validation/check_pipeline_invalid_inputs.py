@@ -1,4 +1,4 @@
-"""Isolated rejection checks for sequential pipelines."""
+"""Isolated rejection and newly bound acceptance checks for sequential pipelines."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -26,13 +26,12 @@ CASES={
     'fit_transform_estimator':'step must support transform',
     'predict_class_regressor':'predict_class requires a classifier',
     'predict_classifier':'vector predict requires a regressor',
-    'matrix_predict_classifier':'matrix predict requires a regressor',
     'probability_regressor':'final estimator has no predict_proba',
     'decision_regressor':'final estimator has no decision_function',
     'names_estimator':'final estimator has no output feature names',
     'inverse_estimator':'step has no inverse_transform',
     'missing_regression_target':'regressor requires a target',
-    'missing_classification_target':'classifier requires a vector target',
+    'missing_classification_target':'classifier requires a target',
     'nonfinite_target':'regression targets must be finite',
     'classifier_nonfinite':'classifier targets must be finite',
     'classifier_continuous':'classifier requires integral targets',
@@ -70,7 +69,7 @@ CASES={
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--profile',choices=['checked','release'],default='checked')
-    ap.add_argument('--executable',type=Path);args=ap.parse_args()
+    ap.add_argument('--executable',type=Path);ap.add_argument('--report',type=Path);args=ap.parse_args()
     if args.executable:exe=args.executable.resolve()
     else:
         options=['--profile','release'] if args.profile=='release' else ['--flag',FLAGS]
@@ -84,10 +83,14 @@ def main():
         r=subprocess.run([str(exe),case],cwd=ROOT,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         assert r.returncode!=0 and 'fscikit-learn:' in r.stdout and message in r.stdout,(case,r.stdout)
         checks.append(dict(name=case,expected=message,passed=True))
+    r=subprocess.run([str(exe),'matrix_predict_classifier'],cwd=ROOT,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+    assert r.returncode==0 and 'matrix classifier prediction accepted' in r.stdout,r.stdout
+    checks.append(dict(name='matrix_predict_classifier',expected='accepted with vector-equivalent labels',passed=True,accepted=True))
     report=dict(profile=args.profile,checks=checks,native_sha256=hashlib.sha256(exe.read_bytes()).hexdigest())
     (ROOT/'validation/results').mkdir(exist_ok=True)
-    (ROOT/'validation/results'/f'pipeline_invalid_{args.profile}.json').write_text(json.dumps(report,indent=2)+'\n')
-    print(f'{len(checks)} isolated pipeline invalid-input checks passed')
+    destination=args.report or ROOT/'validation/results'/f'pipeline_invalid_{args.profile}.json'
+    destination.write_text(json.dumps(report,indent=2)+'\n')
+    print(f'{len(checks)} isolated pipeline input-contract checks passed')
 
 
 if __name__=='__main__':main()

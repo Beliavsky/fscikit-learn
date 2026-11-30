@@ -1,5 +1,7 @@
 """Weighted ridge classification and default leave-one-out RidgeClassifierCV."""
 from pathlib import Path
+import argparse
+import tempfile
 import json
 import subprocess
 import warnings
@@ -11,7 +13,12 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "validation" / "results"
 
 def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--exe',type=Path);parser.add_argument('--report',type=Path)
+    args=parser.parse_args()
     RESULTS.mkdir(exist_ok=True)
+    temporary=tempfile.TemporaryDirectory(prefix='ridge-legacy-',dir=RESULTS) if args.exe else None
+    work=Path(temporary.name).resolve() if temporary else RESULTS
+    assert work.is_relative_to(RESULTS.resolve())
     checks = []
     for seed, n, p in ((7, 45, 3), (42, 54, 4), (2026, 9, 14)):
         rng = np.random.default_rng(seed)
@@ -23,13 +30,14 @@ def main():
         if seed == 2026: multi = np.tile([-4, 7, 21], 3)
         assert len(np.unique(multi)) == 3 and len(np.unique(binary)) == 2
         w = rng.uniform(.2, 2, n); w[0] = 0
-        data, output = RESULTS/f"ridgeclass_{seed}.txt", RESULTS/f"ridgeclass_actual_{seed}.txt"
+        data, output = work/f"ridgeclass_{seed}.txt", work/f"ridgeclass_actual_{seed}.txt"
         with data.open("w") as stream:
             stream.write(f"{n} {p}\n")
             np.savetxt(stream, np.column_stack([x, w, binary, multi]), fmt="%.17g")
-        subprocess.run(["fpm", "run", "--flag", "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow",
-                        "--target", "reference_ridge_classification_driver", "--", str(data), str(output)],
-                       cwd=ROOT, check=True)
+        command=[str(args.exe.resolve()),str(data),str(output)] if args.exe else [
+            "fpm", "run", "--flag", "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow",
+            "--target", "reference_ridge_classification_driver", "--", str(data), str(output)]
+        subprocess.run(command,cwd=ROOT,check=True)
         actual = {}
         for line in output.read_text().splitlines():
             name, *values = line.split(); actual[name] = np.array(values, dtype=float)
@@ -79,7 +87,8 @@ def main():
             assert got.shape == want.shape, (seed, name, got.shape, want.shape)
             np.testing.assert_allclose(got, want, atol=3e-8, rtol=3e-8, err_msg=f"{seed} {name}")
             checks.append(dict(seed=seed, name=name, passed=True))
-    (RESULTS/"ridge_classification.json").write_text(json.dumps(dict(sklearn=sklearn.__version__, checks=checks), indent=2)+"\n")
+    report=args.report or RESULTS/"ridge_classification.json"
+    report.write_text(json.dumps(dict(verification_complete=True,sklearn=sklearn.__version__,checks=checks),indent=2)+"\n")
     print(f"{len(checks)} ridge classification result groups passed")
 
 if __name__ == "__main__":

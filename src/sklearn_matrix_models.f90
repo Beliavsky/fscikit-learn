@@ -5,6 +5,11 @@ module sklearn_matrix_models
  use sklearn_search_adapters,only:reset_search_clone,set_search_params
  use sklearn_parameter_space,only:parameter_set
  use sklearn_pipeline,only:pipeline
+ use sklearn_response_storage,only:matrix_prediction
+ use sklearn_matrix_classification,only:matrix_classifier_supported
+ use sklearn_base_dispatch,only:base_supported
+ use sklearn_ridge_classification,only:ridge_classifier
+ use sklearn_matrix_classification,only:fit_matrix_classifier,classifier_matrix_response
  use sklearn_matrix_regression,only:matrix_regressor_supported
  use sklearn_multioutput,only:multi_output_classifier,multi_output_regressor,classifier_chain,regressor_chain, &
   multioutput_probability,label_set
@@ -28,13 +33,6 @@ module sklearn_matrix_models
  public::matrix_integer_labels,matrix_model_response,matrix_prediction,label_set,multioutput_probability
  public::matrix_model_check_scoring
  public::matrix_model_partial_reset,matrix_model_partial_fit,matrix_model_set_params
- type::matrix_prediction
-  real(dp),allocatable::values(:,:)
-  type(multioutput_probability),allocatable::outputs(:)
-  type(label_set),allocatable::classes(:)
-  integer,allocatable::array_classes(:)
-  logical::vector_response=.false.
- end type
 contains
  recursive subroutine matrix_model_set_params(model,parameters,base_estimator)
   class(*),intent(inout)::model
@@ -298,6 +296,7 @@ contains
   type is(kneighbors_classifier);value=.true.
   type is(radius_neighbors_classifier);value=.true.
   type is(dummy_classifier);value=.true.
+  class is(ridge_classifier);value=.true.
   type is(multi_output_classifier);value=.true.
   type is(classifier_chain);value=.true.
   type is(one_vs_rest_classifier);value=.true.
@@ -335,7 +334,7 @@ contains
    if(.not.allocated(model%steps(last)%model))return
    ok=pipeline_matrix_tail_supported(model%steps(last)%model)
   class default
-   ok=matrix_regressor_supported(model)
+   ok=matrix_regressor_supported(model).or.matrix_classifier_supported(model).or.base_supported(model,.true.)
   end select
  end function
  subroutine matrix_model_fit(model,x,y,weights,base_estimator,reset_fit)
@@ -357,8 +356,9 @@ contains
   if(matrix_model_classifier(model)) labels=matrix_integer_labels(y)
   select type(model)
   type is(pipeline)
-   call require(pipeline_matrix_tail_supported(model),'matrix Pipeline model selection requires a registered regressor tail')
+   call require(pipeline_matrix_tail_supported(model),'matrix Pipeline model selection requires a registered estimator tail')
    call model%fit(x,y,weights)
+  class is(ridge_classifier);call fit_matrix_classifier(model,x,y,weights)
   type is(multi_output_classifier)
    call require(allocated(base),'matrix CV wrapper requires matrix_base_estimator')
    call model%fit(x,labels,base,weights)
@@ -424,6 +424,7 @@ contains
   real(dp),allocatable::values(:,:)
   select type(model)
   type is(pipeline);values=model%predict_matrix(x)
+  class is(ridge_classifier);values=real(model%predict_matrix(x),dp)
   type is(multi_output_regressor);values=model%predict(x)
   type is(regressor_chain);values=model%predict(x)
   type is(multi_output_classifier);values=real(model%predict(x),dp)
@@ -467,6 +468,7 @@ contains
   if(matrix_model_classifier(model)) labels=matrix_integer_labels(y)
   select type(model)
   type is(pipeline);value=model%score(x,y)
+  class is(ridge_classifier);value=model%score(x,labels)
   type is(multi_output_regressor);value=model%score(x,y)
   type is(regressor_chain);value=model%score(x,y)
   type is(multi_output_classifier);value=model%score(x,labels)
@@ -545,6 +547,14 @@ contains
   type(neighbor_probability),allocatable::neighbor_prob(:)
   type(dummy_probability),allocatable::dummy_prob(:)
   integer::j
+  select type(model)
+  type is(pipeline)
+   if(matrix_model_classifier(model))then
+    result=model%response_matrix(x,method);return
+   end if
+  class is(ridge_classifier)
+   result=classifier_matrix_response(model,x,method);return
+  end select
   ! Fitted labels belong to the response independently of the array/list shape.
   ! Chain array_classes below is a positional Source CV ordering adapter;
   ! classes retains the actual labels of every chain head.

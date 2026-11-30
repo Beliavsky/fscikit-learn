@@ -11,8 +11,8 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = Path(__file__).resolve().parents[1]
-MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_named_metrics', 'sklearn_mlp_adapters', 'sklearn_matrix_regression', 'sklearn_pipeline', 'sklearn_search_adapters', 'sklearn_multioutput', 'sklearn_matrix_models', 'sklearn_matrix_responses', 'sklearn_matrix_scorers', 'sklearn_metric_scorers', 'sklearn_scorers', 'sklearn_search', 'sklearn_validation', 'sklearn']
-TESTS = ['test_make_scorer', 'test_pipeline_selection', 'test_pipeline_matrix', 'test_pipeline', 'test_pipeline_supervised', 'test_mlp_matrix', 'test_neighbor_dummy_matrix', 'test_matrix_permutation', 'test_matrix_search', 'test_matrix_curves', 'test_matrix_validation', 'test_matrix_responses', 'test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
+MODULES = ['sklearn_ranking', 'sklearn_metrics', 'sklearn_ridge_classification', 'sklearn_named_metrics', 'sklearn_mlp_adapters', 'sklearn_matrix_regression', 'sklearn_response_storage', 'sklearn_matrix_classification', 'sklearn_pipeline', 'sklearn_search_adapters', 'sklearn_multioutput', 'sklearn_matrix_models', 'sklearn_matrix_responses', 'sklearn_matrix_scorers', 'sklearn_metric_scorers', 'sklearn_scorers', 'sklearn_search', 'sklearn_validation', 'sklearn']
+TESTS = ['test_pipeline_classification', 'test_ridge_classification', 'test_ridge_matrix_classification', 'test_bagging', 'test_stacking', 'test_frozen', 'test_make_scorer', 'test_pipeline_selection', 'test_pipeline_matrix', 'test_pipeline', 'test_pipeline_supervised', 'test_mlp_matrix', 'test_neighbor_dummy_matrix', 'test_matrix_permutation', 'test_matrix_search', 'test_matrix_curves', 'test_matrix_validation', 'test_matrix_responses', 'test_multilabel_scoring', 'test_multiclass_auc', 'test_score_ranking', 'test_scorers', 'test_search', 'test_validation', 'test_error_metrics',
          'test_classification_metrics', 'test_probability_metrics', 'test_ranking',
          'test_likelihood_ratios', 'test_pa_validation_search', 'test_perceptron_search']
 
@@ -45,6 +45,12 @@ def main():
         ROOT/'validation/compare_permutation_test_score.py', ROOT/'validation/curve_reference.py',
         ROOT/'validation/compare_function_transformer.py',
         ROOT/'app/reference_make_scorer_driver.f90', ROOT/'validation/compare_make_scorer.py',
+        ROOT/'validation/compare_pipeline_classification.py',ROOT/'validation/compare_ridge_matrix_classification.py',
+        ROOT/'app/reference_ridge_matrix_classification_driver.f90',ROOT/'app/reference_ridge_classification_driver.f90',
+        ROOT/'validation/compare_ridge_classification.py',ROOT/'app/reference_pipeline_models.f90',
+        ROOT/'app/reference_pipeline_driver.f90',ROOT/'app/pipeline_invalid_driver.f90',
+        ROOT/'validation/compare_pipeline.py',ROOT/'validation/pipeline_knn_certificate.py',
+        ROOT/'validation/check_pipeline_invalid_inputs.py',
         ROOT/'validation/compare_neighbor_dummy_matrix.py', ROOT/'validation/compare_mlp_matrix.py', ROOT/'validation/compare_pipeline_selection.py',
         Path(__file__), ROOT/'validation/compare_scorers.py', ROOT/'LICENSE',
         ROOT/'LICENSES/scikit-learn-COPYING', ROOT/'LICENSES/numpy-COPYING', ROOT/'THIRD_PARTY_NOTICES.md']
@@ -61,6 +67,7 @@ def main():
         'gaussian_process/kernels.py','naive_bayes.py','linear_model/_stochastic_gradient.py',
         'utils/_metadata_requests.py','model_selection/_search.py','pipeline.py','preprocessing/_data.py',
         'neighbors/_base.py','neighbors/_regression.py','neighbors/_classification.py',
+        'preprocessing/_target_encoder.py','feature_selection/_univariate_selection.py',
         'linear_model/_logistic.py','linear_model/_linear_loss.py','_loss/loss.py','dummy.py','neural_network/_multilayer_perceptron.py',
         'neural_network/_stochastic_optimizers.py','neural_network/_base.py']]
     paths += list((src/'tree').glob('*.pyd')) + list((src/'linear_model').glob('_cd_fast*.pyd'))
@@ -106,10 +113,10 @@ def main():
                 str(ROOT/'src'/f'{n}.f90'), '-o', str(obj)], check=True)
             objects.append(obj)
         result['objects_sha256'] = {p.name:sha(p) for p in objects}
-        def link(source, out):
+        def link(source, out, extra=()):
             subprocess.run([str(a.compiler), '-fcheck=all', '-fbacktrace',
                 '-ffpe-trap=invalid,zero,overflow', *flags, str(source),
-                *map(str, reversed(objects)), str(archive), '-static-libgfortran',
+                *map(str,extra), *map(str, reversed(objects)), str(archive), '-static-libgfortran',
                 str(a.shim), '-Wl,--wrap=setlocale', '-o', str(out)], check=True)
         for n in TESTS:
             exe = work/f'{n}.exe'
@@ -171,6 +178,8 @@ def main():
             ('mlp_matrix_comparison','reference_matrix_validation_driver','compare_mlp_matrix'),
             ('pipeline_selection_comparison','reference_matrix_validation_driver','compare_pipeline_selection'),
             ('make_scorer_comparison','reference_make_scorer_driver','compare_make_scorer'),
+            ('pipeline_classification_comparison','reference_matrix_validation_driver','compare_pipeline_classification'),
+            ('ridge_matrix_classification_comparison','reference_ridge_matrix_classification_driver','compare_ridge_matrix_classification'),
             ('widths_comparison','reference_multilabel_scoring_driver','compare_ranking_widths')]
         for driver in dict.fromkeys(driver for key,driver,script in suites):
             link(ROOT/'app'/(driver+'.f90'),work/(driver+'.exe'))
@@ -178,13 +187,36 @@ def main():
             key,driver,script=suite
             child=a.report.with_name(a.report.stem+'_'+key+'.json')
             extra=['--profile','release' if a.profile=='optimized' else 'checked'] if script=='compare_permutation_test_score' else []
-            if script in ['compare_neighbor_dummy_matrix','compare_mlp_matrix','compare_pipeline_selection']:extra=['--search-exe',str(work/'reference_matrix_search_driver.exe')]
+            if script in ['compare_neighbor_dummy_matrix','compare_mlp_matrix','compare_pipeline_selection','compare_pipeline_classification']:extra=['--search-exe',str(work/'reference_matrix_search_driver.exe')]
             subprocess.run([sys.executable,str(ROOT/'validation'/(script+'.py')),
                 '--exe',str(work/(driver+'.exe')),'--report',str(child),*extra],check=True)
             return key,dict(report=str(child),sha256=sha(child),result=json.loads(child.read_text()))
         with ThreadPoolExecutor(max_workers=3) as pool:
             for key,child in pool.map(compare,suites):
                 result[key]=child
+        # Retain the complete pre-existing vector Pipeline and Ridge contracts.
+        helper=work/'reference_pipeline_models.o'
+        subprocess.run([str(a.compiler),'-fcheck=all','-fbacktrace','-ffpe-trap=invalid,zero,overflow',
+            *flags,'-c',str(ROOT/'app/reference_pipeline_models.f90'),'-o',str(helper)],check=True)
+        executable=work/'reference_pipeline_driver.exe'
+        link(ROOT/'app/reference_pipeline_driver.f90',executable,[helper])
+        child=a.report.with_name(a.report.stem+'_legacy_pipeline.json')
+        profile='release' if a.profile=='optimized' else 'checked'
+        subprocess.run([sys.executable,str(ROOT/'validation/compare_pipeline.py'),'--executable',str(executable),
+            '--profile',profile,'--report',str(child)],check=True)
+        result['legacy_pipeline']=dict(report=str(child),sha256=sha(child),result=json.loads(child.read_text()))
+        executable=work/'reference_ridge_classification_driver.exe'
+        link(ROOT/'app/reference_ridge_classification_driver.f90',executable)
+        child=a.report.with_name(a.report.stem+'_legacy_ridge.json')
+        subprocess.run([sys.executable,str(ROOT/'validation/compare_ridge_classification.py'),'--exe',str(executable),
+            '--report',str(child)],check=True)
+        result['legacy_ridge']=dict(report=str(child),sha256=sha(child),result=json.loads(child.read_text()))
+        executable=work/'pipeline_invalid_driver.exe'
+        link(ROOT/'app/pipeline_invalid_driver.f90',executable)
+        child=a.report.with_name(a.report.stem+'_pipeline_guards.json')
+        subprocess.run([sys.executable,str(ROOT/'validation/check_pipeline_invalid_inputs.py'),'--executable',str(executable),
+            '--profile',profile,'--report',str(child)],check=True)
+        result['pipeline_guards']=dict(report=str(child),sha256=sha(child),result=json.loads(child.read_text()))
     assert all(sha(p)==digest for p,digest in inputs.items())
     result['verification_complete'] = True
     save()

@@ -17,6 +17,7 @@ program reference_matrix_search_driver
  use sklearn_multiclass,only:one_vs_rest_classifier
  use sklearn_naive_bayes,only:gaussian_nb
  use sklearn_linear_model,only:linear_regression,ridge
+ use sklearn_ridge_classification,only:ridge_classifier,ridge_classifier_cv
  use sklearn_kernel_ridge,only:kernel_ridge
  use sklearn_gaussian_process,only:gaussian_process_regressor
  use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso,multi_task_elastic_net_cv,multi_task_lasso_cv
@@ -121,6 +122,9 @@ program reference_matrix_search_driver
  case(29);allocate(dummy_regressor::model)
  case(30);allocate(mlp_classifier::model)
  case(31);allocate(mlp_regressor::model)
+ case(36);allocate(gaussian_nb::model)
+ case(37);allocate(ridge_classifier::model)
+ case(38);allocate(ridge_classifier_cv::model)
  case default;call require(.false.,'unknown matrix CV driver model')
  end select
  if(modelkind<=5) then
