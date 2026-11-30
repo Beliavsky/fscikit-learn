@@ -18404,3 +18404,34 @@ outliers and multioutput dummy constant shape rules. The existing component
 algorithms are reused; core count remains 223 and catalog 56. Source numerical/
 API limits and typed constructor defaults are listed in API.md. Matrix
 Pipelines, sparse feature input and general metadata routing remain gaps.
+
+
+Neighbor/dummy matrix verification (2026-11-29)
+
+The full checked fpm build passes. Checked and scoped O3 each pass 19 native
+tests, five facade checks and 7,290 reference cases across eleven suites.
+Twelve fpm-built native programs also pass directly. The new actual-fit
+neighbor/dummy corpus passes 210 cases: 171 accepted and 39 matching Source
+errors, checking 11,921 values. Maximum absolute difference is
+8.881784197001252e-16 in both profiles. All six added estimator types have
+accepted comparisons across the documented matrix interfaces; the registry
+now covers 27 existing types.
+
+The new corpus checks eight operations, all nine probability/decision scorer
+names for the three added classifiers, one/two-column outputs, real/integer/
+logical classification targets, distance weights and precomputed distances,
+radius empty neighborhoods/outlier modes, dummy stochastic strategies and
+weighted scalar/array constant behavior. Candidate parameters/order, ranks,
+best indices, class labels, predictions and permutation p-values retain their
+exact checks; score arrays use the recorded numerical tolerances. Native tests
+independently check fits and kernel/distance row/column slicing, response class
+metadata, constant arrays, clone ownership and refitted search predictions.
+
+The earlier 7,080 scorer/search/CV/curve/permutation cases still pass. Evidence
+audit verifies 363 frozen source/runtime files per profile, parent/child report
+hashes, packaged executable hashes and the completed build/archive. Dummy.py
+and the new oracle/test are included alongside existing neighbor dependencies.
+Evidence: validation/results/neighbor_dummy_verification.json (ignored local
+results). Implementation: 66a63e3. This adds matrix bindings for six existing
+algorithms; core type count remains 223 and scorer catalog 56. Matrix Pipelines,
+sparse model-selection inputs and general metadata routing remain gaps.

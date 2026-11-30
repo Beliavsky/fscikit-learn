@@ -15520,3 +15520,14 @@ processing to KNN/radius/Dummy classifiers. Preserve Source empty-radius and
 multioutput-constant errors. Add actual-fit oracle across eight model-selection
 operations and native independent-fit/metadata/distance/constant integration
 tests. Full checked and optimized verification pending.
+
+
+2026-11-29: Neighbor/dummy matrix verification completed after implementation
+66a63e3. Full checked fpm build and twelve packaged tests pass. Checked/scoped O3
+each pass 19 native tests, five facade checks and 7,290 reference cases. New
+corpus: 210 cases / 171 accepted / 39 matching Source errors, 11,921 values;
+max absolute difference 8.882e-16 in both profiles. All six added types have
+accepted fits; matrix registry grows from 21 to 27 existing estimator types.
+Independent audit checks 363 frozen inputs and report/archive/executable hashes.
+Evidence: validation/results/neighbor_dummy_verification.json (local ignored).
+Core type count remains 223; matrix Pipelines, sparse X and routing remain gaps.
