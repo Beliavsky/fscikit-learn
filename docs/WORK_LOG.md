@@ -15498,3 +15498,16 @@ permutation fold-state resets while leaving CV/search/curve defaults unchanged.
 Add native callback lifecycle/row-coupling tests and vector warm forest/SGD
 comparisons. Normalize legacy curve oracle CLI/report metadata so the existing
 vector permutation corpus joins the frozen checked/O3 audit. Verification pending.
+
+
+2026-11-29: Permutation verification completed after implementation 7066d9b.
+Full checked fpm build and eleven packaged tests pass. Checked/scoped O3 each
+pass 18 native tests, five facade checks and 7,080 reference cases. New corpus:
+125 cases / 110 accepted / 15 matching Source failures, 660 values; max absolute
+score difference 2.842e-14, all p-values exact. All 21 matrix registry types plus
+two vector SGD types have accepted tests. Legacy vector corpus: 240 fixtures /
+960 checks per profile, preserving earlier tolerances and exact p-values.
+Audit validates 360 frozen inputs and report/archive/executable/build hashes.
+Evidence: validation/results/matrix_permutation_verification.json (local ignored).
+Vector and matrix permutation tests now preserve Source warm fold-state reuse.
+Other CV/search/curve clone defaults remain unchanged; core type count stays 223.

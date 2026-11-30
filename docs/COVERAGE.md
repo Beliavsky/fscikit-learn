@@ -18352,3 +18352,42 @@ warm forests and multi-task models. Correct the existing vector path's warm
 fold state too, with forest/SGD comparisons. Native tests check paired columns,
 feature/weight alignment, singleton groups, ties, callbacks and clone ownership.
 Core count remains 223; no non-sklearn algorithms are introduced.
+
+
+Matrix permutation test verification (2026-11-29)
+
+Full checked fpm build passes. Checked and scoped O3 each pass 18 native tests,
+five facade checks and 7,080 reference cases across ten suites. Eleven fpm-built
+native tests also pass directly. The new actual-fit permutation corpus passes
+125 cases: 110 accepted and 15 matching Source failures, checking 660 values.
+Every p-value matches exactly; maximum absolute score difference is
+2.842170943040401e-14 in both profiles. All 21 matrix registry types have
+accepted comparisons; two additional vector SGD types and warm forests verify
+the repaired vector fold-state lifecycle. There are 94 accepted matrix and
+16 accepted vector cases in this new corpus.
+
+New cases cover grouped/global/singleton permutations, row-coupled outputs,
+weights, explicit/default folds, regenerated stratification, precomputed kernel
+blocks, fitted prototype isolation, multi-task/forest warm state across folds,
+integer/logical targets, multi-class multioutput Source restrictions, and
+NaN/infinite scoring. Invalid counts, seeds and group lengths retain explicit
+native diagnostics. Callback tests independently check weight/feature row
+alignment, output-column pairing, fit/score counts and clone-per-permutation
+versus reuse-per-fold behavior.
+
+The established vector permutation suite also passes 240 fixtures / 960 result
+and metadata checks under each profile, at its existing family-specific
+numerical tolerances and exact p-values. It covers unequal folds, fit traces,
+Pipeline weights, SGD, multiclass labels, custom counters and nonfinite scores.
+Its new --exe/--report aliases permit isolated profile results; per-fixture
+warning incidence remains unmeasured (null), with aggregate warnings retained.
+The previous 6,715 scorer/search/CV/curve cases still pass.
+
+Independent evidence checks verify 360 frozen source/runtime inputs per profile,
+parent/child report hashes, packaged executable hashes and the completed
+build/archive. Source fingerprints add legacy MT19937, vector helper/Pipeline/
+neighbor/logistic dependencies and compiled reduction kernels. Evidence:
+validation/results/matrix_permutation_verification.json (ignored local results).
+Implementation: 7066d9b. Matrix Pipelines, sparse X, string labels/groups and
+general metadata/estimator protocols remain gaps. Core type count stays 223
+and scorer catalog 56; no non-sklearn algorithms are added.
