@@ -14642,7 +14642,24 @@ Scores compare the original target entries with predicted 0/1 indicators.
 GaussianNB selector bases also support vector and single-column partial_fit
 with real/integer class targets and sample weights. Constructor parameters are
 cloned on the first call; subsequent chunks retain class counts and moments.
-An importance callback is needed for feature selection. Prefit partial-fit
-no-ops remain available for the existing naive Bayes, perceptron and passive
-aggressive bases that expose partial_fit. Training updates through the selector for MultinomialNB, BernoulliNB,
-ComplementNB, Perceptron and passive aggressive bases remain unimplemented.
+An importance callback is needed for feature selection.
+
+MultinomialNB, BernoulliNB, ComplementNB, Perceptron,
+PassiveAggressiveClassifier and PassiveAggressiveRegressor selector bases now
+support vector and single-column partial_fit with real/integer targets.
+The first update clones constructor parameters and discards prototype training
+state; later chunks preserve learned counts or optimizer state. fit and
+fit_transform make fresh clones. Prefit calls copy the fitted prototype once
+and ignore forwarded training inputs and fit parameters, subject to method
+availability. Discrete naive Bayes bases require an importance callback.
+Sample weights follow each base: supported by discrete naive Bayes and
+Perceptron, rejected by passive aggressive partial_fit in sklearn 1.6.1.
+Perceptron penalty='l1' uses the source default selector threshold of 1e-5.
+
+Discrete naive Bayes streaming follows sklearn 1.6.1 label_binarize behavior:
+a single declared class receives every row; binary batches map undeclared
+labels to the negative class; multiclass batches drop undeclared rows from
+counts. Dense and CSR updates share this encoding. SGDClassifier and Perceptron
+reject class_weight='balanced' on the first partial_fit, but permit it after
+full fit, recomputing batch weights and requiring every declared class in the
+batch. Sparse selector graphs and general metadata routing remain open.

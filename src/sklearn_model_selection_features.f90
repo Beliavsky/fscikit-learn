@@ -17,7 +17,7 @@ module sklearn_model_selection_features
   use sklearn_weighted_linear, only: weighted_linear
   use sklearn_ieee_math, only: ieee_mean,ieee_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
-  use sklearn_naive_bayes,only:gaussian_nb,multinomial_nb
+  use sklearn_naive_bayes,only:gaussian_nb,multinomial_nb,bernoulli_nb,complement_nb
   use sklearn_neural_network,only:mlp_classifier,mlp_regressor
   use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
@@ -242,6 +242,8 @@ contains
       l1=abs(model%l1_ratio_-1)<=1.001e-5_dp
     class is(multi_task_elastic_net)
       l1=abs(model%l1_ratio-1)<=1.001e-5_dp
+    type is(perceptron)
+      l1=model%penalty=='l1'
     type is(sgd_regressor)
       l1=model%penalty=='l1'
     type is(sgd_classifier)
@@ -368,6 +370,10 @@ contains
       type is(sgd_classifier);self%n_features_in_=model%n_features_in_
       type is(sgd_regressor);self%n_features_in_=model%n_features_in_
       type is(gaussian_nb);self%n_features_in_=model%n_features_in_
+      class is(multinomial_nb);self%n_features_in_=model%n_features_in_
+      type is(perceptron);self%n_features_in_=model%n_features_in_
+      type is(passive_aggressive_classifier);self%n_features_in_=model%n_features_in_
+      type is(passive_aggressive_regressor);self%n_features_in_=model%n_features_in_
       end select
     end if
     if(associated(self%max_features_func)) self%max_features_=self%max_features_func(x)
@@ -456,6 +462,9 @@ contains
   subroutine reset_incremental(model)
     class(*), intent(inout) :: model
     type(gaussian_nb)::bayes
+    type(multinomial_nb)::multinomial
+    type(bernoulli_nb)::bernoulli
+    type(complement_nb)::complement
     call reset_sgd_fit(model)
     call reset_mlp_fit(model)
     call reset_boosting_fit(model)
@@ -465,7 +474,24 @@ contains
       bayes%var_smoothing=model%var_smoothing
       if(allocated(model%priors))bayes%priors=model%priors
       model=bayes
+    type is(multinomial_nb)
+      call copy_nb_parameters(model,multinomial);model=multinomial
+    type is(bernoulli_nb)
+      call copy_nb_parameters(model,bernoulli)
+      bernoulli%binarize=model%binarize;bernoulli%binarize_threshold=model%binarize_threshold
+      model=bernoulli
+    type is(complement_nb)
+      call copy_nb_parameters(model,complement);complement%norm=model%norm
+      model=complement
     end select
+  end subroutine
+  subroutine copy_nb_parameters(source,destination)
+    class(multinomial_nb),intent(in)::source
+    class(multinomial_nb),intent(inout)::destination
+    destination%alpha=source%alpha;destination%fit_prior=source%fit_prior
+    destination%force_alpha=source%force_alpha
+    if(allocated(source%alpha_per_feature))destination%alpha_per_feature=source%alpha_per_feature
+    if(allocated(source%class_prior))destination%class_prior=source%class_prior
   end subroutine
   subroutine fit_regression(self,x,y,estimator,sample_weight,feature_names)
     class(select_from_model), intent(inout) :: self
@@ -573,17 +599,57 @@ contains
         ! it, so the regressor also exposes L-BFGS partial_fit.
       type is(gaussian_nb)
       class is(multinomial_nb)
-        call require(self%prefit,'SelectFromModel incremental updates for this base are not implemented')
       type is(perceptron)
-        call require(self%prefit,'SelectFromModel incremental updates for this base are not implemented')
       type is(passive_aggressive_classifier)
-        call require(self%prefit,'SelectFromModel incremental updates for this base are not implemented')
       type is(passive_aggressive_regressor)
-        call require(self%prefit,'SelectFromModel incremental updates for this base are not implemented')
       class default
         call require(.false.,'SelectFromModel base has no native partial_fit')
       end select
     end subroutine
+  end subroutine
+  subroutine partial_classifier(model,x,y,classes,sample_weight)
+    class(*),intent(inout)::model
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    select type(model)
+    type is(gaussian_nb)
+      call model%partial_fit(x,y,classes,sample_weight)
+    class is(multinomial_nb)
+      call model%partial_fit(x,y,classes,sample_weight)
+    type is(sgd_classifier)
+      call model%partial_fit(x,y,classes,sample_weight)
+    type is(perceptron)
+      call model%partial_fit(x,y,classes,sample_weight)
+    type is(passive_aggressive_classifier)
+      call require(.not.present(sample_weight),'PassiveAggressiveClassifier partial_fit has no sample_weight')
+      call model%partial_fit(x,y,classes)
+    type is(mlp_classifier)
+      call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+      call model%partial_fit(x,y,classes)
+    class default
+      call require(.false.,'SelectFromModel partial_fit target/model mismatch')
+    end select
+  end subroutine
+  subroutine partial_regressor(model,x,y,classes,sample_weight)
+    class(*),intent(inout)::model
+    real(dp),intent(in)::x(:,:),y(:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(.not.present(classes),'regressor partial_fit has no classes parameter')
+    select type(model)
+    type is(sgd_regressor)
+      call model%partial_fit(x,y,sample_weight)
+    type is(passive_aggressive_regressor)
+      call require(.not.present(sample_weight),'PassiveAggressiveRegressor partial_fit has no sample_weight')
+      call model%partial_fit(x,y)
+    type is(mlp_regressor)
+      call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+      call model%partial_fit(x,y)
+    class default
+      call require(.false.,'SelectFromModel partial_fit target/model mismatch')
+    end select
   end subroutine
   subroutine partial_fit_regression(self,x,y,sample_weight,feature_names,classes)
     class(select_from_model), intent(inout) :: self
@@ -595,24 +661,12 @@ contains
     call check_partial_estimator(self)
     call prepare(self,x,feature_names=feature_names,incremental=.true.)
     if(.not.self%prefit) then
-      select type(model=>self%estimator_)
-      type is(sgd_regressor)
-        call require(.not.present(classes),'SGDRegressor partial_fit has no classes parameter')
-        call model%partial_fit(x,y,sample_weight)
-      type is(gaussian_nb)
-        target=selector_labels(reshape(y,[size(y),1]));call model%partial_fit(x,target(:,1),classes,sample_weight)
-      type is(sgd_classifier)
-        target=selector_labels(reshape(y,[size(y),1]));call model%partial_fit(x,target(:,1),classes,sample_weight)
-      type is(mlp_regressor)
-        call require(.not.present(classes),'MLPRegressor partial_fit has no classes parameter')
-        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
-        call model%partial_fit(x,y)
-      type is(mlp_classifier)
-        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
-        target=selector_labels(reshape(y,[size(y),1]));call model%partial_fit(x,target(:,1),classes)
-      class default
-        call require(.false.,'SelectFromModel partial_fit target/model mismatch')
-      end select
+      if(is_classifier(self%estimator_))then
+        target=selector_labels(reshape(y,[size(y),1]))
+        call partial_classifier(self%estimator_,x,target(:,1),classes,sample_weight)
+      else
+        call partial_regressor(self%estimator_,x,y,classes,sample_weight)
+      end if
     end if
   end subroutine
   subroutine partial_fit_classification(self,x,y,classes,sample_weight,feature_names)
@@ -625,24 +679,11 @@ contains
     call check_partial_estimator(self)
     call prepare(self,x,feature_names=feature_names,incremental=.true.)
     if(.not.self%prefit) then
-      select type(model=>self%estimator_)
-      type is(gaussian_nb)
-        call model%partial_fit(x,y,classes,sample_weight)
-      type is(sgd_classifier)
-        call model%partial_fit(x,y,classes,sample_weight)
-      type is(sgd_regressor)
-        call require(.not.present(classes),'SGDRegressor partial_fit has no classes parameter')
-        call model%partial_fit(x,real(y,dp),sample_weight)
-      type is(mlp_classifier)
-        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
-        call model%partial_fit(x,y,classes)
-      type is(mlp_regressor)
-        call require(.not.present(classes),'MLPRegressor partial_fit has no classes parameter')
-        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
-        call model%partial_fit(x,real(y,dp))
-      class default
-        call require(.false.,'SelectFromModel partial_fit target/model mismatch')
-      end select
+      if(is_classifier(self%estimator_))then
+        call partial_classifier(self%estimator_,x,y,classes,sample_weight)
+      else
+        call partial_regressor(self%estimator_,x,real(y,dp),classes,sample_weight)
+      end if
     end if
   end subroutine
   subroutine partial_fit_multioutput(self,x,y,classes,sample_weight,feature_names)
@@ -663,18 +704,14 @@ contains
       type is(mlp_classifier)
         call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
         call model%partial_fit(x,selector_labels(y),classes)
-      type is(gaussian_nb)
-        call require(size(y,2)==1,'GaussianNB partial_fit requires a vector or column target')
-        labels=selector_labels(y);call model%partial_fit(x,labels(:,1),classes,sample_weight)
-      type is(sgd_classifier)
-        call require(size(y,2)==1,'SGDClassifier partial_fit requires a vector or column target')
-        labels=selector_labels(y);call model%partial_fit(x,labels(:,1),classes,sample_weight)
-      type is(sgd_regressor)
-        call require(size(y,2)==1,'SGDRegressor partial_fit requires a vector or column target')
-        call require(.not.present(classes),'SGDRegressor partial_fit has no classes parameter')
-        call model%partial_fit(x,y(:,1),sample_weight)
       class default
-        call require(.false.,'SelectFromModel matrix partial_fit requires a native MLP estimator')
+        call require(size(y,2)==1,'SelectFromModel incremental base requires a vector or column target')
+        if(is_classifier(model))then
+          labels=selector_labels(y)
+          call partial_classifier(model,x,labels(:,1),classes,sample_weight)
+        else
+          call partial_regressor(model,x,y(:,1),classes,sample_weight)
+        end if
       end select
     end if
   end subroutine

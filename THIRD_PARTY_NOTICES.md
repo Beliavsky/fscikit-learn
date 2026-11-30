@@ -3941,3 +3941,13 @@ The GaussianNB SelectFromModel streaming adapter follows the same sklearn 1.6.1
 feature-selection clone contract and naive_bayes.py constructor/update interface.
 Existing sklearn BSD notices cover these sources; the Fortran adapter and
 additional reference tests are MIT project contributions.
+
+
+Incremental SelectFromModel discrete naive Bayes, Perceptron and passive
+aggressive adapters follow scikit-learn 1.6.1 feature_selection/_from_model.py,
+feature_selection/_base.py, naive_bayes.py, preprocessing/_label.py,
+linear_model/_stochastic_gradient.py, linear_model/_perceptron.py and
+linear_model/_passive_aggressive.py. This includes first-call cloning,
+label-binarization counts and post-fit balanced streaming behavior. Existing
+BSD attribution is retained in LICENSES/scikit-learn-COPYING. The Fortran
+adapters, regression drivers and differential tests are MIT contributions.

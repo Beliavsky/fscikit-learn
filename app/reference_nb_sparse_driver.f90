@@ -1,5 +1,5 @@
 program reference_nb_sparse_driver
-  use sklearn_common, only: dp
+  use sklearn_common, only: dp,require
   use sklearn_sparse, only: csr_matrix,csr_from_arrays
   use sklearn_naive_bayes, only: multinomial_nb,bernoulli_nb,complement_nb
   use, intrinsic :: ieee_arithmetic, only: ieee_value,ieee_quiet_nan,ieee_positive_inf
@@ -12,7 +12,11 @@ program reference_nb_sparse_driver
   real(dp) :: alpha,threshold
   character(80) :: arg
   if(command_argument_count()>0) then
-    call get_command_argument(1,arg);call reject(trim(arg));stop 2
+    call get_command_argument(1,arg);call reject(trim(arg))
+    if(arg=='unknown_label')then
+      print *,'accepted unknown label binarization';stop
+    end if
+    stop 2
   end if
   read(*,*) kind,n,p,m,k,stream,batches,weighted,fitprior,fixed,norm,alpha,threshold,force,vector_alpha,dense_mask
   select case(kind)
@@ -155,7 +159,11 @@ contains
     case('bernoulli_nan');matrix%data(1)=bad;call bn%fit(matrix,labels);return
     case('first_classes');call mn%partial_fit(matrix,labels);return
     case('empty_classes');call mn%partial_fit(matrix,labels,[integer::]);return
-    case('unknown_label');call mn%partial_fit(matrix,labels,[-2,4]);return
+    case('unknown_label')
+      call mn%partial_fit(matrix,labels,[-2,4])
+      call require(all(mn%class_count_==[4._dp,0._dp]),'unknown binary labels must count as negatives')
+      call require(all(mn%feature_count_(1,:)==[2._dp,2._dp,2._dp]),'unknown binary labels must contribute features')
+      return
     case('changed_classes')
       call mn%fit(matrix,labels);call mn%partial_fit(matrix,labels,[-2,4]);return
     case('changed_width')

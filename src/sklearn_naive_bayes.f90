@@ -463,13 +463,31 @@ contains
       self%class_log_prior_=discrete_log_difference(self%class_count_,total)
     end if
   end subroutine
+  function discrete_label_rows(y,classes)result(rows)
+    ! sklearn label_binarize followed by _BaseDiscreteNB's one-column
+    ! expansion: unknown binary labels become negatives, unknown multiclass
+    ! labels contribute no indicator, and a single declared class receives all.
+    integer,intent(in)::y(:),classes(:)
+    integer,allocatable::rows(:)
+    integer::i,k
+    k=size(classes);allocate(rows(size(y)))
+    if(k==1)then
+      rows=1
+    else if(k==2.and.size(unique_labels(y))<=2)then
+      rows=merge(2,1,y==classes(2))
+    else
+      do i=1,size(y)
+        rows(i)=label_index(classes,y(i))
+      end do
+    end if
+  end function
   subroutine discrete_partial_fit(self,x,y,classes,sample_weight)
     class(multinomial_nb), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     integer, optional, intent(in) :: classes(:)
     real(dp), optional, intent(in) :: sample_weight(:)
-    integer, allocatable :: labels(:)
+    integer, allocatable :: labels(:),encoded(:)
     real(dp), allocatable :: data(:,:),weights(:),contribution(:),indicators(:)
     real(dp),allocatable::batch_features(:,:),batch_classes(:)
     integer :: i,c,k,p,j
@@ -498,9 +516,9 @@ contains
       if(self%binarize)data=merge(1._dp,0._dp,x>self%binarize_threshold)
     end select
     k=size(self%classes_);allocate(batch_features(k,p),batch_classes(k))
-    batch_features=0;batch_classes=0
+    batch_features=0;batch_classes=0;encoded=discrete_label_rows(y,self%classes_)
     do i=1,size(y)
-      c=label_index(self%classes_,y(i));call require(c>0,'NB label is absent from declared classes')
+      c=encoded(i);if(c==0)cycle
       if(abs(weights(i))>1) call require(all(abs(data(i,:))<=huge(1._dp)/abs(weights(i))),'NB weighted count exceeds numeric range')
       contribution=weights(i)*data(i,:)
       do j=1,p
@@ -512,7 +530,7 @@ contains
     allocate(indicators(size(y)))
     do c=1,k
       indicators=0
-      where(y==self%classes_(c))indicators=weights
+      where(encoded==c)indicators=weights
       do j=1,p
         batch_features(c,j)=discrete_dense_count(indicators,data(:,j),k,p,c,j)
         call require(ieee_is_finite(batch_features(c,j)),'NB batch count exceeds numeric range')
@@ -830,7 +848,7 @@ contains
     integer, intent(in), optional :: classes(:)
     real(dp), intent(in), optional :: sample_weight(:)
     type(csr_matrix) :: data
-    integer, allocatable :: labels(:)
+    integer, allocatable :: labels(:),encoded(:)
     real(dp), allocatable :: weights(:),alpha(:)
     real(dp) :: contribution
     real(dp),allocatable::batch_features(:,:),batch_classes(:)
@@ -858,9 +876,9 @@ contains
     end if
     data=discrete_sparse_data(self,x)
     k=size(self%classes_);allocate(batch_features(k,p),batch_classes(k))
-    batch_features=0;batch_classes=0
+    batch_features=0;batch_classes=0;encoded=discrete_label_rows(y,self%classes_)
     do i=1,size(y)
-      c=label_index(self%classes_,y(i));call require(c>0,'NB label is absent from declared classes')
+      c=encoded(i);if(c==0)cycle
       batch_classes(c)=discrete_count_add(batch_classes(c),weights(i))
       do j=data%indptr(i),data%indptr(i+1)-1
         column=data%indices(j)

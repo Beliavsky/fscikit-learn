@@ -9,6 +9,7 @@ import sklearn
 import scipy
 from scipy.sparse import csr_matrix
 from sklearn.naive_bayes import MultinomialNB,BernoulliNB,ComplementNB
+from sklearn.preprocessing import label_binarize
 from compare_function_transformer import ROOT,resolve
 from compare_gp_kernels import block
 NAMES=['classes','feature_count','class_count','feature_log_prob','class_log_prior','joint','log_proba','proba','predict','features','score','train_predict','dense_joint','dense_logp','dense_proba','dense_predict']
@@ -20,7 +21,7 @@ REJECTIONS={'unallocated':'CSR arrays are unallocated','shape':'invalid CSR shap
  'inf_data':'sparse X contains NaN or infinity','negative_data':'requires nonnegative data',
  'negative_complement':'requires nonnegative data','bernoulli_nan':'sparse X contains NaN or infinity',
  'first_classes':'first partial_fit requires classes','empty_classes':'labels must be nonempty',
- 'unknown_label':'label is absent from declared classes','changed_classes':'classes changed between partial_fit',
+ 'unknown_label':None,'changed_classes':'classes changed between partial_fit',
  'changed_width':'feature count changed between partial_fit','target_size':'sparse X and y sample counts differ',
  'weight_size':'sample weight length mismatch','infinite_weight':'sample weights must be finite',
  'nan_weight':'sample weights must be finite','alpha_size':'alpha_per_feature length mismatch',
@@ -52,7 +53,7 @@ def pack(matrix):
 
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--profile',choices=['checked','release'],default='checked')
- ap.add_argument('--executable',type=Path);ap.add_argument('--report',type=Path);args=ap.parse_args()
+ ap.add_argument('--executable',type=Path);ap.add_argument('--report',type=Path);ap.add_argument('--from-fixture',type=int,default=0);args=ap.parse_args()
  exe=args.executable.resolve() if args.executable else resolve(args.profile,'reference_nb_sparse_driver')
  fixtures=[];checks=[];certificates=[];undefined=[];batch_equivalence=[];label_certificates=[];snapshots=0
  for seed in [0,42,2026]:
@@ -80,11 +81,22 @@ def main():
  q=csr_matrix((np.array([.5,.5,-1.,2,0]),np.array([0,0,0,0,1]),np.array([0,2,5])),shape=(2,2))
  for config in [0,1]:
   fixtures.append((42,x,np.array([-2,-2,3,3]),q,np.ones(4),np.array([-2,3]),1,False,config,0,None,1. if config==0 else 0.,None,True))
+ # LabelBinarizer compatibility for unknown targets: one-class, binary and
+ # multiclass encodings, with mixed dense/CSR updates and noncanonical storage.
+ for declared in [np.array([10]),np.array([10,20]),np.array([10,20,30])]:
+  for target in [np.array([10,10,10,10,10,10]),np.array([1,2,1,2,1,2]),
+                 np.array([10,99,10,99,10,99]),np.array([10,20,99,30,99,10])]:
+   base=np.array([[1.,0,2],[0,3,1],[2,1,0],[1,2,3],[0,1,2],[3,0,1]])
+   for noncanonical in [False,True]:
+    for kind,norm in [(0,False),(1,False),(2,False),(2,True)]:
+     fixtures.append((42,stored(base,noncanonical),target,stored(base[:3],noncanonical),
+       np.array([.5,1.,2.,.25,1.5,.75]),declared,kind,norm,0,3,None,1.,None,noncanonical))
  for index,(seed,x,y,q,w,declared,kind,norm,config,scenario,prior,alpha,vector,noncanonical) in enumerate(fixtures):
-  n,p=x.shape;m=q.shape[0];stream=scenario in [1,2];weighted=scenario!=2
+  if index<args.from_fixture:continue
+  n,p=x.shape;m=q.shape[0];stream=scenario in [1,2,3];weighted=scenario!=2
   fitprior=scenario!=2;fixed=scenario==2;ends=[1,n//2,n] if stream else [n]
   weights=w;threshold=[0.,.7,1.5][[0,42,2026].index(seed)];force=config!=3
-  dense_mask=(5 if (index//3)%2==0 else 2) if scenario==2 else 0
+  dense_mask=(5 if (index//3)%2==0 else 2) if scenario in [2,3] else 0
   kwargs=dict(alpha=vector if vector is not None else alpha,force_alpha=force,
     fit_prior=fitprior,class_prior=prior if fixed else None)
   if kind==0:model=MultinomialNB(**kwargs)
@@ -96,7 +108,7 @@ def main():
   if fixed:payload+=' '.join(f'{v:.17g}' for v in prior)+'\n'
   if vector is not None:payload+=' '.join(f'{v:.17g}' for v in vector)+'\n'
   run=subprocess.run([str(exe)],input=payload,text=True,capture_output=True,check=True,cwd=ROOT)
-  lines=iter(run.stdout.splitlines());start=0;event_total=np.zeros(p)
+  lines=iter(run.stdout.splitlines());start=0;event_total=np.zeros(p);label_total=0.
   for stage,end in enumerate(ends):
    with warnings.catch_warnings(record=True),np.errstate(divide='ignore',invalid='ignore'):
     if stream:
@@ -141,6 +153,10 @@ def main():
    with warnings.catch_warnings(record=True),np.errstate(divide='ignore',invalid='ignore'):
     events=model._check_X(training) if kind==1 else training
    mass=weights[start:end] if weighted else np.ones(end-start)
+   indicators=label_binarize(y[start:end],classes=model.classes_)
+   if indicators.shape[1]==1:
+    indicators=np.c_[1-indicators,indicators] if len(model.classes_)==2 else np.ones_like(indicators)
+   mass=mass*indicators.sum(axis=1);label_total+=float(mass.sum())
    if isinstance(events,np.ndarray):event_total+=events.T@mass
    else:
     for row in range(events.shape[0]):
@@ -148,7 +164,7 @@ def main():
      np.add.at(event_total,events.indices[begin:stop],events.data[begin:stop]*mass[row])
    error=float(np.max(np.abs(actual[1].sum(axis=0)-event_total)))
    bound=2e-10*max(1.,float(np.max(np.abs(event_total))))
-   assert error<=bound and abs(actual[2].sum()-(weights[:end].sum() if weighted else end))<=2e-10*max(1.,float(end))
+   assert error<=bound and abs(actual[2].sum()-label_total)<=2e-10*max(1.,float(end))
    certificates.append(dict(fixture=index,stage=stage,event_total_error=error,event_total_bound=bound,passed=True))
    start=end;snapshots+=1
   assert next(lines,None) is None
@@ -164,19 +180,24 @@ def main():
    batch_equivalence.append(dict(fixture=index,passed=True))
   if (index+1)%36==0:print(index+1,'CSR NB fixtures passed',flush=True)
  sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest();results=ROOT/'validation/results';results.mkdir(exist_ok=True)
- report=dict(profile=args.profile,sklearn_version=sklearn.__version__,scipy_version=scipy.__version__,fixtures=len(fixtures),snapshots=snapshots,checks=checks,
+ report=dict(profile=args.profile,sklearn_version=sklearn.__version__,scipy_version=scipy.__version__,from_fixture=args.from_fixture,fixtures=len(fixtures)-args.from_fixture,snapshots=snapshots,checks=checks,
   label_certificates=label_certificates,count_certificates=certificates,undefined_certificates=undefined,batch_equivalence=batch_equivalence,native_sha256=sha(exe),
-  validator_sha256=sha(Path(__file__)),source_sha256={rel:sha(Path(sklearn.__file__).parent/rel) for rel in ['naive_bayes.py','preprocessing/_data.py']})
+  validator_sha256=sha(Path(__file__)),source_sha256={rel:sha(Path(sklearn.__file__).parent/rel) for rel in ['naive_bayes.py','preprocessing/_data.py','preprocessing/_label.py','utils/multiclass.py']})
  (args.report or results/f'nb_sparse_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
  rejects=[]
  for case,message in REJECTIONS.items():
   run=subprocess.run([str(exe),case],text=True,capture_output=True,cwd=ROOT)
-  assert run.returncode!=0 and message in run.stdout+run.stderr,(case,run.stdout,run.stderr)
-  rejects.append(dict(case=case,passed=True))
+  if message is None:
+   source=MultinomialNB().partial_fit(csr_matrix([[1.,0,0],[0,2,0],[1,0,0],[0,0,2]]),[-2,-2,3,3],classes=[-2,4])
+   assert np.array_equal(source.class_count_,[4.,0.])
+   assert run.returncode==0 and 'accepted unknown label binarization' in run.stdout,(case,run.stdout,run.stderr)
+  else:
+   assert run.returncode!=0 and message in run.stdout+run.stderr,(case,run.stdout,run.stderr)
+  rejects.append(dict(case=case,passed=True,accepted=message is None))
  report.update(checks=rejects)
  for field in ['fixtures','snapshots','label_certificates','count_certificates','undefined_certificates','batch_equivalence']:report.pop(field)
  (args.report.with_name(args.report.stem+'_invalid.json') if args.report else results/f'nb_sparse_invalid_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
- print(len(checks),'groups,',len(fixtures),'fixtures,',snapshots,'snapshots,',len(undefined),'undefined fields,',
-   len(batch_equivalence),'batch equivalence cases and',len(rejects),'rejections PASS',flush=True)
+ print(len(checks),'groups,',len(fixtures)-args.from_fixture,'fixtures,',snapshots,'snapshots,',len(undefined),'undefined fields,',
+   len(batch_equivalence),'batch equivalence cases and',len(rejects),'input-contract checks PASS',flush=True)
 
 if __name__=='__main__':main()

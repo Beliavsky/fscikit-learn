@@ -18854,3 +18854,15 @@ packaged executables and the completed archive. The optimized scope now covers
 33 modules, including the changed MLP backend, against the checked dependency
 archive. Existing sparse-graph, general metadata-routing and other partial
 API limitations remain. Core estimator count remains 223.
+
+
+Incremental SelectFromModel now trains MultinomialNB, BernoulliNB,
+ComplementNB, Perceptron and both passive aggressive bases with vector or
+single-column targets. Fresh cloning, fitted prototypes, prefit no-ops,
+constructor controls and repeated-update state are covered by a 927-case
+sklearn 1.6.1 audit (705 accepted, 222 matching rejections, 91,069 values).
+The private checked preflight maximum difference is 1.333e-15. Discrete NB
+unknown-label encoding now matches label_binarize in dense/CSR streaming;
+balanced SGD/Perceptron incremental updates after full fit follow the source.
+This extends existing estimators; core count remains 223. Full build and
+checked/optimized integration validation are pending below.

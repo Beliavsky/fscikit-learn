@@ -16046,3 +16046,18 @@ partial APIs remain open. Their existing partial-fit-capable prefit no-ops are
 preserved. No new estimator names or non-sklearn algorithms were added: core
 count remains 223, named scorers 56, matrix registry 32. MIT licensing and
 retained sklearn BSD attribution apply.
+
+
+2026-11-30: Incremental SelectFromModel discrete NB and online linear bases.
+Added vector/column real/integer streaming for MultinomialNB, BernoulliNB,
+ComplementNB, Perceptron, PassiveAggressiveClassifier and
+PassiveAggressiveRegressor. Constructor clones exclude learned prototype
+state; subsequent chunks retain updates; prefit paths preserve source no-ops.
+Preserved sample-weight availability and L1 Perceptron default threshold.
+Differential cases exposed two backend source differences: discrete NB label
+binarization for undeclared labels (dense and CSR), and balanced class weights
+in SGD/Perceptron partial_fit after a full fit. Both are corrected.
+Private checked selector audit: 927 cases, 705 accepted, 222 matching source
+rejections, 91,069 values, max error 1.3322676295501878e-15. Two new native
+tests pass. Full integration validation is recorded separately when complete.
+No new estimator names or third-party Fortran code were imported.

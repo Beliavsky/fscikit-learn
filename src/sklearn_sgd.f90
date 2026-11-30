@@ -661,7 +661,7 @@ contains
     if(self%early_stopping)validation_mask=make_validation_mask(n,self%validation_fraction,self%random_state,weights,encoded)
     self%validation_mask_=validation_mask
     cw=spread(1._dp,1,k)
-    call require(.not.(incremental.and.self%class_weight_balanced),'balanced SGD class weights require fit')
+    call require(.not.(incremental.and.fresh.and.self%class_weight_balanced),'balanced SGD class weights require fit')
     if(present(class_weight)) then
       call require(.not.self%class_weight_balanced,'choose balanced or explicit SGD class weights')
       call require(size(class_weight)==k,'SGD class weight count mismatch')
@@ -669,6 +669,7 @@ contains
       cw=class_weight
     else if(self%class_weight_balanced) then
       do c=1,k
+        call require(count(encoded==c)>0,'balanced SGD weights require every declared class in the batch')
         cw(c)=real(n,dp)/(k*real(count(encoded==c),dp))
       end do
     end if
