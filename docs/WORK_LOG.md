@@ -16114,3 +16114,10 @@ source fits confirm both OLS acceptances (maximum prediction error
 5.329070518200751e-15) and both KNN rejections. Moved retained guards before
 long reference suites and recorded all eight reference-driver hashes.
 These are validation repairs; no algorithm tolerance or backend was changed.
+
+The complete 113-case gate then found one additional stale diagnostic string:
+mo_r_partial_base still expected a generic regressor message, while the native
+OLS-specific diagnostic states that the linear base has no partial_fit.
+Updated that expectation without changing its rejection or the algorithm;
+the profile gate also verifies that Source MultiOutputRegressor with OLS does
+not expose partial_fit. All twelve rebuilt packaged tests pass.

@@ -119,6 +119,8 @@ def main():
             except (TypeError,ValueError) as exc:
                 capabilities.append(dict(wrapper=constructor.__name__,base='KNeighborsRegressor',accepted=False,error=type(exc).__name__))
             else:raise AssertionError('source KNN regression accepted fit sample_weight')
+        assert not hasattr(MultiOutputRegressor(LinearRegression()),'partial_fit')
+        result['source_ols_partial_available']=False
         result['source_weight_capabilities']=capabilities
         checks = []
         binary = executable(DRIVERS[5], 'app');before = sha(binary)

@@ -536,7 +536,7 @@ CASES = {
     'mo_r_score_shape': 'multioutput score target shape mismatch',
     'mo_r_features': 'multioutput feature count mismatch',
     'mo_r_weight_base': 'multioutput regressor base has no native sample-weight fit',
-    'mo_r_partial_base': 'multioutput regressor base has no native partial_fit',
+    'mo_r_partial_base': 'multioutput linear base has no partial_fit',
     'mo_r_partial_features': 'multioutput feature count mismatch',
     'mo_r_add_targets': 'multioutput partial_fit cannot add targets',
     'mo_c_unfitted': 'multioutput classifier is not fitted',
