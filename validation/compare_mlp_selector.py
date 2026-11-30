@@ -1,4 +1,4 @@
-"""SelectFromModel MLP/SGD matrix and incremental behavior versus actual sklearn."""
+"""SelectFromModel joint targets and incremental MLP, SGD and GaussianNB behavior."""
 import argparse,hashlib,json,os,subprocess,warnings
 from pathlib import Path
 os.environ.update(OMP_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1',LOKY_MAX_CPU_COUNT='2')
