@@ -18604,3 +18604,26 @@ difference 1.370e-12. The previous Pipeline corpus also passes all 756
 fixtures / 8,556 checks, including existing KNN certificates; 58 guards pass.
 Matrix Pipeline CV/search registration and supervised matrix-prefix target
 forwarding remain explicit gaps. Core estimator count remains 223.
+
+
+2026-11-30: Pipeline matrix regression final verification
+
+The full checked fpm build passed. All 12 packaged Pipeline/model-selection
+integration executables passed. Independent checked and scoped -O3 audits
+each passed 12 native tests, a sklearn facade check, 324 new sklearn calls
+(300 accepted / 24 matching rejections), 756 legacy Pipeline fixtures
+(8,556 groups, with three existing KNN certificates), and 58 input guards.
+The new corpus compares 4,228 values with maximum absolute difference
+1.370e-12 in both profiles. All sixteen matrix regressor tails have accepted
+cases. Raw warm fits, weighted fits/scores, nested/PCA prefixes, target-rank
+changes and pretrained vector-CV clone isolation are covered.
+
+Independent evidence audit confirmed 319 identical frozen main inputs,
+legacy sklearn source and certificate hashes, saved reports, packaged
+executables and completed archive hash
+39e9f368435a6b7c00e4c78918b49fd73aaee0ba3ad027f7dd27a3ff2ab34e8c.
+Local evidence: validation/results/pipeline_matrix_final_checked.json,
+pipeline_matrix_final_optimized.json and pipeline_matrix_verification.json.
+Matrix-target Pipeline CV/search registration remains unbound; this batch
+extends raw fitting/prediction/scoring and corrects vector-CV MLP cloning.
+Core estimator count remains 223. MIT licensing and retained notices apply.
