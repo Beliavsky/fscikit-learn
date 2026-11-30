@@ -16007,3 +16007,42 @@ GaussianNB vector/column selector updates, including weighted moments and a
 constructor-only first clone. Added GaussianNB differential cases and native
 count-history ownership assertions. The resumed final build/profile evidence
 will use the completed source state.
+
+
+### Selector joint/incremental final verification
+
+Resumed full checked fpm compilation completed successfully. All 54 packaged
+regression tests passed. Both profile commands exited zero, completing 54
+native tests, five facade checks and 12,039 standard reference comparisons
+over nineteen suites. Each profile also passed 756 legacy Pipeline fixtures
+(8,556 result groups), 420 legacy Ridge result groups, 58 Pipeline input
+checks, 432 legacy selector fixtures (3,888 groups) and 47 selector input
+checks. The selector guards now include two source-verified acceptances:
+prefit fit with empty training rows, and a vector base with a column target.
+
+The new selector audit completed 833 cases in each profile: 694 accepted and
+139 matching source rejections, checking 130,645 values. Five base kinds
+(MLP classifier/regressor, SGD classifier/regressor and GaussianNB), seven
+lifecycle operations, real/integer targets and vector/column/joint forms are
+covered. Maximum errors were 1.1546319456101628e-14 checked and
+1.199040866595169e-14 optimized. Stage snapshots are copied before later
+source optimizer updates, so the audit compares actual intermediate histories.
+
+Independent evidence verification exited zero and confirmed 451 identical
+frozen inputs, every child-report hash, all 54 packaged executable hashes
+and completed archive SHA256:
+d085df9ea159694da2bfb8ea21c0fb92e328a9a87f814bcc62e51ae8ded74e9d.
+Evidence: validation/results/mlp_selector_final_checked.json,
+mlp_selector_final_optimized.json and mlp_selector_verification.json.
+The optimized scope comprises 33 integration/backend modules, including
+sklearn_neural_network, against the checked dependency archive; this is not
+an all-modules optimized-build claim. Four existing zero-design Ridge alpha
+ties per profile and three legacy Pipeline KNN certificates retain their
+explicit numerical certificates. No new numerical exceptions were needed.
+
+Other naive Bayes, perceptron and passive aggressive selector training updates,
+sparse selector graphs, general metadata routing and previously documented
+partial APIs remain open. Their existing partial-fit-capable prefit no-ops are
+preserved. No new estimator names or non-sklearn algorithms were added: core
+count remains 223, named scorers 56, matrix registry 32. MIT licensing and
+retained sklearn BSD attribution apply.

@@ -14623,7 +14623,7 @@ general metadata routing remain outside these dense adapter additions.
 SelectFromModel supports vector, single-column and joint matrix targets with
 MLPClassifier/MLPRegressor bases, including fit_transform and partial_fit.
 Real and integer targets have typed overloads. Classifier partial_fit accepts
-classes= on the first call; multilabel declarations use the output indices.
+classes= on the first call; multilabel declarations use [0, ..., n_outputs-1].
 Subsequent partial fits retain optimizer state, while fit makes a new clone.
 Prefit partial fits retain their copied model and ignore forwarded training data
 and fit parameters, subject to source method availability. The sklearn 1.6.1

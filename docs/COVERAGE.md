@@ -18840,3 +18840,17 @@ with weighted class moments, first-call constructor cloning and prefit no-op
 compatibility. Other existing partial-fit-capable naive Bayes, perceptron and
 passive aggressive bases retain prefit no-op compatibility; their non-prefit
 selector streaming remains open.
+
+
+Selector final validation passed: checked fpm build, 54 packaged tests, and
+checked/scoped optimized profiles each completing 54 native tests, five facade
+checks and 12,039 standard comparisons over nineteen suites. The new selector
+audit passed 833 cases (694 accepted, 139 matching source rejections), comparing
+130,645 values. Maximum differences were 1.155e-14 checked and 1.200e-14 optimized.
+Each profile additionally passed the 432-fixture / 3,888-group legacy selector
+audit and 47 input-contract checks, including two source-verified acceptances.
+The independent evidence audit verified 451 identical frozen inputs, reports,
+packaged executables and the completed archive. The optimized scope now covers
+33 modules, including the changed MLP backend, against the checked dependency
+archive. Existing sparse-graph, general metadata-routing and other partial
+API limitations remain. Core estimator count remains 223.
