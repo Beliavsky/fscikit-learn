@@ -16283,3 +16283,13 @@ OVR/OVO support weighted batch and clone-safe incremental fitting; streaming
 clones retain smoothing, prior and category controls while clearing counts.
 New native and retained multiclass tests pass in a private checked build.
 Full-state source comparisons and package/profile validation follow.
+
+
+Expanded categorical multiclass private checked preflight passed all five
+seeds: 280 fixtures / 8,960 comparison groups, with per-head fitted category
+counts, feature log probabilities, class priors and category widths checked.
+Response comparisons use 3e-12 tolerance for categorical bases. The report
+records 2 numerical boundary certificates. The profile audit scope now
+contains all nine modules in the transitive dependent closure, verified
+against current source USE dependencies (commit 27e55ff). Full fpm package
+compilation remains live; final checked/scoped-O3 audits are pending.
