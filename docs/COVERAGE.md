@@ -1709,17 +1709,20 @@ MIT and sklearn BSD attribution are retained.
 
 `categorical_nb` fits a separate discrete probability table for each input
 feature, with Laplace/Lidstone smoothing controlled by finite alpha>=0 (default
-1). `force_alpha=true` retains zero/tiny smoothing; false floors it to 1e-10. Input is a dense real64 matrix containing nonnegative integer category
-codes. Categories start at zero; table column one represents category zero.
-This port rejects fractional codes rather than silently truncating them.
+1). `force_alpha=true` retains zero/tiny smoothing; false floors it to 1e-10. Input is a dense finite real64 matrix. Values are truncated toward zero before
+checking nonnegativity, matching sklearn dtype=int validation; (-1,0) maps to zero.
+Categories start at zero; table column one represents category zero.
 Classification labels are arbitrary integers, sorted in classes_. Single-class
-fits are supported. Sample weights must be finite and nonnegative; all-zero
+fits are supported. Sample weights may be finite and signed; all-zero
 weights are supported. Zero-weight rows still determine the supported category range.
 
 fit resets counters. partial_fit requires the full classes vector on its first
 call; later calls may omit it or supply the same set. New categories expand
-counters without discarding earlier data. Unknown class labels and changed
-feature counts are rejected. `n_categories_` records the latest batch ranges,
+counters without discarding earlier data. Changed feature counts are rejected.
+Partial-fit labels follow sklearn label_binarize: one declared class receives
+all rows; with two declared classes and at most two actual batch labels, any
+label other than the second declared class maps to the first. Otherwise undeclared
+labels contribute no counts, while their feature values still determine widths. `n_categories_` records the latest batch ranges,
 matching sklearn 1.6.1. Count/probability tables retain their largest observed/
 reserved widths, and queries may use any category stored in those tables.
 

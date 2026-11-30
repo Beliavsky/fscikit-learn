@@ -77,9 +77,9 @@ contains
   subroutine categorical_check(x)
     real(dp), intent(in) :: x(:,:)
     call check_x(x)
-    call require(all(x>=0),'CategoricalNB categories must be nonnegative')
-    call require(all(x<=real(huge(0)-1,dp)),'CategoricalNB category index overflow')
-    call require(all(x==aint(x)),'CategoricalNB requires integer-valued categories')
+    ! sklearn validates dtype=int before checking nonnegativity.
+    call require(all(aint(x)>=0),'CategoricalNB categories must be nonnegative')
+    call require(all(aint(x)<=real(huge(0)-1,dp)),'CategoricalNB category index overflow')
   end subroutine
 
   subroutine categorical_init(self,p,classes)
@@ -126,6 +126,21 @@ contains
     call categorical_update(self,x,y,sample_weight)
   end subroutine
 
+  function categorical_label_rows(y,classes)result(encoded)
+    integer,intent(in)::y(:),classes(:)
+    integer,allocatable::encoded(:)
+    integer::i,k
+    k=size(classes);allocate(encoded(size(y)))
+    if(k==1)then
+      encoded=1
+    else if(k==2.and.size(unique_labels(y))<=2)then
+      encoded=merge(2,1,y==classes(2))
+    else
+      do i=1,size(y)
+        encoded(i)=label_index(classes,y(i))
+      end do
+    end if
+  end function
   subroutine categorical_update(self,x,y,sample_weight)
     class(categorical_nb), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -146,8 +161,7 @@ contains
       call require(size(self%min_categories_per_feature)==p,'CategoricalNB min_categories shape mismatch')
       call require(all(self%min_categories_per_feature>0),'CategoricalNB per-feature minima must be positive')
     end if
-    encoded=[(label_index(self%classes_,y(i)),i=1,n)]
-    call require(all(encoded>0),'CategoricalNB target not in classes')
+    encoded=categorical_label_rows(y,self%classes_)
     w=spread(1._dp,1,n)
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'CategoricalNB sample weight count mismatch')
@@ -159,7 +173,8 @@ contains
     call require(categorical_sum(abs(w))<=huge(1._dp)/4-total,'CategoricalNB cumulative weight exceeds numeric range')
     allocate(class_batch(c));class_batch=0
     do i=1,n
-      k=encoded(i);class_batch(k)=categorical_count_add(class_batch(k),w(i))
+      k=encoded(i);if(k==0)cycle
+      class_batch(k)=categorical_count_add(class_batch(k),w(i))
     end do
     if(c==1)class_batch(1)=categorical_sum(w)
     do k=1,c
@@ -179,6 +194,7 @@ contains
         self%n_categories_(j)=max(self%n_categories_(j),self%min_categories_per_feature(j))
       allocate(batch(c,width));batch=0
       do i=1,n
+        if(encoded(i)==0)cycle
         k=int(x(i,j))+1
         batch(encoded(i),k)=categorical_count_add(batch(encoded(i),k),w(i))
       end do
@@ -237,7 +253,7 @@ contains
     call require(size(x,2)==self%n_features_in_,'CategoricalNB feature count mismatch')
     allocate(scores(size(x,1),size(self%classes_))); scores=0
     do j=1,size(x,2)
-      call require(all(x(:,j)<size(self%category_count_(j)%values,2)),'CategoricalNB unseen category exceeds fitted range')
+      call require(all(aint(x(:,j))<size(self%category_count_(j)%values,2)),'CategoricalNB unseen category exceeds fitted range')
       do i=1,size(x,1)
         scores(i,:)=categorical_add(scores(i,:),self%feature_log_prob_(j)%values(:,int(x(i,j))+1))
       end do

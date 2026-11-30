@@ -11,7 +11,7 @@ module sklearn_base_dispatch
     passive_aggressive_classifier,passive_aggressive_regressor,ransac_regressor,theil_sen_regressor,huber_regressor,tweedie_regressor,bayesian_ridge
   use sklearn_ridge_classification, only: ridge_classifier
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
-  use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb
+  use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,categorical_nb
   use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
   use sklearn_svm, only: svc,linear_svc
@@ -37,6 +37,8 @@ contains
     type is(quantile_regressor)
       ok=allocated(model%coef_)
     class is(logistic_regression)
+      ok=allocated(model%classes_)
+    type is(categorical_nb)
       ok=allocated(model%classes_)
     type is(gaussian_nb)
       ok=allocated(model%classes_)
@@ -84,6 +86,8 @@ contains
       call require(.not.present(weights),'MLP fit has no sample_weight in sklearn 1.6.1')
       call model%fit(x,y)
     class is(logistic_regression)
+      call model%fit(x,y,weights)
+    type is(categorical_nb)
       call model%fit(x,y,weights)
     type is(gaussian_nb)
       call model%fit(x,y,weights)
@@ -203,6 +207,8 @@ contains
     type is(mlp_classifier);values=model%predict(x)
     class is(logistic_regression)
       values=model%predict(x)
+    type is(categorical_nb)
+      values=model%predict(x)
     type is(gaussian_nb)
       values=model%predict(x)
     type is(sgd_classifier)
@@ -279,6 +285,8 @@ contains
     type is(mlp_classifier);values=model%predict_proba(x)
     class is(logistic_regression)
       values=model%predict_proba(x)
+    type is(categorical_nb)
+      values=model%predict_proba(x)
     type is(gaussian_nb)
       values=model%predict_proba(x)
     type is(sgd_classifier)
@@ -312,6 +320,7 @@ contains
       type is(mlp_classifier)
       type is(adaboost_classifier)
       class is(logistic_regression)
+      type is(categorical_nb)
       type is(gaussian_nb)
       type is(sgd_classifier)
       type is(kneighbors_classifier)
@@ -352,6 +361,7 @@ contains
     select type(model)
     type is(quantile_regressor)
     class is(logistic_regression)
+    type is(categorical_nb)
     type is(gaussian_nb)
     class is(multinomial_nb)
     type is(sgd_classifier)
@@ -386,6 +396,7 @@ contains
     select type(model)
     type is(mlp_classifier)
     class is(logistic_regression)
+    type is(categorical_nb)
     type is(gaussian_nb)
     type is(sgd_classifier)
       ok=model%loss=='log_loss'.or.model%loss=='modified_huber'
@@ -406,6 +417,8 @@ contains
     select type(model)
     type is(mlp_classifier);values=model%classes_
     class is(logistic_regression)
+      values=model%classes_
+    type is(categorical_nb)
       values=model%classes_
     type is(gaussian_nb)
       values=model%classes_

@@ -17,7 +17,7 @@ module sklearn_model_selection_features
   use sklearn_weighted_linear, only: weighted_linear
   use sklearn_ieee_math, only: ieee_mean,ieee_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
-  use sklearn_naive_bayes,only:gaussian_nb,multinomial_nb,bernoulli_nb,complement_nb
+  use sklearn_naive_bayes,only:gaussian_nb,multinomial_nb,bernoulli_nb,complement_nb,categorical_nb
   use sklearn_neural_network,only:mlp_classifier,mlp_regressor
   use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
@@ -369,6 +369,7 @@ contains
       type is(mlp_regressor);self%n_features_in_=model%n_features_in_
       type is(sgd_classifier);self%n_features_in_=model%n_features_in_
       type is(sgd_regressor);self%n_features_in_=model%n_features_in_
+      type is(categorical_nb);self%n_features_in_=model%n_features_in_
       type is(gaussian_nb);self%n_features_in_=model%n_features_in_
       class is(multinomial_nb);self%n_features_in_=model%n_features_in_
       type is(perceptron);self%n_features_in_=model%n_features_in_
@@ -461,6 +462,7 @@ contains
   end subroutine
   subroutine reset_incremental(model)
     class(*), intent(inout) :: model
+    type(categorical_nb)::categorical
     type(gaussian_nb)::bayes
     type(multinomial_nb)::multinomial
     type(bernoulli_nb)::bernoulli
@@ -470,6 +472,12 @@ contains
     call reset_boosting_fit(model)
     call reset_forest_fit(model)
     select type(model)
+    type is(categorical_nb)
+      categorical%alpha=model%alpha;categorical%force_alpha=model%force_alpha
+      categorical%fit_prior=model%fit_prior;categorical%min_categories=model%min_categories
+      if(allocated(model%class_prior))categorical%class_prior=model%class_prior
+      if(allocated(model%min_categories_per_feature))categorical%min_categories_per_feature=model%min_categories_per_feature
+      model=categorical
     type is(gaussian_nb)
       bayes%var_smoothing=model%var_smoothing
       if(allocated(model%priors))bayes%priors=model%priors
@@ -597,6 +605,7 @@ contains
       type is(mlp_regressor)
         ! Source 1.6.1 exposes the bound solver-check method without calling
         ! it, so the regressor also exposes L-BFGS partial_fit.
+      type is(categorical_nb)
       type is(gaussian_nb)
       class is(multinomial_nb)
       type is(perceptron)
@@ -614,6 +623,8 @@ contains
     integer,optional,intent(in)::classes(:)
     real(dp),optional,intent(in)::sample_weight(:)
     select type(model)
+    type is(categorical_nb)
+      call model%partial_fit(x,y,classes,sample_weight)
     type is(gaussian_nb)
       call model%partial_fit(x,y,classes,sample_weight)
     class is(multinomial_nb)

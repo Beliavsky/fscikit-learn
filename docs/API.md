@@ -1854,14 +1854,23 @@ and tiny alpha; false floors alpha to 1e-10 for probability calculations without
 changing the input field. Fixed `class_prior` values need not sum to one and
 override `fit_prior`. Zero total weights and all-zero priors are accepted;
 undefined source likelihoods/posteriors remain NaN without floating-point traps.
-Feature codes are nonnegative integer values
-stored in real(dp) arrays. Counts and feature log probabilities are available
+Finite real(dp) feature values are truncated toward zero before category validation,
+matching scikit-learn dtype conversion. Values in (-1,0) therefore encode category zero.
+Counts and feature log probabilities are available
 as category_count_(j)%values and feature_log_prob_(j)%values, each with shape
 (n_classes,retained_width). `n_categories_` reports the latest batch ranges,
 matching sklearn, while accumulated tables retain their maximum widths.
 Other methods are joint_log_likelihood,
 predict_log_proba, predict and score. See COVERAGE.md for incremental metadata
 and out-of-range category rules.
+
+CategoricalNB participates in shared dense classifier dispatch for voting, bagging,
+stacking, threshold wrappers and self-training. SelectFromModel supports fit,
+prefit and partial_fit with an explicit importance callback; CategoricalNB has
+no automatic coefficient or feature-importance attribute. Its private multioutput
+and classifier-chain adapters are not yet registered. Fixed-threshold prediction
+preserves NaN probabilities and assigns such rows to the negative class. Tuned
+thresholds propagate undefined automatic grids and interpolated scores.
 
 
 ## Neighbor imputation and missingness indicators

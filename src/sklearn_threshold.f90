@@ -10,7 +10,7 @@ module sklearn_threshold
   use sklearn_resampling, only: index_split,stratified_shuffle_split
   use sklearn_composite_scores, only: score_weights
   use sklearn_ieee_math, only: ieee_mean
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
   use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
   private
@@ -80,13 +80,14 @@ contains
     classes=base_classes(base)
     call require(size(classes)==2,'threshold requires a binary fitted base')
   end subroutine
-  subroutine response(base,x,method,positive,value,used)
+  subroutine response(base,x,method,positive,value,used,allow_nonfinite)
     class(*), intent(in) :: base
     real(dp), intent(in) :: x(:,:)
     character(*), intent(in) :: method
     integer, intent(in) :: positive
     real(dp), allocatable, intent(out) :: value(:)
     character(*), intent(out) :: used
+    logical, optional, intent(in) :: allow_nonfinite
     real(dp), allocatable :: matrix(:,:)
     integer, allocatable :: classes(:)
     integer :: column
@@ -110,15 +111,23 @@ contains
     case default
       call require(.false.,'unknown threshold response method')
     end select
+    if(present(allow_nonfinite))then
+      if(allow_nonfinite)return
+    end if
     call require(all(ieee_is_finite(value)),'threshold responses must be finite')
     call require(maxval(abs(value))<=huge(1._dp)/4,'threshold responses exceed working range')
   end subroutine
   function class_labels(values,cutoff,classes,positive) result(y)
     real(dp), intent(in) :: values(:),cutoff
     integer, intent(in) :: classes(:),positive
-    integer :: y(size(values)),negative
+    integer :: y(size(values)),negative,i
     negative=classes(1); if(positive==classes(1)) negative=classes(2)
-    y=merge(positive,negative,values>=cutoff)
+    y=negative
+    if(ieee_is_nan(cutoff))return
+    do i=1,size(values)
+      if(ieee_is_nan(values(i)))cycle
+      if(values(i)>=cutoff)y(i)=positive
+    end do
   end function
   subroutine fit_base(destination,base,x,y,w,prefit)
     class(*), allocatable, intent(inout) :: destination
@@ -163,7 +172,7 @@ contains
     call fit_base(self%estimator_,base,x,y,sample_weight,self%prefit)
     call check_binary(self%estimator_,self%classes_); self%n_features_in_=size(x,2)
     positive=self%classes_(2); if(allocated(self%pos_label)) positive=self%pos_label
-    call response(self%estimator_,x(:1,:),self%response_method,positive,values,used)
+    call response(self%estimator_,x(:1,:),self%response_method,positive,values,used,allow_nonfinite=.true.)
   end subroutine
   function fixed_predict(self,x) result(y)
     class(fixed_threshold_classifier), intent(in) :: self
@@ -175,7 +184,7 @@ contains
     character(20) :: used
     call check_model(self,x)
     positive=self%classes_(2); if(allocated(self%pos_label)) positive=self%pos_label
-    call response(self%estimator_,x,self%response_method,positive,values,used)
+    call response(self%estimator_,x,self%response_method,positive,values,used,allow_nonfinite=.true.)
     cutoff=0; if(used=='predict_proba') cutoff=.5_dp
     if(allocated(self%threshold)) then
       call require(.not.ieee_is_nan(self%threshold),'threshold cutoff must not be NaN'); cutoff=self%threshold
@@ -266,6 +275,9 @@ contains
     real(dp) :: values(n),step
     integer :: j
     values=first
+    if(ieee_is_nan(first).or.ieee_is_nan(last))then
+      values=ieee_value(0._dp,ieee_quiet_nan);return
+    end if
     if(n>1) then
       step=(last-first)/real(n-1,dp)
       values=[(first+real(j-1,dp)*step,j=1,n)]; values(n)=last
@@ -274,6 +286,16 @@ contains
   real(dp) function interpolate(x,xp,fp) result(value)
     real(dp), intent(in) :: x,xp(:),fp(:)
     integer :: left,right,middle
+    if(ieee_is_nan(x))then
+      value=fp(1)
+      if(size(xp)>1)value=ieee_value(0._dp,ieee_quiet_nan)
+      return
+    end if
+    if(all(ieee_is_nan(xp)))then
+      value=ieee_value(0._dp,ieee_quiet_nan)
+      if(all(fp==fp(1)))value=fp(1)
+      return
+    end if
     if(x<xp(1)) then
       value=fp(1); return
     else if(x>=xp(size(xp))) then
@@ -390,15 +412,21 @@ contains
       end if
       call check_binary(worker,worker_classes)
       call require(all(worker_classes==classes),'threshold fold classes do not match fitted base')
-      call response(worker,x(test,:),self%response_method,self%positive_label_,values,used)
+      call response(worker,x(test,:),self%response_method,self%positive_label_,values,used,allow_nonfinite=.true.)
       self%response_method_used_=used
       if(allocated(self%thresholds)) then
         grid=self%thresholds
       else
-        grid=linear_grid(minval(values),maxval(values),nt)
+        if(any(ieee_is_nan(values)))then
+          grid=spread(ieee_value(0._dp,ieee_quiet_nan),1,nt)
+        else
+          grid=linear_grid(minval(values),maxval(values),nt)
+        end if
       end if
-      call require(abs(grid(1)-grid(nt))>1.e-8_dp+1.e-5_dp*abs(grid(nt)), &
-        'threshold curve endpoints are too close for optimization')
+      if(.not.any(ieee_is_nan(grid)))then
+        call require(abs(grid(1)-grid(nt))>1.e-8_dp+1.e-5_dp*abs(grid(nt)), &
+          'threshold curve endpoints are too close for optimization')
+      end if
       grids(f,:)=grid
       do j=1,nt
         predicted=class_labels(values,grid(j),classes,self%positive_label_)
@@ -420,7 +448,15 @@ contains
     if(allocated(self%thresholds)) then
       grid=self%thresholds
     else
-      lower=minval(grids); upper=maxval(grids); grid=linear_grid(lower,upper,nt)
+      ! Source uses Python min/max over fold extrema, preserving a first-fold
+      ! NaN while ignoring later NaNs when an initial finite bound exists.
+      lower=grids(1,1);upper=grids(1,nt)
+      do f=2,nfolds
+        if(ieee_is_nan(grids(f,1)))cycle
+        if(.not.ieee_is_nan(lower))lower=min(lower,grids(f,1))
+        if(.not.ieee_is_nan(upper))upper=max(upper,grids(f,nt))
+      end do
+      grid=linear_grid(lower,upper,nt)
     end if
     mean_scores=0
     do j=1,nt
@@ -429,7 +465,16 @@ contains
       end do
       mean_scores(j)=mean_scores(j)/nfolds
     end do
-    best=maxloc(mean_scores,dim=1); self%best_threshold_=grid(best); self%best_score_=mean_scores(best)
+    if(any(ieee_is_nan(mean_scores)))then
+      best=1
+      do j=1,nt
+        if(.not.ieee_is_nan(mean_scores(j)))cycle
+        best=j;exit
+      end do
+    else
+      best=maxloc(mean_scores,dim=1)
+    end if
+    self%best_threshold_=grid(best); self%best_score_=mean_scores(best)
     if(allocated(self%thresholds_)) deallocate(self%thresholds_,self%mean_test_score_,self%fold_thresholds_,self%fold_scores_)
     if(self%store_cv_results) then
       self%thresholds_=grid; self%mean_test_score_=mean_scores; self%fold_thresholds_=grids; self%fold_scores_=scores
@@ -442,7 +487,7 @@ contains
     real(dp), allocatable :: values(:)
     character(20) :: used
     call check_model(self,x)
-    call response(self%estimator_,x,self%response_method,self%positive_label_,values,used)
+    call response(self%estimator_,x,self%response_method,self%positive_label_,values,used,allow_nonfinite=.true.)
     y=class_labels(values,self%best_threshold_,self%classes_,self%positive_label_)
   end function
 end module

@@ -194,7 +194,7 @@ Reference paths by module:
 | sgd | linear_model/_stochastic_gradient.py and _sgd_fast.pyx.tp: SGDRegressor/SGDClassifier losses, binary/OVR and class weights, probability maps, L1/elastic-net truncated gradients, L2 decay, all four schedules, lazy averaging, sample clocks and stopping; utils/_seq_dataset.pyx.tp and _random.pxd seeded permutations; native dense implementation |
 | linear_model | linear_model/_base.py, _ridge.py, _coordinate_descent.py, _logistic.py, _perceptron.py, _bayes.py, _omp.py, _huber.py, _ransac.py, _glm/glm.py; _loss/loss.py (Tweedie objectives/deviance); _theil_sen.py subset-fit, breakdown and modified-Weiszfeld contracts; native SVD and independent Fortran subset sampling; _passive_aggressive.py, _stochastic_gradient.py, _sgd_fast.pyx.tp PA-I/II updates, class weighting, averaging and stopping contracts; independent native shuffling |
 | naive_bayes | naive_bayes.py |
-| categorical_nb | naive_bayes.py CategoricalNB per-feature category counts, smoothing, priors, sample weights, incremental expansion and likelihood contracts; native ragged dense tables and strict integer-code validation |
+| categorical_nb | naive_bayes.py CategoricalNB per-feature category counts, smoothing, priors, sample weights, incremental expansion and likelihood contracts; native ragged dense tables and truncating integer-code conversion |
 | neighbors | neighbors/_base.py, _classification.py, _regression.py |
 | incremental_pca | decomposition/_incremental_pca.py stacked-SVD update, mean correction, batch and variance conventions; native Jacobi SVD |
 | decomposition | decomposition/_pca.py, _truncated_svd.py, _nmf.py |
@@ -3971,3 +3971,9 @@ quiet IEEE states and source-conditioned warm history tests retain the sklearn
 BSD notices in LICENSES/scikit-learn-COPYING. Native adapters, stable cutoff
 ranking and added tests are MIT project contributions; no additional Fortran
 repository was imported.
+
+CategoricalNB dense dtype conversion and incremental indicator-row encoding adapt
+scikit-learn 1.6.1 naive_bayes.py and preprocessing/_label.py. Shared categorical
+classifier adapters follow the corresponding voting, bagging, stacking, threshold,
+self-training and callback SelectFromModel contracts. Existing scikit-learn BSD
+notices remain applicable; original Fortran implementation is MIT licensed.

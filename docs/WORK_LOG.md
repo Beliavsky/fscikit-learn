@@ -16211,3 +16211,14 @@ wrappers, metadata/weight routing, SVC probability calibration and other
 previously documented backend/API limits remain open. Core estimator count
 remains 223, named scorers 56, matrix registry 32. MIT licensing and retained
 sklearn BSD attribution apply.
+
+2026-11-30: Expanded dense CategoricalNB integration. Feature conversion now
+truncates toward zero before checking nonnegativity, and partial-fit counting
+follows sklearn label_binarize for undeclared labels. Registered categorical
+classifiers in shared voting/bagging/stacking/threshold/self-training dispatch
+and callback-based SelectFromModel, including clone-safe incremental fitting.
+Fixed and tuned threshold paths preserve undefined source probabilities,
+fold grids and interpolation behavior without trapping quiet NaNs. Removed
+two obsolete rejection tests and replaced them with positive compatibility
+coverage. Three checked native categorical programs passed private preflight;
+full fpm build and frozen checked/scoped-O3 audits are in progress.

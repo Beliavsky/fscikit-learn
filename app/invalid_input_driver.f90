@@ -5952,9 +5952,6 @@ program invalid_input_driver
   case('cat_negative_x')
     labels=[-3,-3,9,9]
     x(1,1)=-1; call cat%fit(x,labels)
-  case('cat_fraction')
-    labels=[-3,-3,9,9]
-    x(1,1)=.5_dp; call cat%fit(x,labels)
   case('cat_overflow')
     labels=[-3,-3,9,9]
     x(1,1)=real(huge(0),dp); call cat%fit(x,labels)
@@ -6007,9 +6004,6 @@ program invalid_input_driver
   case('cat_partial_first')
     labels=[-3,-3,9,9]
     call cat%partial_fit(x,labels)
-  case('cat_partial_unknown')
-    labels=[-3,-3,9,9]
-    call cat%partial_fit(x,labels,classes=[-3,7])
   case('cat_partial_classes')
     labels=[-3,-3,9,9]
     call cat%fit(x,labels); call cat%partial_fit(x,labels,classes=[-3,7])

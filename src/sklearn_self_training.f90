@@ -4,7 +4,7 @@ module sklearn_self_training
   use sklearn_common, only: dp,require
   use sklearn_metrics, only: accuracy_score
   use sklearn_linear_model, only: logistic_regression
-  use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb
+  use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,categorical_nb
   use sklearn_base_dispatch, only: train_classifier,base_classes,predict_labels=>labels, &
     probabilities,base_supported,base_decision,decisions,supports_probability=>base_proba
   use sklearn_sgd_clone, only: reset_sgd_fit
@@ -184,6 +184,8 @@ contains
     call check_query(self,x)
     call require(supports_probability(self%estimator_),'self-training estimator has no predict_log_proba')
     select type(model=>self%estimator_)
+    type is(categorical_nb)
+      prob=model%predict_log_proba(x);return
     type is(gaussian_nb)
       prob=model%predict_log_proba(x);return
     class is(multinomial_nb)
