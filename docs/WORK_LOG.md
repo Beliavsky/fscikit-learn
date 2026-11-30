@@ -16293,3 +16293,12 @@ records 2 numerical boundary certificates. The profile audit scope now
 contains all nine modules in the transitive dependent closure, verified
 against current source USE dependencies (commit 27e55ff). Full fpm package
 compilation remains live; final checked/scoped-O3 audits are pending.
+
+
+Categorical multiclass package verification: the full checked fpm build
+completed successfully and exited zero. All four selected packaged tests
+passed: test_categorical_multiclass, test_multiclass,
+test_multiclass_boosting and test_sgd_clone. The dependent controller retained
+the original fpm process handle and confirmed its zero exit status before
+starting both frozen nine-module checked/scoped-O3 audits. No archive was
+read or linked by those audits while fpm was live. Final audits are running.

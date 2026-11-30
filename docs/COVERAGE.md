@@ -19014,6 +19014,7 @@ and OutputCodeClassifier dispatch. OVR/OVO support weighted batch fitting and
 partial_fit, with constructor-only initial clones and retained later counts.
 Output-code probability bases use zero/one code books. Categorical controls,
 category conversion and underlying input restrictions continue to apply.
-Checked private native tests passed; complete package and frozen reference
-profile results will be recorded after validation finishes. This closes a
+The full checked fpm package compiled and all four selected packaged tests
+passed. Expanded private checked preflight passed 280 fixtures / 8,960 groups
+across five seeds. Final frozen checked/scoped-O3 profile audits are running. This closes a
 wrapper registry gap and adds no core estimator or non-sklearn extension.
