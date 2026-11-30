@@ -59,6 +59,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--profile', choices=['checked', 'release'], default='checked')
     parser.add_argument('--executable', type=Path)
+    parser.add_argument('--report', type=Path)
     args = parser.parse_args()
     exe = args.executable.resolve() if args.executable else resolve(args.profile, 'reference_model_selector_driver')
     checks, errors, source_warnings = [], {}, {}
@@ -212,7 +213,9 @@ def main():
                                  ['feature_selection/_from_model.py', 'feature_selection/_base.py',
                                   'linear_model/_stochastic_gradient.py', 'tree/_classes.py']})
     (ROOT/'validation/results').mkdir(exist_ok=True)
-    (ROOT/'validation/results'/f'model_selector_{args.profile}.json').write_text(json.dumps(report, indent=2, allow_nan=False)+'\n')
+    destination=args.report or ROOT/'validation/results'/f'model_selector_{args.profile}.json'
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    destination.write_text(json.dumps(report, indent=2, allow_nan=False)+'\n')
     print(f'{len(checks)} groups / {count} SelectFromModel fixtures passed')
 
 

@@ -49,7 +49,7 @@ def fixtures():
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--profile',choices=['checked','release'],default='checked')
-    ap.add_argument('--executable',type=Path);args=ap.parse_args()
+    ap.add_argument('--executable',type=Path);ap.add_argument('--report',type=Path);args=ap.parse_args()
     exe=args.executable.resolve() if args.executable else resolve(args.profile,'reference_transformed_target_driver')
     checks=[];count=0;errors={};source_warnings={};score_roundoff=[];tree_certificates=[];error_context={};scaled_errors={}
     for c,x,y,q,w in fixtures():
@@ -166,7 +166,9 @@ def main():
                 source_sha256={p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in
                                ['compose/_target.py','preprocessing/_function_transformer.py','preprocessing/_data.py','utils/validation.py']})
     (ROOT/'validation/results').mkdir(exist_ok=True)
-    (ROOT/'validation/results'/f'transformed_target_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+    destination=args.report or ROOT/'validation/results'/f'transformed_target_{args.profile}.json'
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    destination.write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
     print(f'{len(checks)} groups / {count} transformed-target fixtures passed')
 
 
