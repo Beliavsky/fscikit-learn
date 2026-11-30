@@ -15594,3 +15594,27 @@ preflight exposed sensitivity of exemplars to direct-distance roundoff.
 All 832 actual sklearn cases pass: exact exemplars, labels and iterations,
 137483 compared values, maximum absolute error 1.422e-14. New native tests
 cover RNG isolation, vector shortcut handling, ownership and no exemplars.
+
+
+Affinity propagation final verification
+
+The complete checked fpm build and all 11 packaged clustering integration
+tests passed. Independent checked and scoped -O3 audits each passed 11 native
+tests, the sklearn facade test, 14 invalid-operation guards and all 832 actual
+sklearn comparison cases (137,483 values). Exemplars, labels, convergence
+flags and iteration counts agree exactly; maximum similarity-matrix absolute
+difference is 1.422e-14 in both profiles.
+
+A separate strict-noise oracle covers 30 seeded cases and 27,370 off-diagonal
+perturbations per profile, using relative tolerance 3e-15 and zero absolute
+tolerance. Both checked and scoped optimized builds match every perturbation
+exactly, including values around 1e-306. The validator is
+validation/compare_affinity_noise.py.
+
+Independent evidence audit confirmed 277 identical frozen main-audit inputs,
+secondary noise-oracle inputs, saved report/executable hashes and archive hash
+b8ecd571e9e8eddddc60196fd8837a4956758747df53f50a2d972c658ddae68d.
+Local evidence: validation/results/affinity_final_checked.json,
+affinity_final_optimized.json, affinity_noise_checked.json,
+affinity_noise_optimized.json and affinity_verification.json.
+Core estimator count remains 223; MIT licensing and retained BSD notices apply.
