@@ -15618,3 +15618,13 @@ Local evidence: validation/results/affinity_final_checked.json,
 affinity_final_optimized.json, affinity_noise_checked.json,
 affinity_noise_optimized.json and affinity_verification.json.
 Core estimator count remains 223; MIT licensing and retained BSD notices apply.
+
+
+Added dbscan and mean_shift functional APIs, reusing existing native fitting
+algorithms. DBSCAN supports dense/CSR input, precomputed distances and weights;
+MeanShift forwards bandwidth, explicit seeds and clustering controls. Owned
+result records preserve input ownership. Explicit functional bandwidth=-1
+rejects as in sklearn, while omitted bandwidth selects automatic estimation.
+All 382 sklearn reference calls pass (334 accepted, 48 matching errors), with
+11,547 values and exact agreement. Native functional/default/ownership checks
+pass. Preparing full package and checked/optimized integration verification.

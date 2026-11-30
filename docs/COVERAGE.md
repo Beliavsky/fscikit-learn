@@ -18525,3 +18525,12 @@ Local evidence: validation/results/affinity_final_checked.json,
 affinity_final_optimized.json, affinity_noise_checked.json,
 affinity_noise_optimized.json and affinity_verification.json.
 Core estimator count remains 223; MIT licensing and retained BSD notices apply.
+
+
+Public functional dbscan (dense/CSR) and mean_shift now accompany their
+existing estimator types. They forward weights, neighborhood controls,
+precomputed sparse distances, automatic/explicit bandwidth, seed arrays and
+mode-seeking controls to the tested native kernels. Preflight against actual
+sklearn: 382 calls, 334 accepted and 48 matching rejections, 11,547 values
+compared with exact core-index, label and center agreement. Result records
+are storage adapters and do not change the 223 core estimator count.

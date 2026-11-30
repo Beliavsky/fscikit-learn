@@ -10,7 +10,7 @@ module sklearn_dbscan
  use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan
  implicit none
  private
- public::dbscan
+ public::dbscan,dbscan_result
  type::dbscan
   real(dp)::eps=.5_dp,p=2
   integer::min_samples=5,leaf_size=30,n_features_in_=0
@@ -23,7 +23,47 @@ module sklearn_dbscan
   generic::fit=>fit_dense,fit_sparse
   generic::fit_predict=>predict_dense,predict_sparse
  end type
+ type::dbscan_result
+  integer,allocatable::core_sample_indices(:),labels(:)
+ end type
+ interface dbscan
+  module procedure dbscan_dense_function,dbscan_sparse_function
+ end interface
 contains
+ subroutine functional_controls(model,eps,min_samples,metric,algorithm,leaf_size,p)
+  type(dbscan),intent(inout)::model
+  real(dp),optional,intent(in)::eps,p
+  integer,optional,intent(in)::min_samples,leaf_size
+  character(*),optional,intent(in)::metric,algorithm
+  if(present(eps))model%eps=eps
+  if(present(min_samples))model%min_samples=min_samples
+  if(present(metric))model%metric=metric
+  if(present(algorithm))model%algorithm=algorithm
+  if(present(leaf_size))model%leaf_size=leaf_size
+  if(present(p))model%p=p
+ end subroutine
+ function dbscan_dense_function(x,eps,min_samples,metric,algorithm,leaf_size,p,sample_weight) result(value)
+  real(dp),target,intent(in)::x(:,:)
+  real(dp),optional,intent(in)::eps,p,sample_weight(:)
+  integer,optional,intent(in)::min_samples,leaf_size
+  character(*),optional,intent(in)::metric,algorithm
+  type(dbscan_result)::value
+  type(dbscan)::model
+  call functional_controls(model,eps,min_samples,metric,algorithm,leaf_size,p)
+  call model%fit(x,sample_weight)
+  value%core_sample_indices=model%core_sample_indices_;value%labels=model%labels_
+ end function
+ function dbscan_sparse_function(x,eps,min_samples,metric,algorithm,leaf_size,p,sample_weight) result(value)
+  type(csr_matrix),intent(in)::x
+  real(dp),optional,intent(in)::eps,p,sample_weight(:)
+  integer,optional,intent(in)::min_samples,leaf_size
+  character(*),optional,intent(in)::metric,algorithm
+  type(dbscan_result)::value
+  type(dbscan)::model
+  call functional_controls(model,eps,min_samples,metric,algorithm,leaf_size,p)
+  call model%fit(x,sample_weight)
+  value%core_sample_indices=model%core_sample_indices_;value%labels=model%labels_
+ end function
  subroutine controls(self)
   class(dbscan),intent(in)::self
   call require(.not.ieee_is_nan(self%eps),'DBSCAN eps is NaN')

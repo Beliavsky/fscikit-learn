@@ -14375,3 +14375,25 @@ The native default seed remains 0. Dense real64 and owned-copy semantics apply;
 Python copy=False aliasing, verbose output and sparse feature fitting are not
 provided by this API. Existing convergence flags and no-exemplar behavior
 remain available on estimator fits.
+
+
+DBSCAN and MeanShift functional APIs
+
+The dbscan generic accepts dense real64 or csr_matrix features/precomputed
+distances. Optional controls are eps, min_samples, metric, algorithm, leaf_size,
+p and sample_weight. It returns dbscan_result with owned core_sample_indices
+(one-based) and labels (zero-based clusters, -1 for noise). Dense/CSR inputs and
+weights follow the same contracts and metric restrictions as the DBSCAN type.
+The result type is re-exported by sklearn_cluster and the sklearn facade.
+
+The mean_shift generic accepts dense x and optional bandwidth, seeds,
+bin_seeding, min_bin_freq, cluster_all and max_iter. It returns
+mean_shift_result with owned cluster_centers and labels. Omitting bandwidth
+requests automatic estimation; any explicit bandwidth must be finite and
+positive. The estimator's -1 automatic-bandwidth sentinel is not accepted as
+an explicit functional bandwidth, matching sklearn's functional contract.
+
+Both functions preserve caller arrays, use the existing native algorithms and
+return fixed result records in place of Python tuples. Constructors remain
+available under the same generic names. Python n_jobs and metric_params
+dictionaries are not part of these typed serial interfaces.

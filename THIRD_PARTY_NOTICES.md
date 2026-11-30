@@ -3866,3 +3866,10 @@ metrics/pairwise.py and utils/extmath.py through previously attributed native
 NumPy/OpenBLAS accumulation helpers. Perturbations reuse the attributed NumPy
 legacy RNG translation. Existing BSD notices remain retained; owned Fortran
 result records and typed interfaces are original MIT contributions.
+
+
+Functional dbscan and mean_shift contracts follow sklearn 1.6.1
+cluster/_dbscan.py and cluster/_mean_shift.py. Existing DBSCAN/MeanShift
+algorithm translations and BSD attribution remain retained. Fixed owned
+result records, dense/CSR generic interfaces and Fortran constructor
+disambiguation are original MIT integration.

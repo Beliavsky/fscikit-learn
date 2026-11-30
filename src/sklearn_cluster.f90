@@ -1,5 +1,5 @@
 module sklearn_cluster
-  use sklearn_dbscan,only:dbscan
+  use sklearn_dbscan,only:dbscan,dbscan_result
   use sklearn_kmeans_core,only:k_means,kmeans_result,kmeans_labels,kmeans_distances,kmeans_inertia
   use sklearn_hierarchy,only:ward_tree,linkage_tree,hierarchy_result
   use sklearn_sparse,only:csr_matrix
@@ -30,9 +30,9 @@ module sklearn_cluster
   public :: hdbscan
   public :: optics,cluster_optics_dbscan,cluster_optics_xi,compute_optics_graph,optics_graph_result
   public :: ward_tree,linkage_tree,hierarchy_result
-  public :: kmeans,dbscan,agglomerative_clustering
+  public :: kmeans,dbscan,dbscan_result,agglomerative_clustering
   public :: mean_shift,estimate_bandwidth,get_bin_seeds,affinity_propagation,spectral_clustering
-  public :: affinity_propagation_result
+  public :: affinity_propagation_result,mean_shift_result
   public :: feature_agglomeration
   public :: birch
   ! CF tree contracts follow sklearn 1.6.1 cluster/_birch.py (BSD notices retained).
@@ -124,6 +124,13 @@ module sklearn_cluster
     procedure :: predict=>mean_shift_predict
     procedure :: fit_predict=>mean_shift_fit_predict
   end type
+  type :: mean_shift_result
+    real(dp),allocatable :: cluster_centers(:,:)
+    integer,allocatable :: labels(:)
+  end type
+  interface mean_shift
+    module procedure mean_shift_function
+  end interface
   type :: affinity_propagation
     real(dp) :: damping=0.5_dp,preference=huge(1._dp)
     integer :: max_iter=200,convergence_iter=15,random_state=0,n_iter_=0,n_features_in_=0
@@ -282,6 +289,25 @@ contains
       if(a(j)==b(j)) cycle
       before=a(j)>b(j); return
     end do
+  end function
+  function mean_shift_function(x,bandwidth,seeds,bin_seeding,min_bin_freq,cluster_all,max_iter) result(value)
+    real(dp),intent(in)::x(:,:)
+    real(dp),optional,intent(in)::bandwidth,seeds(:,:)
+    logical,optional,intent(in)::bin_seeding,cluster_all
+    integer,optional,intent(in)::min_bin_freq,max_iter
+    type(mean_shift_result)::value
+    type(mean_shift)::model
+    if(present(bandwidth))then
+      call require(ieee_is_finite(bandwidth),'mean_shift bandwidth must be finite')
+      call require(bandwidth>0,'mean_shift explicit bandwidth must be positive')
+      model%bandwidth=bandwidth
+    end if
+    if(present(bin_seeding))model%bin_seeding=bin_seeding
+    if(present(min_bin_freq))model%min_bin_freq=min_bin_freq
+    if(present(cluster_all))model%cluster_all=cluster_all
+    if(present(max_iter))model%max_iter=max_iter
+    call model%fit(x,seeds)
+    value%cluster_centers=model%cluster_centers_;value%labels=model%labels_
   end function
   subroutine mean_shift_fit(self,x,seeds)
     class(mean_shift), intent(inout) :: self
