@@ -18737,3 +18737,43 @@ refits and copied fold state. Full checked build, checked/scoped optimized
 regressions and legacy Pipeline/Ridge corpora follow separately. Core count
 remains 223, the named scorer catalog 56, and the matrix registry 32. Native
 integration is MIT with existing Source BSD notices retained.
+
+
+2026-11-30: Pipeline classification and multilabel Ridge final verification
+
+The full checked fpm build passed, as did all 31 packaged integration tests.
+Independent checked and scoped -O3 audits each passed 31 native tests, five
+facade/example checks and 10,485 standard sklearn reference cases in sixteen
+suites. Each profile also retained all 756 legacy Pipeline fixtures (8,556
+result groups and three existing KNN certificates), 420 legacy Ridge result
+groups and 58 Pipeline input-contract checks. The guards comprise 57
+rejections and the newly supported matrix classifier prediction acceptance.
+
+The new Pipeline corpus passes 651 cases (530 accepted / 121 matching Source
+rejections), checking 34,025 values across all eight model-selection operations,
+ten joint-output classifier tails, one-column GaussianNB and direct matrix
+Ridge model selection. Maximum numerical difference is below 3e-15 in both
+profiles. The Ridge backend corpus passes 510 cases (388 accepted / 122
+rejections), checking 68,076 values per profile with maximum absolute
+differences 4.903e-12 checked and 4.917e-12 optimized. This covers weighted and
+balanced fits, coefficients, intercepts, margins, labels, per-alpha/per-output
+LOO errors, selected-penalty refits, wide/duplicate/constant designs and
+single-class/column/multilabel targets. Native tests independently check LOO
+refits, state transitions, Pipeline fold ownership and probability metadata.
+
+Four zero-design CV penalty choices differ from sklearn in each profile.
+Every such case has zero coefficient difference and a certified objective
+spread below 1.4e-15 over all penalties; predictions and stored losses still
+match. These are explicit numerical tie certificates, not literal alpha parity.
+
+Independent evidence verification confirmed 400 identical frozen inputs,
+all report hashes, packaged executables and completed archive hash
+4a616f6bbf5a33c8f32936da4b2cc77c95ece60aff272230eb5952def4f9fd80.
+Evidence: validation/results/pipeline_classification_final_checked.json,
+pipeline_classification_final_optimized.json and
+pipeline_classification_verification.json. The optimized scope rebuilds nineteen
+integration/backend modules against the checked dependency archive; it is not
+an all-modules optimized-build claim. Core estimator count remains 223, named
+scorers 56 and the matrix registry 32. Sparse graphs, supervised matrix-prefix
+forwarding, general metadata routing and other documented partial API limits
+remain. MIT integration and retained sklearn/NumPy BSD notices apply.
