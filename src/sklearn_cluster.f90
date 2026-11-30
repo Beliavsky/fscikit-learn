@@ -15,6 +15,8 @@ module sklearn_cluster
   use sklearn_legacy_rng, only: legacy_random_state
   use, intrinsic :: iso_fortran_env, only: real32,int64
   use sklearn_metrics, only: pairwise_distances
+  use sklearn_numeric_extmath,only:row_norms
+  use sklearn_kernel_dispatch,only:kernel_blas_self_product
   use sklearn_spectral, only: spectral_affinity_matrix,spectral_eigenvectors,spectral_discretize, &
     spectral_vectors_from_affinity
   use sklearn_spectral_qr,only:spectral_cluster_qr
@@ -30,6 +32,7 @@ module sklearn_cluster
   public :: ward_tree,linkage_tree,hierarchy_result
   public :: kmeans,dbscan,agglomerative_clustering
   public :: mean_shift,estimate_bandwidth,get_bin_seeds,affinity_propagation,spectral_clustering
+  public :: affinity_propagation_result
   public :: feature_agglomeration
   public :: birch
   ! CF tree contracts follow sklearn 1.6.1 cluster/_birch.py (BSD notices retained).
@@ -123,16 +126,23 @@ module sklearn_cluster
   end type
   type :: affinity_propagation
     real(dp) :: damping=0.5_dp,preference=huge(1._dp)
-    integer :: max_iter=200,convergence_iter=15,random_state=0,n_iter_=0
+    integer :: max_iter=200,convergence_iter=15,random_state=0,n_iter_=0,n_features_in_=0
     character(16) :: affinity='euclidean'
     logical :: converged_=.false.
-    real(dp), allocatable :: affinity_matrix_(:,:),cluster_centers_(:,:)
+    real(dp), allocatable :: affinity_matrix_(:,:),cluster_centers_(:,:),preference_values(:)
     integer, allocatable :: cluster_centers_indices_(:),labels_(:)
   contains
     procedure :: fit=>affinity_fit
     procedure :: fit_predict=>affinity_fit_predict
     procedure :: predict=>affinity_predict
   end type
+  type :: affinity_propagation_result
+    integer,allocatable :: cluster_centers_indices(:),labels(:)
+    integer :: n_iter=0
+  end type
+  interface affinity_propagation
+    module procedure affinity_function_scalar,affinity_function_vector
+  end interface
   type :: spectral_clustering
     integer :: n_clusters=8,n_neighbors=10,n_init=10,random_state=0,n_connected_components_=0,n_components=0
     real(dp) :: gamma=1,degree=3,coef0=1
@@ -366,31 +376,85 @@ contains
     integer :: labels(size(x,1))
     call self%fit(x); labels=self%labels_
   end function
+  function affinity_function_scalar(s,preference,damping,max_iter,convergence_iter,random_state) result(value)
+    real(dp),intent(in)::s(:,:)
+    real(dp),optional,intent(in)::preference,damping
+    integer,optional,intent(in)::max_iter,convergence_iter,random_state
+    type(affinity_propagation_result)::value
+    type(affinity_propagation)::model
+    model%affinity='precomputed'
+    if(present(preference))model%preference_values=[preference]
+    if(present(damping))model%damping=damping
+    if(present(max_iter))model%max_iter=max_iter
+    if(present(convergence_iter))model%convergence_iter=convergence_iter
+    if(present(random_state))model%random_state=random_state
+    call model%fit(s)
+    value%cluster_centers_indices=model%cluster_centers_indices_
+    value%labels=model%labels_;value%n_iter=model%n_iter_
+  end function
+  function affinity_function_vector(s,preference,damping,max_iter,convergence_iter,random_state) result(value)
+    real(dp),intent(in)::s(:,:),preference(:)
+    real(dp),optional,intent(in)::damping
+    integer,optional,intent(in)::max_iter,convergence_iter,random_state
+    type(affinity_propagation_result)::value
+    type(affinity_propagation)::model
+    model%affinity='precomputed';model%preference_values=preference
+    if(present(damping))model%damping=damping
+    if(present(max_iter))model%max_iter=max_iter
+    if(present(convergence_iter))model%convergence_iter=convergence_iter
+    if(present(random_state))model%random_state=random_state
+    call model%fit(s)
+    value%cluster_centers_indices=model%cluster_centers_indices_
+    value%labels=model%labels_;value%n_iter=model%n_iter_
+  end function
   subroutine affinity_fit(self,x)
     class(affinity_propagation), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: s(:,:),a(:,:),r(:,:),tmp(:,:),col(:),flat(:)
+    real(dp), allocatable :: s(:,:),a(:,:),r(:,:),tmp(:,:),col(:),flat(:),preferences(:),norms(:)
     integer, allocatable :: exemplars(:),assignment(:),members(:),sorted(:)
     logical, allocatable :: history(:,:),chosen(:)
     real(dp) :: pref,first,second
     integer :: n,i,j,k,it,idx
+    type(legacy_random_state) :: rng
     logical :: equal
     call check_x(x); n=size(x,1)
-    call check_x(reshape([self%preference],[1,1]))
+    self%n_features_in_=size(x,2)
+    call require(ieee_is_finite(self%damping),'AffinityPropagation damping must be finite')
+    call require(self%random_state>=0,'AffinityPropagation random_state must be nonnegative')
+    if(allocated(self%preference_values))then
+      call require(size(self%preference_values)==1.or.size(self%preference_values)==n, &
+        'AffinityPropagation preference must have one entry or one per sample')
+      call require(all(ieee_is_finite(self%preference_values)),'AffinityPropagation preferences must be finite')
+    else
+      call check_x(reshape([self%preference],[1,1]))
+    end if
     call require(self%damping>=0.5_dp.and.self%damping<1.and.self%max_iter>0.and.self%convergence_iter>0, &
       'invalid AffinityPropagation controls')
     select case(self%affinity)
-    case('euclidean'); self%affinity_matrix_=-pairwise_distances(x,x,'sqeuclidean')
+    case('euclidean')
+      norms=row_norms(x,squared=.true.)
+      self%affinity_matrix_=-2*kernel_blas_self_product(x)
+      self%affinity_matrix_=self%affinity_matrix_+spread(norms,2,n)
+      self%affinity_matrix_=self%affinity_matrix_+spread(norms,1,n)
+      self%affinity_matrix_=-max(self%affinity_matrix_,0._dp)
+      do i=1,n
+        self%affinity_matrix_(i,i)=0
+      end do
     case('precomputed')
       call require(size(x,2)==n,'affinity similarities must be square'); self%affinity_matrix_=x
     case default; call require(.false.,'unknown AffinityPropagation affinity')
     end select
     s=self%affinity_matrix_; pref=self%preference
-    if(pref==huge(1._dp)) then
+    if(.not.allocated(self%preference_values).and.pref==huge(1._dp)) then
       flat=reshape(s,[n*n]); sorted=argsort(flat)
       pref=0.5_dp*(flat(sorted((n*n+1)/2))+flat(sorted(n*n/2+1)))
     end if
-    equal=.true.
+    allocate(preferences(n));preferences=pref
+    if(allocated(self%preference_values))then
+      preferences=self%preference_values(1)
+      if(size(self%preference_values)==n) preferences=self%preference_values
+    end if
+    equal=all(preferences==preferences(1))
     do j=1,n
       do i=1,n
         if(i==j) cycle
@@ -399,7 +463,7 @@ contains
     end do
     self%n_iter_=0; self%converged_=.false.
     if(n==1.or.equal) then
-      if(pref>s(1,n)) then
+      if(preferences(1)>s(1,n)) then
         self%cluster_centers_indices_=[(i,i=1,n)]; self%labels_=[(i-1,i=1,n)]
       else
         self%cluster_centers_indices_=[1]; self%labels_=spread(0,1,n)
@@ -408,10 +472,15 @@ contains
     else
       allocate(a(n,n),r(n,n),tmp(n,n),col(n),history(n,self%convergence_iter),chosen(n),assignment(n))
       do i=1,n
-        s(i,i)=pref
+        s(i,i)=preferences(i)
       end do
-      call seed_rng(self%random_state)
-      s=s+(epsilon(1._dp)*s+100*tiny(1._dp))*normal_random(n,n)
+      call rng%seed(self%random_state)
+      ! NumPy fills standard_normal matrices in row-major order.
+      do i=1,n
+        do j=1,n
+          s(i,j)=s(i,j)+(epsilon(1._dp)*s(i,j)+100*tiny(1._dp))*rng%normal()
+        end do
+      end do
       a=0; r=0; history=.false.
       do it=1,self%max_iter
         tmp=a+s

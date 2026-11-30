@@ -3857,3 +3857,12 @@ Covariance precision storage, getters and Gaussian scoring follow sklearn
 semantics. Existing sklearn BSD attribution is retained. Native owned-array
 storage, cache lifecycle and typed Fortran tests are original MIT work; no
 additional SciPy source code is imported.
+
+
+Affinity-propagation preference broadcasting, equal-similarity handling,
+functional entry point and update lifecycle follow sklearn 1.6.1
+cluster/_affinity_propagation.py. Feature Gram construction follows
+metrics/pairwise.py and utils/extmath.py through previously attributed native
+NumPy/OpenBLAS accumulation helpers. Perturbations reuse the attributed NumPy
+legacy RNG translation. Existing BSD notices remain retained; owned Fortran
+result records and typed interfaces are original MIT contributions.

@@ -14346,3 +14346,32 @@ storage and constructor scope are unchanged.
 The native Jacobi symmetric eigensolver and its existing numerical limits
 remain in use; this work does not add a general LAPACK replacement. Python
 None precision storage is represented by an unallocated Fortran array.
+
+
+Seeded affinity propagation and functional calls
+
+AffinityPropagation now draws perturbations from the native NumPy-compatible
+MT19937/legacy Gaussian stream, in NumPy row-major order. This preserves the
+global Fortran RNG. Feature similarities use the existing reference Gram
+accumulation and row norms before preference/noise updates. n_features_in_
+records fitted input width.
+
+Set preference_values to a length-one or per-sample vector; when allocated it
+takes precedence over the scalar preference control. Unequal preferences
+disable the equal-similarity shortcut. Nonfinite preferences, incorrect vector
+widths, invalid damping, iteration limits and negative seeds are rejected.
+The existing scalar huge(1._dp) sentinel still denotes median preference for
+the estimator; functional explicit scalar preferences have no sentinel.
+
+The generic affinity_propagation(s, preference, damping, max_iter,
+convergence_iter, random_state) also accepts dense precomputed similarities
+and returns affinity_propagation_result. preference can be omitted, scalar
+or a vector. The result owns cluster_centers_indices (one-based), labels
+(zero-based, or -1), and n_iter. Its fixed record includes the iteration count
+without Python's return_n_iter tuple switch. Input arrays are preserved.
+
+Example: result=affinity_propagation(similarity,preference=[-2._dp],random_state=42).
+The native default seed remains 0. Dense real64 and owned-copy semantics apply;
+Python copy=False aliasing, verbose output and sparse feature fitting are not
+provided by this API. Existing convergence flags and no-exemplar behavior
+remain available on estimator fits.

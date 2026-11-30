@@ -18490,3 +18490,14 @@ matching saved reports, executable hashes and completed archive hash
 Local reports: validation/results/covariance_precision_final_checked.json,
 covariance_precision_final_optimized.json and covariance_precision_verification.json.
 Core estimator count remains 223.
+
+
+Affinity propagation adds vector/broadcast preferences, NumPy-compatible
+seeded perturbations, Source Gram similarity formation, fitted width metadata
+and the public functional call with an owned result record. The 832-case
+preflight matches exemplars, labels and iteration counts exactly across
+feature/precomputed estimator fits and functional calls. It compares 137,483
+values including working similarity matrices and feature predictions; maximum
+absolute difference 1.422e-14. Equal/tied/asymmetric similarities, nonconvergence,
+iteration limits and explicit functional huge preferences are included.
+The result record is a storage adapter, not another core estimator type.

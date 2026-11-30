@@ -15584,3 +15584,13 @@ matching saved reports, executable hashes and completed archive hash
 Local reports: validation/results/covariance_precision_final_checked.json,
 covariance_precision_final_optimized.json and covariance_precision_verification.json.
 Core estimator count remains 223.
+
+
+Affinity propagation: added per-sample and broadcast preference_values, the
+functional affinity_propagation interface and owned result storage. Replaced
+global Fortran RNG noise with the existing NumPy MT19937/Gaussian stream in
+row-major order. Matched Source Gram-based feature similarities after a
+preflight exposed sensitivity of exemplars to direct-distance roundoff.
+All 832 actual sklearn cases pass: exact exemplars, labels and iterations,
+137483 compared values, maximum absolute error 1.422e-14. New native tests
+cover RNG isolation, vector shortcut handling, ownership and no exemplars.
