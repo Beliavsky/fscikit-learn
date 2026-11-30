@@ -15889,3 +15889,30 @@ The independent 266-case reference audit passed (224 accepted, 42 matching
 rejections; 6,676 values; maximum difference 1.46e-14). Native tests check clone
 ownership, OOF probabilities, prototype preservation and nested alpha search.
 Full checked/profile verification follows in the next recorded result.
+
+
+### Vector MLP final verification
+
+Full checked fpm compilation succeeded. All 32 packaged regression tests passed.
+Both checked and scoped optimized profiles completed 32 native tests, five
+facade checks, 10,751 standard comparison cases, 756 legacy Pipeline fixtures
+(8,556 result groups), 420 legacy Ridge result groups and 58 isolated input
+checks. The new MLP suite passed 266 cases per profile (224 accepted, 42 matching
+rejections), checking 6,676 values with maximum difference
+1.454392162258955e-14 in each profile, including 11 accepted incremental cases.
+
+The independent evidence audit exited zero and verified 403 identical frozen
+inputs, report hashes, executable hashes and archive SHA256
+45498ac290f6d3199d629d069a5a453198003d4e9b80f8d28116e83b9cfc4ead.
+The outer terminal wrappers returned status 1 for both long profile commands,
+although both Python logs ended with verification_complete=true and no
+traceback; the independent audit explicitly verified every completed child
+report and all assertions. This wrapper-status discrepancy is retained here.
+Evidence: validation/results/mlp_vector_final_checked.json,
+mlp_vector_final_optimized.json and mlp_vector_verification.json.
+
+Optimization covers nineteen integration/backend modules against the checked
+archive, rather than every package module. Existing four Ridge zero-design
+alpha ties per profile retain their numerical certificates. Core estimator
+count remains 223, named scorers 56, matrix registry 32. MIT integration and
+retained BSD attribution remain in force.
