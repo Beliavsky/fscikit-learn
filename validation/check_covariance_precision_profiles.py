@@ -3,7 +3,8 @@ import argparse,hashlib,json,os,shutil,subprocess,sys,tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 TESTS=['test_covariance_precision','test_covariance','test_covariance_functions','test_shrinkage',
-       'test_graphical_lasso','test_graphical_lasso_cv','test_discriminant_dummy_kernel','test_robust_covariance']
+       'test_graphical_lasso','test_graphical_lasso_cv','test_discriminant_dummy_kernel','test_robust_covariance',
+       'test_discriminant_auto','test_discriminant_eigen','test_discriminant_priors','test_discriminant_svd']
 DRIVERS=['reference_covariance_precision_driver','reference_shrinkage_driver','reference_covariance_functions_driver','reference_covariance_functions_invalid_driver','reference_graphical_cv_driver']
 def main():
  ap=argparse.ArgumentParser()

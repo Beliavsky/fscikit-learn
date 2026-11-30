@@ -18470,3 +18470,23 @@ The 864-case actual sklearn preflight covers four estimator types, both
 centering/storage modes, singular/zero/constant/scaled data and repeated fits:
 53,568 values compared, maximum absolute error 1.802e-12. Core type count 223
 is unchanged.
+
+
+Covariance precision final verification
+
+The complete checked fpm build and all 12 packaged covariance/discriminant
+integration tests passed. Independent checked and scoped -O3 audits each
+passed 12 native tests, the sklearn facade test, seven estimator input guards
+and 16 functional input guards. Both profiles passed 864 new precision cases
+(53,568 values), 1,080 shrinkage configurations (5,112 groups), 11,716
+covariance-function configurations (35,148 groups), and 255 GraphicalLassoCV
+fixtures per solver for both CD and LARS (5,980 groups each). The existing
+graphical-CV endpoint certificates remain explicitly identified.
+
+Maximum absolute precision-suite differences: checked 1.802e-12, optimized
+1.795e-12. Independent evidence audit confirmed 288 identical frozen inputs,
+matching saved reports, executable hashes and completed archive hash
+83d69023c95a51365bfbbf69624436da1bb98b6ebf1ab376eebc9a196e8f4f33.
+Local reports: validation/results/covariance_precision_final_checked.json,
+covariance_precision_final_optimized.json and covariance_precision_verification.json.
+Core estimator count remains 223.
