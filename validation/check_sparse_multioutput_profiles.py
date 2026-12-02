@@ -25,8 +25,8 @@ FACADE = (ROOT/'test/test_sparse_multioutput.f90').read_text().replace(
 assert 'use sklearn,only:' in FACADE
 GUARDS = {'unsupported_reg':'multioutput base has no native sparse fit',
           'unsupported_clf':'multioutput base has no native sparse fit',
-          'weighted_pa':'multioutput regressor base has no native sample-weight fit',
-          'weighted_mlp':'multioutput classifier base has no native sample-weight fit',
+          'weighted_pa':'passive aggressive fit has no sample_weight',
+          'weighted_mlp':'MLP fit has no sample_weight in sklearn 1.6.1',
           'target_length':'X and y sample counts differ',
           'features':'multioutput feature count mismatch',
           'add_targets':'multioutput partial_fit cannot add targets'}
