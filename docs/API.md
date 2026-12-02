@@ -4226,8 +4226,22 @@ Regression additionally accepts PassiveAggressiveRegressor. Both wrappers also
 accept their MLP and classic/histogram gradient-boosting base types. Other bases
 are explicitly rejected. Each base
 keeps its existing capabilities, optimization choices and numerical limits.
-There is no arbitrary Python-style estimator protocol, sparse support, parallel
-backend or metadata routing. Chain interfaces are described below.
+There is no arbitrary Python-style estimator protocol, parallel backend or
+metadata routing. Chain interfaces are described below.
+
+Independent multioutput wrappers also accept `csr_matrix` for fit, partial_fit,
+predict, predict_proba and score where the base supplies the corresponding
+native sparse operation. Regression supports LinearRegression, Ridge, SGD,
+PassiveAggressiveRegressor and MLPRegressor. Classification supports
+MultinomialNB, BernoulliNB, ComplementNB, SGDClassifier, Perceptron,
+PassiveAggressiveClassifier and MLPClassifier. Existing backend constraints
+still apply, including solver choices, weights and availability of partial_fit
+or probabilities. Other sparse base combinations are diagnosed. Dense and CSR
+calls can be mixed after fitting when the underlying base supports both.
+Targets and returned predictions remain dense; the wrappers do not densify
+feature matrices. Raw CSR duplicate entries, stored zeros and column order
+are passed through to each base, preserving its sparse semantics. This CSR
+support applies to the independent wrappers; chain inputs remain dense.
 
 Training weights are supported for LinearRegression, Ridge, SGD, tree and
 boosting regression, and logistic, Gaussian/discrete naive Bayes, Perceptron,

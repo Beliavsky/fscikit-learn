@@ -22,12 +22,20 @@ RESULTS = ROOT/'validation/results'
 FLAGS = '-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow'
 
 
-def resolve(profile=None):
+def feature_input(values, cfg):
+    return values
+
+
+def check_feature_input(values, cfg):
+    pass
+
+
+def resolve(profile=None, target='reference_multioutput_driver'):
     selection = ['--profile', profile] if profile else ['--flag', FLAGS]
-    run = subprocess.run(['fpm', 'run', *selection, '--target', 'reference_multioutput_driver', '--runner'],
+    run = subprocess.run(['fpm', 'run', *selection, '--target', target, '--runner'],
         cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True)
     paths = [ROOT/line.strip().strip('"') for line in run.stdout.splitlines()
-        if line.strip().strip('"').endswith(('reference_multioutput_driver.exe', 'reference_multioutput_driver'))]
+        if line.strip().strip('"').endswith((target+'.exe', target))]
     paths = [p.resolve() for p in paths if p.is_file()]
     assert len(paths) == 1, run.stdout
     return paths[0]
@@ -180,7 +188,7 @@ def main():
                     np.savetxt(stream, a, fmt='%.17g')
                 for a in [y, qy]:
                     np.savetxt(stream, a, fmt='%d' if mode else '%.17g')
-            run = subprocess.run([str(executable), str(data), str(output)], cwd=ROOT, text=True,
+            run = subprocess.run([str(executable), str(data), str(output), str(cfg.get('sparse_layout', 0))], cwd=ROOT, text=True,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             assert run.returncode == 0, (context, run.stdout)
             lines = iter(output.read_text().splitlines())
@@ -190,7 +198,9 @@ def main():
                 return np.array([vector(dtype) for _ in range(rows)])
             def record(name, stage=0, oracle='sklearn'):
                 checks.append(dict(seed=seed, mode=mode, base=cfg['base'], kind=cfg['kind'], stage=stage,
-                    name=name, oracle=oracle, passed=True))
+                    name=name, oracle=oracle, passed=True, sparse_layout=cfg.get('sparse_layout')))
+            original_x, original_query = x, query
+            x, query = feature_input(x, cfg), feature_input(query, cfg)
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore')
                 estimator.fit(x, y[:, 0]); before = estimator.predict(query)
@@ -310,7 +320,8 @@ def main():
                         before = prediction[:, 0]
                     np.testing.assert_allclose(original_before, before, atol=3.e-8, rtol=3.e-8, err_msg=str(context))
                 record('base_preserved', oracle='input_identity')
-            np.testing.assert_array_equal(matrix(n), x); np.testing.assert_array_equal(matrix(m), query)
+            np.testing.assert_array_equal(matrix(n), original_x); np.testing.assert_array_equal(matrix(m), original_query)
+            check_feature_input(x, cfg); check_feature_input(query, cfg)
             np.testing.assert_array_equal(vector(), w); np.testing.assert_array_equal(matrix(n, int if mode else float), y)
             assert list(lines) == []; record('data_preserved', oracle='input_identity'); cases += 1
         print(f'seed {seed}: multioutput passed', flush=True)

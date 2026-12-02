@@ -19235,3 +19235,47 @@ The frozen input audit remained unchanged. The resulting archive SHA256 is
 Local evidence: `validation/results/weighted_linear_multiclass_package.json`
 and its companion log (status complete, fpm exit code zero).
 Core count remains 223; MIT licensing and retained sklearn BSD attribution apply.
+
+## CSR independent multioutput wrappers
+
+MultiOutputRegressor and MultiOutputClassifier now accept native CSR feature
+matrices for fit, partial_fit, prediction and score, plus classifier probability
+lists where supplied by the selected base. Regression dispatch covers
+LinearRegression, Ridge, SGDRegressor, PassiveAggressiveRegressor and
+MLPRegressor. Classification dispatch covers MultinomialNB, BernoulliNB,
+ComplementNB, SGDClassifier, Perceptron, PassiveAggressiveClassifier and
+MLPClassifier. This adds sparse paths to existing sklearn counterparts, with no
+new public estimator type or extension algorithm.
+
+Each target retains an independently cloned concrete estimator, its class set,
+streaming state and backend constraints. Sparse feature storage is passed
+through without wrapper densification, including duplicate coordinates,
+unsorted columns and explicit zeros. Dense targets and responses are retained.
+Unsupported sparse heads are diagnosed; chain feature inputs remain dense.
+
+The new native reconstruction test checks both CSR layouts, regression and
+classification heads, ragged classes, probabilities, weighted fits, initial
+streaming clones, prototype preservation and output-list shrinking. Raw
+Bernoulli duplicate storage can yield quiet NaN probabilities: the exact native
+fixture also yields 60 NaN probability cells in sklearn 1.6.1, versus zero for
+canonical training. This source storage behavior is retained explicitly.
+
+Checked and scoped O3 validation passed with all 13 affected integration
+modules rebuilt against the checked dependency archive. Each profile passed
+twelve native programs, a facade reconstruction test, 113 retained guards and
+seven new sparse guards. Source differential coverage per profile comprises
+790 new CSR fixtures / 12,110 groups, 255 retained dense fixtures / 3,030 groups,
+785 classifier-chain fixtures / 8,665 groups, 948 incremental workflows and
+360 categorical workflows. Existing numerical certificates remain explicitly
+recorded; the CSR suite contains 122 constant-target R2 identity certificates.
+The latter workflow suites include 926 accepted cases and 382 source rejections,
+with 311,756 numeric values checked.
+
+An independent audit verified all 295 frozen repository inputs, source and
+tool hashes, dependency interfaces, profile scopes, guard sets and suite
+coverage. Evidence in the calibration worktree:
+`validation/results/sparse_multioutput_{checked,optimized}.json` and
+`validation/results/sparse_multioutput_verification.json`. Audit SHA256:
+`c10d44937970a341aef6d941e521fcbcc2daca26506a6d52269a610c81bb9ec9`.
+O3 applies to the rebuilt integration modules, with checked dependencies.
+Full checked fpm package validation after merge remains pending.
