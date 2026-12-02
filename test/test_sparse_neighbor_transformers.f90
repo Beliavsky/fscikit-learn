@@ -6,7 +6,7 @@ program test_sparse_neighbor_transformers
   type(kneighbors_transformer)::kn,saved
   type(radius_neighbors_transformer)::rn
   type(csr_matrix)::x,q,g,h,precomputed
-  real(dp)::a(7,3),b(3,3),dist(7,7)
+  real(dp)::a(7,3),b(3,3),dist(7,7),zero_fit(13,13),tied(1,13)
   character(48),allocatable::names(:)
   integer::i,j
   a(1,:)=[0._dp,0._dp,1._dp];a(2,:)=[1._dp,0._dp,0._dp]
@@ -65,5 +65,9 @@ program test_sparse_neighbor_transformers
   g=rn%transform(reshape([-.37756350523280824_dp,-1.0911461176191954_dp,-1.277680166386608_dp],[1,3]))
   call require(size(g%data)==1,'mixed raw CSR cosine graph has its expected edge')
   call require(g%data(1)==.1985339988557594_dp,'Source cosine stored-entry products precede duplicate summation')
+  zero_fit=0;tied(1,:)=[4._dp,5._dp,8._dp,0._dp,4._dp,3._dp,7._dp,11._dp,6._dp,2._dp,1._dp,9._dp,10._dp]
+  kn%metric='precomputed';kn%mode='connectivity';kn%n_neighbors=13;call kn%fit(zero_fit)
+  g=kn%transform(tied)
+  call require(all(g%indices==[4,11,10,6,5,1,2,9,7,3,12,13,8]),'Source dense precomputed partition/sort tie order')
   print *,'CSR feature graph transformers, self queries, mixed storage and refits: PASS'
 end program

@@ -3,6 +3,7 @@
 module sklearn_neighbor_graph
   use sklearn_common, only: dp, require, check_x, argsort
   use sklearn_metrics, only: pairwise_distances
+  use sklearn_neighbor_selection,only:pairwise_knn_order
   use sklearn_neighbor_sparse_query,only:sparse_neighbor_controls,sparse_kneighbors,sparse_radius_graph
   use sklearn_sparse
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_is_nan
@@ -271,6 +272,8 @@ contains
         k=take; if(exclude_self) k=k+1
         call require(k<=self%n_samples_fit_,'not enough stored neighbors or fitted samples for requested graph')
         call require(n>=k,'not enough stored neighbors for requested graph')
+        if(.not.sparse_order.and..not.(exclude_self.and.self%sparse_precomputed_)) &
+          order=pairwise_knn_order(query%data(query%indptr(i):query%indptr(i+1)-1),k)
         ! sklearn removes self, or the first selected entry if self was not selected.
         removed=0
         if(exclude_self) then
