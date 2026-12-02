@@ -16623,3 +16623,20 @@ archive while these profiles are live. Reports:
 sparse_multiclass_regressors_preflight_{checked,optimized}.json/.log under this
 worktree's validation/results. Independent audit and merge remain pending.
 No push; the completed classifier CSR addition remains on main.
+
+2026-12-02: While frozen regression integration profiles run, recorded a
+source-only weighted LinearRegression/Ridge OVR/OVO probe across dense,
+canonical CSR and raw duplicate CSR inputs. Ninety workflows completed:
+58 accepted and 32 rejected by installed sklearn. All 24 ordinary unit or
+nonuniform positive-weight multiclass fits succeeded with finite child
+responses and unchanged input storage. Invalid-weight cases are separately
+identified, including constant OVR heads that accept nonfinite weights and
+accepted sparse Ridge workflows with nonfinite child responses. No native
+weighted-linear multiclass implementation is claimed by this probe. Existing
+wrapper finite-weight and backend-domain restrictions remain in force.
+Evidence: validation/results/weighted_linear_multiclass_reference.json;
+source hashes are recorded by probe_weighted_linear_multiclass.py. This new
+unimported probe does not change the inputs frozen by the live integration
+profiles. Controller session 51672 continues to monitor those profiles and
+will run their independent audit only after both successful terminal exits.
+No push.
