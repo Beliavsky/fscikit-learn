@@ -19404,9 +19404,9 @@ literal-most-frequent probability behavior.
 
 Supported sparse metrics, raw-duplicate L2 dispatch, stored-zero precomputed
 edges, and fitted functional graph identity/self-exclusion rules are described
-in the API. The seed-0 prediction comparison passed 3,080 fixtures and 7,502
-groups, with 952 matching Source rejections; 14 paired CSR input rejections and
-analytic native regressions passed. Strict functional graph comparisons and
-full checked/O3 integration validation remain pending. The prepared integration
+in the API. The seed-0 prediction, probability, scoring and strict functional-graph
+comparison passed 3,080 fixtures and 11,758 groups, with 952 matching Source
+rejections; 14 paired CSR input rejections and analytic native regressions passed.
+Full checked/O3 integration validation is running. The prepared integration
 scope rebuilds 34 modules, runs 26 native programs and includes 12 reference
 suites. Dense/CSR capability remains specific to each typed adapter.
