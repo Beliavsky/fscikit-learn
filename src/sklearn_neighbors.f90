@@ -369,7 +369,7 @@ contains
     call require(allocated(self%x_).or.allocated(self%sparse_x_),'nearest_neighbors is not fitted')
     k=self%n_neighbors;if(present(n_neighbors))k=n_neighbors
     if(allocated(self%sparse_x_))then
-      call sparse_kneighbors(self%sparse_x_,x,distances,indices,k,sparse_metric(self));return
+      call sparse_kneighbors(self%sparse_x_,x,distances,indices,k,sparse_metric(self),self%p_);return
     end if
     if(same_neighbor_data(self,x))then
       call self%query_%kneighbors(self%x_,distances=distances,indices=indices,n_neighbors=k,exclude_self=.false.)
@@ -393,7 +393,7 @@ contains
     call require(kind=='connectivity'.or.kind=='distance','unknown graph mode')
     sorted=.false.;if(present(sort_results))sorted=sort_results.and.kind=='distance'
     if(allocated(self%sparse_x_))then
-      graph=sparse_radius_graph(self%sparse_x_,x,r,sparse_metric(self),sorted)
+      graph=sparse_radius_graph(self%sparse_x_,x,r,sparse_metric(self),sorted,self%p_)
       if(kind=='connectivity')graph%data=1
       return
     end if
@@ -1358,10 +1358,10 @@ contains
     call require(allocated(self%x_).or.allocated(self%sparse_x_),'nearest_neighbors is not fitted')
     k=self%n_neighbors;if(present(n_neighbors))k=n_neighbors
     if(allocated(self%sparse_x_))then
-      call sparse_kneighbors(self%sparse_x_,x,distances,indices,k,sparse_metric(self))
+      call sparse_kneighbors(self%sparse_x_,x,distances,indices,k,sparse_metric(self),self%p_)
     else
       call require(self%fit_method_=='brute','tree neighbor queries require dense input')
-      call sparse_kneighbors(self%x_,x,distances,indices,k,sparse_metric(self))
+      call sparse_kneighbors(self%x_,x,distances,indices,k,sparse_metric(self),self%p_)
     end if
   end subroutine
   function neighbors_csr_graph_sparse(self,x,mode,n_neighbors)result(graph)
@@ -1400,10 +1400,10 @@ contains
     call require(kind=='connectivity'.or.kind=='distance','unknown graph mode')
     sorted=.false.;if(present(sort_results))sorted=sort_results.and.kind=='distance'
     if(allocated(self%sparse_x_))then
-      graph=sparse_radius_graph(self%sparse_x_,x,r,sparse_metric(self),sorted)
+      graph=sparse_radius_graph(self%sparse_x_,x,r,sparse_metric(self),sorted,self%p_)
     else
       call require(self%fit_method_=='brute','tree neighbor queries require dense input')
-      graph=sparse_radius_graph(self%x_,x,r,sparse_metric(self),sorted)
+      graph=sparse_radius_graph(self%x_,x,r,sparse_metric(self),sorted,self%p_)
     end if
     if(kind=='connectivity')graph%data=1
   end function

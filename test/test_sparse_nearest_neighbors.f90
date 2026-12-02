@@ -2,6 +2,7 @@ program test_sparse_nearest_neighbors
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix,csr_from_dense,csr_from_arrays
   use sklearn_neighbors,only:nearest_neighbors,kneighbors_graph
+  use,intrinsic::ieee_arithmetic,only:ieee_value,ieee_quiet_nan
   implicit none
   type(nearest_neighbors)::model,saved
   type(csr_matrix)::x,q,raw,empty,graph
@@ -10,12 +11,44 @@ program test_sparse_nearest_neighbors
   integer,allocatable::indices(:,:)
   logical,allocatable::mask(:,:)
   integer::i,j,k,ptr(8),columns(63)
+  character(40)::scenario
   a(1,:)=[0._dp,0._dp,1._dp,0._dp];a(2,:)=[1._dp,0._dp,0._dp,2._dp]
   a(3,:)=[0._dp,2._dp,0._dp,1._dp];a(4,:)=[1._dp,1._dp,0._dp,0._dp]
   a(5,:)=a(1,:);a(6,:)=[3._dp,0._dp,2._dp,0._dp];a(7,:)=[0._dp,2._dp,1._dp,1._dp]
   b(1,:)=a(1,:);b(2,:)=[1._dp,1._dp,1._dp,0._dp];b(3,:)=0
   x=csr_from_dense(a);q=csr_from_dense(b);model%n_neighbors=2
+  call get_command_argument(1,scenario)
+  if(trim(scenario)=='unfitted')call model%kneighbors(q,distance,indices)
+  select case(trim(scenario))
+  case('fit_precomputed_shape')
+    model%metric='precomputed'
+  case('fit_minkowski')
+    model%p=3
+  case('fit_cosine_tree')
+    model%metric='cosine';model%algorithm='kd_tree'
+  end select
   call model%fit(x)
+  select case(trim(scenario))
+  case('query_features')
+    q%n_cols=5;call model%kneighbors(q,distance,indices)
+  case('query_nan')
+    q%data(1)=ieee_value(0._dp,ieee_quiet_nan);call model%kneighbors(q,distance,indices)
+  case('query_structure')
+    q%indptr(1)=2;call model%kneighbors(q,distance,indices)
+  case('query_empty')
+    empty=csr_from_arrays(0,4,[1],[integer::],[real(dp)::]);call model%kneighbors(empty,distance,indices)
+  case('query_k')
+    call model%kneighbors(q,distance,indices,n_neighbors=8)
+  case('query_tree')
+    call model%fit(a);call model%kneighbors(q,distance,indices)
+  case('radius_negative')
+    graph=model%radius_neighbors_graph(q,radius=-1._dp)
+  case('precomputed_edges')
+    empty=csr_from_arrays(3,3,[1,2,3,4],[1,2,3],[0._dp,0._dp,0._dp])
+    model%metric='precomputed';call model%fit(empty)
+    call model%kneighbors(distances=distance,indices=indices)
+  end select
+  call require(len_trim(scenario)==0,'sparse nearest-neighbor guard was not reached')
   call require(model%fit_method_=='brute'.and..not.allocated(model%x_),'sparse fit owns CSR without dense features')
   call require(model%n_features_in_==4.and.model%n_samples_fit_==7,'CSR nearest-neighbor metadata')
   call model%kneighbors(q,distance,indices)

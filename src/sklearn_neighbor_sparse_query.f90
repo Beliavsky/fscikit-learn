@@ -75,11 +75,12 @@ contains
     type(matrix_view)::v
     call check_x(x);v%dense=>x;v%n=size(x,1);v%p=size(x,2)
   end function
-  subroutine knn_ss(training,x,distances,indices,k,metric)
+  subroutine knn_ss(training,x,distances,indices,k,metric,power)
     type(csr_matrix),target,intent(inout)::training
     type(csr_matrix),target,intent(in)::x
     integer,intent(in)::k
     character(*),intent(in)::metric
+    real(dp),optional,intent(in)::power
     real(dp),allocatable,intent(out)::distances(:,:)
     integer,allocatable,intent(out)::indices(:,:)
     type(csr_matrix),target::query
@@ -91,40 +92,43 @@ contains
       ! Source's fallback Manhattan path canonicalizes its fitted CSR matrix.
       if(size(training%data)>0)training=sorted_sparse(training,.true.)
       query=sorted_sparse(x,.true.)
-      call query_core(sv(training),sv(query),k,metric,.false.,0._dp,.false.,.false.,distances,indices,unused)
+      call query_core(sv(training),sv(query),k,metric,.false.,0._dp,.false.,.false.,distances,indices,unused,power)
     else
-      call query_core(sv(training),sv(x),k,metric,.false.,0._dp,.false.,.false.,distances,indices,unused)
+      call query_core(sv(training),sv(x),k,metric,.false.,0._dp,.false.,.false.,distances,indices,unused,power)
     end if
   end subroutine
-  subroutine knn_sd(training,x,distances,indices,k,metric)
+  subroutine knn_sd(training,x,distances,indices,k,metric,power)
     type(csr_matrix),target,intent(in)::training
     real(dp),target,optional,intent(in)::x(:,:)
     integer,intent(in)::k
     character(*),intent(in)::metric
+    real(dp),optional,intent(in)::power
     real(dp),allocatable,intent(out)::distances(:,:)
     integer,allocatable,intent(out)::indices(:,:)
     type(csr_matrix)::unused
     if(present(x))then
-      call query_core(sv(training),dv(x),k,metric,.false.,0._dp,.false.,.false.,distances,indices,unused)
+      call query_core(sv(training),dv(x),k,metric,.false.,0._dp,.false.,.false.,distances,indices,unused,power)
     else
-      call query_core(sv(training),sv(training),k,metric,.false.,0._dp,.false.,.true.,distances,indices,unused)
+      call query_core(sv(training),sv(training),k,metric,.false.,0._dp,.false.,.true.,distances,indices,unused,power)
     end if
   end subroutine
-  subroutine knn_ds(training,x,distances,indices,k,metric)
+  subroutine knn_ds(training,x,distances,indices,k,metric,power)
     real(dp),target,intent(in)::training(:,:)
     type(csr_matrix),target,intent(in)::x
     integer,intent(in)::k
     character(*),intent(in)::metric
+    real(dp),optional,intent(in)::power
     real(dp),allocatable,intent(out)::distances(:,:)
     integer,allocatable,intent(out)::indices(:,:)
     type(csr_matrix)::unused
-    call query_core(dv(training),sv(x),k,metric,.false.,0._dp,.false.,.false.,distances,indices,unused)
+    call query_core(dv(training),sv(x),k,metric,.false.,0._dp,.false.,.false.,distances,indices,unused,power)
   end subroutine
-  function radius_ss(training,x,radius,metric,sort_results)result(graph)
+  function radius_ss(training,x,radius,metric,sort_results,power)result(graph)
     type(csr_matrix),target,intent(inout)::training
     type(csr_matrix),target,intent(in)::x
     real(dp),intent(in)::radius
     character(*),intent(in)::metric
+    real(dp),optional,intent(in)::power
     logical,intent(in)::sort_results
     type(csr_matrix)::graph
     type(csr_matrix),target::query
@@ -137,36 +141,38 @@ contains
     if(l1(metric).and.(size(training%data)==0.or.size(x%data)==0))then
       if(size(training%data)>0)training=sorted_sparse(training,.true.)
       query=sorted_sparse(x,.true.)
-      call query_core(sv(training),sv(query),0,metric,.true.,radius,sort_results,.false.,d,ids,graph)
+      call query_core(sv(training),sv(query),0,metric,.true.,radius,sort_results,.false.,d,ids,graph,power)
     else
-      call query_core(sv(training),sv(x),0,metric,.true.,radius,sort_results,.false.,d,ids,graph)
+      call query_core(sv(training),sv(x),0,metric,.true.,radius,sort_results,.false.,d,ids,graph,power)
     end if
   end function
-  function radius_sd(training,x,radius,metric,sort_results)result(graph)
+  function radius_sd(training,x,radius,metric,sort_results,power)result(graph)
     type(csr_matrix),target,intent(in)::training
     real(dp),target,optional,intent(in)::x(:,:)
     real(dp),intent(in)::radius
     character(*),intent(in)::metric
+    real(dp),optional,intent(in)::power
     logical,intent(in)::sort_results
     type(csr_matrix)::graph
     real(dp),allocatable::d(:,:)
     integer,allocatable::ids(:,:)
     if(present(x))then
-      call query_core(sv(training),dv(x),0,metric,.true.,radius,sort_results,.false.,d,ids,graph)
+      call query_core(sv(training),dv(x),0,metric,.true.,radius,sort_results,.false.,d,ids,graph,power)
     else
-      call query_core(sv(training),sv(training),0,metric,.true.,radius,sort_results,.true.,d,ids,graph)
+      call query_core(sv(training),sv(training),0,metric,.true.,radius,sort_results,.true.,d,ids,graph,power)
     end if
   end function
-  function radius_ds(training,x,radius,metric,sort_results)result(graph)
+  function radius_ds(training,x,radius,metric,sort_results,power)result(graph)
     real(dp),target,intent(in)::training(:,:)
     type(csr_matrix),target,intent(in)::x
     real(dp),intent(in)::radius
     character(*),intent(in)::metric
+    real(dp),optional,intent(in)::power
     logical,intent(in)::sort_results
     type(csr_matrix)::graph
     real(dp),allocatable::d(:,:)
     integer,allocatable::ids(:,:)
-    call query_core(dv(training),sv(x),0,metric,.true.,radius,sort_results,.false.,d,ids,graph)
+    call query_core(dv(training),sv(x),0,metric,.true.,radius,sort_results,.false.,d,ids,graph,power)
   end function
   function iterator(a,b,metric,squared,self_query)result(state)
     type(matrix_view),intent(in)::a,b
@@ -188,63 +194,80 @@ contains
       state=pairwise_distances_chunked(a%dense,b%sparse,metric=metric,working_memory=8._dp,squared=squared)
     end if
   end function
-  real(dp)function manhattan(a,row_a,b,row_b)result(value)
+  real(dp)function cpp_distance(a,row_a,b,row_b,power,chebyshev)result(value)
     type(matrix_view),intent(in)::a,b
     integer,intent(in)::row_a,row_b
+    real(dp),intent(in)::power
+    logical,intent(in)::chebyshev
     integer::i,j,last_i,last_j,ci,cj
     ! Source presents sparse rows first for mixed DenseSparseDatasetsPair.
     if(associated(a%dense))then
-      value=manhattan_mixed(b,row_b,a,row_a);return
+      value=cpp_mixed(b,row_b,a,row_a,power,chebyshev);return
     else if(associated(b%dense))then
-      value=manhattan_mixed(a,row_a,b,row_b);return
+      value=cpp_mixed(a,row_a,b,row_b,power,chebyshev);return
     end if
     i=a%sparse%indptr(row_a);last_i=a%sparse%indptr(row_a+1)-1
     j=b%sparse%indptr(row_b);last_j=b%sparse%indptr(row_b+1)-1;value=0
     do while(i<=last_i.and.j<=last_j)
       ci=a%sparse%indices(i);cj=b%sparse%indices(j)
       if(ci==cj)then
-        value=value+abs(a%sparse%data(i)-b%sparse%data(j));i=i+1;j=j+1
+        call add_term(value,a%sparse%data(i)-b%sparse%data(j),power,chebyshev);i=i+1;j=j+1
       else if(ci<cj)then
-        value=value+abs(a%sparse%data(i));i=i+1
+        call add_term(value,a%sparse%data(i),power,chebyshev);i=i+1
       else
-        value=value+abs(b%sparse%data(j));j=j+1
+        call add_term(value,b%sparse%data(j),power,chebyshev);j=j+1
       end if
     end do
     do while(i<=last_i)
-      value=value+abs(a%sparse%data(i));i=i+1
+      call add_term(value,a%sparse%data(i),power,chebyshev);i=i+1
     end do
     do while(j<=last_j)
-      value=value+abs(b%sparse%data(j));j=j+1
+      call add_term(value,b%sparse%data(j),power,chebyshev);j=j+1
     end do
   end function
-  real(dp)function manhattan_mixed(a,row_a,b,row_b)result(value)
+  real(dp)function cpp_mixed(a,row_a,b,row_b,power,chebyshev)result(value)
     type(matrix_view),intent(in)::a,b
     integer,intent(in)::row_a,row_b
+    real(dp),intent(in)::power
+    logical,intent(in)::chebyshev
     integer::i,j,last_i,ci
     i=a%sparse%indptr(row_a);last_i=a%sparse%indptr(row_a+1)-1;j=1;value=0
     do while(i<=last_i.and.j<=b%p)
       ci=a%sparse%indices(i)
       if(ci==j)then
-        value=value+abs(a%sparse%data(i)-b%dense(row_b,j));i=i+1;j=j+1
+        call add_term(value,a%sparse%data(i)-b%dense(row_b,j),power,chebyshev);i=i+1;j=j+1
       else if(ci<j)then
-        value=value+abs(a%sparse%data(i));i=i+1
+        call add_term(value,a%sparse%data(i),power,chebyshev);i=i+1
       else
-        value=value+abs(b%dense(row_b,j));j=j+1
+        call add_term(value,b%dense(row_b,j),power,chebyshev);j=j+1
       end if
     end do
     do while(i<=last_i)
-      value=value+abs(a%sparse%data(i));i=i+1
+      call add_term(value,a%sparse%data(i),power,chebyshev);i=i+1
     end do
     do while(j<=b%p)
-      value=value+abs(b%dense(row_b,j));j=j+1
+      call add_term(value,b%dense(row_b,j),power,chebyshev);j=j+1
     end do
   end function
-  subroutine query_core(training,query,k,metric,by_radius,radius,sort_results,self_query,d,ids,graph)
+  subroutine add_term(value,delta,power,chebyshev)
+    real(dp),intent(inout)::value
+    real(dp),intent(in)::delta,power
+    logical,intent(in)::chebyshev
+    if(chebyshev)then
+      value=max(value,abs(delta))
+    else if(power==1)then
+      value=value+abs(delta)
+    else
+      value=value+abs(delta)**power
+    end if
+  end subroutine
+  subroutine query_core(training,query,k,metric,by_radius,radius,sort_results,self_query,d,ids,graph,power)
     type(matrix_view),intent(in)::training,query
     integer,intent(in)::k
     character(*),intent(in)::metric
     logical,intent(in)::by_radius,sort_results,self_query
     real(dp),intent(in)::radius
+    real(dp),optional,intent(in)::power
     real(dp),allocatable,intent(out)::d(:,:)
     integer,allocatable,intent(out)::ids(:,:)
     type(csr_matrix),intent(out)::graph
@@ -254,11 +277,12 @@ contains
     real(dp),allocatable::row_values(:),selected(:),grown_values(:)
     integer,allocatable::columns(:),order(:),out_columns(:),grown_columns(:)
     integer::n,m,take,row,i,j,first,last,q,remove,out,used,capacity,next
-    logical::fast,squared,available,modes(size(ieee_all)),flags(size(ieee_all))
-    real(dp)::cutoff,value
+    logical::fast,squared,minkowski,chebyshev,available,modes(size(ieee_all)),flags(size(ieee_all))
+    real(dp)::cutoff,value,exponent
     n=training%n;m=query%n
     call require(query%p==training%p,'neighbor query feature count mismatch')
-    call require(any(metric==[character(16)::'euclidean','l2','manhattan','cityblock','l1','cosine','precomputed']), &
+    call require(any(metric==[character(16)::'euclidean','l2','manhattan','cityblock','l1','cosine', &
+      'precomputed','minkowski','chebyshev']), &
       'unsupported sparse neighbor query metric')
     if(by_radius)then
       call require(.not.ieee_is_nan(radius),'neighbor radius is NaN')
@@ -270,10 +294,17 @@ contains
     end if
     take=k;if(self_query.and..not.by_radius)take=k+1
     squared=metric=='euclidean'.or.metric=='l2'
-    fast=l1(metric).or.squared
+    minkowski=metric=='minkowski';chebyshev=metric=='chebyshev'
+    exponent=1
+    if(minkowski)then
+      exponent=2;if(present(power))exponent=power
+      call require(ieee_is_finite(exponent).and.exponent>0,'invalid sparse query Minkowski p')
+    end if
+    fast=l1(metric).or.squared.or.minkowski.or.chebyshev
     if(associated(training%sparse))fast=fast.and.size(training%sparse%data)>0
     if(associated(query%sparse))fast=fast.and.size(query%sparse%data)>0
     if(squared.and.associated(training%sparse).and.associated(query%sparse))fast=.false.
+    if(minkowski.or.chebyshev)call require(fast,'sparse fallback metric requires nonempty CSR data')
     graph%n_rows=m;graph%n_cols=n;used=0;capacity=0
     if(by_radius)then
       capacity=int(min(1024_int64,int(m,int64)*n))
@@ -282,6 +313,7 @@ contains
     call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
     call ieee_set_halting_mode(ieee_all,.false.)
     cutoff=radius;if(squared)cutoff=radius*radius
+    if(minkowski)cutoff=radius**exponent
     if(metric=='precomputed'.and.associated(query%sparse))then
       call require(all(query%sparse%data>=0),'precomputed neighbor distances must be nonnegative')
       precomputed=sort_graph_by_row_values(query%sparse,copy=.true.,warn_when_not_sorted=.false.)
@@ -289,11 +321,11 @@ contains
         first=precomputed%indptr(row);last=precomputed%indptr(row+1)-1
         call consume(precomputed%data(first:last),precomputed%indices(first:last),.true.)
       end do
-    else if(fast.and.l1(metric))then
+    else if(fast.and.(l1(metric).or.minkowski.or.chebyshev))then
       allocate(row_values(n));columns=[(j,j=1,n)]
       do row=1,m
         do j=1,n
-          row_values(j)=manhattan(query,row,training,j)
+          row_values(j)=cpp_distance(query,row,training,j,exponent,chebyshev)
         end do
         call consume(row_values,columns,.false.)
       end do
@@ -355,6 +387,7 @@ contains
         do q=1,size(selected)
           if(self_query.and.out_columns(q)==row)cycle
           value=selected(q);if(squared)value=sqrt(value)
+          if(minkowski)value=value**(1._dp/exponent)
           call append(out_columns(q),value)
         end do
         graph%indptr(row+1)=used+1
@@ -368,6 +401,7 @@ contains
           order=pairwise_knn_order(values,take);selected=values(order)
         end if
         if(squared)selected=sqrt(selected)
+        if(minkowski)selected=selected**(1._dp/exponent)
         remove=0
         if(self_query)then
           do q=1,take
