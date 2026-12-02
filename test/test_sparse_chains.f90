@@ -5,14 +5,19 @@ program test_sparse_chains
   use sklearn_multioutput,only:regressor_chain,classifier_chain
   use sklearn_linear_model,only:linear_regression,ridge
   use sklearn_sgd,only:sgd_classifier
+  use sklearn_naive_bayes,only:multinomial_nb,gaussian_nb
   use sklearn_model_selection,only:index_split
+  use,intrinsic::ieee_arithmetic,only:ieee_value,ieee_quiet_nan
   implicit none
   type(regressor_chain)::reg,saved
   type(classifier_chain)::clf,clf_saved
   type(linear_regression)::ols
   type(ridge)::rr
   type(sgd_classifier)::base,head
-  type(csr_matrix)::x,raw,canonical
+  type(multinomial_nb)::mn
+  type(gaussian_nb)::unsupported
+  type(csr_matrix)::x,raw,canonical,q
+  character(40)::scenario
   type(index_split)::folds(2)
   real(dp)::a(12,1),y(12,2),weights(12),data(36)
   real(dp),allocatable::prediction(:,:),probability(:,:),decision(:,:),first_probability(:,:)
@@ -29,6 +34,26 @@ program test_sparse_chains
     data(3*i-2:3*i)=[.25_dp*a(i,1),.75_dp*a(i,1),0._dp]
   end do
   ptr(13)=37;raw=csr_from_arrays(12,1,ptr,indices,data);canonical=sorted_sparse(raw,.true.)
+  call get_command_argument(1,scenario)
+  select case(trim(scenario))
+  case('unfitted')
+    prediction=reg%predict(raw)
+  case('nan')
+    raw%data(1)=ieee_value(0._dp,ieee_quiet_nan);call reg%fit(raw,y,ols)
+  case('targets')
+    call reg%fit(raw,y(:11,:),ols)
+  case('features')
+    call reg%fit(raw,y,ols);q=raw;q%n_cols=2;prediction=reg%predict(q)
+  case('order')
+    reg%order=[1,1];call reg%fit(raw,y,ols)
+  case('cv')
+    reg%cv=1;call reg%fit(raw,y,ols)
+  case('response')
+    clf%chain_method='decision_function';call clf%fit(raw,cy,mn)
+  case('unsupported')
+    call clf%fit(raw,cy,unsupported)
+  end select
+  call require(len_trim(scenario)==0,'CSR chain guard was not reached')
   call ols%fit(x,0*y(:,1));reg%order=[2,1]
   call reg%fit(raw,y,ols,weights);prediction=reg%predict(raw)
   call require(maxval(abs(prediction-y))<1.e-10_dp,'CSR chain restores target order')
