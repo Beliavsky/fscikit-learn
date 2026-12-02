@@ -19385,5 +19385,7 @@ weighting; the duplicate-vote regression has a native analytic test.
 The new five-seed Source suite passed in checked and optimized builds: 1,300
 fixtures and 3,780 comparison groups per profile, with 240 matching Source
 rejections. Each build passed 23 native integration programs, the public facade
-and 12 retained CSR guards. Full retained-suite audits and the final merged fpm
+and 12 retained CSR guards. A boundary supplement also passed 144 fixtures and 392 groups per profile,
+with 32 matching Source rejections, for k=1, k=n-1 and k=n, including omitted
+self-excluding queries. Full retained-suite audits and the final merged fpm
 package check remain pending.

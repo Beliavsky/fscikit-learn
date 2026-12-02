@@ -16806,3 +16806,5 @@ CSR supervised KNN follow-up: added mixed dense/CSR Euclidean reduction using sk
 CSR supervised KNN five-seed Source suite passed in checked and optimized builds: 1300 fixtures, 3780 comparison groups, 240 matching Source rejections per profile. Both builds passed 23 native tests, facade and 12 CSR guards. Added coverage documentation. Retained suites, full profile audit and merged fpm package gate remain pending; no push.
 
 Added public-facade sparse_knn example and README entry. Compiled and ran against the current checked integration objects and private checked dependency archive; labels -7/11, probabilities [1,0]/[0,1], and CSR/dense regression predictions 2.5/37.5 match the analytic fixture. Validation inputs unchanged; no push.
+
+CSR KNN boundary supplement passed checked/O3: 144 fixtures, 392 comparison groups and 32 matching Source rejections per profile. Covered k=1, k=n-1 and k=n with mixed/CSR storage, vector/matrix targets, both weights and omitted queries; reports bind exact full-profile driver hashes and recipe hash. Frozen full-profile inputs unchanged. No push.
