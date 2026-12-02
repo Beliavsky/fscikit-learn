@@ -16798,6 +16798,9 @@ CSR nearest-neighbor checked integration complete: 34 rebuilt modules, 22 native
 
 CSR nearest-neighbor checked/O3 integration audit passed: 34 rebuilt modules, 22 native tests, public facade, 12 CSR guards, all seven full reference suites per profile; 297 frozen repository inputs. Verification SHA256 fd20314e6354ef537971e0a62a2222bcb3686c2d14982058f1e33499761058ec. Final main-worktree fpm gate pending; no push.
 
+CSR nearest-neighbor final main-worktree fpm gate passed after merge 5e2fba4: full package compiled with bounds/IEEE checking and all 22 selected integration tests passed. Reverified 1510 frozen package inputs and all selected executable hashes. Archive SHA256 58ac7f3a14db2a795c48b9f00122b5ce97101cab9992c1119af917a8bfd68757. Package report SHA256 31d8c2571f9a0bbff3932acc0a1ea4b1d30b4d6deea4e2062aa400ef5a5b1230. Supervised CSR KNN remains in its separate branch pending retained-suite audit and final package gate. No push.
+
+
 
 Initial supervised CSR KNN support: vector/matrix fits, predictions, classification probabilities and scores added for KNeighborsRegressor/Classifier. Sparse fits delegate to owned NearestNeighbors storage; CSR queries use mutable receivers to preserve fitted-query state behavior, while dense/self queries remain read-only. Existing reductions retain zero-distance weighting and ragged class metadata. Functional graphs accept sparse-fitted KNN objects. Checked compilation and test_sparse_knn passed analytic regression/probability/label examples, self exclusion, matrix/vector refits, dense/CSR query interoperability, scores and input preservation. The original test's multiclass-multioutput accuracy assumption was corrected: Source rejects that score, so vector accuracy is checked separately. Differential and integration checks remain pending; radius supervised CSR paths remain unimplemented.
 
