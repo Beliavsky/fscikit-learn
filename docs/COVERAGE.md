@@ -19228,5 +19228,37 @@ These runs use a private snapshot of the checked dependency archive and its
 module interfaces, isolated from main-tree package rebuilding. Evidence is
 under validation/results/weighted_linear_multiclass_preflight_*. Reproduce with
 check_weighted_linear_multiclass_profiles.py and audit_weighted_linear_multiclass.py.
-Full checked fpm package validation after merge remains pending.
+Full checked fpm package build and all nine selected regression tests passed
+after merge at bcceb22, with bounds checks and invalid/zero/overflow traps.
+The frozen input audit remained unchanged. The resulting archive SHA256 is
+`b839ac7a574fabd0c6365fb0b0c0c9bd455773d4ce06072de7e7380100da7d58`.
+Local evidence: `validation/results/weighted_linear_multiclass_package.json`
+and its companion log (status complete, fpm exit code zero).
 Core count remains 223; MIT licensing and retained sklearn BSD attribution apply.
+
+## CSR independent multioutput wrappers
+
+MultiOutputRegressor and MultiOutputClassifier now accept native CSR feature
+matrices for fit, partial_fit, prediction and score, plus classifier probability
+lists where supplied by the selected base. Regression dispatch covers
+LinearRegression, Ridge, SGDRegressor, PassiveAggressiveRegressor and
+MLPRegressor. Classification dispatch covers MultinomialNB, BernoulliNB,
+ComplementNB, SGDClassifier, Perceptron, PassiveAggressiveClassifier and
+MLPClassifier. This adds sparse paths to existing sklearn counterparts, with no
+new public estimator type or extension algorithm.
+
+Each target retains an independently cloned concrete estimator, its class set,
+streaming state and backend constraints. Sparse feature storage is passed
+through without wrapper densification, including duplicate coordinates,
+unsorted columns and explicit zeros. Dense targets and responses are retained.
+Unsupported sparse heads are diagnosed; chain feature inputs remain dense.
+
+The new native reconstruction test checks both CSR layouts, regression and
+classification heads, ragged classes, probabilities, weighted fits, initial
+streaming clones, prototype preservation and output-list shrinking. Raw
+Bernoulli duplicate storage can yield quiet NaN probabilities: the exact native
+fixture also yields 60 NaN probability cells in sklearn 1.6.1, versus zero for
+canonical training. This source storage behavior is retained explicitly.
+
+Checked/optimized affected-closure validation and full package validation are
+in progress. Final evidence will be recorded after those gates finish.
