@@ -16535,3 +16535,13 @@ profiles. Remaining seeds and retained dense suites are still running in
 sessions 88806 (checked) and 20354 (optimized). No frozen implementation or
 validation input was changed during these runs. Merge remains pending the
 complete profiles and independent audit. No push.
+
+2026-12-02: The checked CSR child suite completed all five seeds with 5,470
+workflows / 123,450 checks, including 35 exact matching Source rejections for
+raw duplicate Bernoulli output-code responses. No numerical certificates were
+needed. Child report: sparse_multiclass_preflight_checked_sparse.json. Both
+parent profiles remain live in sessions 88806 / 20354; the checked profile is
+now running retained dense suites and the optimized CSR child is still running.
+Recorded this intermediate evidence in COVERAGE.md without claiming completed
+profiles, an independent audit, a merge or a full fpm package build. Frozen
+implementation and validation inputs remain unchanged. No push.
