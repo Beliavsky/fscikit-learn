@@ -19278,4 +19278,10 @@ coverage. Evidence in the calibration worktree:
 `validation/results/sparse_multioutput_verification.json`. Audit SHA256:
 `c10d44937970a341aef6d941e521fcbcc2daca26506a6d52269a610c81bb9ec9`.
 O3 applies to the rebuilt integration modules, with checked dependencies.
-Full checked fpm package validation after merge remains pending.
+The full checked fpm package build and all twelve selected multioutput, chain,
+pipeline and matrix regression tests passed after merge at `569e166`, with
+bounds checks and invalid/zero/overflow traps. Frozen package inputs stayed
+unchanged. Final archive SHA256:
+`2ff11261e6c1cb6eed2c51bbb074dc5888bf7954cbb6c60060aec28749837af0`.
+Local evidence: `validation/results/sparse_multioutput_package.json` and its
+companion log (status complete, fpm exit code zero).
