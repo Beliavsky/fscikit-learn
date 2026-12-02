@@ -16575,3 +16575,13 @@ validation/results/sparse_multiclass_merge_equivalence.json. Removed the stale
 'dense' qualifier from the package description, since the package supports both
 dense and sparse inputs. Starting the full checked fpm build and seven selected
 native tests. No push; no source edits during the package build.
+
+2026-12-02: Corrected the sparse validator's optional automatic executable
+resolution to target reference_sparse_multiclass_driver. The shared resolver
+retains reference_multiclass_driver as its default for existing dense suites.
+Verified command selection and path parsing for both targets with mocked fpm
+output; no second build or archive read was started. The completed comparison
+profiles supplied explicit executables and did not exercise the changed
+fallback branch. Their Fortran sources and checked algorithm paths are
+unchanged. The full package build remains live in exec session 86469; its
+frozen inputs are unchanged by this Python-only convenience correction.

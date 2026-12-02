@@ -2,6 +2,7 @@
 import numpy as np
 import copy
 import warnings
+from functools import partial
 from scipy.sparse import csr_matrix
 from sklearn import config_context
 from sklearn.linear_model import Perceptron
@@ -74,6 +75,7 @@ def fixtures(seed):
 
 
 if __name__ == '__main__':
+    oracle.resolve = partial(oracle.resolve, target='reference_sparse_multiclass_driver')
     oracle.feature_input = sparse_input
     oracle.native_failure = expected_failure
     oracle.training_kernel = lambda x: raw_gram(x, 'rbf', .4, 0., 3)

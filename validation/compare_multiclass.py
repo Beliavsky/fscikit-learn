@@ -40,12 +40,12 @@ def feature_input(values, config):
     return values
 
 
-def resolve(profile=None):
+def resolve(profile=None, target='reference_multiclass_driver'):
     options = ['--profile', profile] if profile else ['--flag', FLAGS]
-    run = subprocess.run(['fpm', 'run', *options, '--target', 'reference_multiclass_driver', '--runner'],
+    run = subprocess.run(['fpm', 'run', *options, '--target', target, '--runner'],
         cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True)
     paths = [ROOT/line.strip().strip('"') for line in run.stdout.splitlines()
-        if line.strip().strip('"').endswith(('reference_multiclass_driver.exe', 'reference_multiclass_driver'))]
+        if line.strip().strip('"').endswith((target+'.exe', target))]
     paths = [p.resolve() for p in paths if p.is_file()]
     assert len(paths) == 1, run.stdout
     return paths[0]
