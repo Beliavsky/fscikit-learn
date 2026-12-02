@@ -131,7 +131,7 @@ def main():
             assert run.returncode != 0 and 'fscikit-learn:' in output and expected in output, (case, output[-2000:])
             assert 'SIGFPE' not in output and 'Fortran runtime error' not in output, (case, output[-2000:])
             checks.append(dict(case=case, expected=expected, passed=True))
-        assert len(checks) == 113 and sha(binary) == before
+        assert len(checks) == sum(case.startswith(('mo_', 'rch_', 'cch_')) for case in CASES) and sha(binary) == before
         result['retained_guards'] = dict(checks=checks, executable_sha256=before);checkpoint()
         for key,script,driver in [('incremental','compare_incremental_multioutput.py',DRIVERS[6]),
                                   ('mlp_meta','compare_mlp_meta.py',DRIVERS[7])]:

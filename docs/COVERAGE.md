@@ -19285,3 +19285,51 @@ unchanged. Final archive SHA256:
 `2ff11261e6c1cb6eed2c51bbb074dc5888bf7954cbb6c60060aec28749837af0`.
 Local evidence: `validation/results/sparse_multioutput_package.json` and its
 companion log (status complete, fpm exit code zero).
+
+## CSR regressor and classifier chains
+
+The feature branch adds native CSR fit/predict/score for RegressorChain and
+fit/predict/predict_proba/decision_function/score for ClassifierChain. Sparse
+regression covers LinearRegression, Ridge, SGDRegressor,
+PassiveAggressiveRegressor and MLPRegressor. Sparse classification covers
+MultinomialNB, BernoulliNB, ComplementNB, SGDClassifier, Perceptron,
+PassiveAggressiveClassifier and MLPClassifier, subject to existing base limits.
+
+Owned augmentation combines duplicates and retains stored zeros as source's
+LIL/COO conversion does. Chain responses are appended without densifying
+original feature matrices; cross-validation selects sparse rows. Ordering,
+explicit folds, integer CV, training/query weights, refits and prototype
+preservation are implemented. This extends existing sklearn counterparts and
+introduces no public extension algorithm.
+
+Differential preflight passed five seeds: 840 workflows, 6400 result groups,
+and 80 matching Source rejections for unsupported training weights. Weighted
+ClassifierChain uses explicit Source metadata requests in the oracle. Native
+chain reconstruction, eight chain guards, signed NB analytic predictions and
+four negative-training NB guards pass. The NB correction permits finite signed
+prediction features in dense/CSR form, including log-probability chain features;
+nonnegative training counts remain enforced. Two former log-query rejection
+cases were replaced by successful prediction coverage; 111 retained multioutput
+and chain guard cases remain. The NB module interface matches the checked
+snapshot byte for byte.
+
+Checked and scoped O3 gates passed with the NB backend and all 13 affected
+integration modules rebuilt. Each profile passed fourteen native programs,
+a facade test, 111 retained guards, seven independent-wrapper sparse guards,
+eight chain guards and four negative-training NB guards. The rebuilt NB module
+interface remained byte-identical to the checked dependency interface.
+
+Each profile passed the new 840 CSR chain fixtures / 6400 groups / 80 matching
+source rejections, plus retained CSR independent wrappers (790/12110), dense
+independent wrappers (255/3030) and classifier chains (785/8665). The retained
+incremental suite passed 948 workflows and 145464 numeric values; categorical
+coverage passed 360 workflows and 166292 numeric values plus 1554 undefined
+values. Existing numerical certificates remain recorded in their suites.
+
+An independent audit verified 302 frozen repository inputs, installed source,
+compiler/dependency hashes, scopes, guard sets and suite coverage. Evidence in
+the sparse-chains worktree: validation/results/sparse_chains_{checked,optimized}.json
+and validation/results/sparse_chains_verification.json. Audit SHA256:
+44ceef2e6e36e7fa4b61b9035135b58b9b9842ee6eb1021e7f9f9145c0222a08.
+O3 applies to the rebuilt NB/integration units against checked dependencies.
+Full checked fpm package validation after merge remains pending.
