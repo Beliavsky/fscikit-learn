@@ -106,6 +106,7 @@ module sklearn_neighbors
     generic::score=>score_dense,score_matrix,knr_score_csr,knr_score_matrix_csr
   end type
   type :: radius_neighbors_classifier
+    type(csr_matrix),allocatable,private::sparse_x_
     real(dp) :: radius=1,p=2
     character(16) :: weights='uniform',metric='minkowski'
     logical :: allow_outliers=.false.
@@ -123,14 +124,22 @@ module sklearn_neighbors
     integer::n_features_in_=0,n_outputs_=0,n_samples_fit_=0
   contains
     procedure :: fit_dense=>radius_classifier_fit,fit_matrix=>radius_classifier_fit_matrix
-    generic::fit=>fit_dense,fit_matrix
-    procedure :: predict_proba=>radius_classifier_proba
-    procedure :: predict_proba_multioutput=>radius_classifier_proba_multioutput
-    procedure :: predict=>radius_classifier_predict,predict_matrix=>radius_classifier_predict_matrix
+    procedure,private::radius_classifier_fit_csr,radius_classifier_fit_matrix_csr
+    generic::fit=>fit_dense,fit_matrix,radius_classifier_fit_csr,radius_classifier_fit_matrix_csr
+    procedure,private::radius_classifier_proba,radius_classifier_proba_csr
+    generic::predict_proba=>radius_classifier_proba,radius_classifier_proba_csr
+    procedure,private::radius_classifier_proba_multioutput,radius_classifier_proba_multioutput_csr
+    generic::predict_proba_multioutput=>radius_classifier_proba_multioutput,radius_classifier_proba_multioutput_csr
+    procedure,private::radius_classifier_predict,radius_classifier_predict_csr
+    generic::predict=>radius_classifier_predict,radius_classifier_predict_csr
+    procedure,private::radius_classifier_predict_matrix,radius_classifier_predict_matrix_csr
+    generic::predict_matrix=>radius_classifier_predict_matrix,radius_classifier_predict_matrix_csr
     procedure :: score_dense=>radius_classifier_score,score_matrix=>radius_classifier_score_matrix
-    generic::score=>score_dense,score_matrix
+    procedure,private::radius_classifier_score_csr,radius_classifier_score_matrix_csr
+    generic::score=>score_dense,score_matrix,radius_classifier_score_csr,radius_classifier_score_matrix_csr
   end type
   type :: radius_neighbors_regressor
+    type(csr_matrix),allocatable,private::sparse_x_
     real(dp) :: radius=1,p=2
     character(16) :: weights='uniform',metric='minkowski'
     real(dp), allocatable :: x_(:,:),y_(:),y_matrix_(:,:)
@@ -140,10 +149,15 @@ module sklearn_neighbors
     real(dp),private::p_=2
   contains
     procedure :: fit_dense=>radius_regressor_fit,fit_matrix=>radius_regressor_fit_matrix
-    generic::fit=>fit_dense,fit_matrix
-    procedure :: predict=>radius_regressor_predict,predict_matrix=>radius_regressor_predict_matrix
+    procedure,private::radius_regressor_fit_csr,radius_regressor_fit_matrix_csr
+    generic::fit=>fit_dense,fit_matrix,radius_regressor_fit_csr,radius_regressor_fit_matrix_csr
+    procedure,private::radius_regressor_predict,radius_regressor_predict_csr
+    generic::predict=>radius_regressor_predict,radius_regressor_predict_csr
+    procedure,private::radius_regressor_predict_matrix,radius_regressor_predict_matrix_csr
+    generic::predict_matrix=>radius_regressor_predict_matrix,radius_regressor_predict_matrix_csr
     procedure :: score_dense=>radius_regressor_score,score_matrix=>radius_regressor_score_matrix
-    generic::score=>score_dense,score_matrix
+    procedure,private::radius_regressor_score_csr,radius_regressor_score_matrix_csr
+    generic::score=>score_dense,score_matrix,radius_regressor_score_csr,radius_regressor_score_matrix_csr
   end type
   type :: nearest_centroid
     character(16) :: metric='euclidean',prior_mode='uniform'
@@ -321,7 +335,11 @@ contains
     type(csr_matrix)::graph
     logical::same
     same=.false.;if(present(include_self))same=include_self
-    call functional_model_parameters(allocated(x%x_),x%metric,x%p,metric,p)
+    call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
+    if(allocated(x%sparse_x_))then
+      graph=radius_neighbors_graph(x%sparse_x_,radius,mode=mode,metric=x%metric_,p=x%p_,include_self=same)
+      return
+    end if
     graph=brute_radius_neighbors_graph(x%x_,radius,mode=mode,metric=x%metric_, &
       p=x%p_,include_self=same)
   end function
@@ -335,7 +353,11 @@ contains
     logical::same
     call require(include_self=='auto','include_self string must be auto')
     same=.true.;if(present(mode))same=mode=='connectivity'
-    call functional_model_parameters(allocated(x%x_),x%metric,x%p,metric,p)
+    call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
+    if(allocated(x%sparse_x_))then
+      graph=radius_neighbors_graph(x%sparse_x_,radius,mode=mode,metric=x%metric_,p=x%p_,include_self=same)
+      return
+    end if
     graph=brute_radius_neighbors_graph(x%x_,radius,mode=mode,metric=x%metric_, &
       p=x%p_,include_self=same)
   end function
@@ -348,7 +370,11 @@ contains
     type(csr_matrix)::graph
     logical::same
     same=.false.;if(present(include_self))same=include_self
-    call functional_model_parameters(allocated(x%x_),x%metric,x%p,metric,p)
+    call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
+    if(allocated(x%sparse_x_))then
+      graph=radius_neighbors_graph(x%sparse_x_,radius,mode=mode,metric=x%metric_,p=x%p_,include_self=same)
+      return
+    end if
     graph=brute_radius_neighbors_graph(x%x_,radius,mode=mode,metric=x%metric_, &
       p=x%p_,include_self=same)
   end function
@@ -362,7 +388,11 @@ contains
     logical::same
     call require(include_self=='auto','include_self string must be auto')
     same=.true.;if(present(mode))same=mode=='connectivity'
-    call functional_model_parameters(allocated(x%x_),x%metric,x%p,metric,p)
+    call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
+    if(allocated(x%sparse_x_))then
+      graph=radius_neighbors_graph(x%sparse_x_,radius,mode=mode,metric=x%metric_,p=x%p_,include_self=same)
+      return
+    end if
     graph=brute_radius_neighbors_graph(x%x_,radius,mode=mode,metric=x%metric_, &
       p=x%p_,include_self=same)
   end function
@@ -972,6 +1002,7 @@ contains
     call require(self%radius>=0,'radius must be nonnegative')
     call require(any(self%outlier_mode==[character(20)::'legacy','error','label','most_frequent']), &
       'unknown radius outlier mode')
+    if(allocated(self%sparse_x_))deallocate(self%sparse_x_)
     self%x_=x;self%y_matrix_=y;self%metric_=self%metric;self%p_=self%p
     self%outputs_2d_=size(y,2)>1;self%n_outputs_=size(y,2)
     self%n_features_in_=size(x,2);self%n_samples_fit_=size(x,1)
@@ -1037,14 +1068,21 @@ contains
     real(dp),optional,intent(in)::x(:,:)
     type(neighbor_probability),allocatable::prob(:)
     real(dp),allocatable::flat(:,:)
+    type(csr_matrix)::graph
     integer,allocatable::class_sizes(:),labels(:)
     logical,allocatable::empty(:)
     logical::enabled
     integer::j,first,last,c,i
     call require(allocated(self%y_matrix_),'radius classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
+    if(allocated(self%sparse_x_))then
+      graph=sparse_radius_graph(self%sparse_x_,x,self%radius,radius_effective_metric(self%metric_,self%p_), &
+        .false.,self%p_)
+      flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
+    else
     flat=regression_predict(self%x_,self%encoded_y_,self%metric_,self%p_,self%weights,0,self%radius,.true.,x, &
       class_sizes=class_sizes,empty_neighbors=empty)
+    end if
     call radius_outlier_labels(self,labels,enabled)
     if(any(empty))call require(enabled,'query has no neighbors within radius and no outlier label')
     allocate(prob(self%n_outputs_));first=1
@@ -1122,6 +1160,7 @@ contains
     call regression_parameters(x,self%metric,self%p,self%weights)
     call require(.not.ieee_is_nan(self%radius),'radius is NaN')
     call require(self%radius>=0,'radius must be nonnegative')
+    if(allocated(self%sparse_x_))deallocate(self%sparse_x_)
     self%x_=x;self%y_matrix_=y;self%matrix_target_=matrix_target
     self%metric_=self%metric;self%p_=self%p
     self%n_features_in_=size(x,2);self%n_outputs_=size(y,2);self%n_samples_fit_=size(x,1)
@@ -1132,8 +1171,15 @@ contains
     class(radius_neighbors_regressor),intent(in)::self
     real(dp),optional,intent(in)::x(:,:)
     real(dp),allocatable::y(:,:)
+    type(csr_matrix)::graph
     call require(allocated(self%y_matrix_),'radius regressor is not fitted')
+    if(allocated(self%sparse_x_))then
+      graph=sparse_radius_graph(self%sparse_x_,x,self%radius,radius_effective_metric(self%metric_,self%p_), &
+        .false.,self%p_)
+      y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
+    else
     y=regression_predict(self%x_,self%y_matrix_,self%metric_,self%p_,self%weights,0,self%radius,.true.,x)
+    end if
   end function
   function radius_regressor_predict(self,x)result(y)
     class(radius_neighbors_regressor),intent(in)::self
@@ -1672,6 +1718,277 @@ contains
 
   real(dp)function knr_score_matrix_csr(self,x,y,sample_weight)result(v)
     class(kneighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),intent(in)::y(:,:)
+    v=r2_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+  function radius_effective_metric(metric,p)result(kind)
+    character(*),intent(in)::metric
+    real(dp),intent(in)::p
+    character(16)::kind
+    kind=metric
+    if(metric=='minkowski')then
+      if(p==1)kind='manhattan'
+      if(p==2)kind='euclidean'
+      if(.not.ieee_is_finite(p))kind='chebyshev'
+    end if
+  end function
+  function radius_reduce_graph(targets,graph,weights,class_sizes,empty_neighbors)result(prediction)
+    real(dp),intent(in)::targets(:,:)
+    type(csr_matrix),intent(in)::graph
+    character(*),intent(in)::weights
+    integer,optional,intent(in)::class_sizes(:)
+    logical,allocatable,optional,intent(out)::empty_neighbors(:)
+    real(dp),allocatable::prediction(:,:)
+    logical::modes(size(ieee_all)),flags(size(ieee_all)),empty
+    integer::outputs,row,first,last
+    call require(weights=='uniform'.or.weights=='distance','unknown neighbor weights')
+    outputs=size(targets,2);if(present(class_sizes))outputs=sum(class_sizes)
+    allocate(prediction(graph%n_rows,outputs))
+    if(present(empty_neighbors))allocate(empty_neighbors(graph%n_rows))
+    call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+    call ieee_set_halting_mode(ieee_all,.false.)
+    do row=1,graph%n_rows
+      first=graph%indptr(row);last=graph%indptr(row+1)-1;empty=last<first
+      if(present(empty_neighbors))empty_neighbors(row)=empty
+      if(empty)then
+        if(present(class_sizes))then
+          prediction(row,:)=0
+        else
+          prediction(row,:)=ieee_value(0._dp,ieee_quiet_nan)
+        end if
+      else if(present(class_sizes))then
+        prediction(row,:)=classification_reduce(targets(graph%indices(first:last),:),graph%data(first:last), &
+          weights,class_sizes,.false.,.true.)
+      else
+        prediction(row,:)=regression_average(targets(graph%indices(first:last),:),graph%data(first:last),weights,.false.)
+      end if
+    end do
+    call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
+  end function
+
+  subroutine radius_classifier_fit_csr(self,x,y)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    call radius_classifier_fit_matrix_csr(self,x,reshape(y,[size(y),1]))
+  end subroutine
+
+  subroutine radius_classifier_fit_matrix_csr(self,x,y)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    integer::i,j,c
+    integer,allocatable::counts(:)
+    logical::enabled
+    character(16)::effective
+    call x%validate();call require(x%n_rows==size(y,1),'neighbor X and y sample counts differ');call require(size(y,2)>0,'radius classification needs target columns')
+    call require(self%weights=='uniform'.or.self%weights=='distance','unknown neighbor weights')
+    call sparse_neighbor_controls(x,self%metric,self%p,'brute',30,1,self%radius,effective)
+    call require(.not.ieee_is_nan(self%radius),'radius is NaN')
+    call require(self%radius>=0,'radius must be nonnegative')
+    call require(any(self%outlier_mode==[character(20)::'legacy','error','label','most_frequent']), &
+      'unknown radius outlier mode')
+    if(allocated(self%x_))deallocate(self%x_)
+    self%sparse_x_=x;self%y_matrix_=y;self%metric_=self%metric;self%p_=self%p
+    self%outputs_2d_=size(y,2)>1;self%n_outputs_=size(y,2)
+    self%n_features_in_=x%n_cols;self%n_samples_fit_=x%n_rows
+    self%outlier_mode_=self%outlier_mode
+    if(allocated(self%classes_multi_))deallocate(self%classes_multi_)
+    allocate(self%classes_multi_(self%n_outputs_));self%encoded_y_=real(y,dp)
+    do j=1,self%n_outputs_
+      self%classes_multi_(j)%values=unique_labels(y(:,j))
+      do i=1,size(y,1)
+        self%encoded_y_(i,j)=real(label_index(self%classes_multi_(j)%values,y(i,j)),dp)
+      end do
+    end do
+    if(allocated(self%classes_))deallocate(self%classes_)
+    if(allocated(self%y_))deallocate(self%y_)
+    if(.not.self%outputs_2d_)then
+      self%classes_=self%classes_multi_(1)%values;self%y_=y(:,1)
+    end if
+    if(allocated(self%outlier_label_))deallocate(self%outlier_label_)
+    enabled=self%outlier_mode_=='label'.or.self%outlier_mode_=='most_frequent'
+    if(self%outlier_mode_=='legacy')enabled=self%allow_outliers
+    if(enabled)then
+      allocate(self%outlier_label_(self%n_outputs_));self%outlier_label_=self%outlier_label
+      if(self%outlier_mode_=='most_frequent')then
+        do j=1,self%n_outputs_
+          counts=[(count(y(:,j)==self%classes_multi_(j)%values(c)),c=1,size(self%classes_multi_(j)%values))]
+          self%outlier_label_(j)=self%classes_multi_(j)%values(maxloc(counts,dim=1))
+        end do
+      else if(allocated(self%outlier_labels))then
+        call require(size(self%outlier_labels)==self%n_outputs_,'outlier label count differs from target count')
+        self%outlier_label_=self%outlier_labels
+      end if
+    end if
+  end subroutine
+
+  subroutine radius_regressor_fit_csr(self,x,y)
+    class(radius_neighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    call radius_regressor_fit_common_csr(self,x,reshape(y,[size(y),1]),.false.)
+  end subroutine
+
+  subroutine radius_regressor_fit_matrix_csr(self,x,y)
+    class(radius_neighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    call radius_regressor_fit_common_csr(self,x,y,.true.)
+  end subroutine
+
+  subroutine radius_regressor_fit_common_csr(self,x,y,matrix_target)
+    class(radius_neighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    logical,intent(in)::matrix_target
+    character(16)::effective
+    call x%validate();call require(x%n_rows==size(y,1),'neighbor X and y sample counts differ');call check_x(y)
+    call require(self%weights=='uniform'.or.self%weights=='distance','unknown neighbor weights')
+    call sparse_neighbor_controls(x,self%metric,self%p,'brute',30,1,self%radius,effective)
+    call require(.not.ieee_is_nan(self%radius),'radius is NaN')
+    call require(self%radius>=0,'radius must be nonnegative')
+    if(allocated(self%x_))deallocate(self%x_)
+    self%sparse_x_=x;self%y_matrix_=y;self%matrix_target_=matrix_target
+    self%metric_=self%metric;self%p_=self%p
+    self%n_features_in_=x%n_cols;self%n_outputs_=size(y,2);self%n_samples_fit_=x%n_rows
+    if(allocated(self%y_))deallocate(self%y_)
+    if(.not.matrix_target)self%y_=y(:,1)
+  end subroutine
+
+  function radius_classifier_proba_multioutput_csr(self,x)result(prob)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(neighbor_probability),allocatable::prob(:)
+    real(dp),allocatable::flat(:,:)
+    type(csr_matrix)::graph
+    integer,allocatable::class_sizes(:),labels(:)
+    logical,allocatable::empty(:)
+    logical::enabled
+    integer::j,first,last,c,i
+    call require(allocated(self%y_matrix_),'radius classifier is not fitted')
+    class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
+    if(allocated(self%sparse_x_))then
+      graph=sparse_radius_graph(self%sparse_x_,x,self%radius,radius_effective_metric(self%metric_,self%p_), &
+        .false.,self%p_)
+      flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
+    else
+      graph=sparse_radius_graph(self%x_,x,self%radius,radius_effective_metric(self%metric_,self%p_), &
+        .false.,self%p_)
+      flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
+    end if
+    call radius_outlier_labels(self,labels,enabled)
+    if(any(empty))call require(enabled,'query has no neighbors within radius and no outlier label')
+    allocate(prob(self%n_outputs_));first=1
+    do j=1,self%n_outputs_
+      last=first+class_sizes(j)-1
+      prob(j)%classes=self%classes_multi_(j)%values;prob(j)%values=flat(:,first:last)
+      if(enabled)then
+        c=label_index(prob(j)%classes,labels(j))
+        if(c>0)then
+          do i=1,size(empty)
+            if(empty(i))prob(j)%values(i,c)=1
+          end do
+        end if
+      end if
+      first=last+1
+    end do
+  end function
+
+  function radius_classifier_predict_csr(self,x) result(y)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::y(:),matrix(:,:)
+    call require(.not.self%outputs_2d_,'joint radius labels require predict_matrix')
+    matrix=self%predict_matrix(x);y=matrix(:,1)
+  end function
+
+  real(dp)function radius_classifier_score_csr(self,x,y,sample_weight)result(v)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    integer,intent(in)::y(:)
+    v=accuracy_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+
+  real(dp)function radius_classifier_score_matrix_csr(self,x,y,sample_weight)result(v)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    integer,intent(in)::y(:,:)
+    v=accuracy_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+
+  function radius_classifier_proba_csr(self,x) result(prob)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::prob(:,:)
+    type(neighbor_probability),allocatable::all_prob(:)
+    call require(.not.self%outputs_2d_,'joint radius probabilities require predict_proba_multioutput')
+    all_prob=self%predict_proba_multioutput(x);prob=all_prob(1)%values
+  end function
+
+  function radius_classifier_predict_matrix_csr(self,x)result(y)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::y(:,:),labels(:)
+    type(neighbor_probability),allocatable::prob(:)
+    logical::enabled
+    integer::i,j,c
+    prob=self%predict_proba_multioutput(x);call radius_outlier_labels(self,labels,enabled)
+    allocate(y(size(prob(1)%values,1),self%n_outputs_))
+    do j=1,self%n_outputs_
+      do i=1,size(y,1)
+        c=findloc(ieee_is_nan(prob(j)%values(i,:)),.true.,dim=1)
+        if(c>0)then
+          y(i,j)=prob(j)%classes(c)
+        else if(all(prob(j)%values(i,:)==0))then
+          call require(enabled,'zero class probabilities require an outlier label')
+          y(i,j)=labels(j)
+        else
+          y(i,j)=prob(j)%classes(maxloc(prob(j)%values(i,:),dim=1))
+        end if
+      end do
+    end do
+  end function
+
+  function radius_regressor_predict_matrix_csr(self,x)result(y)
+    class(radius_neighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::y(:,:)
+    type(csr_matrix)::graph
+    call require(allocated(self%y_matrix_),'radius regressor is not fitted')
+    if(allocated(self%sparse_x_))then
+      graph=sparse_radius_graph(self%sparse_x_,x,self%radius,radius_effective_metric(self%metric_,self%p_), &
+        .false.,self%p_)
+      y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
+    else
+      graph=sparse_radius_graph(self%x_,x,self%radius,radius_effective_metric(self%metric_,self%p_), &
+        .false.,self%p_)
+      y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
+    end if
+  end function
+
+  function radius_regressor_predict_csr(self,x)result(y)
+    class(radius_neighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::y(:),matrix(:,:)
+    call require(.not.self%matrix_target_,'matrix-target neighbor regression requires predict_matrix')
+    matrix=self%predict_matrix(x);y=matrix(:,1)
+  end function
+
+  real(dp)function radius_regressor_score_csr(self,x,y,sample_weight)result(v)
+    class(radius_neighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),intent(in)::y(:)
+    v=r2_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+
+  real(dp)function radius_regressor_score_matrix_csr(self,x,y,sample_weight)result(v)
+    class(radius_neighbors_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp),intent(in)::y(:,:)
