@@ -71,12 +71,19 @@ module sklearn_neighbors
     integer::n_features_in_=0,n_outputs_=0,n_samples_fit_=0
   contains
     procedure :: fit_dense=>knc_fit,fit_matrix=>knc_fit_matrix
-    generic::fit=>fit_dense,fit_matrix
-    procedure :: predict_proba=>knc_proba
-    procedure :: predict_proba_multioutput=>knc_proba_multioutput
-    procedure :: predict=>knc_predict,predict_matrix=>knc_predict_matrix
+    procedure,private::knc_fit_csr,knc_fit_matrix_csr
+    generic::fit=>fit_dense,fit_matrix,knc_fit_csr,knc_fit_matrix_csr
+    procedure,private::knc_proba,knc_proba_csr
+    generic::predict_proba=>knc_proba,knc_proba_csr
+    procedure,private::knc_proba_multioutput,knc_proba_multioutput_csr
+    generic::predict_proba_multioutput=>knc_proba_multioutput,knc_proba_multioutput_csr
+    procedure,private::knc_predict,knc_predict_csr
+    generic::predict=>knc_predict,knc_predict_csr
+    procedure,private::knc_predict_matrix,knc_predict_matrix_csr
+    generic::predict_matrix=>knc_predict_matrix,knc_predict_matrix_csr
     procedure :: score_dense=>knc_score,score_matrix=>knc_score_matrix
-    generic::score=>score_dense,score_matrix
+    procedure,private::knc_score_csr,knc_score_matrix_csr
+    generic::score=>score_dense,score_matrix,knc_score_csr,knc_score_matrix_csr
   end type
   type :: kneighbors_regressor
     integer :: n_neighbors=5
@@ -88,10 +95,15 @@ module sklearn_neighbors
     integer::n_features_in_=0,n_outputs_=0,n_samples_fit_=0
   contains
     procedure :: fit_dense=>knr_fit,fit_matrix=>knr_fit_matrix
-    generic::fit=>fit_dense,fit_matrix
-    procedure :: predict=>knr_predict,predict_matrix=>knr_predict_matrix
+    procedure,private::knr_fit_csr,knr_fit_matrix_csr
+    generic::fit=>fit_dense,fit_matrix,knr_fit_csr,knr_fit_matrix_csr
+    procedure,private::knr_predict,knr_predict_csr
+    generic::predict=>knr_predict,knr_predict_csr
+    procedure,private::knr_predict_matrix,knr_predict_matrix_csr
+    generic::predict_matrix=>knr_predict_matrix,knr_predict_matrix_csr
     procedure :: score_dense=>knr_score,score_matrix=>knr_score_matrix
-    generic::score=>score_dense,score_matrix
+    procedure,private::knr_score_csr,knr_score_matrix_csr
+    generic::score=>score_dense,score_matrix,knr_score_csr,knr_score_matrix_csr
   end type
   type :: radius_neighbors_classifier
     real(dp) :: radius=1,p=2
@@ -214,7 +226,11 @@ contains
     type(csr_matrix)::graph
     logical::same
     same=.false.;if(present(include_self))same=include_self
-    call functional_model_parameters(allocated(x%search_%x_),x%metric,x%p,metric,p)
+    call functional_model_parameters(allocated(x%search_%x_).or.allocated(x%search_%sparse_x_),x%metric,x%p,metric,p)
+    if(allocated(x%search_%sparse_x_))then
+      graph=nearest_functional_graph(x%search_,n_neighbors,0._dp,.false.,mode,same)
+      return
+    end if
     graph=brute_kneighbors_graph(x%search_%x_,n_neighbors,mode=mode,metric=x%search_%metric_, &
       p=x%search_%p_,include_self=same)
   end function
@@ -228,7 +244,11 @@ contains
     logical::same
     call require(include_self=='auto','include_self string must be auto')
     same=.true.;if(present(mode))same=mode=='connectivity'
-    call functional_model_parameters(allocated(x%search_%x_),x%metric,x%p,metric,p)
+    call functional_model_parameters(allocated(x%search_%x_).or.allocated(x%search_%sparse_x_),x%metric,x%p,metric,p)
+    if(allocated(x%search_%sparse_x_))then
+      graph=nearest_functional_graph(x%search_,n_neighbors,0._dp,.false.,mode,same)
+      return
+    end if
     graph=brute_kneighbors_graph(x%search_%x_,n_neighbors,mode=mode,metric=x%search_%metric_, &
       p=x%search_%p_,include_self=same)
   end function
@@ -241,7 +261,11 @@ contains
     type(csr_matrix)::graph
     logical::same
     same=.false.;if(present(include_self))same=include_self
-    call functional_model_parameters(allocated(x%search_%x_),x%metric,x%p,metric,p)
+    call functional_model_parameters(allocated(x%search_%x_).or.allocated(x%search_%sparse_x_),x%metric,x%p,metric,p)
+    if(allocated(x%search_%sparse_x_))then
+      graph=nearest_functional_graph(x%search_,n_neighbors,0._dp,.false.,mode,same)
+      return
+    end if
     graph=brute_kneighbors_graph(x%search_%x_,n_neighbors,mode=mode,metric=x%search_%metric_, &
       p=x%search_%p_,include_self=same)
   end function
@@ -255,7 +279,11 @@ contains
     logical::same
     call require(include_self=='auto','include_self string must be auto')
     same=.true.;if(present(mode))same=mode=='connectivity'
-    call functional_model_parameters(allocated(x%search_%x_),x%metric,x%p,metric,p)
+    call functional_model_parameters(allocated(x%search_%x_).or.allocated(x%search_%sparse_x_),x%metric,x%p,metric,p)
+    if(allocated(x%search_%sparse_x_))then
+      graph=nearest_functional_graph(x%search_,n_neighbors,0._dp,.false.,mode,same)
+      return
+    end if
     graph=brute_kneighbors_graph(x%search_%x_,n_neighbors,mode=mode,metric=x%search_%metric_, &
       p=x%search_%p_,include_self=same)
   end function
@@ -548,8 +576,12 @@ contains
     integer::j,first,last
     call require(allocated(self%y_matrix_),'kneighbors_classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
-    flat=regression_predict(self%search_%x_,self%encoded_y_,self%search_%metric,self%search_%p, &
+    if(allocated(self%search_%sparse_x_))then
+      flat=knn_predict_dense(self%search_,self%encoded_y_,self%weights,self%n_neighbors,x,class_sizes)
+    else
+      flat=regression_predict(self%search_%x_,self%encoded_y_,self%search_%metric,self%search_%p, &
       self%weights,self%n_neighbors,0._dp,.false.,x,class_sizes)
+    end if
     allocate(prob(self%n_outputs_));first=1
     do j=1,self%n_outputs_
       last=first+class_sizes(j)-1
@@ -571,8 +603,12 @@ contains
     integer::j
     call require(allocated(self%y_matrix_),'kneighbors_classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
-    codes=regression_predict(self%search_%x_,self%encoded_y_,self%search_%metric,self%search_%p, &
+    if(allocated(self%search_%sparse_x_))then
+      codes=knn_predict_dense(self%search_,self%encoded_y_,self%weights,self%n_neighbors,x,class_sizes,.true.)
+    else
+      codes=regression_predict(self%search_%x_,self%encoded_y_,self%search_%metric,self%search_%p, &
       self%weights,self%n_neighbors,0._dp,.false.,x,class_sizes,.true.)
+    end if
     allocate(y(size(codes,1),self%n_outputs_))
     do j=1,self%n_outputs_
       y(:,j)=self%classes_multi_(j)%values(int(codes(:,j)))
@@ -891,8 +927,12 @@ contains
     real(dp),optional,intent(in)::x(:,:)
     real(dp),allocatable::y(:,:)
     call require(allocated(self%y_matrix_),'kneighbors_regressor is not fitted')
-    y=regression_predict(self%search_%x_,self%y_matrix_,self%search_%metric,self%search_%p, &
+    if(allocated(self%search_%sparse_x_))then
+      y=knn_predict_dense(self%search_,self%y_matrix_,self%weights,self%n_neighbors,x)
+    else
+      y=regression_predict(self%search_%x_,self%y_matrix_,self%search_%metric,self%search_%p, &
       self%weights,self%n_neighbors,0._dp,.false.,x)
+    end if
   end function
   function knr_predict(self,x)result(y)
     class(kneighbors_regressor),intent(in)::self
@@ -1421,4 +1461,220 @@ contains
     end do
   end function
 
+  function knn_predict_dense(search,targets,weights,k,x,class_sizes,vote_mode)result(prediction)
+    type(nearest_neighbors),intent(in)::search
+    real(dp),intent(in)::targets(:,:)
+    character(*),intent(in)::weights
+    integer,intent(in)::k
+    real(dp),optional,intent(in)::x(:,:)
+    integer,optional,intent(in)::class_sizes(:)
+    logical,optional,intent(in)::vote_mode
+    real(dp),allocatable::prediction(:,:),distances(:,:)
+    integer,allocatable::indices(:,:)
+    call search%kneighbors(x,distances,indices,k)
+    prediction=knn_reduce(targets,distances,indices,weights,class_sizes,vote_mode)
+  end function
+  function knn_predict_csr(search,targets,weights,k,x,class_sizes,vote_mode)result(prediction)
+    type(nearest_neighbors),intent(inout)::search
+    real(dp),intent(in)::targets(:,:)
+    character(*),intent(in)::weights
+    integer,intent(in)::k
+    type(csr_matrix),intent(in)::x
+    integer,optional,intent(in)::class_sizes(:)
+    logical,optional,intent(in)::vote_mode
+    real(dp),allocatable::prediction(:,:),distances(:,:)
+    integer,allocatable::indices(:,:)
+    call search%kneighbors(x,distances,indices,k)
+    prediction=knn_reduce(targets,distances,indices,weights,class_sizes,vote_mode)
+  end function
+  function knn_reduce(targets,distances,indices,weights,class_sizes,vote_mode)result(prediction)
+    real(dp),intent(in)::targets(:,:),distances(:,:)
+    integer,intent(in)::indices(:,:)
+    character(*),intent(in)::weights
+    integer,optional,intent(in)::class_sizes(:)
+    logical,optional,intent(in)::vote_mode
+    real(dp),allocatable::prediction(:,:)
+    logical::mode,modes(size(ieee_all)),flags(size(ieee_all))
+    integer::outputs,row
+    call require(weights=='uniform'.or.weights=='distance','unknown neighbor weights')
+    mode=.false.;if(present(vote_mode))mode=vote_mode
+    outputs=size(targets,2)
+    if(present(class_sizes))then
+      if(.not.mode)outputs=sum(class_sizes)
+    end if
+    allocate(prediction(size(indices,1),outputs))
+    call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+    call ieee_set_halting_mode(ieee_all,.false.)
+    do row=1,size(indices,1)
+      if(present(class_sizes))then
+        prediction(row,:)=classification_reduce(targets(indices(row,:),:),distances(row,:),weights,class_sizes,mode,.false.)
+      else
+        prediction(row,:)=regression_average(targets(indices(row,:),:),distances(row,:),weights,.true.)
+      end if
+    end do
+    call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
+  end function
+
+
+  subroutine knc_fit_csr(self,x,y)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    call knc_fit_matrix_csr(self,x,reshape(y,[size(y),1]))
+  end subroutine
+
+  subroutine knc_fit_matrix_csr(self,x,y)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    integer::i,j
+    call x%validate();call require(x%n_rows==size(y,1),'neighbor X and y sample counts differ');call require(size(y,2)>0,'neighbor classification needs target columns')
+    call require(self%weights=='uniform'.or.self%weights=='distance','unknown neighbor weights')
+    self%search_%n_neighbors=self%n_neighbors; self%search_%metric=self%metric; self%search_%p=self%p
+    self%search_%algorithm='brute'
+    call self%search_%fit(x)
+    self%y_matrix_=y;self%outputs_2d_=size(y,2)>1
+    self%n_features_in_=x%n_cols;self%n_outputs_=size(y,2);self%n_samples_fit_=x%n_rows
+    if(allocated(self%classes_multi_))deallocate(self%classes_multi_)
+    allocate(self%classes_multi_(size(y,2)))
+    self%encoded_y_=real(y,dp)
+    do j=1,size(y,2)
+      self%classes_multi_(j)%values=unique_labels(y(:,j))
+      do i=1,size(y,1)
+        self%encoded_y_(i,j)=real(label_index(self%classes_multi_(j)%values,y(i,j)),dp)
+      end do
+    end do
+    if(allocated(self%y_))deallocate(self%y_)
+    if(allocated(self%classes_))deallocate(self%classes_)
+    if(.not.self%outputs_2d_)then
+      self%y_=y(:,1);self%classes_=self%classes_multi_(1)%values
+    end if
+  end subroutine
+
+  function knc_proba_csr(self,x) result(prob)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::prob(:,:)
+    type(neighbor_probability),allocatable::all_prob(:)
+    call require(.not.self%outputs_2d_,'joint neighbor probabilities require predict_proba_multioutput')
+    all_prob=self%predict_proba_multioutput(x);prob=all_prob(1)%values
+  end function
+
+  function knc_proba_multioutput_csr(self,x)result(prob)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(neighbor_probability),allocatable::prob(:)
+    real(dp),allocatable::flat(:,:)
+    integer,allocatable::class_sizes(:)
+    integer::j,first,last
+    call require(allocated(self%y_matrix_),'kneighbors_classifier is not fitted')
+    class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
+    flat=knn_predict_csr(self%search_,self%encoded_y_,self%weights,self%n_neighbors,x,class_sizes)
+    allocate(prob(self%n_outputs_));first=1
+    do j=1,self%n_outputs_
+      last=first+class_sizes(j)-1
+      prob(j)%classes=self%classes_multi_(j)%values;prob(j)%values=flat(:,first:last);first=last+1
+    end do
+  end function
+
+  function knc_predict_csr(self,x) result(y)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::y(:),matrix(:,:)
+    call require(.not.self%outputs_2d_,'joint neighbor labels require predict_matrix')
+    matrix=self%predict_matrix(x);y=matrix(:,1)
+  end function
+
+  function knc_predict_matrix_csr(self,x)result(y)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::y(:,:),class_sizes(:)
+    real(dp),allocatable::codes(:,:)
+    integer::j
+    call require(allocated(self%y_matrix_),'kneighbors_classifier is not fitted')
+    class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
+    codes=knn_predict_csr(self%search_,self%encoded_y_,self%weights,self%n_neighbors,x,class_sizes,.true.)
+    allocate(y(size(codes,1),self%n_outputs_))
+    do j=1,self%n_outputs_
+      y(:,j)=self%classes_multi_(j)%values(int(codes(:,j)))
+    end do
+  end function
+
+  real(dp)function knc_score_csr(self,x,y,sample_weight)result(v)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    integer,intent(in)::y(:)
+    v=accuracy_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+
+  real(dp)function knc_score_matrix_csr(self,x,y,sample_weight)result(v)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    integer,intent(in)::y(:,:)
+    v=accuracy_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+
+  subroutine knr_fit_csr(self,x,y)
+    class(kneighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    call knr_fit_common_csr(self,x,reshape(y,[size(y),1]),.false.)
+  end subroutine
+
+  subroutine knr_fit_matrix_csr(self,x,y)
+    class(kneighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    call knr_fit_common_csr(self,x,y,.true.)
+  end subroutine
+
+  subroutine knr_fit_common_csr(self,x,y,matrix_target)
+    class(kneighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    logical,intent(in)::matrix_target
+    call x%validate();call require(x%n_rows==size(y,1),'neighbor X and y sample counts differ');call check_x(y)
+    call require(self%weights=='uniform'.or.self%weights=='distance','unknown neighbor weights')
+    self%search_%n_neighbors=self%n_neighbors;self%search_%metric=self%metric;self%search_%p=self%p
+    self%search_%algorithm='brute'
+    call self%search_%fit(x)
+    self%y_matrix_=y;self%matrix_target_=matrix_target
+    self%n_outputs_=size(y,2);self%n_features_in_=x%n_cols;self%n_samples_fit_=x%n_rows
+    if(allocated(self%y_))deallocate(self%y_)
+    if(.not.matrix_target)self%y_=y(:,1)
+  end subroutine
+
+  function knr_predict_csr(self,x)result(y)
+    class(kneighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::y(:),matrix(:,:)
+    call require(.not.self%matrix_target_,'matrix-target neighbor regression requires predict_matrix')
+    matrix=self%predict_matrix(x);y=matrix(:,1)
+  end function
+
+  function knr_predict_matrix_csr(self,x)result(y)
+    class(kneighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::y(:,:)
+    call require(allocated(self%y_matrix_),'kneighbors_regressor is not fitted')
+    y=knn_predict_csr(self%search_,self%y_matrix_,self%weights,self%n_neighbors,x)
+  end function
+
+  real(dp)function knr_score_csr(self,x,y,sample_weight)result(v)
+    class(kneighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),intent(in)::y(:)
+    v=r2_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+
+  real(dp)function knr_score_matrix_csr(self,x,y,sample_weight)result(v)
+    class(kneighbors_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),intent(in)::y(:,:)
+    v=r2_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
 end module
