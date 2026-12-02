@@ -14868,3 +14868,33 @@ counts. Dense and CSR updates share this encoding. SGDClassifier and Perceptron
 reject class_weight='balanced' on the first partial_fit, but permit it after
 full fit, recomputing batch weights and requiring every declared class in the
 batch. Sparse selector graphs and general metadata routing remain open.
+
+
+### CSR neighbor graph transformers
+
+`kneighbors_transformer` and `radius_neighbors_transformer` in
+`sklearn_neighbor_graph` accept `csr_matrix` feature fits and dense or CSR
+queries through `fit`, `transform`, and `fit_transform`. Fits own their storage;
+caller arrays, duplicate entries, and explicit zeros remain unchanged. Results
+are owned CSR matrices with one-based native indices. Feature names identify
+fitted samples, and the output column count equals the fitted sample count.
+
+Sparse feature metrics are Euclidean (`euclidean`, `l2`), Manhattan
+(`manhattan`, `l1`, `cityblock`), cosine, and Minkowski with p=1 or p=2.
+Other sparse feature Minkowski powers are rejected as in sklearn. Dense fits
+retain the existing additional metric support. The native transformer interface
+currently requires finite p >= 1. Sparse precomputed matrices remain supported;
+stored zeros represent edges and missing entries represent absent edges.
+
+KNN distance mode selects `n_neighbors + 1` entries; connectivity mode selects
+`n_neighbors`. An omitted transform query excludes each fitted row itself.
+`fit_transform` supplies the training values as an explicit query, so geometric
+self neighbors are eligible. CSR fit copies follow sklearn's object-identity
+semantics: cosine roundoff can leave a positive diagonal distance, which matters
+at radius zero. Radius distance rows are sorted by distance; connectivity row
+order follows the sklearn dense or sparse query path. Tied KNN selections follow
+the corresponding backend rather than a common cross-storage tie rule.
+
+The optional native `self_query` argument asserts that an explicit query has the
+owned training storage. It is a Fortran adapter extension, not a sklearn
+constructor parameter. The example uses only sklearn algorithms.

@@ -283,6 +283,13 @@ outlier settings control empty-neighborhood labels. See
 [the API contract](docs/API.md#csr-radius-neighbor-estimators).
 Run it with `fpm run --example sparse_radius_neighbors`.
 
+KNeighborsTransformer and RadiusNeighborsTransformer accept CSR feature fitting
+and mixed dense/CSR queries, returning owned CSR graphs. Distance-mode KNN
+returns `n_neighbors + 1` entries per query, following sklearn. See
+[the sparse graph-transformer example](example/sparse_neighbor_transformers.f90)
+and [the query contract](docs/API.md#csr-neighbor-graph-transformers).
+Run it with `fpm run --example sparse_neighbor_transformers`.
+
 The standalone `validation/check_sparse_knn_boundaries.py` checker accepts
 `--executable PATH_TO_REFERENCE_SPARSE_KNN_DRIVER --results-dir OUTPUT_DIR`
 and optional repeatable `--seed` arguments to compare neighbor-count boundaries
