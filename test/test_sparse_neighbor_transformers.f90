@@ -1,6 +1,6 @@
 program test_sparse_neighbor_transformers
   use sklearn_common,only:dp,require
-  use sklearn_sparse,only:csr_matrix,csr_from_dense
+  use sklearn_sparse,only:csr_matrix,csr_from_dense,csr_from_arrays
   use sklearn_neighbor_graph,only:kneighbors_transformer,radius_neighbors_transformer
   implicit none
   type(kneighbors_transformer)::kn,saved
@@ -60,5 +60,10 @@ program test_sparse_neighbor_transformers
   precomputed=csr_from_dense(dist,store_zeros=.true.)
   kn%metric='precomputed';kn%mode='distance';g=kn%fit_transform(precomputed)
   call require(size(g%data)==21.and.kn%n_features_in_==7,'CSR precomputed refit remains supported')
+  x=csr_from_arrays(1,3,[1,3],[2,2],[.25_dp,.75_dp]*(-.1321048632913019_dp))
+  rn%metric='cosine';rn%radius=1;call rn%fit(x)
+  g=rn%transform(reshape([-.37756350523280824_dp,-1.0911461176191954_dp,-1.277680166386608_dp],[1,3]))
+  call require(size(g%data)==1,'mixed raw CSR cosine graph has its expected edge')
+  call require(g%data(1)==.1985339988557594_dp,'Source cosine stored-entry products precede duplicate summation')
   print *,'CSR feature graph transformers, self queries, mixed storage and refits: PASS'
 end program
