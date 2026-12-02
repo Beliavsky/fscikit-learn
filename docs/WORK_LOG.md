@@ -16640,3 +16640,26 @@ unimported probe does not change the inputs frozen by the live integration
 profiles. Controller session 51672 continues to monitor those profiles and
 will run their independent audit only after both successful terminal exits.
 No push.
+
+2026-12-02: Isolated weighted direct-linear multiclass checkpoint in worktree
+C:/fortran/fscikit-linear-weights, branch feature/weighted-linear-multiclass,
+based on the unmerged sparse-regressor branch at ef1b33c. Enabled weighted
+OVR/OVO training for exact LinearRegression and Ridge templates, forwarding
+weights through native dense/CSR overloads. Other linear-regression descendants
+retain their existing weighted-fit rejection; regression streaming and
+output-code restrictions are unchanged. Existing finite-weight/backend-domain
+limits remain explicit, including the invalid-weight anomalies found by the
+source-only probe. Added independent child coefficient/intercept checks for
+weighted dense/CSR OVR/OVO fits, dynamic type and fitted-prototype isolation,
+and a rejecting ElasticNet-descendant guard. Native checks passed.
+Rebuilt the full nine-module integration closure before compiling both dense
+and sparse reference drivers. All five checked Source seeds passed for each
+storage mode: 140 fixtures / 1,630 groups in dense, canonical CSR and raw CSR,
+420 / 4,890 total, with zero numerical certificates. Evidence:
+validation/results/weighted_linear_multiclass_{dense,canonical,raw}_checked/
+multiclass.json. Dependency archive was main's unchanged
+9ee15b9c81c62bf38aae9cecbfd52ff879088c6f153e351c92b3e36a266f3dd0.
+Optimized and retained-suite integration checks remain pending; this weighted
+branch is not merged. The separate sparse-regression integration controller
+continues in session 51672 without changes to its frozen worktree or archive.
+No push.
