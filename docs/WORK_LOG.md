@@ -16545,3 +16545,24 @@ now running retained dense suites and the optimized CSR child is still running.
 Recorded this intermediate evidence in COVERAGE.md without claiming completed
 profiles, an independent audit, a merge or a full fpm package build. Frozen
 implementation and validation inputs remain unchanged. No push.
+
+2026-12-02: Both complete sparse/dense integration profiles terminated with exit
+code 0 (sessions 88806 / 20354). The controller attached to the verified live
+Windows process handles, recorded both terminal codes, and ran the independent
+audit successfully; controller session 65763 also terminated with exit code 0.
+Each profile passed seven native programs, the CSR public-facade probe, 97
+retained guards, 5,470 CSR workflows / 123,450 groups (35 matching Bernoulli
+source rejections; zero boundary certificates), and 4,330 retained dense
+fixtures / 87,130 groups. Retained certificates: two categorical and five
+prior boundary witnesses. Totals per profile: 9,800 workflows / 210,580 groups.
+The independent verifier confirmed all 292 frozen input paths, source versions
+and hashes, compiler/shim/archive identity, child-report/driver hashes and
+identical fixture/check/rejection counts across profiles. Audit SHA-256:
+7d04b99cc6c0a26fdc1cdc8a1453a641a734c47de9bb5e321a7d86aa3829749c.
+Dependency archive remains:
+0dce01813b4cf21892091b34f16a543c4ec2f0011b7a9f403c0a9c09c5ea7048.
+Evidence: sparse_multiclass_preflight_{checked,optimized}.json and
+sparse_multiclass_preflight_verification.json. Optimization scope is nine
+integration modules against the checked dependencies, not the entire archive.
+Proceeding with the authorized local merge and full checked fpm package gate.
+No push; the broader translation goal remains active.

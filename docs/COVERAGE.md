@@ -19123,17 +19123,17 @@ validation/results/pa_multiclass_package.json. This closes
 a wrapper registry gap and adds no core estimator or non-sklearn extension.
 Core count remains 223. MIT licensing and retained sklearn BSD attribution apply.
 
-## CSR multiclass reductions: integration validation in progress
+## CSR multiclass reductions
 
 OneVsRestClassifier, OneVsOneClassifier and OutputCodeClassifier now have CSR
-feature overloads in the isolated feature branch. Borrowed input views share
+feature overloads. Borrowed input views share
 the dense reduction logic, preserve caller arrays, and select OVO rows without
 densifying the sample-by-feature matrix. Nonconstant CSR heads support the
 multinomial/Bernoulli/complement NB family, SGDClassifier, Perceptron,
 PassiveAggressiveClassifier, LinearSVC and SVC. OVR/OVO streaming covers the
 first six bases. Each backend retains its existing controls and restrictions.
 
-The checked CSR child suite passed all five seeds: 5,470 workflows / 123,450
+Each checked and scoped-O3 CSR child suite passed all five seeds: 5,470 workflows / 123,450
 checks, including 35 matching source output-code rejections for nonfinite raw
 Bernoulli responses. No numerical boundary certificates were needed. Coverage
 includes canonical and unsorted duplicate/explicit-zero storage, supported
@@ -19144,9 +19144,17 @@ kernel substitute. A separate source-only probe identifies dense/CSR
 ComplementNB tie differences on the native regression fixture.
 
 Both nine-module checked/scoped-O3 profiles passed seven native programs, the
-public CSR facade probe and 97 retained input guards. The optimized CSR child
-suite and all retained dense comparison suites remain in progress. Independent
-cross-profile verification, merge and full fpm package validation are pending.
+public CSR facade probe and 97 retained input guards. Each also passed 4,330
+retained dense fixtures / 87,130 groups, retaining two categorical tie and five
+prior boundary certificates explicitly. Totals per profile are 9,800 workflows /
+210,580 groups. Independent cross-profile verification confirmed all 292 frozen
+input paths, source/compiler/shim/archive identities, child reports and driver
+hashes, with matching counts in both profiles. Optimization covers the nine
+affected integration modules against the checked dependency archive, rather
+than an all-modules optimized build.
+
 Evidence is under validation/results/sparse_multiclass_preflight_* in the
-isolated worktree. This adds no core estimator or non-sklearn extension; the
+development worktree; reproduce with check_sparse_multiclass_profiles.py and
+audit_sparse_multiclass.py. Full fpm package validation after merge is the next
+gate. This adds no core estimator or non-sklearn extension; the
 core count remains 223. MIT licensing and retained sklearn BSD attribution apply.
