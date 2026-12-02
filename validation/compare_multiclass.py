@@ -28,6 +28,16 @@ from compare_classifier_chains import certify_tree, certify_complement_labels
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT/'validation/results'
 FLAGS = '-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow'
+native_failure = None
+
+
+def training_kernel(values):
+    return rbf_kernel(values, gamma=.4)
+
+
+def feature_input(values, config):
+    """Source input adapter; sparse suites override this without densifying fits."""
+    return values
 
 
 def resolve(profile=None):
@@ -206,12 +216,12 @@ def certify_label_boundary(actual, model, query):
 
 
 def certify_parent_boundary(mode, actual, expected, query):
-    wanted = source_matrix(expected.predict(query), len(query)); rows = np.argwhere(actual != wanted)
+    wanted = source_matrix(expected.predict(query), query.shape[0]); rows = np.argwhere(actual != wanted)
     witnesses = []
     if mode == 0:
         score = np.column_stack([np.ravel(_predict_binary(e, query)) for e in expected.estimators_])
     elif mode == 1:
-        score = source_matrix(expected.decision_function(query), len(query))
+        score = source_matrix(expected.decision_function(query), query.shape[0])
     else:
         responses = np.column_stack([np.ravel(_predict_binary(e, query)) for e in expected.estimators_])
     for row, column in rows:
@@ -251,7 +261,9 @@ def main():
     RESULTS.mkdir(exist_ok=True); checks = []; certificates = []; fixture_count = 0
     for seed in args.seed or [0, 7, 42, 2026, 314159]:
         for cfg, x, y, query, truth, w, sw, cuts, declared, estimator in fixtures(seed):
-            n, p = x.shape; m, t = truth.shape; mode = cfg['mode']; context = (seed, mode, cfg['base'], cfg['case'])
+            n, p = x.shape; m, t = truth.shape; mode = cfg['mode']
+            context = (seed, mode, cfg['base'], cfg['case'], cfg.get('sparse_layout'), cfg['average'], cfg['loss'])
+            certificate_start = len(certificates)
             response_tolerance = 3.e-12 if cfg['base'] in [5,6,7,19] else 3.e-7
             data, output = RESULTS/'multiclass_input.txt', RESULTS/'multiclass_actual.txt'
             with data.open('w') as stream:
@@ -263,9 +275,20 @@ def main():
                     np.savetxt(stream, np.array(cuts)[None], fmt='%d')
                 for a in [x, y, query, truth]:
                     np.savetxt(stream, a, fmt='%.17g')
-            run = subprocess.run([str(executable), str(data), str(output)], cwd=ROOT, text=True,
+            run = subprocess.run([str(executable), str(data), str(output), str(cfg.get('sparse_layout', 0))], cwd=ROOT, text=True,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if run.returncode != 0 and native_failure is not None:
+                evidence = native_failure(cfg, x, y, query, truth, w, sw, cuts, declared, estimator, run)
+                if evidence is not None:
+                    checks.append(dict(seed=seed, mode=mode, base=cfg['base'], case=cfg['case'],
+                        sparse_layout=cfg.get('sparse_layout'), average=cfg['average'], loss=cfg['loss'],
+                        stage=evidence['stage'], name='source_rejection', oracle='sklearn_expected_rejection',
+                        passed=True, evidence=evidence))
+                    fixture_count += 1
+                    continue
             assert run.returncode == 0, (context, cfg, run.stdout)
+            input_x, input_query = x, query
+            x, query = feature_input(x, cfg), feature_input(query, cfg)
             lines = iter(output.read_text().splitlines())
             def vector(dtype=float):
                 return np.fromstring(next(lines), sep=' ', dtype=dtype)
@@ -273,7 +296,8 @@ def main():
                 return np.array([vector(dtype) for _ in range(rows)])
             def record(name, stage=0, oracle='sklearn'):
                 checks.append(dict(seed=seed, mode=mode, base=cfg['base'], case=cfg['case'], stage=stage,
-                    name=name, oracle=oracle, passed=True))
+                    name=name, oracle=oracle, passed=True, sparse_layout=cfg.get('sparse_layout'),
+                    average=cfg['average'], loss=cfg['loss']))
             def read_state():
                 k = int(vector(int)[0]); labels = vector(int) if k else np.array([], int)
                 flag, rows, columns = vector(int)
@@ -428,9 +452,9 @@ def main():
                                 assert 'stats' in locals()
                             elif flag == 8:
                                 train_x, target = head_training(mode, expected, x, y, j)
-                                np.testing.assert_array_equal(values[0], train_x)
+                                np.testing.assert_array_equal(values[0], dense(train_x))
                                 signed = np.where(target == source.classes_[1], 1., -1.)
-                                dual = values[1]; alpha = dual*signed; gram = rbf_kernel(train_x, gamma=.4)
+                                dual = values[1]; alpha = dual*signed; gram = training_kernel(train_x)
                                 assert alpha.min() >= -1.e-9 and alpha.max() <= .7+1.e-9
                                 assert abs(dual.sum()) <= 3.e-8
                                 margin = signed*(gram@dual+values[2][0])
@@ -439,7 +463,7 @@ def main():
                                     np.max(np.maximum(margin[high]-1, 0), initial=0),
                                     np.max(abs(margin[free]-1), initial=0))
                                 assert violation <= 3.e-6, (context, stage, j, 'SVC KKT', violation)
-                                source_dual = np.zeros(len(train_x)); source_dual[source.support_] = source.dual_coef_[0]
+                                source_dual = np.zeros(train_x.shape[0]); source_dual[source.support_] = dense(source.dual_coef_)[0]
                                 objective = alpha.sum()-.5*dual@gram@dual
                                 optimum = (source_dual*signed).sum()-.5*source_dual@gram@source_dual
                                 assert objective >= optimum-response_tolerance*max(1., abs(optimum))
@@ -513,9 +537,11 @@ def main():
                 for before, after in zip(template_state[2], after_state[2]):
                     np.testing.assert_array_equal(before, after)
                 record('template_preserved', oracle='input_identity')
-            np.testing.assert_array_equal(matrix(n), x); np.testing.assert_array_equal(matrix(m), query)
+            np.testing.assert_array_equal(matrix(n), input_x); np.testing.assert_array_equal(matrix(m), input_query)
             np.testing.assert_array_equal(matrix(n, int), y); np.testing.assert_array_equal(vector(), w)
             assert list(lines) == []; record('input_preserved', oracle='input_identity'); fixture_count += 1
+            for certificate in certificates[certificate_start:]:
+                certificate.update(sparse_layout=cfg.get('sparse_layout'), average=cfg['average'], loss=cfg['loss'])
         print(f'seed {seed}: multiclass reductions passed', flush=True)
     assert hashlib.sha256(executable.read_bytes()).hexdigest() == executable_digest
     (RESULTS/'multiclass.json').write_text(json.dumps(dict(sklearn=sklearn.__version__, executable_sha256=executable_digest, fixtures=fixture_count,

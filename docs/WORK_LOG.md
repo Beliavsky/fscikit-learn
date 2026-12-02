@@ -16506,3 +16506,23 @@ checks now reconstruct from independently fitted sparse heads rather than
 assuming dense labels. New sparse Source comparisons, public-facade dependency
 integration and optimized profiles remain pending. This branch is not merged;
 no push and no claim of complete native sparse parity yet.
+
+2026-12-02: Added the sparse reference driver and a genuine CSR adapter for the
+existing multiclass oracle. The new suite covers eight native base families,
+canonical and raw unsorted/duplicate/explicit-zero storage, weighted fits where
+supported, streaming, fitted prototypes, refits and decoded head identities.
+First checked seed passed 1,094 fixtures / 24,635 groups, including seven exact
+Source output-code nonfinite-response rejections and zero numerical boundary
+certificates. Evidence: validation/results/sparse_multiclass_reference_seed0/
+multiclass.json. The raw-CSR SVC KKT check uses the independently coded LIBSVM
+storage-aware training kernel from the existing sparse SVC validator; a dense
+RBF kernel is not a valid substitute for raw duplicate CSR storage.
+The shared oracle's default dense adapter and kernel remain unchanged.
+Added full nine-module integration profiles with seven native tests, a CSR
+public-facade probe, 97 retained guards, five-seed sparse comparisons and four
+retained dense suites. Profiles freeze local Python imports recursively.
+Checked exec session 88806 and optimized exec session 20354 are live; do not
+edit their frozen source/tests/drivers/validators/notices or change the main
+archive until both terminate. Reports: sparse_multiclass_preflight_{checked,
+optimized}.json/.log under this worktree's validation/results. Independent
+cross-profile audit and merge into main remain pending. No push.
