@@ -19114,7 +19114,11 @@ compiler, shim, dependency archive, child-report and executable identities.
 Evidence is under validation/results/pa_multiclass_preflight_{checked,optimized}.json
 and pa_multiclass_preflight_verification.json. Reproduce with
 validation/check_pa_multiclass_profiles.py and validation/audit_pa_multiclass.py.
-These scoped profiles use the existing checked dependency archive; full-package
-validation of this addition is recorded separately when complete. This closes
+These scoped profiles use the existing checked dependency archive. The full
+checked fpm package subsequently compiled, and all six selected packaged tests
+passed, including the PA, discrete NB, categorical, general multiclass,
+boosting and clone-isolation tests. The package controller verified unchanged
+source, compiler and shim inputs and recorded the rebuilt executable hashes in
+validation/results/pa_multiclass_package.json. This closes
 a wrapper registry gap and adds no core estimator or non-sklearn extension.
 Core count remains 223. MIT licensing and retained sklearn BSD attribution apply.

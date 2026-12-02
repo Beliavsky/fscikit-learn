@@ -16470,3 +16470,17 @@ pa_multiclass_preflight_verification.json. Dependency archive SHA-256 remains
 f7495ea44e16ed4c36cfb1e9dd45890cbc637fae8aedd22102a1e5a7673b06b4.
 Scoped optimization covers nine integration modules, not the whole dependency
 archive. Full fpm package validation is the next gate. No push.
+
+2026-12-02: Completed the full checked fpm package gate for PA multiclass.
+Exec session 25200 terminated with exit code 0; the package compiled and all six
+selected tests passed: PA streaming, discrete NB streaming, categorical,
+general multiclass, boosting reductions and SGD clone isolation. Controller
+validation/results/pa_multiclass_package.json is complete and confirms unchanged
+source/compiler/shim hashes and all six packaged executable hashes. Rebuilt
+archive SHA-256:
+0dce01813b4cf21892091b34f16a543c4ec2f0011b7a9f403c0a9c09c5ea7048.
+Earlier scoped profiles and their independent audit refer to the preceding
+f7495ea44e16ed4c36cfb1e9dd45890cbc637fae8aedd22102a1e5a7673b06b4
+dependency archive with the nine integration modules rebuilt separately.
+PA addition is complete. Sparse multiclass development is isolated in the
+existing feature/sparse-multiclass worktree and has not been merged. No push.
