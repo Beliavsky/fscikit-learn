@@ -4,6 +4,7 @@ module sklearn_neighbor_sparse_query
   use sklearn_common,only:dp,require,check_x
   use sklearn_sparse,only:csr_matrix
   use sklearn_stateless_preprocessing,only:sorted_sparse
+  use sklearn_neighbor_gram,only:neighbor_row_norm
   use sklearn_neighbor_functions,only:sort_graph_by_row_values
   use sklearn_neighbor_selection,only:argkmin_order,pairwise_knn_order,neighbor_simultaneous_sort
   use sklearn_pairwise_chunks,only:pairwise_distances_chunked,pairwise_distance_iterator,distance_chunk
@@ -261,6 +262,39 @@ contains
       value=value+abs(delta)**power
     end if
   end subroutine
+  function reduction_norms(a)result(values)
+    type(matrix_view),intent(in)::a
+    real(dp)::values(a%n)
+    integer::i,q
+    values=0
+    do i=1,a%n
+      if(associated(a%sparse))then
+        do q=a%sparse%indptr(i),a%sparse%indptr(i+1)-1
+          values(i)=values(i)+a%sparse%data(q)*a%sparse%data(q)
+        end do
+      else
+        values(i)=neighbor_row_norm(a%dense(i,:))
+      end if
+    end do
+  end function
+  real(dp)function mixed_euclidean_middle(a,i,b,j)result(value)
+    type(matrix_view),intent(in)::a,b
+    integer,intent(in)::i,j
+    integer::q,c
+    value=0
+    ! sklearn _middle_term_sparse_dense_64: multiply by -2 per stored entry.
+    if(associated(a%sparse))then
+      do q=a%sparse%indptr(i),a%sparse%indptr(i+1)-1
+        c=a%sparse%indices(q)
+        value=value+(-2*a%sparse%data(q))*b%dense(j,c)
+      end do
+    else
+      do q=b%sparse%indptr(j),b%sparse%indptr(j+1)-1
+        c=b%sparse%indices(q)
+        value=value+(-2*b%sparse%data(q))*a%dense(i,c)
+      end do
+    end if
+  end function
   subroutine query_core(training,query,k,metric,by_radius,radius,sort_results,self_query,d,ids,graph,power)
     type(matrix_view),intent(in)::training,query
     integer,intent(in)::k
@@ -274,7 +308,7 @@ contains
     type(pairwise_distance_iterator)::state
     type(distance_chunk)::chunk
     type(csr_matrix)::precomputed
-    real(dp),allocatable::row_values(:),selected(:),grown_values(:)
+    real(dp),allocatable::row_values(:),selected(:),grown_values(:),query_norms(:),training_norms(:)
     integer,allocatable::columns(:),order(:),out_columns(:),grown_columns(:)
     integer::n,m,take,row,i,j,first,last,q,remove,out,used,capacity,next
     logical::fast,squared,minkowski,chebyshev,available,modes(size(ieee_all)),flags(size(ieee_all))
@@ -320,6 +354,16 @@ contains
       do row=1,m
         first=precomputed%indptr(row);last=precomputed%indptr(row+1)-1
         call consume(precomputed%data(first:last),precomputed%indices(first:last),.true.)
+      end do
+    else if(fast.and.squared)then
+      query_norms=reduction_norms(query);training_norms=reduction_norms(training)
+      allocate(row_values(n));columns=[(j,j=1,n)]
+      do row=1,m
+        do j=1,n
+          value=query_norms(row)+mixed_euclidean_middle(query,row,training,j)
+          row_values(j)=max(0._dp,value+training_norms(j))
+        end do
+        call consume(row_values,columns,.false.)
       end do
     else if(fast.and.(l1(metric).or.minkowski.or.chebyshev))then
       allocate(row_values(n));columns=[(j,j=1,n)]

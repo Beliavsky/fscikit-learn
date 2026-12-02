@@ -4020,3 +4020,5 @@ Signed MultinomialNB/ComplementNB prediction follows sklearn 1.6.1 naive_bayes.p
 
 
 The sparse neighbor query helper follows sklearn 1.6.1 neighbors/_base.py, metrics/_pairwise_distances_reduction/_datasets_pair.pyx.tp and the Manhattan CSR metric in metrics/_dist_metrics.pyx.tp. Existing sklearn BSD-3-Clause notices are retained in LICENSES/scikit-learn-COPYING. Original Fortran owned storage, iterator dispatch and typed result adapters are MIT contributions.
+
+KNeighborsRegressor and KNeighborsClassifier CSR fit/prediction adapters follow sklearn 1.6.1 neighbors/_base.py, _regression.py and _classification.py. Existing sklearn BSD notices remain in LICENSES/scikit-learn-COPYING. Original Fortran sparse feature dispatch, owned target metadata and shared typed aggregation adapters are MIT contributions.

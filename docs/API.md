@@ -528,7 +528,8 @@ and nonnegative; query columns refer to training rows. Radius zero and infinity
 are accepted. An empty radius neighborhood returns NaN for every target.
 Feature-distance queries stream blocks with an 8 MiB distance budget (at least
 one row); dense precomputed queries use their supplied matrix. Callable weights,
-CSR input, tree backends and `metric_params` are not provided here. Fixed-count
+tree backends and `metric_params` are not provided here. CSR input is supported
+for fixed-count KNN as described below; radius regression currently requires dense input. Fixed-count
 predictions follow sklearn 1.6.1's serial brute-force selection: max-heaps,
 the automatic heap-merge strategy and simultaneous sorting for the named
 distance metrics; NumPy argpartition/argsort for cosine and dense precomputed
@@ -537,6 +538,26 @@ before converting selected values. Unfilled heap slots retain the Source
 finite DBL_MAX sentinel and initial training index, including distance overflow
 from finite inputs. The native settings correspond to one effective thread
 and Source's default chunk size 256. See `example/neighbor_outputs.f90`.
+
+### CSR fixed-count supervised neighbors
+
+`kneighbors_regressor` and `kneighbors_classifier` accept `csr_matrix` training
+and query features, including vector and matrix targets, joint prediction,
+classification probabilities, and weighted scoring. Queries may mix dense and
+CSR storage. Omitting the query excludes each training row's own index.
+Functional `kneighbors_graph` also accepts a CSR-fitted supervised estimator.
+CSR prediction receivers are `intent(inout)` because Source's Manhattan path
+can canonicalize owned fitted storage; caller CSR arrays remain unchanged.
+
+CSR fitting uses brute-force Euclidean, Manhattan, cosine or precomputed
+distances (including the supported aliases and Minkowski p=1/2). A CSR query
+after dense fitting additionally supports the existing brute Minkowski and
+Chebyshev paths. Sparse precomputed input treats stored entries as candidate
+edges and requires enough stored neighbors. Missing entries are absent edges.
+Raw duplicate entries and explicitly stored zeros follow the Source dispatch.
+Mixed dense/CSR Euclidean reductions use Source's stored-entry middle terms
+and row norms; this preserves exact-zero duplicate votes with distance weights.
+Multiclass-multioutput accuracy scoring remains unsupported, as in Source.
 
 ### Joint KNN classification
 
