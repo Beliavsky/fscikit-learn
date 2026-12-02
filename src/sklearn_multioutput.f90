@@ -5,6 +5,9 @@ module sklearn_multioutput
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels
   use sklearn_sparse,only:csr_matrix
+  use sklearn_stateless_preprocessing,only:sorted_sparse
+  use sklearn_libsvm_sparse,only:sparse_rows
+  use,intrinsic::iso_fortran_env,only:int64
   use sklearn_linear_model, only: linear_regression,logistic_regression,ridge,perceptron, &
     passive_aggressive_classifier,passive_aggressive_regressor
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,bernoulli_nb,complement_nb,categorical_nb
@@ -39,11 +42,16 @@ module sklearn_multioutput
     type(label_set), allocatable :: classes_(:)
     logical, private :: fitted_=.false.
   contains
-    procedure :: fit=>classification_chain_fit
-    procedure :: predict=>classification_chain_predict
-    procedure :: predict_proba=>classification_chain_proba
-    procedure :: decision_function=>classification_chain_decision
-    procedure :: score=>classification_chain_score
+    procedure,private :: classification_chain_fit,classification_chain_fit_csr
+    generic :: fit=>classification_chain_fit,classification_chain_fit_csr
+    procedure,private :: classification_chain_predict,classification_chain_predict_csr
+    generic :: predict=>classification_chain_predict,classification_chain_predict_csr
+    procedure,private :: classification_chain_proba,classification_chain_proba_csr
+    generic :: predict_proba=>classification_chain_proba,classification_chain_proba_csr
+    procedure,private :: classification_chain_decision,classification_chain_decision_csr
+    generic :: decision_function=>classification_chain_decision,classification_chain_decision_csr
+    procedure,private :: classification_chain_score,classification_chain_score_csr
+    generic :: score=>classification_chain_score,classification_chain_score_csr
   end type
   type :: regressor_chain
     integer, allocatable :: order(:),order_(:)
@@ -52,9 +60,12 @@ module sklearn_multioutput
     type(estimator_slot), allocatable :: estimators_(:)
     logical, private :: fitted_=.false.
   contains
-    procedure :: fit=>chain_fit
-    procedure :: predict=>chain_predict
-    procedure :: score=>chain_score
+    procedure,private :: chain_fit,chain_fit_csr
+    generic :: fit=>chain_fit,chain_fit_csr
+    procedure,private :: chain_predict,chain_predict_csr
+    generic :: predict=>chain_predict,chain_predict_csr
+    procedure,private :: chain_score,chain_score_csr
+    generic :: score=>chain_score,chain_score_csr
   end type
   type :: multi_output_regressor
     type(estimator_slot), allocatable :: estimators_(:)
@@ -1456,5 +1467,460 @@ contains
     call require(all(shape(y)==shape(predicted)),'multioutput score target shape mismatch')
     value=real(count(all(y==predicted,dim=2)),dp)/size(y,1)
   end function
+
+  function chain_features_csr(x) result(canonical)
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::canonical
+    call independent_features_csr(x)
+    call require(all(ieee_is_finite(x%data)),'X contains NaN or infinity')
+    ! Source hstack(...,format='lil') and COO response augmentation combine
+    ! duplicates but preserve stored zeros. Work on an owned copy.
+    canonical=sorted_sparse(x,.true.)
+  end function
+
+  function chain_augmented_csr(x,columns) result(matrix)
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::columns(:,:)
+    type(csr_matrix)::matrix
+    integer(int64)::capacity
+    integer::row,j,k,first,last,width
+    call require(size(columns,1)==x%n_rows,'chain augmentation row count mismatch')
+    call require(all(ieee_is_finite(columns)),'chain augmentation contains NaN or infinity')
+    call require(int(x%n_cols,int64)+size(columns,2)<huge(1),'chain augmented feature count exceeds index range')
+    capacity=size(x%data,kind=int64)+count(columns/=0,kind=int64)
+    call require(capacity<huge(1),'chain augmented storage exceeds index range')
+    matrix%n_rows=x%n_rows;matrix%n_cols=x%n_cols+size(columns,2)
+    allocate(matrix%indptr(x%n_rows+1),matrix%indices(int(capacity)),matrix%data(int(capacity)))
+    k=1
+    do row=1,x%n_rows
+      matrix%indptr(row)=k;first=x%indptr(row);last=x%indptr(row+1)-1;width=last-first+1
+      matrix%indices(k:k+width-1)=x%indices(first:last)
+      matrix%data(k:k+width-1)=x%data(first:last);k=k+width
+      do j=1,size(columns,2)
+        if(columns(row,j)==0)cycle
+        matrix%indices(k)=x%n_cols+j;matrix%data(k)=columns(row,j);k=k+1
+      end do
+    end do
+    matrix%indptr(x%n_rows+1)=k
+  end function
+
+
+  function regression_response_csr(model,x) result(y)
+    class(*), intent(in) :: model
+    type(csr_matrix), intent(in) :: x
+    real(dp), allocatable :: y(:)
+    select type(model)
+    type is(mlp_regressor);y=model%predict(x)
+    class is(linear_regression)
+      y=model%predict(x)
+    type is(passive_aggressive_regressor)
+      y=model%predict(x)
+    type is(sgd_regressor)
+      y=model%predict(x)
+    class default
+      call require(.false.,'chain base has no native sparse response')
+    end select
+  end function
+
+
+  subroutine chain_fit_csr(self,x,y,estimator,sample_weight,splits)
+    class(regressor_chain), intent(inout) :: self
+    type(csr_matrix), intent(in) :: x
+    real(dp), intent(in) :: y(:,:)
+    class(*), intent(in) :: estimator
+    real(dp), intent(in), optional :: sample_weight(:)
+    type(index_split), intent(in), optional :: splits(:)
+    type(index_split), allocatable :: folds(:)
+    type(kfold) :: splitter
+    type(legacy_random_state) :: rng
+    class(*), allocatable :: fold_model
+    real(dp), allocatable :: columns(:,:)
+    type(csr_matrix) :: canonical,design,train_x,test_x
+    integer, allocatable :: seen(:)
+    integer :: n,p,t,j,k,i,pick,tmp,width
+    logical :: cross_validated
+    self%fitted_=.false.
+    call independent_targets_csr(x,size(y,1),size(y,2)); call check_x(y)
+    call reg_supported(estimator,present(sample_weight),.false.)
+    canonical=chain_features_csr(x)
+    n=x%n_rows; p=x%n_cols; t=size(y,2)
+    call require(self%random_state>=0,'regression chain random_state must be nonnegative')
+    call require(self%cv==0.or.self%cv>=2,'regression chain cv must be zero or at least two')
+    call require(.not.(present(splits).and.self%cv/=0),'regression chain choose cv or explicit splits')
+    call require(.not.(allocated(self%order).and.self%random_order),'regression chain choose explicit or random order')
+    if(allocated(self%order_)) deallocate(self%order_)
+    self%order_=[(j,j=1,t)]
+    if(allocated(self%order)) then
+      call require(size(self%order)==t,'regression chain order length mismatch')
+      call require(all(self%order>=1).and.all(self%order<=t),'regression chain order index out of range')
+      do j=1,t
+        call require(count(self%order==j)==1,'regression chain order must be a permutation')
+      end do
+      self%order_=self%order
+    else if(self%random_order) then
+      call rng%seed(self%random_state)
+      do j=t,2,-1
+        pick=rng%integer_index(j); tmp=self%order_(j)
+        self%order_(j)=self%order_(pick); self%order_(pick)=tmp
+      end do
+    end if
+    cross_validated=self%cv/=0.or.present(splits)
+    if(present(splits).and.t>1) then
+      call require(size(splits)>0,'regression chain splits must not be empty')
+      folds=splits
+    else if(self%cv/=0.and.t>1) then
+      splitter%n_splits=self%cv; folds=splitter%split(n)
+    end if
+    if(cross_validated.and.t>1) then
+      allocate(seen(n)); seen=0
+      do k=1,size(folds)
+        call require(allocated(folds(k)%train).and.allocated(folds(k)%test),'regression chain split indices missing')
+        call require(size(folds(k)%train)>0.and.size(folds(k)%test)>0,'regression chain split must be nonempty')
+        call require(all(folds(k)%train>=1).and.all(folds(k)%train<=n),'regression chain train index out of range')
+        call require(all(folds(k)%test>=1).and.all(folds(k)%test<=n),'regression chain test index out of range')
+        do i=1,size(folds(k)%test)
+          j=folds(k)%test(i)
+          seen(j)=seen(j)+1
+        end do
+      end do
+      call require(all(seen==1),'regression chain test folds must partition all rows')
+    end if
+    if(allocated(self%estimators_)) deallocate(self%estimators_)
+    allocate(self%estimators_(t),columns(n,t)); columns=0
+    if(.not.cross_validated) columns=y(:,self%order_)
+    do j=1,t
+      width=p+j-1;design=chain_augmented_csr(canonical,columns(:,:j-1))
+      allocate(self%estimators_(j)%estimator_,source=estimator)
+      call reg_train_csr(self%estimators_(j)%estimator_,design,y(:,self%order_(j)),sample_weight,.false.)
+      if(cross_validated.and.j<t) then
+        do k=1,size(folds)
+          allocate(fold_model,source=estimator)
+          train_x=sparse_rows(design,folds(k)%train);test_x=sparse_rows(design,folds(k)%test)
+          ! Source cross_val_predict does not receive the full-fit sample weights.
+          call reg_train_csr(fold_model,train_x,y(folds(k)%train,self%order_(j)),streaming=.false.)
+          columns(folds(k)%test,j)=regression_response_csr(fold_model,test_x)
+          deallocate(fold_model)
+        end do
+      end if
+    end do
+    self%n_features_in_=p; self%n_outputs_=t; self%fitted_=.true.
+  end subroutine
+
+
+  function chain_predict_csr(self,x) result(y)
+    class(regressor_chain), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    real(dp), allocatable :: y(:,:),columns(:,:)
+    type(csr_matrix) :: canonical,design
+    integer :: p,j
+    call require(self%fitted_,'regression chain is not fitted')
+    canonical=chain_features_csr(x); call require(x%n_cols==self%n_features_in_,'regression chain feature count mismatch')
+    p=self%n_features_in_; allocate(columns(x%n_rows,self%n_outputs_))
+    columns=0; allocate(y(x%n_rows,self%n_outputs_))
+    do j=1,self%n_outputs_
+      design=chain_augmented_csr(canonical,columns(:,:j-1))
+      columns(:,j)=regression_response_csr(self%estimators_(j)%estimator_,design)
+      y(:,self%order_(j))=columns(:,j)
+    end do
+  end function
+
+
+  real(dp) function chain_score_csr(self,x,y,sample_weight) result(value)
+    class(regressor_chain), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    real(dp), intent(in) :: y(:,:)
+    real(dp), intent(in), optional :: sample_weight(:)
+    real(dp), allocatable :: prediction(:,:)
+    prediction=self%predict(x); value=multioutput_r2(y,prediction,sample_weight)
+  end function
+
+
+  function classification_response_csr(model,x,method) result(values)
+    class(*), intent(in) :: model
+    type(csr_matrix), intent(in) :: x
+    character(*), intent(in) :: method
+    real(dp), allocatable :: values(:,:),prob(:,:)
+    integer :: i,j
+    call require(chain_method_available(model,method),'classification chain base lacks requested response method')
+    if(method=='decision_function') then
+      select type(model)
+      type is(perceptron)
+        values=model%decision_function(x)
+      type is(passive_aggressive_classifier)
+        values=model%decision_function(x)
+      type is(sgd_classifier)
+        values=model%decision_function(x)
+      class default
+      call require(.false.,'chain base has no native sparse response')
+    end select
+      return
+    end if
+    if(method=='predict_log_proba') then
+      select type(model)
+      type is(mlp_classifier)
+        values=model%predict_log_proba(x);return
+      class is(multinomial_nb)
+        values=model%predict_log_proba(x); return
+      class default
+      continue
+    end select
+    end if
+    if(method=='predict') allocate(values(x%n_rows,1))
+    select type(model)
+    type is(perceptron)
+      values(:,1)=real(model%predict(x),dp)
+    type is(passive_aggressive_classifier)
+      values(:,1)=real(model%predict(x),dp)
+    type is(mlp_classifier)
+      if(method=='predict')then
+        values(:,1)=real(model%predict(x),dp)
+      else
+        values=model%predict_proba(x)
+      end if
+    type is(sgd_classifier)
+      if(method=='predict') then
+        values(:,1)=real(model%predict(x),dp)
+      else
+        values=model%predict_proba(x)
+      end if
+    class is(multinomial_nb)
+      if(method=='predict') then
+        values(:,1)=real(model%predict(x),dp)
+      else
+        values=model%predict_proba(x)
+      end if
+    class default
+      call require(.false.,'chain base has no native sparse response')
+    end select
+    if(method=='predict_log_proba') then
+      do j=1,size(values,2)
+        do i=1,size(values,1)
+          if(values(i,j)==0) then
+            values(i,j)=ieee_value(0._dp,ieee_negative_inf)
+          else
+            values(i,j)=log(values(i,j))
+          end if
+        end do
+      end do
+    end if
+  end function
+
+
+  function classification_vector_csr(model,x,method) result(values)
+    class(*), intent(in) :: model
+    type(csr_matrix), intent(in) :: x
+    character(*), intent(in) :: method
+    real(dp), allocatable :: values(:),matrix(:,:)
+    integer, allocatable :: labels(:)
+    matrix=classification_response_csr(model,x,method)
+    if(method=='predict_proba'.or.method=='predict_log_proba') then
+      labels=clf_classes(model)
+      call require(size(labels)<=2.and.size(matrix,2)>=2, &
+        'classification chain probability response requires two classes')
+      values=matrix(:,size(labels))
+    else
+      call require(size(matrix,2)==1,'classification chain requires a scalar response per output')
+      values=matrix(:,1)
+      if(method=='decision_function') then
+        labels=clf_classes(model)
+        if(size(labels)==1) values=-values
+      end if
+    end if
+  end function
+
+
+  function classification_cv_vector_csr(model,x,method,labels) result(values)
+    class(*), intent(in) :: model
+    type(csr_matrix), intent(in) :: x
+    character(*), intent(in) :: method
+    integer, intent(in) :: labels(:)
+    real(dp), allocatable :: values(:),matrix(:,:)
+    integer, allocatable :: fitted_labels(:)
+    integer :: column,j
+    matrix=classification_response_csr(model,x,method); fitted_labels=clf_classes(model)
+    if(method=='predict') then
+      values=matrix(:,1)
+    else if(method=='predict_proba'.or.method=='predict_log_proba') then
+      if(size(labels)==1) then
+        call require(size(matrix,2)>=2,'classification chain CV probabilities require at least two global classes')
+        values=matrix(:,2);return
+      end if
+      if(size(labels)/=size(fitted_labels)) then
+        call require(size(matrix,2)==size(fitted_labels), &
+          'classification chain CV probability width differs from fitted classes')
+      end if
+      ! Source cross_val_predict returns global class columns, then takes column 2.
+      column=0
+      do j=1,size(fitted_labels)
+        if(fitted_labels(j)==labels(2)) column=j
+      end do
+      if(column>0) then
+        values=matrix(:,column)
+      else
+        allocate(values(x%n_rows)); values=0
+        if(method=='predict_log_proba') values=-huge(1._dp)
+      end if
+    else
+      call require(size(fitted_labels)==size(labels),'classification chain CV decision classes are incomplete')
+      if(size(labels)<=2) then
+        values=matrix(:,1)
+      else
+        values=matrix(:,2)
+      end if
+    end if
+  end function
+
+
+  subroutine classification_chain_fit_csr(self,x,y,estimator,sample_weight,splits)
+    class(classifier_chain), intent(inout) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, intent(in) :: y(:,:)
+    class(*), intent(in) :: estimator
+    real(dp), intent(in), optional :: sample_weight(:)
+    type(index_split), intent(in), optional :: splits(:)
+    type(index_split), allocatable :: folds(:)
+    type(legacy_random_state) :: rng
+    class(*), allocatable :: fold_model
+    real(dp), allocatable :: columns(:,:)
+    type(csr_matrix) :: canonical,design,train_x,test_x
+    integer, allocatable :: labels(:)
+    integer :: n,p,t,j,k,pick,tmp,width
+    logical :: cross_validated
+    self%fitted_=.false.; call independent_targets_csr(x,size(y,1),size(y,2))
+    call clf_supported(estimator,present(sample_weight),.false.)
+    canonical=chain_features_csr(x)
+    n=x%n_rows; p=x%n_cols; t=size(y,2)
+    call require(self%random_state>=0,'classification chain random_state must be nonnegative')
+    call require(self%cv==0.or.self%cv>=2,'classification chain cv must be zero or at least two')
+    call require(.not.(present(splits).and.self%cv/=0),'classification chain choose cv or explicit splits')
+    call require(.not.(allocated(self%order).and.self%random_order),'classification chain choose explicit or random order')
+    if(allocated(self%order_)) deallocate(self%order_)
+    self%order_=[(j,j=1,t)]
+    if(allocated(self%order)) then
+      call require(size(self%order)==t,'classification chain order length mismatch')
+      call require(all(self%order>=1).and.all(self%order<=t),'classification chain order index out of range')
+      do j=1,t
+        call require(count(self%order==j)==1,'classification chain order must be a permutation')
+      end do
+      self%order_=self%order
+    else if(self%random_order) then
+      call rng%seed(self%random_state)
+      do j=t,2,-1
+        pick=rng%integer_index(j); tmp=self%order_(j)
+        self%order_(j)=self%order_(pick); self%order_(pick)=tmp
+      end do
+    end if
+    self%chain_method_=''
+    if(allocated(self%chain_methods)) then
+      call require(size(self%chain_methods)>0,'classification chain response preference list must not be empty')
+      do j=1,size(self%chain_methods)
+        if(.not.chain_method_available(estimator,trim(self%chain_methods(j)))) cycle
+        self%chain_method_=self%chain_methods(j); exit
+      end do
+    else
+      if(chain_method_available(estimator,trim(self%chain_method))) self%chain_method_=self%chain_method
+    end if
+    call require(len_trim(self%chain_method_)>0,'classification chain base lacks requested response method')
+    cross_validated=self%cv/=0.or.present(splits)
+    if(present(splits).and.t>1) then
+      call classification_check_folds(splits,n); folds=splits
+    end if
+    if(allocated(self%estimators_)) deallocate(self%estimators_)
+    if(allocated(self%classes_)) deallocate(self%classes_)
+    allocate(self%estimators_(t),self%classes_(t),columns(n,t)); columns=0
+    if(.not.cross_validated) columns=real(y(:,self%order_),dp)
+    do j=1,t
+      width=p+j-1;design=chain_augmented_csr(canonical,columns(:,:j-1))
+      allocate(self%estimators_(j)%estimator_,source=estimator)
+      call clf_train_csr(self%estimators_(j)%estimator_,design,y(:,self%order_(j)),sample_weight,.false.)
+      self%classes_(j)%values=clf_classes(self%estimators_(j)%estimator_)
+      if(cross_validated.and.j<t) then
+        if(self%cv/=0) folds=classification_folds(y(:,self%order_(j)),self%cv)
+        labels=unique_labels(y(:,self%order_(j)))
+        do k=1,size(folds)
+          allocate(fold_model,source=estimator)
+          train_x=sparse_rows(design,folds(k)%train);test_x=sparse_rows(design,folds(k)%test)
+          call clf_train_csr(fold_model,train_x,y(folds(k)%train,self%order_(j)),streaming=.false.)
+          columns(folds(k)%test,j)=classification_cv_vector_csr(fold_model, &
+            test_x,trim(self%chain_method_),labels)
+          deallocate(fold_model)
+        end do
+      end if
+    end do
+    self%n_features_in_=p; self%n_outputs_=t; self%fitted_=.true.
+  end subroutine
+
+
+  function classification_chain_output_csr(self,x,method) result(y)
+    class(classifier_chain), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    character(*), intent(in) :: method
+    real(dp), allocatable :: y(:,:),columns(:,:)
+    type(csr_matrix) :: canonical,design
+    integer :: p,j
+    call require(self%fitted_,'classification chain is not fitted')
+    canonical=chain_features_csr(x); call require(x%n_cols==self%n_features_in_,'classification chain feature count mismatch')
+    p=self%n_features_in_; allocate(columns(x%n_rows,self%n_outputs_))
+    columns=0; allocate(y(x%n_rows,self%n_outputs_))
+    do j=1,self%n_outputs_
+      design=chain_augmented_csr(canonical,columns(:,:j-1))
+      columns(:,j)=classification_vector_csr(self%estimators_(j)%estimator_, &
+        design,trim(self%chain_method_))
+      y(:,self%order_(j))=classification_vector_csr(self%estimators_(j)%estimator_,design,method)
+    end do
+  end function
+
+
+  function classification_chain_predict_csr(self,x) result(y)
+    class(classifier_chain), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, allocatable :: y(:,:)
+    y=nint(classification_chain_output_csr(self,x,'predict'))
+  end function
+
+
+  function classification_chain_proba_csr(self,x) result(y)
+    class(classifier_chain), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    real(dp), allocatable :: y(:,:)
+    y=classification_chain_output_csr(self,x,'predict_proba')
+  end function
+
+
+  function classification_chain_decision_csr(self,x) result(y)
+    class(classifier_chain), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    real(dp), allocatable :: y(:,:)
+    y=classification_chain_output_csr(self,x,'decision_function')
+  end function
+
+
+  real(dp) function classification_chain_score_csr(self,x,y,sample_weight) result(value)
+    class(classifier_chain), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, intent(in) :: y(:,:)
+    real(dp), intent(in), optional :: sample_weight(:)
+    integer, allocatable :: predicted(:,:)
+    real(dp), allocatable :: w(:)
+    predicted=self%predict(x)
+    call require(all(shape(y)==shape(predicted)),'classification chain score target shape mismatch')
+    if(size(y,2)>1) then
+      call require(size(unique_labels(reshape(y,[size(y)])))<=2.and. &
+        size(unique_labels(reshape(predicted,[size(predicted)])))<=2, &
+        'classification chain score requires multilabel indicator targets')
+    end if
+    allocate(w(size(y,1))); w=1
+    if(present(sample_weight)) then
+      call require(size(sample_weight)==size(w),'classification chain score weight length mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'classification chain score weights must be finite')
+      call require(maxval(abs(sample_weight))<=huge(1._dp)/(16*real(size(w),dp)), &
+        'classification chain score weight mass exceeds working range')
+      w=sample_weight
+    end if
+    call require(sum(w)/=0,'classification chain score weights require nonzero total')
+    value=sum(w*merge(1._dp,0._dp,all(y==predicted,dim=2)))/sum(w)
+  end function
+
+
 
 end module
