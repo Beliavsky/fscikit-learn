@@ -19286,7 +19286,7 @@ unchanged. Final archive SHA256:
 Local evidence: `validation/results/sparse_multioutput_package.json` and its
 companion log (status complete, fpm exit code zero).
 
-## CSR regressor and classifier chains (integration validation pending)
+## CSR regressor and classifier chains
 
 The feature branch adds native CSR fit/predict/score for RegressorChain and
 fit/predict/predict_proba/decision_function/score for ClassifierChain. Sparse
@@ -19313,6 +19313,23 @@ cases were replaced by successful prediction coverage; 111 retained multioutput
 and chain guard cases remain. The NB module interface matches the checked
 snapshot byte for byte.
 
-Evidence: validation/results/sparse_chain_five_seed_preflight/sparse_chains.json
-and its companion log in the sparse-chains worktree. Broader checked/O3 gates
-are running; their audit and the full checked package gate are still pending.
+Checked and scoped O3 gates passed with the NB backend and all 13 affected
+integration modules rebuilt. Each profile passed fourteen native programs,
+a facade test, 111 retained guards, seven independent-wrapper sparse guards,
+eight chain guards and four negative-training NB guards. The rebuilt NB module
+interface remained byte-identical to the checked dependency interface.
+
+Each profile passed the new 840 CSR chain fixtures / 6400 groups / 80 matching
+source rejections, plus retained CSR independent wrappers (790/12110), dense
+independent wrappers (255/3030) and classifier chains (785/8665). The retained
+incremental suite passed 948 workflows and 145464 numeric values; categorical
+coverage passed 360 workflows and 166292 numeric values plus 1554 undefined
+values. Existing numerical certificates remain recorded in their suites.
+
+An independent audit verified 302 frozen repository inputs, installed source,
+compiler/dependency hashes, scopes, guard sets and suite coverage. Evidence in
+the sparse-chains worktree: validation/results/sparse_chains_{checked,optimized}.json
+and validation/results/sparse_chains_verification.json. Audit SHA256:
+44ceef2e6e36e7fa4b61b9035135b58b9b9842ee6eb1021e7f9f9145c0222a08.
+O3 applies to the rebuilt NB/integration units against checked dependencies.
+Full checked fpm package validation after merge remains pending.
