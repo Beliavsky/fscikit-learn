@@ -270,6 +270,12 @@ precision and Gaussian likelihoods; see [the example](example/probabilistic_pca.
 PCA offers full, randomized, covariance and automatic solver selection; see
 [the example](example/pca_solver_selection.f90).
 
+NearestNeighbors and fixed-count KNeighborsClassifier/KNeighborsRegressor accept
+CSR fitting and mixed dense/CSR queries. KNN supports joint targets, distance
+weights and classification probabilities; see [the CSR KNN example](example/sparse_knn.f90)
+and [the input contract](docs/API.md#csr-fixed-count-supervised-neighbors).
+Run it with `fpm run --example sparse_knn`.
+
 Randomized TruncatedSVD accepts dense and CSR input without densifying the sparse
 matrix; see [the latent semantic example](example/sparse_latent_semantics.f90).
 
