@@ -211,19 +211,30 @@ contains
   function training_graph(self,include_self)result(graph)
     class(graph_transformer),intent(in)::self
     logical,intent(in)::include_self
-    type(csr_matrix)::graph
+    type(csr_matrix)::graph,owned
     real(dp),allocatable::distances(:,:)
     integer,allocatable::indices(:,:)
     integer::k
+    ! sklearn copies CSR fitting input. Explicit training transforms therefore
+    ! use equal-valued operands with distinct identity, including fit_transform.
+    if(include_self)owned=self%graph_
     select type(self)
     type is(kneighbors_transformer)
       k=self%n_neighbors;if(self%mode=='distance')k=k+1
-      call sparse_kneighbors(self%graph_,distances=distances,indices=indices,k=k,metric=effective_metric(self), &
-        power=self%p_,include_self=include_self)
+      if(include_self)then
+        call sparse_kneighbors(owned,self%graph_,distances,indices,k,effective_metric(self),self%p_)
+      else
+        call sparse_kneighbors(self%graph_,distances=distances,indices=indices,k=k, &
+          metric=effective_metric(self),power=self%p_)
+      end if
       graph=knn_graph(distances,indices,self%n_samples_fit_,self%mode)
     type is(radius_neighbors_transformer)
-      graph=sparse_radius_graph(self%graph_,radius=self%radius,metric=effective_metric(self), &
-        sort_results=self%mode=='distance',power=self%p_,include_self=include_self)
+      if(include_self)then
+        graph=sparse_radius_graph(owned,self%graph_,self%radius,effective_metric(self),self%mode=='distance',self%p_)
+      else
+        graph=sparse_radius_graph(self%graph_,radius=self%radius,metric=effective_metric(self), &
+          sort_results=self%mode=='distance',power=self%p_)
+      end if
       if(self%mode=='connectivity')graph%data=1
     end select
   end function

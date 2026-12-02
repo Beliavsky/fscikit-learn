@@ -1,6 +1,7 @@
 program test_sparse_neighbor_transformers
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix,csr_from_dense,csr_from_arrays
+  use,intrinsic::ieee_arithmetic,only:ieee_value,ieee_quiet_nan
   use sklearn_neighbor_graph,only:kneighbors_transformer,radius_neighbors_transformer
   implicit none
   type(kneighbors_transformer)::kn,saved
@@ -9,6 +10,10 @@ program test_sparse_neighbor_transformers
   real(dp)::a(7,3),b(3,3),dist(7,7),zero_fit(13,13),tied(1,13)
   character(48),allocatable::names(:)
   integer::i,j
+  character(40)::case_name
+  if(command_argument_count()>0)then
+    call get_command_argument(1,case_name);call invalid_input()
+  end if
   a(1,:)=[0._dp,0._dp,1._dp];a(2,:)=[1._dp,0._dp,0._dp]
   a(3,:)=[0._dp,2._dp,0._dp];a(4,:)=[1._dp,1._dp,0._dp]
   a(5,:)=a(1,:);a(6,:)=[3._dp,0._dp,2._dp];a(7,:)=0
@@ -46,11 +51,10 @@ program test_sparse_neighbor_transformers
   rn%mode='connectivity';g=rn%transform(q)
   call require(all(g%data==1),'CSR radius connectivity values')
   rn%metric='cosine';rn%mode='distance';rn%radius=0;g=rn%fit_transform(x)
-  do i=1,7
-    call require(any(g%indices(g%indptr(i):g%indptr(i+1)-1)==i),'CSR cosine fit_transform preserves identity diagonal')
-  end do
+  call require(.not.any(g%indices(g%indptr(4):g%indptr(5)-1)==4), &
+    'Source CSR fitting copy preserves positive cosine diagonal in fit_transform')
   h=rn%transform(x,self_query=.true.)
-  call require(all(h%indptr==g%indptr).and.all(h%indices==g%indices),'CSR explicit identity adapter')
+  call require(all(h%indptr==g%indptr).and.all(h%indices==g%indices),'CSR explicit training-storage adapter')
   call require(all(x%to_dense()==a),'transformer preserves caller CSR features')
   do i=1,7
     do j=1,7
@@ -70,4 +74,54 @@ program test_sparse_neighbor_transformers
   g=kn%transform(tied)
   call require(all(g%indices==[4,11,10,6,5,1,2,9,7,3,12,13,8]),'Source dense precomputed partition/sort tie order')
   print *,'CSR feature graph transformers, self queries, mixed storage and refits: PASS'
+contains
+  subroutine invalid_input()
+    type(kneighbors_transformer)::model
+    type(radius_neighbors_transformer)::radius_model
+    type(csr_matrix)::sx,query,result
+    real(dp)::dense(3,3)
+    dense=0;dense(1,1)=1;dense(2,2)=1;dense(3,3)=1
+    sx=csr_from_dense(dense);query=csr_from_dense(reshape([2._dp,2._dp,2._dp],[1,3]))
+    model%n_neighbors=1
+    if(index(trim(case_name),'query_')==1.or.case_name=='self_k'.or.case_name=='identity_storage')call model%fit(sx)
+    select case(trim(case_name))
+    case('unfitted')
+      result=model%transform(query)
+    case('fit_nan')
+      sx%data(1)=ieee_value(0._dp,ieee_quiet_nan);call model%fit(sx)
+    case('fit_empty')
+      sx=csr_from_arrays(0,3,[1],[integer::],[real(dp)::]);call model%fit(sx)
+    case('fit_no_features')
+      sx=csr_from_arrays(3,0,[1,1,1,1],[integer::],[real(dp)::]);call model%fit(sx)
+    case('fit_structure')
+      sx%indptr(4)=5;call model%fit(sx)
+    case('fit_mode')
+      model%mode='invalid';call model%fit(sx)
+    case('fit_metric')
+      model%metric='invalid';call model%fit(sx)
+    case('fit_sparse_metric')
+      model%p=3;call model%fit(sx)
+    case('fit_k')
+      model%n_neighbors=0;call model%fit(sx)
+    case('fit_p')
+      model%p=0;call model%fit(sx)
+    case('fit_radius')
+      radius_model%radius=-1;call radius_model%fit(sx)
+    case('fit_precomp_shape')
+      sx%n_cols=4;model%metric='precomputed';call model%fit(sx)
+    case('query_features')
+      query=csr_from_dense(reshape([1._dp,2._dp],[1,2]));result=model%transform(query)
+    case('query_nan')
+      query%data(1)=ieee_value(0._dp,ieee_quiet_nan);result=model%transform(query)
+    case('query_empty')
+      query=csr_from_arrays(0,3,[1],[integer::],[real(dp)::]);result=model%transform(query)
+    case('query_k')
+      model%n_neighbors=3;result=model%transform(query)
+    case('self_k')
+      model%mode='connectivity';model%n_neighbors=3;result=model%transform()
+    case('identity_storage')
+      result=model%transform(query,self_query=.true.)
+    end select
+    call require(.false.,'unknown or accepted transformer invalid-input case')
+  end subroutine
 end program
