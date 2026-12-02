@@ -181,8 +181,8 @@ contains
     class is(decision_tree_regressor);n=model%n_features_in_
     type is(gaussian_nb);n=model%n_features_in_
     class is(multinomial_nb);if(allocated(model%feature_log_prob_)) n=size(model%feature_log_prob_,2)
-    type is(kneighbors_classifier);if(allocated(model%search_%x_)) n=size(model%search_%x_,2)
-    type is(kneighbors_regressor);if(allocated(model%search_%x_)) n=size(model%search_%x_,2)
+    type is(kneighbors_classifier);n=model%n_features_in_
+    type is(kneighbors_regressor);n=model%n_features_in_
     type is(kernel_ridge);if(allocated(model%x_fit_)) n=size(model%x_fit_,2)
     type is(function_transformer);n=model%n_features_in_
     type is(standard_scaler);n=model%n_features_in_
