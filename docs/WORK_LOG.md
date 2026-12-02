@@ -16585,3 +16585,18 @@ profiles supplied explicit executables and did not exercise the changed
 fallback branch. Their Fortran sources and checked algorithm paths are
 unchanged. The full package build remains live in exec session 86469; its
 frozen inputs are unchanged by this Python-only convenience correction.
+
+2026-12-02: Completed the merged CSR multiclass package gate. Full checked fpm
+build and all seven selected tests passed; exec session 86469 terminated with
+exit code 0. The controller froze all source/application/test/example/vendor
+Fortran and C inputs, manifests, licenses, compiler, C compiler, fpm and locale
+shim, confirmed they remained unchanged and recorded all seven executable
+hashes. Evidence: validation/results/sparse_multiclass_package.json/.log.
+Rebuilt archive SHA-256:
+9ee15b9c81c62bf38aae9cecbfd52ff879088c6f153e351c92b3e36a266f3dd0.
+This completes the classifier CSR multiclass addition. The Python-only resolver
+fallback correction after the audited merge does not change the Fortran code
+or explicit-executable paths exercised by those profiles. The next dispatch
+extension, for sparse regression bases, is isolated in branch
+feature/sparse-multiclass-regressors; it is not merged and remains under test.
+No push; broader translation goal remains active.

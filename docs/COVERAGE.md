@@ -19155,6 +19155,12 @@ than an all-modules optimized build.
 
 Evidence is under validation/results/sparse_multiclass_preflight_* in the
 development worktree; reproduce with check_sparse_multiclass_profiles.py and
-audit_sparse_multiclass.py. Full fpm package validation after merge is the next
-gate. This adds no core estimator or non-sklearn extension; the
+audit_sparse_multiclass.py. After merge, the full checked fpm package compiled
+and all seven selected packaged tests passed. The package controller verified
+unchanged source, vendor, manifest, compiler, C compiler, fpm and shim inputs
+and recorded the rebuilt archive and executable hashes in
+validation/results/sparse_multiclass_package.json. Merge equivalence was checked
+across all 292 audited input paths, allowing only Git line-ending conversion.
+The later validator default-target correction changes no Fortran input or
+explicit-executable comparison path. This adds no core estimator or non-sklearn extension; the
 core count remains 223. MIT licensing and retained sklearn BSD attribution apply.
