@@ -407,6 +407,12 @@ contains
     type is(svc)
       call require(.not.streaming,'multiclass base has no native partial_fit')
       call model%fit(x%sparse,y,weights)
+    type is(sgd_regressor)
+      call require(.not.streaming,'multiclass partial_fit requires a classifier base')
+      call model%fit(x%sparse,real(y,dp),weights)
+    class is(linear_regression)
+      call require(.not.streaming,'multiclass base has no native partial_fit')
+      call model%fit(x%sparse,real(y,dp))
     class default
       call require(.false.,'multiclass base has no native sparse fit')
     end select
@@ -428,6 +434,10 @@ contains
       values=real(model%predict(x),dp)
     class is(multinomial_nb)
       values=real(model%predict(x),dp)
+    type is(sgd_regressor)
+      values=model%predict(x)
+    class is(linear_regression)
+      values=model%predict(x)
     class default
       call require(.false.,'multiclass base has no native sparse response')
     end select

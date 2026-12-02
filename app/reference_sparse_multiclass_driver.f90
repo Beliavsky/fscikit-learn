@@ -48,7 +48,7 @@ program reference_sparse_multiclass_driver
   call get_command_argument(1,input_path); call get_command_argument(2,output_path)
   open(newunit=input,file=trim(input_path),status='old')
   read(input,*) mode,choice,kind,n,p,m,t,batches,weighted,seed,average,loss,initial_fit,refit,code_size
-  call require(any(choice==[2,5,6,7,8,9,11,12]),'unsupported sparse reference base')
+  call require(any(choice==[2,5,6,7,8,9,11,12,13,14,15]),'unsupported sparse reference base')
   read(input,*) k; allocate(classes(k)); read(input,*) classes
   allocate(x(n,p),query(m,p),y(n,t),truth(m,t),w(n),sw(m),cuts(batches))
   read(input,*) w; read(input,*) sw
@@ -369,6 +369,10 @@ contains
       call model%fit(sx,pre_y)
     type is(svc)
       call model%fit(sx,pre_y)
+    type is(sgd_regressor)
+      call model%fit(sx,real(pre_y,dp))
+    class is(linear_regression)
+      call model%fit(sx,real(pre_y,dp))
     end select
   end subroutine
   function predict_base(model,q) result(r)
@@ -388,6 +392,10 @@ contains
       r=real(model%predict(q),dp)
     type is(svc)
       r=real(model%predict(q),dp)
+    type is(sgd_regressor)
+      r=model%predict(q)
+    class is(linear_regression)
+      r=model%predict(q)
     end select
   end function
   function binary_confidence(model,q) result(r)
@@ -403,6 +411,10 @@ contains
       a=model%decision_function(q); r=a(:,1)
     type is(passive_aggressive_classifier)
       a=model%decision_function(q); r=a(:,1)
+    type is(sgd_regressor)
+      r=model%predict(q)
+    class is(linear_regression)
+      r=model%predict(q)
     type is(linear_svc)
       a=model%decision_function(q); r=a(:,1)
     type is(svc)
@@ -477,6 +489,14 @@ contains
       write(output,*) 8,model%x_fit_csr_%n_rows,model%x_fit_csr_%n_cols
       call matrix(model%x_fit_csr_%to_dense()); call vector(model%models_(1)%dual)
       call vector([model%models_(1)%intercept])
+    type is(sgd_regressor)
+      write(output,*) 0
+      write(output,*) 11,1,size(model%coef_)
+      call vector(model%coef_);call vector([model%intercept_,model%t_])
+    class is(linear_regression)
+      write(output,*) 0
+      write(output,*) 9,1,size(model%coef_)
+      call vector(model%coef_);call vector([model%intercept_])
     end select
   end subroutine
 end program

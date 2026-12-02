@@ -16600,3 +16600,26 @@ or explicit-executable paths exercised by those profiles. The next dispatch
 extension, for sparse regression bases, is isolated in branch
 feature/sparse-multiclass-regressors; it is not merged and remains under test.
 No push; broader translation goal remains active.
+
+2026-12-02: Sparse regression multiclass dispatch checkpoint. Added CSR
+training/prediction forwarding for SGDRegressor and the existing linear_model
+regression hierarchy. Concrete backend CSR overrides/guards remain in force;
+unsupported inherited overloads cannot silently run OLS. Wrapper regression
+streaming and output-code restrictions remain unchanged; SGDRegressor retains
+weights and the linear_regression hierarchy retains the existing unweighted
+wrapper restriction. Extended the sparse reference driver and added a suite
+using genuine CSR inputs, including Ridge's CSR-compatible auto solver rather
+than the dense suite's SVD solver. Native independent OVR/OVO reconstruction,
+fitted-prototype isolation and the retained eight-classifier CSR smoke passed.
+All five checked reference seeds passed 440 fixtures / 5,140 groups. Evidence:
+validation/results/sparse_multiclass_regressors_checked/multiclass.json.
+The generated module footprint differs (including compiler intrinsic metadata),
+so full nine-module integration rebuilds are running rather than assuming
+interface compatibility. Checked session 8550 and optimized session 16113 each
+run eight native programs, a new regression facade probe, 97 guards, all 440
+new fixtures, 5,470 retained CSR workflows and 1,930 retained dense fixtures.
+Do not modify frozen sources/tests/drivers/validators/notices or the main
+archive while these profiles are live. Reports:
+sparse_multiclass_regressors_preflight_{checked,optimized}.json/.log under this
+worktree's validation/results. Independent audit and merge remain pending.
+No push; the completed classifier CSR addition remains on main.

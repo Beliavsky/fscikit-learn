@@ -4454,6 +4454,15 @@ when a nonconstant sparse head would require fitting or querying them.
 Constant heads validate CSR structure and shape while accepting nonfinite
 stored values, following the source constant predictor.
 
+OVR and OVO also accept CSR regression bases: SGDRegressor and members of the
+linear_regression hierarchy whose concrete native implementations supply CSR
+fit/predict methods, including LinearRegression and Ridge. Inherited direct-OLS
+or direct-Ridge guards continue to reject unsupported descendants instead of
+silently fitting the wrong algorithm. SGDRegressor supports training weights;
+the linear_regression hierarchy retains these wrappers' existing unweighted
+fit restriction. Regression bases do not support wrapper partial_fit or
+output-code classification.
+
 The wrapper forwards duplicate entries and explicit zeros to each native
 backend's sparse processing. In particular, raw duplicate Bernoulli entries
 can yield undefined probabilities; output-code decoding rejects nonfinite
