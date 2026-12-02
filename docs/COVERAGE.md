@@ -19285,3 +19285,34 @@ unchanged. Final archive SHA256:
 `2ff11261e6c1cb6eed2c51bbb074dc5888bf7954cbb6c60060aec28749837af0`.
 Local evidence: `validation/results/sparse_multioutput_package.json` and its
 companion log (status complete, fpm exit code zero).
+
+## CSR regressor and classifier chains (integration validation pending)
+
+The feature branch adds native CSR fit/predict/score for RegressorChain and
+fit/predict/predict_proba/decision_function/score for ClassifierChain. Sparse
+regression covers LinearRegression, Ridge, SGDRegressor,
+PassiveAggressiveRegressor and MLPRegressor. Sparse classification covers
+MultinomialNB, BernoulliNB, ComplementNB, SGDClassifier, Perceptron,
+PassiveAggressiveClassifier and MLPClassifier, subject to existing base limits.
+
+Owned augmentation combines duplicates and retains stored zeros as source's
+LIL/COO conversion does. Chain responses are appended without densifying
+original feature matrices; cross-validation selects sparse rows. Ordering,
+explicit folds, integer CV, training/query weights, refits and prototype
+preservation are implemented. This extends existing sklearn counterparts and
+introduces no public extension algorithm.
+
+Differential preflight passed five seeds: 840 workflows, 6400 result groups,
+and 80 matching Source rejections for unsupported training weights. Weighted
+ClassifierChain uses explicit Source metadata requests in the oracle. Native
+chain reconstruction, eight chain guards, signed NB analytic predictions and
+four negative-training NB guards pass. The NB correction permits finite signed
+prediction features in dense/CSR form, including log-probability chain features;
+nonnegative training counts remain enforced. Two former log-query rejection
+cases were replaced by successful prediction coverage; 111 retained multioutput
+and chain guard cases remain. The NB module interface matches the checked
+snapshot byte for byte.
+
+Evidence: validation/results/sparse_chain_five_seed_preflight/sparse_chains.json
+and its companion log in the sparse-chains worktree. Broader checked/O3 gates
+are running; their audit and the full checked package gate are still pending.
