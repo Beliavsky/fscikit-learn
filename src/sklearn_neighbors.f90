@@ -1071,7 +1071,7 @@ contains
     type(csr_matrix)::graph
     integer,allocatable::class_sizes(:),labels(:)
     logical,allocatable::empty(:)
-    logical::enabled
+    logical::enabled,classmode
     integer::j,first,last,c,i
     call require(allocated(self%y_matrix_),'radius classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
@@ -1085,13 +1085,15 @@ contains
     end if
     call radius_outlier_labels(self,labels,enabled)
     if(any(empty))call require(enabled,'query has no neighbors within radius and no outlier label')
+    classmode=.false.
+    if(present(x))classmode=radius_literal_outlier_mode(self,.true.)
     allocate(prob(self%n_outputs_));first=1
     do j=1,self%n_outputs_
       last=first+class_sizes(j)-1
       prob(j)%classes=self%classes_multi_(j)%values;prob(j)%values=flat(:,first:last)
       if(enabled)then
         c=label_index(prob(j)%classes,labels(j))
-        if(c>0)then
+        if(c>0.and..not.classmode)then
           do i=1,size(empty)
             if(empty(i))prob(j)%values(i,c)=1
           end do
@@ -1723,6 +1725,19 @@ contains
     real(dp),intent(in)::y(:,:)
     v=r2_score(y,self%predict_matrix(x),sample_weight=sample_weight)
   end function
+  logical function radius_literal_outlier_mode(self,query_nonempty)result(active)
+    class(radius_neighbors_classifier),intent(in)::self
+    logical,intent(in)::query_nonempty
+    character(16)::kind
+    ! Source's scalar uniform ClassMode backend receives the literal
+    ! "most_frequent" parameter, rather than the fitted numeric outlier label.
+    ! Its empty-neighborhood probability row therefore remains all zero.
+    kind=radius_effective_metric(self%metric_,self%p_)
+    active=query_nonempty.and.self%weights=='uniform'.and..not.self%outputs_2d_.and. &
+      self%outlier_mode_=='most_frequent'.and.any(kind==[character(16):: &
+      'manhattan','cityblock','l1','minkowski','chebyshev','l2'])
+    if(allocated(self%sparse_x_))active=active.and.size(self%sparse_x_%data)>0
+  end function
   function radius_effective_metric(metric,p)result(kind)
     character(*),intent(in)::metric
     real(dp),intent(in)::p
@@ -1866,7 +1881,7 @@ contains
     type(csr_matrix)::graph
     integer,allocatable::class_sizes(:),labels(:)
     logical,allocatable::empty(:)
-    logical::enabled
+    logical::enabled,classmode
     integer::j,first,last,c,i
     call require(allocated(self%y_matrix_),'radius classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
@@ -1881,13 +1896,14 @@ contains
     end if
     call radius_outlier_labels(self,labels,enabled)
     if(any(empty))call require(enabled,'query has no neighbors within radius and no outlier label')
+    classmode=radius_literal_outlier_mode(self,size(x%data)>0)
     allocate(prob(self%n_outputs_));first=1
     do j=1,self%n_outputs_
       last=first+class_sizes(j)-1
       prob(j)%classes=self%classes_multi_(j)%values;prob(j)%values=flat(:,first:last)
       if(enabled)then
         c=label_index(prob(j)%classes,labels(j))
-        if(c>0)then
+        if(c>0.and..not.classmode)then
           do i=1,size(empty)
             if(empty(i))prob(j)%values(i,c)=1
           end do

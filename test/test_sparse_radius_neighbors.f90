@@ -52,6 +52,11 @@ program test_sparse_radius_neighbors
   values=clf%predict_proba(q);call require(all(values(4,:)==0),'unknown outlier has zero probabilities')
   call clf%fit(a,cy(:,1));vector=clf%predict(q)
   call require(all(vector==[0,0,1,-99]),'CSR radius query after dense classification refit')
+  clf%metric='manhattan';clf%weights='uniform';clf%outlier_mode='most_frequent'
+  call clf%fit(x,cy(:,1));values=clf%predict_proba(q)
+  call require(all(values(4,:)==0),'Source uniform ClassMode literal most_frequent outlier probabilities')
+  clf%weights='distance';values=clf%predict_proba(q)
+  call require(all(values(4,:)==[1._dp,0._dp]),'distance fallback uses fitted most_frequent outlier label')
   do i=1,4
     do j=1,4
       dist(i,j)=abs(a(i,1)-a(j,1))
