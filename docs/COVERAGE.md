@@ -19361,5 +19361,6 @@ programs, the public facade, 12 CSR input guards, 2,735 new Source fixtures,
 5,280 regression configurations, 2,240 classification configurations, 37 retained
 Source input rejections, and 840 retained CSR-chain fixtures per profile. The audit
 verified identical frozen inputs and coverage across both profiles (297 repository
-inputs). The final merged-package fpm check is pending. The API documents native
+inputs). The merged checked fpm package compiled successfully and all 22 selected
+integration tests passed. The API documents native
 one-based storage, warning/identity adaptations and the supported metric subset.
