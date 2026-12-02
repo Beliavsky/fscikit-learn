@@ -16566,3 +16566,12 @@ sparse_multiclass_preflight_verification.json. Optimization scope is nine
 integration modules against the checked dependencies, not the entire archive.
 Proceeding with the authorized local merge and full checked fpm package gate.
 No push; the broader translation goal remains active.
+
+2026-12-02: Fast-forwarded main to the audited CSR branch at 9825de0. Compared
+all 292 frozen input paths in the merged tree with the audited worktree:
+implementation content is identical; 136 raw-byte differences are exclusively
+Git checkout CRLF/LF conversions. Evidence:
+validation/results/sparse_multiclass_merge_equivalence.json. Removed the stale
+'dense' qualifier from the package description, since the package supports both
+dense and sparse inputs. Starting the full checked fpm build and seven selected
+native tests. No push; no source edits during the package build.
