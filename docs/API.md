@@ -4241,7 +4241,8 @@ calls can be mixed after fitting when the underlying base supports both.
 Targets and returned predictions remain dense; the wrappers do not densify
 feature matrices. Raw CSR duplicate entries, stored zeros and column order
 are passed through to each base, preserving its sparse semantics. This CSR
-support applies to the independent wrappers; chain inputs remain dense.
+support applies to the independent wrappers. Chain CSR subsets are described
+in their respective interfaces below.
 
 Training weights are supported for LinearRegression, Ridge, SGD, tree and
 boosting regression, and logistic, Gaussian/discrete naive Bayes, Perceptron,
@@ -4293,9 +4294,18 @@ See `example/multioutput.f90` and `validation/compare_multioutput.py`.
 native regressor at each chain position. Real64 targets have shape
 `(n_samples,n_outputs)`. The fitted model at position j sees the original
 features followed by the first j-1 chain targets. Supported bases are the
-same linear regression hierarchy, SGD, KNN and tree regressors as
-multi_output_regressor; weights require a base with native weighted fitting
-(SGD and tree regressors). Fitted templates and input arrays are preserved.
+same bases as multi_output_regressor, including its linear regression hierarchy,
+SGD, passive aggressive, MLP, KNN, tree and boosting regressors. Weights require
+a base with native weighted fitting, including LinearRegression, Ridge, SGD,
+tree and boosting regressors. Fitted templates and input arrays are preserved.
+
+CSR fit, predict and score support LinearRegression, Ridge, SGDRegressor,
+PassiveAggressiveRegressor and MLPRegressor, subject to each base's existing
+weight and solver constraints. The wrapper appends chain responses without
+densifying original features. An owned canonical copy combines duplicate
+coordinates while retaining stored zeros, matching source's LIL augmentation.
+Cross-validation selects sparse training/query rows and leaves original CSR
+arrays unchanged. Other sparse base combinations are diagnosed.
 
 Default order follows target columns. Set allocatable `order(:)` to a
 one-based permutation, or set `random_order=.true.` with nonnegative
@@ -4412,9 +4422,19 @@ query probability responses require exactly two classes and query decisions
 must be scalar. These checks mirror source's response-shape restrictions.
 Probability/log/decision feature methods can therefore fit a multiclass
 chain yet fail at query time. Existing base input checks also apply to chain
-features: for example, a log-probability feature can violate nonnegative
-input requirements of count-based NB, or introduce infinity into a later
-stage. Unsupported responses and these invalid paths are explicitly diagnosed.
+features. Finite signed log-probability query features are accepted by
+MultinomialNB and ComplementNB, for both dense and CSR queries. Cross-validated
+training features must still satisfy each base's count constraints; nonfinite
+features can also invalidate a later stage. Unsupported responses and these
+invalid paths are explicitly diagnosed.
+
+CSR fit, predict, predict_proba, decision_function and score support
+MultinomialNB, BernoulliNB, ComplementNB, SGDClassifier, Perceptron,
+PassiveAggressiveClassifier and MLPClassifier wherever the selected base
+provides the requested response. Sparse augmentation owns canonical storage,
+retains stored zeros and selects CV rows without densifying original features.
+Ordering, response preferences, class metadata and refit behavior follow the
+dense interface. Unsupported sparse heads are diagnosed.
 
 `score(x,y,sample_weight)` uses exact subset accuracy and accepts finite
 signed query weights with nonzero total, within the native working range.

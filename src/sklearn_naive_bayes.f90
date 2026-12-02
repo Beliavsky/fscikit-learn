@@ -708,7 +708,7 @@ contains
     real(dp), allocatable :: joint(:,:)
     call require(allocated(self%feature_log_prob_),'NB is not fitted')
     call check_xy(transpose(x),size(self%feature_log_prob_,2))
-    call require(all(x>=0),'multinomial NB requires nonnegative data')
+    ! Source checks nonnegativity while counting training data, not querying.
     joint=discrete_add(discrete_dot(x,self%feature_log_prob_),spread(self%class_log_prior_,1,size(x,1)))
   end function
   function bernoulli_joint(self,x) result(joint)
@@ -740,7 +740,7 @@ contains
     real(dp), allocatable :: joint(:,:)
     call require(allocated(self%feature_log_prob_),'NB is not fitted')
     call check_xy(transpose(x),size(self%feature_log_prob_,2))
-    call require(all(x>=0),'complement NB requires nonnegative data')
+    ! Signed query features are valid for Source's linear log likelihood.
     joint=discrete_dot(x,self%feature_log_prob_)
     if(size(self%classes_)==1) joint=discrete_add(joint,spread(self%class_log_prior_,1,size(x,1)))
   end function
@@ -917,7 +917,18 @@ contains
     class(multinomial_nb), intent(in) :: self
     type(csr_matrix), intent(in) :: x
     call require(allocated(self%feature_log_prob_),'NB is not fitted')
-    call discrete_sparse_check(self,x)
+    ! Training count validation is stricter than prediction validation.
+    ! In particular a chain's log-probability features can be negative.
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'NB sparse X must be nonempty')
+    call require(all(ieee_is_finite(x%data)),'NB sparse X contains NaN or infinity')
+    select type(self)
+    class is(bernoulli_nb)
+      if(self%binarize)then
+        call require(ieee_is_finite(self%binarize_threshold),'Bernoulli NB threshold must be finite')
+        call require(self%binarize_threshold>=0,'Bernoulli NB threshold must be nonnegative')
+      end if
+    end select
     call require(x%n_cols==self%n_features_in_,'NB sparse query feature count mismatch')
   end subroutine
   function multinomial_joint_sparse(self,x) result(joint)

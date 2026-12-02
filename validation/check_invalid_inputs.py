@@ -450,8 +450,6 @@ CASES = {
     'cch_cv_one_class_proba': 'classification chain CV probabilities require at least two global classes',
     'cch_cv_decision_classes': 'classification chain CV decision classes are incomplete',
     'cch_hinge_proba': 'classification chain base lacks requested response method',
-    'cch_multinomial_log_query': 'multinomial NB requires nonnegative data',
-    'cch_complement_log_query': 'complement NB requires nonnegative data',
     'cch_unfitted': 'classification chain is not fitted',
     'cch_proba_unfitted': 'classification chain is not fitted',
     'cch_decision_unfitted': 'classification chain is not fitted',
