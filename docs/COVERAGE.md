@@ -19388,5 +19388,6 @@ fixtures and 3,780 comparison groups per profile, with 240 matching Source
 rejections. Each build passed 23 native integration programs, the public facade
 and 12 retained CSR guards. A boundary supplement also passed 144 fixtures and 392 groups per profile,
 with 32 matching Source rejections, for k=1, k=n-1 and k=n, including omitted
-self-excluding queries. Full retained-suite audits and the final merged fpm
-package check remain pending.
+self-excluding queries. All eight reference suites passed in both profiles. The audit verified 301
+frozen repository inputs and a scope of 34 rebuilt integration modules against
+checked dependencies. The final merged fpm package check remains pending.
