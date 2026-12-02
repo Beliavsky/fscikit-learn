@@ -63,3 +63,16 @@ with copy=False. The owned softmax function corresponds to copy=True. These
 are two storage forms of the same baseline algorithm, not additional public
 algorithms or integrations; they are included in core coverage and the facade.
 Input/output ownership and supported real64 ranks are documented in API.md.
+
+## Core neighbor-query storage adaptation
+
+The optional `self_query` argument on native neighbor graph transformers
+expresses training-query storage semantics without Python object identity.
+The dense overload requires the fitted shape and values; the CSR overload
+requires the owned training storage. CSR fitting still follows sklearn's
+copying behavior, so an explicit training query is distinct from an omitted
+self-excluding query. This argument is a Fortran storage adapter for
+KNeighborsTransformer and RadiusNeighborsTransformer, not another estimator,
+search algorithm, or integration. It adds no public algorithm extension or
+extra core algorithm count. See the CSR neighbor graph transformer contract
+in [API.md](API.md#csr-neighbor-graph-transformers) for the supported behavior.

@@ -14896,5 +14896,5 @@ order follows the sklearn dense or sparse query path. Tied KNN selections follow
 the corresponding backend rather than a common cross-storage tie rule.
 
 The optional native `self_query` argument asserts that an explicit query has the
-owned training storage. It is a Fortran adapter extension, not a sklearn
+owned training storage. It is a Fortran storage adapter, not a sklearn
 constructor parameter. The example uses only sklearn algorithms.
