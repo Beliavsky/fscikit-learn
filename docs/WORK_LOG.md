@@ -16444,3 +16444,15 @@ integration modules against the checked dependency archive. Core count remains
 223; MIT and retained BSD attribution unchanged. No native sparse multiclass
 implementation was started. Stopping after this completed addition at the
 user's explicit request due to the remaining weekly usage limit. No push.
+
+2026-12-02: Resumed translation after the user resumed the goal. Enabled dense
+PassiveAggressiveClassifier partial_fit dispatch in OneVsRestClassifier and
+OneVsOneClassifier. Fresh heads use the existing parameter-only PA reset,
+retaining constructor controls while clearing learned and averaging state.
+PA sample-weight rejection remains consistent with the base estimator API.
+Added a native clone/streaming regression test and a pinned sklearn comparison
+suite spanning both losses, four averaging controls, binary/multiclass and
+multilabel workflows, initial fitted prototypes and refits. Checked native
+programs and the facade probe passed. Scoped checked and optimized reference
+profiles are running; final reference validation remains pending at this
+checkpoint. Added an independent report audit. No push.

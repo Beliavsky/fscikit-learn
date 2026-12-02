@@ -162,7 +162,6 @@ contains
     type is(perceptron)
       return
     type is(passive_aggressive_classifier)
-      call require(.not.streaming,'multiclass base has no native partial_fit')
       call require(.not.weighted,'multiclass base has no native weighted fit'); return
     type is(svc)
       call require(.not.streaming,'multiclass base has no native partial_fit'); return
@@ -255,7 +254,11 @@ contains
         call model%fit(x,y,weights)
       end if
     type is(passive_aggressive_classifier)
-      call model%fit(x,y)
+      if(streaming) then
+        call model%partial_fit(x,y,classes=[0,1])
+      else
+        call model%fit(x,y)
+      end if
     type is(svc)
       call model%fit(x,y,weights)
     type is(kneighbors_classifier)
@@ -319,6 +322,8 @@ contains
       clf=clone_sgd_parameters(base)
       allocate(slot%estimator_,source=clf)
     type is(perceptron)
+      allocate(slot%estimator_,source=base);call reset_sgd_fit(slot%estimator_)
+    type is(passive_aggressive_classifier)
       allocate(slot%estimator_,source=base);call reset_sgd_fit(slot%estimator_)
     class default
       call require(.false.,'multiclass base has no native partial_fit')

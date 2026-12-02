@@ -4473,7 +4473,10 @@ Multiclass ties choose the first class. It provides `predict`,
 
 OVR and OVO `partial_fit(x,y,estimator,classes,sample_weight)` support Gaussian,
 categorical, multinomial, Bernoulli and complement NB, SGD classification and
-Perceptron. On the first call supply the global class set;
+Perceptron and PassiveAggressiveClassifier. PA streaming accepts unweighted
+training, with hinge/squared-hinge losses and its native averaging controls;
+fresh PA heads preserve constructor settings and discard prototype fit state.
+On the first call supply the global class set;
 subsequent sets must match. Empty OVO pairs are skipped, and querying a pair
 that has never received rows is diagnosed. Fresh multilabel partial_fit is
 unsupported in sklearn 1.6.1; native multilabel streaming requires an initial

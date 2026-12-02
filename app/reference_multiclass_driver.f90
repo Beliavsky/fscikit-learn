@@ -63,6 +63,8 @@ program reference_multiclass_driver
   mnb%alpha=.4_dp; bnb%alpha=.4_dp; cnb%alpha=.4_dp; cnb%norm=.true.
   percep%eta0=.1_dp; percep%max_iter=4; percep%tol=-1; percep%shuffle=.false.
   pa%c=.7_dp; pa%max_iter=4; pa%tol=-1; pa%shuffle=.false.
+  pa%average=average
+  if(loss==1) pa%loss='squared_hinge'
   ridge_cls%alpha=.7_dp
   linear_margin%c=.7_dp; linear_margin%tol=1.e-10_dp; linear_margin%max_iter=10000
   kernel_margin%c=.7_dp; kernel_margin%tol=1.e-8_dp; kernel_margin%gamma=.4_dp; kernel_margin%max_iter=100000
