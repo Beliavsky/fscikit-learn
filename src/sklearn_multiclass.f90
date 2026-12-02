@@ -4,6 +4,8 @@ module sklearn_multiclass
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit,gradient_boosting_classifier,gradient_boosting_regressor
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_classifier,hist_gradient_boosting_regressor
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient,ieee_total
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_libsvm_sparse,only:sparse_rows
   use sklearn_common, only: dp,require,unique_labels,label_index
   use sklearn_linear_model, only: logistic_regression,perceptron,passive_aggressive_classifier,linear_regression
   use sklearn_ridge_classification, only: ridge_classifier
@@ -18,6 +20,13 @@ module sklearn_multiclass
   implicit none
   private
   public :: one_vs_rest_classifier,one_vs_one_classifier,output_code_classifier
+  ! Borrowed input views live only for the duration of a public method call.
+  ! Dense arrays and CSR storage are never converted into one another.
+  type :: feature_view
+    real(dp),pointer::dense(:,:)=>null()
+    type(csr_matrix),pointer::sparse=>null()
+    integer::n_rows=0,n_cols=0
+  end type
   type :: binary_estimator
     class(*), allocatable :: estimator_
     logical :: constant_=.false.
@@ -30,15 +39,20 @@ module sklearn_multiclass
     logical :: multilabel_=.false.
     logical, private :: fitted_=.false.
   contains
-    procedure, private :: ovr_fit_labels,ovr_fit_indicator,ovr_partial_labels,ovr_partial_indicator
-    generic :: fit=>ovr_fit_labels,ovr_fit_indicator
-    generic :: partial_fit=>ovr_partial_labels,ovr_partial_indicator
-    procedure :: predict=>ovr_predict
-    procedure :: predict_indicator=>ovr_predict_indicator
-    procedure :: predict_proba=>ovr_proba
-    procedure :: decision_function=>ovr_decision
-    procedure, private :: ovr_score_labels,ovr_score_indicator
-    generic :: score=>ovr_score_labels,ovr_score_indicator
+    procedure,private::ovr_fit_labels_dense,ovr_fit_labels_csr,ovr_fit_indicator_dense,ovr_fit_indicator_csr
+    generic::fit=>ovr_fit_labels_dense,ovr_fit_labels_csr,ovr_fit_indicator_dense,ovr_fit_indicator_csr
+    procedure,private::ovr_partial_labels_dense,ovr_partial_labels_csr,ovr_partial_indicator_dense,ovr_partial_indicator_csr
+    generic::partial_fit=>ovr_partial_labels_dense,ovr_partial_labels_csr,ovr_partial_indicator_dense,ovr_partial_indicator_csr
+    procedure,private::ovr_predict_dense,ovr_predict_csr
+    generic::predict=>ovr_predict_dense,ovr_predict_csr
+    procedure,private::ovr_predict_indicator_dense,ovr_predict_indicator_csr
+    generic::predict_indicator=>ovr_predict_indicator_dense,ovr_predict_indicator_csr
+    procedure,private::ovr_proba_dense,ovr_proba_csr
+    generic::predict_proba=>ovr_proba_dense,ovr_proba_csr
+    procedure,private::ovr_decision_dense,ovr_decision_csr
+    generic::decision_function=>ovr_decision_dense,ovr_decision_csr
+    procedure,private::ovr_score_labels_dense,ovr_score_labels_csr,ovr_score_indicator_dense,ovr_score_indicator_csr
+    generic::score=>ovr_score_labels_dense,ovr_score_labels_csr,ovr_score_indicator_dense,ovr_score_indicator_csr
   end type
   type :: one_vs_one_classifier
     type(binary_estimator), allocatable :: estimators_(:)
@@ -46,11 +60,16 @@ module sklearn_multiclass
     integer :: n_features_in_=0,n_classes_=0
     logical, private :: fitted_=.false.
   contains
-    procedure :: fit=>ovo_fit
-    procedure :: partial_fit=>ovo_partial
-    procedure :: predict=>ovo_predict
-    procedure :: decision_function=>ovo_decision
-    procedure :: score=>ovo_score
+    procedure,private::ovo_fit_dense,ovo_fit_csr
+    generic::fit=>ovo_fit_dense,ovo_fit_csr
+    procedure,private::ovo_partial_dense,ovo_partial_csr
+    generic::partial_fit=>ovo_partial_dense,ovo_partial_csr
+    procedure,private::ovo_predict_dense,ovo_predict_csr
+    generic::predict=>ovo_predict_dense,ovo_predict_csr
+    procedure,private::ovo_decision_dense,ovo_decision_csr
+    generic::decision_function=>ovo_decision_dense,ovo_decision_csr
+    procedure,private::ovo_score_dense,ovo_score_csr
+    generic::score=>ovo_score_dense,ovo_score_csr
   end type
   type :: output_code_classifier
     type(binary_estimator), allocatable :: estimators_(:)
@@ -60,21 +79,408 @@ module sklearn_multiclass
     integer :: random_state=0,n_features_in_=0,n_classes_=0
     logical, private :: fitted_=.false.
   contains
-    procedure :: fit=>code_fit
-    procedure :: predict=>code_predict
-    procedure :: score=>code_score
+    procedure,private::code_fit_dense,code_fit_csr
+    generic::fit=>code_fit_dense,code_fit_csr
+    procedure,private::code_predict_dense,code_predict_csr
+    generic::predict=>code_predict_dense,code_predict_csr
+    procedure,private::code_score_dense,code_score_csr
+    generic::score=>code_score_dense,code_score_csr
   end type
 contains
+  function dense_features(x)result(view)
+    real(dp),target,intent(in)::x(:,:)
+    type(feature_view)::view
+    view%dense=>x;view%n_rows=size(x,1);view%n_cols=size(x,2)
+  end function
+  function sparse_features(x)result(view)
+    type(csr_matrix),target,intent(in)::x
+    type(feature_view)::view
+    view%sparse=>x;view%n_rows=x%n_rows;view%n_cols=x%n_cols
+  end function
+  subroutine subset_view(x,rows,dense_rows,csr_rows,pair)
+    type(feature_view),intent(in)::x
+    integer,intent(in)::rows(:)
+    real(dp),allocatable,target,intent(out)::dense_rows(:,:)
+    type(csr_matrix),target,intent(out)::csr_rows
+    type(feature_view),intent(out)::pair
+    if(associated(x%sparse))then
+      csr_rows=sparse_rows(x%sparse,rows);pair=sparse_features(csr_rows)
+    else
+      dense_rows=x%dense(rows,:);pair=dense_features(dense_rows)
+    end if
+  end subroutine
+  subroutine ovr_fit_labels_dense(self,x,y,estimator,sample_weight)
+    class(one_vs_rest_classifier),intent(inout)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    class(*),intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ovr_fit_labels(self,dense_features(x),y,estimator,sample_weight)
+  end subroutine
+  subroutine ovr_fit_labels_csr(self,x,y,estimator,sample_weight)
+    class(one_vs_rest_classifier),intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:)
+    class(*),intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ovr_fit_labels(self,sparse_features(x),y,estimator,sample_weight)
+  end subroutine
+  subroutine ovr_partial_labels_dense(self,x,y,estimator,classes,sample_weight)
+    class(one_vs_rest_classifier),intent(inout)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    class(*),intent(in),optional::estimator
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ovr_partial_labels(self,dense_features(x),y,estimator,classes,sample_weight)
+  end subroutine
+  subroutine ovr_partial_labels_csr(self,x,y,estimator,classes,sample_weight)
+    class(one_vs_rest_classifier),intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:)
+    class(*),intent(in),optional::estimator
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ovr_partial_labels(self,sparse_features(x),y,estimator,classes,sample_weight)
+  end subroutine
+  real(dp) function ovr_score_labels_dense(self,x,y,sample_weight)result(value)
+    class(one_vs_rest_classifier),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=ovr_score_labels(self,dense_features(x),y,sample_weight)
+  end function
+  real(dp) function ovr_score_labels_csr(self,x,y,sample_weight)result(value)
+    class(one_vs_rest_classifier),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=ovr_score_labels(self,sparse_features(x),y,sample_weight)
+  end function
+  subroutine ovr_fit_indicator_dense(self,x,y,estimator,sample_weight)
+    class(one_vs_rest_classifier),intent(inout)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    class(*),intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ovr_fit_indicator(self,dense_features(x),y,estimator,sample_weight)
+  end subroutine
+  subroutine ovr_fit_indicator_csr(self,x,y,estimator,sample_weight)
+    class(one_vs_rest_classifier),intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ovr_fit_indicator(self,sparse_features(x),y,estimator,sample_weight)
+  end subroutine
+  subroutine ovr_partial_indicator_dense(self,x,y,estimator,classes,sample_weight)
+    class(one_vs_rest_classifier),intent(inout)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    class(*),intent(in),optional::estimator
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ovr_partial_indicator(self,dense_features(x),y,estimator,classes,sample_weight)
+  end subroutine
+  subroutine ovr_partial_indicator_csr(self,x,y,estimator,classes,sample_weight)
+    class(one_vs_rest_classifier),intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),intent(in),optional::estimator
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ovr_partial_indicator(self,sparse_features(x),y,estimator,classes,sample_weight)
+  end subroutine
+  real(dp) function ovr_score_indicator_dense(self,x,y,sample_weight)result(value)
+    class(one_vs_rest_classifier),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=ovr_score_indicator(self,dense_features(x),y,sample_weight)
+  end function
+  real(dp) function ovr_score_indicator_csr(self,x,y,sample_weight)result(value)
+    class(one_vs_rest_classifier),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=ovr_score_indicator(self,sparse_features(x),y,sample_weight)
+  end function
+  function ovr_predict_indicator_dense(self,x)result(value)
+    class(one_vs_rest_classifier),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,allocatable::value(:,:)
+    value=ovr_predict_indicator(self,dense_features(x))
+  end function
+  function ovr_predict_indicator_csr(self,x)result(value)
+    class(one_vs_rest_classifier),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,allocatable::value(:,:)
+    value=ovr_predict_indicator(self,sparse_features(x))
+  end function
+  function ovr_proba_dense(self,x)result(value)
+    class(one_vs_rest_classifier),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    real(dp),allocatable::value(:,:)
+    value=ovr_proba(self,dense_features(x))
+  end function
+  function ovr_proba_csr(self,x)result(value)
+    class(one_vs_rest_classifier),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),allocatable::value(:,:)
+    value=ovr_proba(self,sparse_features(x))
+  end function
+  function ovr_predict_dense(self,x)result(value)
+    class(one_vs_rest_classifier),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,allocatable::value(:)
+    value=ovr_predict(self,dense_features(x))
+  end function
+  function ovr_predict_csr(self,x)result(value)
+    class(one_vs_rest_classifier),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,allocatable::value(:)
+    value=ovr_predict(self,sparse_features(x))
+  end function
+  function ovr_decision_dense(self,x)result(value)
+    class(one_vs_rest_classifier),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    real(dp),allocatable::value(:,:)
+    value=ovr_decision(self,dense_features(x))
+  end function
+  function ovr_decision_csr(self,x)result(value)
+    class(one_vs_rest_classifier),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),allocatable::value(:,:)
+    value=ovr_decision(self,sparse_features(x))
+  end function
+  subroutine ovo_fit_dense(self,x,y,estimator,sample_weight)
+    class(one_vs_one_classifier),intent(inout)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    class(*),intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ovo_fit(self,dense_features(x),y,estimator,sample_weight)
+  end subroutine
+  subroutine ovo_fit_csr(self,x,y,estimator,sample_weight)
+    class(one_vs_one_classifier),intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:)
+    class(*),intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ovo_fit(self,sparse_features(x),y,estimator,sample_weight)
+  end subroutine
+  real(dp) function ovo_score_dense(self,x,y,sample_weight)result(value)
+    class(one_vs_one_classifier),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=ovo_score(self,dense_features(x),y,sample_weight)
+  end function
+  real(dp) function ovo_score_csr(self,x,y,sample_weight)result(value)
+    class(one_vs_one_classifier),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=ovo_score(self,sparse_features(x),y,sample_weight)
+  end function
+  subroutine ovo_partial_dense(self,x,y,estimator,classes,sample_weight)
+    class(one_vs_one_classifier),intent(inout)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    class(*),intent(in),optional::estimator
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ovo_partial(self,dense_features(x),y,estimator,classes,sample_weight)
+  end subroutine
+  subroutine ovo_partial_csr(self,x,y,estimator,classes,sample_weight)
+    class(one_vs_one_classifier),intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:)
+    class(*),intent(in),optional::estimator
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ovo_partial(self,sparse_features(x),y,estimator,classes,sample_weight)
+  end subroutine
+  function ovo_predict_dense(self,x)result(value)
+    class(one_vs_one_classifier),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,allocatable::value(:)
+    value=ovo_predict(self,dense_features(x))
+  end function
+  function ovo_predict_csr(self,x)result(value)
+    class(one_vs_one_classifier),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,allocatable::value(:)
+    value=ovo_predict(self,sparse_features(x))
+  end function
+  function ovo_decision_dense(self,x)result(value)
+    class(one_vs_one_classifier),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    real(dp),allocatable::value(:,:)
+    value=ovo_decision(self,dense_features(x))
+  end function
+  function ovo_decision_csr(self,x)result(value)
+    class(one_vs_one_classifier),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),allocatable::value(:,:)
+    value=ovo_decision(self,sparse_features(x))
+  end function
+  subroutine code_fit_dense(self,x,y,estimator,sample_weight)
+    class(output_code_classifier),intent(inout)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    class(*),intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call code_fit(self,dense_features(x),y,estimator,sample_weight)
+  end subroutine
+  subroutine code_fit_csr(self,x,y,estimator,sample_weight)
+    class(output_code_classifier),intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:)
+    class(*),intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call code_fit(self,sparse_features(x),y,estimator,sample_weight)
+  end subroutine
+  real(dp) function code_score_dense(self,x,y,sample_weight)result(value)
+    class(output_code_classifier),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=code_score(self,dense_features(x),y,sample_weight)
+  end function
+  real(dp) function code_score_csr(self,x,y,sample_weight)result(value)
+    class(output_code_classifier),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=code_score(self,sparse_features(x),y,sample_weight)
+  end function
+  function code_predict_dense(self,x)result(value)
+    class(output_code_classifier),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,allocatable::value(:)
+    value=code_predict(self,dense_features(x))
+  end function
+  function code_predict_csr(self,x)result(value)
+    class(output_code_classifier),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,allocatable::value(:)
+    value=code_predict(self,sparse_features(x))
+  end function
+  subroutine train_view(model,x,y,weights,streaming)
+    class(*),intent(inout)::model
+    type(feature_view),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::weights(:)
+    logical,intent(in)::streaming
+    if(associated(x%dense))then
+      call train(model,x%dense,y,weights,streaming);return
+    end if
+    select type(model)
+    type is(sgd_classifier)
+      if(streaming)then
+        call model%partial_fit(x%sparse,y,[0,1],weights)
+      else
+        call model%fit(x%sparse,y,weights)
+      end if
+    type is(perceptron)
+      if(streaming)then
+        call model%partial_fit(x%sparse,y,classes=[0,1],sample_weight=weights)
+      else
+        call model%fit(x%sparse,y,weights)
+      end if
+    type is(passive_aggressive_classifier)
+      if(streaming)then
+        call model%partial_fit(x%sparse,y,[0,1])
+      else
+        call model%fit(x%sparse,y)
+      end if
+    class is(multinomial_nb)
+      if(streaming)then
+        call model%partial_fit(x%sparse,y,[0,1],weights)
+      else
+        call model%fit(x%sparse,y,weights)
+      end if
+    type is(linear_svc)
+      call require(.not.streaming,'multiclass base has no native partial_fit')
+      call model%fit(x%sparse,y,weights)
+    type is(svc)
+      call require(.not.streaming,'multiclass base has no native partial_fit')
+      call model%fit(x%sparse,y,weights)
+    class default
+      call require(.false.,'multiclass base has no native sparse fit')
+    end select
+  end subroutine
+  function predict_base_csr(model,x)result(values)
+    class(*),intent(in)::model
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:),matrix(:,:)
+    select type(model)
+    type is(sgd_classifier)
+      values=real(model%predict(x),dp)
+    type is(perceptron)
+      values=real(model%predict(x),dp)
+    type is(passive_aggressive_classifier)
+      values=real(model%predict(x),dp)
+    type is(linear_svc)
+      values=real(model%predict(x),dp)
+    type is(svc)
+      values=real(model%predict(x),dp)
+    class is(multinomial_nb)
+      values=real(model%predict(x),dp)
+    class default
+      call require(.false.,'multiclass base has no native sparse response')
+    end select
+  end function
+  function decision_base_csr(model,x)result(values)
+    class(*),intent(in)::model
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:),matrix(:,:)
+    call require(has_decision(model),'multiclass base lacks decision_function')
+    select type(model)
+    type is(sgd_classifier)
+      matrix=model%decision_function(x)
+    type is(perceptron)
+      matrix=model%decision_function(x)
+    type is(passive_aggressive_classifier)
+      matrix=model%decision_function(x)
+    type is(linear_svc)
+      matrix=model%decision_function(x)
+    type is(svc)
+      matrix=model%decision_function(x)
+    class default
+      call require(.false.,'multiclass base has no native sparse response')
+    end select
+    call require(size(matrix,2)==1,'multiclass binary head response shape mismatch')
+    values=matrix(:,1)
+  end function
+  function probability_base_csr(model,x)result(values)
+    class(*),intent(in)::model
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:),matrix(:,:)
+    call require(has_probability(model),'multiclass base lacks predict_proba')
+    select type(model)
+    type is(sgd_classifier)
+      matrix=model%predict_proba(x)
+    class is(multinomial_nb)
+      matrix=model%predict_proba(x)
+    class default
+      call require(.false.,'multiclass base has no native sparse response')
+    end select
+    call require(size(matrix,2)==2,'multiclass binary head response shape mismatch')
+    values=matrix(:,2)
+  end function
   subroutine check_x(x)
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     ! Like sklearn's multiclass wrappers, delegate feature-value validation
     ! to the actual child (or the constant predictor) after checking shape.
-    call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+    if(associated(x%sparse)) call x%sparse%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'X must be nonempty')
   end subroutine
   subroutine check_xy(x,n)
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: n
-    call check_x(x);call require(size(x,1)==n,'X and y sample counts differ')
+    call check_x(x);call require(x%n_rows==n,'X and y sample counts differ')
   end subroutine
   subroutine multiclass_weights(weights,n)
     real(dp), intent(in), optional :: weights(:)
@@ -188,18 +594,18 @@ contains
 
   subroutine binary_fit(slot,x,y,base,weights)
     type(binary_estimator), intent(out) :: slot
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:)
     class(*), intent(in) :: base
     real(dp), intent(in), optional :: weights(:)
-    slot%n_features_in_=size(x,2)
+    slot%n_features_in_=x%n_cols
     if(all(y==y(1))) then
       slot%constant_=.true.; slot%constant_value_=y(1); return
     end if
     allocate(slot%estimator_,source=base)
     call reset_sgd_fit(slot%estimator_)
     call reset_boosting_fit(slot%estimator_)
-    call train(slot%estimator_,x,y,weights,.false.)
+    call train_view(slot%estimator_,x,y,weights,.false.)
   end subroutine
 
   subroutine train(model,x,y,weights,streaming)
@@ -332,13 +738,13 @@ contains
 
   subroutine binary_partial(slot,x,y,weights)
     type(binary_estimator), intent(inout) :: slot
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: weights(:)
     call require(.not.slot%constant_,'constant multiclass head has no partial_fit')
     call require(allocated(slot%estimator_),'multiclass streaming head is missing')
     call supported(slot%estimator_,present(weights),.true.)
-    call train(slot%estimator_,x,y,weights,.true.); slot%n_features_in_=size(x,2)
+    call train_view(slot%estimator_,x,y,weights,.true.); slot%n_features_in_=x%n_cols
   end subroutine
 
   function predict_base(model,x) result(values)
@@ -451,29 +857,53 @@ contains
 
   function binary_response(slot,x,method) result(values)
     type(binary_estimator), intent(in) :: slot
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     character(*), intent(in) :: method
     real(dp), allocatable :: values(:)
     call require(slot%n_features_in_>0,'multiclass head is not fitted')
-    call require(size(x,2)==slot%n_features_in_,'multiclass head feature count mismatch')
+    call require(x%n_cols==slot%n_features_in_,'multiclass head feature count mismatch')
     if(slot%constant_) then
-      allocate(values(size(x,1))); values=real(slot%constant_value_,dp); return
+      allocate(values(x%n_rows)); values=real(slot%constant_value_,dp); return
     end if
     call require(allocated(slot%estimator_),'multiclass head is not fitted')
     select case(method)
     case('predict')
-      values=predict_base(slot%estimator_,x)
+      if(associated(x%sparse))then
+        values=predict_base_csr(slot%estimator_,x%sparse)
+      else
+        values=predict_base(slot%estimator_,x%dense)
+      end if
     case('decision')
-      values=decision_base(slot%estimator_,x)
+      if(associated(x%sparse))then
+        values=decision_base_csr(slot%estimator_,x%sparse)
+      else
+        values=decision_base(slot%estimator_,x%dense)
+      end if
     case('proba')
-      values=probability_base(slot%estimator_,x)
+      if(associated(x%sparse))then
+        values=probability_base_csr(slot%estimator_,x%sparse)
+      else
+        values=probability_base(slot%estimator_,x%dense)
+      end if
     case default
       if(is_regression(slot%estimator_)) then
-        values=predict_base(slot%estimator_,x)
+        if(associated(x%sparse))then
+          values=predict_base_csr(slot%estimator_,x%sparse)
+        else
+          values=predict_base(slot%estimator_,x%dense)
+        end if
       else if(has_decision(slot%estimator_)) then
-        values=decision_base(slot%estimator_,x)
+        if(associated(x%sparse))then
+          values=decision_base_csr(slot%estimator_,x%sparse)
+        else
+          values=decision_base(slot%estimator_,x%dense)
+        end if
       else
-        values=probability_base(slot%estimator_,x)
+        if(associated(x%sparse))then
+          values=probability_base_csr(slot%estimator_,x%sparse)
+        else
+          values=probability_base(slot%estimator_,x%dense)
+        end if
       end if
     end select
   end function
@@ -489,9 +919,9 @@ contains
   subroutine fitted_input(fitted,features,x)
     logical, intent(in) :: fitted
     integer, intent(in) :: features
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     call require(fitted,'multiclass estimator is not fitted'); call check_x(x)
-    call require(size(x,2)==features,'multiclass feature count mismatch')
+    call require(x%n_cols==features,'multiclass feature count mismatch')
   end subroutine
 
   function binarize_labels(y,classes) result(targets)
@@ -548,7 +978,7 @@ contains
 
   subroutine ovr_fit_labels(self,x,y,estimator,sample_weight)
     class(one_vs_rest_classifier), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:)
     class(*), intent(in) :: estimator
     real(dp), intent(in), optional :: sample_weight(:)
@@ -563,19 +993,19 @@ contains
     do j=1,size(targets,2)
       call binary_fit(self%estimators_(j),x,targets(:,j),estimator,sample_weight)
     end do
-    self%n_features_in_=size(x,2); self%fitted_=.true.
+    self%n_features_in_=x%n_cols; self%fitted_=.true.
   end subroutine
 
   subroutine ovr_fit_indicator(self,x,y,estimator,sample_weight)
     class(one_vs_rest_classifier), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:,:)
     class(*), intent(in) :: estimator
     real(dp), intent(in), optional :: sample_weight(:)
     integer :: j
     call check_xy(x,size(y,1)); call require(size(y,2)>0,'multiclass indicator targets need columns')
     if(size(y,2)==1) then
-      call self%ovr_fit_labels(x,y(:,1),estimator,sample_weight); return
+      call ovr_fit_labels(self,x,y(:,1),estimator,sample_weight); return
     end if
     self%fitted_=.false.; call multiclass_weights(sample_weight,size(y,1))
     call require(size(unique_labels(reshape(y,[size(y)])))<=2,'OVR matrix targets must be a multilabel indicator')
@@ -586,12 +1016,12 @@ contains
     do j=1,size(y,2)
       call binary_fit(self%estimators_(j),x,y(:,j),estimator,sample_weight)
     end do
-    self%n_features_in_=size(x,2); self%fitted_=.true.
+    self%n_features_in_=x%n_cols; self%fitted_=.true.
   end subroutine
 
   subroutine ovr_partial_labels(self,x,y,estimator,classes,sample_weight)
     class(one_vs_rest_classifier), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:)
     class(*), intent(in), optional :: estimator
     integer, intent(in), optional :: classes(:)
@@ -612,17 +1042,17 @@ contains
         call fresh_slot(self%estimators_(j),estimator)
       end do
     else
-      call require(size(x,2)==self%n_features_in_,'multiclass feature count mismatch')
+      call require(x%n_cols==self%n_features_in_,'multiclass feature count mismatch')
     end if
     do j=1,size(targets,2)
       call binary_partial(self%estimators_(j),x,targets(:,j),sample_weight)
     end do
-    self%n_features_in_=size(x,2); self%n_classes_=size(self%classes_); self%fitted_=.true.
+    self%n_features_in_=x%n_cols; self%n_classes_=size(self%classes_); self%fitted_=.true.
   end subroutine
 
   subroutine ovr_partial_indicator(self,x,y,estimator,classes,sample_weight)
     class(one_vs_rest_classifier), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:,:)
     class(*), intent(in), optional :: estimator
     integer, intent(in), optional :: classes(:)
@@ -630,10 +1060,10 @@ contains
     integer :: j
     call check_xy(x,size(y,1)); call require(size(y,2)>0,'multiclass indicator targets need columns')
     if(size(y,2)==1) then
-      call self%ovr_partial_labels(x,y(:,1),estimator,classes,sample_weight); return
+      call ovr_partial_labels(self,x,y(:,1),estimator,classes,sample_weight); return
     end if
     call require(self%fitted_.and.self%multilabel_,'OVR multilabel partial_fit requires an initial multilabel fit')
-    call require(size(x,2)==self%n_features_in_,'multiclass feature count mismatch')
+    call require(x%n_cols==self%n_features_in_,'multiclass feature count mismatch')
     call require(size(y,2)==size(self%estimators_),'OVR indicator output count changed')
     call require(size(unique_labels(reshape(y,[size(y)])))<=2,'OVR matrix targets must be a multilabel indicator')
     call multiclass_weights(sample_weight,size(y,1))
@@ -645,12 +1075,12 @@ contains
 
   function ovr_responses(self,x,method) result(values)
     class(one_vs_rest_classifier), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     character(*), intent(in) :: method
     real(dp), allocatable :: values(:,:)
     integer :: j
     call fitted_input(self%fitted_,self%n_features_in_,x)
-    allocate(values(size(x,1),size(self%estimators_)))
+    allocate(values(x%n_rows,size(self%estimators_)))
     do j=1,size(self%estimators_)
       values(:,j)=binary_response(self%estimators_(j),x,method)
     end do
@@ -658,20 +1088,20 @@ contains
 
   function ovr_decision(self,x) result(values)
     class(one_vs_rest_classifier), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     real(dp), allocatable :: values(:,:)
     values=ovr_responses(self,x,'decision')
   end function
 
   function ovr_proba(self,x) result(values)
     class(one_vs_rest_classifier), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     real(dp), allocatable :: values(:,:),raw(:,:)
     real(dp) :: total
     integer :: i,j
     raw=ovr_responses(self,x,'proba')
     if(size(raw,2)==1) then
-      allocate(values(size(x,1),2)); values(:,1)=1-raw(:,1); values(:,2)=raw(:,1)
+      allocate(values(x%n_rows,2)); values(:,1)=1-raw(:,1); values(:,2)=raw(:,1)
     else
       values=raw
     end if
@@ -687,13 +1117,13 @@ contains
 
   function ovr_predict(self,x) result(labels)
     class(one_vs_rest_classifier), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, allocatable :: labels(:)
     real(dp), allocatable :: values(:,:)
     real(dp) :: maximum,threshold
     integer :: i,j,best
     call require(.not.self%multilabel_,'OVR multilabel model requires predict_indicator')
-    values=ovr_responses(self,x,'binary'); allocate(labels(size(x,1)))
+    values=ovr_responses(self,x,'binary'); allocate(labels(x%n_rows))
     if(self%n_classes_<=2) then
       labels=self%classes_(1)
       if(self%n_classes_==1) return
@@ -721,7 +1151,7 @@ contains
 
   function ovr_predict_indicator(self,x) result(labels)
     class(one_vs_rest_classifier), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, allocatable :: labels(:,:)
     real(dp), allocatable :: values(:,:)
     real(dp) :: threshold
@@ -739,24 +1169,24 @@ contains
 
   real(dp) function ovr_score_labels(self,x,y,sample_weight) result(value)
     class(one_vs_rest_classifier), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: sample_weight(:)
     integer, allocatable :: predicted(:)
-    predicted=self%predict(x); call require(size(y)==size(predicted),'multiclass score target length mismatch')
+    predicted=ovr_predict(self,x); call require(size(y)==size(predicted),'multiclass score target length mismatch')
     value=subset_accuracy(y==predicted,sample_weight)
   end function
 
   real(dp) function ovr_score_indicator(self,x,y,sample_weight) result(value)
     class(one_vs_rest_classifier), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:,:)
     real(dp), intent(in), optional :: sample_weight(:)
     integer, allocatable :: predicted(:,:)
     if(.not.self%multilabel_.and.size(y,2)==1) then
-      value=self%ovr_score_labels(x,y(:,1),sample_weight); return
+      value=ovr_score_labels(self,x,y(:,1),sample_weight); return
     end if
-    predicted=self%predict_indicator(x)
+    predicted=ovr_predict_indicator(self,x)
     call require(all(shape(y)==shape(predicted)),'multiclass score target shape mismatch')
     call require(size(unique_labels(reshape(y,[size(y)])))<=2,'multiclass score requires indicator targets')
     value=subset_accuracy(all(y==predicted,dim=2),sample_weight)
@@ -764,10 +1194,13 @@ contains
 
   subroutine ovo_fit(self,x,y,estimator,sample_weight)
     class(one_vs_one_classifier), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:)
     class(*), intent(in) :: estimator
     real(dp), intent(in), optional :: sample_weight(:)
+    real(dp),allocatable,target::dense_rows(:,:)
+    type(csr_matrix),target::csr_rows
+    type(feature_view)::pair
     integer, allocatable :: rows(:),target(:),ids(:)
     integer :: i,j,k,nclasses
     self%fitted_=.false.; call check_xy(x,size(y)); call multiclass_weights(sample_weight,size(y))
@@ -780,24 +1213,28 @@ contains
     do i=1,nclasses
       do j=i+1,nclasses
         k=k+1; rows=pack(ids,y==self%classes_(i).or.y==self%classes_(j))
+        call subset_view(x,rows,dense_rows,csr_rows,pair)
         target=merge(1,0,y(rows)==self%classes_(j))
         if(present(sample_weight)) then
-          call binary_fit(self%estimators_(k),x(rows,:),target,estimator,sample_weight(rows))
+          call binary_fit(self%estimators_(k),pair,target,estimator,sample_weight(rows))
         else
-          call binary_fit(self%estimators_(k),x(rows,:),target,estimator)
+          call binary_fit(self%estimators_(k),pair,target,estimator)
         end if
       end do
     end do
-    self%n_classes_=nclasses; self%n_features_in_=size(x,2); self%fitted_=.true.
+    self%n_classes_=nclasses; self%n_features_in_=x%n_cols; self%fitted_=.true.
   end subroutine
 
   subroutine ovo_partial(self,x,y,estimator,classes,sample_weight)
     class(one_vs_one_classifier), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:)
     class(*), intent(in), optional :: estimator
     integer, intent(in), optional :: classes(:)
     real(dp), intent(in), optional :: sample_weight(:)
+    real(dp),allocatable,target::dense_rows(:,:)
+    type(csr_matrix),target::csr_rows
+    type(feature_view)::pair
     integer, allocatable :: rows(:),target(:),ids(:)
     integer :: i,j,k,nclasses
     logical :: first
@@ -814,36 +1251,37 @@ contains
         call fresh_slot(self%estimators_(k),estimator)
       end do
     else
-      call require(size(x,2)==self%n_features_in_,'multiclass feature count mismatch')
+      call require(x%n_cols==self%n_features_in_,'multiclass feature count mismatch')
     end if
     ids=[(i,i=1,size(y))]; k=0
     do i=1,nclasses
       do j=i+1,nclasses
         k=k+1; rows=pack(ids,y==self%classes_(i).or.y==self%classes_(j))
         if(size(rows)==0) cycle
+        call subset_view(x,rows,dense_rows,csr_rows,pair)
         target=merge(1,0,y(rows)==self%classes_(j))
         if(present(sample_weight)) then
-          call binary_partial(self%estimators_(k),x(rows,:),target,sample_weight(rows))
+          call binary_partial(self%estimators_(k),pair,target,sample_weight(rows))
         else
-          call binary_partial(self%estimators_(k),x(rows,:),target)
+          call binary_partial(self%estimators_(k),pair,target)
         end if
       end do
     end do
-    self%n_classes_=nclasses; self%n_features_in_=size(x,2); self%fitted_=.true.
+    self%n_classes_=nclasses; self%n_features_in_=x%n_cols; self%fitted_=.true.
   end subroutine
 
   function ovo_decision(self,x) result(values)
     class(one_vs_one_classifier), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     real(dp), allocatable :: values(:,:),votes(:,:),confidence(:,:),score(:),pred(:)
     integer :: i,j,k,row
     call fitted_input(self%fitted_,self%n_features_in_,x)
-    allocate(votes(size(x,1),self%n_classes_),confidence(size(x,1),self%n_classes_)); votes=0; confidence=0; k=0
+    allocate(votes(x%n_rows,self%n_classes_),confidence(x%n_rows,self%n_classes_)); votes=0; confidence=0; k=0
     do i=1,self%n_classes_
       do j=i+1,self%n_classes_
         k=k+1; pred=binary_response(self%estimators_(k),x,'predict')
         score=binary_response(self%estimators_(k),x,'binary')
-        do row=1,size(x,1)
+        do row=1,x%n_rows
           confidence(row,i)=ieee_difference(confidence(row,i),score(row))
           confidence(row,j)=ieee_difference(confidence(row,j),-score(row))
           if(ieee_is_nan(pred(row))) cycle
@@ -852,9 +1290,9 @@ contains
         end do
       end do
     end do
-    allocate(values(size(x,1),self%n_classes_))
+    allocate(values(x%n_rows,self%n_classes_))
     do i=1,self%n_classes_
-      do row=1,size(x,1)
+      do row=1,x%n_rows
         values(row,i)=ieee_difference(votes(row,i), &
           -ieee_quotient(confidence(row,i),ieee_product(3._dp,ieee_difference(abs(confidence(row,i)),-1._dp))))
       end do
@@ -864,12 +1302,12 @@ contains
 
   function ovo_predict(self,x) result(labels)
     class(one_vs_one_classifier), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, allocatable :: labels(:)
     real(dp), allocatable :: values(:,:)
     real(dp) :: threshold
     integer :: row,j,best
-    values=self%decision_function(x); allocate(labels(size(x,1)))
+    values=ovo_decision(self,x); allocate(labels(x%n_rows))
     if(self%n_classes_==2) then
       threshold=binary_threshold(self%estimators_(1)); labels=self%classes_(1)
       do row=1,size(labels)
@@ -891,17 +1329,17 @@ contains
 
   real(dp) function ovo_score(self,x,y,sample_weight) result(value)
     class(one_vs_one_classifier), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: sample_weight(:)
     integer, allocatable :: predicted(:)
-    predicted=self%predict(x); call require(size(y)==size(predicted),'multiclass score target length mismatch')
+    predicted=ovo_predict(self,x); call require(size(y)==size(predicted),'multiclass score target length mismatch')
     value=subset_accuracy(y==predicted,sample_weight)
   end function
 
   subroutine code_fit(self,x,y,estimator,sample_weight)
     class(output_code_classifier), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:)
     class(*), intent(in) :: estimator
     real(dp), intent(in), optional :: sample_weight(:)
@@ -935,24 +1373,24 @@ contains
       target=int(self%code_book_(encoded,j))
       call binary_fit(self%estimators_(j),x,target,estimator,sample_weight)
     end do
-    self%n_features_in_=size(x,2); self%fitted_=.true.
+    self%n_features_in_=x%n_cols; self%fitted_=.true.
   end subroutine
 
   function code_predict(self,x) result(labels)
     class(output_code_classifier), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, allocatable :: labels(:)
     real(dp), allocatable :: values(:,:),distance(:)
     integer :: j,row
     call fitted_input(self%fitted_,self%n_features_in_,x)
-    allocate(values(size(x,1),size(self%estimators_)),labels(size(x,1)),distance(self%n_classes_))
+    allocate(values(x%n_rows,size(self%estimators_)),labels(x%n_rows),distance(self%n_classes_))
     do j=1,size(self%estimators_)
       values(:,j)=binary_response(self%estimators_(j),x,'binary')
     end do
     call require(all(ieee_is_finite(values)),'output-code responses must be finite')
     call require(maxval(abs(values))<=sqrt(huge(1._dp))/(2*sqrt(real(size(values,2),dp))), &
       'output-code response magnitude exceeds working range')
-    do row=1,size(x,1)
+    do row=1,x%n_rows
       do j=1,self%n_classes_
         distance(j)=sum((values(row,:)-self%code_book_(j,:))**2)
       end do
@@ -962,11 +1400,11 @@ contains
 
   real(dp) function code_score(self,x,y,sample_weight) result(value)
     class(output_code_classifier), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view), intent(in) :: x
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: sample_weight(:)
     integer, allocatable :: predicted(:)
-    predicted=self%predict(x); call require(size(y)==size(predicted),'multiclass score target length mismatch')
+    predicted=code_predict(self,x); call require(size(y)==size(predicted),'multiclass score target length mismatch')
     value=subset_accuracy(y==predicted,sample_weight)
   end function
 end module

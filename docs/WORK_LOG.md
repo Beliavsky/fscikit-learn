@@ -16484,3 +16484,25 @@ f7495ea44e16ed4c36cfb1e9dd45890cbc637fae8aedd22102a1e5a7673b06b4
 dependency archive with the nine integration modules rebuilt separately.
 PA addition is complete. Sparse multiclass development is isolated in the
 existing feature/sparse-multiclass worktree and has not been merged. No push.
+
+2026-12-02: Sparse multiclass development checkpoint in the isolated worktree.
+Added public CSR fit/predict/score/response overloads for all three reductions
+and CSR partial_fit for OVR/OVO. Borrowed feature views share the existing dense
+reduction code, preserve caller arrays, and copy only selected OVO rows. Sparse
+heads dispatch to native multinomial-family NB, SGDClassifier, Perceptron, PA,
+LinearSVC and SVC methods; underlying sparse/backend limits still apply. A
+100-million-column constant NaN fixture verifies that constant heads bypass
+both densification and base feature-value validation, as Source permits.
+Checked compile/link and native smoke passed sparse multiclass, PA multiclass
+and discrete NB multiclass tests against main's verified dependency archive
+0dce01813b4cf21892091b34f16a543c4ec2f0011b7a9f403c0a9c09c5ea7048.
+Evidence: validation/results/sparse_multiclass_smoke/report.json and
+sparse_multiclass_smoke.log. Dense/CSR ComplementNB parity was found unsuitable
+as a universal label assertion: installed sklearn shows two binary near-tie
+vote changes on the exact native fixture, with OVO margin differences of one.
+The source-only probe records both bounded gaps and source hashes in
+validation/results/sparse_multiclass_ties.json. Native OVO and output-code
+checks now reconstruct from independently fitted sparse heads rather than
+assuming dense labels. New sparse Source comparisons, public-facade dependency
+integration and optimized profiles remain pending. This branch is not merged;
+no push and no claim of complete native sparse parity yet.
