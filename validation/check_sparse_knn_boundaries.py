@@ -30,6 +30,8 @@ def main():
     parser.add_argument('--results-dir',required=True,type=Path)
     parser.add_argument('--seed',action='append',type=int)
     args=parser.parse_args()
+    args.executable=args.executable.resolve()
+    args.results_dir=args.results_dir.resolve()
     seeds=args.seed or [0]
     assert all(sum(1 for _ in fixtures(seed))==144 for seed in seeds)
     original_args=sys.argv
