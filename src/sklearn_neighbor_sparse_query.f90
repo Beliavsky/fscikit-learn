@@ -84,6 +84,9 @@ contains
     integer,allocatable,intent(out)::indices(:,:)
     type(csr_matrix),target::query
     type(csr_matrix)::unused
+    call check_sparse(training);call check_sparse(x)
+    call require(x%n_cols==training%n_cols,'neighbor query feature count mismatch')
+    call require(k>0.and.k<=training%n_rows,'n_neighbors exceeds training size')
     if(l1(metric).and.(size(training%data)==0.or.size(x%data)==0))then
       ! Source's fallback Manhattan path canonicalizes its fitted CSR matrix.
       if(size(training%data)>0)training=sorted_sparse(training,.true.)
@@ -127,6 +130,10 @@ contains
     type(csr_matrix),target::query
     real(dp),allocatable::d(:,:)
     integer,allocatable::ids(:,:)
+    call check_sparse(training);call check_sparse(x)
+    call require(x%n_cols==training%n_cols,'neighbor query feature count mismatch')
+    call require(.not.ieee_is_nan(radius),'neighbor radius is NaN')
+    call require(radius>=0,'neighbor radius must be nonnegative')
     if(l1(metric).and.(size(training%data)==0.or.size(x%data)==0))then
       if(size(training%data)>0)training=sorted_sparse(training,.true.)
       query=sorted_sparse(x,.true.)
