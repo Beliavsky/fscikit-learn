@@ -4,6 +4,7 @@ module sklearn_multioutput
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit,gradient_boosting_regressor,gradient_boosting_classifier
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels
+  use sklearn_sparse,only:csr_matrix
   use sklearn_linear_model, only: linear_regression,logistic_regression,ridge,perceptron, &
     passive_aggressive_classifier,passive_aggressive_regressor
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,bernoulli_nb,complement_nb,categorical_nb
@@ -60,10 +61,12 @@ module sklearn_multioutput
     integer :: n_features_in_=0,n_outputs_=0
     logical, private :: fitted_=.false.
   contains
-    procedure :: fit=>reg_fit
-    procedure :: partial_fit=>reg_partial
-    procedure :: predict=>reg_predict
-    procedure :: score=>reg_score
+    procedure,private::reg_fit,reg_fit_csr,reg_partial,reg_partial_csr
+    procedure,private::reg_predict,reg_predict_csr,reg_score,reg_score_csr
+    generic::fit=>reg_fit,reg_fit_csr
+    generic::partial_fit=>reg_partial,reg_partial_csr
+    generic::predict=>reg_predict,reg_predict_csr
+    generic::score=>reg_score,reg_score_csr
   end type
   type :: multi_output_classifier
     type(estimator_slot), allocatable :: estimators_(:)
@@ -71,11 +74,13 @@ module sklearn_multioutput
     integer :: n_features_in_=0,n_outputs_=0
     logical, private :: fitted_=.false.
   contains
-    procedure :: fit=>clf_fit
-    procedure :: partial_fit=>clf_partial
-    procedure :: predict=>clf_predict
-    procedure :: predict_proba=>clf_proba
-    procedure :: score=>clf_score
+    procedure,private::clf_fit,clf_fit_csr,clf_partial,clf_partial_csr
+    procedure,private::clf_predict,clf_predict_csr,clf_proba,clf_proba_csr,clf_score,clf_score_csr
+    generic::fit=>clf_fit,clf_fit_csr
+    generic::partial_fit=>clf_partial,clf_partial_csr
+    generic::predict=>clf_predict,clf_predict_csr
+    generic::predict_proba=>clf_proba,clf_proba_csr
+    generic::score=>clf_score,clf_score_csr
   end type
 contains
   subroutine independent_features(x)
@@ -1141,6 +1146,315 @@ contains
     end if
     call require(sum(w)/=0,'classification chain score weights require nonzero total')
     value=sum(w*merge(1._dp,0._dp,all(y==predicted,dim=2)))/sum(w)
+  end function
+
+
+  subroutine independent_features_csr(x)
+    type(csr_matrix),intent(in)::x
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'X must be nonempty')
+  end subroutine
+  subroutine independent_targets_csr(x,n,outputs)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::n,outputs
+    call independent_features_csr(x)
+    call require(x%n_rows==n,'X and y sample counts differ')
+    call require(outputs>0,'multioutput targets must have at least one column')
+  end subroutine
+  subroutine reg_train_csr(model,x,y,weights,streaming)
+    class(*), intent(inout) :: model
+    type(csr_matrix), intent(in) :: x
+    real(dp), intent(in) :: y(:)
+    real(dp), intent(in), optional :: weights(:)
+    logical, intent(in) :: streaming
+    select type(model)
+    type is(mlp_regressor)
+      if(streaming)then
+        call model%partial_fit(x,y)
+      else
+        call reset_mlp_fit(model);call model%fit(x,y)
+      end if
+    type is(passive_aggressive_regressor)
+      if(streaming)then
+        call model%partial_fit(x,y)
+      else
+        call reset_sgd_fit(model);call model%fit(x,y)
+      end if
+    type is(sgd_regressor)
+      if(streaming) then
+        call model%partial_fit(x,y,weights)
+      else
+        call reset_sgd_fit(model)
+        call reset_boosting_fit(model)
+        call model%fit(x,y,weights)
+      end if
+    type is(linear_regression)
+      call model%fit(x,y,weights)
+    type is(ridge)
+      call model%fit(x,y,weights)
+    class is(linear_regression)
+      call reset_sgd_fit(model)
+      call model%fit(x,y)
+    class default
+      call require(.false.,'multioutput base has no native sparse fit')
+    end select
+  end subroutine
+
+
+  subroutine reg_fit_csr(self,x,y,estimator,sample_weight)
+    class(multi_output_regressor), intent(inout) :: self
+    type(csr_matrix), intent(in) :: x
+    real(dp), intent(in) :: y(:,:)
+    class(*), intent(in) :: estimator
+    real(dp), intent(in), optional :: sample_weight(:)
+    integer :: j
+    self%fitted_=.false.; call independent_targets_csr(x,size(y,1),size(y,2)); call check_x(y)
+    call reg_supported(estimator,present(sample_weight),.false.)
+    if(allocated(self%estimators_)) deallocate(self%estimators_)
+    allocate(self%estimators_(size(y,2)))
+    do j=1,size(y,2)
+      allocate(self%estimators_(j)%estimator_,source=estimator)
+      call reg_train_csr(self%estimators_(j)%estimator_,x,y(:,j),sample_weight,.false.)
+    end do
+    self%n_features_in_=x%n_cols; self%n_outputs_=size(y,2); self%fitted_=.true.
+  end subroutine
+
+
+  subroutine reg_partial_csr(self,x,y,estimator,sample_weight)
+    class(multi_output_regressor), intent(inout) :: self
+    type(csr_matrix), intent(in) :: x
+    real(dp), intent(in) :: y(:,:)
+    class(*), intent(in), optional :: estimator
+    real(dp), intent(in), optional :: sample_weight(:)
+    integer :: j
+    logical :: first
+    call independent_targets_csr(x,size(y,1),size(y,2)); call check_x(y); first=.not.self%fitted_
+    if(first) then
+      call require(present(estimator),'first multioutput partial_fit requires an estimator')
+      call reg_supported(estimator,present(sample_weight),.true.)
+      if(allocated(self%estimators_)) deallocate(self%estimators_)
+      allocate(self%estimators_(size(y,2)))
+      do j=1,size(y,2)
+        allocate(self%estimators_(j)%estimator_,source=estimator)
+        call reset_independent_fit(self%estimators_(j)%estimator_)
+      end do
+    else
+      call require(x%n_cols==self%n_features_in_,'multioutput feature count mismatch')
+      call require(size(y,2)<=self%n_outputs_,'multioutput partial_fit cannot add targets')
+      do j=1,size(y,2)
+        call reg_supported(self%estimators_(j)%estimator_,present(sample_weight),.true.)
+      end do
+    end if
+    if(size(y,2)<size(self%estimators_)) self%estimators_=self%estimators_(:size(y,2))
+    do j=1,size(y,2)
+      call reg_train_csr(self%estimators_(j)%estimator_,x,y(:,j),sample_weight,.true.)
+    end do
+    self%n_features_in_=x%n_cols; self%n_outputs_=size(y,2); self%fitted_=.true.
+  end subroutine
+
+
+  function reg_predict_csr(self,x) result(y)
+    class(multi_output_regressor), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    real(dp), allocatable :: y(:,:)
+    integer :: j
+    call require(self%fitted_,'multioutput regressor is not fitted')
+    call independent_features_csr(x); call require(x%n_cols==self%n_features_in_,'multioutput feature count mismatch')
+    allocate(y(x%n_rows,self%n_outputs_))
+    do j=1,self%n_outputs_
+      select type(model=>self%estimators_(j)%estimator_)
+    type is(mlp_regressor);y(:,j)=model%predict(x)
+      class is(linear_regression)
+        y(:,j)=model%predict(x)
+      type is(passive_aggressive_regressor)
+        y(:,j)=model%predict(x)
+      type is(sgd_regressor)
+        y(:,j)=model%predict(x)
+      class default
+      call require(.false.,'multioutput base has no native sparse response')
+    end select
+    end do
+  end function
+
+
+  real(dp) function reg_score_csr(self,x,y,sample_weight) result(value)
+    class(multi_output_regressor), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    real(dp), intent(in) :: y(:,:)
+    real(dp), intent(in), optional :: sample_weight(:)
+    real(dp), allocatable :: predicted(:,:)
+    predicted=self%predict(x)
+    value=multioutput_r2(y,predicted,sample_weight)
+  end function
+
+
+  subroutine clf_train_csr(model,x,y,weights,streaming,classes)
+    class(*), intent(inout) :: model
+    type(csr_matrix), intent(in) :: x
+    integer, intent(in) :: y(:)
+    real(dp), intent(in), optional :: weights(:)
+    logical, intent(in) :: streaming
+    integer, intent(in), optional :: classes(:)
+    select type(model)
+    type is(mlp_classifier)
+      if(streaming)then
+        call model%partial_fit(x,y,classes)
+      else
+        call reset_mlp_fit(model);call model%fit(x,y)
+      end if
+    type is(perceptron)
+      if(streaming)then
+        call model%partial_fit(x,y,classes,weights)
+      else
+        call reset_sgd_fit(model);call model%fit(x,y,weights)
+      end if
+    type is(passive_aggressive_classifier)
+      if(streaming)then
+        call model%partial_fit(x,y,classes)
+      else
+        call reset_sgd_fit(model);call model%fit(x,y)
+      end if
+    type is(sgd_classifier)
+      if(streaming) then
+        call model%partial_fit(x,y,classes,weights)
+      else
+        call reset_sgd_fit(model)
+        call reset_boosting_fit(model)
+        call model%fit(x,y,weights)
+      end if
+    class is(multinomial_nb)
+      if(streaming)then
+        call model%partial_fit(x,y,classes,weights)
+      else
+        call model%fit(x,y,weights)
+      end if
+    class default
+      call require(.false.,'multioutput base has no native sparse fit')
+    end select
+  end subroutine
+
+
+  subroutine clf_fit_csr(self,x,y,estimator,sample_weight)
+    class(multi_output_classifier), intent(inout) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, intent(in) :: y(:,:)
+    class(*), intent(in) :: estimator
+    real(dp), intent(in), optional :: sample_weight(:)
+    integer :: j
+    self%fitted_=.false.; call independent_targets_csr(x,size(y,1),size(y,2))
+    call clf_supported(estimator,present(sample_weight),.false.)
+    if(allocated(self%estimators_)) deallocate(self%estimators_)
+    if(allocated(self%classes_)) deallocate(self%classes_)
+    allocate(self%estimators_(size(y,2)),self%classes_(size(y,2)))
+    do j=1,size(y,2)
+      allocate(self%estimators_(j)%estimator_,source=estimator)
+      call clf_train_csr(self%estimators_(j)%estimator_,x,y(:,j),sample_weight,.false.)
+      self%classes_(j)%values=clf_classes(self%estimators_(j)%estimator_)
+    end do
+    self%n_features_in_=x%n_cols; self%n_outputs_=size(y,2); self%fitted_=.true.
+  end subroutine
+
+
+  subroutine clf_partial_csr(self,x,y,estimator,classes,sample_weight)
+    class(multi_output_classifier), intent(inout) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, intent(in) :: y(:,:)
+    class(*), intent(in), optional :: estimator
+    type(label_set), intent(in), optional :: classes(:)
+    real(dp), intent(in), optional :: sample_weight(:)
+    logical :: first
+    integer :: j
+    call independent_targets_csr(x,size(y,1),size(y,2)); first=.not.self%fitted_
+    if(present(classes)) call require(size(classes)>=size(y,2),'multioutput classes list is too short')
+    if(first) then
+      call require(present(estimator),'first multioutput partial_fit requires an estimator')
+      call clf_supported(estimator,present(sample_weight),.true.)
+      if(allocated(self%estimators_)) deallocate(self%estimators_)
+      if(allocated(self%classes_)) deallocate(self%classes_)
+      allocate(self%estimators_(size(y,2)))
+      do j=1,size(y,2)
+        allocate(self%estimators_(j)%estimator_,source=estimator)
+        call reset_independent_fit(self%estimators_(j)%estimator_)
+      end do
+    else
+      call require(x%n_cols==self%n_features_in_,'multioutput feature count mismatch')
+      call require(size(y,2)<=self%n_outputs_,'multioutput partial_fit cannot add targets')
+      do j=1,size(y,2)
+        call clf_supported(self%estimators_(j)%estimator_,present(sample_weight),.true.)
+      end do
+    end if
+    if(size(y,2)<size(self%estimators_)) self%estimators_=self%estimators_(:size(y,2))
+    do j=1,size(y,2)
+      if(present(classes)) then
+        call clf_train_csr(self%estimators_(j)%estimator_,x,y(:,j),sample_weight,.true.,classes(j)%values)
+      else
+        call clf_train_csr(self%estimators_(j)%estimator_,x,y(:,j),sample_weight,.true.)
+      end if
+    end do
+    ! Source 1.6.1 sets top-level classes_ only in fit, not in partial_fit.
+    self%n_features_in_=x%n_cols; self%n_outputs_=size(y,2); self%fitted_=.true.
+  end subroutine
+
+
+  function clf_predict_csr(self,x) result(y)
+    class(multi_output_classifier), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, allocatable :: y(:,:)
+    integer :: j
+    call require(self%fitted_,'multioutput classifier is not fitted')
+    call independent_features_csr(x); call require(x%n_cols==self%n_features_in_,'multioutput feature count mismatch')
+    allocate(y(x%n_rows,self%n_outputs_))
+    do j=1,self%n_outputs_
+      select type(model=>self%estimators_(j)%estimator_)
+    type is(mlp_classifier);y(:,j)=model%predict(x)
+      type is(perceptron);y(:,j)=model%predict(x)
+      type is(passive_aggressive_classifier);y(:,j)=model%predict(x)
+      type is(sgd_classifier)
+        y(:,j)=model%predict(x)
+      class is(multinomial_nb)
+        y(:,j)=model%predict(x)
+      class default
+      call require(.false.,'multioutput base has no native sparse response')
+    end select
+    end do
+  end function
+
+
+  function clf_proba_csr(self,x) result(prob)
+    class(multi_output_classifier), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    type(multioutput_probability), allocatable :: prob(:)
+    integer :: j
+    call require(self%fitted_,'multioutput classifier is not fitted')
+    call independent_features_csr(x); call require(x%n_cols==self%n_features_in_,'multioutput feature count mismatch')
+    allocate(prob(self%n_outputs_))
+    do j=1,self%n_outputs_
+      prob(j)%classes=clf_classes(self%estimators_(j)%estimator_)
+      select type(model=>self%estimators_(j)%estimator_)
+      type is(perceptron)
+        call require(.false.,'multioutput Perceptron has no predict_proba')
+      type is(passive_aggressive_classifier)
+        call require(.false.,'multioutput passive aggressive classifier has no predict_proba')
+    type is(mlp_classifier);prob(j)%values=model%predict_proba(x)
+      type is(sgd_classifier)
+        prob(j)%values=model%predict_proba(x)
+      class is(multinomial_nb)
+        prob(j)%values=model%predict_proba(x)
+      class default
+      call require(.false.,'multioutput base has no native sparse response')
+    end select
+    end do
+  end function
+
+
+  real(dp) function clf_score_csr(self,x,y) result(value)
+    class(multi_output_classifier), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, intent(in) :: y(:,:)
+    integer, allocatable :: predicted(:,:)
+    predicted=self%predict(x)
+    call require(all(shape(y)==shape(predicted)),'multioutput score target shape mismatch')
+    value=real(count(all(y==predicted,dim=2)),dp)/size(y,1)
   end function
 
 end module

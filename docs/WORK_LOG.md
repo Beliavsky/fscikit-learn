@@ -16752,3 +16752,5 @@ Proceeding with the authorized local merge. Preserve both branches' appended
 coverage/work-log sections byte-wise if documentation conflicts occur; their
 common-prefix content must remain intact. Full checked package gate follows.
 No push; broader translation goal remains active.
+
+CSR independent multioutput implementation: added native sparse fit, partial_fit, prediction, probabilities and scoring for five regression and seven classification base families. Dense chains retain their existing interfaces. Preliminary checked module/native reconstruction test passed against the immutable weighted_linear_dependencies snapshot; expanded source comparison passed 158 fixtures / 2422 groups for seed 0. Raw Bernoulli duplicate storage can yield quiet NaN probabilities; tests compare backend NaN masks rather than assuming finite probabilities. Full affected-closure checks are next; these preliminary results do not establish package-wide validation.
