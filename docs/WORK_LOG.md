@@ -16640,3 +16640,21 @@ unimported probe does not change the inputs frozen by the live integration
 profiles. Controller session 51672 continues to monitor those profiles and
 will run their independent audit only after both successful terminal exits.
 No push.
+
+2026-12-02: Sparse regression integration profiles and independent audit all
+completed successfully. Sessions 8550 / 16113 and controller 51672 terminated
+with exit code 0. Each profile rebuilt nine integration modules, passed eight
+native programs, the public facade probe and 97 guards, then passed 440 new
+fixtures / 5,140 groups (zero certificates), 5,470 retained CSR workflows /
+123,450 groups (35 matching source rejections; zero certificates), and 1,930
+retained dense fixtures / 27,490 groups (five prior certificates). Totals:
+7,840 workflows / 156,080 groups per profile. Independent audit confirmed all
+295 frozen input paths and source/tool/archive/report/driver identities plus
+matching counts. Audit SHA-256:
+23a6e687a945a2a23b7a418ef75ed109ebe96aa8517fe63f45deec029062e25a.
+Dependency archive:
+9ee15b9c81c62bf38aae9cecbfd52ff879088c6f153e351c92b3e36a266f3dd0.
+Proceeding with local merge and full checked package validation. The separate
+weighted-linear worktree uses a private copy of this archive and all module
+interfaces, so its live profiles do not depend on subsequent main builds.
+No push; broader translation goal remains active.

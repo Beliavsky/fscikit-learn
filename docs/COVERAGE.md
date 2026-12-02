@@ -19164,3 +19164,32 @@ across all 292 audited input paths, allowing only Git line-ending conversion.
 The later validator default-target correction changes no Fortran input or
 explicit-executable comparison path. This adds no core estimator or non-sklearn extension; the
 core count remains 223. MIT licensing and retained sklearn BSD attribution apply.
+
+## CSR regression bases in multiclass reductions
+
+Dense and CSR OVR/OVO reductions now dispatch SGDRegressor and the existing
+linear_regression hierarchy through each concrete backend's native CSR
+fit/predict overloads. LinearRegression and Ridge are included; inherited
+direct-OLS/direct-Ridge guards continue to reject unsupported descendants.
+Regression bases retain their wrapper streaming/output-code restrictions.
+SGDRegressor retains training weights; the linear_regression hierarchy keeps
+its existing unweighted wrapper restriction at this stage.
+
+Checked/scoped-O3 profiles each rebuilt nine integration modules, passed eight
+native programs, a regression public-facade probe and 97 retained input guards.
+Each passed 440 new fixtures / 5,140 comparison groups across five seeds, using
+Ridge's CSR-compatible auto solver. No new numerical certificates were needed.
+Retained checks passed 5,470 CSR workflows / 123,450 groups (35 matching raw
+Bernoulli source rejections; zero certificates) and 1,930 dense fixtures /
+27,490 groups (five existing boundary certificates). Totals per profile are
+7,840 workflows / 156,080 groups.
+
+Independent verification confirmed 295 frozen input paths, source versions and
+hashes, compiler/shim/archive identities, child-report/driver hashes and matching
+fixture/check/rejection counts. Optimization covers the nine affected modules
+against the checked dependency archive. Evidence is under
+validation/results/sparse_multiclass_regressors_preflight_* in the development
+worktree; reproduce with check_sparse_multiclass_regressors_profiles.py and
+audit_sparse_multiclass_regressors.py. Full fpm package validation after merge
+is pending. Core count remains 223; no non-sklearn extension was added. MIT
+licensing and retained sklearn BSD attribution apply.
