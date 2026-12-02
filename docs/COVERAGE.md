@@ -19332,4 +19332,9 @@ the sparse-chains worktree: validation/results/sparse_chains_{checked,optimized}
 and validation/results/sparse_chains_verification.json. Audit SHA256:
 44ceef2e6e36e7fa4b61b9035135b58b9b9842ee6eb1021e7f9f9145c0222a08.
 O3 applies to the rebuilt NB/integration units against checked dependencies.
-Full checked fpm package validation after merge remains pending.
+Full checked fpm package build and all fourteen selected tests passed after
+merge at `5929887`, with bounds checks and invalid/zero/overflow traps. Frozen
+package inputs remained unchanged. Archive SHA256:
+`5cb580d5714697e10d55cd03efbc77353365b94980a46a3b16582c5f9d7b0874`.
+Local evidence: `validation/results/sparse_chains_package.json` and its
+companion log (status complete, fpm exit code zero).
