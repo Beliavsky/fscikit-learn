@@ -98,19 +98,23 @@ contains
       call query_core(sv(training),sv(x),k,metric,.false.,0._dp,.false.,.false.,distances,indices,unused,power)
     end if
   end subroutine
-  subroutine knn_sd(training,x,distances,indices,k,metric,power)
+  subroutine knn_sd(training,x,distances,indices,k,metric,power,include_self)
     type(csr_matrix),target,intent(in)::training
     real(dp),target,optional,intent(in)::x(:,:)
     integer,intent(in)::k
     character(*),intent(in)::metric
     real(dp),optional,intent(in)::power
+    logical,optional,intent(in)::include_self
+    logical::exclude
     real(dp),allocatable,intent(out)::distances(:,:)
     integer,allocatable,intent(out)::indices(:,:)
     type(csr_matrix)::unused
     if(present(x))then
       call query_core(sv(training),dv(x),k,metric,.false.,0._dp,.false.,.false.,distances,indices,unused,power)
     else
-      call query_core(sv(training),sv(training),k,metric,.false.,0._dp,.false.,.true.,distances,indices,unused,power)
+      exclude=.true.;if(present(include_self))exclude=.not.include_self
+      call query_core(sv(training),sv(training),k,metric,.false.,0._dp,.false.,exclude,distances,indices,unused,power, &
+        same_data=.true.)
     end if
   end subroutine
   subroutine knn_ds(training,x,distances,indices,k,metric,power)
