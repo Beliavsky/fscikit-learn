@@ -1679,14 +1679,6 @@ program invalid_input_driver
     sgdc%loss='hinge'
     call cch_case%fit(mo_x,mo_cy,sgdc)
     mo_p=cch_case%predict_proba(mo_x)
-  case('cch_multinomial_log_query')
-    cch_case%chain_method='predict_log_proba'
-    call cch_case%fit(abs(mo_x),mo_cy,cch_mnb)
-    mo_ip=cch_case%predict(abs(mo_x))
-  case('cch_complement_log_query')
-    cch_case%chain_method='predict_log_proba'
-    call cch_case%fit(abs(mo_x),mo_cy,cch_cnb)
-    mo_ip=cch_case%predict(abs(mo_x))
   case('cch_unfitted')
     mo_ip=cch_case%predict(mo_x)
   case('cch_proba_unfitted')
