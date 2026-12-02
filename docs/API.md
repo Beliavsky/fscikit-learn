@@ -8788,7 +8788,10 @@ decision functions and scores are delegated where supported. Use `predict` for
 scalar regression, `predict_class` for integer class labels, `predict_matrix`
 for joint regression and `predict_indicator` for MLP multilabel classification.
 `get_classes()` returns classifier labels. `bridge_features()` returns zero when
-native metadata is unavailable. The internal bridge methods also let pipelines
+native metadata is unavailable. KNN classifier and regressor wrappers use fitted
+feature metadata for dense and CSR fits, including precomputed distances and
+joint targets; external refits update the reported count immediately.
+The internal bridge methods also let pipelines
 forward supported operations; they are not additional algorithms.
 
 `get_params(deep)` returns a `frozen_parameters` helper containing only the
