@@ -1,8 +1,8 @@
 program test_sparse_radius_neighbors
   use sklearn_common,only:dp,require
-  use sklearn_sparse,only:csr_matrix,csr_from_dense
+  use sklearn_sparse,only:csr_matrix,csr_from_dense,csr_from_arrays
   use sklearn_neighbors,only:radius_neighbors_regressor,radius_neighbors_classifier,neighbor_probability,radius_neighbors_graph
-  use,intrinsic::ieee_arithmetic,only:ieee_is_nan
+  use,intrinsic::ieee_arithmetic,only:ieee_is_nan,ieee_value,ieee_quiet_nan
   use,intrinsic::ieee_exceptions
   implicit none
   type(radius_neighbors_regressor)::reg,saved
@@ -14,6 +14,10 @@ program test_sparse_radius_neighbors
   integer::cy(4,2),expected(4,2),i,j
   integer,allocatable::labels(:,:),vector(:)
   logical::before(size(ieee_all)),after(size(ieee_all)),modes(size(ieee_all)),new_modes(size(ieee_all))
+  character(40)::case_name
+  if(command_argument_count()>0)then
+    call get_command_argument(1,case_name);call invalid_input()
+  end if
   a(:,1)=[0._dp,1._dp,2._dp,4._dp];a(:,2)=0
   b(:,1)=[0._dp,.5_dp,3._dp,20._dp];b(:,2)=0
   targets(:,1)=10*a(:,1);targets(:,2)=4-a(:,1)
@@ -68,4 +72,47 @@ program test_sparse_radius_neighbors
   call require(all(pred(1,:)==targets(1,:)),'CSR precomputed stored-zero radius regression')
   call require(all(x%to_dense()==a),'CSR radius preserves caller features')
   print *,'CSR radius regression, classification, outliers and refits: PASS'
+contains
+  subroutine invalid_input()
+    type(csr_matrix)::sx,query
+    type(radius_neighbors_regressor)::rr
+    type(radius_neighbors_classifier)::cc
+    real(dp)::dense(2,2)
+    real(dp),allocatable::result(:)
+    integer,allocatable::class_result(:)
+    dense=0;dense(1,1)=1;dense(2,2)=1
+    sx=csr_from_dense(dense);query=csr_from_dense(reshape([30._dp,30._dp],[1,2]))
+    if(index(trim(case_name),'query_')==1)call rr%fit(sx,[1._dp,2._dp])
+    select case(trim(case_name))
+    case('unfitted')
+      result=rr%predict(query)
+    case('fit_regression_targets')
+      call rr%fit(sx,[1._dp])
+    case('fit_classification_targets')
+      call cc%fit(sx,[0])
+    case('fit_nan')
+      sx%data(1)=ieee_value(0._dp,ieee_quiet_nan);call rr%fit(sx,[1._dp,2._dp])
+    case('fit_structure')
+      sx%indptr(3)=sx%indptr(3)+1;call rr%fit(sx,[1._dp,2._dp])
+    case('fit_weights')
+      rr%weights='invalid';call rr%fit(sx,[1._dp,2._dp])
+    case('fit_radius')
+      rr%radius=-1;call rr%fit(sx,[1._dp,2._dp])
+    case('fit_precomputed_shape')
+      rr%metric='precomputed';sx%n_cols=3;call rr%fit(sx,[1._dp,2._dp])
+    case('fit_metric')
+      rr%p=3;call rr%fit(sx,[1._dp,2._dp])
+    case('query_features')
+      query=csr_from_dense(reshape([1._dp,2._dp,3._dp],[1,3]));result=rr%predict(query)
+    case('query_nan')
+      query%data(1)=ieee_value(0._dp,ieee_quiet_nan);result=rr%predict(query)
+    case('query_empty')
+      query=csr_from_arrays(0,2,[1],[integer::],[real(dp)::]);result=rr%predict(query)
+    case('class_empty')
+      cc%radius=.1_dp;cc%outlier_mode='error';call cc%fit(sx,[0,1]);class_result=cc%predict(query)
+    case('outlier_label_shape')
+      cc%outlier_mode='label';cc%outlier_labels=[-99,99];call cc%fit(sx,[0,1])
+    end select
+    call require(.false.,'unknown or accepted CSR radius invalid-input case')
+  end subroutine
 end program
