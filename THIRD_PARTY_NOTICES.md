@@ -4019,6 +4019,10 @@ RegressorChain and ClassifierChain CSR augmentation follows scikit-learn 1.6.1 m
 Signed MultinomialNB/ComplementNB prediction follows sklearn 1.6.1 naive_bayes.py _BaseDiscreteNB._check_X and model joint-likelihood contracts. Nonnegativity remains a training-count restriction. The original Fortran distinction between training validation and dense/CSR query validation is MIT integration under the existing retained sklearn BSD notices.
 
 
-The sparse neighbor query helper follows sklearn 1.6.1 neighbors/_base.py, metrics/_pairwise_distances_reduction/_datasets_pair.pyx.tp and the Manhattan CSR metric in metrics/_dist_metrics.pyx.tp. Existing sklearn BSD-3-Clause notices are retained in LICENSES/scikit-learn-COPYING. Original Fortran owned storage, iterator dispatch and typed result adapters are MIT contributions.
+The sparse neighbor query helper follows sklearn 1.6.1 neighbors/_base.py, metrics/_pairwise_distances_reduction/_datasets_pair.pyx.tp and the Euclidean/L2 and Manhattan CSR metric kernels in metrics/_dist_metrics.pyx.tp. Existing sklearn BSD-3-Clause notices are retained in LICENSES/scikit-learn-COPYING. Original Fortran owned storage, iterator dispatch and typed result adapters are MIT contributions.
 
 KNeighborsRegressor and KNeighborsClassifier CSR fit/prediction adapters follow sklearn 1.6.1 neighbors/_base.py, _regression.py and _classification.py. Existing sklearn BSD notices remain in LICENSES/scikit-learn-COPYING. Original Fortran sparse feature dispatch, owned target metadata and shared typed aggregation adapters are MIT contributions.
+
+RadiusNeighborsRegressor and RadiusNeighborsClassifier CSR fitting and mixed-storage prediction follow sklearn 1.6.1 neighbors/_base.py, _regression.py and _classification.py. Existing sklearn BSD notices remain in LICENSES/scikit-learn-COPYING. Original Fortran owned sparse storage, graph reduction and typed dispatch adapters are MIT contributions.
+
+Scalar uniform RadiusNeighborsClassMode outlier handling follows sklearn 1.6.1 metrics/_pairwise_distances_reduction/_radius_neighbors_classmode.pyx.tp, including its literal most_frequent parameter dispatch. The existing retained sklearn BSD license applies.

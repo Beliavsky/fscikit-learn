@@ -275,6 +275,14 @@ CSR fitting and mixed dense/CSR queries. KNN supports joint targets, distance
 weights and classification probabilities; see [the CSR KNN example](example/sparse_knn.f90)
 and [the input contract](docs/API.md#csr-fixed-count-supervised-neighbors).
 Run it with `fpm run --example sparse_knn`.
+
+RadiusNeighborsRegressor and RadiusNeighborsClassifier also accept CSR fitting
+and mixed storage queries. Empty regression neighborhoods return NaN; classifier
+outlier settings control empty-neighborhood labels. See
+[the CSR radius example](example/sparse_radius_neighbors.f90) and
+[the API contract](docs/API.md#csr-radius-neighbor-estimators).
+Run it with `fpm run --example sparse_radius_neighbors`.
+
 The standalone `validation/check_sparse_knn_boundaries.py` checker accepts
 `--executable PATH_TO_REFERENCE_SPARSE_KNN_DRIVER --results-dir OUTPUT_DIR`
 and optional repeatable `--seed` arguments to compare neighbor-count boundaries

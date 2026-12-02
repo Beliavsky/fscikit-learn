@@ -147,20 +147,24 @@ contains
       call query_core(sv(training),sv(x),0,metric,.true.,radius,sort_results,.false.,d,ids,graph,power)
     end if
   end function
-  function radius_sd(training,x,radius,metric,sort_results,power)result(graph)
+  function radius_sd(training,x,radius,metric,sort_results,power,include_self)result(graph)
     type(csr_matrix),target,intent(in)::training
     real(dp),target,optional,intent(in)::x(:,:)
     real(dp),intent(in)::radius
     character(*),intent(in)::metric
     real(dp),optional,intent(in)::power
     logical,intent(in)::sort_results
+    logical,optional,intent(in)::include_self
+    logical::exclude
     type(csr_matrix)::graph
     real(dp),allocatable::d(:,:)
     integer,allocatable::ids(:,:)
     if(present(x))then
       call query_core(sv(training),dv(x),0,metric,.true.,radius,sort_results,.false.,d,ids,graph,power)
     else
-      call query_core(sv(training),sv(training),0,metric,.true.,radius,sort_results,.true.,d,ids,graph,power)
+      exclude=.true.;if(present(include_self))exclude=.not.include_self
+      call query_core(sv(training),sv(training),0,metric,.true.,radius,sort_results,exclude,d,ids,graph,power, &
+        same_data=.true.)
     end if
   end function
   function radius_ds(training,x,radius,metric,sort_results,power)result(graph)
@@ -258,6 +262,8 @@ contains
       value=max(value,abs(delta))
     else if(power==1)then
       value=value+abs(delta)
+    else if(power==2)then
+      value=value+delta*delta
     else
       value=value+abs(delta)**power
     end if
@@ -295,13 +301,14 @@ contains
       end do
     end if
   end function
-  subroutine query_core(training,query,k,metric,by_radius,radius,sort_results,self_query,d,ids,graph,power)
+  subroutine query_core(training,query,k,metric,by_radius,radius,sort_results,self_query,d,ids,graph,power,same_data)
     type(matrix_view),intent(in)::training,query
     integer,intent(in)::k
     character(*),intent(in)::metric
     logical,intent(in)::by_radius,sort_results,self_query
     real(dp),intent(in)::radius
     real(dp),optional,intent(in)::power
+    logical,optional,intent(in)::same_data
     real(dp),allocatable,intent(out)::d(:,:)
     integer,allocatable,intent(out)::ids(:,:)
     type(csr_matrix),intent(out)::graph
@@ -311,8 +318,9 @@ contains
     real(dp),allocatable::row_values(:),selected(:),grown_values(:),query_norms(:),training_norms(:)
     integer,allocatable::columns(:),order(:),out_columns(:),grown_columns(:)
     integer::n,m,take,row,i,j,first,last,q,remove,out,used,capacity,next
-    logical::fast,squared,minkowski,chebyshev,available,modes(size(ieee_all)),flags(size(ieee_all))
+    logical::identity,fast,squared,minkowski,chebyshev,available,modes(size(ieee_all)),flags(size(ieee_all))
     real(dp)::cutoff,value,exponent
+    identity=self_query;if(present(same_data))identity=same_data
     n=training%n;m=query%n
     call require(query%p==training%p,'neighbor query feature count mismatch')
     call require(any(metric==[character(16)::'euclidean','l2','manhattan','cityblock','l1','cosine', &
@@ -337,7 +345,8 @@ contains
     fast=l1(metric).or.squared.or.minkowski.or.chebyshev
     if(associated(training%sparse))fast=fast.and.size(training%sparse%data)>0
     if(associated(query%sparse))fast=fast.and.size(query%sparse%data)>0
-    if(squared.and.associated(training%sparse).and.associated(query%sparse))fast=.false.
+    if(metric=='euclidean'.and.associated(training%sparse).and.associated(query%sparse))fast=.false.
+    if(metric=='l2')exponent=2
     if(minkowski.or.chebyshev)call require(fast,'sparse fallback metric requires nonempty CSR data')
     graph%n_rows=m;graph%n_cols=n;used=0;capacity=0
     if(by_radius)then
@@ -355,7 +364,7 @@ contains
         first=precomputed%indptr(row);last=precomputed%indptr(row+1)-1
         call consume(precomputed%data(first:last),precomputed%indices(first:last),.true.)
       end do
-    else if(fast.and.squared)then
+    else if(fast.and.squared.and.metric/='l2')then
       query_norms=reduction_norms(query);training_norms=reduction_norms(training)
       allocate(row_values(n));columns=[(j,j=1,n)]
       do row=1,m
@@ -365,7 +374,7 @@ contains
         end do
         call consume(row_values,columns,.false.)
       end do
-    else if(fast.and.(l1(metric).or.minkowski.or.chebyshev))then
+    else if(fast.and.(l1(metric).or.minkowski.or.chebyshev.or.metric=='l2'))then
       allocate(row_values(n));columns=[(j,j=1,n)]
       do row=1,m
         do j=1,n
@@ -376,9 +385,9 @@ contains
     else
       if(metric=='precomputed')call require(all(query%dense>=0),'precomputed neighbor distances must be nonnegative')
       if(squared)then
-        state=iterator(query,training,metric,.true.,self_query)
+        state=iterator(query,training,metric,.true.,identity)
       else
-        state=iterator(query,training,metric,self_query=self_query)
+        state=iterator(query,training,metric,self_query=identity)
       end if
       columns=[(j,j=1,n)]
       do

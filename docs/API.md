@@ -529,7 +529,7 @@ are accepted. An empty radius neighborhood returns NaN for every target.
 Feature-distance queries stream blocks with an 8 MiB distance budget (at least
 one row); dense precomputed queries use their supplied matrix. Callable weights,
 tree backends and `metric_params` are not provided here. CSR input is supported
-for fixed-count KNN as described below; radius regression currently requires dense input. Fixed-count
+for fixed-count and radius neighbors as described below. Fixed-count
 predictions follow sklearn 1.6.1's serial brute-force selection: max-heaps,
 the automatic heap-merge strategy and simultaneous sorting for the named
 distance metrics; NumPy argpartition/argsort for cosine and dense precomputed
@@ -558,6 +558,40 @@ Raw duplicate entries and explicitly stored zeros follow the Source dispatch.
 Mixed dense/CSR Euclidean reductions use Source's stored-entry middle terms
 and row norms; this preserves exact-zero duplicate votes with distance weights.
 Multiclass-multioutput accuracy scoring remains unsupported, as in Source.
+
+### CSR radius-neighbor estimators
+
+`radius_neighbors_regressor` and `radius_neighbors_classifier` accept
+`csr_matrix` fitting and query features, vector or matrix targets, mixed
+dense/CSR queries and self-excluding omitted queries. Use `predict_matrix`
+for joint targets and `predict_proba_multioutput` for ragged joint class
+probabilities. Both target ranks support weighted scoring within the same
+score limits as the dense interface. CSR query receivers are `intent(inout)`;
+Source fallback queries can canonicalize owned fitted storage. Caller arrays
+remain unchanged. Dense and CSR refits replace the previous feature storage.
+
+CSR fitting supports Euclidean/L2, Manhattan/L1/cityblock, cosine and
+precomputed metrics, including Minkowski p=1 or p=2. CSR queries after dense
+fitting also support the existing positive-p Minkowski and Chebyshev routes.
+The dense `sqeuclidean` route is not currently exposed for CSR queries.
+Raw duplicates and explicitly stored zeros preserve Source dispatch behavior;
+explicit `l2` uses the generic CSR metric and can differ from `euclidean` on
+noncanonical storage. Precomputed queries consider stored edges, including
+stored zero distances; missing entries are absent edges.
+
+A nonnegative radius may be infinite. Empty regression neighborhoods return
+NaN. Classification uses the fitted `outlier_mode` (`error`, `label` or
+`most_frequent`) and scalar/per-output labels. Unknown outlier labels have
+zero probability rows. The scalar uniform ClassMode backend preserves
+sklearn 1.6.1's literal-most-frequent behavior: empty probability rows can
+remain zero while label prediction still returns the fitted numeric outlier.
+The other radius paths use the fitted numeric label for their probabilities.
+
+Functional `radius_neighbors_graph` accepts CSR-fitted radius estimators,
+including `include_self` and its `auto` form. Supply matching metric/p
+arguments for estimators configured with nondefault values. Fitted self graphs
+preserve Source matrix identity corrections, including exact-zero cosine
+diagonals, independently of whether self-neighbors are included.
 
 ### Joint KNN classification
 
