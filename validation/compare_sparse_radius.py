@@ -11,7 +11,7 @@ os.environ.setdefault('OPENBLAS_NUM_THREADS','1')
 import numpy as np
 from scipy.sparse import csr_matrix
 import sklearn
-from sklearn.neighbors import RadiusNeighborsRegressor,RadiusNeighborsClassifier
+from sklearn.neighbors import RadiusNeighborsRegressor,RadiusNeighborsClassifier,radius_neighbors_graph
 from sklearn.metrics import r2_score,accuracy_score
 from compare_sparse_neighbors import sparse
 
@@ -21,14 +21,19 @@ sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
 
 def fixtures(seed):
     from compare_sparse_knn import fixtures as base_fixtures
-    for x,q,y,truth,sw,cfg in base_fixtures(seed):
-        for radius in ([1.2] if cfg['mutate'] else [0.,.6,1.5,np.inf]):
-            for outlier in ([0] if cfg['mode']==0 else [0,1,2]):
-                score=(cfg['mode']==0 and np.isinf(radius) and cfg['metric']!=3) or (
-                    cfg['mode']==1 and (y.shape[1]==1 or cfg['kind']==3 and outlier!=2))
-                settings=dict(cfg,radius=radius,outlier=outlier,score=score)
-                settings.pop('k')
-                yield x,q,y,truth,sw,settings
+    for x,q,y,truth,sw,base in base_fixtures(seed):
+        aliases=[base['metric']]
+        if not base['mutate']:
+            aliases={0:[0,9],1:[1,10,11],6:[6,8]}.get(base['metric'],aliases)
+        for metric in aliases:
+            cfg=dict(base,metric=metric)
+            for radius in ([1.2] if cfg['mutate'] else [0.,.6,1.5,np.inf]):
+                for outlier in ([0] if cfg['mode']==0 else [0,1,2]):
+                    score=(cfg['mode']==0 and np.isinf(radius) and cfg['metric']!=3) or (
+                        cfg['mode']==1 and (y.shape[1]==1 or cfg['kind']==3 and outlier!=2))
+                    settings=dict(cfg,radius=radius,outlier=outlier,score=score)
+                    settings.pop('k')
+                    yield x,q,y,truth,sw,settings
 
 
 def main():
@@ -50,8 +55,8 @@ def main():
                 for a in [sw[None],x,q,y,truth]:np.savetxt(stream,a,fmt='%.17g')
             train=x.copy() if cfg['training']==0 else sparse(x,cfg['training'])
             query=None if cfg['query']==0 else q.copy() if cfg['query']==1 else sparse(q,cfg['query']-1)
-            metric=['euclidean','manhattan','cosine','precomputed','minkowski','minkowski','minkowski','minkowski'][cfg['metric']]
-            power={4:1,5:2,6:3,7:np.inf}.get(cfg['metric'],2)
+            metric=['euclidean','manhattan','cosine','precomputed','minkowski','minkowski','minkowski','minkowski','minkowski','l2','l1','cityblock'][cfg['metric']]
+            power={4:1,5:2,6:3,7:np.inf,8:.5}.get(cfg['metric'],2)
             constructor=RadiusNeighborsClassifier if cfg['mode'] else RadiusNeighborsRegressor
             error=None
             with warnings.catch_warnings():
@@ -73,6 +78,11 @@ def main():
                         expected_score=(accuracy_score(truth,predicted,sample_weight=sw) if cfg['mode']
                                         else r2_score(truth,predicted,sample_weight=sw))
                 except (ValueError,TypeError) as source_error:error=source_error
+            if error is None:
+                with warnings.catch_warnings():
+                    warnings.simplefilter('ignore')
+                    graphs=[radius_neighbors_graph(model,cfg['radius'],mode='distance',metric=metric,p=power,
+                        include_self=include_self) for include_self in [False,True]]
             run=subprocess.run([str(executable),str(data),str(output)],cwd=ROOT,text=True,capture_output=True)
             diagnostic=run.stdout+run.stderr
             if error is not None:
@@ -100,6 +110,12 @@ def main():
                 if cfg['score']:
                     np.testing.assert_allclose(vector(),[expected_score],rtol=3.e-8,atol=3.e-8,err_msg=str(cfg))
                     record('score')
+                for include_self,graph in enumerate(graphs):
+                    np.testing.assert_array_equal(vector(int),[n,n,graph.nnz],err_msg=str(cfg))
+                    np.testing.assert_array_equal(vector(int),graph.indptr,err_msg=str(cfg))
+                    np.testing.assert_array_equal(vector(int),graph.indices,err_msg=str(cfg))
+                    np.testing.assert_allclose(vector(),graph.data,rtol=3.e-8,atol=3.e-8,err_msg=str(cfg))
+                    record('functional_graph_'+str(include_self))
                 assert not list(lines)
             count+=1
         print('seed',seed,'CSR supervised radius passed',flush=True)

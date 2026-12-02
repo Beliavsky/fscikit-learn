@@ -1754,17 +1754,13 @@ contains
     character(*),optional,intent(in)::mode
     character(*),intent(in)::metric
     logical,intent(in)::include_self
-    type(csr_matrix)::graph,owned
+    type(csr_matrix)::graph
     character(16)::kind,effective
     kind='connectivity';if(present(mode))kind=mode
     call require(kind=='connectivity'.or.kind=='distance','invalid functional graph mode')
     effective=radius_effective_metric(metric,p)
-    if(include_self)then
-      owned=training
-      graph=sparse_radius_graph(owned,training,radius,effective,.false.,p)
-    else
-      graph=sparse_radius_graph(training,radius=radius,metric=effective,sort_results=.false.,power=p)
-    end if
+    graph=sparse_radius_graph(training,radius=radius,metric=effective,sort_results=.false.,power=p, &
+      include_self=include_self)
     if(kind=='connectivity')graph%data=1
   end function
   function radius_reduce_graph(targets,graph,weights,class_sizes,empty_neighbors)result(prediction)

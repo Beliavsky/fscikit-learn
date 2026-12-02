@@ -77,6 +77,12 @@ program test_sparse_radius_neighbors
   call require(size(graph%data)==0,'functional CSR l2 graph uses generic metric for raw duplicates')
   graph=radius_neighbors_graph(reg,0._dp,metric='l2',p=2._dp,include_self=.true.)
   call require(size(graph%data)==2.and.all(graph%indices==[1,2]),'functional CSR l2 diagonal inclusion')
+  reg%metric='cosine';call reg%fit(x,targets)
+  graph=radius_neighbors_graph(reg,0._dp,metric='cosine',include_self=.true.)
+  do i=1,graph%n_rows
+    call require(any(graph%indices(graph%indptr(i):graph%indptr(i+1)-1)==i), &
+      'cosine functional CSR identity graph includes exact-zero diagonal')
+  end do
   print *,'CSR radius regression, classification, outliers and refits: PASS'
 contains
   subroutine invalid_input()

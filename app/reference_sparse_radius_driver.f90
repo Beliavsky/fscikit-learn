@@ -1,12 +1,12 @@
 program reference_sparse_radius_driver
   use sklearn_common,only:dp,require
-  use sklearn_neighbors,only:radius_neighbors_regressor,radius_neighbors_classifier,neighbor_probability
+  use sklearn_neighbors,only:radius_neighbors_regressor,radius_neighbors_classifier,neighbor_probability,radius_neighbors_graph
   use sklearn_sparse,only:csr_matrix,csr_from_dense,csr_from_arrays
   use,intrinsic::ieee_arithmetic,only:ieee_value,ieee_positive_inf
   implicit none
   type(radius_neighbors_regressor)::reg
   type(radius_neighbors_classifier)::clf
-  type(csr_matrix)::sx,sq,empty,saved_x,saved_q
+  type(csr_matrix)::sx,sq,empty,saved_x,saved_q,graph
   type(neighbor_probability),allocatable::prob(:)
   real(dp),allocatable::x(:,:),query(:,:),ry(:,:),truth(:,:),prediction(:,:),sw(:)
   integer,allocatable::cy(:,:),ct(:,:),labels(:,:)
@@ -51,7 +51,7 @@ program reference_sparse_radius_driver
     name='cosine'
   case(3)
     name='precomputed'
-  case(4:7)
+  case(4:8)
     name='minkowski'
     select case(metric)
     case(4)
@@ -62,7 +62,15 @@ program reference_sparse_radius_driver
       power=3
     case(7)
       power=ieee_value(0._dp,ieee_positive_inf)
+    case(8)
+      power=.5_dp
     end select
+  case(9)
+    name='l2'
+  case(10)
+    name='l1'
+  case(11)
+    name='cityblock'
   end select
   weight_name='uniform';if(weights==1)weight_name='distance'
   reg%radius=radius;reg%weights=weight_name;reg%metric=name;reg%p=power
@@ -164,6 +172,17 @@ program reference_sparse_radius_driver
       end select
     end if
   end if
+  do i=0,1
+    if(mode==0)then
+      graph=radius_neighbors_graph(reg,radius,mode='distance',metric=name,p=power,include_self=i==1)
+    else
+      graph=radius_neighbors_graph(clf,radius,mode='distance',metric=name,p=power,include_self=i==1)
+    end if
+    write(out,*)graph%n_rows,graph%n_cols,size(graph%data)
+    write(out,*)graph%indptr-1
+    write(out,*)graph%indices-1
+    write(out,'(*(es25.16e3,1x))')graph%data
+  end do
   if(training_kind>0)call unchanged(sx,saved_x)
   if(query_kind>=2)call unchanged(sq,saved_q)
   close(out)
