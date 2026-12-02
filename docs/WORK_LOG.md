@@ -16690,3 +16690,23 @@ are running; controller session 13650 is live. Main package controller 25897
 is also live. Frozen source/validator/notice/snapshot inputs are unchanged.
 Recorded only these completed stages in COVERAGE.md; no completed full profile,
 audit, merge or package gate is claimed for the weighted branch. No push.
+
+2026-12-02: Weighted direct-linear integration profiles and independent audit
+completed successfully. Checked/optimized sessions 87796 / 84709 and controller
+13650 all terminated with exit code 0. Each nine-module profile passed nine
+native programs, the weighted public-facade probe, 97 retained guards and the
+unsupported weighted-descendant guard. Each passed 420 new weighted fixtures /
+4,890 groups (zero certificates), 440 sparse-regression fixtures / 5,140 groups,
+5,470 retained CSR workflows / 123,450 groups (35 matching Source rejections),
+and 1,930 retained dense fixtures / 27,490 groups (five prior certificates).
+Totals per profile: 8,260 workflows / 160,970 groups. Independent verification
+confirmed all 298 frozen input paths, private dependency module hashes,
+source/compiler/shim/archive/report/driver identities and matching counts.
+Audit SHA-256:
+a81dd1955108bbfffd1129ab95711b79c0239db6d72807f24596ab748e5f57f5.
+Private dependency archive:
+9ee15b9c81c62bf38aae9cecbfd52ff879088c6f153e351c92b3e36a266f3dd0.
+Proceeding with the authorized local merge. Preserve both branches' appended
+coverage/work-log sections byte-wise if documentation conflicts occur; their
+common-prefix content must remain intact. Full checked package gate follows.
+No push; broader translation goal remains active.
