@@ -16681,3 +16681,74 @@ specific sparse support and the implemented CSR multiclass routes, rather
 than saying all meta-estimator inputs are dense. No implementation or frozen
 weighted-profile inputs changed; no additional tests needed for this prose
 correction. Weighted audit controller 13650 remains live. No push.
+
+
+2026-12-02: Isolated weighted direct-linear multiclass checkpoint in worktree
+C:/fortran/fscikit-linear-weights, branch feature/weighted-linear-multiclass,
+based on the unmerged sparse-regressor branch at ef1b33c. Enabled weighted
+OVR/OVO training for exact LinearRegression and Ridge templates, forwarding
+weights through native dense/CSR overloads. Other linear-regression descendants
+retain their existing weighted-fit rejection; regression streaming and
+output-code restrictions are unchanged. Existing finite-weight/backend-domain
+limits remain explicit, including the invalid-weight anomalies found by the
+source-only probe. Added independent child coefficient/intercept checks for
+weighted dense/CSR OVR/OVO fits, dynamic type and fitted-prototype isolation,
+and a rejecting ElasticNet-descendant guard. Native checks passed.
+Rebuilt the full nine-module integration closure before compiling both dense
+and sparse reference drivers. All five checked Source seeds passed for each
+storage mode: 140 fixtures / 1,630 groups in dense, canonical CSR and raw CSR,
+420 / 4,890 total, with zero numerical certificates. Evidence:
+validation/results/weighted_linear_multiclass_{dense,canonical,raw}_checked/
+multiclass.json. Dependency archive was main's unchanged
+9ee15b9c81c62bf38aae9cecbfd52ff879088c6f153e351c92b3e36a266f3dd0.
+Optimized and retained-suite integration checks remain pending; this weighted
+branch is not merged. The separate sparse-regression integration controller
+continues in session 51672 without changes to its frozen worktree or archive.
+No push.
+
+2026-12-02: Started complete weighted-linear checked/optimized integration
+profiles from the isolated weighted worktree, sessions 87796 / 84709. They
+rebuild nine modules, run nine native programs, the weighted public-facade
+probe, 97 retained guards and the new unsupported-descendant guard, all 420
+weighted dense/CSR Source fixtures, 440 sparse-regression fixtures, 5,470
+retained CSR workflows and 1,930 retained dense fixtures. Frozen inputs include
+recursively discovered local Python helpers and the dependency module files.
+A private dependency snapshot contains all 258 module interfaces and a checked
+copy of main's 49,067,922-byte archive, SHA-256
+9ee15b9c81c62bf38aae9cecbfd52ff879088c6f153e351c92b3e36a266f3dd0.
+Snapshot metadata: validation/results/weighted_linear_dependencies/snapshot.json.
+This avoids coupling these profiles to a later main-tree package rebuild.
+Controller finish_weighted_linear_preflight.py attached to both verified live
+Windows process handles and will audit only after both terminal exit codes 0.
+Its reports are weighted_linear_multiclass_preflight_* under validation/results.
+Do not edit this worktree's frozen source/tests/drivers/validators/notices or
+private dependency snapshot until both profiles terminate. No push.
+
+2026-12-02: Both weighted integration profiles passed all newly added Source
+comparisons (420 / 4,890 weighted fixtures/groups and 440 / 5,140 regression
+fixtures/groups), nine native tests, the public facade probe, 97 retained
+guards and the unsupported weighted-descendant guard. Retained CSR/dense suites
+are running; controller session 13650 is live. Main package controller 25897
+is also live. Frozen source/validator/notice/snapshot inputs are unchanged.
+Recorded only these completed stages in COVERAGE.md; no completed full profile,
+audit, merge or package gate is claimed for the weighted branch. No push.
+
+2026-12-02: Weighted direct-linear integration profiles and independent audit
+completed successfully. Checked/optimized sessions 87796 / 84709 and controller
+13650 all terminated with exit code 0. Each nine-module profile passed nine
+native programs, the weighted public-facade probe, 97 retained guards and the
+unsupported weighted-descendant guard. Each passed 420 new weighted fixtures /
+4,890 groups (zero certificates), 440 sparse-regression fixtures / 5,140 groups,
+5,470 retained CSR workflows / 123,450 groups (35 matching Source rejections),
+and 1,930 retained dense fixtures / 27,490 groups (five prior certificates).
+Totals per profile: 8,260 workflows / 160,970 groups. Independent verification
+confirmed all 298 frozen input paths, private dependency module hashes,
+source/compiler/shim/archive/report/driver identities and matching counts.
+Audit SHA-256:
+a81dd1955108bbfffd1129ab95711b79c0239db6d72807f24596ab748e5f57f5.
+Private dependency archive:
+9ee15b9c81c62bf38aae9cecbfd52ff879088c6f153e351c92b3e36a266f3dd0.
+Proceeding with the authorized local merge. Preserve both branches' appended
+coverage/work-log sections byte-wise if documentation conflicts occur; their
+common-prefix content must remain intact. Full checked package gate follows.
+No push; broader translation goal remains active.

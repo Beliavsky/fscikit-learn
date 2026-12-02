@@ -4437,7 +4437,7 @@ linear-regression hierarchy (including Ridge), SGD regression, KNN regression
 and decision-tree regression. Output-code bases must supply a decision
 function or probabilities. Training weights are available with logistic,
 Gaussian/categorical/multinomial/Bernoulli/complement NB, SGD classification/
-regression, Perceptron, ridge classification, LinearSVC, SVC, both tree families
+regression, direct LinearRegression/Ridge regression, Perceptron, ridge classification, LinearSVC, SVC, both tree families
 (including ExtraTree), and classic/histogram boosting bases. Other bases reject
 weights; their existing native limits still apply.
 This is explicit native dispatch, without an arbitrary Python estimator,
@@ -4458,10 +4458,17 @@ OVR and OVO also accept CSR regression bases: SGDRegressor and members of the
 linear_regression hierarchy whose concrete native implementations supply CSR
 fit/predict methods, including LinearRegression and Ridge. Inherited direct-OLS
 or direct-Ridge guards continue to reject unsupported descendants instead of
-silently fitting the wrong algorithm. SGDRegressor supports training weights;
-the linear_regression hierarchy retains these wrappers' existing unweighted
-fit restriction. Regression bases do not support wrapper partial_fit or
+silently fitting the wrong algorithm. SGDRegressor and direct LinearRegression
+and Ridge templates support training weights with dense or CSR inputs. Other
+members of the linear_regression hierarchy retain these wrappers' existing
+unweighted fit restriction. Regression bases do not support wrapper partial_fit or
 output-code classification.
+
+Weighted direct OLS/Ridge reductions retain the wrappers' finite-weight checks
+and each backend's domain restrictions. Source constant heads may ignore even
+invalid weights, and negative-weight sparse Ridge can expose nonfinite child
+responses; these anomalies are recorded separately by the source-only probe
+rather than treated as ordinary valid weighted fits.
 
 The wrapper forwards duplicate entries and explicit zeros to each native
 backend's sparse processing. In particular, raw duplicate Bernoulli entries

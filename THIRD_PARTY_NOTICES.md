@@ -4006,3 +4006,8 @@ Sparse multiclass adapters follow scikit-learn 1.6.1 multiclass.py and its
 base-estimator sparse contracts (BSD-3-Clause; retained in
 LICENSES/scikit-learn-COPYING). Borrowed dense/CSR feature views, typed public
 overloads and native sparse dispatch are original MIT Fortran integration.
+
+Weighted direct LinearRegression/Ridge multiclass adapters follow scikit-learn
+1.6.1 multiclass.py and linear_model/_base.py/_ridge.py under the retained
+BSD-3-Clause notice. Explicit dense/CSR weight forwarding and concrete native
+backend eligibility checks are original MIT integration.

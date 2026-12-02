@@ -7,7 +7,7 @@ module sklearn_multiclass
   use sklearn_sparse,only:csr_matrix
   use sklearn_libsvm_sparse,only:sparse_rows
   use sklearn_common, only: dp,require,unique_labels,label_index
-  use sklearn_linear_model, only: logistic_regression,perceptron,passive_aggressive_classifier,linear_regression
+  use sklearn_linear_model, only: logistic_regression,perceptron,passive_aggressive_classifier,linear_regression,ridge
   use sklearn_ridge_classification, only: ridge_classifier
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
   use sklearn_sgd_clone, only: clone_sgd_parameters,reset_sgd_fit
@@ -412,7 +412,11 @@ contains
       call model%fit(x%sparse,real(y,dp),weights)
     class is(linear_regression)
       call require(.not.streaming,'multiclass base has no native partial_fit')
-      call model%fit(x%sparse,real(y,dp))
+      if(present(weights))then
+        call model%fit(x%sparse,real(y,dp),weights)
+      else
+        call model%fit(x%sparse,real(y,dp))
+      end if
     class default
       call require(.false.,'multiclass base has no native sparse fit')
     end select
@@ -590,7 +594,15 @@ contains
       return
     class is(linear_regression)
       call require(.not.streaming,'multiclass base has no native partial_fit')
-      call require(.not.weighted,'multiclass base has no native weighted fit'); return
+      if(weighted)then
+        select type(model)
+        type is(linear_regression)
+        type is(ridge)
+        class default
+          call require(.false.,'multiclass base has no native weighted fit')
+        end select
+      end if
+      return
     type is(kneighbors_regressor)
       call require(.not.streaming,'multiclass base has no native partial_fit')
       call require(.not.weighted,'multiclass base has no native weighted fit'); return
@@ -688,7 +700,11 @@ contains
         call model%fit(x,y,weights)
       end if
     class is(linear_regression)
-      call model%fit(x,real(y,dp))
+      if(present(weights))then
+        call model%fit(x,real(y,dp),weights)
+      else
+        call model%fit(x,real(y,dp))
+      end if
     type is(kneighbors_regressor)
       call model%fit(x,real(y,dp))
     class is(decision_tree_regressor)

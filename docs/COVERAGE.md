@@ -19199,3 +19199,34 @@ hashes in validation/results/sparse_multiclass_regressors_package.json. Merge
 equivalence was checked for all 295 audited input paths, allowing only Git
 line-ending conversion. Core count remains 223; no non-sklearn extension was added. MIT
 licensing and retained sklearn BSD attribution apply.
+
+
+## Weighted direct-linear multiclass bases
+
+Direct LinearRegression and Ridge templates now accept training weights in
+OVR and OVO, for dense and CSR inputs. The
+concrete backend guard rejects other regression descendants that lack the
+required native weighted overload. Regression streaming/output-code limits and
+finite-weight/backend-domain restrictions remain in force. Source constant-head
+invalid-weight shortcuts and negative-weight sparse Ridge nonfinite responses
+are recorded separately by the source-only probe.
+
+Both nine-module checked/scoped-O3 integration builds passed nine native
+programs, the weighted public-facade probe, 97 retained guards and the new
+unsupported-descendant guard. Each passed all five weighted seeds for dense,
+canonical CSR and raw duplicate CSR: 420 fixtures / 4,890 groups, with no
+numerical certificates. Each also passed 440 sparse-regression fixtures /
+5,140 groups. Retained checks passed 5,470 CSR workflows / 123,450 groups,
+including 35 matching raw Bernoulli source rejections, and 1,930 dense fixtures /
+27,490 groups with five existing boundary certificates. Totals per profile are
+8,260 workflows / 160,970 groups. Independent verification checked all 298
+frozen input paths, dependency module hashes, source/compiler/shim/archive and
+report/driver identities, with matching counts across profiles. Optimization
+covers nine integration modules against the checked dependencies.
+
+These runs use a private snapshot of the checked dependency archive and its
+module interfaces, isolated from main-tree package rebuilding. Evidence is
+under validation/results/weighted_linear_multiclass_preflight_*. Reproduce with
+check_weighted_linear_multiclass_profiles.py and audit_weighted_linear_multiclass.py.
+Full checked fpm package validation after merge remains pending.
+Core count remains 223; MIT licensing and retained sklearn BSD attribution apply.
