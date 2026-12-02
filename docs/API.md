@@ -14898,3 +14898,14 @@ the corresponding backend rather than a common cross-storage tie rule.
 The optional native `self_query` argument asserts that an explicit query has the
 owned training storage. It is a Fortran storage adapter, not a sklearn
 constructor parameter. The example uses only sklearn algorithms.
+
+### Fitted CSR cosine KNN functional graphs
+
+`kneighbors_graph` on a CSR-fitted `nearest_neighbors`,
+`kneighbors_classifier`, or `kneighbors_regressor` uses the stored-entry cosine
+neighbor reduction. Raw duplicate entries are normalized and accumulated in
+the reference storage order before neighbor selection, including counts near
+the fitted sample limit. Training-query identity and `include_self` are handled
+separately, preserving the reference diagonal and self-exclusion behavior.
+Caller CSR storage remains unchanged. This is a correction to existing sklearn
+functional graph behavior, with no additional algorithm or extension.

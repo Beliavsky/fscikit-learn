@@ -4,6 +4,7 @@ module sklearn_neighbors
   use,intrinsic::iso_fortran_env,only:int64
   use sklearn_neighbor_query,only:neighbor_query_state
   use sklearn_neighbor_sparse_query,only:sparse_neighbor_controls,sparse_kneighbors,sparse_radius_graph
+  use sklearn_neighbor_sparse_query,only:sparse_training_kneighbors
   use sklearn_pairwise_reductions,only:row_distance
   use sklearn_pairwise_chunks,only:pairwise_distances_chunked,pairwise_distance_iterator,distance_chunk
   use sklearn_neighbor_selection,only:argkmin_order,pairwise_knn_order
@@ -525,6 +526,9 @@ contains
     if(allocated(self%sparse_x_))then
       if(by_radius)then
         graph=radius_fitted_sparse_graph(self%sparse_x_,radius,kind,self%metric_,self%p_,include_self)
+      else if(sparse_metric(self)=='cosine')then
+        call sparse_training_kneighbors(self%sparse_x_,d,idx,k,'cosine',include_self,self%p_)
+        graph=neighbor_knn_csr(d,idx,self%n_samples_fit_,kind)
       else
         graph=kneighbors_graph(self%sparse_x_,k,mode=kind,metric=self%metric_,p=self%p_,include_self=include_self)
       end if

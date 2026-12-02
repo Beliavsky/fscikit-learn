@@ -14,6 +14,7 @@ module sklearn_neighbor_sparse_query
   implicit none
   private
   public::sparse_neighbor_controls,sparse_kneighbors,sparse_radius_graph
+  public::sparse_training_kneighbors
   type::matrix_view
     real(dp),pointer::dense(:,:)=>null()
     type(csr_matrix),pointer::sparse=>null()
@@ -112,6 +113,18 @@ contains
     else
       call query_core(sv(training),sv(training),k,metric,.false.,0._dp,.false.,.true.,distances,indices,unused,power)
     end if
+  end subroutine
+  subroutine sparse_training_kneighbors(training,distances,indices,k,metric,include_self,power)
+    type(csr_matrix),target,intent(in)::training
+    integer,intent(in)::k
+    character(*),intent(in)::metric
+    logical,intent(in)::include_self
+    real(dp),optional,intent(in)::power
+    real(dp),allocatable,intent(out)::distances(:,:)
+    integer,allocatable,intent(out)::indices(:,:)
+    type(csr_matrix)::unused
+    call query_core(sv(training),sv(training),k,metric,.false.,0._dp,.false.,.not.include_self, &
+      distances,indices,unused,power,same_data=.true.)
   end subroutine
   subroutine knn_ds(training,x,distances,indices,k,metric,power)
     real(dp),target,intent(in)::training(:,:)
