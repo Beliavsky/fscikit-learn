@@ -16811,3 +16811,5 @@ CSR supervised KNN five-seed Source suite passed in checked and optimized builds
 Added public-facade sparse_knn example and README entry. Compiled and ran against the current checked integration objects and private checked dependency archive; labels -7/11, probabilities [1,0]/[0,1], and CSR/dense regression predictions 2.5/37.5 match the analytic fixture. Validation inputs unchanged; no push.
 
 CSR KNN boundary supplement passed checked/O3: 144 fixtures, 392 comparison groups and 32 matching Source rejections per profile. Covered k=1, k=n-1 and k=n with mixed/CSR storage, vector/matrix targets, both weights and omitted queries; reports bind exact full-profile driver hashes and recipe hash. Frozen full-profile inputs unchanged. No push.
+
+Added standalone validation/check_sparse_knn_boundaries.py with executable/results-dir/seed CLI. Byte-identical tested recipe SHA256 d575ad396208660de4c94da7da583eb946db55b0572c259db70059c6054611ea: 144 fixtures, 392 groups and 32 matching Source rejections against preserved checked driver. New standalone file is outside both full-profile frozen input sets; all existing frozen inputs reverified unchanged. No push.

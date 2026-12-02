@@ -275,6 +275,11 @@ CSR fitting and mixed dense/CSR queries. KNN supports joint targets, distance
 weights and classification probabilities; see [the CSR KNN example](example/sparse_knn.f90)
 and [the input contract](docs/API.md#csr-fixed-count-supervised-neighbors).
 Run it with `fpm run --example sparse_knn`.
+The standalone `validation/check_sparse_knn_boundaries.py` checker accepts
+`--executable PATH_TO_REFERENCE_SPARSE_KNN_DRIVER --results-dir OUTPUT_DIR`
+and optional repeatable `--seed` arguments to compare neighbor-count boundaries
+with the installed scikit-learn reference.
+
 
 Randomized TruncatedSVD accepts dense and CSR input without densifying the sparse
 matrix; see [the latent semantic example](example/sparse_latent_semantics.f90).
