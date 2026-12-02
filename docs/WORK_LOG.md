@@ -16456,3 +16456,17 @@ multilabel workflows, initial fitted prototypes and refits. Checked native
 programs and the facade probe passed. Scoped checked and optimized reference
 profiles are running; final reference validation remains pending at this
 checkpoint. Added an independent report audit. No push.
+
+2026-12-02: PA multiclass scoped checked and optimized profiles completed with
+terminal exit code 0 (exec sessions 86397 and 86035). Each rebuilt nine affected
+modules, passed five native programs, a public facade probe and 97 input guards.
+Each passed 1,280 PA fixtures / 23,800 groups (zero certificates), 280 retained
+categorical fixtures / 8,960 groups (two certificates), and 1,930 broader retained
+fixtures / 27,490 groups (five certificates). Independent audit exited 0 and
+confirmed 274 frozen repository inputs plus installed source, compiler, shim,
+archive, child-report and executable identities. Reports:
+validation/results/pa_multiclass_preflight_{checked,optimized}.json and
+pa_multiclass_preflight_verification.json. Dependency archive SHA-256 remains
+f7495ea44e16ed4c36cfb1e9dd45890cbc637fae8aedd22102a1e5a7673b06b4.
+Scoped optimization covers nine integration modules, not the whole dependency
+archive. Full fpm package validation is the next gate. No push.

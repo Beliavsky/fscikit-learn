@@ -19092,3 +19092,29 @@ beyond scikit-learn; the core count remains 223. The sparse multiclass probe is
 reference-only and does not establish native sparse wrapper support. Existing
 API/backend limits continue to apply. MIT licensing and retained scikit-learn
 BSD attribution apply.
+
+## Incremental passive-aggressive multiclass reductions
+
+OneVsRestClassifier and OneVsOneClassifier now accept dense
+PassiveAggressiveClassifier partial_fit bases. Fresh heads preserve constructor
+controls and clear learned state through the existing parameter-only PA clone;
+later batches retain model and averaging state. Both hinge losses and native
+averaging controls apply. PA training remains unweighted, matching the base API.
+
+Checked and scoped-O3 profiles each rebuilt nine affected integration modules,
+passed five native programs, a public facade probe and 97 retained input guards.
+Each profile passed 1,280 new PA fixtures / 23,800 comparison groups across five
+seeds, both losses and four averaging controls. No new numerical certificates
+were needed. The retained categorical suite passed 280 fixtures / 8,960 groups
+with two existing tie certificates; the broader retained suite passed 1,930
+fixtures / 27,490 groups with five existing boundary certificates.
+
+Independent verification checked 274 frozen repository inputs, installed source,
+compiler, shim, dependency archive, child-report and executable identities.
+Evidence is under validation/results/pa_multiclass_preflight_{checked,optimized}.json
+and pa_multiclass_preflight_verification.json. Reproduce with
+validation/check_pa_multiclass_profiles.py and validation/audit_pa_multiclass.py.
+These scoped profiles use the existing checked dependency archive; full-package
+validation of this addition is recorded separately when complete. This closes
+a wrapper registry gap and adds no core estimator or non-sklearn extension.
+Core count remains 223. MIT licensing and retained sklearn BSD attribution apply.

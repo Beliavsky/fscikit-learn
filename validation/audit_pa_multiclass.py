@@ -15,6 +15,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--prefix', type=Path, required=True)
     parser.add_argument('--archive', type=Path, required=True)
+    parser.add_argument('--compiler', type=Path, required=True)
+    parser.add_argument('--shim', type=Path, required=True)
     args = parser.parse_args()
     import sklearn
     from check_pa_multiclass_profiles import MODULES, PROGRAMS, dependency_scope
@@ -34,6 +36,8 @@ def main():
         assert parent['profile'] == profile and parent['rebuilt_scope'] == MODULES
         assert parent['optimized_scope'] == (MODULES if profile == 'optimized' else [])
         assert parent['archive_sha256'] == sha(args.archive)
+        assert parent['compiler_sha256'] == sha(args.compiler)
+        assert parent['shim_sha256'] == sha(args.shim)
         assert parent['sklearn'] == sklearn.__version__
         for name, digest in parent['inputs_sha256'].items():
             assert sha(ROOT/name) == digest, name
@@ -48,6 +52,7 @@ def main():
         for name, reference in parent['comparisons'].items():
             assert sha(reference['report']) == reference['sha256']
             child = json.loads(Path(reference['report']).read_text())
+            assert child['sklearn'] == parent['sklearn']
             assert child['fixtures'] == expected[name], (name, child['fixtures'], expected[name])
             assert child['executable_sha256'] == parent['drivers_sha256']['reference_multiclass_driver']
             assert child['checks'] and all(item['passed'] for item in child['checks'])
@@ -59,6 +64,7 @@ def main():
     assert parents[0]['inputs_sha256'] == parents[1]['inputs_sha256']
     assert parents[0]['source_sha256'] == parents[1]['source_sha256']
     report = dict(verified=True, archive_sha256=sha(args.archive),
+        audit_sha256=sha(Path(__file__)),
         frozen_repository_inputs=len(parents[0]['inputs_sha256']), profiles=verified,
         scope='nine rebuilt integration modules against the checked dependency archive')
     Path(str(args.prefix)+'_verification.json').write_text(json.dumps(report, indent=2)+'\n')
