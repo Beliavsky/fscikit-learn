@@ -19164,3 +19164,24 @@ across all 292 audited input paths, allowing only Git line-ending conversion.
 The later validator default-target correction changes no Fortran input or
 explicit-executable comparison path. This adds no core estimator or non-sklearn extension; the
 core count remains 223. MIT licensing and retained sklearn BSD attribution apply.
+
+## Weighted direct-linear multiclass bases: integration validation in progress
+
+Direct LinearRegression and Ridge templates now accept training weights in
+OVR and OVO, for dense and CSR inputs, in the isolated weighted branch. The
+concrete backend guard rejects other regression descendants that lack the
+required native weighted overload. Regression streaming/output-code limits and
+finite-weight/backend-domain restrictions remain in force. Source constant-head
+invalid-weight shortcuts and negative-weight sparse Ridge nonfinite responses
+are recorded separately by the source-only probe.
+
+Both nine-module checked/scoped-O3 integration builds passed nine native
+programs, the weighted public-facade probe, 97 retained guards and the new
+unsupported-descendant guard. Each passed all five weighted seeds for dense,
+canonical CSR and raw duplicate CSR: 420 fixtures / 4,890 groups, with no
+numerical certificates. Each also passed 440 sparse-regression fixtures /
+5,140 groups. Retained CSR and dense suites, the independent audit and merge
+remain pending. These runs use a private snapshot of the checked dependency
+archive and its module interfaces, isolated from main-tree package rebuilding.
+Evidence is under validation/results/weighted_linear_multiclass_preflight_*.
+Core count remains 223; MIT licensing and retained sklearn BSD attribution apply.

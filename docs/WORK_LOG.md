@@ -16681,3 +16681,12 @@ Windows process handles and will audit only after both terminal exit codes 0.
 Its reports are weighted_linear_multiclass_preflight_* under validation/results.
 Do not edit this worktree's frozen source/tests/drivers/validators/notices or
 private dependency snapshot until both profiles terminate. No push.
+
+2026-12-02: Both weighted integration profiles passed all newly added Source
+comparisons (420 / 4,890 weighted fixtures/groups and 440 / 5,140 regression
+fixtures/groups), nine native tests, the public facade probe, 97 retained
+guards and the unsupported weighted-descendant guard. Retained CSR/dense suites
+are running; controller session 13650 is live. Main package controller 25897
+is also live. Frozen source/validator/notice/snapshot inputs are unchanged.
+Recorded only these completed stages in COVERAGE.md; no completed full profile,
+audit, merge or package gate is claimed for the weighted branch. No push.
