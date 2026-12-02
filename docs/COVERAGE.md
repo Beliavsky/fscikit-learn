@@ -19190,6 +19190,10 @@ fixture/check/rejection counts. Optimization covers the nine affected modules
 against the checked dependency archive. Evidence is under
 validation/results/sparse_multiclass_regressors_preflight_* in the development
 worktree; reproduce with check_sparse_multiclass_regressors_profiles.py and
-audit_sparse_multiclass_regressors.py. Full fpm package validation after merge
-is pending. Core count remains 223; no non-sklearn extension was added. MIT
+audit_sparse_multiclass_regressors.py. After merge, the full checked fpm package
+compiled and all eight selected packaged tests passed. Its controller verified
+unchanged source/vendor/manifest/tool inputs and recorded executable/archive
+hashes in validation/results/sparse_multiclass_regressors_package.json. Merge
+equivalence was checked for all 295 audited input paths, allowing only Git
+line-ending conversion. Core count remains 223; no non-sklearn extension was added. MIT
 licensing and retained sklearn BSD attribution apply.

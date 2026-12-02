@@ -16658,3 +16658,18 @@ Proceeding with local merge and full checked package validation. The separate
 weighted-linear worktree uses a private copy of this archive and all module
 interfaces, so its live profiles do not depend on subsequent main builds.
 No push; broader translation goal remains active.
+
+2026-12-02: Completed the merged sparse-regression package gate. Exec session
+25897 terminated with exit code 0: full checked fpm package compilation and all
+eight selected native tests passed. The controller verified unchanged source,
+application/test/example/vendor inputs, manifests, licenses, compiler, C
+compiler, fpm and locale shim, then recorded all eight executable hashes.
+Evidence: validation/results/sparse_multiclass_regressors_package.json/.log.
+Rebuilt archive SHA-256:
+4d9b0aa6487570ec0398fc5ed08c8b551126b1a607e79254c0359225976affb7.
+Merged implementation equivalence was checked across all 295 audited paths;
+136 byte differences were exclusively Git CRLF/LF checkout conversion.
+This completes the sparse-regression dispatch addition on main. The separate
+weighted-linear branch remains unmerged, with its profiles/audit controller
+live in session 13650 against the immutable private 9ee15b... dependency
+snapshot. No push; the broader translation goal remains active.
