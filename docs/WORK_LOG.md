@@ -16526,3 +16526,12 @@ edit their frozen source/tests/drivers/validators/notices or change the main
 archive until both terminate. Reports: sparse_multiclass_preflight_{checked,
 optimized}.json/.log under this worktree's validation/results. Independent
 cross-profile audit and merge into main remain pending. No push.
+
+2026-12-02: Documented dense/CSR multiclass overloads, supported sparse bases,
+streaming subset, raw-storage processing and constant-head validation in API.md.
+Both integration profiles have passed seven native programs, the CSR public
+facade probe and all 97 retained guards. CSR seeds 0 and 7 passed in both
+profiles. Remaining seeds and retained dense suites are still running in
+sessions 88806 (checked) and 20354 (optimized). No frozen implementation or
+validation input was changed during these runs. Merge remains pending the
+complete profiles and independent audit. No push.

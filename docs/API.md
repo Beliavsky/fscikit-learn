@@ -4423,7 +4423,7 @@ through earlier predicted-label features; ordinary tolerances are unchanged.
 
 `one_vs_rest_classifier`, `one_vs_one_classifier` and `output_code_classifier`
 are exported by `sklearn_multiclass` and the `sklearn` facade. Call
-`fit(x,y,estimator,sample_weight)` with dense real64 features and integer
+`fit(x,y,estimator,sample_weight)` with dense real64 or CSR features and integer
 labels. Each binary head receives a fresh configuration clone of the supplied
 native template; fitted template statistics and input arrays are preserved.
 Refitting replaces prior heads and metadata; Fortran assignment deep-copies
@@ -4441,7 +4441,24 @@ regression, Perceptron, ridge classification, LinearSVC, SVC, both tree families
 (including ExtraTree), and classic/histogram boosting bases. Other bases reject
 weights; their existing native limits still apply.
 This is explicit native dispatch, without an arbitrary Python estimator,
-metadata-routing, sparse or precomputed-kernel protocol.
+metadata-routing or general precomputed-kernel protocol.
+
+CSR overloads use the same reduction logic and preserve caller storage without
+densifying the feature matrix. Nonconstant sparse heads support multinomial,
+Bernoulli and complement NB, SGDClassifier, Perceptron,
+PassiveAggressiveClassifier, LinearSVC and SVC. OVR/OVO streaming supports the
+first six of these bases. Training weights follow the base API; PA remains
+unweighted. Each backend retains its existing sparse restrictions, including
+SVC's dense-only precomputed-kernel input. Other dense-only bases are diagnosed
+when a nonconstant sparse head would require fitting or querying them.
+Constant heads validate CSR structure and shape while accepting nonfinite
+stored values, following the source constant predictor.
+
+The wrapper forwards duplicate entries and explicit zeros to each native
+backend's sparse processing. In particular, raw duplicate Bernoulli entries
+can yield undefined probabilities; output-code decoding rejects nonfinite
+responses. Dense and CSR arithmetic may choose different labels at numerical
+ties, including ComplementNB ties. Dense input methods remain available.
 
 OVR `fit` also accepts an integer matrix of indicator targets. Multiple
 columns must collectively contain at most two distinct integers, following
@@ -4472,7 +4489,7 @@ Multiclass ties choose the first class. It provides `predict`,
 `decision_function` and `score`, without a probability interface.
 
 OVR and OVO `partial_fit(x,y,estimator,classes,sample_weight)` support Gaussian,
-categorical, multinomial, Bernoulli and complement NB, SGD classification and
+categorical, multinomial, Bernoulli and complement NB, SGD classification,
 Perceptron and PassiveAggressiveClassifier. PA streaming accepts unweighted
 training, with hinge/squared-hinge losses and its native averaging controls;
 fresh PA heads preserve constructor settings and discard prototype fit state.
