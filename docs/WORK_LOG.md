@@ -16663,3 +16663,21 @@ Optimized and retained-suite integration checks remain pending; this weighted
 branch is not merged. The separate sparse-regression integration controller
 continues in session 51672 without changes to its frozen worktree or archive.
 No push.
+
+2026-12-02: Started complete weighted-linear checked/optimized integration
+profiles from the isolated weighted worktree, sessions 87796 / 84709. They
+rebuild nine modules, run nine native programs, the weighted public-facade
+probe, 97 retained guards and the new unsupported-descendant guard, all 420
+weighted dense/CSR Source fixtures, 440 sparse-regression fixtures, 5,470
+retained CSR workflows and 1,930 retained dense fixtures. Frozen inputs include
+recursively discovered local Python helpers and the dependency module files.
+A private dependency snapshot contains all 258 module interfaces and a checked
+copy of main's 49,067,922-byte archive, SHA-256
+9ee15b9c81c62bf38aae9cecbfd52ff879088c6f153e351c92b3e36a266f3dd0.
+Snapshot metadata: validation/results/weighted_linear_dependencies/snapshot.json.
+This avoids coupling these profiles to a later main-tree package rebuild.
+Controller finish_weighted_linear_preflight.py attached to both verified live
+Windows process handles and will audit only after both terminal exit codes 0.
+Its reports are weighted_linear_multiclass_preflight_* under validation/results.
+Do not edit this worktree's frozen source/tests/drivers/validators/notices or
+private dependency snapshot until both profiles terminate. No push.
