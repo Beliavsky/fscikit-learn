@@ -7,7 +7,7 @@ program test_sparse_knn
   type(kneighbors_classifier)::clf
   type(csr_matrix)::x,q,graph
   type(neighbor_probability),allocatable::prob(:)
-  real(dp)::a(4,1),b(3,1),y(4,2),wanted(3,2)
+  real(dp)::a(4,1),b(3,1),y(4,2),wanted(3,2),duplicates(3,3)
   real(dp),allocatable::pred(:,:),vector(:)
   integer::cy(4,2),expected(3,2)
   integer,allocatable::labels(:,:)
@@ -43,5 +43,14 @@ program test_sparse_knn
   call reg%fit(a,y);pred=reg%predict_matrix(q)
   call require(maxval(abs(pred-wanted))<1.e-13_dp,'CSR query after dense KNN refit')
   call require(all(x%to_dense()==a),'sparse KNN preserves input storage values')
+  ! Mixed Euclidean reduction must preserve the exact-zero duplicate vote.
+  duplicates(1,:)=[.1257302210933933_dp,-.1321048632913019_dp,.6404226504432821_dp]
+  duplicates(2,:)=duplicates(1,:);duplicates(3,:)=0
+  q=csr_from_dense(duplicates(:1,:))
+  clf%n_neighbors=3;call clf%fit(duplicates,[-7,4,11])
+  labels=clf%predict_matrix(q)
+  call require(labels(1,1)==-7,'mixed CSR exact-zero duplicate class tie')
+  prob=clf%predict_proba_multioutput(q)
+  call require(all(prob(1)%values(1,:)==[.5_dp,.5_dp,0._dp]),'mixed CSR zero-distance probabilities')
   print *,'CSR K-neighbor regression and classification: PASS'
 end program
