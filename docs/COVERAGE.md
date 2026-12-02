@@ -19355,10 +19355,11 @@ missing entries do not represent zero distances. Omitted training queries exclud
 each row's own index, including Source's precomputed fallback behavior.
 CSR feature matrices are not converted to full dense feature arrays.
 
-The checked integration profile rebuilt 34 affected modules and passed 22 native
+Both checked and optimized integration profiles rebuilt 34 affected modules and passed 22 native
 programs, the public facade, 12 CSR input guards, 2,735 new Source fixtures,
 13,200 retained dense query configurations, 3,972 functional graph configurations,
 5,280 regression configurations, 2,240 classification configurations, 37 retained
-Source input rejections, and 840 retained CSR-chain fixtures. Optimized validation
-and the final merged-package fpm check are pending. The API documents native
+Source input rejections, and 840 retained CSR-chain fixtures per profile. The audit
+verified identical frozen inputs and coverage across both profiles (297 repository
+inputs). The final merged-package fpm check is pending. The API documents native
 one-based storage, warning/identity adaptations and the supported metric subset.
