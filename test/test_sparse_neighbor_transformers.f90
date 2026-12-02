@@ -73,6 +73,13 @@ program test_sparse_neighbor_transformers
   kn%metric='precomputed';kn%mode='connectivity';kn%n_neighbors=13;call kn%fit(zero_fit)
   g=kn%transform(tied)
   call require(all(g%indices==[4,11,10,6,5,1,2,9,7,3,12,13,8]),'Source dense precomputed partition/sort tie order')
+  precomputed=csr_from_dense(reshape([0._dp,1._dp,2._dp,1._dp,0._dp,.5_dp,2._dp,.5_dp,0._dp],[3,3]), &
+    store_zeros=.true.)
+  rn%metric='precomputed';rn%mode='connectivity';rn%radius=1;call rn%fit(precomputed)
+  g=rn%transform(reshape([.8_dp,.2_dp,.4_dp],[1,3]))
+  call require(all(g%indices==[1,2,3]),'dense precomputed connectivity query preserves column order')
+  q=csr_from_dense(reshape([.8_dp,.2_dp,.4_dp],[1,3]),store_zeros=.true.);h=rn%transform(q)
+  call require(all(h%indices==[2,3,1]),'sparse precomputed connectivity query preserves stored distance order')
   print *,'CSR feature graph transformers, self queries, mixed storage and refits: PASS'
 contains
   subroutine invalid_input()

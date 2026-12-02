@@ -305,7 +305,7 @@ contains
       type is(radius_neighbors_transformer)
         do j=1,n
           slot=query%indptr(i)+j-1
-          if(self%mode=='distance'.or.sparse_order.or.self%sparse_precomputed_) &
+          if(self%mode=='distance'.or.sparse_order.or.(exclude_self.and.self%sparse_precomputed_)) &
             slot=query%indptr(i)+order(j)-1
           if(exclude_self.and.query%indices(slot)==i) cycle
           if(query%data(slot)>self%radius) cycle
