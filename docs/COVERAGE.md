@@ -19390,4 +19390,5 @@ and 12 retained CSR guards. A boundary supplement also passed 144 fixtures and 3
 with 32 matching Source rejections, for k=1, k=n-1 and k=n, including omitted
 self-excluding queries. All eight reference suites passed in both profiles. The audit verified 301
 frozen repository inputs and a scope of 34 rebuilt integration modules against
-checked dependencies. The final merged fpm package check remains pending.
+checked dependencies. The merged checked fpm package compiled successfully; all 23 selected
+integration tests and the CSR KNN example passed.
