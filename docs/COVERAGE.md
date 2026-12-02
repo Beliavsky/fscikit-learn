@@ -19228,5 +19228,10 @@ These runs use a private snapshot of the checked dependency archive and its
 module interfaces, isolated from main-tree package rebuilding. Evidence is
 under validation/results/weighted_linear_multiclass_preflight_*. Reproduce with
 check_weighted_linear_multiclass_profiles.py and audit_weighted_linear_multiclass.py.
-Full checked fpm package validation after merge remains pending.
+Full checked fpm package build and all nine selected regression tests passed
+after merge at bcceb22, with bounds checks and invalid/zero/overflow traps.
+The frozen input audit remained unchanged. The resulting archive SHA256 is
+`b839ac7a574fabd0c6365fb0b0c0c9bd455773d4ce06072de7e7380100da7d58`.
+Local evidence: `validation/results/weighted_linear_multiclass_package.json`
+and its companion log (status complete, fpm exit code zero).
 Core count remains 223; MIT licensing and retained sklearn BSD attribution apply.

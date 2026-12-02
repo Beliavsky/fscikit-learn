@@ -16752,3 +16752,5 @@ Proceeding with the authorized local merge. Preserve both branches' appended
 coverage/work-log sections byte-wise if documentation conflicts occur; their
 common-prefix content must remain intact. Full checked package gate follows.
 No push; broader translation goal remains active.
+
+Weighted direct-linear multiclass final package gate: merged bcceb22 passed the full checked fpm build and nine selected tests, with unchanged frozen inputs and fpm exit code 0. Evidence: validation/results/weighted_linear_multiclass_package.json and .log. Archive SHA256 b839ac7a574fabd0c6365fb0b0c0c9bd455773d4ce06072de7e7380100da7d58. Scoped checked/O3 comparisons remain documented separately. No push performed.
