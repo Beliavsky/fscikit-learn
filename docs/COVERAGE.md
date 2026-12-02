@@ -87,12 +87,14 @@ tracked separately in [EXTENSIONS.md](EXTENSIONS.md) and excluded from the
 selective, clearly identified extensions while prioritizing core correctness.
 
 Global scope: dense real64 CPU arrays, integer classification labels, generally one target
-per sample; cross-decomposition, multi-task regression, joint CART/ExtraTree regression and classification, joint MLP and neighbor regression, joint KNN/radius classification, KernelRidge, Dummy baselines and independent multioutput wrappers explicitly accept multiple response columns. General sparse estimator inputs, pandas integration, Python estimator cloning,
-metadata routing, parallel backends and binary model persistence are outside the
-initial translation. The neighbor graph transformers provide CSR graph outputs and
+per sample; cross-decomposition, multi-task regression, joint CART/ExtraTree regression and classification, joint MLP and neighbor regression, joint KNN/radius classification, KernelRidge, Dummy baselines and independent multioutput wrappers explicitly accept multiple response columns. Sparse support is specific to each native estimator interface. Pandas integration, Python estimator cloning,
+general metadata routing, parallel backends and binary model persistence remain
+outside the current native interface. The neighbor graph transformers provide CSR graph outputs and
 accept CSR precomputed distances, as do Isomap and Barnes-Hut TSNE. Randomized TruncatedSVD and direct Multinomial/
 Bernoulli/Complement Naive Bayes, SGD and MLP regression/classification, random projections, RBFSampler, Nystroem, AdditiveChi2Sampler, PolynomialCountSketch, StandardScaler, MaxAbsScaler, RobustScaler, QuantileTransformer, SimpleImputer, Normalizer/Binarizer and PolynomialFeatures also accept CSR matrices. KernelRidge (within its documented kernel limits) and Dummy baselines also accept CSR feature inputs. Weighted Lloyd and Elkan KMeans accept CSR fitting and query inputs; DBSCAN accepts CSR features and precomputed distances. Other estimator and
-meta-estimator inputs remain dense.
+meta-estimator inputs have their individually documented storage limits.
+OVR, OVO and output-code reductions accept CSR through their supported native
+base subset, including the documented OVR/OVO regression routes.
 Fortran identifiers use snake_case rather than CamelCase.
 
 ## Implemented domains

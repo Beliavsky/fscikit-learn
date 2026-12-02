@@ -16673,3 +16673,11 @@ This completes the sparse-regression dispatch addition on main. The separate
 weighted-linear branch remains unmerged, with its profiles/audit controller
 live in session 13650 against the immutable private 9ee15b... dependency
 snapshot. No push; the broader translation goal remains active.
+
+2026-12-02: Corrected stale overview documentation while weighted profiles run.
+The README now links to the maintained coverage inventory instead of repeating
+its outdated 222-type count. The coverage summary now describes estimator-
+specific sparse support and the implemented CSR multiclass routes, rather
+than saying all meta-estimator inputs are dense. No implementation or frozen
+weighted-profile inputs changed; no additional tests needed for this prose
+correction. Weighted audit controller 13650 remains live. No push.

@@ -1,10 +1,10 @@
 # fscikit-learn
 
 A native Fortran fpm package translating a practical array subset of
-scikit-learn: **222 estimator, transformer and splitter types**, metrics,
+scikit-learn: estimators, transformers, splitters, metrics,
 kernels, structured, text and image features, synthetic generators, bundled datasets,
 and folder dataset loading. This is not a complete
-or drop-in translation. Read [coverage and limits](docs/COVERAGE.md) before use.
+or drop-in translation. Read the current [inventory, coverage and limits](docs/COVERAGE.md) before use.
 OpenAI Codex generated the code.
 
 Scikit-learn algorithms are the core scope. Selective public extensions use
