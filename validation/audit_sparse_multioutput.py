@@ -24,7 +24,7 @@ def main():
     seeds = [0, 7, 42, 2026, 314159]
     expected = {name: sum(sum(1 for _ in generator(seed)) for seed in seeds)
                 for name, generator in [('sparse', sparse), ('dense', dense), ('chains', chains)]}
-    expected_guards = {case for case in CASES if case.startswith(('mo_', 'cc_', 'rc_'))}
+    expected_guards = {case for case in CASES if case.startswith(('mo_', 'cch_', 'rch_'))}
     assert MODULES == dependency_scope()
     verified, parents = {}, []
     for profile in ['checked', 'optimized']:

@@ -159,13 +159,13 @@ def main():
         checks = []
         binary = executable('invalid_input_driver', 'app');before = sha(binary)
         for case, expected in CASES.items():
-            if not case.startswith(('mo_', 'cc_', 'rc_')):continue
+            if not case.startswith(('mo_', 'cch_', 'rch_')):continue
             run = subprocess.run([str(binary), case], text=True, capture_output=True)
             output = run.stdout+run.stderr
             assert run.returncode != 0 and 'fscikit-learn:' in output and expected in output, (case, output[-2000:])
             assert 'SIGFPE' not in output and 'Fortran runtime error' not in output, (case, output[-2000:])
             checks.append(dict(case=case, expected=expected, passed=True))
-        assert len(checks) > 40 and sha(binary) == before
+        assert len(checks) == 113 and sha(binary) == before
         result['retained_guards'] = dict(checks=checks, executable_sha256=before);checkpoint()
         guard=executable('test_sparse_multioutput','test');guard_digest=sha(guard)
         result['sparse_guards']=[]
