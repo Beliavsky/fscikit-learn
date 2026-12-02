@@ -258,6 +258,8 @@ contains
       value=max(value,abs(delta))
     else if(power==1)then
       value=value+abs(delta)
+    else if(power==2)then
+      value=value+delta*delta
     else
       value=value+abs(delta)**power
     end if
@@ -337,7 +339,8 @@ contains
     fast=l1(metric).or.squared.or.minkowski.or.chebyshev
     if(associated(training%sparse))fast=fast.and.size(training%sparse%data)>0
     if(associated(query%sparse))fast=fast.and.size(query%sparse%data)>0
-    if(squared.and.associated(training%sparse).and.associated(query%sparse))fast=.false.
+    if(metric=='euclidean'.and.associated(training%sparse).and.associated(query%sparse))fast=.false.
+    if(metric=='l2')exponent=2
     if(minkowski.or.chebyshev)call require(fast,'sparse fallback metric requires nonempty CSR data')
     graph%n_rows=m;graph%n_cols=n;used=0;capacity=0
     if(by_radius)then
@@ -355,7 +358,7 @@ contains
         first=precomputed%indptr(row);last=precomputed%indptr(row+1)-1
         call consume(precomputed%data(first:last),precomputed%indices(first:last),.true.)
       end do
-    else if(fast.and.squared)then
+    else if(fast.and.squared.and.metric/='l2')then
       query_norms=reduction_norms(query);training_norms=reduction_norms(training)
       allocate(row_values(n));columns=[(j,j=1,n)]
       do row=1,m
@@ -365,7 +368,7 @@ contains
         end do
         call consume(row_values,columns,.false.)
       end do
-    else if(fast.and.(l1(metric).or.minkowski.or.chebyshev))then
+    else if(fast.and.(l1(metric).or.minkowski.or.chebyshev.or.metric=='l2'))then
       allocate(row_values(n));columns=[(j,j=1,n)]
       do row=1,m
         do j=1,n

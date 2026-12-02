@@ -50,5 +50,13 @@ program test_sparse_neighbor_query
   call sparse_kneighbors(precomputed,distances=distance,indices=indices,k=2,metric='precomputed')
   call require(all(indices(1,:)==[3,4]),'Source self exclusion with omitted stored diagonal')
   call require(all(distance(1,:)==[2._dp,3._dp]),'precomputed stored edges retain distances')
+  ! Source l2 is a generic CSR distance, unlike the euclidean Gram dispatch.
+  raw=csr_from_arrays(1,1,[1,3],[1,1],[.25_dp,.75_dp])
+  call sparse_kneighbors(raw,reshape([1._dp],[1,1]),distance,indices,1,'l2')
+  call require(abs(distance(1,1)-sqrt(1.125_dp))<1.e-15_dp,'raw CSR l2 generic squared-distance kernel')
+  graph=sparse_radius_graph(raw,reshape([1._dp],[1,1]),0._dp,'l2',.false.)
+  call require(size(graph%data)==0,'l2 raw duplicates do not use the euclidean Gram cancellation')
+  graph=sparse_radius_graph(raw,reshape([1._dp],[1,1]),0._dp,'euclidean',.false.)
+  call require(size(graph%data)==1,'Source euclidean raw-storage Gram behavior remains distinct')
   print *,'CSR neighbor query kernels: PASS'
 end program

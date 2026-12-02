@@ -337,7 +337,7 @@ contains
     same=.false.;if(present(include_self))same=include_self
     call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
     if(allocated(x%sparse_x_))then
-      graph=radius_neighbors_graph(x%sparse_x_,radius,mode=mode,metric=x%metric_,p=x%p_,include_self=same)
+      graph=radius_fitted_sparse_graph(x%sparse_x_,radius,mode,x%metric_,x%p_,same)
       return
     end if
     graph=brute_radius_neighbors_graph(x%x_,radius,mode=mode,metric=x%metric_, &
@@ -355,7 +355,7 @@ contains
     same=.true.;if(present(mode))same=mode=='connectivity'
     call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
     if(allocated(x%sparse_x_))then
-      graph=radius_neighbors_graph(x%sparse_x_,radius,mode=mode,metric=x%metric_,p=x%p_,include_self=same)
+      graph=radius_fitted_sparse_graph(x%sparse_x_,radius,mode,x%metric_,x%p_,same)
       return
     end if
     graph=brute_radius_neighbors_graph(x%x_,radius,mode=mode,metric=x%metric_, &
@@ -372,7 +372,7 @@ contains
     same=.false.;if(present(include_self))same=include_self
     call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
     if(allocated(x%sparse_x_))then
-      graph=radius_neighbors_graph(x%sparse_x_,radius,mode=mode,metric=x%metric_,p=x%p_,include_self=same)
+      graph=radius_fitted_sparse_graph(x%sparse_x_,radius,mode,x%metric_,x%p_,same)
       return
     end if
     graph=brute_radius_neighbors_graph(x%x_,radius,mode=mode,metric=x%metric_, &
@@ -390,7 +390,7 @@ contains
     same=.true.;if(present(mode))same=mode=='connectivity'
     call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
     if(allocated(x%sparse_x_))then
-      graph=radius_neighbors_graph(x%sparse_x_,radius,mode=mode,metric=x%metric_,p=x%p_,include_self=same)
+      graph=radius_fitted_sparse_graph(x%sparse_x_,radius,mode,x%metric_,x%p_,same)
       return
     end if
     graph=brute_radius_neighbors_graph(x%x_,radius,mode=mode,metric=x%metric_, &
@@ -524,8 +524,7 @@ contains
     call require(kind=='connectivity'.or.kind=='distance','invalid functional graph mode')
     if(allocated(self%sparse_x_))then
       if(by_radius)then
-        graph=radius_neighbors_graph(self%sparse_x_,radius,mode=kind,metric=self%metric_,p=self%p_, &
-          include_self=include_self)
+        graph=radius_fitted_sparse_graph(self%sparse_x_,radius,kind,self%metric_,self%p_,include_self)
       else
         graph=kneighbors_graph(self%sparse_x_,k,mode=kind,metric=self%metric_,p=self%p_,include_self=include_self)
       end if
@@ -1748,6 +1747,25 @@ contains
       if(p==2)kind='euclidean'
       if(.not.ieee_is_finite(p))kind='chebyshev'
     end if
+  end function
+  function radius_fitted_sparse_graph(training,radius,mode,metric,p,include_self)result(graph)
+    type(csr_matrix),intent(in)::training
+    real(dp),intent(in)::radius,p
+    character(*),optional,intent(in)::mode
+    character(*),intent(in)::metric
+    logical,intent(in)::include_self
+    type(csr_matrix)::graph,owned
+    character(16)::kind,effective
+    kind='connectivity';if(present(mode))kind=mode
+    call require(kind=='connectivity'.or.kind=='distance','invalid functional graph mode')
+    effective=radius_effective_metric(metric,p)
+    if(include_self)then
+      owned=training
+      graph=sparse_radius_graph(owned,training,radius,effective,.false.,p)
+    else
+      graph=sparse_radius_graph(training,radius=radius,metric=effective,sort_results=.false.,power=p)
+    end if
+    if(kind=='connectivity')graph%data=1
   end function
   function radius_reduce_graph(targets,graph,weights,class_sizes,empty_neighbors)result(prediction)
     real(dp),intent(in)::targets(:,:)

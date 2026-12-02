@@ -71,6 +71,12 @@ program test_sparse_radius_neighbors
   q=csr_from_dense(dist(:1,:),store_zeros=.true.);pred=reg%predict_matrix(q)
   call require(all(pred(1,:)==targets(1,:)),'CSR precomputed stored-zero radius regression')
   call require(all(x%to_dense()==a),'CSR radius preserves caller features')
+  precomputed=csr_from_arrays(2,1,[1,3,5],[1,1,1,1],[.25_dp,.75_dp,.5_dp,1.5_dp])
+  reg%metric='l2';reg%radius=0;call reg%fit(precomputed,[1._dp,2._dp])
+  graph=radius_neighbors_graph(reg,0._dp,mode='distance',metric='l2',p=2._dp)
+  call require(size(graph%data)==0,'functional CSR l2 graph uses generic metric for raw duplicates')
+  graph=radius_neighbors_graph(reg,0._dp,metric='l2',p=2._dp,include_self=.true.)
+  call require(size(graph%data)==2.and.all(graph%indices==[1,2]),'functional CSR l2 diagonal inclusion')
   print *,'CSR radius regression, classification, outliers and refits: PASS'
 contains
   subroutine invalid_input()
