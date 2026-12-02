@@ -4013,3 +4013,5 @@ BSD-3-Clause notice. Explicit dense/CSR weight forwarding and concrete native
 backend eligibility checks are original MIT integration.
 
 Independent MultiOutputRegressor and MultiOutputClassifier CSR adapters follow scikit-learn 1.6.1 multioutput.py cloning, per-output classes, streaming and scoring contracts. The original Fortran sparse dispatch and tests are MIT licensed; existing scikit-learn BSD-3-Clause attribution is retained in LICENSES/scikit-learn-COPYING. Native sparse base behavior follows the already attributed linear_model, naive_bayes and neural_network implementations.
+
+The sparse neighbor query helper follows sklearn 1.6.1 neighbors/_base.py, metrics/_pairwise_distances_reduction/_datasets_pair.pyx.tp and the Manhattan CSR metric in metrics/_dist_metrics.pyx.tp. Existing sklearn BSD-3-Clause notices are retained in LICENSES/scikit-learn-COPYING. Original Fortran owned storage, iterator dispatch and typed result adapters are MIT contributions.
