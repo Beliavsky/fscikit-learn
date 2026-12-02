@@ -4017,3 +4017,6 @@ Independent MultiOutputRegressor and MultiOutputClassifier CSR adapters follow s
 RegressorChain and ClassifierChain CSR augmentation follows scikit-learn 1.6.1 multioutput.py and the associated SciPy sparse hstack/LIL-to-CSR storage behavior. Existing sklearn BSD-3-Clause notices remain in LICENSES/scikit-learn-COPYING. Original Fortran owned canonicalization, sparse augmentation, row-selection integration and typed response dispatch are MIT licensed.
 
 Signed MultinomialNB/ComplementNB prediction follows sklearn 1.6.1 naive_bayes.py _BaseDiscreteNB._check_X and model joint-likelihood contracts. Nonnegativity remains a training-count restriction. The original Fortran distinction between training validation and dense/CSR query validation is MIT integration under the existing retained sklearn BSD notices.
+
+
+The sparse neighbor query helper follows sklearn 1.6.1 neighbors/_base.py, metrics/_pairwise_distances_reduction/_datasets_pair.pyx.tp and the Manhattan CSR metric in metrics/_dist_metrics.pyx.tp. Existing sklearn BSD-3-Clause notices are retained in LICENSES/scikit-learn-COPYING. Original Fortran owned storage, iterator dispatch and typed result adapters are MIT contributions.

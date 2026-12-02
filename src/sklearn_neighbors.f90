@@ -3,6 +3,7 @@ module sklearn_neighbors
   use,intrinsic::iso_c_binding,only:c_loc,c_associated
   use,intrinsic::iso_fortran_env,only:int64
   use sklearn_neighbor_query,only:neighbor_query_state
+  use sklearn_neighbor_sparse_query,only:sparse_neighbor_controls,sparse_kneighbors,sparse_radius_graph
   use sklearn_pairwise_reductions,only:row_distance
   use sklearn_pairwise_chunks,only:pairwise_distances_chunked,pairwise_distance_iterator,distance_chunk
   use sklearn_neighbor_selection,only:argkmin_order,pairwise_knn_order
@@ -36,6 +37,7 @@ module sklearn_neighbors
     character(16)::algorithm='auto',fit_method_='brute'
     real(dp)::radius=1
     type(neighbor_query_state),private::query_
+    type(csr_matrix),allocatable,private::sparse_x_
     character(16) :: metric='minkowski'
     real(dp) :: p=2
     real(dp), allocatable :: x_(:,:)
@@ -43,12 +45,18 @@ module sklearn_neighbors
     real(dp),private::p_=2
     integer::n_features_in_=0,n_samples_fit_=0
   contains
-    procedure :: fit=>neighbors_fit
-    procedure :: kneighbors=>neighbors_query
-    procedure :: radius_neighbors=>radius_query
-    procedure :: kneighbors_graph=>neighbors_graph
-    procedure :: kneighbors_graph_csr=>neighbors_csr_graph
-    procedure :: radius_neighbors_graph=>neighbors_radius_graph
+    procedure,private :: neighbors_fit,neighbors_fit_sparse
+    generic :: fit=>neighbors_fit,neighbors_fit_sparse
+    procedure,private :: neighbors_query,neighbors_query_sparse
+    generic :: kneighbors=>neighbors_query,neighbors_query_sparse
+    procedure,private :: radius_query,radius_query_sparse
+    generic :: radius_neighbors=>radius_query,radius_query_sparse
+    procedure,private :: neighbors_graph,neighbors_graph_sparse
+    generic :: kneighbors_graph=>neighbors_graph,neighbors_graph_sparse
+    procedure,private :: neighbors_csr_graph,neighbors_csr_graph_sparse
+    generic :: kneighbors_graph_csr=>neighbors_csr_graph,neighbors_csr_graph_sparse
+    procedure,private :: neighbors_radius_graph,neighbors_radius_graph_sparse
+    generic :: radius_neighbors_graph=>neighbors_radius_graph,neighbors_radius_graph_sparse
   end type
   type :: kneighbors_classifier
     integer :: n_neighbors=5
@@ -181,7 +189,7 @@ contains
     type(csr_matrix)::graph
     logical::same
     same=.false.;if(present(include_self))same=include_self
-    call functional_model_parameters(allocated(x%x_),x%metric,x%p,metric,p)
+    call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
     graph=nearest_functional_graph(x,n_neighbors,0._dp,.false.,mode,same)
   end function
   function kn_functional_nearest_auto(x,n_neighbors,mode,metric,p,include_self)result(graph)
@@ -194,7 +202,7 @@ contains
     logical::same
     call require(include_self=='auto','include_self string must be auto')
     same=.true.;if(present(mode))same=mode=='connectivity'
-    call functional_model_parameters(allocated(x%x_),x%metric,x%p,metric,p)
+    call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
     graph=nearest_functional_graph(x,n_neighbors,0._dp,.false.,mode,same)
   end function
   function kn_functional_classifier(x,n_neighbors,mode,metric,p,include_self)result(graph)
@@ -260,7 +268,7 @@ contains
     type(csr_matrix)::graph
     logical::same
     same=.false.;if(present(include_self))same=include_self
-    call functional_model_parameters(allocated(x%x_),x%metric,x%p,metric,p)
+    call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
     graph=nearest_functional_graph(x,0,radius,.true.,mode,same)
   end function
   function rn_functional_nearest_auto(x,radius,mode,metric,p,include_self)result(graph)
@@ -273,7 +281,7 @@ contains
     logical::same
     call require(include_self=='auto','include_self string must be auto')
     same=.true.;if(present(mode))same=mode=='connectivity'
-    call functional_model_parameters(allocated(x%x_),x%metric,x%p,metric,p)
+    call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
     graph=nearest_functional_graph(x,0,radius,.true.,mode,same)
   end function
   function rn_functional_classifier(x,radius,mode,metric,p,include_self)result(graph)
@@ -335,6 +343,7 @@ contains
     real(dp),intent(in)::x(:,:)
     call require(.not.ieee_is_nan(self%radius),'neighbor radius is NaN')
     call require(self%radius>=0,'neighbor radius must be nonnegative')
+    if(allocated(self%sparse_x_))deallocate(self%sparse_x_)
     call self%query_%fit(x,self%metric,self%p,self%algorithm,self%leaf_size,self%n_neighbors)
     self%x_=x;self%metric_=self%metric;self%p_=self%p
     self%n_features_in_=size(x,2);self%n_samples_fit_=size(x,1)
@@ -357,8 +366,11 @@ contains
     integer,allocatable,intent(out)::indices(:,:)
     integer,optional,intent(in)::n_neighbors
     integer::k
-    call require(allocated(self%x_),'nearest_neighbors is not fitted')
+    call require(allocated(self%x_).or.allocated(self%sparse_x_),'nearest_neighbors is not fitted')
     k=self%n_neighbors;if(present(n_neighbors))k=n_neighbors
+    if(allocated(self%sparse_x_))then
+      call sparse_kneighbors(self%sparse_x_,x,distances,indices,k,sparse_metric(self),self%p_);return
+    end if
     if(same_neighbor_data(self,x))then
       call self%query_%kneighbors(self%x_,distances=distances,indices=indices,n_neighbors=k,exclude_self=.false.)
     else
@@ -375,11 +387,16 @@ contains
     type(csr_matrix)::graph
     real(dp)::r
     character(16)::kind
-    call require(allocated(self%x_),'nearest_neighbors is not fitted')
+    call require(allocated(self%x_).or.allocated(self%sparse_x_),'nearest_neighbors is not fitted')
     r=self%radius;if(present(radius))r=radius
     kind='connectivity';if(present(mode))kind=mode
     call require(kind=='connectivity'.or.kind=='distance','unknown graph mode')
     sorted=.false.;if(present(sort_results))sorted=sort_results.and.kind=='distance'
+    if(allocated(self%sparse_x_))then
+      graph=sparse_radius_graph(self%sparse_x_,x,r,sparse_metric(self),sorted,self%p_)
+      if(kind=='connectivity')graph%data=1
+      return
+    end if
     if(same_neighbor_data(self,x))then
       graph=self%query_%radius_graph(self%x_,radius=r,exclude_self=.false.,sort_results=sorted)
     else
@@ -447,6 +464,15 @@ contains
     character(16)::kind
     kind='connectivity';if(present(mode))kind=mode
     call require(kind=='connectivity'.or.kind=='distance','invalid functional graph mode')
+    if(allocated(self%sparse_x_))then
+      if(by_radius)then
+        graph=radius_neighbors_graph(self%sparse_x_,radius,mode=kind,metric=self%metric_,p=self%p_, &
+          include_self=include_self)
+      else
+        graph=kneighbors_graph(self%sparse_x_,k,mode=kind,metric=self%metric_,p=self%p_,include_self=include_self)
+      end if
+      return
+    end if
     if(by_radius)then
       call require(.not.ieee_is_nan(radius),'functional graph radius is NaN')
       call require(radius>=0,'functional graph radius must be nonnegative')
@@ -1298,4 +1324,101 @@ contains
     integer, intent(in) :: y(:)
     v=accuracy_score(y,self%predict(x))
   end function
+  function sparse_metric(self)result(metric)
+    class(nearest_neighbors),intent(in)::self
+    character(16)::metric
+    metric=self%metric_
+    if(metric=='minkowski')then
+      if(self%p_==1)metric='manhattan'
+      if(self%p_==2)metric='euclidean'
+      if(.not.ieee_is_finite(self%p_))metric='chebyshev'
+    end if
+  end function
+  subroutine neighbors_fit_sparse(self,x)
+    class(nearest_neighbors),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(neighbor_query_state)::empty
+    character(16)::effective
+    call sparse_neighbor_controls(x,self%metric,self%p,self%algorithm,self%leaf_size,self%n_neighbors,self%radius,effective)
+    if(allocated(self%x_))deallocate(self%x_)
+    if(allocated(self%sparse_x_))deallocate(self%sparse_x_)
+    allocate(self%sparse_x_,source=x)
+    if(effective=='precomputed')self%sparse_x_=sort_graph_by_row_values(self%sparse_x_, &
+      copy=.true.,warn_when_not_sorted=.false.)
+    self%query_=empty;self%metric_=self%metric;self%p_=self%p
+    self%n_features_in_=x%n_cols;self%n_samples_fit_=x%n_rows;self%fit_method_='brute'
+  end subroutine
+  subroutine neighbors_query_sparse(self,x,distances,indices,n_neighbors)
+    class(nearest_neighbors),target,intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),allocatable,intent(out)::distances(:,:)
+    integer,allocatable,intent(out)::indices(:,:)
+    integer,optional,intent(in)::n_neighbors
+    integer::k
+    call require(allocated(self%x_).or.allocated(self%sparse_x_),'nearest_neighbors is not fitted')
+    k=self%n_neighbors;if(present(n_neighbors))k=n_neighbors
+    if(allocated(self%sparse_x_))then
+      call sparse_kneighbors(self%sparse_x_,x,distances,indices,k,sparse_metric(self),self%p_)
+    else
+      call require(self%fit_method_=='brute','tree neighbor queries require dense input')
+      call sparse_kneighbors(self%x_,x,distances,indices,k,sparse_metric(self),self%p_)
+    end if
+  end subroutine
+  function neighbors_csr_graph_sparse(self,x,mode,n_neighbors)result(graph)
+    class(nearest_neighbors),target,intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    character(*),optional,intent(in)::mode
+    integer,optional,intent(in)::n_neighbors
+    type(csr_matrix)::graph
+    real(dp),allocatable::d(:,:)
+    integer,allocatable::ids(:,:)
+    call self%kneighbors(x,d,ids,n_neighbors)
+    graph=neighbor_knn_csr(d,ids,self%n_samples_fit_,mode)
+  end function
+  function neighbors_graph_sparse(self,x,mode,n_neighbors)result(graph)
+    class(nearest_neighbors),target,intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    character(*),optional,intent(in)::mode
+    integer,optional,intent(in)::n_neighbors
+    real(dp),allocatable::graph(:,:)
+    type(csr_matrix)::stored
+    stored=self%kneighbors_graph_csr(x,mode,n_neighbors);graph=stored%to_dense()
+  end function
+  function neighbors_radius_graph_sparse(self,x,radius,mode,sort_results)result(graph)
+    class(nearest_neighbors),target,intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),optional,intent(in)::radius
+    character(*),optional,intent(in)::mode
+    logical,optional,intent(in)::sort_results
+    type(csr_matrix)::graph
+    character(16)::kind
+    real(dp)::r
+    logical::sorted
+    call require(allocated(self%x_).or.allocated(self%sparse_x_),'nearest_neighbors is not fitted')
+    r=self%radius;if(present(radius))r=radius
+    kind='connectivity';if(present(mode))kind=mode
+    call require(kind=='connectivity'.or.kind=='distance','unknown graph mode')
+    sorted=.false.;if(present(sort_results))sorted=sort_results.and.kind=='distance'
+    if(allocated(self%sparse_x_))then
+      graph=sparse_radius_graph(self%sparse_x_,x,r,sparse_metric(self),sorted,self%p_)
+    else
+      call require(self%fit_method_=='brute','tree neighbor queries require dense input')
+      graph=sparse_radius_graph(self%x_,x,r,sparse_metric(self),sorted,self%p_)
+    end if
+    if(kind=='connectivity')graph%data=1
+  end function
+  function radius_query_sparse(self,x,radius)result(mask)
+    class(nearest_neighbors),target,intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),optional,intent(in)::radius
+    logical,allocatable::mask(:,:)
+    type(csr_matrix)::graph
+    integer::row
+    graph=self%radius_neighbors_graph(x,radius)
+    allocate(mask(graph%n_rows,graph%n_cols));mask=.false.
+    do row=1,graph%n_rows
+      mask(row,graph%indices(graph%indptr(row):graph%indptr(row+1)-1))=.true.
+    end do
+  end function
+
 end module

@@ -161,6 +161,23 @@ and feature thresholds. `leaf_size` defaults to 30. Geometry, tree leaf size and
 the selected backend are frozen at fit; `fit_method_` reports the fitted backend.
 Default neighbor counts and radii are read from public parameters at query time.
 
+`nearest_neighbors%fit` also accepts `csr_matrix`. Sparse training uses owned
+CSR storage and brute force, including when a valid tree algorithm was requested.
+Supported sparse fitting metrics are Euclidean/l2, Manhattan/cityblock/l1,
+cosine and precomputed; Minkowski p=1 or p=2 selects the corresponding metric.
+Queries can be dense, CSR or omitted. CSR queries after dense brute fitting
+also support the native Minkowski and Chebyshev reduction paths; tree-fitted
+models reject CSR queries. Supervised KNN/radius CSR fitting is not yet exposed.
+
+CSR query overloads have mutable receivers: source's fallback Manhattan path
+can canonicalize owned fitted CSR storage after an empty CSR query. Assignment
+makes independent copies of this storage. Caller feature arrays stay unchanged.
+Raw duplicate entries, column order and stored zeros retain their source
+distance/reduction behavior, including mixed dense/CSR differences. Precomputed
+CSR matrices use stored entries as edges; absent entries are not zero-distance
+edges. Store zero diagonals explicitly when that distinction matters for
+self queries. Sparse fitting leaves the dense `x_` array unallocated.
+
 Fitted data are owned. Explicit query arrays are separate data unless they alias
 `search%x_`; explicit fitted data include the own sample. Omitted queries use
 training-data identity and remove each own sample, with Source's duplicate
@@ -172,7 +189,7 @@ across these smaller storage buffers, including self-product identity.
 `radius_neighbors(x,radius)` retains its dense logical adjacency return. Both
 arguments are optional; omission uses fitted samples with own indices excluded,
 and the public `radius` parameter (default 1). `radius_neighbors_graph` returns
-CSR for arbitrary dense queries with `mode='connectivity'` or `'distance'`.
+CSR for arbitrary dense or CSR queries with `mode='connectivity'` or `'distance'`.
 Optional `sort_results=.true.` sorts distance-mode rows; connectivity mode
 ignores this flag, following Source. Numeric brute queries sort reduced keys
 before converting them to distances, so distinct keys can retain their order
