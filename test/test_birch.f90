@@ -39,7 +39,7 @@ program test_birch
   call require(maxval(abs(batch%subcluster_centers_(1,:)-sum(x,dim=1)/120))<1.e-13_dp,'CF centroid statistics')
   call require(batch%n_samples_seen_==120,'fit resets tree')
   one=2; batch%compute_labels=.false.; call batch%fit(one)
-  call require(.not.allocated(batch%labels_),'compute_labels false skips labels')
+  call require(size(batch%labels_)==120,'compute_labels false retains previous fit labels')
   labels=batch%predict(one); call require(all(labels==0),'single point prediction')
   d=batch%fit_transform(one); call require(all(d==0),'fit_transform single point')
   print *, 'BIRCH tests passed'

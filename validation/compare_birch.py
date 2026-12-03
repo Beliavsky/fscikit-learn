@@ -22,9 +22,10 @@ def canonical(values, reference):
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--executable")
+    parser.add_argument("--results-dir",type=Path,default=RESULTS)
     parser.add_argument("--report",type=Path,default=RESULTS/"birch.json")
     args=parser.parse_args()
-    RESULTS.mkdir(exist_ok=True)
+    results=args.results_dir.resolve();results.mkdir(parents=True,exist_ok=True)
     checks = []
     for seed, p in ((7, 2), (42, 3), (2026, 4)):
         rng = np.random.default_rng(seed)
@@ -32,7 +33,7 @@ def main():
         rng.shuffle(x)
         x[1] = x[0]
         query = x+.137
-        data, output = RESULTS/f"birch_{seed}.txt", RESULTS/f"birch_actual_{seed}.txt"
+        data, output = results/f"birch_{seed}.txt", results/f"birch_actual_{seed}.txt"
         with data.open("w") as stream:
             stream.write(f"{len(x)} {p}\n")
             np.savetxt(stream, x, fmt="%.17g")

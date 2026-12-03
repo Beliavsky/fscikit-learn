@@ -1673,6 +1673,20 @@ fallback when fewer centroids than requested remain. Tree controls must stay
 fixed during incremental insertion; call `fit` to change them. See COVERAGE.md
 for complexity, cluster-name and supported-input limits.
 
+All six methods accept dense or CSR features. Dense and CSR streaming batches
+and query storage may be mixed. CSR insertion densifies one row at a time,
+following sklearn 1.6.1 `_iterate_sparse_X`: the last stored duplicate column
+wins. Prediction and transform instead use every stored entry and stored-entry
+row norms. Full squared Euclidean distances are clipped before choosing the
+first nearest subcluster, so raw duplicate query rows can produce zero ties.
+The complete feature matrix is never densified; CF summaries and centers
+remain dense, and transform necessarily allocates its dense distance output.
+With `compute_labels=false`, a refit retains any previously assigned `labels_`,
+as in sklearn; a fresh unlabeled fit has no labels array.
+`n_samples_seen_` and `insufficient_subclusters_` are native diagnostics.
+Global cluster integer names can differ with equivalent Ward partitions.
+The native fixed-tree-controls restriction above remains in force.
+
 
 ## QuantileTransformer
 

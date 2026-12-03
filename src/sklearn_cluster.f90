@@ -16,7 +16,7 @@ module sklearn_cluster
   use, intrinsic :: iso_fortran_env, only: real32,int64
   use sklearn_metrics, only: pairwise_distances
   use sklearn_numeric_extmath,only:row_norms
-  use sklearn_kernel_dispatch,only:kernel_blas_self_product
+  use sklearn_kernel_dispatch,only:kernel_blas_self_product,kernel_blas_inner_product,kernel_blas_dot
   use sklearn_spectral, only: spectral_affinity_matrix,spectral_eigenvectors,spectral_discretize, &
     spectral_vectors_from_affinity
   use sklearn_spectral_qr,only:spectral_cluster_qr
@@ -56,12 +56,18 @@ module sklearn_cluster
     integer, private :: root=0,first_leaf=0,node_count=0,fitted_branching=0
     real(dp), private :: fitted_threshold=0
   contains
-    procedure :: fit=>birch_fit
-    procedure :: partial_fit=>birch_partial_fit
-    procedure :: predict=>birch_predict
-    procedure :: transform=>birch_transform
-    procedure :: fit_predict=>birch_fit_predict
-    procedure :: fit_transform=>birch_fit_transform
+    procedure,private::fit_dense=>birch_fit,fit_sparse=>birch_fit_sparse
+    generic::fit=>fit_dense,fit_sparse
+    procedure,private::partial_dense=>birch_partial_fit,partial_sparse=>birch_partial_sparse
+    generic::partial_fit=>partial_dense,partial_sparse
+    procedure,private::predict_dense=>birch_predict,predict_sparse=>birch_predict_sparse
+    generic::predict=>predict_dense,predict_sparse
+    procedure,private::transform_dense=>birch_transform,transform_sparse=>birch_transform_sparse
+    generic::transform=>transform_dense,transform_sparse
+    procedure,private::fit_predict_dense=>birch_fit_predict,fit_predict_sparse=>birch_fit_predict_sparse
+    generic::fit_predict=>fit_predict_dense,fit_predict_sparse
+    procedure,private::fit_transform_dense=>birch_fit_transform,fit_transform_sparse=>birch_fit_transform_sparse
+    generic::fit_transform=>fit_transform_dense,fit_transform_sparse
   end type
   type :: kmeans
     integer :: n_clusters=8,n_init=10,max_iter=300,random_state=0,n_iter_=0,n_features_in_=0,n_init_effective_=0
@@ -930,6 +936,27 @@ contains
     call self%fit(x); z=self%transform(x)
   end function
 
+  function birch_center_norms(centers)result(norms)
+    ! NumPy 2.2.6 einsum two-lane float64 reduction, as used by row_norms.
+    ! Copyright (c) 2011 Mark Wiebe, University of British Columbia; NumPy BSD notice applies.
+    real(dp),intent(in)::centers(:,:)
+    real(dp)::norms(size(centers,1)),a,b
+    integer::i,j,n,whole
+    n=size(centers,2);whole=n-mod(n,8)
+    do j=1,size(centers,1)
+      a=0;b=0
+      do i=1,whole,8
+        a=centers(j,i)**2+(centers(j,i+2)**2+(centers(j,i+4)**2+(centers(j,i+6)**2+a)))
+        b=centers(j,i+1)**2+(centers(j,i+3)**2+(centers(j,i+5)**2+(centers(j,i+7)**2+b)))
+      end do
+      do i=whole+1,n,2
+        a=a+centers(j,i)**2
+        if(i+1<=n)b=b+centers(j,i+1)**2
+      end do
+      norms(j)=a+b
+    end do
+  end function
+
   subroutine birch_controls(self)
     class(birch), intent(in) :: self
     call require(ieee_is_finite(self%threshold),'nonfinite BIRCH threshold')
@@ -963,7 +990,7 @@ contains
     target%count=target%count+source%count
     target%squared_sum=target%squared_sum+source%squared_sum
     target%centroid=target%linear_sum/real(target%count,dp)
-    target%norm=sum(target%centroid**2)
+    target%norm=kernel_blas_inner_product(target%centroid,target%centroid)
   end subroutine
 
   subroutine cf_append(self,id,entry)
@@ -981,14 +1008,28 @@ contains
     type(cf_summary), intent(out) :: left,right
     type(cf_node) :: old
     real(dp) :: distance,best,d1,d2
+    real(dp),allocatable::centers(:,:),gram(:,:),distances(:,:),norms(:)
     integer :: i,j,a,b,other,n
     old=self%nodes(id); n=old%used
+    allocate(centers(n,size(old%entries(1)%centroid)),distances(n,n))
+    do i=1,n;centers(i,:)=old%entries(i)%centroid;end do
+    allocate(gram(n,n));norms=birch_center_norms(centers)
+    do i=1,n
+      do j=1,n
+        gram(i,j)=kernel_blas_dot(centers(i,:),centers(j,:),n,n,i,j)
+      end do
+    end do
+    do i=1,n
+      do j=1,n
+        distances(i,j)=max(0._dp,(-2*gram(i,j)+norms(i))+norms(j))
+      end do
+      distances(i,i)=0
+    end do
     best=-1; a=1; b=1
     ! Row-major argmax order matches numpy's first farthest pair.
     do i=1,n
       do j=1,n
-        distance=max(0._dp,old%entries(i)%norm+old%entries(j)%norm- &
-          2*dot_product(old%entries(i)%centroid,old%entries(j)%centroid))
+        distance=distances(i,j)
         if(i==j) distance=0
         if(distance>best) then
           best=distance; a=i; b=j
@@ -1004,10 +1045,7 @@ contains
     end if
     left%child=id; right%child=other
     do i=1,n
-      d1=max(0._dp,old%entries(a)%norm+old%entries(i)%norm- &
-        2*dot_product(old%entries(a)%centroid,old%entries(i)%centroid))
-      d2=max(0._dp,old%entries(b)%norm+old%entries(i)%norm- &
-        2*dot_product(old%entries(b)%centroid,old%entries(i)%centroid))
+      d1=distances(a,i);d2=distances(b,i)
       if(i==a) d1=0
       if(i==b) d2=0
       if(d1<d2 .or. i==a) then
@@ -1032,7 +1070,7 @@ contains
     best=huge(1._dp); closest=1
     do i=1,n
       distance=self%nodes(id)%entries(i)%norm- &
-        2*dot_product(self%nodes(id)%entries(i)%centroid,entry%centroid)
+        2*kernel_blas_dot(self%nodes(id)%entries(i)%centroid,entry%centroid,n,1,i,1)
       if(distance<best) then
         best=distance; closest=i
       end if
@@ -1047,6 +1085,8 @@ contains
       end if
     else
       merged=self%nodes(id)%entries(closest); call cf_add(merged,entry)
+      merged%centroid=(1._dp/real(merged%count,dp))*merged%linear_sum
+      merged%norm=kernel_blas_inner_product(merged%centroid,merged%centroid)
       radius=merged%squared_sum/real(merged%count,dp)-merged%norm
       if(radius<=self%fitted_threshold**2) then
         self%nodes(id)%entries(closest)=merged
@@ -1057,50 +1097,98 @@ contains
     split=self%nodes(id)%used>self%fitted_branching
   end function
 
-  recursive subroutine birch_fit(self,x)
-    class(birch), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    call birch_controls(self); call check_x(x)
-    if(allocated(self%nodes)) deallocate(self%nodes)
-    if(allocated(self%labels_)) deallocate(self%labels_)
-    allocate(self%nodes(8)); self%node_count=0
-    self%fitted_branching=self%branching_factor; self%fitted_threshold=self%threshold
-    self%root=birch_new_node(self,.true.); self%first_leaf=self%root
-    self%n_features_in_=size(x,2); self%n_samples_seen_=0
+  subroutine birch_reset(self,p)
+    class(birch),intent(inout)::self
+    integer,intent(in)::p
+    if(allocated(self%nodes))deallocate(self%nodes)
+    allocate(self%nodes(8));self%node_count=0
+    self%fitted_branching=self%branching_factor;self%fitted_threshold=self%threshold
+    self%root=birch_new_node(self,.true.);self%first_leaf=self%root
+    self%n_features_in_=p;self%n_samples_seen_=0
+  end subroutine
+
+  subroutine birch_prepare(self,p)
+    class(birch),intent(inout)::self
+    integer,intent(in)::p
+    call birch_controls(self)
+    if(.not.allocated(self%nodes))call birch_reset(self,p)
+    call require(self%branching_factor==self%fitted_branching.and. &
+      self%threshold==self%fitted_threshold,'BIRCH tree controls changed: call fit to reset')
+    call require(p==self%n_features_in_,'BIRCH feature count mismatch')
+  end subroutine
+
+  subroutine birch_insert_row(self,row)
+    class(birch),intent(inout)::self
+    real(dp),intent(in)::row(:)
+    type(cf_summary)::entry,left,right
+    integer::new_root
+    entry%count=1;entry%child=0;entry%linear_sum=row;entry%centroid=row
+    entry%squared_sum=kernel_blas_inner_product(row,row);entry%norm=entry%squared_sum
+    if(birch_insert(self,self%root,entry))then
+      call birch_split(self,self%root,left,right)
+      new_root=birch_new_node(self,.false.)
+      call cf_append(self,new_root,left);call cf_append(self,new_root,right)
+      self%root=new_root
+    end if
+  end subroutine
+
+  subroutine birch_fit(self,x)
+    class(birch),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    call birch_controls(self);call check_x(x);call birch_reset(self,size(x,2))
     call self%partial_fit(x)
   end subroutine
 
-  recursive subroutine birch_partial_fit(self,x)
-    class(birch), intent(inout) :: self
-    real(dp), intent(in), optional :: x(:,:)
-    type(cf_summary) :: entry,left,right
-    integer :: i,new_root
+  subroutine birch_partial_fit(self,x)
+    class(birch),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    integer::i
     call birch_controls(self)
-    if(.not.allocated(self%nodes)) then
-      call require(present(x),'BIRCH is not fitted')
-      call self%fit(x); return
-    end if
-    call require(self%branching_factor==self%fitted_branching .and. &
-      self%threshold==self%fitted_threshold,'BIRCH tree controls changed: call fit to reset')
-    if(present(x)) then
-      call check_x(x)
-      call require(size(x,2)==self%n_features_in_,'BIRCH feature count mismatch')
-      do i=1,size(x,1)
-        entry%count=1; entry%child=0; entry%linear_sum=x(i,:); entry%centroid=x(i,:)
-        entry%squared_sum=sum(x(i,:)**2); entry%norm=entry%squared_sum
-        if(birch_insert(self,self%root,entry)) then
-          call birch_split(self,self%root,left,right)
-          new_root=birch_new_node(self,.false.)
-          call cf_append(self,new_root,left); call cf_append(self,new_root,right)
-          self%root=new_root
-        end if
-      end do
+    if(present(x))then
+      call check_x(x);call birch_prepare(self,size(x,2))
+      do i=1,size(x,1);call birch_insert_row(self,x(i,:));end do
       self%n_samples_seen_=self%n_samples_seen_+size(x,1)
+    else
+      call require(allocated(self%nodes),'BIRCH is not fitted')
+      call birch_prepare(self,self%n_features_in_)
     end if
     call birch_global(self)
-    if(present(x)) then
-      if(self%compute_labels) self%labels_=self%predict(x)
+    if(present(x))then
+      if(self%compute_labels)self%labels_=self%predict(x)
     end if
+  end subroutine
+
+  subroutine birch_check_sparse(x)
+    type(csr_matrix),intent(in)::x
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'BIRCH CSR data must be nonempty')
+    call require(all(ieee_is_finite(x%data)),'BIRCH CSR data must be finite')
+  end subroutine
+
+  subroutine birch_fit_sparse(self,x)
+    class(birch),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    call birch_controls(self);call birch_check_sparse(x);call birch_reset(self,x%n_cols)
+    call self%partial_fit(x)
+  end subroutine
+
+  subroutine birch_partial_sparse(self,x)
+    class(birch),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp)::row(x%n_cols)
+    integer::i,z
+    call birch_check_sparse(x);call birch_prepare(self,x%n_cols)
+    do i=1,x%n_rows
+      row=0
+      do z=x%indptr(i),x%indptr(i+1)-1
+        ! sklearn _iterate_sparse_X assigns, rather than sums, repeated columns.
+        row(x%indices(z))=x%data(z)
+      end do
+      call birch_insert_row(self,row)
+    end do
+    self%n_samples_seen_=self%n_samples_seen_+x%n_rows
+    call birch_global(self)
+    if(self%compute_labels)self%labels_=self%predict(x)
   end subroutine
 
   subroutine birch_global(self)
@@ -1147,6 +1235,64 @@ contains
     call require(allocated(self%subcluster_centers_),'BIRCH is not fitted')
     call check_x(x); call require(size(x,2)==self%n_features_in_,'BIRCH feature count mismatch')
     distance=pairwise_distances(x,self%subcluster_centers_)
+  end function
+
+  subroutine birch_check_query_sparse(self,x)
+    class(birch),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    call require(allocated(self%subcluster_centers_),'BIRCH is not fitted')
+    call birch_check_sparse(x)
+    call require(x%n_cols==self%n_features_in_,'BIRCH feature count mismatch')
+  end subroutine
+
+  function birch_predict_sparse(self,x)result(labels)
+    class(birch),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::labels(:)
+    real(dp),allocatable::norms(:)
+    real(dp)::norm,product,distance,best
+    integer::i,j,z,closest
+    call birch_check_query_sparse(self,x)
+    norms=birch_center_norms(self%subcluster_centers_);allocate(labels(x%n_rows))
+    do i=1,x%n_rows
+      norm=sum(x%data(x%indptr(i):x%indptr(i+1)-1)**2);best=huge(1._dp);closest=1
+      do j=1,size(norms)
+        product=0
+        do z=x%indptr(i),x%indptr(i+1)-1
+          product=product+x%data(z)*self%subcluster_centers_(j,x%indices(z))
+        end do
+        ! BIRCH's pairwise argmin clips full Euclidean distances before selection.
+        ! Raw duplicate CSR rows can make several such distances exactly zero.
+        distance=max(0._dp,norm-2*product+norms(j))
+        if(distance<best)then
+          best=distance;closest=j
+        end if
+      end do
+      labels(i)=self%subcluster_labels_(closest)
+    end do
+  end function
+
+  function birch_transform_sparse(self,x)result(distance)
+    class(birch),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::distance(:,:)
+    call birch_check_query_sparse(self,x)
+    distance=kmeans_distances(x,self%subcluster_centers_)
+  end function
+
+  function birch_fit_predict_sparse(self,x)result(labels)
+    class(birch),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::labels(:)
+    call require(self%compute_labels,'BIRCH fit_predict requires compute_labels')
+    call self%fit(x);labels=self%labels_
+  end function
+
+  function birch_fit_transform_sparse(self,x)result(distance)
+    class(birch),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::distance(:,:)
+    call self%fit(x);distance=self%transform(x)
   end function
 
   function birch_fit_predict(self,x) result(labels)
