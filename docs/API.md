@@ -11967,7 +11967,36 @@ these cases; those certificates do not establish sklearn output equality.
 vector or matrix targets through `fit`. Features are ignored: zero columns,
 nonfinite feature values and a different query feature count are permitted,
 as in sklearn. CSR feature adapters validate their storage without densifying.
-Targets are dense; sparse target/output formats are not implemented.
+Regressor targets are dense. Classifier `fit` also accepts CSR targets with
+finite integral stored labels in default-integer range, for either feature
+representation and scalar/vector fit weights. Raw entries are converted to
+column storage without coalescing: duplicate entries and explicit zeros affect
+class counts. Implicit zero is inserted before other classes, including negative
+labels. The empty-column weighted bincount path retains source integer
+truncation of the implicit-zero mass, including resulting NaN priors.
+
+`sparse_output_` is true after CSR classification fits except `uniform`, which
+follows source's dense fallback and sums duplicate target entries. Dense refits
+reset the flag. `predict_csr(x)` returns owned CSR predictions; this adapts the
+source's CSC result to the package's CSR container. Existing `predict` and
+`predict_multi` return dense views of the same predictions. `score` also accepts
+CSR targets and uses the shared subset-accuracy contracts and diagnostics.
+
+Sparse `prior`/`most_frequent` predictions retain source's winning **class index**
+rather than the corresponding label. Sparse `stratified` fixes each column's
+nonzero count to the truncated query count times nonzero probability, samples
+row positions without replacement, and uses a separate reset integer-seeded
+uniform stream for nonzero labels. It differs from dense multinomial sampling.
+Each column resets its streams, retaining source cross-column correlations.
+Probability methods continue to use the ordinary fitted class distributions.
+
+Prediction keeps fitted classes unchanged. The source sparse stratified helper
+can mutate a multioutput model's class arrays by inserting zero, without updating
+its priors; later predictions can fail. The native immutable-query interface
+explicitly replaces that side effect with owned sampling storage. Numerical
+comparisons use fresh fitted source copies per operation, and separate probes
+record the source mutation and subsequent failure. This is a storage/state
+adaptation; no additional learning strategy is introduced.
 
 Both fits accept optional finite vector `sample_weight`, including signed and
 zero weights. Classifier fits also accept scalar weights. Regressor scalar

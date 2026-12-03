@@ -4,7 +4,10 @@ module sklearn_dummy
   use sklearn_common,only:dp,require,unique_labels,label_index
   use sklearn_numpy_ordering,only:argsort=>numpy_argsort
   use sklearn_metrics,only:accuracy_score,r2_score
-  use sklearn_sparse,only:csr_matrix
+  use sklearn_sparse,only:csr_matrix,csr_from_dense
+  use sklearn_random,only:sample_without_replacement
+  use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
+  use,intrinsic::iso_fortran_env,only:int64
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_random_binomial,only:legacy_binomial
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan,ieee_next_after
@@ -19,6 +22,9 @@ module sklearn_dummy
   type::dummy_probability
     real(dp),allocatable::values(:,:)
   end type
+  type,private::dummy_sparse_column
+    integer,allocatable::rows(:),values(:)
+  end type
   type::dummy_classifier
     character(16)::strategy='prior'
     character(16),private::fitted_strategy_=''
@@ -26,6 +32,7 @@ module sklearn_dummy
     integer,allocatable::constant_values(:),classes_(:),n_classes_multi_(:)
     real(dp),allocatable::class_prior_(:)
     type(dummy_class_distribution),allocatable::distributions_(:)
+    logical::sparse_output_=.false.
   contains
     procedure,private::class_fit_dv
     procedure,private::class_fit_dv_scalar
@@ -35,8 +42,10 @@ module sklearn_dummy
     procedure,private::class_fit_sv_scalar
     procedure,private::class_fit_sm
     procedure,private::class_fit_sm_scalar
+    procedure,private::class_fit_ds,class_fit_ss,class_fit_ds_scalar,class_fit_ss_scalar
     generic::fit=>class_fit_dv,class_fit_dv_scalar,class_fit_dm,class_fit_dm_scalar, &
-      class_fit_sv,class_fit_sv_scalar,class_fit_sm,class_fit_sm_scalar
+      class_fit_sv,class_fit_sv_scalar,class_fit_sm,class_fit_sm_scalar, &
+      class_fit_ds,class_fit_ss,class_fit_ds_scalar,class_fit_ss_scalar
     procedure,private::class_predict_d
     procedure,private::class_predict_multi_d
     procedure,private::class_score_v_d
@@ -49,11 +58,13 @@ module sklearn_dummy
     procedure,private::class_score_m_s
     procedure,private::class_proba_s
     procedure,private::class_proba_multi_s
+    procedure,private::class_predict_csr_d,class_predict_csr_s,class_score_csr_d,class_score_csr_s
+    generic::predict_csr=>class_predict_csr_d,class_predict_csr_s
     generic::predict=>class_predict_d,class_predict_s
     generic::predict_multi=>class_predict_multi_d,class_predict_multi_s
     generic::predict_proba=>class_proba_d,class_proba_s
     generic::predict_proba_multi=>class_proba_multi_d,class_proba_multi_s
-    generic::score=>class_score_v_d,class_score_m_d,class_score_v_s,class_score_m_s
+    generic::score=>class_score_v_d,class_score_m_d,class_score_v_s,class_score_m_s,class_score_csr_d,class_score_csr_s
   end type
   type::dummy_regressor
     character(16)::strategy='mean'
@@ -145,8 +156,201 @@ contains
     end do
     self%classes_=self%distributions_(1)%classes;self%class_prior_=self%distributions_(1)%prior
     self%n_classes_=size(self%classes_);self%fitted_strategy_=self%strategy
+    self%sparse_output_=.false.
     call fp_end(modes,flags)
   end subroutine
+  subroutine class_fit_sparse_core(self,n,p,y,sample_weight)
+    class(dummy_classifier),intent(inout)::self
+    integer,intent(in)::n,p
+    type(csr_matrix),intent(in)::y
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::w(:),dense(:,:),nz_weights(:)
+    integer,allocatable::ptr(:),rows(:),values(:),next(:),labels(:)
+    integer::i,j,k,c,first,last,constant
+    real(dp)::zero_mass
+    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    call y%validate()
+    call require(n==y%n_rows.and.n>0.and.y%n_cols>0,'dummy classifier target shape mismatch')
+    call require(any(self%strategy==[character(16)::'prior','most_frequent','stratified','uniform','constant']), &
+      'unknown dummy classifier strategy')
+    call require(self%random_state>=0,'dummy random_state must be nonnegative')
+    call require(all(ieee_is_finite(y%data)),'dummy CSR labels must be finite integers')
+    call require(all(y%data>=real(-huge(1),dp)-1).and.all(y%data<=real(huge(1),dp)), &
+      'dummy CSR labels exceed default integer range')
+    values=int(y%data)
+    call require(all(real(values,dp)==y%data),'dummy CSR labels must be integers')
+    if(self%strategy=='uniform') then
+      dense=y%to_dense()
+      call require(all(ieee_is_finite(dense)),'dummy summed CSR labels must be finite integers')
+      call require(all(dense>=real(-huge(1),dp)-1).and.all(dense<=real(huge(1),dp)), &
+        'dummy summed CSR labels exceed default integer range')
+      call class_fit_core(self,n,p,int(dense),sample_weight);return
+    end if
+    self%n_outputs_=y%n_cols;self%n_features_in_=p
+    if(allocated(self%distributions_))deallocate(self%distributions_)
+    allocate(self%distributions_(self%n_outputs_))
+    self%n_classes_multi_=spread(0,1,self%n_outputs_)
+    if(self%strategy=='constant')then
+      if(allocated(self%constant_values))then
+        call require(size(self%constant_values)==self%n_outputs_,'dummy classifier constant count mismatch')
+      else
+        call require(self%n_outputs_==1,'multioutput dummy classifier requires constant_values')
+      end if
+    end if
+    ! CSR -> raw CSC order, retaining explicit zeros and duplicate coordinates.
+    allocate(ptr(y%n_cols+1),next(y%n_cols),rows(size(values)),labels(size(values)))
+    ptr=0
+    do k=1,size(values)
+      ptr(y%indices(k)+1)=ptr(y%indices(k)+1)+1
+    end do
+    ptr(1)=1
+    do j=2,size(ptr)
+      ptr(j)=ptr(j)+ptr(j-1)
+    end do
+    next=ptr(:y%n_cols)
+    do i=1,n
+      do k=y%indptr(i),y%indptr(i+1)-1
+        j=y%indices(k);c=next(j);rows(c)=i;labels(c)=values(k);next(j)=c+1
+      end do
+    end do
+    call weights_for(n,sample_weight,w);call fp_begin(modes,flags)
+    do j=1,self%n_outputs_
+      first=ptr(j);last=ptr(j+1)-1
+      associate(head=>self%distributions_(j))
+        if(last<first)then
+          head%classes=[integer::]
+        else
+          head%classes=unique_labels(labels(first:last))
+        end if
+        head%prior=spread(0._dp,1,size(head%classes))
+        do k=first,last
+          c=label_index(head%classes,labels(k));head%prior(c)=head%prior(c)+w(rows(k))
+        end do
+        if(present(sample_weight))then
+          nz_weights=w(rows(first:last));zero_mass=numpy_sum(w)-numpy_sum(nz_weights)
+          ! NumPy bincount(empty,weights=empty) returns int64 storage. Source
+          ! insertion of implicit-zero mass therefore truncates weighted sums.
+          if(last<first)zero_mass=real(dummy_int64_cast(zero_mass),dp)
+        else
+          zero_mass=real(n-(last-first+1),dp)
+        end if
+        c=label_index(head%classes,0)
+        if(c>0)head%prior(c)=head%prior(c)+zero_mass
+        if(c==0.and.last-first+1<n)then
+          ! Source inserts zero at the front, even before negative class labels.
+          head%classes=[0,head%classes];head%prior=[zero_mass,head%prior]
+        end if
+        self%n_classes_multi_(j)=size(head%classes)
+        head%prior=head%prior/numpy_sum(head%prior)
+        if(self%strategy=='constant')then
+          constant=self%constant
+          if(allocated(self%constant_values))constant=self%constant_values(j)
+          call require(label_index(head%classes,constant)>0,'unknown dummy classifier constant')
+        end if
+      end associate
+    end do
+    self%classes_=self%distributions_(1)%classes;self%class_prior_=self%distributions_(1)%prior
+    self%n_classes_=size(self%classes_);self%fitted_strategy_=self%strategy;self%sparse_output_=.true.
+    call fp_end(modes,flags)
+  end subroutine
+  integer(int64) function dummy_int64_cast(value)result(out)
+    real(dp),intent(in)::value
+    out=-huge(0_int64)-1_int64
+    if(.not.ieee_is_finite(value))return
+    if(value< -2._dp**63.or.value>=2._dp**63)return
+    out=int(value,int64)
+  end function
+  function class_sparse_predict_core(self,n)result(y)
+    class(dummy_classifier),intent(in)::self
+    integer,intent(in)::n
+    type(csr_matrix)::y
+    type(dummy_sparse_column),allocatable::columns(:)
+    type(dummy_probability),allocatable::validated(:)
+    type(legacy_random_state)::rng
+    integer,allocatable::nonzero_classes(:),next(:)
+    real(dp),allocatable::probability(:),cdf(:)
+    integer::j,i,k,c,count,constant,total
+    real(dp)::mass,p_nonzero,u
+    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    call require(allocated(self%distributions_),'dummy classifier is not fitted')
+    call require(n>=0,'dummy prediction sample count must be nonnegative')
+    call rng%seed(self%random_state)
+    if(.not.self%sparse_output_)then
+      y=csr_from_dense(real(class_predict_core(self,n),dp));return
+    end if
+    call require(self%fitted_strategy_/='uniform','sparse dummy uniform prediction is unavailable')
+    ! Source computes and discards stratified predict_proba before sparse draws.
+    ! Integer seeds own separate RNG streams; only its validation is observable.
+    if(self%fitted_strategy_=='stratified')validated=class_proba_core(self,0)
+    allocate(columns(self%n_outputs_));call fp_begin(modes,flags)
+    do j=1,self%n_outputs_
+      associate(head=>self%distributions_(j),col=>columns(j))
+        if(self%fitted_strategy_=='stratified')then
+          mass=numpy_sum(head%prior)
+          call require(ieee_is_finite(mass),'sparse dummy probabilities must sum to one')
+          call require(abs(mass-1)<=1.e-8_dp+1.e-5_dp,'sparse dummy probabilities must sum to one')
+          c=label_index(head%classes,0);p_nonzero=1
+          if(c>0)p_nonzero=1-head%prior(c)
+          count=int(real(n,dp)*p_nonzero)
+          call require(count>=0.and.count<=n,'invalid sparse dummy nonzero count')
+          col%rows=sample_without_replacement(n,count,random_state=self%random_state)+1
+          allocate(col%values(count))
+          nonzero_classes=pack(head%classes,head%classes/=0)
+          probability=pack(head%prior,head%classes/=0)
+          if(count>0)then
+            mass=numpy_sum(probability)
+            call require(mass>0.and.ieee_is_finite(mass),'invalid sparse dummy nonzero probabilities')
+            cdf=probability/mass
+            do i=2,size(cdf)
+              cdf(i)=cdf(i)+cdf(i-1)
+            end do
+            call rng%seed(self%random_state)
+            do i=1,count
+              u=rng%uniform();c=1
+              do while(c<=size(cdf))
+                if(cdf(c)>=u)exit
+                c=c+1
+              end do
+              call require(c<=size(cdf),'sparse dummy cumulative probability is below draw')
+              col%values(i)=nonzero_classes(c)
+            end do
+          end if
+        else
+          constant=first_argmax(head%prior)-1 ! Source sparse majority uses index, not class label.
+          if(self%fitted_strategy_=='constant')then
+            constant=self%constant
+            if(allocated(self%constant_values))then
+              call require(size(self%constant_values)==self%n_outputs_,'dummy classifier constant count mismatch')
+              constant=self%constant_values(j)
+            end if
+          end if
+          count=0;if(constant/=0)count=n
+          col%rows=[(i,i=1,count)];col%values=spread(constant,1,count)
+        end if
+      end associate
+    end do
+    call fp_end(modes,flags)
+    y%n_rows=n;y%n_cols=self%n_outputs_;allocate(y%indptr(n+1));y%indptr=0
+    total=0
+    do j=1,self%n_outputs_
+      call require(size(columns(j)%rows)<=huge(1)-1-total,'sparse dummy prediction exceeds native storage range')
+      total=total+size(columns(j)%rows)
+      do i=1,size(columns(j)%rows)
+        k=columns(j)%rows(i);y%indptr(k+1)=y%indptr(k+1)+1
+      end do
+    end do
+    y%indptr(1)=1
+    do i=2,n+1
+      y%indptr(i)=y%indptr(i)+y%indptr(i-1)
+    end do
+    allocate(y%indices(total),y%data(total));next=y%indptr(:n)
+    do j=1,self%n_outputs_
+      do i=1,size(columns(j)%rows)
+        k=columns(j)%rows(i);c=next(k)
+        y%indices(c)=j;y%data(c)=real(columns(j)%values(i),dp);next(k)=c+1
+      end do
+    end do
+  end function
   function class_proba_core(self,n)result(out)
     class(dummy_classifier),intent(in)::self
     integer,intent(in)::n
@@ -207,14 +411,18 @@ contains
       if(x(j)>x(index))index=j
     end do
   end function
-  function class_predict_core(self,n)result(y)
+  recursive function class_predict_core(self,n)result(y)
     class(dummy_classifier),intent(in)::self
     integer,intent(in)::n
     integer,allocatable::y(:,:)
     type(dummy_probability),allocatable::proba(:)
     type(legacy_random_state)::rng
+    type(csr_matrix)::sparse
     integer::j,i,c
     call require(allocated(self%distributions_),'dummy classifier is not fitted')
+    if(self%sparse_output_)then
+      sparse=class_sparse_predict_core(self,n);y=int(sparse%to_dense());return
+    end if
     allocate(y(n,self%n_outputs_))
     if(self%fitted_strategy_=='uniform')then
       call rng%seed(self%random_state)
@@ -325,7 +533,11 @@ contains
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    value=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
+    if(self%sparse_output_)then
+      value=accuracy_score(y,self%predict_csr(x),sample_weight=sample_weight)
+    else
+      value=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
+    end if
   end function
   subroutine class_fit_dm(self,x,y,sample_weight)
     class(dummy_classifier),intent(inout)::self
@@ -346,14 +558,12 @@ contains
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    if(size(y,2)==1)then
-      value=accuracy_score(y(:,1),self%predict(x),sample_weight=sample_weight)
-    else
-      if(size(y,2)==1)then
+    if(self%sparse_output_)then
+      value=accuracy_score(y,self%predict_csr(x),sample_weight=sample_weight)
+    else if(size(y,2)==1)then
       value=accuracy_score(y(:,1),self%predict(x),sample_weight=sample_weight)
     else
       value=accuracy_score(y,self%predict_multi(x),sample_weight=sample_weight)
-    end if
     end if
   end function
   function class_predict_d(self,x)result(y)
@@ -405,7 +615,11 @@ contains
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    value=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
+    if(self%sparse_output_)then
+      value=accuracy_score(y,self%predict_csr(x),sample_weight=sample_weight)
+    else
+      value=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
+    end if
   end function
   subroutine class_fit_sm(self,x,y,sample_weight)
     class(dummy_classifier),intent(inout)::self
@@ -428,7 +642,11 @@ contains
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    value=accuracy_score(y,self%predict_multi(x),sample_weight=sample_weight)
+    if(self%sparse_output_)then
+      value=accuracy_score(y,self%predict_csr(x),sample_weight=sample_weight)
+    else
+      value=accuracy_score(y,self%predict_multi(x),sample_weight=sample_weight)
+    end if
   end function
   function class_predict_s(self,x)result(y)
     class(dummy_classifier),intent(in)::self
@@ -461,6 +679,64 @@ contains
     type(dummy_probability),allocatable::out(:)
     call x%validate()
     out=class_proba_core(self,x%n_rows)
+  end function
+  subroutine class_fit_ds(self,x,y,sample_weight)
+    class(dummy_classifier),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(csr_matrix),intent(in)::y
+    real(dp),optional,intent(in)::sample_weight(:)
+    call class_fit_sparse_core(self,size(x,1),size(x,2),y,sample_weight)
+  end subroutine
+  subroutine class_fit_ss(self,x,y,sample_weight)
+    class(dummy_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x,y
+    real(dp),optional,intent(in)::sample_weight(:)
+    call x%validate();call class_fit_sparse_core(self,x%n_rows,x%n_cols,y,sample_weight)
+  end subroutine
+  subroutine class_fit_ds_scalar(self,x,y,sample_weight)
+    class(dummy_classifier),intent(inout)::self
+    real(dp),intent(in)::x(:,:),sample_weight
+    type(csr_matrix),intent(in)::y
+    call class_fit_sparse_core(self,size(x,1),size(x,2),y,spread(sample_weight,1,size(x,1)))
+  end subroutine
+  subroutine class_fit_ss_scalar(self,x,y,sample_weight)
+    class(dummy_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x,y
+    real(dp),intent(in)::sample_weight
+    call x%validate();call class_fit_sparse_core(self,x%n_rows,x%n_cols,y,spread(sample_weight,1,x%n_rows))
+  end subroutine
+  function class_predict_csr_d(self,x)result(y)
+    class(dummy_classifier),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(csr_matrix)::y
+    y=class_sparse_predict_core(self,size(x,1))
+  end function
+  function class_predict_csr_s(self,x)result(y)
+    class(dummy_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::y
+    call x%validate();y=class_sparse_predict_core(self,x%n_rows)
+  end function
+  real(dp) function class_score_csr_d(self,x,y,sample_weight)result(value)
+    class(dummy_classifier),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(csr_matrix),intent(in)::y
+    real(dp),optional,intent(in)::sample_weight(:)
+    if(self%sparse_output_)then
+      value=accuracy_score(y,self%predict_csr(x),sample_weight=sample_weight)
+    else
+      value=accuracy_score(y,self%predict_multi(x),sample_weight=sample_weight)
+    end if
+  end function
+  real(dp) function class_score_csr_s(self,x,y,sample_weight)result(value)
+    class(dummy_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x,y
+    real(dp),optional,intent(in)::sample_weight(:)
+    if(self%sparse_output_)then
+      value=accuracy_score(y,self%predict_csr(x),sample_weight=sample_weight)
+    else
+      value=accuracy_score(y,self%predict_multi(x),sample_weight=sample_weight)
+    end if
   end function
   subroutine reg_fit_dv(self,x,y,sample_weight)
     class(dummy_regressor),intent(inout)::self

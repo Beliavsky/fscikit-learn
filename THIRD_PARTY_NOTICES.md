@@ -211,7 +211,7 @@ Reference paths by module:
 | model_selection | model_selection/_split.py, _validation.py; linear_model/_ridge.py |
 | feature_selection | feature_selection/_variance_threshold.py, _univariate_selection.py |
 | feature_extraction_text | feature_extraction/text.py (ASCII tokenizer subset) |
-| dummy | dummy.py |
+| dummy | dummy.py; utils/multiclass.py raw sparse class_distribution and empty-bincount integer insertion; utils/random.py _random_choice_csc sampling via existing utils/_random.pyx sample_without_replacement and NumPy legacy RNG helpers. Native CSR result storage and immutable fitted-query state adapters retain MIT integration |
 | kernel_ridge | kernel_ridge.py |
 | discriminant_analysis | discriminant_analysis.py (LDA lsqr covariance convention) |
 | kernel_svm | svm/_base.py, _classes.py, src/libsvm/svm.cpp; SVR/NuSVR/OneClassSVM weighted dual formulations, gamma rules, thresholds and normalization; translated LIBSVM Solver/Solver_NU, SVR_Q signed rows, epsilon/target terms and formulation-specific weighted initialization |

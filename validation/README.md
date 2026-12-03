@@ -8606,3 +8606,35 @@ driver/test, run the additional source corpus, and retain the previous dense
 indicator and vector/ragged suites. Each checked/scoped-O3 run includes five
 native programs and fourteen native guards. All dependencies are frozen before
 compilation; source/executable hashes and nested evidence are recorded.
+
+## Sparse DummyClassifier targets and predictions (2026-12-03)
+
+`compare_dummy_sparse.py` checks CSR target distributions, all five strategies,
+dense/CSR feature routes, scalar/vector/signed/zero fit weights, scores, copied
+models, dense refits and exact seeded predictions. Its full grid has 2220
+configurations: 1389 successful fixtures / 33258 groups / 2943739 values and
+831 paired source rejections. Sampler cases cover tracking/permutation/reservoir
+boundaries, empty queries and 10000 prediction rows. Raw CSR output is compared
+after converting the source CSC result to the native CSR storage convention.
+
+Majority predictions retain source class-index output, and empty-column
+weighted distributions retain source integer insertion/truncation. Separate
+source probes record 69 fitted-class zero-insertion mutations and subsequent
+prediction failures. Native prediction instead owns temporary sampling storage;
+each numerical source operation uses a fresh fitted copy to isolate this
+documented immutable-query adaptation. No additional learning strategy is added.
+
+`test_dummy_sparse` independently checks raw class order, priors, truncated
+nonzero counts, uniform densification, metadata ownership/refits, repeatable
+queries and fractional zero-mass NaNs. Its million-row, 10000-output empty CSR
+target would occupy 80 GB densely. `check_dummy_sparse_memory.py` requires its
+process high-water memory below 256 MiB. Seven native guards include a seed
+changed after fitting; that timing is paired separately with a source error.
+
+`check_dummy_sparse_profiles.py --deps <frozen-dependencies> --profile checked
+--report <report.json>` (or `--profile optimized`) compiles the Dummy module,
+runs two native programs and the memory/guard checks, and retains the full
+weighted dense Dummy source corpus plus its 28 guards. Reports freeze local
+sources, upstream source/sampling/RNG binaries, dependencies, executables and
+nested evidence hashes. Full fpm integration separately rebuilds dependent
+ensemble and model-selection type interfaces.
