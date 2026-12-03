@@ -17,6 +17,10 @@ module sklearn_tree
   implicit none
   private
   public :: fit_isolation_tree
+  public :: fit_forest_tree,check_tree_queries
+  interface fit_forest_tree
+    module procedure fit_forest_classifier,fit_forest_regressor
+  end interface
   public :: tree_pruning_path
   public :: decision_tree_classifier,decision_tree_regressor,extra_tree_classifier,extra_tree_regressor
   public :: tree_probability
@@ -101,16 +105,19 @@ contains
     if(ieee_is_nan(a).or.ieee_is_nan(b))return
     value=a<=b
   end function
-  subroutine check_tree_training(self,x,n,criterion)
+  subroutine check_tree_training(self,x,n,criterion,forest_input)
     class(tree_storage),intent(in)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::n
     character(*),intent(in)::criterion
+    logical,optional,intent(in)::forest_input
     integer::i,j
+    logical::allow_constrained_missing
+    allow_constrained_missing=.false.;if(present(forest_input))allow_constrained_missing=forest_input
     call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
     call require(size(x,1)==n,'X and y sample counts differ')
     call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'tree training features contain infinity')
-    if(allocated(self%monotonic_cst)) &
+    if(allocated(self%monotonic_cst).and..not.allow_constrained_missing) &
       call require(all(ieee_is_finite(x)),'monotonic trees reject missing training features')
     if(criterion=='absolute_error') &
       call require(all(ieee_is_finite(x)),'this tree splitter or criterion rejects missing training features')
@@ -184,7 +191,7 @@ contains
     end if
   end function
   ! Weighted/randomized splitter follows sklearn 1.6.1 tree/_splitter.pyx and _criterion.pyx.
-  subroutine build_weighted_tree(self,x,y,classes,criterion,w,max_features,targets,class_targets,class_offsets,random_stream,check_input)
+  subroutine build_weighted_tree(self,x,y,classes,criterion,w,max_features,targets,class_targets,class_offsets,random_stream,check_input,forest_input)
     type :: frontier_record
       integer :: node=0,first=0,last=0,pos=0,depth=0
       logical :: is_leaf=.true.
@@ -200,6 +207,7 @@ contains
     integer,optional,intent(in)::class_targets(:,:),class_offsets(:)
     type(legacy_random_state),optional,intent(inout)::random_stream
     logical,optional,intent(in)::check_input
+    logical,optional,intent(in)::forest_input
     logical::validate_features
     type(legacy_random_state) :: rng
     real(dp), allocatable :: z(:,:)
@@ -213,7 +221,7 @@ contains
     integer :: monotonic(size(x,2))
     logical :: constrained
     validate_features=.true.;if(present(check_input))validate_features=check_input
-    if(validate_features)call check_tree_training(self,x,size(y),criterion)
+    if(validate_features)call check_tree_training(self,x,size(y),criterion,forest_input)
     ! Boosting uses sklearn Tree.fit(check_input=False), including gradients
     ! made non-finite by degenerate signed weights in preceding stages.
     if(.not.present(random_stream))then
@@ -1043,12 +1051,18 @@ contains
       end if
       if(constrained)then
         if(size(classes)==0)then
-          if(less(self%nodes_(node)%value,lower))self%nodes_(node)%value=lower
-          if(less(upper,self%nodes_(node)%value))self%nodes_(node)%value=upper
+          if(less(self%nodes_(node)%value,lower))then
+            self%nodes_(node)%value=lower
+          else if(less(upper,self%nodes_(node)%value))then
+            self%nodes_(node)%value=upper
+          end if
           self%nodes_(node)%values(1)=self%nodes_(node)%value
         else
-          if(less(self%nodes_(node)%probability(1),lower))self%nodes_(node)%probability(1)=lower
-          if(less(upper,self%nodes_(node)%probability(1)))self%nodes_(node)%probability(1)=upper
+          if(less(self%nodes_(node)%probability(1),lower))then
+            self%nodes_(node)%probability(1)=lower
+          else if(less(upper,self%nodes_(node)%probability(1)))then
+            self%nodes_(node)%probability(1)=upper
+          end if
           if(size(classes)==2)self%nodes_(node)%probability(2)=ieee_difference(1._dp,self%nodes_(node)%probability(1))
         end if
       end if
@@ -1173,7 +1187,10 @@ contains
             sqr=ieee_difference(squares,sql)
           end if
           if(less(wl,min_weight).or.less(wr,min_weight)) cycle
-          if(.not.monotonic_split(f,sl,sr,wl,wr,lower,upper))cycle
+          ! The source missing-only candidate bypasses its monotonic check.
+          if(search/=2)then
+            if(.not.monotonic_split(f,sl,sr,wl,wr,lower,upper))cycle
+          end if
           if(criterion=='absolute_error') then
             il=absolute_impurity(ordered(:cut),medians(median_left),wl)
             ir=absolute_impurity(ordered(cut+1:),medians(median_right),wr)
@@ -1323,6 +1340,23 @@ contains
     else
       call build_weighted_tree(self,x,real(y,dp),self%classes_,self%criterion,spread(1._dp,1,size(y)))
     end if
+  end subroutine
+  ! Forests supply an outer-validated missing mask even with monotonic controls.
+  subroutine fit_forest_classifier(self,x,y,w)
+    class(decision_tree_classifier),intent(inout)::self
+    real(dp),intent(in)::x(:,:),w(:)
+    integer,intent(in)::y(:,:)
+    integer,allocatable::flat(:)
+    call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown tree criterion')
+    call prepare_class_labels(self,y,flat)
+    call build_weighted_tree(self,x,real(y(:,1),dp),flat,self%criterion,w, &
+      class_targets=y,class_offsets=self%class_offsets_,forest_input=.true.)
+  end subroutine
+  subroutine fit_forest_regressor(self,x,y,w)
+    class(decision_tree_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:,:),w(:)
+    call require(size(y,2)>0,'forest tree targets require at least one output')
+    call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,w,targets=y,forest_input=.true.)
   end subroutine
   ! Internal IsolationForest adapter for sklearn's ExtraTree.fit(check_input=False).
   ! Its bagging path supplies no missing-feature mask, unlike public tree fitting.
@@ -1577,12 +1611,26 @@ contains
       call check_xy(transpose(x),self%n_features_in_)
     end if
   end subroutine
-  function tree_apply(self,x) result(leaves)
+  subroutine check_tree_prediction(self,x,check_input)
+    class(tree_storage),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    logical,optional,intent(in)::check_input
+    logical::validate
+    validate=.true.;if(present(check_input))validate=check_input
+    if(validate)then
+      call check_tree_queries(self,x)
+    else
+      call require(allocated(self%nodes_),'decision tree is not fitted')
+      call require(size(x,2)==self%n_features_in_,'tree query feature shape mismatch')
+    end if
+  end subroutine
+  function tree_apply(self,x,check_input) result(leaves)
     class(tree_storage), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
+    logical,optional,intent(in)::check_input
     integer :: leaves(size(x,1)),i,node,f,j
     real(dp) :: value
-    call check_tree_queries(self,x)
+    call check_tree_prediction(self,x,check_input)
     do i=1,size(x,1)
       node=1
       do while(self%nodes_(node)%left>0)
@@ -1623,13 +1671,14 @@ contains
     if(self%weighted_fit_) value=real(real(value,real32),dp)
     if(tree_less_equal(value,self%nodes_(node)%threshold)) child=self%nodes_(node)%left
   end function
-  function tree_decision_path(self,x) result(indicator)
+  function tree_decision_path(self,x,check_input) result(indicator)
     class(tree_storage), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
+    logical,optional,intent(in)::check_input
     type(csr_matrix) :: indicator
     integer :: i,node,k
     integer(int64) :: stored
-    call check_tree_queries(self,x)
+    call check_tree_prediction(self,x,check_input)
     call require(size(x,1)<huge(1),'tree decision-path row count exceeds integer range')
     indicator%n_rows=size(x,1);indicator%n_cols=self%node_count_
     allocate(indicator%indptr(size(x,1)+1));indicator%indptr(1)=1;stored=1
@@ -1664,13 +1713,14 @@ contains
     call require(allocated(self%nodes_),'decision tree is not fitted')
     n=count(self%nodes_(:self%node_count_)%left==0)
   end function
-  function classifier_proba(self,x) result(prob)
+  function classifier_proba(self,x,check_input) result(prob)
     class(decision_tree_classifier), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
+    logical,optional,intent(in)::check_input
     real(dp), allocatable :: prob(:,:)
     integer :: leaves(size(x,1)),i
     call require(self%n_outputs_==1,'joint classification probabilities require predict_proba_multi')
-    leaves=self%apply(x); allocate(prob(size(x,1),size(self%classes_)))
+    leaves=self%apply(x,check_input); allocate(prob(size(x,1),size(self%classes_)))
     do i=1,size(x,1)
       prob(i,:)=self%nodes_(leaves(i))%probability
     end do
@@ -1708,23 +1758,25 @@ contains
       v=accuracy_score(y,predicted)
     end if
   end function
-  function regressor_predict(self,x) result(y)
+  function regressor_predict(self,x,check_input) result(y)
     class(decision_tree_regressor), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
+    logical,optional,intent(in)::check_input
     real(dp) :: y(size(x,1))
     integer :: leaves(size(x,1)),i
     call require(self%n_outputs_==1,'joint tree prediction requires predict_multi')
-    leaves=self%apply(x)
+    leaves=self%apply(x,check_input)
     do i=1,size(y)
       y(i)=self%nodes_(leaves(i))%value
     end do
   end function
-  function classifier_proba_multi(self,x)result(prob)
+  function classifier_proba_multi(self,x,check_input)result(prob)
     class(decision_tree_classifier),intent(in)::self
     real(dp),intent(in)::x(:,:)
+    logical,optional,intent(in)::check_input
     type(tree_probability),allocatable::prob(:)
     integer::leaves(size(x,1)),i,k,first,last
-    leaves=self%apply(x);allocate(prob(self%n_outputs_))
+    leaves=self%apply(x,check_input);allocate(prob(self%n_outputs_))
     do k=1,self%n_outputs_
       allocate(prob(k)%values(size(x,1),self%n_classes_(k)))
       first=self%class_offsets_(k);last=self%class_offsets_(k+1)-1
@@ -1757,12 +1809,13 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     value=accuracy_score(y,self%predict_multi(x),sample_weight=sample_weight)
   end function
-  function regressor_predict_multi(self,x)result(y)
+  function regressor_predict_multi(self,x,check_input)result(y)
     class(decision_tree_regressor),intent(in)::self
     real(dp),intent(in)::x(:,:)
+    logical,optional,intent(in)::check_input
     real(dp),allocatable::y(:,:)
     integer::leaves(size(x,1)),i
-    leaves=self%apply(x);allocate(y(size(x,1),self%n_outputs_))
+    leaves=self%apply(x,check_input);allocate(y(size(x,1),self%n_outputs_))
     do i=1,size(x,1)
       if(self%n_outputs_==1)then
         y(i,1)=self%nodes_(leaves(i))%value

@@ -36,6 +36,7 @@ module sklearn_ensemble
   public :: gradient_boosting_regressor,gradient_boosting_classifier
   ! sklearn 1.6.1 ensemble/_forest.py: shared weighted component trees.
   type :: random_forest_classifier
+    integer,allocatable::monotonic_cst(:)
     integer :: n_estimators=100,max_depth=100,min_samples_leaf=1,min_samples_split=2
     integer :: max_features=0,random_state=0
     integer :: max_leaf_nodes=0
@@ -91,6 +92,7 @@ module sklearn_ensemble
     procedure,private::fit_single=>extra_classifier_fit,fit_multi=>extra_classifier_fit_multi
   end type
   type :: random_forest_regressor
+    integer,allocatable::monotonic_cst(:)
     integer :: n_estimators=100,max_depth=100,min_samples_leaf=1,min_samples_split=2
     integer :: max_features=0,random_state=0
     integer :: max_leaf_nodes=0
@@ -440,11 +442,8 @@ contains
       self%estimators_(i)%min_impurity_decrease=self%min_impurity_decrease
       self%estimators_(i)%random_thresholds=self%random_thresholds
       self%estimators_(i)%random_state=seed
-      if(q==1)then
-        call self%estimators_(i)%fit(x,encoded(:,1),sample_weight=tree_weights)
-      else
-        call self%estimators_(i)%fit(x,encoded,sample_weight=tree_weights)
-      end if
+      if(allocated(self%monotonic_cst))self%estimators_(i)%monotonic_cst=self%monotonic_cst
+      call fit_forest_tree(self%estimators_(i),x,encoded,tree_weights)
       end if
       if(recompute_oob)then
         if(i<=old)then
@@ -455,7 +454,7 @@ contains
         end if
         unsampled=pack([(j,j=1,n)],counts==0)
         if(size(unsampled)>0)then
-          query=x(unsampled,:);prob=self%estimators_(i)%predict_proba_multi(query)
+          query=x(unsampled,:);prob=self%estimators_(i)%predict_proba_multi(query,check_input=.false.)
           do j=1,size(unsampled)
             at=unsampled(j);self%oob_counts_(at)=self%oob_counts_(at)+1
             do k=1,q
@@ -551,12 +550,13 @@ contains
     type(tree_probability),allocatable::prob(:),part(:)
     integer::t,k,i,c
     call require(allocated(self%estimators_),'forest is not fitted')
+    call check_tree_queries(self%estimators_(1),x)
     allocate(prob(self%n_outputs_))
     do k=1,self%n_outputs_
       allocate(prob(k)%values(size(x,1),self%n_classes_multi_(k)));prob(k)%values=0
     end do
     do t=1,size(self%estimators_)
-      part=self%estimators_(t)%predict_proba_multi(x)
+      part=self%estimators_(t)%predict_proba_multi(x,check_input=.false.)
       do k=1,self%n_outputs_
         call require(size(part(k)%values,2)==1.or.size(part(k)%values,2)==self%n_classes_multi_(k), &
           'warm-start forest class probabilities cannot broadcast')
@@ -621,9 +621,10 @@ contains
     integer :: i,j,c
     call require(self%n_outputs_==1,'joint forest probabilities require predict_proba_multi')
     call require(allocated(self%estimators_),'forest is not fitted')
+    call check_tree_queries(self%estimators_(1),x)
     allocate(prob(size(x,1),self%n_classes_));prob=0
     do i=1,size(self%estimators_)
-      tree_prob=self%estimators_(i)%predict_proba(x)
+      tree_prob=self%estimators_(i)%predict_proba(x,check_input=.false.)
       call require(size(tree_prob,2)==1.or.size(tree_prob,2)==self%n_classes_, &
         'warm-start forest class probabilities cannot broadcast')
       do c=1,self%n_classes_
@@ -692,9 +693,10 @@ contains
     type(csr_matrix), allocatable :: parts(:)
     integer :: t
     call require(allocated(self%estimators_),'forest is not fitted')
+    call check_tree_queries(self%estimators_(1),x)
     allocate(parts(size(self%estimators_)))
     do t=1,size(parts)
-      parts(t)=self%estimators_(t)%decision_path(x)
+      parts(t)=self%estimators_(t)%decision_path(x,check_input=.false.)
     end do
     indicator=stack_decision_paths(parts,n_nodes_ptr)
   end function
@@ -706,9 +708,10 @@ contains
     type(csr_matrix), allocatable :: parts(:)
     integer :: t
     call require(allocated(self%estimators_),'forest is not fitted')
+    call check_tree_queries(self%estimators_(1),x)
     allocate(parts(size(self%estimators_)))
     do t=1,size(parts)
-      parts(t)=self%estimators_(t)%decision_path(x)
+      parts(t)=self%estimators_(t)%decision_path(x,check_input=.false.)
     end do
     indicator=stack_decision_paths(parts,n_nodes_ptr)
   end function
@@ -718,9 +721,10 @@ contains
     integer, allocatable :: leaves(:,:)
     integer :: i
     call require(allocated(self%estimators_),'forest is not fitted')
+    call check_tree_queries(self%estimators_(1),x)
     allocate(leaves(size(x,1),size(self%estimators_)))
     do i=1,size(self%estimators_)
-      leaves(:,i)=self%estimators_(i)%apply(x)
+      leaves(:,i)=self%estimators_(i)%apply(x,check_input=.false.)
     end do
   end function
   function forest_classifier_predict(self,x) result(y)
@@ -864,10 +868,11 @@ contains
       self%estimators_(i)%min_impurity_decrease=self%min_impurity_decrease
       self%estimators_(i)%random_thresholds=self%random_thresholds
       self%estimators_(i)%random_state=seed
+      if(allocated(self%monotonic_cst))self%estimators_(i)%monotonic_cst=self%monotonic_cst
       if(present(targets))then
-        call self%estimators_(i)%fit(x,targets,sample_weight=tree_weights)
+        call fit_forest_tree(self%estimators_(i),x,targets,tree_weights)
       else
-        call self%estimators_(i)%fit(x,y,sample_weight=tree_weights)
+        call fit_forest_tree(self%estimators_(i),x,reshape(y,[size(y),1]),tree_weights)
       end if
       end if
       if(recompute_oob)then
@@ -879,7 +884,7 @@ contains
         end if
         unsampled=pack([(j,j=1,n)],counts==0)
         if(size(unsampled)>0)then
-          query=x(unsampled,:);prediction=self%estimators_(i)%predict_multi(query)
+          query=x(unsampled,:);prediction=self%estimators_(i)%predict_multi(query,check_input=.false.)
           do j=1,size(unsampled)
             at=unsampled(j);self%oob_counts_(at)=self%oob_counts_(at)+1
             do k=1,q;oob(at,k)=ieee_difference(oob(at,k),-prediction(j,k));end do
@@ -960,8 +965,9 @@ contains
     integer :: i,j
     call require(self%n_outputs_==1,'joint forest prediction requires predict_multi')
     call require(allocated(self%estimators_),'forest is not fitted');y=0
+    call check_tree_queries(self%estimators_(1),x)
     do i=1,size(self%estimators_)
-      values=self%estimators_(i)%predict(x)
+      values=self%estimators_(i)%predict(x,check_input=.false.)
       do j=1,size(y)
         y(j)=ieee_difference(y(j),-values(j))
       end do
@@ -976,9 +982,10 @@ contains
     real(dp),allocatable::y(:,:),values(:,:)
     integer::i,j,k
     call require(allocated(self%estimators_),'forest is not fitted')
+    call check_tree_queries(self%estimators_(1),x)
     allocate(y(size(x,1),self%n_outputs_));y=0
     do i=1,size(self%estimators_)
-      values=self%estimators_(i)%predict_multi(x)
+      values=self%estimators_(i)%predict_multi(x,check_input=.false.)
       do k=1,self%n_outputs_
         do j=1,size(x,1);y(j,k)=ieee_difference(y(j,k),-values(j,k));end do
       end do
@@ -999,9 +1006,10 @@ contains
     integer, allocatable :: leaves(:,:)
     integer :: i
     call require(allocated(self%estimators_),'forest is not fitted')
+    call check_tree_queries(self%estimators_(1),x)
     allocate(leaves(size(x,1),size(self%estimators_)))
     do i=1,size(self%estimators_)
-      leaves(:,i)=self%estimators_(i)%apply(x)
+      leaves(:,i)=self%estimators_(i)%apply(x,check_input=.false.)
     end do
   end function
   real(dp) function forest_regressor_score(self,x,y,sample_weight) result(v)

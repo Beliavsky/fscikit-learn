@@ -5111,7 +5111,7 @@ satisfy the feature direction and inherited bounds. Child bounds use source
 mean/probability or weighted-median midpoints; fitted node predictions are
 clipped to those bounds. An allocated vector, even all zeros, rejects multiple
 outputs, multiclass classification, and NaNs in training or query features.
-The forest interfaces do not yet expose monotonic controls.
+Forest-level controls and their input-validation differences are described below.
 
 Two degenerate reference cases have explicit native safety contracts. A
 one-class classifier stores its single probability slot without writing a
@@ -5291,7 +5291,7 @@ ragged class sets. Matrix `score` delegates the classification metric: indicator
 targets use subset accuracy, while unsupported multiclass-multioutput scoring
 raises a controlled error. Refits reset class metadata; OOB arrays retain the
 last computed estimates until OOB is recomputed.
-Sparse input, fractional draw/feature counts, monotonic constraints,
+Sparse input, fractional draw/feature counts,
 callable OOB scores and joint meta-estimator adapters remain outside this subset.
 See `example/joint_forest_classification.f90`.
 
@@ -9685,8 +9685,8 @@ scalar/multioutput targets and warm growth retain that routing. Absolute-error
 models require finite training/query features. No-growth warm fits still
 validate current input features and criterion. The component tree's pinned
 missing-mask and partition behavior applies to the full training matrix,
-including zero-weight rows. Sparse inputs and monotonic constraints remain
-outside this interface. Matrix targets and OOB scores are supported
+including zero-weight rows. Sparse inputs remain outside this interface.
+Monotonic controls are described below. Matrix targets and OOB scores are supported
 as described under joint regression forests above.
 
 Parameter search accepts regression-forest `criterion`, `max_samples` and
@@ -9763,13 +9763,39 @@ criteria, in both random forests and ExtraTrees. Learned component routing
 supports scalar/multioutput targets, class and sample weights, bootstrap/OOB,
 warm growth and refits. No-growth warm fits validate input features as well.
 The pinned tree missing-mask, NaN-threshold and decision-path behavior described
-above also applies here. Sparse input and monotonic constraints remain outside
-the forest interface.
+above also applies here. Sparse input remains outside the forest interface.
 Joint targets, warm starts and OOB
 estimates are described under joint classification forests above.
 Parameter search accepts criterion, class_weight,
 max_samples and min_impurity_decrease, and forwards fitting weights.
 SelectFromModel also forwards classification-forest fitting weights.
+
+### Monotonic random forests and ExtraTrees
+
+All four forest types accept allocated integer `monotonic_cst(:)` with the
+standalone tree direction convention: 1 increases, -1 decreases, 0 leaves a
+feature unconstrained, and an unallocated vector means source None. Scalar
+regression and binary classification support all existing criteria, bootstrap,
+OOB, class/sample weights, leaf budgets and pruning. The forest passes controls
+to newly fitted components; warm prefixes retain their original controls.
+Changing directions affects new trees only. No-growth warm fits do not validate
+the constraint shape/values or newly requested output restrictions, matching
+the reference's component-fit validation timing.
+
+The installed sklearn 1.6.1 forest path accepts NaN training features with
+constraints for supported criteria, using its outer-computed missing mask;
+standalone constrained fitting still rejects NaNs. Absolute-error forests
+require finite training data. Source best splitting bypasses its monotonic
+candidate check for missing-only splits; source bound-clipping priority is
+retained even when such splits create inverted bounds.
+
+Public query validation follows the first fitted component's missing-value
+support, including its criterion and allocated constraint state. It therefore
+can differ from current forest controls after warm growth. OOB evaluation and
+already validated component queries bypass per-tree validation. These rules
+apply to predict/probabilities, apply and decision paths, including mixed warm
+prefixes and all-zero allocated vectors. The documented single-class and
+empty-median tree safety contracts also apply to components.
 
 ## Cost-complexity pruning
 

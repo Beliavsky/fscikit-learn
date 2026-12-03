@@ -4,6 +4,7 @@ import argparse,hashlib,json,os,subprocess,sys
 ROOT=Path(__file__).resolve().parents[1]
 TESTS=['test_isolation_missing', 'test_forest_missing', 'test_tree_missing', 'test_weighted_tree', 'test_best_first_trees', 'test_tree_ensemble', 'test_tree_regression_criteria', 'test_tree_absolute_error', 'test_tree_pruning', 'test_tree_paths', 'test_joint_trees', 'test_joint_classification', 'test_classification_forests', 'test_regression_forests', 'test_joint_forests', 'test_joint_class_forests', 'test_forest_warm_start', 'test_forest_fractional_samples', 'test_tree_embedding', 'test_tree_embedding_sparse', 'test_isolation_forest', 'test_bagging', 'test_bagging_boosting', 'test_adaboost', 'test_adaboost_cart', 'test_adaboost_regression', 'test_adaboost_tree_controls', 'test_gradient_boosting_classifier', 'test_gradient_boosting_subsample', 'test_gradient_boosting_warm_start', 'test_gradient_boosting_early_stopping', 'test_classic_boosting_losses', 'test_multiclass_boosting', 'test_multioutput_boosting']
 DRIVERS=['reference_tree_missing_driver', 'reference_joint_tree_driver', 'reference_joint_classification_driver', 'reference_tree_regression_criteria_driver', 'reference_tree_pruning_driver','reference_joint_forest_driver','reference_joint_class_forest_driver','reference_warm_joint_forest_driver','reference_warm_joint_class_forest_driver','reference_isolation_driver']
+MODULES=['sklearn_tree','sklearn_isolation_forest']
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--deps',type=Path,required=True)
@@ -21,7 +22,7 @@ def main():
     flags=['-ffree-line-length-none','-J'+str(work),'-I'+str(work),'-I'+str(args.deps.resolve())]
     scoped=['-O3','-funroll-loops'] if args.profile=='optimized' else ['-fcheck=all','-fbacktrace','-ffpe-trap=invalid,zero,overflow']
     objects=[]
-    for name in ['sklearn_tree','sklearn_isolation_forest']:
+    for name in MODULES:
         obj=work/(name+'.o');objects.append(obj)
         subprocess.run([str(compiler),*flags,*scoped,'-c',str(ROOT/'src'/(name+'.f90')),'-o',str(obj)],check=True)
     for folder,names in [('test',TESTS),('app',DRIVERS)]:

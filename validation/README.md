@@ -8512,3 +8512,23 @@ native programs; `--profile optimized` uses scoped O3 compilation. Capture the
 immutable `.mod`/`dependency.a` snapshot after a full package rebuild: the new
 allocatable control changes tree derived-type layouts throughout dependents.
 Compiled inputs and all nested evidence carry SHA256 fingerprints.
+
+## Monotonic forests
+
+`compare_forest_monotonic.py --executable DRIVER --report REPORT` checks 2140
+fit stages against sklearn 1.6.1. The corpus covers all four forest types and
+criteria, zero/positive/negative constraint directions, signed/zero weights,
+class weighting, bootstrap samples, OOB state, pruning, finite/NaN/constant
+features and warm growth/reset/no-growth paths. It checks full component nodes,
+constraint ownership, seeds, sample indices, probabilities/predictions and CSR
+paths. Additional cases exercise multioutput no-growth acceptance and mixed
+SSE/MAE prefixes with first-component query validation.
+
+`check_forest_monotonic_invalid.py` pairs 14 rejection cases with actual source
+exceptions. `test_forest_monotonic` checks coordinate ordering, component-owned
+controls, OOB NaN queries, unchanged warm prefixes and no-growth validation
+timing. `check_forest_monotonic_profiles.py` compiles tree, IsolationForest and
+forest modules in checked/scoped-O3 modes against frozen rebuilt dependencies,
+then runs 36 native programs, retained source suites and both monotonic corpora.
+The pre-existing single-class and empty-MAE safety contracts remain explicitly
+separate from numerical source parity.
