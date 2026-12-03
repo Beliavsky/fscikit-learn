@@ -19706,3 +19706,44 @@ peak working sets were 9.78 MiB checked and 9.79 MiB optimized, below
 The new chunking suite uses direct graph comparisons without certificates.
 Final checked fpm integration passed all 24 selected tests and the batching
 example. MIT licensing, retained attribution and public algorithm counts are unchanged.
+
+
+## CSR AffinityPropagation and sparse exemplar storage
+
+AffinityPropagation accepts CSR Euclidean feature fit/fit_predict and dense/CSR
+prediction with either fitted feature storage. Affinity and message matrices
+remain dense and quadratic in samples. Stored-entry transpose/product
+accumulation and stored row norms avoid whole-feature densification; exemplar
+rows retain their raw CSR storage in native cluster_centers_csr_. Dense feature
+fits use the existing cluster_centers_ field. Feature refits replace the stored
+center kind, while dense precomputed refits retain earlier feature centers,
+matching sklearn 1.6.1. A fresh precomputed model cannot predict; a retained
+center width mismatch is diagnosed. No-exemplar fits predict -1.
+
+Finite preference vectors now follow NumPy flat assignment: shorter arrays
+cycle and longer arrays truncate, while shortcut equality considers the entire
+original vector. Empty/nonfinite preferences remain rejected by the native API.
+Successful fitting/prediction preserves caller IEEE flags and halting modes.
+Global Fortran RNG state remains unchanged. These are typed adaptations of an
+existing sklearn estimator, with no new algorithm or public type count.
+
+Checked and optimized profiles each rebuilt two affected modules against
+checked dependencies, passing 25 native programs, the public facade and sparse
+example. Each passed 570 new CSR/mixed-storage/reference-refit fixtures and
+5,460 groups. Exemplar indices, labels, predictions, iteration/feature metadata,
+stored CSR arrays and feature centers compare exactly. Mutated affinity
+matrices use 5e-13 absolute/relative tolerance. Eight paired input rejections and
+13 retained native guards passed. Retained dense/precomputed/functional suites
+passed 832 cases / 137,483 values. The 30 subnormal-scale perturbation cases
+passed all 27,370 off-diagonal values with 3e-15 relative and zero absolute
+tolerance, preserving the existing noise behavior.
+
+A 128 x 1,000,000 one-entry-per-row CSR feature matrix with all 128 rows
+retained as sparse exemplars (1.024 GB dense equivalent for each dense table)
+plus sparse prediction stayed below 128 MiB: 12.33 MiB checked and
+12.36 MiB optimized peak working sets. Sparse transpose work includes a
+feature-index pointer vector; affinity/message storage still scales with
+samples squared. Final checked fpm integration passed all 25 selected tests and
+the sparse example. MIT licensing and retained sklearn/SciPy/NumPy attribution
+remain unchanged. API.md identifies native sparse-center storage and reference
+refit/preference details.
