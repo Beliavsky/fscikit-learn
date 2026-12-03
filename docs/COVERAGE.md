@@ -19778,3 +19778,36 @@ approximation, PCA, preimage, SVM, Gaussian processes, spectral, diffusion,
 affinity and OPTICS paths. The exact-inventory audit verifies frozen inputs and
 report hashes. Final checked fpm package integration passed all 16 selected
 tests. Broader sklearn API, storage and numerical coverage remains incomplete.
+
+
+## Mixed dense/CSR stored-entry pairwise kernel products
+
+Linear, polynomial (both aliases), RBF, sigmoid and cosine kernels now preserve
+stored sparse-entry multiplication order with either dense/CSR orientation.
+SciPy reverse multiplication evaluates CSR @ dense and transposes the result;
+the native path follows that order. Unsorted columns, duplicate entries,
+explicit zeros and empty rows retain their arithmetic. Cosine normalizes the
+stored sparse values and dense values before products. Mixed representations
+of the same logical matrix remain distinct inputs, preserving source RBF
+behavior without applying a same-storage self-diagonal shortcut.
+
+Mixed multiplication needs no dense sparse-feature rows or transpose index.
+It visits sparse entries and dense sample rows rather than scanning all
+features for every sample pair. RBF/cosine norms scan each input row once.
+A native test uses a 2000-row, million-feature CSR matrix with only two stored
+entries and a two-row dense query, checking both orientations and implicit zero
+rows. Caller data, sparse indices/pointers and IEEE flags/halting modes remain
+unchanged. This improves existing sklearn kernels without adding an algorithm
+or public type; typed integration remains MIT with retained BSD attribution.
+
+Checked and scoped-O3 profiles each passed 964 new fixtures / 14036 values,
+including 164 exact-value linear fixtures (matching NaNs compare equal). The
+previous mixed implementation failed 211 fixtures. Other kernels use 3e-14
+relative / 3e-15 absolute tolerance with matching nonfinite masks. Both profiles
+retain all 561 CSR/CSR fixtures / 10064 values, 2005 dispatcher configurations /
+6015 groups, 276 paired source rejections, 34 boundary guards and 216 KernelPCA
+configurations. All 17 selected native programs passed in each profile. The
+exact-inventory audit checks report hashes, frozen compiled inputs and current
+upstream source fingerprints. Final main-package checked fpm integration
+passed all 17 selected tests. Broader sklearn API, storage and numerical
+coverage remains incomplete.
