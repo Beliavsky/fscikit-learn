@@ -415,7 +415,7 @@ std=model%predict_std(x_query)
 covariance=model%predict_cov(x_query)
 ```
 
-The fixed kernel is `amplitude * exp(-||x-y||²/(2*length_scale²))` plus
+The fixed kernel is `amplitude * exp(-||x-y||Â²/(2*length_scaleÂ²))` plus
 `noise_level` on the covariance diagonal. `alpha` is added only to the training
 covariance. Predictive variance includes white-noise variance, and is rescaled
 to original target units when `normalize_y` is set. No hyperparameter optimizer
@@ -472,6 +472,23 @@ fitting to enable `score_samples`, `decision_function` and `predict` on new data
 `negative_outlier_factor_` always holds training scores. `contamination=-1`
 selects the automatic -1.5 offset; a fraction selects an empirical percentile.
 Training and novelty-query neighborhoods differ even for identical input rows.
+Both fitting and novelty scoring accept dense matrices or `csr_matrix`, with
+mixed query storage and owned CSR training data. Sparse fitting uses brute
+Euclidean/L2, Manhattan/L1/cityblock, cosine, Minkowski p=1/2, or precomputed
+distances; sparse precomputed rows must store enough edges, including explicit
+zero edges where needed. CSR features are not densified. Dense fitting uses
+`algorithm='auto'`, `'brute'`, `'kd_tree'` or `'ball_tree'` through the shared
+neighbor dispatcher, with `leaf_size=30`; tree-fitted models require dense
+queries. The supported metric set is the native neighbor backend's set.
+`n_features_in_`, `n_samples_fit_`, `n_neighbors_` and `fit_method_` describe the
+fitted model. Fit clamps neighbors to n_samples-1 and requires at least two
+samples. Novelty `predict()` without an argument thresholds the stored training
+scores, matching Python's omitted-query route. Query methods retain the fitted
+metric, power and neighbor count after public constructor controls change.
+Refitting replaces the prior dense/CSR storage. Float32, metric callbacks,
+Python warning objects and parallel job controls are outside this interface.
+See `example/sparse_lof.f90`.
+
 
 Kernel PCA uses `kernel`, `gamma`, `degree`, `coef0`, `n_components` and
 `remove_zero_eig`; its outputs are `eigenvalues_` and `eigenvectors_`.

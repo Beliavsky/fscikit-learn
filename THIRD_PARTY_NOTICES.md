@@ -4030,3 +4030,5 @@ Scalar uniform RadiusNeighborsClassMode outlier handling follows sklearn 1.6.1 m
 KNeighborsTransformer and RadiusNeighborsTransformer CSR feature fitting and mixed-storage graph queries follow sklearn 1.6.1 neighbors/_graph.py and _base.py. Existing sklearn BSD notices remain in LICENSES/scikit-learn-COPYING. Original Fortran owned CSR storage, graph result construction and explicit identity adapters are MIT contributions.
 
 Stored-entry CSR cosine neighbor reductions follow sklearn 1.6.1 cosine normalization and SciPy sparse multiplication accumulation order. Existing sklearn/SciPy/NumPy notices apply; the original native scalar storage adapters are MIT contributions.
+
+LocalOutlierFactor dense/CSR reachability, ratio means, contamination offsets and novelty dispatch follow scikit-learn 1.6.1 neighbors/_lof.py and _base.py. The retained scikit-learn BSD license applies. Shared NumPy-compatible sums and percentile interpolation retain their existing attribution. Original typed CSR storage, owned result and dispatch adapters are MIT contributions.
