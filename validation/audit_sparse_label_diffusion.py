@@ -1,5 +1,5 @@
 """Audit paired CSR diffusion evidence and exact seeded fixture coverage."""
-import argparse,hashlib,itertools,json
+import argparse,hashlib,json
 from pathlib import Path
 from collections import Counter
 from check_sparse_label_diffusion_profiles import ROOT,MODULES,PROGRAMS
@@ -25,7 +25,6 @@ def main():
         assert set(reports)=={'sparse','invalid','legacy'}
         r=reports['sparse'];assert r['verification_complete'] and not r['differences']
         inventory=Counter(tuple(sorted(cfg.items())) for cfg in r['inventory'])
-        keys=set(next(iter(expected))) if False else None
         rejected=Counter(tuple(sorted({k:v for k,v in cfg.items() if k not in ['source_error','passed']}.items())) for cfg in r['source_rejections'])
         assert inventory+rejected==expected
         assert r['fixtures']==3160 and r['passed_groups']==22120 and len(r['source_rejections'])==80 and r['nonfinite_probability_entries']==2128
