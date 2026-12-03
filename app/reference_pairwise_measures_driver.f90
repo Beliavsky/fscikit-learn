@@ -150,7 +150,7 @@ contains
     case('csr_inf');bad%data(1)=inf;result_matrix=laplacian_kernel(bad)
     ! Laplacian still has the legacy canonical-only adapter. Raw cosine and
     ! paired duplicate acceptance have dedicated source corpora.
-    case('csr_duplicate');bad%indices(2)=bad%indices(1);result_matrix=laplacian_kernel(bad,b)
+    case('csr_duplicate');bad%indices(2)=bad%indices(1);result_matrix=haversine_distances(bad)
     case('csr_unsorted');bad%indices(:2)=[2,1];result_matrix=haversine_distances(bad)
     case('csr_index');bad%indices(1)=3;result_matrix=cosine_distances(bad)
     end select

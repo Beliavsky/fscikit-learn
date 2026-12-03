@@ -402,30 +402,31 @@ contains
     type(csr_matrix), optional, intent(in) :: y
     real(dp), optional, intent(in) :: gamma
     real(dp), allocatable :: values(:,:)
-    real(dp), allocatable :: a(:,:)
-    real(dp), allocatable :: b(:,:)
-    a=dense_csr(x)
-    if(present(y)) b=dense_csr(y)
-    values=pairwise_core(a,y=b,kind=3,sparse_x=.true.,sparse_y=.true.,gamma=gamma)
+    call check_laplacian_gamma(gamma)
+    values=pairwise_kernels(x,y,metric='laplacian',gamma=gamma)
   end function
   function laplacian_kernel_sd(x,y,gamma) result(values)
     type(csr_matrix), intent(in) :: x
     real(dp), intent(in) :: y(:,:)
     real(dp), optional, intent(in) :: gamma
     real(dp), allocatable :: values(:,:)
-    real(dp), allocatable :: a(:,:)
-    a=dense_csr(x)
-    values=pairwise_core(a,y=y,kind=3,sparse_x=.true.,sparse_y=.false.,gamma=gamma)
+    call check_laplacian_gamma(gamma)
+    values=pairwise_kernels(x,y,metric='laplacian',gamma=gamma)
   end function
   function laplacian_kernel_ds(x,y,gamma) result(values)
     real(dp), intent(in) :: x(:,:)
     type(csr_matrix), intent(in) :: y
     real(dp), optional, intent(in) :: gamma
     real(dp), allocatable :: values(:,:)
-    real(dp), allocatable :: b(:,:)
-    b=dense_csr(y)
-    values=pairwise_core(x,y=b,kind=3,sparse_x=.false.,sparse_y=.true.,gamma=gamma)
+    call check_laplacian_gamma(gamma)
+    values=pairwise_kernels(x,y,metric='laplacian',gamma=gamma)
   end function
+  subroutine check_laplacian_gamma(gamma)
+    real(dp),optional,intent(in)::gamma
+    if(.not.present(gamma))return
+    call require(ieee_is_finite(gamma),'Laplacian gamma must be finite')
+    call require(gamma>0,'Laplacian gamma must be positive')
+  end subroutine
   function paired_euclidean_distances_dd(x,y) result(values)
     real(dp), intent(in) :: x(:,:)
     real(dp), intent(in) :: y(:,:)
