@@ -13,7 +13,9 @@ FLAGS = "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow"
 
 
 def main():
-    parser = argparse.ArgumentParser(); parser.add_argument("--executable", type=Path); args = parser.parse_args()
+    parser = argparse.ArgumentParser(); parser.add_argument("--executable", type=Path); parser.add_argument("--report",type=Path); args = parser.parse_args()
+    global RESULTS
+    if args.report: RESULTS=args.report.resolve().parent/(args.report.stem+"_io")
     RESULTS.mkdir(exist_ok=True)
     if args.executable:
         executable = args.executable.resolve()
@@ -98,7 +100,7 @@ def main():
                 np.testing.assert_allclose(actual[name], np.asarray(value).ravel(), atol=tolerance, rtol=tolerance,
                                            err_msg=f"seed={seed} case={case} {name}")
                 checks.append(dict(seed=seed, case=case, name=name, passed=True))
-    (RESULTS / "isolation_forest.json").write_text(json.dumps(dict(sklearn=sklearn.__version__, checks=checks), indent=2)+"\n")
+    (args.report or RESULTS / "isolation_forest.json").write_text(json.dumps(dict(sklearn=sklearn.__version__, checks=checks), indent=2)+"\n")
     print(f"{len(checks)} IsolationForest result groups passed")
 
 

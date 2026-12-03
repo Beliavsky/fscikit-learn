@@ -16,6 +16,7 @@ module sklearn_tree
   use sklearn_metrics, only: accuracy_score,r2_score
   implicit none
   private
+  public :: fit_isolation_tree
   public :: tree_pruning_path
   public :: decision_tree_classifier,decision_tree_regressor,extra_tree_classifier,extra_tree_regressor
   public :: tree_probability
@@ -180,7 +181,7 @@ contains
     end if
   end function
   ! Weighted/randomized splitter follows sklearn 1.6.1 tree/_splitter.pyx and _criterion.pyx.
-  subroutine build_weighted_tree(self,x,y,classes,criterion,w,max_features,targets,class_targets,class_offsets,random_stream)
+  subroutine build_weighted_tree(self,x,y,classes,criterion,w,max_features,targets,class_targets,class_offsets,random_stream,check_input)
     type :: frontier_record
       integer :: node=0,first=0,last=0,pos=0,depth=0
       logical :: is_leaf=.true.
@@ -194,6 +195,8 @@ contains
     real(dp),optional,intent(in)::targets(:,:)
     integer,optional,intent(in)::class_targets(:,:),class_offsets(:)
     type(legacy_random_state),optional,intent(inout)::random_stream
+    logical,optional,intent(in)::check_input
+    logical::validate_features
     type(legacy_random_state) :: rng
     real(dp), allocatable :: z(:,:)
     integer, allocatable :: active(:),frontier_samples(:)
@@ -203,7 +206,8 @@ contains
     type(tree_median_queue),allocatable :: median_left(:),median_right(:)
     logical :: source_regression,work_splitter,positive_sum,negative_sum,positive_square,negative_square
     logical :: missing_features(size(x,2))
-    call check_tree_training(self,x,size(y),criterion)
+    validate_features=.true.;if(present(check_input))validate_features=check_input
+    if(validate_features)call check_tree_training(self,x,size(y),criterion)
     ! Boosting uses sklearn Tree.fit(check_input=False), including gradients
     ! made non-finite by degenerate signed weights in preceding stages.
     if(.not.present(random_stream))then
@@ -262,6 +266,7 @@ contains
     ! sklearn 1.6.1 _any_isnan_axis0 stops at the first newly marked
     ! missing feature in each row. Preserve this version-specific mask.
     missing_features=.false.
+    if(validate_features)then
     do i=1,size(z,1)
       do mask_column=1,size(z,2)
         if(missing_features(mask_column))cycle
@@ -270,6 +275,7 @@ contains
         end if
       end do
     end do
+    end if
     root_weight=ieee_total(w); min_weight=ieee_product(self%min_weight_fraction_leaf,tree_numpy_sum(w))
     all_features=[(i,i=1,size(x,2))]; constants=0
     if(present(random_stream))then
@@ -1233,6 +1239,22 @@ contains
     else
       call build_weighted_tree(self,x,real(y,dp),self%classes_,self%criterion,spread(1._dp,1,size(y)))
     end if
+  end subroutine
+  ! Internal IsolationForest adapter for sklearn's ExtraTree.fit(check_input=False).
+  ! Its bagging path supplies no missing-feature mask, unlike public tree fitting.
+  subroutine fit_isolation_tree(self,x,y,sample_weight)
+    use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
+    type(decision_tree_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:),sample_weight(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call build_weighted_tree(self,x,y,[integer::],self%criterion,sample_weight,check_input=.false.)
+    if(self%nodes_(1)%n_samples==0)then
+      ! Preserve the established finite adapter for an empty weighted root.
+      self%nodes_(1)%value=0;self%nodes_(1)%values=0;self%nodes_(1)%impurity=0
+      self%feature_importances_=0
+    end if
+    call ieee_set_status(status)
   end subroutine
   subroutine regressor_fit(self,x,y,sample_weight)
     class(decision_tree_regressor), intent(inout) :: self

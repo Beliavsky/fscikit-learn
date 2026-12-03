@@ -4,9 +4,12 @@ program reference_isolation_driver
   implicit none
   type(isolation_forest) :: model
   real(dp), allocatable :: x(:,:),query(:,:),w(:),values(:),z(:,:)
-  integer :: n,p,nq,boot,warm,input,output,i,k,j,old
+  integer :: n,p,nq,boot,warm,input,output,i,k,j,old,saved_features
+  real(dp)::saved_fraction
+  logical::extended
   character(512) :: path
   character(32) :: prefix,key
+  call get_command_argument(3,key);extended=trim(key)=='--nodes'
   call get_command_argument(1,path); open(newunit=input,file=trim(path),status='old')
   read(input,*) n,p,nq,boot,warm
   read(input,*) model%n_estimators,model%max_samples,model%max_features,model%random_state
@@ -19,9 +22,18 @@ program reference_isolation_driver
     read(input,*) query(i,:)
   end do
   close(input); model%bootstrap=boot==1
-  if(warm==1) then
-    old=model%n_estimators; model%n_estimators=3; call model%fit(x,w)
-    model%warm_start=.true.; model%n_estimators=old
+  if(warm>0) then
+    old=model%n_estimators;saved_features=model%max_features;saved_fraction=model%max_features_fraction
+    model%n_estimators=3
+    if(warm==4)model%n_estimators=old
+    if(warm==2)then
+      model%max_features=1;model%max_features_fraction=0
+    else if(warm==3)then
+      model%max_features=p;model%max_features_fraction=0
+    end if
+    call model%fit(x,w)
+    model%max_features=saved_features;model%max_features_fraction=saved_fraction
+    model%warm_start=.true.;model%n_estimators=old
   end if
   call model%fit(x,w)
   call get_command_argument(2,path); open(newunit=output,file=trim(path),status='replace')
@@ -57,6 +69,12 @@ program reference_isolation_driver
     end do
     call vector(trim(prefix)//'_impurity',values); deallocate(values)
     call vector(trim(prefix)//'_importance',model%estimators_(k)%feature_importances_)
+    if(extended)then
+      call vector(trim(prefix)//'_left',real(model%estimators_(k)%nodes_(:j)%left,dp))
+      call vector(trim(prefix)//'_right',real(model%estimators_(k)%nodes_(:j)%right,dp))
+      call vector(trim(prefix)//'_mass',model%estimators_(k)%nodes_(:j)%weighted_n_samples)
+      call vector(trim(prefix)//'_missing',real(merge(1,0,model%estimators_(k)%nodes_(:j)%missing_go_left),dp))
+    end if
   end do
   close(output)
 contains

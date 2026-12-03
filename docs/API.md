@@ -3018,6 +3018,28 @@ indices are local to estimators_features_(i)%values. See COVERAGE.md for exact
 sampling, float32 rounding, weighted counts, empty roots, warm starts and scope.
 
 
+IsolationForest accepts dense NaN/infinite features and finite values that
+become infinity during float32 conversion, following the reference unchecked
+bagging/tree path. Conversion and internal tree fitting run with quiet IEEE
+handling. Fitting weights may be signed but must be finite; effective bootstrap
+weights must also be finite. Empty weighted roots retain the documented native
+zero-value/zero-impurity convention.
+
+Its component fits use an internal typed `fit_isolation_tree` adapter to the
+shared CART backend, with `check_input=False` semantics and no missing-feature
+mask. Missing values therefore retain this reference path's majority-child
+routing and unordered threshold behavior, rather than the public tree/forest
+mask search. Query scoring applies the same unchecked feature geometry.
+The pinned zero feature threshold also applies to tiny feature spreads.
+
+Warm scoring follows the current max_features setting when deciding whether
+to select each stored feature subset. Switching from earlier subset trees to
+full-width scoring can raise the reference component-width error, including
+no-growth warm calls. Other supported subset transitions and retained component
+seeds/samples follow the reference. Sparse input and joblib parallel controls
+remain outside this native interface. See example/isolation_missing.f90.
+
+
 ## MinCovDet and EllipticEnvelope
 
 Import min_cov_det, elliptic_envelope and fast_mcd from sklearn,

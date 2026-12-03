@@ -2,11 +2,12 @@
 ! BSD notices retained in LICENSES and THIRD_PARTY_NOTICES.md; native Fortran implementation.
 module sklearn_isolation_forest
   use sklearn_bagging_sampling, only: sample_indices
-  use sklearn_common, only: dp,require,check_x,argsort
-  use sklearn_tree, only: decision_tree_regressor
+  use sklearn_common, only: dp,require,argsort
+  use sklearn_tree, only: decision_tree_regressor,fit_isolation_tree
   use sklearn_legacy_rng, only: legacy_random_state
-  use iso_fortran_env, only: int64,real32
-  use ieee_arithmetic, only: ieee_is_finite
+  use iso_fortran_env, only: real32
+  use ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
+  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   implicit none
   private
   public :: isolation_forest
@@ -31,9 +32,13 @@ contains
   function float_features(x) result(z)
     real(dp), intent(in) :: x(:,:)
     real(dp) :: z(size(x,1),size(x,2))
-    call check_x(x)
-    call require(maxval(abs(x))<=real(huge(0._real32),dp),'IsolationForest features exceed float32 range')
+    type(ieee_status_type)::status
+    call require(size(x,1)>0.and.size(x,2)>0,'IsolationForest features must be nonempty')
+    ! Source validate_data(dtype=float32, ensure_all_finite=False) accepts
+    ! NaNs/infinities and finite values overflowing during dtype conversion.
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     z=real(real(x,real32),dp)
+    call ieee_set_status(status)
   end function
   subroutine fit(self,x,sample_weight)
     class(isolation_forest), intent(inout) :: self
@@ -69,8 +74,7 @@ contains
     w=1
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'IsolationForest sample weight shape mismatch')
-      call require(all(ieee_is_finite(sample_weight)),'IsolationForest weights must be finite and nonnegative')
-      call require(all(sample_weight>=0),'IsolationForest weights must be finite and nonnegative')
+      call require(all(ieee_is_finite(sample_weight)),'IsolationForest weights must be finite')
       w=sample_weight
     end if
     old=0
@@ -113,7 +117,7 @@ contains
       call require(all(ieee_is_finite(tree_weights)),'IsolationForest bootstrap weight overflow')
       trees(k)%max_depth=depth; trees(k)%max_features=1; trees(k)%random_thresholds=.true.
       trees(k)%random_state=tree_seed
-      call random_tree(trees(k),z(:,features(k)%values),y,tree_weights)
+      call fit_isolation_tree(trees(k),z(:,features(k)%values),y,tree_weights)
     end do
     call move_alloc(trees,self%estimators_); call move_alloc(features,self%estimators_features_)
     call move_alloc(samples,self%estimators_samples_)
@@ -143,7 +147,11 @@ contains
     call require(size(x,2)==self%n_features_in_,'IsolationForest query feature count mismatch')
     z=float_features(x); scores=0
     do k=1,size(self%estimators_)
-      leaves=self%estimators_(k)%apply(z(:,self%estimators_features_(k)%values))
+      if(self%max_features_==size(z,2))then
+        leaves=isolation_leaves(self%estimators_(k),z)
+      else
+        leaves=isolation_leaves(self%estimators_(k),z(:,self%estimators_features_(k)%values))
+      end if
       do i=1,size(scores)
         node=leaves(i)
         scores(i)=scores(i)+(real(self%estimators_(k)%nodes_(node)%depth+1,dp)+ &
@@ -176,101 +184,28 @@ contains
     integer :: labels(size(x,1))
     call self%fit(x,sample_weight); labels=self%predict(x)
   end function
-  subroutine random_tree(tree,x,y,w)
-    type(decision_tree_regressor), intent(inout) :: tree
-    real(dp), intent(in) :: x(:,:),y(:),w(:)
-    type(legacy_random_state) :: rng
-    integer, allocatable :: samples(:)
-    integer :: features(size(x,2)),constants(size(x,2)),i,root
-    integer(int64) :: state
-    real(dp) :: root_weight
-    samples=pack([(i,i=1,size(y))],w>0); features=[(i,i=1,size(x,2))]; constants=0
-    call rng%seed(tree%random_state); state=int(rng%integer_index(2147483647)-1,int64)
-    allocate(tree%nodes_(max(1,2*size(samples)))); tree%node_count_=0; tree%n_features_in_=size(x,2)
-    tree%feature_importances_=spread(0._dp,1,size(x,2)); root_weight=sum(w)
-    root=grow(1,size(samples),0,0,0._dp)
-    tree%nodes_=tree%nodes_(:tree%node_count_)
-    if(sum(tree%feature_importances_)>0) &
-      tree%feature_importances_=tree%feature_importances_/sum(tree%feature_importances_)
-  contains
-    integer function next_random() result(value)
-      if(state==0) state=1
-      state=iand(ieor(state,ishft(state,13)),4294967295_int64)
-      state=ieor(state,ishft(state,-17))
-      state=iand(ieor(state,ishft(state,5)),4294967295_int64)
-      value=int(iand(state,2147483647_int64))
-    end function
-    subroutine swap(a,b)
-      integer, intent(inout) :: a,b
-      integer :: temp
-      temp=a; a=b; b=temp
-    end subroutine
-    recursive integer function grow(first,last,depth,known,inherited) result(node)
-      integer, intent(in) :: first,last,depth,known
-      real(dp), intent(in) :: inherited
-      real(dp) :: mass,total,squares,parent,low,high,threshold,wl,sl,sql,wr,il,ir,gain,value
-      integer :: a,b,n,f,fi,fj,drawn,found,visited,nconstant,cut,leftnode,rightnode,idx
-      n=last-first+1; mass=0; total=0; squares=0
-      do a=first,last
-        idx=samples(a); mass=mass+w(idx); total=total+w(idx)*y(idx); squares=squares+w(idx)*y(idx)**2
-      end do
-      tree%node_count_=tree%node_count_+1; node=tree%node_count_
-      tree%nodes_(node)%n_samples=n; tree%nodes_(node)%weighted_n_samples=mass; tree%nodes_(node)%depth=depth
-      if(n==0) return ! Finite native convention for sklearn's empty weighted root.
-      parent=inherited
-      if(depth==0) parent=squares/mass-(total/mass)**2
-      tree%nodes_(node)%value=total/mass; tree%nodes_(node)%impurity=parent
-      if(n<2.or.depth>=tree%max_depth.or.parent<=epsilon(1._dp)) return
-      fi=size(x,2); found=0; drawn=0; visited=0; nconstant=known; f=0; threshold=0
-      do while(fi>nconstant.and.(visited<1.or.visited<=found+drawn))
-        visited=visited+1; fj=drawn+modulo(next_random(),fi-found-drawn)
-        if(fj<known) then
-          call swap(features(drawn+1),features(fj+1)); drawn=drawn+1
-          cycle
+  function isolation_leaves(tree,x)result(leaves)
+    type(decision_tree_regressor),intent(in)::tree
+    real(dp),intent(in)::x(:,:)
+    integer::leaves(size(x,1)),i,node,feature
+    logical::go_left
+    call require(size(x,2)==tree%n_features_in_,'IsolationForest component query feature count mismatch')
+    do i=1,size(x,1)
+      node=1
+      do while(tree%nodes_(node)%left/=0)
+        feature=tree%nodes_(node)%feature;go_left=.false.
+        if(ieee_is_nan(x(i,feature)))then
+          go_left=tree%nodes_(node)%missing_go_left
+        else if(.not.ieee_is_nan(tree%nodes_(node)%threshold))then
+          go_left=x(i,feature)<=tree%nodes_(node)%threshold
         end if
-        fj=fj+found; f=features(fj+1)
-        low=minval(x(samples(first:last),f)); high=maxval(x(samples(first:last),f))
-        if(high<=real(real(low,real32)+1.e-7_real32,dp)) then
-          call swap(features(fj+1),features(nconstant+1)); found=found+1; nconstant=nconstant+1; f=0
-          cycle
+        if(go_left)then
+          node=tree%nodes_(node)%left
+        else
+          node=tree%nodes_(node)%right
         end if
-        fi=fi-1; call swap(features(fi+1),features(fj+1))
-        threshold=(high-low)*real(next_random(),dp)/2147483647._dp+low
-        if(threshold==high) threshold=low
-        a=first; b=last
-        do while(a<=b)
-          if(x(samples(a),f)<=threshold) then
-            a=a+1
-          else
-            call swap(samples(a),samples(b)); b=b-1
-          end if
-        end do
-        cut=a-1
       end do
-      features(:known)=constants(:known); constants(known+1:nconstant)=features(known+1:nconstant)
-      if(f==0) return
-      if(cut<first.or.cut>=last) return
-      wl=0; sl=0; sql=0
-      do a=first,cut
-        idx=samples(a); wl=wl+w(idx); sql=sql+w(idx)*y(idx)**2
-      end do
-      if(cut-first+1<=last-cut) then
-        do a=first,cut
-          idx=samples(a); sl=sl+w(idx)*y(idx)
-        end do
-      else
-        sl=total; wl=mass
-        do a=last,cut+1,-1
-          idx=samples(a); sl=sl-w(idx)*y(idx); wl=wl-w(idx)
-        end do
-      end if
-      wr=mass-wl; il=sql/wl-(sl/wl)**2; ir=(squares-sql)/wr-((total-sl)/wr)**2
-      value=parent-wr/mass*ir-wl/mass*il; gain=mass*parent-wl*il-wr*ir
-      if(mass/root_weight*value+epsilon(1._dp)<0) return
-      tree%nodes_(node)%feature=f; tree%nodes_(node)%threshold=threshold
-      tree%feature_importances_(f)=tree%feature_importances_(f)+gain
-      leftnode=grow(first,cut,depth+1,nconstant,il); rightnode=grow(cut+1,last,depth+1,nconstant,ir)
-      tree%nodes_(node)%left=leftnode; tree%nodes_(node)%right=rightnode
-    end function
-  end subroutine
+      leaves(i)=node
+    end do
+  end function
 end module

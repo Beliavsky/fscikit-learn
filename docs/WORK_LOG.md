@@ -16967,3 +16967,10 @@ Final CSR AffinityPropagation validation: checked/O3 two affected modules, 25 na
 - Immutable checked/scoped-O3 regression profiles and main fpm validation follow.
 
 - Final checked/scoped-O3 profiles passed 1152 cold forest fixtures, 384 warm stages / 96 sequences, 12 paired rejection checks, all 33 selected native programs and retained full joint forest/tree, missing-tree, criterion and pruning suites. Main checked fpm integration passed all 33 selected tests and the missing-forest example. Frozen compiled-input/report/source hashes and exact cold/warm inventories were audited after package completion.
+
+
+### 2026-12-03: unchecked IsolationForest feature and component fitting
+
+- Replaced the separate IsolationForest random-tree builder with the shared CART backend through an internal check_input=False adapter that leaves the missing-feature mask unset, matching the reference bagging path. Public CART/forest fitting keeps its existing mask computation.
+- Added dense NaN/infinite features, float32-overflow conversion and finite signed weights, unchecked score traversal, current-setting warm feature selection and paired width errors. Retained finite empty-root identities are unchanged.
+- Checked development passes all 9060 existing IsolationForest result groups, 132 new configurations (128 accepted / 8960 groups plus four paired warm-width rejections), and 11 dedicated guards. Native unchecked-mask, infinity/signed-weight, fit_predict and warm scoring tests pass. Broader profiles and main fpm validation are pending.
