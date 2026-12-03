@@ -8532,3 +8532,22 @@ forest modules in checked/scoped-O3 modes against frozen rebuilt dependencies,
 then runs 36 native programs, retained source suites and both monotonic corpora.
 The pre-existing single-class and empty-MAE safety contracts remain explicitly
 separate from numerical source parity.
+
+## Standalone tree class weights
+
+`compare_tree_class_weight.py --executable DRIVER --report REPORT` compares
+2214 fixtures / 534540 values with sklearn 1.6.1. It covers best/random CART
+and ExtraTree classifiers, all criteria, balanced original-label counts,
+scalar/per-output maps, partial/unused keys, zero/signed values, nonfinite
+expanded weights and multioutput products. NaN features, pruning, leaf
+budgets, minimum weighted fractions and monotonic controls are included.
+Direct sample weights remain finite; computed class-factor IEEE values are
+retained. The shared reference driver uses its `class_weight` argument.
+
+`test_tree_class_weight` checks equivalence to independently specified sample
+weights, map ownership, refits and expanded NaN roots. Its guard checker pairs
+eight errors with source exceptions and records five native map-storage
+diagnostics separately. `check_tree_class_weight_profiles.py` compiles the
+shared tree/forest modules in checked/scoped-O3 profiles against fresh immutable
+dependencies, runs 37 native programs and retains both monotonic corpora and
+the existing tree/forest/IsolationForest source suites.

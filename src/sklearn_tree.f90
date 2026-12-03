@@ -3,6 +3,7 @@
 ! Original typed validation, owned storage and quiet NaN comparisons are MIT.
 module sklearn_tree
   use sklearn_tree_features,only:feature_count_control,sample_count_control
+  use sklearn_class_weight,only:class_weight_map,compute_sample_weight
   use sklearn_sparse, only: csr_matrix
   use sklearn_tree_pruning, only: tree_pruning_path,weakest_link_pruning
   use sklearn_tree_median, only: tree_median_queue
@@ -60,6 +61,8 @@ module sklearn_tree
   end type
   type, extends(tree_storage) :: decision_tree_classifier
     character(16) :: criterion='gini'
+    character(20) :: class_weight='none'
+    type(class_weight_map),allocatable::class_weight_values,class_weight_values_multi(:)
     integer, allocatable :: classes_(:)
     type(label_set),allocatable::classes_multi_(:)
     integer,allocatable::n_classes_(:)
@@ -191,7 +194,7 @@ contains
     end if
   end function
   ! Weighted/randomized splitter follows sklearn 1.6.1 tree/_splitter.pyx and _criterion.pyx.
-  subroutine build_weighted_tree(self,x,y,classes,criterion,w,max_features,targets,class_targets,class_offsets,random_stream,check_input,forest_input)
+  subroutine build_weighted_tree(self,x,y,classes,criterion,w,max_features,targets,class_targets,class_offsets,random_stream,check_input,forest_input,expanded_class_weight)
     type :: frontier_record
       integer :: node=0,first=0,last=0,pos=0,depth=0
       logical :: is_leaf=.true.
@@ -208,6 +211,7 @@ contains
     type(legacy_random_state),optional,intent(inout)::random_stream
     logical,optional,intent(in)::check_input
     logical,optional,intent(in)::forest_input
+    logical,optional,intent(in)::expanded_class_weight
     logical::validate_features
     type(legacy_random_state) :: rng
     real(dp), allocatable :: z(:,:)
@@ -220,6 +224,7 @@ contains
     logical :: missing_features(size(x,2))
     integer :: monotonic(size(x,2))
     logical :: constrained
+    logical :: validate_weights
     validate_features=.true.;if(present(check_input))validate_features=check_input
     if(validate_features)call check_tree_training(self,x,size(y),criterion,forest_input)
     ! Boosting uses sklearn Tree.fit(check_input=False), including gradients
@@ -266,7 +271,8 @@ contains
     source_regression=size(classes)==0
     work_splitter=size(classes)>0.or.source_regression
     call require(size(w)==size(y),'tree sample weight length mismatch')
-    call require(all(ieee_is_finite(w)),'tree sample weights must be finite')
+    validate_weights=.true.;if(present(expanded_class_weight))validate_weights=.not.expanded_class_weight
+    if(validate_weights)call require(all(ieee_is_finite(w)),'tree sample weights must be finite')
     call require(size(y)<=huge(1)/2,'tree node capacity exceeds integer range')
     min_leaf=self%leaf_control_%resolve(self%min_samples_leaf,size(y),1,.false.)
     min_split=self%split_control_%resolve(self%min_samples_split,size(y),2,.true.)
@@ -287,7 +293,7 @@ contains
     self%max_features_=nf; self%weighted_fit_=.true.; self%n_features_in_=size(x,2); self%node_count_=0
     if(allocated(self%nodes_)) deallocate(self%nodes_)
     allocate(self%nodes_(2*size(y))); self%feature_importances_=spread(0._dp,1,size(x,2))
-    z=real(real(x,real32),dp); active=pack([(i,i=1,size(y))],w/=0)
+    z=real(real(x,real32),dp); active=pack([(i,i=1,size(y))],tree_weight_active(w))
     ! sklearn 1.6.1 _any_isnan_axis0 stops at the first newly marked
     ! missing feature in each row. Preserve this version-specific mask.
     missing_features=.false.
@@ -380,7 +386,12 @@ contains
         end do
       end if
     end if
-  contains
+contains
+  elemental logical function tree_weight_active(w)result(active)
+    real(dp),intent(in)::w
+    active=.true.
+    if(.not.ieee_is_nan(w))active=w/=0
+  end function
     integer function classification_bin(i,k)result(index)
       integer,intent(in)::i,k
       if(nout==1)then
@@ -1326,6 +1337,40 @@ contains
     end function
   end subroutine
 
+  function classification_weights(self,y,sample_weight)result(weights)
+    class(decision_tree_classifier),intent(in)::self
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::weights(:),factors(:)
+    integer::i
+    call require(self%class_weight=='none'.or.self%class_weight=='balanced','tree class weight mode must be none or balanced')
+    call require(.not.(allocated(self%class_weight_values).and.allocated(self%class_weight_values_multi)), &
+      'tree scalar and per-output class weight maps conflict')
+    call require(self%class_weight=='none'.or..not.(allocated(self%class_weight_values).or. &
+      allocated(self%class_weight_values_multi)),'tree class weight map conflicts with balanced mode')
+    allocate(weights(size(y,1)));weights=1
+    if(present(sample_weight))then
+      call require(size(sample_weight)==size(y,1),'tree sample weight length mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'tree sample weights must be finite')
+      weights=sample_weight
+    end if
+    if(allocated(self%class_weight_values))then
+      call require(size(y,2)==1,'joint tree class weights require per-output maps')
+      factors=compute_sample_weight(y(:,1),class_weight=self%class_weight_values)
+    else if(allocated(self%class_weight_values_multi))then
+      if(size(y,2)==1)then
+        call require(size(self%class_weight_values_multi)==0,'single-output tree class weights require a scalar map')
+        factors=spread(1._dp,1,size(y,1))
+      else
+        factors=compute_sample_weight(y,class_weight=self%class_weight_values_multi)
+      end if
+    else if(self%class_weight=='balanced')then
+      factors=compute_sample_weight(y,mode='balanced')
+    end if
+    if(allocated(factors))then
+      do i=1,size(weights);weights(i)=ieee_product(weights(i),factors(i));end do
+    end if
+  end function
   subroutine classifier_fit(self,x,y,sample_weight)
     class(decision_tree_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -1335,11 +1380,11 @@ contains
     call check_tree_training(self,x,size(y),self%criterion)
     call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown tree criterion')
     call prepare_class_labels(self,reshape(y,[size(y),1]),flat)
-    if(present(sample_weight)) then
-      call build_weighted_tree(self,x,real(y,dp),self%classes_,self%criterion,sample_weight)
-    else
-      call build_weighted_tree(self,x,real(y,dp),self%classes_,self%criterion,spread(1._dp,1,size(y)))
-    end if
+    block
+      real(dp),allocatable::weights(:)
+      weights=classification_weights(self,reshape(y,[size(y),1]),sample_weight)
+      call build_weighted_tree(self,x,real(y,dp),self%classes_,self%criterion,weights,expanded_class_weight=.true.)
+    end block
   end subroutine
   ! Forests supply an outer-validated missing mask even with monotonic controls.
   subroutine fit_forest_classifier(self,x,y,w)
@@ -1424,16 +1469,13 @@ contains
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     integer,allocatable::flat(:)
+    real(dp),allocatable::weights(:)
     call check_tree_training(self,x,size(y,1),self%criterion)
     call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown tree criterion')
     call prepare_class_labels(self,y,flat)
-    if(present(sample_weight))then
-      call build_weighted_tree(self,x,real(y(:,1),dp),flat,self%criterion,sample_weight, &
-        class_targets=y,class_offsets=self%class_offsets_)
-    else
-      call build_weighted_tree(self,x,real(y(:,1),dp),flat,self%criterion,spread(1._dp,1,size(y,1)), &
-        class_targets=y,class_offsets=self%class_offsets_)
-    end if
+    weights=classification_weights(self,y,sample_weight)
+    call build_weighted_tree(self,x,real(y(:,1),dp),flat,self%criterion,weights, &
+      class_targets=y,class_offsets=self%class_offsets_,expanded_class_weight=.true.)
   end subroutine
   subroutine regressor_fit_multi(self,x,y,sample_weight)
     class(decision_tree_regressor),intent(inout)::self
@@ -1456,12 +1498,10 @@ contains
     integer,allocatable::flat(:)
     call check_tree_training(self,x,size(y),self%criterion); self%random_thresholds=.true.
     call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown tree criterion')
-    call prepare_class_labels(self,reshape(y,[size(y),1]),flat);weights=1
-    if(present(sample_weight)) then
-      call require(size(sample_weight)==size(y),'tree sample weight length mismatch'); weights=sample_weight
-    end if
+    call prepare_class_labels(self,reshape(y,[size(y),1]),flat)
+    weights=classification_weights(self,reshape(y,[size(y),1]),sample_weight)
     nf=self%feature_control_%resolve(self%max_features,size(x,2),.true.)
-    call build_weighted_tree(self,x,real(y,dp),self%classes_,self%criterion,weights,nf)
+    call build_weighted_tree(self,x,real(y,dp),self%classes_,self%criterion,weights,nf,expanded_class_weight=.true.)
   end subroutine
   subroutine extra_regressor_fit(self,x,y,sample_weight)
     class(extra_tree_regressor), intent(inout) :: self
@@ -1481,17 +1521,14 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     integer,allocatable::flat(:)
     integer::nf
+    real(dp),allocatable::weights(:)
     call check_tree_training(self,x,size(y,1),self%criterion);self%random_thresholds=.true.
     call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown tree criterion')
     call prepare_class_labels(self,y,flat)
     nf=self%feature_control_%resolve(self%max_features,size(x,2),.true.)
-    if(present(sample_weight))then
-      call build_weighted_tree(self,x,real(y(:,1),dp),flat,self%criterion,sample_weight,nf, &
-        class_targets=y,class_offsets=self%class_offsets_)
-    else
-      call build_weighted_tree(self,x,real(y(:,1),dp),flat,self%criterion,spread(1._dp,1,size(y,1)),nf, &
-        class_targets=y,class_offsets=self%class_offsets_)
-    end if
+    weights=classification_weights(self,y,sample_weight)
+    call build_weighted_tree(self,x,real(y(:,1),dp),flat,self%criterion,weights,nf, &
+      class_targets=y,class_offsets=self%class_offsets_,expanded_class_weight=.true.)
   end subroutine
   subroutine extra_regressor_fit_multi(self,x,y,sample_weight)
     class(extra_tree_regressor),intent(inout)::self

@@ -5121,7 +5121,32 @@ instead of reproducing the reference's uninitialized median-queue reads.
 These root contracts are checked independently and excluded from claims of
 numerical source parity. Isolated reference probes record the observed failures.
 
-DecisionTree fitting without weights uses unit weights in the same source-based
+### Standalone classification class weights
+
+`decision_tree_classifier` and `extra_tree_classifier` accept
+`class_weight='balanced'` or the default `'none'`. Balanced frequencies use
+the original target labels and all training rows, independently of supplied
+sample weights. Set allocated `class_weight_values` of type `class_weight_map`
+for a single-output dictionary. Its `labels(:)` and `weights(:)` arrays specify
+keys and values; omitted labels default to one under the shared class-weight
+helper's source rules. For multiple outputs, allocate
+`class_weight_values_multi(:)`, one map per target column. Column factors
+multiply by row before optional sample weights are applied.
+
+Scalar/per-output maps cannot coexist or accompany balanced mode. Multioutput
+fits require per-output maps. Source rejects a nonempty map list for one output;
+a zero-length `class_weight_values_multi` represents its accepted empty list.
+Maps and presets survive refits, owned copies and pruning-path fits; original
+labels remain in class metadata. Regression trees have no class-weight control.
+
+Supplied sample weights must remain finite. Expanded class factors follow
+source IEEE behavior, including zero/signed maps, NaN/infinite values and
+overflowing products. They can produce nonfinite node statistics, predictions
+and importances; direct nonfinite sample weights still reject before expansion.
+Forest components use their already-expanded forest weights and do not apply
+these standalone controls a second time.
+
+DecisionTree fitting without sample or class weights uses unit weights in the same source-based
 kernel. This replaces the former real64/native RNG path and also changes the
 underlying trees in existing unweighted ensembles. Zero-gain splits allow a
 later split to learn XOR. Regression uses source-style mutable feature ordering

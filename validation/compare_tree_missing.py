@@ -51,9 +51,19 @@ def fixtures():
 
 def wire(c,x,y,query,w):
     lines=lambda a:''.join(' '.join(format(float(v),'.17g') for v in row)+'\n' for row in a)
+    controls=' '.join(map(str,c['monotonic']))+'\n' if 'monotonic' in c else ''
+    if 'class_weight' in c:
+        cw=c['class_weight'];mode=0 if cw is None else 1 if isinstance(cw,str) else 2 if isinstance(cw,dict) else 3
+        if isinstance(cw,list) and not cw:mode=4
+        controls=f"{len(c['monotonic']) if 'monotonic' in c else -1} {mode}\n"+controls
+        if mode>=2:
+            for mapping in ([cw] if mode==2 else cw):
+                mapping={} if mapping is None else mapping
+                controls+=str(len(mapping))+'\n'
+                if mapping:controls+=' '.join(map(str,mapping))+'\n'+' '.join(map(str,mapping.values()))+'\n'
     return (f"{c['n']} {c['p']} {c['q']} {len(query)} {c['kind']} {c['criterion']} {c['seed']} {c.get('depth',5)} "
             f"{c['budget']} {c['leaf']} {c['nf']} {int(c['weighted'])} {c['alpha']} {c['fraction']}\n"+
-            (' '.join(map(str,c['monotonic']))+'\n' if 'monotonic' in c else '')+
+            controls+
             lines(x)+lines(y)+lines(query)+' '.join(map(str,w))+'\n')
 
 def source(c,x,y,query,w):
@@ -63,6 +73,7 @@ def source(c,x,y,query,w):
         max_features=c['nf'] or ('sqrt' if c['kind']==4 else None),ccp_alpha=c['alpha'],min_weight_fraction_leaf=c['fraction'],
         monotonic_cst=c.get('monotonic'))
     if c['kind'] in [2,3]:model.set_params(splitter='random')
+    if 'class_weight' in c:model.set_params(class_weight=c['class_weight'])
     target=y[:,0] if c['q']==1 else y
     with warnings.catch_warnings():
         warnings.simplefilter('ignore');model.fit(x,target,sample_weight=w if c['weighted'] else None)
@@ -91,7 +102,8 @@ def main():
     args.report.parent.mkdir(parents=True,exist_ok=True);args.report.with_suffix('.in').write_text(payload)
     sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest();binary_hash=sha(args.executable)
     command=[str(args.executable.resolve())]
-    if any('monotonic' in c for c,*_ in cases):command.append('monotonic')
+    if any('class_weight' in c for c,*_ in cases):command.append('class_weight')
+    elif any('monotonic' in c for c,*_ in cases):command.append('monotonic')
     p=subprocess.run(command,input=payload,text=True,capture_output=True)
     args.report.with_suffix('.out').write_text(p.stdout)
     assert p.returncode==0,(p.returncode,p.stdout.count('END'),p.stdout[-1000:],p.stderr[-2000:])

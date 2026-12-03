@@ -3,6 +3,7 @@ program reference_tree_missing_driver
  use sklearn_tree,only:decision_tree_classifier,decision_tree_regressor,tree_probability,tree_pruning_path, &
                        extra_tree_classifier,extra_tree_regressor
  use sklearn_sparse,only:csr_matrix
+ use sklearn_class_weight,only:class_weight_map
  implicit none
  class(decision_tree_classifier),allocatable::classifier
  class(decision_tree_regressor),allocatable::regressor
@@ -16,6 +17,8 @@ program reference_tree_missing_driver
  character(16)::criterion
  character(16)::mode
  integer,allocatable::constraints(:)
+ type(class_weight_map),allocatable::weight_maps(:)
+ integer::constraint_count,weight_mode,map_count,key_count
  call get_command_argument(1,mode)
  read(*,*)count
  do case_id=1,count
@@ -23,6 +26,24 @@ program reference_tree_missing_driver
   allocate(x(n,p),y(n,q),query(nq,p),w(n))
   if(mode=='monotonic')then
    allocate(constraints(p));read(*,*)constraints
+  end if
+  weight_mode=0
+  if(mode=='class_weight')then
+   read(*,*)constraint_count,weight_mode
+   if(constraint_count>=0)then
+    allocate(constraints(constraint_count));if(constraint_count>0)read(*,*)constraints
+   end if
+   if(weight_mode>=2)then
+    map_count=1;if(weight_mode==3)map_count=q
+    if(weight_mode==4)map_count=0
+    allocate(weight_maps(map_count))
+    do j=1,map_count
+     read(*,*)key_count;allocate(weight_maps(j)%labels(key_count),weight_maps(j)%weights(key_count))
+     if(key_count>0)then
+      read(*,*)weight_maps(j)%labels;read(*,*)weight_maps(j)%weights
+     end if
+    end do
+   end if
   end if
   do i=1,n;read(*,*)x(i,:);end do
   do i=1,n;read(*,*)y(i,:);end do
@@ -36,6 +57,9 @@ program reference_tree_missing_driver
    end if
    classifier%random_thresholds=kind/=0
    if(allocated(constraints))classifier%monotonic_cst=constraints
+   if(weight_mode==1)classifier%class_weight='balanced'
+   if(weight_mode==2)classifier%class_weight_values=weight_maps(1)
+   if(weight_mode==3.or.weight_mode==4)classifier%class_weight_values_multi=weight_maps
    classifier%criterion=criterion;classifier%random_state=seed;classifier%max_depth=depth
    classifier%max_leaf_nodes=budget;classifier%min_samples_leaf=leaf;classifier%max_features=nf
    classifier%ccp_alpha=alpha;classifier%min_weight_fraction_leaf=fraction
@@ -118,5 +142,6 @@ program reference_tree_missing_driver
   write(*,'(a)')'END'
   deallocate(x,y,query,w)
   if(allocated(constraints))deallocate(constraints)
+  if(allocated(weight_maps))deallocate(weight_maps)
  end do
 end program
