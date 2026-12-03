@@ -19549,3 +19549,36 @@ replay certificates. The final checked fpm package passed all 12 selected tests
 and the sparse minibatch example. Optimized claims apply to the seven rebuilt
 modules against checked dependencies. Public type counts and MIT licensing are
 unchanged; API.md records native sentinels and the dense weighting subset.
+
+
+## CSR BisectingKMeans and shared split kernels
+
+BisectingKMeans accepts dense/CSR fit, predict, transform, score, fit_predict
+and fit_transform, including mixed query storage. Recursive training and query
+subsets preserve sparse storage; centers remain dense. Both Lloyd and Elkan
+splits use the existing shared KMeans kernels with absolute tolerance, legacy
+seed state and restart selection. Training inertia uses hierarchical labels;
+score uses global nearest centers. Caller CSR storage remains unchanged.
+The sklearn 1.6.1 stale dense-mean state after a dense-to-CSR refit is preserved
+and documented in API.md. Native weights remain finite and nonnegative.
+
+Checked and optimized profiles each rebuilt seven affected modules, passed
+13 native programs, the public facade and the sparse example. Each passed
+760 accepted CSR reference fixtures and 10,730 result groups, plus 20 matching
+source rejections and 14 invalid-input checks. Canonical CSR, raw duplicates,
+explicit zeros, both split strategies, weighted initialization, restarts,
+empty leaves, root-only trees and refits are covered. Labels, children, tree
+counts and feature metadata compare exactly; floating centers, tree scores,
+inertia and distances use 3e-8 absolute and relative tolerances.
+
+A 50,000 x 20,000 CSR fit (8 GB dense equivalent) stayed below 128 MiB:
+16.99 MiB checked and 16.91 MiB optimized peak working sets.
+Retained suites passed 1,152 dense bisecting groups, 1,110 CSR minibatch
+fixtures / 20,832 groups, 2,407 seeding fixtures / 9,628 groups / 40 guards,
+9,324 weighted Lloyd configurations / 65,268 groups, 2,440 dense minibatch
+groups and 2,992 biclustering groups per profile. The retained seeding suite
+also records eight identical-distance replay certificates; the new bisecting
+suite requires direct exact discrete results. Final checked fpm integration
+passed 13 selected tests and the sparse example. Optimized claims apply to
+the seven rebuilt modules against checked dependencies. This extends an
+existing sklearn counterpart; public type counts and MIT licensing are unchanged.

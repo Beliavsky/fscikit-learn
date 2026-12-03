@@ -16894,3 +16894,5 @@ Clarified final minibatch coverage: discrete labels and feature/epoch/step metad
 
 
 CSR BisectingKMeans: added sparse fit/query overloads and recursive CSR subsets; dense and sparse splits share Lloyd/Elkan kernels. Preserved pinned sklearn 1.6.1 dense-to-CSR stale-mean refit behavior. Initial checks: 760 accepted fixtures, 10730 groups, 20 paired source rejections; 14 invalid-input guards. Full paired profiles and final fpm integration pending.
+
+CSR BisectingKMeans final validation: checked/O3 seven affected modules, 13 native tests, facade and example; 760 accepted fixtures / 10730 groups / 20 paired rejections / 14 guards per profile; bounded memory and retained dense bisecting, sparse/dense minibatch, seeding, weighted Lloyd and biclustering suites passed. Checked fpm 13 selected tests and example passed. Package SHA256=ec85ba265d796bb5214f901705aa3ead57a3aaf5ea3aa1b48a61c196abcd574a; archive SHA256=42f97752ebd1c1fb6cc2ff32cfa5dd6d256bd66418e4954f878597da87b56cae. No push performed.
