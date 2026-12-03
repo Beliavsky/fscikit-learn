@@ -87,16 +87,18 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--profile', choices=['checked','release'], default='checked')
     parser.add_argument('--executable', type=Path)
+    parser.add_argument('--results-dir', type=Path)
     args = parser.parse_args()
     exe = args.executable.resolve() if args.executable else resolve(args.profile, 'reference_graph_driver')
-    RESULTS.mkdir(exist_ok=True)
+    results=args.results_dir.resolve() if args.results_dir else RESULTS
+    results.mkdir(parents=True,exist_ok=True)
     report = {"sklearn_version": sklearn.__version__, "checks": []}
     for seed, classes in ((7, 2), (42, 3), (2026, 4)):
         rng = np.random.default_rng(seed)
         x = rng.normal(size=(60, 4)) @ rng.normal(size=(4, 4))
         target = x @ rng.normal(size=4)+rng.normal(size=60)*.1
         labels = np.argmax(x @ rng.normal(size=(4, classes))+rng.normal(size=(60, classes)), axis=1)*3-2
-        data, output = RESULTS/f"graph_case_{seed}.txt", RESULTS/f"graph_actual_{seed}.txt"
+        data, output = results/f"graph_case_{seed}.txt", results/f"graph_actual_{seed}.txt"
         with data.open("w") as f:
             f.write(f"{len(x)} {x.shape[1]}\n")
             np.savetxt(f, np.column_stack([x, target, labels]), fmt="%.17g")
@@ -115,7 +117,7 @@ def main():
             print(f"PASS seed={seed} {name}")
     sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
     report.update(profile=args.profile,native_sha256=sha(exe),validator_sha256=sha(Path(__file__)))
-    (RESULTS/f"graph_report_{args.profile}.json").write_text(json.dumps(report, indent=2, allow_nan=False)+"\n")
+    (results/f"graph_report_{args.profile}.json").write_text(json.dumps(report, indent=2, allow_nan=False)+"\n")
     print(f"{len(report['checks'])} graph/neighbor reference comparisons passed against sklearn {sklearn.__version__}")
 
 

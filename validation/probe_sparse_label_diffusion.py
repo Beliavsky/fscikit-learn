@@ -19,6 +19,15 @@ def fixtures(seed):
         for family,kernel,storage,k,iterations in itertools.product([0,1],['rbf','knn'],range(4),[1,3,n],[1,100]):
             yield x,q,y,dict(seed=seed,n=n,p=p,family=family,kernel=kernel,storage=storage,k=k,max_iter=iterations,gamma=.4,alpha=.2,tol=1e-8)
 
+    for family,kernel,storage,control in itertools.product([0,1],['rbf','knn'],[0,2],range(3)):
+        if control==0:
+            x=np.zeros((1,1));q=np.array([[0.],[1.],[-1.]]);y=np.array([-7])
+        else:
+            x=np.column_stack([np.array([-2.,-1.,0.,2.,3.,4.]),np.array([0.,1.,0.,0.,1.,0.])])
+            q=x[[0,2,5]].copy();y=np.array([-7,-1,-1,11,-1,-1])
+        n,p=x.shape
+        yield x,q,y,dict(seed=seed,n=n,p=p,family=family,kernel=kernel,storage=storage,k=n,max_iter=4 if control==2 else 150,gamma=0. if control==1 else .4,alpha=.8,tol=0. if control==2 else 1e-10)
+
 
 def storage(a):
     return [a.data.copy(),a.indices.copy(),a.indptr.copy()] if hasattr(a,'indptr') else [a.copy()]
