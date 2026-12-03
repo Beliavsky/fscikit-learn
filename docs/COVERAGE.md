@@ -19922,3 +19922,47 @@ passed the cold/warm inventory audit. Final checked fpm integration passed all
 33 selected tests and the missing-forest example. Sparse features and monotonic
 constraints remain outside this forest interface; broader sklearn coverage
 remains incomplete.
+
+
+## Unchecked IsolationForest features and shared component trees
+
+IsolationForest component fits now use the shared CART backend through an
+internal typed check_input=False adapter. The missing-feature mask remains
+unset, matching the reference bagging path; public CART/forest fitting keeps
+its mask computation. This removes the former duplicate random-tree builder
+and aligns tiny-spread splits with the pinned zero feature threshold.
+
+Dense NaNs, infinities, float32-overflow conversion and finite signed weights
+are supported in fitting and scoring. Conversion and internal tree operations
+use quiet IEEE handling. The established finite empty-root value/impurity and
+zero-importance adapter remains explicit. Nonempty zero-net-weight trees
+retain the reference's undefined importance values. Scores, contamination
+thresholds and fit_predict use the unchecked component geometry.
+
+Warm scoring uses the current max_features setting to select stored feature
+subsets, including no-growth calls. Subset-to-full-width transitions can raise
+the reference component-width error. API.md identifies the null-mask path,
+feature-width behavior, empty-root identities and native metadata adapters.
+No ML algorithm/type is added; original typed integration remains MIT with
+retained sklearn BSD attribution.
+
+Checked and scoped-O3 profiles each passed 132 new configurations: 128 accepted
+fixtures / 8960 result groups plus four paired warm feature-width rejections.
+The grid covers partial/all/query-only NaNs, infinities, overflow conversion,
+tiny feature spreads, signed/zero/zero-net weights, sampled rows/features,
+bootstrap, contamination, warm growth, no-growth and feature-count changes.
+Complete component structures/counts/values/impurities/importances, routing
+flags, seeds, feature/sample indices and score/decision/prediction results
+compare with the reference. Discrete fields compare exactly; numeric fields
+use 3e-10 absolute/relative tolerance with matching nonfinite values.
+All 11 additional paired guard cases passed.
+
+The retained IsolationForest suite passed all 9060 result groups. Each profile
+also passed 34 selected native programs and retained tree, forest, missing-data,
+criterion, pruning and warm/OOB comparisons. Profiles use a fresh dependency
+snapshot from the successful full package rebuild to keep derived-type module
+interfaces consistent. The inventory audit verifies frozen compiled inputs,
+report hashes and source fingerprints. Final checked fpm integration passed
+all 34 selected tests and the missing-value example. Sparse features and
+parallel execution controls remain outside the interface; broader sklearn
+coverage remains incomplete.
