@@ -3702,9 +3702,28 @@ vector-valued `inverse_transform` diagnoses indicator fits and directs callers
 to these matrix-valued methods. This explicit method choice is required by
 Fortran's fixed function result ranks.
 
-Sparse fitting/transform inputs and string/object target labels remain outside
-this estimator interface; the functional `label_binarize` CSR-input interface
-is described separately.
+`fit`, `transform`, `fit_transform`, `transform_csr` and `fit_transform_csr`
+also accept `csr_matrix` targets. CSR fitting requires multilabel-indicator
+targets: more than one column and either no stored entries, one distinct
+integral stored value, or two distinct integral stored values including zero.
+Classification examines raw entries, including duplicates and explicit zeros;
+implicit zeros do not count toward distinct stored values. One-column sparse
+fitting receives a diagnostic, corresponding to the source's failing sparse
+label discovery. Nonintegral/nonfinite labels are rejected.
+
+`sparse_input_` records whether the most recent successful fit used CSR and
+resets on dense/vector refits. Explicit `_csr` methods still select output
+storage. To reproduce source inverse storage after a CSR fit, use
+`inverse_transform_indicator_csr`; dense inverse output remains available
+through the explicit matrix method. Dense transforms of CSR targets return
+`integer(int64)` matrices, retaining large stored label values and summed
+duplicates. Both indicator inverse methods accept these int64 results.
+The CSR container stores real64 values; its raw output slots follow the
+functional `label_binarize` storage adaptation documented separately.
+The native inverse methods preserve their score inputs. This owned-output
+adaptation avoids source sparse thresholding's in-place pointer changes,
+including pointers shared with an earlier CSR target encoding.
+String/object target labels remain outside this interface.
 
 ```fortran
 type(multi_label_binarizer) :: tags

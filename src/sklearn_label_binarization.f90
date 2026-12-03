@@ -20,21 +20,23 @@ module sklearn_label_binarization
     integer :: neg_label=0,pos_label=1
     integer, allocatable :: classes_(:)
     character(24) :: y_type_=''
+    logical :: sparse_input_=.false.
   contains
-    procedure,private :: lb_fit,lb_fit_matrix
-    generic :: fit=>lb_fit,lb_fit_matrix
-    procedure,private :: lb_transform,lb_transform_matrix
-    generic :: transform=>lb_transform,lb_transform_matrix
-    procedure,private :: lb_fit_transform,lb_fit_transform_matrix
-    generic :: fit_transform=>lb_fit_transform,lb_fit_transform_matrix
-    procedure,private :: lb_transform_csr,lb_transform_matrix_csr
-    generic :: transform_csr=>lb_transform_csr,lb_transform_matrix_csr
-    procedure,private :: lb_fit_transform_csr,lb_fit_transform_matrix_csr
-    generic :: fit_transform_csr=>lb_fit_transform_csr,lb_fit_transform_matrix_csr
-    procedure,private :: lb_indicator_real,lb_indicator_integer,lb_indicator_csr
-    generic :: inverse_transform_indicator=>lb_indicator_real,lb_indicator_integer,lb_indicator_csr
-    procedure,private :: lb_indicator_sparse_real,lb_indicator_sparse_integer,lb_indicator_sparse_csr
-    generic :: inverse_transform_indicator_csr=>lb_indicator_sparse_real,lb_indicator_sparse_integer,lb_indicator_sparse_csr
+    procedure,private :: lb_fit,lb_fit_matrix,lb_fit_sparse
+    generic :: fit=>lb_fit,lb_fit_matrix,lb_fit_sparse
+    procedure,private :: lb_transform,lb_transform_matrix,lb_transform_sparse
+    generic :: transform=>lb_transform,lb_transform_matrix,lb_transform_sparse
+    procedure,private :: lb_fit_transform,lb_fit_transform_matrix,lb_fit_transform_sparse
+    generic :: fit_transform=>lb_fit_transform,lb_fit_transform_matrix,lb_fit_transform_sparse
+    procedure,private :: lb_transform_csr,lb_transform_matrix_csr,lb_transform_sparse_csr
+    generic :: transform_csr=>lb_transform_csr,lb_transform_matrix_csr,lb_transform_sparse_csr
+    procedure,private :: lb_fit_transform_csr,lb_fit_transform_matrix_csr,lb_fit_transform_sparse_csr
+    generic :: fit_transform_csr=>lb_fit_transform_csr,lb_fit_transform_matrix_csr,lb_fit_transform_sparse_csr
+    procedure,private :: lb_indicator_real,lb_indicator_integer,lb_indicator_long,lb_indicator_csr
+    generic :: inverse_transform_indicator=>lb_indicator_real,lb_indicator_integer,lb_indicator_long,lb_indicator_csr
+    procedure,private :: lb_indicator_sparse_real,lb_indicator_sparse_integer,lb_indicator_sparse_long,lb_indicator_sparse_csr
+    generic :: inverse_transform_indicator_csr=>lb_indicator_sparse_real,lb_indicator_sparse_integer, &
+      lb_indicator_sparse_long,lb_indicator_sparse_csr
     procedure, private :: lb_inverse_real,lb_inverse_integer
     generic :: inverse_transform=>lb_inverse_real,lb_inverse_integer
   end type
@@ -63,6 +65,7 @@ contains
     self%classes_=unique_labels(y)
     self%y_type_='binary'
     if(size(self%classes_)>2) self%y_type_='multiclass'
+    self%sparse_input_=.false.
   end subroutine
   function lb_transform(self,y) result(z)
     class(label_binarizer), intent(in) :: self
@@ -125,7 +128,80 @@ contains
     call require(lb_is_indicator(y),'LabelBinarizer multioutput targets are unsupported')
     self%classes_=[(j-1,j=1,size(y,2))]
     self%y_type_='multilabel-indicator'
+    self%sparse_input_=.false.
   end subroutine
+  logical function lb_sparse_indicator(y) result(indicator)
+    type(csr_matrix),intent(in)::y
+    real(dp)::first,second
+    integer::i
+    logical::found,zero
+    call y%validate()
+    indicator=.false.
+    if(y%n_cols<=1) return
+    if(size(y%data)==0) then
+      indicator=.true.;return
+    end if
+    first=y%data(1);second=first;found=.false.;zero=.false.
+    do i=1,size(y%data)
+      if(.not.ieee_is_finite(y%data(i))) return
+      if(y%data(i)<-2._dp**63.or.y%data(i)>=2._dp**63) return
+      if(y%data(i)/=real(int(y%data(i),int64),dp)) return
+      if(y%data(i)==0) zero=.true.
+      if(y%data(i)==first) cycle
+      if(.not.found) then
+        second=y%data(i);found=.true.
+      else if(y%data(i)/=second) then
+        return
+      end if
+    end do
+    ! Sparse target classification examines stored values, including explicit
+    ! zeros/duplicates; implicit zeros do not enter this distinct-value test.
+    indicator=.not.found.or.zero
+  end function
+  subroutine lb_fit_sparse(self,y)
+    class(label_binarizer),intent(inout)::self
+    type(csr_matrix),intent(in)::y
+    integer::j
+    call lb_parameters(self)
+    call y%validate()
+    call require(y%n_rows>0.and.y%n_cols>0,'LabelBinarizer labels must be nonempty')
+    call require(lb_sparse_indicator(y),'LabelBinarizer sparse fitting requires indicator targets')
+    self%classes_=[(j-1,j=1,y%n_cols)]
+    self%y_type_='multilabel-indicator';self%sparse_input_=.true.
+  end subroutine
+  subroutine lb_check_sparse(self,y)
+    class(label_binarizer),intent(in)::self
+    type(csr_matrix),intent(in)::y
+    call require(allocated(self%classes_),'LabelBinarizer is not fitted')
+    call require(.not.lb_sparse_indicator(y).or.self%y_type_=='multilabel-indicator', &
+      'LabelBinarizer was not fitted with multilabel input')
+  end subroutine
+  function lb_transform_sparse(self,y) result(z)
+    class(label_binarizer),intent(in)::self
+    type(csr_matrix),intent(in)::y
+    integer(int64),allocatable::z(:,:)
+    call lb_check_sparse(self,y)
+    z=label_binarize(y,self%classes_,self%neg_label,self%pos_label)
+  end function
+  function lb_transform_sparse_csr(self,y) result(z)
+    class(label_binarizer),intent(in)::self
+    type(csr_matrix),intent(in)::y
+    type(csr_matrix)::z
+    call lb_check_sparse(self,y)
+    z=label_binarize_csr(y,self%classes_,self%neg_label,self%pos_label)
+  end function
+  function lb_fit_transform_sparse(self,y) result(z)
+    class(label_binarizer),intent(inout)::self
+    type(csr_matrix),intent(in)::y
+    integer(int64),allocatable::z(:,:)
+    call self%fit(y);z=self%transform(y)
+  end function
+  function lb_fit_transform_sparse_csr(self,y) result(z)
+    class(label_binarizer),intent(inout)::self
+    type(csr_matrix),intent(in)::y
+    type(csr_matrix)::z
+    call self%fit(y);z=self%transform_csr(y)
+  end function
   subroutine lb_check_matrix(self,y)
     class(label_binarizer),intent(in)::self
     integer,intent(in)::y(:,:)
@@ -208,6 +284,13 @@ contains
     integer,allocatable::y(:,:)
     y=lb_indicator_real(self,real(z,dp),threshold)
   end function
+  function lb_indicator_long(self,z,threshold) result(y)
+    class(label_binarizer),intent(in)::self
+    integer(int64),intent(in)::z(:,:)
+    real(dp),optional,intent(in)::threshold
+    integer,allocatable::y(:,:)
+    y=lb_indicator_real(self,real(z,dp),threshold)
+  end function
   function lb_indicator_sparse_csr(self,z,threshold) result(y)
     class(label_binarizer),intent(in)::self
     type(csr_matrix),intent(in)::z
@@ -265,6 +348,13 @@ contains
   function lb_indicator_sparse_integer(self,z,threshold) result(y)
     class(label_binarizer),intent(in)::self
     integer,intent(in)::z(:,:)
+    real(dp),optional,intent(in)::threshold
+    type(csr_matrix)::y
+    y=lb_indicator_sparse_real(self,real(z,dp),threshold)
+  end function
+  function lb_indicator_sparse_long(self,z,threshold) result(y)
+    class(label_binarizer),intent(in)::self
+    integer(int64),intent(in)::z(:,:)
     real(dp),optional,intent(in)::threshold
     type(csr_matrix)::y
     y=lb_indicator_sparse_real(self,real(z,dp),threshold)

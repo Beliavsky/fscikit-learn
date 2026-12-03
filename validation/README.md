@@ -8569,8 +8569,8 @@ Seven native guards diagnose unfitted calls, unsupported multioutput targets,
 target-type/width mismatches, empty fitting data and invalid sparse label codes.
 The estimator exposes explicit `_csr` output methods and
 `inverse_transform_indicator` matrix results to express Python's dynamic
-return types in Fortran. Sparse target fitting inputs remain outside this
-estimator interface.
+return types in Fortran. CSR target fitting/queries are covered by the
+additional sparse-target corpus below.
 
 Run `check_label_indicator_profiles.py --deps <frozen-dependencies> --profile
 checked --report <report.json>` (or `--profile optimized`) to rebuild the
@@ -8579,3 +8579,30 @@ vector/ragged binarization result groups across 555 source scenarios. Reports
 freeze source, executable and dependency hashes. The retained comparison
 script accepts `--report` and uses private temporary files so parallel profile
 runs cannot overwrite one another's inputs.
+
+## LabelBinarizer CSR fitting and query targets (2026-12-03)
+
+`compare_label_indicator_sparse.py` compares CSR fits, dense/vector/CSR query
+routes, int64 dense results, raw CSR output, indicator inverses, fitted
+`sparse_input_` state, copied models and dense refits with sklearn 1.6.1.
+Both profiles cover 1170 configurations: 500 successful fixtures / 10796 exact
+result groups / 57220 values and 670 paired source rejections.
+Fixtures include unsorted indices, duplicate columns, explicit signed zeros,
+nonbinary and extreme integral entries, fractional/nonfinite rejections,
+single-column failures, empty shapes and custom positive/negative codes.
+Source inputs and expected arrays are copied before inverse calls because
+source sparse thresholding can mutate pointers shared with earlier encoded
+targets. Native caller inputs remain unchanged as an explicit ownership
+adaptation. CSR floating storage follows the existing functional contract.
+
+`test_label_indicator_sparse` independently checks sparse metadata snapshots,
+raw layout retention, explicit-zero recoding, int64 values above default
+integer range, both int64 inverse overloads, dense refits and caller storage.
+Its seven guards cover unsupported sparse fitting targets, unfitted calls,
+query target-type changes and malformed CSR storage.
+
+Add `--sparse-targets` to `check_label_indicator_profiles.py` to compile this
+driver/test, run the additional source corpus, and retain the previous dense
+indicator and vector/ragged suites. Each checked/scoped-O3 run includes five
+native programs and fourteen native guards. All dependencies are frozen before
+compilation; source/executable hashes and nested evidence are recorded.
