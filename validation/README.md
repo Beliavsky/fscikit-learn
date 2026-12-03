@@ -8638,3 +8638,9 @@ weighted dense Dummy source corpus plus its 28 guards. Reports freeze local
 sources, upstream source/sampling/RNG binaries, dependencies, executables and
 nested evidence hashes. Full fpm integration separately rebuilds dependent
 ensemble and model-selection type interfaces.
+
+`compare_dummy_sparse_extreme.py` additionally checks 250 weighted-reduction
+configurations around 128- and 8192-element boundaries: 226 successful fixtures /
+6328 groups / 5394588 values and 24 paired source rejections. Cancellation,
+subnormal weights and computed overflow are included. It reuses the same
+source comparator and records its own fixture-generator hash.
