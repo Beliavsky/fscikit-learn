@@ -23,8 +23,9 @@ def snapshot(model, prefix=""):
 
 
 def main():
-    parser = argparse.ArgumentParser(); parser.add_argument("--executable", type=Path); args = parser.parse_args()
-    RESULTS.mkdir(exist_ok=True)
+    parser = argparse.ArgumentParser(); parser.add_argument("--executable", type=Path); parser.add_argument("--results-dir",type=Path); args = parser.parse_args()
+    results=args.results_dir.resolve() if args.results_dir else RESULTS
+    results.mkdir(parents=True,exist_ok=True)
     if args.executable:
         executable = args.executable.resolve()
     else:
@@ -86,7 +87,7 @@ def main():
             if initial is not None: options["init"]=initial
             query=np.vstack([x+.137,rng.normal(size=(13,p))]); qw=rng.uniform(.2,2,len(query))
             model=MiniBatchKMeans(**options)
-            data,output=RESULTS/"minibatch_input.txt",RESULTS/"minibatch_actual.txt"
+            data,output=results/"minibatch_input.txt",results/"minibatch_actual.txt"
             with data.open("w") as stream:
                 stream.write(f"{n} {p} {len(query)} {operation} {chunk} {int(initial is not None)}\n")
                 stream.write(f"{model.n_clusters} {0 if model.n_init=='auto' else model.n_init} {model.max_iter} {seed} "
@@ -120,7 +121,7 @@ def main():
                 np.testing.assert_allclose(actual[name],np.asarray(value).ravel(order="F"),atol=tol,rtol=tol,
                                            err_msg=f"seed={seed} case={case} {name}")
                 checks.append(dict(seed=seed,case=case,name=name,passed=True))
-    (RESULTS/"minibatch_kmeans.json").write_text(json.dumps(dict(sklearn=sklearn.__version__,checks=checks),indent=2)+"\n")
+    (results/"minibatch_kmeans.json").write_text(json.dumps(dict(sklearn=sklearn.__version__,checks=checks),indent=2)+"\n")
     print(f"{len(checks)} MiniBatchKMeans result groups passed")
 
 

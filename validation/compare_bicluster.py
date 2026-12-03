@@ -81,8 +81,9 @@ def normalize_info(x,method):
 
 
 def main():
-    parser=argparse.ArgumentParser(); parser.add_argument('--executable',type=Path); args=parser.parse_args()
-    RESULTS.mkdir(exist_ok=True)
+    parser=argparse.ArgumentParser(); parser.add_argument('--executable',type=Path); parser.add_argument('--results-dir',type=Path); args=parser.parse_args()
+    results=args.results_dir.resolve() if args.results_dir else RESULTS
+    results.mkdir(parents=True,exist_ok=True)
     if args.executable: executable=args.executable.resolve()
     else:
         proc=subprocess.run(['fpm','run','--flag',FLAGS,'--target','reference_bicluster_driver','--runner'],
@@ -113,7 +114,7 @@ def main():
             kwargs=dict(n_init=10,random_state=seed,mini_batch=mini,init=init,n_svd_vecs=max(n,p))
             if kind==0: model=SourceCo(n_clusters=kr,**kwargs)
             else: model=SourceBi(n_clusters=(kr,kc),method=method,n_components=components,n_best=best,**kwargs)
-            data,output=RESULTS/'bicluster_input.txt',RESULTS/'bicluster_actual.txt'
+            data,output=results/'bicluster_input.txt',results/'bicluster_actual.txt'
             with data.open('w') as stream:
                 stream.write(f'{kind} {n} {p} {kr} {kc} {components} {best} 10 {seed} {mini}\n{method} {init}\n')
                 np.savetxt(stream,x,fmt='%.17g')
@@ -151,7 +152,7 @@ def main():
                 np.testing.assert_allclose(actual[name].ravel(order='F'),np.asarray(value).ravel(order='F'),
                     atol=tol,rtol=tol,err_msg=f'seed={seed} case={case} {name}')
                 checks.append(dict(seed=seed,case=case,name=name,passed=True))
-    (RESULTS/'bicluster.json').write_text(json.dumps(dict(sklearn=sklearn.__version__,checks=checks),indent=2)+'\n')
+    (results/'bicluster.json').write_text(json.dumps(dict(sklearn=sklearn.__version__,checks=checks),indent=2)+'\n')
     print(f'{len(checks)} spectral bicluster result groups passed')
 
 
