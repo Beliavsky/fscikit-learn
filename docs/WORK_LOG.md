@@ -17274,3 +17274,50 @@ were audited. Private profile locale-object copies avoid temporary-folder
 lifetime problems; the retained checker keeps its original default module/shim
 configuration. MIT integration and existing sklearn/SciPy/NumPy attribution
 are retained. Overall sklearn API coverage remains incomplete.
+
+
+### Raw sparse Laplacian kernels (2026-12-03)
+
+The Laplacian kernel now accepts unsorted CSR rows, duplicate entries and
+explicit zeros through both the direct function and pairwise_kernels, including
+CSR/CSR, mixed dense/CSR and omitted-y self calls. Owned copies are sorted using
+the existing SciPy-compatible row sorter, then coalesced before the serial
+sorted-union Manhattan reduction. Unlike sklearn's in-place canonicalization,
+native intent(in) inputs retain their original pointers, indices and values.
+Initial finite-input validation and quiet duplicate-overflow results are retained;
+nonfinite coalesced self distances are not forcibly replaced with zero.
+
+CSR/CSR workspace is bounded by stored entries and row pointers, with no dense
+feature-width rows. Mixed inputs are converted to sparse owned rows in the same
+way as sklearn; the output remains a dense sample-by-sample kernel matrix.
+Direct calls keep their existing positive finite scalar gamma contract; dispatch
+keeps its previous scalar parameter behavior. Dense-only kernels are unchanged.
+Haversine remains canonical-only. The old Laplacian duplicate diagnostic now
+checks that remaining Haversine restriction, with raw Laplacian acceptance
+covered independently. This extends an existing sklearn algorithm, adding no
+non-sklearn metric or estimator.
+
+Checked and scoped-O3 profiles each passed 3075 Laplacian fixtures, 132 paired
+source rejections, 30750 groups and 1252614 values against sklearn 1.6.1 / SciPy
+1.15.3. Cases include long unordered duplicate rows with cancellation, raw versus
+dense coalescing, defaults and positive gamma, overflow, empty rows, rectangular
+cross inputs and immutable native state. Both profiles retained 1009 cosine
+fixtures / 44 paired rejections, 22 native programs and all six kernel audits:
+561 stored-CSR product fixtures / 10064 values, 964 mixed fixtures / 14036 values,
+804 dense-rounding fixtures / 1349634 values, 2005 dispatch configurations / 6015
+groups, dispatch diagnostics and 216 KernelPCA configurations. The legacy 1159
+pairwise fixtures / 16729 groups / 26 diagnostics also passed; its 20 existing
+large-offset roundoff certificates remain distinct from strict value parity.
+
+Independent native checks cover coalescing, mixed orientations, direct/dispatch
+agreement, preserved input and IEEE state, overflow-induced NaN self kernels,
+and a billion feature columns. The latter stayed below 256 MiB process high
+water in both builds, avoiding feature-row workspace of 16 GB in dispatch and
+48 GB of dense input matrices in the old direct adapter. Final fpm integration
+passed 25 selected test programs. Sources, dependencies, binaries, objects and
+nested evidence hashes were verified in validation/results/laplacian_csr.
+The pinned fpm 0.14.0 executable was restored after its absence was detected,
+with its SHA256 matched against the previously recorded tool audit. MIT
+integration and existing sklearn/SciPy BSD notices are retained, with explicit
+attribution added to THIRD_PARTY_NOTICES.md. Overall sklearn coverage remains
+incomplete.
