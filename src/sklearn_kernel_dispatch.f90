@@ -24,7 +24,7 @@ module sklearn_kernel_dispatch
  interface kernel_blas_inner_product
   module procedure ddot_lanes
  end interface
- public::pairwise_kernels
+ public::pairwise_kernels,kernel_sparse_product
  type::row_view
   real(dp),pointer::dense(:,:)=>null()
   type(csr_matrix),pointer::sparse=>null()
@@ -349,15 +349,15 @@ contains
    slot=slot+1;if(slot>size(keys))slot=1
   end do
  end function
- subroutine csr_products(a,b,nx,ny,normalize,values)
-  type(csr_matrix),intent(in)::a,b
-  real(dp),intent(in)::nx(:),ny(:)
+ ! Compact transpose index, retaining original B row and duplicate order.
+ subroutine csr_product_index(b,ny,normalize,ptr,keys,rows,data)
+  type(csr_matrix),intent(in)::b
+  real(dp),intent(in)::ny(:)
   logical,intent(in)::normalize
-  real(dp),intent(out)::values(:,:)
-  integer,allocatable::ptr(:),rows(:),next(:),keys(:)
-  real(dp),allocatable::data(:)
-  real(dp)::left
-  integer::i,j,k,e,f,at,capacity,distinct_bound
+  integer,allocatable,intent(out)::ptr(:),keys(:),rows(:)
+  real(dp),allocatable,intent(out)::data(:)
+  integer,allocatable::next(:)
+  integer::j,k,e,at,capacity,distinct_bound
   distinct_bound=min(b%n_cols,size(b%data))
   call require(distinct_bound<=huge(1)/4,'kernel sparse transpose exceeds native storage range')
   capacity=8
@@ -381,6 +381,17 @@ contains
     if(normalize)data(at)=data(at)/ny(j)
    end do
   end do
+ end subroutine
+ subroutine csr_products(a,b,nx,ny,normalize,values)
+  type(csr_matrix),intent(in)::a,b
+  real(dp),intent(in)::nx(:),ny(:)
+  logical,intent(in)::normalize
+  real(dp),intent(out)::values(:,:)
+  integer,allocatable::ptr(:),rows(:),keys(:)
+  real(dp),allocatable::data(:)
+  real(dp)::left
+  integer::i,j,k,e,f
+  call csr_product_index(b,ny,normalize,ptr,keys,rows,data)
   values=0
   do i=1,a%n_rows
    do e=a%indptr(i),a%indptr(i+1)-1
@@ -394,6 +405,81 @@ contains
    end do
   end do
  end subroutine
+ ! Typed sparse result for linear/cosine kernels. SciPy csr_matmat emits
+ ! reverse-first-touch columns, drops numeric zeros, and retains NaNs.
+ function kernel_sparse_product(a,b,normalize)result(out)
+  type(csr_matrix),target,intent(in)::a,b
+  logical,intent(in)::normalize
+  type(csr_matrix)::out
+  type(row_view)::av,bv
+  integer,allocatable::ptr(:),keys(:),rows(:),markers(:),links(:),columns(:)
+  real(dp),allocatable::data(:),nx(:),ny(:),sums(:),values(:)
+  logical::halting(size(ieee_all)),raised(size(ieee_all)),keep
+  integer(int64)::capacity
+  real(dp)::left
+  integer::i,j,k,e,f,count,head,previous
+  av%sparse=>a;av%n=a%n_rows;av%p=a%n_cols
+  bv%sparse=>b;bv%n=b%n_rows;bv%p=b%n_cols
+  call suspend(halting,raised)
+  call validate(av);call validate(bv)
+  call require(a%n_cols==b%n_cols,'sparse kernel feature counts differ')
+  if(normalize)then
+   allocate(nx(a%n_rows),ny(b%n_rows));nx=0;ny=0
+   do i=1,a%n_rows
+    do e=a%indptr(i),a%indptr(i+1)-1
+     nx(i)=nx(i)+a%data(e)*a%data(e)
+    end do
+    nx(i)=sqrt(nx(i));if(nx(i)==0)nx(i)=1
+   end do
+   do j=1,b%n_rows
+    do e=b%indptr(j),b%indptr(j+1)-1
+     ny(j)=ny(j)+b%data(e)*b%data(e)
+    end do
+    ny(j)=sqrt(ny(j));if(ny(j)==0)ny(j)=1
+   end do
+  else
+   allocate(nx(0),ny(0))
+  end if
+  call csr_product_index(b,ny,normalize,ptr,keys,rows,data)
+  allocate(markers(b%n_rows));markers=0;capacity=0
+  do i=1,a%n_rows
+   do e=a%indptr(i),a%indptr(i+1)-1
+    k=product_slot(keys,a%indices(e));if(keys(k)==0)cycle
+    do f=ptr(k),ptr(k+1)-1
+     j=rows(f);if(markers(j)==i)cycle
+     markers(j)=i;capacity=capacity+1
+     call require(capacity<huge(1),'sparse kernel result exceeds native index range')
+    end do
+   end do
+  end do
+  allocate(columns(int(capacity)),values(int(capacity)),sums(b%n_rows),links(b%n_rows))
+  sums=0;links=-1;count=0
+  out%n_rows=a%n_rows;out%n_cols=b%n_rows
+  allocate(out%indptr(a%n_rows+1));out%indptr(1)=1
+  do i=1,a%n_rows
+   head=-2
+   do e=a%indptr(i),a%indptr(i+1)-1
+    k=product_slot(keys,a%indices(e));if(keys(k)==0)cycle
+    left=a%data(e);if(normalize)left=left/nx(i)
+    do f=ptr(k),ptr(k+1)-1
+     j=rows(f);sums(j)=sums(j)+left*data(f)
+     if(links(j)/=-1)cycle
+     links(j)=head;head=j
+    end do
+   end do
+   do while(head/=-2)
+    keep=ieee_is_nan(sums(head))
+    if(.not.keep)keep=sums(head)/=0
+    if(keep)then
+     count=count+1;columns(count)=head;values(count)=sums(head)
+    end if
+    previous=head;head=links(head);links(previous)=-1;sums(previous)=0
+   end do
+   out%indptr(i+1)=count+1
+  end do
+  out%indices=columns(:count);out%data=values(:count)
+  call restore(halting,raised)
+ end function
  ! SciPy evaluates both mixed orientations as CSR @ dense, transposing the
  ! result for dense @ CSR.T. Each cell accumulates in stored CSR entry order.
  subroutine mixed_products(a,b,nx,ny,normalize,values)

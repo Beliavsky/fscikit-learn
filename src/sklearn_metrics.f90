@@ -1,4 +1,5 @@
 module sklearn_metrics
+ use sklearn_pairwise_products,only:linear_kernel,cosine_similarity,linear_kernel_csr,cosine_similarity_csr
  use sklearn_euclidean,only:euclidean_distances
  use sklearn_manhattan,only:manhattan_distances
  use sklearn_distance_metrics,only:distance_metric,get_metric
@@ -75,6 +76,7 @@ module sklearn_metrics
   public :: average_precision_score_raw
   public :: pairwise_distances, euclidean_distances, manhattan_distances, cosine_similarity
   public :: linear_kernel, rbf_kernel, polynomial_kernel, sigmoid_kernel
+  public :: linear_kernel_csr,cosine_similarity_csr
   public :: silhouette_samples, silhouette_score, calinski_harabasz_score, davies_bouldin_score
   public :: adjusted_rand_score, rand_score, homogeneity_score, completeness_score, v_measure_score
 contains
@@ -109,17 +111,6 @@ contains
         end select
       end do
     end do
-  end function
-  function cosine_similarity(x,y) result(d)
-    real(dp), intent(in) :: x(:,:),y(:,:)
-    real(dp) :: d(size(x,1),size(y,1))
-    d=1-pairwise_distances(x,y,'cosine')
-  end function
-  function linear_kernel(x,y) result(d)
-    real(dp), intent(in) :: x(:,:),y(:,:)
-    real(dp) :: d(size(x,1),size(y,1))
-    call check_x(x); call check_x(y); call require(size(x,2)==size(y,2),'kernel feature mismatch')
-    d=matmul(x,transpose(y))
   end function
   function rbf_kernel(x,y,gamma) result(d)
     real(dp), intent(in) :: x(:,:),y(:,:)
