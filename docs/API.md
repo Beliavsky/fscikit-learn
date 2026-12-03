@@ -8788,7 +8788,10 @@ decision functions and scores are delegated where supported. Use `predict` for
 scalar regression, `predict_class` for integer class labels, `predict_matrix`
 for joint regression and `predict_indicator` for MLP multilabel classification.
 `get_classes()` returns classifier labels. `bridge_features()` returns zero when
-native metadata is unavailable. The internal bridge methods also let pipelines
+native metadata is unavailable. KNN classifier and regressor wrappers use fitted
+feature metadata for dense and CSR fits, including precomputed distances and
+joint targets; external refits update the reported count immediately.
+The internal bridge methods also let pipelines
 forward supported operations; they are not additional algorithms.
 
 `get_params(deep)` returns a `frozen_parameters` helper containing only the
@@ -14898,3 +14901,14 @@ the corresponding backend rather than a common cross-storage tie rule.
 The optional native `self_query` argument asserts that an explicit query has the
 owned training storage. It is a Fortran storage adapter, not a sklearn
 constructor parameter. The example uses only sklearn algorithms.
+
+### Fitted CSR cosine KNN functional graphs
+
+`kneighbors_graph` on a CSR-fitted `nearest_neighbors`,
+`kneighbors_classifier`, or `kneighbors_regressor` uses the stored-entry cosine
+neighbor reduction. Raw duplicate entries are normalized and accumulated in
+the reference storage order before neighbor selection, including counts near
+the fitted sample limit. Training-query identity and `include_self` are handled
+separately, preserving the reference diagonal and self-exclusion behavior.
+Caller CSR storage remains unchanged. This is a correction to existing sklearn
+functional graph behavior, with no additional algorithm or extension.
