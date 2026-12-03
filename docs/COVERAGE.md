@@ -19885,3 +19885,40 @@ Each profile also passed 32 native tree/forest/bagging/boosting programs,
 audit verifies frozen compiled inputs, report hashes and missing-mask source/
 binary fingerprints. Final checked fpm integration passed all 32 selected
 tests and the missing-value example. Broader sklearn coverage remains incomplete.
+
+
+## Missing-feature random forests and ExtraTrees
+
+RandomForestClassifier/Regressor and ExtraTreesClassifier/Regressor accept
+dense NaN training features for their supported classification and squared-
+error/Friedman-MSE/Poisson regression criteria. Scalar and multioutput fitting,
+class/sample weights, bootstrap bags, OOB state, warm growth and refits use the
+existing missing-aware component trees. Absolute-error forests retain finite
+training/query requirements. Shape, infinity and float32-range validation also
+runs before no-growth warm fits, where no component fitter is called.
+
+Each component sees the full training matrix with effective bootstrap/class
+weights, retaining the reference missing mask's zero-weight-row behavior and
+version-specific partition/routing rules documented for trees. Learned apply
+routing remains distinct from the reference decision_path NaN-right behavior.
+No public algorithm/type is added. Native integration remains MIT with retained
+sklearn BSD attribution for forest/tree validation and missing routing.
+
+Checked and scoped-O3 profiles each passed 1152 new cold forest fixtures and
+384 warm stages / 96 staged sequences. The grids cover both forest families,
+all six supported criteria, two seeds, scalar/multioutput targets, sample and
+class weights, bootstrap/OOB, sampled bags, pruning/leaf controls, partial and
+all-missing features, zero-weight missing rows, no-growth fits and warm resets.
+Complete component nodes/values, ensemble predictions/probabilities/logs,
+leaf IDs, importances, seeds, bootstrap samples, OOB counts/results and scores
+compare with sklearn. Discrete arrays use exact equality; numeric fields use
+2e-10 relative / 2e-12 absolute tolerance with matching NaNs/nonfinite values.
+All 12 paired invalid-input/no-growth rejection checks passed.
+
+Each profile passed 33 native tree/forest/bagging/boosting programs and retained
+complete joint forest, tree, missing-tree, criterion and pruning comparison
+suites. Frozen compiled inputs, report hashes and source/binary fingerprints
+passed the cold/warm inventory audit. Final checked fpm integration passed all
+33 selected tests and the missing-forest example. Sparse features and monotonic
+constraints remain outside this forest interface; broader sklearn coverage
+remains incomplete.
