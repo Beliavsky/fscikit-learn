@@ -37,8 +37,13 @@ def main():
         assert memory['peak_working_set_bytes']<128*1024**2
         for key in ['dense','bicluster','bisecting_dense']:
             assert reports[key]['checks'] and all(c['passed'] for c in reports[key]['checks'])
-        for key in ['sparse','seeding','weighted','invalid','memory']:
+        for key in ['sparse','invalid','memory']:
             assert reports[key]['verification_complete'],key
+        seeding=reports['seeding'];assert seeding['fixtures']==2407
+        assert len(seeding['checks'])==9628 and all(c['passed'] for c in seeding['checks'])
+        assert len(seeding['rejections'])==40 and len(seeding['identical_distance_certificates'])==8
+        weighted=reports['weighted'];assert weighted['configurations']==9324 and weighted['groups']==65268
+        assert weighted['max_scaled_error']<=1
         profiles.append(data)
     assert {p['profile'] for p in profiles}=={'checked','optimized'}
     for key in ['inputs_sha256','source_sha256','archive_sha256','compiler_sha256','shim_sha256']:
