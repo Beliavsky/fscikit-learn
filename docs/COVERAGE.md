@@ -19811,3 +19811,38 @@ exact-inventory audit checks report hashes, frozen compiled inputs and current
 upstream source fingerprints. Final main-package checked fpm integration
 passed all 17 selected tests. Broader sklearn API, storage and numerical
 coverage remains incomplete.
+
+
+## Dense kernel norm and self-product rounding
+
+Named dense pairwise kernels now use the existing blocked self-transpose
+product reconstruction when inputs share storage. Cosine uses the dot/GEMV/
+small-TN reconstruction for distinct dense inputs as well. RBF/cosine row
+norms follow NumPy 2.2.6 C-row einsum reduction and retain their existing
+zero-norm cutoffs. No external BLAS dependency or new algorithm/type is added.
+Retained NumPy/OpenBLAS BSD notices and original MIT typed integration apply.
+
+This preserves reference rounding in sensitive Gram calculations: distinct
+copies of a large-valued row can yield an RBF value slightly below one, while
+the same-storage route receives sklearn's explicit diagonal shortcut. Caller
+arrays and IEEE flags/halting modes remain unchanged. General layout/backend
+rounding limits remain documented in API.md; exact equality across all BLAS
+backends is not claimed.
+
+Checked and scoped-O3 profiles each passed 804 new fixtures / 1349634 values,
+covering normal and extreme scales, nearly identical rows, vector/matrix paths,
+193-row blocking and feature widths across the 384-entry blocking boundary.
+All nonfinite masks match; finite tolerance is 3e-14 relative / 3e-15 absolute.
+The prior implementation failed 58 fixtures and matched 976501 finite values
+exactly. Checked development matches 1294367 finite values exactly after the
+change. Exact value counts use numeric equality, without a NaN-payload or
+signed-zero bit claim.
+
+Both profiles retain all 561 CSR/CSR fixtures / 10064 values, 964 mixed fixtures
+/ 14036 values, 2005 dispatcher configurations / 6015 groups, 276 paired source
+rejections, 34 boundary guards and 216 KernelPCA configurations. All 18 selected
+native programs passed in each profile, including the copied-RBF cancellation
+and blocked self-product unit. The exact-inventory audit checks frozen inputs,
+report hashes and upstream fingerprints. Final checked fpm package integration
+passed all 18 selected tests. Broader sklearn API, storage and numerical
+coverage remains incomplete.
