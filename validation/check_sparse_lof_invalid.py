@@ -25,7 +25,7 @@ def source_case(case):
     if case=='precomputed_shape':options['metric']='precomputed'
     if case=='precomputed_negative':x=csr_matrix(-np.tile(a[:,0,None],(1,6)));options['metric']='precomputed'
     if case=='fit_predict_novelty':return LocalOutlierFactor(novelty=True,**options).fit_predict(x)
-    if case=='precomputed_edges':return LocalOutlierFactor(metric='precomputed',**options).fit(csr_matrix((6,6)))
+    if case=='precomputed_edges':return LocalOutlierFactor(metric='precomputed',**options).fit(csr_matrix((np.zeros(6),(np.arange(6),np.arange(6))),shape=(6,6)))
     if case=='tree_sparse_query':return LocalOutlierFactor(novelty=True,n_neighbors=2,algorithm='kd_tree').fit(a).score_samples(q)
     if case in ['novelty','query_width','query_nonfinite']:
         model=LocalOutlierFactor(novelty=case!='novelty',**options).fit(x)

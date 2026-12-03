@@ -38,7 +38,8 @@ program test_sparse_lof
     case('tree_sparse_query')
       model%novelty=.true.;model%algorithm='kd_tree';call model%fit(a);score=model%score_samples(q)
     case('precomputed_edges')
-      a=0;x=csr_from_dense(spread(a(:,1),2,6));model%metric='precomputed';call model%fit(x)
+      x=csr_from_arrays(6,6,[1,2,3,4,5,6,7],[1,2,3,4,5,6],spread(0._dp,1,6))
+      model%metric='precomputed';call model%fit(x)
     case default;error stop 'unknown LOF guard'
     end select
     error stop 'LOF guard unexpectedly accepted input'
