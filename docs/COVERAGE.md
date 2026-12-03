@@ -20071,3 +20071,28 @@ Compiled inputs, executables and nested reports were hash-audited. The existing
 single-class/empty-median safety contracts are separate from source parity;
 sparse features and general parallel execution remain outside this interface.
 Overall sklearn API coverage remains incomplete.
+
+
+### Standalone classification tree class weights (2026-12-03)
+
+DecisionTreeClassifier and ExtraTreeClassifier now expose balanced weights,
+single-output dictionaries and per-output map arrays. Frequencies use original
+labels and all rows; output factors multiply before optional sample weights.
+Partial-map defaults, unused keys, zero/signed factors, empty-list behavior,
+refits, owned copies and pruning-path fits follow the source contracts.
+Direct sample weights remain finite. Expanded NaN/infinite/overflowing class
+weights retain quiet source IEEE outcomes; forest components keep their
+already-expanded weights without applying standalone maps again.
+
+Checked and scoped-O3 tree/forest builds each passed 2214 new source fixtures /
+534540 values, eight source-paired guard cases and five native map-storage
+diagnostics. Independent native tests compare balanced/maps against explicit
+sample weights, check multioutput products and map ownership, and exercise
+expanded NaN roots. Retained monotonic suites passed 2140 forest stages /
+1328010 values and 4740 standalone fixtures / 736364 values, plus their guards
+and 48 independently labeled safety roots. Retained tree, forest and
+IsolationForest source suites and selected native boosting/embedding tests
+passed. Final checked fpm integration passed all 37 selected programs.
+Fresh dependencies preserve changed classifier-type layouts. Compiled inputs,
+executables, upstream sources and nested reports were hash-audited.
+Overall sklearn API coverage remains incomplete.
