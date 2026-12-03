@@ -77,7 +77,7 @@ Reference baseline: scikit-learn 1.6.1 installed in
 
 There are 223 public estimator, transformer, and splitter types. Each is a
 **subset** of the corresponding Python API, not a feature-complete class port.
-All types have native tests. Two hundred and forty-two reference suites additionally check 5,349,576
+All types have native tests. The earlier recorded reference inventory covered 242 suites and 5,349,576
 result groups across seeded datasets using installed scikit-learn 1.6.1 and
 independent numerical identities and explicitly recorded numerical certificates.
 
@@ -19407,6 +19407,55 @@ edges, and fitted functional graph identity/self-exclusion rules are described
 in the API. The seed-0 prediction, probability, scoring and strict functional-graph
 comparison passed 3,080 fixtures and 11,758 groups, with 952 matching Source
 rejections; 14 paired CSR input rejections and analytic native regressions passed.
-Full checked/O3 integration validation is running. The prepared integration
-scope rebuilds 34 modules, runs 26 native programs and includes 12 reference
-suites. Dense/CSR capability remains specific to each typed adapter.
+Full checked and optimized integration validation passed: 34 rebuilt modules,
+26 native programs, the public facade, and all 12 reference suites per profile.
+The five-seed CSR radius suite passed 15,400 fixtures and
+59,162 comparison groups per profile, with 4,700 matching
+reference rejections. The merged checked fpm package passed all 26 selected
+tests and the CSR radius example. Dense/CSR capability remains specific to
+each typed adapter.
+
+
+## CSR feature graph transformers
+
+KNeighborsTransformer and RadiusNeighborsTransformer accept CSR feature fits
+and mixed dense/CSR queries, retaining owned CSR graph results, feature names,
+explicit-zero edges and raw duplicate storage semantics. Distance-mode KNN
+returns n_neighbors+1 entries; connectivity mode returns n_neighbors. Omitted
+training queries exclude the row itself; explicit training queries follow the
+reference CSR fitting-copy behavior. The API documents metric and finite-p
+limits, cosine radius-zero roundoff, and query-dependent connectivity order.
+The self_query keyword is a native storage adapter, identified in EXTENSIONS.md;
+it adds no algorithm beyond the scikit-learn counterparts.
+
+Checked and optimized profiles each rebuilt 35 integration modules, passed 27
+native programs and the public facade, and completed all 16 reference suites.
+The strict new suite passed 7,720 fixtures and
+39,120 comparison groups per profile, including
+1,200 matching reference rejections. There were 17 paired input
+rejections and one native storage-assertion check. Retained dense graph tests
+keep their documented exact-distance tie certificates; the new CSR graph
+comparison requires exact row pointers and column indices. The merged checked
+fpm package passed its 27 selected tests and graph-transformer example.
+
+## CSR fitted KNN graphs and frozen feature metadata
+
+Fitted NearestNeighbors/KNeighborsClassifier/KNeighborsRegressor cosine KNN
+functional graphs use stored-entry normalization and accumulation before
+selection. Training identity remains separate from self exclusion. A native
+regression records the raw-duplicate near-full-neighbor ordering case. The
+frozen classifier and regressor wrappers obtain feature counts from fitted
+metadata, including CSR/precomputed/joint fits and borrowed dense refits.
+
+The combined checked and optimized profiles each rebuilt 35 integration
+modules, passed 29 native programs and a functional-graph facade check, and
+completed all 17 reference suites. The new fitted-graph comparison passed
+1,350 graphs and 4,050 groups per profile across five seeds,
+three shapes, three CSR layouts, both graph modes, and self/neighbor-count
+boundaries. Caller ownership has native regression coverage. The final merged
+checked fpm package passed all 29 selected tests and its executable example.
+Optimized claims apply to the rebuilt integration modules against checked
+dependencies, rather than to a whole-package optimized build.
+
+These per-feature results extend the earlier reference inventory above.
+Retained checks and repeated build profiles are not additional algorithms.
