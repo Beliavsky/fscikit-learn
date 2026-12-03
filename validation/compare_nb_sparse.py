@@ -27,7 +27,7 @@ REJECTIONS={'unallocated':'CSR arrays are unallocated','shape':'invalid CSR shap
  'nan_weight':'sample weights must be finite','alpha_size':'alpha_per_feature length mismatch',
  'alpha_negative':'alpha must be nonnegative','threshold_negative':'threshold must be nonnegative',
  'unfitted':'NB is not fitted','query_width':'sparse query feature count mismatch',
- 'query_nan':'sparse X contains NaN or infinity','query_negative':'requires nonnegative data',
+ 'query_nan':'sparse X contains NaN or infinity','query_negative':None,
  'product_range':'weighted count exceeds numeric range'}
 
 
@@ -188,9 +188,16 @@ def main():
  for case,message in REJECTIONS.items():
   run=subprocess.run([str(exe),case],text=True,capture_output=True,cwd=ROOT)
   if message is None:
-   source=MultinomialNB().partial_fit(csr_matrix([[1.,0,0],[0,2,0],[1,0,0],[0,0,2]]),[-2,-2,3,3],classes=[-2,4])
-   assert np.array_equal(source.class_count_,[4.,0.])
-   assert run.returncode==0 and 'accepted unknown label binarization' in run.stdout,(case,run.stdout,run.stderr)
+   matrix=csr_matrix([[1.,0,0],[0,2,0],[1,0,0],[0,0,2]])
+   if case=='unknown_label':
+    source=MultinomialNB().partial_fit(matrix,[-2,-2,3,3],classes=[-2,4])
+    assert np.array_equal(source.class_count_,[4.,0.])
+    assert run.returncode==0 and 'accepted unknown label binarization' in run.stdout,(case,run.stdout,run.stderr)
+   else:
+    source=MultinomialNB().fit(matrix,[-2,-2,3,3]);query=matrix.copy();query.data[0]=-1
+    assert run.returncode==0 and 'accepted negative query' in run.stdout,(case,run.stdout,run.stderr)
+    np.testing.assert_allclose(np.fromstring(run.stdout.splitlines()[0],sep=' '),
+      source.predict_proba(query).ravel(order='F'),rtol=3e-10,atol=3e-10)
   else:
    assert run.returncode!=0 and message in run.stdout+run.stderr,(case,run.stdout,run.stderr)
   rejects.append(dict(case=case,passed=True,accepted=message is None))

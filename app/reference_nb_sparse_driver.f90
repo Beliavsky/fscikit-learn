@@ -16,6 +16,9 @@ program reference_nb_sparse_driver
     if(arg=='unknown_label')then
       print *,'accepted unknown label binarization';stop
     end if
+    if(arg=='query_negative')then
+      print *,'accepted negative query';stop
+    end if
     stop 2
   end if
   read(*,*) kind,n,p,m,k,stream,batches,weighted,fitprior,fixed,norm,alpha,threshold,force,vector_alpha,dense_mask
@@ -178,7 +181,11 @@ contains
     case('unfitted');probability=mn%predict_proba(matrix);return
     case('query_width');call mn%fit(matrix,labels);query%n_cols=4;probability=mn%predict_proba(query);return
     case('query_nan');call mn%fit(matrix,labels);query%data(1)=bad;probability=mn%predict_proba(query);return
-    case('query_negative');call mn%fit(matrix,labels);query%data(1)=-1;probability=mn%predict_proba(query);return
+    case('query_negative')
+      call mn%fit(matrix,labels);query%data(1)=-1;probability=mn%predict_proba(query)
+      call require(all(probability>=0).and.all(probability<=1),'signed query probabilities are bounded')
+      write(*,'(*(es26.17e3,1x))')probability
+      return
     case('product_range');matrix%data=2;call mn%fit(matrix,labels,spread(huge(1._dp),1,4));return
     case default;error stop 'unknown sparse NB rejection case'
     end select

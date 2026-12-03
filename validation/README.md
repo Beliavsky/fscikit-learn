@@ -8459,3 +8459,25 @@ column ranks, dtype bindings and scalar/array constants. It takes --exe and
 --search-exe for the two immutable reference drivers. test_neighbor_dummy_matrix
 checks independent fits and distance blocks, response metadata and constants.
 Both join the existing checked/scoped-O3 scorer integration audits.
+
+## Bernoulli vector smoothing
+
+`compare_bernoulli_vector.py --executable DRIVER --report REPORT` checks vector
+alpha against the installed sklearn 1.6.1 BernoulliNB. It covers 2016
+configurations and 4032 fits across dense/CSR training and prediction, duplicate
+entries, raw/binarized inputs, signed/zero weights, alpha flooring and streaming
+changes. It compares fitted counts, probability metadata, joint/log/normalized
+probabilities and predictions. The corpus preserves the source class-count
+broadcast before reshaping, including single-class output expansion. Eight
+paired prediction errors and six incompatible-broadcast cases check explicit
+diagnostics. This supersedes the earlier scalar-only Bernoulli limitation.
+
+`check_bernoulli_vector_profiles.py --deps SNAPSHOT --profile checked --report REPORT`
+compiles against an immutable directory of dependency `.mod` files and
+`dependency.a`. Repeat with `--profile optimized` for scoped O3 compilation of
+the NB module; callers retain runtime and IEEE checks. Each profile runs 17
+native programs and the new corpus, then the full retained NB smoothing, CSR
+and Bernoulli option comparisons and guards. Inputs, objects, executables and
+evidence reports carry SHA256 provenance. `test_bernoulli_vector` independently
+checks the class-axis denominator, CSR parity, zero-weight recomputation,
+flooring, expansion and scalar reset.
