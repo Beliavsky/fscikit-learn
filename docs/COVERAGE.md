@@ -19516,3 +19516,35 @@ merged checked fpm package passed five selected integration tests and the sparse
 label-diffusion example. Optimized claims cover the two rebuilt modules against
 checked dependencies. These extend two existing sklearn counterparts and add
 no public algorithm extension or new type count.
+
+
+## CSR MiniBatchKMeans and shared seeding kernels
+
+MiniBatchKMeans accepts CSR full fitting, partial updates, prediction, transform,
+score, fit_predict and fit_transform. Dense/CSR streaming batches and query
+storage may be mixed. CSR training matrices and sampled batches remain sparse;
+centers and selected initialization/reassignment rows are dense. Caller CSR
+storage remains unchanged. Signed weights with explicit centers and sparse
+scoring follow the reference. Sparse updates visit every stored entry, while
+random sparse reassignment preserves assign_rows_csr's last-entry duplicate
+behavior. Shared KMeans seeding, labels, inertia and distance kernels preserve
+dense-to-sparse transitions; candidate CSR products precede duplicate coalescing.
+
+Checked and optimized profiles each rebuilt seven affected modules and passed
+12 native programs, the public facade and executable example. Each passed
+1,110 new reference fixtures and 20,832 comparison groups, requiring
+exact labels, counts metadata and epoch/step counts within their documented
+floating result tolerances. Twelve paired input rejections passed. A
+50,000 x 20,000 CSR fit (8 GB dense equivalent) remained below the 128 MiB working
+memory cap in both profiles: 10.94 MiB checked and
+10.87 MiB optimized measured peak working sets.
+
+Retained suites passed 2,407 functional seeding fixtures,
+9,324 weighted Lloyd configurations, 2,440 dense minibatch groups
+and 2,992 biclustering groups per profile. The retained seeding
+suite separately records 8 identical-distance replay certificates;
+the new minibatch suite requires direct labels and streaming state without
+replay certificates. The final checked fpm package passed all 12 selected tests
+and the sparse minibatch example. Optimized claims apply to the seven rebuilt
+modules against checked dependencies. Public type counts and MIT licensing are
+unchanged; API.md records native sentinels and the dense weighting subset.
