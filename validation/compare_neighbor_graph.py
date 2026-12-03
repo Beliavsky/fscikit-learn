@@ -92,7 +92,7 @@ def encode(c,x,q):
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--profile',choices=['checked','release'],default='checked')
-    ap.add_argument('--executable',type=Path);args=ap.parse_args()
+    ap.add_argument('--executable',type=Path);ap.add_argument('--report',type=Path);args=ap.parse_args()
     exe=args.executable.resolve() if args.executable else resolve(args.profile)
     checks=[];certificates=[];caught_warnings=Counter();count=0
     for c,x,q in fixtures():
@@ -170,12 +170,13 @@ def main():
         count+=1
         if count%200==0:print(f'{count} graph fixtures passed',flush=True)
     root=Path(sklearn.__file__).parent
-    report=dict(profile=args.profile,sklearn=sklearn.__version__,numpy=np.__version__,scipy=scipy.__version__,
+    report=dict(verification_complete=True,executable_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
+                validator_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),profile=args.profile,sklearn=sklearn.__version__,numpy=np.__version__,scipy=scipy.__version__,
                 fixtures=count,checks=checks,tie_certificates=certificates,source_warnings=dict(caught_warnings),
                 native_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                 source_sha256={str(p):hashlib.sha256((root/p).read_bytes()).hexdigest()
                                for p in ['neighbors/_graph.py','neighbors/_base.py','metrics/pairwise.py']})
-    dest=ROOT/'validation/results'/f'neighbor_graph_{args.profile}.json'
+    dest=args.report or ROOT/'validation/results'/f'neighbor_graph_{args.profile}.json'
     dest.write_text(json.dumps(report,indent=2)+'\n')
     print(f'{len(checks)} groups / {count} fixtures passed; {len(certificates)} fixtures retain exact-distance tie certificates')
 

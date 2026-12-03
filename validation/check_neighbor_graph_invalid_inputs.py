@@ -8,7 +8,7 @@ from compare_neighbor_graph import ROOT,resolve
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path)
-    ap.add_argument('--profile',choices=['checked','release'],default='checked');args=ap.parse_args()
+    ap.add_argument('--profile',choices=['checked','release'],default='checked');ap.add_argument('--report',type=Path);args=ap.parse_args()
     exe=args.executable.resolve() if args.executable else resolve(args.profile)
     cases=[]
     for kind in [0,1]:
@@ -38,7 +38,6 @@ def main():
         sparse('column','CSR column index',idx='1 3 1 2')
         sparse('negative','CSR distances must be nonnegative',data='0 -1 1 0')
         sparse('nan','CSR contains nonfinite',data='0 NaN 1 0')
-        sparse('features','currently requires metric=precomputed',metric='euclidean')
     # Selection limits are intentionally checked at transform, as in sklearn.
     for k in [0,-1,2147483647]:
         cases.append((f'bad_k_{k}',f'0 0 0 {k} 1 2 3 1 1\neuclidean distance\n0\n1\n3\n2\n','invalid graph n_neighbors'))
@@ -51,8 +50,11 @@ def main():
         run=subprocess.run([str(exe)],input=inp,cwd=ROOT,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         assert run.returncode!=0 and 'fscikit-learn:' in run.stdout and expect in run.stdout,(name,run.stdout)
         checks.append(dict(name=name,expected=expect,passed=True))
-    dest=ROOT/'validation/results'/f'neighbor_graph_invalid_{args.profile}.json'
-    dest.write_text(json.dumps(dict(checks=checks,profile=args.profile,
+    dest=args.report or ROOT/'validation/results'/f'neighbor_graph_invalid_{args.profile}.json'
+    dest.write_text(json.dumps(dict(verification_complete=True,count=len(checks),checks=checks,profile=args.profile,
+                    retired_contracts=['CSR features previously required precomputed metric'],
+                    executable_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
+                    validator_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                     native_sha256=hashlib.sha256(exe.read_bytes()).hexdigest()),indent=2)+'\n')
     print(f'{len(checks)} isolated neighbor graph invalid-input checks passed')
 

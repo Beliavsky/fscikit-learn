@@ -301,6 +301,64 @@ contains
       end do
     end if
   end function
+  real(dp)function cosine_dense_norm(row)result(value)
+    real(dp),intent(in)::row(:)
+    real(dp)::a,b
+    integer::i,n,whole
+    n=size(row);whole=n-mod(n,8);a=0;b=0
+    do i=1,whole,8
+      a=row(i)**2+(row(i+2)**2+(row(i+4)**2+(row(i+6)**2+a)))
+      b=row(i+1)**2+(row(i+3)**2+(row(i+5)**2+(row(i+7)**2+b)))
+    end do
+    do i=whole+1,n,2
+      a=a+row(i)**2
+      if(i+1<=n)b=b+row(i+1)**2
+    end do
+    value=a+b
+  end function
+  function cosine_scales(a)result(values)
+    type(matrix_view),intent(in)::a
+    real(dp)::values(a%n)
+    integer::i,e
+    values=0
+    do i=1,a%n
+      if(associated(a%sparse))then
+        do e=a%sparse%indptr(i),a%sparse%indptr(i+1)-1
+          values(i)=values(i)+a%sparse%data(e)*a%sparse%data(e)
+        end do
+        values(i)=sqrt(values(i));if(values(i)==0)values(i)=1
+      else
+        values(i)=sqrt(cosine_dense_norm(a%dense(i,:)))
+        if(values(i)<10*epsilon(1._dp))values(i)=1
+      end if
+    end do
+  end function
+  real(dp)function cosine_stored_dot(a,i,scale_a,b,j,scale_b)result(value)
+    type(matrix_view),intent(in)::a,b
+    integer,intent(in)::i,j
+    real(dp),intent(in)::scale_a,scale_b
+    integer::e,f,c
+    real(dp)::left,right
+    value=0
+    if(associated(a%sparse))then
+      do e=a%sparse%indptr(i),a%sparse%indptr(i+1)-1
+        c=a%sparse%indices(e);left=a%sparse%data(e)/scale_a
+        if(associated(b%sparse))then
+          do f=b%sparse%indptr(j),b%sparse%indptr(j+1)-1
+            if(b%sparse%indices(f)/=c)cycle
+            right=b%sparse%data(f)/scale_b;value=value+left*right
+          end do
+        else
+          right=b%dense(j,c)/scale_b;value=value+left*right
+        end if
+      end do
+    else
+      do f=b%sparse%indptr(j),b%sparse%indptr(j+1)-1
+        c=b%sparse%indices(f);left=b%sparse%data(f)/scale_b
+        right=a%dense(i,c)/scale_a;value=value+left*right
+      end do
+    end if
+  end function
   subroutine query_core(training,query,k,metric,by_radius,radius,sort_results,self_query,d,ids,graph,power,same_data)
     type(matrix_view),intent(in)::training,query
     integer,intent(in)::k
@@ -363,6 +421,17 @@ contains
       do row=1,m
         first=precomputed%indptr(row);last=precomputed%indptr(row+1)-1
         call consume(precomputed%data(first:last),precomputed%indices(first:last),.true.)
+      end do
+    else if(metric=='cosine')then
+      query_norms=cosine_scales(query);training_norms=cosine_scales(training)
+      allocate(row_values(n));columns=[(j,j=1,n)]
+      do row=1,m
+        do j=1,n
+          value=1-cosine_stored_dot(query,row,query_norms(row),training,j,training_norms(j))
+          row_values(j)=min(2._dp,max(0._dp,value))
+          if(identity.and.row==j)row_values(j)=0
+        end do
+        call consume(row_values,columns,.false.)
       end do
     else if(fast.and.squared.and.metric/='l2')then
       query_norms=reduction_norms(query);training_norms=reduction_norms(training)
