@@ -31,7 +31,12 @@ program reference_bernoulli_options_invalid_driver
   case(15);call model%fit(x,y);x(1,1)=nan;values=model%predict_proba(x)
   case(16);sparse=csr_from_dense(x);sparse%indptr(1)=0;call model%fit(sparse,y)
   case(17);call model%partial_fit(x,y,[-7,4]);call model%partial_fit(x,y,[-7,4,19])
-  case(18);call model%partial_fit(x,y,[-7])
+  case(18)
+    call model%partial_fit(x,y,[-7])
+    write(*,'(*(es26.17e3,1x))')model%class_count_
+    write(*,'(*(es26.17e3,1x))')model%feature_count_
+    print *,'accepted unknown labels in one-class encoding'
+    stop
   case(19);x(1,1)=-huge(1._dp);w(1)=2;call model%fit(x,y,w)
   case(20);x=-huge(1._dp);y=-7;call model%fit(x,y)
   case default;error stop 'unknown Bernoulli guard'

@@ -16997,3 +16997,30 @@ The final checked fpm integration passed all three selected tests. Validation
 audits verify frozen inputs and binary/report hashes. Feature input remains
 dense; CSR refers to encoded outputs and paths. Overall sklearn coverage
 remains incomplete.
+
+
+### BernoulliNB vector smoothing (2026-12-03)
+
+BernoulliNB now accepts alpha_per_feature in dense/CSR fit and partial_fit.
+The implementation preserves sklearn 1.6.1's class-count broadcasting before
+reshaping, including single-class probability-row expansion, incompatible
+class/feature shape rejection and missing-class prediction diagnostics.
+Scalar smoothing retains its original shape. Force-alpha flooring preserves
+input controls; streaming updates recompute probabilities from raw counts.
+
+Checked and scoped-O3 profiles each passed 2016 new configurations / 4032 fits /
+40320 result groups and 14 paired broadcast/prediction guards. Coverage spans
+seven class/feature shapes, dense/CSR training and querying, duplicate sparse
+entries, raw/binarized features, signed/zero sample weights, vector controls,
+flooring and reversed smoothing on streaming updates. Each profile passed 17
+native programs and the retained smoothing, CSR and Bernoulli option suites,
+including their input guards. Final checked fpm integration passed all 17
+selected programs. Frozen input and binary/report hashes were audited.
+The retained CSR numerical corpus passed before an obsolete negative-query
+rejection guard was corrected. Its numerical driver/report are preserved;
+the corrected guard was compiled and checked separately against source
+probabilities. Both retained NB objects matched fresh source rebuilds.
+The Bernoulli option guard for unknown labels in one-class partial_fit was
+also corrected to compare accepted source counts rather than expect rejection.
+These are version-specific source behaviors; overall sklearn API coverage
+remains incomplete.
