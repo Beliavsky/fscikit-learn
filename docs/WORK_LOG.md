@@ -17106,3 +17106,32 @@ passed. Final checked fpm integration passed all 37 selected programs.
 Fresh dependencies preserve changed classifier-type layouts. Compiled inputs,
 executables, upstream sources and nested reports were hash-audited.
 Overall sklearn API coverage remains incomplete.
+
+
+### LabelBinarizer indicator targets and CSR output (2026-12-03)
+
+The estimator now fits/transforms dense integer indicator matrices and column
+targets, while retaining vector-query target classification and refit behavior.
+Explicit transform_csr/fit_transform_csr methods produce owned CSR results.
+Matrix-valued inverse_transform_indicator and its CSR-output companion accept
+dense integer/real64 and CSR scores. These named methods express dynamic source
+result ranks/storage in Fortran. Sparse target fitting inputs and string/object
+labels remain outside this estimator interface.
+
+Thresholding retains strict ties, implicit zeros, nonbinary indicator values,
+NaNs/infinities and raw duplicate CSR behavior. Positive-cut CSR inverses avoid
+dense score storage; nonpositive cuts retain source dense summation semantics.
+A guarded volatile scalar comparison prevents GCC 15 O3 from speculatively
+raising invalid on NaNs in vectorized threshold counts. Both build profiles
+include direct regression checks for this observed compiler transformation.
+
+Checked and scoped-O3 profiles each passed 530 source fixtures / 8902 exact
+result groups / 76320 values, 534 paired source rejections, seven native guards
+and four native programs. Both retained all 555 vector/ragged binarization
+scenarios / 6285 source result groups. Native tests independently cover class
+ownership/refits, custom-code round trips, sparse duplicate/implicit entries,
+quiet IEEE comparisons and a 100000-column sparse inverse. Final checked fpm
+integration passed all 43 selected programs, including retained tree/forest,
+boosting and probability/multilabel regressions. Sources, dependencies, native
+binaries and nested report hashes were audited. MIT package licensing and
+sklearn BSD attribution are retained. Overall sklearn API coverage is incomplete.
