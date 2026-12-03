@@ -19491,3 +19491,28 @@ The final checked fpm package passed all 30 selected tests and the sparse LOF
 example. Optimized claims cover the rebuilt integration modules against checked
 dependencies. This extends an existing sklearn counterpart; public type counts
 and the MIT project license are unchanged.
+
+
+## CSR label propagation and spreading
+
+LabelPropagation and LabelSpreading accept owned CSR feature fits and mixed
+dense/CSR queries, with fitted feature counts and weighted scoring. KNN affinity
+and diffusion products remain CSR; RBF affinity remains a dense square matrix.
+The native automatic dense neighbor dispatcher preserves tree/brute query limits.
+Laplacian normalization, COO-to-CSR ordering and dense reduction order follow
+the sklearn/SciPy/NumPy reference, including symmetric tied-class labels.
+Disconnected queries return quiet NaN probabilities and reference argmax labels.
+Zero tolerance runs the full iteration budget; refits replace prior storage.
+Ownership and convergence-status adapters are identified in EXTENSIONS.md.
+
+Checked and optimized profiles each rebuilt the two affected modules, passed
+three native programs, the public facade and the executable example. Each
+profile passed 3,160 seeded reference fixtures, 22,120 comparison groups,
+80 paired tree/CSR-query rejections and 11 paired input rejections. All label,
+transduction, class and iteration fields compare exactly; 2,128 NaN probability
+entries per profile compare with their reference masks. The retained three-seed
+graph/neighbor suite passed all 120 comparisons in both profiles. The final
+merged checked fpm package passed five selected integration tests and the sparse
+label-diffusion example. Optimized claims cover the two rebuilt modules against
+checked dependencies. These extend two existing sklearn counterparts and add
+no public algorithm extension or new type count.
