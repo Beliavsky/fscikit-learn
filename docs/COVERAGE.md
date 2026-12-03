@@ -19664,3 +19664,45 @@ The initial CSR OPTICS path stored all core-neighbor results at once. This
 has been replaced by budget-limited batches matching Source working_memory
 configuration. The earlier feature-memory fixture uses two neighbors; the
 separate large-neighbor regression exercises bounded core-result buffers.
+
+
+## OPTICS core-neighbor memory batches
+
+CSR OPTICS now follows sklearn 1.6.1 _compute_core_distances_ and
+get_chunk_n_rows: the MiB budget is converted using 16 bytes per requested
+neighbor, clamped to at least one query row and at most n_samples. Each batch's
+last-neighbor distance is copied into the core vector, and its distance/index
+buffers are released before the next batch and reachability construction.
+The original full n_samples-by-min_samples allocation is no longer required.
+The native working_memory field and CSR function keyword adapt Source's global
+configuration; batch counts and budget-shortfall booleans adapt diagnostics and
+warnings. They add no clustering algorithm. A budget covers targeted neighbor
+outputs rather than all process memory; finite negative/zero budgets still
+process one row, as in Source, while conversion failures are diagnosed.
+
+Empty Manhattan query fallbacks canonicalize the neighbor index's owned CSR
+copy, without changing the feature matrix used for subsequent core/reachability
+queries. One-row and two-row batches now preserve that Source ownership rule.
+Caller CSR storage and IEEE state remain preserved; dense row-provider refits
+reset CSR batch diagnostics.
+
+Checked and optimized profiles each rebuilt three affected modules against
+checked dependencies. Both passed 24 native programs, the public facade and
+batching example, plus 1,564 accepted budget/storage fixtures / 11,589 groups
+and 30 matching precomputed-neighbor rejections. Batch rows, counts, shortfall
+flags and graph discrete outputs compare exactly; core/reachability floats use
+3e-14 absolute/relative tolerances. The 1,594-case inventory includes budgets
+zero, negative, full, two-row, and immediate floating-point neighbors of exact
+row-budget boundaries, with four CSR layouts and near-full neighbor counts.
+Three paired budget conversion guards passed per profile.
+
+With 4,000 samples and 4,000 requested neighbors, a 1 MiB budget used 16-row
+batches / 250 calls and avoided 192 MB of native full-result buffers. Measured
+peak working sets were 9.78 MiB checked and 9.79 MiB optimized, below
+128 MiB. The retained 16 GB-equivalent sparse feature test also stayed below
+128 MiB in both builds. Retained suites passed 615 CSR fixtures / 3,945 groups /
+120 paired failures, 432 dense estimator groups and 1,280 dense graph cases /
+6,400 groups, with the four previously documented dense rounding certificates.
+The new chunking suite uses direct graph comparisons without certificates.
+Final checked fpm integration passed all 24 selected tests and the batching
+example. MIT licensing, retained attribution and public algorithm counts are unchanged.
