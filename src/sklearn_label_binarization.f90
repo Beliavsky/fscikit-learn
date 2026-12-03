@@ -183,11 +183,14 @@ contains
     cut=.5_dp*real(self%pos_label,dp)+.5_dp*real(self%neg_label,dp)
     if(present(threshold)) cut=threshold
   end subroutine
-  elemental logical function lb_above(value,cut) result(above)
+  impure elemental logical function lb_above(value,cut) result(above)
     real(dp),intent(in)::value,cut
-    above=.false.
-    if(ieee_is_nan(value).or.ieee_is_nan(cut)) return
-    above=value>cut
+    real(dp),volatile::left,right
+    ! Volatile scalar operands prevent speculative SIMD ordered comparisons:
+    ! even IEEE_QUIET_GT is lowered to a signaling SSE predicate by GCC 15 -O3.
+    left=value;right=cut;above=.false.
+    if(ieee_is_nan(left).or.ieee_is_nan(right)) return
+    above=left>right
   end function
   function lb_indicator_real(self,z,threshold) result(y)
     class(label_binarizer),intent(in)::self
