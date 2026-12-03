@@ -20359,3 +20359,56 @@ Sources, dependencies, compiled objects, binaries and nested reports were hash
 verified in validation/results/manhattan_csr. MIT integration and retained
 sklearn/SciPy BSD notices apply; THIRD_PARTY_NOTICES.md records the attribution.
 Overall sklearn translation remains incomplete.
+
+
+### Public Euclidean distances with raw CSR and norm hints (2026-12-03)
+
+The public euclidean_distances function now accepts dense/dense, CSR/CSR and
+both mixed input orientations, with omitted Y, squared output and optional
+X_norm_squared/Y_norm_squared hints. sklearn_metrics and sklearn expose the
+same generic; the previous two-array/third-positional-squared call remains
+available. Dense real64 arithmetic now follows sklearn's norm/dot composition
+instead of direct subtraction, including its documented cancellation behavior.
+Dense norms reuse the attributed NumPy two-lane reduction, and dense/sparse
+products reuse the existing kernel product paths. Raw CSR norms square stored
+entries without coalescing duplicate columns. Caller storage remains unchanged.
+
+Hints accept numeric vectors or single-row/single-column matrices of sample
+length. Real64, real32, signed integer kinds and logical hints are supported;
+real32 hints are validated then ignored, matching source. Hints must initially
+be finite, but need not be nonnegative or consistent with calculated norms.
+Self calls reuse X norms, validate then ignore Y hints and force diagonal zero,
+including quiet arithmetic overflow. Explicitly associated native inputs use
+this self contract, adapting Python object identity to Fortran association;
+separate copies keep cross behavior. NaNs generated from finite-input overflow
+are retained off the self diagonal. Clipping explicitly converts negative
+signed zero to positive zero, matching NumPy maximum. All successful calls
+restore complete IEEE flags and halting modes. Inputs are native real64; this
+does not add float32 feature matrices or Python array-object identity metadata.
+
+Checked and scoped-O3 profiles each passed 5202 Euclidean fixtures, 310 paired
+source rejections, 57222 groups and 1381656 values against sklearn 1.6.1 / NumPy
+2.2.6 / SciPy 1.15.3. Cases cover storage orientations, raw duplicates, explicit
+and omitted self calls, norm shapes/types, ignored real32 hints, integer/logical
+hints, deliberately inconsistent/negative norms, signed zeros, overflow and
+finite validation even for unused Y hints. Every successful driver call checks
+IEEE state, CSR storage and supplied hint preservation. Independent facade
+checks and a billion-feature sparse case also pass, with process high water
+below 256 MiB and no feature-width transpose/work arrays for CSR/CSR inputs.
+Pairwise result matrices remain dense and quadratic in sample counts.
+
+Both profiles retain 25 native programs and all six kernel audits: 561 CSR
+product fixtures / 10064 values, 964 mixed fixtures / 14036 values, 804 dense-
+rounding fixtures / 1349634 values, 2005 dispatch configurations / 6015 groups,
+dispatch diagnostics and 216 KernelPCA configurations. They also retain 1674
+Manhattan fixtures / 93 source rejections / five native storage diagnostics,
+3075 Laplacian fixtures / 132 rejections, 1009 cosine fixtures / 44 rejections,
+and the 1159-fixture legacy pairwise corpus / 16729 groups / 26 diagnostics.
+Its 20 existing large-offset roundoff certificates remain separate from strict
+value parity. Manhattan/Laplacian billion-feature memory probes also pass.
+Final checked fpm integration passes 28 selected programs. Source, dependency,
+object, executable and nested evidence hashes are verified in
+validation/results/euclidean_csr. Existing sklearn/SciPy/NumPy/OpenBLAS BSD
+notices and MIT integration are retained, with attribution recorded in
+THIRD_PARTY_NOTICES.md. No non-sklearn algorithm is added; full translation
+remains incomplete.
