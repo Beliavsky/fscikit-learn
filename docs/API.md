@@ -9779,8 +9779,9 @@ regression and binary classification support all existing criteria, bootstrap,
 OOB, class/sample weights, leaf budgets and pruning. The forest passes controls
 to newly fitted components; warm prefixes retain their original controls.
 Changing directions affects new trees only. No-growth warm fits do not validate
-the constraint shape/values or newly requested output restrictions, matching
-the reference's component-fit validation timing.
+the constraint shape/values and do not trigger the component's univariate/binary
+restrictions on existing multioutput models, matching the reference's
+component-fit validation timing. Existing forest shape checks still apply.
 
 The installed sklearn 1.6.1 forest path accepts NaN training features with
 constraints for supported criteria, using its outer-computed missing mask;

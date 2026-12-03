@@ -17052,3 +17052,32 @@ median storage. These cases are explicitly excluded from numerical source
 parity counts. Isolated repeated reference probes record runtime outcomes.
 Compiled inputs, native binaries and nested evidence hashes were audited.
 Overall sklearn API coverage remains incomplete.
+
+
+### Monotonic random forests and ExtraTrees (2026-12-03)
+
+All four forest types now accept owned integer monotonic_cst controls. New
+components receive current controls; warm prefixes retain their original
+directions. No-growth fits retain component-level validation timing, including
+accepted invalid vectors and constraints added to existing multioutput models.
+The installed source's outer missing mask permits constrained NaN training for
+supported criteria. Public queries use the first fitted component's missing
+support; OOB and validated component traversal bypass per-tree validation.
+The best splitter's missing-only monotonic-check bypass and else-if clipping
+priority are preserved, including inverted inherited bounds. Standalone NaN
+restrictions remain unchanged. Existing forest shape restrictions still apply.
+
+Checked and scoped-O3 tree/forest builds each passed 2140 source fit stages /
+184192 result groups / 1328010 values. The grid includes all forest types and
+criteria, class/sample weighting, signed/zero weights, NaN/constant features,
+bootstrap/OOB, pruning, constraint changes, resets and no-growth warm fits.
+Both profiles passed 14 paired forest guards, 4740 retained standalone
+monotonic fixtures / 736364 values, 48 independent safety root identities and
+14 standalone guards. Retained tree, forest and IsolationForest source suites
+and selected boosting/embedding native regressions passed. Final checked fpm
+integration passed all 36 selected programs. Fresh dependency snapshots follow
+the coordinated rebuild to preserve module/type interface consistency.
+Compiled inputs, executables and nested reports were hash-audited. The existing
+single-class/empty-median safety contracts are separate from source parity;
+sparse features and general parallel execution remain outside this interface.
+Overall sklearn API coverage remains incomplete.

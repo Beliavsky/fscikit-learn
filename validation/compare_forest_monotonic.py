@@ -4,6 +4,7 @@ import argparse,hashlib,itertools,json,os,subprocess,warnings
 os.environ.update(OMP_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1')
 import numpy as np
 import sklearn
+import sklearn.tree._utils as tree_utils
 from sklearn.ensemble import RandomForestRegressor,ExtraTreesRegressor,RandomForestClassifier,ExtraTreesClassifier
 from sklearn_tree_runtime import tree_runtime_provenance
 CRITERIA=[['squared_error','friedman_mse','poisson','absolute_error']]*2+[['gini','entropy','log_loss']]*2
@@ -165,7 +166,8 @@ def main():
     assert digest==sha(a.executable)
     source=Path(sklearn.__file__).parent
     paths=[source/'ensemble/_forest.py',source/'tree/_classes.py',source/'tree/_criterion.pyx',
-           source/'tree/_splitter.pyx',source/'tree/_tree.pyx',source/'tree/_partitioner.pyx']
+           source/'tree/_splitter.pyx',source/'tree/_tree.pyx',source/'tree/_partitioner.pyx',
+           source/'tree/_utils.pyx',Path(tree_utils.__file__)]
     a.report.write_text(json.dumps(dict(verification_complete=True,quick=a.quick,stages=len(cases),groups=groups,values=values,
         source_warnings=len(caught),executable_sha256=digest,validator_sha256=sha(__file__),
         source_sha256={str(p):sha(p) for p in paths},upstream=tree_runtime_provenance(),inventory=records),indent=2)+'\n')
