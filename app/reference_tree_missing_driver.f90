@@ -14,10 +14,16 @@ program reference_tree_missing_driver
  integer::count,case_id,n,p,q,nq,kind,seed,depth,budget,leaf,nf,weighted,i,j,k
  real(dp)::alpha,fraction
  character(16)::criterion
+ character(16)::mode
+ integer,allocatable::constraints(:)
+ call get_command_argument(1,mode)
  read(*,*)count
  do case_id=1,count
   read(*,*)n,p,q,nq,kind,criterion,seed,depth,budget,leaf,nf,weighted,alpha,fraction
   allocate(x(n,p),y(n,q),query(nq,p),w(n))
+  if(mode=='monotonic')then
+   allocate(constraints(p));read(*,*)constraints
+  end if
   do i=1,n;read(*,*)x(i,:);end do
   do i=1,n;read(*,*)y(i,:);end do
   do i=1,nq;read(*,*)query(i,:);end do
@@ -29,6 +35,7 @@ program reference_tree_missing_driver
     allocate(decision_tree_classifier::classifier)
    end if
    classifier%random_thresholds=kind/=0
+   if(allocated(constraints))classifier%monotonic_cst=constraints
    classifier%criterion=criterion;classifier%random_state=seed;classifier%max_depth=depth
    classifier%max_leaf_nodes=budget;classifier%min_samples_leaf=leaf;classifier%max_features=nf
    classifier%ccp_alpha=alpha;classifier%min_weight_fraction_leaf=fraction
@@ -74,6 +81,7 @@ program reference_tree_missing_driver
     allocate(decision_tree_regressor::regressor)
    end if
    regressor%random_thresholds=kind/=1
+   if(allocated(constraints))regressor%monotonic_cst=constraints
    regressor%criterion=criterion;regressor%random_state=seed;regressor%max_depth=depth
    regressor%max_leaf_nodes=budget;regressor%min_samples_leaf=leaf;regressor%max_features=nf
    regressor%ccp_alpha=alpha;regressor%min_weight_fraction_leaf=fraction
@@ -109,5 +117,6 @@ program reference_tree_missing_driver
   write(*,*)path%impurities
   write(*,'(a)')'END'
   deallocate(x,y,query,w)
+  if(allocated(constraints))deallocate(constraints)
  end do
 end program

@@ -38,6 +38,7 @@ module sklearn_tree
     type(sample_count_control),private::leaf_control_,split_control_
     integer :: max_features_=0
     real(dp) :: min_impurity_decrease=0,ccp_alpha=0,min_weight_fraction_leaf=0
+    integer, allocatable :: monotonic_cst(:)
     real(dp), allocatable :: feature_importances_(:)
     type(tree_node), allocatable :: nodes_(:)
   contains
@@ -109,6 +110,8 @@ contains
     call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
     call require(size(x,1)==n,'X and y sample counts differ')
     call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'tree training features contain infinity')
+    if(allocated(self%monotonic_cst)) &
+      call require(all(ieee_is_finite(x)),'monotonic trees reject missing training features')
     if(criterion=='absolute_error') &
       call require(all(ieee_is_finite(x)),'this tree splitter or criterion rejects missing training features')
     do j=1,size(x,2)
@@ -186,6 +189,7 @@ contains
       integer :: node=0,first=0,last=0,pos=0,depth=0
       logical :: is_leaf=.true.
       real(dp) :: improvement=0,left_impurity=0,right_impurity=0
+      real(dp) :: lower_bound=0,upper_bound=0,middle_value=0
     end type
     class(tree_storage), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:),w(:)
@@ -206,6 +210,8 @@ contains
     type(tree_median_queue),allocatable :: median_left(:),median_right(:)
     logical :: source_regression,work_splitter,positive_sum,negative_sum,positive_square,negative_square
     logical :: missing_features(size(x,2))
+    integer :: monotonic(size(x,2))
+    logical :: constrained
     validate_features=.true.;if(present(check_input))validate_features=check_input
     if(validate_features)call check_tree_training(self,x,size(y),criterion)
     ! Boosting uses sklearn Tree.fit(check_input=False), including gradients
@@ -226,6 +232,17 @@ contains
       call require(nout>0.and.size(class_offsets)==nout+1,'invalid joint class offsets')
     end if
     self%n_outputs_=nout
+    constrained=allocated(self%monotonic_cst);monotonic=0
+    if(constrained)then
+      call require(nout==1,'monotonic trees reject multiple outputs')
+      call require(size(self%monotonic_cst)==size(x,2),'tree monotonic_cst length mismatch')
+      call require(all(self%monotonic_cst>=-1.and.self%monotonic_cst<=1),'tree monotonic_cst entries must be -1, 0 or 1')
+      monotonic=self%monotonic_cst
+      if(size(classes)>0)then
+        call require(size(classes)<=2,'monotonic trees reject multiclass classification')
+        monotonic=-monotonic
+      end if
+    end if
     if(size(classes)==0) then
       call require(any(criterion==[character(16)::'squared_error','friedman_mse','poisson','absolute_error']),'unknown regression tree criterion')
       if(criterion=='poisson') then
@@ -862,6 +879,7 @@ contains
       type(frontier_record) :: current,left_record,right_record
       integer :: used,budget,left_node,right_node,node
       integer, allocatable :: left_ids(:),right_ids(:)
+      real(dp) :: left_low,left_high,right_low,right_high
       allocate(heap(2*size(y)));used=0;budget=self%max_leaf_nodes-1
       node=grow(active,0,0,0._dp,left_record,1)
       call heap_push(heap,used,left_record)
@@ -873,10 +891,12 @@ contains
         else
           budget=budget-1
           left_ids=frontier_samples(current%first:current%pos-1);right_ids=frontier_samples(current%pos:current%last)
+          call child_bounds(self%nodes_(node)%feature,current%lower_bound,current%upper_bound, &
+            current%middle_value,left_low,left_high,right_low,right_high)
           left_node=grow(left_ids,current%depth+1,0, &
-            current%left_impurity,left_record,current%first)
+            current%left_impurity,left_record,current%first,left_low,left_high)
           right_node=grow(right_ids,current%depth+1,0, &
-            current%right_impurity,right_record,current%pos)
+            current%right_impurity,right_record,current%pos,right_low,right_high)
           self%nodes_(node)%left=left_node;self%nodes_(node)%right=right_node
           call heap_push(heap,used,left_record);call heap_push(heap,used,right_record)
         end if
@@ -918,11 +938,45 @@ contains
         end do
         heap(hole)=value
       end subroutine
-    recursive integer function grow(ids,depth,known,inherited,record,range_start) result(node)
+    subroutine child_bounds(feature,lower,upper,middle,left_low,left_high,right_low,right_high)
+      integer,intent(in)::feature
+      real(dp),intent(in)::lower,upper,middle
+      real(dp),intent(out)::left_low,left_high,right_low,right_high
+      left_low=lower;right_low=lower;left_high=upper;right_high=upper
+      if(monotonic(feature)==1)then
+        left_high=middle;right_low=middle
+      else if(monotonic(feature)==-1)then
+        left_low=middle;right_high=middle
+      end if
+    end subroutine
+    subroutine child_centers(sl,sr,wl,wr,value_left,value_right)
+      real(dp),intent(in)::sl(:),sr(:),wl,wr
+      real(dp),intent(out)::value_left,value_right
+      if(criterion=='absolute_error')then
+        value_left=median_left(1)%median();value_right=median_right(1)%median()
+      else
+        value_left=ieee_quotient(sl(1),wl);value_right=ieee_quotient(sr(1),wr)
+      end if
+    end subroutine
+    logical function monotonic_split(feature,sl,sr,wl,wr,lower,upper)result(allowed)
+      integer,intent(in)::feature
+      real(dp),intent(in)::sl(:),sr(:),wl,wr,lower,upper
+      real(dp)::value_left,value_right,difference
+      allowed=.true.
+      if(monotonic(feature)==0)return
+      call child_centers(sl,sr,wl,wr,value_left,value_right)
+      allowed=.false.
+      if(ieee_is_nan(value_left).or.ieee_is_nan(value_right))return
+      if(value_left<lower.or.value_right<lower.or.value_left>upper.or.value_right>upper)return
+      difference=ieee_product(ieee_difference(value_left,value_right),real(monotonic(feature),dp))
+      allowed=tree_less_equal(difference,0._dp)
+    end function
+    recursive integer function grow(ids,depth,known,inherited,record,range_start,lower_bound,upper_bound) result(node)
       integer, intent(in) :: ids(:),depth,known
       real(dp), intent(in) :: inherited
       type(frontier_record), optional, intent(out) :: record
       integer, optional, intent(in) :: range_start
+      real(dp),optional,intent(in)::lower_bound,upper_bound
       real(dp) :: node_median(nout)
       integer, allocatable :: ordered(:),left(:),right(:),work(:)
       real(dp), allocatable :: feature_values(:)
@@ -934,6 +988,10 @@ contains
       logical::go_left,best_go_left,random_go_left
       integer :: n,fi,fj,drawn,found,visited,nconstant,f,cut,j,c,best_feature,left_node,right_node,first,last
       integer :: pos,best_pos,at,partition_end
+      real(dp)::lower,upper,middle,value_left,value_right,left_low,left_high,right_low,right_high
+      lower=ieee_value(0._dp,ieee_negative_inf);upper=ieee_value(0._dp,ieee_positive_inf)
+      if(present(lower_bound))lower=lower_bound
+      if(present(upper_bound))upper=upper_bound
       n=size(ids);call moments(ids,mass,sums,squares)
       node_median=0
       if(criterion=='absolute_error') then
@@ -951,6 +1009,7 @@ contains
       self%node_count_=self%node_count_+1; node=self%node_count_
       if(present(record)) then
         record%node=node;record%depth=depth;record%first=range_start;record%last=range_start+n-1
+        record%lower_bound=lower;record%upper_bound=upper
       end if
       self%nodes_(node)%n_samples=n; self%nodes_(node)%weighted_n_samples=mass; self%nodes_(node)%depth=depth
       parent=inherited
@@ -980,6 +1039,17 @@ contains
         if(nout>1)then
           allocate(self%nodes_(node)%values(size(classes)))
           do c=1,size(classes);self%nodes_(node)%values(c)=ieee_quotient(sums(c),mass);end do
+        end if
+      end if
+      if(constrained)then
+        if(size(classes)==0)then
+          if(less(self%nodes_(node)%value,lower))self%nodes_(node)%value=lower
+          if(less(upper,self%nodes_(node)%value))self%nodes_(node)%value=upper
+          self%nodes_(node)%values(1)=self%nodes_(node)%value
+        else
+          if(less(self%nodes_(node)%probability(1),lower))self%nodes_(node)%probability(1)=lower
+          if(less(upper,self%nodes_(node)%probability(1)))self%nodes_(node)%probability(1)=upper
+          if(size(classes)==2)self%nodes_(node)%probability(2)=ieee_difference(1._dp,self%nodes_(node)%probability(1))
         end if
       end if
       if(depth>=self%max_depth.or.n<min_split.or.n/2<min_leaf) return
@@ -1103,6 +1173,7 @@ contains
             sqr=ieee_difference(squares,sql)
           end if
           if(less(wl,min_weight).or.less(wr,min_weight)) cycle
+          if(.not.monotonic_split(f,sl,sr,wl,wr,lower,upper))cycle
           if(criterion=='absolute_error') then
             il=absolute_impurity(ordered(:cut),medians(median_left),wl)
             ir=absolute_impurity(ordered(cut+1:),medians(median_right),wr)
@@ -1203,6 +1274,16 @@ contains
       end if
       self%nodes_(node)%feature=best_feature;self%nodes_(node)%threshold=best_threshold
       self%nodes_(node)%missing_go_left=best_go_left
+      middle=0
+      if(monotonic(best_feature)/=0)then
+        if(criterion=='absolute_error')then
+          call child_centers(sl,sr,wl,wr,value_left,value_right)
+          middle=ieee_quotient(ieee_difference(value_left,-value_right),2._dp)
+        else
+          middle=ieee_difference(ieee_quotient(sl(1),ieee_product(2._dp,wl)), &
+            -ieee_quotient(sr(1),ieee_product(2._dp,wr)))
+        end if
+      end if
       if(best_missing>0.and.best_go_left)then
         do j=1,best_missing
           call swap(work(best_pos+j),work(n-j+1))
@@ -1213,6 +1294,7 @@ contains
         frontier_samples(range_start:range_start+n-1)=work
         record%is_leaf=.false.;record%pos=range_start+best_pos
         record%improvement=improvement;record%left_impurity=best_left;record%right_impurity=best_right
+        record%middle_value=middle
         return
       end if
       if(work_splitter) then
@@ -1220,7 +1302,9 @@ contains
       else
         left=pack(ids,z(ids,best_feature)<=best_threshold);right=pack(ids,z(ids,best_feature)>best_threshold)
       end if
-      left_node=grow(left,depth+1,nconstant,best_left); right_node=grow(right,depth+1,nconstant,best_right)
+      call child_bounds(best_feature,lower,upper,middle,left_low,left_high,right_low,right_high)
+      left_node=grow(left,depth+1,nconstant,best_left,lower_bound=left_low,upper_bound=left_high)
+      right_node=grow(right,depth+1,nconstant,best_right,lower_bound=right_low,upper_bound=right_high)
       self%nodes_(node)%left=left_node; self%nodes_(node)%right=right_node
     end function
   end subroutine
@@ -1476,6 +1560,8 @@ contains
     call require(allocated(self%nodes_),'decision tree is not fitted')
     if(self%weighted_fit_) then
       call require(size(x,1)>0.and.size(x,2)==self%n_features_in_,'tree query feature shape mismatch')
+      if(allocated(self%monotonic_cst)) &
+        call require(all(ieee_is_finite(x)),'monotonic trees reject missing queries')
       select type(self)
       class is(decision_tree_regressor)
         if(self%criterion=='absolute_error') call require(all(ieee_is_finite(x)),'absolute-error trees reject missing queries')

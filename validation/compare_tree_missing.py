@@ -51,15 +51,17 @@ def fixtures():
 
 def wire(c,x,y,query,w):
     lines=lambda a:''.join(' '.join(format(float(v),'.17g') for v in row)+'\n' for row in a)
-    return (f"{c['n']} {c['p']} {c['q']} {len(query)} {c['kind']} {c['criterion']} {c['seed']} 5 "
+    return (f"{c['n']} {c['p']} {c['q']} {len(query)} {c['kind']} {c['criterion']} {c['seed']} {c.get('depth',5)} "
             f"{c['budget']} {c['leaf']} {c['nf']} {int(c['weighted'])} {c['alpha']} {c['fraction']}\n"+
+            (' '.join(map(str,c['monotonic']))+'\n' if 'monotonic' in c else '')+
             lines(x)+lines(y)+lines(query)+' '.join(map(str,w))+'\n')
 
 def source(c,x,y,query,w):
     cls=[DecisionTreeClassifier,DecisionTreeRegressor,DecisionTreeClassifier,DecisionTreeRegressor,ExtraTreeClassifier,ExtraTreeRegressor][c['kind']]
     model=cls(criterion=c['criterion'],
-        random_state=c['seed'],max_depth=5,max_leaf_nodes=c['budget'] or None,min_samples_leaf=c['leaf'],
-        max_features=c['nf'] or ('sqrt' if c['kind']==4 else None),ccp_alpha=c['alpha'],min_weight_fraction_leaf=c['fraction'])
+        random_state=c['seed'],max_depth=c.get('depth',5),max_leaf_nodes=c['budget'] or None,min_samples_leaf=c['leaf'],
+        max_features=c['nf'] or ('sqrt' if c['kind']==4 else None),ccp_alpha=c['alpha'],min_weight_fraction_leaf=c['fraction'],
+        monotonic_cst=c.get('monotonic'))
     if c['kind'] in [2,3]:model.set_params(splitter='random')
     target=y[:,0] if c['q']==1 else y
     with warnings.catch_warnings():
@@ -88,7 +90,9 @@ def main():
     cases=list(fixtures());payload=str(len(cases))+'\n'+''.join(wire(*a) for a in cases)
     args.report.parent.mkdir(parents=True,exist_ok=True);args.report.with_suffix('.in').write_text(payload)
     sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest();binary_hash=sha(args.executable)
-    p=subprocess.run([str(args.executable.resolve())],input=payload,text=True,capture_output=True)
+    command=[str(args.executable.resolve())]
+    if any('monotonic' in c for c,*_ in cases):command.append('monotonic')
+    p=subprocess.run(command,input=payload,text=True,capture_output=True)
     args.report.with_suffix('.out').write_text(p.stdout)
     assert p.returncode==0,(p.returncode,p.stdout.count('END'),p.stdout[-1000:],p.stderr[-2000:])
     groups=p.stdout.split('END');assert len(groups)==len(cases)+1,len(groups)

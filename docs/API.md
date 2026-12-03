@@ -5092,9 +5092,34 @@ queries go right at a NaN threshold. Poisson child deviance retains the
 reference's unshifted sample slices before missing-left rows are moved.
 `decision_path` continues to send query NaNs right independently of learned
 `apply` routing. Forest training restrictions are described in their sections.
-Sparse input and monotonic constraints remain outside the standalone tree
-interface. Native max_depth=0 retains its existing root-only
+Sparse input remains outside the standalone tree interface. Native max_depth=0 retains its existing root-only
 meaning; sklearn requires a positive depth.
+
+Allocate integer `monotonic_cst(:)` on a standalone decision tree or ExtraTree
+to constrain each input feature: 1 increases, -1 decreases and 0 leaves that
+feature unconstrained. Leave the vector unallocated for source None. Its
+length must equal the feature count. For example,
+`model%monotonic_cst=[1,-1,0]` increases predictions with the first feature and
+decreases them with the second. Binary classification constrains the
+probability of the last sorted class, internally reversing signs for the
+first-class probability. Fitting preserves the supplied control vector.
+
+Constraints support all standalone regression/classification criteria,
+best/random splitting, depth-first and best-first growth, weighted/fractional
+leaf controls and cost-complexity pruning. Candidate child predictions must
+satisfy the feature direction and inherited bounds. Child bounds use source
+mean/probability or weighted-median midpoints; fitted node predictions are
+clipped to those bounds. An allocated vector, even all zeros, rejects multiple
+outputs, multiclass classification, and NaNs in training or query features.
+The forest interfaces do not yet expose monotonic controls.
+
+Two degenerate reference cases have explicit native safety contracts. A
+one-class classifier stores its single probability slot without writing a
+second slot; sklearn 1.6.1 can corrupt its heap during constrained one-class
+pruning/refits. Empty-active-weight absolute-error leaves retain quiet NaNs
+instead of reproducing the reference's uninitialized median-queue reads.
+These root contracts are checked independently and excluded from claims of
+numerical source parity. Isolated reference probes record the observed failures.
 
 DecisionTree fitting without weights uses unit weights in the same source-based
 kernel. This replaces the former real64/native RNG path and also changes the

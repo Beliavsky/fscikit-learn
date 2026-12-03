@@ -8481,3 +8481,34 @@ and Bernoulli option comparisons and guards. Inputs, objects, executables and
 evidence reports carry SHA256 provenance. `test_bernoulli_vector` independently
 checks the class-axis denominator, CSR parity, zero-weight recomputation,
 flooring, expansion and scalar reset.
+
+## Standalone monotonic trees
+
+`compare_tree_monotonic.py --executable DRIVER --report REPORT` reuses the
+complete node/path/pruning protocol in `reference_tree_missing_driver` with
+its `monotonic` argument. It compares 4740 scalar-regression/binary-classifier
+fixtures with sklearn 1.6.1 across best/random CART and standalone ExtraTrees,
+all criteria, directions and zero vectors, depth/leaf budgets, signed weights,
+constant/tied features and pruning. Discrete node fields and paths compare
+exactly; numerical fields use the retained tree comparator tolerances.
+
+Forty-eight degenerate roots are checked separately with explicit native
+identities: 36 single-class classifiers and 12 empty-active-weight MAE trees.
+The pinned reference can corrupt its heap on constrained one-class refits and
+read uninitialized empty median storage. These cases are excluded from source
+parity counts. Isolated child probes record actual reference return codes and
+output hashes. Native one-class probabilities use their single owned slot;
+empty medians retain quiet NaNs. These are documented safety adapters.
+
+`check_tree_monotonic_invalid.py` pairs 14 invalid-control/output/NaN cases
+with source exceptions. `test_tree_monotonic` independently verifies prediction
+ordering on coordinate grids for all regression criteria and binary classifiers,
+both builders, and randomized splitters. It also checks bounded probabilities
+and preservation of the original constraint directions.
+
+`check_tree_monotonic_profiles.py --deps SNAPSHOT --profile checked --report REPORT`
+adds the new corpus to retained tree, forest and IsolationForest audits and 35
+native programs; `--profile optimized` uses scoped O3 compilation. Capture the
+immutable `.mod`/`dependency.a` snapshot after a full package rebuild: the new
+allocatable control changes tree derived-type layouts throughout dependents.
+Compiled inputs and all nested evidence carry SHA256 fingerprints.
