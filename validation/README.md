@@ -8665,8 +8665,9 @@ arrays. The native hash workspace uses row-local distinct keys instead.
 `check_paired_sparse_profiles.py` rebuilds the two modules in checked/scoped-O3
 profiles, runs four native programs and eight new guards, and retains all
 1159 earlier pairwise fixtures / 16729 groups / 26 diagnostics. The legacy
-duplicate guard now targets the still-canonical-only cross-matrix cosine
-adapter; raw paired duplicate acceptance is covered by the new source corpus.
+duplicate guard originally targeted the cross-matrix cosine adapter; the
+subsequent cosine milestone below moves it to the Laplacian adapter. Raw
+paired duplicate acceptance is covered by the paired source corpus.
 Other cross-matrix adapters retain their documented limitations. Reports pin
 source/native binaries, SciPy subtraction and sklearn normalization binaries,
 NumPy reductions, frozen dependencies and nested evidence hashes.

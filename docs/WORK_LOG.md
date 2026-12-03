@@ -17240,3 +17240,37 @@ audited. MIT integration and sklearn/SciPy/NumPy BSD attribution are retained.
 The missing temporary validation locale object was rebuilt from its tracked
 C source; that source, object and C compiler were included in integration hashes.
 Overall sklearn API coverage remains incomplete.
+
+
+### Raw cosine CSR distances and compact kernel feature indices (2026-12-03)
+
+Cross-matrix cosine distances now use raw stored-entry normalized products
+for CSR/CSR and mixed inputs, accepting duplicates, unsorted indices and
+explicit zeros without dense feature copies. Clipping, omitted-y diagonals
+and the existing native explicit-y cross-identity convention are retained.
+The shared kernel product transpose uses a hash index bounded by entries,
+removing feature-width arrays while keeping original right-row/duplicate
+product order. Linear, polynomial, RBF, sigmoid and cosine products inherit
+the storage improvement; output matrices remain dense. Laplacian/haversine
+retain their previous canonical-only adapters. No new metric is introduced.
+
+Checked and scoped-O3 profiles each passed 1009 new cosine fixtures / 9081
+groups / 397162 values and 44 paired source rejections. Both retained 21 native
+programs and six kernel audits: 561 stored-CSR product fixtures / 10064 values,
+964 mixed fixtures / 14036 values, 804 dense-rounding fixtures / 1349634 values,
+2005 dispatch configurations / 6015 groups, dispatch guards and 216 KernelPCA
+configurations. The 1159-fixture pairwise corpus / 16729 groups / 26 diagnostics
+also passed, keeping its 20 large-offset roundoff certificates separate from
+strict source value parity. The obsolete cosine duplicate guard now covers
+the still-restricted Laplacian adapter.
+
+Independent native identities cover raw normalization, self/cross zeros,
+mixed coalesced norms and billion-feature cosine/linear/polynomial/sigmoid/RBF
+products. The memory case stayed below 256 MiB process high water in both
+profiles, avoiding 48 GB of dense features and the former 8 GB native transpose
+arrays. Final checked fpm integration passed all 24 selected programs.
+Sources, compiled objects, dependencies, binaries and nested evidence hashes
+were audited. Private profile locale-object copies avoid temporary-folder
+lifetime problems; the retained checker keeps its original default module/shim
+configuration. MIT integration and existing sklearn/SciPy/NumPy attribution
+are retained. Overall sklearn API coverage remains incomplete.
