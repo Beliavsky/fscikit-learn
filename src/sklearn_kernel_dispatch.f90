@@ -374,6 +374,42 @@ contains
    end do
   end do
  end subroutine
+ ! SciPy evaluates both mixed orientations as CSR @ dense, transposing the
+ ! result for dense @ CSR.T. Each cell accumulates in stored CSR entry order.
+ subroutine mixed_products(a,b,nx,ny,normalize,values)
+  type(row_view),intent(in)::a,b
+  real(dp),intent(in)::nx(:),ny(:)
+  logical,intent(in)::normalize
+  real(dp),intent(out)::values(:,:)
+  real(dp)::sparse_value,dense_value
+  integer::i,j,k,e
+  values=0
+  if(associated(a%sparse))then
+   do i=1,a%n
+    do e=a%sparse%indptr(i),a%sparse%indptr(i+1)-1
+     k=a%sparse%indices(e);sparse_value=a%sparse%data(e)
+     if(normalize)sparse_value=sparse_value/nx(i)
+     do j=1,b%n
+      dense_value=b%dense(j,k)
+      if(normalize)dense_value=dense_value/ny(j)
+      values(i,j)=values(i,j)+sparse_value*dense_value
+     end do
+    end do
+   end do
+  else
+   do j=1,b%n
+    do e=b%sparse%indptr(j),b%sparse%indptr(j+1)-1
+     k=b%sparse%indices(e);sparse_value=b%sparse%data(e)
+     if(normalize)sparse_value=sparse_value/ny(j)
+     do i=1,a%n
+      dense_value=a%dense(i,k)
+      if(normalize)dense_value=dense_value/nx(i)
+      values(i,j)=values(i,j)+sparse_value*dense_value
+     end do
+    end do
+   end do
+  end if
+ end subroutine
  function evaluate(a,b,metric,gamma,degree,coef0,filter_params,callback)result(values)
   type(row_view),intent(in)::a,b
   character(*),optional,intent(in)::metric
@@ -384,7 +420,8 @@ contains
   real(dp)::g,p,c,xy,value,den,difference
   integer::kind,i,j,k
   character(:),allocatable::name
-  logical::filter,same,halting(size(ieee_all)),raised(size(ieee_all)),has_gamma,has_degree,has_coef,sparse_product
+  logical::filter,same,halting(size(ieee_all)),raised(size(ieee_all)),has_gamma,has_degree,has_coef
+  logical::sparse_product,stored_product
   call validate(a);call validate(b)
   name='linear';if(present(metric))name=trim(metric)
   kind=0
@@ -420,8 +457,9 @@ contains
   if(associated(a%dense).and.associated(b%dense))same=associated(a%dense,b%dense)
   if(associated(a%sparse).and.associated(b%sparse))same=associated(a%sparse,b%sparse)
   sparse_product=kind>=1.and.kind<=5.and.associated(a%sparse).and.associated(b%sparse)
+  stored_product=kind>=1.and.kind<=5.and.(associated(a%sparse).or.associated(b%sparse))
   allocate(values(a%n,b%n))
-  if(sparse_product)then
+  if(stored_product)then
    allocate(u(0),v(0))
   else
    allocate(u(a%p),v(b%p))
@@ -459,9 +497,8 @@ contains
        nx(i)=nx(i)+a%sparse%data(k)*a%sparse%data(k)
       end do
      else
-      call get_row(a,i,u)
       do k=1,a%p
-       nx(i)=nx(i)+u(k)*u(k)
+       nx(i)=nx(i)+a%dense(i,k)*a%dense(i,k)
       end do
      end if
      if(kind==5)then
@@ -479,9 +516,8 @@ contains
        ny(j)=ny(j)+b%sparse%data(k)*b%sparse%data(k)
       end do
      else
-      call get_row(b,j,v)
       do k=1,b%p
-       ny(j)=ny(j)+v(k)*v(k)
+       ny(j)=ny(j)+b%dense(j,k)*b%dense(j,k)
       end do
      end if
      if(kind==5)then
@@ -494,10 +530,14 @@ contains
      end if
     end do
    end if
-   if(sparse_product)call csr_products(a%sparse,b%sparse,nx,ny,kind==5,values)
+   if(sparse_product)then
+    call csr_products(a%sparse,b%sparse,nx,ny,kind==5,values)
+   else if(stored_product)then
+    call mixed_products(a,b,nx,ny,kind==5,values)
+   end if
    do i=1,a%n
-    if(sparse_product)then
-     ! No dense feature rows are required for a CSR product.
+    if(stored_product)then
+     ! No dense feature rows are required for stored-entry products.
     else if(kind==5)then
      call cosine_row(a,i,nx(i),u)
     else
@@ -505,7 +545,7 @@ contains
     end if
     if(kind==7.or.kind==8)call require(all(u>=0),'chi-squared kernel inputs must be nonnegative')
     do j=1,b%n
-     if(sparse_product)then
+     if(stored_product)then
       ! The product was accumulated from the original stored entries above.
      else if(kind==5)then
       call cosine_row(b,j,ny(j),v)
@@ -514,7 +554,7 @@ contains
      end if
      if(kind==7.or.kind==8)call require(all(v>=0),'chi-squared kernel inputs must be nonnegative')
      xy=0
-     if(sparse_product)then
+     if(stored_product)then
       xy=values(i,j)
      else if(kind>=1.and.kind<=4.and.associated(a%dense).and.associated(b%dense))then
       xy=dense_dot(u,v,a%n,b%n,i,j)

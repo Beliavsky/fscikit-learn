@@ -11147,13 +11147,16 @@ when Y is omitted. Reference values are validated but its feature count is
 ignored. **Storage adapters:** precomputed CSR results are materialized as owned
 dense matrices; precomputed dense results are copied rather than aliased.
 CSR callbacks receive dense logical rows. These typed representation choices
-add no ML algorithm. For CSR-to-CSR linear, polynomial, RBF, sigmoid and cosine
-kernels, multiplication follows stored-entry order, including duplicate columns,
-unsorted indices and explicit zeros. Cosine normalizes individual stored entries
-before multiplying. Duplicate features are not coalesced first: doing so changes
-rounding and can substantially change cancellation results. The product uses a
-sparse column index with O(n_features + nnz(Y)) temporary storage and the owned
-dense result matrix; it does not construct dense feature rows. Mixed dense/CSR,
+add no ML algorithm. Whenever either operand is CSR, linear, polynomial, RBF,
+sigmoid and cosine products follow stored-entry order, including duplicate
+columns, unsorted indices and explicit zeros. Cosine normalizes individual
+stored entries before multiplying. Duplicate features are not coalesced first:
+doing so changes rounding and can substantially change cancellation results.
+CSR-to-CSR multiplication uses a sparse column index with O(n_features + nnz(Y))
+temporary storage. Mixed dense/CSR multiplication traverses the sparse operand
+in either orientation and does not construct dense feature rows or a transpose
+index. RBF/cosine norms scan each input row once; the product avoids feature-wide
+scans for every sample pair. Both routes return an owned dense result matrix.
 Laplacian, precomputed and callback routes retain their existing logical-row
 adapters, which sum duplicate entries. Complete CSR inputs are not densified.
 

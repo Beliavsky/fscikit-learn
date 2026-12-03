@@ -9,7 +9,8 @@ def main():
     sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
     from check_kernel_csr_product_profiles import TESTS
     from compare_kernel_csr_products import fixtures
-    expected=[c for c,_,_ in fixtures()];profiles=[]
+    from compare_kernel_mixed_products import fixtures as mixed_fixtures
+    expected=[c for c,_,_ in fixtures()];mixed_expected=[c for c,_,_ in mixed_fixtures()];profiles=[]
     for name in ['checked','optimized']:
         path=args.directory/(name+'.json');data=json.loads(path.read_text())
         assert data['verification_complete'] and data['profile']==name
@@ -22,6 +23,14 @@ def main():
         assert [r['config'] for r in product['records']]==expected
         assert all(r['passed'] for r in product['records'])
         assert sum(r['exact'] for r in product['records'])==96
+        mixed=json.loads(Path(data['evidence']['mixed']['report']).read_text())
+        assert mixed['verification_complete'] and not mixed['failures']
+        assert mixed['fixtures']==964 and mixed['values']==14036
+        assert [r['config'] for r in mixed['records']]==mixed_expected
+        assert all(r['passed'] for r in mixed['records'])
+        assert sum(r['exact'] for r in mixed['records'])==164
+        for result in [mixed,product]:
+            for source,digest in result['source_sha256'].items():assert sha(source)==digest,source
         dispatch=json.loads(Path(data['evidence']['dispatch']['report']).read_text())
         assert dispatch['passed'] and not dispatch['failures']
         assert dispatch['configurations']==2005 and dispatch['groups']==6015
@@ -39,8 +48,9 @@ def main():
     baseline=args.directory/'baseline.json'
     previous=json.loads(baseline.read_text()) if baseline.exists() else None
     if previous is not None:
-        assert previous['fixtures']==561 and len(previous['failures'])==117
+        assert previous['fixtures']==964 and len(previous['failures'])==211
     result=dict(verified=True,fixtures=561,values=10064,exact_linear_fixtures=96,
+                mixed_fixtures=964,mixed_values=14036,mixed_exact_linear_fixtures=164,
                 retained_dispatch_configurations=2005,retained_dispatch_groups=6015,
                 dispatch_rejections=276,dispatch_guards=34,kernel_pca_configurations=216,native_programs=len(TESTS),
                 profiles={name:sha(args.directory/(name+'.json')) for name in ['checked','optimized']},

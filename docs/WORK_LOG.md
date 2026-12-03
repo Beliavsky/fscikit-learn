@@ -16931,3 +16931,10 @@ Final CSR AffinityPropagation validation: checked/O3 two affected modules, 25 na
 - Both profiles passed all 561 fixtures, including 96 bit-exact linear cases, 2005 retained dispatch cases/6015 groups, 276 paired dispatch rejections, the dispatcher guard suite, 216 KernelPCA configurations and 16 native programs. Main fpm verification follows.
 
 - Final main-package checked fpm rebuild and all 16 selected native tests passed. Exact linear comparisons mean equal numeric values and matching NaNs, without a NaN payload or signed-zero bit claim. Exact inventory and frozen input/report hashes were re-audited after package completion. Coverage now records 561/10064 new CSR fixtures/values, 2005/6015 retained dispatch configurations/groups, 276 rejections, 34 guards and 216 KernelPCA configurations.
+
+
+### 2026-12-03: mixed CSR/dense stored-entry kernel products
+
+- Extended linear, polynomial, RBF, sigmoid and cosine stored-entry multiplication to CSR/dense and dense/CSR inputs. Reverse multiplication follows SciPy transpose dispatch, preserving the sparse operand entry order. Cosine normalizes stored values before products; dense rows are no longer constructed for each sample pair.
+- New raw mixed-input reference driver and 964 fixtures / 14036 values cover both orientations, unsorted columns, duplicates, explicit zeros, empty rows, mixed representations of the same logical data and tiny/overflowing values. The previous implementation failed 211 fixtures. Checked development now passes the complete new suite and the native cancellation/wide traversal regression.
+- Extended checked/scoped-O3 profiles and exact-inventory audit; full regression and main fpm validation are pending.
