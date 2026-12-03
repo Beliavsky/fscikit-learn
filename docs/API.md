@@ -1656,8 +1656,10 @@ setdiag behavior, including duplicate-diagonal canonicalization. The functional
 graph overload uses supplied entries directly. Absent entries are absent edges,
 and each row must store enough neighbors. CSR precomputed inputs may be
 asymmetric and have nonzero diagonals. Caller storage remains unchanged.
-CSR core queries allocate n_samples-by-min_samples distances, as in Source;
-training features and selected reachability subsets remain sparse.
+CSR core queries currently allocate full n_samples-by-min_samples distance
+and index buffers. sklearn chunks these queries when they exceed its working
+memory configuration; native chunking remains a gap for large neighbor counts.
+Training features and selected reachability subsets remain sparse.
 The shared native precomputed_sparse_diagonal helper in sklearn_dbscan is an
 internal storage adapter, not an additional public clustering algorithm.
 Xi accepts zero. With xi=1, DBSCAN extraction is valid; Xi extraction gives a
@@ -11480,9 +11482,9 @@ are retained. The boolean replaces the source's all-unreachable warning.
 The graph can be passed directly to `cluster_optics_dbscan` or
 `cluster_optics_xi`, allowing repeated extraction without rebuilding distances.
 
-Both the public function and OPTICS estimator now use row providers and a
-bounded max heap for the k-th neighbor. Additional graph/distance working
-storage for dense graphs is O(n_samples), without an n-by-n distance allocation. Caller-provided
+Dense graph computation uses row providers and a bounded max heap for the
+k-th neighbor. Additional dense graph/distance working storage is O(n_samples),
+without an n-by-n distance allocation. Caller-provided
 precomputed matrices already require quadratic storage. Brute computation
 still requires quadratic distance work and neighbor selection; no approximate
 neighbor search is used. Decimal-rounding overflow becomes infinity without

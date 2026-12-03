@@ -1324,7 +1324,7 @@ scaled finite inputs. The package now contains 99 core types in 40 source module
 
 ## OPTICS density clustering
 
-`optics` adds the dense OPTICS graph, Xi hierarchy extraction with optional
+`optics` implements dense and CSR OPTICS graphs, Xi hierarchy extraction with optional
 predecessor correction, and DBSCAN extraction. Public helpers can re-extract
 labels without rebuilding the graph. Ordering and predecessor row IDs are
 1-based (root predecessor -1); hierarchy endpoints are inclusive 1-based
@@ -1338,15 +1338,18 @@ integer `min_cluster_size` selects the resolved `min_samples`. The unbounded
 radius for useful DBSCAN labels; an infinite radius follows sklearn's
 infinity comparisons and can return all noise.
 
-Supported distances are Euclidean, squared Euclidean, Manhattan/cityblock,
-Chebyshev, Minkowski (finite p >= 1), cosine, and precomputed. Precomputed
-matrices must be finite, square, symmetric, nonnegative, with zero diagonal.
-Xi is restricted to 0 < xi < 1. Size counts must resolve to 2..n. Dense pairwise
-storage costs O(n^2); there are no sparse, tree, parallel, callable-distance,
-sample-weight or incremental interfaces. Equal reachabilities select the
-lowest original row ID. Geometric floating-point ties can differ from
-sklearn's tree backends. This batch brings the package to 100 core types in
-41 source modules; no extensions or dependencies were added.
+Dense estimator distances are Euclidean, squared Euclidean, Manhattan/cityblock,
+Chebyshev, Minkowski (finite p >= 1), cosine, and precomputed. Dense estimator
+precomputed matrices must be finite, square, symmetric, nonnegative, with zero
+diagonal; functional graph calls also permit asymmetry and nonzero diagonals.
+CSR metrics and precomputed storage are detailed in the CSR OPTICS section below.
+Xi accepts zero; xi=1 is valid for DBSCAN extraction and produces a controlled
+Source-equivalent failure for Xi extraction. Size counts must resolve to 2..n.
+Dense graph working storage is linear; CSR core queries currently allocate
+n_samples-by-min_samples distance/index buffers. Tree, parallel, sample-weight
+and incremental interfaces remain outside this subset. Dense functional graphs
+support callable distances. Equal reachabilities select the lowest original row
+ID. Geometric floating-point ties can differ from sklearn's tree backends.
 
 
 ## BIRCH streaming clustering
@@ -19615,3 +19618,50 @@ equivalent) stayed below the 128 MiB cap: 10.38 MiB checked and
 passed all 19 selected tests and the sparse BIRCH example. Public algorithm/type
 counts and MIT licensing are unchanged. Native fixed tree controls, scalar
 real64 data and global-cluster naming limits remain documented in API.md.
+
+
+## CSR OPTICS graphs and extraction
+
+OPTICS fit/fit_predict and compute_optics_graph accept CSR real64 features or
+stored precomputed distances. Estimator precomputed fits make each diagonal
+explicit using the shared SciPy-compatible helper; functional graph calls use
+the supplied entries without that preparation. Missing entries remain absent
+edges. Diagonal duplicates can trigger canonicalization as in Source; other
+raw duplicate and explicit-zero behavior follows the sparse neighbor backend.
+Asymmetric precomputed inputs and nonzero diagonal values are supported.
+
+Sparse core and radius queries and reachability updates retain sparse features
+and selected row subsets. Euclidean/l2, Manhattan/cityblock/l1 and cosine are
+supported; default Minkowski follows Source's conditional rejection when a
+reachability update is attempted. An all-unreachable Minkowski fit succeeds.
+Floating zero neighbor fractions resolve to two for both storage types. Xi=0
+is supported; xi=1 works for DBSCAN extraction and produces a controlled error
+for Xi extraction, corresponding to Source's ZeroDivisionError. n_features_in_
+is available for dense and CSR fits. Successful public calls restore caller
+IEEE flags and halting modes, including optimized NaN validation. Native
+indices remain one-based.
+
+Checked and optimized profiles each rebuilt four affected modules against
+checked dependencies, passing 23 native programs, facade and sparse example.
+Each passed 615 accepted CSR reference fixtures / 3,945 groups and 120 matching
+Source failures, plus 13 isolated paired guards and 16 retained functional
+native guards. Orders, predecessor indices, labels, hierarchy and metadata
+compare exactly; core/reachability distances use 3e-14 absolute and relative
+tolerances with matching infinity patterns. New CSR cases use no replay
+certificates. Retained suites passed all 432 dense estimator/re-extraction
+groups and 1,280 dense graph configurations / 6,400 groups, including the four
+previously documented rounding replay certificates.
+
+A 2,000 x 1,000,000 one-entry-per-row CSR feature matrix (16 GB dense equivalent)
+remained below 128 MiB in the all-unreachable core/ordering test: 9.14 MiB
+checked and 9.12 MiB optimized peak working sets. Core queries store
+n_samples-by-min_samples distances; sparse matrices and selected subsets are
+owned copies. Final checked fpm integration passed all 23 selected tests and
+the sparse example. The project remains MIT licensed with retained sklearn and
+SciPy BSD attribution; this extends an existing sklearn counterpart.
+
+The remaining CSR OPTICS memory-scaling gap is core-query chunking: Source
+limits temporary query batches through working_memory, while the current
+native path stores all n_samples-by-min_samples core-neighbor results at once.
+The bounded-memory fixture above uses two neighbors and does not prove bounded
+storage for large min_samples.
