@@ -19966,3 +19966,24 @@ report hashes and source fingerprints. Final checked fpm integration passed
 all 34 selected tests and the missing-value example. Sparse features and
 parallel execution controls remain outside the interface; broader sklearn
 coverage remains incomplete.
+
+
+### RandomTreesEmbedding missing-feature training (2026-12-03)
+
+Dense training now accepts NaNs, including all-missing rows/features and warm
+fits. Finite values must fit float32; infinities and overflow-range values
+are rejected even on no-growth warm fits. Component ExtraTree missing routing
+and the reference missing-mask behavior are retained. Dense/CSR decision paths
+also handle reference-generated NaN thresholds without raising IEEE traps.
+
+Checked and scoped-O3 builds each passed 84 new fixtures / 168 fits / 4536
+comparison groups against sklearn 1.6.1. Coverage includes seven missing-data
+patterns, weighted fits, fractional controls, leaf budgets, warm growth,
+no-growth encoder rebuilds and encoder reset. Retained embedding comparisons
+passed 245 fixtures / 295 fits / 7965 groups per build. Each build also passed
+three native tests, 17 paired rejection checks and a CSR peak-memory check
+below 128 MiB for outputs whose dense equivalents each exceed 256 MiB.
+The final checked fpm integration passed all three selected tests. Validation
+audits verify frozen inputs and binary/report hashes. Feature input remains
+dense; CSR refers to encoded outputs and paths. Overall sklearn coverage
+remains incomplete.
