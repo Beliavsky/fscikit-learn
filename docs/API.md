@@ -415,7 +415,7 @@ std=model%predict_std(x_query)
 covariance=model%predict_cov(x_query)
 ```
 
-The fixed kernel is `amplitude * exp(-||x-y||Â²/(2*length_scaleÂ²))` plus
+The fixed kernel is `amplitude * exp(-||x-y||Ã‚Â²/(2*length_scaleÃ‚Â²))` plus
 `noise_level` on the covariance diagonal. `alpha` is added only to the training
 covariance. Predictive variance includes white-noise variance, and is rescaled
 to original target units when `normalize_y` is set. No hyperparameter optimizer
@@ -465,6 +465,24 @@ print *, model%transduction_
 See `example/semi_supervised.f90` for a complete program. Both label propagation
 and spreading expose `converged_` and `n_iter_`. Label spreading uses `alpha` in
 `(0,1)` for soft clamping; label propagation hard-clamps known labels.
+Both types accept dense matrices or `csr_matrix` for fitting and mixed-storage
+queries, exposing `n_features_in_` and weighted `score`. Fitted CSR features are
+owned and retained as CSR; KNN affinity graphs and their diffusion products
+remain sparse. RBF affinity is an n_samples-square dense matrix, as in sklearn.
+Dense KNN fits use the shared automatic neighbor dispatcher; a fitted tree
+requires dense queries. CSR KNN fits use brute Euclidean neighbors. Sparse
+Laplacians retain SciPy's normalization and column ordering. The KNN query
+neighbor count belongs to the fitted search, while RBF queries use `gamma`.
+Refitting replaces the prior feature storage. `tol=0` runs the full positive
+`max_iter` budget. Class labels are integers and -1 denotes unlabeled samples.
+
+A query with no class evidence returns quiet NaN probabilities, matching the
+reference; prediction uses the reference's first-NaN argmax behavior. This
+replaces the earlier native rejection of disconnected queries. Python warning
+objects, kernel callbacks and parallel job controls remain unexposed. Owned
+feature storage and `converged_` are identified native adapters in EXTENSIONS.md.
+See `example/sparse_label_diffusion.f90`.
+
 
 For Local Outlier Factor, `fit_predict(x)` with default `novelty=false` returns
 1 for inliers and -1 for outliers on training data. Set `novelty=true` before

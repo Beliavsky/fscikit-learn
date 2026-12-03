@@ -76,3 +76,15 @@ KNeighborsTransformer and RadiusNeighborsTransformer, not another estimator,
 search algorithm, or integration. It adds no public algorithm extension or
 extra core algorithm count. See the CSR neighbor graph transformer contract
 in [API.md](API.md#csr-neighbor-graph-transformers) for the supported behavior.
+
+
+## Core label-diffusion storage and status adaptation
+
+LabelPropagation and LabelSpreading own their fitted dense/CSR features and
+return owned probability arrays. Their `converged_` boolean reports whether
+the reference's iteration stopping test succeeded; Python warnings are not
+returned as objects. Disconnected queries retain reference NaN probabilities
+and argmax behavior using quiet IEEE arithmetic. These are storage/status
+adapters of the same sklearn algorithms, with no added algorithm or integration
+and no additional public type count. KNN affinity remains CSR; RBF affinity is
+dense. See the label-diffusion contract in API.md.
