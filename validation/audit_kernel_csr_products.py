@@ -10,7 +10,9 @@ def main():
     from check_kernel_csr_product_profiles import TESTS
     from compare_kernel_csr_products import fixtures
     from compare_kernel_mixed_products import fixtures as mixed_fixtures
-    expected=[c for c,_,_ in fixtures()];mixed_expected=[c for c,_,_ in mixed_fixtures()];profiles=[]
+    from compare_dense_kernel_rounding import fixtures as dense_fixtures
+    from compare_kernel_dispatch import metadata
+    expected=[c for c,_,_ in fixtures()];mixed_expected=[c for c,_,_ in mixed_fixtures()];dense_expected=[metadata(c) for c in dense_fixtures()];profiles=[]
     for name in ['checked','optimized']:
         path=args.directory/(name+'.json');data=json.loads(path.read_text())
         assert data['verification_complete'] and data['profile']==name
@@ -31,6 +33,14 @@ def main():
         assert sum(r['exact'] for r in mixed['records'])==164
         for result in [mixed,product]:
             for source,digest in result['source_sha256'].items():assert sha(source)==digest,source
+        dense=json.loads(Path(data['evidence']['dense_rounding']['report']).read_text())
+        assert dense['verification_complete'] and not dense['failures']
+        assert dense['fixtures']==804 and dense['values']==1349634
+        assert [r['config'] for r in dense['records']]==dense_expected
+        assert all(r['passed'] for r in dense['records'])
+        assert dense['exact_finite_values']==sum(r['exact_finite_values'] for r in dense['records'])
+        assert dense['exact_finite_values']>=1294000
+        for source,digest in dense['upstream']['files'].items():assert sha(source)==digest,source
         dispatch=json.loads(Path(data['evidence']['dispatch']['report']).read_text())
         assert dispatch['passed'] and not dispatch['failures']
         assert dispatch['configurations']==2005 and dispatch['groups']==6015
@@ -48,9 +58,10 @@ def main():
     baseline=args.directory/'baseline.json'
     previous=json.loads(baseline.read_text()) if baseline.exists() else None
     if previous is not None:
-        assert previous['fixtures']==964 and len(previous['failures'])==211
+        assert previous['fixtures']==804 and len(previous['failures'])==58
     result=dict(verified=True,fixtures=561,values=10064,exact_linear_fixtures=96,
                 mixed_fixtures=964,mixed_values=14036,mixed_exact_linear_fixtures=164,
+                dense_fixtures=804,dense_values=1349634,
                 retained_dispatch_configurations=2005,retained_dispatch_groups=6015,
                 dispatch_rejections=276,dispatch_guards=34,kernel_pca_configurations=216,native_programs=len(TESTS),
                 profiles={name:sha(args.directory/(name+'.json')) for name in ['checked','optimized']},

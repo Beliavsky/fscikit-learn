@@ -2,7 +2,7 @@
 from pathlib import Path
 import argparse,hashlib,json,os,subprocess,sys
 ROOT=Path(__file__).resolve().parents[1]
-TESTS=['test_kernel_mixed_products','test_kernel_csr_products','test_kernel_dispatch','test_kernel_sparse','test_kernel_randomized',
+TESTS=['test_dense_kernel_rounding','test_kernel_mixed_products','test_kernel_csr_products','test_kernel_dispatch','test_kernel_sparse','test_kernel_randomized',
        'test_kernel_approximation','test_kernel_centering','test_kernel_ridge_extended','test_kernel_preimage',
        'test_kernel_svm_sparse','test_gp_kernel_models','test_gp_kernels','test_spectral_sparse',
        'test_sparse_label_diffusion','test_sparse_affinity','test_sparse_optics','test_optics_core_chunks']
@@ -38,6 +38,7 @@ def main():
                 print(args.profile,name,'PASS',flush=True)
     for key,script,driver in [('products','compare_kernel_csr_products.py',DRIVERS[0]),
                               ('mixed','compare_kernel_mixed_products.py',DRIVERS[3]),
+                              ('dense_rounding','compare_dense_kernel_rounding.py',DRIVERS[1]),
                               ('dispatch','compare_kernel_dispatch.py',DRIVERS[1]),
                               ('dispatch_guards','check_kernel_dispatch_invalid_inputs.py',DRIVERS[1]),
                               ('kernel_pca','compare_kernel_sparse.py',DRIVERS[2])]:

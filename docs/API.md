@@ -11163,9 +11163,13 @@ adapters, which sum duplicate entries. Complete CSR inputs are not densified.
 Input arrays, IEEE flags and halting modes are preserved. Calculation is serial;
 n_jobs, dense_output return-type switching, arbitrary Python objects and
 array-valued kernel parameters are unexposed. Dense scalar accumulation follows
-the pinned NumPy 2.2.6 / OpenBLAS 0.3.29 SkylakeX dot, GEMV and small-TN paths
-for controlled overflow behavior; other math backends and layouts can round or
-propagate nonfinite values differently. Applicable BSD notices remain with the
+the pinned NumPy 2.2.6 / OpenBLAS 0.3.29 SkylakeX dot, GEMV and small-TN paths,
+including normalized cosine products. Named same-storage dense inputs use the
+existing blocked SYRK reconstruction. Dense kernel row norms follow NumPy's
+C-row einsum reduction, with the existing dense/sparse zero-norm cutoffs.
+Distinct dense copies can retain Source Gram-cancellation effects in RBF;
+only same-storage inputs receive its self-diagonal shortcut. Other math backends
+and layouts can round or propagate nonfinite values differently. Applicable BSD notices remain with the
 MIT integration. See [example/kernel_dispatch.f90](../example/kernel_dispatch.f90).
 
 ## Gram least-angle paths

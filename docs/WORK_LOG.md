@@ -16940,3 +16940,10 @@ Final CSR AffinityPropagation validation: checked/O3 two affected modules, 25 na
 - Extended checked/scoped-O3 profiles and exact-inventory audit; full regression and main fpm validation are pending.
 
 - Final checked and scoped-O3 validation each passed all 964 mixed fixtures / 14036 values, 164 exact-value linear fixtures, the retained 561 CSR/CSR fixtures / 10064 values, 2005 dispatch configurations / 6015 groups, 276 rejections, 34 guards and 216 KernelPCA configurations. All 17 selected native programs passed in each profile and in the final checked fpm package rebuild. The exact-inventory audit and frozen input/report/upstream hashes were checked after package completion.
+
+
+### 2026-12-03: dense kernel normalization and self-product rounding
+
+- Dense kernel row norms now follow NumPy C-row einsum reduction. Dense cosine products use the existing dot/GEMV/GEMM reconstruction, and named same-storage dense kernels use the existing blocked SYRK reconstruction. Distinct-copy RBF cancellation remains distinct from the explicit self-diagonal shortcut.
+- Added 804 dense fixtures / 1349634 values over normal, wide, blocked, nearly identical and extreme-scale inputs. The prior implementation failed 58 cases; checked development now passes all cases, increasing exact finite matches from 976501 to 1294367. Exact values treat matching NaNs separately; no payload-bit equivalence is claimed.
+- Added a native copied-RBF cancellation and 193-row blocked self-product regression. Extended immutable checked/scoped-O3 profiles and inventory audit; broader regressions and main fpm validation are pending.

@@ -410,6 +410,24 @@ contains
    end do
   end if
  end subroutine
+ ! NumPy 2.2.6 einsum ("ij,ij->i") C-row two-lane reduction, as used
+ ! by sklearn row_norms after dense pairwise input adaptation. NumPy BSD notice:
+ ! Copyright (c) 2011 Mark Wiebe, University of British Columbia.
+ real(dp)function dense_norm_squared(row)result(value)
+  real(dp),intent(in)::row(:)
+  real(dp)::a,b
+  integer::i,n,whole
+  n=size(row);whole=n-mod(n,8);a=0;b=0
+  do i=1,whole,8
+   a=row(i)**2+(row(i+2)**2+(row(i+4)**2+(row(i+6)**2+a)))
+   b=row(i+1)**2+(row(i+3)**2+(row(i+5)**2+(row(i+7)**2+b)))
+  end do
+  do i=whole+1,n,2
+   a=a+row(i)**2
+   if(i+1<=n)b=b+row(i+1)**2
+  end do
+  value=a+b
+ end function
  function evaluate(a,b,metric,gamma,degree,coef0,filter_params,callback)result(values)
   type(row_view),intent(in)::a,b
   character(*),optional,intent(in)::metric
@@ -497,9 +515,7 @@ contains
        nx(i)=nx(i)+a%sparse%data(k)*a%sparse%data(k)
       end do
      else
-      do k=1,a%p
-       nx(i)=nx(i)+a%dense(i,k)*a%dense(i,k)
-      end do
+      nx(i)=dense_norm_squared(a%dense(i,:))
      end if
      if(kind==5)then
       nx(i)=sqrt(nx(i))
@@ -516,9 +532,7 @@ contains
        ny(j)=ny(j)+b%sparse%data(k)*b%sparse%data(k)
       end do
      else
-      do k=1,b%p
-       ny(j)=ny(j)+b%dense(j,k)*b%dense(j,k)
-      end do
+      ny(j)=dense_norm_squared(b%dense(j,:))
      end if
      if(kind==5)then
       ny(j)=sqrt(ny(j))
@@ -556,16 +570,12 @@ contains
      xy=0
      if(stored_product)then
       xy=values(i,j)
-     else if(kind>=1.and.kind<=4.and.associated(a%dense).and.associated(b%dense))then
-      xy=dense_dot(u,v,a%n,b%n,i,j)
      else if(kind<=5)then
-      do k=1,a%p
-       if(kind==5)then
-        xy=xy+u(k)*v(k)
-       else
-        xy=xy+u(k)*v(k)
-       end if
-      end do
+      if(same)then
+       xy=kernel_blas_self_dot(u,v,a%n,i,j)
+      else
+       xy=dense_dot(u,v,a%n,b%n,i,j)
+      end if
      end if
      select case(kind)
      case(1,5);value=xy
