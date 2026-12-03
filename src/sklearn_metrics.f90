@@ -1,4 +1,5 @@
 module sklearn_metrics
+ use sklearn_euclidean,only:euclidean_distances
  use sklearn_manhattan,only:manhattan_distances
  use sklearn_distance_metrics,only:distance_metric,get_metric
  use sklearn_pairwise_chunks,only:pairwise_distances_chunked,pairwise_distance_iterator,distance_block, &
@@ -108,16 +109,6 @@ contains
         end select
       end do
     end do
-  end function
-  function euclidean_distances(x,y,squared) result(d)
-    real(dp), intent(in) :: x(:,:),y(:,:)
-    logical, intent(in), optional :: squared
-    real(dp) :: d(size(x,1),size(y,1))
-    d=pairwise_distances(x,y,'sqeuclidean')
-    if(present(squared)) then
-      if(squared) return
-    end if
-    d=sqrt(d)
   end function
   function cosine_similarity(x,y) result(d)
     real(dp), intent(in) :: x(:,:),y(:,:)

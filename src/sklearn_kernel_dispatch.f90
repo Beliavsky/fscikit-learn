@@ -14,6 +14,10 @@ module sklearn_kernel_dispatch
  ! Internal accumulation helpers shared with the OPTICS brute backend.
  public::kernel_blas_transpose_column
  public::kernel_blas_dot,kernel_blas_inner_product,kernel_blas_self_product,kernel_blas_self_dot
+ public::kernel_dense_norm_squared
+ interface kernel_dense_norm_squared
+  module procedure dense_norm_squared
+ end interface
  interface kernel_blas_dot
   module procedure dense_dot
  end interface
