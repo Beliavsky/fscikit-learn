@@ -16949,3 +16949,10 @@ Final CSR AffinityPropagation validation: checked/O3 two affected modules, 25 na
 - Added a native copied-RBF cancellation and 193-row blocked self-product regression. Extended immutable checked/scoped-O3 profiles and inventory audit; broader regressions and main fpm validation are pending.
 
 - Final checked/scoped-O3 profiles passed all 804 dense fixtures / 1349634 values, 561 CSR/CSR fixtures / 10064 values, 964 mixed fixtures / 14036 values, 2005 dispatch configurations / 6015 groups, 276 rejections, 34 guards and 216 KernelPCA configurations. All 18 selected native tests also passed in the final checked fpm package rebuild. Exact-inventory and frozen compiled-input/report/upstream hashes were re-audited after package completion.
+
+
+### 2026-12-03: dense missing-value CART and ExtraTree training
+
+- Added best/randomized dense missing-feature training for classifier gini/entropy/log_loss and regressor squared_error/friedman_mse/poisson criteria, including standalone ExtraTrees, scalar and multioutput fits, learned NaN routing, missing-only infinity thresholds, best-first growth and pruning. Absolute-error fitting continues to reject NaNs.
+- Preserved the reference _any_isnan_axis0 one-new-feature-per-row mask, possible NaN thresholds, random missing-direction draws, final missing-tail shifts and Poisson unshifted child slices. New quiet comparisons avoid native invalid traps while retaining unordered reference comparisons.
+- Checked development passes 1440 fixtures / 267768 values, complete nodes and metadata, predictions/probabilities, apply/decision paths, importance and pruning paths, plus 12 paired input rejections. Native learned-routing, mask-quirk, refit and ExtraTree tests pass. Broader checked/scoped-O3 and fpm validation are pending.

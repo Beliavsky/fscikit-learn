@@ -5053,14 +5053,25 @@ average is required.
 Decision trees and standalone ExtraTrees use float32 feature
 geometry, the observed zero split tolerance of the installed sklearn 1.6.1
 binary, and seeded legacy NumPy /
-xorshift feature selection. Training features must be finite and within
-float32 range. Except for absolute-error regression, queries may contain
-NaNs: each missing feature follows the
-larger active-row child, with ties going right, matching a source tree trained
-without missing values. Query infinities and float32 overflow are rejected.
-NaN training, sparse input, monotonic constraints and fractional feature
-counts
-remain outside this subset. Native max_depth=0 retains its existing root-only
+xorshift feature selection. Dense training features may include NaNs for
+classification and squared-error, Friedman-MSE or Poisson regression, with best
+or randomized splitting, including standalone ExtraTrees. Other feature values
+must be finite and within float32 range. Best splitting searches missing-right
+then missing-left and a missing-only separation; randomized splitting draws a
+missing direction from the same local RNG. Learned routing also applies to
+queries. When the fitted feature has no recognized missing values, queries use
+the larger active-row child, with ties going right. Absolute-error regression
+rejects missing training/query values. Infinities and float32 overflow reject.
+
+The pinned reference's `_any_isnan_axis0` marks at most one previously unmarked
+NaN feature per row. This version-specific mask and partition ordering are
+preserved, including possible NaN thresholds in unmarked columns. Finite
+queries go right at a NaN threshold. Poisson child deviance retains the
+reference's unshifted sample slices before missing-left rows are moved.
+`decision_path` continues to send query NaNs right independently of learned
+`apply` routing. Forest training restrictions are described in their sections.
+Sparse input and monotonic constraints remain outside the standalone tree
+interface. Native max_depth=0 retains its existing root-only
 meaning; sklearn requires a positive depth.
 
 DecisionTree fitting without weights uses unit weights in the same source-based

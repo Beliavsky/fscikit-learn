@@ -1,3 +1,6 @@
+! Missing-data CART/ExtraTree splitting follows sklearn tree/_splitter.pyx,
+! _partitioner.pyx, _criterion.pyx and _utils.pyx (retained BSD-3-Clause notice).
+! Original typed validation, owned storage and quiet NaN comparisons are MIT.
 module sklearn_tree
   use sklearn_tree_features,only:feature_count_control,sample_count_control
   use sklearn_sparse, only: csr_matrix
@@ -90,6 +93,30 @@ module sklearn_tree
   end type
 
 contains
+  logical function tree_less_equal(a,b)result(value)
+    real(dp),intent(in)::a,b
+    value=.false.
+    if(ieee_is_nan(a).or.ieee_is_nan(b))return
+    value=a<=b
+  end function
+  subroutine check_tree_training(self,x,n,criterion)
+    class(tree_storage),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::n
+    character(*),intent(in)::criterion
+    integer::i,j
+    call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+    call require(size(x,1)==n,'X and y sample counts differ')
+    call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'tree training features contain infinity')
+    if(criterion=='absolute_error') &
+      call require(all(ieee_is_finite(x)),'this tree splitter or criterion rejects missing training features')
+    do j=1,size(x,2)
+      do i=1,size(x,1)
+        if(ieee_is_nan(x(i,j)))cycle
+        call require(abs(x(i,j))<=real(huge(0._real32),dp),'tree training features exceed float32 range')
+      end do
+    end do
+  end subroutine
   subroutine tree_leaf_integer(self,value)
     class(tree_storage),intent(inout)::self
     integer,intent(in)::value
@@ -170,12 +197,13 @@ contains
     type(legacy_random_state) :: rng
     real(dp), allocatable :: z(:,:)
     integer, allocatable :: active(:),frontier_samples(:)
-    integer :: all_features(size(x,2)),constants(size(x,2)),i,root,nf,nout,min_leaf,min_split
+    integer :: all_features(size(x,2)),constants(size(x,2)),i,root,nf,nout,min_leaf,min_split,mask_column
     integer(int64) :: state
     real(dp) :: root_weight,min_weight,normalizer,contribution
     type(tree_median_queue),allocatable :: median_left(:),median_right(:)
     logical :: source_regression,work_splitter,positive_sum,negative_sum,positive_square,negative_square
-    call check_xy(x,size(y))
+    logical :: missing_features(size(x,2))
+    call check_tree_training(self,x,size(y),criterion)
     ! Boosting uses sklearn Tree.fit(check_input=False), including gradients
     ! made non-finite by degenerate signed weights in preceding stages.
     if(.not.present(random_stream))then
@@ -211,7 +239,6 @@ contains
     call require(size(w)==size(y),'tree sample weight length mismatch')
     call require(all(ieee_is_finite(w)),'tree sample weights must be finite')
     call require(size(y)<=huge(1)/2,'tree node capacity exceeds integer range')
-    call require(maxval(abs(x))<=real(huge(0._real32),dp),'tree training features exceed float32 range')
     min_leaf=self%leaf_control_%resolve(self%min_samples_leaf,size(y),1,.false.)
     min_split=self%split_control_%resolve(self%min_samples_split,size(y),2,.true.)
     call require(self%max_depth>=0.and.min_split>=2.and.min_leaf>=1, &
@@ -232,6 +259,17 @@ contains
     if(allocated(self%nodes_)) deallocate(self%nodes_)
     allocate(self%nodes_(2*size(y))); self%feature_importances_=spread(0._dp,1,size(x,2))
     z=real(real(x,real32),dp); active=pack([(i,i=1,size(y))],w/=0)
+    ! sklearn 1.6.1 _any_isnan_axis0 stops at the first newly marked
+    ! missing feature in each row. Preserve this version-specific mask.
+    missing_features=.false.
+    do i=1,size(z,1)
+      do mask_column=1,size(z,2)
+        if(missing_features(mask_column))cycle
+        if(ieee_is_nan(z(i,mask_column)))then
+          missing_features(mask_column)=.true.;exit
+        end if
+      end do
+    end do
     root_weight=ieee_total(w); min_weight=ieee_product(self%min_weight_fraction_leaf,tree_numpy_sum(w))
     all_features=[(i,i=1,size(x,2))]; constants=0
     if(present(random_stream))then
@@ -470,10 +508,10 @@ contains
       do
         child=2*root+1;largest=root
         if(child<finish) then
-          if(values(base+largest)<values(base+child)) largest=child
+          if(less(values(base+largest),values(base+child))) largest=child
         end if
         if(child+1<finish) then
-          if(values(base+largest)<values(base+child+1)) largest=child+1
+          if(less(values(base+largest),values(base+child+1))) largest=child+1
         end if
         if(largest==root) exit
         call sort_swap(values,ids,base+root,base+largest);root=largest
@@ -508,16 +546,16 @@ contains
           call heap_sort(values,ids,base,n);return
         end if
         depth=depth-1;a=values(base);b=values(base+n/2);c=values(base+n-1)
-        if(a<b) then
-          if(b<c) then
+        if(less(a,b)) then
+          if(less(b,c)) then
             pivot=b
-          else if(a<c) then
+          else if(less(a,c)) then
             pivot=c
           else
             pivot=a
           end if
-        else if(b<c) then
-          if(a<c) then
+        else if(less(b,c)) then
+          if(less(a,c)) then
             pivot=a
           else
             pivot=c
@@ -527,9 +565,9 @@ contains
         end if
         i=0;left=0;right=n
         do while(i<right)
-          if(values(base+i)<pivot) then
+          if(less(values(base+i),pivot)) then
             call sort_swap(values,ids,base+i,base+left);i=i+1;left=left+1
-          else if(values(base+i)>pivot) then
+          else if(less(pivot,values(base+i))) then
             right=right-1;call sort_swap(values,ids,base+i,base+right)
           else
             i=i+1
@@ -590,6 +628,116 @@ contains
         sr(c)=ieee_difference(sums(c),sl(c))
       end do
       pos=cut
+    end subroutine
+    subroutine missing_update(ids,cut,pos,mass,sums,n_missing,missing_mass,missing_sums,go_left,wl,sl,wr,sr)
+      integer,intent(in)::ids(:),cut,n_missing
+      integer,intent(inout)::pos
+      real(dp),intent(in)::mass,sums(:),missing_mass,missing_sums(:)
+      logical,intent(in)::go_left
+      real(dp),intent(inout)::wl,sl(:)
+      real(dp),intent(out)::wr,sr(:)
+      integer::j,index,k,c,non_missing
+      non_missing=size(ids)-n_missing
+      if(cut-pos<=non_missing-cut)then
+        do j=pos+1,cut
+          index=ids(j)
+          if(size(classes)==0)then
+            do k=1,nout
+              sl(k)=ieee_difference(sl(k),-ieee_product(w(index),target_value(index,k)))
+            end do
+          else
+            do k=1,nout
+              c=classification_bin(index,k);sl(c)=ieee_difference(sl(c),-w(index))
+            end do
+          end if
+          wl=ieee_difference(wl,-w(index))
+        end do
+      else
+        sl=sums;wl=mass
+        if(.not.go_left)then
+          wl=ieee_difference(wl,missing_mass)
+          do c=1,size(sums);sl(c)=ieee_difference(sl(c),missing_sums(c));end do
+        end if
+        do j=non_missing,cut+1,-1
+          index=ids(j)
+          if(size(classes)==0)then
+            do k=1,nout
+              sl(k)=ieee_difference(sl(k),ieee_product(w(index),target_value(index,k)))
+            end do
+          else
+            do k=1,nout
+              c=classification_bin(index,k);sl(c)=ieee_difference(sl(c),w(index))
+            end do
+          end if
+          wl=ieee_difference(wl,w(index))
+        end do
+      end if
+      wr=ieee_difference(mass,wl)
+      do c=1,size(sums);sr(c)=ieee_difference(sums(c),sl(c));end do
+      pos=cut
+    end subroutine
+    real(dp)function missing_squares(ids,cut,n_missing,go_left)result(value)
+      integer,intent(in)::ids(:),cut,n_missing
+      logical,intent(in)::go_left
+      integer::i,k,index
+      value=regression_squares(ids(:cut))
+      if(go_left)then
+        do i=size(ids)-n_missing+1,size(ids)
+          index=ids(i)
+          do k=1,nout
+            value=ieee_difference(value,-ieee_product(ieee_product(w(index),target_value(index,k)),target_value(index,k)))
+          end do
+        end do
+      end if
+    end function
+    subroutine sort_missing_feature(ids,values,feature,n_missing,sort_values,low,high)
+      integer,intent(inout)::ids(:)
+      real(dp),intent(out)::values(:)
+      integer,intent(in)::feature
+      integer,intent(out)::n_missing
+      logical,intent(in)::sort_values
+      real(dp),intent(out)::low,high
+      integer::at,last
+      low=ieee_value(0._dp,ieee_positive_inf);high=ieee_value(0._dp,ieee_negative_inf)
+      at=1;last=size(ids);n_missing=0
+      do while(at<=last)
+        if(ieee_is_nan(z(ids(last),feature)))then
+          n_missing=n_missing+1;last=last-1;cycle
+        end if
+        if(ieee_is_nan(z(ids(at),feature)))then
+          call swap(ids(at),ids(last));n_missing=n_missing+1;last=last-1
+        end if
+        values(at)=z(ids(at),feature)
+        if(less(values(at),low))then
+          low=values(at)
+        else if(less(high,values(at)))then
+          high=values(at)
+        end if
+        at=at+1
+      end do
+      if(sort_values)call sample_sort(values(:size(ids)-n_missing),ids(:size(ids)-n_missing))
+    end subroutine
+    subroutine partition_missing_final(ids,feature,threshold,n_missing)
+      integer,intent(inout)::ids(:)
+      integer,intent(in)::feature,n_missing
+      real(dp),intent(in)::threshold
+      integer::at,last,partition_end
+      real(dp)::value
+      at=1;last=size(ids);partition_end=last-n_missing
+      do while(at<partition_end)
+        if(ieee_is_nan(z(ids(last),feature)))then
+          last=last-1;cycle
+        end if
+        value=z(ids(at),feature)
+        if(ieee_is_nan(value))then
+          call swap(ids(at),ids(last));last=last-1;value=z(ids(at),feature)
+        end if
+        if(tree_less_equal(value,threshold))then
+          at=at+1
+        else
+          call swap(ids(at),ids(partition_end));partition_end=partition_end-1
+        end if
+      end do
     end subroutine
     subroutine median_reset(left,right,reverse)
       type(tree_median_queue), intent(inout) :: left,right
@@ -696,7 +844,7 @@ contains
       integer :: at,last
       at=1;last=size(ids)
       do while(at<last)
-        if(z(ids(at),feature)<=threshold) then
+        if(tree_less_equal(z(ids(at),feature),threshold)) then
           at=at+1
         else
           call swap(ids(at),ids(last));last=last-1
@@ -774,7 +922,10 @@ contains
       real(dp), allocatable :: feature_values(:)
       real(dp) :: sums(max(nout,size(classes))),sl(max(nout,size(classes))),sr(max(nout,size(classes)))
       real(dp) :: mass,squares,parent,wl,wr,sql,sqr,il,ir,proxy,best,low,high,threshold,best_threshold
-      real(dp) :: best_left,best_right,best_wl,best_wr,improvement,difference
+      real(dp) :: best_left,best_right,best_wl,best_wr,improvement,difference,missing_mass,dummy_squares
+      real(dp) :: missing_sums(max(nout,size(classes)))
+      integer::n_missing,non_missing,search,best_missing,nleft
+      logical::go_left,best_go_left,random_go_left
       integer :: n,fi,fj,drawn,found,visited,nconstant,f,cut,j,c,best_feature,left_node,right_node,first,last
       integer :: pos,best_pos,at,partition_end
       n=size(ids);call moments(ids,mass,sums,squares)
@@ -832,7 +983,7 @@ contains
       end if
       fi=size(x,2); found=0; drawn=0; visited=0; nconstant=known
       best=ieee_value(0._dp,ieee_negative_inf); best_feature=0; best_threshold=0
-      best_left=0;best_right=0;best_wl=0;best_wr=0;best_pos=0;f=0
+      best_left=0;best_right=0;best_wl=0;best_wr=0;best_pos=0;f=0;best_missing=0;best_go_left=.false.
       do while(fi>nconstant.and.(visited<nf.or.visited<=found+drawn))
         visited=visited+1; fj=drawn+modulo(next_random(),fi-found-drawn)
         if(fj<known) then
@@ -840,27 +991,52 @@ contains
         end if
         fj=fj+found; f=all_features(fj+1)
         if(work_splitter) then
-          feature_values=z(work,f)
-          if(.not.self%random_thresholds) call sample_sort(feature_values,work)
-          ordered=work;low=minval(feature_values);high=maxval(feature_values)
+          n_missing=0
+          if(missing_features(f))then
+            call sort_missing_feature(work,feature_values,f,n_missing,.not.self%random_thresholds,low,high)
+          else
+            feature_values=z(work,f)
+            if(self%random_thresholds)then
+              low=feature_values(1);high=low
+              do j=2,n
+                if(less(feature_values(j),low))then
+                  low=feature_values(j)
+                else if(less(high,feature_values(j)))then
+                  high=feature_values(j)
+                end if
+              end do
+            else
+              call sample_sort(feature_values,work)
+            end if
+          end if
+          ordered=work;non_missing=n-n_missing
+          if(non_missing==0)then
+            call swap(all_features(fj+1),all_features(nconstant+1));found=found+1;nconstant=nconstant+1;cycle
+          end if
+          if(.not.self%random_thresholds)then
+            low=feature_values(1);high=feature_values(non_missing)
+          end if
         else
           ordered=ids(argsort(z(ids,f)));low=z(ordered(1),f);high=z(ordered(n),f)
         end if
         ! The tested sklearn 1.6.1 binary exports FEATURE_THRESHOLD=0.0,
         ! despite the 1e-7 initializer in its .pxd source. Keep distinct
         ! float32 values distinct, matching the observed binary behavior.
-        if(high<=low) then
+        if(tree_less_equal(high,low)) then
           call swap(all_features(fj+1),all_features(nconstant+1)); found=found+1; nconstant=nconstant+1; cycle
         end if
         fi=fi-1; call swap(all_features(fi+1),all_features(fj+1))
-        first=min_leaf; last=n-min_leaf
+        first=min_leaf; last=n-min_leaf;random_go_left=.false.
         if(self%random_thresholds) then
           threshold=(high-low)*real(next_random(),dp)/2147483647._dp+low
-          if(threshold==high) threshold=low
+          if(n_missing>0)random_go_left=modulo(next_random(),2)==1
+          if(.not.ieee_is_nan(threshold))then
+            if(threshold==high)threshold=low
+          end if
           if(work_splitter) then
-            at=1;partition_end=n+1
+            at=1;partition_end=non_missing+1
             do while(at<partition_end)
-              if(feature_values(at)<=threshold) then
+              if(tree_less_equal(feature_values(at),threshold)) then
                 at=at+1
               else
                 partition_end=partition_end-1;call sort_swap(feature_values,work,at,partition_end)
@@ -872,16 +1048,41 @@ contains
           end if
           first=cut;last=cut
         end if
+        missing_mass=0;missing_sums=0
+        if(n_missing>0)call moments(ordered(n-n_missing+1:),missing_mass,missing_sums,dummy_squares)
+        do search=0,merge(2,0,n_missing>0.and..not.self%random_thresholds)
+        go_left=search==1
+        if(self%random_thresholds)go_left=random_go_left
+        if(n_missing>0.and..not.self%random_thresholds)then
+          first=1;last=non_missing-1
+          if(search==2)then
+            first=non_missing;last=non_missing
+          end if
+        end if
         pos=0;wl=0;sl=0
+        if(go_left)then
+          wl=missing_mass;sl=missing_sums
+        end if
         if(criterion=='absolute_error') call reset_medians()
         do cut=first,last
-          if(cut<min_leaf.or.n-cut<min_leaf) cycle
-          if(.not.self%random_thresholds) then
-            if(z(ordered(cut+1),f)<=z(ordered(cut),f)) cycle
+          nleft=cut;if(go_left)nleft=cut+n_missing
+          if(nleft<min_leaf.or.n-nleft<min_leaf) cycle
+          if(search==2)then
+            threshold=ieee_value(0._dp,ieee_positive_inf)
+          else if(.not.self%random_thresholds) then
+            if(tree_less_equal(z(ordered(cut+1),f),z(ordered(cut),f))) cycle
             threshold=z(ordered(cut),f)/2+z(ordered(cut+1),f)/2
-            if(threshold==z(ordered(cut+1),f)) threshold=z(ordered(cut),f)
+            if(.not.ieee_is_nan(threshold))then
+              if(threshold==z(ordered(cut+1),f))threshold=z(ordered(cut),f)
+            end if
           end if
-          if(size(classes)>0) then
+          if(n_missing>0)then
+            call missing_update(ordered,cut,pos,mass,sums,n_missing,missing_mass,missing_sums,go_left,wl,sl,wr,sr)
+            sql=0;sqr=0
+            if(source_regression)then
+              sql=missing_squares(ordered,cut,n_missing,go_left);sqr=ieee_difference(squares,sql)
+            end if
+          else if(size(classes)>0) then
             call classification_update(ordered,cut,pos,mass,sums,wl,sl,wr,sr);sql=0;sqr=0
           else if(criterion=='absolute_error') then
             call median_update(ordered,cut,pos,mass,wl,wr,median_left,median_right);sql=0;sqr=0
@@ -933,17 +1134,37 @@ contains
           end if
           if(ieee_is_nan(proxy)) cycle
           if(proxy>best) then
-            best=proxy;best_feature=f;best_threshold=threshold;best_pos=cut
+            best=proxy;best_feature=f;best_threshold=threshold;best_pos=cut;best_missing=n_missing
+            best_go_left=go_left
+            if(n_missing==0)best_go_left=cut>n-cut
             best_left=il; best_right=ir; best_wl=wl; best_wr=wr
           end if
+        end do
         end do
       end do
       all_features(:known)=constants(:known); constants(known+1:nconstant)=all_features(known+1:nconstant)
       if(best_feature==0) return
       if(work_splitter) then
-        if(.not.self%random_thresholds.or.f/=best_feature) call partition_final(work,best_feature,best_threshold)
+        if(.not.self%random_thresholds.or.f/=best_feature)then
+          if(best_missing>0)then
+            call partition_missing_final(work,best_feature,best_threshold,best_missing)
+          else
+            call partition_final(work,best_feature,best_threshold)
+          end if
+        end if
         pos=0;wl=0;sl=0
-        if(criterion=='absolute_error') then
+        if(best_missing>0)then
+          call moments(work(n-best_missing+1:),missing_mass,missing_sums,dummy_squares)
+          if(best_go_left)then
+            wl=missing_mass;sl=missing_sums
+          end if
+          call missing_update(work,best_pos,pos,mass,sums,best_missing,missing_mass,missing_sums,best_go_left,wl,sl,wr,sr)
+          sql=0;sqr=0
+          if(source_regression)then
+            sql=missing_squares(work,best_pos,best_missing,best_go_left);sqr=ieee_difference(squares,sql)
+          end if
+          best_left=impurity(wl,sl,sql,work(:best_pos));best_right=impurity(wr,sr,sqr,work(best_pos+1:))
+        else if(criterion=='absolute_error') then
           call reset_medians()
           call median_update(work,best_pos,pos,mass,wl,wr,median_left,median_right)
           best_left=absolute_impurity(work(:best_pos),medians(median_left),wl)
@@ -975,7 +1196,13 @@ contains
         if(ieee_difference(improvement,-epsilon(1._dp))<self%min_impurity_decrease) return
       end if
       self%nodes_(node)%feature=best_feature;self%nodes_(node)%threshold=best_threshold
-      self%nodes_(node)%missing_go_left=best_pos>n-best_pos
+      self%nodes_(node)%missing_go_left=best_go_left
+      if(best_missing>0.and.best_go_left)then
+        do j=1,best_missing
+          call swap(work(best_pos+j),work(n-j+1))
+        end do
+        best_pos=best_pos+best_missing
+      end if
       if(present(record)) then
         frontier_samples(range_start:range_start+n-1)=work
         record%is_leaf=.false.;record%pos=range_start+best_pos
@@ -998,7 +1225,7 @@ contains
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: sample_weight(:)
     integer,allocatable::flat(:)
-    call check_xy(x,size(y))
+    call check_tree_training(self,x,size(y),self%criterion)
     call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown tree criterion')
     call prepare_class_labels(self,reshape(y,[size(y),1]),flat)
     if(present(sample_weight)) then
@@ -1057,7 +1284,7 @@ contains
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     integer,allocatable::flat(:)
-    call check_xy(x,size(y,1))
+    call check_tree_training(self,x,size(y,1),self%criterion)
     call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown tree criterion')
     call prepare_class_labels(self,y,flat)
     if(present(sample_weight))then
@@ -1072,7 +1299,7 @@ contains
     class(decision_tree_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call check_xy(x,size(y,1));call require(size(y,2)>0,'tree targets require at least one output')
+    call check_tree_training(self,x,size(y,1),self%criterion);call require(size(y,2)>0,'tree targets require at least one output')
     if(present(sample_weight))then
       call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,sample_weight,targets=y)
     else
@@ -1087,7 +1314,7 @@ contains
     real(dp) :: weights(size(y))
     integer :: nf
     integer,allocatable::flat(:)
-    call check_xy(x,size(y)); self%random_thresholds=.true.
+    call check_tree_training(self,x,size(y),self%criterion); self%random_thresholds=.true.
     call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown tree criterion')
     call prepare_class_labels(self,reshape(y,[size(y),1]),flat);weights=1
     if(present(sample_weight)) then
@@ -1101,7 +1328,7 @@ contains
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), intent(in), optional :: sample_weight(:)
     real(dp) :: weights(size(y))
-    call check_xy(x,size(y)); self%random_thresholds=.true.; weights=1
+    call check_tree_training(self,x,size(y),self%criterion); self%random_thresholds=.true.; weights=1
     if(present(sample_weight)) then
       call require(size(sample_weight)==size(y),'tree sample weight length mismatch'); weights=sample_weight
     end if
@@ -1114,7 +1341,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     integer,allocatable::flat(:)
     integer::nf
-    call check_xy(x,size(y,1));self%random_thresholds=.true.
+    call check_tree_training(self,x,size(y,1),self%criterion);self%random_thresholds=.true.
     call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown tree criterion')
     call prepare_class_labels(self,y,flat)
     nf=self%feature_control_%resolve(self%max_features,size(x,2),.true.)
@@ -1130,7 +1357,7 @@ contains
     class(extra_tree_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call check_xy(x,size(y,1));call require(size(y,2)>0,'tree targets require at least one output')
+    call check_tree_training(self,x,size(y,1),self%criterion);call require(size(y,2)>0,'tree targets require at least one output')
     self%random_thresholds=.true.
     if(present(sample_weight))then
       call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,sample_weight,targets=y)
@@ -1265,7 +1492,7 @@ contains
         else
           value=x(i,f)
         end if
-        if(value<=self%nodes_(node)%threshold) then
+        if(tree_less_equal(value,self%nodes_(node)%threshold)) then
           node=self%nodes_(node)%left
         else
           node=self%nodes_(node)%right
@@ -1286,7 +1513,7 @@ contains
     if(ieee_is_nan(row(f))) return
     value=row(f)
     if(self%weighted_fit_) value=real(real(value,real32),dp)
-    if(value<=self%nodes_(node)%threshold) child=self%nodes_(node)%left
+    if(tree_less_equal(value,self%nodes_(node)%threshold)) child=self%nodes_(node)%left
   end function
   function tree_decision_path(self,x) result(indicator)
     class(tree_storage), intent(in) :: self
