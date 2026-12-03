@@ -167,7 +167,8 @@ Supported sparse fitting metrics are Euclidean/l2, Manhattan/cityblock/l1,
 cosine and precomputed; Minkowski p=1 or p=2 selects the corresponding metric.
 Queries can be dense, CSR or omitted. CSR queries after dense brute fitting
 also support the native Minkowski and Chebyshev reduction paths; tree-fitted
-models reject CSR queries. Supervised KNN/radius CSR fitting is not yet exposed.
+models reject CSR queries. Supervised KNN and radius models also accept CSR
+fitting; see their sections below.
 
 CSR query overloads have mutable receivers: source's fallback Manhattan path
 can canonicalize owned fitted CSR storage after an empty CSR query. Assignment
@@ -415,7 +416,7 @@ std=model%predict_std(x_query)
 covariance=model%predict_cov(x_query)
 ```
 
-The fixed kernel is `amplitude * exp(-||x-y||Ãƒâ€šÃ‚Â²/(2*length_scaleÃƒâ€šÃ‚Â²))` plus
+The fixed kernel is `amplitude * exp(-||x-y||ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²/(2*length_scaleÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²))` plus
 `noise_level` on the covariance diagonal. `alpha` is added only to the training
 covariance. Predictive variance includes white-noise variance, and is rescaled
 to original target units when `normalize_y` is set. No hyperparameter optimizer

@@ -1378,11 +1378,11 @@ The metadata `n_features_in_` and `n_samples_seen_` records input width and
 inserted sample count. Threshold must be finite and positive, branching
 factor at least two, and n_clusters nonnegative. Changing threshold or
 branching factor requires a fresh `fit`; n_clusters may change before a
-global-only update. Dense real64 input only: no sparse input, sample weights,
-custom global estimator objects, exposed mutable tree nodes or feature names.
-Tree storage grows with the subclusters; optional dense Ward clustering has
-quadratic storage and cubic-time pair selection. The package now has 101 core
-types in 41 source modules; no public extensions or dependencies were added.
+global-only update. Dense and CSR real64 input are supported; sample weights,
+custom global estimator objects, exposed mutable tree nodes and feature names
+remain outside the native API. Tree storage grows with the subclusters; optional
+dense Ward clustering has quadratic storage and cubic-time pair selection. See
+the CSR BIRCH section below for sparse insertion, query and validation details.
 
 
 ## QuantileTransformer empirical distribution mapping
@@ -19582,3 +19582,36 @@ suite requires direct exact discrete results. Final checked fpm integration
 passed 13 selected tests and the sparse example. Optimized claims apply to
 the seven rebuilt modules against checked dependencies. This extends an
 existing sklearn counterpart; public type counts and MIT licensing are unchanged.
+
+
+## CSR BIRCH streaming and CF numerical reductions
+
+BIRCH accepts dense/CSR fit, partial_fit, predict, transform, fit_predict and
+fit_transform. Streaming batches and query storage may be mixed. CSR insertion
+uses one dense row, assigning the last stored entry for each repeated column,
+as in sklearn 1.6.1 _iterate_sparse_X. Prediction and transform use all stored
+entries, stored-entry row norms and clipped full Euclidean distances. Prediction
+chooses the first minimum in centroid order, including raw-duplicate zero ties.
+CF summaries and centers remain dense; full training matrices are not densified.
+CF norms, split distances and merge centroids follow the reference's distinct
+NumPy/OpenBLAS accumulation and reciprocal-multiplication rules. Unlabeled refits
+now retain previously assigned labels_, matching Source rather than clearing it.
+
+Checked and optimized profiles each rebuilt sklearn_cluster and sklearn against
+checked dependencies, passing 19 native programs, the public facade and the
+sparse example. Each passed 510 CSR reference fixtures / 3,600 comparison groups
+and all 237 retained dense BIRCH groups. All new centroid permutations are the
+identity. Global Ward labels compare through a shared cluster-name mapping;
+floating centers use 2e-12 absolute/relative tolerance, distances use 2e-7 absolute
+and 2e-12 relative tolerance, and feature/sample metadata compare exactly.
+The fixtures cover raw duplicates, explicit zeros, deep trees, both storage
+routes, singleton updates, mixed streaming, insufficient subclusters, global-only
+reclustering and retained labels after unlabeled updates and refits.
+
+Eleven paired Source input rejections and one documented native fixed-tree-
+controls guard passed per profile. A 20,000 x 20,000 CSR fit (3.2 GB dense
+equivalent) stayed below the 128 MiB cap: 10.38 MiB checked and
+10.33 MiB optimized peak working sets. Final checked fpm integration
+passed all 19 selected tests and the sparse BIRCH example. Public algorithm/type
+counts and MIT licensing are unchanged. Native fixed tree controls, scalar
+real64 data and global-cluster naming limits remain documented in API.md.
