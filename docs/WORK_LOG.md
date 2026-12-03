@@ -16922,3 +16922,10 @@ CSR AffinityPropagation: feature fit/fit_predict, sparse exemplar storage, mixed
 Affinity final-review correction: retained empty dense centers now return -1 after a precomputed refit changes the feature width, matching Source without an unnecessary center-width check. Expanded direct refit coverage to 570 fixtures / 5460 groups. Strengthened the wide-memory probe to retain all 128 rows as CSR exemplars, so densifying either feature or exemplar tables would exceed the 128 MiB cap. Development expanded suite and wide probe passed; full frozen profiles will be rerun.
 
 Final CSR AffinityPropagation validation: checked/O3 two affected modules, 25 native tests, facade and example; 570 fixtures / 5460 groups; 8 paired invalid inputs and 13 retained native guards; 832 dense/functional cases / 137483 values and 30 subnormal-noise cases / 27370 values per profile. Wide sparse features and prediction remained below 128 MiB. Checked fpm 25 selected tests and example passed. Audit SHA256=30b9950ac41de2a0c0cd32aa8e32a675689df1fb05c186121f1346284f38b95f; package SHA256=2ff1b248d3ffc6f5c97985bcdfc276da98a136eabe2583739aee2de34ebe5b2e; archive SHA256=d2cf11d4d07cfcc1c89b2fd634b9cd9775584d9d6bd4491cc4b4c3f55adf35fe. No push performed.
+
+
+### 2026-12-03: stored-entry CSR kernel products
+
+- Replaced duplicate-coalesced CSR-to-CSR dot products in pairwise_kernels with stored-entry transpose/product traversal for linear, polynomial, RBF, sigmoid and cosine kernels. Cosine normalizes each stored entry before multiplication. Temporary storage is O(features + nnz(Y)); dense feature-row scans are avoided.
+- Added a cancellation regression, wide 2000-row/million-feature native case, raw CSR reference driver, 561 source fixtures (10064 values), immutable checked/scoped-O3 profile runner and exact-inventory audit. The previous implementation failed 117 of the new fixtures.
+- Both profiles passed all 561 fixtures, including 96 bit-exact linear cases, 2005 retained dispatch cases/6015 groups, 276 paired dispatch rejections, the dispatcher guard suite, 216 KernelPCA configurations and 16 native programs. Main fpm verification follows.

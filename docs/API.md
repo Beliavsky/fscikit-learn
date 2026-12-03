@@ -11147,8 +11147,15 @@ when Y is omitted. Reference values are validated but its feature count is
 ignored. **Storage adapters:** precomputed CSR results are materialized as owned
 dense matrices; precomputed dense results are copied rather than aliased.
 CSR callbacks receive dense logical rows. These typed representation choices
-add no ML algorithm. CSR row arithmetic sums duplicate entries; strict source
-reference fixtures use canonical CSR. Complete CSR inputs are not densified.
+add no ML algorithm. For CSR-to-CSR linear, polynomial, RBF, sigmoid and cosine
+kernels, multiplication follows stored-entry order, including duplicate columns,
+unsorted indices and explicit zeros. Cosine normalizes individual stored entries
+before multiplying. Duplicate features are not coalesced first: doing so changes
+rounding and can substantially change cancellation results. The product uses a
+sparse column index with O(n_features + nnz(Y)) temporary storage and the owned
+dense result matrix; it does not construct dense feature rows. Mixed dense/CSR,
+Laplacian, precomputed and callback routes retain their existing logical-row
+adapters, which sum duplicate entries. Complete CSR inputs are not densified.
 
 Input arrays, IEEE flags and halting modes are preserved. Calculation is serial;
 n_jobs, dense_output return-type switching, arbitrary Python objects and

@@ -1,0 +1,50 @@
+"""Check the exact stored-entry product/regression inventory and frozen compiled inputs."""
+from pathlib import Path
+import argparse,hashlib,json
+ROOT=Path(__file__).resolve().parents[1]
+
+def main():
+    ap=argparse.ArgumentParser();ap.add_argument('--directory',type=Path,required=True)
+    ap.add_argument('--report',type=Path,required=True);args=ap.parse_args()
+    sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
+    from check_kernel_csr_product_profiles import TESTS
+    from compare_kernel_csr_products import fixtures
+    expected=[c for c,_,_ in fixtures()];profiles=[]
+    for name in ['checked','optimized']:
+        path=args.directory/(name+'.json');data=json.loads(path.read_text())
+        assert data['verification_complete'] and data['profile']==name
+        assert [r['program'] for r in data['native']]==TESTS and all(r['passed'] for r in data['native'])
+        for key,item in data['evidence'].items():
+            assert sha(item['report'])==item['sha256'],key
+        product=json.loads(Path(data['evidence']['products']['report']).read_text())
+        assert product['verification_complete'] and not product['failures']
+        assert product['fixtures']==561 and product['values']==10064
+        assert [r['config'] for r in product['records']]==expected
+        assert all(r['passed'] for r in product['records'])
+        assert sum(r['exact'] for r in product['records'])==96
+        dispatch=json.loads(Path(data['evidence']['dispatch']['report']).read_text())
+        assert dispatch['passed'] and not dispatch['failures']
+        assert dispatch['configurations']==2005 and dispatch['groups']==6015
+        assert dispatch['source_rejections']==276 and all(r['passed'] for r in dispatch['rejections'])
+        guards=json.loads(Path(data['evidence']['dispatch_guards']['report']).read_text())
+        assert guards['passed'] and all(r['passed'] for r in guards['checks'])
+        pca=json.loads(Path(data['evidence']['kernel_pca']['report']).read_text())
+        assert pca['configurations']==216 and not pca['failures']
+        # Attribution/docs may be expanded after validation. Every compiled input,
+        # compiler, dependency and exercised validator must still be byte-identical.
+        for p,digest in data['inputs_sha256'].items():
+            if Path(p).name!='THIRD_PARTY_NOTICES.md':assert sha(p)==digest,p
+        profiles.append(data)
+    assert profiles[0]['inputs_sha256']==profiles[1]['inputs_sha256']
+    baseline=args.directory/'baseline.json'
+    previous=json.loads(baseline.read_text()) if baseline.exists() else None
+    if previous is not None:
+        assert previous['fixtures']==561 and len(previous['failures'])==117
+    result=dict(verified=True,fixtures=561,values=10064,exact_linear_fixtures=96,
+                retained_dispatch_configurations=2005,retained_dispatch_groups=6015,
+                dispatch_rejections=276,kernel_pca_configurations=216,native_programs=len(TESTS),
+                profiles={name:sha(args.directory/(name+'.json')) for name in ['checked','optimized']},
+                audit_sha256=sha(__file__))
+    args.report.write_text(json.dumps(result,indent=2)+'\n');print('Stored-entry CSR kernel audit PASS',flush=True)
+
+if __name__=='__main__':main()

@@ -333,6 +333,47 @@ contains
    call ieee_set_flag(ieee_all(i),raised(i))
   end do
  end subroutine
+ ! Sparse products preserve the SciPy CSR multiplication traversal: each stored
+ ! left entry multiplies every stored right entry in the corresponding column.
+ ! Summing duplicate feature entries first changes floating-point results.
+ subroutine csr_products(a,b,nx,ny,normalize,values)
+  type(csr_matrix),intent(in)::a,b
+  real(dp),intent(in)::nx(:),ny(:)
+  logical,intent(in)::normalize
+  real(dp),intent(out)::values(:,:)
+  integer,allocatable::ptr(:),rows(:),next(:)
+  real(dp),allocatable::data(:)
+  real(dp)::left
+  integer::i,j,k,e,f,at
+  call require(b%n_cols<huge(1),'kernel feature count exceeds sparse transpose capacity')
+  allocate(ptr(b%n_cols+1),next(b%n_cols),rows(size(b%data)),data(size(b%data)))
+  ptr=0
+  do e=1,size(b%indices)
+   k=b%indices(e);ptr(k+1)=ptr(k+1)+1
+  end do
+  ptr(1)=1
+  do k=1,b%n_cols
+   ptr(k+1)=ptr(k+1)+ptr(k)
+  end do
+  next=ptr(:b%n_cols)
+  do j=1,b%n_rows
+   do e=b%indptr(j),b%indptr(j+1)-1
+    k=b%indices(e);at=next(k);next(k)=at+1
+    rows(at)=j;data(at)=b%data(e)
+    if(normalize)data(at)=data(at)/ny(j)
+   end do
+  end do
+  values=0
+  do i=1,a%n_rows
+   do e=a%indptr(i),a%indptr(i+1)-1
+    k=a%indices(e);left=a%data(e)
+    if(normalize)left=left/nx(i)
+    do f=ptr(k),ptr(k+1)-1
+     j=rows(f);values(i,j)=values(i,j)+left*data(f)
+    end do
+   end do
+  end do
+ end subroutine
  function evaluate(a,b,metric,gamma,degree,coef0,filter_params,callback)result(values)
   type(row_view),intent(in)::a,b
   character(*),optional,intent(in)::metric
@@ -343,7 +384,7 @@ contains
   real(dp)::g,p,c,xy,value,den,difference
   integer::kind,i,j,k
   character(:),allocatable::name
-  logical::filter,same,halting(size(ieee_all)),raised(size(ieee_all)),has_gamma,has_degree,has_coef
+  logical::filter,same,halting(size(ieee_all)),raised(size(ieee_all)),has_gamma,has_degree,has_coef,sparse_product
   call validate(a);call validate(b)
   name='linear';if(present(metric))name=trim(metric)
   kind=0
@@ -378,7 +419,13 @@ contains
   same=.false.
   if(associated(a%dense).and.associated(b%dense))same=associated(a%dense,b%dense)
   if(associated(a%sparse).and.associated(b%sparse))same=associated(a%sparse,b%sparse)
-  allocate(values(a%n,b%n),u(a%p),v(b%p))
+  sparse_product=kind>=1.and.kind<=5.and.associated(a%sparse).and.associated(b%sparse)
+  allocate(values(a%n,b%n))
+  if(sparse_product)then
+   allocate(u(0),v(0))
+  else
+   allocate(u(a%p),v(b%p))
+  end if
   call suspend(halting,raised)
   if(kind==9)then
    do i=1,a%n
@@ -447,22 +494,29 @@ contains
      end if
     end do
    end if
+   if(sparse_product)call csr_products(a%sparse,b%sparse,nx,ny,kind==5,values)
    do i=1,a%n
-    if(kind==5)then
+    if(sparse_product)then
+     ! No dense feature rows are required for a CSR product.
+    else if(kind==5)then
      call cosine_row(a,i,nx(i),u)
     else
      call get_row(a,i,u)
     end if
     if(kind==7.or.kind==8)call require(all(u>=0),'chi-squared kernel inputs must be nonnegative')
     do j=1,b%n
-     if(kind==5)then
+     if(sparse_product)then
+      ! The product was accumulated from the original stored entries above.
+     else if(kind==5)then
       call cosine_row(b,j,ny(j),v)
      else
       call get_row(b,j,v)
      end if
      if(kind==7.or.kind==8)call require(all(v>=0),'chi-squared kernel inputs must be nonnegative')
      xy=0
-     if(kind>=1.and.kind<=4.and.associated(a%dense).and.associated(b%dense))then
+     if(sparse_product)then
+      xy=values(i,j)
+     else if(kind>=1.and.kind<=4.and.associated(a%dense).and.associated(b%dense))then
       xy=dense_dot(u,v,a%n,b%n,i,j)
      else if(kind<=5)then
       do k=1,a%p
