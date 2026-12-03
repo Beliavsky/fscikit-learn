@@ -1,3 +1,5 @@
+! Missing-feature forest validation follows sklearn ensemble/_forest.py and
+! tree/_classes.py (retained BSD-3-Clause); typed native integration is MIT.
 module sklearn_ensemble
   use sklearn_classic_gradient_boosting,only:gradient_boosting_regressor,gradient_boosting_classifier
   use sklearn_tree_features,only:feature_count_control,sample_count_control
@@ -281,6 +283,23 @@ contains
     call require(ieee_is_finite(fraction),'forest minimum weighted leaf fraction must be finite')
     call require(fraction>=0.and.fraction<=.5_dp,'forest minimum weighted leaf fraction must be in [0,0.5]')
   end subroutine
+  subroutine check_forest_training(x,n,criterion)
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::n
+    character(*),intent(in)::criterion
+    integer::i,j
+    call require(size(x,1)>0.and.size(x,2)>0,'forest X must be nonempty')
+    call require(size(x,1)==n,'forest X and y sample counts differ')
+    call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'forest training features contain infinity')
+    if(criterion=='absolute_error') &
+      call require(all(ieee_is_finite(x)),'absolute-error forests reject missing training features')
+    do j=1,size(x,2)
+      do i=1,size(x,1)
+        if(ieee_is_nan(x(i,j)))cycle
+        call require(abs(x(i,j))<=real(huge(0._real32),dp),'forest training features exceed float32 range')
+      end do
+    end do
+  end subroutine
   subroutine forest_classifier_fit(self,x,y,sample_weight)
     class(random_forest_classifier),intent(inout)::self
     real(dp),intent(in)::x(:,:)
@@ -310,7 +329,7 @@ contains
     integer, allocatable :: indices(:),unsampled(:),oob_labels(:,:)
     type(tree_probability),allocatable::oob(:),prob(:)
     real(dp),allocatable::query(:,:)
-    call check_xy(x,size(y,1));call require(self%n_estimators>0,'forest needs positive n_estimators')
+    call check_forest_training(x,size(y,1),self%criterion);call require(self%n_estimators>0,'forest needs positive n_estimators')
     features=self%feature_control_%resolve(self%max_features,size(x,2),.true.)
     ns=forest_sample_count(size(y,1),self%max_samples,self%fractional_samples_,self%max_samples_fraction_,self%bootstrap)
     call require(any(self%class_weight==[character(20)::'none','balanced','balanced_subsample']),'invalid forest class weight mode')
@@ -329,7 +348,6 @@ contains
       self%split_control_%resolve(self%min_samples_split,size(x,1),2,.true.), &
       self%leaf_control_%resolve(self%min_samples_leaf,size(x,1),1,.false.),self%max_leaf_nodes, &
       self%max_features,self%random_state,self%min_impurity_decrease,self%ccp_alpha,self%min_weight_fraction_leaf,size(x,2))
-    call require(maxval(abs(x))<=real(huge(0._real32),dp),'forest training features exceed float32 range')
     call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown forest classification criterion')
     call require(self%bootstrap.or..not.self%oob_score,'forest OOB scoring requires bootstrap')
     call require(.not.(allocated(self%class_weight_values).and.allocated(self%class_weight_values_multi)), &
@@ -743,7 +761,7 @@ contains
     class(random_forest_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call check_xy(x,size(y,1));call require(size(y,2)>0,'forest targets require at least one output')
+    call check_forest_training(x,size(y,1),self%criterion);call require(size(y,2)>0,'forest targets require at least one output')
     call forest_regressor_fit_body(self,x,y(:,1),sample_weight,targets=y)
   end subroutine
   subroutine forest_regressor_fit_body(self,x,y,sample_weight,targets)
@@ -758,7 +776,7 @@ contains
     real(dp),allocatable::oob(:,:),prediction(:,:),query(:,:)
     integer,allocatable::unsampled(:)
     integer :: i,j,k,n,p,seed,ns,nontrivial,at,counts(size(y)),q,features
-    call check_xy(x,size(y));call check_x(reshape(y,[size(y),1]))
+    call check_forest_training(x,size(y),self%criterion);call check_x(reshape(y,[size(y),1]))
     call require(self%n_estimators>0,'forest needs positive n_estimators')
     features=self%feature_control_%resolve(self%max_features,size(x,2),.false.)
     ns=forest_sample_count(size(y),self%max_samples,self%fractional_samples_,self%max_samples_fraction_,self%bootstrap)
@@ -780,7 +798,6 @@ contains
       self%split_control_%resolve(self%min_samples_split,size(x,1),2,.true.), &
       self%leaf_control_%resolve(self%min_samples_leaf,size(x,1),1,.false.),self%max_leaf_nodes, &
       self%max_features,self%random_state,self%min_impurity_decrease,self%ccp_alpha,self%min_weight_fraction_leaf,size(x,2))
-    call require(maxval(abs(x))<=real(huge(0._real32),dp),'forest training features exceed float32 range')
     call require(any(self%criterion==[character(16)::'squared_error','friedman_mse','absolute_error','poisson']), &
       'unknown forest regression criterion')
     if(self%criterion=='poisson')then

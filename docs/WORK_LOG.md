@@ -16958,3 +16958,10 @@ Final CSR AffinityPropagation validation: checked/O3 two affected modules, 25 na
 - Checked development passes 1440 fixtures / 267768 values, complete nodes and metadata, predictions/probabilities, apply/decision paths, importance and pruning paths, plus 12 paired input rejections. Native learned-routing, mask-quirk, refit and ExtraTree tests pass. Broader checked/scoped-O3 and fpm validation are pending.
 
 - Final checked/scoped-O3 profiles passed all 1440 missing-feature fixtures / 267768 values and 12 paired rejections, plus 32 native programs, 736 joint regression and 642 joint classification configurations, 1247 criterion fixtures / 16211 groups / 16 diagnostics, and 2682 pruning fixtures / 53640 groups / 24 diagnostics. Final checked fpm rebuild passed all 32 selected tests and the example. Frozen compiled-input/report/upstream fingerprints and the exact fixture inventory were re-audited after package completion.
+
+
+### 2026-12-03: missing-feature random forests and ExtraTrees
+
+- Forest classifier/regressor wrappers now admit dense NaN training features for their supported criteria, including ExtraTrees, weighted and multioutput fits, bootstrap/class-weight handling, OOB computation and warm starts. Absolute-error forests still reject missing training/query data. Feature shape, infinity and float32-range checks also run on no-growth warm calls.
+- Checked development passes 1152 cold forest fixtures and 384 warm stages / 96 sequences, comparing complete components, predictions/probabilities/logs, leaf indices, importances, component seeds, bootstrap bags, OOB state and scores. Twelve paired rejection checks cover invalid and no-growth warm inputs. Native scalar/multioutput, learned query/path distinction, warm retention, ExtraTrees and OOB tests pass.
+- Immutable checked/scoped-O3 regression profiles and main fpm validation follow.

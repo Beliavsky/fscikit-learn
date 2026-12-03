@@ -9624,10 +9624,15 @@ Only trees with more than one node contribute to forest impurity importance,
 matching sklearn. All-stump forests return zero importances. Signed/zero
 weights retain source NaN/Inf prediction behavior; score requires finite
 predictions/targets and a nonzero score-weight sum. Fitting weights and their
-bootstrap-multiplied values must be finite. Query NaNs use each component's
-finite-training missing-value routing, except absolute-error models reject
-query NaNs as sklearn does. Training NaNs, sparse inputs and monotonic constraints
-remain outside this interface. Matrix targets and OOB scores are supported
+bootstrap-multiplied values must be finite. Dense training features may contain
+NaNs for squared-error, Friedman-MSE and Poisson criteria. Component trees learn
+missing-value routing under their bootstrap weights; fitting, OOB prediction,
+scalar/multioutput targets and warm growth retain that routing. Absolute-error
+models require finite training/query features. No-growth warm fits still
+validate current input features and criterion. The component tree's pinned
+missing-mask and partition behavior applies to the full training matrix,
+including zero-weight rows. Sparse inputs and monotonic constraints remain
+outside this interface. Matrix targets and OOB scores are supported
 as described under joint regression forests above.
 
 Parameter search accepts regression-forest `criterion`, `max_samples` and
@@ -9699,8 +9704,13 @@ probability. All-stump forests have zero importance. Fitting and effective
 class/bootstrap-multiplied weights must be finite. Score weights need nonzero
 total mass.
 
-Queries may contain NaNs after finite training, using component-tree routing.
-Training NaNs, sparse inputs and monotonic constraints remain unsupported.
+Dense training and query features may contain NaNs for all three classifier
+criteria, in both random forests and ExtraTrees. Learned component routing
+supports scalar/multioutput targets, class and sample weights, bootstrap/OOB,
+warm growth and refits. No-growth warm fits validate input features as well.
+The pinned tree missing-mask, NaN-threshold and decision-path behavior described
+above also applies here. Sparse input and monotonic constraints remain outside
+the forest interface.
 Joint targets, warm starts and OOB
 estimates are described under joint classification forests above.
 Parameter search accepts criterion, class_weight,
