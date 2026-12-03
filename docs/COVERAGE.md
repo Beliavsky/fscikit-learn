@@ -19459,3 +19459,35 @@ dependencies, rather than to a whole-package optimized build.
 
 These per-feature results extend the earlier reference inventory above.
 Retained checks and repeated build profiles are not additional algorithms.
+
+
+## Dense/CSR LocalOutlierFactor and stored-entry Euclidean reductions
+
+LocalOutlierFactor accepts CSR fitting and mixed dense/CSR novelty queries,
+including supported sparse precomputed graphs. Fitted CSR storage is owned
+and never densified. Dense fits use the shared automatic/brute/KDTree/BallTree
+query dispatcher. Both storage routes expose fitted feature/sample counts,
+neighbor clamping, training outlier factors and percentile offsets. Novelty
+predict() without an argument returns labels from stored training scores;
+explicit training queries retain novelty semantics. Dense/CSR refits replace
+prior storage, while query methods retain fitted metric/power/neighbor controls.
+The API records metric, warning and typed-storage limits.
+
+Sparse Euclidean fallback distances multiply stored entries before summing
+duplicate columns, following SciPy sparse products and sklearn Gram update
+order. This fixes a few-ULP error that changed LOF labels at a median threshold.
+A 63-entry native regression fixes the expected labels without numerical
+certificates or relaxed label comparisons. NumPy-compatible shared sums and
+percentile interpolation also preserve threshold behavior.
+
+Checked and optimized profiles each rebuilt 36 affected modules, passed 30
+native programs and the public facade, and completed eight reference suites.
+The five-seed LOF suite passed 15,330 fixtures and 126,810 comparison groups
+per profile, including exact training/query labels. Sixteen paired Source/native
+input rejections passed. Retained suites passed 2,735 CSR neighbor fixtures,
+1,300 supervised KNN fixtures, 15,400 radius fixtures, 7,720 transformer fixtures,
+1,350 fitted cosine graphs and 3,972 functional-graph configurations per profile.
+The final checked fpm package passed all 30 selected tests and the sparse LOF
+example. Optimized claims cover the rebuilt integration modules against checked
+dependencies. This extends an existing sklearn counterpart; public type counts
+and the MIT project license are unchanged.
