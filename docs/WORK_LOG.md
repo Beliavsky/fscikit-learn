@@ -17135,3 +17135,32 @@ integration passed all 43 selected programs, including retained tree/forest,
 boosting and probability/multilabel regressions. Sources, dependencies, native
 binaries and nested report hashes were audited. MIT package licensing and
 sklearn BSD attribution are retained. Overall sklearn API coverage is incomplete.
+
+
+### LabelBinarizer CSR targets and fitted-format state (2026-12-03)
+
+LabelBinarizer now accepts CSR indicator targets for fit, transform,
+fit_transform and explicit CSR-output methods. Raw stored-value classification
+retains explicit zeros, duplicate columns, nonbinary integral values and source
+single-column fitting failures. sparse_input_ records owned fitted-format
+state and resets on dense/vector refits. Dense transforms of CSR targets return
+int64 results; both indicator inverse adapters accept those results directly.
+String/object target labels remain outside the native interface.
+
+Native score inputs remain unchanged. The source sparse inverse can mutate
+pointer arrays shared with earlier CSR label encodings; this side effect is
+replaced by owned output. Source fixtures and expected arrays are isolated
+before inversion to compare the original operations and raw storage correctly.
+CSR real64 storage retains the previously documented functional adaptation.
+
+Checked and scoped-O3 profiles each passed 500 new source fixtures / 10796
+exact result groups / 57220 values and 670 paired source rejections. Both
+retained 530 dense-indicator fixtures / 76320 values / 534 source rejections
+and 555 vector/ragged scenarios / 6285 result groups. Five native programs and
+fourteen guards passed in each profile. Independent tests cover raw layout,
+explicit-zero recoding, copied/refitted sparse metadata, int64 values beyond
+default integer range and int64 inverse round trips. Final checked fpm
+integration passed all 44 selected programs, including tree/forest, boosting
+and probability/multilabel regressions. Sources, frozen dependencies, native
+binaries and nested report hashes were audited. MIT licensing and sklearn
+BSD attribution are retained. Overall sklearn API coverage remains incomplete.
