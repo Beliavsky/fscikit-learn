@@ -17421,3 +17421,57 @@ validation/results/euclidean_csr. Existing sklearn/SciPy/NumPy/OpenBLAS BSD
 notices and MIT integration are retained, with attribution recorded in
 THIRD_PARTY_NOTICES.md. No non-sklearn algorithm is added; full translation
 remains incomplete.
+
+
+### Public linear/cosine kernels with typed sparse output (2026-12-03)
+
+linear_kernel and cosine_similarity now accept dense/dense, CSR/CSR and both
+mixed orientations, including omitted-Y and explicitly associated self calls.
+Their dense results use the existing source-compatible kernel products rather
+than legacy MATMUL or clipped 1-minus-distance composition. Cosine similarity
+is not clipped: duplicate CSR entries can produce self similarities above one,
+and zero rows retain zero similarities. Raw sparse normalization, products,
+caller storage and IEEE state follow the established source contracts.
+
+Fortran functions have fixed result types. linear_kernel_csr and
+cosine_similarity_csr are the typed bindings for sklearn dense_output=False
+with two CSR operands. The ordinary functions return dense arrays; dense_output
+False remains accepted and ignored for dense or mixed operands, matching source.
+With two CSR operands it diagnoses the required *_csr helper rather than
+silently changing the requested storage. These helpers adapt existing sklearn
+return types and introduce no new machine-learning algorithm.
+
+The sparse output path shares the compact hashed transpose index with dense
+kernel products, preserving original right-row and duplicate traversal. A
+symbolic reachability pass bounds result allocation; the numeric pass emits
+columns in SciPy csr_matmat reverse-first-touch order, drops numeric zeros and
+retains arithmetic NaNs. Workspace scales with stored entries, sample rows
+and reachable output entries, without feature-width arrays or a dense output
+matrix. Outputs retain native 1-based CSR conventions and index limits.
+
+Checked and scoped-O3 profiles each passed 6628 public linear/cosine fixtures,
+including 1062 CSR output cases, 332 paired source rejections, 68404 groups and
+2525794 values against sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3. CSR pointers
+and column order are compared exactly; values and nonfinite classes follow
+the source tolerances, and caller storage and IEEE state are checked. Two
+additional binding diagnostics confirm the explicit sparse return adapters.
+The independent million-row, billion-feature probe computes sparse identity
+results for both APIs below 256 MiB peak working set, avoiding a dense result
+of 8 TB. This probe is a native identity/memory check, not a run of that huge
+case through sklearn.
+
+The public wrapper change required recompiling KernelPCA/SVM consumers before
+freezing dependencies. Final checked fpm integration passes 37 selected tests.
+Both later profiles retain 34 native programs, all six kernel audits (561 CSR
+product fixtures, 964 mixed fixtures, 804 dense-rounding fixtures, 2005 dispatch
+configurations, dispatch diagnostics and 216 KernelPCA configurations), and the
+Euclidean/Manhattan/Laplacian/cosine/legacy pairwise corpora and memory checks.
+The legacy pairwise corpus retains its 20 existing offset roundoff certificates
+separately from strict value parity. SVR, NuSVR, OneClassSVM, weighted SVC, NuSVC
+and legacy kernel-SVM consumer comparisons pass their existing source and
+numerical-certificate contracts without changed tolerances; their counts are
+recorded in validation/results/pairwise_products_csr/verification.json.
+Sources, frozen dependencies, compiled objects, binaries and nested evidence
+hashes are verified. Existing sklearn/SciPy/NumPy/OpenBLAS BSD notices and MIT
+integration are retained, with explicit attribution in THIRD_PARTY_NOTICES.md.
+Overall sklearn translation remains incomplete.

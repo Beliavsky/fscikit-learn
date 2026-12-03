@@ -15289,3 +15289,24 @@ CSR pointers and indices are 1-based. Unsorted rows, duplicate columns and expli
 Each hint is a numeric vector of sample length or a matrix shaped (samples,1) or (1,samples). Real64, real32, signed integer kinds and logical hints are accepted. Real32 hints are validated but ignored. Hints must be finite; supplied finite values are used without checking their consistency with the inputs. Self calls reuse X norms and ignore Y hints after validating them. Omitted-Y and explicitly associated native arguments follow the self contract and force a zero diagonal; separate copies follow the cross contract. This maps Python object identity to native Fortran association.
 
 Unsorted CSR rows, duplicate columns and explicit zeros are retained. Sparse norms and products operate on original stored entries rather than coalesced dense rows. Inputs must have samples, matching positive feature counts and initially finite values. Arithmetic overflow may produce Inf/NaN, with self diagonals still zero. The function preserves input/hint storage and IEEE state. CSR/CSR workspace is bounded by stored entries and rows, plus the dense sample-by-sample output; dense-only dot/norm rounding follows the shared source-compatible kernel helpers. Feature arrays remain real64.
+
+
+### Linear kernels and cosine similarity: typed output
+
+`linear_kernel(x, y, dense_output)` and `cosine_similarity(x, y, dense_output)` accept real64 dense matrices, CSR matrices, or either mixed orientation. `y` and the logical `dense_output` argument are optional. The functions return owned dense arrays. Both names are available from `sklearn_metrics`, `sklearn`, and `sklearn_pairwise_products`.
+
+For sklearn sparse output (`dense_output=False` with two CSR operands), call `linear_kernel_csr(x, y)` or `cosine_similarity_csr(x, y)`, which return owned CSR matrices. These typed return adapters also accept omitted `y`. Passing False to the ordinary function with two CSR operands gives a diagnostic naming the CSR helper; Fortran cannot select a function result type at runtime. With dense or mixed operands, False still returns dense output, matching sklearn.
+
+Inputs must be nonempty, have matching feature counts and initially finite values. Unsorted CSR rows, duplicates and explicit zeros are accepted and preserved in the caller. Sparse normalization uses original stored entries. Cosine similarities are not clipped; raw duplicates may yield similarities above one, and zero rows yield zero similarities. CSR result columns follow SciPy traversal order, computed zeros are omitted and arithmetic NaNs retained. Successful calls preserve IEEE flags and halting modes. Sparse-result workspace is bounded by entries, row counts and reachable output entries; no dense sample-by-sample result or feature-width array is required. Native CSR indexing/storage bounds apply.
+
+A small typed-return example:
+
+```fortran
+use sklearn, only: dp, cosine_similarity, cosine_similarity_csr
+use sklearn_sparse, only: csr_matrix, csr_from_arrays
+type(csr_matrix) :: x, sparse_result
+real(dp), allocatable :: dense_result(:,:)
+x = csr_from_arrays(2, 3, [1,3,4], [1,3,2], [1._dp,2._dp,3._dp])
+dense_result = cosine_similarity(x)
+sparse_result = cosine_similarity_csr(x)
+```
