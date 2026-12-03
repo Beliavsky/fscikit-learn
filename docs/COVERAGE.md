@@ -19532,9 +19532,10 @@ dense-to-sparse transitions; candidate CSR products precede duplicate coalescing
 
 Checked and optimized profiles each rebuilt seven affected modules and passed
 12 native programs, the public facade and executable example. Each passed
-1,110 new reference fixtures and 20,832 comparison groups, requiring
-exact labels, counts metadata and epoch/step counts within their documented
-floating result tolerances. Twelve paired input rejections passed. A
+1,110 new reference fixtures and 20,832 comparison groups. Labels and
+feature/epoch/step metadata compare exactly; floating centers, accumulated
+weights, inertia and distances use 3e-8 absolute and relative tolerances.
+Twelve paired input rejections passed. A
 50,000 x 20,000 CSR fit (8 GB dense equivalent) remained below the 128 MiB working
 memory cap in both profiles: 10.94 MiB checked and
 10.87 MiB optimized measured peak working sets.
