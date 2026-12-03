@@ -10,7 +10,10 @@ module sklearn_dbscan
  use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan
  implicit none
  private
- public::dbscan,dbscan_result
+ public::dbscan,dbscan_result,precomputed_sparse_diagonal
+ interface precomputed_sparse_diagonal
+  module procedure explicit_diagonal
+ end interface
  type::dbscan
   real(dp)::eps=.5_dp,p=2
   integer::min_samples=5,leaf_size=30,n_features_in_=0

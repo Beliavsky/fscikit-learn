@@ -13,9 +13,9 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "validation" / "results"
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument("--executable");parser.add_argument("--report",type=Path)
+    parser=argparse.ArgumentParser();parser.add_argument("--executable");parser.add_argument("--report",type=Path);parser.add_argument("--results-dir",type=Path,default=RESULTS)
     args=parser.parse_args()
-    RESULTS.mkdir(exist_ok=True)
+    results=args.results_dir.resolve();results.mkdir(parents=True,exist_ok=True)
     checks = []
     for seed in (7, 42, 2026):
         rng = np.random.default_rng(seed)
@@ -25,7 +25,7 @@ def main():
         x[1] = x[0]  # zero distances and duplicate-point plateaus
         d = pairwise_distances(x, metric="euclidean")
         np.fill_diagonal(d, 0)
-        data, output = RESULTS/f"optics_{seed}.txt", RESULTS/f"optics_actual_{seed}.txt"
+        data, output = results/f"optics_{seed}.txt", results/f"optics_actual_{seed}.txt"
         with data.open("w") as stream:
             stream.write(f"{len(x)} 2\n")
             np.savetxt(stream, x, fmt="%.17g")

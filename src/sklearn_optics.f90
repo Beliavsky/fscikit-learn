@@ -1,8 +1,14 @@
-! Dense OPTICS and Xi extraction, following scikit-learn 1.6.1 cluster/_optics.py.
+! Dense/CSR OPTICS and Xi extraction, following scikit-learn 1.6.1 cluster/_optics.py.
 ! See THIRD_PARTY_NOTICES.md for the retained BSD attribution.
 module sklearn_optics
   use sklearn_common, only: dp,require,check_x
   use sklearn_metrics, only: pairwise_distances
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_dbscan,only:precomputed_sparse_diagonal
+  use sklearn_neighbors,only:nearest_neighbors
+  use sklearn_neighbor_sparse_query,only:sparse_kneighbors
+  use sklearn_stateless_preprocessing,only:sorted_sparse
+  use sklearn_pairwise_chunks,only:pairwise_distances_chunked,pairwise_distance_iterator,distance_chunk
   use sklearn_kernel_dispatch,only:kernel_blas_dot,kernel_blas_inner_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_positive_inf
   implicit none
@@ -29,10 +35,10 @@ module sklearn_optics
     end function
   end interface
   interface compute_optics_graph
-    module procedure compute_graph_integer,compute_graph_fraction
+    module procedure compute_graph_integer,compute_graph_fraction,compute_graph_csr,compute_graph_csr_fraction
   end interface
   type :: optics
-    integer :: min_samples=5,min_cluster_size=0,min_samples_=0,min_cluster_size_=0
+    integer :: n_features_in_=0,min_samples=5,min_cluster_size=0,min_samples_=0,min_cluster_size_=0
     real(dp) :: min_samples_fraction=-1,min_cluster_fraction=-1
     real(dp) :: max_eps=huge(1._dp),max_eps_=0,eps=-1,xi=.05_dp,p=2
     character(16) :: metric='minkowski',cluster_method='xi'
@@ -40,8 +46,10 @@ module sklearn_optics
     integer, allocatable :: ordering_(:),predecessor_(:),labels_(:),cluster_hierarchy_(:,:)
     real(dp), allocatable :: reachability_(:),core_distances_(:)
   contains
-    procedure :: fit=>optics_fit
-    procedure :: fit_predict=>optics_fit_predict
+    procedure,private::fit_dense=>optics_fit,fit_sparse=>optics_fit_sparse
+    generic::fit=>fit_dense,fit_sparse
+    procedure,private::fit_predict_dense=>optics_fit_predict,fit_predict_sparse=>optics_predict_sparse
+    generic::fit_predict=>fit_predict_dense,fit_predict_sparse
   end type
 contains
   function compute_graph_integer(x,min_samples,max_eps,metric,p,distance)result(graph)
@@ -159,7 +167,7 @@ contains
     procedure(graph_distance),optional::distance
     type(optics_graph_result)::graph
     call require(ieee_is_finite(min_samples),'OPTICS graph sample fraction must be finite')
-    call require(min_samples>0.and.min_samples<=1,'OPTICS graph sample fraction must be in (0,1]')
+    call require(min_samples>=0.and.min_samples<=1,'OPTICS graph sample fraction must be in [0,1]')
     graph=compute_graph_integer(x,max(2,int(min_samples*size(x,1))),max_eps,metric,p,distance)
   end function
 
@@ -195,21 +203,29 @@ contains
     end do
     heap(parent)=value
   end subroutine
-  function build_graph(n,min_samples,max_eps,rows)result(graph)
+  function build_graph(n,min_samples,max_eps,rows,initial_core,radius_required)result(graph)
     integer,intent(in)::n,min_samples
     real(dp),intent(in)::max_eps
     procedure(graph_row)::rows
+    real(dp),optional,intent(in)::initial_core(:)
+    logical,optional,intent(in)::radius_required
+    logical::sparse_radius
     type(optics_graph_result)::graph
     real(dp),allocatable::row(:),radius_row(:)
     logical::processed(n),eligible(n)
     integer::i,j,t,point
     real(dp)::rd,inf
     inf=ieee_value(0._dp,ieee_positive_inf)
+    sparse_radius=.false.;if(present(radius_required))sparse_radius=radius_required
     graph%min_samples=min_samples
     allocate(graph%ordering(n),graph%predecessor(n),graph%reachability(n),graph%core_distances(n))
     graph%reachability=inf;graph%predecessor=-1;processed=.false.
     do i=1,n
-      row=rows(i,.false.);rd=kth_distance(row,min_samples)
+      if(present(initial_core))then
+        rd=initial_core(i)
+      else
+        row=rows(i,.false.);rd=kth_distance(row,min_samples)
+      end if
       if(rd>max_eps)rd=inf
       graph%core_distances(i)=rounded(rd)
     end do
@@ -226,8 +242,9 @@ contains
       graph%ordering(t)=point;processed(point)=.true.
       if(.not.ieee_is_finite(graph%core_distances(point)))cycle
       eligible=.not.processed
-      if(ieee_is_finite(max_eps))then
+      if(ieee_is_finite(max_eps).or.sparse_radius)then
         radius_row=rows(point,.false.);eligible=eligible.and.radius_row<=max_eps
+        if(sparse_radius)eligible=eligible.and.ieee_is_finite(radius_row)
       end if
       if(.not.any(eligible))cycle
       row=rows(point,.true.,eligible)
@@ -288,7 +305,7 @@ contains
     call require(trim(self%cluster_method)=='xi' .or. trim(self%cluster_method)=='dbscan', &
       'invalid OPTICS cluster_method')
     call require(ieee_is_finite(self%xi),'invalid OPTICS xi')
-    call require(self%xi>0 .and. self%xi<1,'invalid OPTICS xi')
+    call require(self%xi>=0 .and. self%xi<=1,'invalid OPTICS xi')
     self%max_eps_=self%max_eps
     if(self%max_eps==huge(1._dp)) self%max_eps_=inf
     if(trim(self%metric)=='precomputed') then
@@ -301,19 +318,8 @@ contains
       end do
     end if
     graph=build_graph(n,self%min_samples_,self%max_eps_,legacy_rows)
-    self%ordering_=graph%ordering;self%predecessor_=graph%predecessor
-    self%reachability_=graph%reachability;self%core_distances_=graph%core_distances
-    if(trim(self%cluster_method)=='xi') then
-      call cluster_optics_xi(self%reachability_,self%predecessor_,self%ordering_,self%min_samples_, &
-        self%labels_,self%cluster_hierarchy_,self%xi,self%min_cluster_size_,self%predecessor_correction)
-    else
-      radius=self%eps
-      if(radius==-1) radius=self%max_eps_
-      call require(radius<=self%max_eps_,'OPTICS eps exceeds max_eps')
-      self%labels_=cluster_optics_dbscan(self%reachability_,self%core_distances_,self%ordering_,radius)
-      if(allocated(self%cluster_hierarchy_)) deallocate(self%cluster_hierarchy_)
-      allocate(self%cluster_hierarchy_(0,2))
-    end if
+    self%n_features_in_=size(x,2)
+    call optics_set_graph(self,graph)
   contains
     function legacy_rows(point,update,eligible)result(row)
       integer,intent(in)::point
@@ -335,6 +341,172 @@ contains
     integer, allocatable :: labels(:)
     call self%fit(x)
     labels=self%labels_
+  end function
+
+  subroutine optics_set_graph(self,graph)
+    class(optics),intent(inout)::self
+    type(optics_graph_result),intent(in)::graph
+    real(dp)::radius
+    self%ordering_=graph%ordering;self%predecessor_=graph%predecessor
+    self%reachability_=graph%reachability;self%core_distances_=graph%core_distances
+    if(trim(self%cluster_method)=='xi') then
+      call cluster_optics_xi(self%reachability_,self%predecessor_,self%ordering_,self%min_samples_, &
+        self%labels_,self%cluster_hierarchy_,self%xi,self%min_cluster_size_,self%predecessor_correction)
+    else
+      radius=self%eps
+      if(radius==-1) radius=self%max_eps_
+      call require(radius<=self%max_eps_,'OPTICS eps exceeds max_eps')
+      self%labels_=cluster_optics_dbscan(self%reachability_,self%core_distances_,self%ordering_,radius)
+      if(allocated(self%cluster_hierarchy_)) deallocate(self%cluster_hierarchy_)
+      allocate(self%cluster_hierarchy_(0,2))
+    end if
+  end subroutine
+
+  subroutine optics_fit_sparse(self,x)
+    class(optics),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(optics_graph_result)::graph
+    type(csr_matrix)::prepared
+    integer::n
+    real(dp)::inf
+    call optics_check_sparse(x);n=x%n_rows;inf=ieee_value(0._dp,ieee_positive_inf)
+    self%min_samples_=resolved_size(self%min_samples,self%min_samples_fraction,n,self%min_samples)
+    self%min_cluster_size_=resolved_size(self%min_cluster_size,self%min_cluster_fraction,n,self%min_samples_)
+    call require(.not.ieee_is_nan(self%max_eps),'invalid OPTICS max_eps')
+    call require(self%max_eps>=0,'invalid OPTICS max_eps')
+    call require(.not.ieee_is_nan(self%eps),'invalid OPTICS eps')
+    call require(self%eps==-1 .or. self%eps>=0,'invalid OPTICS eps')
+    call require(.not.ieee_is_nan(self%p),'invalid OPTICS Minkowski p')
+    call require(self%p>0,'invalid OPTICS Minkowski p')
+    call require(trim(self%cluster_method)=='xi' .or. trim(self%cluster_method)=='dbscan', &
+      'invalid OPTICS cluster_method')
+    call require(ieee_is_finite(self%xi),'invalid OPTICS xi')
+    call require(self%xi>=0 .and. self%xi<=1,'invalid OPTICS xi')
+    self%max_eps_=self%max_eps
+    if(self%max_eps==huge(1._dp)) self%max_eps_=inf
+    if(self%metric=='precomputed')then
+      call require(x%n_rows==x%n_cols,'OPTICS precomputed distances must be square')
+      prepared=precomputed_sparse_diagonal(x)
+    else
+      prepared=x
+    end if
+    graph=compute_graph_csr(prepared,self%min_samples_,self%max_eps_,self%metric,self%p)
+    self%n_features_in_=x%n_cols
+    call optics_set_graph(self,graph)
+  end subroutine
+
+  function optics_predict_sparse(self,x)result(labels)
+    class(optics),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::labels(:)
+    call self%fit(x);labels=self%labels_
+  end function
+
+  subroutine optics_check_sparse(x)
+    type(csr_matrix),intent(in)::x
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'OPTICS CSR input must be nonempty')
+    call require(all(ieee_is_finite(x%data)),'OPTICS CSR input must be finite')
+  end subroutine
+
+  function optics_sparse_rows(x,ids)result(y)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::ids(:)
+    type(csr_matrix)::y
+    integer::i,nz,lo,hi,used
+    y%n_rows=size(ids);y%n_cols=x%n_cols;nz=0
+    do i=1,size(ids);nz=nz+x%indptr(ids(i)+1)-x%indptr(ids(i));end do
+    allocate(y%indptr(size(ids)+1),y%indices(nz),y%data(nz));used=0;y%indptr(1)=1
+    do i=1,size(ids)
+      lo=x%indptr(ids(i));hi=x%indptr(ids(i)+1)-1;nz=hi-lo+1
+      y%indices(used+1:used+nz)=x%indices(lo:hi);y%data(used+1:used+nz)=x%data(lo:hi)
+      used=used+nz;y%indptr(i+1)=used+1
+    end do
+  end function
+
+  function compute_graph_csr(x,min_samples,max_eps,metric,p)result(graph)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::min_samples
+    real(dp),optional,intent(in)::max_eps,p
+    character(*),optional,intent(in)::metric
+    type(optics_graph_result)::graph
+    type(nearest_neighbors)::search
+    type(csr_matrix),target::work
+    real(dp),allocatable::distances(:,:)
+    integer,allocatable::indices(:,:)
+    real(dp)::radius,power
+    character(32)::kind
+    integer::n
+    call optics_check_sparse(x);n=x%n_rows
+    call require(min_samples>=2.and.min_samples<=n,'invalid OPTICS graph min_samples')
+    radius=ieee_value(0._dp,ieee_positive_inf);if(present(max_eps))radius=max_eps
+    call require(.not.ieee_is_nan(radius),'OPTICS graph max_eps must not be NaN')
+    call require(radius>=0,'OPTICS graph max_eps must be nonnegative')
+    kind='minkowski';if(present(metric))kind=metric
+    power=2;if(present(p))power=p
+    call require(.not.ieee_is_nan(power),'OPTICS graph p must not be NaN')
+    call require(power>0,'OPTICS graph p must be positive')
+    work=x;search%n_neighbors=min_samples;search%metric=kind;search%p=power;search%radius=radius
+    call search%fit(work);call search%kneighbors(work,distances,indices)
+    graph=build_graph(n,min_samples,radius,rows,distances(:,min_samples),.true.)
+  contains
+    function rows(point,update,eligible)result(row)
+      integer,intent(in)::point
+      logical,intent(in)::update
+      logical,optional,intent(in)::eligible(:)
+      real(dp),allocatable::row(:),pair_distances(:,:)
+      integer,allocatable::pair_indices(:,:)
+      type(csr_matrix),target::query,reference
+      type(csr_matrix)::edges
+      type(pairwise_distance_iterator)::iterator
+      type(distance_chunk)::chunk
+      integer,allocatable::ids(:)
+      integer::i,z
+      allocate(row(n));row=ieee_value(0._dp,ieee_positive_inf)
+      query=optics_sparse_rows(work,[point])
+      if(.not.update)then
+        edges=search%radius_neighbors_graph(query,radius,mode='distance')
+        do z=1,size(edges%data);row(edges%indices(z))=edges%data(z);end do
+        if(any(kind==[character(32)::'manhattan','cityblock','l1']).and.size(query%data)==0) &
+          work=sorted_sparse(work,.true.)
+      else
+        call require(present(eligible),'OPTICS sparse update requires eligible rows')
+        ids=pack([(i,i=1,n)],eligible)
+        if(kind=='precomputed')then
+          row=0
+          do z=work%indptr(point),work%indptr(point+1)-1
+            i=work%indices(z);row(i)=row(i)+work%data(z)
+          end do
+        else
+          call require(kind/='minkowski','OPTICS sparse Minkowski reachability updates are unsupported by sklearn')
+          reference=optics_sparse_rows(work,ids)
+          if(kind=='cosine'.or.kind=='euclidean'.or.kind=='l2')then
+            if(kind=='cosine')then
+              call sparse_kneighbors(reference,query,pair_distances,pair_indices,size(ids),'cosine')
+            else
+              call sparse_kneighbors(reference,query,pair_distances,pair_indices,size(ids),'euclidean')
+            end if
+            row(ids(pair_indices(1,:)))=pair_distances(1,:)
+          else
+            iterator=pairwise_distances_chunked(query,reference,metric=kind,working_memory=1._dp)
+            call require(iterator%next(chunk),'OPTICS sparse distance update was empty')
+            row(ids)=chunk%distance%values(1,:)
+          end if
+        end if
+        call require(all(ieee_is_finite(row(ids))),'OPTICS sparse update returned nonfinite distances')
+      end if
+    end function
+  end function
+
+  function compute_graph_csr_fraction(x,min_samples,max_eps,metric,p)result(graph)
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::min_samples
+    real(dp),optional,intent(in)::max_eps,p
+    character(*),optional,intent(in)::metric
+    type(optics_graph_result)::graph
+    call require(ieee_is_finite(min_samples),'OPTICS graph sample fraction must be finite')
+    call require(min_samples>=0.and.min_samples<=1,'OPTICS graph sample fraction must be in [0,1]')
+    graph=compute_graph_csr(x,max(2,int(min_samples*x%n_rows)),max_eps,metric,p)
   end function
 
   subroutine validate_graph(reachability,ordering)
@@ -409,7 +581,7 @@ contains
     if(present(min_cluster_size)) csize=min_cluster_size
     if(present(predecessor_correction)) correction=predecessor_correction
     call require(ieee_is_finite(xival),'invalid OPTICS xi')
-    call require(xival>0 .and. xival<1,'invalid OPTICS xi')
+    call require(xival>=0 .and. xival<1,'invalid OPTICS xi')
     call require(min_samples>=2 .and. min_samples<=n,'invalid OPTICS sample or cluster size')
     call require(csize>=2 .and. csize<=n,'invalid OPTICS sample or cluster size')
     call require(size(predecessor)==n,'invalid OPTICS predecessor shape')

@@ -15,7 +15,7 @@ program reference_optics_graph_invalid_driver
   case(2)
     k=4
   case(3)
-    graph=compute_optics_graph(x,0._dp)
+    graph=compute_optics_graph(x,-.1_dp)
     stop 0
   case(4)
     graph=compute_optics_graph(x,1.1_dp)

@@ -1642,6 +1642,27 @@ optional. Row IDs and hierarchy endpoints are 1-based; cluster labels are
 0-based, with noise -1 and root predecessors -1. See COVERAGE.md for distance,
 fractional-size, infinity and complexity conventions.
 
+Both estimator methods accept CSR real64 features and expose `n_features_in_`.
+Sparse fitting uses brute neighbors. Supported sparse metrics include
+Euclidean/l2, Manhattan/cityblock/l1, cosine and precomputed distances.
+Set `metric='euclidean'` for ordinary sparse feature fitting: sklearn 1.6.1's
+default Minkowski metric rejects a sparse reachability update, though an
+all-unreachable graph can succeed without one. This conditional failure is
+preserved. The functional CSR overloads accept integer counts or real64 fractions,
+including 0.0 (which resolves to two neighbors). Integer zero is invalid.
+
+CSR precomputed estimator fits make the diagonal explicit, following SciPy
+setdiag behavior, including duplicate-diagonal canonicalization. The functional
+graph overload uses supplied entries directly. Absent entries are absent edges,
+and each row must store enough neighbors. CSR precomputed inputs may be
+asymmetric and have nonzero diagonals. Caller storage remains unchanged.
+CSR core queries allocate n_samples-by-min_samples distances, as in Source;
+training features and selected reachability subsets remain sparse.
+The shared native precomputed_sparse_diagonal helper in sklearn_dbscan is an
+internal storage adapter, not an additional public clustering algorithm.
+Xi accepts zero. With xi=1, DBSCAN extraction is valid; Xi extraction gives a
+controlled diagnostic corresponding to Source's division-by-zero exception.
+
 
 ## BIRCH
 
@@ -11433,19 +11454,19 @@ in the pinned source. See `example/ridge_stochastic.f90`.
 
 `compute_optics_graph(x,min_samples,max_eps,metric,p,distance)` returns an
 owned `optics_graph_result`. Import it from `sklearn` or `sklearn_cluster`.
-`x` is a finite dense real64 feature matrix, or a square nonnegative finite
+`x` is a finite dense or CSR real64 feature matrix, or a square nonnegative finite
 matrix with `metric='precomputed'`. The low-level function permits asymmetric
-precomputed matrices and nonzero diagonals, following sklearn. The estimator's
-existing symmetry/zero-diagonal validation remains in place.
+precomputed matrices and nonzero diagonals, following sklearn. Dense estimator
+inputs retain the existing symmetry/zero-diagonal validation.
 
 Integer `min_samples` must be between 2 and n_samples. A real64 fraction in
-(0,1] resolves to max(2,floor(fraction*n_samples)). `max_eps` defaults to
+[0,1] resolves to max(2,floor(fraction*n_samples)). `max_eps` defaults to
 positive infinity. Named metrics are Minkowski (default), Euclidean/l2,
 squared Euclidean, Manhattan/cityblock/l1, Chebyshev and cosine. Minkowski p
 (default 2) must be positive; infinity is supported. A supplied `distance`
-procedure overrides the metric name and accepts two real64 row vectors,
+procedure is dense-only; it overrides the metric name and accepts two real64 row vectors,
 returning a finite nonnegative distance. It can capture metric parameters.
-General metric_params mappings, CSR input, tree/index search backends and
+General metric_params mappings, tree/index search backends and
 parallel execution remain untranslated. The function uses brute neighbors;
 the estimator retains its previous supported distance conventions.
 
@@ -11458,7 +11479,7 @@ The graph can be passed directly to `cluster_optics_dbscan` or
 
 Both the public function and OPTICS estimator now use row providers and a
 bounded max heap for the k-th neighbor. Additional graph/distance working
-storage is O(n_samples), without an n-by-n distance allocation. Caller-provided
+storage for dense graphs is O(n_samples), without an n-by-n distance allocation. Caller-provided
 precomputed matrices already require quadratic storage. Brute computation
 still requires quadratic distance work and neighbor selection; no approximate
 neighbor search is used. Decimal-rounding overflow becomes infinity without
