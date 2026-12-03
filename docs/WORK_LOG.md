@@ -17164,3 +17164,41 @@ integration passed all 44 selected programs, including tree/forest, boosting
 and probability/multilabel regressions. Sources, frozen dependencies, native
 binaries and nested report hashes were audited. MIT licensing and sklearn
 BSD attribution are retained. Overall sklearn API coverage remains incomplete.
+
+
+### Sparse DummyClassifier targets and predictions (2026-12-03)
+
+DummyClassifier accepts CSR integer targets with dense/CSR features and scalar
+or vector fit weights. Raw CSC-style counts preserve duplicates, explicit
+zeros, implicit-zero insertion before negative classes and empty-bincount
+integer truncation. sparse_output_ records the fitted output route; uniform
+uses source dense fallback. Explicit predict_csr adapts source CSC storage;
+existing predictions are dense views of the same sampler, and CSR target
+scoring uses the shared subset metrics. Dense refits reset sparse output.
+
+Sparse majority retains the source winning-index rather than class-label
+quirk. Sparse stratification fixes truncated nonzero counts, samples rows
+without replacement, and uses reset-per-column nonzero-label streams. Query
+validation includes a random seed changed after fitting. Native query methods
+keep fitted classes unchanged: source zero-insertion can mutate class arrays
+without matching priors and break subsequent predictions. The immutable native
+state adapter is documented, with 69 core and 26 additional source-mutation
+probes separate from mutated-state parity. No new learning strategy is added.
+
+Checked and scoped-O3 profiles each passed 1389 core source fixtures / 33258
+groups / 2943739 values, with 831 paired source rejections. Additional large
+weighted-reduction checks passed 226 fixtures / 6328 groups / 5394588 values
+and 24 paired rejections across cancellation, subnormal and overflow cases.
+Both retained 13084 dense Dummy configurations / 69096 groups / 130 source
+rejections, plus 28 old guards, seven new native guards and two native programs.
+The late-seed timing is separately paired with a source ValueError.
+
+Independent native tests cover class order/priors, fixed nonzero counts,
+uniform fallback, copied/refitted state, repeatable queries and fractional
+zero-mass NaNs. A million-row, 10000-output target that would occupy 80 GB
+densely stayed below 256 MiB process high-water memory in both profiles.
+Final checked fpm integration passed all 50 selected programs, including
+dependent ensemble/model-selection interfaces and retained tree/forest,
+boosting and binarization regressions. Compiled inputs, dependencies, upstream
+sampling/RNG binaries and nested evidence hashes were audited. MIT licensing
+and sklearn/NumPy attribution are retained. Overall API coverage is incomplete.
