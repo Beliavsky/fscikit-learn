@@ -63,6 +63,10 @@ program test_sparse_affinity
     'dense affinity refit resets center storage kind')
   model%max_iter=1;model%preference=-1.e9_dp;call model%fit(x)
   call require(model%cluster_centers_csr_%n_rows==0.and.all(model%predict(x)==-1),'CSR no-exemplar predictions')
+  call model%fit(a);model%affinity='precomputed';sim=-1
+  do i=1,6;sim(i,i)=0;end do
+  call model%fit(sim);wide=0
+  call require(all(model%predict(wide)==-1),'retained empty dense centers permit changed precomputed width')
   print *,'CSR affinity exemplars, mixed predictions, refits, ownership and IEEE state passed'
 contains
   subroutine memory_case()
@@ -72,8 +76,8 @@ contains
     integer::j
     features%n_rows=n;features%n_cols=p;features%indptr=[(j,j=1,n+1)]
     features%indices=spread(1,1,n);features%data=spread(1._dp,1,n)
-    call large%fit(features)
-    call require(large%n_features_in_==p.and.large%cluster_centers_csr_%n_rows==1,'wide CSR affinity centers')
+    large%preference=1;call large%fit(features)
+    call require(large%n_features_in_==p.and.large%cluster_centers_csr_%n_rows==n,'wide CSR affinity centers')
     call require(all(large%predict(features)==0),'wide CSR affinity prediction')
     print *,'128 x 1000000 CSR affinity passed without dense features or exemplar tables'
   end subroutine

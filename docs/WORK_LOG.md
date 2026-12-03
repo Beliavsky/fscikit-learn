@@ -16918,3 +16918,5 @@ Final OPTICS core chunk validation: checked/O3 three affected modules, 24 native
 
 
 CSR AffinityPropagation: feature fit/fit_predict, sparse exemplar storage, mixed prediction and feature/precomputed refits. Added stored-entry CSR product accumulation and preserved reference center retention. Corrected finite preference-vector cycling/truncation and full-vector equality shortcuts to match NumPy flat assignment. Development checks passed 510 fixtures / 4950 groups, 8 paired invalid inputs, 832 retained dense/functional cases and 30 subnormal-noise cases. Wide 128 x 1000000 sparse features and prediction stayed below 128 MiB. Frozen profiles and final fpm package pending.
+
+Affinity final-review correction: retained empty dense centers now return -1 after a precomputed refit changes the feature width, matching Source without an unnecessary center-width check. Expanded direct refit coverage to 570 fixtures / 5460 groups. Strengthened the wide-memory probe to retain all 128 rows as CSR exemplars, so densifying either feature or exemplar tables would exceed the 128 MiB cap. Development expanded suite and wide probe passed; full frozen profiles will be rerun.

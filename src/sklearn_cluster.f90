@@ -700,8 +700,8 @@ contains
       end if
     else
       call require(allocated(self%cluster_centers_),'affinity prediction requires feature-input fitting')
-      call require(size(self%cluster_centers_,2)==size(x,2),'AffinityPropagation retained center feature mismatch')
       if(size(self%cluster_centers_,1)>0)then
+        call require(size(self%cluster_centers_,2)==size(x,2),'AffinityPropagation retained center feature mismatch')
         d=pairwise_distances(x,self%cluster_centers_);labels=minloc(d,dim=2)-1
       end if
     end if

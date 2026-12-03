@@ -1,4 +1,4 @@
-"""Frozen checked/O3 OPTICS integration against immutable package dependencies."""
+"""Frozen checked/O3 sparse affinity integration against immutable package dependencies."""
 import argparse,ast,hashlib,importlib,json,os,subprocess,sys,tempfile
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]

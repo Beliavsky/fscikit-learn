@@ -11,7 +11,7 @@ sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
 def fixtures():
     for seed,p in [(0,2),(7,3),(42,4),(2026,5),(314159,17)]:
         rng=np.random.default_rng(seed);base=rng.normal(scale=.3,size=(19,p))+np.repeat([-2.,0.,3.],[6,6,7])[:,None];base[rng.random(base.shape)<.3]=0
-        for case in range(17):
+        for case in range(19):
             a=base.copy();options=dict(damping=.5,max_iter=200,convergence_iter=15,random_state=seed,preference=None)
             operation=1;training=1;refit=0
             if case==1:options['preference']=np.linspace(-12,-1,len(a))
@@ -30,8 +30,10 @@ def fixtures():
             if case==14:options['preference']=np.linspace(-8,0,len(a)+3)
             if case==15:a[:]=2;options['preference']=np.r_[np.full(len(a),-5.),1.]
             if case==16:a=a[:1];options['preference']=np.array([-5.,1.])
+            if case in [17,18]:
+                options.update(preference=-1.e9,max_iter=1);refit=4;training=case-17
             for layout,query in itertools.product([1,2,3],[0,1]):
-                x=sparse(a,layout);q=sparse(a[:5]+.137,layout)
+                x=sparse(a,layout);q=sparse(np.full((5,len(a)),.137) if refit==4 else a[:5]+.137,layout)
                 yield x,q,options,dict(seed=seed,p=a.shape[1],case=case,layout=layout,query=query,training=training,operation=operation,refit=refit)
 
 def request(x,q,o,cfg):
@@ -57,7 +59,7 @@ def main():
             caught.clear()
             if cfg['operation']==2:extra['fit_predict']=model.fit_predict(train)
             else:model.fit(train)
-            if cfg['refit']==3:
+            if cfg['refit']>=3:
                 sim=-np.ones((len(model.labels_),len(model.labels_)));np.fill_diagonal(sim,0);model.affinity='precomputed';caught.clear();model.fit(sim)
             converged=not any(issubclass(w.category,ConvergenceWarning) for w in caught)
             want=dict(affinity=model.affinity_matrix_,indices=np.asarray(model.cluster_centers_indices_)+1,labels=model.labels_,meta=[model.n_features_in_,model.n_iter_,int(converged)],**extra)

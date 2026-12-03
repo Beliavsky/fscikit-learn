@@ -14707,8 +14707,9 @@ cluster_centers_csr_ holds sparse centers, while cluster_centers_ remains the
 dense-fit container. Dense/CSR queries can be mixed with either fitted storage.
 Feature refits replace the center container. As in sklearn 1.6.1, a subsequent
 dense precomputed fit retains earlier feature centers, so prediction can remain
-available even when affinity is now precomputed. Width mismatches are diagnosed.
-An empty center table returns all -1 predictions. Successful fits/predictions
+available even when affinity is now precomputed. Nonempty retained-center width
+mismatches are diagnosed. Empty centers return all -1 after validating queries
+against the latest fitted feature width. Successful fits/predictions
 preserve caller IEEE flags and halting modes.
 
 

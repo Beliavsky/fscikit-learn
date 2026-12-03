@@ -15,7 +15,7 @@ contains
     type(csr_matrix)::x,q
     real(dp),allocatable::xd(:,:),qd(:,:),data(:),prefs(:),sim(:,:)
     integer,allocatable::ptr(:),col(:),labels(:)
-    integer::n,p,nq,nz,qz,training,query,operation,refit,np,i
+    integer::n,p,nq,nz,qz,training,query,operation,refit,np,i,qcols
     read(*,*,iostat=ios)n,p,nq,nz,qz,training,query,operation,refit,np
     if(ios<0)return
     if(ios/=0)error stop 'invalid sparse affinity input'
@@ -25,7 +25,8 @@ contains
     x=csr_from_arrays(n,p,ptr,col,data);deallocate(ptr,col,data)
     allocate(ptr(nq+1),col(qz),data(qz))
     read(*,*)ptr;read(*,*)col;read(*,*)data
-    q=csr_from_arrays(nq,p,ptr,col,data)
+    qcols=p;if(refit==4)qcols=n
+    q=csr_from_arrays(nq,qcols,ptr,col,data)
     if(np>0)then
       read(*,*)prefs;model%preference_values=prefs
     end if
@@ -46,7 +47,7 @@ contains
         call model%fit(x)
       end if
     end if
-    if(refit==3)then
+    if(refit>=3)then
       allocate(sim(n,n));sim=-1
       do i=1,n;sim(i,i)=0;end do
       model%affinity='precomputed';call model%fit(sim)
