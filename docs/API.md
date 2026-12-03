@@ -15273,3 +15273,10 @@ the fitted sample limit. Training-query identity and `include_self` are handled
 separately, preserving the reference diagonal and self-exclusion behavior.
 Caller CSR storage remains unchanged. This is a correction to existing sklearn
 functional graph behavior, with no additional algorithm or extension.
+
+
+### Manhattan distances: dense and raw CSR
+
+`manhattan_distances(x, y)` accepts real64 dense arrays, CSR matrices, or either mixed orientation. Omit `y` for a dense or sparse self-distance matrix. Import it from `sklearn_metrics`, `sklearn`, or `sklearn_manhattan`. Results are owned dense arrays of shape (samples_x, samples_y).
+
+CSR pointers and indices are 1-based. Unsorted rows, duplicate columns and explicit zeros are accepted. The implementation sorts and sums duplicates on owned copies, preserving input storage; scikit-learn canonicalizes its CSR inputs in-place. Inputs must be nonempty, have matching feature counts and initially finite values. Finite duplicate sums and distance arithmetic may still overflow, preserving source Inf/NaN results. Mixed dense inputs inherit native CSR conversion/index range limits. All successful calls preserve IEEE flags and halting modes. CSR/CSR workspace scales with stored entries and row pointers, in addition to the dense output. Laplacian kernels share this distance core.

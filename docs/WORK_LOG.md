@@ -17321,3 +17321,50 @@ with its SHA256 matched against the previously recorded tool audit. MIT
 integration and existing sklearn/SciPy BSD notices are retained, with explicit
 attribution added to THIRD_PARTY_NOTICES.md. Overall sklearn coverage remains
 incomplete.
+
+
+### Public raw CSR Manhattan distances (2026-12-03)
+
+The public manhattan_distances function now supports dense/dense, CSR/CSR and
+both mixed orientations, with omitted Y for dense and sparse self distances.
+The sklearn_metrics and sklearn facades expose the same generic function.
+The previous two-dense-array call remains available. Native real64 inputs use
+serial source-compatible L1 accumulation and quiet overflow; flags and halting
+modes are restored, including preexisting flags. Dense self distances are
+calculated rather than patched, and nonfinite stored inputs are rejected.
+
+Raw sparse rows accept unsorted indices, duplicates and explicit zeros. The
+shared owned canonicalization matches SciPy sorting and duplicate summation
+before the sorted-union Manhattan traversal, without changing caller arrays.
+Finite duplicate sums can overflow after input validation, preserving source
+infinite or NaN distances. Mixed dense inputs follow sklearn's conversion to
+CSR before the shared calculation. Native CSR conversion/index range limits
+remain applicable. CSR/CSR workspace scales with stored entries and row counts,
+while pairwise outputs remain dense. Laplacian kernels now use this shared
+core, removing their duplicate implementation without changing the previous
+source contract. No non-sklearn algorithm or public extension is introduced.
+
+Checked and scoped-O3 profiles each passed 1674 Manhattan fixtures, 93 paired
+source rejections, 15066 groups and 641529 values against sklearn 1.6.1 / SciPy
+1.15.3. All successful cases check native caller storage and complete IEEE state.
+Five additional native malformed-storage diagnostics avoid invoking unsafe
+upstream sparse loops. Independent checks import the sklearn facade, cover all
+four storage combinations, omitted-Y calls, duplicate coalescing, finite-input
+overflow, NaN self distances and a billion feature columns. Both memory probes
+stay below 256 MiB process high water; the CSR calculation avoids dense feature
+matrices even with one billion columns.
+
+Both profiles also retained 24 native programs and all six kernel audits:
+561 stored-CSR product fixtures / 10064 values, 964 mixed fixtures / 14036 values,
+804 dense-rounding fixtures / 1349634 values, 2005 dispatch configurations / 6015
+groups, dispatch diagnostics and 216 KernelPCA configurations. The 3075-fixture
+Laplacian corpus / 132 paired rejections, 1009-fixture cosine corpus / 44 paired
+rejections and 1159-fixture legacy pairwise corpus / 16729 groups / 26 diagnostics
+passed. The latter's 20 existing large-offset roundoff certificates remain
+separate from strict numerical parity. Billion-feature Laplacian memory tests
+also passed after sharing the core. Final checked fpm integration passed 27
+selected programs, including facade and existing preprocessing/metrics tests.
+Sources, dependencies, compiled objects, binaries and nested reports were hash
+verified in validation/results/manhattan_csr. MIT integration and retained
+sklearn/SciPy BSD notices apply; THIRD_PARTY_NOTICES.md records the attribution.
+Overall sklearn translation remains incomplete.
