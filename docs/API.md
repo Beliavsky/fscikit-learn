@@ -14677,10 +14677,12 @@ global Fortran RNG. Feature similarities use the existing reference Gram
 accumulation and row norms before preference/noise updates. n_features_in_
 records fitted input width.
 
-Set preference_values to a length-one or per-sample vector; when allocated it
-takes precedence over the scalar preference control. Unequal preferences
-disable the equal-similarity shortcut. Nonfinite preferences, incorrect vector
-widths, invalid damping, iteration limits and negative seeds are rejected.
+Set preference_values to a nonempty finite vector; when allocated it takes
+precedence over the scalar preference control. Following the pinned reference
+flat-diagonal assignment, shorter vectors cycle and longer vectors truncate.
+The equality shortcut tests the complete supplied vector, including unused
+trailing values. Empty/nonfinite preferences, invalid damping, iteration limits
+and negative seeds are rejected.
 The existing scalar huge(1._dp) sentinel still denotes median preference for
 the estimator; functional explicit scalar preferences have no sentinel.
 
@@ -14692,10 +14694,22 @@ or a vector. The result owns cluster_centers_indices (one-based), labels
 without Python's return_n_iter tuple switch. Input arrays are preserved.
 
 Example: result=affinity_propagation(similarity,preference=[-2._dp],random_state=42).
-The native default seed remains 0. Dense real64 and owned-copy semantics apply;
-Python copy=False aliasing, verbose output and sparse feature fitting are not
-provided by this API. Existing convergence flags and no-exemplar behavior
-remain available on estimator fits.
+The native default seed remains 0. Real64 and owned-copy semantics apply;
+Python copy=False aliasing and verbose output remain outside the API.
+Existing convergence flags and no-exemplar behavior remain available.
+
+Estimator fit/fit_predict accept CSR features with affinity='euclidean'.
+Sparse precomputed similarities are rejected, as in sklearn. Message and
+affinity matrices remain dense and quadratic in sample count, but full feature
+matrices are not densified. Sparse products preserve stored-entry multiplication
+order; fitted exemplar rows retain their original CSR storage. Native
+cluster_centers_csr_ holds sparse centers, while cluster_centers_ remains the
+dense-fit container. Dense/CSR queries can be mixed with either fitted storage.
+Feature refits replace the center container. As in sklearn 1.6.1, a subsequent
+dense precomputed fit retains earlier feature centers, so prediction can remain
+available even when affinity is now precomputed. Width mismatches are diagnosed.
+An empty center table returns all -1 predictions. Successful fits/predictions
+preserve caller IEEE flags and halting modes.
 
 
 DBSCAN and MeanShift functional APIs

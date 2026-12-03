@@ -3,10 +3,11 @@ module sklearn_cluster
   use sklearn_kmeans_core,only:k_means,kmeans_result,kmeans_labels,kmeans_distances,kmeans_inertia
   use sklearn_hierarchy,only:ward_tree,linkage_tree,hierarchy_result
   use sklearn_sparse,only:csr_matrix
+  use sklearn_neighbors,only:nearest_neighbors
   use sklearn_kmeans_seeding, only: kmeans_plusplus
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   use,intrinsic::ieee_exceptions,only:ieee_all,ieee_get_flag,ieee_set_flag, &
-    ieee_get_halting_mode,ieee_set_halting_mode
+    ieee_get_halting_mode,ieee_set_halting_mode,ieee_status_type,ieee_get_status,ieee_set_status
   use sklearn_bisecting_kmeans, only: bisecting_kmeans
   use sklearn_minibatch_kmeans, only: mini_batch_kmeans
   use sklearn_bicluster, only: spectral_coclustering,spectral_biclustering
@@ -144,10 +145,14 @@ module sklearn_cluster
     logical :: converged_=.false.
     real(dp), allocatable :: affinity_matrix_(:,:),cluster_centers_(:,:),preference_values(:)
     integer, allocatable :: cluster_centers_indices_(:),labels_(:)
+    type(csr_matrix),allocatable::cluster_centers_csr_
   contains
-    procedure :: fit=>affinity_fit
-    procedure :: fit_predict=>affinity_fit_predict
-    procedure :: predict=>affinity_predict
+    procedure,private::fit_dense=>affinity_fit,fit_sparse=>affinity_fit_sparse
+    generic::fit=>fit_dense,fit_sparse
+    procedure,private::fit_predict_dense=>affinity_fit_predict,fit_predict_sparse=>affinity_map_sparse
+    generic::fit_predict=>fit_predict_dense,fit_predict_sparse
+    procedure,private::predict_dense=>affinity_predict,predict_sparse=>affinity_predict_sparse
+    generic::predict=>predict_dense,predict_sparse
   end type
   type :: affinity_propagation_result
     integer,allocatable :: cluster_centers_indices(:),labels(:)
@@ -439,29 +444,29 @@ contains
     value%cluster_centers_indices=model%cluster_centers_indices_
     value%labels=model%labels_;value%n_iter=model%n_iter_
   end function
-  subroutine affinity_fit(self,x)
-    class(affinity_propagation), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: s(:,:),a(:,:),r(:,:),tmp(:,:),col(:),flat(:),preferences(:),norms(:)
-    integer, allocatable :: exemplars(:),assignment(:),members(:),sorted(:)
-    logical, allocatable :: history(:,:),chosen(:)
-    real(dp) :: pref,first,second
-    integer :: n,i,j,k,it,idx
-    type(legacy_random_state) :: rng
-    logical :: equal
-    call check_x(x); n=size(x,1)
-    self%n_features_in_=size(x,2)
+  subroutine affinity_controls(self)
+    class(affinity_propagation),intent(in)::self
     call require(ieee_is_finite(self%damping),'AffinityPropagation damping must be finite')
     call require(self%random_state>=0,'AffinityPropagation random_state must be nonnegative')
     if(allocated(self%preference_values))then
-      call require(size(self%preference_values)==1.or.size(self%preference_values)==n, &
-        'AffinityPropagation preference must have one entry or one per sample')
+      call require(size(self%preference_values)>0,'AffinityPropagation preferences must not be empty')
       call require(all(ieee_is_finite(self%preference_values)),'AffinityPropagation preferences must be finite')
     else
       call check_x(reshape([self%preference],[1,1]))
     end if
     call require(self%damping>=0.5_dp.and.self%damping<1.and.self%max_iter>0.and.self%convergence_iter>0, &
       'invalid AffinityPropagation controls')
+  end subroutine
+
+  subroutine affinity_fit(self,x)
+    class(affinity_propagation),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::norms(:)
+    integer::n,i
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call check_x(x);n=size(x,1);self%n_features_in_=size(x,2)
+    call affinity_controls(self)
     select case(self%affinity)
     case('euclidean')
       norms=row_norms(x,squared=.true.)
@@ -476,6 +481,24 @@ contains
       call require(size(x,2)==n,'affinity similarities must be square'); self%affinity_matrix_=x
     case default; call require(.false.,'unknown AffinityPropagation affinity')
     end select
+    call affinity_cluster(self)
+    if(self%affinity=='euclidean')then
+      self%cluster_centers_=x(self%cluster_centers_indices_,:)
+      if(allocated(self%cluster_centers_csr_))deallocate(self%cluster_centers_csr_)
+    end if
+    call ieee_set_status(status)
+  end subroutine
+
+  subroutine affinity_cluster(self)
+    class(affinity_propagation),intent(inout)::self
+    real(dp), allocatable :: s(:,:),a(:,:),r(:,:),tmp(:,:),col(:),flat(:),preferences(:)
+    integer, allocatable :: exemplars(:),assignment(:),members(:),sorted(:)
+    logical, allocatable :: history(:,:),chosen(:)
+    real(dp) :: pref,first,second
+    integer :: n,i,j,k,it,idx
+    type(legacy_random_state) :: rng
+    logical :: equal
+    n=size(self%affinity_matrix_,1)
     s=self%affinity_matrix_; pref=self%preference
     if(.not.allocated(self%preference_values).and.pref==huge(1._dp)) then
       flat=reshape(s,[n*n]); sorted=argsort(flat)
@@ -483,10 +506,12 @@ contains
     end if
     allocate(preferences(n));preferences=pref
     if(allocated(self%preference_values))then
-      preferences=self%preference_values(1)
-      if(size(self%preference_values)==n) preferences=self%preference_values
+      do i=1,n
+        preferences(i)=self%preference_values(1+mod(i-1,size(self%preference_values)))
+      end do
     end if
     equal=all(preferences==preferences(1))
+    if(allocated(self%preference_values))equal=all(self%preference_values==self%preference_values(1))
     do j=1,n
       do i=1,n
         if(i==j) cycle
@@ -564,9 +589,89 @@ contains
       end if
     end if
     self%affinity_matrix_=s
-    if(allocated(self%cluster_centers_)) deallocate(self%cluster_centers_)
-    if(self%affinity=='euclidean') self%cluster_centers_=x(self%cluster_centers_indices_,:)
   end subroutine
+
+  subroutine affinity_sparse_check(x)
+    type(csr_matrix),intent(in)::x
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'AffinityPropagation CSR data must be nonempty')
+    call require(all(ieee_is_finite(x%data)),'AffinityPropagation CSR data must be finite')
+  end subroutine
+
+  function affinity_center_rows(x,ids)result(y)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::ids(:)
+    type(csr_matrix)::y
+    integer::i,nz,lo,hi,used
+    y%n_rows=size(ids);y%n_cols=x%n_cols;nz=0
+    do i=1,size(ids);nz=nz+x%indptr(ids(i)+1)-x%indptr(ids(i));end do
+    allocate(y%indptr(size(ids)+1),y%indices(nz),y%data(nz));used=0;y%indptr(1)=1
+    do i=1,size(ids)
+      lo=x%indptr(ids(i));hi=x%indptr(ids(i)+1)-1;nz=hi-lo+1
+      y%indices(used+1:used+nz)=x%indices(lo:hi);y%data(used+1:used+nz)=x%data(lo:hi)
+      used=used+nz;y%indptr(i+1)=used+1
+    end do
+  end function
+
+  subroutine affinity_fit_sparse(self,x)
+    class(affinity_propagation),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::norms(:),transposed_data(:),products(:)
+    integer,allocatable::column_ptr(:),transposed_rows(:)
+    integer::i,j,e,f,n,c,at
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call affinity_sparse_check(x);n=x%n_rows
+    call affinity_controls(self)
+    call require(self%affinity=='euclidean'.or.self%affinity=='precomputed','unknown AffinityPropagation affinity')
+    call require(self%affinity=='euclidean','AffinityPropagation precomputed similarities require dense input')
+    self%n_features_in_=x%n_cols;allocate(norms(n));norms=0
+    do i=1,n
+      do e=x%indptr(i),x%indptr(i+1)-1;norms(i)=norms(i)+x%data(e)*x%data(e);end do
+    end do
+    if(allocated(self%affinity_matrix_))deallocate(self%affinity_matrix_)
+    allocate(self%affinity_matrix_(n,n))
+    call require(x%n_cols<huge(1),'AffinityPropagation CSR feature width exceeds index capacity')
+    allocate(column_ptr(x%n_cols+1),transposed_rows(size(x%data)),transposed_data(size(x%data)),products(n))
+    column_ptr=0
+    do e=1,size(x%indices);c=x%indices(e);column_ptr(c+1)=column_ptr(c+1)+1;end do
+    column_ptr(1)=1
+    do c=1,x%n_cols;column_ptr(c+1)=column_ptr(c+1)+column_ptr(c);end do
+    do j=1,n
+      do e=x%indptr(j),x%indptr(j+1)-1
+        c=x%indices(e);at=column_ptr(c)
+        transposed_rows(at)=j;transposed_data(at)=x%data(e);column_ptr(c)=at+1
+      end do
+    end do
+    do c=x%n_cols,1,-1;column_ptr(c+1)=column_ptr(c);end do
+    column_ptr(1)=1
+    do i=1,n
+      products=0
+      ! CSR @ CSR.T uses stored left-entry order and the transposed column list.
+      do e=x%indptr(i),x%indptr(i+1)-1
+        c=x%indices(e)
+        do f=column_ptr(c),column_ptr(c+1)-1
+          j=transposed_rows(f);products(j)=products(j)+x%data(e)*transposed_data(f)
+        end do
+      end do
+      do j=1,n
+        self%affinity_matrix_(i,j)=-max(0._dp,(-2*products(j)+norms(i))+norms(j))
+      end do
+      self%affinity_matrix_(i,i)=-0._dp
+    end do
+    call affinity_cluster(self)
+    self%cluster_centers_csr_=affinity_center_rows(x,self%cluster_centers_indices_)
+    if(allocated(self%cluster_centers_))deallocate(self%cluster_centers_)
+    call ieee_set_status(status)
+  end subroutine
+
+  function affinity_map_sparse(self,x)result(labels)
+    class(affinity_propagation),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer::labels(x%n_rows)
+    call self%fit(x);labels=self%labels_
+  end function
+
   function affinity_fit_predict(self,x) result(labels)
     class(affinity_propagation), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -577,14 +682,59 @@ contains
     class(affinity_propagation), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer :: labels(size(x,1))
-    real(dp), allocatable :: d(:,:)
+    real(dp),allocatable::d(:,:)
+    type(nearest_neighbors)::search
+    real(dp),allocatable::distances(:,:)
+    integer,allocatable::indices(:,:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     call require(allocated(self%labels_),'AffinityPropagation is not fitted')
-    call require(allocated(self%cluster_centers_),'affinity prediction requires feature-input fitting')
-    call check_xy(transpose(x),size(self%cluster_centers_,2))
+    call check_x(x)
+    call require(size(x,2)==self%n_features_in_,'AffinityPropagation query feature count mismatch')
     labels=-1
-    if(size(self%cluster_centers_,1)>0) then
-      d=pairwise_distances(x,self%cluster_centers_); labels=minloc(d,dim=2)-1
+    if(allocated(self%cluster_centers_csr_))then
+      if(self%cluster_centers_csr_%n_rows>0)then
+        search%metric='euclidean';search%algorithm='brute';search%n_neighbors=1
+        call search%fit(self%cluster_centers_csr_);call search%kneighbors(x,distances,indices)
+        labels=indices(:,1)-1
+      end if
+    else
+      call require(allocated(self%cluster_centers_),'affinity prediction requires feature-input fitting')
+      call require(size(self%cluster_centers_,2)==size(x,2),'AffinityPropagation retained center feature mismatch')
+      if(size(self%cluster_centers_,1)>0)then
+        d=pairwise_distances(x,self%cluster_centers_);labels=minloc(d,dim=2)-1
+      end if
     end if
+    call ieee_set_status(status)
+  end function
+
+  function affinity_predict_sparse(self,x)result(labels)
+    class(affinity_propagation),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer::labels(x%n_rows)
+    type(nearest_neighbors)::search
+    real(dp),allocatable::distances(:,:)
+    integer,allocatable::indices(:,:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call require(allocated(self%labels_),'AffinityPropagation is not fitted')
+    call affinity_sparse_check(x)
+    call require(x%n_cols==self%n_features_in_,'AffinityPropagation query feature count mismatch')
+    labels=-1;search%metric='euclidean';search%algorithm='brute';search%n_neighbors=1
+    if(allocated(self%cluster_centers_csr_))then
+      if(self%cluster_centers_csr_%n_rows==0)then
+        call ieee_set_status(status);return
+      end if
+      call search%fit(self%cluster_centers_csr_)
+    else
+      call require(allocated(self%cluster_centers_),'affinity prediction requires feature-input fitting')
+      if(size(self%cluster_centers_,1)==0)then
+        call ieee_set_status(status);return
+      end if
+      call search%fit(self%cluster_centers_)
+    end if
+    call search%kneighbors(x,distances,indices);labels=indices(:,1)-1
+    call ieee_set_status(status)
   end function
   subroutine spectral_fit(self,x)
     class(spectral_clustering), intent(inout) :: self

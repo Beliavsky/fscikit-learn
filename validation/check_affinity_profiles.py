@@ -5,7 +5,7 @@ ROOT=Path(__file__).resolve().parents[1]
 TESTS=['test_affinity_propagation','test_modes_spectral','test_mean_shift_seeding','test_cluster_decomposition',
  'test_spectral_controls','test_spectral_qr','test_spectral_discretize','test_spectral_sparse',
  'test_weighted_kmeans','test_elkan_kmeans','test_bisecting_kmeans']
-ACTIONS=['preference_width','preference_empty','preference_nonfinite','damping_low','damping_high','damping_nonfinite',
+ACTIONS=['preference_empty','preference_nonfinite','damping_low','damping_high','damping_nonfinite',
  'max_iter','convergence_iter','seed','affinity','unfitted_predict','nonsquare','query_width','precomputed_predict']
 def main():
  ap=argparse.ArgumentParser()

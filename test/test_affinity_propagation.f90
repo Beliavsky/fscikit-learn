@@ -20,7 +20,6 @@ program test_affinity_propagation
  original=s;call get_command_argument(1,operation)
  if(len_trim(operation)>0)then
   select case(trim(operation))
-  case('preference_width');model%preference_values=[1._dp,2._dp]
   case('preference_empty');allocate(model%preference_values(0))
   case('preference_nonfinite');model%preference_values=[ieee_value(0._dp,ieee_quiet_nan)]
   case('damping_low');model%damping=.49_dp
