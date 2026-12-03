@@ -1,6 +1,6 @@
 program test_sparse_lof
   use sklearn_common,only:dp,require
-  use sklearn_sparse,only:csr_matrix,csr_from_dense
+  use sklearn_sparse,only:csr_matrix,csr_from_dense,csr_from_arrays
   use sklearn_outlier,only:local_outlier_factor
   use,intrinsic::ieee_arithmetic,only:ieee_value,ieee_quiet_nan
   implicit none
@@ -71,5 +71,42 @@ program test_sparse_lof
   call require(model%n_neighbors_==5,'CSR LOF clamps neighbors')
   call require(all(model%negative_outlier_factor_==-1),'empty CSR LOF duplicate scores')
   call require(model%offset_==-1,'CSR LOF percentile threshold')
+  call raw_duplicate_threshold_regression()
   print *, 'CSR LOF ownership, mixed queries, fitted controls, metadata and refits passed'
+contains
+  subroutine raw_duplicate_threshold_regression()
+    type(local_outlier_factor)::detector
+    type(csr_matrix)::raw
+    integer::i
+    integer,allocatable::labels(:)
+    real(dp),parameter::values(63)=[ &
+      -0.29999999999999999_dp, -0.89999999999999991_dp, 0.074999999999999997_dp, &
+      0.22499999999999998_dp, 0.34999999999999998_dp, 1.0499999999999998_dp, &
+      0._dp, -0.050000000000000003_dp, -0.15000000000000002_dp, &
+      -0.074999999999999997_dp, -0.22499999999999998_dp, -0.050000000000000003_dp, &
+      -0.15000000000000002_dp, 0._dp, -0.29999999999999999_dp, &
+      -0.89999999999999991_dp, 0.074999999999999997_dp, 0.22499999999999998_dp, &
+      0.34999999999999998_dp, 1.0499999999999998_dp, 0._dp, &
+      0.22500000000000001_dp, 0.67500000000000004_dp, -0.050000000000000003_dp, &
+      -0.15000000000000002_dp, -0.27500000000000002_dp, -0.82500000000000007_dp, &
+      0._dp, 0.45000000000000001_dp, 1.3500000000000001_dp, &
+      -0.17499999999999999_dp, -0.52499999999999991_dp, 0.17499999999999999_dp, &
+      0.52499999999999991_dp, 0._dp, 0._dp, &
+      0._dp, -0.25_dp, -0.75_dp, &
+      0.10000000000000001_dp, 0.30000000000000004_dp, 0._dp, &
+      -0.32500000000000001_dp, -0.97500000000000009_dp, 0.10000000000000001_dp, &
+      0.30000000000000004_dp, -0.20000000000000001_dp, -0.60000000000000009_dp, &
+      0._dp, 0.27500000000000002_dp, 0.82500000000000007_dp, &
+      -0.45000000000000001_dp, -1.3500000000000001_dp, 0.125_dp, &
+      0.375_dp, 0._dp, -0.17499999999999999_dp, &
+      -0.52499999999999991_dp, 0.34999999999999998_dp, 1.0499999999999998_dp, &
+      0.074999999999999997_dp, 0.22499999999999998_dp, 0._dp ]
+    ! sklearn 1.6.1: stored-entry products must precede duplicate coalescing.
+    raw=csr_from_arrays(9,3,[(1+7*i,i=0,9)], &
+      reshape(spread([3,3,2,2,1,1,1],2,9),[63]),values)
+    detector%algorithm='brute';detector%n_neighbors=8;detector%contamination=.5_dp
+    detector%metric='euclidean'
+    labels=detector%fit_predict(raw)
+    call require(all(labels==[1,-1,1,1,1,-1,1,1,1]),'raw duplicate LOF percentile labels')
+  end subroutine
 end program

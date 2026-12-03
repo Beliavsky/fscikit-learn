@@ -446,6 +446,19 @@ contains
         end do
         call consume(row_values,columns,.false.)
       end do
+    else if(metric=='euclidean'.and.associated(query%sparse).and.associated(training%sparse))then
+      ! SciPy CSR @ CSR.T multiplies stored entries before summing duplicate columns.
+      query_norms=reduction_norms(query);training_norms=reduction_norms(training)
+      allocate(row_values(n));columns=[(j,j=1,n)]
+      do row=1,m
+        do j=1,n
+          value=-2*cosine_stored_dot(query,row,1._dp,training,j,1._dp)
+          value=value+query_norms(row)
+          row_values(j)=max(0._dp,value+training_norms(j))
+          if(identity.and.row==j)row_values(j)=0
+        end do
+        call consume(row_values,columns,.false.)
+      end do
     else if(fast.and.squared.and.metric/='l2')then
       query_norms=reduction_norms(query);training_norms=reduction_norms(training)
       allocate(row_values(n));columns=[(j,j=1,n)]

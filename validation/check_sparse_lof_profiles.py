@@ -9,7 +9,9 @@ PROGRAMS=['test_sparse_lof','test_sparse_fitted_knn_graphs','test_sparse_neighbo
  'test_neighbor_frozen_outputs','test_neighbor_classification_frozen','test_neighbor_dummy_matrix',
  'test_neighbors_outlier','test_dbscan','test_bagging','test_voting','test_stacking','test_self_training',
  'test_threshold','test_calibrated','test_frozen','test_sparse_chains','test_sparse_multioutput','test_matrix_validation']
-DRIVERS=['reference_sparse_lof_driver','reference_sparse_fitted_knn_graph_driver','reference_sparse_neighbors_driver']
+DRIVERS=['reference_sparse_lof_driver','reference_sparse_fitted_knn_graph_driver','reference_sparse_neighbors_driver',
+ 'reference_sparse_knn_driver','reference_sparse_radius_driver','reference_sparse_neighbor_transformers_driver',
+ 'reference_functional_neighbor_graphs_driver']
 GUARDS={'unfitted':'nearest_neighbors is not fitted','fit_precomputed_shape':'precomputed neighbor fit must be square',
  'fit_minkowski':'unsupported sparse neighbor metric','fit_cosine_tree':'metric is not supported by requested neighbor tree',
  'query_features':'neighbor query feature count mismatch','query_nan':'neighbor sparse X contains NaN or infinity',
@@ -19,7 +21,11 @@ GUARDS={'unfitted':'nearest_neighbors is not fitted','fit_precomputed_shape':'pr
 SUITES=[('lof','compare_sparse_lof.py','reference_sparse_lof_driver',None,[]),
  ('lof_invalid','check_sparse_lof_invalid.py','test_sparse_lof',None,[]),
  ('fitted_graphs','compare_sparse_fitted_knn_graphs.py','reference_sparse_fitted_knn_graph_driver',None,[]),
- ('sparse','compare_sparse_neighbors.py','reference_sparse_neighbors_driver','sparse_neighbors.json',[])]
+ ('sparse','compare_sparse_neighbors.py','reference_sparse_neighbors_driver','sparse_neighbors.json',[]),
+ ('supervised','compare_sparse_knn.py','reference_sparse_knn_driver','sparse_knn.json',[]),
+ ('radius','compare_sparse_radius.py','reference_sparse_radius_driver','sparse_radius.json',[]),
+ ('transformers','compare_sparse_neighbor_transformers.py','reference_sparse_neighbor_transformers_driver','sparse_neighbor_transformers.json',[]),
+ ('graphs','compare_functional_neighbor_graphs.py','reference_functional_neighbor_graphs_driver',None,[])]
 FACADE=(ROOT/'test/test_sparse_lof.f90').read_text().replace('use sklearn_outlier,only:', 'use sklearn,only:',1)
 assert 'use sklearn,only:' in FACADE
 
@@ -27,7 +33,7 @@ def dependency_scope():
     files = {path.stem: path for path in (ROOT/'src').glob('sklearn*.f90')}
     dependencies = {name: set(re.findall(r'^\s*use\s+(sklearn\w*)', path.read_text(), re.M | re.I)) & files.keys()
         for name, path in files.items()}
-    closure = {'sklearn_outlier'}
+    closure = {'sklearn_outlier','sklearn_neighbor_sparse_query'}
     while True:
         expanded = closure | {name for name, deps in dependencies.items() if deps & closure}
         if expanded == closure:

@@ -42,10 +42,17 @@ def main():
             elif key=='fitted_graphs':
                 assert report['verification_complete'] and report['fixtures']==1350 and report['passed_groups']==4050 and not report['differences']
                 summaries[key]=dict(fixtures=1350,groups=4050)
+            elif key=='graphs':
+                assert report['strict_parity'] and not report['differences']
+                assert report['configurations']==3972 and report['groups']==26478
+                summaries[key]=dict(fixtures=report['configurations'],groups=report['groups'])
             else:
-                assert report['fixtures']==2735
+                expected_counts={'sparse':(2735,6420,1130),'supervised':(1300,3780,240),'radius':(15400,59162,4700),'transformers':(7720,39120,1200)}
+                count,groups,rejections=expected_counts[key]
+                assert report['verification_complete'] and report['fixtures']==count
+                assert len(report['checks'])==groups and len(report['source_rejections'])==rejections
                 assert all(c['passed'] for c in report['checks'])
-                summaries[key]=dict(fixtures=report['fixtures'],groups=len(report['checks']))
+                summaries[key]=dict(fixtures=count,groups=groups,source_rejections=rejections)
         reports.append(dict(report_sha256=sha(path),suites=summaries))
     assert parents[0]['inputs_sha256']==parents[1]['inputs_sha256']
     assert parents[0]['archive_sha256']==parents[1]['archive_sha256']
