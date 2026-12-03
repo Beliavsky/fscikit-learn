@@ -27,7 +27,7 @@ def main():
         assert dispatch['configurations']==2005 and dispatch['groups']==6015
         assert dispatch['source_rejections']==276 and all(r['passed'] for r in dispatch['rejections'])
         guards=json.loads(Path(data['evidence']['dispatch_guards']['report']).read_text())
-        assert guards['passed'] and all(r['passed'] for r in guards['checks'])
+        assert guards['passed'] and len(guards['checks'])==34 and all(r['passed'] for r in guards['checks'])
         pca=json.loads(Path(data['evidence']['kernel_pca']['report']).read_text())
         assert pca['configurations']==216 and not pca['failures']
         # Attribution/docs may be expanded after validation. Every compiled input,
@@ -42,7 +42,7 @@ def main():
         assert previous['fixtures']==561 and len(previous['failures'])==117
     result=dict(verified=True,fixtures=561,values=10064,exact_linear_fixtures=96,
                 retained_dispatch_configurations=2005,retained_dispatch_groups=6015,
-                dispatch_rejections=276,kernel_pca_configurations=216,native_programs=len(TESTS),
+                dispatch_rejections=276,dispatch_guards=34,kernel_pca_configurations=216,native_programs=len(TESTS),
                 profiles={name:sha(args.directory/(name+'.json')) for name in ['checked','optimized']},
                 audit_sha256=sha(__file__))
     args.report.write_text(json.dumps(result,indent=2)+'\n');print('Stored-entry CSR kernel audit PASS',flush=True)

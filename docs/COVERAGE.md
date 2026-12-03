@@ -19747,3 +19747,34 @@ samples squared. Final checked fpm integration passed all 25 selected tests and
 the sparse example. MIT licensing and retained sklearn/SciPy/NumPy attribution
 remain unchanged. API.md identifies native sparse-center storage and reference
 refit/preference details.
+
+
+## Stored-entry CSR pairwise kernel products
+
+CSR-to-CSR linear, polynomial (both aliases), RBF, sigmoid and cosine kernels
+now multiply original stored entries before summation, following sklearn 1.6.1
+and SciPy 1.15.3 sparse product traversal. Unsorted indices, duplicate columns,
+explicit zeros and empty rows retain their source arithmetic. Cosine normalizes
+individual stored entries first. This corrects both ulp differences and large
+cancellation discrepancies from prematurely coalescing duplicate features.
+Mixed dense/CSR and other existing logical-row routes retain their documented
+adapters. The result remains an owned dense sample-by-sample matrix.
+
+The product uses O(features + nnz(Y)) temporary transpose storage, avoiding dense
+feature rows and feature-width scans for every sample pair. A native test with
+2000 rows, one million features and two stored entries checks sparse traversal
+and implicit zero rows. Caller CSR arrays and IEEE flags/halting modes remain
+unchanged. This extends fidelity of existing sklearn kernels without adding an
+algorithm or public type. MIT integration and retained BSD attribution apply.
+
+Checked and scoped-O3 builds each passed 561 new raw-CSR fixtures / 10064 values,
+including 96 exact-value linear fixtures (matching NaNs compare equal). The previous implementation failed 117
+of these fixtures. Transcendental kernels use 3e-14 relative / 3e-15 absolute
+tolerance, with matching nonfinite masks. Retained dispatcher validation passed
+2005 configurations / 6015 groups, 276 paired source rejections and 34 boundary
+guards. KernelPCA retained all 216 dense/CSR/mixed-query configurations. Both
+profiles passed 16 selected native programs spanning kernel dispatch, ridge,
+approximation, PCA, preimage, SVM, Gaussian processes, spectral, diffusion,
+affinity and OPTICS paths. The exact-inventory audit verifies frozen inputs and
+report hashes. Final checked fpm package integration passed all 16 selected
+tests. Broader sklearn API, storage and numerical coverage remains incomplete.
