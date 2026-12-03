@@ -5810,8 +5810,10 @@ fractions in (0,1]; fractions resolve with ceil(fraction*current_fit_samples),
 with lower bounds one and two respectively. Integer setters restore count
 controls; assigning a positive public count also overrides a prior fraction.
 Fractions resolve anew for each fit, including changed-row-count warm growth. Finite sample weights, including zero/signed weights,
-follow the underlying tree rules. Fits require finite float32-representable
-features. Queries may contain NaNs, using learned missing routing in `apply`.
+follow the underlying tree rules. Fits and queries accept NaNs, using learned
+missing routing in `apply`. Finite features must be float32-representable;
+infinities are rejected, including on warm fits that add no trees. Training
+uses the same version-specific missing-feature mask as the component ExtraTree.
 
 Warm fits preserve prefix trees and skip their seed draws before appending.
 Changing controls affects newly added trees. Shrinking the forest or changing

@@ -1,7 +1,7 @@
 ! Dense/CSR RandomTreesEmbedding, adapted from sklearn 1.6.1 ensemble/_forest.py.
 ! BSD-3-Clause attribution retained in THIRD_PARTY_NOTICES.md.
 module sklearn_tree_embedding
-  use sklearn_common, only: dp,require,check_x
+  use sklearn_common, only: dp,require
   use sklearn_tree, only: extra_tree_regressor
   use sklearn_tree_features, only: sample_count_control
   use sklearn_sparse, only: csr_matrix
@@ -70,7 +70,15 @@ contains
     real(dp), allocatable :: importances(:,:)
     real(dp) :: total
     integer :: n,p,old,i,j,ignored,count_split,depth,min_leaf,min_split
-    call check_x(x); n=size(x,1); p=size(x,2)
+    n=size(x,1);p=size(x,2)
+    call require(n>0.and.p>0,'tree embedding training features must be nonempty')
+    call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'tree embedding training features contain infinity')
+    do j=1,p
+      do i=1,n
+        if(ieee_is_nan(x(i,j)))cycle
+        call require(abs(x(i,j))<=real(huge(0._real32),dp),'tree embedding training features exceed float32 range')
+      end do
+    end do
     call require(self%n_estimators>0.and.self%n_estimators<huge(1),'invalid tree embedding estimator count')
     call require(self%random_state>=0,'tree embedding seed must be nonnegative')
     call require(self%max_depth>=-1,'invalid tree embedding depth')
@@ -228,7 +236,7 @@ contains
     f=self%estimators_(t)%nodes_(node)%feature
     ! Source decision_path sends NaNs right independently of apply's learned route.
     child=self%estimators_(t)%nodes_(node)%right
-    if(ieee_is_nan(row(f))) return
+    if(ieee_is_nan(row(f)).or.ieee_is_nan(self%estimators_(t)%nodes_(node)%threshold)) return
     if(real(real(row(f),real32),dp)<=self%estimators_(t)%nodes_(node)%threshold) &
       child=self%estimators_(t)%nodes_(node)%left
   end function

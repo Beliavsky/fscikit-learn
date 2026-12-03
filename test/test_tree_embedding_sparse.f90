@@ -49,6 +49,12 @@ program test_tree_embedding_sparse
   case('split_high'); call model%set_min_samples_split(1.1_dp)
   case('unfitted'); encoded=model%transform_csr(x)
   case('unfitted_path'); path=model%decision_path_csr(x)
+  case('infinite_fit'); x(1,1)=ieee_value(0._dp,ieee_positive_inf)
+  case('range_fit'); x(1,1)=huge(0._dp)
+  case('warm_infinite','warm_range')
+    call model%fit(x); model%warm_start=.true.
+    if(mode=='warm_infinite') x(1,1)=ieee_value(0._dp,ieee_positive_inf)
+    if(mode=='warm_range') x(1,1)=huge(0._dp)
   end select
   encoded=model%fit_transform_csr(x,w); dense=model%transform(x)
   call require(all(encoded%to_dense()==dense),'CSR embedding equals dense codes')

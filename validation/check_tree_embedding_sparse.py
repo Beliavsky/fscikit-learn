@@ -26,7 +26,8 @@ def main():
                     weight_nan=dict(min_weight_fraction_leaf=np.nan),
                     leaf_zero=dict(min_samples_leaf=0.), leaf_one=dict(min_samples_leaf=1.),
                     split_zero=dict(min_samples_split=0.), split_high=dict(min_samples_split=1.1),
-                    unfitted={}, unfitted_path={}, features={}, infinite_path={})
+                    unfitted={}, unfitted_path={}, features={}, infinite_path={},
+                    infinite_fit={}, range_fit={}, warm_infinite={}, warm_range={})
     for mode, settings in controls.items():
         source = RandomTreesEmbedding(n_estimators=5, max_depth=4, random_state=7, **settings)
         x = np.arange(180, dtype=float).reshape(60, 3)
@@ -42,6 +43,12 @@ def main():
                 source.fit(x)
                 x[0, 0] = np.inf
                 source.decision_path(x)
+            elif mode in ('infinite_fit', 'range_fit', 'warm_infinite', 'warm_range'):
+                if mode.startswith('warm_'):
+                    source.fit(x)
+                    source.warm_start = True
+                x[0, 0] = np.inf if 'infinite' in mode else np.finfo(float).max
+                source.fit(x)
             else:
                 source.fit(x)
         except ValueError:
