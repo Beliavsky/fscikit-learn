@@ -8132,12 +8132,17 @@ must be at most huge(real64)/n_classes before summing.
 `multinomial_nb`, `bernoulli_nb` and `complement_nb` now accept finite scalar
 `alpha>=0`. Their `%force_alpha` defaults to true, retaining zero/tiny values;
 false floors effective smoothing to 1e-10 without changing input controls.
-Multinomial/Complement additionally accept allocated `%alpha_per_feature(:)`,
+All three additionally accept allocated `%alpha_per_feature(:)`,
 which overrides scalar alpha and must have n_features finite nonnegative
-entries. Flooring applies per feature. Bernoulli retains scalar smoothing;
-feature-vector controls are explicitly rejected. Installed sklearn 1.6.1's
-Bernoulli vector denominator has class/feature broadcasting artifacts; a new
-mathematical variant is not substituted for that source implementation.
+entries. Flooring applies per feature. Bernoulli follows installed sklearn
+1.6.1's class/feature broadcasting artifacts: the denominator adds twice the
+alpha vector to class counts before reshaping. With n_classes=n_features,
+class c uses alpha(c) in its denominator; a single feature broadcasts to all
+classes. A single class with multiple features expands feature_log_prob_ to
+(n_features,n_features) and probability outputs to n_features columns. Other
+unequal class/feature counts reject vector smoothing. Predictions diagnose an
+expanded column that has no class label, matching the source IndexError.
+Dense and CSR inputs and partial_fit preserve these source behaviors.
 
 Zero priors are accepted even when every fixed prior is zero, matching source;
 fixed priors remain unnormalized. `partial_fit` recomputes smoothed probabilities
@@ -8156,7 +8161,7 @@ Complement counts now follow source addition-before-subtraction order, including
 positive smoothing lost at large totals. Python warning objects are not emitted.
 
 See `example/feature_smoothed_nb.f90`. Direct CSR support is described below.
-Vector Bernoulli alpha remains outside this interface. Raw Bernoulli mode and
+Raw Bernoulli mode and
 signed weights/weighted score are supported by subsequent additions. Count/smoothing/query intermediates must fit the
 native real64 working range; existing explicit count range checks are retained.
 
@@ -8190,8 +8195,8 @@ representation-dependent zero-smoothing predictions. The shared source
 normalization and first-NaN argmax rules remain unchanged.
 
 Use `example/sparse_document_nb.f90` for a 10,000-feature weighted document fit.
-Gaussian/Categorical NB, pipeline/meta-estimator sparse inputs, CSC/COO storage,
-vector Bernoulli smoothing remain outside this interface. Raw Bernoulli mode,
+Gaussian/Categorical NB, pipeline/meta-estimator sparse inputs and CSC/COO storage
+remain outside this interface. Raw Bernoulli mode,
 signed sample weights and weighted score are supported by subsequent additions. Fitted
 statistics still require O(n_classes*n_features) storage, even for sparse data.
 

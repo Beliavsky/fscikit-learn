@@ -319,10 +319,6 @@ contains
     integer, intent(in) :: p
     real(dp) :: alpha(p)
     if(allocated(self%alpha_per_feature)) then
-      select type(self)
-      class is(bernoulli_nb)
-        call require(.false.,'Bernoulli NB requires scalar alpha')
-      end select
       call require(size(self%alpha_per_feature)==p,'NB alpha_per_feature length mismatch')
       call require(all(ieee_is_finite(self%alpha_per_feature)),'NB alpha must be finite')
       call require(all(self%alpha_per_feature>=0),'NB alpha must be nonnegative')
@@ -391,20 +387,30 @@ contains
     class(multinomial_nb), intent(inout) :: self
     real(dp), allocatable :: counts(:,:),alpha(:)
     real(dp) :: total,denominator
-    integer :: c,k,p,j
+    integer :: c,k,p,j,rows,source_class,alpha_class
     k=size(self%classes_);p=self%n_features_in_;alpha=discrete_alpha(self,p)
     call require(all(self%feature_count_<=spread(huge(1._dp)-alpha,1,k)), &
       'NB smoothed count exceeds numeric range')
     select type(self)
     class is(bernoulli_nb)
-      call require(alpha(1)<=huge(1._dp)/2,'NB smoothed count exceeds numeric range')
-      call require(all(self%class_count_<=huge(1._dp)-2*alpha(1)),'NB smoothed count exceeds numeric range')
+      rows=k
+      if(allocated(self%alpha_per_feature))then
+        ! sklearn 1.6.1 adds alpha to class_count before reshaping. Preserve
+        ! that broadcasting, including its single-class expansion artifact.
+        call require(k==p.or.k==1.or.p==1,'Bernoulli NB vector alpha cannot broadcast with class counts')
+        rows=max(k,p)
+      end if
+      call require(all(alpha<=huge(1._dp)/2),'NB smoothed count exceeds numeric range')
       counts=self%feature_count_+spread(alpha,1,k)
       if(allocated(self%feature_log_prob_)) deallocate(self%feature_log_prob_)
-      allocate(self%feature_log_prob_(k,p))
-      do c=1,k
-        denominator=self%class_count_(c)+2*alpha(1)
-        self%feature_log_prob_(c,:)=discrete_log_difference(counts(c,:),denominator)
+      allocate(self%feature_log_prob_(rows,p))
+      do c=1,rows
+        source_class=min(c,k);alpha_class=1
+        if(allocated(self%alpha_per_feature))alpha_class=min(c,p)
+        call require(self%class_count_(source_class)<=huge(1._dp)-2*alpha(alpha_class), &
+          'NB smoothed count exceeds numeric range')
+        denominator=self%class_count_(source_class)+2*alpha(alpha_class)
+        self%feature_log_prob_(c,:)=discrete_log_difference(counts(source_class,:),denominator)
       end do
     class is(complement_nb)
       call require(maxval(abs(self%feature_count_))<=huge(1._dp)/k,'NB feature total exceeds numeric range')
@@ -720,9 +726,10 @@ contains
     call check_xy(transpose(x),size(self%feature_log_prob_,2))
     binary=x
     if(self%binarize)binary=merge(1._dp,0._dp,x>self%binarize_threshold)
-    allocate(negative(size(self%classes_),size(x,2)),weights(size(self%classes_),size(x,2)))
-    base=spread(ieee_value(0._dp,ieee_quiet_nan),1,size(self%classes_));weights=ieee_value(0._dp,ieee_quiet_nan)
-    do c=1,size(self%classes_)
+    allocate(negative(size(self%feature_log_prob_,1),size(x,2)),weights(size(self%feature_log_prob_,1),size(x,2)))
+    base=spread(ieee_value(0._dp,ieee_quiet_nan),1,size(self%feature_log_prob_,1))
+    weights=ieee_value(0._dp,ieee_quiet_nan)
+    do c=1,size(self%feature_log_prob_,1)
       if(any(ieee_is_nan(self%feature_log_prob_(c,:)))) cycle
       if(any(self%feature_log_prob_(c,:)>0))cycle
       negative(c,:)=1-exp(self%feature_log_prob_(c,:))
@@ -730,7 +737,7 @@ contains
       do j=1,size(x,2)
         weights(c,j)=ieee_difference(self%feature_log_prob_(c,j),negative(c,j))
       end do
-      base(c)=discrete_add(sum(negative(c,:)),self%class_log_prior_(c))
+      base(c)=discrete_add(sum(negative(c,:)),self%class_log_prior_(min(c,size(self%classes_))))
     end do
     joint=discrete_add(discrete_dot(binary,weights),spread(base,1,size(x,1)))
   end function
@@ -765,12 +772,13 @@ contains
     p=self%joint_log_likelihood(x)
     do i=1,size(y)
       index=0
-      do c=1,size(self%classes_)
+      do c=1,size(p,2)
         if(ieee_is_nan(p(i,c))) then
           index=c;exit
         end if
       end do
       if(index==0) index=maxloc(p(i,:),dim=1)
+      call require(index<=size(self%classes_),'NB predicted probability column has no class label')
       y(i)=self%classes_(index)
     end do
   end function
@@ -953,7 +961,7 @@ contains
     real(dp), allocatable :: joint(:,:),negative(:),weights(:,:),base(:)
     integer :: c,j,k,p
     call discrete_sparse_query(self,x);data=discrete_sparse_data(self,x)
-    k=size(self%classes_);p=self%n_features_in_
+    k=size(self%feature_log_prob_,1);p=self%n_features_in_
     allocate(weights(k,p),negative(p));weights=ieee_value(0._dp,ieee_quiet_nan)
     base=spread(ieee_value(0._dp,ieee_quiet_nan),1,k)
     do c=1,k
@@ -965,7 +973,7 @@ contains
       do j=1,p
         weights(c,j)=ieee_difference(self%feature_log_prob_(c,j),negative(j))
       end do
-      base(c)=discrete_add(sum(negative),self%class_log_prior_(c))
+      base(c)=discrete_add(sum(negative),self%class_log_prior_(min(c,size(self%classes_))))
     end do
     joint=discrete_add(data%matmul(transpose(weights)),spread(base,1,x%n_rows))
   end function
@@ -989,12 +997,13 @@ contains
     joint=self%joint_log_likelihood(x)
     do i=1,size(y)
       index=0
-      do c=1,size(self%classes_)
+      do c=1,size(joint,2)
         if(ieee_is_nan(joint(i,c))) then
           index=c;exit
         end if
       end do
       if(index==0) index=maxloc(joint(i,:),dim=1)
+      call require(index<=size(self%classes_),'NB predicted probability column has no class label')
       y(i)=self%classes_(index)
     end do
   end function

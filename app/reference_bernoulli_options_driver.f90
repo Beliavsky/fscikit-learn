@@ -9,10 +9,19 @@ program reference_bernoulli_options_driver
   integer,allocatable::y(:),truth(:),classes(:),prediction(:)
   integer::n,p,m,k,storage,duplicates,stream,weighted,binarize,force,prior,ios,i,first,last,batches,batch
   real(dp)::alpha,threshold
+  character(32)::mode
+  integer::predict_enabled
+  call get_command_argument(1,mode)
   do
     read(*,*,iostat=ios)n,p,m,k,storage,duplicates,stream,weighted,binarize,force,prior,alpha,threshold
     if(ios/=0)exit
     allocate(x(n,p),q(m,p),w(n),y(n),truth(m),classes(k))
+    if(allocated(model%alpha_per_feature))deallocate(model%alpha_per_feature)
+    predict_enabled=1
+    if(mode=='features')then
+      allocate(model%alpha_per_feature(p));read(*,*)model%alpha_per_feature
+      read(*,*)predict_enabled
+    end if
     do i=1,n
       read(*,*)x(i,:)
     end do
@@ -37,6 +46,7 @@ program reference_bernoulli_options_driver
     model%n_features_in_=0
     batches=1;if(stream==1)batches=min(3,n)
     do batch=1,batches
+      if(mode=='features'.and.batch==2)model%alpha_per_feature=model%alpha_per_feature(p:1:-1)
       first=1+(batch-1)*n/batches;last=batch*n/batches
       if(storage==1.or.storage==3)train=sparse(x(first:last,:),duplicates==1)
       if(stream==0)then
@@ -71,11 +81,14 @@ program reference_bernoulli_options_driver
       if(storage==1.or.storage==2)then
         query=sparse(q,duplicates==1)
         joint=model%joint_log_likelihood(query);lp=model%predict_log_proba(query)
-        prob=model%predict_proba(query);prediction=model%predict(query)
+        prob=model%predict_proba(query)
+        if(predict_enabled==1)prediction=model%predict(query)
       else
         joint=model%joint_log_likelihood(q);lp=model%predict_log_proba(q)
-        prob=model%predict_proba(q);prediction=model%predict(q)
+        prob=model%predict_proba(q)
+        if(predict_enabled==1)prediction=model%predict(q)
       end if
+      if(predict_enabled==0)prediction=spread(0,1,m)
       write(*,*)model%n_features_in_,size(model%classes_)
       write(*,*)model%classes_
       write(*,'(*(es26.17e3,1x))')model%class_count_

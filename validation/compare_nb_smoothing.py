@@ -12,7 +12,7 @@ from compare_gp_kernels import block
 NAMES=['classes','feature_count','class_count','feature_log_prob','class_log_prior','joint','log_proba','proba','predict','features','score','train_predict']
 REJECTIONS={'vector_size':'alpha_per_feature length mismatch','vector_empty':'alpha_per_feature length mismatch',
  'vector_negative':'alpha must be nonnegative','vector_nan':'alpha must be finite','vector_inf':'alpha must be finite',
- 'bernoulli_vector':'Bernoulli NB requires scalar alpha','scalar_range':'smoothed count exceeds numeric range',
+ 'bernoulli_vector':'vector alpha cannot broadcast with class counts','scalar_range':'smoothed count exceeds numeric range',
  'bernoulli_range':'smoothed count exceeds numeric range','complement_range':'smoothed count exceeds numeric range',
  'vector_range':'smoothed count exceeds numeric range','complement_vector_range':'smoothed count exceeds numeric range'}
 
