@@ -19846,3 +19846,42 @@ and blocked self-product unit. The exact-inventory audit checks frozen inputs,
 report hashes and upstream fingerprints. Final checked fpm package integration
 passed all 18 selected tests. Broader sklearn API, storage and numerical
 coverage remains incomplete.
+
+
+## Dense missing-value CART and standalone ExtraTree training
+
+DecisionTreeClassifier/Regressor and standalone ExtraTree models accept dense
+NaN training features for gini/entropy/log_loss and squared_error/friedman_mse/
+poisson criteria. Both scalar and multioutput overloads support weighted fits,
+feature sampling, minimum leaf mass, best-first growth, pruning and refits.
+Best splitting tests missing-right then missing-left plus the missing-only
+infinity threshold. Random splitting draws one missing direction from the same
+local RNG. Missing values follow the learned branch at prediction time; a
+feature without recognized training NaNs retains larger-child routing.
+Absolute-error trees continue to reject missing training/query values.
+
+The pinned reference's missing-mask helper marks at most one newly encountered
+NaN feature per row. The translation retains that mask, sorting/partition
+order, possible NaN thresholds and Poisson's unshifted child-deviance slices.
+Unordered comparisons are quiet under checked native builds. API.md identifies
+these reference-version behaviors and the independent decision_path NaN-right
+rule. Forest training restrictions remain in their separate interface sections.
+There is no added public algorithm/type; MIT integration retains sklearn BSD
+attribution for splitter, partitioner, criterion, mask and validation behavior.
+
+Checked and scoped-O3 profiles each passed 1440 new complete-tree/query/pruning
+fixtures / 267768 values, spanning best/random CART and standalone ExtraTrees,
+all six supported criteria, scalar/multioutput targets, two seeds, weighted
+and unweighted fits, all-missing/partially-missing features, zero-weight missing
+rows, sample/feature controls and missing-mask edge cases. Node indices/counts,
+features, routing flags, apply and decision-path arrays compare exactly;
+numeric fields use 5e-11 relative / 5e-12 absolute tolerance with matching NaNs.
+All 12 paired input rejections passed.
+
+Each profile also passed 32 native tree/forest/bagging/boosting programs,
+736 retained joint regression and 642 joint classification configurations,
+1247 regression-criterion fixtures / 16211 groups / 16 diagnostics, and
+2682 pruning fixtures / 53640 groups / 24 diagnostics. The exact-inventory
+audit verifies frozen compiled inputs, report hashes and missing-mask source/
+binary fingerprints. Final checked fpm integration passed all 32 selected
+tests and the missing-value example. Broader sklearn coverage remains incomplete.
