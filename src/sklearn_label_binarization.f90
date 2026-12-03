@@ -3,10 +3,11 @@
 module sklearn_label_binarization
   use sklearn_common, only: dp,require,unique_labels,label_index
   use sklearn_sparse,only:csr_matrix
+  use sklearn_label_binarize,only:label_binarize,label_binarize_csr
   use sklearn_numpy_ordering,only:numpy_argsort
   use sklearn_integer_sets,only:integer_set_order
   use, intrinsic :: iso_fortran_env, only: int64
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
   implicit none
   private
   public :: label_binarizer,multi_label_binarizer,label_set
@@ -20,9 +21,20 @@ module sklearn_label_binarization
     integer, allocatable :: classes_(:)
     character(24) :: y_type_=''
   contains
-    procedure :: fit=>lb_fit
-    procedure :: transform=>lb_transform
-    procedure :: fit_transform=>lb_fit_transform
+    procedure,private :: lb_fit,lb_fit_matrix
+    generic :: fit=>lb_fit,lb_fit_matrix
+    procedure,private :: lb_transform,lb_transform_matrix
+    generic :: transform=>lb_transform,lb_transform_matrix
+    procedure,private :: lb_fit_transform,lb_fit_transform_matrix
+    generic :: fit_transform=>lb_fit_transform,lb_fit_transform_matrix
+    procedure,private :: lb_transform_csr,lb_transform_matrix_csr
+    generic :: transform_csr=>lb_transform_csr,lb_transform_matrix_csr
+    procedure,private :: lb_fit_transform_csr,lb_fit_transform_matrix_csr
+    generic :: fit_transform_csr=>lb_fit_transform_csr,lb_fit_transform_matrix_csr
+    procedure,private :: lb_indicator_real,lb_indicator_integer,lb_indicator_csr
+    generic :: inverse_transform_indicator=>lb_indicator_real,lb_indicator_integer,lb_indicator_csr
+    procedure,private :: lb_indicator_sparse_real,lb_indicator_sparse_integer,lb_indicator_sparse_csr
+    generic :: inverse_transform_indicator_csr=>lb_indicator_sparse_real,lb_indicator_sparse_integer,lb_indicator_sparse_csr
     procedure, private :: lb_inverse_real,lb_inverse_integer
     generic :: inverse_transform=>lb_inverse_real,lb_inverse_integer
   end type
@@ -82,6 +94,178 @@ contains
     integer, allocatable :: z(:,:)
     call self%fit(y); z=self%transform(y)
   end function
+  logical function lb_is_indicator(y) result(indicator)
+    integer,intent(in)::y(:,:)
+    integer::i,j,first,second
+    logical::found
+    indicator=.false.
+    if(size(y,2)<=1.or.size(y,1)==0) return
+    first=y(1,1);second=first;found=.false.
+    do j=1,size(y,2)
+      do i=1,size(y,1)
+        if(y(i,j)==first) cycle
+        if(.not.found) then
+          second=y(i,j);found=.true.
+        else if(y(i,j)/=second) then
+          return
+        end if
+      end do
+    end do
+    indicator=.true.
+  end function
+  subroutine lb_fit_matrix(self,y)
+    class(label_binarizer),intent(inout)::self
+    integer,intent(in)::y(:,:)
+    integer::j
+    call lb_parameters(self)
+    call require(size(y,1)>0.and.size(y,2)>0,'LabelBinarizer labels must be nonempty')
+    if(size(y,2)==1) then
+      call lb_fit(self,y(:,1));return
+    end if
+    call require(lb_is_indicator(y),'LabelBinarizer multioutput targets are unsupported')
+    self%classes_=[(j-1,j=1,size(y,2))]
+    self%y_type_='multilabel-indicator'
+  end subroutine
+  subroutine lb_check_matrix(self,y)
+    class(label_binarizer),intent(in)::self
+    integer,intent(in)::y(:,:)
+    call require(allocated(self%classes_),'LabelBinarizer is not fitted')
+    call require(.not.lb_is_indicator(y).or.self%y_type_=='multilabel-indicator', &
+      'LabelBinarizer was not fitted with multilabel input')
+  end subroutine
+  function lb_transform_matrix(self,y) result(z)
+    class(label_binarizer),intent(in)::self
+    integer,intent(in)::y(:,:)
+    integer,allocatable::z(:,:)
+    call lb_check_matrix(self,y)
+    z=label_binarize(y,self%classes_,self%neg_label,self%pos_label)
+  end function
+  function lb_fit_transform_matrix(self,y) result(z)
+    class(label_binarizer),intent(inout)::self
+    integer,intent(in)::y(:,:)
+    integer,allocatable::z(:,:)
+    call self%fit(y);z=self%transform(y)
+  end function
+  function lb_transform_csr(self,y) result(z)
+    class(label_binarizer),intent(in)::self
+    integer,intent(in)::y(:)
+    type(csr_matrix)::z
+    call require(allocated(self%classes_),'LabelBinarizer is not fitted')
+    z=label_binarize_csr(y,self%classes_,self%neg_label,self%pos_label)
+  end function
+  function lb_transform_matrix_csr(self,y) result(z)
+    class(label_binarizer),intent(in)::self
+    integer,intent(in)::y(:,:)
+    type(csr_matrix)::z
+    call lb_check_matrix(self,y)
+    z=label_binarize_csr(y,self%classes_,self%neg_label,self%pos_label)
+  end function
+  function lb_fit_transform_csr(self,y) result(z)
+    class(label_binarizer),intent(inout)::self
+    integer,intent(in)::y(:)
+    type(csr_matrix)::z
+    call self%fit(y);z=self%transform_csr(y)
+  end function
+  function lb_fit_transform_matrix_csr(self,y) result(z)
+    class(label_binarizer),intent(inout)::self
+    integer,intent(in)::y(:,:)
+    type(csr_matrix)::z
+    call self%fit(y);z=self%transform_csr(y)
+  end function
+  subroutine lb_indicator_parameters(self,width,threshold,cut)
+    class(label_binarizer),intent(in)::self
+    integer,intent(in)::width
+    real(dp),optional,intent(in)::threshold
+    real(dp),intent(out)::cut
+    call require(allocated(self%classes_),'LabelBinarizer is not fitted')
+    call require(self%y_type_=='multilabel-indicator','LabelBinarizer inverse indicator needs a multilabel fit')
+    call require(width==size(self%classes_),'LabelBinarizer inverse indicator class count mismatch')
+    cut=.5_dp*real(self%pos_label,dp)+.5_dp*real(self%neg_label,dp)
+    if(present(threshold)) cut=threshold
+  end subroutine
+  elemental logical function lb_above(value,cut) result(above)
+    real(dp),intent(in)::value,cut
+    above=.false.
+    if(ieee_is_nan(value).or.ieee_is_nan(cut)) return
+    above=value>cut
+  end function
+  function lb_indicator_real(self,z,threshold) result(y)
+    class(label_binarizer),intent(in)::self
+    real(dp),intent(in)::z(:,:)
+    real(dp),optional,intent(in)::threshold
+    integer,allocatable::y(:,:)
+    real(dp)::cut
+    call lb_indicator_parameters(self,size(z,2),threshold,cut)
+    y=merge(1,0,lb_above(z,cut))
+  end function
+  function lb_indicator_integer(self,z,threshold) result(y)
+    class(label_binarizer),intent(in)::self
+    integer,intent(in)::z(:,:)
+    real(dp),optional,intent(in)::threshold
+    integer,allocatable::y(:,:)
+    y=lb_indicator_real(self,real(z,dp),threshold)
+  end function
+  function lb_indicator_sparse_csr(self,z,threshold) result(y)
+    class(label_binarizer),intent(in)::self
+    type(csr_matrix),intent(in)::z
+    real(dp),optional,intent(in)::threshold
+    type(csr_matrix)::y
+    real(dp)::cut
+    integer::i,k,next,total
+    call z%validate()
+    call lb_indicator_parameters(self,z%n_cols,threshold,cut)
+    ! At a nonpositive cut implicit zero entries can become positive.
+    ! NaN is unordered, so neither stored nor implicit entries pass it.
+    if(.not.lb_above(cut,0._dp)) then
+      y=lb_indicator_sparse_real(self,z%to_dense(),cut);return
+    end if
+    total=count(lb_above(z%data,cut))
+    y%n_rows=z%n_rows;y%n_cols=z%n_cols
+    allocate(y%indptr(z%n_rows+1),y%indices(total),y%data(total));next=1
+    do i=1,z%n_rows
+      y%indptr(i)=next
+      do k=z%indptr(i),z%indptr(i+1)-1
+        if(.not.lb_above(z%data(k),cut)) cycle
+        y%indices(next)=z%indices(k);y%data(next)=1._dp;next=next+1
+      end do
+    end do
+    y%indptr(z%n_rows+1)=next
+  end function
+  function lb_indicator_csr(self,z,threshold) result(y)
+    class(label_binarizer),intent(in)::self
+    type(csr_matrix),intent(in)::z
+    real(dp),optional,intent(in)::threshold
+    integer,allocatable::y(:,:)
+    type(csr_matrix)::encoded
+    encoded=lb_indicator_sparse_csr(self,z,threshold)
+    y=int(encoded%to_dense())
+  end function
+  function lb_indicator_sparse_real(self,z,threshold) result(y)
+    class(label_binarizer),intent(in)::self
+    real(dp),intent(in)::z(:,:)
+    real(dp),optional,intent(in)::threshold
+    type(csr_matrix)::y
+    integer::i,j,next,total
+    real(dp)::cut
+    call lb_indicator_parameters(self,size(z,2),threshold,cut)
+    total=count(lb_above(z,cut));y%n_rows=size(z,1);y%n_cols=size(z,2)
+    allocate(y%indptr(y%n_rows+1),y%indices(total),y%data(total));next=1
+    do i=1,y%n_rows
+      y%indptr(i)=next
+      do j=1,y%n_cols
+        if(.not.lb_above(z(i,j),cut)) cycle
+        y%indices(next)=j;y%data(next)=1._dp;next=next+1
+      end do
+    end do
+    y%indptr(y%n_rows+1)=next
+  end function
+  function lb_indicator_sparse_integer(self,z,threshold) result(y)
+    class(label_binarizer),intent(in)::self
+    integer,intent(in)::z(:,:)
+    real(dp),optional,intent(in)::threshold
+    type(csr_matrix)::y
+    y=lb_indicator_sparse_real(self,real(z,dp),threshold)
+  end function
   function lb_inverse_real(self,z,threshold) result(y)
     class(label_binarizer), intent(in) :: self
     real(dp), intent(in) :: z(:,:)
@@ -90,6 +274,7 @@ contains
     real(dp) :: cut
     integer :: c,i,j,column
     call require(allocated(self%classes_),'LabelBinarizer is not fitted')
+    call require(self%y_type_/='multilabel-indicator','LabelBinarizer use inverse_transform_indicator for a multilabel fit')
     c=size(self%classes_)
     call require(c>0,'LabelBinarizer fitted classes must be nonempty')
     call require(size(z,2)>0,'LabelBinarizer inverse needs at least one column')

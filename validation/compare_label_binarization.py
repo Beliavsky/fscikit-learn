@@ -4,6 +4,7 @@ import argparse
 import json
 import subprocess
 import warnings
+import tempfile
 import numpy as np
 import sklearn
 from sklearn.preprocessing import LabelBinarizer, MultiLabelBinarizer
@@ -16,6 +17,7 @@ FLAGS = '-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow'
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--executable', type=Path)
+    parser.add_argument('--report', type=Path, default=RESULTS / 'label_binarization.json')
     args = parser.parse_args()
     RESULTS.mkdir(exist_ok=True)
     if args.executable:
@@ -33,12 +35,13 @@ def main():
         executable = paths[0]
     checks = []
     scenarios = 0
+    scratch = tempfile.TemporaryDirectory(prefix='fsk-label-')
 
     def run(kind, seed, case, lines, expected):
         nonlocal scenarios
         scenarios += 1
-        inp = RESULTS / 'label_binarization_input.txt'
-        out = RESULTS / 'label_binarization_output.txt'
+        inp = Path(scratch.name) / 'input.txt'
+        out = Path(scratch.name) / 'output.txt'
         inp.write_text('\n'.join(lines) + '\n')
         proc = subprocess.run([str(executable), str(inp), str(out)], cwd=ROOT,
                               text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -125,9 +128,10 @@ def main():
                 if row: lines.append(' '.join(map(str, row)))
             run('multi', seed, case, lines, expected)
         print(f'seed {seed}: 75 label and 36 multilabel scenarios passed', flush=True)
-    (RESULTS / 'label_binarization.json').write_text(json.dumps(
+    args.report.write_text(json.dumps(
         dict(sklearn=sklearn.__version__, scenarios=scenarios, checks=checks), indent=2) + '\n')
     print(f'{len(checks)} label binarization result groups passed across {scenarios} scenarios')
+    scratch.cleanup()
 
 
 if __name__ == '__main__':

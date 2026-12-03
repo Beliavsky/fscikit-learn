@@ -2797,8 +2797,10 @@ and clips an extra-column winning index, as in source. Native midpoint
 arithmetic avoids default-integer overflow for extreme encoding values.
 Empty inverse row counts are supported. Native inverse requires finite scores,
 positive width and a finite binary threshold; source's absent single-class
-positive index becomes an explicit diagnostic. Rank-two multilabel-indicator
-LabelBinarizer fitting, sparse output and string/object labels are unsupported.
+positive index becomes an explicit diagnostic.
+This original corpus covers vector LabelBinarizer targets. Indicator fitting
+and CSR output are now covered by the additional corpus below; string/object
+labels remain outside the native interface.
 
 MultiLabelBinarizer discovers a sorted union or preserves a unique constructor
 classes ordering. Constructor changes wait for the next fit; classes_ is a
@@ -8551,3 +8553,29 @@ diagnostics separately. `check_tree_class_weight_profiles.py` compiles the
 shared tree/forest modules in checked/scoped-O3 profiles against fresh immutable
 dependencies, runs 37 native programs and retains both monotonic corpora and
 the existing tree/forest/IsolationForest source suites.
+
+## LabelBinarizer indicator targets and CSR output (2026-12-03)
+
+`compare_label_indicator.py` checks integer matrix fits, column-vector adapters,
+query target-type changes, fitted classes, dense/CSR encodings, custom label
+codes and indicator inverses against sklearn 1.6.1. Its 1064 configurations
+include 530 successful fixtures / 8902 exact result groups / 76320 values and
+534 paired source rejections. Score tests cover dense and CSR input, NaNs,
+infinities, strict ties and positive/zero/negative/nonfinite thresholds.
+
+`test_label_indicator` independently checks owned fitted state, refits,
+duplicate CSR score entries, implicit zeros and a 100000-column sparse inverse.
+Seven native guards diagnose unfitted calls, unsupported multioutput targets,
+target-type/width mismatches, empty fitting data and invalid sparse label codes.
+The estimator exposes explicit `_csr` output methods and
+`inverse_transform_indicator` matrix results to express Python's dynamic
+return types in Fortran. Sparse target fitting inputs remain outside this
+estimator interface.
+
+Run `check_label_indicator_profiles.py --deps <frozen-dependencies> --profile
+checked --report <report.json>` (or `--profile optimized`) to rebuild the
+module and run four native programs, the new corpus and all 6285 retained
+vector/ragged binarization result groups across 555 source scenarios. Reports
+freeze source, executable and dependency hashes. The retained comparison
+script accepts `--report` and uses private temporary files so parallel profile
+runs cannot overwrite one another's inputs.

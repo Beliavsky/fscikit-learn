@@ -3677,8 +3677,34 @@ the last class, following source. Empty inverse row counts are supported.
 Native inverse requires finite scores, positive score width and a finite
 binary threshold. A one-class two-column inverse selecting the absent positive
 class receives an explicit diagnostic where source raises IndexError.
-Rank-two multilabel-indicator fitting, string/object labels and sparse outputs
-are outside this LabelBinarizer subset.
+Rank-two integer targets are also accepted by `fit`, `transform` and
+`fit_transform`. One-column targets follow the vector rules. Wider targets
+with at most two distinct integer values have `y_type_='multilabel-indicator'`
+and classes `0,...,n_columns-1`, following the source's target classification.
+Nonzero indicator values use the positive code; when `pos_label=1`, source
+preserves their original nonzero values. A vector fit rejects indicator
+queries; an indicator fit can still transform vector queries using its fitted
+classes. Refitting between vector and indicator targets replaces fitted state.
+
+`transform_csr` and `fit_transform_csr` accept either rank and return an owned
+`csr_matrix`. These explicit methods replace Python's dynamic `sparse_output`
+return type. They require `neg_label=0` and a positive `pos_label`.
+
+For an indicator fit, use `inverse_transform_indicator(scores,threshold)` to
+receive an integer matrix, or `inverse_transform_indicator_csr` to receive
+CSR. Both accept integer/real64 matrices or CSR scores with exactly the fitted
+column count. They use strict score>threshold, with the same default midpoint.
+NaNs compare false; infinite scores and thresholds retain IEEE comparisons.
+Positive-cut CSR inversion thresholds stored entries directly, preserving
+duplicate-column behavior; nonpositive cuts follow source's dense summation
+before thresholding. Positive cuts avoid dense score storage. The existing
+vector-valued `inverse_transform` diagnoses indicator fits and directs callers
+to these matrix-valued methods. This explicit method choice is required by
+Fortran's fixed function result ranks.
+
+Sparse fitting/transform inputs and string/object target labels remain outside
+this estimator interface; the functional `label_binarize` CSR-input interface
+is described separately.
 
 ```fortran
 type(multi_label_binarizer) :: tags
