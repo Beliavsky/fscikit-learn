@@ -2,8 +2,9 @@
 ! _classes.py and its bundled LIBSVM. SVR/OneClassSVM use translated Solver; NuSVR uses Solver_NU.
 ! See THIRD_PARTY_NOTICES.md and LICENSES/libsvm-COPYRIGHT for attribution.
 module sklearn_kernel_svm
+  use sklearn_model_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel
   use sklearn_common
-  use sklearn_metrics, only: rbf_kernel,linear_kernel,polynomial_kernel,sigmoid_kernel,r2_score
+  use sklearn_metrics, only: linear_kernel,r2_score
   use sklearn_libsvm_solver,only:libsvm_solve,libsvm_solve_nu
   use,intrinsic::iso_fortran_env,only:real32
   use sklearn_sparse, only:csr_matrix,csr_from_dense

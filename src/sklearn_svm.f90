@@ -1,11 +1,12 @@
 ! SVC contracts: sklearn 1.6.1 svm/_base.py, _classes.py and bundled LIBSVM.
 ! Translated LIBSVM weighted SMO with optional shrinking; retained BSD notices in LICENSES/libsvm-COPYRIGHT.
 module sklearn_svm
+  use sklearn_model_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel
   use sklearn_nu_classification, only: nu_svc
   use sklearn_linear_svm, only: linear_svc,linear_svr
   use sklearn_common
   use sklearn_kernel_svm, only: svr,nu_svr,one_class_svm
-  use sklearn_metrics, only: linear_kernel,rbf_kernel,polynomial_kernel,sigmoid_kernel,accuracy_score
+  use sklearn_metrics, only: linear_kernel,accuracy_score
   use sklearn_sparse,only:csr_matrix,csr_from_dense
   use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram
   use sklearn_stateless_preprocessing,only:sorted_sparse

@@ -2,7 +2,6 @@
 module sklearn_kernel_pca
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   use sklearn_common
-  use sklearn_metrics, only: linear_kernel,rbf_kernel,polynomial_kernel,sigmoid_kernel,cosine_similarity
   use sklearn_randomized_svd_core,only:randomized_svd
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_sparse,only:csr_matrix
@@ -38,11 +37,9 @@ contains
     real(dp), intent(in) :: x(:,:),y(:,:)
     real(dp), allocatable :: k(:,:)
     select case(trim(self%kernel))
-    case('linear'); k=linear_kernel(x,y)
-    case('rbf'); k=rbf_kernel(x,y,self%gamma_)
-    case('poly','polynomial'); k=polynomial_kernel(x,y,self%degree,self%gamma_,self%coef0)
-    case('sigmoid'); k=sigmoid_kernel(x,y,self%gamma_,self%coef0)
-    case('cosine'); k=cosine_similarity(x,y)
+    case('linear','rbf','poly','polynomial','sigmoid','cosine')
+      k=pairwise_kernels(x,y,metric=trim(self%kernel),gamma=self%gamma_,degree=self%degree, &
+        coef0=self%coef0,filter_params=.true.)
     case('precomputed'); k=x
     case default; call require(.false.,'unknown kernel PCA kernel')
     end select

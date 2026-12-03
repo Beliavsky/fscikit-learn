@@ -1,7 +1,8 @@
 ! NuSVC formulation and scaling: sklearn 1.6.1 and bundled LIBSVM (BSD notices retained).
 module sklearn_nu_classification
+  use sklearn_model_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels
-  use sklearn_metrics, only: linear_kernel,rbf_kernel,polynomial_kernel,sigmoid_kernel,accuracy_score
+  use sklearn_metrics, only: linear_kernel,accuracy_score
   use sklearn_sparse,only:csr_matrix,csr_from_dense
   use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram
   use sklearn_stateless_preprocessing,only:sorted_sparse
