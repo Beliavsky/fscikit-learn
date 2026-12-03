@@ -7,7 +7,6 @@ module sklearn_optics
   use sklearn_dbscan,only:precomputed_sparse_diagonal
   use sklearn_neighbors,only:nearest_neighbors
   use sklearn_neighbor_sparse_query,only:sparse_kneighbors
-  use sklearn_stateless_preprocessing,only:sorted_sparse
   use sklearn_pairwise_chunks,only:pairwise_distances_chunked,pairwise_distance_iterator,distance_chunk
   use sklearn_kernel_dispatch,only:kernel_blas_dot,kernel_blas_inner_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_positive_inf
@@ -21,6 +20,8 @@ module sklearn_optics
     logical :: all_unreachable=.false.
     integer,allocatable :: ordering(:),predecessor(:)
     real(dp),allocatable :: core_distances(:),reachability(:)
+    integer::core_batch_rows=0,core_batches=0
+    logical::core_memory_exceeded=.false.
   end type
   abstract interface
     function graph_distance(x,y)result(value)
@@ -47,6 +48,9 @@ module sklearn_optics
     logical :: predecessor_correction=.true.
     integer, allocatable :: ordering_(:),predecessor_(:),labels_(:),cluster_hierarchy_(:,:)
     real(dp), allocatable :: reachability_(:),core_distances_(:)
+    real(dp)::working_memory=1024._dp
+    integer::core_batch_rows_=0,n_core_batches_=0
+    logical::core_memory_exceeded_=.false.
   contains
     procedure,private::fit_dense=>optics_fit,fit_sparse=>optics_fit_sparse
     generic::fit=>fit_dense,fit_sparse
@@ -363,6 +367,8 @@ contains
     class(optics),intent(inout)::self
     type(optics_graph_result),intent(in)::graph
     real(dp)::radius
+    self%core_batch_rows_=graph%core_batch_rows;self%n_core_batches_=graph%core_batches
+    self%core_memory_exceeded_=graph%core_memory_exceeded
     self%ordering_=graph%ordering;self%predecessor_=graph%predecessor
     self%reachability_=graph%reachability;self%core_distances_=graph%core_distances
     if(trim(self%cluster_method)=='xi') then
@@ -408,7 +414,7 @@ contains
     else
       prepared=x
     end if
-    graph=compute_graph_csr(prepared,self%min_samples_,self%max_eps_,self%metric,self%p)
+    graph=compute_graph_csr(prepared,self%min_samples_,self%max_eps_,self%metric,self%p,self%working_memory)
     self%n_features_in_=x%n_cols
     call optics_set_graph(self,graph)
     call ieee_set_status(status)
@@ -443,19 +449,42 @@ contains
     end do
   end function
 
-  function compute_graph_csr(x,min_samples,max_eps,metric,p)result(graph)
+  integer function optics_core_rows(n,k,memory,exceeded)result(rows)
+    ! sklearn utils/_chunking.py get_chunk_n_rows, using 16 bytes per neighbor.
+    integer,intent(in)::n,k
+    real(dp),intent(in)::memory
+    logical,intent(out)::exceeded
+    real(dp)::bytes,row_bytes,slots
+    call require(ieee_is_finite(memory),'OPTICS working_memory must be finite')
+    call require(abs(memory)<=huge(1._dp)/1048576._dp,'OPTICS working_memory byte conversion overflow')
+    bytes=memory*1048576._dp;row_bytes=16._dp*k
+    exceeded=bytes<row_bytes
+    rows=1
+    if(exceeded)return
+    ! Removing the remainder before division preserves Python floor-division
+    ! decisions immediately below an exact row-budget boundary.
+    slots=anint((bytes-mod(bytes,row_bytes))/row_bytes)
+    if(slots>=real(n,dp))then
+      rows=n
+    else
+      rows=max(1,int(slots))
+    end if
+  end function
+
+  function compute_graph_csr(x,min_samples,max_eps,metric,p,working_memory)result(graph)
     type(csr_matrix),intent(in)::x
     integer,intent(in)::min_samples
-    real(dp),optional,intent(in)::max_eps,p
+    real(dp),optional,intent(in)::max_eps,p,working_memory
     character(*),optional,intent(in)::metric
     type(optics_graph_result)::graph
     type(nearest_neighbors)::search
-    type(csr_matrix),target::work
-    real(dp),allocatable::distances(:,:)
+    type(csr_matrix),target::work,query_batch
+    real(dp),allocatable::distances(:,:),core(:)
     integer,allocatable::indices(:,:)
-    real(dp)::radius,power
+    real(dp)::radius,power,memory
     character(32)::kind
-    integer::n
+    integer::n,first,last,batch_rows,batches,i
+    logical::exceeded
     type(ieee_status_type)::status
     call optics_quiet(status)
     call optics_check_sparse(x);n=x%n_rows
@@ -468,8 +497,21 @@ contains
     call require(.not.ieee_is_nan(power),'OPTICS graph p must not be NaN')
     call require(power>0,'OPTICS graph p must be positive')
     work=x;search%n_neighbors=min_samples;search%metric=kind;search%p=power;search%radius=radius
-    call search%fit(work);call search%kneighbors(work,distances,indices)
-    graph=build_graph(n,min_samples,radius,rows,distances(:,min_samples),.true.)
+    call search%fit(work)
+    memory=1024._dp;if(present(working_memory))memory=working_memory
+    batch_rows=optics_core_rows(n,min_samples,memory,exceeded)
+    allocate(core(n));batches=0
+    first=1
+    do while(first<=n)
+      last=first+min(batch_rows,n-first+1)-1
+      query_batch=optics_sparse_rows(work,[(i,i=first,last)])
+      call search%kneighbors(query_batch,distances,indices)
+      core(first:last)=distances(:,min_samples);batches=batches+1
+      deallocate(distances,indices);first=last+1
+    end do
+    query_batch=csr_matrix()
+    graph=build_graph(n,min_samples,radius,rows,core,.true.)
+    graph%core_batch_rows=batch_rows;graph%core_batches=batches;graph%core_memory_exceeded=exceeded
     call ieee_set_status(status)
   contains
     function rows(point,update,eligible)result(row)
@@ -489,8 +531,6 @@ contains
       if(.not.update)then
         edges=search%radius_neighbors_graph(query,radius,mode='distance')
         do z=1,size(edges%data);row(edges%indices(z))=edges%data(z);end do
-        if(any(kind==[character(32)::'manhattan','cityblock','l1']).and.size(query%data)==0) &
-          work=sorted_sparse(work,.true.)
       else
         call require(present(eligible),'OPTICS sparse update requires eligible rows')
         ids=pack([(i,i=1,n)],eligible)
@@ -520,17 +560,17 @@ contains
     end function
   end function
 
-  function compute_graph_csr_fraction(x,min_samples,max_eps,metric,p)result(graph)
+  function compute_graph_csr_fraction(x,min_samples,max_eps,metric,p,working_memory)result(graph)
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::min_samples
-    real(dp),optional,intent(in)::max_eps,p
+    real(dp),optional,intent(in)::max_eps,p,working_memory
     character(*),optional,intent(in)::metric
     type(optics_graph_result)::graph
     type(ieee_status_type)::status
     call optics_quiet(status)
     call require(ieee_is_finite(min_samples),'OPTICS graph sample fraction must be finite')
     call require(min_samples>=0.and.min_samples<=1,'OPTICS graph sample fraction must be in [0,1]')
-    graph=compute_graph_csr(x,max(2,int(min_samples*x%n_rows)),max_eps,metric,p)
+    graph=compute_graph_csr(x,max(2,int(min_samples*x%n_rows)),max_eps,metric,p,working_memory)
     call ieee_set_status(status)
   end function
 

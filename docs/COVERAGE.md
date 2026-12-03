@@ -1345,8 +1345,8 @@ diagonal; functional graph calls also permit asymmetry and nonzero diagonals.
 CSR metrics and precomputed storage are detailed in the CSR OPTICS section below.
 Xi accepts zero; xi=1 is valid for DBSCAN extraction and produces a controlled
 Source-equivalent failure for Xi extraction. Size counts must resolve to 2..n.
-Dense graph working storage is linear; CSR core queries currently allocate
-n_samples-by-min_samples distance/index buffers. Tree, parallel, sample-weight
+Dense graph working storage is linear; CSR core queries use budget-limited
+neighbor-query batches. Configuration and batch diagnostics are documented in API.md. Tree, parallel, sample-weight
 and incremental interfaces remain outside this subset. Dense functional graphs
 support callable distances. Equal reachabilities select the lowest original row
 ID. Geometric floating-point ties can differ from sklearn's tree backends.
@@ -19660,8 +19660,7 @@ owned copies. Final checked fpm integration passed all 23 selected tests and
 the sparse example. The project remains MIT licensed with retained sklearn and
 SciPy BSD attribution; this extends an existing sklearn counterpart.
 
-The remaining CSR OPTICS memory-scaling gap is core-query chunking: Source
-limits temporary query batches through working_memory, while the current
-native path stores all n_samples-by-min_samples core-neighbor results at once.
-The bounded-memory fixture above uses two neighbors and does not prove bounded
-storage for large min_samples.
+The initial CSR OPTICS path stored all core-neighbor results at once. This
+has been replaced by budget-limited batches matching Source working_memory
+configuration. The earlier feature-memory fixture uses two neighbors; the
+separate large-neighbor regression exercises bounded core-result buffers.

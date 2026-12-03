@@ -1656,10 +1656,19 @@ setdiag behavior, including duplicate-diagonal canonicalization. The functional
 graph overload uses supplied entries directly. Absent entries are absent edges,
 and each row must store enough neighbors. CSR precomputed inputs may be
 asymmetric and have nonzero diagonals. Caller storage remains unchanged.
-CSR core queries currently allocate full n_samples-by-min_samples distance
-and index buffers. sklearn chunks these queries when they exceed its working
-memory configuration; native chunking remains a gap for large neighbor counts.
-Training features and selected reachability subsets remain sparse.
+CSR core queries are batched with sklearn's 16-bytes-per-neighbor budget rule.
+Set native `model%working_memory` (MiB, default 1024), or the optional
+`working_memory=` keyword on CSR `compute_optics_graph` calls, to adapt sklearn's
+global configuration to a per-call Fortran setting. These are configuration
+adapters, not additional clustering algorithms. Temporary distance/index
+buffers are released after each batch; features and selected subsets stay sparse.
+`core_batch_rows_`, `n_core_batches_` and `core_memory_exceeded_` report estimator
+batching. Graph results expose `core_batch_rows`, `core_batches` and
+`core_memory_exceeded`. The boolean replaces Source's warning when even one
+query row exceeds the budget. Zero and finite negative budgets still process
+one row, matching Source; nonfinite or byte-conversion overflow is diagnosed.
+The budget targets core-neighbor outputs, not total process memory. Dense fits
+retain their existing row-provider path and reset CSR batch diagnostics to zero.
 The shared native precomputed_sparse_diagonal helper in sklearn_dbscan is an
 internal storage adapter, not an additional public clustering algorithm.
 Xi accepts zero. With xi=1, DBSCAN extraction is valid; Xi extraction gives a
