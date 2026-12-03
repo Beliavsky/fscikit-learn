@@ -17024,3 +17024,31 @@ The Bernoulli option guard for unknown labels in one-class partial_fit was
 also corrected to compare accepted source counts rather than expect rejection.
 These are version-specific source behaviors; overall sklearn API coverage
 remains incomplete.
+
+
+### Standalone CART and ExtraTree monotonic constraints (2026-12-03)
+
+An allocated integer monotonic_cst vector now constrains scalar regression and
+binary classification trees. Best/random split candidates enforce directions
+and inherited bounds; both depth-first and best-first builders propagate
+criterion-specific midpoint bounds and clip node predictions. Binary controls
+refer to the last sorted class and preserve the original input directions.
+All standalone criteria, sample weights, leaf controls and pruning are covered.
+Allocated zero vectors retain source output/NaN restrictions. Sparse features
+and forest-level monotonic controls remain outside these interfaces.
+
+Checked and scoped-O3 profiles each passed 4740 comparable source fixtures /
+736364 values, 14 paired rejection cases and 35 selected native programs.
+Retained tree, forest and IsolationForest source suites and selected native
+boosting/embedding regressions passed.
+A full checked fpm rebuild and its 35 selected tests passed; frozen dependency
+snapshots after that rebuild keep the changed tree layouts consistent.
+
+Forty-eight degenerate roots were verified independently: 36 one-class
+classifiers store only their single owned probability slot; 12 zero-active-
+weight MAE roots retain quiet NaNs. The pinned sklearn reference can corrupt
+its heap during one-class constrained refits and read uninitialized empty
+median storage. These cases are explicitly excluded from numerical source
+parity counts. Isolated repeated reference probes record runtime outcomes.
+Compiled inputs, native binaries and nested evidence hashes were audited.
+Overall sklearn API coverage remains incomplete.
