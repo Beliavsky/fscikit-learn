@@ -3027,7 +3027,19 @@ n_features_in_ match the sklearn counterpart. Native tree arrays describe
 split centers, children, leaf labels, row counts and selection scores;
 children_ links start at one and labels start at zero. Native per-split
 iterations/inertias/convergence and aggregate converged_ are available.
-See COVERAGE.md for seeded weighted initialization, native Elkan bounds,
+All six methods accept dense or CSR features, and query storage can differ
+from training storage. CSR training and recursive row subsets remain sparse;
+centers are dense. Lloyd and Elkan splits use the shared KMeans kernels with
+BisectingKMeans's absolute tolerance. Weights must be finite and nonnegative.
+Training inertia uses hierarchical labels; score uses global nearest centers.
+
+The pinned sklearn 1.6.1 dense-to-CSR refit behavior is preserved: a previous
+dense training mean remains in hierarchical prediction after a CSR refit.
+Consequently predict can differ from labels_. A changed feature width gives a
+controlled stale-mean diagnostic when predicting through a split tree. Use a
+fresh instance to avoid carrying this reference state across storage changes.
+Native split iteration and convergence fields are additional diagnostics.
+See COVERAGE.md for seeded weighted initialization, shared Elkan bounds,
 empty leaves, one-cluster root behavior, tolerance and the distinction between
 hierarchical predict and global nearest-center score.
 
@@ -12051,8 +12063,8 @@ Lloyd for one cluster, following sklearn's fallback. No Python warning object
 is emitted by the Fortran interface. Prediction uses the ordinary nearest-center
 assignment for either algorithm. At ties, Elkan's stored fit labels can therefore
 differ from predict(x), as in sklearn; the bounds are retained through center
-relocation and final assignment. This does not change BisectingKMeans' separate
-Elkan implementation.
+relocation and final assignment. BisectingKMeans now shares these kernels,
+passing its absolute tolerance and retaining hierarchical prediction.
 
 ## Classification reports
 

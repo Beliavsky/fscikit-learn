@@ -1,12 +1,21 @@
-! sklearn 1.6.1 BisectingKMeans, weighted two-center seeding and Lloyd/Elkan updates.
-! Independent dense implementation; BSD provenance retained in THIRD_PARTY_NOTICES.md.
+! sklearn 1.6.1 BisectingKMeans, weighted CSR/dense hierarchical clustering.
+! Retained sklearn/SciPy BSD attribution; original typed storage adapters are MIT.
 module sklearn_bisecting_kmeans
-  use sklearn_common, only: dp,require,check_x
-  use sklearn_legacy_rng, only: legacy_random_state
-  use ieee_arithmetic, only: ieee_is_finite
+  use sklearn_common,only:dp,require,check_x
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_legacy_rng,only:legacy_random_state
+  use sklearn_kmeans_seeding,only:kmeans_plusplus_state
+  use sklearn_kmeans_core,only:kmeans_result,kmeans_labels,kmeans_distances,kmeans_inertia
+  use sklearn_kmeans_core,only:kmeans_single_state,kmeans_random_state,kmeans_fixed_inertia
+  use,intrinsic::ieee_arithmetic,only:ieee_is_finite
   implicit none
   private
-  public :: bisecting_kmeans
+  public::bisecting_kmeans
+  type :: cluster_data
+    real(dp),allocatable::dense(:,:)
+    type(csr_matrix),allocatable::sparse
+    integer::n=0,p=0
+  end type
   type :: cluster_node
     real(dp), allocatable :: center(:)
     integer, allocatable :: indices(:)
@@ -18,17 +27,25 @@ module sklearn_bisecting_kmeans
     character(24) :: init='random',bisecting_strategy='biggest_inertia',algorithm='lloyd'
     real(dp) :: tol=1.e-4_dp,inertia_=0
     logical :: converged_=.false.
+    logical,private::sparse_fit_=.false.
+    real(dp),allocatable,private::dense_mean_(:)
     real(dp), allocatable :: cluster_centers_(:,:),tree_centers_(:,:),tree_scores_(:)
     integer, allocatable :: labels_(:),children_(:,:),tree_leaf_labels_(:),tree_sample_counts_(:),n_iter_per_split_(:)
     real(dp), allocatable :: split_inertia_(:)
     logical, allocatable :: converged_per_split_(:)
   contains
-    procedure :: fit
-    procedure :: predict
-    procedure :: transform
-    procedure :: score
-    procedure :: fit_predict
-    procedure :: fit_transform
+    procedure,private::fit_dense=>fit,fit_sparse
+    generic::fit=>fit_dense,fit_sparse
+    procedure,private::predict_dense=>predict,predict_sparse
+    generic::predict=>predict_dense,predict_sparse
+    procedure,private::transform_dense=>transform,transform_sparse
+    generic::transform=>transform_dense,transform_sparse
+    procedure,private::score_dense=>score,score_sparse
+    generic::score=>score_dense,score_sparse
+    procedure,private::fit_predict_dense=>fit_predict,fit_predict_sparse
+    generic::fit_predict=>fit_predict_dense,fit_predict_sparse
+    procedure,private::fit_transform_dense=>fit_transform,fit_transform_sparse
+    generic::fit_transform=>fit_transform_dense,fit_transform_sparse
   end type
 contains
   function checked_weights(n,sample_weight) result(w)
@@ -44,202 +61,111 @@ contains
     end if
     call require(ieee_is_finite(sum(w)),'BisectingKMeans total sample weight overflow')
   end function
-  integer function weighted_choice(rng,weights) result(index)
-    type(legacy_random_state), intent(inout) :: rng
-    real(dp), intent(in) :: weights(:)
-    real(dp) :: cdf(size(weights)),u
-    integer :: i
-    call require(sum(weights)>0,'BisectingKMeans selected cluster needs positive total weight')
-    cdf=weights/sum(weights)
-    do i=2,size(weights)
-      cdf(i)=cdf(i-1)+cdf(i)
-    end do
-    cdf=cdf/cdf(size(cdf)); u=rng%uniform(); index=size(cdf)
-    do i=1,size(cdf)
-      if(u<cdf(i)) then
-        index=i
-        exit
-      end if
-    end do
+
+  subroutine check_sparse(x)
+    type(csr_matrix),intent(in)::x
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'BisectingKMeans CSR data must be nonempty')
+    call require(all(ieee_is_finite(x%data)),'BisectingKMeans CSR data must be finite')
+  end subroutine
+  function subset(x,ids)result(z)
+    type(cluster_data),intent(in)::x
+    integer,intent(in)::ids(:)
+    type(cluster_data)::z
+    integer::i,lo,hi,nz,used
+    z%n=size(ids);z%p=x%p
+    if(allocated(x%dense))then
+      z%dense=x%dense(ids,:)
+    else
+      allocate(z%sparse);z%sparse%n_rows=z%n;z%sparse%n_cols=z%p;nz=0
+      do i=1,z%n;nz=nz+x%sparse%indptr(ids(i)+1)-x%sparse%indptr(ids(i));end do
+      allocate(z%sparse%indptr(z%n+1),z%sparse%data(nz),z%sparse%indices(nz))
+      used=0;z%sparse%indptr(1)=1
+      do i=1,z%n
+        lo=x%sparse%indptr(ids(i));hi=x%sparse%indptr(ids(i)+1)-1;nz=hi-lo+1
+        z%sparse%data(used+1:used+nz)=x%sparse%data(lo:hi)
+        z%sparse%indices(used+1:used+nz)=x%sparse%indices(lo:hi)
+        used=used+nz;z%sparse%indptr(i+1)=used+1
+      end do
+    end if
   end function
-  function seed_centers(x,w,rng,method) result(centers)
-    real(dp), intent(in) :: x(:,:),w(:)
-    type(legacy_random_state), intent(inout) :: rng
-    character(*), intent(in) :: method
-    real(dp) :: centers(2,size(x,2)),remaining(size(w)),dist(size(w)),candidate_dist(size(w)),cdf(size(w))
-    real(dp) :: potential,u(2),cost,best,norm
-    integer :: first,second,j,i,chosen
-    call require(size(w)>0,'BisectingKMeans selected cluster has no rows')
-    if(method=='random') then
-      call require(count(w>0)>=2,'BisectingKMeans random init needs two positive-weight rows in selected cluster')
-      ! NumPy choice(replace=False,p=...) first draws a batch of two from
-      ! the original CDF, then resamples only if those two indices coincide.
-      first=weighted_choice(rng,w); second=weighted_choice(rng,w)
-      if(first==second) then
-        remaining=w; remaining(first)=0; second=weighted_choice(rng,remaining)
+  function seed_centers(x,w,rng,method)result(centers)
+    type(cluster_data),intent(in)::x
+    real(dp),intent(in)::w(:)
+    type(legacy_random_state),intent(inout)::rng
+    character(*),intent(in)::method
+    real(dp),allocatable::centers(:,:)
+    if(allocated(x%dense))then
+      if(method=='random')then
+        centers=kmeans_random_state(x%dense,w,2,rng)
+      else
+        call kmeans_plusplus_state(x%dense,2,rng,centers,w)
       end if
     else
-      first=weighted_choice(rng,w)
-      norm=sum(x(first,:)**2)
-      do i=1,size(w)
-        dist(i)=max(0._dp,norm-2*dot_product(x(first,:),x(i,:))+sum(x(i,:)**2))
-      end do
-      potential=sum(w*dist); cdf(1)=w(1)*dist(1)
-      do i=2,size(w)
-        cdf(i)=cdf(i-1)+w(i)*dist(i)
-      end do
-      u(1)=rng%uniform()*potential; u(2)=rng%uniform()*potential
-      best=huge(1._dp); second=1
-      do j=1,2
-        chosen=size(w)
-        do i=1,size(w)
-          if(cdf(i)>=u(j)) then
-            chosen=i
-            exit
-          end if
-        end do
-        norm=sum(x(chosen,:)**2)
-        do i=1,size(w)
-          candidate_dist(i)=min(dist(i),max(0._dp,norm-2*dot_product(x(chosen,:),x(i,:))+sum(x(i,:)**2)))
-        end do
-        cost=sum(candidate_dist*w)
-        if(cost<best) then
-          best=cost; second=chosen
-        end if
-      end do
-    end if
-    centers(1,:)=x(first,:); centers(2,:)=x(second,:)
-  end function
-  function assign(x,centers) result(labels)
-    real(dp), intent(in) :: x(:,:),centers(:,:)
-    integer :: labels(size(x,1)),i,j
-    real(dp) :: norm(size(centers,1)),value,best
-    norm=sum(centers**2,dim=2)
-    do i=1,size(x,1)
-      labels(i)=1; best=norm(1)-2*dot_product(x(i,:),centers(1,:))
-      do j=2,size(centers,1)
-        value=norm(j)-2*dot_product(x(i,:),centers(j,:))
-        if(value<best) then
-          best=value; labels(i)=j
-        end if
-      end do
-    end do
-  end function
-  subroutine elkan_assign(x,centers,labels,upper,lower)
-    real(dp), intent(in) :: x(:,:),centers(:,:)
-    integer, intent(inout) :: labels(:)
-    real(dp), intent(inout) :: upper(:),lower(:,:)
-    real(dp) :: half,distance
-    integer :: i,other,current
-    half=sqrt(sum((centers(1,:)-centers(2,:))**2))/2
-    do i=1,size(x,1)
-      current=labels(i); other=3-current
-      if(half>=upper(i)) cycle
-      if(upper(i)<=lower(i,other).or.upper(i)<=half) cycle
-      upper(i)=sqrt(sum((x(i,:)-centers(current,:))**2)); lower(i,current)=upper(i)
-      if(upper(i)>lower(i,other).or.upper(i)>half) then
-        distance=sqrt(sum((x(i,:)-centers(other,:))**2)); lower(i,other)=distance
-        if(distance<upper(i)) then
-          labels(i)=other; upper(i)=distance
-        end if
-      end if
-    end do
-  end subroutine
-  subroutine two_means(x,w,centers,tolerance,max_iter,algorithm,labels,inertia,iterations,converged)
-    real(dp), intent(in) :: x(:,:),w(:),tolerance
-    real(dp), intent(inout) :: centers(:,:)
-    integer, intent(in) :: max_iter
-    character(*), intent(in) :: algorithm
-    integer, intent(out) :: labels(:),iterations
-    real(dp), intent(out) :: inertia
-    logical, intent(out) :: converged
-    real(dp) :: updated(2,size(x,2)),mass(2),shift(2),distance(size(w)),upper(size(w)),lower(size(w),2),half
-    integer :: old(size(w)),i,j,c,far,largest,it
-    logical :: strict
-    old=0; strict=.false.; converged=.false.
-    if(algorithm=='elkan') then
-      lower=0; half=sqrt(sum((centers(1,:)-centers(2,:))**2))/2
-      do i=1,size(w)
-        labels(i)=1; upper(i)=sqrt(sum((x(i,:)-centers(1,:))**2)); lower(i,1)=upper(i)
-        if(upper(i)>half) then
-          lower(i,2)=sqrt(sum((x(i,:)-centers(2,:))**2))
-          if(lower(i,2)<upper(i)) then
-            labels(i)=2; upper(i)=lower(i,2)
-          end if
-        end if
-      end do
-    end if
-    do it=1,max_iter
-      if(algorithm=='elkan') then
-        call elkan_assign(x,centers,labels,upper,lower)
+      if(method=='random')then
+        centers=kmeans_random_state(x%sparse,w,2,rng)
       else
-        labels=assign(x,centers)
-      end if
-      updated=0; mass=0
-      do i=1,size(w)
-        c=labels(i); mass(c)=mass(c)+w(i); updated(c,:)=updated(c,:)+w(i)*x(i,:)
-      end do
-      if(any(mass==0)) then
-        do i=1,size(w)
-          distance(i)=sum((x(i,:)-centers(labels(i),:))**2)
-        end do
-        if(maxval(distance)>0) then
-          do j=1,2
-            if(mass(j)/=0) cycle
-            far=maxloc(distance,dim=1); c=labels(far)
-            updated(c,:)=updated(c,:)-w(far)*x(far,:); updated(j,:)=w(far)*x(far,:)
-            mass(j)=w(far); mass(c)=mass(c)-w(far); distance(far)=-1
-          end do
-        end if
-      end if
-      largest=maxloc(mass,dim=1)
-      do j=1,2
-        if(mass(j)>0) then
-          updated(j,:)=updated(j,:)*(1/mass(j))
-        else
-          updated(j,:)=updated(largest,:)
-        end if
-        shift(j)=sqrt(sum((centers(j,:)-updated(j,:))**2))
-      end do
-      centers=updated
-      if(algorithm=='elkan') then
-        do i=1,size(w)
-          upper(i)=upper(i)+shift(labels(i)); lower(i,:)=max(0._dp,lower(i,:)-shift)
-        end do
-      end if
-      if(all(labels==old)) then
-        strict=.true.; converged=.true.; exit
-      end if
-      if(sum(shift**2)<=tolerance) then
-        converged=.true.; exit
-      end if
-      old=labels
-    end do
-    iterations=min(it,max_iter)
-    if(.not.strict) then
-      if(algorithm=='elkan') then
-        call elkan_assign(x,centers,labels,upper,lower)
-      else
-        labels=assign(x,centers)
+        call kmeans_plusplus_state(x%sparse,2,rng,centers,w)
       end if
     end if
-    inertia=0
-    do i=1,size(w)
-      inertia=inertia+w(i)*sum((x(i,:)-centers(labels(i),:))**2)
-    end do
-  end subroutine
+  end function
+  function run_split(x,w,centers,tol,limit,algorithm)result(result)
+    type(cluster_data),intent(in)::x
+    real(dp),intent(in)::w(:),centers(:,:),tol
+    integer,intent(in)::limit
+    character(*),intent(in)::algorithm
+    type(kmeans_result)::result
+    if(allocated(x%dense))then
+      result=kmeans_single_state(x%dense,w,centers,limit,tol,algorithm)
+    else
+      result=kmeans_single_state(x%sparse,w,centers,limit,tol,algorithm)
+    end if
+  end function
+  real(dp)function fixed_inertia(x,centers,labels,w,single_label)result(value)
+    type(cluster_data),intent(in)::x
+    real(dp),intent(in)::centers(:,:),w(:)
+    integer,intent(in)::labels(:)
+    integer,optional,intent(in)::single_label
+    if(allocated(x%dense))then
+      value=kmeans_fixed_inertia(x%dense,centers,labels,w,single_label)
+    else
+      value=kmeans_fixed_inertia(x%sparse,centers,labels,w,single_label)
+    end if
+  end function
   subroutine fit(self,x,sample_weight)
-    class(bisecting_kmeans), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), optional, intent(in) :: sample_weight(:)
-    type(legacy_random_state) :: rng
-    type(cluster_node), allocatable :: nodes(:)
-    real(dp) :: z(size(x,1),size(x,2)),mean(size(x,2)),weights(size(x,1)),best_inertia,inertia,scores(2)
-    real(dp), allocatable :: centers(:,:),best_centers(:,:)
-    integer, allocatable :: leaves(:),indices(:),labels(:),best_labels(:)
-    integer :: n,p,node,split,trial,j,k,i,next,label_count,selected,best_iterations
-    logical :: stopped,best_stopped
-    call check_x(x); n=size(x,1); p=size(x,2)
+    class(bisecting_kmeans),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(cluster_data)::z
+    real(dp)::mean(size(x,2))
+    call check_x(x)
+    z%n=size(x,1);z%p=size(x,2);mean=sum(x,dim=1)/z%n;z%dense=x-spread(mean,1,z%n)
+    self%dense_mean_=mean;self%sparse_fit_=.false.
+    call fit_common(self,z,mean,sample_weight)
+  end subroutine
+  subroutine fit_sparse(self,x,sample_weight)
+    class(bisecting_kmeans),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(cluster_data)::z
+    call check_sparse(x);z%n=x%n_rows;z%p=x%n_cols;z%sparse=x;self%sparse_fit_=.true.
+    call fit_common(self,z,spread(0._dp,1,z%p),sample_weight)
+  end subroutine
+  subroutine fit_common(self,z,mean,sample_weight)
+    class(bisecting_kmeans),intent(inout)::self
+    type(cluster_data),intent(in)::z
+    real(dp),intent(in)::mean(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state)::rng
+    type(cluster_node),allocatable::nodes(:)
+    type(cluster_data)::part
+    type(kmeans_result)::result
+    real(dp)::weights(z%n),best_inertia,scores(2)
+    real(dp),allocatable::centers(:,:),best_centers(:,:)
+    integer,allocatable::leaves(:),indices(:),best_labels(:)
+    integer::n,p,node,split,trial,j,k,i,next,label_count,selected,best_iterations,e
+    logical::best_stopped
+    n=z%n;p=z%p
     call require(self%n_clusters>=1.and.self%n_clusters<=n,'invalid BisectingKMeans n_clusters')
     call require(self%n_init>=1.and.self%max_iter>=1,'invalid BisectingKMeans iteration controls')
     call require(ieee_is_finite(self%tol),'BisectingKMeans tolerance must be finite and nonnegative')
@@ -249,43 +175,45 @@ contains
     call require(self%algorithm=='lloyd'.or.self%algorithm=='elkan','unknown BisectingKMeans algorithm')
     call require(self%bisecting_strategy=='biggest_inertia'.or.self%bisecting_strategy=='largest_cluster', &
       'unknown BisectingKMeans strategy')
-    weights=checked_weights(n,sample_weight); mean=sum(x,dim=1)/n; z=x-spread(mean,1,n)
-    allocate(nodes(2*self%n_clusters-1)); nodes(1)%center=sum(z,dim=1)/n; nodes(1)%indices=[(i,i=1,n)]
-    call rng%seed(self%random_state)
-    self%n_iter_per_split_=spread(0,1,self%n_clusters-1); self%split_inertia_=spread(0._dp,1,self%n_clusters-1)
-    self%converged_per_split_=spread(.false.,1,self%n_clusters-1); next=1
-    do split=1,self%n_clusters-1
-      leaves=leaf_order(1); selected=leaves(1)
-      do j=2,size(leaves)
-        if(nodes(leaves(j))%score>nodes(selected)%score) selected=leaves(j)
+    weights=checked_weights(n,sample_weight)
+    allocate(nodes(2*self%n_clusters-1));nodes(1)%center=spread(0._dp,1,p)
+    if(allocated(z%dense))then
+      nodes(1)%center=sum(z%dense,dim=1)/n
+    else
+      do e=1,size(z%sparse%data)
+        i=z%sparse%indices(e);nodes(1)%center(i)=nodes(1)%center(i)+z%sparse%data(e)/n
       end do
-      indices=nodes(selected)%indices
-      if(allocated(labels)) deallocate(labels)
-      allocate(labels(size(indices))); best_inertia=huge(1._dp)
+    end if
+    nodes(1)%indices=[(i,i=1,n)]
+    call rng%seed(self%random_state)
+    self%n_iter_per_split_=spread(0,1,self%n_clusters-1);self%split_inertia_=spread(0._dp,1,self%n_clusters-1)
+    self%converged_per_split_=spread(.false.,1,self%n_clusters-1);next=1
+    do split=1,self%n_clusters-1
+      leaves=leaf_order(1);selected=leaves(1)
+      do j=2,size(leaves)
+        if(nodes(leaves(j))%score>nodes(selected)%score)selected=leaves(j)
+      end do
+      indices=nodes(selected)%indices;part=subset(z,indices);best_inertia=huge(1._dp)
       do trial=1,self%n_init
-        centers=seed_centers(z(indices,:),weights(indices),rng,self%init)
-        call two_means(z(indices,:),weights(indices),centers,self%tol,self%max_iter,self%algorithm, &
-          labels,inertia,k,stopped)
-        if(trial==1.or.inertia<best_inertia*(1-1.e-6_dp)) then
-          best_inertia=inertia; best_labels=labels; best_centers=centers; best_iterations=k; best_stopped=stopped
+        centers=seed_centers(part,weights(indices),rng,self%init)
+        result=run_split(part,weights(indices),centers,self%tol,self%max_iter,self%algorithm)
+        if(trial==1.or.result%inertia<best_inertia*(1-1.e-6_dp))then
+          best_inertia=result%inertia;best_labels=result%labels;best_centers=result%centers
+          best_iterations=result%n_iter;best_stopped=result%converged
         end if
       end do
-      scores=0
-      if(self%bisecting_strategy=='largest_cluster') then
-        scores=[real(count(best_labels==1),dp),real(count(best_labels==2),dp)]
+      if(self%bisecting_strategy=='largest_cluster')then
+        scores=[real(count(best_labels==0),dp),real(count(best_labels==1),dp)]
       else
-        do i=1,size(indices)
-          j=best_labels(i)
-          scores(j)=scores(j)+weights(indices(i))*sum((z(indices(i),:)-best_centers(j,:))**2)
-        end do
+        do j=0,1;scores(j+1)=fixed_inertia(part,best_centers,best_labels,weights(indices),j);end do
       end if
-      nodes(selected)%left=next+1; nodes(selected)%right=next+2
+      nodes(selected)%left=next+1;nodes(selected)%right=next+2
       do j=1,2
-        node=next+j; nodes(node)%center=best_centers(j,:)
-        nodes(node)%indices=pack(indices,best_labels==j); nodes(node)%score=scores(j)
+        node=next+j;nodes(node)%center=best_centers(j,:)
+        nodes(node)%indices=pack(indices,best_labels==j-1);nodes(node)%score=scores(j)
       end do
-      deallocate(nodes(selected)%indices); next=next+2
-      self%n_iter_per_split_(split)=best_iterations; self%converged_per_split_(split)=best_stopped
+      deallocate(nodes(selected)%indices);next=next+2
+      self%n_iter_per_split_(split)=best_iterations;self%converged_per_split_(split)=best_stopped
       self%split_inertia_(split)=best_inertia
     end do
     self%node_count_=next; self%n_features_in_=p
@@ -309,10 +237,11 @@ contains
           self%tree_sample_counts_(nodes(node)%right)
       end if
     end do
-    self%inertia_=0
-    do i=1,n
-      self%inertia_=self%inertia_+weights(i)*sum((z(i,:)+mean-self%cluster_centers_(self%labels_(i)+1,:))**2)
-    end do
+    if(allocated(z%dense))then
+      self%inertia_=kmeans_fixed_inertia(z%dense+spread(mean,1,n),self%cluster_centers_,self%labels_,weights)
+    else
+      self%inertia_=fixed_inertia(z,self%cluster_centers_,self%labels_,weights)
+    end if
     self%converged_=all(self%converged_per_split_)
   contains
     recursive function leaf_order(node) result(order)
@@ -326,61 +255,110 @@ contains
     end function
   end subroutine
   subroutine check_query(self,x)
-    class(bisecting_kmeans), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    call require(allocated(self%cluster_centers_),'BisectingKMeans is not fitted'); call check_x(x)
+    class(bisecting_kmeans),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    call require(allocated(self%cluster_centers_),'BisectingKMeans is not fitted');call check_x(x)
     call require(size(x,2)==self%n_features_in_,'BisectingKMeans query feature count mismatch')
   end subroutine
-  function predict(self,x) result(labels)
-    class(bisecting_kmeans), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    integer :: labels(size(x,1)),i,node,pair(2),assignment(1)
-    call check_query(self,x)
-    do i=1,size(x,1)
-      node=1
-      do while(self%children_(node,1)>0)
-        pair=self%children_(node,:); assignment=assign(x(i:i,:),self%tree_centers_(pair,:))
-        node=pair(assignment(1))
-      end do
-      labels(i)=self%tree_leaf_labels_(node)
+  subroutine check_query_sparse(self,x)
+    class(bisecting_kmeans),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    call require(allocated(self%cluster_centers_),'BisectingKMeans is not fitted');call check_sparse(x)
+    call require(x%n_cols==self%n_features_in_,'BisectingKMeans query feature count mismatch')
+  end subroutine
+  recursive function tree_predict(self,x,node)result(labels)
+    class(bisecting_kmeans),intent(in)::self
+    type(cluster_data),intent(in)::x
+    integer,intent(in)::node
+    integer::labels(x%n)
+    integer,allocatable::which(:),ids(:),child_labels(:)
+    real(dp)::centers(2,x%p)
+    type(cluster_data)::part
+    integer::j,i
+    if(x%n==0)return
+    if(self%children_(node,1)==0)then
+      labels=self%tree_leaf_labels_(node);return
+    end if
+    centers=self%tree_centers_(self%children_(node,:),:)
+    if(self%sparse_fit_.and.allocated(self%dense_mean_))then
+      ! sklearn 1.6.1 retains _X_mean after a dense-to-CSR refit.
+      call require(size(self%dense_mean_)==x%p,'BisectingKMeans stale dense-refit mean feature mismatch')
+      centers=centers+spread(self%dense_mean_,1,2)
+    end if
+    if(allocated(x%dense))then
+      which=kmeans_labels(x%dense,centers)
+    else
+      which=kmeans_labels(x%sparse,centers)
+    end if
+    do j=0,1
+      ids=pack([(i,i=1,x%n)],which==j);part=subset(x,ids)
+      child_labels=tree_predict(self,part,self%children_(node,j+1));labels(ids)=child_labels
     end do
   end function
-  function transform(self,x) result(values)
-    class(bisecting_kmeans), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: values(:,:)
-    integer :: i,j
-    call check_query(self,x); allocate(values(size(x,1),size(self%cluster_centers_,1)))
-    do j=1,size(values,2)
-      do i=1,size(values,1)
-        values(i,j)=sqrt(sum((x(i,:)-self%cluster_centers_(j,:))**2))
-      end do
-    end do
+  function predict(self,x)result(labels)
+    class(bisecting_kmeans),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer::labels(size(x,1))
+    type(cluster_data)::q
+    call check_query(self,x);q%n=size(x,1);q%p=size(x,2);q%dense=x;labels=tree_predict(self,q,1)
   end function
-  real(dp) function score(self,x,sample_weight) result(value)
-    class(bisecting_kmeans), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), optional, intent(in) :: sample_weight(:)
-    real(dp) :: weights(size(x,1))
-    integer :: labels(size(x,1)),i
-    call check_query(self,x); weights=checked_weights(size(x,1),sample_weight)
-    labels=assign(x,self%cluster_centers_); value=0
-    do i=1,size(x,1)
-      value=value-weights(i)*sum((x(i,:)-self%cluster_centers_(labels(i),:))**2)
-    end do
+  function predict_sparse(self,x)result(labels)
+    class(bisecting_kmeans),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer::labels(x%n_rows)
+    type(cluster_data)::q
+    call check_query_sparse(self,x);q%n=x%n_rows;q%p=x%n_cols;q%sparse=x;labels=tree_predict(self,q,1)
   end function
-  function fit_predict(self,x,sample_weight) result(labels)
-    class(bisecting_kmeans), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), optional, intent(in) :: sample_weight(:)
-    integer :: labels(size(x,1))
-    call self%fit(x,sample_weight); labels=self%labels_
+  function transform(self,x)result(values)
+    class(bisecting_kmeans),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    call check_query(self,x);values=kmeans_distances(x,self%cluster_centers_)
   end function
-  function fit_transform(self,x,sample_weight) result(values)
-    class(bisecting_kmeans), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), optional, intent(in) :: sample_weight(:)
-    real(dp), allocatable :: values(:,:)
-    call self%fit(x,sample_weight); values=self%transform(x)
+  function transform_sparse(self,x)result(values)
+    class(bisecting_kmeans),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    call check_query_sparse(self,x);values=kmeans_distances(x,self%cluster_centers_)
+  end function
+  real(dp)function score(self,x,sample_weight)result(value)
+    class(bisecting_kmeans),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call check_query(self,x);value=-kmeans_inertia(x,self%cluster_centers_,checked_weights(size(x,1),sample_weight))
+  end function
+  real(dp)function score_sparse(self,x,sample_weight)result(value)
+    class(bisecting_kmeans),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    call check_query_sparse(self,x);value=-kmeans_inertia(x,self%cluster_centers_,checked_weights(x%n_rows,sample_weight))
+  end function
+  function fit_predict(self,x,sample_weight)result(labels)
+    class(bisecting_kmeans),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    integer::labels(size(x,1))
+    call self%fit(x,sample_weight);labels=self%labels_
+  end function
+  function fit_predict_sparse(self,x,sample_weight)result(labels)
+    class(bisecting_kmeans),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    integer::labels(x%n_rows)
+    call self%fit(x,sample_weight);labels=self%labels_
+  end function
+  function fit_transform(self,x,sample_weight)result(values)
+    class(bisecting_kmeans),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::values(:,:)
+    call self%fit(x,sample_weight);values=self%transform(x)
+  end function
+  function fit_transform_sparse(self,x,sample_weight)result(values)
+    class(bisecting_kmeans),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::values(:,:)
+    call self%fit(x,sample_weight);values=self%transform(x)
   end function
 end module

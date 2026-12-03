@@ -16891,3 +16891,6 @@ Added CSR MiniBatchKMeans full fitting, partial_fit, mixed dense/CSR streams and
 Final CSR MiniBatchKMeans integration: checked/O3 seven modules, twelve native programs, facade and example passed; new seeded CSR and mixed-storage reference fixtures, paired invalid inputs, bounded memory, retained functional seeding, weighted Lloyd, dense minibatch and biclustering passed. Final checked fpm package passed twelve selected tests and the sparse example. Audit SHA256=90026581090f2b2b47e260f6a45d2d5b96f3eb28f17e72edff973af63d4f5c96; package SHA256=4e0ec2bd4f240801d640331952f6ce65a69aaedb0faea50fe9e0b504c025d9da; archive SHA256=011db19291a5d29190240f7d5d8ff9c217e68e91137c00f87d5fdcc8cb67457a. No push performed.
 
 Clarified final minibatch coverage: discrete labels and feature/epoch/step metadata compare exactly; floating centers, accumulated weights, inertia and distances use the recorded absolute/relative tolerances. Documentation-only clarification; tested source inputs are unchanged.
+
+
+CSR BisectingKMeans: added sparse fit/query overloads and recursive CSR subsets; dense and sparse splits share Lloyd/Elkan kernels. Preserved pinned sklearn 1.6.1 dense-to-CSR stale-mean refit behavior. Initial checks: 760 accepted fixtures, 10730 groups, 20 paired source rejections; 14 invalid-input guards. Full paired profiles and final fpm integration pending.

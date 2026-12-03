@@ -13,7 +13,7 @@ RESULTS = ROOT / "validation/results"
 FLAGS = "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow"
 
 
-def tree_arrays(model):
+def tree_arrays(model,sparse_fit=False):
     nodes = [model._bisecting_tree]; frontier = [nodes[0]]
     children = np.zeros((2*model.n_clusters-1, 2), dtype=int)
     for _ in range(model.n_clusters-1):
@@ -27,15 +27,16 @@ def tree_arrays(model):
     def descendants(node):
         if node.left is None: return [node.label]
         return descendants(node.left)+descendants(node.right)
-    return dict(tree_centers=np.array([node.center+model._X_mean for node in nodes]), children=children,
+    return dict(tree_centers=np.array([np.asarray(node.center).ravel()+(0 if sparse_fit else model._X_mean) for node in nodes]), children=children,
                 tree_labels=[node.label if node.left is None else -1 for node in nodes],
                 tree_counts=[np.count_nonzero(np.isin(model.labels_, descendants(node))) for node in nodes],
                 tree_scores=[node.score for node in nodes])
 
 
 def main():
-    parser = argparse.ArgumentParser(); parser.add_argument("--executable", type=Path); args = parser.parse_args()
-    RESULTS.mkdir(exist_ok=True)
+    parser = argparse.ArgumentParser(); parser.add_argument("--executable", type=Path); parser.add_argument("--results-dir",type=Path); args = parser.parse_args()
+    results=args.results_dir.resolve() if args.results_dir else RESULTS
+    results.mkdir(parents=True,exist_ok=True)
     if args.executable:
         executable = args.executable.resolve()
     else:
@@ -78,7 +79,7 @@ def main():
             if case == 21: options["n_clusters"] = n
             query = np.vstack([x+.137, rng.normal(size=(13,p))])
             qw = rng.uniform(.2, 2, len(query))
-            data, output = RESULTS / "bisecting_input.txt", RESULTS / "bisecting_actual.txt"
+            data, output = results / "bisecting_input.txt", results / "bisecting_actual.txt"
             with data.open("w") as stream:
                 stream.write(f"{n} {p} {len(query)} {operation}\n")
                 stream.write(f"{options['n_clusters']} {options['n_init']} {options['max_iter']} {seed} {options['tol']}\n")
@@ -104,7 +105,7 @@ def main():
                 np.testing.assert_allclose(actual[name],np.asarray(value).ravel(order="F"),atol=tol,rtol=tol,
                                            err_msg=f"seed={seed} case={case} {name}")
                 checks.append(dict(seed=seed,case=case,name=name,passed=True))
-    (RESULTS/"bisecting_kmeans.json").write_text(json.dumps(dict(sklearn=sklearn.__version__,checks=checks),indent=2)+"\n")
+    (results/"bisecting_kmeans.json").write_text(json.dumps(dict(sklearn=sklearn.__version__,checks=checks),indent=2)+"\n")
     print(f"{len(checks)} BisectingKMeans result groups passed")
 
 

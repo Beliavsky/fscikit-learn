@@ -14,6 +14,7 @@ module sklearn_kmeans_core
   implicit none
   private
   public::k_means,kmeans_result,kmeans_labels,kmeans_distances,kmeans_inertia
+  public::kmeans_single_state,kmeans_random_state,kmeans_fixed_inertia
   type::kmeans_result
     real(dp),allocatable::centers(:,:)
     integer,allocatable::labels(:)
@@ -21,6 +22,15 @@ module sklearn_kmeans_core
     integer::n_iter=0,n_init=0
     logical::converged=.false.
   end type
+  interface kmeans_single_state
+    module procedure single_state_dense,single_state_sparse
+  end interface
+  interface kmeans_random_state
+    module procedure random_state_dense,random_state_sparse
+  end interface
+  interface kmeans_fixed_inertia
+    module procedure fixed_inertia_dense,fixed_inertia_sparse
+  end interface
   interface k_means
     module procedure fit_dense,fit_sparse
   end interface
@@ -34,6 +44,84 @@ module sklearn_kmeans_core
     module procedure inertia_dense,inertia_sparse
   end interface
 contains
+  ! Shared native adapters for the same sklearn single-run/initialization kernels.
+  ! Tolerance is absolute here, as BisectingKMeans passes it without variance scaling.
+  function single_state_dense(x,w,initial,limit,tolerance,algorithm)result(result)
+    real(dp),intent(in)::x(:,:),w(:),initial(:,:),tolerance
+    integer,intent(in)::limit
+    character(*),intent(in)::algorithm
+    type(kmeans_result)::result
+    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    call quiet(modes,flags)
+    result=single_run(size(x,1),size(x,2),w,initial,limit,tolerance,algorithm,dense=x)
+    call restore(modes,flags)
+  end function
+  function single_state_sparse(x,w,initial,limit,tolerance,algorithm)result(result)
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::w(:),initial(:,:),tolerance
+    integer,intent(in)::limit
+    character(*),intent(in)::algorithm
+    type(kmeans_result)::result
+    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    call quiet(modes,flags)
+    result=single_run(x%n_rows,x%n_cols,w,initial,limit,tolerance,algorithm,sparse=x)
+    call restore(modes,flags)
+  end function
+  function random_state_dense(x,w,k,rng)result(centers)
+    real(dp),intent(in)::x(:,:),w(:)
+    integer,intent(in)::k
+    type(legacy_random_state),intent(inout)::rng
+    real(dp)::centers(k,size(x,2))
+    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    call quiet(modes,flags)
+    centers=random_centers(size(x,1),size(x,2),k,w,rng,dense=x)
+    call restore(modes,flags)
+  end function
+  function random_state_sparse(x,w,k,rng)result(centers)
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::w(:)
+    integer,intent(in)::k
+    type(legacy_random_state),intent(inout)::rng
+    real(dp)::centers(k,x%n_cols)
+    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    call quiet(modes,flags)
+    centers=random_centers(x%n_rows,x%n_cols,k,w,rng,sparse=x)
+    call restore(modes,flags)
+  end function
+  real(dp)function fixed_inertia_dense(x,centers,labels,w,single_label)result(value)
+    real(dp),intent(in)::x(:,:),centers(:,:),w(:)
+    integer,intent(in)::labels(:)
+    integer,optional,intent(in)::single_label
+    integer::i
+    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    call quiet(modes,flags)
+    value=0
+    do i=1,size(w)
+      if(present(single_label))then
+        if(labels(i)/=single_label)cycle
+      end if
+      value=value+w(i)*dense_distance(x(i,:),centers(labels(i)+1,:))
+    end do
+    call restore(modes,flags)
+  end function
+  real(dp)function fixed_inertia_sparse(x,centers,labels,w,single_label)result(value)
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::centers(:,:),w(:)
+    integer,intent(in)::labels(:)
+    integer,optional,intent(in)::single_label
+    real(dp)::norms(size(centers,1))
+    integer::i
+    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    call quiet(modes,flags)
+    norms=row_norms(centers);value=0
+    do i=1,size(w)
+      if(present(single_label))then
+        if(labels(i)/=single_label)cycle
+      end if
+      value=value+w(i)*sparse_distance(x,i,centers(labels(i)+1,:),norms(labels(i)+1))
+    end do
+    call restore(modes,flags)
+  end function
   recursive real(dp)function numpy_sum(a)result(total)
     ! NumPy pairwise reduction; existing NumPy BSD notice applies.
     real(dp),intent(in)::a(:)
