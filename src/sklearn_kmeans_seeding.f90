@@ -196,7 +196,11 @@ contains
       end do
       ids=candidates(cdf,keys)
       do j=1,trials
-        call get_row(ids(j),row);call distances(row,actual_norms(ids(j)),trial)
+        if(present(sparse))then
+          call sparse_candidate_distances(ids(j),trial)
+        else
+          call get_row(ids(j),row);call distances(row,actual_norms(ids(j)),trial)
+        end if
         do i=1,n
           if(ieee_is_nan(closest(i))) then
             trial(i)=closest(i)
@@ -267,6 +271,25 @@ contains
         end if
         d(r)=ieee_difference(ieee_difference(ieee_product(-2._dp,product),-a_norm),-norms(r))
         if(.not.ieee_is_nan(d(r))) d(r)=max(d(r),0._dp)
+      end do
+    end subroutine
+    subroutine sparse_candidate_distances(id,d)
+      integer,intent(in)::id
+      real(dp),intent(out)::d(:)
+      real(dp)::product
+      integer::r,e,f,c
+      ! Candidate rows remain CSR in sklearn; multiply stored entries before coalescing.
+      do r=1,n
+        product=0
+        do e=sparse%indptr(id),sparse%indptr(id+1)-1
+          c=sparse%indices(e)
+          do f=sparse%indptr(r),sparse%indptr(r+1)-1
+            if(sparse%indices(f)/=c)cycle
+            product=ieee_difference(product,-ieee_product(sparse%data(e),sparse%data(f)))
+          end do
+        end do
+        d(r)=ieee_difference(ieee_difference(ieee_product(-2._dp,product),-actual_norms(id)),-norms(r))
+        if(.not.ieee_is_nan(d(r)))d(r)=max(d(r),0._dp)
       end do
     end subroutine
     real(dp) function weighted_potential(d) result(v)

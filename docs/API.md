@@ -415,7 +415,7 @@ std=model%predict_std(x_query)
 covariance=model%predict_cov(x_query)
 ```
 
-The fixed kernel is `amplitude * exp(-||x-y||Ã‚Â²/(2*length_scaleÃ‚Â²))` plus
+The fixed kernel is `amplitude * exp(-||x-y||Ãƒâ€šÃ‚Â²/(2*length_scaleÃƒâ€šÃ‚Â²))` plus
 `noise_level` on the covariance diagonal. `alpha` is added only to the training
 covariance. Predictive variance includes white-noise variance, and is rescaled
 to original target units when `normalize_y` is set. No hyperparameter optimizer
@@ -3066,6 +3066,22 @@ With compute_labels=false, labels are omitted and fit reports smoothed inertia
 when at least two optimization steps ran. A single-step fit has has_inertia_
 false; a fresh partial_fit with labels disabled has no inertia either. See
 COVERAGE.md for restart selection, reassignment, stopping, RNG and scope limits.
+
+Fitting, partial updates, predict, transform, score, fit_predict and fit_transform
+also accept `csr_matrix`. Dense and CSR batches may be mixed in a streaming
+model, and either query storage is supported after either fitting route. CSR
+training matrices and sampled batches remain sparse; only the cluster centers
+and selected initialization/reassignment rows are dense. Caller CSR arrays are
+unchanged. CSR scoring and explicit-center updates accept finite signed weights
+where supported by the reference; automatic initialization still requires valid
+sampling probabilities. Native dense weighting retains its documented subset.
+
+Sparse updates accumulate each stored entry separately. Duplicate entries sum
+when an initialization center is densified; random sparse reassignment follows
+sklearn's assign_rows_csr last-stored-entry behavior. Shared KMeans seeding,
+label and distance kernels preserve dense/CSR transition semantics and NumPy
+reassignment-cap ordering. See `example/sparse_minibatch_kmeans.f90`.
+
 
 
 ## Spectral co-clustering and biclustering
