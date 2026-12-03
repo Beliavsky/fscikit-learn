@@ -11,6 +11,8 @@ module sklearn_optics
   use sklearn_pairwise_chunks,only:pairwise_distances_chunked,pairwise_distance_iterator,distance_chunk
   use sklearn_kernel_dispatch,only:kernel_blas_dot,kernel_blas_inner_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_positive_inf
+  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status, &
+    ieee_set_halting_mode,ieee_all
   implicit none
   private
   public :: optics,cluster_optics_dbscan,cluster_optics_xi,compute_optics_graph,optics_graph_result
@@ -52,6 +54,11 @@ module sklearn_optics
     generic::fit_predict=>fit_predict_dense,fit_predict_sparse
   end type
 contains
+  subroutine optics_quiet(status)
+    type(ieee_status_type),intent(out)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  end subroutine
+
   function compute_graph_integer(x,min_samples,max_eps,metric,p,distance)result(graph)
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::min_samples
@@ -62,6 +69,8 @@ contains
     character(32)::kind
     real(dp)::radius,power
     integer::n
+    type(ieee_status_type)::status
+    call optics_quiet(status)
     call check_x(x);n=size(x,1)
     call require(min_samples>=2.and.min_samples<=n,'invalid OPTICS graph min_samples')
     radius=ieee_value(0._dp,ieee_positive_inf);if(present(max_eps))radius=max_eps
@@ -82,6 +91,7 @@ contains
       end if
     end if
     graph=build_graph(n,min_samples,radius,rows)
+    call ieee_set_status(status)
   contains
     function rows(point,update,eligible)result(row)
       integer,intent(in)::point
@@ -166,9 +176,12 @@ contains
     character(*),optional,intent(in)::metric
     procedure(graph_distance),optional::distance
     type(optics_graph_result)::graph
+    type(ieee_status_type)::status
+    call optics_quiet(status)
     call require(ieee_is_finite(min_samples),'OPTICS graph sample fraction must be finite')
     call require(min_samples>=0.and.min_samples<=1,'OPTICS graph sample fraction must be in [0,1]')
     graph=compute_graph_integer(x,max(2,int(min_samples*size(x,1))),max_eps,metric,p,distance)
+    call ieee_set_status(status)
   end function
 
   real(dp)function kth_distance(row,k)result(value)
@@ -292,6 +305,8 @@ contains
     type(optics_graph_result)::graph
     integer :: n,i
     real(dp) :: inf,radius
+    type(ieee_status_type)::status
+    call optics_quiet(status)
     call check_x(x)
     n=size(x,1); inf=ieee_value(0._dp,ieee_positive_inf)
     self%min_samples_=resolved_size(self%min_samples,self%min_samples_fraction,n,self%min_samples)
@@ -320,6 +335,7 @@ contains
     graph=build_graph(n,self%min_samples_,self%max_eps_,legacy_rows)
     self%n_features_in_=size(x,2)
     call optics_set_graph(self,graph)
+    call ieee_set_status(status)
   contains
     function legacy_rows(point,update,eligible)result(row)
       integer,intent(in)::point
@@ -369,6 +385,8 @@ contains
     type(csr_matrix)::prepared
     integer::n
     real(dp)::inf
+    type(ieee_status_type)::status
+    call optics_quiet(status)
     call optics_check_sparse(x);n=x%n_rows;inf=ieee_value(0._dp,ieee_positive_inf)
     self%min_samples_=resolved_size(self%min_samples,self%min_samples_fraction,n,self%min_samples)
     self%min_cluster_size_=resolved_size(self%min_cluster_size,self%min_cluster_fraction,n,self%min_samples_)
@@ -393,6 +411,7 @@ contains
     graph=compute_graph_csr(prepared,self%min_samples_,self%max_eps_,self%metric,self%p)
     self%n_features_in_=x%n_cols
     call optics_set_graph(self,graph)
+    call ieee_set_status(status)
   end subroutine
 
   function optics_predict_sparse(self,x)result(labels)
@@ -437,6 +456,8 @@ contains
     real(dp)::radius,power
     character(32)::kind
     integer::n
+    type(ieee_status_type)::status
+    call optics_quiet(status)
     call optics_check_sparse(x);n=x%n_rows
     call require(min_samples>=2.and.min_samples<=n,'invalid OPTICS graph min_samples')
     radius=ieee_value(0._dp,ieee_positive_inf);if(present(max_eps))radius=max_eps
@@ -449,6 +470,7 @@ contains
     work=x;search%n_neighbors=min_samples;search%metric=kind;search%p=power;search%radius=radius
     call search%fit(work);call search%kneighbors(work,distances,indices)
     graph=build_graph(n,min_samples,radius,rows,distances(:,min_samples),.true.)
+    call ieee_set_status(status)
   contains
     function rows(point,update,eligible)result(row)
       integer,intent(in)::point
@@ -504,9 +526,12 @@ contains
     real(dp),optional,intent(in)::max_eps,p
     character(*),optional,intent(in)::metric
     type(optics_graph_result)::graph
+    type(ieee_status_type)::status
+    call optics_quiet(status)
     call require(ieee_is_finite(min_samples),'OPTICS graph sample fraction must be finite')
     call require(min_samples>=0.and.min_samples<=1,'OPTICS graph sample fraction must be in [0,1]')
     graph=compute_graph_csr(x,max(2,int(min_samples*x%n_rows)),max_eps,metric,p)
+    call ieee_set_status(status)
   end function
 
   subroutine validate_graph(reachability,ordering)
@@ -529,6 +554,8 @@ contains
     integer, allocatable :: labels(:)
     integer :: t,i,k
     logical :: far,near
+    type(ieee_status_type)::status
+    call optics_quiet(status)
     call validate_graph(reachability,ordering)
     call require(size(core_distances)==size(ordering),'invalid OPTICS core distance shape')
     call require(.not.any(ieee_is_nan(core_distances)),'invalid OPTICS core distances')
@@ -542,6 +569,7 @@ contains
       labels(i)=k
       if(far .and. .not.near) labels(i)=-1
     end do
+    call ieee_set_status(status)
   end function
 
   integer function extend_region(steep,xward,start,min_samples) result(last)
@@ -575,6 +603,8 @@ contains
     integer :: n,csize,i,j,index,ns,ne,first,last,cs,ce,nc,begin_block,k,a,b,tmp(2),label
     real(dp) :: xc,mib,dmax,xival
     logical :: correction,valid
+    type(ieee_status_type)::status
+    call optics_quiet(status)
     call validate_graph(reachability,ordering)
     n=size(ordering); csize=min_samples; xival=.05_dp; correction=.true.
     if(present(xi)) xival=xi
@@ -666,5 +696,6 @@ contains
       ordered_labels(cs:ce)=label; label=label+1
     end do
     labels(ordering)=ordered_labels
+    call ieee_set_status(status)
   end subroutine
 end module

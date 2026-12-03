@@ -3,6 +3,8 @@ program test_sparse_optics
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix,csr_from_dense,csr_from_arrays
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_value,ieee_quiet_nan
+  use,intrinsic::ieee_exceptions,only:ieee_all,ieee_get_flag,ieee_set_flag, &
+    ieee_get_halting_mode,ieee_underflow
   implicit none
   type(optics)::model,copy
   type(optics_graph_result)::graph,fraction
@@ -10,6 +12,7 @@ program test_sparse_optics
   real(dp)::a(7,1)
   integer,allocatable::labels(:)
   character(40)::mode
+  logical::flags(size(ieee_all)),after(size(ieee_all)),modes(size(ieee_all)),after_modes(size(ieee_all))
   call get_command_argument(1,mode)
   if(mode=='memory')then
     call memory_case();stop
@@ -41,7 +44,12 @@ program test_sparse_optics
     end select
     error stop 'sparse OPTICS guard accepted input'
   end if
+  call ieee_set_flag(ieee_all,.false.);call ieee_set_flag(ieee_underflow,.true.)
+  call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
   labels=model%fit_predict(x)
+  call ieee_get_flag(ieee_all,after);call ieee_get_halting_mode(ieee_all,after_modes)
+  call require(all(flags.eqv.after).and.all(modes.eqv.after_modes), &
+    'CSR OPTICS restores caller IEEE flags and halting modes')
   call require(all(labels==[0,0,0,1,1,1,-1]),'CSR OPTICS DBSCAN extraction')
   call require(model%n_features_in_==1.and.model%min_samples_==2,'CSR OPTICS metadata')
   call require(all(model%ordering_==[1,2,3,4,5,6,7]),'CSR OPTICS ordered components')

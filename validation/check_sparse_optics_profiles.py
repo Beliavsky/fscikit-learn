@@ -39,7 +39,7 @@ def main():
     result=dict(verification_complete=False,profile=args.profile,scope=MODULES,native=[],comparisons={},inputs_sha256=inputs,source_sha256=sources,dependency_modules_sha256=deps,archive_sha256=archive_digest,compiler_sha256=sha(args.compiler),shim_sha256=sha(args.shim))
     def save():args.report.write_text(json.dumps(result,indent=2)+'\n')
     save()
-    with tempfile.TemporaryDirectory(prefix='sparse-birch-',dir=args.report.parent) as folder:
+    with tempfile.TemporaryDirectory(prefix='sparse-optics-',dir=args.report.parent) as folder:
         work=Path(folder);flags=['-J'+str(work),'-I'+str(work),'-I'+str(args.objects)];checked=['-fcheck=all','-fbacktrace','-ffpe-trap=invalid,zero,overflow'];objects=[]
         for module in MODULES:
             obj=work/(module+'.o');subprocess.run([str(args.compiler),*(['-O3','-funroll-loops'] if args.profile=='optimized' else checked),*flags,'-c',str(ROOT/'src'/(module+'.f90')),'-o',str(obj)],check=True);objects.append(obj)

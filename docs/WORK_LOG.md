@@ -16904,3 +16904,5 @@ Final CSR BIRCH validation: checked/O3 two affected modules, 19 native tests, fa
 
 
 CSR OPTICS implementation: estimator and functional CSR graphs, stored precomputed diagonals for estimator fits, sparse core/radius queries and exact stored-entry reachability updates. Preserves conditional Minkowski failures, Xi endpoint behavior and zero fractional neighbor counts. Initial direct validation passed 615 accepted fixtures / 3945 groups and 120 paired Source failures, with 13 isolated input guards and a 16 GB-equivalent all-unreachable memory case. Frozen paired profiles and final fpm package pending.
+
+OPTICS optimized validation found speculative NaN comparison traps in the existing graph guards. Public graph, estimator and extraction routines now save/quiet/restore IEEE status, preserving caller flags and halting modes. The optimized isolated probe passed all 16 retained graph guards, 13 paired CSR guards and the new caller-state regression. Full frozen profiles will be rerun with this correction.

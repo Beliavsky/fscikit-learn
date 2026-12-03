@@ -1662,6 +1662,9 @@ The shared native precomputed_sparse_diagonal helper in sklearn_dbscan is an
 internal storage adapter, not an additional public clustering algorithm.
 Xi accepts zero. With xi=1, DBSCAN extraction is valid; Xi extraction gives a
 controlled diagnostic corresponding to Source's division-by-zero exception.
+Successful graph, estimator and extraction calls restore caller IEEE flags and
+halting modes; invalid numeric arguments produce controlled diagnostics even
+with floating-point traps enabled in optimized builds.
 
 
 ## BIRCH
