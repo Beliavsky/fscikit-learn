@@ -20193,3 +20193,41 @@ dependent ensemble/model-selection interfaces and retained tree/forest,
 boosting and binarization regressions. Compiled inputs, dependencies, upstream
 sampling/RNG binaries and nested evidence hashes were audited. MIT licensing
 and sklearn/NumPy attribution are retained. Overall API coverage is incomplete.
+
+
+### Raw CSR paired distances with row-local storage (2026-12-03)
+
+Paired Euclidean, Manhattan and cosine functions now accept unsorted/duplicate
+CSR and explicit zeros in all sparse/mixed overloads. Sparse cosine normalizes
+raw stored entries before duplicate sums. Canonical subtraction merges sorted
+rows; general subtraction retains reverse first-touch emission and per-input
+duplicate accumulation order. Quiet IEEE composition preserves computed
+infinities/NaNs, including duplicate overflow in identical sparse inputs.
+Typed results remain vectors where source L1 may squeeze or return a matrix.
+
+Pure CSR storage is bounded by row entries/distinct keys, using native hash
+accumulators rather than feature-width work arrays or full dense matrices.
+Mixed inputs use one dense feature row of scratch space. Raw caller layout,
+data and signed zeros are preserved. Cross-matrix cosine/Laplacian/haversine
+adapters retain their earlier canonical-CSR/dense-workspace limitations.
+The retained duplicate rejection guard now targets cross-matrix cosine;
+paired duplicate acceptance has direct source comparisons. No new metric is
+introduced; this extends three existing sklearn algorithms to their CSR paths.
+
+Checked and scoped-O3 profiles each passed 1962 source fixtures / 15696 groups /
+751176 values and 117 paired source rejections. Both retained 1159 earlier
+pairwise fixtures / 16729 groups / 26 diagnostics, including 20 explicitly
+labeled large-offset roundoff certificates rather than strict value parity.
+Four native programs and eight new guards passed per profile. Independent
+tests cover raw normalization, mixed symmetry, computed NaN/Inf behavior and
+a billion-column noncanonical CSR identity. Its process high-water memory
+stayed below 256 MiB in both profiles; dense inputs would occupy 32 GB and
+feature-width general CSR workspaces 20 GB.
+
+Final checked fpm integration passed all 12 selected metric/kernel/neighbor
+programs. Compiled sources, frozen dependencies, native executables, upstream
+normalization/subtraction/reduction binaries and nested evidence hashes were
+audited. MIT integration and sklearn/SciPy/NumPy BSD attribution are retained.
+The missing temporary validation locale object was rebuilt from its tracked
+C source; that source, object and C compiler were included in integration hashes.
+Overall sklearn API coverage remains incomplete.
