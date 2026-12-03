@@ -4,6 +4,7 @@ module sklearn_pairwise_measures
   use sklearn_common, only: dp,require
   use sklearn_sparse, only: csr_matrix
   use sklearn_paired_sparse,only:paired_sparse_sparse,paired_sparse_dense
+  use sklearn_kernel_dispatch,only:pairwise_kernels
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient,ieee_total
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
   implicit none
@@ -324,28 +325,39 @@ contains
     type(csr_matrix), intent(in) :: x
     type(csr_matrix), optional, intent(in) :: y
     real(dp), allocatable :: values(:,:)
-    real(dp), allocatable :: a(:,:)
-    real(dp), allocatable :: b(:,:)
-    a=dense_csr(x)
-    if(present(y)) b=dense_csr(y)
-    values=pairwise_core(a,y=b,kind=1,sparse_x=.true.,sparse_y=.true.)
+    integer::i
+    values=pairwise_kernels(x,y,metric='cosine')
+    call cosine_from_similarity(values)
+    if(.not.present(y))then
+      do i=1,size(values,1)
+        values(i,i)=0
+      end do
+    end if
   end function
   function cosine_distances_sd(x,y) result(values)
     type(csr_matrix), intent(in) :: x
     real(dp), intent(in) :: y(:,:)
     real(dp), allocatable :: values(:,:)
-    real(dp), allocatable :: a(:,:)
-    a=dense_csr(x)
-    values=pairwise_core(a,y=y,kind=1,sparse_x=.true.,sparse_y=.false.)
+    values=pairwise_kernels(x,y,metric='cosine')
+    call cosine_from_similarity(values)
   end function
   function cosine_distances_ds(x,y) result(values)
     real(dp), intent(in) :: x(:,:)
     type(csr_matrix), intent(in) :: y
     real(dp), allocatable :: values(:,:)
-    real(dp), allocatable :: b(:,:)
-    b=dense_csr(y)
-    values=pairwise_core(x,y=b,kind=1,sparse_x=.false.,sparse_y=.true.)
+    values=pairwise_kernels(x,y,metric='cosine')
+    call cosine_from_similarity(values)
   end function
+  subroutine cosine_from_similarity(values)
+    real(dp),intent(inout)::values(:,:)
+    integer::i,j
+    do j=1,size(values,2)
+      do i=1,size(values,1)
+        values(i,j)=ieee_difference(1._dp,values(i,j))
+        if(.not.ieee_is_nan(values(i,j)))values(i,j)=max(0._dp,min(2._dp,values(i,j)))
+      end do
+    end do
+  end subroutine
   function haversine_distances_dd(x,y) result(values)
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: y(:,:)

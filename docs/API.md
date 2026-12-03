@@ -9397,9 +9397,12 @@ one-row sparse L1 scalars and mixed-input column-matrix results.
 CSR/CSR paired operations use row-local storage bounded by row entries and
 distinct columns, with no feature-width workspace. Mixed paired inputs use
 one dense feature row of scratch storage. Inputs retain their original raw
-layout and values. Cross-matrix cosine, Laplacian and haversine adapters still
-require sorted, unique CSR indices and currently use dense workspaces. Array
-API backends remain outside these interfaces.
+layout and values. Cross-matrix cosine also accepts raw CSR and uses the
+dispatcher's stored-entry normalized products without dense feature copies.
+It clips 1-similarity to [0,2], forcing self diagonals to zero only when y is
+omitted, under the existing native explicit-y identity convention. Laplacian
+and haversine adapters still require sorted, unique CSR indices and currently
+use dense workspaces. Array API backends remain outside these interfaces.
 
 `nan_euclidean_distances(x, y, squared, missing_values)` accepts dense arrays.
 Squared defaults false and missing_values defaults to quiet NaN. A NaN marker
@@ -11336,8 +11339,11 @@ sigmoid and cosine products follow stored-entry order, including duplicate
 columns, unsorted indices and explicit zeros. Cosine normalizes individual
 stored entries before multiplying. Duplicate features are not coalesced first:
 doing so changes rounding and can substantially change cancellation results.
-CSR-to-CSR multiplication uses a sparse column index with O(n_features + nnz(Y))
-temporary storage. Mixed dense/CSR multiplication traverses the sparse operand
+CSR-to-CSR multiplication uses a hash-indexed sparse column transpose with
+O(nnz(Y)) temporary storage, including a table bounded by stored entries and
+feature count. No feature-width arrays are allocated. Original right-row and
+duplicate-entry traversal order is retained within each active column.
+Mixed dense/CSR multiplication traverses the sparse operand
 in either orientation and does not construct dense feature rows or a transpose
 index. RBF/cosine norms scan each input row once; the product avoids feature-wide
 scans for every sample pair. Both routes return an owned dense result matrix.

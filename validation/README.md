@@ -8670,3 +8670,29 @@ adapter; raw paired duplicate acceptance is covered by the new source corpus.
 Other cross-matrix adapters retain their documented limitations. Reports pin
 source/native binaries, SciPy subtraction and sklearn normalization binaries,
 NumPy reductions, frozen dependencies and nested evidence hashes.
+
+## Raw cosine CSR and compact kernel feature indices (2026-12-03)
+
+`compare_cosine_csr.py` checks cross/self cosine distances with raw CSR and
+mixed dense inputs, including rectangular matrices, Gaussian stored values,
+duplicates, zeros, tiny norms and overflow. Both profiles cover 1053
+configurations: 1009 successful fixtures / 9081 result groups / 397162 values
+and 44 paired source rejections. Raw caller storage and zero sign bits are
+checked unchanged. The existing native explicit-y cross-identity convention
+is retained; omitted-y diagonals are zero, including zero vectors.
+
+The shared stored-entry kernel transpose now uses a hash index with storage
+bounded by entries rather than feature width. Right-row and duplicate order
+remain unchanged. `test_cosine_csr` checks raw cosine normalization and
+billion-feature cosine, linear, polynomial, sigmoid and RBF products.
+`check_cosine_csr_memory.py` limits its process high water to 256 MiB; dense
+feature inputs would need 48 GB, and the former native transpose arrays 8 GB.
+
+`check_cosine_csr_profiles.py` compiles kernel dispatch and pairwise measures,
+retains the 21-program kernel regression profile and its six source audits,
+then runs the new cosine corpus, all 1159 pairwise fixtures / 16729 groups /
+26 diagnostics, and the memory test. The duplicate guard now exercises the
+still-canonical-only Laplacian adapter. The retained kernel checker accepts
+module/shim configuration while keeping its original defaults. Profile
+dependencies include a private locale interposer object, so temporary-folder
+cleanup cannot invalidate an in-progress profile link.

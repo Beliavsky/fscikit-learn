@@ -5,6 +5,7 @@ module sklearn_kernel_dispatch
  use sklearn_sparse,only:csr_matrix
  use sklearn_gp_kernels,only:gp_kernel
  use,intrinsic::iso_c_binding,only:c_double
+ use,intrinsic::iso_fortran_env,only:int64
  use,intrinsic::ieee_arithmetic
  use,intrinsic::ieee_exceptions
  implicit none
@@ -336,29 +337,41 @@ contains
  ! Sparse products preserve the SciPy CSR multiplication traversal: each stored
  ! left entry multiplies every stored right entry in the corresponding column.
  ! Summing duplicate feature entries first changes floating-point results.
+ integer function product_slot(keys,column)result(slot)
+  integer,intent(in)::keys(:),column
+  slot=1+int(modulo(int(column,int64)*2654435761_int64,int(size(keys),int64)))
+  do while(keys(slot)/=0.and.keys(slot)/=column)
+   slot=slot+1;if(slot>size(keys))slot=1
+  end do
+ end function
  subroutine csr_products(a,b,nx,ny,normalize,values)
   type(csr_matrix),intent(in)::a,b
   real(dp),intent(in)::nx(:),ny(:)
   logical,intent(in)::normalize
   real(dp),intent(out)::values(:,:)
-  integer,allocatable::ptr(:),rows(:),next(:)
+  integer,allocatable::ptr(:),rows(:),next(:),keys(:)
   real(dp),allocatable::data(:)
   real(dp)::left
-  integer::i,j,k,e,f,at
-  call require(b%n_cols<huge(1),'kernel feature count exceeds sparse transpose capacity')
-  allocate(ptr(b%n_cols+1),next(b%n_cols),rows(size(b%data)),data(size(b%data)))
-  ptr=0
+  integer::i,j,k,e,f,at,capacity,distinct_bound
+  distinct_bound=min(b%n_cols,size(b%data))
+  call require(distinct_bound<=huge(1)/4,'kernel sparse transpose exceeds native storage range')
+  capacity=8
+  do while(capacity<2*distinct_bound)
+   capacity=capacity*2
+  end do
+  allocate(ptr(capacity+1),next(capacity),keys(capacity),rows(size(b%data)),data(size(b%data)))
+  ptr=0;keys=0
   do e=1,size(b%indices)
-   k=b%indices(e);ptr(k+1)=ptr(k+1)+1
+   k=product_slot(keys,b%indices(e));keys(k)=b%indices(e);ptr(k+1)=ptr(k+1)+1
   end do
   ptr(1)=1
-  do k=1,b%n_cols
+  do k=1,capacity
    ptr(k+1)=ptr(k+1)+ptr(k)
   end do
-  next=ptr(:b%n_cols)
+  next=ptr(:capacity)
   do j=1,b%n_rows
    do e=b%indptr(j),b%indptr(j+1)-1
-    k=b%indices(e);at=next(k);next(k)=at+1
+    k=product_slot(keys,b%indices(e));at=next(k);next(k)=at+1
     rows(at)=j;data(at)=b%data(e)
     if(normalize)data(at)=data(at)/ny(j)
    end do
@@ -366,7 +379,9 @@ contains
   values=0
   do i=1,a%n_rows
    do e=a%indptr(i),a%indptr(i+1)-1
-    k=a%indices(e);left=a%data(e)
+    k=product_slot(keys,a%indices(e))
+    if(keys(k)==0)cycle
+    left=a%data(e)
     if(normalize)left=left/nx(i)
     do f=ptr(k),ptr(k+1)-1
      j=rows(f);values(i,j)=values(i,j)+left*data(f)

@@ -7,6 +7,8 @@ TESTS=['test_dense_kernel_rounding','test_kernel_mixed_products','test_kernel_cs
        'test_kernel_svm_sparse','test_gp_kernel_models','test_gp_kernels','test_spectral_sparse',
        'test_sparse_label_diffusion','test_sparse_affinity','test_sparse_optics','test_optics_core_chunks']
 DRIVERS=['reference_kernel_csr_product_driver','reference_kernel_dispatch_driver','reference_kernel_sparse_driver','reference_kernel_mixed_product_driver']
+MODULES=['sklearn_kernel_dispatch']
+SHIM=None
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--deps',type=Path,required=True)
@@ -15,7 +17,7 @@ def main():
     sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
     work=args.report.resolve().parent/args.report.stem;work.mkdir(parents=True,exist_ok=True)
     compiler=Path('C:/Programs/Octave-11.1.0/mingw64/bin/gfortran.exe')
-    shim=Path(os.environ['TEMP'])/'fsklearn-locale-probe/windows_locale_copy.o'
+    shim=Path(SHIM).resolve() if SHIM is not None else Path(os.environ['TEMP'])/'fsklearn-locale-probe/windows_locale_copy.o'
     os.environ['PATH']=str(compiler.parent)+os.pathsep+os.environ['PATH']
     files=[*ROOT.glob('src/*.f90'),*[ROOT/'test'/(n+'.f90') for n in TESTS],
            *[ROOT/'app'/(n+'.f90') for n in DRIVERS],*ROOT.glob('validation/*kernel*.py'),
@@ -23,13 +25,15 @@ def main():
     frozen={str(p):sha(p) for p in files};evidence={};outcomes=[]
     flags=['-ffree-line-length-none','-J'+str(work),'-I'+str(work),'-I'+str(args.deps.resolve())]
     scoped=['-O3','-funroll-loops'] if args.profile=='optimized' else ['-fcheck=all','-fbacktrace','-ffpe-trap=invalid,zero,overflow']
-    obj=work/'sklearn_kernel_dispatch.o'
-    subprocess.run([str(compiler),*flags,*scoped,'-c',str(ROOT/'src/sklearn_kernel_dispatch.f90'),'-o',str(obj)],check=True)
+    objects=[]
+    for module in MODULES:
+        obj=work/(module+'.o');objects.insert(0,obj)
+        subprocess.run([str(compiler),*flags,*scoped,'-c',str(ROOT/'src'/(module+'.f90')),'-o',str(obj)],check=True)
     for folder,names in [('test',TESTS),('app',DRIVERS)]:
         for name in names:
             binary=work/(name+'.exe')
             subprocess.run([str(compiler),*flags,'-fcheck=all','-fbacktrace','-ffpe-trap=invalid,zero,overflow',
-                            str(ROOT/folder/(name+'.f90')),str(obj),str(args.deps.resolve()/'dependency.a'),
+                            str(ROOT/folder/(name+'.f90')),*[str(p) for p in objects],str(args.deps.resolve()/'dependency.a'),
                             '-static-libgfortran',str(shim),'-Wl,--wrap=setlocale','-o',str(binary)],check=True)
             if folder=='test':
                 p=subprocess.run([str(binary)],capture_output=True,text=True)
@@ -50,7 +54,8 @@ def main():
         evidence[key]=dict(report=str(report),sha256=sha(report))
     assert frozen=={str(p):sha(p) for p in files},'inputs changed during audit'
     args.report.write_text(json.dumps(dict(verification_complete=True,profile=args.profile,
-        native=outcomes,evidence=evidence,inputs_sha256=frozen,object_sha256=sha(obj)),indent=2)+'\n')
+        native=outcomes,evidence=evidence,inputs_sha256=frozen,object_sha256=sha(objects[-1]),
+        objects_sha256={str(p):sha(p) for p in objects}),indent=2)+'\n')
     print(args.profile,'CSR product profile COMPLETE',flush=True)
 
 if __name__=='__main__':main()
