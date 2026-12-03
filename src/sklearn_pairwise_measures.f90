@@ -3,6 +3,7 @@
 module sklearn_pairwise_measures
   use sklearn_common, only: dp,require
   use sklearn_sparse, only: csr_matrix
+  use sklearn_paired_sparse,only:paired_sparse_sparse,paired_sparse_dense
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient,ieee_total
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
   implicit none
@@ -423,27 +424,19 @@ contains
     type(csr_matrix), intent(in) :: x
     type(csr_matrix), intent(in) :: y
     real(dp), allocatable :: values(:)
-    real(dp), allocatable :: a(:,:)
-    real(dp), allocatable :: b(:,:)
-    a=dense_csr(x)
-    b=dense_csr(y)
-    values=paired_core(a,b,1,.true.,.true.)
+    values=paired_sparse_sparse(x,y,1)
   end function
   function paired_euclidean_distances_sd(x,y) result(values)
     type(csr_matrix), intent(in) :: x
     real(dp), intent(in) :: y(:,:)
     real(dp), allocatable :: values(:)
-    real(dp), allocatable :: a(:,:)
-    a=dense_csr(x)
-    values=paired_core(a,y,1,.true.,.false.)
+    values=paired_sparse_dense(x,y,1)
   end function
   function paired_euclidean_distances_ds(x,y) result(values)
     real(dp), intent(in) :: x(:,:)
     type(csr_matrix), intent(in) :: y
     real(dp), allocatable :: values(:)
-    real(dp), allocatable :: b(:,:)
-    b=dense_csr(y)
-    values=paired_core(x,b,1,.false.,.true.)
+    values=paired_sparse_dense(y,x,1)
   end function
   function paired_manhattan_distances_dd(x,y) result(values)
     real(dp), intent(in) :: x(:,:)
@@ -455,27 +448,19 @@ contains
     type(csr_matrix), intent(in) :: x
     type(csr_matrix), intent(in) :: y
     real(dp), allocatable :: values(:)
-    real(dp), allocatable :: a(:,:)
-    real(dp), allocatable :: b(:,:)
-    a=dense_csr(x)
-    b=dense_csr(y)
-    values=paired_core(a,b,2,.true.,.true.)
+    values=paired_sparse_sparse(x,y,2)
   end function
   function paired_manhattan_distances_sd(x,y) result(values)
     type(csr_matrix), intent(in) :: x
     real(dp), intent(in) :: y(:,:)
     real(dp), allocatable :: values(:)
-    real(dp), allocatable :: a(:,:)
-    a=dense_csr(x)
-    values=paired_core(a,y,2,.true.,.false.)
+    values=paired_sparse_dense(x,y,2)
   end function
   function paired_manhattan_distances_ds(x,y) result(values)
     real(dp), intent(in) :: x(:,:)
     type(csr_matrix), intent(in) :: y
     real(dp), allocatable :: values(:)
-    real(dp), allocatable :: b(:,:)
-    b=dense_csr(y)
-    values=paired_core(x,b,2,.false.,.true.)
+    values=paired_sparse_dense(y,x,2)
   end function
   function paired_cosine_distances_dd(x,y) result(values)
     real(dp), intent(in) :: x(:,:)
@@ -487,27 +472,19 @@ contains
     type(csr_matrix), intent(in) :: x
     type(csr_matrix), intent(in) :: y
     real(dp), allocatable :: values(:)
-    real(dp), allocatable :: a(:,:)
-    real(dp), allocatable :: b(:,:)
-    a=dense_csr(x)
-    b=dense_csr(y)
-    values=paired_core(a,b,3,.true.,.true.)
+    values=paired_sparse_sparse(x,y,3)
   end function
   function paired_cosine_distances_sd(x,y) result(values)
     type(csr_matrix), intent(in) :: x
     real(dp), intent(in) :: y(:,:)
     real(dp), allocatable :: values(:)
-    real(dp), allocatable :: a(:,:)
-    a=dense_csr(x)
-    values=paired_core(a,y,3,.true.,.false.)
+    values=paired_sparse_dense(x,y,3)
   end function
   function paired_cosine_distances_ds(x,y) result(values)
     real(dp), intent(in) :: x(:,:)
     type(csr_matrix), intent(in) :: y
     real(dp), allocatable :: values(:)
-    real(dp), allocatable :: b(:,:)
-    b=dense_csr(y)
-    values=paired_core(x,b,3,.false.,.true.)
+    values=paired_sparse_dense(y,x,3)
   end function
   function paired_distances_dd(x,y,metric) result(values)
     real(dp), intent(in) :: x(:,:)

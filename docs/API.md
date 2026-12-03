@@ -9385,9 +9385,21 @@ cosine_distances for mixed representations.
 'euclidean'. A Fortran procedure argument can instead compute a scalar real(dp)
 distance from two real(dp) row vectors. The dispatcher is dense-only, matching
 the baseline's public parameter validation; use the standalone paired functions
-for CSR inputs. CSR adapters require sorted, unique column indices and finite
-data, allow explicit zeros, and currently use dense workspaces. Noncanonical
-CSR and Array API backends are unsupported.
+for CSR inputs. The three standalone paired functions accept finite raw CSR,
+including unsorted indices, duplicate columns and explicit zeros. Sparse
+cosine normalizes each stored entry before duplicate sums, retaining the
+source distinction from dense/coalesced norms. Subtraction uses the source's
+canonical merge or general reverse-first-touch order, followed by row norms
+or L1 reduction. Computed infinities and NaNs remain quiet under checked
+execution. Results are always rank-one native vectors, including source
+one-row sparse L1 scalars and mixed-input column-matrix results.
+
+CSR/CSR paired operations use row-local storage bounded by row entries and
+distinct columns, with no feature-width workspace. Mixed paired inputs use
+one dense feature row of scratch storage. Inputs retain their original raw
+layout and values. Cross-matrix cosine, Laplacian and haversine adapters still
+require sorted, unique CSR indices and currently use dense workspaces. Array
+API backends remain outside these interfaces.
 
 `nan_euclidean_distances(x, y, squared, missing_values)` accepts dense arrays.
 Squared defaults false and missing_values defaults to quiet NaN. A NaN marker

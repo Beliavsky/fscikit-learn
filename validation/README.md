@@ -8644,3 +8644,29 @@ configurations around 128- and 8192-element boundaries: 226 successful fixtures 
 6328 groups / 5394588 values and 24 paired source rejections. Cancellation,
 subnormal weights and computed overflow are included. It reuses the same
 source comparator and records its own fixture-generator hash.
+
+## Raw and streaming paired CSR distances (2026-12-03)
+
+`compare_paired_sparse.py` checks paired Euclidean, Manhattan and cosine
+distances with canonical/unsorted/duplicate CSR and mixed dense inputs. Both
+profiles cover 2079 configurations: 1962 successful fixtures / 15696 groups /
+751176 values and 117 paired source rejections. Cases include signed explicit
+zeros, tiny/subnormal row norms, duplicate cancellation/overflow, computed
+NaNs/infinities, reduction boundaries, malformed shapes and finite-input guards.
+Raw caller pointers, indices, data and zero sign bits are checked unchanged.
+
+`test_paired_sparse` independently checks raw normalization before duplicate
+sums, mixed-input symmetry, quiet duplicate-overflow outcomes and a billion-
+column noncanonical CSR identity. `check_paired_sparse_memory.py` requires that
+program's process high water below 256 MiB. Its metadata would require 32 GB
+for two dense feature matrices or 20 GB for feature-width general CSR work
+arrays. The native hash workspace uses row-local distinct keys instead.
+
+`check_paired_sparse_profiles.py` rebuilds the two modules in checked/scoped-O3
+profiles, runs four native programs and eight new guards, and retains all
+1159 earlier pairwise fixtures / 16729 groups / 26 diagnostics. The legacy
+duplicate guard now targets the still-canonical-only cross-matrix cosine
+adapter; raw paired duplicate acceptance is covered by the new source corpus.
+Other cross-matrix adapters retain their documented limitations. Reports pin
+source/native binaries, SciPy subtraction and sklearn normalization binaries,
+NumPy reductions, frozen dependencies and nested evidence hashes.

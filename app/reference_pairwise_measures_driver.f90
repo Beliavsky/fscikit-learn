@@ -148,7 +148,9 @@ contains
     case('nan_empty');result_matrix=nan_euclidean_distances(reshape([real(dp)::],[0,2]))
     case('csr_nan');bad%data(1)=nan;result_matrix=cosine_distances(bad)
     case('csr_inf');bad%data(1)=inf;result_matrix=laplacian_kernel(bad)
-    case('csr_duplicate');bad%indices(2)=bad%indices(1);result_vector=paired_euclidean_distances(bad,b)
+    ! Cross-matrix cosine still has the legacy canonical-only adapter. Paired
+    ! duplicate acceptance is checked by reference_paired_sparse_driver.
+    case('csr_duplicate');bad%indices(2)=bad%indices(1);result_matrix=cosine_distances(bad,b)
     case('csr_unsorted');bad%indices(:2)=[2,1];result_matrix=haversine_distances(bad)
     case('csr_index');bad%indices(1)=3;result_matrix=cosine_distances(bad)
     end select
