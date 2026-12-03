@@ -1,4 +1,5 @@
 module sklearn_metrics
+ use sklearn_manhattan,only:manhattan_distances
  use sklearn_distance_metrics,only:distance_metric,get_metric
  use sklearn_pairwise_chunks,only:pairwise_distances_chunked,pairwise_distance_iterator,distance_block, &
   distance_chunk,distance_reduction,pairwise_chunk_reducer
@@ -117,11 +118,6 @@ contains
       if(squared) return
     end if
     d=sqrt(d)
-  end function
-  function manhattan_distances(x,y) result(d)
-    real(dp), intent(in) :: x(:,:),y(:,:)
-    real(dp) :: d(size(x,1),size(y,1))
-    d=pairwise_distances(x,y,'manhattan')
   end function
   function cosine_similarity(x,y) result(d)
     real(dp), intent(in) :: x(:,:),y(:,:)

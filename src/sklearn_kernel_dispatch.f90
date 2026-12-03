@@ -2,8 +2,8 @@
 ! Native row views, typed adapters and quiet IEEE composition are MIT.
 module sklearn_kernel_dispatch
  use sklearn_common,only:dp,require
- use sklearn_sparse,only:csr_matrix,csr_from_dense
- use sklearn_libsvm_sparse,only:svm_sorted
+ use sklearn_sparse,only:csr_matrix
+ use sklearn_manhattan,only:manhattan_distances
  use sklearn_gp_kernels,only:gp_kernel
  use,intrinsic::iso_c_binding,only:c_double
  use,intrinsic::iso_fortran_env,only:int64
@@ -444,60 +444,20 @@ contains
   end do
   value=a+b
  end function
- ! Owned canonical rows: sklearn/SciPy sort and sum duplicates in-place.
- ! Keep the native intent(in) contract while matching their arithmetic order.
- function laplacian_rows(a)result(z)
-  type(row_view),intent(in)::a
-  type(csr_matrix)::z
-  integer::i,k,first,last,start,dest
-  if(associated(a%dense))then
-   z=csr_from_dense(a%dense);return
-  end if
-  z=svm_sorted(a%sparse);dest=1
-  do i=1,z%n_rows
-   first=z%indptr(i);last=z%indptr(i+1)-1
-   z%indptr(i)=dest;start=dest
-   do k=first,last
-    if(dest>start)then
-     if(z%indices(dest-1)==z%indices(k))then
-      z%data(dest-1)=z%data(dest-1)+z%data(k);cycle
-     end if
-    end if
-    z%indices(dest)=z%indices(k);z%data(dest)=z%data(k);dest=dest+1
-   end do
-  end do
-  z%indptr(z%n_rows+1)=dest
-  z%indices=z%indices(:dest-1);z%data=z%data(:dest-1)
- end function
+ ! Share source canonicalization and serial Manhattan reduction with the
+ ! public distance function. The outer caller already preserves IEEE state.
  subroutine sparse_laplacian(a,b,g,values)
   type(row_view),intent(in)::a,b
   real(dp),intent(in)::g
   real(dp),intent(out)::values(:,:)
-  type(csr_matrix)::x,y
-  real(dp)::distance
-  integer::i,j,k,l,ke,le
-  x=laplacian_rows(a);y=laplacian_rows(b)
-  do j=1,y%n_rows
-   do i=1,x%n_rows
-    k=x%indptr(i);ke=x%indptr(i+1);l=y%indptr(j);le=y%indptr(j+1);distance=0
-    do while(k<ke.and.l<le)
-     if(x%indices(k)==y%indices(l))then
-      distance=distance+abs(x%data(k)-y%data(l));k=k+1;l=l+1
-     else if(x%indices(k)<y%indices(l))then
-      distance=distance+abs(x%data(k));k=k+1
-     else
-      distance=distance+abs(y%data(l));l=l+1
-     end if
-    end do
-    do while(k<ke)
-     distance=distance+abs(x%data(k));k=k+1
-    end do
-    do while(l<le)
-     distance=distance+abs(y%data(l));l=l+1
-    end do
-    values(i,j)=exp(-g*distance)
-   end do
-  end do
+  if(associated(a%sparse).and.associated(b%sparse))then
+   values=manhattan_distances(a%sparse,b%sparse)
+  else if(associated(a%sparse))then
+   values=manhattan_distances(a%sparse,b%dense)
+  else
+   values=manhattan_distances(a%dense,b%sparse)
+  end if
+  values=exp(-g*values)
  end subroutine
  function evaluate(a,b,metric,gamma,degree,coef0,filter_params,callback)result(values)
   type(row_view),intent(in)::a,b
