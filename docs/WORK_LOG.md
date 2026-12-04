@@ -17748,3 +17748,14 @@ function bodies match commit f5f138f; only an internal self-parameter bridge
 was added to that module. New comparisons use 3e-12 tolerances and signed-zero
 checks without numerical certificates. MIT and retained sklearn/NumPy/reused
 distance-kernel attribution remain. Overall translation is still ongoing.
+
+
+2026-12-04: Expanded Calinski-Harabasz and Davies-Bouldin scores to typed/ranked
+labels, Source mean/reduction order, zero/nonfinite rules and IEEE preservation.
+Mechanically extracted shared silhouette label and NumPy reduction helpers;
+the source-level extraction check passes. Development comparison passes 1,862
+cases (1,626 accepted and 236 paired rejections). An initial audit identified
+four empty-label driver bounds errors; the driver was corrected and the full
+audit rerun successfully. Native cluster-score and retained silhouette tests
+pass. Final package rebuild and both fresh profile audits are pending.
+Documented dense real64 and native label bindings; MIT/BSD notices retained.

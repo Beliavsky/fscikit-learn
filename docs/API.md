@@ -9462,6 +9462,42 @@ are native integers; string labels, sparse inputs and Array API backends are
 unsupported. Top-k saturation returns the source result without a Python
 warning.
 
+## Dispersion-based clustering scores
+
+`calinski_harabasz_score(x,labels)` and `davies_bouldin_score(x,labels)` accept
+dense finite real(dp) X and the same typed vector/single-column labels as
+silhouette: default/int64 integers, real32/real64, logical, character and
+`feature_string`. Numeric labels must be finite; fractional identities are
+valid. Between two and n_samples-1 distinct clusters are required, with -1
+and other noise labels treated as ordinary identities. Sparse X is unexposed,
+matching the reference algorithms' dense input requirement.
+
+```fortran
+program cluster_scores_example
+  use sklearn,only:dp,calinski_harabasz_score,davies_bouldin_score
+  use,intrinsic::iso_fortran_env,only:int64
+  implicit none
+  real(dp) :: x(4,1)
+  integer(int64) :: labels(4)
+  x(:,1)=[0._dp,1._dp,3._dp,4._dp]
+  labels=[huge(1_int64),huge(1_int64),-huge(1_int64),-huge(1_int64)]
+  print *,calinski_harabasz_score(x,labels) ! 18
+  print *,davies_bouldin_score(x,labels)    ! 1/3
+end program
+```
+
+Calinski-Harabasz divides between-cluster dispersion by within-cluster
+dispersion with the Source degrees-of-freedom factors. Exactly zero within
+dispersion returns 1; mathematical overflow/nonfinite results are retained.
+Its scalar row-major reduction follows NumPy without materializing a complete
+squared-residual matrix. Davies-Bouldin uses the public Euclidean engine for
+within-cluster scatter and centroid distances, retaining Source Gram-product
+rounding. If all scatter values or all centroid distances are within 1e-8 of
+zero, it returns zero. Other exactly zero centroid distances become infinity
+before maximum similarity is averaged. Inputs remain unchanged, and successful
+calls preserve IEEE flags and halting modes. Python warnings and nonnumeric
+X/backends remain outside these bindings.
+
 ## Silhouette coefficients
 
 `silhouette_samples(x,labels,metric='euclidean',...)` returns an owned real(dp)

@@ -1,7 +1,7 @@
 module sklearn_metrics
  use sklearn_silhouette,only:silhouette_samples,silhouette_score,silhouette_metric
+ use sklearn_cluster_scores,only:calinski_harabasz_score,davies_bouldin_score
  use sklearn_pairwise_distances,only:pairwise_distances,pairwise_distances_csr
- use sklearn_model_distances,only:model_pairwise_distances=>pairwise_distances
  use sklearn_public_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel
  use sklearn_pairwise_products,only:linear_kernel,cosine_similarity,linear_kernel_csr,cosine_similarity_csr
  use sklearn_euclidean,only:euclidean_distances
@@ -90,59 +90,6 @@ contains
     call require(size(y)>0.and.size(y)==size(p),'invalid metric target sizes')
     call check_x(reshape(y,[size(y),1])); call check_x(reshape(p,[size(p),1]))
   end subroutine
-  real(dp) function calinski_harabasz_score(x,labels) result(v)
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: labels(:)
-    integer, allocatable :: classes(:)
-    real(dp) :: mean(size(x,2)),center(size(x,2)),within,between
-    integer :: i,j,n,k
-    call check_xy(x,size(labels)); classes=unique_labels(labels); k=size(classes); n=size(labels)
-    call require(k>1.and.k<n,'invalid number of clusters')
-    mean=sum(x,dim=1)/n; within=0; between=0
-    do i=1,k
-      center=0
-      do j=1,n
-        if(labels(j)==classes(i)) center=center+x(j,:)
-      end do
-      center=center/count(labels==classes(i))
-      between=between+count(labels==classes(i))*sum((center-mean)**2)
-      do j=1,n
-        if(labels(j)==classes(i)) within=within+sum((x(j,:)-center)**2)
-      end do
-    end do
-    v=1; if(within>0) v=between*(n-k)/(within*(k-1))
-  end function
-  real(dp) function davies_bouldin_score(x,labels) result(v)
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: labels(:)
-    integer, allocatable :: classes(:)
-    real(dp), allocatable :: centers(:,:),scatter(:),dist(:,:)
-    real(dp) :: worst
-    integer :: i,j,k,n
-    call check_xy(x,size(labels)); classes=unique_labels(labels); k=size(classes); n=size(labels)
-    call require(k>1.and.k<n,'invalid number of clusters')
-    allocate(centers(k,size(x,2)),scatter(k)); centers=0; scatter=0
-    do i=1,k
-      do j=1,n
-        if(labels(j)==classes(i)) centers(i,:)=centers(i,:)+x(j,:)
-      end do
-      centers(i,:)=centers(i,:)/count(labels==classes(i))
-      do j=1,n
-        if(labels(j)==classes(i)) scatter(i)=scatter(i)+sqrt(sum((x(j,:)-centers(i,:))**2))
-      end do
-      scatter(i)=scatter(i)/count(labels==classes(i))
-    end do
-    dist=model_pairwise_distances(centers,centers); v=0
-    do i=1,k
-      worst=0
-      do j=1,k
-        if(i==j.or.dist(i,j)==0) cycle
-        worst=max(worst,(scatter(i)+scatter(j))/dist(i,j))
-      end do
-      v=v+worst
-    end do
-    v=v/k
-  end function
   subroutine contingency(y,p,table)
     integer, intent(in) :: y(:),p(:)
     real(dp), allocatable, intent(out) :: table(:,:)

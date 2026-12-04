@@ -1,5 +1,19 @@
 # Third-party notices and provenance
 
+`src/sklearn_cluster_scores.f90` follows scikit-learn 1.6.1
+`metrics/cluster/_unsupervised.py` Calinski-Harabasz and Davies-Bouldin scores:
+cluster means/dispersion, Euclidean scatter and centroid distances, near-zero
+shortcuts and similarity aggregation. NumPy 2.2.6 pairwise reductions follow
+`core/src/umath/loops_utils.h.src`; row-order means follow the C-order reference
+array reduction. Existing sklearn and NumPy BSD notices remain in
+`LICENSES/scikit-learn-COPYING` and `LICENSES/numpy-COPYING`.
+`sklearn_cluster_metrics_core` shares the previously attributed silhouette
+label/reduction helpers, with generalized diagnostics. Typed/ranked labels,
+immutable input handling, scalar row-major dispersion reduction and IEEE-state
+preservation are original MIT integration. The Euclidean engine retains its
+existing attribution. The project remains MIT with retained notices and adds
+no runtime dependency.
+
 `src/sklearn_silhouette.f90` follows scikit-learn 1.6.1
 `metrics/cluster/_unsupervised.py` and `metrics/pairwise.py`: per-cluster
 bincount reductions, precomputed-diagonal tolerance, chunk identity rules,

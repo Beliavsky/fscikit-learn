@@ -20756,3 +20756,27 @@ validation/results/silhouette/verification.json. Existing public distance
 function bodies match commit f5f138f unchanged. Comparisons retain 3e-12
 absolute/relative tolerances and zero-sign checks, with no numeric certificates.
 MIT and retained sklearn/NumPy and reused distance-kernel attribution apply.
+
+
+### Calinski-Harabasz and Davies-Bouldin score expansion (scikit-learn 1.6.1)
+
+calinski_harabasz_score and davies_bouldin_score accept finite dense real64
+features and typed vector/single-column labels: default/int64 integers,
+real32/real64, logical, character and feature_string. Int64 identities retain
+precision. Both scores validate the cluster count and treat noise labels as
+ordinary identities. CH retains Source zero-within and nonfinite results;
+its NumPy row-major scalar reduction avoids a full squared-residual matrix.
+DB uses public Euclidean distances and the Source allclose-to-zero shortcuts,
+zero-distance substitution and NaN propagation. Successful calls preserve
+input storage and IEEE flags/modes. Python warnings and nonnumeric X/backends
+are outside these bindings. No estimator type or public extension is added.
+
+Label encoding and NumPy summation were mechanically extracted from the
+silhouette module to a shared internal module; an exact source comparison
+checks that silhouette calculations and helper arithmetic remain unchanged.
+The development audit passes all 1,862 reference configurations against
+sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 (1,626 accepted, 236 paired
+rejections), with 3e-12 absolute/relative tolerances, equal-NaN and signed-zero
+checks. Analytic, typed-label, degenerate geometry and IEEE native tests pass.
+Final fpm integration and fresh checked/optimized profile audits are pending.
+MIT integration and retained sklearn/NumPy attribution apply.
