@@ -21026,9 +21026,10 @@ keywords are outside the typed binding. This adds sklearn API coverage, with
 no estimator or algorithm extension. Tree construction and other clustering
 algorithms are verified unchanged by exact source comparison.
 
-Development checks pass 912 Source configurations (824 accepted and 88 paired
+Development checks pass 940 Source configurations (852 accepted and 88 paired
 rejections), including four linkages, named/stateful/nonfinite callbacks,
-copy/refit/pooling replacement, overflow, subnormal and signed-zero inputs.
+copy/refit/pooling replacement, overflow, subnormal and signed-zero inputs,
+including entirely negative-zero groups.
 Comparisons use 3e-12 with zero-sign checks and no numerical certificates.
 Seven typed binding diagnostics and 294 retained FeatureAgglomeration result
 groups pass. A 50,000-row by 128-feature callback check uses about 112 MB,

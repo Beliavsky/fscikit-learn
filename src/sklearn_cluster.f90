@@ -1101,9 +1101,9 @@ contains
         case('median')
           values=values(argsort(values))
           if(mod(n,2)==1)then
-            z(i,c+1)=values((n+1)/2)
+            z(i,c+1)=0._dp+values((n+1)/2)
           else
-            z(i,c+1)=(values(n/2)+values(n/2+1))/2
+            z(i,c+1)=((0._dp+values(n/2))+values(n/2+1))/2
           end if
         end select
       end do

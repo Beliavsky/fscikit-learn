@@ -21,7 +21,7 @@ def cases():
         mode=(seed+n+p+link+pool)%4
         yield dict(seed=seed,n=n,p=p,m=3,k=min(3,p),link=link,pool=pool,mode=mode,extra=pool%2)
     for p,pool,pattern in itertools.product([2,5,9,129],range(7),
-            ['overflow','tiny','zero','signed_zero','cancellation','nan','inf','empty']):
+            ['overflow','tiny','zero','signed_zero','negative_zero','cancellation','nan','inf','empty']):
         yield dict(seed=31,n=7,p=p,m=3 if pattern!='empty' else 0,k=1 if pool%2 else min(3,p),
                    link=0,pool=pool,mode=0,extra=0,pattern=pattern)
     for pool,mode in itertools.product(range(3,7),[2,3,4]):
@@ -37,6 +37,7 @@ def fixture(c):
     if pattern=='overflow':q[:]=1.e308
     if pattern=='tiny':q[:]=np.nextafter(0.,1.)
     if pattern=='zero':q[:]=0
+    if pattern=='negative_zero':q[:]=-0.
     if pattern=='signed_zero':q[:]=-0.;q[:,::2]=0.
     if pattern=='cancellation':
         q[:]=1.;q[:,::3]=1.e16;q[:,1::3]=-1.e16

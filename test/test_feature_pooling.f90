@@ -53,6 +53,10 @@ program test_feature_pooling
  call require(all(.not.ieee_is_finite(z)),'even median retains Source sum overflow')
  call ieee_get_flag(ieee_all,after);call ieee_get_halting_mode(ieee_all,after_modes)
  call require(all(flags.eqv.after).and.all(modes.eqv.after_modes),'feature pooling preserves IEEE state')
+ q=-0._dp;z=model%transform(q)
+ call require(all(sign(1._dp,z)>0),'median averaging starts from positive zero')
+ model%pooling_func='max';z=model%transform(q)
+ call require(all(sign(1._dp,z)<0),'maximum retains negative zero inputs')
  model%pooling_func='callable';model%pooling_function=>weighted;call model%fit(x)
  call require(associated(model%pooling_function),'refit retains callback association')
  print *,'Feature pooling callbacks, copy/refit lifecycle, inverse ranks, nonfinite outputs and IEEE state: PASS'
