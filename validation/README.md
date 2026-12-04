@@ -8779,3 +8779,13 @@ consumers and harnesses remain checked. Source code/binaries, loaded numerical
 DLLs, native objects/binaries, dependencies and nested reports are frozen.
 Exact retained-code checks protect legacy dense graph/eigen operations and
 existing clustering, kernel/PCA/SVD, assignment and connectivity procedures.
+
+
+The retained `compare_spectral_sparse.py` audit has four pre-existing Source
+label differences on repeated-cutoff precomputed-neighbor graphs. Strict mode
+rejects them. --allow-basis-diagnostics requires the known raw-storage route,
+a small cutoff gap, strict native leading-eigenpair checks and exact Source
+QR/k-means label replay on the actual native embedding. Original differences
+remain in source_failures. An independently compiled c67aceb baseline reproduces
+all native outputs exactly; its local report is
+validation/results/spectral_arpack/legacy_sparse_baseline.json.

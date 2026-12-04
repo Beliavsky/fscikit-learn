@@ -130,7 +130,7 @@ def main():
         ('spectral',SCRIPTS[0],DRIVERS[0],[],'--executable'),
         ('lobpcg',SCRIPTS[1],DRIVERS[1],['--allow-dependent-breakdown'],'--executable'),
         ('legacy_function',SCRIPTS[2],DRIVERS[2],[],'--exe'),
-        ('legacy_sparse',SCRIPTS[3],DRIVERS[3],[],'--executable'),
+        ('legacy_sparse',SCRIPTS[3],DRIVERS[3],['--allow-basis-diagnostics'],'--executable'),
         ('kernel',SCRIPTS[4],DRIVERS[4],[],'--executable'),
         ('pca',SCRIPTS[5],DRIVERS[5],[],'--executable'),
         ('truncated',SCRIPTS[6],DRIVERS[6],['--allow-undefined-ratios'],'--executable')]:
@@ -139,6 +139,7 @@ def main():
         nested=json.loads(report.read_text());assert not nested.get('failures',[]) and not nested.get('errors',[]),key
         if key=='spectral':assert nested['configurations']==162
         if key=='lobpcg':assert nested['configurations']==37 and len(nested['source_failures'])==1
+        if key=='legacy_sparse':assert nested['source_failures']==[46,70,118,142] and nested['numerical_diagnostics']==4
         if key=='kernel':assert nested['configurations']==225
         if key=='pca':assert nested['configurations']==284
         if key=='truncated':assert nested['configurations']==259 and nested['numerical_certificates']==2

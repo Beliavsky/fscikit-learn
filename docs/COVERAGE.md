@@ -21688,3 +21688,23 @@ where the native helper reports breakdown. Default strict mode rejects the
 difference. --allow-dependent-breakdown requires independent rank deficiency
 and an unconverged Source residual, preserves source_failures and does not
 claim Source equality. Final package/profile verification is pending.
+
+
+The broad CSR spectral regression audit found four pre-existing strict label
+differences (46, 70, 118, 142): duplicate-entry precomputed-neighbor graphs
+with three selected stored neighbors have a repeated cutoff eigenvalue. All
+affinity entries and eigenpair certificates match, but the old native dense
+basis yields different QR/k-means partitions from Source's ARPACK basis.
+An independently compiled c67aceb dependency archive produces exactly the
+same native affinity, embedding and label outputs for all four cases; the
+comparison is retained in legacy_sparse_baseline.json. These are not new
+regressions or Source label equality.
+
+For those exact fixtures, Source cluster_qr or seeded k_means independently
+replays the actual native embedding and returns every native label exactly.
+The cutoff gaps are 4.440892098500626e-16 / 0, and native leading-eigenpair
+residual/orthogonality checks remain strict. The explicit validator option
+--allow-basis-diagnostics permits only certified repeated-cutoff cases with
+exact Source label replay; source_failures and original labels remain recorded.
+Default strict mode still rejects all four differences. No label tolerance,
+fixture or package implementation was changed for this diagnostic refinement.

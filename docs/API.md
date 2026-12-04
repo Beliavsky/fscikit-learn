@@ -16402,3 +16402,12 @@ check and return warned, unconverged results, while the native helper reports
 a controlled breakdown. Ordinary valid-initial-block comparisons remain
 strict. The explicit --allow-dependent-breakdown validator policy records
 this difference in source_failures and does not assert Source equality.
+
+
+Legacy dense SpectralClustering can retain a different valid basis at a repeated
+cutoff eigenvalue and therefore different labels from Source. Four raw-CSR
+precomputed-neighbor fixtures retain this pre-existing difference. Their
+actual native embeddings satisfy the eigenpair constraints, and independent
+Source QR/k-means assignment on each native embedding reproduces every native
+label. This validates the retained state/assignment, not Source label equality;
+the diagnostics remain explicit in the coverage and validation reports.

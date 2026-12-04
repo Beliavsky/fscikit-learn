@@ -18089,3 +18089,6 @@ KernelPCA ARPACK final verification: implementation 4a2169e and validation refin
 
 
 SpectralEmbedding work: added actual ARPACK normal shift-invert mode, dense shifted LU actions and standard SciPy LOBPCG flow, including Source small-dense and sparse-singular-shift fallbacks. New estimator/functional controls preserve legacy dense defaults and expose actual backend/status. Development public comparisons cover 162 cases; valid-start LOBPCG helper comparisons cover 36 cases, with one explicitly retained rank-deficient-start Source/native breakdown difference. Package/profile validation is pending; overall translation remains active.
+
+
+Spectral validation refinement: package and example passed; completed-package executable cleanup reclaimed 8922922120 bytes. First fresh profiles passed all 37 native tests, 162 new public cases, helper policy and 2019 legacy functional cases, then exposed four pre-existing CSR clustering label differences at repeated eigenvalue cutoffs. Independent c67aceb baseline outputs are exactly unchanged. Added explicit cutoff/eigenpair/exact Source assignment replay diagnostics while retaining strict source_failures; no package source or ordinary tolerances changed. Full profile aggregation will be rerun with the refined validator.
