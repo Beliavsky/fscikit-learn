@@ -148,7 +148,7 @@ def main():
     copied=a.report.with_name(a.report.stem+'_legacy_cv.json');shutil.copy2(report,copied)
     evidence['legacy_cv']=dict(report=str(copied),sha256=sha(copied))
     report=a.report.with_name(a.report.stem+'_memory.json')
-    subprocess.run([sys.executable,str(root/'validation'/SCRIPTS[4]),'--executable',binaries['test_logistic_lbfgs_wide','test_logistic_controls','test_logistic_control_search']['path'],'--report',str(report)],stdin=subprocess.DEVNULL,check=True)
+    subprocess.run([sys.executable,str(root/'validation'/SCRIPTS[4]),'--executable',binaries['test_logistic_lbfgs_wide']['path'],'--report',str(report)],stdin=subprocess.DEVNULL,check=True)
     memory=json.loads(report.read_text());assert memory['passed']
     evidence['wide_memory']=dict(report=str(report),sha256=sha(report))
     assert frozen=={str(p):sha(p) for p in files}
