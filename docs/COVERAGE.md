@@ -21033,5 +21033,12 @@ including entirely negative-zero groups.
 Comparisons use 3e-12 with zero-sign checks and no numerical certificates.
 Seven typed binding diagnostics and 294 retained FeatureAgglomeration result
 groups pass. A 50,000-row by 128-feature callback check uses about 112 MB,
-below 256 MiB. Final package and fresh-profile checks are recorded separately
-once complete. MIT integration and retained sklearn/NumPy BSD terms apply.
+below 256 MiB. Final fpm integration passes 47 selected tests. Fresh checked
+and scoped O3 builds each pass 14 native clustering programs, all 940 reference
+configurations, 294 retained result groups, seven binding diagnostics and the
+large callback memory check (about 112 MB). The documented callback example
+compiles and runs through use sklearn. Source, dependencies, objects, binaries,
+reference runtime and nested report hashes are verified in
+validation/results/feature_pooling/verification.json. Exact source comparisons
+preserve the tree fit, fit_transform and all unrelated clustering calculations.
+MIT integration and retained sklearn/NumPy BSD terms apply.
