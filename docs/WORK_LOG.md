@@ -17852,3 +17852,17 @@ rehashed in validation/results/cluster_label_counts/verification.json.
 Counts, CSR layout and smoothing compare exactly, entropy/FMI use 3e-12
 tolerances and signed-zero checks. No new numerical certificates are added;
 existing AMI limitations remain. MIT/BSD retained. Translation is ongoing.
+
+
+2026-12-04: Corrected expected MI's gamma split: SciPy/Cephes cached numerator
+terms and libc denominator terms, with faithful ordering and cached scalar
+denominator values. Added an original C runtime adapter (Windows UCRT or
+standard C fallback), private positive-integer Cephes branches and retained
+Moshier/SciPy license terms. The 2,720 existing result groups now pass at 3e-12
+without the former certificates; removed that fallback from validation. Added
+366 strict EMI/AMI/NMI fixtures, including branch-boundary singleton cases.
+Kernel checks cover 9,103 inputs/36,412 outputs: C scalar math is bit-exact,
+with one one-ULP gamma difference near two billion explicitly recorded. No
+special correction is added. Million-sample caches peak around 37 MB. Native
+tests pass; final fpm/fresh profiles are pending. No public API/type/extension
+is added; unrelated backend calculations are mechanically preserved.

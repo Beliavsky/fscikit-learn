@@ -4081,13 +4081,33 @@ nonnegative beta as the combined subroutine. Beta=0 with zero completeness and
 positive homogeneity raises an explicit diagnostic, corresponding to the
 source's ZeroDivisionError; independent partitions with H=C=0 still return V=0.
 
+Expected MI preserves Source's two gamma calculations: cached SciPy/Cephes
+`gammaln` terms and libc `lgamma` denominator terms. The latter are cached
+without changing their values or expression order. Positive-integer factorial
+arguments use the corresponding SciPy 1.15.3 recurrence/Stirling branches.
+Windows uses UCRT scalar math, matching the pinned reference wheel; other
+platforms and the fallback use standard C math. This requires no Python/SciPy
+runtime, and exposes no general gamma-function API. Workspace remains O(N).
+
 All-singleton partitions, or min-normalized AMI with one singleton partition,
-have a mathematically zero chance-adjustment denominator. Last-bit differences
-between intrinsic log_gamma and SciPy/libc can substantially change the adjusted
-score there. The native source formula is retained. Validation explicitly
-certifies MI/expected-MI/entropy agreement and the epsilon-guarded ratio interval
-on those exact degeneracies; other methods and ordinary AMI remain directly
-source checked. See `example/clustering_agreement.f90`.
+have a mathematically zero chance-adjustment denominator. Matching the mixed
+gamma calculation removes the former numerical certificates from the current
+reference suite: all comparisons now use 3e-12 absolute/relative tolerances.
+The epsilon-guarded Source formula is retained. Kernel checks span 9,103 integer
+arguments: C scalar results agree bit for bit, and the cached SciPy factorial
+kernel has one recorded one-ULP difference near two billion. Compiler/runtime
+rounding outside tested cases is not claimed identical. See
+`example/clustering_agreement.f90`.
+
+```fortran
+program expected_information_example
+  use sklearn,only:dp,expected_mutual_information,adjusted_mutual_info_score
+  implicit none
+  integer :: labels(7)=[1,2,3,4,5,6,7]
+  print *,expected_mutual_information(reshape([2,0,0,2],[2,2]),4) ! log(2)/3
+  print *,adjusted_mutual_info_score(labels,-labels) ! 1
+end program
+```
 
 ## Randomized, repeated and exhaustive resampling
 

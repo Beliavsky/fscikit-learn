@@ -1,5 +1,19 @@
 # Third-party notices and provenance
 
+`src/sklearn_expected_information.f90` follows scikit-learn 1.6.1
+`metrics/cluster/_expected_mutual_info_fast.pyx`, preserving the separate SciPy
+`gammaln` numerator and libc `lgamma` denominator calculations and operation
+order. Positive-integer log-factorial branches/coefficients follow SciPy 1.15.3
+`special/xsf/cephes/gamma.h`, Cephes Math Library Release 2.2 (July 1992),
+Copyright 1984, 1987, 1989, 1992 Stephen L. Moshier; the C++ translation is by
+SciPy developers (2024). Complete retained terms are in
+`LICENSES/scipy-cephes-gamma-BSD` and the existing sklearn/SciPy notices.
+Factorial caching and `sklearn_expected_information_math.c` runtime adapters
+are original MIT integration. The latter uses the Windows UCRT math functions
+used by the pinned reference wheel, with standard C math on other platforms
+and as a fallback. No Python/SciPy runtime is required. The project remains MIT
+with retained third-party terms; no general special-function API is added.
+
 `src/sklearn_cluster_information.f90` follows scikit-learn 1.6.1
 `metrics/cluster/_supervised.py` typed contingency/entropy, ordered pair counts
 and Fowlkes-Mallows contracts, with NumPy unique-category ordering and SciPy

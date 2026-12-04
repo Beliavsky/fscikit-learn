@@ -4,6 +4,7 @@
 ! Complete upstream notices and research attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_cluster_information_integer
   use sklearn_common, only: dp,require
+  use sklearn_expected_information,only:expected_information_counts
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   implicit none
@@ -246,32 +247,7 @@ contains
   real(dp) function expected_counts(a,b,n) result(value)
     integer(int64), intent(in) :: a(:),b(:)
     integer, intent(in) :: n
-    real(dp), allocatable :: factorial(:)
-    real(dp) :: logn,log_a,log_b,probability,term,g
-    integer :: i,j,k,first,last,ai,bj,ierr
-    value=0
-    if(n==0.or.size(a)==1.or.size(b)==1) return
-    call require(n<huge(n),'expected MI sample count exceeds native index range')
-    allocate(factorial(0:n),stat=ierr)
-    call require(ierr==0,'expected MI workspace allocation failed')
-    do i=0,n
-      factorial(i)=log_gamma(real(i,dp)+1)
-    end do
-    logn=log(real(n,dp))
-    do i=1,size(a)
-      ai=int(a(i)); if(ai==0) cycle
-      log_a=log(real(ai,dp))
-      do j=1,size(b)
-        bj=int(b(j)); if(bj==0) cycle
-        log_b=log(real(bj,dp)); first=max(1,ai-n+bj); last=min(ai,bj)
-        do k=first,last
-          term=(logn+log(real(k,dp)))-log_a-log_b
-          g=factorial(ai)+factorial(bj)+factorial(n-ai)+factorial(n-bj) &
-            -(factorial(k)+factorial(n))-factorial(ai-k)-factorial(bj-k)-factorial(n-ai-bj+k)
-          probability=exp(g); value=value+(real(k,dp)/n)*term*probability
-        end do
-      end do
-    end do
+    value=expected_information_counts(a,b,n)
   end function
   real(dp) function expected_int64(contingency,n_samples) result(value)
     integer(int64), intent(in) :: contingency(:,:)

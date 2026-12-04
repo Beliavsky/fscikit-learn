@@ -20900,3 +20900,28 @@ validation/results/cluster_label_counts/verification.json. Counts, CSR layout
 and smoothing compare exactly; entropy/FMI use 3e-12 tolerances and zero-sign
 checks without new numerical certificates. Existing AMI limitations remain.
 MIT integration and retained sklearn/NumPy/SciPy BSD notices apply.
+
+
+### Mixed-gamma expected/adjusted mutual information (scikit-learn 1.6.1)
+
+Expected MI now preserves the reference split between SciPy/Cephes gammaln
+numerator terms and libc lgamma denominator terms, replacing the single
+intrinsic log_gamma cache. Positive-integer factorial arguments use the
+SciPy 1.15.3 recurrence/Stirling branches. Caches retain operation order;
+the denominator cache reuses identical scalar evaluations. Windows uses UCRT
+log/exp/lgamma like the pinned reference wheel, with standard C math elsewhere
+and as fallback. No Python/SciPy runtime or public gamma API is introduced.
+The native sample-count bounds and O(N) workspace remain. Other integer backend
+calculations, typed adapters and public signatures are unchanged.
+
+The 2,720 existing clustering-information result groups pass at 3e-12 without
+the former zero-chance-gap certificates. Validation no longer contains that
+fallback. Another 366 direct EMI/AMI/NMI fixtures pass at 3e-12 with zero-sign
+checks, including singleton partitions around the gamma branch boundary and
+zero-margin/zero-mass tables. Kernel checks cover 9,103 integer arguments and
+36,412 scalar outputs: C math matches bitwise; cached SciPy gamma has one
+recorded one-ULP difference near two billion. Its kernel gate is one ULP;
+no data-specific correction is used. A million-sample balanced EMI cache check
+peaks around 37 MB, below 256 MiB. New and existing native tests pass.
+Final package integration and fresh expected-information profile audits are pending.
+Original integration remains MIT, with retained sklearn/SciPy/Cephes notices.

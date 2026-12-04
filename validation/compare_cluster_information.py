@@ -20,14 +20,20 @@ METHODS = ['min', 'geometric', 'arithmetic', 'max']
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--executable', type=Path)
+    parser.add_argument('--report', type=Path, default=RESULTS / 'cluster_information.json')
+    parser.add_argument('--strict', action='store_true', default=True, help='Compatibility flag: comparisons are always strict')
     args = parser.parse_args()
+    report = args.report.resolve()
+    report.parent.mkdir(parents=True, exist_ok=True)
+    work = report.parent / report.stem
+    work.mkdir(exist_ok=True)
     RESULTS.mkdir(exist_ok=True)
     if args.executable:
         executable = args.executable.resolve()
     else:
         proc = subprocess.run(['fpm', 'run', '--flag', FLAGS, '--target',
                                'reference_cluster_information_driver', '--runner'], cwd=ROOT, text=True,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True)
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, check=True)
         paths = [ROOT / line.strip().strip('"') for line in proc.stdout.splitlines()
                  if line.strip().strip('"').endswith(('reference_cluster_information_driver',
                                                       'reference_cluster_information_driver.exe'))]
@@ -47,10 +53,10 @@ def main():
         else: raise AssertionError(('source rejection changed', name))
 
     def compare(seed, case, lines, expected, labels=None):
-        inp = RESULTS / 'cluster_information_input.txt'
-        out = RESULTS / 'cluster_information_output.txt'
+        inp = work / 'input.txt'
+        out = work / 'output.txt'
         inp.write_text('\n'.join(lines) + '\n')
-        proc = subprocess.run([str(executable), str(inp), str(out)], cwd=ROOT, text=True,
+        proc = subprocess.run([str(executable), str(inp), str(out)], cwd=ROOT, text=True, stdin=subprocess.DEVNULL,
                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         assert proc.returncode == 0, (seed, case, proc.stdout)
         actual = {}
@@ -65,53 +71,9 @@ def main():
             if name in integers:
                 np.testing.assert_array_equal(actual[name], want, err_msg=f'{seed} {case} {name}')
             else:
-                tol = 5.e-11 if name == 'expected' else 3.e-8
-                try:
-                    np.testing.assert_allclose(actual[name], want, atol=tol, rtol=tol, equal_nan=True,
-                                               err_msg=f'{seed} {case} {name}')
-                except AssertionError:
-                    if labels is None or name not in ['adjusted', 'defaults']: raise
-                    a, b = labels
-                    n = len(a)
-                    single_a = len(np.unique(a)) == n
-                    single_b = len(np.unique(b)) == n
-                    assert n > 1 and (single_a or single_b), (seed, case, name)
-                    mismatch = np.flatnonzero(~np.isclose(actual[name], want, atol=tol, rtol=tol, equal_nan=True))
-                    allowed = list(range(4)) if single_a and single_b else [0]
-                    if name == 'defaults': allowed = [1] if single_a and single_b else []
-                    assert set(mismatch) <= set(allowed), (seed, case, name, mismatch)
-                    # An all-singleton partition fixes MI=EMI=the other entropy
-                    # under the permutation null model. The adjusted denominator
-                    # is mathematically zero for min normalization (all averages
-                    # if both partitions are singletons). Certify the underlying
-                    # quantities and the guarded ratio instead of amplifying
-                    # libm/SciPy log-gamma rounding into a source-equality claim.
-                    witness = []
-                    for side in [actual, expected]:
-                        ha, hb = np.asarray(side['entropy'], float)
-                        emi = float(np.asarray(side['expected'])[0])
-                        mi = float(np.asarray(side['normal'])[2]) * ((ha + hb) / 2)
-                        coarse = min(ha, hb)
-                        bound = 64 * n * np.finfo(float).eps * max(1., coarse)
-                        assert coarse > 0 and abs(emi-coarse) <= bound and abs(mi-coarse) <= bound
-                        uncertainty = 4 * np.finfo(float).eps * max(1., abs(mi))
-                        intervals = []
-                        for index in mismatch:
-                            method = METHODS[index] if name == 'adjusted' else 'arithmetic'
-                            normalizer = dict(min=min(ha, hb), geometric=np.sqrt(ha*hb),
-                                              arithmetic=(ha+hb)/2, max=max(ha, hb))[method]
-                            denominator = normalizer - emi
-                            denominator = min(denominator, -np.finfo(float).eps) if denominator < 0 else max(
-                                denominator, np.finfo(float).eps)
-                            limits = sorted([(mi-uncertainty-emi)/denominator, (mi+uncertainty-emi)/denominator])
-                            value = float(np.asarray(side[name])[index])
-                            assert np.isfinite(value) and limits[0]-tol <= value <= limits[1]+tol
-                            intervals.append(limits)
-                        witness.append(dict(mi=mi, emi=emi, entropy=float(coarse), bound=float(bound), intervals=intervals))
-                    oracle = 'sklearn_with_zero_chance_gap_certificate'
-                    zero_chance_gap.append(dict(seed=seed, case=case, name=name, n_samples=n,
-                        true_singletons=single_a, pred_singletons=single_b, indices=mismatch.tolist(),
-                        source=want[mismatch].tolist(), native=actual[name][mismatch].tolist(), witnesses=witness))
+                tol = 3.e-12
+                np.testing.assert_allclose(actual[name], want, atol=tol, rtol=tol, equal_nan=True,
+                                           err_msg=f'{seed} {case} {name}')
             checks.append(dict(seed=seed, case=case, name=name, passed=True,
                                oracle=oracle))
 
@@ -168,8 +130,8 @@ def main():
                 lines.extend(' '.join(map(str, row)) for row in table)
                 compare(seed, 100 + case, lines, dict(expected=[emi, emi]))
             print(f'seed {seed}: cluster information metrics passed', flush=True)
-    (RESULTS / 'cluster_information.json').write_text(json.dumps(
-        dict(sklearn=sklearn.__version__, checks=checks, source_rejections=rejections,
+    report.write_text(json.dumps(
+        dict(sklearn=sklearn.__version__, strict=True, checks=checks, source_rejections=rejections,
              zero_chance_gap=zero_chance_gap), indent=2) + '\n')
     print(f'{len(checks)} cluster information result groups passed')
 
