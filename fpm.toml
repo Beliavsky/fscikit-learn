@@ -19,3 +19,4 @@ library = true
 
 [dependencies]
 lbfgsb = { path = "vendor/lbfgsb" }
+fsklearn-arpack = { path = "vendor/arpack" }

@@ -1,0 +1,12 @@
+name = "fsklearn-arpack"
+version = "0.1.0"
+license = "BSD-3-Clause"
+description = "Namespaced ARPACK-NG symmetric double precision subset with reference BLAS/LAPACK"
+[build]
+auto-executables = false
+auto-examples = false
+auto-tests = false
+[fortran]
+implicit-typing = true
+implicit-external = true
+source-form = "free"

@@ -9,6 +9,8 @@ module sklearn_randomized_svd_core
   implicit none
   private
   public :: randomized_svd,randomized_range_core
+  ! Internal QR helper shared with the ARPACK posterior SVD adapter.
+  public :: qr_basis
   interface randomized_range_core
     module procedure range_dense,range_sparse
   end interface

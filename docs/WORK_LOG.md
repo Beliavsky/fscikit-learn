@@ -18004,3 +18004,17 @@ remain. The overall translation is ongoing.
   reusable dependency archives/modules/build objects preserved. Ignored
   validation/results/halving/cleanup.json records checked absence and inventory.
 - No push; full translation goal remains active.
+
+
+2026-12-04 Sparse PCA / ARPACK work in progress
+- Source sparse auto PCA uses ARPACK; investigated native SciFort svds but its
+  Golub-Kahan implementation is not ARPACK, so it is not relabeled as that solver.
+- Prepared the symmetric ARPACK-NG 3.9.1 dependency closure with reference
+  BLAS/LAPACK 3.9.1: 50 namespaced free-form files, original BSD notices and
+  immutable archive/original/adapted source hashes. No external DLL dependency.
+- Added internal reverse-communication adapter with Source ncv/maxiter defaults,
+  supplied initial residuals, retained failure codes and caller IEEE restoration.
+- Checked development compile and restarted diagonal eigenvalue/residual test
+  pass, including zero-operator failure and successful subsequent solve.
+- fpm dependency registered; full package validation and public dense/CSR PCA
+  integration still in progress. No full PCA/ARPACK parity claim and no push.

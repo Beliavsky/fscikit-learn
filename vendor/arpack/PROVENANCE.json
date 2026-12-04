@@ -1,0 +1,430 @@
+{
+  "upstream": {
+    "arpack": {
+      "url": "https://codeload.github.com/opencollab/arpack-ng/tar.gz/refs/tags/3.9.1",
+      "sha256": "f6641deb07fa69165b7815de9008af3ea47eb39b2bb97521fbf74c97aba6e844"
+    },
+    "lapack": {
+      "url": "https://codeload.github.com/Reference-LAPACK/lapack/tar.gz/refs/tags/v3.9.1",
+      "sha256": "d0085d2caf997ff39299c05d4bacb6f3d27001d25a4cc613d48c1f352b73e7e0"
+    }
+  },
+  "adaptations": [
+    "Selected symmetric double precision DSAUPD/DSEUPD transitive dependency closure.",
+    "LAPACK intrinsic-machine-constant DLAMCH selected instead of F77 floating-probe implementation.",
+    "Routine and COMMON-block identifiers prefixed fsk_arpack_.",
+    "Fixed source form converted to free form; includes expanded and long statements wrapped.",
+    "Upstream second_NONE.f disables optional timing; its unused ETIME declaration is not linked."
+  ],
+  "files": [
+    {
+      "upstream": "arpack",
+      "path": "SRC/dgetv0.f",
+      "original_sha256": "ce23a8e8a094785e798ac0f1b1c6c222eaf16ad9f197da9b8eea0140ab316c2d",
+      "local": "vendor/arpack/src/fsk_arpack_dgetv0.f90",
+      "adapted_sha256_normalized_lf": "5b58ea7162bc12833169c60a9a79a506bcca1acf74bae76bf4989d8e847557ba"
+    },
+    {
+      "upstream": "arpack",
+      "path": "SRC/dsaitr.f",
+      "original_sha256": "ebb7691c2ae545f8c2431807ce787cba427ef73b8d02b0fa3635406089bbb378",
+      "local": "vendor/arpack/src/fsk_arpack_dsaitr.f90",
+      "adapted_sha256_normalized_lf": "6aa2f65152e00d229ab93fcd512f76797ca2cea333ea6070315032bfdfe41c46"
+    },
+    {
+      "upstream": "arpack",
+      "path": "SRC/dsapps.f",
+      "original_sha256": "03bb6634edcfce8930d926df0486603e961eb06c5a6810fa0d3e5cef74f449ef",
+      "local": "vendor/arpack/src/fsk_arpack_dsapps.f90",
+      "adapted_sha256_normalized_lf": "b2569bad9972527aff67939bd57a56fd8c5a3eb87388f915ae590e3aed6eb7cc"
+    },
+    {
+      "upstream": "arpack",
+      "path": "SRC/dsaup2.f",
+      "original_sha256": "eb49ace5e0bf2c6c1821c736477e4998d2a53e1160c70f1cd8b57b4abfdf444d",
+      "local": "vendor/arpack/src/fsk_arpack_dsaup2.f90",
+      "adapted_sha256_normalized_lf": "91af317c9435277e07a9e54889545ea880c25a7c899725c87c7889db8ac71cab"
+    },
+    {
+      "upstream": "arpack",
+      "path": "SRC/dsaupd.f",
+      "original_sha256": "f617f514a1aa92a5f3068a59926fb4d543cf4d28b21602d1b2db386aa4ba5ac4",
+      "local": "vendor/arpack/src/fsk_arpack_dsaupd.f90",
+      "adapted_sha256_normalized_lf": "267c47733e01256205f6851d8a2886a1b5e03539d6a01c6106fdb7e438a33e47"
+    },
+    {
+      "upstream": "arpack",
+      "path": "SRC/dsconv.f",
+      "original_sha256": "b947b9d19e1e9aa2c9723ee8f94efabd6a9152bc84b380c5c3a6bda45a42b013",
+      "local": "vendor/arpack/src/fsk_arpack_dsconv.f90",
+      "adapted_sha256_normalized_lf": "c94e39eedd6b140456a984df9ac7add1df1063e9f912b703c6714a323360eadc"
+    },
+    {
+      "upstream": "arpack",
+      "path": "SRC/dseigt.f",
+      "original_sha256": "a23544e13d52bb934c5809b2e1d898f6aa8116206faaba9bedb844d92951c00d",
+      "local": "vendor/arpack/src/fsk_arpack_dseigt.f90",
+      "adapted_sha256_normalized_lf": "f0f418431c95d38ecd51cdbf8f56be2301225d91fda3bb155507c70e9598d2f9"
+    },
+    {
+      "upstream": "arpack",
+      "path": "SRC/dsesrt.f",
+      "original_sha256": "c43ed454eb6de070ed8d1825e3a0302b43fc6f5d5e7133b147b7a8ed559f58e6",
+      "local": "vendor/arpack/src/fsk_arpack_dsesrt.f90",
+      "adapted_sha256_normalized_lf": "196a1a7fd6d19054642ae0115c3ac303aecc63ba8e268a9d43eb0c19c6a07113"
+    },
+    {
+      "upstream": "arpack",
+      "path": "SRC/dseupd.f",
+      "original_sha256": "481d9ce754f20627739d6389104fa50911b7ecc60b6027ee2a2baafad2b6835b",
+      "local": "vendor/arpack/src/fsk_arpack_dseupd.f90",
+      "adapted_sha256_normalized_lf": "e1d08f0c4962ba1c0c785c73c847ee29ea540a1251762b68ae673fc4d989491f"
+    },
+    {
+      "upstream": "arpack",
+      "path": "SRC/dsgets.f",
+      "original_sha256": "f324ccabf4370ebd73a74dbd37f28fd0538c37df9cca6568e34512e5a45379c3",
+      "local": "vendor/arpack/src/fsk_arpack_dsgets.f90",
+      "adapted_sha256_normalized_lf": "a1c0dceebe710549a3365f66bbe3cbca126be9dda0e882c1275ed706d3a94d81"
+    },
+    {
+      "upstream": "arpack",
+      "path": "SRC/dsortr.f",
+      "original_sha256": "1325ffa599366d30217e3236c2c3dcec14ad1cd59f689aed8039dc738cd33d92",
+      "local": "vendor/arpack/src/fsk_arpack_dsortr.f90",
+      "adapted_sha256_normalized_lf": "e719438731b6f3443c2396389a28e51f3282353ae1273d2ea148fa57f6a24053"
+    },
+    {
+      "upstream": "arpack",
+      "path": "SRC/dstats.f",
+      "original_sha256": "a6c8318df378a739fbd21cc027808ba85cb7f61d64b7bdb17a29e1e048eb2acf",
+      "local": "vendor/arpack/src/fsk_arpack_dstats.f90",
+      "adapted_sha256_normalized_lf": "409f85636bb0d5c0e2024f17ab4a61020ff12fe1123d06b8510377248eb148d1"
+    },
+    {
+      "upstream": "arpack",
+      "path": "SRC/dstqrb.f",
+      "original_sha256": "897e89611a1b20beb5af4c5bb9fe921e08ad6d4f24013ccd33e6b7545966af59",
+      "local": "vendor/arpack/src/fsk_arpack_dstqrb.f90",
+      "adapted_sha256_normalized_lf": "f35a10ab50764b5e9d7aa7f253e9ce9670d9ab605a0434cd17ac4776a71eb368"
+    },
+    {
+      "upstream": "arpack",
+      "path": "UTIL/dmout.f",
+      "original_sha256": "d3508763dd67ab6017056e256f60cd222398ba89981f9697dee1f73369cc901a",
+      "local": "vendor/arpack/src/fsk_arpack_dmout.f90",
+      "adapted_sha256_normalized_lf": "28805a42725244ee7fba3f7e6021ae8b49f98bd437c7b18dc2a6c2e9f42620be"
+    },
+    {
+      "upstream": "arpack",
+      "path": "UTIL/dvout.f",
+      "original_sha256": "076555b83fc753232e2dcdd2fdcb73d0759c5cd08c18a0063391ccb29f1a431a",
+      "local": "vendor/arpack/src/fsk_arpack_dvout.f90",
+      "adapted_sha256_normalized_lf": "3b3fd049a092575768a4321be45b03ebfb5e12f20e89b2a13bafe3956db2457b"
+    },
+    {
+      "upstream": "arpack",
+      "path": "UTIL/ivout.f",
+      "original_sha256": "d5e5910145f4a4f455dd66c01b3a98539cf59d30523246be3190ed3c00f72642",
+      "local": "vendor/arpack/src/fsk_arpack_ivout.f90",
+      "adapted_sha256_normalized_lf": "aa7a98af40e714d09f7ac6509e79814cea939e98e88e394de28a1657af295499"
+    },
+    {
+      "upstream": "arpack",
+      "path": "UTIL/second_NONE.f",
+      "original_sha256": "eda8b34d83b8f131eb34804f351397077e207b7d4f43db5df74c335d7f874f94",
+      "local": "vendor/arpack/src/fsk_arpack_second_none.f90",
+      "adapted_sha256_normalized_lf": "dbb9107b1cc7042f62289b93c34a39b636a758de71053d3311f7401c48b7bc4f"
+    },
+    {
+      "upstream": "lapack",
+      "path": "BLAS/SRC/daxpy.f",
+      "original_sha256": "cad914103534845cd6c73fc2439686d9e6376c6c85ae147aa7f4705f2970f05a",
+      "local": "vendor/arpack/src/fsk_arpack_daxpy.f90",
+      "adapted_sha256_normalized_lf": "060abf141d2cdbfeaf5bb72f4626063bf3eb1f3b12bc98b921f3a973c82f240a"
+    },
+    {
+      "upstream": "lapack",
+      "path": "BLAS/SRC/dcopy.f",
+      "original_sha256": "7d87827b906407a15f4028046f04b1de257e7b25313b1b3b82eece0cfdc69c26",
+      "local": "vendor/arpack/src/fsk_arpack_dcopy.f90",
+      "adapted_sha256_normalized_lf": "1f84dd5add25909ab85fbd67ed1e1b9d0e6d7df5351e96ddaa74ececc3f330ba"
+    },
+    {
+      "upstream": "lapack",
+      "path": "BLAS/SRC/ddot.f",
+      "original_sha256": "a1ec3a22d5c08363662baf7f4b911087123686d25fbe7f55ebbcc512558e0295",
+      "local": "vendor/arpack/src/fsk_arpack_ddot.f90",
+      "adapted_sha256_normalized_lf": "2b81d029e4023606298444835e74db6527f58f6d71b33d5436b21c00249346a7"
+    },
+    {
+      "upstream": "lapack",
+      "path": "BLAS/SRC/dgemv.f",
+      "original_sha256": "891b738e4e11a31bcdcf10db9a8feb556b039b5161052cf73a7fc99d712ca162",
+      "local": "vendor/arpack/src/fsk_arpack_dgemv.f90",
+      "adapted_sha256_normalized_lf": "119fac502b930eb7634d8cd1228b62abc4c6b497282bac972589e912334e9243"
+    },
+    {
+      "upstream": "lapack",
+      "path": "BLAS/SRC/dger.f",
+      "original_sha256": "d801cc693de302b756ce5a86ab8b2e66fb35a673f655c79a7ed0446cbfa3016a",
+      "local": "vendor/arpack/src/fsk_arpack_dger.f90",
+      "adapted_sha256_normalized_lf": "3edddaaf188453808f477074c02d7db99a8f14305592ddfb2e2d20012f933c77"
+    },
+    {
+      "upstream": "lapack",
+      "path": "BLAS/SRC/dnrm2.f",
+      "original_sha256": "17f4b628d99a390cff6cc1cf8a2bccc09953d91e505aa24ac9a5c5f35642298c",
+      "local": "vendor/arpack/src/fsk_arpack_dnrm2.f90",
+      "adapted_sha256_normalized_lf": "40a751b353c4dcfb6749c6fae54106e7e274a15e6878825d75dd32f4e240fbfc"
+    },
+    {
+      "upstream": "lapack",
+      "path": "BLAS/SRC/dscal.f",
+      "original_sha256": "e55c468f3a165a90142ba0f3891320df6b05bc89d21a7532e6b89f80e18eda92",
+      "local": "vendor/arpack/src/fsk_arpack_dscal.f90",
+      "adapted_sha256_normalized_lf": "6365fab83fc02488b24c1a4d316efbdcd2ac9777fbc03afdcf04678baf380921"
+    },
+    {
+      "upstream": "lapack",
+      "path": "BLAS/SRC/dswap.f",
+      "original_sha256": "67f5b839b501ec6af1894ccc86962965a14d990e5edb9e604ba4a6eab95a851e",
+      "local": "vendor/arpack/src/fsk_arpack_dswap.f90",
+      "adapted_sha256_normalized_lf": "52d165f4e61917b745e63b57466e7637571b0253fea0c69e5e628c40601c2c65"
+    },
+    {
+      "upstream": "lapack",
+      "path": "INSTALL/dlamch.f",
+      "original_sha256": "05994d41a426b3628714003578ab1796e850e5f20bbcc43bd13d24ef3df49af9",
+      "local": "vendor/arpack/src/fsk_arpack_dlamch.f90",
+      "adapted_sha256_normalized_lf": "994651d01362c6e52aaa2f0fc1f8df3d6bbccc89cd6d8b7bb790dd18ff07856e"
+    },
+    {
+      "upstream": "lapack",
+      "path": "INSTALL/lsame.f",
+      "original_sha256": "ccab24546b04683f6427ed35e033589aa002311430768a31cbf7065afb8503d1",
+      "local": "vendor/arpack/src/fsk_arpack_lsame.f90",
+      "adapted_sha256_normalized_lf": "1da0d036960aa052ba05f62cd72c3879d4dfbf87dcac60fe33470af0a56d6e43"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dgeqr2.f",
+      "original_sha256": "538d68138580203a6856640f5974d6197b8538baa5e3abb1249038fe509c859b",
+      "local": "vendor/arpack/src/fsk_arpack_dgeqr2.f90",
+      "adapted_sha256_normalized_lf": "0bc82831268e5dee77573660baa108506b824e1736fb28be2f91315616f1fb3d"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/disnan.f",
+      "original_sha256": "1363f75b5ea09b689c0384e2f2324d29de36629862878aa38a8fb5eefb789c4d",
+      "local": "vendor/arpack/src/fsk_arpack_disnan.f90",
+      "adapted_sha256_normalized_lf": "f66636ba3e61fa1b608650a41e602251d712b46e718a5579cf833d02e354dd5d"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlacpy.f",
+      "original_sha256": "1b706ee867da66461e852e213b35f2a6eb2b79a22e07fc1ca86ca90c15fd0f0a",
+      "local": "vendor/arpack/src/fsk_arpack_dlacpy.f90",
+      "adapted_sha256_normalized_lf": "01e3c2277b47191f2ba647bcaee693265bd598dac7243de53985402957385534"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlae2.f",
+      "original_sha256": "9594dbae8f874047065cf8c1f8d7b54cf1e591766e3555fa8e95a48b422a005f",
+      "local": "vendor/arpack/src/fsk_arpack_dlae2.f90",
+      "adapted_sha256_normalized_lf": "98d1164455d4f345d1b8a87fa628a24e7e2cc33ddb4d69925acd647c18177b30"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlaev2.f",
+      "original_sha256": "e180b54c95f1d1b7cea6ebe68f4fc03cb7c6102bacb17a6eadd8360d257d8b8b",
+      "local": "vendor/arpack/src/fsk_arpack_dlaev2.f90",
+      "adapted_sha256_normalized_lf": "9e69826d7550ab2135acfc7dcbafc4914eb527c9931273d7e1d0060887482345"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlaisnan.f",
+      "original_sha256": "5fa1c3ccf2487bcf7901caebbcd54a35be424fe2dcc0b3349645f56618f1cb53",
+      "local": "vendor/arpack/src/fsk_arpack_dlaisnan.f90",
+      "adapted_sha256_normalized_lf": "a8c03d19ac9ff8d3e274fe5930642a1f36b92cb1673305c143b501f811ac873c"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlanst.f",
+      "original_sha256": "36a357832ebb0ef7e263c086d101bd19f092eec252a4a9f0ecf3884fb984e483",
+      "local": "vendor/arpack/src/fsk_arpack_dlanst.f90",
+      "adapted_sha256_normalized_lf": "f85e4989456d03cbef343c522b45ce3ab481b0dfd9b42bbc8d46cdb224af7300"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlapy2.f",
+      "original_sha256": "4ae7b96bbd17577271d5c015529a41de29f01d1a3a01e0d5c307ad629ef444bf",
+      "local": "vendor/arpack/src/fsk_arpack_dlapy2.f90",
+      "adapted_sha256_normalized_lf": "26e39d5301e7d844d445d25ed90f05179fd53cb0df668f440287ba90441a84ea"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlarf.f",
+      "original_sha256": "8ad6d2d26aff510651fbd45f7d420315371f7a861543f058d46b92d55ef25414",
+      "local": "vendor/arpack/src/fsk_arpack_dlarf.f90",
+      "adapted_sha256_normalized_lf": "9281f4dd72d52a18af811fd3e1780f945ff8b76d80a36e9116c99b2ad790a4db"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlarfg.f",
+      "original_sha256": "d7be4bccab231b0b1bc1751504686396b721be045c1c2d66117b805f3f738a63",
+      "local": "vendor/arpack/src/fsk_arpack_dlarfg.f90",
+      "adapted_sha256_normalized_lf": "91ae71ccc9093efbda384f83a28ef3ca2f71d241c0568bf04e29eeb4f059c6d1"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlarnv.f",
+      "original_sha256": "0b94f7493626410e41f071a43f59c5e715fe07ff31741e7830512f75a33a6af3",
+      "local": "vendor/arpack/src/fsk_arpack_dlarnv.f90",
+      "adapted_sha256_normalized_lf": "347bd2f9beabe133ff1832803e85fd6d9e07f15bea946738437e3f1e1ee8c430"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlartg.f",
+      "original_sha256": "0d6da56fc5c7b7eae5c7bb93bcc758eb2788a83a5a603573d069d9cc0d109338",
+      "local": "vendor/arpack/src/fsk_arpack_dlartg.f90",
+      "adapted_sha256_normalized_lf": "12d23f464f12911a6fb0986d8f88f5e434b85e16d779c4e9deb639037af351e9"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlaruv.f",
+      "original_sha256": "575d2b04ffc784c2c1d57f0c48339e12d970610cf30be1ba8d9b120c58cbed57",
+      "local": "vendor/arpack/src/fsk_arpack_dlaruv.f90",
+      "adapted_sha256_normalized_lf": "d3b8605e99a28856df1db3b5688d968a3b91c2c6199bc37aa2d6a4f88629f00c"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlascl.f",
+      "original_sha256": "c7633c56d0b18a676f8a40621982e95ec8287b086870e6a9e54ec4081c0b21da",
+      "local": "vendor/arpack/src/fsk_arpack_dlascl.f90",
+      "adapted_sha256_normalized_lf": "4272486f555ae18558ba4ebb07a0b5390fa3758df96f0c076e945e099448812a"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlaset.f",
+      "original_sha256": "07c3ca6b1dfc94a09e473eee653632d780a0a63a4e1156448eb7025b6d7a3243",
+      "local": "vendor/arpack/src/fsk_arpack_dlaset.f90",
+      "adapted_sha256_normalized_lf": "c8b8439353e3537ea5fbc73e188b65e8c006a6494b65c55725446859aa32316f"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlasr.f",
+      "original_sha256": "0f0d104aa9fc0d25fe8c5c8aa6997314ddd35ec09e18ddc5b4176832207db9e1",
+      "local": "vendor/arpack/src/fsk_arpack_dlasr.f90",
+      "adapted_sha256_normalized_lf": "4a959980d28fca760f644d5af6505b6d1a1babd446390e39e662aa3e862d16bc"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlasrt.f",
+      "original_sha256": "ea27153af08f0467ee06bde3650253e49f062092a1b8bb21ba62d00d9eb50783",
+      "local": "vendor/arpack/src/fsk_arpack_dlasrt.f90",
+      "adapted_sha256_normalized_lf": "5e8cb53a71c759c30a23a832077fcebec3104bb65467d7782f6ef7ea947ad2a1"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dlassq.f",
+      "original_sha256": "1b071257b48d72ebb4ddbf113d6a5e013825223b61e88bc3b82f9cecb2a0f589",
+      "local": "vendor/arpack/src/fsk_arpack_dlassq.f90",
+      "adapted_sha256_normalized_lf": "5e8b30e5b9437e16ba471aed08a502121bd8b3dd5b15e951babf7479c14a3380"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dorm2r.f",
+      "original_sha256": "68c113234e4008f42b370d2a5f0da0243319919f14732642f977ea1ad46f37bf",
+      "local": "vendor/arpack/src/fsk_arpack_dorm2r.f90",
+      "adapted_sha256_normalized_lf": "78a4595637828233fa43c8a6da3f111d1bfbcaf9e19c18414ed2f32dfc354440"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/dsteqr.f",
+      "original_sha256": "fba7e5b5e7e0167017e7deda5ad6013cb0c09696a4ca11914694f957119a32b9",
+      "local": "vendor/arpack/src/fsk_arpack_dsteqr.f90",
+      "adapted_sha256_normalized_lf": "026f3cf7fc76025ac0948cbe48b266e7aae5225584c36ecb85d79ec4ff5dc827"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/iladlc.f",
+      "original_sha256": "d50cc1736e5d84a0d4084f4a9ec2c8c23cae8c99ad467b8d0f4235a7a1523a28",
+      "local": "vendor/arpack/src/fsk_arpack_iladlc.f90",
+      "adapted_sha256_normalized_lf": "3aa7aace8b5b3bfeacce07c52f800c208e448841510aa3e06e4ace87b890bc8d"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/iladlr.f",
+      "original_sha256": "b0cde8d7ad4421a586ab9c7b94c268612ba25d5323ef4e4d5a92a8049a963004",
+      "local": "vendor/arpack/src/fsk_arpack_iladlr.f90",
+      "adapted_sha256_normalized_lf": "231480186b3b33c67dd48846f4439b18646cf30039e643dda9ca3652e61d013b"
+    },
+    {
+      "upstream": "lapack",
+      "path": "SRC/xerbla.f",
+      "original_sha256": "66bbe97e2f35320c25b87643f88056096fc9faffa2706c18eda0a1f9ad2ac060",
+      "local": "vendor/arpack/src/fsk_arpack_xerbla.f90",
+      "adapted_sha256_normalized_lf": "1e08fa4ae982caf22b5d9964fdee2e18b5d50f953aab234e6d99f4d568708251"
+    }
+  ],
+  "symbol_mapping": {
+    "arscnd": "fsk_arpack_arscnd",
+    "daxpy": "fsk_arpack_daxpy",
+    "dcopy": "fsk_arpack_dcopy",
+    "ddot": "fsk_arpack_ddot",
+    "debug": "fsk_arpack_debug",
+    "dgemv": "fsk_arpack_dgemv",
+    "dgeqr2": "fsk_arpack_dgeqr2",
+    "dger": "fsk_arpack_dger",
+    "dgetv0": "fsk_arpack_dgetv0",
+    "disnan": "fsk_arpack_disnan",
+    "dlacpy": "fsk_arpack_dlacpy",
+    "dlae2": "fsk_arpack_dlae2",
+    "dlaev2": "fsk_arpack_dlaev2",
+    "dlaisnan": "fsk_arpack_dlaisnan",
+    "dlamc3": "fsk_arpack_dlamc3",
+    "dlamch": "fsk_arpack_dlamch",
+    "dlanst": "fsk_arpack_dlanst",
+    "dlapy2": "fsk_arpack_dlapy2",
+    "dlarf": "fsk_arpack_dlarf",
+    "dlarfg": "fsk_arpack_dlarfg",
+    "dlarnv": "fsk_arpack_dlarnv",
+    "dlartg": "fsk_arpack_dlartg",
+    "dlaruv": "fsk_arpack_dlaruv",
+    "dlascl": "fsk_arpack_dlascl",
+    "dlaset": "fsk_arpack_dlaset",
+    "dlasr": "fsk_arpack_dlasr",
+    "dlasrt": "fsk_arpack_dlasrt",
+    "dlassq": "fsk_arpack_dlassq",
+    "dmout": "fsk_arpack_dmout",
+    "dnrm2": "fsk_arpack_dnrm2",
+    "dorm2r": "fsk_arpack_dorm2r",
+    "dsaitr": "fsk_arpack_dsaitr",
+    "dsapps": "fsk_arpack_dsapps",
+    "dsaup2": "fsk_arpack_dsaup2",
+    "dsaupd": "fsk_arpack_dsaupd",
+    "dscal": "fsk_arpack_dscal",
+    "dsconv": "fsk_arpack_dsconv",
+    "dseigt": "fsk_arpack_dseigt",
+    "dsesrt": "fsk_arpack_dsesrt",
+    "dseupd": "fsk_arpack_dseupd",
+    "dsgets": "fsk_arpack_dsgets",
+    "dsortr": "fsk_arpack_dsortr",
+    "dstats": "fsk_arpack_dstats",
+    "dsteqr": "fsk_arpack_dsteqr",
+    "dstqrb": "fsk_arpack_dstqrb",
+    "dswap": "fsk_arpack_dswap",
+    "dvout": "fsk_arpack_dvout",
+    "iladlc": "fsk_arpack_iladlc",
+    "iladlr": "fsk_arpack_iladlr",
+    "ivout": "fsk_arpack_ivout",
+    "lsame": "fsk_arpack_lsame",
+    "timing": "fsk_arpack_timing",
+    "xerbla": "fsk_arpack_xerbla"
+  },
+  "included_headers": {
+    "SRC/debug.h": "754408da9532bf3740a8e3572e80faebd152c36a26a218c0126302453dae0010",
+    "SRC/stat.h": "3157148e61b9a616e2e879d6a7f5a10bae3922e86f0bc05ff34c93267ac3780b"
+  }
+}

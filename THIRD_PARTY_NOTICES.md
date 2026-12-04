@@ -4269,3 +4269,20 @@ reuses the existing Intel BSD adaptation and Microsoft STL NaN fallback under
 the notices already retained above. Typed Fortran search types, result storage,
 scalar/matrix callback integration and validation adapters are MIT contributions.
 No new third-party runtime dependency is introduced.
+
+
+The internal symmetric real64 ARPACK backend is a namespaced, free-form subset
+of ARPACK-NG 3.9.1 (https://github.com/opencollab/arpack-ng), with its required
+reference BLAS/LAPACK 3.9.1 routines
+(https://github.com/Reference-LAPACK/lapack). Their full retained BSD terms are
+in LICENSES/ARPACK-NG-BSD-3-Clause and LICENSES/Reference-LAPACK-BSD-3-Clause,
+and duplicated in vendor/arpack. Original copyrights include Rice University,
+Scilab Enterprises, the University of Tennessee, University of California
+Berkeley and University of Colorado Denver, with other authors retained in the
+original source headers and notices. vendor/arpack/PROVENANCE.json records
+release archive hashes, selected original source hashes, normalized adapted
+source hashes and mechanical symbol/source-form changes. Only the symmetric
+DSAUPD/DSEUPD dependency closure is included; all symbols and COMMON blocks are
+prefixed fsk_arpack_. The upstream no-timing implementation avoids an ETIME
+runtime dependency. No external BLAS/LAPACK/ARPACK library is required. Original
+typed reverse-communication and IEEE-state adapters are MIT contributions.
