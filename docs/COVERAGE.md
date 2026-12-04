@@ -21280,3 +21280,23 @@ support; automatic univariate boundary ties retain their existing independent
 certificates in compare_robust_covariance.py. Final package/profile evidence
 is recorded after integration below. Package licensing remains MIT, with
 retained scikit-learn BSD and Cephes/Boost notices.
+
+Final fit-integration verification: fpm passes all 12 selected native programs.
+Fresh checked and scoped O3 builds each pass those same 12 programs, all 2,080
+method fixtures (2,038 successful cases and 42 paired rejections), 782 retained
+robust-covariance groups with their 12 existing univariate tie certificates,
+all 18,440 bitwise quantile values with zero differences, all 36 scalar-math
+control-state checks, six state diagnostics and the million-row workspace
+check at about 65 MB. The facade API example passes. Optimization covers both
+robust Fortran modules and the scalar C adapter; dependent callers remain
+checked. Exact retained-procedure comparisons and frozen input, dependency,
+object, executable and nested-report hashes are verified in
+validation/results/robust_quantile_fit/verification.json. Implementation
+commit: 85e02fb. No new quantile tolerance or certificate is used.
+
+Executables were removed from repository validation directories during the
+first verification attempt, which stopped at a missing quantile driver.
+Independent profiles were rebuilt and fully rerun outside the repository;
+the profile tool now accepts --work-dir for this separation. The fpm package
+run and its frozen source inputs remained valid. Final verification above
+refers to the completed external-workspace builds.

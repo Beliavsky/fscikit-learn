@@ -47,8 +47,10 @@ def retained(root):
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--deps',type=Path,required=True)
     ap.add_argument('--profile',choices=['checked','optimized'],required=True)
+    ap.add_argument('--work-dir',type=Path,help='Optional executable workspace outside report/cleanup directories.')
     ap.add_argument('--report',type=Path,required=True);a=ap.parse_args()
-    root=Path(__file__).resolve().parents[1];deps=a.deps.resolve();work=a.report.resolve().with_suffix('')
+    root=Path(__file__).resolve().parents[1];deps=a.deps.resolve()
+    work=a.work_dir.resolve() if a.work_dir else a.report.resolve().with_suffix('')
     work.mkdir(parents=True,exist_ok=True);os.environ.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1')
     fc=Path('C:/Programs/Octave-11.1.0/mingw64/bin/gfortran.exe')
     os.environ['PATH']=str(fc.parent)+os.pathsep+os.environ['PATH']
