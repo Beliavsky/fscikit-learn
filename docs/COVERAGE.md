@@ -77,6 +77,11 @@ Reference baseline: scikit-learn 1.6.1 installed in
 
 There are 225 public estimator, transformer, and splitter types. Each is a
 **subset** of the corresponding Python API, not a feature-complete class port.
+A local name inventory on 2026-12-04 found corresponding Fortran type names for
+all 207 classes returned by sklearn 1.6.1's all_estimators(); the 225-type
+inventory also includes splitters and related public types. This is algorithm
+breadth, not 100-percent method, parameter, storage or numerical parity. An
+overall feature-completeness percentage has not been measured.
 All types have native tests. The earlier recorded reference inventory covered 242 suites and 5,349,576
 result groups across seeded datasets using installed scikit-learn 1.6.1 and
 independent numerical identities and explicitly recorded numerical certificates.
@@ -581,8 +586,10 @@ Cosine similarity and linear, RBF, polynomial and sigmoid kernels are available.
 - SpectralEmbedding retains its native dense default and adds explicit shift-invert
   ARPACK and standard LOBPCG routes with seeded starts and eigen_tol. See the
   latest spectral section for Source-specific fallback and validation behavior.
-  SpectralClustering retains its legacy dense eigensolver with k-means,
-  cluster_qr and discretize assignments. Existing CSR feature/precomputed-neighbor
+  SpectralClustering keeps its legacy dense default and adds explicit ARPACK
+  and LOBPCG routes with shared assignment RNG. Its new dense/CSR functional
+  counterpart defaults to ARPACK. Assignments include k-means, cluster_qr and
+  discretize. Existing CSR feature/precomputed-neighbor
   routes are supported, but spectral matrices and factorization remain dense.
   Repeated cutoff eigenspaces can produce different coordinates and clustering
   labels; the specific diagnostics and independent Source state replays are
@@ -21781,4 +21788,50 @@ single-vector LOBPCG rejection, 21 signed-graph cases retain strict label or
 coordinate differences. The original fixtures and comparison tolerances remain.
 The validator defaults to failure for any such difference; backend/RNG traces,
 Source labels and assignment replay are retained as diagnostic evidence rather
-than assertions of equality. Fresh profile validation remains pending.
+than assertions of equality. Fresh profile results are recorded below.
+
+
+Final SpectralClustering verification (implementation 7d770c6): fresh checked
+and scoped-O3 builds each pass all 38 selected native programs, rebuilding the
+complete reverse dependency closure of the spectral and clustering modules.
+An external fpm 0.14 consumer freshly compiles the actual package and both
+vendor dependencies, then runs the facade example with estimator ARPACK and
+the new CSR functional entry point. This checks package integration without
+relinking the entire reference application inventory.
+
+Each new Source audit completes 169 cases: 153 successful fits and 16 paired
+controlled rejections. All 139 ordinary/invalid-input cases match; 21 of the
+30 signed-graph stress cases retain strict coordinate or label differences.
+The default standalone validator exits unsuccessfully for those differences.
+The profile's completed audit is not an assertion of full Source parity.
+All 153 RNG checkpoints and actual-backend comparisons match exactly. Source
+assignment replay on the actual native embedding returns identical labels in
+152 fits. The remaining QR replay has an independently measured argmax deficit
+of 3.469446951953614e-18 at score scale 0.11037275805755371; its strict failure
+remains recorded rather than removed.
+
+Converged signed-graph coordinate differences reduce to roundoff after sign
+alignment. Flipped vectors have exact or roundoff-scale maximum-absolute-entry
+ties, with selected-eigenpair residuals below 2e-15. Six iterative signed-graph
+LOBPCG fits retain info=1 and Source convergence warnings: a selected vector
+has residual about 0.250954, and coordinate differences reach 5.2791e-7. These
+are unconverged best blocks, not certified eigenvectors or Source equality.
+Raw Source/native outputs, solver traces, residuals, warnings, assignment replay
+and strict failure lists remain in the checked and optimized clustering reports.
+
+Both profiles also complete the retained 162-case SpectralEmbedding audit,
+37-case LOBPCG helper audit, 2,019 functional spectral cases, 144 CSR spectral
+cases, 225 KernelPCA cases, 284 PCA cases and 259 TruncatedSVD cases. Previously
+documented dependent-start, spectral basis/label and undefined-ratio diagnostics
+remain explicit; no blanket numerical parity is claimed for them. Independent
+static checks preserve legacy dense clustering math, normalization, signs,
+connectivity and unrelated sklearn module bodies.
+
+Artifact/source/report hashes, integrated vendor and new function symbols,
+and the reusable dependency snapshot verify in
+validation/results/spectral_cluster_solvers/verification.json. Cleanup removed
+95 generated executables / 2,695,667,865 bytes (about 2.51 GiB) from three
+resolved task-owned temporary roots. Every planned path is absent; source,
+Git, reports, archives, modules and objects remain. Source/object/report and
+snapshot hashes verify again after cleanup; see cleanup.json in that directory.
+Nothing was pushed, and the overall sklearn translation goal remains open.
