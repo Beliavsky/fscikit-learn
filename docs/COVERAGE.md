@@ -21072,6 +21072,15 @@ groups across 3,235 configurations and 14 diagnostics. Direct neighbor BLAS
 checks pass all 648 groups across 216 normal/translated tail configurations
 bit-for-bit, including long feature vectors and both small/generic dispatch.
 A 20,000-row one-feature self-neighbor estimate uses about 10 MB, below 256 MiB;
-the previous full distance table alone would require 3.2 GB. Full package and
-fresh-profile verification will be recorded after completion. MIT integration
-and retained sklearn, NumPy and OpenBLAS BSD terms apply.
+the previous full distance table alone would require 3.2 GB. Final fpm
+integration passes 55 selected tests. Fresh checked/scoped O3 builds each pass
+18 native programs, all 370 bandwidth fixtures, 17,382 retained MeanShift groups
+and 14 diagnostics, 1,572 bit-exact BLAS groups (924 standard plus 648 tail),
+231 retained mode/spectral/density comparisons and the memory check below
+10 MB. The documented batched/subsampled example compiles and runs through
+use sklearn. Exact unchanged-source checks and frozen source, dependency,
+object, binary, reference-runtime and nested report hashes are verified in
+validation/results/bandwidth_batches/verification.json. Numerical tolerances
+remain 3e-12 for bandwidth and the retained tolerances for existing suites,
+with no numerical certificates. MIT integration and retained sklearn, NumPy
+and OpenBLAS BSD terms apply.
