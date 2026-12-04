@@ -92,17 +92,17 @@ contains
     call check_x(reshape(y,[size(y),1])); call check_x(reshape(p,[size(p),1]))
   end subroutine
   real(dp) function homogeneity_score(y,p) result(v)
-    integer, intent(in) :: y(:),p(:)
+    class(*), intent(in) :: y(..),p(..)
     real(dp) :: c,measure
     call homogeneity_completeness_v_measure(y,p,v,c,measure)
   end function
   real(dp) function completeness_score(y,p) result(v)
-    integer, intent(in) :: y(:),p(:)
+    class(*), intent(in) :: y(..),p(..)
     real(dp) :: h,measure
     call homogeneity_completeness_v_measure(y,p,h,v,measure)
   end function
   real(dp) function v_measure_score(y,p,beta) result(v)
-    integer, intent(in) :: y(:),p(:)
+    class(*), intent(in) :: y(..),p(..)
     real(dp), intent(in), optional :: beta
     real(dp) :: h,c
     call homogeneity_completeness_v_measure(y,p,h,c,v,beta)

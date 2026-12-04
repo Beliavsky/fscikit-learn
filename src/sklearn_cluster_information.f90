@@ -2,8 +2,9 @@
 ! Typed adapters and CSR result binding are original MIT integration.
 module sklearn_cluster_information
  use sklearn_common,only:dp,require
- use sklearn_cluster_information_integer,only:normalized_mutual_info_score,adjusted_mutual_info_score, &
-  expected_mutual_information,homogeneity_completeness_v_measure,integer_entropy=>entropy, &
+ use sklearn_cluster_information_integer,only:integer_normalized=>normalized_mutual_info_score, &
+  integer_adjusted=>adjusted_mutual_info_score,expected_mutual_information, &
+  integer_hcv=>homogeneity_completeness_v_measure,integer_entropy=>entropy, &
   integer_pairs=>pair_confusion_matrix,integer_fowlkes=>fowlkes_mallows_score, &
   integer_contingency=>contingency_matrix,label_summary,summarize
  use sklearn_cluster_metrics_core,only:encode_labels,integer_codes
@@ -21,6 +22,40 @@ module sklearn_cluster_information
   module procedure contingency_counts,contingency_smoothed
  end interface
 contains
+ real(dp)function normalized_mutual_info_score(labels_true,labels_pred,average_method)result(value)
+  class(*),intent(in)::labels_true(..),labels_pred(..)
+  character(*),intent(in),optional::average_method
+  integer,allocatable::a(:),b(:)
+  logical::flags(size(ieee_all)),modes(size(ieee_all))
+  call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+  call ieee_set_halting_mode(ieee_all,.false.)
+  call paired_codes(labels_true,labels_pred,a,b,.true.)
+  value=integer_normalized(a,b,average_method)
+  call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
+ end function
+ real(dp)function adjusted_mutual_info_score(labels_true,labels_pred,average_method)result(value)
+  class(*),intent(in)::labels_true(..),labels_pred(..)
+  character(*),intent(in),optional::average_method
+  integer,allocatable::a(:),b(:)
+  logical::flags(size(ieee_all)),modes(size(ieee_all))
+  call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+  call ieee_set_halting_mode(ieee_all,.false.)
+  call paired_codes(labels_true,labels_pred,a,b,.true.)
+  value=integer_adjusted(a,b,average_method)
+  call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
+ end function
+ subroutine homogeneity_completeness_v_measure(labels_true,labels_pred,homogeneity,completeness,v_measure,beta)
+  class(*),intent(in)::labels_true(..),labels_pred(..)
+  real(dp),intent(out)::homogeneity,completeness,v_measure
+  real(dp),intent(in),optional::beta
+  integer,allocatable::a(:),b(:)
+  logical::flags(size(ieee_all)),modes(size(ieee_all))
+  call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+  call ieee_set_halting_mode(ieee_all,.false.)
+  call paired_codes(labels_true,labels_pred,a,b,.true.)
+  call integer_hcv(a,b,homogeneity,completeness,v_measure,beta)
+  call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
+ end subroutine
  elemental integer(int64)function real_key(x)result(key)
   real(dp),intent(in)::x
   if(ieee_is_nan(x))then

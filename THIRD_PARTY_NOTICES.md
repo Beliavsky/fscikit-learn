@@ -1,5 +1,13 @@
 # Third-party notices and provenance
 
+The NMI/AMI and combined H/C/V adapters in `sklearn_cluster_information.f90`,
+and the scalar H/C/V adapters in `sklearn_metrics.f90`, follow scikit-learn
+1.6.1 `metrics/cluster/_supervised.py` label validation and parameter contracts.
+The existing attributed integer and mixed-gamma calculations are unchanged.
+Typed/ranked argument validation, exact label recoding and successful-call
+IEEE-state preservation are original MIT integration. Existing sklearn,
+NumPy, SciPy and Cephes terms remain; no dependency or public extension is added.
+
 `src/sklearn_expected_information.f90` follows scikit-learn 1.6.1
 `metrics/cluster/_expected_mutual_info_fast.pyx`, preserving the separate SciPy
 `gammaln` numerator and libc `lgamma` denominator calculations and operation

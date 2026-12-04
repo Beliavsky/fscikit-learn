@@ -4023,17 +4023,18 @@ K-by-L intermediate. Only the explicit contingency_matrix function materializes
 that matrix. Expected MI additionally sums feasible hypergeometric counts over
 all pairs of cluster margins, using cached log factorials; many clusters can
 make AMI expensive. All routines preserve input labels. NMI, AMI and combined
-H/C/V retain default-integer label interfaces and their existing numerical
-limits. Entropy, contingency, pair confusion and Fowlkes-Mallows additionally
-support the typed labels described below. Sparse label inputs, mixed-element
+H/C/V share the typed pair-label contract below, retaining their numerical
+formulas and sample/workspace bounds. Sparse label inputs, mixed-element
 object arrays and parallel options are outside these interfaces.
 
-`entropy`, `contingency_matrix`, `pair_confusion_matrix` and
-`fowlkes_mallows_score` accept default/int64 integer, real32/real64, logical,
+`entropy`, `contingency_matrix`, `pair_confusion_matrix`,
+`fowlkes_mallows_score`, `normalized_mutual_info_score`,
+`adjusted_mutual_info_score` and `homogeneity_completeness_v_measure`
+accept default/int64 integer, real32/real64, logical,
 character and `feature_string` labels. Each member of a paired input may have
 a different type. Int64 identities remain exact; fractional reals retain
-their identities. Paired inputs must be vectors. Pair confusion and
-Fowlkes-Mallows reject nonfinite numeric labels and all complex labels, as
+their identities. Paired inputs must be vectors. Pair confusion,
+Fowlkes-Mallows, NMI, AMI and H/C/V reject nonfinite numeric labels and all complex labels, as
 in Source. The optional logical `sparse` keyword on Fowlkes-Mallows has no
 effect on its result, matching Source; Python deprecation warnings are omitted.
 
@@ -4054,7 +4055,33 @@ these nonnegative integer counts exactly under the existing default-index
 sample bound. Supplying eps, including zero, is rejected for CSR output.
 Storage is linear in samples, occupied cells and rows, avoiding a dense
 matrix when many labels are unique. Successful calls to these four score/count
-routines and the CSR helper preserve IEEE flags and halting modes.
+routines, NMI/AMI/HCV and the CSR helper preserve IEEE flags and halting modes.
+
+The scalar `homogeneity_score(y,p)`, `completeness_score(y,p)` and
+`v_measure_score(y,p,beta=...)` wrappers in `sklearn_metrics`/`sklearn` accept
+the same independently typed finite label vectors and preserve IEEE state.
+Empty NMI/AMI/HCV partitions retain their Source values. Fractional-label
+warnings are unexposed. All four MI averaging methods retain their defaults;
+beta remains a finite nonnegative real(dp) value. Successful calls quietly
+retain computed nonfinite outputs, including extreme-beta overflow, while
+zero-beta/zero-denominator cases retain the Source diagnostic.
+
+```fortran
+program typed_information_example
+  use sklearn,only:dp,normalized_mutual_info_score,adjusted_mutual_info_score, &
+    homogeneity_completeness_v_measure,v_measure_score
+  use,intrinsic::iso_fortran_env,only:int64,real32
+  implicit none
+  integer(int64) :: truth(4)
+  real(real32) :: predicted(4)=[0._real32,0._real32,.5_real32,.5_real32]
+  real(dp) :: h,c,v
+  truth=[huge(1_int64),huge(1_int64),-huge(1_int64),-huge(1_int64)]
+  call homogeneity_completeness_v_measure(truth,predicted,h,c,v,beta=2._dp)
+  print *,normalized_mutual_info_score(truth,predicted) ! 1
+  print *,adjusted_mutual_info_score(truth,predicted) ! 1
+  print *,h,c,v,v_measure_score(truth,predicted,beta=2._dp) ! all 1
+end program
+```
 
 ```fortran
 program cluster_label_counts_example

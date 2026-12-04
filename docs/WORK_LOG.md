@@ -17880,3 +17880,15 @@ validation/results/expected_information/verification.json. The private gamma
 audit records its one-ULP difference; C scalar outputs are bit-exact. Public
 EMI/AMI comparisons use 3e-12 with no certificates. MIT integration and
 retained sklearn/SciPy/Cephes notices remain. Translation is ongoing.
+
+
+2026-12-04: Added typed NMI/AMI/combined HCV wrappers and widened scalar H/C/V
+labels while preserving their y/p keywords. Reused exact finite-label recoding
+and the unchanged corrected integer/mixed-gamma backend. Successful calls
+preserve IEEE state, including quiet extreme-beta outcomes; Source invalid
+methods/beta, ranks/types, lengths and zero-beta diagnostics are retained.
+All 1,703 development cases pass (1,470 accepted, 233 paired rejections) at
+3e-12 with zero-sign/equal-NaN checks and no certificates. New and existing
+native programs pass. Million-row NMI/HCV peaks around 81 MB, avoiding 8 TB
+dense storage; AMI's separate hypergeometric cost remains documented. Final
+fpm/fresh profiles are pending. MIT and existing third-party terms retained.

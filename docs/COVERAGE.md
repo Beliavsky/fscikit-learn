@@ -20934,3 +20934,30 @@ verified in validation/results/expected_information/verification.json.
 Public comparisons use 3e-12 tolerances; the explicitly reported private gamma
 kernel difference remains bounded by one ULP in the tested inputs.
 Original integration remains MIT, with retained sklearn/SciPy/Cephes notices.
+
+
+### Typed normalized/adjusted MI and H/C/V (scikit-learn 1.6.1)
+
+normalized_mutual_info_score, adjusted_mutual_info_score and combined
+homogeneity_completeness_v_measure accept independently typed finite vectors:
+default/int64 integers, real32/real64, logical, character and feature_string.
+Scalar homogeneity_score, completeness_score and v_measure_score accept the
+same labels while retaining y/p keyword names. Exact int64 and fractional
+identities are preserved. Columns/scalars, complex labels, nonfinite numeric
+labels and unequal lengths are rejected. Empty partitions, all four MI average
+methods, defaults, finite nonnegative beta and zero-beta diagnostics retain
+Source behavior. Fractional-label warnings are unexposed. Successful calls
+preserve IEEE flags/modes and inputs, retaining computed nonfinite outputs.
+
+The corrected integer/mixed-gamma backend and existing histogram/entropy/pair
+arithmetic are unchanged; exact source comparisons check those boundaries.
+The development audit passes 1,703 Source cases (1,470 accepted, 233 paired
+rejections) at 3e-12 with signed-zero/equal-NaN checks and no certificates.
+Cases cover mixed label families, every average method, scalar wrappers,
+empty/unique/noise partitions, extreme beta and invalid parameters/ranks.
+New and existing native tests pass. Million-row NMI/HCV uses around 81 MB,
+below 256 MiB, avoiding an 8 TB contingency table. AMI retains the existing
+hypergeometric cost and O(N) cache; million-row AMI is not the memory fixture.
+Final package integration and fresh typed-cluster-information audits are pending.
+No public algorithm extension or estimator type is added. MIT and retained
+sklearn/NumPy/SciPy/Cephes terms remain.
