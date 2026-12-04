@@ -17892,3 +17892,16 @@ All 1,703 development cases pass (1,470 accepted, 233 paired rejections) at
 native programs pass. Million-row NMI/HCV peaks around 81 MB, avoiding 8 TB
 dense storage; AMI's separate hypergeometric cost remains documented. Final
 fpm/fresh profiles are pending. MIT and existing third-party terms retained.
+
+
+2026-12-04: Final typed NMI/AMI/HCV integration verified. Fpm passes 34 selected
+tests. Fresh checked and scoped O3 profiles each pass 1,703 typed cases (1,470
+accepted, 233 paired rejections), 2,720 retained strict result groups, seven
+native programs and million-row NMI/HCV memory checks below 256 MiB. The
+documented mixed-type example compiles/runs through use sklearn. Exact source
+comparisons preserve the numerical backend and unrelated adapter calculations.
+Current sources, dependencies, objects, executables, reference runtimes and
+reports are rehashed in
+validation/results/typed_cluster_information/verification.json. Comparisons
+use 3e-12 with zero-sign/equal-NaN checks and no certificates. MIT and existing
+third-party terms remain. The translation goal is ongoing.

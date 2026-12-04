@@ -20958,6 +20958,14 @@ empty/unique/noise partitions, extreme beta and invalid parameters/ranks.
 New and existing native tests pass. Million-row NMI/HCV uses around 81 MB,
 below 256 MiB, avoiding an 8 TB contingency table. AMI retains the existing
 hypergeometric cost and O(N) cache; million-row AMI is not the memory fixture.
-Final package integration and fresh typed-cluster-information audits are pending.
+Final fpm integration passes 34 selected tests. Fresh checked and scoped O3
+profiles each pass all 1,703 new cases, 2,720 retained strict clustering result
+groups, seven native programs and the million-row NMI/HCV memory check below
+256 MiB. The documented mixed-type example compiles and runs through use
+sklearn. Exact source comparisons preserve backend and unrelated adapter/metric
+calculations. Source, dependency, object, executable, reference-runtime and
+evidence hashes are verified in
+validation/results/typed_cluster_information/verification.json. New comparisons
+retain 3e-12 tolerances with zero-sign/equal-NaN checks and no certificates.
 No public algorithm extension or estimator type is added. MIT and retained
 sklearn/NumPy/SciPy/Cephes terms remain.
