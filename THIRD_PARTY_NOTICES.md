@@ -1,5 +1,18 @@
 # Third-party notices and provenance
 
+`src/sklearn_missing_indicator.f90` follows scikit-learn 1.6.1
+`impute/_base.py` MissingIndicator and `utils/_mask.py`: dense/CSR masks,
+stored-entry comparisons, missing-only/all feature selection, new-missing
+checks and output feature names. Sparse zero sentinels are rejected as in
+Source. The project uses canonical numeric CSR instead of Source Boolean CSC;
+duplicate true entries are combined with Boolean OR before numeric encoding.
+Typed result methods, compact feature/row workspaces, original integer heap
+sorting and input ownership are MIT integration. The sklearn BSD notice
+remains in `LICENSES/scikit-learn-COPYING`. Existing imports through
+`sklearn_knn_impute`, `sklearn_preprocessing` and `sklearn` are preserved.
+No external code or runtime dependency is added; the project remains MIT
+with its retained third-party notices.
+
 KNNImputer's extended dispatch in `src/sklearn_knn_impute.f90` follows
 scikit-learn 1.6.1 `impute/_knn.py`, `impute/_base.py` and
 `neighbors/_base.py`: numeric missing markers, per-column potential donors,

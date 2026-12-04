@@ -4,6 +4,7 @@ module sklearn_knn_impute
   use sklearn_common, only: dp,require
   use sklearn_pairwise_distances,only:pairwise_distances
   use sklearn_numpy_ordering,only:numpy_argpartition
+  use sklearn_missing_indicator,only:missing_indicator
   use,intrinsic::iso_fortran_env,only:int64
   use, intrinsic :: ieee_arithmetic
   use,intrinsic::ieee_exceptions
@@ -24,17 +25,6 @@ module sklearn_knn_impute
       real(dp),allocatable::weights(:,:)
     end function
   end interface
-  type :: missing_indicator
-    character(16) :: features='missing-only'
-    logical :: error_on_new=.true.
-    real(dp)::missing_values=qnan
-    integer :: n_features_in_=0
-    integer, allocatable :: features_(:)
-  contains
-    procedure :: fit=>indicator_fit
-    procedure :: transform=>indicator_transform
-    procedure :: fit_transform=>indicator_fit_transform
-  end type
   type :: knn_imputer
     integer :: n_neighbors=5,n_features_in_=0
     character(16) :: weights='uniform'
@@ -100,43 +90,6 @@ contains
       total=numpy_sum(x(:split))+numpy_sum(x(split+1:))
     end if
     total=0._dp+total ! np.sum's reduction identity also fixes all-negative-zero sums.
-  end function
-
-  subroutine indicator_fit(self,x)
-    class(missing_indicator), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    logical, allocatable :: missing(:)
-    integer :: j
-    call impute_check(x,self%missing_values)
-    call require(self%features=='missing-only'.or.self%features=='all','unknown MissingIndicator features mode')
-    self%n_features_in_=size(x,2); missing=any(missing_mask(x,self%missing_values),dim=1)
-    if(self%features=='all') missing=.true.
-    self%features_=pack([(j,j=1,size(x,2))],missing)
-  end subroutine
-
-  function indicator_transform(self,x) result(mask)
-    class(missing_indicator), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    logical, allocatable :: mask(:,:),selected(:)
-    integer :: j
-    call require(allocated(self%features_),'MissingIndicator is not fitted')
-    call impute_check(x,self%missing_values)
-    call require(size(x,2)==self%n_features_in_,'MissingIndicator feature count mismatch')
-    if(self%features=='missing-only'.and.self%error_on_new) then
-      allocate(selected(size(x,2))); selected=.false.; selected(self%features_)=.true.
-      do j=1,size(x,2)
-        if(.not.selected(j)) call require(.not.any(missing_mask(x(:,j:j),self%missing_values)), &
-          'MissingIndicator new missing feature')
-      end do
-    end if
-    mask=missing_mask(x(:,self%features_),self%missing_values)
-  end function
-
-  function indicator_fit_transform(self,x) result(mask)
-    class(missing_indicator), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    logical, allocatable :: mask(:,:)
-    call self%fit(x); mask=self%transform(x)
   end function
 
   subroutine knn_imputer_fit(self,x)

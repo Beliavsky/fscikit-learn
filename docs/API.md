@@ -2056,11 +2056,52 @@ missing=indicator%fit_transform(x)
 
 KNNImputer's transform returns real(dp) values, optionally followed by fitted
 missingness columns. Set keep_empty_features=true to retain all-missing
-training columns as zeros. MissingIndicator returns logical values and exposes
+training columns as zeros. MissingIndicator returns logical values for dense inputs and exposes
 1-based features_. Its features control is 'missing-only' or 'all'; set
 error_on_new=false to accept new missingness without changing output width.
 Both types provide fit, transform and fit_transform. Their `missing_values`
 field defaults to NaN and also accepts numeric sentinels, including zero.
+MissingIndicator accepts CSR input as well, except with either signed-zero
+sentinel, which is rejected as in sklearn. Its default `transform` and
+`fit_transform` return logical arrays for dense inputs and native CSR for CSR
+inputs. Use `transform_dense`/`fit_transform_dense` to force logical dense
+results, or `transform_csr`/`fit_transform_csr` to force CSR results from either
+input storage. These typed methods adapt sklearn's `sparse=False/True` output
+option; the default generic implements `sparse='auto'`.
+
+Sparse results are owned, sorted numeric CSR with values 1 for true and no
+stored false entries. Duplicate true entries use Boolean OR. This is an
+explicit binding adaptation of sklearn's Boolean CSC results. Raw CSR input
+entries are compared with the marker before duplicate sums, preserving Source
+behavior even when the coalesced numeric value differs. Missing-only CSR
+fitting/transformation uses stored-entry, row and selected-feature workspace,
+without a feature-width lookup table. All-feature fitting necessarily exposes
+a full `features_` vector. Explicit dense results are checked against default-
+integer array capacity before allocation.
+
+`get_feature_names_out()` returns `feature_string` values such as
+`missingindicator_x0`. Optional `input_features` supplies a full vector of
+native feature strings; its length must equal `n_features_in_`. Default naming
+only materializes selected names, including for wide CSR input. Existing
+composition naming remains supported. Pandas/string/object input, named data
+frames and Boolean sparse storage are outside this numeric binding.
+
+```fortran
+program sparse_indicator_example
+  use sklearn, only: dp,missing_indicator,csr_matrix,csr_from_arrays
+  implicit none
+  type(missing_indicator) :: indicator
+  type(csr_matrix) :: x,mask
+  logical,allocatable :: dense(:,:)
+  indicator%missing_values=-9
+  x=csr_from_arrays(2,3,[1,3,4],[1,3,2],[-9._dp,1._dp,-9._dp])
+  mask=indicator%fit_transform(x)
+  dense=indicator%transform_dense(x)
+  print *,indicator%features_ ! 1, 2
+  print *,dense
+end program
+```
+
 With a non-NaN sentinel, input NaNs and infinities are rejected. Inputs retain
 their original values; fitted training arrays are owned copies.
 

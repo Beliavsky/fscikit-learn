@@ -1799,8 +1799,10 @@ New missingness in a previously complete column is imputed but adds no new
 indicator column. valid_mask_ records retained training features;
 n_features_in_ and indicator_ expose fitted metadata.
 
-`missing_indicator` provides fit, transform and fit_transform. Its output is
-a dense logical matrix. features='missing-only' (default) selects columns
+`missing_indicator` provides fit, transform and fit_transform for dense/CSR
+inputs. Default output is logical dense for dense input and numeric CSR for
+CSR input; typed *_dense and *_csr methods force either output policy.
+features='missing-only' (default) selects columns
 containing NaNs at fit; features='all' selects every column. features_ contains
 1-based native input indices. With missing-only mode, error_on_new=true
 (default) rejects missingness in previously complete features. Setting it
@@ -1813,7 +1815,8 @@ Both types accept NaNs with the default NaN marker and reject infinities,
 empty input dimensions and changed feature counts. A non-NaN numeric marker
 requires finite inputs. Dense numeric CPU arrays and typed procedures are
 supported; sparse input, string columns, direct feature-name APIs and
-partial_fit remain unexposed. Neighbor search is brute force in bounded
+partial_fit remain unexposed for KNNImputer. MissingIndicator supports direct
+output names and CSR masks, with sparse zero markers rejected. Neighbor search is brute force in bounded
 distance blocks, with NumPy-compatible partition selection. The types are re-exported through
 sklearn_preprocessing and sklearn. The package now has 112 core types in
 46 source modules; no runtime dependency or public algorithm extension was
@@ -20678,3 +20681,31 @@ Python kwargs/copy-aliasing/warnings are explicit binding limits. Sparse
 imputation remains unexposed. This expands core sklearn coverage; no estimator
 type or public algorithm extension is added. MIT and retained third-party
 notices apply, including the existing NumPy ordering attributions.
+
+
+### MissingIndicator CSR and output policies (scikit-learn 1.6.1)
+
+MissingIndicator now accepts dense/CSR fitting and queries, including changes
+of storage between fit and transform. Default typed generics follow input
+storage; explicit *_dense and *_csr methods adapt Source sparse=False/True.
+Sparse results are sorted, owned numeric CSR with Boolean-OR duplicate
+coalescing, adapting Source Boolean CSC. Raw input entries are compared with
+the marker before duplicate sums. Signed-zero markers are rejected for sparse
+input; numeric/NaN markers, all/missing-only selection and new-missing checks
+follow Source. Direct feature-name output is available with optional native
+input names; default names are materialized only for selected features.
+
+The implementation is isolated in sklearn_missing_indicator and re-exported
+through all existing imports. KNNImputer retains its public interface and
+arithmetic. Missing-only sparse paths use row/stored-entry/selected-feature
+workspace, without feature-width arrays; all-feature metadata is necessarily
+O(n_features). Explicit dense results have a native array-capacity diagnostic.
+
+The development audit passes 1,104 exact Source comparisons: 807 accepted
+cases and 297 paired rejections. Five native diagnostics pass. A million-row,
+billion-feature case including default names uses about 65 MB, below 256 MiB,
+without a dense or feature-count workspace. Sparse and KNN native tests pass.
+Final fpm integration and fresh checked/optimized indicator audits are pending.
+Typed 0/1 CSR, omitted object/string/Pandas data and explicit result methods
+are documented binding adaptations. MIT and sklearn BSD attribution remain;
+no estimator type or public algorithm extension is added.

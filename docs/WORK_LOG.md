@@ -17689,3 +17689,15 @@ new cases include strict signed-zero checks and use no numerical certificates.
 Numeric markers, callbacks and donor partition behavior remain core sklearn
 coverage with explicit Fortran binding adaptations. MIT and third-party
 notices are retained. Overall translation is ongoing.
+
+
+2026-12-03: Added dense/CSR MissingIndicator storage policies and direct names.
+Moved the type into sklearn_missing_indicator while retaining existing
+re-exports. Added mixed fit/query storage, explicit dense/CSR outputs,
+canonical numeric Boolean-OR masks, stored-entry marker semantics, sparse
+zero-marker rejection and compact feature/row workspaces. Direct default
+feature names do not allocate a full feature-width name vector. Development
+comparison passes all 1,104 Source cases (807 accepted and 297 paired rejects),
+five diagnostics and the million-row/billion-feature memory case (about 65 MB).
+Sparse and KNN native tests pass. Package and fresh profiles, including the
+retained KNN corpus, remain pending. MIT and sklearn BSD notices are retained.
