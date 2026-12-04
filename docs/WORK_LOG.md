@@ -17759,3 +17759,17 @@ four empty-label driver bounds errors; the driver was corrected and the full
 audit rerun successfully. Native cluster-score and retained silhouette tests
 pass. Final package rebuild and both fresh profile audits are pending.
 Documented dense real64 and native label bindings; MIT/BSD notices retained.
+
+
+2026-12-04: Final Calinski-Harabasz/Davies-Bouldin integration verified.
+Fpm passes 24 selected tests. Fresh checked and scoped O3 profiles each pass
+1,862 score cases (1,626 accepted, 236 paired rejections), 3,662 retained
+silhouette cases (2,213 accepted, 1,449 paired rejections), seven native
+programs, two diagnostics and wide/million-row memory checks below 256 MiB.
+The API score example compiles and runs through use sklearn. Source-level
+comparison proves silhouette calculations and shared helper arithmetic
+unchanged by extraction. Current sources, frozen dependencies, objects,
+executables, reference runtimes and reports are rehashed in
+validation/results/cluster_scores/verification.json. Source comparisons use
+3e-12 tolerances and signed-zero checks without numeric certificates.
+MIT integration and retained BSD notices remain. Translation is ongoing.

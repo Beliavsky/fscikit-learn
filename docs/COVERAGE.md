@@ -20778,5 +20778,13 @@ The development audit passes all 1,862 reference configurations against
 sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 (1,626 accepted, 236 paired
 rejections), with 3e-12 absolute/relative tolerances, equal-NaN and signed-zero
 checks. Analytic, typed-label, degenerate geometry and IEEE native tests pass.
-Final fpm integration and fresh checked/optimized profile audits are pending.
+Final fpm integration passes 24 selected tests. Fresh checked and scoped O3
+profiles each pass all 1,862 score configurations and 3,662 retained silhouette
+configurations, seven native programs, two controlled diagnostics and the
+wide/million-row silhouette memory check below 256 MiB. The documented score
+example compiles and runs through the sklearn facade. Exact source comparison
+confirms the silhouette/helper extraction; reference tolerances and zero-sign
+checks are unchanged. Source, dependency, object, executable, reference-runtime
+and nested evidence hashes are verified in
+validation/results/cluster_scores/verification.json.
 MIT integration and retained sklearn/NumPy attribution apply.
