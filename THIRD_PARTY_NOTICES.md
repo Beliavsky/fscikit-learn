@@ -1,5 +1,16 @@
 # Third-party notices and provenance
 
+`src/sklearn_rand_scores.f90` follows scikit-learn 1.6.1
+`metrics/cluster/_supervised.py` Rand and adjusted Rand indices, using the
+existing attributed compact `pair_confusion_matrix` and shared label encoders.
+The original BSD notice remains in `LICENSES/scikit-learn-COPYING`.
+Portable base-2**16 integer products/subtraction and correctly rounded binary64
+conversion reproduce Python integer arithmetic without requiring an int128
+compiler extension. Those helpers, typed-label bindings, empty-array handling,
+IEEE-state preservation and bounded contingency storage are original MIT
+integration. Existing sklearn/NumPy notices remain; no runtime dependency is
+added and the project remains MIT with retained third-party terms.
+
 `src/sklearn_cluster_scores.f90` follows scikit-learn 1.6.1
 `metrics/cluster/_unsupervised.py` Calinski-Harabasz and Davies-Bouldin scores:
 cluster means/dispersion, Euclidean scatter and centroid distances, near-zero

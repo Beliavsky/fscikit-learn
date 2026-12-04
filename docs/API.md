@@ -9462,6 +9462,42 @@ are native integers; string labels, sparse inputs and Array API backends are
 unsupported. Top-k saturation returns the source result without a Python
 warning.
 
+## Rand clustering indices
+
+`rand_score(y,p)` and `adjusted_rand_score(y,p)` compare two one-dimensional
+label vectors of equal length. Each may independently use default/int64
+integers, real32/real64, logical, character or `feature_string` labels. Numeric
+labels must be finite. Fractional labels are grouped by exact identity;
+Python's continuous-label warning is unexposed. Rank-two columns are rejected,
+matching these reference functions. Empty vectors and singleton samples return
+1. Noise labels such as -1 are ordinary cluster identities.
+
+```fortran
+program rand_scores_example
+  use sklearn,only:dp,rand_score,adjusted_rand_score
+  use,intrinsic::iso_fortran_env,only:int64
+  implicit none
+  integer(int64) :: y(4)
+  real(dp) :: p(4)
+  y=[huge(1_int64),huge(1_int64),huge(1_int64)-1,huge(1_int64)-1]
+  p=[0._dp,.5_dp,0._dp,.5_dp]
+  print *,rand_score(y,p)          ! 1/3
+  print *,adjusted_rand_score(y,p) ! -1/2
+end program
+```
+
+The implementation uses compact int64 ordered-pair counts, avoiding a dense
+matrix with one row/column per distinct label. Int64 labels retain their exact
+identities. Adjusted Rand evaluates products and differences using portable
+integer limbs before converting once to binary64, matching Python's wide
+integer formula without overflowing int64 intermediates. The denominator and
+numerator conversions use round-to-nearest, ties-to-even. The pair-count engine
+limits sample counts to less than the largest default integer, so counts fit
+int64. Storage is linear in samples and occupied contingency entries; sorting
+costs O(n log n). Inputs are unchanged and successful calls preserve IEEE flags
+and halting modes. Object/mixed-element labels and alternate array backends are
+outside these typed bindings.
+
 ## Dispersion-based clustering scores
 
 `calinski_harabasz_score(x,labels)` and `davies_bouldin_score(x,labels)` accept

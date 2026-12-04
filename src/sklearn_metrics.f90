@@ -1,4 +1,5 @@
 module sklearn_metrics
+ use sklearn_rand_scores,only:rand_score,adjusted_rand_score
  use sklearn_silhouette,only:silhouette_samples,silhouette_score,silhouette_metric
  use sklearn_cluster_scores,only:calinski_harabasz_score,davies_bouldin_score
  use sklearn_pairwise_distances,only:pairwise_distances,pairwise_distances_csr
@@ -90,36 +91,6 @@ contains
     call require(size(y)>0.and.size(y)==size(p),'invalid metric target sizes')
     call check_x(reshape(y,[size(y),1])); call check_x(reshape(p,[size(p),1]))
   end subroutine
-  subroutine contingency(y,p,table)
-    integer, intent(in) :: y(:),p(:)
-    real(dp), allocatable, intent(out) :: table(:,:)
-    integer, allocatable :: a(:),b(:)
-    integer :: i
-    call require(size(y)>0.and.size(y)==size(p),'invalid cluster labels')
-    a=unique_labels(y); b=unique_labels(p); allocate(table(size(a),size(b))); table=0
-    do i=1,size(y)
-      table(label_index(a,y(i)),label_index(b,p(i)))=table(label_index(a,y(i)),label_index(b,p(i)))+1
-    end do
-  end subroutine
-  real(dp) function adjusted_rand_score(y,p) result(v)
-    integer, intent(in) :: y(:),p(:)
-    real(dp), allocatable :: t(:,:),a(:),b(:)
-    real(dp) :: pairs,sa,sb,st,expected,den
-    call contingency(y,p,t); a=sum(t,dim=2); b=sum(t,dim=1)
-    pairs=real(size(y),dp)*(size(y)-1)/2
-    v=1; if(pairs==0) return
-    sa=sum(a*(a-1)/2); sb=sum(b*(b-1)/2); st=sum(t*(t-1)/2)
-    expected=sa*sb/pairs; den=(sa+sb)/2-expected
-    if(den/=0) v=(st-expected)/den
-  end function
-  real(dp) function rand_score(y,p) result(v)
-    integer, intent(in) :: y(:),p(:)
-    real(dp), allocatable :: t(:,:),a(:),b(:)
-    real(dp) :: pairs
-    call contingency(y,p,t); a=sum(t,dim=2); b=sum(t,dim=1)
-    pairs=real(size(y),dp)*(size(y)-1)/2; v=1
-    if(pairs>0) v=1-(sum(a*(a-1)/2)+sum(b*(b-1)/2)-sum(t*(t-1)))/pairs
-  end function
   real(dp) function homogeneity_score(y,p) result(v)
     integer, intent(in) :: y(:),p(:)
     real(dp) :: c,measure

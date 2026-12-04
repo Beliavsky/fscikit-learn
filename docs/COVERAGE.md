@@ -20788,3 +20788,30 @@ checks are unchanged. Source, dependency, object, executable, reference-runtime
 and nested evidence hashes are verified in
 validation/results/cluster_scores/verification.json.
 MIT integration and retained sklearn/NumPy attribution apply.
+
+
+### Compact Rand and adjusted Rand indices (scikit-learn 1.6.1)
+
+rand_score and adjusted_rand_score use the compact int64 pair-count engine,
+replacing their dense contingency matrices. Both accept independently typed
+one-dimensional default/int64 integer, real32/real64, logical, character and
+feature_string labels, preserving exact int64 identities. Fractional labels
+remain distinct categories; nonfinite labels, invalid ranks/types and unequal
+lengths are rejected. Empty and one-sample partitions retain Source results.
+Noise labels are ordinary identities. Inputs and successful-call IEEE state
+are preserved. The y/p keyword names remain available.
+
+Adjusted Rand computes Python's integer products/differences with portable
+base-2**16 limbs, then converts once to binary64 with ties-to-even rounding.
+No int128 compiler extension is required. Stored counts fit int64 under the
+existing compact engine's default-index sample bound. No estimator type or
+public algorithm extension is added. MIT integration and sklearn BSD notices
+are retained; Python warnings and object/mixed-element backends are unexposed.
+
+Development reference validation passes all 1,764 cases (1743 accepted,
+21 paired rejections), at 2e-15 absolute/relative tolerance with zero-sign
+checks. A million-row singleton contingency test peaks around 81 MB, below
+256 MiB, avoiding an 8 TB dense matrix; large pair products also pass.
+The private limb arithmetic matches Python exactly in 11,173 stress cases.
+Exact source comparisons preserve shared pair counts/encoders and unrelated
+metrics calculations. Final package integration and fresh profile audits are pending.
