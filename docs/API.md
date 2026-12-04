@@ -4037,7 +4037,7 @@ Fowlkes-Mallows reject nonfinite numeric labels and all complex labels, as
 in Source. The optional logical `sparse` keyword on Fowlkes-Mallows has no
 effect on its result, matching Source; Python deprecation warnings are omitted.
 
-Entropy and contingency counts also accept complex32/complex64 labels and
+Entropy and contingency counts also accept complex(real32)/complex(dp) labels and
 nonfinite real/complex values. In NumPy category order, real NaNs form one
 category, and complex values with any NaN component form one category after
 ordinary complex values. Negative/positive zero share a category. Entropy

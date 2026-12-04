@@ -17838,3 +17838,17 @@ rejects), with exact count/CSR/smoothing checks and 3e-12 entropy/FMI tolerance.
 New and existing native tests pass. Million-row CSR contingency/entropy peaks
 around 81 MB and avoids 8 TB dense storage. Final fpm and fresh profiles remain
 pending. Typed output/rank/character conventions and MIT/BSD notices documented.
+
+
+2026-12-04: Final typed clustering histogram/CSR integration verified. Fpm
+passes 32 selected tests. Fresh checked and scoped O3 profiles each pass 2,509
+new cases (2,371 accepted, 138 paired rejections), 1,764 retained Rand cases
+(1,743 accepted, 21 paired rejections), seven native programs and million-row
+CSR contingency/entropy memory checks below 256 MiB. The documented typed/CSR
+example compiles and runs through use sklearn. Exact source comparisons
+preserve the integer backend and unrelated metrics/MI/Rand bodies. Current
+sources, dependencies, objects, executables, reference runtimes and reports are
+rehashed in validation/results/cluster_label_counts/verification.json.
+Counts, CSR layout and smoothing compare exactly, entropy/FMI use 3e-12
+tolerances and signed-zero checks. No new numerical certificates are added;
+existing AMI limitations remain. MIT/BSD retained. Translation is ongoing.

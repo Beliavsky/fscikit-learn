@@ -20869,7 +20869,7 @@ Original integration remains MIT with sklearn/NumPy/SciPy BSD notices retained.
 entropy, contingency_matrix, pair_confusion_matrix and fowlkes_mallows_score
 accept independently typed default/int64 integer, real32/real64, logical,
 character and feature_string labels, preserving exact int64 identities.
-Entropy/contingency also accept nonfinite real and complex32/complex64 labels,
+Entropy/contingency also accept nonfinite real and complex(real32)/complex(dp) labels,
 with NumPy ordering, zero equivalence and NaN-category grouping. Pair metrics
 reject nonfinite/complex labels. Paired labels are vectors; entropy also counts
 matrices with Source empty-axis conventions. Higher-rank entropy is unexposed.
@@ -20889,6 +20889,14 @@ Development validation passes 2,509 reference configurations (2,371 accepted,
 infinite-eps acceptance mismatch; the guard and native test were corrected,
 and the full audit rerun. A million-row singleton CSR contingency and entropy
 test peaks around 81 MB, below 256 MiB, avoiding an 8 TB dense matrix. Both new
-and existing clustering-information native programs pass. Final package
-integration and fresh cluster-label profile audits are pending.
+and existing clustering-information native programs pass. Final fpm integration passes 32 selected tests. Fresh checked and scoped O3
+profiles each pass all 2,509 new reference configurations and 1,764 retained
+Rand configurations, seven native programs and the million-row memory check
+below 256 MiB. The documented typed-label/CSR example compiles and runs through
+the sklearn facade. Exact source comparisons confirm unchanged integer backend
+calculations and unrelated metric/MI/Rand bodies. Source, dependency, object,
+executable, reference-runtime and nested evidence hashes are verified in
+validation/results/cluster_label_counts/verification.json. Counts, CSR layout
+and smoothing compare exactly; entropy/FMI use 3e-12 tolerances and zero-sign
+checks without new numerical certificates. Existing AMI limitations remain.
 MIT integration and retained sklearn/NumPy/SciPy BSD notices apply.

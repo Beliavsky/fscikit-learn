@@ -30,7 +30,7 @@ def cases():
 
 def typed(values,kind):
     if kind in [11,12,13,16]:
-        z=values.astype(complex)+1j*(values%3)
+        z=values.astype(complex)+1j*np.fmod(values,3)
         if kind in [12,16]:
             if len(z):z[0]=complex(1,np.nan)
             if len(z)>1:z[1]=complex(np.nan,2)
