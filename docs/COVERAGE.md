@@ -20923,5 +20923,14 @@ zero-margin/zero-mass tables. Kernel checks cover 9,103 integer arguments and
 recorded one-ULP difference near two billion. Its kernel gate is one ULP;
 no data-specific correction is used. A million-sample balanced EMI cache check
 peaks around 37 MB, below 256 MiB. New and existing native tests pass.
-Final package integration and fresh expected-information profile audits are pending.
+Final fpm integration passes 33 selected tests. Fresh checked and scoped O3
+profiles each pass the 2,720 legacy result groups without certificates, all 366
+additional strict fixtures, seven native programs, the 9,103-input kernel audit
+and the million-sample memory check below 256 MiB. The documented example
+compiles and runs through use sklearn. Unrelated integer/backend/typed/Rand/MI
+bodies are unchanged by exact source comparison. Source (including C), compiler,
+dependency, object, executable, reference-runtime and nested report hashes are
+verified in validation/results/expected_information/verification.json.
+Public comparisons use 3e-12 tolerances; the explicitly reported private gamma
+kernel difference remains bounded by one ULP in the tested inputs.
 Original integration remains MIT, with retained sklearn/SciPy/Cephes notices.

@@ -17866,3 +17866,17 @@ with one one-ULP gamma difference near two billion explicitly recorded. No
 special correction is added. Million-sample caches peak around 37 MB. Native
 tests pass; final fpm/fresh profiles are pending. No public API/type/extension
 is added; unrelated backend calculations are mechanically preserved.
+
+
+2026-12-04: Final mixed-gamma EMI/AMI integration verified. Fpm passes 33
+selected tests. Fresh checked and scoped O3 profiles each pass 2,720 legacy
+result groups without certificates, 366 additional strict fixtures, seven
+native programs, 9,103 kernel inputs/36,412 outputs and the million-sample
+memory check below 256 MiB. The documented example compiles/runs through
+use sklearn. Exact source comparisons preserve unrelated backend and typed
+calculations. Current Fortran/C sources, dependencies, objects, executables,
+reference runtimes and reports are rehashed in
+validation/results/expected_information/verification.json. The private gamma
+audit records its one-ULP difference; C scalar outputs are bit-exact. Public
+EMI/AMI comparisons use 3e-12 with no certificates. MIT integration and
+retained sklearn/SciPy/Cephes notices remain. Translation is ongoing.
