@@ -4341,3 +4341,14 @@ cluster/_spectral.py and manifold/_spectral_embedding.py. Existing scikit-learn
 BSD terms apply to translated portions. ARPACK, SciPy LOBPCG and LU helpers
 retain their previously documented notices. Original typed interfaces,
 diagnostics and validation harnesses remain MIT contributions.
+
+
+### Logistic L-BFGS loss and optimizer integration
+
+Binary and multinomial logistic losses and gradients follow scikit-learn 1.6.1
+_loss/_loss.pyx.tp and linear_model/_linear_loss.py. L-BFGS-B settings and
+iteration reporting follow linear_model/_logistic.py and SciPy 1.15.3
+optimize/_lbfgsb_py.py. Existing scikit-learn BSD, SciPy COPYING and vendored
+L-BFGS-B terms apply to their translated portions. Matrix reductions reuse
+the existing attributed OpenBLAS-derived native kernels. Original typed
+dense/CSR integration, numerical diagnostics and tests remain MIT.
