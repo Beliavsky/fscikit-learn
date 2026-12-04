@@ -21348,3 +21348,32 @@ continues to report both differences; --allow-singular-certificates permits
 only independently certified nonunique cases. This is not a broader tolerance
 or a claim of reference equality. The full translation goal remains open.
 Final package/profile evidence follows after integration.
+
+
+Final FastMCD selection verification (implementation fb71111): fpm passes all
+13 selected native programs. Fresh checked and scoped O3 builds each pass the
+same 13 programs, all 2,080 postprocessing cases, all 782 retained covariance
+result groups directly against sklearn (no former univariate tie certificates),
+all 18,440 quantile values bit-for-bit, 36 scalar-math control-state checks and
+six state guards. The documented facade example returns location 8, covariance
+8.25 and support rows 5 through 14.
+
+Each fresh raw-selection audit covers 473 configurations: 467 successful calls
+and six paired rejections, including 409 entirely finite univariate cases with
+exact location, covariance, support and distances. Checked execution retains
+strict Source differences at fixtures 397 and 400; scoped O3 retains fixture
+400. Those two/one cases pass independent singular-minimum certificates and
+remain explicitly distinct from direct Source matches. There are no unexpected
+failures. The million-row raw-selection checks match location/covariance and
+support checksums exactly, with peak working sets 74,887,168 / 75,960,320 bytes
+(checked / O3). Million-row postprocessing peaks are 65,449,984 / 65,429,504
+bytes. Both are below the 256 MiB limits.
+
+Frozen package inputs, retained procedure bodies, dependency snapshots, objects,
+executables and nested report hashes are verified in
+validation/results/mcd_selection/verification.json. Only the two robust Fortran
+modules and scalar C adapter are optimized; dependent callers remain checked.
+Temporary-build cleanup was attempted after verification, but the execution
+policy rejected the scoped deletion commands. No files were deleted; the plan
+and rejection are recorded in validation/results/mcd_selection/cleanup.json.
+The complete translation goal remains open.

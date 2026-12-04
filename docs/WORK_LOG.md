@@ -17953,3 +17953,20 @@ remain. The overall translation is ongoing.
 2026-12-04: Robust fit integration VERIFIED. fpm 12 native; fresh checked/O3 each 12 native, 2080 method fixtures (2038 accepted/42 paired rejections), 782 retained groups (12 existing univariate certificates), 18440 bitwise quantiles, 36 C control-state checks, 6 diagnostics, million-row workspace ~65 MB, facade example. In-repo executables disappeared during first run; added optional external --work-dir and fully reran profiles outside repo. Frozen hashes verified: validation/results/robust_quantile_fit/verification.json. Implementation 85e02fb; no push.
 
 2026-12-04: FastMCD now uses NumPy partition/order semantics, original-order buffered univariate variance, empirical concentration moments and existing LU fast_logdet. Raw calls preserve IEEE state. Development: 782 direct legacy groups (no former univariate certificates), 400 finite exact raw cases plus IEEE boundaries, million-row exact moments/support checksums ~76 MB. Two undersupported singular fixtures retain explicit independent nonuniqueness diagnostics, not Source equality. Full integration pending.
+
+
+2026-12-04 FastMCD selection final verification (fb71111)
+- fpm: 13 selected tests passed; documented sklearn facade example passed.
+- Fresh checked/scoped O3: 13 native tests, 2080 public-method cases, 782 direct
+  covariance groups, 18440 bitwise quantiles, 36 C control-state checks, 6 guards.
+- Raw selection: 473 cases/profile, 467 successful and 6 paired rejections;
+  409 finite univariate cases exact. Source differences: checked 397/400,
+  optimized 400, retained as independently certified singular diagnostics.
+- Million-row raw moments/support checksums exact; peaks 74887168/75960320 bytes.
+  Postprocessing peaks 65449984/65429504 bytes. All memory limits passed.
+- Final source/dependency/object/executable/report hashes verified in ignored
+  validation/results/mcd_selection/verification.json. No push performed.
+- User requested cleanup after validation. Verified seven task-owned temporary
+  directories for cleanup, but execution policy rejected both scoped and literal
+  PowerShell Remove-Item commands as blocked by policy. No deletion performed;
+  ignored cleanup.json records the plan and rejection. Translation goal open.
