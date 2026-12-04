@@ -17787,3 +17787,16 @@ binding with type validation. Million-row tests peak around 81 MB and avoid
 8 TB of dense contingency storage. Private arithmetic matches 11,173 exact
 Python integer cases. Shared helper modules and unrelated metrics bodies are
 unchanged. Final fpm and fresh profile audits remain pending. MIT/BSD retained.
+
+
+2026-12-04: Final compact Rand integration verified. Fpm passes 28 selected
+tests. Fresh checked and scoped O3 profiles each pass 1,764 reference cases
+(1,743 accepted, 21 paired rejections), seven native programs, million-row
+memory checks below 256 MiB and 11,173 exact Python-integer arithmetic cases.
+The documented Rand example compiles and runs through use sklearn. Exact
+source comparisons preserve shared pair-count and label modules and unrelated
+metrics bodies. Current sources, dependencies, objects, executables, reference
+runtimes and reports are rehashed in validation/results/rand_scores/verification.json.
+Reference comparisons use 2e-15 tolerances and signed-zero checks without
+numerical certificates. MIT integration and retained BSD notices remain.
+The overall translation goal is ongoing.

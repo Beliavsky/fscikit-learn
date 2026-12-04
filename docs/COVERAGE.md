@@ -20814,4 +20814,12 @@ checks. A million-row singleton contingency test peaks around 81 MB, below
 256 MiB, avoiding an 8 TB dense matrix; large pair products also pass.
 The private limb arithmetic matches Python exactly in 11,173 stress cases.
 Exact source comparisons preserve shared pair counts/encoders and unrelated
-metrics calculations. Final package integration and fresh profile audits are pending.
+metrics calculations. Final fpm integration passes 28 selected tests. Fresh checked and scoped O3
+profiles each pass all 1,764 reference cases, seven native programs, the
+million-row memory check below 256 MiB and 11,173 exact private-arithmetic
+comparisons. The documented Rand example compiles and runs through the
+sklearn facade. Shared pair-count/label modules and unrelated metrics bodies
+are unchanged by exact source comparison. Source, dependency, object,
+executable, reference-runtime and evidence hashes are verified in
+validation/results/rand_scores/verification.json. Reference comparisons use
+2e-15 tolerances and zero-sign checks without numerical certificates.
