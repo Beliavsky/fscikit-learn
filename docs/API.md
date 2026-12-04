@@ -15331,3 +15331,31 @@ x = csr_from_arrays(2, 3, [1,3,4], [1,3,2], [1._dp,2._dp,3._dp])
 k = rbf_kernel(x, gamma=0.5_dp)
 k = polynomial_kernel(x, degree=1.5_dp, coef0=2._dp)
 ```
+
+### KernelPCA real polynomial degree
+
+`kernel_pca%degree` is a real64 scalar, default `3`, and accepts finite values
+greater than or equal to zero, matching scikit-learn 1.6.1. This includes
+fractional degrees below one and degree zero. Validation also applies when the
+selected kernel ignores degree. Assignments such as `model%degree=2` still
+work; structure constructors require a real argument, for example
+`kernel_pca(degree=2._dp)`.
+
+The same degree is used for dense/CSR fitting, either query storage, and dense
+learned inverse transforms. Fractional powers can produce nonfinite kernels
+or significant negative eigenvalues; these retain the existing rejection
+checks. A valid degree does not guarantee a positive semidefinite kernel.
+Sparse inverse fitting, sparse precomputed kernels and ARPACK remain outside
+the supported KernelPCA interface. All fits retain a dense centered Gram matrix.
+
+```fortran
+use sklearn, only: dp, kernel_pca
+type(kernel_pca) :: model
+real(dp) :: x(4,1)
+real(dp), allocatable :: embedding(:,:)
+x(:,1) = [0._dp, 0.1_dp, 0.4_dp, 0.8_dp]
+model%kernel = 'poly'
+model%degree = 2.5_dp
+model%n_components = 2
+embedding = model%fit_transform(x)
+```

@@ -10,7 +10,8 @@ module sklearn_kernel_pca
   private
   public :: kernel_pca
   type :: kernel_pca
-    integer :: n_components=0,degree=3
+    integer :: n_components=0
+    real(dp) :: degree=3
     integer :: iterated_power=-1,random_state=0
     character(16)::eigen_solver='dense'
     integer::n_features_in_=0,n_samples_fit_=0
@@ -60,6 +61,7 @@ contains
     call require(ieee_is_finite(self%alpha),'kernel PCA alpha must be finite and nonnegative')
     call require(self%alpha>=0,'kernel PCA alpha must be finite and nonnegative')
     call require(ieee_is_finite(self%gamma).and.ieee_is_finite(self%coef0),'kernel PCA controls must be finite')
+    call require(ieee_is_finite(self%degree),'kernel PCA degree must be finite')
     call require(.not.(self%fit_inverse_transform.and.self%kernel=='precomputed'), &
       'kernel PCA inverse fitting does not support precomputed kernels')
     if(allocated(self%dual_coef_))deallocate(self%dual_coef_)

@@ -20532,3 +20532,26 @@ in validation/results/public_kernels/verification.json. Source, dependency,
 object, executable and nested evidence hashes are verified. Existing
 sklearn/SciPy/NumPy/OpenBLAS/LIBSVM notices and MIT integration are retained.
 Overall sklearn translation remains incomplete.
+
+
+### KernelPCA real polynomial degrees (scikit-learn 1.6.1)
+
+KernelPCA now exposes a real64 degree instead of an integer. Finite values
+at least zero are supported through dense/CSR fit and mixed query paths;
+dense learned inverse transforms use the same real degree. Invalid degrees
+are rejected even when the selected metric ignores degree. The estimator's
+zero-degree control remains distinct from direct polynomial_kernel's degree
+constraint. Existing solver, sparse inverse and precomputed limits remain.
+Structure constructors need real degree arguments; ordinary integer assignment
+still converts to real64.
+
+Checked and scoped O3 audits each pass five native programs and 510 Source
+configurations: 294 real-degree/control/preimage cases (234 accepted and 60
+paired rejections) plus all 216 retained dense/CSR KernelPCA configurations.
+Numeric comparisons use the retained 3e-7 absolute/relative tolerances, without
+new certificates. The profile driver also recompiles manifold because Isomap
+contains a KernelPCA instance. Reports and input/object hashes are verified in
+validation/results/kernel_real_degree/standalone_verification.json.
+The separate fpm integration rebuild is still running; no package-wide result
+is claimed in this entry. This is core sklearn coverage, with no public
+extension or new external code. MIT licensing and existing attribution remain.

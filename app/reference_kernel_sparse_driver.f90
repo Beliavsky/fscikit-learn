@@ -6,7 +6,8 @@ program reference_kernel_sparse_driver
   type(kernel_pca)::model
   type(csr_matrix)::s,t
   real(dp),allocatable::x(:,:),q(:,:),z(:,:),projected(:,:)
-  integer::n,p,m,kernel,solver,train_storage,query_storage,i,unit,out
+  integer::n,p,m,kernel,solver,train_storage,query_storage,i,unit,out,ios,inverse
+  logical::controls
   character(1024)::path
   character(16),parameter::names(6)=[character(16)::'linear','rbf','poly','cosine','precomputed','sigmoid']
   call get_command_argument(1,path);open(newunit=unit,file=trim(path),status='old')
@@ -18,7 +19,12 @@ program reference_kernel_sparse_driver
   do i=1,m
     read(unit,*)q(i,:)
   end do
-  close(unit);model%kernel=names(kernel+1);model%gamma=.4_dp;model%degree=2;model%random_state=42
+  model%gamma=.4_dp;model%degree=2;inverse=0
+  ! Optional trailing controls retain the original reference-driver protocol.
+  read(unit,*,iostat=ios)model%degree,model%gamma,model%coef0,model%alpha,inverse
+  controls=ios==0
+  close(unit);model%kernel=names(kernel+1);model%random_state=42
+  model%fit_inverse_transform=inverse/=0
   model%iterated_power=1;if(solver==1)model%eigen_solver='randomized'
   if(train_storage==0)then
     z=model%fit_transform(x)
@@ -38,6 +44,14 @@ program reference_kernel_sparse_driver
   call vector(reshape(projected,[size(projected)]))
   write(out,*)model%n_features_in_,model%n_samples_fit_,merge(1,0,model%sparse_fit_), &
     merge(1,0,allocated(model%x_fit_)),merge(1,0,allocated(model%x_fit_csr_))
+  if(controls)then
+    write(out,'(*(es26.17e3,1x))')model%degree,model%gamma_
+    if(model%fit_inverse_transform)then
+      projected=model%inverse_transform(projected)
+      call vector(reshape(projected,[size(projected)]))
+      call vector(reshape(model%dual_coef_,[size(model%dual_coef_)]))
+    end if
+  end if
   close(out)
 contains
   function raw(a)result(matrix)
