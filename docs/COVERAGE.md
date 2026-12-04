@@ -20466,3 +20466,69 @@ Sources, frozen dependencies, compiled objects, binaries and nested evidence
 hashes are verified. Existing sklearn/SciPy/NumPy/OpenBLAS BSD notices and MIT
 integration are retained, with explicit attribution in THIRD_PARTY_NOTICES.md.
 Overall sklearn translation remains incomplete.
+
+
+### Public RBF, polynomial and sigmoid kernels (2026-12-03)
+
+Direct rbf_kernel, polynomial_kernel and sigmoid_kernel now support dense,
+CSR and mixed inputs, omitted Y and explicitly associated self inputs. Dense
+results follow sklearn 1.6.1's Euclidean/norm-dot composition or safe products,
+including quiet overflow and NaNs. Source direct-function constraints are
+explicit: scalar gamma is finite and nonnegative, polynomial degree is a
+finite real at least one, and coef0 is finite. Common real, signed integer and
+logical scalar parameter kinds are accepted. Polynomial degrees are no longer
+restricted to native default integers. Inputs remain real64 feature matrices.
+Successful calls preserve caller arrays, parameters and complete IEEE state.
+
+The baseline's Hidden(ndarray) gamma route is also exposed through rank-one
+and rank-two arrays broadcast against the sample-by-sample output. Legacy
+arrays bypass scalar finite/nonnegative constraints, matching source. RBF
+negates these arrays in their original numeric dtype before float64 arithmetic:
+signed integer minima retain NumPy wrapping, and boolean gamma arrays are
+rejected for RBF while polynomial/sigmoid accept them. Unsupported dtypes,
+ranks or broadcasts produce controlled diagnostics. Zero-dimensional NumPy
+parameter arrays map to one-element native arrays so their array validation
+route remains distinct from scalar values. This is source legacy compatibility,
+not a new anisotropic or per-feature RBF algorithm.
+
+SVM model kernel adapters are now internal in sklearn_model_kernels, retaining
+the established stable-distance and integer-power arithmetic and estimator
+controls, including polynomial degree zero. Public-function constraints do not
+replace estimator constraints. Dense KernelPCA now uses the same named kernel
+dispatch route as its sparse counterpart, matching sklearn's filtered-parameter
+flow and supporting its existing degree-zero control. KernelPCA's native degree
+field remains integer; this change does not claim full estimator parameter parity.
+No extra optimizer, estimator or non-sklearn algorithm is introduced.
+
+The module dependency change exposed compiler-generated vtable incompatibility
+in a partial development build. The generated object/module directory and its
+cache index were preserved by moving them into
+validation/results/public_kernels/compiler_cache_before and cache_before.toml;
+the canonical package was rebuilt with fresh module/object files while reusing
+and relinking its executable paths. Automatic approval review had rejected a
+cache-deletion attempt as blocked by policy; no cache files were deleted by
+that rejected command. The successful archival move was separately checked to
+stay inside the workspace with no reparse points or active package builds.
+
+Checked and scoped-O3 profiles each passed 6843 direct-kernel fixtures,
+including 1744 gamma-array cases, 1173 paired source rejections, 82116 groups and
+2242472 values against sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3. Cases cover
+all input orientations, self/cross behavior, raw duplicates, scalar constraints,
+real/large integer degrees, signed zeros, broadcast arrays, NaN/Inf arrays,
+boolean dtype rules and signed integer negation limits. The native facade,
+estimator degree-zero regression and billion-feature sparse cases pass, with
+memory below 256 MiB. All result matrices are dense; CSR inputs avoid dense
+feature-width storage through the shared product/norm engines.
+
+Final fpm integration passes 39 selected tests. Afterward, both profiles use
+frozen rebuilt dependencies and retain 36 native programs, all six kernel audits
+(including 216 KernelPCA configurations), linear/cosine typed-result tests and
+memory checks, and the Euclidean/Manhattan/Laplacian/cosine/legacy distance
+corpora. The 20 existing legacy offset roundoff certificates remain separately
+identified. SVR, NuSVR, OneClassSVM, SVC, NuSVC and legacy kernel-SVM comparisons
+retain their existing source and numerical-certificate contracts without
+changed tolerances; case-level certificate-record and check counts are stored
+in validation/results/public_kernels/verification.json. Source, dependency,
+object, executable and nested evidence hashes are verified. Existing
+sklearn/SciPy/NumPy/OpenBLAS/LIBSVM notices and MIT integration are retained.
+Overall sklearn translation remains incomplete.

@@ -15310,3 +15310,24 @@ x = csr_from_arrays(2, 3, [1,3,4], [1,3,2], [1._dp,2._dp,3._dp])
 dense_result = cosine_similarity(x)
 sparse_result = cosine_similarity_csr(x)
 ```
+
+
+### Public nonlinear kernels
+
+`rbf_kernel(x, y, gamma)`, `polynomial_kernel(x, y, degree, gamma, coef0)` and `sigmoid_kernel(x, y, gamma, coef0)` accept real64 dense matrices, CSR matrices, and either mixed orientation. All arguments after `x` are optional, except that mixed inputs require `y`; omitted `y` computes self kernels. All return owned dense arrays. Import from `sklearn_metrics`, `sklearn`, or `sklearn_public_kernels`.
+
+Scalar gamma must be finite and nonnegative, degree must be a finite real at least one, and coef0 must be finite. Defaults are 1/n_features, 3 and 1 respectively. Real64/real32, standard signed integer kinds and logical scalar values are supported. Real polynomial degrees use source-compatible floating power, retaining NaNs for negative bases with fractional powers.
+
+Legacy gamma arrays broadcast over the output matrix, not over feature columns. A vector has length 1 or samples_y; a matrix has each dimension equal to 1 or the corresponding output dimension. This source legacy route allows negative and nonfinite values. RBF negates integer arrays in their original dtype, including minimum-value wrapping; boolean gamma arrays are rejected for RBF and accepted by polynomial/sigmoid. Use a one-element native array to represent a zero-dimensional NumPy parameter array. Degree and coef0 are scalar-only.
+
+Unsorted/duplicate CSR inputs are retained without caller mutation. RBF uses source stored-entry norms and dot products; polynomial and sigmoid use shared safe products. Successful calls preserve parameter/input storage and IEEE state. Public degree constraints are separate from estimator controls: SVM adapters retain integer degree zero, and KernelPCA uses kernel dispatch.
+
+```fortran
+use sklearn, only: dp, polynomial_kernel, rbf_kernel
+use sklearn_sparse, only: csr_matrix, csr_from_arrays
+type(csr_matrix) :: x
+real(dp), allocatable :: k(:,:)
+x = csr_from_arrays(2, 3, [1,3,4], [1,3,2], [1._dp,2._dp,3._dp])
+k = rbf_kernel(x, gamma=0.5_dp)
+k = polynomial_kernel(x, degree=1.5_dp, coef0=2._dp)
+```
