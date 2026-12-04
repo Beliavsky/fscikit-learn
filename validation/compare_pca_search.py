@@ -32,6 +32,10 @@ def main():
         model = GridSearchCV(Pipeline([('reduce', reducer), ('model', Ridge(alpha=.3, solver='svd'))]),
             dict(reduce__n_components=[1, 2, 3], reduce__tol=[0., 1e-8], reduce__svd_solver=['arpack']),
             cv=3, scoring='neg_mean_squared_error', return_train_score=True, error_score='raise').fit(x, y)
+        r = model.cv_results_
+        expected = [np.column_stack([r[f'split{k}_test_score'] for k in range(3)]),
+                    np.column_stack([r[f'split{k}_train_score'] for k in range(3)]),
+                    r['mean_test_score'], r['rank_test_score'], model.predict(x)]
         p = subprocess.run([str(a.executable), *(['--well-separated'] if separated else [])],
                            stdin=subprocess.DEVNULL, capture_output=True, text=True)
         errors, differences, replay = [], [], []
@@ -61,6 +65,8 @@ def main():
                 coef = np.fromstring(next(lines), sep=' '); intercept = float(next(lines))
                 tr, te = folds[fit % 3] if fit < 18 else (np.arange(len(x)), np.arange(len(x)))
                 assert samples == len(tr)
+                candidate = fit//3 if fit < 18 else int(meta[0])-1
+                assert k == r['params'][candidate]['reduce__n_components']
                 centered = x[tr]-x[tr].mean(axis=0); covariance = centered.T @ centered/(len(tr)-1)
                 spectrum = np.linalg.eigvalsh(covariance)[::-1]
                 bound = 64*np.finfo(float).eps*6*max(1., np.linalg.norm(covariance, 2))

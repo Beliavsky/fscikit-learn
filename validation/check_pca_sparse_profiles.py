@@ -126,6 +126,10 @@ def main():
         assert nested.get('passed', True) and not nested.get('failures', [])
         if key == 'sparse':
             assert nested['configurations'] == 284 and nested['successful'] == 265 and nested['paired_rejections'] == 19
+        if key == 'composition':
+            assert len(nested['cases']) == 2 and not nested['cases'][0]['source_differences']
+            assert all(len(c['independent_replays']) == 19 and all(r['passed'] for r in c['independent_replays']) for c in nested['cases'])
+            assert all(c['case'] == 'near-degenerate' for c in nested['source_failures'])
         evidence[key] = dict(report=str(report), sha256=sha(report))
     exe = lambda n: binaries[n]['path']
     legacy = 'release' if a.profile == 'optimized' else 'checked'
