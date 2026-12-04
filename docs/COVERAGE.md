@@ -3408,15 +3408,15 @@ unweighted or finite nonnegative-weighted classification accuracy, while
 MinCovDet.score is the Gaussian likelihood. Fitting itself does not accept
 sample weights, consistent with sklearn.
 
-Raw estimates can be nonunique at distance or determinant ties. Native support
-selection uses stable ascending distance order. In the univariate shortest-half
-path, two boundary observations can be exactly equidistant from the midpoint;
-NumPy's unstable sort may choose a different one. Validation explicitly checks
-tied boundary eligibility, selected variance/distances and consistency factor,
-then still compares corrected/reweighted estimates and outlier labels directly
-against sklearn. All remaining fixtures compare exact support masks, including
-singular covariance with an exact zero column. Numerical equality of arbitrary
-raw tied choices is not claimed for every platform or dataset.
+Raw estimates can be nonunique at distance or determinant ties. Concentration
+steps now use NumPy-compatible partial partitioning, and candidates and
+univariate boundary ties use the existing NumPy-compatible index sorter.
+The previously certified univariate tie choices now match sklearn directly in
+the retained suite. Singular supports containing no more rows than features
+can still yield different mathematically nonunique estimates because the
+native Jacobi pseudoinverse and reference LAPACK arithmetic order tied
+leverages differently. Such differences remain explicit numerical diagnostics;
+they are not claimed as Source equality. See the selection audit below.
 
 
 ## Bisecting K-means
@@ -21300,3 +21300,51 @@ Independent profiles were rebuilt and fully rerun outside the repository;
 the profile tool now accepts --work-dir for this separation. The fpm package
 run and its frozen source inputs remained valid. Final verification above
 refers to the completed external-workspace builds.
+
+
+## FastMCD concentration selection and univariate moments
+
+FastMCD concentration steps now choose supports with the existing translated
+NumPy argpartition helper, preserving its selected-row order for means and
+empirical covariance. Candidate determinant ranking and one-feature support
+ordering use NumPy-compatible argsort. One-feature data sorting now uses the
+same efficient sorter, replacing insertion sorting. All shortest-half ties
+contribute to the buffered NumPy mean of endpoint pairs. Variance uses selected
+rows in original input order and their own mean, distinct from the retained
+shortest-half location. Mean/variance reductions reproduce NumPy's default
+8,192-value buffers. Raw million-row one-feature fitting uses linear workspace
+and O(n log n) sorting.
+
+Concentration means and covariance use the same empirical-array computation
+as sklearn's default covariance callback. Determinants now use the existing
+LU-based fast_logdet implementation, also improving the determinant used in
+MinCovDet likelihood scoring. Precision retains the native symmetric Jacobi
+pseudoinverse and now rejects nonfinite covariance like scipy.linalg.pinvh.
+Raw FastMCD calls preserve IEEE flags and halting modes and do not modify input
+data. Fitted types, public signatures, fit/postprocessing/scoring method
+bodies, RNG, quantile kernels and the shared ordering/covariance/LU kernels
+are retained by exact source comparisons.
+
+Development checks match all 782 retained covariance result groups directly
+with sklearn; the former 12 univariate tie certificates are no longer used.
+Four hundred finite univariate raw fixtures match location, covariance,
+support and every distance exactly, including lengths adjacent to 8,192 and
+16,385, tied, constant, duplicated and cancellation-heavy data. Sixteen IEEE
+boundary fixtures cover signed zero, tiny/subnormal variance and overflow,
+with 13 successful calls and three paired rejections; nine of those cases
+have entirely finite exact outputs. Additional multivariate cases exercise
+random starts, partitioning and selection. A million-row check matches raw
+location/covariance exactly and both selected-index checksums, and agrees on
+the distance sum within 3e-10, using about 76 MB (below 256 MiB).
+
+Two seven-row, five-feature fixtures with support_fraction=.75 still choose
+different supports from sklearn. Both select five rows, have the population
+mean/covariance of those rows, PSD rank-four covariance and distances matching
+an independent scipy.linalg.pinvh calculation. Because covariance from five
+rows has rank at most four, both determinants are mathematically zero and
+globally minimal. The audit records the distinct estimates, support masks and
+independent certificates as numerical diagnostics. Strict comparison mode
+continues to report both differences; --allow-singular-certificates permits
+only independently certified nonunique cases. This is not a broader tolerance
+or a claim of reference equality. The full translation goal remains open.
+Final package/profile evidence follows after integration.

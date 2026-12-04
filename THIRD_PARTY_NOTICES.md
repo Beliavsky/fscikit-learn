@@ -4247,3 +4247,13 @@ a temporarily selected thread-local x87 precision on supported Windows GNU
 x86 builds; its control-word handling is original adapter code. Cephes/Boost
 kernel expressions and coefficients retain the previously listed notices.
 No MinGW runtime implementation source or SciPy binary is distributed here.
+
+
+FastMCD concentration partitioning, candidate ordering, shortest-half location
+and selected-row variance follow scikit-learn 1.6.1 covariance/_robust_covariance.py,
+with NumPy 2.2.6 _methods.py/fromnumeric.py reduction and index-order contracts.
+Existing scikit-learn and NumPy BSD notices apply. Index sorting/partitioning
+reuse the Intel x86-simd-sort adaptation and its retained BSD notice (plus
+its existing Microsoft STL NaN fallback notice). Determinant evaluation reuses
+the native OpenBLAS-derived LU core under its retained BSD terms. Original
+buffered reduction, selected-row storage and IEEE adapters are MIT contributions.

@@ -16073,3 +16073,38 @@ program robust_postprocess_example
   print *, location, covariance, count(support)
 end program
 ```
+
+
+## Raw FastMCD selection
+
+`fast_mcd` retains its allocated location/covariance/support/distance outputs.
+Concentration supports use NumPy-compatible partial partitioning, while
+candidate and univariate boundary ordering use NumPy-compatible argsort.
+One-feature variance uses selected rows in original input order and their
+own mean. The shortest-half location is retained independently, as in sklearn.
+Native `support_fraction=0` selects the automatic support-size rule. Automatic
+support larger than the row count is rejected, matching the reference's
+partition failure. Finite inputs can produce nonfinite raw results at extreme
+scales, following the reference arithmetic; nonfinite covariance needed for
+precision is rejected. Successful calls preserve IEEE state and input data.
+
+```fortran
+program fast_mcd_selection_example
+  use sklearn, only: dp, fast_mcd
+  implicit none
+  real(dp) :: x(17,1)
+  real(dp), allocatable :: location(:), covariance(:,:), distances(:)
+  logical, allocatable :: support(:)
+  integer :: i
+  x(:,1) = [(real(i-1,dp), i=1,17)]
+  call fast_mcd(x, location, covariance, support, distances, random_state=7)
+  print *, location, covariance, count(support)
+  print *, pack([(i,i=1,17)], support)
+end program
+```
+
+On the validated reference this returns location 8, covariance 8.25, and the
+ten rows 5 through 14. Singular multivariate supports with no more rows than
+features can have nonunique zero-determinant estimates. Two documented
+fixtures still select different valid supports from sklearn; the strict audit
+retains those differences. See COVERAGE.md and compare_fast_mcd_selection.py.

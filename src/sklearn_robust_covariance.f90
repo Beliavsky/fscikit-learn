@@ -5,8 +5,9 @@ module sklearn_robust_covariance
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_robust_quantiles,only:robust_chi2_isf
   use sklearn_covariance_functions,only:empirical_array
-  use sklearn_numpy_ordering,only:numpy_argpartition
+  use sklearn_numpy_ordering,only:numpy_argsort,numpy_argpartition
   use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
+  use sklearn_determinant,only:fast_logdet
   use,intrinsic::ieee_exceptions,only:ieee_all,ieee_get_flag,ieee_set_flag,ieee_get_halting_mode,ieee_set_halting_mode
   use sklearn_metrics, only: accuracy_score
   use ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf,ieee_is_nan,ieee_quiet_nan
@@ -48,24 +49,31 @@ module sklearn_robust_covariance
     procedure :: score=>envelope_score
   end type
 contains
-  function covariance_of(x,centered) result(covariance)
-    real(dp), intent(in) :: x(:,:)
-    logical, optional, intent(in) :: centered
-    real(dp) :: covariance(size(x,2),size(x,2)),z(size(x,1),size(x,2)),location(size(x,2))
-    call require(size(x,1)>0,'MCD covariance needs nonempty support')
-    location=0
-    if(present(centered)) then
-      if(.not.centered) location=sum(x,dim=1)/size(x,1)
-    else
-      location=sum(x,dim=1)/size(x,1)
-    end if
-    z=x-spread(location,1,size(x,1)); covariance=matmul(transpose(z),z)/size(x,1)
+  real(dp) function univariate_sum(values)result(value)
+    real(dp),intent(in)::values(:)
+    integer::first,last
+    value=0
+    do first=1,size(values),8192
+      last=min(first+8191,size(values))
+      value=value+numpy_sum(values(first:last))
+    end do
+  end function
+  real(dp) function univariate_mean(values)result(value)
+    real(dp),intent(in)::values(:)
+    value=univariate_sum(values)/size(values)
+  end function
+  real(dp) function univariate_variance(values)result(value)
+    real(dp),intent(in)::values(:)
+    real(dp),allocatable::centered(:)
+    centered=values-univariate_mean(values)
+    value=univariate_sum(centered*centered)/size(values)
   end function
   function inverse_covariance(covariance,rank) result(precision)
     real(dp), intent(in) :: covariance(:,:)
     integer, optional, intent(out) :: rank
     real(dp) :: precision(size(covariance,1),size(covariance,2))
     real(dp) :: values(size(covariance,1)),vectors(size(covariance,1),size(covariance,2)),cutoff,inverse(size(covariance,1))
+    call check_x(covariance)
     call symmetric_eigen(covariance,values,vectors)
     cutoff=epsilon(1._dp)*size(values)*maxval(abs(values)); inverse=0
     where(abs(values)>cutoff) inverse=1/merge(values,1._dp,abs(values)>cutoff)
@@ -74,10 +82,10 @@ contains
   end function
   real(dp) function log_determinant(covariance) result(value)
     real(dp), intent(in) :: covariance(:,:)
-    real(dp) :: values(size(covariance,1)),vectors(size(covariance,1),size(covariance,2))
-    call symmetric_eigen(covariance,values,vectors)
-    value=-huge(1._dp)
-    if(all(values>0)) value=sum(log(max(values,tiny(1._dp))))
+    call check_x(covariance)
+    value=fast_logdet(covariance)
+    call require(.not.ieee_is_nan(value),'MCD covariance determinant is NaN')
+    if(.not.ieee_is_finite(value))value=-huge(1._dp)
   end function
   function distances(x,location,precision) result(values)
     real(dp), intent(in) :: x(:,:),location(:),precision(:,:)
@@ -93,6 +101,24 @@ contains
       j=rng%integer_index(i); temp=indices(i); indices(i)=indices(j); indices(j)=temp
     end do
   end function
+  subroutine concentration_moments(x,ids,candidate)
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::ids(:)
+    type(mcd_candidate),intent(inout)::candidate
+    real(dp),allocatable::rows(:,:)
+    integer::i
+    rows=x(ids,:)
+    candidate%location=spread(0._dp,1,size(x,2))
+    if(size(x,2)==1)then
+      candidate%location(1)=univariate_mean(rows(:,1))
+    else
+      do i=1,size(rows,1)
+        candidate%location=candidate%location+rows(i,:)
+      end do
+      candidate%location=candidate%location/size(rows,1)
+    end if
+    candidate%covariance=empirical_array(rows)
+  end subroutine
   subroutine c_step(x,h,rng,iterations,result,initial)
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: h,iterations
@@ -107,11 +133,11 @@ contains
     n=size(x,1)
     if(present(initial)) then
       precision=inverse_covariance(initial%covariance)
-      current%dist=distances(x,initial%location,precision); order=argsort(current%dist)
+      current%dist=distances(x,initial%location,precision); order=numpy_argpartition(current%dist,h)
     else
       order=permutation(rng,n)
     end if
-    ids=order(:h); current%location=sum(x(ids,:),dim=1)/h; current%covariance=covariance_of(x(ids,:))
+    ids=order(:h);call concentration_moments(x,ids,current)
     allocate(current%support(n)); current%support=.false.; current%support(ids)=.true.
     current%determinant=log_determinant(current%covariance)
     if(current%determinant==-huge(1._dp)) precision=inverse_covariance(current%covariance)
@@ -119,8 +145,8 @@ contains
     do while(current%determinant<previous_det.and.left>0.and.current%determinant/=-huge(1._dp))
       previous=current; previous_det=current%determinant
       precision=inverse_covariance(current%covariance)
-      current%dist=distances(x,current%location,precision); order=argsort(current%dist); ids=order(:h)
-      current%location=sum(x(ids,:),dim=1)/h; current%covariance=covariance_of(x(ids,:))
+      current%dist=distances(x,current%location,precision); order=numpy_argpartition(current%dist,h); ids=order(:h)
+      call concentration_moments(x,ids,current)
       current%support=.false.; current%support(ids)=.true.
       current%determinant=log_determinant(current%covariance); left=left-1
     end do
@@ -155,7 +181,7 @@ contains
       end if
       determinants(j)=candidates(j)%determinant
     end do
-    order=argsort(determinants); selected=candidates(order(:keep))
+    order=numpy_argsort(determinants); selected=candidates(order(:keep))
   end subroutine
   subroutine fast_mcd(x,location,covariance,support,dist,support_fraction,random_state)
     real(dp), intent(in) :: x(:,:)
@@ -166,10 +192,13 @@ contains
     type(legacy_random_state) :: rng
     type(mcd_candidate) :: result
     type(mcd_candidate), allocatable :: initial(:),best(:),group(:),merged(:)
-    real(dp) :: fraction,width,minimum,center
-    real(dp), allocatable :: sorted(:),precision(:,:)
+    real(dp) :: fraction,minimum
+    real(dp), allocatable :: sorted(:),widths(:),pairs(:),precision(:,:)
     integer, allocatable :: order(:),selection(:),shuffle(:),ids(:)
-    integer :: n,p,h,seed,parts,part_size,h_part,trials,j,count_halves,merged_size,h_merged,keep
+    integer :: n,p,h,seed,parts,part_size,h_part,trials,j,merged_size,h_merged,keep
+    logical::flags(size(ieee_all)),modes(size(ieee_all))
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.)
     call check_x(x); n=size(x,1); p=size(x,2)
     call require(n>=2,'FastMCD requires at least two samples')
     fraction=0; if(present(support_fraction)) fraction=support_fraction
@@ -183,20 +212,15 @@ contains
     if(p==1) then
       allocate(result%location(1),result%support(n)); result%support=.false.
       if(h<n) then
-        order=argsort(x(:,1)); sorted=x(order,1); minimum=huge(1._dp); center=0; count_halves=0
-        do j=1,n-h
-          width=sorted(j+h)-sorted(j)
-          if(width<minimum) then
-            minimum=width; center=sorted(j+h)+sorted(j); count_halves=1
-          else if(width==minimum) then
-            center=center+sorted(j+h)+sorted(j); count_halves=count_halves+1
-          end if
-        end do
-        result%location(1)=.5_dp*center/count_halves
-        order=argsort(abs(x(:,1)-result%location(1))); ids=order(:h); result%support(ids)=.true.
-        result%covariance=covariance_of(x(ids,:))
+        order=numpy_argsort(x(:,1)); sorted=x(order,1)
+        widths=sorted(h+1:)-sorted(:n-h);minimum=minval(widths)
+        pairs=pack(sorted(h+1:)+sorted(:n-h),widths==minimum)
+        result%location(1)=.5_dp*univariate_mean(pairs)
+        order=numpy_argsort(abs(x(:,1)-result%location(1))); ids=order(:h); result%support(ids)=.true.
+        result%covariance=reshape([univariate_variance(pack(x(:,1),result%support))],[1,1])
       else
-        result%location=sum(x,dim=1)/n; result%covariance=covariance_of(x); result%support=.true.
+        result%location(1)=univariate_mean(x(:,1))
+        result%covariance=reshape([univariate_variance(x(:,1))],[1,1]); result%support=.true.
       end if
       precision=inverse_covariance(result%covariance); result%dist=distances(x,result%location,precision)
     else if(n>500) then
@@ -225,6 +249,7 @@ contains
       call select_best(x,h,rng,0,1,30,best,initial); result=best(1)
     end if
     location=result%location; covariance=result%covariance; support=result%support; dist=result%dist
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end subroutine
   subroutine robust_fit(self,x)
     class(robust_storage), intent(inout) :: self
