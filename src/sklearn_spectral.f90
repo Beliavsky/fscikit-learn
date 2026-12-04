@@ -232,7 +232,7 @@ contains
     real(dp),allocatable::z(:,:)
     z=spectral_vectors_from_affinity(a,n_components,drop_first,n_connected,.false.)
   end function
-  function spectral_vectors_from_affinity(a,n_components,drop_first,n_connected,source_sparse,norm_laplacian,eigen_solver,random_state,eigen_tol,solver_used,solver_info) result(z)
+  function spectral_vectors_from_affinity(a,n_components,drop_first,n_connected,source_sparse,norm_laplacian,eigen_solver,random_state,eigen_tol,solver_used,solver_info,rng) result(z)
     real(dp), intent(in) :: a(:,:)
     integer, intent(in) :: n_components
     logical, intent(in) :: drop_first,source_sparse
@@ -242,6 +242,7 @@ contains
     real(dp),optional,intent(in)::eigen_tol
     character(*),optional,intent(out)::solver_used
     integer,optional,intent(out)::solver_info
+    type(legacy_random_state),optional,intent(inout)::rng
     integer, intent(out) :: n_connected
     real(dp), allocatable :: z(:,:),initial(:),eigenvalues(:),eigenvectors(:,:),block(:,:),residuals(:)
     real(dp)::initial_diagonal(size(a,1)),tol
@@ -265,7 +266,13 @@ contains
     tol=-1;if(present(eigen_tol))tol=eigen_tol
     call require(ieee_is_finite(tol),'spectral eigen_tol must be finite')
     call require(tol>=0.or.tol==-1,'spectral eigen_tol must be nonnegative or -1 for auto')
-    info=0;call state%seed(seed)
+    info=0
+    call require(.not.(present(rng).and.present(random_state)),'spectral solver accepts a seed or RNG state, not both')
+    if(present(rng))then
+      state=rng
+    else
+      call state%seed(seed)
+    end if
     n=size(a,1); first=1
     if(drop_first) first=2
     call require(n_components>0,'invalid spectral n_components')
@@ -339,18 +346,20 @@ contains
       initial_diagonal=degree;degree=1
     end if
     call check_x(lap)
-    if(solver=='arpack'.and.c<n)then
+    if(solver=='arpack')then
       allocate(initial(n))
       do i=1,n
         initial(i)=2*state%uniform()-1
       end do
-      call dense_shift_invert(-lap,c,initial,1._dp,max(tol,0._dp),eigenvalues,eigenvectors,info,factor_info)
-      if(info/=0.or.factor_info/=0)then
-        ! Dense SciPy LU propagates a nonfinite-solve ValueError; sparse
-        ! SuperLU raises RuntimeError, which Source catches for LOBPCG.
-        if(.not.source_sparse.and.(factor_info/=0.or.info==-9998)) &
-          call require(.false.,'spectral dense shift inversion produced nonfinite solve')
-        solver='lobpcg'
+      if(c<n)then
+        call dense_shift_invert(-lap,c,initial,1._dp,max(tol,0._dp),eigenvalues,eigenvectors,info,factor_info)
+        if(info/=0.or.factor_info/=0)then
+          ! Dense SciPy LU propagates a nonfinite-solve ValueError; sparse
+          ! SuperLU raises RuntimeError, which Source catches for LOBPCG.
+          if(.not.source_sparse.and.(factor_info/=0.or.info==-9998)) &
+            call require(.false.,'spectral dense shift inversion produced nonfinite solve')
+          solver='lobpcg'
+        end if
       end if
     end if
     if(solver=='lobpcg')then
@@ -375,6 +384,9 @@ contains
         call lobpcg_standard(lap,block,eigenvalues,eigenvectors,tol,2000,info,residuals,iterations)
         write(message,'(A,I0)')'spectral LOBPCG failed with info=',info
         call require(info>=0,trim(message))
+        ! sklearn 1.6.1 rejects the one-vector iterative LOBPCG result,
+        ! after solving the enlarged starting block (small dense shortcuts differ).
+        call require(c/=1,'spectral iterative LOBPCG rejects a single embedding vector')
         z=eigenvectors(:,first:c)/spread(degree,2,c-first+1)
       end if
     else if(solver=='arpack'.and.c<n)then
@@ -405,6 +417,7 @@ contains
         end do
       end do
     end do
+    if(present(rng))rng=state
   end function
   subroutine embedding_controls(self)
     class(spectral_embedding),intent(in)::self

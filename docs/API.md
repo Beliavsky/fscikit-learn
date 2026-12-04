@@ -16411,3 +16411,30 @@ actual native embeddings satisfy the eigenpair constraints, and independent
 Source QR/k-means assignment on each native embedding reproduces every native
 label. This validates the retained state/assignment, not Source label equality;
 the diagnostics remain explicit in the coverage and validation reports.
+
+
+## SpectralClustering ARPACK, LOBPCG and functional interface
+
+The spectral_clustering type adds eigen_solver='arpack'/'lobpcg', eigen_tol
+(-1 for auto), eigen_solver_used_ and eigen_info_. The legacy native default
+remains 'dense'. Controls are appended after the original type components.
+The solver's mutable NumPy-compatible RNG is passed directly into k-means or
+discretize assignment; QR assignment is deterministic. ARPACK consumes its
+uniform starting vector even when a full-rank request falls back to dense.
+Iterative LOBPCG rejects a single embedding vector, matching sklearn 1.6.1;
+small dense LOBPCG shortcuts retain their distinct behavior.
+
+The generic spectral_clustering(affinity, n_clusters, n_components,
+eigen_solver, random_state, n_init, eigen_tol, assign_labels) accepts dense
+or CSR precomputed affinity and returns integer labels. All arguments after
+affinity are optional. Defaults are 8 clusters, components equal to clusters,
+'arpack', seed 0, 10 restarts, auto tolerance and 'kmeans'. Assignment may also
+be 'discretize' or 'cluster_qr'. Explicit 'dense' selects the legacy native
+route. See example/spectral_clustering_solvers.f90 for facade usage.
+
+Spectral matrices and shifted LU factors remain dense even for CSR inputs.
+AMG remains unbound. Actual fallback and unconverged best-block status follow
+the SpectralEmbedding diagnostics above. Exact clustering equality is not
+promised for signed or degenerate graphs: the reference audit retains strict
+label/coordinate differences and records Source assignment replay, exact RNG
+checkpoints, selected-eigenpair residuals and actual backend traces.

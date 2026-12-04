@@ -21761,3 +21761,24 @@ is validation/results/spectral_arpack/cleanup.json. Source/object/report hashes
 verify again after cleanup. Binary hashes describe the completed runs and
 require rebuilding those programs for another run. Nothing was pushed; the
 full sklearn translation goal remains open.
+
+
+## SpectralClustering solver integration and functional entry point
+
+SpectralClustering now exposes ARPACK and standard LOBPCG through the shared
+spectral backend. A mutable seeded RNG flows from the eigensolver into label
+assignment, including uniform draws before ARPACK dense/singular fallbacks
+and cached Gaussian draws from LOBPCG starts. The native estimator keeps its
+legacy dense default. A new dense/CSR functional counterpart defaults to
+ARPACK, matching the Source functional solver choice. No new estimator type
+or external dependency is introduced.
+
+The development corpus retains 169 cases covering actual solvers, three label
+assignments, two seeds, dense/CSR storage, four affinities, functional calls,
+automatic tolerances, differing component/cluster counts, full-rank shortcuts,
+invalid controls and signed singular shifts. After fixing Source's iterative
+single-vector LOBPCG rejection, 21 signed-graph cases retain strict label or
+coordinate differences. The original fixtures and comparison tolerances remain.
+The validator defaults to failure for any such difference; backend/RNG traces,
+Source labels and assignment replay are retained as diagnostic evidence rather
+than assertions of equality. Fresh profile validation remains pending.

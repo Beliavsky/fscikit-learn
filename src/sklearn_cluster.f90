@@ -178,12 +178,18 @@ module sklearn_cluster
     character(20) :: assign_labels='kmeans'
     integer, allocatable :: labels_(:)
     real(dp), allocatable :: affinity_matrix_(:,:),embedding_(:,:)
+    real(dp)::eigen_tol=-1
+    character(16)::eigen_solver='dense',eigen_solver_used_=''
+    integer::eigen_info_=0
   contains
     procedure :: fit_dense=>spectral_fit,fit_csr=>spectral_fit_csr
     generic :: fit=>fit_dense,fit_csr
     procedure :: fit_predict_dense=>spectral_fit_predict,fit_predict_csr=>spectral_fit_predict_csr
     generic :: fit_predict=>fit_predict_dense,fit_predict_csr
   end type
+  interface spectral_clustering
+    module procedure spectral_clustering_dense_function,spectral_clustering_sparse_function
+  end interface
 contains
   ! sklearn 1.6.1 cluster/_mean_shift.py, _affinity_propagation.py and
   ! _spectral.py. See THIRD_PARTY_NOTICES.md for retained upstream attribution.
@@ -796,6 +802,9 @@ contains
   subroutine spectral_controls(self)
     class(spectral_clustering),intent(in)::self
     call require(self%n_clusters>0.and.self%n_components>=0,'invalid spectral cluster/component count')
+    call require(any(self%eigen_solver==[character(16)::'dense','arpack','lobpcg']),'unsupported spectral clustering eigen_solver')
+    call require(ieee_is_finite(self%eigen_tol),'spectral clustering eigen_tol must be finite')
+    call require(self%eigen_tol>=0.or.self%eigen_tol==-1,'spectral clustering eigen_tol must be nonnegative or -1 for auto')
     call require(self%n_init>0.and.self%n_neighbors>0.and.self%random_state>=0,'invalid spectral integer controls')
     call require(all(ieee_is_finite([self%gamma,self%degree,self%coef0])),'spectral kernel controls must be finite')
     call require(self%gamma>=0.and.self%degree>=0,'spectral gamma and degree must be nonnegative')
@@ -812,6 +821,10 @@ contains
     type(legacy_random_state)::discrete_rng
     real(dp)::draw
     integer :: n,k,c,i
+    if(self%eigen_solver/='dense')then
+      call spectral_finish_iterative(self,source_sparse);return
+    end if
+    self%eigen_solver_used_='dense';self%eigen_info_=0
     n=size(self%affinity_matrix_,1); k=self%n_clusters
     c=self%n_components;if(c==0)c=k
     self%embedding_=spectral_vectors_from_affinity(self%affinity_matrix_,c,.false.,self%n_connected_components_,source_sparse)
@@ -839,6 +852,61 @@ contains
     else
       self%labels_=spectral_cluster_qr(self%embedding_)
     end if
+  end subroutine
+  subroutine spectral_finish_iterative(self,source_sparse)
+    class(spectral_clustering),intent(inout)::self
+    logical,intent(in)::source_sparse
+    type(legacy_random_state)::state
+    type(kmeans_result)::result
+    integer::c
+    c=self%n_components;if(c==0)c=self%n_clusters
+    call state%seed(self%random_state)
+    self%embedding_=spectral_vectors_from_affinity(self%affinity_matrix_,c,.false.,self%n_connected_components_, &
+      source_sparse,eigen_solver=self%eigen_solver,eigen_tol=self%eigen_tol, &
+      solver_used=self%eigen_solver_used_,solver_info=self%eigen_info_,rng=state)
+    select case(self%assign_labels)
+    case('kmeans')
+      result=k_means(self%embedding_,self%n_clusters,n_init=self%n_init,random_state=self%random_state,random_state_stream=state)
+      self%labels_=result%labels
+    case('discretize')
+      self%labels_=spectral_discretize(self%embedding_,rng=state)
+    case('cluster_qr')
+      self%labels_=spectral_cluster_qr(self%embedding_)
+    end select
+  end subroutine
+  function spectral_clustering_dense_function(affinity,n_clusters,n_components,eigen_solver,random_state,n_init,eigen_tol,assign_labels)result(labels)
+    real(dp),intent(in)::affinity(:,:)
+    integer,optional,intent(in)::n_clusters,n_components,random_state,n_init
+    character(*),optional,intent(in)::eigen_solver,assign_labels
+    real(dp),optional,intent(in)::eigen_tol
+    integer::labels(size(affinity,1))
+    type(spectral_clustering)::model
+    call spectral_function_controls(model,n_clusters,n_components,eigen_solver,random_state,n_init,eigen_tol,assign_labels)
+    call model%fit(affinity);labels=model%labels_
+  end function
+  function spectral_clustering_sparse_function(affinity,n_clusters,n_components,eigen_solver,random_state,n_init,eigen_tol,assign_labels)result(labels)
+    type(csr_matrix),intent(in)::affinity
+    integer,optional,intent(in)::n_clusters,n_components,random_state,n_init
+    character(*),optional,intent(in)::eigen_solver,assign_labels
+    real(dp),optional,intent(in)::eigen_tol
+    integer::labels(affinity%n_rows)
+    type(spectral_clustering)::model
+    call spectral_function_controls(model,n_clusters,n_components,eigen_solver,random_state,n_init,eigen_tol,assign_labels)
+    call model%fit(affinity);labels=model%labels_
+  end function
+  subroutine spectral_function_controls(model,n_clusters,n_components,eigen_solver,random_state,n_init,eigen_tol,assign_labels)
+    type(spectral_clustering),intent(out)::model
+    integer,optional,intent(in)::n_clusters,n_components,random_state,n_init
+    character(*),optional,intent(in)::eigen_solver,assign_labels
+    real(dp),optional,intent(in)::eigen_tol
+    model%affinity='precomputed';model%eigen_solver='arpack'
+    if(present(n_clusters))model%n_clusters=n_clusters
+    if(present(n_components))model%n_components=n_components
+    if(present(eigen_solver))model%eigen_solver=eigen_solver
+    if(present(random_state))model%random_state=random_state
+    if(present(n_init))model%n_init=n_init
+    if(present(eigen_tol))model%eigen_tol=eigen_tol
+    if(present(assign_labels))model%assign_labels=assign_labels
   end subroutine
   function spectral_fit_predict(self,x) result(labels)
     class(spectral_clustering), intent(inout) :: self

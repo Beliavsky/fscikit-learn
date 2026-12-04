@@ -4331,3 +4331,13 @@ The standard real symmetric LOBPCG control flow is translated with retained
 SciPy BSD attribution; full SciPy terms are in LICENSES/scipy-COPYING. Existing
 scikit-learn, ARPACK-NG, reference LAPACK and OpenBLAS LU notices remain in force.
 Original typed solve integration, diagnostics and tests remain MIT.
+
+
+### SpectralClustering solver state and functional interface
+
+SpectralClustering solver dispatch, shared mutable random-state sequencing,
+label assignment integration and functional defaults follow scikit-learn 1.6.1
+cluster/_spectral.py and manifold/_spectral_embedding.py. Existing scikit-learn
+BSD terms apply to translated portions. ARPACK, SciPy LOBPCG and LU helpers
+retain their previously documented notices. Original typed interfaces,
+diagnostics and validation harnesses remain MIT contributions.
