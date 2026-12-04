@@ -555,7 +555,11 @@ Clustering: silhouette samples/score, Calinski-Harabasz, Davies-Bouldin,
 Rand/adjusted Rand, homogeneity, completeness and V measure.
 
 Pairwise: Euclidean/squared Euclidean, Manhattan, Chebyshev, Minkowski and cosine
-distances; cosine similarity; linear, RBF, polynomial and sigmoid kernels.
+distances; NaN Euclidean, haversine, standardized Euclidean, Mahalanobis,
+Bray-Curtis, Canberra, correlation, Hamming and supported Boolean distances.
+Public dispatch accepts dense/CSR combinations, row procedures and precomputed
+matrices, with metric-specific storage limits documented in the API.
+Cosine similarity and linear, RBF, polynomial and sigmoid kernels are available.
 
 ## Intentional differences and limits
 
@@ -20626,6 +20630,13 @@ paired rejections, with 3e-12 absolute/relative tolerances and no new numeric
 certificates. Three native return/VI guards pass. Billion-feature sparse
 distances and a million-row CSR precomputed copy pass under 256 MiB (about
 58 MB measured), avoiding a potential 8 TB dense allocation.
-Final fpm integration and fresh checked/optimized audits are still running.
+Final fpm integration passes 48 selected tests. Fresh checked and scoped O3
+audits against frozen rebuilt dependencies each pass all 6,160 configurations,
+the native dispatcher test, three typed guards and the sparse memory checks.
+Additional linked model regressions cover neighbors, graphs, HDBSCAN, OPTICS,
+locally linear embedding, t-SNE, spectral controls and parameterized distances.
+The documented example compiles and runs through the sklearn facade. Current
+sources, dependencies, objects, executables, Source runtime binaries and nested
+reports are verified in validation/results/pairwise_dispatch/verification.json.
 MIT and the retained sklearn/SciPy/NumPy/OpenBLAS BSD attribution apply.
 This expands core utility coverage; overall sklearn translation is incomplete.

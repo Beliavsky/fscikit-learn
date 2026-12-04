@@ -17645,3 +17645,18 @@ to fix nonfinite automatic covariance when finite checks are disabled; the
 237-case focused replay then passed. The build has resumed; final integration
 and fresh profiles remain pending. Added API examples/limits and retained BSD
 attribution for the OpenBLAS adaptations. MIT and core sklearn scope remain.
+
+
+2026-12-03: Final public pairwise distance integration verified.
+Fpm completed with 48 selected tests. Fresh checked and scoped O3 profiles,
+using frozen rebuilt modules and archive, each pass all 6,160 Source cases:
+2,426 accepted and 3,734 paired rejections. Native dispatch tests, three typed
+guards and sparse memory checks pass in both profiles. Additional model tests
+linked against the frozen archive pass for neighbors/graphs, HDBSCAN/OPTICS,
+locally linear embedding, t-SNE, spectral methods and parameter distances.
+The documented distance example compiles and runs through use sklearn.
+Source, dependency, object, executable, reference runtime and report hashes
+are verified in validation/results/pairwise_dispatch/verification.json.
+The retained estimator distance body matches commit 208de24; no numeric
+certificate or comparison tolerance was changed. MIT licensing and retained
+third-party BSD attribution remain. Translation is ongoing.
