@@ -17970,3 +17970,18 @@ remain. The overall translation is ongoing.
   directories for cleanup, but execution policy rejected both scoped and literal
   PowerShell Remove-Item commands as blocked by policy. No deletion performed;
   ignored cleanup.json records the plan and rejection. Translation goal open.
+
+
+2026-12-04 Successive-halving model selection implementation
+- Added HalvingGridSearchCV/HalvingRandomSearchCV counterparts with Source
+  resource policies, random sampling, aggressive repeated rounds, fold subsampling,
+  NumPy tie/NaN elimination and final-round-only selection/refitting.
+- Dense vector and matrix targets reuse existing search/model adapters. Existing
+  search procedures retained exactly; result tables add iteration/resource fields.
+- Development: 121 Source cases (112 successful, 9 paired rejections), native
+  halving/search/matrix tests, and 200000-row memory check at 31543296 bytes.
+- Initial retained matrix-test cache mixed old/new derived-type module layouts;
+  recompiling sklearn_validation and sklearn facade fixed the cache mismatch.
+- Documented zero sentinels, class defaults, train-score default adaptation and
+  unsupported interfaces. Core type inventory 225. MIT/BSD notices retained.
+- Final fpm and fresh checked/scoped O3 integration validation pending.

@@ -4257,3 +4257,15 @@ reuse the Intel x86-simd-sort adaptation and its retained BSD notice (plus
 its existing Microsoft STL NaN fallback notice). Determinant evaluation reuses
 the native OpenBLAS-derived LU core under its retained BSD terms. Original
 buffered reduction, selected-row storage and IEEE adapters are MIT contributions.
+
+
+Successive-halving grid/randomized search scheduling, fold subsampling,
+resource assignment, candidate elimination and final-round best selection follow
+scikit-learn 1.6.1 model_selection/_search_successive_halving.py. The original
+scikit-learn developers retain copyright under BSD-3-Clause; full terms remain
+in LICENSES/scikit-learn-COPYING. Parameter enumeration/sampling and resample use
+the existing attributed sklearn/NumPy translations. NumPy-compatible argsort
+reuses the existing Intel BSD adaptation and Microsoft STL NaN fallback under
+the notices already retained above. Typed Fortran search types, result storage,
+scalar/matrix callback integration and validation adapters are MIT contributions.
+No new third-party runtime dependency is introduced.

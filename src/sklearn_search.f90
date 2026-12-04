@@ -1,9 +1,11 @@
-! Dense GridSearchCV/RandomizedSearchCV contracts: sklearn 1.6.1
+! Dense grid/randomized/successive-halving search contracts: sklearn 1.6.1
 ! model_selection/_search.py, _validation.py and _split.py (BSD-3-Clause).
 ! Native typed interfaces are original MIT contributions.
 module sklearn_search
   use, intrinsic :: iso_fortran_env, only: int64
   use sklearn_common, only: dp,require,unique_labels,argsort
+  use sklearn_resampling, only: resample
+  use sklearn_numpy_ordering, only: numpy_argsort
   use sklearn_parameter_space
   use sklearn_search_adapters
   use sklearn_search_adapters,only:check_xy=>check_meta_xy
@@ -19,10 +21,12 @@ module sklearn_search
   implicit none
   private
   public :: grid_search_cv,randomized_search_cv,search_cv_results,search_scorer
+  public :: halving_grid_search_cv,halving_random_search_cv
   public :: parameter_grid,parameter_axis,parameter_value,parameter_item,parameter_set,param
   public :: enumerate_grids,sample_parameters
   public :: matrix_search_prediction
   type :: search_cv_results
+    integer, allocatable :: iter(:),n_resources(:)
     type(parameter_set), allocatable :: params(:)
     character(64), allocatable :: metric_names(:)
     real(dp), allocatable :: split_test_score(:,:,:),mean_test_score(:,:),std_test_score(:,:)
@@ -115,7 +119,278 @@ module sklearn_search
   type, extends(grid_search_cv) :: randomized_search_cv
     integer :: n_iter=10,random_state=0
   end type
+  ! sklearn 1.6.1 model_selection/_search_successive_halving.py (BSD-3-Clause).
+  ! Zero resource/count controls select Source auto/exhaust; positive values
+  ! select explicit counts. min_resources_mode='auto' chooses each class default.
+  type, extends(grid_search_cv) :: halving_grid_search_cv
+    real(dp) :: factor=3
+    character(64) :: resource='n_samples'
+    character(8) :: min_resources_mode='auto'
+    integer :: min_resources=0,max_resources=0,random_state=0
+    logical :: aggressive_elimination=.false.
+    integer :: min_resources_=0,max_resources_=0,n_iterations_=0
+    integer :: n_required_iterations_=0,n_possible_iterations_=0,n_remaining_candidates_=0
+    integer, allocatable :: n_resources_(:),n_candidates_(:)
+  contains
+    procedure :: fit_real=>halving_fit_real,fit_integer=>halving_fit_integer
+    procedure :: fit_real_matrix=>halving_fit_real_matrix,fit_integer_matrix=>halving_fit_integer_matrix
+    procedure :: fit_logical_matrix=>halving_fit_logical_matrix
+  end type
+  type, extends(halving_grid_search_cv) :: halving_random_search_cv
+    integer :: n_candidates=0
+  end type
 contains
+  subroutine halving_fit_real(self,x,y,sample_weight)
+    class(halving_grid_search_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    integer,allocatable::labels(:)
+    call check_xy(x,size(y));call require(all(ieee_is_finite(y)),'halving targets must be finite')
+    if(classifier_task(self))then
+      labels=integral_labels(y);call halving_fit_core(self,x,yi=labels,sample_weight=sample_weight)
+    else
+      call halving_fit_core(self,x,yr=y,sample_weight=sample_weight)
+    end if
+  end subroutine
+  subroutine halving_fit_integer(self,x,y,sample_weight)
+    class(halving_grid_search_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call check_xy(x,size(y))
+    if(classifier_task(self))then
+      call halving_fit_core(self,x,yi=y,sample_weight=sample_weight)
+    else
+      call halving_fit_core(self,x,yr=real(y,dp),sample_weight=sample_weight)
+    end if
+  end subroutine
+  subroutine halving_fit_real_matrix(self,x,y,sample_weight)
+    class(halving_grid_search_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call check_xy(x,size(y,1));call require(size(y,2)>0,'halving matrix targets must have outputs')
+    call require(all(ieee_is_finite(y)),'halving matrix targets must be finite')
+    call halving_fit_core(self,x,ym=y,sample_weight=sample_weight)
+  end subroutine
+  subroutine halving_fit_integer_matrix(self,x,y,sample_weight)
+    class(halving_grid_search_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call self%fit_real_matrix(x,real(y,dp),sample_weight)
+  end subroutine
+  subroutine halving_fit_logical_matrix(self,x,y,sample_weight)
+    class(halving_grid_search_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    logical,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call self%fit_real_matrix(x,merge(1._dp,0._dp,y),sample_weight)
+  end subroutine
+  subroutine halving_fit_core(self,x,yr,yi,ym,sample_weight)
+    class(halving_grid_search_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),optional,intent(in)::yr(:),ym(:,:),sample_weight(:)
+    integer,optional,intent(in)::yi(:)
+    type(grid_search_cv)::initial,stage
+    type(search_cv_results)::results
+    type(parameter_set),allocatable::candidates(:)
+    type(index_split),allocatable::folds(:),sampled(:)
+    type(kfold)::splitter
+    class(*),allocatable::model
+    integer,allocatable::labels(:),matrix_labels(:,:),order(:),ids(:)
+    real(dp),allocatable::scores(:)
+    character(8)::mode
+    integer::n,nf,nc,total,it,power,nr,keep,i,j,k,offset,best,first,last,nan_count,draws
+    integer(int64)::start
+    real(dp)::fraction,budget
+    logical::classifier,randomized,pairwise
+    self%fitted_=.false.
+    call require(allocated(self%estimator),'halving estimator is unallocated')
+    call require(allocated(self%param_grid),'halving param_grid is unallocated')
+    call require(.not.allocated(self%scorers),'halving supports a single scorer')
+    call require(.not.associated(self%refit_func),'halving refit must be boolean')
+    call require(ieee_is_finite(self%factor),'halving factor must be finite')
+    call require(self%factor>1,'halving factor must exceed one')
+    call require(self%min_resources>=0.and.self%max_resources>=0,'halving resource counts must be nonnegative')
+    call require(len_trim(self%resource)>0,'halving resource name must be nonempty')
+    randomized=.false.;select type(self)
+    class is(halving_random_search_cv);randomized=.true.
+    end select
+    mode=self%min_resources_mode
+    if(mode=='auto')then
+      mode='exhaust';if(randomized)mode='smallest'
+    end if
+    call require(mode=='smallest'.or.mode=='exhaust','halving min_resources_mode must be auto, smallest or exhaust')
+    initial=self%grid_search_cv;n=size(x,1)
+    if(present(ym))then
+      classifier=matrix_classifier_task(self)
+      if(classifier)matrix_labels=matrix_integer_labels(ym)
+    else
+      classifier=present(yi)
+    end if
+    if(allocated(self%cv_splits))then
+      folds=self%cv_splits
+    else if(present(yi))then
+      folds=stratified_folds(yi,self%cv)
+    else if(present(ym).and.classifier)then
+      if(size(ym,2)==1)then
+        folds=stratified_folds(matrix_labels(:,1),self%cv)
+      else
+        splitter%n_splits=self%cv;folds=splitter%split(n)
+      end if
+    else
+      splitter%n_splits=self%cv;folds=splitter%split(n)
+    end if
+    call validate_folds(folds,n);nf=size(folds)
+    self%max_resources_=self%max_resources
+    if(self%max_resources==0)then
+      call require(self%resource=='n_samples','halving max_resources=auto requires n_samples')
+      self%max_resources_=n
+    end if
+    self%min_resources_=self%min_resources
+    if(self%min_resources==0)then
+      self%min_resources_=1
+      if(self%resource=='n_samples')then
+        self%min_resources_=2*nf
+        if(classifier)then
+          if(present(yi))labels=unique_labels(yi)
+          if(present(ym))labels=unique_labels(reshape(matrix_labels,[size(matrix_labels)]))
+          self%min_resources_=self%min_resources_*size(labels)
+        end if
+      end if
+    end if
+    call require(self%min_resources_>0.and.self%min_resources_<=self%max_resources_, &
+      'halving minimum resources exceed maximum resources')
+    select type(self)
+    class is(halving_random_search_cv)
+      call require(self%n_candidates>=0,'halving n_candidates must be nonnegative')
+      call require(.not.(self%n_candidates==0.and.self%min_resources==0.and.mode=='exhaust'), &
+        'halving candidates and minimum resources cannot both exhaust')
+      draws=self%n_candidates
+      if(draws==0)draws=self%max_resources_/self%min_resources_
+      candidates=sample_parameters(self%param_grid,draws,self%random_state)
+    class default
+      candidates=enumerate_grids(self%param_grid)
+    end select
+    nc=size(candidates);call require(nc>0,'halving requires candidates')
+    if(self%resource/='n_samples')then
+      do i=1,nc
+        call require(candidates(i)%find(trim(self%resource))==0,'halving resource occurs in searched parameters')
+      end do
+    end if
+    self%n_required_iterations_=1+floor(log(real(nc,dp))/log(self%factor))
+    if(self%min_resources==0.and.mode=='exhaust')then
+      budget=self%factor**(self%n_required_iterations_-1)
+      self%min_resources_=max(self%min_resources_,int(floor(real(self%max_resources_,dp)/budget)))
+    end if
+    self%n_possible_iterations_=1+floor(log(real(self%max_resources_/self%min_resources_,dp))/log(self%factor))
+    self%n_iterations_=min(self%n_required_iterations_,self%n_possible_iterations_)
+    if(self%aggressive_elimination)self%n_iterations_=self%n_required_iterations_
+    if(allocated(self%n_resources_))deallocate(self%n_resources_)
+    if(allocated(self%n_candidates_))deallocate(self%n_candidates_)
+    allocate(self%n_resources_(self%n_iterations_),self%n_candidates_(self%n_iterations_))
+    total=0
+    do it=1,self%n_iterations_
+      power=it-1
+      if(self%aggressive_elimination)power=max(0,it-1-self%n_required_iterations_+self%n_possible_iterations_)
+      budget=min(real(self%max_resources_,dp),self%factor**power*self%min_resources_)
+      self%n_resources_(it)=int(budget);self%n_candidates_(it)=nc
+      call require(total<=huge(total)-nc,'halving result count exceeds integer storage')
+      total=total+nc;nc=ceiling(real(nc,dp)/self%factor)
+    end do
+    allocate(results%params(total),results%iter(total),results%n_resources(total), &
+      results%split_test_score(total,nf,1),results%fit_time(total,nf),results%score_time(total,nf))
+    if(self%return_train_score)allocate(results%split_train_score(total,nf,1))
+    offset=0
+    do it=1,self%n_iterations_
+      stage=initial;stage%refit=.false.;nc=size(candidates);nr=self%n_resources_(it)
+      if(allocated(stage%param_grid))deallocate(stage%param_grid)
+      allocate(stage%param_grid(nc))
+      do i=1,nc
+        j=0;if(allocated(candidates(i)%items))j=size(candidates(i)%items)
+        if(self%resource/='n_samples')then
+          if(allocated(candidates(i)%items))then
+            candidates(i)%items=[candidates(i)%items,parameter_item(trim(self%resource),param(nr))]
+          else
+            candidates(i)%items=[parameter_item(trim(self%resource),param(nr))]
+          end if
+          j=j+1
+        end if
+        allocate(stage%param_grid(i)%axes(j))
+        do k=1,j
+          stage%param_grid(i)%axes(k)%name=candidates(i)%items(k)%name
+          stage%param_grid(i)%axes(k)%values=[candidates(i)%items(k)%value]
+        end do
+      end do
+      sampled=folds
+      if(self%resource=='n_samples')then
+        fraction=real(nr,dp)/real(n,dp)
+        do j=1,nf
+          ids=resample(folds(j)%train,n_samples=int(fraction*size(folds(j)%train)), &
+            replace=.false.,random_state=self%random_state);sampled(j)%train=ids
+          ids=resample(folds(j)%test,n_samples=int(fraction*size(folds(j)%test)), &
+            replace=.false.,random_state=self%random_state);sampled(j)%test=ids
+        end do
+      end if
+      stage%cv_splits=sampled
+      if(present(ym))then
+        call stage%fit(x,ym,sample_weight)
+      else if(present(yi))then
+        call stage%fit(x,yi,sample_weight)
+      else
+        call stage%fit(x,yr,sample_weight)
+      end if
+      first=offset+1;last=offset+nc
+      results%params(first:last)=candidates;results%iter(first:last)=it-1;results%n_resources(first:last)=nr
+      results%split_test_score(first:last,:,:)=stage%cv_results_%split_test_score
+      results%fit_time(first:last,:)=stage%cv_results_%fit_time;results%score_time(first:last,:)=stage%cv_results_%score_time
+      if(self%return_train_score)results%split_train_score(first:last,:,:)=stage%cv_results_%split_train_score
+      results%metric_names=stage%cv_results_%metric_names
+      scores=stage%cv_results_%mean_test_score(:,1);order=numpy_argsort(scores)
+      nan_count=count(ieee_is_nan(scores));order=cshift(order,-nan_count)
+      keep=ceiling(real(nc,dp)/self%factor)
+      ! Source keeps the tail of ascending argsort, including its tie ordering.
+      if(it<self%n_iterations_)then
+        candidates=candidates(order(nc-keep+1:))
+        if(self%resource/='n_samples')then
+          do i=1,keep
+            j=candidates(i)%find(trim(self%resource))
+            candidates(i)%items=pack(candidates(i)%items,[(k/=j,k=1,size(candidates(i)%items))])
+          end do
+        end if
+      end if
+      offset=last
+    end do
+    self%n_remaining_candidates_=keep
+    call format_results(results,self%return_train_score)
+    best=first
+    do i=first,last
+      if(ieee_is_nan(results%mean_test_score(i,1)))cycle
+      if(ieee_is_nan(results%mean_test_score(best,1)))then
+        best=i
+      else if(results%mean_test_score(i,1)>results%mean_test_score(best,1))then
+        best=i
+      end if
+    end do
+    self%grid_search_cv=stage;self%param_grid=initial%param_grid
+    if(allocated(self%cv_splits))deallocate(self%cv_splits)
+    if(allocated(initial%cv_splits))self%cv_splits=initial%cv_splits
+    self%folds_=folds;self%refit=initial%refit;self%cv_results_=results
+    self%best_index_=best;self%best_params_=results%params(best)
+    self%best_score_available_=.true.;self%best_score_=results%mean_test_score(best,1)
+    if(self%refit)then
+      call system_clock(start)
+      if(present(ym))then
+        ids=[(i,i=1,n)]
+        call train_matrix_candidate(self,model,self%best_params_,x,ym,ids,ids,sample_weight,pairwise)
+      else
+        call train_candidate(self,model,self%best_params_,x,yr,yi,sample_weight)
+        if(present(yi))self%classes_=unique_labels(yi)
+      end if
+      call move_alloc(model,self%best_estimator_);self%refit_time_=elapsed_clock(start)
+    end if
+    self%fitted_=.true.
+  end subroutine
   function integral_labels(y) result(labels)
     real(dp), intent(in) :: y(:)
     integer, allocatable :: labels(:)

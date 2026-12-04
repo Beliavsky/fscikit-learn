@@ -16108,3 +16108,88 @@ ten rows 5 through 14. Singular multivariate supports with no more rows than
 features can have nonunique zero-determinant estimates. Two documented
 fixtures still select different valid supports from sklearn; the strict audit
 retains those differences. See COVERAGE.md and compare_fast_mcd_selection.py.
+
+
+## Successive-halving parameter search
+
+`halving_grid_search_cv` and `halving_random_search_cv` implement the experimental
+scikit-learn 1.6.1 HalvingGridSearchCV and HalvingRandomSearchCV counterparts.
+Import them from `sklearn_search` or `sklearn`. They inherit the existing search
+estimator, parameter-grid, scorer, callback, explicit-fold, prediction and score
+interfaces, including real/integer vector targets and real/integer/logical matrix
+targets with the supported native base estimators. Both use `param_grid`; the
+random variant interprets it as parameter distributions through the existing
+`parameter_axis%rvs` interface. Each fit clones models independently per fold;
+surviving candidates are trained afresh rather than warm-started between rounds.
+
+Set `factor` (real, default 3, greater than one), `resource` (default 'n_samples'),
+`aggressive_elimination` (default false), and integer `random_state` (default 0).
+Positive `min_resources` and `max_resources` select explicit counts. Zero is the
+native sentinel: max_resources=0 means Source 'auto'; min_resources=0 consults
+`min_resources_mode`, which accepts 'auto', 'smallest' or 'exhaust'. Mode 'auto'
+selects the class default: exhaust for grid search, smallest for random search.
+The random type adds `n_candidates`; zero means Source 'exhaust', positive values
+select a sampling count. Both candidates and minimum resources cannot exhaust
+simultaneously. Native zero sentinels are not explicit Source zero counts.
+
+For n_samples, default smallest resources are twice the fold count, multiplied
+by class count for classifiers. Both train and test fold indices are subsampled
+without replacement, with the same integer seed restarted for every draw, as in
+Source. Resource fractions are relative to the full input row count, even with
+custom CV indices. Explicit `cv_splits` remain unchanged. A non-sample resource
+must be an integer-valued supported parameter name, including supported nested
+names, with explicit max_resources; it cannot occur in the searched axes.
+
+Resource counts grow geometrically, with Source exhaust adjustment and optional
+repeated low-resource rounds for aggressive elimination. Elimination retains
+ceil(candidate_count/factor) candidates in NumPy argsort tail order, moving NaNs
+to the front before selection. Best selection considers only the final round,
+chooses its first maximum, and chooses its first candidate if all scores are
+NaN. Final refitting uses every input row with the winning resource parameter.
+
+`n_candidates_`, `n_resources_`, `n_iterations_`, `n_required_iterations_`,
+`n_possible_iterations_`, `n_remaining_candidates_`, `min_resources_` and
+`max_resources_` expose the schedule. `cv_results_` has zero-based `iter(:)` and
+`n_resources(:)` columns alongside the existing candidate/fold/score/timing
+arrays; ranks cover all rounds. `best_index_` is one-based in that concatenated
+table. Ordinary grid/randomized results leave the two new columns unallocated.
+Constructor grids survive fitting and repeated fitting; copied fitted searches
+own their state. Base `folds_` records original folds, not a mutable RNG splitter.
+
+The inherited native default return_train_score is false; set it true for
+Source's halving default. Single-metric scoring and boolean refit are supported;
+multimetric scoring, callable refit, numeric error_score, sparse feature arrays,
+unsupervised/no-target fitting, parallel jobs, Python RNG objects and generic
+metadata routing are outside this interface. Base-estimator numerical and storage
+limits still apply. Invalid inputs terminate through the native error-stop API.
+
+```fortran
+program successive_halving_example
+  use sklearn,only:dp,ridge,halving_grid_search_cv,param
+  implicit none
+  type(halving_grid_search_cv)::search
+  type(ridge)::base
+  real(dp)::x(72,2),y(72)
+  real(dp),allocatable::prediction(:)
+  integer::i
+  do i=1,72
+    x(i,:)=[real(i,dp)/20,sin(real(i,dp))]
+  end do
+  y=1+2*x(:,1)-.5_dp*x(:,2)
+  allocate(search%estimator,source=base)
+  allocate(search%param_grid(1));allocate(search%param_grid(1)%axes(1))
+  search%param_grid(1)%axes(1)%name='alpha'
+  search%param_grid(1)%axes(1)%values=[param(.0001_dp),param(.01_dp),param(.1_dp), &
+    param(.5_dp),param(1._dp),param(3._dp),param(10._dp),param(30._dp),param(100._dp)]
+  search%cv=3;search%factor=3;search%min_resources=8;search%random_state=7
+  search%scoring='neg_mean_squared_error'
+  call search%fit(x,y)
+  prediction=search%predict(x)
+  print *,search%n_candidates_ ! 9, 3, 1
+  print *,search%n_resources_  ! 8, 24, 72
+  print *,size(prediction)    ! 72
+end program
+```
+
+The example prints candidate counts 9, 3, 1, resource counts 8, 24, 72 and
+prediction count 72. See example/successive_halving.f90.

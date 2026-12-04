@@ -75,7 +75,7 @@ See the API contract for supported ranks and rounding.
 Reference baseline: scikit-learn 1.6.1 installed in
 `c:/Programs/Python313/Lib/site-packages/sklearn`.
 
-There are 223 public estimator, transformer, and splitter types. Each is a
+There are 225 public estimator, transformer, and splitter types. Each is a
 **subset** of the corresponding Python API, not a feature-complete class port.
 All types have native tests. The earlier recorded reference inventory covered 242 suites and 5,349,576
 result groups across seeded datasets using installed scikit-learn 1.6.1 and
@@ -21377,3 +21377,30 @@ Temporary-build cleanup was attempted after verification, but the execution
 policy rejected the scoped deletion commands. No files were deleted; the plan
 and rejection are recorded in validation/results/mcd_selection/cleanup.json.
 The complete translation goal remains open.
+
+
+## Successive-halving grid and randomized search
+
+Added halving_grid_search_cv and halving_random_search_cv counterparts of the
+experimental sklearn 1.6.1 searches. Core inventory is now 225 estimator,
+transformer and splitter types; the discovery inventory of 207 non-experimental
+estimators is unchanged. These are subset interfaces, not complete class ports.
+The implementation reuses typed parameter enumeration/sampling, seeded resample,
+NumPy index ordering, scalar/matrix fit adapters and single-metric CV evaluation.
+Existing search procedure bodies are retained exactly. New result columns expose
+zero-based round indices and per-candidate resources. Selection uses only the
+last round for best-model refitting, including the all-NaN convention.
+
+Development reference checks pass 121 cases: 112 successful fits and nine paired
+rejections. They check exact schedules, candidate/resource order, parameters and
+best indices, complete test/train score tables and refit predictions (2e-8
+relative / 2e-10 absolute for floating values). Cases cover grid/random sampling,
+fractional factors, default/exhaust/smallest controls, aggressive repeated rounds,
+classification, joint regression, weights, custom folds, integer parameter
+resources, 130-candidate tied-score ordering and NaN/infinite scorers. Rejections
+include invalid controls, incompatible exhaust settings and empty subsamples.
+Native tests cover repeat fitting, owned copies, empty dictionaries and final-only
+selection even when an earlier round has a better score. The 200,000-row,
+two-feature memory check matches Source schedules and CV means at 31,543,296 bytes,
+below 256 MiB. Native interface adaptations and exclusions are in API.md.
+Final package and checked/scoped O3 integration evidence follows after validation.
