@@ -16546,7 +16546,7 @@ work. See example/logistic_cv_multiclass.f90.
 
 ## CSR LogisticRegressionCV fitting and scoring
 
-LogisticRegressionCV%fit now accepts csr_matrix when solver='lbfgs', sharing
+LogisticRegressionCV%fit accepts csr_matrix with solver='lbfgs' or 'newton-cg', sharing
 all supported CV modes, grids, class weights, splitters, scoring and refit
 layouts with dense fitting. Fold matrices copy only selected stored rows;
 reordered/repeated row indices, unsorted columns, duplicate entries and
@@ -16557,7 +16557,7 @@ Dense and CSR fits share preparation and the same path/selection engine.
 CV%score also accepts CSR queries, including models fitted densely. Fit and
 query storage may differ. Dense/CSR paths use the existing four-score CV
 contract; a multiclass final response with the binary roc_auc scorer remains
-an explicit rejection. CSR fits require lbfgs; Native Newton keeps dense-only
+an explicit rejection. CSR fits require lbfgs or newton-cg; Native Newton keeps dense-only
 fitting. Existing CV weight/class-mass and working-range limits remain.
 See example/logistic_cv_sparse.f90.
 

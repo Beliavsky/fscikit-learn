@@ -22191,7 +22191,7 @@ path-coordinate differences. A negative-class-mass joint fit is unbounded and
 retains different trajectories. Initial nonfinite-weight query traps were
 identified; quiet queries and first-NaN argmax now pass native IEEE-state tests
 and a Source smoke case. Full corrected audits, coherent checked/optimized
-builds, external fpm verification and executable cleanup remain pending.
+builds, external fpm verification and executable cleanup are recorded below.
 
 Newton-CG refinement: an owned binary sparse diagonal-product cache now follows
 SciPy duplicate accumulation and reverse first-touch entry order. All six
@@ -22201,3 +22201,53 @@ multinomial and OvR wide sparse fits. For the two typed-CV coordinate gaps,
 primary Source evaluation at full returned points gives identical loss
 0.8511929339580636 and gradient infinity norms about 3.60e-17 (Source) and
 8.70e-10 (native), both below tol=1e-9. Default strict coordinate failures remain.
+
+Final Newton-CG verification (implementation 6909879 / refinement 32b8a94):
+fresh checked and scoped-O3 builds each pass all 42 selected native programs,
+including finite-difference Hessian products, IEEE-state/NaN query behavior,
+warm starts, sparse CV and wide joint/OvR sparse fits. Each rebuilds the complete
+affected module closure and the visibility-patched checked vendor module.
+A fresh external fpm consumer compiles the actual package and dependencies
+and runs the Newton-CG/CV facade example successfully.
+
+Both profiles match all 228 kernel cases (four paired zero-weight-mass
+rejections), all eight strong-Wolfe cases across the three search paths, all
+111 warm scenarios / 331 successful fits / 11 paired shape rejections, all
+252 sparse CV cases and all 40 automatic CV cases. The weighted CSR cache
+eliminates all six initial raw-storage iteration gaps in the full sparse suite.
+Both 381-case estimator audits retain only case 350: a negative-class-mass
+joint fit with an unbounded objective, large intercept/probability and label
+differences. All initial NaN/infinite-class-weight query traps are resolved.
+
+The 372-case dense CV audit retains only the two tol=0 iteration-count gaps
+(361,363); ordinary paths, scores, selected C values and final outputs pass.
+Source reports precision/line-search failure, while separate diagnostics
+explicitly reconstruct published negative/positive rows rather than claiming
+access to hidden full binary optimizer points. The 40-case typed CV audit
+retains only two strict path-coordinate gaps (28,31). Actual full three-class
+points have identical Source loss and Source-evaluated gradients meeting the
+original tolerance, as recorded above. Default comparisons still fail for
+these count/coordinate/ill-posed-trajectory differences; no tolerance is widened.
+
+Retained L-BFGS kernel, estimator, controls, both CV suites, dense/sparse paths
+and warm-start audits also complete with their previously recorded differences.
+Each profile passes all 7,560 legacy CV groups across 255 fixtures. Independent
+entire-module reconstruction against ee0d270 preserves old solver/CV formulas
+and finite-query arithmetic; the vendor change is visibility-only. New query
+isolation preserves IEEE state and follows NumPy's first-NaN argmax behavior.
+
+The 256-by-200,000 joint and OvR sparse CG lifecycle peaks at 76,193,792 bytes
+checked and 76,136,448 bytes scoped-O3, below the 409,600,000-byte dense input
+alone. The inherited base/CSR-CV/warm sparse cases peak at 66,682,880 /
+81,313,792 / 124,383,232 bytes checked and 66,629,632 / 82,063,360 / 124,284,928
+bytes scoped-O3.
+
+Source/compiler/DLL, object, executable and nested-report hashes, integrated
+Newton-CG/Hessian/DCSRCH symbols and a reusable full-package dependency snapshot
+verify in validation/results/logistic_newton_cg/verification.json. Cleanup
+removes all 114 planned generated executables / 3,472,727,443 bytes (about
+3.23 GiB) from three resolved task-owned temporary roots. Source, Git, reports,
+archives, modules and objects remain; their source/object/nested-report/snapshot
+hashes and initial nonfinite-query failure records verify after cleanup in
+cleanup.json. Core type count remains 225; original code remains MIT with
+retained BSD attribution. Nothing pushed; the full translation goal remains open.
