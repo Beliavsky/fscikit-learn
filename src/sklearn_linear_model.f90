@@ -10,7 +10,8 @@ module sklearn_linear_model
   use sklearn_bagging_sampling,only:sample_indices
   use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
   use sklearn_huber_solver,only:huber_solve
-  use sklearn_glm_lbfgs,only:glm_lbfgs_solve
+  use sklearn_glm_lbfgs,only:glm_lbfgs_solve,glm_suspend_ieee,glm_restore_ieee
+  use sklearn_logistic_lbfgs,only:logistic_lbfgs_solve
   use sklearn_glm_newton,only:glm_newton_solve
   use sklearn_sparse,only:csr_matrix
   use sklearn_ridge_solver,only:ridge_regression,ridge_solver_options,ridge_solution
@@ -136,12 +137,20 @@ module sklearn_linear_model
     integer :: max_iter=200,n_iter_=0
     integer, allocatable :: classes_(:)
     real(dp), allocatable :: coef_(:,:),intercept_(:)
+    character(16)::solver='native-newton',solver_used_=''
+    character(8)::penalty='l2'
+    character(128)::optimization_message_=''
   contains
-    procedure :: fit=>logistic_fit
-    procedure :: decision_function=>logistic_decision
-    procedure :: predict_proba=>logistic_proba
-    procedure :: predict=>logistic_predict
-    procedure :: score=>logistic_score
+    procedure :: fit_dense=>logistic_fit,fit_csr=>logistic_fit_csr
+    generic :: fit=>fit_dense,fit_csr
+    procedure :: decision_dense=>logistic_decision,decision_csr=>logistic_decision_csr
+    generic :: decision_function=>decision_dense,decision_csr
+    procedure :: proba_dense=>logistic_proba,proba_csr=>logistic_proba_csr
+    generic :: predict_proba=>proba_dense,proba_csr
+    procedure :: predict_dense=>logistic_predict,predict_csr=>logistic_predict_csr
+    generic :: predict=>predict_dense,predict_csr
+    procedure :: score_dense=>logistic_score,score_csr=>logistic_score_csr
+    generic :: score=>score_dense,score_csr
   end type
   ! Dense L2 LogisticRegressionCV (sklearn 1.6.1 _logistic.py, BSD-3-Clause).
   type, extends(logistic_regression) :: logistic_regression_cv
@@ -154,8 +163,8 @@ module sklearn_linear_model
     logical, allocatable :: converged_path_(:,:)
     type(index_split), allocatable :: splits(:),cv_splits_(:)
   contains
-    procedure :: fit=>logistic_cv_fit
-    procedure :: score=>logistic_cv_score
+    procedure :: fit_dense=>logistic_cv_fit,fit_csr=>logistic_cv_fit_csr
+    procedure :: score_dense=>logistic_cv_score,score_csr=>logistic_cv_score_csr
   end type
   type :: passive_aggressive_classifier
     real(dp) :: c=1,tol=1.e-3_dp,t_=1
@@ -2571,6 +2580,84 @@ contains
     real(dp), intent(in), optional :: sample_weight(:)
     call logistic_fit_core(self,x,y,sample_weight)
   end subroutine
+  subroutine logistic_fit_csr(self,x,y,sample_weight)
+    class(logistic_regression),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(self%solver=='lbfgs','CSR LogisticRegression fitting requires lbfgs')
+    call logistic_fit_lbfgs(self,y,sample_weight,sparse=x)
+  end subroutine
+  subroutine logistic_fit_lbfgs(self,y,sample_weight,dense,sparse,initial_coef,initial_intercept,classes)
+    class(logistic_regression),intent(inout)::self
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:),dense(:,:),initial_coef(:,:),initial_intercept(:)
+    type(csr_matrix),optional,intent(in)::sparse
+    integer,optional,intent(in)::classes(:)
+    real(dp),allocatable::point(:,:),weight(:)
+    integer,allocatable::target(:)
+    integer::n,p,k,i
+    real(dp)::alpha
+    logical::halting(size(ieee_all)),raised(size(ieee_all))
+    call require(present(dense).neqv.present(sparse),'logistic fit requires exactly one input matrix')
+    if(present(dense))then
+      call check_xy(dense,size(y));n=size(dense,1);p=size(dense,2)
+    else
+      call sparse%validate();n=sparse%n_rows;p=sparse%n_cols
+      call require(n>0.and.p>0.and.n==size(y),'logistic sparse fit shape mismatch')
+      call require(all(ieee_is_finite(sparse%data)),'logistic sparse values must be finite')
+    end if
+    call require(.not.ieee_is_nan(self%c),'logistic C must not be NaN')
+    call require(self%c>0,'logistic C must be positive')
+    call require(ieee_is_finite(self%tol),'logistic tolerance must be finite')
+    call require(self%tol>=0.and.self%max_iter>=0,'invalid logistic L-BFGS controls')
+    call require(self%penalty=='l2'.or.self%penalty=='none','logistic lbfgs supports l2 or none penalty')
+    self%classes_=unique_labels(y);if(present(classes))self%classes_=classes
+    k=size(self%classes_);call require(k>=2,'logistic regression requires at least two classes')
+    allocate(target(n),weight(n));weight=1
+    if(present(sample_weight))then
+      call require(size(sample_weight)==n,'logistic sample weight length mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'logistic sample weights must be finite')
+      weight=sample_weight
+    end if
+    do i=1,n
+      target(i)=label_index(self%classes_,y(i))-1
+    end do
+    if(k==2)k=1
+    allocate(point(k,p+merge(1,0,self%fit_intercept)));point=0
+    if(present(initial_coef))then
+      call require(all(shape(initial_coef)==[k,p]),'logistic initial coefficient shape mismatch')
+      call require(all(ieee_is_finite(initial_coef)),'logistic initial coefficients must be finite')
+      point(:,:p)=initial_coef
+    end if
+    if(present(initial_intercept).and.self%fit_intercept)then
+      call require(size(initial_intercept)==k,'logistic initial intercept shape mismatch')
+      call require(all(ieee_is_finite(initial_intercept)),'logistic initial intercepts must be finite')
+      point(:,p+1)=initial_intercept
+    end if
+    call glm_suspend_ieee(halting,raised)
+    alpha=0;if(self%penalty=='l2')alpha=1/(self%c*numpy_sum(weight))
+    call glm_restore_ieee(halting,raised)
+    call logistic_lbfgs_solve(point,target,weight,alpha,self%tol,self%max_iter,self%n_iter_,self%converged_, &
+      self%optimization_message_,dense,sparse)
+    self%coef_=point(:,:p);self%intercept_=spread(0._dp,1,k)
+    if(self%fit_intercept)self%intercept_=point(:,p+1)
+    self%solver_used_='lbfgs'
+  end subroutine
+  subroutine logistic_cv_fit_csr(self,x,y,sample_weight)
+    class(logistic_regression_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(.false.,'LogisticRegressionCV sparse fitting is not yet bound')
+  end subroutine
+  real(dp)function logistic_cv_score_csr(self,x,y,sample_weight)result(value)
+    class(logistic_regression_cv),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=0;call require(.false.,'LogisticRegressionCV sparse scoring is not yet bound')
+  end function
   subroutine logistic_fit_core(self,x,y,sample_weight,initial_coef,initial_intercept,classes)
     class(logistic_regression), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -2582,6 +2669,13 @@ contains
     real(dp), allocatable :: design(:,:),w(:,:),prob(:,:),gradient(:,:),hess(:,:),step(:),trial(:,:),scaling(:)
     real(dp) :: objective,new_objective,rate,penalty,v,objective_slack
     integer :: n,p,k,q,it,i,j,a,b,ia,ib,target
+    if(self%solver=='lbfgs')then
+      call logistic_fit_lbfgs(self,y,sample_weight,dense=x,initial_coef=initial_coef,initial_intercept=initial_intercept,classes=classes)
+      return
+    end if
+    call require(self%solver=='native-newton','unsupported logistic solver')
+    call require(self%penalty=='l2','native Newton logistic requires l2 penalty')
+    self%solver_used_='native-newton';self%optimization_message_='legacy native Newton solver'
     call check_xy(x,size(y)); self%classes_=unique_labels(y)
     if(present(classes)) self%classes_=classes
     k=size(self%classes_)
@@ -2717,6 +2811,56 @@ contains
       end do
     end subroutine
   end subroutine
+  function logistic_decision_csr(self,x)result(z)
+    class(logistic_regression),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::z(:,:)
+    call require(allocated(self%coef_),'logistic_regression is not fitted')
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols==size(self%coef_,2),'logistic sparse query shape mismatch')
+    call require(all(ieee_is_finite(x%data)),'logistic sparse query values must be finite')
+    z=x%matmul(transpose(self%coef_))+spread(self%intercept_,1,x%n_rows)
+  end function
+  function logistic_proba_csr(self,x)result(prob)
+    class(logistic_regression),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::prob(:,:),z(:,:)
+    integer::i,k
+    z=self%decision_function(x);k=size(self%classes_);allocate(prob(x%n_rows,k))
+    if(k==2)then
+      prob(:,2)=sigmoid(z(:,1));prob(:,1)=1-prob(:,2)
+    else
+      do i=1,x%n_rows
+        prob(i,:)=exp(z(i,:)-logsumexp(z(i,:)))
+      end do
+    end if
+  end function
+  function logistic_predict_csr(self,x)result(y)
+    class(logistic_regression),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer::y(x%n_rows),i
+    real(dp),allocatable::decision(:,:)
+    decision=self%decision_function(x)
+    if(size(self%classes_)==2)then
+      y=self%classes_(merge(2,1,decision(:,1)>0))
+    else
+      do i=1,x%n_rows
+        y(i)=self%classes_(maxloc(decision(i,:),dim=1))
+      end do
+    end if
+  end function
+  real(dp)function logistic_score_csr(self,x,y,sample_weight)result(value)
+    class(logistic_regression),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(size(y)==x%n_rows,'logistic score target length mismatch')
+    if(.not.present(sample_weight))then
+      value=accuracy_score(y,self%predict(x));return
+    end if
+    call score_weights(sample_weight,size(y),'logistic')
+    value=ieee_mean(merge(1._dp,0._dp,y==self%predict(x)),sample_weight)
+  end function
   function logistic_decision(self,x) result(z)
     class(logistic_regression), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
@@ -2909,6 +3053,9 @@ contains
       allocate(self%cs_(self%n_cs)); self%cs_=1.e-4_dp
       if(self%n_cs>1) self%cs_=[(10._dp**(-4+8*real(j-1,dp)/real(self%n_cs-1,dp)),j=1,self%n_cs)]
     end if
+    call require(any(self%solver==[character(16)::'native-newton','lbfgs']),'unsupported LogisticRegressionCV solver')
+    call require(self%penalty=='l2','LogisticRegressionCV supports l2 penalty')
+    self%solver_used_=self%solver
     allocate(raw_weight(n),fit_weight(n)); raw_weight=1
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'LogisticRegressionCV sample weight length mismatch')
@@ -2950,7 +3097,7 @@ contains
     allocate(self%coefs_paths_(m,nfolds,size(self%cs_),q),self%scores_(nfolds,size(self%cs_)), &
       self%n_iter_path_(nfolds,size(self%cs_)),self%converged_path_(nfolds,size(self%cs_)))
     allocate(initial_coef(m,p),initial_bias(m)); worker%fit_intercept=self%fit_intercept
-    worker%tol=self%tol; worker%max_iter=self%max_iter
+    worker%tol=self%tol; worker%max_iter=self%max_iter;worker%solver=self%solver;worker%penalty=self%penalty
     do f=1,nfolds
       train=self%cv_splits_(f)%train; test=self%cv_splits_(f)%test
       call require(sum(fit_weight(train))>0,'LogisticRegressionCV training weights require positive total')

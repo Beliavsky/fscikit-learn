@@ -21835,3 +21835,26 @@ resolved task-owned temporary roots. Every planned path is absent; source,
 Git, reports, archives, modules and objects remain. Source/object/report and
 snapshot hashes verify again after cleanup; see cleanup.json in that directory.
 Nothing was pushed, and the overall sklearn translation goal remains open.
+
+
+## LogisticRegression L-BFGS dense/CSR integration
+
+Added Source-contract binary and joint multinomial L-BFGS loss/gradient and
+optimizer integration, explicit L2/no-penalty choices, dense/CSR fitting and
+mixed query storage, native backend/termination diagnostics and inherited
+dense LogisticRegressionCV paths/refit. The legacy native Newton default is
+identified and retained. Base class-weight parameters, warm starts, explicit
+multiclass overrides and other Source solvers remain open; sparse CV fit/score
+has explicit guards. Core estimator/type count remains 225.
+
+Development comparison covers 156 kernel cases, 218 estimator cases and 40
+cross-validation cases. All direct kernel losses and gradients match Source;
+one signed CSR fit retains a strict one-iteration stopping difference at a
+coefficient difference of about 2.4e-10. All 206 ordinary/invalid estimator
+cases match after fixing a NaN-C validation trap. Four signed-weight fits
+retain large intercept/raw-decision and iteration differences on an objective
+unbounded below: a class has negative effective weight mass and the total is
+positive. Probability and label agreement does not certify fitted-path parity.
+All 40 new dense CV cases match Source, including capped paths and refit modes.
+The validators retain their strict failure results and raw Source/native data.
+Fresh coherent checked/scoped-optimized and fpm consumer validation is pending.

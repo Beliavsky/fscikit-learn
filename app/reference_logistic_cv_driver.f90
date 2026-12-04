@@ -7,9 +7,11 @@ program reference_logistic_cv_driver
   real(dp), allocatable :: x(:,:),query(:,:),weight(:),test_weight(:),prob(:,:),decision(:,:),base_weight(:)
   integer, allocatable :: y(:),truth(:),predicted(:)
   integer :: input,output,n,p,m,ncs,nfolds,weighted,classmode,intercept,refit,i,j,f,nt,nv
+  character(16)::solver
   character(512) :: file
   call get_command_argument(1,file); open(newunit=input,file=trim(file),status='old')
   call get_command_argument(2,file); open(newunit=output,file=trim(file),status='replace')
+  call get_command_argument(3,solver);if(len_trim(solver)>0)model%solver=solver
   read(input,*) n,p,m,ncs,nfolds,weighted,classmode
   read(input,*) model%n_cs,model%cv,model%max_iter,model%tol,intercept,refit,model%scoring
   model%fit_intercept=intercept==1; model%refit=refit==1; model%class_weight_balanced=classmode==1

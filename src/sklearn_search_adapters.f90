@@ -309,6 +309,8 @@ contains
     class is(logistic_regression)
       select case(name)
       case('C');model%c=value%as_real()
+      case('solver');model%solver=value%as_text()
+      case('penalty');model%penalty=value%as_text()
       case('tol');model%tol=value%as_real()
       case('max_iter');model%max_iter=value%as_integer()
       case('fit_intercept');model%fit_intercept=value%as_logical()

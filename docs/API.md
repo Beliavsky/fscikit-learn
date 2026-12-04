@@ -16438,3 +16438,37 @@ the SpectralEmbedding diagnostics above. Exact clustering equality is not
 promised for signed or degenerate graphs: the reference audit retains strict
 label/coordinate differences and records Source assignment replay, exact RNG
 checkpoints, selected-eigenpair residuals and actual backend traces.
+
+
+## LogisticRegression L-BFGS and CSR interfaces
+
+Set logistic_regression%solver='lbfgs' for the sklearn 1.6.1 L-BFGS-B path.
+It fits binary logistic or joint multinomial probabilities, using coefficient
+packing compatible with Source, an unpenalized intercept, 10 correction pairs,
+50 line-search steps, 64*epsilon relative stopping and direct tol/max_iter.
+The regularizer is 1/(C*sum(sample_weight)), including implicit unit weights.
+penalty='none' disables regularization; penalty='l2' is the default. C must be
+positive (positive infinity is allowed); tol and max_iter may be zero.
+solver_used_, converged_, n_iter_ and optimization_message_ report the actual
+backend and termination. A zero iteration cap can still update the coefficients
+once, as SciPy does, while n_iter_ is capped at zero.
+
+Fit, decision_function, predict_proba, predict and score accept dense or CSR
+inputs. CSR fitting requires lbfgs, uses stored entries directly and allocates
+no dense design or feature-square Hessian. Mixed training/query storage is
+supported. Signed and zero sample weights follow Source optimizer behavior;
+unbounded objectives or line-search failures can return warning/status fits.
+No convergence warning is printed; inspect the native diagnostics.
+
+The existing native default remains solver='native-newton', preserving its
+historical numerical and regularization conventions. L-BFGS does not apply
+the native Newton multinomial intercept gauge correction. Class-weight
+parameters on the base type, warm starts, explicit OvR/multinomial overrides
+and the other sklearn solvers remain future work. Class weighting can be
+represented explicitly through the existing sample-weight argument.
+
+Dense LogisticRegressionCV propagates solver='lbfgs' to its warm coefficient
+paths and refit. It retains its existing class-weight, fold and scoring controls.
+Sparse CV fitting/scoring remains unbound and is rejected explicitly; CSR
+prediction methods are inherited. Typed search accepts solver and penalty.
+See example/logistic_lbfgs.f90 for facade usage.
