@@ -120,11 +120,13 @@ contains
     call glm_restore_ieee(halting,raised)
   end subroutine
 
-  subroutine logistic_cg_hessian_product(curvature,direction,weight,alpha,result,dense,sparse)
+  subroutine logistic_cg_hessian_product(curvature,direction,weight,alpha,result,dense,sparse,weighted_sparse)
     real(dp),intent(in)::curvature(:,:),direction(:,:),weight(:),alpha
     real(dp),intent(out)::result(:,:)
     real(dp),optional,intent(in)::dense(:,:)
     type(csr_matrix),optional,intent(in)::sparse
+    type(csr_matrix),optional,intent(in)::weighted_sparse
+    type(csr_matrix)::weighted_copy
     real(dp)::tmp(size(weight),size(direction,1)),hx_sum(size(direction,2)),mass,t,row(size(direction,2))
     logical::halting(size(ieee_all)),raised(size(ieee_all))
     integer::i,j,k,c,p
@@ -151,17 +153,12 @@ contains
           end do
         end if
       else
-        do i=1,size(weight)
-          do k=sparse%indptr(i),sparse%indptr(i+1)-1
-            j=sparse%indices(k);t=curvature(i,1)*sparse%data(k)
-            tmp(i,1)=tmp(i,1)+t*direction(1,j);hx_sum(j)=hx_sum(j)+t
-          end do
-        end do
-        do i=1,size(weight)
-          do k=sparse%indptr(i),sparse%indptr(i+1)-1
-            j=sparse%indices(k);result(1,j)=result(1,j)+sparse%data(k)*tmp(i,1)
-          end do
-        end do
+        if(present(weighted_sparse))then
+          call binary_sparse_product(sparse,weighted_sparse,direction(1,:p),result(1,:p),hx_sum(:p))
+        else
+          weighted_copy=weighted_rows(sparse,curvature(:,1))
+          call binary_sparse_product(sparse,weighted_copy,direction(1,:p),result(1,:p),hx_sum(:p))
+        end if
       end if
       result(1,:p)=result(1,:p)+alpha*direction(1,:p)
       if(size(direction,2)>p)then
@@ -201,6 +198,57 @@ contains
     call glm_restore_ieee(halting,raised)
   end subroutine
 
+  function weighted_rows(x,scale)result(z)
+    ! SciPy diag(scale) @ CSR: accumulate duplicate products in input order,
+    ! then emit the reverse first-touch column chain, dropping exact zeros.
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::scale(:)
+    type(csr_matrix)::z
+    real(dp),allocatable::sums(:)
+    integer,allocatable::marks(:),next(:)
+    integer::i,k,j,head,dest
+    z%n_rows=x%n_rows;z%n_cols=x%n_cols
+    allocate(z%indptr(x%n_rows+1),z%indices(size(x%indices)),z%data(size(x%data)))
+    allocate(marks(x%n_cols),next(x%n_cols),sums(x%n_cols));marks=0;dest=1
+    do i=1,x%n_rows
+      z%indptr(i)=dest;head=0
+      if(scale(i)/=0)then
+        do k=x%indptr(i),x%indptr(i+1)-1
+          j=x%indices(k)
+          if(marks(j)/=i)then
+            marks(j)=i;next(j)=head;head=j;sums(j)=0
+          end if
+          sums(j)=sums(j)+scale(i)*x%data(k)
+        end do
+        do while(head/=0)
+          j=head;head=next(j)
+          if(sums(j)==0)cycle
+          z%indices(dest)=j;z%data(dest)=sums(j);dest=dest+1
+        end do
+      end if
+    end do
+    z%indptr(x%n_rows+1)=dest;z%indices=z%indices(:dest-1);z%data=z%data(:dest-1)
+  end function
+
+  subroutine binary_sparse_product(x,hx,direction,result,hx_sum)
+    type(csr_matrix),intent(in)::x,hx
+    real(dp),intent(in)::direction(:)
+    real(dp),intent(out)::result(:),hx_sum(:)
+    real(dp)::tmp(x%n_rows)
+    integer::i,k,j
+    tmp=0;hx_sum=0;result=0
+    do i=1,hx%n_rows
+      do k=hx%indptr(i),hx%indptr(i+1)-1
+        j=hx%indices(k);tmp(i)=tmp(i)+hx%data(k)*direction(j);hx_sum(j)=hx_sum(j)+hx%data(k)
+      end do
+    end do
+    do i=1,x%n_rows
+      do k=x%indptr(i),x%indptr(i+1)-1
+        j=x%indices(k);result(j)=result(j)+x%data(k)*tmp(i)
+      end do
+    end do
+  end subroutine
+
   subroutine logistic_newton_cg_solve(point,target,weight,alpha,tol,max_iter,n_iter,converged,message,dense,sparse)
     real(dp),intent(inout)::point(:,:)
     integer,intent(in)::target(:),max_iter
@@ -210,6 +258,7 @@ contains
     character(*),intent(out)::message
     real(dp),optional,intent(in)::dense(:,:)
     type(csr_matrix),optional,intent(in)::sparse
+    type(csr_matrix)::weighted_sparse
     real(dp),allocatable::w(:),g(:),residual(:),search(:),step(:),ap(:),curvature(:,:),matrix(:,:)
     real(dp)::old_loss,older_loss,loss,mag,term,rr,rr_next,beta,curv,pnorm,rate,step_size,next_loss
     logical::halting(size(ieee_all)),raised(size(ieee_all)),has_older,ok
@@ -229,11 +278,16 @@ contains
       if(maxval(abs(g))<=tol)then
         converged=.true.;message='CONVERGENCE: NORM OF GRADIENT <= TOL';exit
       end if
+      if(c==1.and.present(sparse))weighted_sparse=weighted_rows(sparse,curvature(:,1))
       mag=numpy_sum(abs(g));term=min(.5_dp,sqrt(mag))*mag
       residual=g;search=-residual;step=0;rr=kernel_blas_inner_product(residual,residual);pnorm=rr
       do inner=0,200
         if(numpy_sum(abs(residual))<=term)exit
-        call logistic_cg_hessian_product(curvature,reshape(search,[c,columns]),weight,alpha,matrix,dense,sparse)
+        if(c==1.and.present(sparse))then
+          call logistic_cg_hessian_product(curvature,reshape(search,[c,columns]),weight,alpha,matrix,dense,sparse,weighted_sparse)
+        else
+          call logistic_cg_hessian_product(curvature,reshape(search,[c,columns]),weight,alpha,matrix,dense,sparse)
+        end if
         ap=reshape(matrix,[q]);curv=kernel_blas_inner_product(search,ap)
         if(curv>=0.and.curv<=16*epsilon(1._dp)*pnorm)then
           exit

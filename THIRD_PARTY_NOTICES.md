@@ -4404,3 +4404,5 @@ apply to translated portions. The existing attributed L-BFGS-B dependency now
 exposes its unchanged DCSRCH routine for the More-Thuente search; the visibility
 patch and normalized hashes are recorded in its PROVENANCE.json. Original
 matrix-free dense/CSR adapters, estimator/CV dispatch and validation glue are MIT.
+Binary sparse Hessian products also follow SciPy's diagonal-times-CSR duplicate
+accumulation and reverse first-touch entry order; native owned row caches are MIT.

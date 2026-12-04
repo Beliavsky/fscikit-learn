@@ -16,5 +16,7 @@ program test_logistic_newton_cg_wide
   model%solver='newton-cg';model%warm_start=.true.;model%max_iter=10
   call model%fit(x,y);model%c=.3_dp;call model%fit(x,y)
   call require(model%converged_.and.model%score(x,y)>=0,'wide matrix-free sparse Newton-CG warm fitting')
+  model%multi_class='ovr';call model%fit(x,y)
+  call require(model%converged_.and.size(model%n_iter_per_class_)==3,'wide OvR CG uses sparse weighted-row caches')
   print *,'Wide CSR logistic Newton-CG:',model%score(x,y)
 end program

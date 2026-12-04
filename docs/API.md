@@ -16608,7 +16608,9 @@ Wolfe search, the source precision fallback and Wolfe2/zoom fallback. It forms
 no feature-square Hessian. Binary products evaluate weighted rows without
 materializing a second full design; multinomial products retain per-row class
 probabilities. Sparse products traverse stored entries and preserve caller
-storage. Existing finite-input and CV working-range/weight limits remain.
+storage. Binary CSR products cache the owned diagonal product, coalescing
+duplicate weighted contributions in SciPy's entry order. Existing finite-input
+and CV working-range/weight limits remain.
 
 tol is the infinity-norm threshold for the normalized regularized gradient.
 max_iter counts outer Newton updates; unlike L-BFGS, max_iter=0 performs no

@@ -52,7 +52,9 @@ def run(executable,report,solver='lbfgs'):
                         if not np.array_equal(value,wanted):differences.append(name)
                     elif not np.allclose(value,wanted,rtol=3e-7,atol=3e-9):differences.append(name)
                     metrics[name]=float(np.max(abs(value-wanted)))
-            records.append(dict(case=number,config=c,differences=differences,metrics=metrics,source_warnings=[str(t.message) for t in caught],stdout=native.stdout,stderr=native.stderr))
+            records.append(dict(case=number,config=c,differences=differences,metrics=metrics,
+                source_expected=None if native.returncode else {key:np.asarray(value).tolist() for key,value in expected.items()},
+                native_output=out.read_text() if out.exists() else '',source_warnings=[str(t.message) for t in caught],stdout=native.stdout,stderr=native.stderr))
     assert frozen=={p:sha(p) for p in frozen}
     failures=[t['case'] for t in records if t['differences']];report.parent.mkdir(parents=True,exist_ok=True)
     report.write_text(json.dumps(dict(solver=solver,configurations=len(records),failures=failures,records=records,inputs_sha256=frozen),indent=2)+'\n')

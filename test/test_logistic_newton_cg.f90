@@ -53,5 +53,8 @@ program test_logistic_newton_cg
   model%coef_=0;model%coef_(2,:)=ieee_value(0._dp,ieee_quiet_nan);model%intercept_=0
   target=model%predict(csr_from_dense(x))
   call require(all(target==4),'logistic argmax chooses the first NaN decision even after finite columns')
+  model%classes_=[-7,4];model%coef_=reshape([ieee_value(0._dp,ieee_quiet_nan),0._dp,0._dp],[1,3])
+  model%intercept_=[0._dp];target=model%predict(x);prob=model%predict_proba(csr_from_dense(x))
+  call require(all(target==-7).and.all(ieee_is_nan(prob)),'binary NaN decisions predict the first class with NaN probabilities')
   print *,'Logistic Newton-CG Hessian products, fitting, warm starts and sparse CV: PASS'
 end program

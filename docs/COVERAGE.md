@@ -22192,3 +22192,12 @@ retains different trajectories. Initial nonfinite-weight query traps were
 identified; quiet queries and first-NaN argmax now pass native IEEE-state tests
 and a Source smoke case. Full corrected audits, coherent checked/optimized
 builds, external fpm verification and executable cleanup remain pending.
+
+Newton-CG refinement: an owned binary sparse diagonal-product cache now follows
+SciPy duplicate accumulation and reverse first-touch entry order. All six
+previously differing raw-CSR CV cases pass targeted strict comparisons after
+this change. Native tests also cover binary/mixed NaN decisions and both joint
+multinomial and OvR wide sparse fits. For the two typed-CV coordinate gaps,
+primary Source evaluation at full returned points gives identical loss
+0.8511929339580636 and gradient infinity norms about 3.60e-17 (Source) and
+8.70e-10 (native), both below tol=1e-9. Default strict coordinate failures remain.
