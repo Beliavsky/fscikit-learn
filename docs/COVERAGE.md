@@ -21404,3 +21404,40 @@ selection even when an earlier round has a better score. The 200,000-row,
 two-feature memory check matches Source schedules and CV means at 31,543,296 bytes,
 below 256 MiB. Native interface adaptations and exclusions are in API.md.
 Final package and checked/scoped O3 integration evidence follows after validation.
+
+
+Final successive-halving verification (implementation c34eefd): the checked fpm
+package passes all 13 selected native search, validation, scorer, Pipeline and
+frozen-estimator programs. Fresh checked and scoped O3 builds each pass those
+same 13 programs, all 121 halving cases, the 200,000-row memory check, 270 retained
+grid/randomized-search fixtures (4,068 groups), all 139 matrix-search cases
+(125 successful and 14 paired Source rejections; 11,731 compared values), and
+61 isolated rejection guards. The legacy grid suite retains its 22 existing
+rank certificates; these are not new direct Source-equality claims. All new
+halving cases pass without such certificates. Matrix-search maximum absolute
+error is 1.4210854715202004e-14 in both profiles. Large-row peak working sets are
+31,748,096 / 31,453,184 bytes (checked / O3), below 256 MiB.
+
+The documented example is compiled through the sklearn facade and its printed
+schedule/prediction count checked exactly. Existing search procedure bodies are
+compared exactly with 6d4aa7f. Scoped O3 recompiles sklearn_search; dependent
+validation/facade modules and all harnesses remain checked. Package inputs,
+dependency snapshots, objects, binaries and nested reports were frozen and
+verified before cleanup in validation/results/halving/verification.json.
+
+The initial final guard run found two stale expected diagnostic strings after
+an earlier named-scorer refactor. Commit d3a3e45 updates those expectations and
+records actual diagnostics; rejection behavior is unchanged. Both complete
+profile runs then passed with the corrected validator. No package source
+changed during validation. The complete translation goal remains open.
+
+After verification, non-recursive deletion of explicit generated executable
+paths succeeded, while the earlier recursive/computed bulk cleanup commands
+were blocked by execution policy. Removed 1,476 executables totaling
+10,892,241,456 bytes (about 10.1 GiB) from these task-owned temporary builds,
+including completed FastMCD builds and superseded halving profile builds.
+Source files, Git, validation reports/hashes and reusable dependency/build
+objects are preserved. The verified deletion inventory and summary are retained
+in validation/results/halving/cleanup.json and its referenced plan. Executable
+hashes describe the completed verification run; rebuilding is required to rerun
+those deleted programs. No push was performed.

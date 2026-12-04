@@ -17985,3 +17985,22 @@ remain. The overall translation is ongoing.
 - Documented zero sentinels, class defaults, train-score default adaptation and
   unsupported interfaces. Core type inventory 225. MIT/BSD notices retained.
 - Final fpm and fresh checked/scoped O3 integration validation pending.
+
+
+2026-12-04 Successive-halving final integration verification
+- Implementation c34eefd; stale named-scorer guard diagnostics fixed in d3a3e45.
+- fpm: all 13 selected integration tests pass; facade example output exact.
+- Fresh checked and scoped O3: 13 native tests/profile, 121 halving cases/profile,
+  270 legacy grid fixtures/4068 groups with 22 retained rank certificates,
+  139 matrix cases/11731 values, and 61 rejection guards all pass.
+- Matrix max absolute error 1.4210854715202004e-14 in each profile. Large-row
+  workspace peaks 31748096/31453184 bytes, below 256 MiB for 200000 rows.
+- Exact retained search-body checks and frozen package/dependency/object/binary/
+  report hashes verified in validation/results/halving/verification.json.
+- User-requested cleanup succeeded with explicit non-recursive executable-only
+  deletion batches after recursive/computed bulk commands were blocked. Removed
+  1476 generated executables / 10892241456 bytes (10.1 GiB), including previous
+  completed MCD and superseded halving builds. Source/Git/reports/hashes and
+  reusable dependency archives/modules/build objects preserved. Ignored
+  validation/results/halving/cleanup.json records checked absence and inventory.
+- No push; full translation goal remains active.
