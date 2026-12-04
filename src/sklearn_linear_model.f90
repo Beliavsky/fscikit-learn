@@ -171,6 +171,9 @@ module sklearn_linear_model
     integer, allocatable :: path_classes_(:),best_c_indices_(:),n_iter_path_(:,:)
     logical, allocatable :: converged_path_(:,:)
     type(index_split), allocatable :: splits(:),cv_splits_(:)
+    real(dp),allocatable::score_paths_(:,:,:)
+    integer,allocatable::n_iter_paths_(:,:,:),best_c_indices_by_class_(:,:)
+    logical,allocatable::converged_paths_(:,:,:)
   contains
     procedure :: fit_dense=>logistic_cv_fit,fit_csr=>logistic_cv_fit_csr
     procedure :: score_dense=>logistic_cv_score,score_csr=>logistic_cv_score_csr
@@ -3164,6 +3167,183 @@ contains
     end do
   end function
 
+  subroutine logistic_cv_finish_lbfgs(self,x,y,raw_weight,fit_weight)
+    class(logistic_regression_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:),raw_weight(:),fit_weight(:)
+    integer,intent(in)::y(:)
+    type(logistic_regression)::worker
+    real(dp),allocatable::point(:,:),averaged(:,:),totals(:),fold_weight(:)
+    integer,allocatable::encoded(:),target(:),test_target(:),train(:),test(:),present_classes(:)
+    logical::joint,ok,halting(size(ieee_all)),raised(size(ieee_all))
+    integer::n,p,k,m,q,heads,rows,h,f,j,c,i,best,iterations,nfolds,positive,selected
+    real(dp)::alpha,chosen_c,mass
+    character(128)::message
+    n=size(y);p=size(x,2);k=size(self%classes_);m=k;if(k==2)m=1
+    q=p+merge(1,0,self%fit_intercept);nfolds=size(self%cv_splits_)
+    joint=self%multi_class=='multinomial'.or.(self%multi_class=='auto'.and.k>2)
+    heads=1;rows=k
+    if(.not.joint)then
+      rows=1;if(k>2)heads=k
+    end if
+    self%multi_class_used_='ovr';if(joint)self%multi_class_used_='multinomial'
+    self%solver_used_='lbfgs';self%n_features_in_=p
+    self%path_classes_=self%classes_;if(k==2)self%path_classes_=self%classes_(2:)
+    if(allocated(self%coefs_paths_))deallocate(self%coefs_paths_,self%n_iter_path_,self%converged_path_)
+    if(allocated(self%scores_))deallocate(self%scores_)
+    if(allocated(self%score_paths_))deallocate(self%score_paths_)
+    if(allocated(self%n_iter_paths_))deallocate(self%n_iter_paths_,self%converged_paths_)
+    if(allocated(self%best_c_indices_by_class_))deallocate(self%best_c_indices_by_class_)
+    allocate(self%coefs_paths_(m,nfolds,size(self%cs_),q),self%scores_(nfolds,size(self%cs_)), &
+      self%n_iter_path_(nfolds,size(self%cs_)),self%converged_path_(nfolds,size(self%cs_)), &
+      self%score_paths_(m,nfolds,size(self%cs_)),self%n_iter_paths_(heads,nfolds,size(self%cs_)), &
+      self%converged_paths_(heads,nfolds,size(self%cs_)),self%best_c_indices_by_class_(m,nfolds),encoded(n))
+    do i=1,n
+      encoded(i)=label_index(self%classes_,y(i))-1
+    end do
+    worker%solver='lbfgs';worker%multi_class=self%multi_class_used_;worker%fit_intercept=self%fit_intercept
+    worker%tol=self%tol;worker%max_iter=self%max_iter
+    do h=1,heads
+      positive=h-1;if(k==2)positive=1
+      do f=1,nfolds
+        train=self%cv_splits_(f)%train;test=self%cv_splits_(f)%test
+        call require(sum(fit_weight(train))>0,'LogisticRegressionCV training weights require positive total')
+        call require(sum(raw_weight(test))>0,'LogisticRegressionCV test weights require positive total')
+        present_classes=unique_labels(y(train))
+        if(joint.and.k>2)call require(size(present_classes)==k,'LogisticRegressionCV multinomial fold lacks a class')
+        if(self%fit_intercept.and.self%max_iter>0)then
+          do c=1,k
+            mass=sum(pack(fit_weight(train),y(train)==self%classes_(c)))
+            call require(mass>0,'LogisticRegressionCV intercept fit needs positive class mass in every training fold')
+          end do
+        end if
+        if(joint)then
+          target=encoded(train);test_target=y(test);worker%classes_=self%classes_
+        else
+          target=merge(1,0,encoded(train)==positive);test_target=merge(1,-1,encoded(test)==positive)
+          worker%classes_=[-1,1]
+        end if
+        fold_weight=fit_weight(train);allocate(point(rows,q));point=0
+        do j=1,size(self%cs_)
+          call glm_suspend_ieee(halting,raised)
+          alpha=1/(self%cs_(j)*numpy_sum(fold_weight))
+          call glm_restore_ieee(halting,raised)
+          ! Preserve the complete optimizer point along Cs, including both
+          ! binary-multinomial rows that the public coefficient path compresses.
+          call logistic_lbfgs_solve(point,target,fold_weight,alpha,self%tol,self%max_iter,iterations,ok,message,dense=x(train,:))
+          if(joint)then
+            if(k==2)then
+              self%coefs_paths_(1,f,j,:)=point(2,:);worker%coef_=point(2:2,:p)
+              worker%intercept_=spread(0._dp,1,1);if(self%fit_intercept)worker%intercept_=point(2:2,q)
+            else
+              self%coefs_paths_(:,f,j,:)=point;worker%coef_=point(:,:p)
+              worker%intercept_=spread(0._dp,1,m);if(self%fit_intercept)worker%intercept_=point(:,q)
+            end if
+            self%score_paths_(:,f,j)=logistic_cv_measure(worker,x(test,:),test_target,self%scoring,raw_weight(test))
+          else
+            self%coefs_paths_(h,f,j,:)=point(1,:);worker%coef_=point(:,:p)
+            worker%intercept_=[0._dp];if(self%fit_intercept)worker%intercept_=point(:,q)
+            self%score_paths_(h,f,j)=logistic_cv_measure(worker,x(test,:),test_target,self%scoring,raw_weight(test))
+          end if
+          self%n_iter_paths_(h,f,j)=iterations;self%converged_paths_(h,f,j)=ok
+        end do
+        deallocate(point)
+      end do
+    end do
+    self%scores_=self%score_paths_(1,:,:)
+    self%n_iter_path_=maxval(self%n_iter_paths_,dim=1);self%converged_path_=all(self%converged_paths_,dim=1)
+    self%all_cv_converged_=all(self%converged_paths_)
+    self%c_=spread(0._dp,1,m);self%refit_init_=spread(spread(0._dp,1,m),2,q)
+    self%coef_=spread(spread(0._dp,1,m),2,p);self%intercept_=spread(0._dp,1,m)
+    self%n_iter_per_class_=spread(0,1,merge(heads,0,self%refit))
+    self%converged_per_class_=spread(.false.,1,merge(heads,0,self%refit))
+    if(allocated(self%optimization_messages_))deallocate(self%optimization_messages_)
+    allocate(self%optimization_messages_(merge(heads,0,self%refit)))
+    self%n_iter_=0;self%converged_=.true.;self%optimization_message_='cross-validated coefficient average'
+    do h=1,heads
+      allocate(averaged(merge(m,1,joint),q));averaged=0
+      c=h;if(joint)c=1
+      if(self%refit)then
+        totals=sum(self%score_paths_(c,:,:),dim=1);best=logistic_cv_best(totals)
+        self%best_c_indices_by_class_(c,:)=best;chosen_c=self%cs_(best)
+        do f=1,nfolds
+          if(joint)then
+            averaged=averaged+self%coefs_paths_(:,f,best,:)
+          else
+            averaged(1,:)=averaged(1,:)+self%coefs_paths_(h,f,best,:)
+          end if
+        end do
+      else
+        chosen_c=0
+        do f=1,nfolds
+          best=logistic_cv_best(self%score_paths_(c,f,:));self%best_c_indices_by_class_(c,f)=best
+          chosen_c=chosen_c+self%cs_(best)
+          if(joint)then
+            averaged=averaged+self%coefs_paths_(:,f,best,:)
+          else
+            averaged(1,:)=averaged(1,:)+self%coefs_paths_(h,f,best,:)
+          end if
+          self%converged_=self%converged_.and.self%converged_paths_(h,f,best)
+        end do
+        chosen_c=chosen_c/nfolds
+      end if
+      averaged=averaged/nfolds
+      if(joint)then
+        self%c_=chosen_c;self%refit_init_=averaged
+        do c=2,m
+          self%best_c_indices_by_class_(c,:)=self%best_c_indices_by_class_(1,:)
+        end do
+      else
+        self%c_(h)=chosen_c;self%refit_init_(h,:)=averaged(1,:)
+      end if
+      if(self%refit)then
+        allocate(point(rows,q));point=0
+        if(joint)then
+          target=encoded
+          if(k==2)then
+            point(1,:)=-averaged(1,:);point(2,:)=averaged(1,:)
+          else
+            point=averaged
+          end if
+        else
+          positive=h-1;if(k==2)positive=1
+          target=merge(1,0,encoded==positive);point=averaged
+        end if
+        call glm_suspend_ieee(halting,raised)
+        alpha=1/(chosen_c*numpy_sum(fit_weight))
+        call glm_restore_ieee(halting,raised)
+        call logistic_lbfgs_solve(point,target,fit_weight,alpha,self%tol,self%max_iter,iterations,ok,message,dense=x)
+        self%n_iter_per_class_(h)=iterations;self%converged_per_class_(h)=ok;self%optimization_messages_(h)=message
+        self%n_iter_=max(self%n_iter_,iterations);self%converged_=self%converged_.and.ok
+        if(joint)then
+          if(k==2)then
+            self%coef_=point(2:2,:p);if(self%fit_intercept)self%intercept_=point(2:2,q)
+          else
+            self%coef_=point(:,:p);if(self%fit_intercept)self%intercept_=point(:,q)
+          end if
+        else
+          self%coef_(h,:)=point(1,:p);if(self%fit_intercept)self%intercept_(h)=point(1,q)
+        end if
+        deallocate(point)
+      else
+        if(joint)then
+          self%coef_=averaged(:,:p);if(self%fit_intercept)self%intercept_=averaged(:,q)
+        else
+          self%coef_(h,:)=averaged(1,:p);if(self%fit_intercept)self%intercept_(h)=averaged(1,q)
+        end if
+      end if
+      deallocate(averaged)
+    end do
+    self%c=self%c_(1);self%best_c_indices_=self%best_c_indices_by_class_(1,:)
+    if(self%refit)then
+      selected=1
+      do h=1,heads
+        if(.not.self%converged_per_class_(h))then
+          selected=h;exit
+        end if
+      end do
+      self%optimization_message_=self%optimization_messages_(selected)
+    end if
+  end subroutine
   subroutine logistic_cv_fit(self,x,y,sample_weight)
     class(logistic_regression_cv), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -3178,12 +3358,16 @@ contains
     self%classes_=unique_labels(y); k=size(self%classes_)
     call require(k>=2,'LogisticRegressionCV requires at least two classes')
     call require(any(self%multi_class==[character(16)::'auto','ovr','multinomial']),'unsupported LogisticRegressionCV multi_class')
-    call require(.not.(k>2.and.self%multi_class=='ovr'),'LogisticRegressionCV multi-class OvR paths are not yet bound')
-    call require(.not.(k==2.and.self%multi_class=='multinomial'),'LogisticRegressionCV binary multinomial paths are not yet bound')
+    if(self%solver=='native-newton')call require(self%multi_class=='auto','native Newton CV supports auto multiclass only')
     call require(ieee_is_finite(self%tol),'nonfinite LogisticRegressionCV tolerance')
-    call require(self%tol>0.and.self%max_iter>=0,'invalid LogisticRegressionCV solver controls')
+    if(self%solver=='lbfgs')then
+      call require(self%tol>=0.and.self%max_iter>=0,'invalid LogisticRegressionCV solver controls')
+    else
+      call require(self%tol>0.and.self%max_iter>=0,'invalid LogisticRegressionCV solver controls')
+    end if
     call require(logistic_cv_scoring_supported(self%scoring),'unknown LogisticRegressionCV scoring mode')
-    if(self%scoring=='roc_auc') call require(k==2,'LogisticRegressionCV ROC AUC requires a binary model')
+    if(self%scoring=='roc_auc') call require(k==2.or.self%solver=='lbfgs'.and.self%multi_class=='ovr', &
+      'LogisticRegressionCV ROC AUC requires binary scoring heads')
     call require(maxval(abs(x))<=sqrt(huge(1._dp))/(16*real(n,dp)*real(p,dp)*real(k,dp)), &
       'LogisticRegressionCV data exceeds safe Hessian range')
     if(allocated(self%cs)) then
@@ -3247,6 +3431,9 @@ contains
     end do
     call require(sum(fit_weight)>0,'LogisticRegressionCV effective weights require positive total')
     call logistic_cv_folds(self,y); nfolds=size(self%cv_splits_)
+    if(self%solver=='lbfgs')then
+      call logistic_cv_finish_lbfgs(self,x,y,raw_weight,fit_weight);return
+    end if
     m=k; if(k==2) m=1
     q=p+merge(1,0,self%fit_intercept); self%n_features_in_=p
     self%path_classes_=self%classes_; if(k==2) self%path_classes_=self%classes_(2:)
@@ -3312,6 +3499,21 @@ contains
         self%converged_=self%converged_.and.self%converged_path_(f,self%best_c_indices_(f))
       end do
     end if
+    self%score_paths_=spread(self%scores_,1,m)
+    self%n_iter_paths_=reshape(self%n_iter_path_,[1,nfolds,size(self%cs_)])
+    self%converged_paths_=reshape(self%converged_path_,[1,nfolds,size(self%cs_)])
+    self%best_c_indices_by_class_=spread(self%best_c_indices_,1,m)
+    self%multi_class_used_='ovr';if(k>2)self%multi_class_used_='multinomial'
+    if(allocated(self%optimization_messages_))deallocate(self%optimization_messages_)
+    if(self%refit)then
+      self%n_iter_per_class_=[self%n_iter_];self%converged_per_class_=[self%converged_]
+      allocate(self%optimization_messages_(1));self%optimization_messages_='legacy native Newton CV refit'
+      self%optimization_message_=self%optimization_messages_(1)
+    else
+      self%n_iter_per_class_=[integer::];self%converged_per_class_=[logical::]
+      allocate(self%optimization_messages_(0));self%optimization_message_='cross-validated coefficient average'
+    end if
+
   end subroutine
 
 end module

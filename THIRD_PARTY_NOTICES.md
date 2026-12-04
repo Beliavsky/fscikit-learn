@@ -4362,3 +4362,13 @@ probabilities follow scikit-learn 1.6.1 linear_model/_logistic.py, _base.py
 and utils/class_weight.py. Existing scikit-learn BSD terms apply. The existing
 attributed L-BFGS and loss kernels are reused. Typed class-weight setters,
 per-head status storage, CSR integration and validation adapters are MIT.
+
+
+### LogisticRegressionCV class-indexed paths
+
+Independent OvR scoring/C selection, compressed binary multinomial paths with
+full optimizer-state continuation, fold averages and final refitting follow
+scikit-learn 1.6.1 linear_model/_logistic.py (_log_reg_scoring_path,
+_logistic_regression_path and LogisticRegressionCV.fit). Existing scikit-learn
+BSD notices and attributed L-BFGS/loss terms apply. Typed multidimensional path
+storage, legacy views, status aggregation and validation adapters are MIT.

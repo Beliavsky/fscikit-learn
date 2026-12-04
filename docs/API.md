@@ -16513,3 +16513,33 @@ class weighting, explicit multiclass controls and typed search support are
 implemented; warm starts and additional solvers remain future work. Search
 accepts multi_class and class_weight='balanced'/typed None; typed None also
 selects no penalty. See example/logistic_class_weights.f90.
+
+
+## Complete L-BFGS CV multiclass path layouts
+
+LogisticRegressionCV with solver='lbfgs' now supports multi_class='auto',
+'ovr' and 'multinomial' for binary and multiclass targets. OvR uses independent
+binary validation scores and selects/refits C for each class. Multinomial
+selects one shared C and repeats scores across public coefficient rows. Binary
+multinomial paths preserve both optimizer rows between Cs while exposing only
+the positive-class row. Refit initialization reconstructs the two rows from
+the averaged positive row, matching the Source public initialization contract.
+
+score_paths_ has shape (public coefficient rows,folds,Cs); n_iter_paths_ and
+converged_paths_ have shape (actual solver heads,folds,Cs), with one head for a
+joint solve. best_c_indices_by_class_ has shape (public coefficient rows,folds).
+c_ and refit_init_ are class-indexed, including independent OvR choices.
+Existing coefs_paths_ retains (public rows,folds,Cs,features+intercept).
+The old scores_ and best_c_indices_ are first-public-row views. n_iter_path_
+is the maximum across solver heads and converged_path_ requires all heads;
+these equal their former values for joint/single-head fitting. Native Newton
+retains its legacy auto-mode solver and publishes matching structured views.
+
+With refit=False each class averages its independently selected fold paths and
+C values; no refit-only status entries remain. L-BFGS CV accepts tol=0 and its
+existing zero/two-iteration cap behavior. OvR multiclass CV supports per-head
+ROC AUC selection; final multiclass scoring with the binary roc_auc scorer
+still rejects the multiclass response, as Source does. Existing CV storage,
+class-mass/weight validation and scorer subset limits remain. Sparse CV fitting,
+warm starts and additional solvers remain future work. See
+example/logistic_cv_multiclass.f90.

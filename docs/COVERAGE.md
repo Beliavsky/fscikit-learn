@@ -21964,3 +21964,24 @@ Git, reports, archives, modules and objects preserved. Source/object/nested-repo
 initial-failure-record and snapshot hashes verify again after cleanup; see
 cleanup.json in that directory. Nothing was pushed; the overall sklearn
 translation goal remains open.
+
+
+## LogisticRegressionCV full multiclass path layouts
+
+Replaced explicit L-BFGS guards for multiclass OvR and binary multinomial CV
+with class-indexed scoring, independent C selection/refitting, complete hidden
+binary optimizer-state continuation, source fold means and structured status
+arrays. Existing views and native Newton numerical behavior are retained.
+Independent native tests compare OvR heads with separate binary CV using the
+same folds and check binary multinomial refits and refit/no-refit lifecycle.
+
+The development Source corpus has 372 cases covering 2/3/5 classes, mode,
+intercept, sample/class weights, four scorers, refit/averaging, duplicate and
+nonmonotone Cs, zero/two/full iteration caps and zero tolerance. Six weighted
+binary multinomial/no-intercept cases retain a strict one-iteration difference
+on restarting a repeated C. Coefficient paths remain within ordinary tolerance;
+selected C values, final coefficients and predictions match. A reconstructed
+Source gradient at the preceding point is about 2.4e-10 for Source and 2.4e-9
+for native fitting around tol=1e-9, with effectively equal losses. The strict
+iteration failures remain visible. Full coherent/profile/package validation
+is pending.
