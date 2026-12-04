@@ -494,6 +494,12 @@ and NDCG, with weights, class-order rules and tie-averaged cutoffs. See
 [the example](example/classification_rank_scores.f90) and
 [the API contract](docs/API.md#classification-margins-and-discounted-ranking).
 
+The public `pairwise_distances` dispatcher supports optional self inputs,
+dense/CSR combinations, row procedures, precomputed matrices and the supported
+SciPy metrics. Sparse precomputed results use `pairwise_distances_csr` to retain
+CSR storage. See [the distance API](docs/API.md#additional-pairwise-distances-and-kernels)
+for metric parameters and Fortran binding limits.
+
 Pairwise measures include NaN-aware Euclidean and haversine distances, cosine
 and paired distances, and Laplacian/chi-squared kernels, with supported dense/CSR
 forms. See [the example](example/distance_kernel_measures.f90) and

@@ -1,7 +1,8 @@
 ! sklearn 1.6.1 manifold/_spectral_embedding.py; see THIRD_PARTY_NOTICES.md.
 module sklearn_spectral
   use sklearn_common
-  use sklearn_metrics, only: pairwise_distances,rbf_kernel
+  use sklearn_model_distances, only: pairwise_distances
+  use sklearn_metrics, only: rbf_kernel
   use sklearn_sparse,only:csr_matrix
   use sklearn_neighbor_functions,only:kneighbors_graph
   use sklearn_kernel_dispatch,only:pairwise_kernels

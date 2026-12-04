@@ -6,7 +6,7 @@ module sklearn_hdbscan
   use sklearn_stateless_preprocessing, only: sorted_sparse
   use sklearn_numpy_ordering, only: numpy_argsort
   use sklearn_ieee_math, only: ieee_quotient,ieee_product
-  use sklearn_metrics, only: pairwise_distances
+  use sklearn_model_distances, only: pairwise_distances
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_positive_inf,ieee_quiet_nan
   implicit none

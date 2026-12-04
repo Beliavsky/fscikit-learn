@@ -7,7 +7,7 @@ module sklearn_manifold
   use sklearn_ieee_math, only: ieee_difference
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_positive_inf
   use sklearn_tsne, only: tsne,trustworthiness
-  use sklearn_metrics, only: pairwise_distances
+  use sklearn_model_distances, only: pairwise_distances
   use sklearn_kernel_pca, only: kernel_pca
   use sklearn_spectral, only: spectral_embedding
   use sklearn_mds, only: mds

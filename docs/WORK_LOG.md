@@ -17631,3 +17631,17 @@ existing tolerances and use no new numerical certificates. An initial build
 was stopped to add the required finite query-kernel check; the resumed build
 and final audits include that check and its NaN/infinity query fixtures.
 MIT and retained third-party notices remain unchanged. Translation is ongoing.
+
+
+2026-12-03: Expanded public pairwise_distances dispatch.
+Added optional self calls, dense/CSR/mixed inputs, row callbacks, typed CSR
+precomputed results, supported SciPy metrics and p/W/V/VI/finite-check controls.
+Preserved existing model arithmetic in sklearn_model_distances. Development
+comparison passes all 6,160 Source cases (2,426 accepted, 3,734 paired rejects),
+three typed guards, the billion-feature CSR cases and million-row sparse-copy
+memory test (about 58 MB). Singular automatic Mahalanobis matches the pinned
+NumPy/OpenBLAS LU and SciPy reduction order. A build was deliberately stopped
+to fix nonfinite automatic covariance when finite checks are disabled; the
+237-case focused replay then passed. The build has resumed; final integration
+and fresh profiles remain pending. Added API examples/limits and retained BSD
+attribution for the OpenBLAS adaptations. MIT and core sklearn scope remain.

@@ -15,7 +15,7 @@ module sklearn_cluster
   use sklearn_common
   use sklearn_legacy_rng, only: legacy_random_state
   use, intrinsic :: iso_fortran_env, only: real32,int64
-  use sklearn_metrics, only: pairwise_distances
+  use sklearn_model_distances, only: pairwise_distances
   use sklearn_numeric_extmath,only:row_norms
   use sklearn_kernel_dispatch,only:kernel_blas_self_product,kernel_blas_inner_product,kernel_blas_dot
   use sklearn_spectral, only: spectral_affinity_matrix,spectral_eigenvectors,spectral_discretize, &

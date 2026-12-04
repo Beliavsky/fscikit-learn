@@ -1,5 +1,23 @@
 # Third-party notices and provenance
 
+Public `pairwise_distances` in `src/sklearn_pairwise_distances.f90` follows
+scikit-learn 1.6.1 `metrics/pairwise.py`, including validation, callable
+self-pair symmetry, precomputed inputs and automatic metric parameters.
+Scalar metrics and the Mahalanobis reduction follow SciPy 1.15.3
+`spatial/src/distance_impl.h`, `distance_wrap.c` and `distance_metrics.h`.
+Automatic covariance uses the existing attributed NumPy-compatible product;
+the native LU and triangular-solve rounding adapters follow OpenBLAS 0.3.29
+`lapack/getf2/getf2_k.c`, `kernel/x86_64/ddot.c`, `dgemv_n_4.c` and
+`dgemv_n_microk_skylakex-4.c`. Their University of Texas at Austin (2009-2010)
+and OpenBLAS Project (2014) BSD notices are retained in
+`LICENSES/OpenBLAS-level3-BSD` and `LICENSES/OpenBLAS-LICENSE`.
+The sklearn and SciPy BSD notices remain in `LICENSES/scikit-learn-COPYING`
+and `LICENSES/scipy-COPYING`. Typed overloads, owned CSR results, callback
+adapters and immutable-input integration are original MIT contributions.
+The project remains MIT with these retained notices; no external runtime
+dependency is added. Existing estimator distance arithmetic is retained in
+the internal `sklearn_model_distances` module.
+
 AdaBoost's expanded CART controls follow sklearn 1.6.1
 `ensemble/_weight_boosting.py`, `ensemble/_base.py` and `tree/_classes.py`.
 AdaBoost.R2 reuses the existing shared tree translation and follows Source

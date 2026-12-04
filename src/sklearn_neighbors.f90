@@ -17,7 +17,8 @@ module sklearn_neighbors
   use sklearn_common
   use sklearn_outlier, only: local_outlier_factor
   use sklearn_density, only: kernel_density
-  use sklearn_metrics, only: pairwise_distances,accuracy_score,r2_score
+  use sklearn_model_distances, only: pairwise_distances
+  use sklearn_metrics, only: accuracy_score,r2_score
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_positive_inf,ieee_negative_inf
   implicit none
   private

@@ -3,7 +3,7 @@
 module sklearn_locally_linear
   use sklearn_common
   use sklearn_lle_variants, only: lle_hessian_alignment,lle_modified_alignment
-  use sklearn_metrics, only: pairwise_distances
+  use sklearn_model_distances, only: pairwise_distances
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   implicit none
   private

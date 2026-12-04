@@ -20600,3 +20600,32 @@ callable example compiles and runs through the sklearn facade. Current source,
 dependency, object, executable and report hashes are verified in
 validation/results/kernel_callable/verification.json. This expands the
 existing core estimator; MIT and existing attribution are retained.
+
+
+### Public pairwise distance dispatch (scikit-learn 1.6.1)
+
+pairwise_distances now supports optional self inputs, dense/CSR combinations,
+row procedures, precomputed matrices and 26 supported metric names (including
+aliases). SciPy-only metrics remain dense; Minkowski exposes p and w,
+standardized Euclidean exposes V, and Mahalanobis exposes VI. Automatic V/VI
+are self-only. Finite-check controls, raw CSR behavior, self/cross diagonals,
+callable symmetrization, signed zeros and NaN propagation follow the pinned
+baseline. Dense real64 and typed parameters are Fortran binding adaptations;
+other SciPy weights, kwargs dictionaries, Python warnings and n_jobs are not
+exposed. Ill-conditioned automatic Mahalanobis remains rounding-sensitive.
+
+Sparse precomputed results use pairwise_distances_csr, preserving raw storage
+in an owned copy. The dense generic rejects this case with a diagnostic to
+avoid unexpected densification. Sparse builtin Euclidean, Manhattan and cosine
+avoid feature-width scratch; sparse callbacks materialize rows. Existing model
+distance arithmetic is retained unchanged in sklearn_model_distances.
+
+The checked development audit passes 6,160 Source configurations against
+sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3: 2,426 accepted cases and 3,734
+paired rejections, with 3e-12 absolute/relative tolerances and no new numeric
+certificates. Three native return/VI guards pass. Billion-feature sparse
+distances and a million-row CSR precomputed copy pass under 256 MiB (about
+58 MB measured), avoiding a potential 8 TB dense allocation.
+Final fpm integration and fresh checked/optimized audits are still running.
+MIT and the retained sklearn/SciPy/NumPy/OpenBLAS BSD attribution apply.
+This expands core utility coverage; overall sklearn translation is incomplete.

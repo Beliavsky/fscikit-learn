@@ -2,7 +2,7 @@
 ! See THIRD_PARTY_NOTICES.md for the scikit-learn BSD attribution.
 module sklearn_neighbor_graph
   use sklearn_common, only: dp, require, check_x, argsort
-  use sklearn_metrics, only: pairwise_distances
+  use sklearn_model_distances, only: pairwise_distances
   use sklearn_neighbor_selection,only:pairwise_knn_order
   use sklearn_neighbor_sparse_query,only:sparse_neighbor_controls,sparse_kneighbors,sparse_radius_graph
   use sklearn_sparse

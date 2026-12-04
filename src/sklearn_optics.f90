@@ -2,7 +2,7 @@
 ! See THIRD_PARTY_NOTICES.md for the retained BSD attribution.
 module sklearn_optics
   use sklearn_common, only: dp,require,check_x
-  use sklearn_metrics, only: pairwise_distances
+  use sklearn_model_distances, only: pairwise_distances
   use sklearn_sparse,only:csr_matrix
   use sklearn_dbscan,only:precomputed_sparse_diagonal
   use sklearn_neighbors,only:nearest_neighbors

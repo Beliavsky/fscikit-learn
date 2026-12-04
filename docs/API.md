@@ -9354,6 +9354,73 @@ warning.
 
 ## Additional pairwise distances and kernels
 
+The public `pairwise_distances` generic accepts dense real(dp), native CSR and
+mixed inputs. Omit `y` for self distances; an explicitly associated `x,y` pair
+also has self semantics. A distinct equal-valued copy has cross semantics.
+Declare arguments `target` when relying on explicit alias detection; omitting
+`y` is the portable self form. The result is an owned dense matrix.
+
+```fortran
+program distances
+  use sklearn
+  implicit none
+  real(dp), target :: x(3,2)
+  real(dp), allocatable :: d(:,:)
+  type(csr_matrix) :: sparse_x, sparse_result
+  x(1,:)=[0._dp,0._dp]
+  x(2,:)=[1._dp,0._dp]
+  x(3,:)=[0._dp,2._dp]
+  d=pairwise_distances(x,metric='minkowski',p=1._dp,w=[2._dp,3._dp])
+  print *,d(2,3) ! 8
+  sparse_x=csr_from_dense(x)
+  d=pairwise_distances(sparse_x,metric='cosine')
+  sparse_x=csr_from_dense(d)
+  sparse_result=pairwise_distances_csr(sparse_x,metric='precomputed')
+end program
+```
+
+Dense/CSR combinations support `euclidean`/`l2`, `manhattan`/`cityblock`/`l1`,
+`cosine`, `haversine` and row procedures. Euclidean accepts `squared` and
+`x_norm_squared`/`y_norm_squared` hints; `nan_euclidean` is dense only and accepts
+`squared` and `missing_values` (default NaN). SciPy metric names are dense only:
+`sqeuclidean`, `chebyshev`, `minkowski`, `braycurtis`, `canberra`, `correlation`,
+`hamming`/`matching`, `dice`, `jaccard`, `rogerstanimoto`, `russellrao`,
+`sokalmichener`, `sokalsneath`, `yule`, `seuclidean` and `mahalanobis`.
+Boolean metrics convert nonzero values to true before checking finiteness.
+Hamming/matching compare numeric values. Deprecated `wminkowski` is rejected
+by the pinned SciPy baseline. Minkowski accepts real `p` and an optional
+nonnegative feature vector `w`; other SciPy metric weight options are unexposed.
+
+Standardized Euclidean accepts `v(:)` and Mahalanobis accepts `vi(:,:)`.
+Omitted parameters are calculated only for self inputs, as in sklearn 1.6.1;
+distinct inputs require explicit parameters. Automatic Mahalanobis requires
+multiple features and a covariance accepted by pivoted LU. Ill-conditioned
+covariance can yield unstable distances or NaNs, dependent on floating-point
+rounding; supply a suitable precision matrix for controlled results. Invalid
+VI shapes are rejected before any buffer access. SciPy self diagonals are
+zero, while distinct-input diagonals are evaluated.
+
+Pass a real(dp) scalar row procedure as `metric` for callable distances.
+It receives two dense real(dp) vectors, including materialized CSR rows with
+duplicates summed. Carry parameters in host/module context, which must outlive
+the call. Self calls evaluate the upper triangle, mirror it, then evaluate
+diagonals; cross calls evaluate every pair. Asymmetric procedures therefore
+follow sklearn's self-call symmetrization. Negative and nonfinite callback
+results are retained. CSR callbacks can require feature-width scratch space.
+
+`ensure_all_finite` accepts logical values or `'allow-nan'`; the deprecated
+`force_all_finite` alias is also accepted. Builtin sklearn distances retain
+their own finite-input rules. Dense `metric='precomputed'` checks nonnegativity
+and returns an owned copy; its width must equal the reference row count.
+For CSR precomputed inputs, use `pairwise_distances_csr` for an owned CSR copy
+with raw indices, duplicates and explicit zeros retained. Its metric defaults
+to `'precomputed'`. The dense generic rejects this case with a diagnostic,
+an explicit Fortran return-type adaptation that avoids accidental quadratic
+densification. The CSR helper supports optional CSR references or explicit
+dense references. No Python warning emission, kwargs dictionary, object dtype,
+Array API backend or `n_jobs` control is exposed. Existing estimators retain
+their prior internal distance calculations.
+
 `cosine_distances(x, y)`, `haversine_distances(x, y)` and
 `laplacian_kernel(x, y, gamma)` return allocatable real(dp) cross matrices
 `[size(x,1),size(y,1)]`. Omit y for self measures. Dense real(dp) and canonical

@@ -1,4 +1,6 @@
 module sklearn_metrics
+ use sklearn_pairwise_distances,only:pairwise_distances,pairwise_distances_csr
+ use sklearn_model_distances,only:model_pairwise_distances=>pairwise_distances
  use sklearn_public_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel
  use sklearn_pairwise_products,only:linear_kernel,cosine_similarity,linear_kernel_csr,cosine_similarity_csr
  use sklearn_euclidean,only:euclidean_distances
@@ -75,7 +77,7 @@ module sklearn_metrics
   public :: roc_curve,precision_recall_curve,det_curve,auc,brier_score_loss
   public :: roc_auc_score_raw
   public :: average_precision_score_raw
-  public :: pairwise_distances, euclidean_distances, manhattan_distances, cosine_similarity
+  public :: pairwise_distances, pairwise_distances_csr, euclidean_distances, manhattan_distances, cosine_similarity
   public :: linear_kernel, rbf_kernel, polynomial_kernel, sigmoid_kernel
   public :: linear_kernel_csr,cosine_similarity_csr
   public :: silhouette_samples, silhouette_score, calinski_harabasz_score, davies_bouldin_score
@@ -86,33 +88,6 @@ contains
     call require(size(y)>0.and.size(y)==size(p),'invalid metric target sizes')
     call check_x(reshape(y,[size(y),1])); call check_x(reshape(p,[size(p),1]))
   end subroutine
-  function pairwise_distances(x,y,metric,p) result(d)
-    real(dp), intent(in) :: x(:,:),y(:,:)
-    character(*), intent(in), optional :: metric
-    real(dp), intent(in), optional :: p
-    real(dp) :: d(size(x,1),size(y,1)),power,nx,ny
-    integer :: i,j
-    character(16) :: kind
-    call check_x(x); call check_x(y); call require(size(x,2)==size(y,2),'pairwise feature mismatch')
-    kind='euclidean'; if(present(metric)) kind=metric
-    power=2; if(present(p)) power=p
-    call require(power>=1,'Minkowski p must be >=1')
-    do j=1,size(y,1)
-      do i=1,size(x,1)
-        select case(trim(kind))
-        case('euclidean'); d(i,j)=sqrt(sum((x(i,:)-y(j,:))**2))
-        case('sqeuclidean'); d(i,j)=sum((x(i,:)-y(j,:))**2)
-        case('manhattan','cityblock'); d(i,j)=sum(abs(x(i,:)-y(j,:)))
-        case('chebyshev'); d(i,j)=maxval(abs(x(i,:)-y(j,:)))
-        case('minkowski'); d(i,j)=sum(abs(x(i,:)-y(j,:))**power)**(1/power)
-        case('cosine')
-          nx=sqrt(sum(x(i,:)**2)); ny=sqrt(sum(y(j,:)**2)); d(i,j)=1
-          if(nx>0.and.ny>0) d(i,j)=max(0._dp,min(2._dp,1-dot_product(x(i,:),y(j,:))/(nx*ny)))
-        case default; call require(.false.,'unknown distance metric')
-        end select
-      end do
-    end do
-  end function
   function silhouette_samples(x,labels) result(s)
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: labels(:)
@@ -122,7 +97,7 @@ contains
     integer :: i,j,n
     call check_xy(x,size(labels)); classes=unique_labels(labels)
     call require(size(classes)>1.and.size(classes)<size(labels),'invalid number of clusters')
-    d=pairwise_distances(x,x)
+    d=model_pairwise_distances(x,x)
     do i=1,size(labels)
       n=count(labels==labels(i)); s(i)=0
       if(n==1) cycle
@@ -181,7 +156,7 @@ contains
       end do
       scatter(i)=scatter(i)/count(labels==classes(i))
     end do
-    dist=pairwise_distances(centers,centers); v=0
+    dist=model_pairwise_distances(centers,centers); v=0
     do i=1,k
       worst=0
       do j=1,k

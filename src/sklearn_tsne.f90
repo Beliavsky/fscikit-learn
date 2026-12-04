@@ -2,7 +2,7 @@
 ! BSD-3-Clause adaptation; see THIRD_PARTY_NOTICES.md and LICENSES/.
 module sklearn_tsne
   use sklearn_common, only: dp,require,check_x,argsort
-  use sklearn_metrics, only: pairwise_distances
+  use sklearn_model_distances, only: pairwise_distances
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_sparse, only: csr_matrix,csr_from_dense
   use sklearn_tsne_bh, only: tsne_bh_probabilities
