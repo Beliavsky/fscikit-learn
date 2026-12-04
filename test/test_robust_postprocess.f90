@@ -67,6 +67,13 @@ program test_robust_postprocess
  corrected=model%correct_covariance(x)
  call model%reweight_covariance(x,location,covariance,support)
  call require(location(1)==1.and.all(support),'public methods work after ordinary fitting')
+ call ieee_set_flag(ieee_all,.false.)
+ call model%fit(x)
+ call ieee_get_flag(ieee_all,after);call ieee_get_halting_mode(ieee_all,after_modes)
+ call require(.not.any(after).and.all(modes.eqv.after_modes),'MCD fit preserves initially clear IEEE flags')
+ call envelope%fit(x)
+ call ieee_get_flag(ieee_all,after);call ieee_get_halting_mode(ieee_all,after_modes)
+ call require(.not.any(after).and.all(modes.eqv.after_modes),'envelope fit preserves initially clear IEEE flags')
  print *,'Robust correction returns, state mutations, repeated calls, reweight/cache and envelope inheritance: PASS'
 contains
  subroutine memory_probe()

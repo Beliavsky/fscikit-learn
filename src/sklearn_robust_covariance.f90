@@ -84,54 +84,6 @@ contains
     real(dp) :: values(size(x,1)),z(size(x,1),size(x,2))
     z=x-spread(location,1,size(x,1)); values=sum(matmul(z,precision)*z,dim=2)
   end function
-  real(dp) function gamma_cdf(a,x) result(value)
-    real(dp), intent(in) :: a,x
-    real(dp) :: term,total,b,c,d,h,factor,an,delta
-    integer :: i
-    value=0
-    if(x<=0) return
-    factor=exp(a*log(x)-x-log_gamma(a))
-    if(x<a+1) then
-      term=1/a; total=term
-      do i=1,10000
-        term=term*x/(a+i); total=total+term
-        if(abs(term)<=4*epsilon(1._dp)*abs(total)) exit
-      end do
-      value=total*factor
-    else
-      b=x+1-a; c=1.e300_dp; d=1/b; h=d
-      do i=1,10000
-        an=-real(i,dp)*(i-a); b=b+2; d=an*d+b
-        if(abs(d)<1.e-300_dp) d=sign(1.e-300_dp,d)
-        c=b+an/c
-        if(abs(c)<1.e-300_dp) c=sign(1.e-300_dp,c)
-        d=1/d; delta=d*c; h=h*delta
-        if(abs(delta-1)<=4*epsilon(1._dp)) exit
-      end do
-      value=1-factor*h
-    end if
-    call require(i<=10000,'MCD chi-square series did not converge')
-    value=max(0._dp,min(1._dp,value))
-  end function
-  real(dp) function chi_square_quantile(p,probability) result(value)
-    integer, intent(in) :: p
-    real(dp), intent(in) :: probability
-    real(dp) :: low,high,middle
-    integer :: i
-    low=0; high=max(1._dp,real(p,dp))
-    do while(gamma_cdf(real(p,dp)/2,high/2)<probability)
-      high=2*high
-    end do
-    do i=1,100
-      middle=low/2+high/2
-      if(gamma_cdf(real(p,dp)/2,middle/2)<probability) then
-        low=middle
-      else
-        high=middle
-      end if
-    end do
-    value=low/2+high/2
-  end function
   function permutation(rng,n) result(indices)
     type(legacy_random_state), intent(inout) :: rng
     integer, intent(in) :: n
@@ -140,13 +92,6 @@ contains
     do i=n,2,-1
       j=rng%integer_index(i); temp=indices(i); indices(i)=indices(j); indices(j)=temp
     end do
-  end function
-  function median(values) result(value)
-    real(dp), intent(in) :: values(:)
-    real(dp) :: value
-    integer :: order(size(values)),n
-    n=size(values); order=argsort(values)
-    value=values(order((n+1)/2))/2+values(order((n+2)/2))/2
   end function
   subroutine c_step(x,h,rng,iterations,result,initial)
     real(dp), intent(in) :: x(:,:)
@@ -284,32 +229,25 @@ contains
   subroutine robust_fit(self,x)
     class(robust_storage), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: raw_dist(:),precision(:,:),selected(:,:)
-    integer :: n,p
+    real(dp), allocatable :: raw_dist(:),precision(:,:),corrected(:,:)
+    logical :: flags(size(ieee_all)),modes(size(ieee_all))
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.)
     call fast_mcd(x,self%raw_location_,self%raw_covariance_,self%raw_support_,raw_dist, &
       self%support_fraction,self%random_state)
-    n=size(x,1); p=size(x,2); self%n_features_in_=p
+    self%n_features_in_=size(x,2)
     if(self%assume_centered) then
       self%raw_location_=0
-      self%raw_covariance_=covariance_of(pack_rows(x,self%raw_support_),.true.)
+      self%raw_covariance_=empirical_array(pack_rows(x,self%raw_support_),.true.)
       precision=inverse_covariance(self%raw_covariance_)
       raw_dist=distances(x,self%raw_location_,precision)
     end if
-    if(count(self%raw_support_)<n) call require(any(abs(self%raw_covariance_)>1.e-8_dp), &
-      'MCD raw covariance is zero; increase support_fraction')
-    self%correction_=median(raw_dist)/chi_square_quantile(p,.5_dp)
-    call require(ieee_is_finite(self%correction_),'MCD consistency correction must be positive and finite')
-    call require(self%correction_>0,'MCD consistency correction must be positive and finite')
-    self%reweight_threshold_=chi_square_quantile(p,.975_dp)
-    self%support_=raw_dist/self%correction_<self%reweight_threshold_
-    call require(any(self%support_),'MCD reweighting selected no samples')
-    selected=pack_rows(x,self%support_); self%location_=sum(selected,dim=1)/size(selected,1)
-    if(self%assume_centered) self%location_=0
-    self%covariance_=covariance_of(selected,self%assume_centered)
-    precision=inverse_covariance(self%covariance_,self%rank_)
-    if(allocated(self%precision_)) deallocate(self%precision_)
-    if(self%store_precision) self%precision_=precision
-    self%dist_=distances(x,self%location_,precision)
+    ! Source fit installs raw state, discards the corrected covariance return,
+    ! then reweights the corrected distances using these same public methods.
+    self%location_=self%raw_location_;self%support_=self%raw_support_;self%dist_=raw_dist
+    corrected=self%correct_covariance(x);deallocate(corrected)
+    call self%reweight_covariance(x)
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end subroutine
   real(dp) function postprocess_median(values)result(value)
     real(dp),intent(in)::values(:)
@@ -471,11 +409,15 @@ contains
     integer, allocatable :: order(:)
     real(dp) :: position
     integer :: lo,hi
+    logical :: flags(size(ieee_all)),modes(size(ieee_all))
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.)
     call require(ieee_is_finite(self%contamination),'EllipticEnvelope contamination must be in (0,.5]')
     call require(self%contamination>0.and.self%contamination<=.5_dp,'EllipticEnvelope contamination must be in (0,.5]')
     call robust_fit(self,x); values=-self%dist_; order=argsort(values)
     position=1+(size(values)-1)*self%contamination; lo=floor(position); hi=ceiling(position)
     self%offset_=values(order(lo))+(position-lo)*(values(order(hi))-values(order(lo)))
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end subroutine
   function envelope_samples(self,x) result(values)
     class(elliptic_envelope), intent(in) :: self

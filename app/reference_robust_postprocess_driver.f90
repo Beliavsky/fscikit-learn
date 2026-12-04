@@ -28,10 +28,20 @@ program reference_robust_postprocess_driver
  call ieee_set_flag(ieee_all,.false.);call ieee_set_flag(ieee_inexact,.true.)
  call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
  open(newunit=v,file=trim(output),status='replace')
- if(kind==0)then
-  call initialize_mcd(m);call run_mcd(m)
+ if(mod(kind,2)==0)then
+  call initialize_mcd(m)
+  if(kind==2)then
+   if(p==1)m%support_fraction=1
+   call m%fit(data)
+  end if
+  call run_mcd(m)
  else
-  call initialize_envelope(e);e%offset_=17;call run_envelope(e)
+  call initialize_envelope(e);e%offset_=17
+  if(kind==3)then
+   if(p==1)e%support_fraction=1
+   call e%fit(data)
+  end if
+  call run_envelope(e)
   write(v,*)'offset',e%offset_
  end if
  call ieee_get_flag(ieee_all,after);call ieee_get_halting_mode(ieee_all,after_modes)

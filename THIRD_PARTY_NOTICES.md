@@ -4238,3 +4238,12 @@ copyrights and BSD terms in LICENSES/scipy-cephes-igam-BSD. The translation
 specializes to the two probabilities and positive half-integer shapes used
 by these public methods. Original typed method adapters, owned output arrays,
 IEEE guards and the scalar C pow runtime bridge are MIT contributions.
+
+
+Robust fitting now routes raw-state correction and reweighting through the
+public methods described above, following scikit-learn 1.6.1. The original
+MIT scalar bridge uses the compiler's standard long-double log/exp/pow with
+a temporarily selected thread-local x87 precision on supported Windows GNU
+x86 builds; its control-word handling is original adapter code. Cephes/Boost
+kernel expressions and coefficients retain the previously listed notices.
+No MinGW runtime implementation source or SciPy binary is distributed here.

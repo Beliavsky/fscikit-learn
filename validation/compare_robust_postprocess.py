@@ -12,12 +12,16 @@ def cases():
     for seed,n,p,centered,store,kind,mode in itertools.product([7,42],[1,3,17,65],
             [1,2,5],[False,True],[False,True],[0,1],range(6)):
         yield dict(seed=seed,n=n,p=p,centered=centered,store=store,kind=kind,mode=mode,pattern='random')
-    for p,centered,store,kind in itertools.product([1,2,3,5,10,17,65],[False,True],[False,True],[0,1]):
+    cutoff_widths=list(range(1,33))+[64,65,66,73,74,79,80,82,90,91,92,93,94,95]
+    for p,centered,store,kind in itertools.product(cutoff_widths,[False,True],[False,True],[0,1]):
         yield dict(seed=42,n=9,p=p,centered=centered,store=store,kind=kind,mode=1,pattern='cutoff')
     for p,pattern,mode in itertools.product([1,3],['zero_dist','negative_dist','nan_dist','inf_dist',
             'all_inf_dist','zero_raw','nan_raw','empty_dist','ignored_nan','ignored_empty',
             'ignored_width','zero_width','excluded_nan','included_nan','excluded_inf','included_inf'],[0,1,2,3]):
         yield dict(seed=7,n=7,p=p,centered=False,store=True,kind=0,mode=mode,pattern=pattern)
+    for n,p,centered,store,kind,mode in itertools.product([7,35,101],[1,2,5],
+            [False,True],[False,True],[2,3],range(6)):
+        yield dict(seed=42,n=n,p=p,centered=centered,store=store,kind=kind,mode=mode,pattern='fit')
 
 
 def fixture(c):
@@ -52,12 +56,15 @@ def fixture(c):
 
 
 def reference(c,x,raw,dist,support):
-    cls=MinCovDet if c['kind']==0 else EllipticEnvelope
+    cls=MinCovDet if c['kind']%2==0 else EllipticEnvelope
     m=cls(assume_centered=c['centered'],store_precision=c['store'])
     p=len(raw);m.raw_covariance_=raw.copy();m.raw_location_=np.zeros(p);m.raw_support_=support.copy()
     m.support_=support.copy();m.dist_=dist.copy();m.covariance_=3*raw;m.location_=np.full(p,3.)
     m.precision_=2*np.eye(p) if c['store'] else None;m.n_features_in_=p
-    if c['kind']:m.offset_=17.
+    if c['kind']%2:m.offset_=17.
+    if c['kind']>=2:
+        m.set_params(random_state=0,support_fraction=1. if p==1 else None)
+        m.fit(x)
     result={};mode=c['mode']
     if mode in [0,2,3,5]:result['corrected']=m.correct_covariance(x)
     if mode==3:result['corrected_second']=m.correct_covariance(x)
@@ -70,7 +77,7 @@ def reference(c,x,raw,dist,support):
         raw_covariance=m.raw_covariance_,raw_location=m.raw_location_,raw_support=m.raw_support_.astype(int),
         state=[m.n_features_in_,int(m.precision_ is not None)])
     if m.precision_ is not None:result['precision']=m.precision_
-    if c['kind']:result['offset']=[m.offset_]
+    if c['kind']%2:result['offset']=[m.offset_]
     return {k:np.asarray(v).ravel(order='F').tolist() for k,v in result.items()}
 
 
@@ -111,9 +118,11 @@ def main():
                 for key,want in expected.items():
                     got=actual.get(key,[])
                     if np.shape(got)!=np.shape(want):differences.append(key+'_shape')
-                    elif key in ['state','support','raw_support','returned_support','offset','raw_location']:
+                    elif key in ['state','support','raw_support','returned_support'] or \
+                            c['pattern']!='fit' and key in ['offset','raw_location']:
                         if not np.array_equal(got,want,equal_nan=True):differences.append(key)
-                    elif not np.allclose(got,want,rtol=3e-12,atol=3e-12,equal_nan=True):differences.append(key)
+                    elif not np.allclose(got,want,rtol=3e-7 if c['pattern']=='fit' else 3e-12,
+                                         atol=3e-7 if c['pattern']=='fit' else 3e-12,equal_nan=True):differences.append(key)
                     elif any(v==w==0 and np.signbit(v)!=np.signbit(w) for v,w in zip(got,want)):differences.append(key+'_zero_sign')
             elif (p.returncode==0)!=(error is None):differences.append('acceptance')
             if p.returncode not in [0,1] or p.returncode==1 and 'fscikit-learn:' not in p.stdout:differences.append('abnormal_exit')

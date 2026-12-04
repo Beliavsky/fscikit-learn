@@ -3376,17 +3376,17 @@ squared Mahalanobis distances are exposed. assume_centered changes the raw
 covariance after support selection and fixes reweighted/raw location at zero,
 as in sklearn. store_precision controls caching; get_precision works in both
 modes. Native symmetric eigendecomposition supplies Moore-Penrose precision,
-including singular covariance, and native regularized-gamma evaluation and
-bisection supply the existing fit-path chi-square quantiles. The public
-postprocessing methods described below use translated fixed-probability
-SciPy kernels. No SciPy/LAPACK runtime is needed.
+including singular covariance. Fitting and public postprocessing use the same
+translated fixed-probability SciPy inverse-gamma kernels for chi-square
+quantiles. No SciPy/LAPACK runtime is needed.
 
 Native support_fraction=0 selects automatic ceil((n+p+1)/2) support; a fraction
 in (0,1] selects floor(fraction*n) rows. The resulting raw support count must
 lie between one and n. At least two input rows and finite dense real64 data
-are required. A zero raw covariance with a proper subset, a nonpositive or
-nonfinite consistency correction, or an empty reweighting mask is rejected
-explicitly. rank_ exposes the final precision rank. Singular Gaussian log
+are required. A zero raw covariance with a proper subset or an empty
+reweighting mask is rejected explicitly; nonfinite computed covariance is
+also rejected. Correction itself follows sklearn's division semantics,
+including zero/nonfinite state supplied to standalone calls. rank_ exposes the final precision rank. Singular Gaussian log
 likelihood returns negative infinity, matching the source convention.
 
 Native correction_ and reweight_threshold_ expose postprocessing diagnostics;
@@ -21206,9 +21206,9 @@ The new private fixed-probability chi-square inverse translates SciPy 1.15.3
 Cephes/Boost kernels for positive integer feature counts. It is not a general
 statistics API. Retained Boost-1.0 and Cephes/SciPy BSD notices accompany these
 kernels; original adapters are MIT and the package license remains MIT.
-Existing FastMCD search, fit calculations and all previous robust procedures
-are retained unchanged. Therefore ordinary fit still uses the older bisection
-quantiles, while explicit method calls use the new inverse kernels.
+FastMCD search and the native precision/scoring procedures remain unchanged.
+Fitting now installs raw state and calls these same public correction and
+reweighting methods, as detailed in the integration update below.
 
 Development validation passes 1,336 sklearn state-transition cases, including
 56 exact support-cutoff fixtures at feature widths 1, 2, 3, 5, 10, 17 and 65,
@@ -21217,9 +21217,10 @@ nonfinite/empty cases. Supports and immutable state are checked exactly;
 other outputs use 3e-12 tolerance, including matching NaNs and zero signs.
 A separate 4,106-value quantile probe covers degrees 1 through 2,048 and
 4,096, 10,000, 100,000, 1,000,000 and 2,147,483,647. The checked development
-build has 50 non-bitwise values, at most four ULP apart. Consequently support
-decisions within a few ULP of cutoffs at other dimensions can differ from
-SciPy. This is an explicit numerical limitation, not full bitwise parity.
+build initially had 50 non-bitwise values, at most four ULP apart. That
+initial discrepancy was resolved by matching the reference MinGW math
+precision in the integration update below; the old probe is historical
+evidence and does not describe the current cutoff behavior.
 Six state diagnostics and a million-row one-feature workspace check pass;
 the latter matches sklearn moments and distance sums at about 66 MB.
 Final package/profile evidence is recorded after integration below.
@@ -21230,11 +21231,52 @@ state-transition fixtures (1,294 successful calls and 42 paired rejections),
 782 retained robust-covariance result groups with their existing univariate
 tie certificates, six diagnostics and the million-row workspace check at
 about 65 MB. The quantile probe in both profiles records 4,056 bitwise matches
-and 50 differences of at most four ULP among 4,106 values; no cutoff-parity
-claim is made for dimensions with those differences. Optimization is scoped
+and 50 differences of at most four ULP among 4,106 values at implementation
+commit 7f9db2e. These historical differences are resolved below. Optimization is scoped
 to the new quantile and robust-covariance modules; dependent callers retain
 checked compilation. The API example compiles and runs through use sklearn.
 Exact retained-procedure comparisons and frozen input, dependency, object,
 executable and nested-report hashes are verified in
 validation/results/robust_postprocess/verification.json. Implementation
 commit: 7f9db2e. Root package MIT licensing and third-party notices are retained.
+
+
+## Robust fitting shares corrected public postprocessing
+
+MinCovDet fitting now follows sklearn's raw-state installation, public
+correction (discarded covariance return) and public reweighting sequence.
+Assumed-centered raw covariance uses the same empirical-array routine as
+public reweighting. The duplicated private bisection, regularized-gamma and
+median routines are removed. No separate positive/finite correction check is
+inserted ahead of sklearn's division and selection semantics. Both MinCovDet
+and EllipticEnvelope fitting preserve IEEE flags and halting modes, including
+initially clear flags. Raw FastMCD search and existing precision/scoring
+calculations remain retained by exact source comparison.
+
+The earlier four-ULP cutoff limitation came from the Windows SciPy wheel's
+GCC 10.3 MinGW scalar math implementation, which evaluates through x87 at
+53-bit precision. Matching only its installed Cephes header expressions or
+using UCRT scalar functions was insufficient. The original MIT math adapter
+now evaluates the compiler's long-double log/exp/pow at that precision and
+restores the caller's thread-local x87 control word after each call. This
+path is limited to Windows GNU-compatible x86 targets with 80-bit long double;
+other targets use standard C libm. No Python or SciPy runtime is linked by
+this package, and unrelated expected-MI scalar math remains unchanged.
+
+Development validation matches all 18,440 quantile values bit-for-bit against
+the installed SciPy 1.15.3 reference: both fixed probabilities for integer
+degrees 1 through 8,192, selected large boundaries and 1,024 seeded large
+integer degrees. No ULP tolerance or numerical certificate is used. Thirty-six
+C checks exercise all four rounding modes and all three x87 precision modes,
+verifying exact control-word restoration. Native tests check the previously
+different quantiles and their immediate strict support-cutoff neighbors.
+
+The expanded public-method audit passes 2,080 cases, including 368 strict
+cutoff fixtures over 46 dimensions, 432 post-fit method sequences and all
+previous state/nonfinite cases. State-driven outputs retain 3e-12 tolerance;
+post-fit floating outputs use the existing fit tolerance of 3e-7, with exact
+support masks and metadata. One-feature post-fit fixtures use all-row raw
+support; automatic univariate boundary ties retain their existing independent
+certificates in compare_robust_covariance.py. Final package/profile evidence
+is recorded after integration below. Package licensing remains MIT, with
+retained scikit-learn BSD and Cephes/Boost notices.

@@ -16048,11 +16048,14 @@ The data row count must match the distance count. `assume_centered` and
 `store_precision` apply; a disabled precision cache is cleared. Standalone
 EllipticEnvelope calls preserve `offset_`, as in sklearn.
 
-Explicit calls use translated fixed-probability SciPy inverse-gamma kernels.
-The existing fit path retains its earlier bisection quantiles. Numerical
-cutoffs may differ from SciPy by a few ULP at some feature counts; points
-within that discrepancy can receive different support decisions. See
-COVERAGE.md and `validation/check_robust_quantiles.py` for measured limits.
+Fitting installs the raw estimates, calls `correct_covariance` (discarding its
+returned covariance), then calls `reweight_covariance`, matching sklearn's
+sequence. Both explicit calls and fitting use the same translated SciPy
+fixed-probability inverse-gamma kernels. On the validated Windows/GCC runtime,
+18,440 quantile values match SciPy 1.15.3 bit-for-bit. The scalar adapter
+reproduces the reference MinGW math precision and restores its thread-local
+control word; other targets use standard C libm. Existing FastMCD search and
+native pseudoinverse limitations remain documented in COVERAGE.md.
 
 ```fortran
 program robust_postprocess_example

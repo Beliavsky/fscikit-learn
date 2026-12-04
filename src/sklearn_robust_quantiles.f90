@@ -265,12 +265,12 @@ module sklearn_robust_quantiles
   -7.6052379926149916e-1_dp, 3.6262236505085254e-1_dp, 2.216867741940747e-1_dp, &
   4.8683443692930507e-1_dp],[25,25])
  interface
-  function source_log(x)bind(c,name='fsklearn_emi_log')result(y)
+  function source_log(x)bind(c,name='fsklearn_robust_log')result(y)
    import c_double
    real(c_double),value::x
    real(c_double)::y
   end function
-  function source_exp(x)bind(c,name='fsklearn_emi_exp')result(y)
+  function source_exp(x)bind(c,name='fsklearn_robust_exp')result(y)
    import c_double
    real(c_double),value::x
    real(c_double)::y
