@@ -111,6 +111,8 @@ def run(executable,report,start=0,limit=None):
                                 else:replay_scores[head,fold,column]=value
                 replay_best=np.repeat(replay_scores.sum(axis=1).argmax(axis=1)[:,None],3,axis=1) if c['refit'] else replay_scores.argmax(axis=2)
                 native_best=actual['class_best'].reshape(best.shape,order='F')-1
+                assert np.all(np.isfinite(native_best)) and np.all(native_best==np.floor(native_best))
+                native_best=native_best.astype(np.intp)
                 replay=dict(source_best_same_C=bool(np.array_equal(model.Cs_[native_best],model.Cs_[best])),exact_selection=bool(np.array_equal(native_best,replay_best)),
                     max_score_error=float(np.max(abs(replay_scores-actual['class_scores'].reshape(scores.shape,order='F')))),
                     best_indices=(replay_best+1).tolist())
