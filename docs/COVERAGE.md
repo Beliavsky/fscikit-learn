@@ -90,7 +90,7 @@ Global scope: dense real64 CPU arrays, integer classification labels, generally 
 per sample; cross-decomposition, multi-task regression, joint CART/ExtraTree regression and classification, joint MLP and neighbor regression, joint KNN/radius classification, KernelRidge, Dummy baselines and independent multioutput wrappers explicitly accept multiple response columns. Sparse support is specific to each native estimator interface. Pandas integration, Python estimator cloning,
 general metadata routing, parallel backends and binary model persistence remain
 outside the current native interface. The neighbor graph transformers provide CSR graph outputs and
-accept CSR precomputed distances, as do Isomap and Barnes-Hut TSNE. PCA's ARPACK/covariance_eigh routes, randomized TruncatedSVD and direct Multinomial/
+accept CSR precomputed distances, as do Isomap and Barnes-Hut TSNE. PCA's ARPACK/covariance_eigh routes, randomized/ARPACK TruncatedSVD and direct Multinomial/
 Bernoulli/Complement Naive Bayes, SGD and MLP regression/classification, random projections, RBFSampler, Nystroem, AdditiveChi2Sampler, PolynomialCountSketch, StandardScaler, MaxAbsScaler, RobustScaler, QuantileTransformer, SimpleImputer, Normalizer/Binarizer and PolynomialFeatures also accept CSR matrices. KernelRidge (within its documented kernel limits) and Dummy baselines also accept CSR feature inputs. Weighted Lloyd and Elkan KMeans accept CSR fitting and query inputs; DBSCAN and NearestNeighbors accept CSR features and precomputed distances. Other estimator and
 meta-estimator inputs have their individually documented storage limits.
 OVR, OVO and output-code reductions accept CSR through their supported native
@@ -21562,3 +21562,44 @@ failed report remains saved as initial_tied_composition.json. The replacement
 fixture varies component count and Ridge regularization with positive ARPACK
 tolerance, testing six distinct candidates across three folds with exact ranks.
 Final package and profile validation follows when completed.
+
+
+Final TruncatedSVD ARPACK verification (implementation 0846bf1): the checked
+fpm package passes all 21 selected native programs. Fresh checked and scoped
+O3 profiles each pass those 21 tests, the new 259-case standalone audit
+(244 successful fits and 15 paired rejections), both sparse memory checks
+and the six-candidate/three-fold Pipeline/Ridge search comparison. The two
+constant-data variance-ratio differences remain in source_failures and have
+explicit undefined-denominator certificates; they are not direct parity.
+
+Both fresh profiles also pass the retained randomized TruncatedSVD suite:
+680 fixtures / 8,160 groups, including 218 duplicate cases and 19 rejection
+cases. All 284 retained PCA standalone cases pass (265 fits / 19 rejections).
+The PCA composition audit retains its existing near-degenerate Source score
+differences and independently replays all 38 actual fold/refit states; the
+well-separated fixture still matches Source. No ordinary tolerance was widened.
+The original tied TruncatedSVD search audit and its Source table are preserved:
+the maximum absolute mean-score difference is 8.881784197001252e-16, with
+Source ranks [1,1,5,5,3,4] versus native [1,1,5,5,3,3]. The distinct-regularization
+fixture compares exact ranks as well as scores and predictions.
+
+Tall/wide native memory peaks are 29,106,176 / 30,785,536 bytes checked and
+29,081,600 / 30,752,768 bytes scoped O3, each below 128 MiB. Each equivalent
+dense input needs 6,553,600,000 bytes. The CSR facade example compiles and runs
+against the resulting package archive. O3 covers only the ARPACK adapter and
+decomposition module; unchanged vendor kernels, other dependent modules and
+harnesses remain checked. All 27 affected library modules are rebuilt.
+
+Exact retained-procedure checks protect existing PCA, full/randomized SVD and
+non-TruncatedSVD search behavior. Vendor provenance, frozen package inputs,
+archive symbols, dependency snapshots, objects, binaries and nested report
+hashes were verified in validation/results/truncated_arpack/verification.json.
+The source/report/object checks passed again after cleanup.
+
+Post-validation cleanup removed 1,460 generated executables totaling
+11,179,863,472 bytes (about 10.4 GiB) from four task-owned temporary build roots.
+All planned paths are absent; source, Git, reports and reusable archives,
+modules and objects are preserved. The inventory and result are recorded in
+validation/results/truncated_arpack/cleanup.json. Binary hashes describe the
+completed runs; those programs require rebuilding for another run. No push
+was performed. The overall sklearn translation goal remains open.

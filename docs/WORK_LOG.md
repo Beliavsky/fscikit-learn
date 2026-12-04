@@ -18077,3 +18077,6 @@ remain. The overall translation is ongoing.
 
 
 TruncatedSVD ARPACK: implemented dense/CSR normal-operator fitting, tol, Source training projection/variance conventions and constructor-only search adapters. Development native checks pass; constant zero-variance ratios retain two explicit Source differences. Final package/profile verification is pending.
+
+
+TruncatedSVD ARPACK final verification: implementation 0846bf1 and validation documentation 3ff5a30. Checked fpm package and fresh checked/scoped O3 builds each pass 21 native tests. New standalone audit: 259 cases, 244 fits, 15 paired rejections, two explicitly retained constant zero-variance ratio differences. Six-candidate Pipeline/Ridge search matches Source scores and exact ranks; original tied-rank difference is retained separately. Retained randomized TruncatedSVD: 680 fixtures/8160 groups; PCA: 284 cases plus composition state replays. Example and artifact hashes verified. Removed 1460 generated executables / 11179863472 bytes; source, Git, reports, archives, mods and objects retained. Post-cleanup hashes verify. No push; full translation goal remains open.

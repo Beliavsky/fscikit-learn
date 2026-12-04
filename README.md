@@ -298,6 +298,9 @@ with the installed scikit-learn reference.
 
 Randomized TruncatedSVD accepts dense and CSR input without densifying the sparse
 matrix; see [the latent semantic example](example/sparse_latent_semantics.f90).
+TruncatedSVD also supports dense/CSR ARPACK fitting with tolerance controls; see
+[the ARPACK example](example/truncated_arpack.f90) and
+[its numerical contract](docs/API.md#dense-and-csr-truncatedsvd-arpack).
 
 KernelPCA can learn an approximate inverse using kernel ridge regression; see
 [the reconstruction example](example/kernel_preimage.f90).

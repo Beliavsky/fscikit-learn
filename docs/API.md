@@ -8341,8 +8341,10 @@ returned smaller matrix dimension, as in sklearn. Native fitted
 `%n_components_` and `%n_features_in_` expose the actual shape.
 
 `fit`, `fit_transform` and `transform` accept dense real64 matrices or the
-existing `csr_matrix` type. CSR fitting requires the randomized algorithm;
-query CSR matrices can be transformed by either fitted backend. Reduced
+existing `csr_matrix` type. CSR fitting accepts randomized or ARPACK algorithms;
+query CSR matrices can be transformed by any fitted backend. This section
+describes randomized fitting; the ARPACK section below specifies its different
+training-coordinate and variance conventions. Reduced
 coordinates, stored components and inverse transforms are dense. The input
 matrix is never centered. `fit_transform` returns the actual `X @ components.T`
 projection, unlike randomized PCA's projected-left coordinates. Explained
