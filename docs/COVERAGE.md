@@ -21492,3 +21492,47 @@ continues to fail on the retained sensitive case; the explicit
 replays of that fixture. Final profile reports retain both cases and Source
 outputs. Thin zero-singular left-basis completion avoids a quadratic row scan;
 a rank-one sparse whitening test verifies its orthonormal completion.
+
+
+Final dense/CSR PCA verification (backend b999d20, integration b353d6f,
+validation refinement 66caa74): the checked fpm package passes all 19 selected
+native programs. Fresh checked and scoped O3 builds each pass the same 19 tests,
+all 284 standalone Source cases (265 successful fits and 19 controlled paired
+rejections), both tall/wide workspace checks and the dense PCA/Ridge search
+audit. The well-separated search fixture matches Source directly. The sensitive
+fixture retains the previously described strict CV/best-score differences in
+both profiles; its 19 actual fold/refit states pass independent eigenpair and
+sklearn-Ridge replay checks, as do the 19 well-separated states. That diagnostic
+is not counted as Source CV equality. Default strict diagnostic mode still
+reports the differences; no ordinary score tolerance was widened.
+
+Both profiles also pass all 686 retained PCA solver fixtures and 380 shared core
+fixtures (11,578 groups, 13 guards), plus 252 probability fixtures (5,270 groups,
+19 guards). Earlier native-basis certificates remain explicit: 56 in the solver
+suite and 16 in the probability suite, with existing undefined-ratio/singular
+model conventions retained. Those legacy results are not blanket direct-parity
+claims. The documented CSR example compiles and runs through the sklearn facade.
+
+Native tall/wide peaks are 29,294,592 / 34,107,392 bytes checked and
+29,138,944 / 33,927,168 bytes scoped O3. Each input has 6,553,600,000 bytes in a
+dense representation, and all probes stay below 128 MiB. The optimized scope
+covers the 50 vendored numerical files and the ARPACK adapter, shared randomized
+SVD/QR core and decomposition module. All 27 affected library modules are rebuilt
+to keep derived-type interfaces coherent; dependent consumers remain checked.
+
+Retained dense procedure bodies, shared QR/SVD bodies and non-PCA search adapters
+are compared exactly with 8372124. Vendor normalized source hashes and frozen
+package inputs, dependency snapshots, objects, binaries and nested reports are
+verified in validation/results/pca_sparse/verification.json. The archive is
+checked for actual integrated ARPACK/PCA symbols. The final aggregation corrected
+a stale template field name and then verified the completed saved profile
+artifacts; no package source changed or tests were repeated for that schema fix.
+
+After final verification, explicit non-recursive executable-file cleanup removed
+1,427 generated programs / 10,251,426,446 bytes (about 9.5 GiB). Source, Git,
+validation reports/hashes and reusable dependency archives/modules/build objects
+are preserved. The inventory and checked absence are recorded in
+validation/results/pca_sparse/cleanup.json. Binary hashes refer to the completed
+run; deleted executables must be rebuilt to rerun validation. Package source and
+report hashes were checked again after cleanup. No push was performed, and the
+full sklearn translation goal remains open.

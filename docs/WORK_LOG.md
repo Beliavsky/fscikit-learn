@@ -18047,3 +18047,30 @@ remain. The overall translation is ongoing.
 - Thin null-left-vector completion now uses linear row work/storage for fixed
   component count; a rank-one sparse whitening test passes. Full package and
   fresh checked/scoped O3 validation remain pending.
+
+
+2026-12-04 PCA ARPACK/CSR final integration validation and cleanup
+- Backend b999d20, integration b353d6f, validation refinement 66caa74.
+- fpm 19 selected tests pass; facade CSR example passes with exact shape/solver
+  checks and small projection/spectrum differences.
+- Fresh checked/scoped O3: 19 native tests and 284 standalone Source cases each
+  (265 successful, 19 controlled paired rejections). Both large sparse probes pass.
+- Direct well-separated PCA/Ridge search matches; original near-degenerate case
+  retains strict CV/best-score differences. All 38 actual states/profile pass
+  independent eigenpair and sklearn-Ridge replays. Not Source CV equality.
+- Retained solvers: 686 PCA + 380 core fixtures / 11578 groups / 13 guards, with
+  56 earlier basis certificates. Probability: 252 fixtures / 5270 groups /
+  19 guards, with 16 earlier basis certificates. No widened ordinary tolerance.
+- Native tall/wide peaks checked 29294592/34107392 bytes, O3 29138944/33927168;
+  under 128 MiB versus 6553600000-byte dense designs. All 27 affected modules
+  rebuilt; O3 covers vendor50 and ARPACK/QR-SVD/decomposition numerical modules.
+- Retained code/vendor provenance and frozen source/dependency/object/binary/
+  nested-report hashes verified in validation/results/pca_sparse/verification.json.
+  Corrected one stale final-aggregation template key; saved successful profile
+  artifacts were re-audited without rerunning tests or changing package inputs.
+- Post-validation explicit literal executable batches removed 1427 programs /
+  10251426446 bytes (9.5 GiB). Source/Git/reports/hashes and reusable library/build
+  objects preserved. Cleanup inventory/absence and post-cleanup source/report
+  hashes verified; ignored cleanup.json records results.
+- No push. Translation goal remains active; sensitive spectral trajectories and
+  inherited singular-density limitations remain documented.
