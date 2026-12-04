@@ -578,17 +578,16 @@ Cosine similarity and linear, RBF, polynomial and sigmoid kernels are available.
   than NumPy's stream, so degenerate exemplars/iterations can differ. Inspect
   `converged_`, `n_iter_` and `cluster_centers_indices_`; without exemplars the
   labels/predictions are -1. Precomputed fitting has no prediction method.
-- SpectralEmbedding and SpectralClustering use dense normalized-Laplacian
-  eigendecomposition, not ARPACK/LOBPCG/AMG. Affinities are RBF, symmetric
-  k-neighbor connectivity including self, or a nonnegative symmetric square
-  precomputed matrix. Nonsymmetric/negative affinities are rejected. Self loops
-  are excluded before degree summation, including large diagonals. Disconnected
-  graphs are allowed and counted in `n_connected_components_` without a warning;
-  selected eigenvectors in repeated eigenspaces can differ from Python.
-  Embedding drops the first eigenvector; clustering retains it and embeds into
-  exactly `n_clusters` dimensions. Cluster assignment is k-means or `cluster_qr`,
-  not discretization; there are no callable kernels, precomputed-distance graph
-  mode, sparse storage, radius affinity, or out-of-sample spectral transform.
+- SpectralEmbedding retains its native dense default and adds explicit shift-invert
+  ARPACK and standard LOBPCG routes with seeded starts and eigen_tol. See the
+  latest spectral section for Source-specific fallback and validation behavior.
+  SpectralClustering retains its legacy dense eigensolver with k-means,
+  cluster_qr and discretize assignments. Existing CSR feature/precomputed-neighbor
+  routes are supported, but spectral matrices and factorization remain dense.
+  Repeated cutoff eigenspaces can produce different coordinates and clustering
+  labels; the specific diagnostics and independent Source state replays are
+  identified below. There is no out-of-sample spectral transform.
+
 - KernelDensity supports all six source kernels and native KD/Ball trees,
   exact or tolerance-bounded queries, Minkowski-family metrics and weighted
   Minkowski distances. Kernel volume factors follow the source Euclidean formulas;
@@ -21687,7 +21686,7 @@ rank-deficient-start diagnostic: Source returns warned, unconverged output
 where the native helper reports breakdown. Default strict mode rejects the
 difference. --allow-dependent-breakdown requires independent rank deficiency
 and an unconverged Source residual, preserves source_failures and does not
-claim Source equality. Final package/profile verification is pending.
+claim Source equality. Final package/profile verification is recorded below.
 
 
 The broad CSR spectral regression audit found four pre-existing strict label
@@ -21708,3 +21707,57 @@ residual/orthogonality checks remain strict. The explicit validator option
 exact Source label replay; source_failures and original labels remain recorded.
 Default strict mode still rejects all four differences. No label tolerance,
 fixture or package implementation was changed for this diagnostic refinement.
+
+
+Final spectral solver verification (implementation e3e0ef5, constructor/audit
+refinement 9ae7cb5 and retained-label diagnostics ddf929c): the checked fpm
+package passes all 37 selected native programs. The facade example compiles
+and runs against the package archive, exercising CSR ARPACK and iterative
+LOBPCG. Fresh checked and scoped O3 builds each pass the same 37 tests and all
+162 public Source cases (128 successful fits and 34 controlled paired
+rejections), including actual Source solver-call traces. Those new public
+comparisons use ordinary tolerances without basis or stopping certificates.
+
+Each profile also completes the 37-case LOBPCG helper audit: 36 valid-start
+cases match Source, while the rank-one three-column start remains an explicit
+Source difference. Native info=-3 reports a controlled postprocessing
+breakdown; Source returns warned vectors with residuals approximately
+[1.25e-8,2.78,7.57]. The explicit policy retains source_failures and does not
+assert equality for that diagnostic input.
+
+Retained functional spectral verification passes all 2,019 cases: 1,383
+accepted and 636 paired rejections, with 33,393 output values checked. Existing
+conventions remain explicit: 991 direct coordinate matches, 67 sign adaptations
+and 325 certified basis differences. Maximum scaled residual is
+3.640458025420881e-15, orthogonality error 4.275245539592267e-15 and Source
+eigenvalue error 5.329070518200751e-15. The 144-case CSR spectral audit retains
+the four previously described strict label differences and exact Source
+assignment replays; default strict mode rejects them. The initial failing
+reports, independent c67aceb baseline comparison and refined diagnostic
+reports are retained, with no package source or ordinary tolerance changed
+for the diagnostic refinement.
+
+Both profiles additionally pass all 225 retained KernelPCA ARPACK/auto cases,
+284 PCA cases and 259 TruncatedSVD ARPACK cases. The latter preserves its two
+existing constant-data undefined-ratio differences under its explicit policy.
+No blanket Source equality is claimed for these inherited diagnostics. All
+23 affected library modules are rebuilt. Scoped O3 covers the ARPACK adapter,
+dense shift-invert helper, standard LOBPCG helper and spectral module; other
+consumers, vendor kernels and harnesses remain checked. Retained-code checks
+protect default LM/LA operations, legacy dense graph/eigen blocks, signs,
+connectivity, assignment methods and existing clustering/kernel/PCA/SVD bodies.
+
+Vendor provenance, frozen package inputs, Source code/binaries and loaded
+numerical DLLs, integrated archive symbols, dependency snapshots, native
+objects/binaries and nested report hashes verify in
+validation/results/spectral_arpack/verification.json. Checked-package
+validation and its example were verified before early cleanup removed 1,386
+executables / 8,922,922,120 bytes. Final cleanup removed another 185 programs /
+5,342,145,449 bytes, including the initial profile runs and independent
+baseline executable. Total removed: 1,571 files / 14,265,067,569 bytes (about
+13.3 GiB). Every planned path is absent; source, Git, reports and reusable
+archives, modules and objects remain. The combined two-phase cleanup record
+is validation/results/spectral_arpack/cleanup.json. Source/object/report hashes
+verify again after cleanup. Binary hashes describe the completed runs and
+require rebuilding those programs for another run. Nothing was pushed; the
+full sklearn translation goal remains open.
