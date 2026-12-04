@@ -1767,7 +1767,7 @@ original contributions remain MIT with sklearn BSD attribution retained.
 
 ## Neighbor imputation and missingness indicators
 
-`knn_imputer` implements dense KNNImputer with NaN missing values and the
+`knn_imputer` implements dense KNNImputer with NaN or numeric missing values and the
 nan-Euclidean metric: sqrt(n_features/n_shared * sum_shared (x-y)^2).
 Distances use the original receiver's observed values throughout imputation;
 newly filled cells never influence later neighbor choices. For each missing
@@ -1775,12 +1775,18 @@ feature, donors must have an observed value in that feature. Undefined
 (no-overlap) distances are ignored. If no eligible donor has a defined
 distance, the training mean of that feature is used.
 
-n_neighbors defaults to 5 and must be positive. weights is 'uniform' or
-'distance'. The latter averages only zero-distance donors when any are present;
-otherwise it uses inverse distances, rescaled to avoid reciprocal overflow.
-Neighbors are capped at the available eligible defined donors. Equal-distance
-donors retain training-row order; sklearn's partition-based tie selection can
-choose a different subset at an ambiguous neighbor cutoff.
+n_neighbors defaults to 5 and must be positive. weights is 'uniform',
+'distance' or a borrowed matrix procedure through weights='callable' and
+weights_function. Distance weighting uses reciprocals, replacing each row
+containing an infinite reciprocal with its infinity mask, as in Source.
+Neighbors are capped at the available potential donors. Donors use the pinned
+NumPy partition convention, including ties and NaN distances; NaN weights are
+zeroed. All-NaN receiver distances fall back to the fitted column mean.
+The default metric is nan_euclidean; metric='callable' and metric_function
+accept a real64 row procedure with the missing marker as its third argument.
+Weight callbacks receive selected donor matrices per affected feature and
+distance chunk. Optional working_memory on transform/fit_transform adapts
+sklearn's global memory configuration to a per-call MiB target.
 
 fit stores a private training copy. transform and fit_transform return dense
 real64 arrays and never modify the input. Columns entirely missing in training
@@ -1803,12 +1809,12 @@ missingness. Fitting a complete matrix in missing-only mode produces zero
 indicator columns. The KNN imputer's fitted indicator_ always uses missing-only
 mode and error_on_new=false, and is available even when add_indicator=false.
 
-Both types accept NaNs but reject infinities, empty input dimensions and
-changed feature counts. Only the NaN sentinel and dense numeric CPU arrays
-are supported; callable/alternative metrics, sparse input, string columns,
-feature-name APIs and partial_fit are not implemented. Neighbor search is
-brute force with stable insertion sorting per missing cell, intended for
-moderate dense datasets. The types are re-exported through
+Both types accept NaNs with the default NaN marker and reject infinities,
+empty input dimensions and changed feature counts. A non-NaN numeric marker
+requires finite inputs. Dense numeric CPU arrays and typed procedures are
+supported; sparse input, string columns, direct feature-name APIs and
+partial_fit remain unexposed. Neighbor search is brute force in bounded
+distance blocks, with NumPy-compatible partition selection. The types are re-exported through
 sklearn_preprocessing and sklearn. The package now has 112 core types in
 46 source modules; no runtime dependency or public algorithm extension was
 added. Original contributions remain MIT with sklearn BSD attribution.
@@ -20640,3 +20646,28 @@ sources, dependencies, objects, executables, Source runtime binaries and nested
 reports are verified in validation/results/pairwise_dispatch/verification.json.
 MIT and the retained sklearn/SciPy/NumPy/OpenBLAS BSD attribution apply.
 This expands core utility coverage; overall sklearn translation is incomplete.
+
+
+### KNNImputer callbacks, markers and donor selection (scikit-learn 1.6.1)
+
+KNNImputer accepts numeric missing markers, borrowed row-distance procedures
+and borrowed matrix-weight procedures. MissingIndicator also accepts numeric
+markers. The default metric uses the verified public NaN-Euclidean engine.
+Potential donors, NumPy partition ties/NaNs, reciprocal overflow, zeroed NaN
+weights and masked-average data semantics follow the pinned Source. Explicit
+per-call working_memory is a Fortran adaptation of the global sklearn setting;
+callback matrices follow the resulting per-column chunk batches. Owned model
+assignment preserves procedures and copies training arrays. Named modes ignore
+unused pointers. Successful fits/transforms preserve IEEE flags and modes.
+
+Development comparisons pass 1,044 configurations against sklearn 1.6.1 /
+NumPy 2.2.6: 1,016 accepted cases and 28 paired rejections, at 3e-12 absolute/
+relative tolerances with signed-zero checks. Seven procedure/shape/memory
+diagnostics pass. The million-row no-imputation path uses about 89 MB, below
+256 MiB, without materializing an 8 TB distance matrix. Both native tests pass.
+Final fpm integration and fresh checked/optimized KNN audits are still running.
+Typed callback signatures, owned inputs, finite memory controls and omitted
+Python kwargs/copy-aliasing/warnings are explicit binding limits. Sparse
+imputation remains unexposed. This expands core sklearn coverage; no estimator
+type or public algorithm extension is added. MIT and retained third-party
+notices apply, including the existing NumPy ordering attributions.

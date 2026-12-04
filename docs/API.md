@@ -2059,8 +2059,77 @@ missingness columns. Set keep_empty_features=true to retain all-missing
 training columns as zeros. MissingIndicator returns logical values and exposes
 1-based features_. Its features control is 'missing-only' or 'all'; set
 error_on_new=false to accept new missingness without changing output width.
-Both types provide fit, transform and fit_transform, accepting NaN sentinels.
-See COVERAGE.md for donor ties, missing-data distances and empty-column rules.
+Both types provide fit, transform and fit_transform. Their `missing_values`
+field defaults to NaN and also accepts numeric sentinels, including zero.
+With a non-NaN sentinel, input NaNs and infinities are rejected. Inputs retain
+their original values; fitted training arrays are owned copies.
+
+KNNImputer supports the named `metric='nan_euclidean'` and
+`weights='uniform'` or `'distance'`. For a custom metric, set `metric='callable'`
+and associate `metric_function` with a scalar real(dp) procedure taking
+`(x(:),y(:),missing_values)`, all real(dp) inputs. It receives original rows,
+including missing entries. For custom weights, set `weights='callable'` and
+associate `weights_function` with a procedure taking a rank-two real(dp)
+distance matrix and returning an allocated real(dp) matrix of the same shape.
+Compatible named interfaces `imputer_distance` and `imputer_weights` are public.
+
+Weight procedures run once per affected feature in each distance chunk, after
+removing receivers whose potential donor distances are all NaN. Matrix rows
+are receivers and columns are selected donors in NumPy partition order.
+Distances may be NaN, infinite, negative or signed zero; returned NaN weights
+become zero. Callback results follow NumPy masked-average data semantics,
+including retained numerators for zero-sum or nonfinite divisions. Named
+distance weights use reciprocal distances and suppress other donors when any
+reciprocal overflows to infinity. Donor selection now matches the pinned
+NumPy partition convention at tied cutoffs.
+
+Both `transform(x,working_memory=...)` and
+`fit_transform(x,working_memory=...)` accept an optional nonnegative finite
+memory target in MiB (default 1024), adapting sklearn's global configuration
+to a per-call control. It bounds the distance block, with at least one row;
+other workspaces and callback allocations are additional. Zero requests
+one-row blocks. Callbacks observe the resulting feature-specific batch shapes.
+They are borrowed procedures: their code and host/module context must outlive
+model use. Model assignment retains associations and copies training arrays.
+Named metric/weight modes ignore the corresponding pointers. Missing or cleared
+required pointers and incompatible weight-result shapes have diagnostics.
+Successful KNN fitting and transformation preserve incoming IEEE flags and
+halting modes. Python kwargs, sparse inputs, copy=False aliasing and warning
+objects remain outside this binding. See COVERAGE.md for empty-column rules.
+
+```fortran
+program custom_knn_example
+  use sklearn, only: dp,knn_imputer
+  implicit none
+  type(knn_imputer) :: model
+  real(dp) :: x(3,2),query(1,2)
+  real(dp), allocatable :: completed(:,:)
+  x(1,:)=[0._dp,10._dp];x(2,:)=[1._dp,20._dp];x(3,:)=[2._dp,30._dp]
+  query(1,:)=[.75_dp,-9._dp]
+  model%missing_values=-9;model%n_neighbors=2
+  model%metric='callable';model%metric_function=>missing_l1
+  model%weights='callable';model%weights_function=>smooth_weights
+  call model%fit(x)
+  completed=model%transform(query,working_memory=0._dp)
+  print *,completed
+contains
+  function missing_l1(a,b,missing_values) result(value)
+    real(dp),intent(in) :: a(:),b(:),missing_values
+    real(dp) :: value
+    integer :: j
+    value=0
+    do j=1,size(a)
+      if(a(j)==missing_values.or.b(j)==missing_values)cycle
+      value=value+abs(a(j)-b(j))
+    end do
+  end function
+  function smooth_weights(distances) result(weights)
+    real(dp),intent(in) :: distances(:,:)
+    real(dp),allocatable :: weights(:,:)
+    weights=1._dp/(1+distances)
+  end function
+end program
+```
 
 
 ## Gaussian process classification

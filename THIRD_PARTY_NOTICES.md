@@ -1,5 +1,19 @@
 # Third-party notices and provenance
 
+KNNImputer's extended dispatch in `src/sklearn_knn_impute.f90` follows
+scikit-learn 1.6.1 `impute/_knn.py`, `impute/_base.py` and
+`neighbors/_base.py`: numeric missing markers, per-column potential donors,
+NaN-distance fallback, callable metric/weight batching and inverse-distance
+weights. Masked averages and pairwise reductions follow NumPy 2.2.6
+`ma/extras.py`, `ma/core.py` and `core/src/umath/loops_utils.h.src`.
+Donor partitioning reuses the already attributed `sklearn_numpy_ordering`
+translation; its Intel x86-simd-sort and Microsoft STL notices remain retained.
+Sklearn and NumPy BSD notices remain in `LICENSES/scikit-learn-COPYING` and
+`LICENSES/numpy-COPYING`. Typed procedure pointers, owned training data,
+explicit per-call memory budgets and IEEE-state preservation are original
+MIT integration. The project remains MIT with retained third-party notices;
+no external runtime dependency is added.
+
 Public `pairwise_distances` in `src/sklearn_pairwise_distances.f90` follows
 scikit-learn 1.6.1 `metrics/pairwise.py`, including validation, callable
 self-pair symmetry, precomputed inputs and automatic metric parameters.

@@ -17660,3 +17660,17 @@ are verified in validation/results/pairwise_dispatch/verification.json.
 The retained estimator distance body matches commit 208de24; no numeric
 certificate or comparison tolerance was changed. MIT licensing and retained
 third-party BSD attribution remain. Translation is ongoing.
+
+
+2026-12-03: Extended KNNImputer with typed custom metrics and matrix weights,
+numeric missing markers and per-call chunk memory controls; MissingIndicator
+also supports numeric markers. Replaced stable donor sorting with pinned
+NumPy partitioning, reused public NaN Euclidean distances, retained the fitted
+donor mask, and matched reciprocal overflow and masked-average numerators.
+Added owned-copy/callback lifecycle and IEEE-state checks. Development audit
+passes all 1,044 Source configurations (1,016 accepted and 28 paired rejects),
+including signed-zero checks. Seven native diagnostics and the million-row
+fast path pass (about 89 MB versus a hypothetical 8 TB distance matrix).
+Existing and new native tests pass. Final package and fresh profile audits
+are pending. Documented callable batching, borrowing, numeric sentinels and
+memory limits, with retained sklearn/NumPy/order-helper provenance and MIT.

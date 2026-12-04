@@ -1,7 +1,8 @@
 """Compare NaN-aware neighbor imputation and dense missingness indicators."""
 from pathlib import Path
-import json
+import argparse,hashlib,json,os
 import subprocess
+os.environ.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1')
 import numpy as np
 import sklearn
 from sklearn.impute import KNNImputer, MissingIndicator
@@ -9,7 +10,10 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "validation/results"
 
 def main():
-    RESULTS.mkdir(exist_ok=True)
+    ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path)
+    ap.add_argument('--report',type=Path,default=RESULTS/'knn_impute.json');args=ap.parse_args()
+    work=args.report.parent;work.mkdir(parents=True,exist_ok=True)
+    digest=None if args.executable is None else hashlib.sha256(args.executable.read_bytes()).hexdigest()
     checks = []
     for seed, n, p in ((7, 45, 5), (42, 60, 7), (2026, 24, 4)):
         rng = np.random.default_rng(seed)
@@ -20,13 +24,16 @@ def main():
         x[:, -1] = np.nan
         q[rng.uniform(size=q.shape) < .35] = np.nan
         q[0, :] = np.nan
-        data, output = RESULTS/f"knnimpute_{seed}.txt", RESULTS/f"knnimpute_actual_{seed}.txt"
+        data, output = work/f"knnimpute_{seed}.txt", work/f"knnimpute_actual_{seed}.txt"
         with data.open("w") as stream:
             stream.write(f"{n} {p} {len(q)}\n")
             np.savetxt(stream, np.nan_to_num(np.vstack([x, q]), nan=-9999), fmt="%.17g")
-        subprocess.run(["fpm", "run", "--flag", "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow",
+        if args.executable is None:
+            subprocess.run(["fpm", "run", "--flag", "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow",
                         "--target", "reference_knn_impute_driver", "--", str(data), str(output)],
                        cwd=ROOT, check=True)
+        else:
+            subprocess.run([str(args.executable.resolve()),str(data),str(output)],cwd=ROOT,check=True)
         actual = {}
         for line in output.read_text().splitlines():
             name, *values = line.split(); actual[name] = np.array(values, dtype=float)
@@ -58,7 +65,9 @@ def main():
             assert actual[name].shape == want.shape, (seed, name, actual[name].shape, want.shape)
             np.testing.assert_allclose(actual[name], want, atol=3e-8, rtol=3e-8, err_msg=f"{seed} {name}")
             checks.append(dict(seed=seed, name=name, passed=True))
-    (RESULTS/"knn_impute.json").write_text(json.dumps(dict(sklearn=sklearn.__version__, checks=checks), indent=2)+"\n")
+    if args.executable is not None:assert digest==hashlib.sha256(args.executable.read_bytes()).hexdigest()
+    args.report.write_text(json.dumps(dict(sklearn=sklearn.__version__, checks=checks,
+        executable_sha256=digest), indent=2)+"\n")
     print(f"{len(checks)} imputation result groups passed")
 
 if __name__ == "__main__":

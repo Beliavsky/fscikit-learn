@@ -16,7 +16,7 @@ module sklearn_preprocessing
   use sklearn_target_encoding, only: target_encoder,target_category
   use sklearn_label_binarization, only: label_binarizer,multi_label_binarizer,label_set
   use sklearn_spline, only: spline_transformer
-  use sklearn_knn_impute, only: knn_imputer,missing_indicator
+  use sklearn_knn_impute, only: knn_imputer,missing_indicator,imputer_distance,imputer_weights
   use sklearn_common
   use sklearn_quantile_transform, only: quantile_transformer,quantile_transform
   use sklearn_power_transform, only: power_transformer,power_transform
@@ -34,6 +34,7 @@ module sklearn_preprocessing
   public :: label_binarizer,multi_label_binarizer,label_set
   public :: spline_transformer
   public :: knn_imputer,missing_indicator
+  public::imputer_distance,imputer_weights
   public :: power_transform
   public :: quantile_transform
   public :: power_transformer,kbins_discretizer,quantile_transformer
