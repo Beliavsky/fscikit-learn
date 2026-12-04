@@ -84,7 +84,7 @@ def main():
  invalid=dict(negative_bin='nonnegative',nan_bin='finite',zero_frequency='positive',nan_data='NaN or infinity',bin_overflow='overflow',seed_range='float32 seed range',empty_data='nonempty',zero_sample='positive',negative_seed='nonnegative',nan_quantile='finite',large_quantile='[0,1]',empty_bins='no MeanShift seeds',invalid_frequency='positive',nan_bandwidth='finite')
  rejections=[]
  for mode,message in invalid.items():
-  result=subprocess.run([str(exe),mode],text=True,capture_output=True,cwd=ROOT);output=result.stdout+result.stderr
+  result=subprocess.run([str(exe),mode],stdin=subprocess.DEVNULL,text=True,capture_output=True,cwd=ROOT);output=result.stdout+result.stderr
   diagnostic=next((s for s in output.splitlines() if s.startswith('fscikit-learn:')), '')
   assert result.returncode!=0 and message.lower() in diagnostic.lower(),(mode,output)
   assert not any(s in output for s in ['SIGFPE','Fortran runtime error']),(mode,output)

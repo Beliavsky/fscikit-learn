@@ -4,6 +4,7 @@ module sklearn_cluster
   use sklearn_hierarchy,only:ward_tree,linkage_tree,hierarchy_result
   use sklearn_sparse,only:csr_matrix
   use sklearn_neighbors,only:nearest_neighbors
+  use sklearn_boosting_loss,only:bandwidth_sum=>boosting_sum
   use sklearn_kmeans_seeding, only: kmeans_plusplus
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   use,intrinsic::ieee_exceptions,only:ieee_all,ieee_get_flag,ieee_set_flag, &
@@ -276,9 +277,13 @@ contains
     integer, optional, intent(in) :: n_samples,random_state
     real(dp) :: q
     real(dp), allocatable :: d(:,:),sample(:,:)
-    integer, allocatable :: permutation(:),order(:)
-    integer :: n,k,i,j,temp,seed
+    integer, allocatable :: permutation(:),indices(:,:)
+    integer :: n,k,i,j,temp,seed,first,last
     type(legacy_random_state) :: rng
+    type(nearest_neighbors) :: search
+    logical :: flags(size(ieee_all)),modes(size(ieee_all))
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.)
     call check_x(x);q=0.3_dp;if(present(quantile)) q=quantile
     call require(ieee_is_finite(q),'bandwidth quantile must be finite')
     call require(q>=0.and.q<=1,'bandwidth quantile must be in [0,1]')
@@ -293,11 +298,15 @@ contains
       end do
       sample=x(permutation(:min(n,n_samples)),:);n=size(sample,1)
     end if
-    allocate(order(n));k=max(1,int(n*q));d=pairwise_distances(sample,sample);bandwidth=0
-    do i=1,n
-      order=argsort(d(i,:));bandwidth=bandwidth+d(i,order(k))
+    k=max(1,int(n*q));search%n_neighbors=k
+    call search%fit(sample);bandwidth=0
+    do first=1,n,500
+      last=min(n,first+499)
+      call search%kneighbors(sample(first:last,:),d,indices)
+      bandwidth=bandwidth+bandwidth_sum(maxval(d,dim=2))
     end do
     bandwidth=bandwidth/n
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end function
   logical function mode_before(a,count_a,b,count_b) result(before)
     real(dp), intent(in) :: a(:),b(:)

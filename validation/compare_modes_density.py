@@ -122,7 +122,7 @@ def main():
         with data.open("w") as f:
             f.write(f"{n} {p}\n")
             np.savetxt(f, np.column_stack([x, continuous]), fmt="%.17g")
-        subprocess.run([str(executable),str(data),str(output)],cwd=ROOT,check=True)
+        subprocess.run([str(executable),str(data),str(output)],cwd=ROOT,stdin=subprocess.DEVNULL,check=True)
         actual = {}
         for line in output.read_text().splitlines():
             name, *values = line.split(); actual[name] = np.array(values, dtype=float)

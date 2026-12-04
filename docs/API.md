@@ -941,7 +941,31 @@ See [COVERAGE.md](COVERAGE.md) for validation and remaining differences.
 ## Mode seeking, spectral methods and kernel density
 
 `mean_shift`, `affinity_propagation`, `spectral_clustering` and
-`estimate_bandwidth` and `get_bin_seeds` are exported by `sklearn_cluster`. `spectral_embedding`
+`estimate_bandwidth` and `get_bin_seeds` are exported by `sklearn_cluster`.
+
+Bandwidth estimation uses the existing automatic nearest-neighbor search in
+500-row query batches. It includes each query point itself and averages the
+largest returned neighbor distance, with NumPy-compatible batch summation.
+It does not allocate a full sample-by-sample distance matrix. The runtime can
+still be quadratic; use `n_samples` for a seeded subset when appropriate.
+Successful estimates preserve the caller's IEEE flags and halting modes.
+
+```fortran
+program bandwidth_batches_example
+ use sklearn, only: dp, estimate_bandwidth
+ implicit none
+ real(dp) :: x(1001,2), bandwidth, sampled
+ integer :: i
+ do i=1,size(x,1)
+  x(i,:)=[real(i-1,dp)/100,real(mod(i,11),dp)/10]
+ end do
+ bandwidth=estimate_bandwidth(x,quantile=.3_dp)
+ sampled=estimate_bandwidth(x,quantile=.3_dp,n_samples=201,random_state=42)
+ if(bandwidth<=0.or.sampled<=0)error stop
+ print *, 'Batched and seeded-subsample bandwidth estimates: PASS'
+end program
+```
+ `spectral_embedding`
 is exported by `sklearn_manifold` and implemented in `sklearn_spectral`.
 `kernel_density` is exported by `sklearn_neighbors` and implemented in
 `sklearn_density`. All five types are available through `use sklearn`.

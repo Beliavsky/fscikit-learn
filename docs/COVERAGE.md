@@ -21042,3 +21042,36 @@ reference runtime and nested report hashes are verified in
 validation/results/feature_pooling/verification.json. Exact source comparisons
 preserve the tree fit, fit_transform and all unrelated clustering calculations.
 MIT integration and retained sklearn/NumPy BSD terms apply.
+
+
+### Batched nearest-neighbor bandwidth estimation
+
+estimate_bandwidth now follows sklearn 1.6.1 cluster/_mean_shift.py: fit the
+existing automatic NearestNeighbors backend, query explicit sample slices in
+500-row batches (including self matches), take each row's largest neighbor
+distance, sum each batch with the NumPy-compatible reducer and divide by the
+sample count. The full n-by-n distance allocation and complete per-row sorting
+are removed. Neighbor outputs use at most 500-by-k distances and indices;
+training data/tree storage and brute-search blocks retain their existing limits.
+Runtime can still be quadratic. Seeded subsampling, all-row permutation for
+oversized sample requests and quantile clipping to at least one neighbor remain
+unchanged. Successful estimates preserve IEEE flags/modes and caller inputs.
+
+The shared neighbor middle-term helper also corrects generic OpenBLAS 0.3.28
+SkylakeX tail reductions: subsequent training panels use 12-query tiles with
+two K lanes for four training rows and four lanes for two/one rows. The first
+P=192 panel uses six-query packing. Norms, selection, tree fitting and other
+clustering calculations are unchanged, verified by exact source comparisons.
+This improves existing sklearn coverage; no new estimator or extension is added.
+
+Development checks pass 370 bandwidth fixtures (360 accepted and 10 paired
+rejections), including automatic KD-tree/brute switching, quantile endpoints,
+subsamples, 499/500/501/1001-row batch boundaries, translated/duplicate/zero,
+subnormal and large finite data. The retained MeanShift suite passes 17,382
+groups across 3,235 configurations and 14 diagnostics. Direct neighbor BLAS
+checks pass all 648 groups across 216 normal/translated tail configurations
+bit-for-bit, including long feature vectors and both small/generic dispatch.
+A 20,000-row one-feature self-neighbor estimate uses about 10 MB, below 256 MiB;
+the previous full distance table alone would require 3.2 GB. Full package and
+fresh-profile verification will be recorded after completion. MIT integration
+and retained sklearn, NumPy and OpenBLAS BSD terms apply.

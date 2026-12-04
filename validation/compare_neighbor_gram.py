@@ -9,14 +9,16 @@ from threadpoolctl import threadpool_info
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True)
-    ap.add_argument('--record-differences',action='store_true');a=ap.parse_args();cases=[]
+    ap.add_argument('--tails',action='store_true');ap.add_argument('--record-differences',action='store_true');a=ap.parse_args();cases=[]
     shapes=[(1,1),(1,9),(9,1),(9,9),(33,33),(65,65),(256,1),(1,256),(256,256)]
+    if a.tails: shapes=[(12,5),(13,7),(24,17),(244,245),(256,245),(256,247)]
     for seed in [7,42]:
         rng=np.random.RandomState(seed)
         for m,n in shapes:
-            for p in [1,3,5,16,32,65,129,257,513,769,1025]:
-                for same in ([False,True]if m==n else[False]):
-                    x=rng.normal(size=(m,p));y=x.copy()if same else rng.normal(size=(n,p))
+            for p in ([3,17,31,32,33,65,129,385,513] if a.tails else [1,3,5,16,32,65,129,257,513,769,1025]):
+                for same in (['random','translated'] if a.tails else ([False,True]if m==n else[False])):
+                    x=rng.normal(size=(m,p));y=x.copy()if same is True else rng.normal(size=(n,p))
+                    if same=='translated':x+=1.e6;y+=1.e6
                     nx=np.array([blas._dot_memview(v,v)for v in x]);ny=np.array([blas._dot_memview(v,v)for v in y])
                     # The Source test wrapper selects its memory order from A;
                     # match C's storage when a one-feature A is also F-contiguous.
