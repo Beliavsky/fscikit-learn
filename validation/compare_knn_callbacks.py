@@ -58,7 +58,7 @@ def main():
             cmd=[sys.executable,str(Path(__file__).resolve()),'--executable',str(args.executable.resolve()),
                  '--report',str(report),'--start',str(start),'--stop',str(min(start+width,len(configs)))]
             if args.limit:cmd+=['--limit',str(args.limit)]
-            proc=subprocess.run(cmd);data=json.loads(report.read_text())
+            proc=subprocess.run(cmd,stdin=subprocess.DEVNULL);data=json.loads(report.read_text())
             assert proc.returncode==bool(data['failures'])
             return data
         with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
@@ -80,7 +80,7 @@ def main():
         text=f'{n} {p} {m} {neighbors} {metric} {weights} {int(keep)} {int(add)} {operation}\n{marker:.17g} {memory:.17g}\n'
         text+='\n'.join(' '.join(f'{v:.17g}' for v in row) for a in [x,q] for row in a)+'\n'
         inp=args.report.with_suffix('.in');out=args.report.with_suffix('.out');inp.write_text(text)
-        proc=subprocess.run([str(args.executable),str(inp),str(out)],capture_output=True,text=True)
+        proc=subprocess.run([str(args.executable),str(inp),str(out)],stdin=subprocess.DEVNULL,capture_output=True,text=True)
         metric_calls=0;weight_shapes=[]
         def distance(a,b,missing_values):
             nonlocal metric_calls

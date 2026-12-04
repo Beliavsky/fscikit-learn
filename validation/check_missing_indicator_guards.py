@@ -10,7 +10,7 @@ def main():
                dense_capacity='dense indicator result exceeds native array capacity',
                new_missing='MissingIndicator new missing feature',feature_mismatch='MissingIndicator feature count mismatch')
     for case,message in cases.items():
-        p=subprocess.run([str(a.executable),case],capture_output=True,text=True)
+        p=subprocess.run([str(a.executable),case],stdin=subprocess.DEVNULL,capture_output=True,text=True)
         passed=p.returncode==1 and message in p.stdout and 'SIGFPE' not in p.stderr and 'Fortran runtime error' not in p.stderr
         records.append(dict(case=case,passed=passed,returncode=p.returncode,stdout=p.stdout,stderr=p.stderr))
     passed=all(r['passed'] for r in records)

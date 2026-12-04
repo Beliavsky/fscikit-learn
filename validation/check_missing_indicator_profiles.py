@@ -27,17 +27,19 @@ def main():
     objects=[]
     for module in modules:
         obj=work/(module+'.o')
-        subprocess.run([str(fc),*flags,*scoped,'-c',str(root/'src'/(module+'.f90')),'-o',str(obj)],check=True)
+        subprocess.run([str(fc),*flags,*scoped,'-c',str(root/'src'/(module+'.f90')),'-o',str(obj)],stdin=subprocess.DEVNULL,check=True)
         objects.insert(0,obj)
     binaries={};native=[]
     for folder,names in [('test',tests),('app',drivers)]:
         for name in names:
             exe=work/(name+'.exe')
             subprocess.run([str(fc),*flags,*checked,str(root/folder/(name+'.f90')),*map(str,objects),str(deps/'dependency.a'),
-                            '-static-libgfortran',str(deps/'windows_locale_copy.o'),'-Wl,--wrap=setlocale','-o',str(exe)],check=True)
+                            '-static-libgfortran',str(deps/'windows_locale_copy.o'),'-Wl,--wrap=setlocale','-o',str(exe)],
+                            stdin=subprocess.DEVNULL,check=True)
             binaries[name]=dict(path=str(exe),sha256=sha(exe))
             if folder=='test':
-                p=subprocess.run([str(exe)],text=True,capture_output=True);assert p.returncode==0,(name,p.stdout,p.stderr)
+                p=subprocess.run([str(exe)],stdin=subprocess.DEVNULL,text=True,capture_output=True)
+                assert p.returncode==0,(name,p.stdout,p.stderr)
                 native.append(dict(program=name,passed=True,stdout=p.stdout,stderr=p.stderr))
                 print(a.profile,name,'PASS',flush=True)
     evidence={}
@@ -46,7 +48,8 @@ def main():
                               ('memory',scripts[4],'test_missing_indicator_csr')]:
         report=a.report.with_name(a.report.stem+'_'+key+'.json')
         subprocess.run([sys.executable,str(root/'validation'/script),'--executable',binaries[binary]['path'],
-                        '--report',str(report),*(['--workers','4'] if key in ['indicator','knn_callbacks'] else [])],check=True)
+                        '--report',str(report),*(['--workers','4'] if key in ['indicator','knn_callbacks'] else [])],
+                       stdin=subprocess.DEVNULL,check=True)
         nested=json.loads(report.read_text());assert nested.get('passed',True) and not nested.get('failures',[])
         evidence[key]=dict(report=str(report),sha256=sha(report))
     assert frozen=={str(p):sha(p) for p in files}

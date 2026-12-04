@@ -20705,7 +20705,16 @@ The development audit passes 1,104 exact Source comparisons: 807 accepted
 cases and 297 paired rejections. Five native diagnostics pass. A million-row,
 billion-feature case including default names uses about 65 MB, below 256 MiB,
 without a dense or feature-count workspace. Sparse and KNN native tests pass.
-Final fpm integration and fresh checked/optimized indicator audits are pending.
+Final fpm integration passes 18 selected tests. Fresh checked and scoped O3
+audits against frozen rebuilt dependencies each pass all 1,104 indicator
+configurations, all 1,044 retained KNN configurations, 156 older imputation
+result groups, eight native programs, five diagnostics and the million-row/
+billion-feature memory check. The documented CSR example compiles and runs
+through the sklearn facade. Current source, dependency, object, executable,
+reference-runtime and report hashes are verified in
+validation/results/missing_indicator_csr/verification.json. Indicator values,
+CSR structure after Boolean canonicalization, metadata and names compare
+exactly; retained KNN tolerances and signed-zero checks are unchanged.
 Typed 0/1 CSR, omitted object/string/Pandas data and explicit result methods
 are documented binding adaptations. MIT and sklearn BSD attribution remain;
 no estimator type or public algorithm extension is added.

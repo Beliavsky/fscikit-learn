@@ -6,7 +6,8 @@ import argparse,ctypes,hashlib,json,os,subprocess,sys
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True)
     ap.add_argument('--report',type=Path,required=True);a=ap.parse_args()
-    p=subprocess.Popen([str(a.executable),'--memory'],stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+    p=subprocess.Popen([str(a.executable),'--memory'],stdin=subprocess.DEVNULL,
+                       stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
     stdout,stderr=p.communicate()
     if os.name=='nt':
         from ctypes import wintypes

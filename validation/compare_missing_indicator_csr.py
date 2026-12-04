@@ -64,7 +64,7 @@ def main():
             cmd=[sys.executable,str(Path(__file__).resolve()),'--executable',str(a.executable.resolve()),
                  '--report',str(report),'--start',str(start),'--stop',str(min(start+width,len(configs)))]
             if a.limit:cmd+=['--limit',str(a.limit)]
-            p=subprocess.run(cmd);r=json.loads(report.read_text());assert p.returncode==bool(r['failures'])
+            p=subprocess.run(cmd,stdin=subprocess.DEVNULL);r=json.loads(report.read_text());assert p.returncode==bool(r['failures'])
             return r
         with concurrent.futures.ThreadPoolExecutor(max_workers=a.workers) as pool:
             parts=list(pool.map(part,range(0,len(configs),width)))
@@ -85,7 +85,7 @@ def main():
         text=f'{n} {p} {m} {fs} {qs} {kind} {features} {error} {policy} {operation} {mutate} {change} {names}\n'
         text+=f'{marker:.17g} {qmarker:.17g}\n'+'\n'.join(' '.join(f'{v:.17g}' for v in row) for b in [x,y] for row in b)+'\n'
         inp=a.report.with_suffix('.in');out=a.report.with_suffix('.out');inp.write_text(text)
-        proc=subprocess.run([str(a.executable),str(inp),str(out)],capture_output=True,text=True)
+        proc=subprocess.run([str(a.executable),str(inp),str(out)],stdin=subprocess.DEVNULL,capture_output=True,text=True)
         expected=None;source_error=None;native=None;diff=[]
         try:
             with warnings.catch_warnings():

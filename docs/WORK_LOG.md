@@ -17701,3 +17701,22 @@ comparison passes all 1,104 Source cases (807 accepted and 297 paired rejects),
 five diagnostics and the million-row/billion-feature memory case (about 65 MB).
 Sparse and KNN native tests pass. Package and fresh profiles, including the
 retained KNN corpus, remain pending. MIT and sklearn BSD notices are retained.
+
+
+2026-12-03: Final CSR MissingIndicator integration verified.
+Fpm passes 18 selected tests. Fresh checked and scoped O3 profiles each pass
+1,104 exact indicator configurations (807 accepted and 297 paired rejections),
+1,044 retained KNN configurations (1,016 accepted and 28 paired rejections),
+156 older imputation result groups, eight native tests, five diagnostics and
+the million-row/billion-feature sparse memory check. The documented CSR
+example compiles and runs through use sklearn. Source, dependency, object,
+executable, reference-runtime and nested evidence hashes are reverified in
+validation/results/missing_indicator_csr/verification.json. Native canonical
+numeric CSR is compared with Source Boolean CSC after Boolean-OR duplicate
+coalescing and CSR conversion. Retained KNN tolerances and zero-sign checks
+remain unchanged. MIT and retained sklearn BSD attribution apply. Translation
+continues; no new public algorithm extension or estimator type is counted.
+The first checked KNN audit stopped before launching a fixture because Windows
+rejected duplication of an inherited stdin handle (WinError 50). File-driven
+audit subprocesses now use explicit null stdin. Both complete profiles were
+repeated with the hardened harness; no Fortran source change was required.
