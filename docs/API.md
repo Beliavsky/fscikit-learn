@@ -1003,6 +1003,37 @@ Inspect `cluster_centers_`, `labels_`, `n_iter_` and `converged_`. The iteration
 counter matches sklearn's completed-update convention: `max_iter=0` still
 performs the first update of each seed.
 
+
+MeanShift uses automatic radius-neighbor search for each mode update and for
+near-duplicate center removal. Member rows retain the backend's neighbor order;
+one-feature means use NumPy's pairwise reduction. Fitted label assignment uses
+automatic nearest-center search; prediction uses the brute argmin path, matching
+sklearn's distinct methods. No full sample-by-center distance table is stored.
+Successful fit and predict calls preserve IEEE flags and halting modes.
+`n_features_in_` reports the fitted width and changes on refit. `fit_predict`
+also accepts the optional `seeds` matrix used by `fit`.
+
+```fortran
+program mean_shift_neighbors_example
+ use sklearn, only: dp, mean_shift
+ implicit none
+ type(mean_shift) :: model
+ real(dp) :: x(120,2), starts(2,2), query(1,2)
+ integer, allocatable :: labels(:), prediction(:)
+ integer :: i
+ do i=1,size(x,1)
+  x(i,:)=[real((i-1)/40,dp)*10,real(mod(i,5),dp)*.01_dp]
+ end do
+ starts(1,:)=x(1,:);starts(2,:)=x(41,:)
+ model%bandwidth=.5_dp;model%cluster_all=.false.
+ labels=model%fit_predict(x,seeds=starts)
+ query(1,:)=x(81,:);prediction=model%predict(query)
+ if(any(labels(81:)/=-1).or.prediction(1)<0)error stop
+ if(model%n_features_in_/=2)error stop
+ print *, 'Seeded neighbor modes, training orphans and query prediction: PASS'
+end program
+```
+
 AffinityPropagation has `fit`, `fit_predict` and, for feature-input fits,
 `predict`. Use `affinity='euclidean'` (default) or `'precomputed'` similarities,
 `damping` in `[0.5,1)`, `max_iter`, `convergence_iter` and `random_state`.

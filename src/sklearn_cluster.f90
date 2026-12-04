@@ -132,7 +132,7 @@ module sklearn_cluster
   end type
   type :: mean_shift
     real(dp) :: bandwidth=-1,bandwidth_=0
-    integer :: max_iter=300,n_iter_=0,min_bin_freq=1
+    integer :: max_iter=300,n_iter_=0,min_bin_freq=1,n_features_in_=0
     logical :: cluster_all=.true.,converged_=.false.,bin_seeding=.false.,binning_failed_=.false.
     real(dp), allocatable :: cluster_centers_(:,:)
     integer, allocatable :: labels_(:)
@@ -344,11 +344,16 @@ contains
     real(dp), intent(in), optional :: seeds(:,:)
     real(dp), allocatable :: starts(:,:),centers(:,:),d(:,:)
     real(dp) :: center(size(x,2)),next(size(x,2))
-    integer, allocatable :: counts(:),order(:)
+    integer, allocatable :: counts(:),order(:),indices(:,:)
     logical, allocatable :: keep(:)
-    logical :: nearby(size(x,1)),done
+    logical :: done
+    logical :: flags(size(ieee_all)),modes(size(ieee_all))
+    type(nearest_neighbors) :: search
+    type(csr_matrix) :: neighbors
     integer :: n,p,s,i,j,k,completed,valid_count,idx
-    call check_x(x); n=size(x,1); p=size(x,2)
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.)
+    call check_x(x); n=size(x,1); p=size(x,2);self%n_features_in_=p
     call require(self%max_iter>=0,'MeanShift max_iter must be nonnegative')
     call require(self%min_bin_freq>=1,'MeanShift min_bin_freq must be positive')
     call require(ieee_is_finite(self%bandwidth),'MeanShift bandwidth must be finite')
@@ -364,17 +369,23 @@ contains
     end if
     call require(size(starts,1)>0,'no MeanShift seeds satisfy min_bin_freq')
     s=size(starts,1); allocate(centers(s,p),counts(s),order(s)); valid_count=0
+    search%radius=self%bandwidth_;call search%fit(x)
     self%n_iter_=0; self%converged_=.true.
     do i=1,s
       center=starts(i,:); completed=0; done=.false.
       do
-        nearby=sum((x-spread(center,1,n))**2,dim=2)<=self%bandwidth_**2
-        k=count(nearby); if(k==0) exit
-        next=0
-        do j=1,n
-          if(nearby(j)) next=next+x(j,:)
-        end do
-        next=next/k; done=sqrt(sum((next-center)**2))<=1.e-3_dp*self%bandwidth_; center=next
+        neighbors=search%radius_neighbors_graph(reshape(center,[1,p]),mode='distance')
+        k=size(neighbors%indices);if(k==0)exit
+        if(p==1)then
+          next(1)=(0._dp+bandwidth_sum(x(neighbors%indices,1)))/k
+        else
+          next=0
+          do j=1,k
+            next=next+x(neighbors%indices(j),:)
+          end do
+          next=next/k
+        end if
+        done=sqrt(kernel_blas_inner_product(next-center,next-center))<=1.e-3_dp*self%bandwidth_;center=next
         if(done.or.completed==self%max_iter) exit
         completed=completed+1
       end do
@@ -403,33 +414,45 @@ contains
       order(j+1)=idx
     end do
     centers(:valid_count,:)=centers(order(:valid_count),:)
-    allocate(keep(valid_count)); keep=.true.
+    allocate(keep(valid_count));keep=.true.
+    call search%fit(centers(:valid_count,:))
     do i=1,valid_count
-      if(.not.keep(i)) cycle
-      do j=i+1,valid_count
-        if(sum((centers(i,:)-centers(j,:))**2)<=self%bandwidth_**2) keep(j)=.false.
-      end do
+      if(.not.keep(i))cycle
+      neighbors=search%radius_neighbors_graph(reshape(centers(i,:),[1,p]),mode='distance')
+      keep(neighbors%indices)=.false.;keep(i)=.true.
     end do
-    order=pack([(i,i=1,valid_count)],keep); self%cluster_centers_=centers(order,:)
-    self%labels_=self%predict(x)
-    if(.not.self%cluster_all) then
-      d=pairwise_distances(x,self%cluster_centers_)
-      where(minval(d,dim=2)>self%bandwidth_) self%labels_=-1
+    order=pack([(i,i=1,valid_count)],keep);self%cluster_centers_=centers(order,:)
+    search%n_neighbors=1;call search%fit(self%cluster_centers_)
+    call search%kneighbors(x,d,indices);self%labels_=indices(:,1)-1
+    if(.not.self%cluster_all)then
+      where(d(:,1)>self%bandwidth_)self%labels_=-1
     end if
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end subroutine
   function mean_shift_predict(self,x) result(labels)
     class(mean_shift), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer :: labels(size(x,1))
-    real(dp), allocatable :: d(:,:)
+    real(dp),allocatable :: d(:,:)
+    integer,allocatable :: indices(:,:)
+    type(nearest_neighbors) :: search
+    logical::flags(size(ieee_all)),modes(size(ieee_all))
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.)
     call require(allocated(self%cluster_centers_),'MeanShift is not fitted')
-    d=pairwise_distances(x,self%cluster_centers_); labels=minloc(d,dim=2)-1
+    call check_x(x);call require(size(x,2)==self%n_features_in_,'MeanShift feature count mismatch')
+    ! Source predict uses brute pairwise_distances_argmin, independently of
+    ! the automatic backend used for fit's final nearest-center assignment.
+    search%algorithm='brute';search%n_neighbors=1;call search%fit(self%cluster_centers_)
+    call search%kneighbors(x,d,indices);labels=indices(:,1)-1
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end function
-  function mean_shift_fit_predict(self,x) result(labels)
+  function mean_shift_fit_predict(self,x,seeds) result(labels)
     class(mean_shift), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    real(dp),intent(in),optional::seeds(:,:)
     integer :: labels(size(x,1))
-    call self%fit(x); labels=self%labels_
+    call self%fit(x,seeds); labels=self%labels_
   end function
   function affinity_function_scalar(s,preference,damping,max_iter,convergence_iter,random_state) result(value)
     real(dp),intent(in)::s(:,:)

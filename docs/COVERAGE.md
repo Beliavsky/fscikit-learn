@@ -21084,3 +21084,42 @@ validation/results/bandwidth_batches/verification.json. Numerical tolerances
 remain 3e-12 for bandwidth and the retained tolerances for existing suites,
 with no numerical certificates. MIT integration and retained sklearn, NumPy
 and OpenBLAS BSD terms apply.
+
+
+### MeanShift radius search and nearest-center assignment
+
+Dense real64 MeanShift now follows sklearn 1.6.1 _mean_shift.py for the full
+mode-search sequence: automatic radius-neighbor fitting, backend-ordered member
+rows, one-feature NumPy pairwise means, BLAS-compatible convergence norms,
+radius-based suppression of near-duplicate modes and automatic nearest-center
+assignment of training labels. Predict independently uses the brute ArgKmin
+path, matching Source pairwise_distances_argmin rather than reusing fitted
+label assignment. cluster_all=false limits training assignment to the fitted
+radius, while predict always assigns a closest center. Per-query radius results
+are compact; final labeling/prediction return one neighbor per row and retain
+the existing bounded brute blocks. No full samples-by-centers table is formed.
+The existing native center dictionary/search/sort can still take quadratic
+time; this change does not claim linear runtime.
+
+n_features_in_ records the fitted width and is replaced on refit. fit_predict
+now forwards optional explicit seeds, matching the existing fit adapter for
+Source constructor seeds. Copies own their centers and labels. Successful fit
+and predict preserve IEEE flags/modes and caller data. MeanShift validation,
+binning and bandwidth controls retain their earlier dense real64 scope; Python
+parallel execution and RandomState/object interfaces remain unexposed. No new
+estimator or algorithm extension is added. Exact source comparison preserves
+bandwidth estimation, other clustering calculations and all neighbor backends.
+
+Development validation passes 553 Source configurations (543 accepted and 10
+paired rejections), including automatic KD/brute switches, all three fitting
+entry points, copying/refitting, explicit/bin/default seeds, iteration caps,
+training orphans and query predictions, signed zeros, exact radius boundaries,
+translated data, subnormals and large finite values. Labels/predictions/iteration
+counts are exact; centers use 3e-12 and zero-sign checks without certificates.
+The retained MeanShift suite passes 17,382 groups / 3,235 fixtures / 14
+diagnostics, and all 231 retained mode/spectral/density groups pass. Seven new
+native fitting/query diagnostics and copy/refit/IEEE checks pass. Fitting and
+predicting 12,000 distinct modes uses about 18 MB, below 256 MiB; a previous
+full distance table would need 1.152 GB. Final fpm/fresh-profile verification
+will be recorded once complete. MIT integration and retained sklearn, NumPy
+and OpenBLAS BSD terms apply.
