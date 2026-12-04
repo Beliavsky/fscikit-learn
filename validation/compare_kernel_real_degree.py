@@ -35,7 +35,9 @@ def main():
     for index,c in enumerate(configs):
         encode = lambda a,s: a if s==0 else csr_matrix(a) if s==1 else raw(a)
         train, query = encode(x,c['train']), encode(q,c['query'])
-        text = f"11 3 4 3 {c['kernel']} {c['solver']} {c['train']} {c['query']}\n"
+        # Two latent components versus three original features also checks that
+        # gamma=None inverse fitting reuses fitted gamma_, rather than 1/2.
+        text = f"11 3 4 2 {c['kernel']} {c['solver']} {c['train']} {c['query']}\n"
         text += '\n'.join(' '.join(format(v,'.17g') for v in row) for row in np.vstack([x,q]))+'\n'
         text += ' '.join(format(c[k],'.17g') for k in ['degree','gamma','coef0','alpha'])+f" {int(c['inverse'])}\n"
         inp, out = args.report.with_suffix('.in'), args.report.with_suffix('.out')
@@ -45,7 +47,7 @@ def main():
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter('ignore')
-                m = KernelPCA(n_components=3,kernel=names[c['kernel']],degree=c['degree'],
+                m = KernelPCA(n_components=2,kernel=names[c['kernel']],degree=c['degree'],
                               gamma=None if c['gamma']==-1 else c['gamma'],coef0=c['coef0'],
                               alpha=c['alpha'],fit_inverse_transform=c['inverse'],
                               eigen_solver='randomized' if c['solver'] else 'dense',iterated_power=1,random_state=42)

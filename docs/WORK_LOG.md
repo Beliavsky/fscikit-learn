@@ -17567,3 +17567,19 @@ validation/results/kernel_real_degree/standalone_verification.json.
 The separate fpm integration rebuild is still running; no package-wide result
 is claimed in this entry. This is core sklearn coverage, with no public
 extension or new external code. MIT licensing and existing attribution remain.
+
+
+2026-12-03: Final KernelPCA real-degree integration verified.
+Fpm completed successfully with 43 selected tests, including KernelPCA, Isomap,
+graph learning and decomposition consumers. Checked and scoped O3 audits were
+repeated using frozen rebuilt dependencies: five native programs and 510 Source
+configurations per profile, all passing. The real-degree fixtures now use two
+components from three features, checking gamma=None reuse in inverse fitting.
+The packaged archive also passes all 510 Source configurations directly.
+Isomap passes 362 Source fixtures, 4,478 result groups and 31 diagnostics.
+Two audit drivers were absent from the completed fpm executable cache; each was
+relinked from unchanged app source against the frozen rebuilt archive.
+No requested source or tests were skipped. Current inputs, dependencies,
+objects, executables and reports were rehashed and verified in
+validation/results/kernel_real_degree/verification.json. MIT and existing
+third-party notices remain unchanged. Overall translation remains incomplete.

@@ -20551,7 +20551,14 @@ paired rejections) plus all 216 retained dense/CSR KernelPCA configurations.
 Numeric comparisons use the retained 3e-7 absolute/relative tolerances, without
 new certificates. The profile driver also recompiles manifold because Isomap
 contains a KernelPCA instance. Reports and input/object hashes are verified in
-validation/results/kernel_real_degree/standalone_verification.json.
-The separate fpm integration rebuild is still running; no package-wide result
-is claimed in this entry. This is core sklearn coverage, with no public
+validation/results/kernel_real_degree/verification.json.
+Final fpm integration passes 43 selected tests. Both profiles were repeated
+with frozen rebuilt modules and archive, retaining all 510 configurations and
+five native programs per profile. The packaged archive separately passes the
+same 510 Source configurations. The strengthened inverse fixtures reduce three
+features to two components to check fitted gamma reuse. Isomap, which embeds
+KernelPCA, passes 362 Source fixtures, 4,478 result groups and 31 diagnostics.
+Input, dependency, object, executable and report hashes are verified. Two app
+audit drivers absent from the completed build cache were relinked against the
+frozen rebuilt archive before their comparisons. This is core sklearn coverage, with no public
 extension or new external code. MIT licensing and existing attribution remain.
