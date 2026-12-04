@@ -6959,10 +6959,39 @@ The native byte implementation matches sklearn's MurmurHash3 x86_32 at seed
 zero. Categorical keys represent UTF-8 text. Numeric item keys and string-mode
 tokens may also contain raw bytes corresponding to Python byte names. Native
 records do not infer Python repr(bytes_key) when combining a byte key with a
-string category. The numerical helper murmurhash3_32 additionally accepts a uint32 seed
-through int64, returns the signed result in int64 and is available only through
-sklearn_murmurhash, not the sklearn facade. Its modular arithmetic avoids
-signed integer overflow and is independent of host endianness.
+string category. The public `murmurhash3_32` helper is available through both
+`sklearn_murmurhash` and `use sklearn`. It accepts raw-byte/UTF-8 character
+strings, int32 scalar keys, bounded int64 scalar keys representing Python
+integers, logical scalar keys, and int32 arrays of ranks 1 through 15. Array
+results preserve shape and support strided and empty inputs. Scalars and arrays
+return int64 storage: signed int32 values by default, or the full unsigned
+0..4294967295 range with `positive=.true.`. A scalar int64 key must fit signed
+int32; arrays require int32 elements.
+
+The optional scalar seed defaults to zero and must fit uint32. Native 8-, 16-,
+32- and 64-bit integer seeds and logical seeds are accepted; values above signed int32's
+range use an int64 seed. Character lengths include embedded NULs and trailing
+spaces; encode text as UTF-8 bytes before calling. The portable modular
+arithmetic avoids signed overflow and assembles words explicitly little-endian.
+The underlying byte kernel is unchanged. Successful calls preserve IEEE state.
+
+```fortran
+program murmurhash_example
+ use sklearn, only: murmurhash3_32
+ use, intrinsic :: iso_fortran_env, only: int32,int64
+ implicit none
+ integer(int32) :: keys(2,2)
+ integer(int64), allocatable :: hashes(:,:)
+ integer(int64) :: signed, positive
+ signed=murmurhash3_32('foo')
+ positive=murmurhash3_32('foo',seed=0,positive=.true.)
+ if(signed/=-156908512_int64.or.positive/=4138058784_int64)error stop
+ keys=reshape([0_int32,1_int32,-1_int32,42_int32],[2,2])
+ hashes=murmurhash3_32(keys,seed=4294967295_int64,positive=.true.)
+ if(any(shape(hashes)/=[2,2]).or.any(hashes<0))error stop
+ print *, 'Seeded text and unsigned integer-array MurmurHash: PASS'
+end program
+```
 
 IEEE NaN/Inf numeric values follow the installed forward-transform behavior,
 including FeatureHasher's implementation despite its finite-value docstring.

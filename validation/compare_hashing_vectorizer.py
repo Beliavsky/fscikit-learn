@@ -153,7 +153,7 @@ def main():
         if index % 200 == 0:
             print(f'{index}/{len(fixtures)} fixtures passed', flush=True)
     for name, message in REJECTIONS.items():
-        proc = subprocess.run([str(exe), name], text=True, capture_output=True)
+        proc = subprocess.run([str(exe), name], stdin=subprocess.DEVNULL, text=True, capture_output=True)
         assert proc.returncode != 0 and message in proc.stdout+proc.stderr, (name, proc.stdout, proc.stderr)
         assert 'SIGFPE' not in proc.stderr and 'Fortran runtime error' not in proc.stderr, (name, proc.stderr)
     report = dict(verification_complete=True,comparison_groups=len(checks),profile=args.profile, sklearn_version=sklearn.__version__, fixtures=len(fixtures),

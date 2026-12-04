@@ -167,7 +167,7 @@ def resolve(profile):
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--profile',choices=['checked','release'],default='checked')
-    ap.add_argument('--executable',type=Path);ap.add_argument('--cases',type=int,nargs='*');args=ap.parse_args()
+    ap.add_argument('--report',type=Path);ap.add_argument('--executable',type=Path);ap.add_argument('--cases',type=int,nargs='*');args=ap.parse_args()
     exe=args.executable.resolve() if args.executable else resolve(args.profile)
     checks=[];certificates=[];source_warnings=Counter();count=0;max_error=0.
     def record(c,name):checks.append(dict(**c,name=name,passed=True))
@@ -304,7 +304,9 @@ def main():
                 source_sha256={p:hashlib.sha256((root/p).read_bytes()).hexdigest() for p in
                                ['feature_extraction/_dict_vectorizer.py','feature_extraction/_hash.py',
                                 'feature_extraction/_hashing_fast.pyx','utils/murmurhash.pyx']})
-    (ROOT/'validation/results'/f'feature_mapping_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+    destination=args.report or ROOT/'validation/results'/f'feature_mapping_{args.profile}.json'
+    destination.parent.mkdir(parents=True,exist_ok=True)
+    destination.write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
     print(f'{len(checks)} groups / {count} feature mapping fixtures passed; {len(certificates)} roundoff certificates')
 
 

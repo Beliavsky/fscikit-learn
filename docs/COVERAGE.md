@@ -21132,3 +21132,37 @@ dependency, object, binary, reference-runtime and nested report hashes are
 verified in validation/results/mean_shift_neighbors/verification.json. No
 numerical certificates are used. MIT integration and retained sklearn, NumPy
 and OpenBLAS BSD terms apply.
+
+
+### Public MurmurHash integer, array and unsigned bindings
+
+The existing MurmurHash3 x86_32 byte kernel now has the sklearn utils public
+input/output bindings and is exported through use sklearn. Character input
+retains every byte, including embedded NULs/trailing spaces and UTF-8 payloads.
+New int32/Python-integer scalar bindings encode four little-endian bytes;
+int64 scalar keys must fit signed int32. Logical scalar keys represent Python
+booleans. int32 arrays support ranks 1 through Fortran's limit of 15, preserving
+shape for contiguous, strided and empty arrays. Scalar seeds accept native
+8/16/32/64-bit integers and logical values, within uint32's range. Noninteger
+native seeds are rejected by the typed binding.
+
+All results use the existing int64 storage convention: signed int32 values by
+default, or the complete uint32 range with positive=true. This explicitly
+adapts NumPy's signed/unsigned result dtypes to portable Fortran storage;
+int64 scalar keys represent bounded Python integers, while array inputs
+require int32. Character input is an encoded byte string. No Unicode decoding
+or normalization is added. Integer-only calls naturally preserve IEEE state.
+The modular multiplication, rotation and byte-mixing kernel is verified
+unchanged by exact source comparison. FeatureHasher, dictionary/text consumers
+and all other facade calculations are unchanged. No algorithm extension or
+estimator is introduced. MIT integration and retained sklearn BSD plus Austin
+Appleby's public-domain attribution remain.
+
+Development validation passes 1,672 bit-exact Source cases across arbitrary
+bytes, UTF-8, scalar integer kinds, boolean keys, full-range seeds, all supported
+array ranks/layouts/empty shapes and inverse-generated signed/unsigned output
+boundaries. Six native type/range diagnostics pass. A million-key vector/matrix
+check matches independently computed sklearn checksums and uses about 41 MB,
+below 256 MiB. Existing native hashing/mapping tests pass; the retained mapping
+suite passes 2,945 groups / 853 fixtures without roundoff certificates. Full
+package and fresh-profile integration verification is pending.
