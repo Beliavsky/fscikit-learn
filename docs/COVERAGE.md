@@ -22021,3 +22021,22 @@ task-owned temporary roots. All planned paths are absent; source, Git, reports,
 archives, modules and objects remain. Their source/object/nested-report and
 snapshot hashes verify again after cleanup; see cleanup.json in that directory.
 Nothing was pushed, and the full sklearn translation goal remains open.
+
+
+## Sparse LogisticRegressionCV
+
+Added CSR CV fitting/scoring and a shared input-independent preparation stage,
+with stored-entry fold extraction and mixed query storage. Dense CV path math
+and legacy Native Newton fitting are retained. Tests cover all CV modes, sample/
+class weights, refit/averaging and storage preservation. A 512-by-200,000 CSR
+case with 1,024 entries fits/refits/scores without a dense design or Hessian.
+
+The 252-case development Source audit retains 13 strict differences: mostly
+one-iteration stopping differences, two duplicate-equal-C index choices and
+two path-coordinate gaps. Selected C values and final model outputs match.
+Independent Source scoring on every actual native coefficient path reproduces
+every selected index exactly. For the two coordinate gaps, complete Source
+multinomial loss/gradient evaluation gives essentially equal losses and norms
+below 7e-9. These diagnostics retain direct comparison failures and do not
+assert fitted-path or iteration equality. Full coherent/profile/package
+verification remains pending.

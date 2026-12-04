@@ -4372,3 +4372,12 @@ scikit-learn 1.6.1 linear_model/_logistic.py (_log_reg_scoring_path,
 _logistic_regression_path and LogisticRegressionCV.fit). Existing scikit-learn
 BSD notices and attributed L-BFGS/loss terms apply. Typed multidimensional path
 storage, legacy views, status aggregation and validation adapters are MIT.
+
+
+### Sparse LogisticRegressionCV
+
+CSR fold extraction and dense/CSR cross-validation fitting/scoring follow
+scikit-learn 1.6.1 linear_model/_logistic.py and SciPy CSR row-indexing contracts.
+Existing scikit-learn/SciPy BSD terms and the previously attributed logistic
+loss/optimizer kernels apply. Shared typed preparation, stored-entry fold
+copies, 64-bit capacity checks and native score/storage adapters are MIT.

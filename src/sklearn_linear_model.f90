@@ -2751,14 +2751,45 @@ contains
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call require(.false.,'LogisticRegressionCV sparse fitting is not yet bound')
+    real(dp),allocatable::raw_weight(:),fit_weight(:)
+    call require(self%solver=='lbfgs','CSR LogisticRegressionCV fitting requires lbfgs')
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0.and.x%n_rows==size(y),'LogisticRegressionCV sparse fit shape mismatch')
+    call require(all(ieee_is_finite(x%data)),'LogisticRegressionCV sparse values must be finite')
+    call logistic_cv_prepare(self,y,x%n_rows,x%n_cols,sample_weight,raw_weight,fit_weight)
+    call require(maxval(abs(x%data))<=sqrt(huge(1._dp))/(16*real(x%n_rows,dp)*real(x%n_cols,dp)*size(self%classes_)), &
+      'LogisticRegressionCV sparse values exceed existing working range')
+    call logistic_cv_finish_lbfgs(self,y,raw_weight,fit_weight,sparse=x)
   end subroutine
   real(dp)function logistic_cv_score_csr(self,x,y,sample_weight)result(value)
     class(logistic_regression_cv),intent(in)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    value=0;call require(.false.,'LogisticRegressionCV sparse scoring is not yet bound')
+    call require(allocated(self%coef_),'LogisticRegressionCV is not fitted')
+    value=logistic_cv_measure_csr(self,x,y,self%scoring,sample_weight)
+  end function
+  function logistic_cv_rows(x,rows)result(subset)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::rows(:)
+    type(csr_matrix)::subset
+    integer(int64)::total
+    integer::i,k,first,last
+    call require(all(rows>=1).and.all(rows<=x%n_rows),'LogisticRegressionCV CSR row index out of range')
+    call require(size(rows,kind=int64)<int(huge(1),int64),'LogisticRegressionCV CSR row count exceeds integer capacity')
+    subset%n_rows=size(rows);subset%n_cols=x%n_cols
+    allocate(subset%indptr(size(rows)+1));subset%indptr(1)=1;total=0
+    do i=1,size(rows)
+      total=total+int(x%indptr(rows(i)+1),int64)-x%indptr(rows(i))
+      call require(total<int(huge(1),int64),'LogisticRegressionCV CSR fold exceeds integer capacity')
+      subset%indptr(i+1)=int(total)+1
+    end do
+    allocate(subset%indices(int(total)),subset%data(int(total)));k=1
+    do i=1,size(rows)
+      first=x%indptr(rows(i));last=x%indptr(rows(i)+1)-1
+      subset%indices(k:k+last-first)=x%indices(first:last);subset%data(k:k+last-first)=x%data(first:last)
+      k=k+last-first+1
+    end do
   end function
   subroutine logistic_fit_core(self,x,y,sample_weight,initial_coef,initial_intercept,classes)
     class(logistic_regression), intent(inout) :: self
@@ -3102,6 +3133,52 @@ contains
     end select
   end function
 
+  real(dp) function logistic_cv_measure_csr(model,x,y,scoring,sample_weight) result(value)
+    class(logistic_regression), intent(in) :: model
+    type(csr_matrix),intent(in)::x
+    integer, intent(in) :: y(:)
+    character(*), intent(in) :: scoring
+    real(dp), intent(in), optional :: sample_weight(:)
+    real(dp), allocatable :: weights(:),prob(:,:),decision(:,:),terms(:)
+    integer, allocatable :: predicted(:),classes(:)
+    real(dp) :: mass,total
+    integer :: i,j,nused
+    call x%validate()
+    call require(x%n_rows==size(y),'LogisticRegressionCV sparse score target length mismatch')
+    call score_weights(sample_weight,size(y),'LogisticRegressionCV')
+    allocate(weights(size(y))); weights=1
+    if(present(sample_weight)) weights=sample_weight
+    call require(all(weights>=0),'LogisticRegressionCV score weights must be nonnegative')
+    select case(scoring)
+    case('accuracy')
+      value=ieee_mean(merge(1._dp,0._dp,y==model%predict(x)),sample_weight)
+    case('balanced_accuracy')
+      predicted=model%predict(x); classes=unique_labels(y); total=0; nused=0
+      ! Normalize weights before class sums to protect the scorer from overflow.
+      weights=weights/maxval(weights)
+      do j=1,size(classes)
+        mass=sum(pack(weights,y==classes(j))); if(mass==0) cycle
+        total=total+sum(pack(weights,y==classes(j).and.predicted==y))/mass; nused=nused+1
+      end do
+      value=total/nused
+    case('neg_log_loss')
+      prob=model%predict_proba(x); classes=unique_labels(y)
+      call require(size(classes)>=2,'LogisticRegressionCV log loss needs at least two test classes')
+      call require(size(classes)==size(prob,2),'LogisticRegressionCV log loss test classes do not match probabilities')
+      allocate(terms(size(y)))
+      do i=1,size(y)
+        j=label_index(classes,y(i))
+        terms(i)=log(max(epsilon(1._dp),min(1-epsilon(1._dp),prob(i,j))))
+      end do
+      value=ieee_mean(terms,sample_weight)
+    case('roc_auc')
+      call require(size(model%classes_)==2,'LogisticRegressionCV ROC AUC requires a binary model')
+      decision=model%decision_function(x); value=roc_auc_score(y,decision(:,1),sample_weight=sample_weight)
+    case default
+      call require(.false.,'unknown LogisticRegressionCV scoring mode')
+    end select
+  end function
+
   real(dp) function logistic_cv_score(self,x,y,sample_weight) result(value)
     class(logistic_regression_cv), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
@@ -3167,9 +3244,13 @@ contains
     end do
   end function
 
-  subroutine logistic_cv_finish_lbfgs(self,x,y,raw_weight,fit_weight)
+  subroutine logistic_cv_finish_lbfgs(self,y,raw_weight,fit_weight,dense,sparse)
     class(logistic_regression_cv),intent(inout)::self
-    real(dp),intent(in)::x(:,:),raw_weight(:),fit_weight(:)
+    real(dp),intent(in)::raw_weight(:),fit_weight(:)
+    real(dp),optional,intent(in)::dense(:,:)
+    type(csr_matrix),optional,intent(in)::sparse
+    type(csr_matrix)::train_sparse,test_sparse
+    real(dp),allocatable::train_dense(:,:),test_dense(:,:)
     integer,intent(in)::y(:)
     type(logistic_regression)::worker
     real(dp),allocatable::point(:,:),averaged(:,:),totals(:),fold_weight(:)
@@ -3178,7 +3259,11 @@ contains
     integer::n,p,k,m,q,heads,rows,h,f,j,c,i,best,iterations,nfolds,positive,selected
     real(dp)::alpha,chosen_c,mass
     character(128)::message
-    n=size(y);p=size(x,2);k=size(self%classes_);m=k;if(k==2)m=1
+    call require(present(dense).neqv.present(sparse),'LogisticRegressionCV path engine requires exactly one matrix')
+    n=size(y);p=0
+    if(present(dense))p=size(dense,2)
+    if(present(sparse))p=sparse%n_cols
+    k=size(self%classes_);m=k;if(k==2)m=1
     q=p+merge(1,0,self%fit_intercept);nfolds=size(self%cv_splits_)
     joint=self%multi_class=='multinomial'.or.(self%multi_class=='auto'.and.k>2)
     heads=1;rows=k
@@ -3206,6 +3291,11 @@ contains
       positive=h-1;if(k==2)positive=1
       do f=1,nfolds
         train=self%cv_splits_(f)%train;test=self%cv_splits_(f)%test
+        if(present(dense))then
+          train_dense=dense(train,:);test_dense=dense(test,:)
+        else
+          train_sparse=logistic_cv_rows(sparse,train);test_sparse=logistic_cv_rows(sparse,test)
+        end if
         call require(sum(fit_weight(train))>0,'LogisticRegressionCV training weights require positive total')
         call require(sum(raw_weight(test))>0,'LogisticRegressionCV test weights require positive total')
         present_classes=unique_labels(y(train))
@@ -3229,7 +3319,11 @@ contains
           call glm_restore_ieee(halting,raised)
           ! Preserve the complete optimizer point along Cs, including both
           ! binary-multinomial rows that the public coefficient path compresses.
-          call logistic_lbfgs_solve(point,target,fold_weight,alpha,self%tol,self%max_iter,iterations,ok,message,dense=x(train,:))
+          if(present(dense))then
+            call logistic_lbfgs_solve(point,target,fold_weight,alpha,self%tol,self%max_iter,iterations,ok,message,dense=train_dense)
+          else
+            call logistic_lbfgs_solve(point,target,fold_weight,alpha,self%tol,self%max_iter,iterations,ok,message,sparse=train_sparse)
+          end if
           if(joint)then
             if(k==2)then
               self%coefs_paths_(1,f,j,:)=point(2,:);worker%coef_=point(2:2,:p)
@@ -3238,11 +3332,19 @@ contains
               self%coefs_paths_(:,f,j,:)=point;worker%coef_=point(:,:p)
               worker%intercept_=spread(0._dp,1,m);if(self%fit_intercept)worker%intercept_=point(:,q)
             end if
-            self%score_paths_(:,f,j)=logistic_cv_measure(worker,x(test,:),test_target,self%scoring,raw_weight(test))
+            if(present(dense))then
+              self%score_paths_(:,f,j)=logistic_cv_measure(worker,test_dense,test_target,self%scoring,raw_weight(test))
+            else
+              self%score_paths_(:,f,j)=logistic_cv_measure_csr(worker,test_sparse,test_target,self%scoring,raw_weight(test))
+            end if
           else
             self%coefs_paths_(h,f,j,:)=point(1,:);worker%coef_=point(:,:p)
             worker%intercept_=[0._dp];if(self%fit_intercept)worker%intercept_=point(:,q)
-            self%score_paths_(h,f,j)=logistic_cv_measure(worker,x(test,:),test_target,self%scoring,raw_weight(test))
+            if(present(dense))then
+              self%score_paths_(h,f,j)=logistic_cv_measure(worker,test_dense,test_target,self%scoring,raw_weight(test))
+            else
+              self%score_paths_(h,f,j)=logistic_cv_measure_csr(worker,test_sparse,test_target,self%scoring,raw_weight(test))
+            end if
           end if
           self%n_iter_paths_(h,f,j)=iterations;self%converged_paths_(h,f,j)=ok
         end do
@@ -3311,7 +3413,7 @@ contains
         call glm_suspend_ieee(halting,raised)
         alpha=1/(chosen_c*numpy_sum(fit_weight))
         call glm_restore_ieee(halting,raised)
-        call logistic_lbfgs_solve(point,target,fit_weight,alpha,self%tol,self%max_iter,iterations,ok,message,dense=x)
+        call logistic_lbfgs_solve(point,target,fit_weight,alpha,self%tol,self%max_iter,iterations,ok,message,dense,sparse)
         self%n_iter_per_class_(h)=iterations;self%converged_per_class_(h)=ok;self%optimization_messages_(h)=message
         self%n_iter_=max(self%n_iter_,iterations);self%converged_=self%converged_.and.ok
         if(joint)then
@@ -3344,17 +3446,13 @@ contains
       self%optimization_message_=self%optimization_messages_(selected)
     end if
   end subroutine
-  subroutine logistic_cv_fit(self,x,y,sample_weight)
-    class(logistic_regression_cv), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: y(:)
-    real(dp), intent(in), optional :: sample_weight(:)
-    type(logistic_regression) :: worker
-    real(dp), allocatable :: raw_weight(:),fit_weight(:),initial_coef(:,:),initial_bias(:),averaged(:,:),totals(:)
-    integer, allocatable :: train(:),test(:),present_classes(:)
-    real(dp) :: bound,mass,chosen_c
-    integer :: n,p,k,m,q,nfolds,f,j,c,i,best
-    call check_xy(x,size(y)); n=size(y); p=size(x,2)
+  subroutine logistic_cv_prepare(self,y,n,p,sample_weight,raw_weight,fit_weight)
+    class(logistic_regression_cv),intent(inout)::self
+    integer,intent(in)::y(:),n,p
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable,intent(out)::raw_weight(:),fit_weight(:)
+    real(dp)::bound
+    integer::k,c,i,j
     self%classes_=unique_labels(y); k=size(self%classes_)
     call require(k>=2,'LogisticRegressionCV requires at least two classes')
     call require(any(self%multi_class==[character(16)::'auto','ovr','multinomial']),'unsupported LogisticRegressionCV multi_class')
@@ -3368,8 +3466,6 @@ contains
     call require(logistic_cv_scoring_supported(self%scoring),'unknown LogisticRegressionCV scoring mode')
     if(self%scoring=='roc_auc') call require(k==2.or.self%solver=='lbfgs'.and.self%multi_class=='ovr', &
       'LogisticRegressionCV ROC AUC requires binary scoring heads')
-    call require(maxval(abs(x))<=sqrt(huge(1._dp))/(16*real(n,dp)*real(p,dp)*real(k,dp)), &
-      'LogisticRegressionCV data exceeds safe Hessian range')
     if(allocated(self%cs)) then
       call require(size(self%cs)>0,'LogisticRegressionCV C grid must be nonempty')
       call require(all(ieee_is_finite(self%cs)),'LogisticRegressionCV Cs must be finite')
@@ -3430,9 +3526,25 @@ contains
       fit_weight(i)=raw_weight(i)*self%class_weight_(c)
     end do
     call require(sum(fit_weight)>0,'LogisticRegressionCV effective weights require positive total')
-    call logistic_cv_folds(self,y); nfolds=size(self%cv_splits_)
+    call logistic_cv_folds(self,y)
+  end subroutine
+  subroutine logistic_cv_fit(self,x,y,sample_weight)
+    class(logistic_regression_cv), intent(inout) :: self
+    real(dp), intent(in) :: x(:,:)
+    integer, intent(in) :: y(:)
+    real(dp), intent(in), optional :: sample_weight(:)
+    type(logistic_regression) :: worker
+    real(dp), allocatable :: raw_weight(:),fit_weight(:),initial_coef(:,:),initial_bias(:),averaged(:,:),totals(:)
+    integer, allocatable :: train(:),test(:),present_classes(:)
+    real(dp) :: bound,mass,chosen_c
+    integer :: n,p,k,m,q,nfolds,f,j,c,i,best
+    call check_xy(x,size(y)); n=size(y); p=size(x,2)
+    call logistic_cv_prepare(self,y,n,p,sample_weight,raw_weight,fit_weight)
+    k=size(self%classes_);nfolds=size(self%cv_splits_)
+    call require(maxval(abs(x))<=sqrt(huge(1._dp))/(16*real(n,dp)*real(p,dp)*real(k,dp)), &
+      'LogisticRegressionCV data exceeds safe Hessian range')
     if(self%solver=='lbfgs')then
-      call logistic_cv_finish_lbfgs(self,x,y,raw_weight,fit_weight);return
+      call logistic_cv_finish_lbfgs(self,y,raw_weight,fit_weight,dense=x);return
     end if
     m=k; if(k==2) m=1
     q=p+merge(1,0,self%fit_intercept); self%n_features_in_=p
