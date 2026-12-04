@@ -20862,3 +20862,33 @@ verified in validation/results/mutual_information_score/verification.json.
 Reference comparisons use 3e-12 tolerances and zero-sign checks without
 numerical certificates.
 Original integration remains MIT with sklearn/NumPy/SciPy BSD notices retained.
+
+
+### Typed clustering histograms, entropy and CSR contingency (scikit-learn 1.6.1)
+
+entropy, contingency_matrix, pair_confusion_matrix and fowlkes_mallows_score
+accept independently typed default/int64 integer, real32/real64, logical,
+character and feature_string labels, preserving exact int64 identities.
+Entropy/contingency also accept nonfinite real and complex32/complex64 labels,
+with NumPy ordering, zero equivalence and NaN-category grouping. Pair metrics
+reject nonfinite/complex labels. Paired labels are vectors; entropy also counts
+matrices with Source empty-axis conventions. Higher-rank entropy is unexposed.
+
+contingency_matrix_csr exposes Source sparse=True through a typed native CSR
+result: sorted one-based structure and exact real64 integer counts, within the
+default-index sample bound. Dense counts remain int64; real64 smoothing rejects
+negative/nonfinite eps, and CSR output rejects any eps. Fowlkes-Mallows accepts
+the ignored sparse option. Successful calls preserve IEEE state and labels.
+The prior integer backend calculation text is mechanically retained; NMI/AMI,
+expected MI and H/C/V arithmetic/interfaces and numerical limits are unchanged.
+No new estimator type or public algorithm extension is added.
+
+Development validation passes 2,509 reference configurations (2,371 accepted,
+138 paired rejections), with exact counts, CSR structure and smoothing, and
+3e-12 entropy/FMI tolerances including zero signs. The first audit found one
+infinite-eps acceptance mismatch; the guard and native test were corrected,
+and the full audit rerun. A million-row singleton CSR contingency and entropy
+test peaks around 81 MB, below 256 MiB, avoiding an 8 TB dense matrix. Both new
+and existing clustering-information native programs pass. Final package
+integration and fresh cluster-label profile audits are pending.
+MIT integration and retained sklearn/NumPy/SciPy BSD notices apply.

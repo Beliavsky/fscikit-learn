@@ -1,5 +1,15 @@
 # Third-party notices and provenance
 
+`src/sklearn_cluster_information.f90` follows scikit-learn 1.6.1
+`metrics/cluster/_supervised.py` typed contingency/entropy, ordered pair counts
+and Fowlkes-Mallows contracts, with NumPy unique-category ordering and SciPy
+CSR count layout. Existing sklearn/NumPy/SciPy BSD notices remain in `LICENSES/`.
+`sklearn_cluster_information_integer` preserves the prior attributed backend
+calculation text, changing only its module name and exporting two internal
+histogram helpers. Typed real/complex category ordering, NaN normalization,
+CSR result allocation and IEEE-state preservation are original MIT adapters.
+The project remains MIT with retained third-party terms and no new dependency.
+
 `src/sklearn_mutual_information_score.f90` follows scikit-learn 1.6.1
 `metrics/cluster/_supervised.py` mutual information: contingency conversion,
 nonzero cell and marginal reductions, integer outer products, epsilon cleanup

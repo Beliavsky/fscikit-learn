@@ -3999,7 +3999,9 @@ All paired inputs must have equal lengths. Contingency rows follow sorted true
 labels and columns sorted predicted labels. Without eps, contingency_matrix
 returns an allocated **int64** count matrix. Supplying real64
 `eps=...` selects its real64 overload, adding a finite nonnegative value to
-every cell, including zeros. Sparse output and dtype overrides are not exposed.
+every cell, including zeros. Nonfinite and negative eps are rejected.
+Native CSR output is provided by the typed
+helper below. Dtype overrides are not exposed.
 `pair_confusion_matrix` returns an int64 2-by-2 matrix with rows `[TN,FP]` and
 `[FN,TP]`; these are **ordered** distinct-sample pairs, summing to N*(N-1).
 Use int64 output variables because ordinary datasets can exceed 32-bit pair
@@ -4020,9 +4022,56 @@ observed MI, pair scores and H/C/V use O(N*log(N)) sorting work without a dense
 K-by-L intermediate. Only the explicit contingency_matrix function materializes
 that matrix. Expected MI additionally sums feasible hypergeometric counts over
 all pairs of cluster margins, using cached log factorials; many clusters can
-make AMI expensive. All routines preserve input labels. Only dense integer
-labels are exposed; sparse matrices, object/string labels and parallel options
-are outside this interface.
+make AMI expensive. All routines preserve input labels. NMI, AMI and combined
+H/C/V retain default-integer label interfaces and their existing numerical
+limits. Entropy, contingency, pair confusion and Fowlkes-Mallows additionally
+support the typed labels described below. Sparse label inputs, mixed-element
+object arrays and parallel options are outside these interfaces.
+
+`entropy`, `contingency_matrix`, `pair_confusion_matrix` and
+`fowlkes_mallows_score` accept default/int64 integer, real32/real64, logical,
+character and `feature_string` labels. Each member of a paired input may have
+a different type. Int64 identities remain exact; fractional reals retain
+their identities. Paired inputs must be vectors. Pair confusion and
+Fowlkes-Mallows reject nonfinite numeric labels and all complex labels, as
+in Source. The optional logical `sparse` keyword on Fowlkes-Mallows has no
+effect on its result, matching Source; Python deprecation warnings are omitted.
+
+Entropy and contingency counts also accept complex32/complex64 labels and
+nonfinite real/complex values. In NumPy category order, real NaNs form one
+category, and complex values with any NaN component form one category after
+ordinary complex values. Negative/positive zero share a category. Entropy
+additionally accepts matrices, counting all elements. Empty vectors and
+zero-row matrices return one; a matrix with positive rows and zero columns
+raises the reference logarithm-domain diagnostic. Higher-rank entropy inputs
+are unexposed. Existing fixed-character padding conventions apply.
+
+`contingency_matrix_csr(labels_true,labels_pred)` adapts Source's
+`contingency_matrix(...,sparse=True)` to an owned native CSR result. Its
+one-based pointers/columns are sorted, duplicates are counted into one cell,
+and zero cells are unstored. The native CSR values are real64, representing
+these nonnegative integer counts exactly under the existing default-index
+sample bound. Supplying eps, including zero, is rejected for CSR output.
+Storage is linear in samples, occupied cells and rows, avoiding a dense
+matrix when many labels are unique. Successful calls to these four score/count
+routines and the CSR helper preserve IEEE flags and halting modes.
+
+```fortran
+program cluster_label_counts_example
+  use sklearn,only:dp,entropy,contingency_matrix_csr,pair_confusion_matrix
+  use sklearn_sparse,only:csr_matrix
+  use,intrinsic::iso_fortran_env,only:int64
+  implicit none
+  type(csr_matrix) :: counts
+  integer(int64) :: y(4),pairs(2,2)
+  y=[huge(1_int64),huge(1_int64),huge(1_int64)-1,huge(1_int64)-1]
+  counts=contingency_matrix_csr(y,['a','a','b','b'])
+  pairs=pair_confusion_matrix(y,[.true.,.true.,.false.,.false.])
+  print *,counts%data ! 2, 2
+  print *,pairs(2,2)  ! 4 ordered true-positive pairs
+  print *,entropy(y) ! log(2)
+end program
+```
 
 The source edge conventions are retained: empty NMI/AMI and H/C/V return one;
 empty entropy returns one; empty contingency is 0-by-0; empty pair confusion is

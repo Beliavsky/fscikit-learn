@@ -37,7 +37,7 @@ module sklearn_metrics
     d2_pinball_score,d2_absolute_error_score,root_mean_squared_log_error,root_mean_squared_log_error_raw
   use sklearn_multilabel_ranking, only: coverage_error,label_ranking_average_precision_score,label_ranking_loss
   use sklearn_cluster_information, only: normalized_mutual_info_score,adjusted_mutual_info_score,fowlkes_mallows_score, &
-    contingency_matrix,pair_confusion_matrix,entropy,expected_mutual_information,homogeneity_completeness_v_measure
+    contingency_matrix,contingency_matrix_csr,pair_confusion_matrix,entropy,expected_mutual_information,homogeneity_completeness_v_measure
   use sklearn_mutual_info, only: mutual_info_score
   use sklearn_common
   use sklearn_ranking, only: roc_curve,precision_recall_curve,det_curve,auc,roc_auc_score, &
@@ -55,7 +55,7 @@ module sklearn_metrics
   public :: d2_log_loss_score
   public :: consensus_score,bicluster_similarity
   public :: normalized_mutual_info_score,adjusted_mutual_info_score,fowlkes_mallows_score,contingency_matrix
-  public :: pair_confusion_matrix,entropy,expected_mutual_information,homogeneity_completeness_v_measure
+  public :: pair_confusion_matrix,contingency_matrix_csr,entropy,expected_mutual_information,homogeneity_completeness_v_measure
   public :: fbeta_score,precision_recall_fscore_support,multilabel_confusion_matrix
   public :: cosine_distances,nan_euclidean_distances,haversine_distances,paired_euclidean_distances
   public :: paired_manhattan_distances,paired_cosine_distances,paired_distances

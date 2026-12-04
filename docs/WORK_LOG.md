@@ -17824,3 +17824,17 @@ sources, dependencies, objects, executables, reference runtimes and reports
 are rehashed in validation/results/mutual_information_score/verification.json.
 Reference comparisons use 3e-12 tolerances and signed-zero checks without
 numerical certificates. MIT and BSD notices remain. Translation is ongoing.
+
+
+2026-12-04: Added typed entropy/contingency/pair-confusion/Fowlkes-Mallows
+interfaces and CSR contingency results. Nonfinite/complex category ordering,
+empty matrix entropy, finite smoothing and IEEE behavior follow Source.
+Mechanically extracted the old integer backend, changing only its module name
+and two internal helper exports; its calculations remain unchanged. NMI/AMI,
+EMI and H/C/V retain their prior interface/numerics. The first source audit
+found one infinite-eps acceptance mismatch; corrected the guard/native test.
+The final development audit passes all 2,509 cases (2,371 accepted, 138 paired
+rejects), with exact count/CSR/smoothing checks and 3e-12 entropy/FMI tolerance.
+New and existing native tests pass. Million-row CSR contingency/entropy peaks
+around 81 MB and avoids 8 TB dense storage. Final fpm and fresh profiles remain
+pending. Typed output/rank/character conventions and MIT/BSD notices documented.
