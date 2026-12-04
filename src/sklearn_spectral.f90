@@ -17,12 +17,12 @@ module sklearn_spectral
   public :: spectral_discretize,spectral_vectors_from_affinity
   type :: spectral_embedding
     integer :: n_components=2,n_neighbors=0,n_neighbors_=0,n_connected_components_=0
-    real(dp)::eigen_tol=-1
-    integer::random_state=0,eigen_info_=0
-    character(16)::eigen_solver='dense',eigen_solver_used_=''
     real(dp) :: gamma=-1,gamma_=0
     character(32) :: affinity='nearest_neighbors'
     real(dp), allocatable :: affinity_matrix_(:,:),embedding_(:,:)
+    real(dp)::eigen_tol=-1
+    integer::random_state=0,eigen_info_=0
+    character(16)::eigen_solver='dense',eigen_solver_used_=''
   contains
     procedure :: fit_dense=>embedding_fit,fit_csr=>embedding_fit_csr
     generic :: fit=>fit_dense,fit_csr

@@ -8751,3 +8751,31 @@ consumers, vendor kernels and harnesses remain checked. Exact normalized-source
 checks preserve old default ARPACK operations, old KernelPCA solver/transform
 bodies and the unchanged PCA/TruncatedSVD implementations. Reports freeze
 inputs, dependency snapshots, objects, binaries and nested reference reports.
+
+
+## SpectralEmbedding ARPACK and LOBPCG validation
+
+`compare_spectral_arpack.py --executable PATH --report REPORT` checks 162
+functional/estimator cases with actual Source solver-call traces. It covers
+dense/CSR paths, both normalization/drop choices, affinity construction,
+seeds/tolerances/default controls, full-rank/singleton bounds, self-loop NaN/Inf
+behavior, controlled rejections, dense singular-shift errors and sparse
+shift-invert fallback to small dense or iterative LOBPCG solves. Ordinary
+embedding comparisons use 3e-7 relative / 3e-9 absolute tolerances.
+
+`compare_lobpcg.py` compares 36 ordinary valid-start standard symmetric cases
+and retains one rank-deficient initial-block difference. Strict mode reports
+that Source/native difference. --allow-dependent-breakdown requires an
+independently deficient initial rank and unconverged Source residual, preserves
+source_failures and permits only the controlled native breakdown. This does not
+assert Source equality for that diagnostic input.
+
+`check_spectral_arpack_profiles.py --deps DIR --profile checked|optimized
+--work-dir DIR --report REPORT` rebuilds 23 affected modules, runs 37 native
+programs and both new reference suites, plus retained functional/CSR spectral,
+KernelPCA, PCA and TruncatedSVD references. New ARPACK/shifted-LU/LOBPCG/spectral
+modules receive scoped O3 in the optimized profile; vendor kernels, other
+consumers and harnesses remain checked. Source code/binaries, loaded numerical
+DLLs, native objects/binaries, dependencies and nested reports are frozen.
+Exact retained-code checks protect legacy dense graph/eigen operations and
+existing clustering, kernel/PCA/SVD, assignment and connectivity procedures.

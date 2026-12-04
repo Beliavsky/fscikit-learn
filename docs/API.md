@@ -16391,7 +16391,8 @@ validation and sparse functional paths still reject nonfinite input. Existing
 legacy dense validation remains unchanged. `eigen_solver='amg'`, callable
 estimator affinities and general Python RNG objects remain outside this API.
 
-Affinity/Laplacian storage and LU factors remain dense. CSR inputs therefore
+ARPACK calls must be serialized within a process. Affinity/Laplacian storage
+and LU factors remain dense. CSR inputs therefore
 do not imply memory proportional to nnz for spectral decomposition. See
 `example/spectral_arpack.f90`.
 
