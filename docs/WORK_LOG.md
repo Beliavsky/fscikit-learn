@@ -17917,3 +17917,16 @@ no certificates. Eleven binding diagnostics and new/existing native tests
 pass. Wide/million-row and million-sample checks peak around 37 MB, avoiding
 8 PB dense storage and an 8 GB column-margin vector. Final fpm/fresh audits
 remain pending. No public extension/type added; MIT/retained terms unchanged.
+
+
+2026-12-04: Final CSR expected-information integration verified. Fpm passes 35
+selected tests. Fresh checked and scoped O3 profiles each pass 432 raw-CSR
+Source cases, 2,720 retained strict result groups, seven native programs,
+eleven binding diagnostics and wide/million-row/cache memory checks below
+256 MiB. The documented CSR composition example compiles/runs through
+use sklearn. Exact source comparisons preserve unrelated calculations and
+integer overloads. Current sources, dependencies, objects, executables,
+reference runtimes and reports are rehashed in
+validation/results/expected_information_csr/verification.json. New comparisons
+use 3e-12 with signed-zero checks and no certificates. MIT/retained terms
+remain. The overall translation is ongoing.

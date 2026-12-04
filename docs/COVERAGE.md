@@ -20992,5 +20992,12 @@ zero-sign checks and no certificates. Eleven native raw-count/index diagnostics
 pass separately. New CSR and existing clustering-information native programs
 pass. Million-row/billion-column CSR and million-sample cache checks use around
 37 MB, below 256 MiB; the largest shape would require an 8 PB dense table and
-an 8 GB column-margin vector. Final package integration and fresh CSR-EMI audits
-are pending. MIT integration and retained third-party terms remain.
+an 8 GB column-margin vector. Final fpm integration passes 35 selected tests. Fresh checked and scoped O3
+profiles each pass 432 raw-CSR reference cases, 2,720 retained strict result
+groups, seven native programs, eleven binding diagnostics and the wide/million-
+row/cache memory check below 256 MiB. The documented CSR-contingency example
+compiles and runs through use sklearn. Exact source comparisons preserve
+existing calculations and integer overloads. Source, dependency, object,
+executable, reference-runtime and nested report hashes are verified in
+validation/results/expected_information_csr/verification.json. Comparisons
+retain 3e-12 tolerances and zero-sign checks, without numerical certificates. MIT integration and retained third-party terms remain.
