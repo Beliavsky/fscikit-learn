@@ -12,9 +12,14 @@ module sklearn_decomposition
   use sklearn_common
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_sparse, only: csr_matrix
-  use sklearn_randomized_svd_core, only: randomized_svd
+  use sklearn_randomized_svd_core, only: randomized_svd,qr_basis
+  use sklearn_arpack, only: symmetric_arpack
+  use sklearn_sparse_moments, only: mean_variance_axis
+  use sklearn_logdet_core,only:factor_logdet
+  use sklearn_determinant,only:fast_logdet
   use, intrinsic :: iso_fortran_env, only: int64
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf,ieee_quiet_nan
+  use,intrinsic::ieee_exceptions
   use sklearn_kernel_pca, only: kernel_pca
   use sklearn_factor_analysis, only: factor_analysis
   implicit none
@@ -33,21 +38,25 @@ module sklearn_decomposition
     module procedure non_negative_factorization_dense,non_negative_factorization_sparse
   end interface
   type :: pca
-    integer :: n_components=0,n_samples_=0,n_components_=0
+    integer :: n_components=0,n_samples_=0,n_components_=0,n_features_in_=0
     character(16) :: dimension_mode='count',svd_solver='full',fit_svd_solver_='full'
     character(8) :: power_iteration_normalizer='auto'
     integer :: iterated_power=-1,n_oversamples=10,random_state=0
-    real(dp) :: variance_fraction=.95_dp
+    real(dp) :: variance_fraction=.95_dp,tol=0
     real(dp), allocatable :: mle_log_likelihood_(:)
     logical :: whiten=.false.
     real(dp), allocatable :: components_(:,:),mean_(:),explained_variance_(:)
     real(dp), allocatable :: explained_variance_ratio_(:),singular_values_(:)
     real(dp) :: noise_variance_=0
   contains
-    procedure :: fit=>pca_fit
-    procedure :: transform=>pca_transform
-    procedure :: inverse_transform=>pca_inverse
-    procedure :: fit_transform=>pca_fit_transform
+    procedure,private :: fit_dense=>pca_fit,fit_sparse=>pca_fit_sparse
+    generic :: fit=>fit_dense,fit_sparse
+    procedure,private :: transform_dense=>pca_transform,transform_sparse=>pca_transform_sparse
+    generic :: transform=>transform_dense,transform_sparse
+    procedure,private :: inverse_dense=>pca_inverse,inverse_sparse=>pca_inverse_sparse
+    generic :: inverse_transform=>inverse_dense,inverse_sparse
+    procedure,private :: fit_transform_dense=>pca_fit_transform,fit_transform_sparse=>pca_fit_transform_sparse
+    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse
     procedure :: get_covariance=>pca_covariance
     procedure :: get_precision=>pca_precision
     procedure :: score_samples=>pca_score_samples
@@ -203,7 +212,12 @@ contains
     type(legacy_random_state) :: rng
     real(dp) :: total,cumulative
     integer :: k,n,p,j,r,spectrum_size,index
-    call check_x(x);n=size(x,1);p=size(x,2);self%n_samples_=n;r=min(n,p)
+    if(self%svd_solver=='arpack')then
+      call pca_arpack_core(self,x=x,fit_transformed=fit_transformed);return
+    end if
+    call require(ieee_is_finite(self%tol),'PCA tol must be finite')
+    call require(self%tol>=0,'PCA tol must be nonnegative')
+    call check_x(x);n=size(x,1);p=size(x,2);self%n_samples_=n;self%n_features_in_=p;r=min(n,p)
     call require(n>1,'PCA requires at least two samples')
     call require(any(self%dimension_mode==[character(16)::'count','variance','mle','zero']),'unsupported PCA dimension_mode')
     call require(any(self%svd_solver==[character(16)::'full','randomized','covariance_eigh','auto']),'unsupported PCA svd_solver')
@@ -311,6 +325,265 @@ contains
       end if
     end if
   end subroutine
+  ! sklearn 1.6.1 _pca.py sparse solver dispatch and implicit centering.
+  subroutine pca_sparse_controls(self,x)
+    class(pca),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    call x%validate()
+    call require(x%n_rows>1.and.x%n_cols>0,'PCA requires at least two samples and one feature')
+    call require(all(ieee_is_finite(x%data)),'PCA sparse input contains NaN or infinity')
+    call require(any(self%svd_solver==[character(16)::'auto','arpack','covariance_eigh']), &
+      'PCA sparse input requires auto, arpack or covariance_eigh')
+    call require(ieee_is_finite(self%tol),'PCA tol must be finite')
+    call require(self%tol>=0,'PCA tol must be nonnegative')
+    call require(self%iterated_power>=-1,'PCA iterated_power must be >= -1 (automatic)')
+    call require(self%n_oversamples>0,'PCA n_oversamples must be positive')
+    call require(self%random_state>=0,'PCA random_state must be nonnegative')
+    call require(any(self%power_iteration_normalizer==[character(8)::'auto','none','LU','QR']), &
+      'unsupported PCA power_iteration_normalizer')
+  end subroutine
+  subroutine pca_fit_sparse(self,x)
+    class(pca),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    call pca_sparse_core(self,x)
+  end subroutine
+  function pca_fit_transform_sparse(self,x)result(z)
+    class(pca),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::z(:,:)
+    call pca_sparse_core(self,x,z)
+  end function
+  subroutine pca_sparse_core(self,x,fit_transformed)
+    class(pca),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable,optional,intent(out)::fit_transformed(:,:)
+    logical::flags(size(ieee_all)),modes(size(ieee_all))
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.);call ieee_set_flag(ieee_all,.false.)
+    call pca_sparse_controls(self,x)
+    if(self%svd_solver=='covariance_eigh')then
+      call pca_covariance_sparse(self,x)
+      if(present(fit_transformed))fit_transformed=self%transform(x)
+    else
+      call pca_arpack_core(self,sparse_x=x,fit_transformed=fit_transformed)
+    end if
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
+  end subroutine
+  subroutine pca_covariance_sparse(self,x)
+    class(pca),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::gram(:,:),values(:),vectors(:,:)
+    real(dp)::total,cumulative,unit
+    integer::n,p,r,k,i,j,a,b
+    n=x%n_rows;p=x%n_cols;r=min(n,p)
+    call require(int(p,int64)*p<=huge(0),'PCA covariance workspace exceeds native index range')
+    call require(any(self%dimension_mode==[character(16)::'count','variance','mle','zero']), &
+      'unsupported PCA dimension_mode')
+    k=self%n_components;if(k==0)k=r
+    select case(self%dimension_mode)
+    case('count');call require(k>0.and.k<=r,'invalid PCA n_components')
+    case('variance')
+      call require(ieee_is_finite(self%variance_fraction),'PCA variance_fraction must be finite')
+      call require(self%variance_fraction>0.and.self%variance_fraction<1,'PCA variance_fraction must be in (0,1)')
+    case('mle');call require(n>=p,'PCA MLE requires samples >= features')
+    case('zero');k=0
+    end select
+    self%n_samples_=n;self%n_features_in_=p;self%fit_svd_solver_='covariance_eigh'
+    if(allocated(self%mle_log_likelihood_))deallocate(self%mle_log_likelihood_)
+    if(allocated(self%mean_))deallocate(self%mean_)
+    allocate(self%mean_(p),gram(p,p),values(p),vectors(p,p));self%mean_=0;gram=0;unit=1._dp/n
+    ! scipy sparse mean scales stored entries before accumulating columns.
+    ! All stored-entry pairs contribute, including duplicate columns and zeros.
+    do i=1,n
+      do a=x%indptr(i),x%indptr(i+1)-1
+        j=x%indices(a);self%mean_(j)=self%mean_(j)+unit*x%data(a)
+        do b=x%indptr(i),x%indptr(i+1)-1
+          gram(j,x%indices(b))=gram(j,x%indices(b))+x%data(a)*x%data(b)
+        end do
+      end do
+    end do
+    gram=(gram-n*spread(self%mean_,2,p)*spread(self%mean_,1,p))/(n-1)
+    call require(all(ieee_is_finite(gram)),'PCA covariance contains nonfinite values')
+    call oriented_eigen(gram,values,vectors);total=sum(values)
+    select case(self%dimension_mode)
+    case('variance')
+      k=1
+      if(total>0)then
+        cumulative=0;k=r
+        do j=1,r
+          cumulative=cumulative+values(j)/total
+          if(cumulative>self%variance_fraction)then
+            k=j;exit
+          end if
+        end do
+      end if
+    case('mle')
+      allocate(self%mle_log_likelihood_(p));self%mle_log_likelihood_=ieee_value(0._dp,ieee_negative_inf)
+      do j=1,p-1
+        self%mle_log_likelihood_(j+1)=pca_rank_likelihood(values,j,n)
+      end do
+      k=maxloc(self%mle_log_likelihood_,dim=1)-1
+    end select
+    self%n_components_=k;self%components_=transpose(vectors(:,:k))
+    self%explained_variance_=values(:k);self%singular_values_=sqrt(values(:k)*real(n-1,dp))
+    self%explained_variance_ratio_=values(:k)*0
+    if(total>0)then
+      self%explained_variance_ratio_=values(:k)/total
+    else
+      self%explained_variance_ratio_=ieee_value(0._dp,ieee_quiet_nan)
+    end if
+    self%noise_variance_=0
+    if(k<r)self%noise_variance_=sum(values(k+1:))/(p-k)
+  end subroutine
+  subroutine pca_arpack_core(self,x,sparse_x,fit_transformed)
+    class(pca),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix),optional,intent(in)::sparse_x
+    real(dp),allocatable,optional,intent(out)::fit_transformed(:,:)
+    real(dp),allocatable::centered(:,:),variance(:),initial(:),values(:),basis(:,:),av(:,:), &
+      u(:,:),small_v(:,:),singular(:),left(:,:),right(:,:),rows(:),columns(:)
+    type(legacy_random_state)::rng
+    real(dp)::total
+    integer::n,p,q,k,i,index,info
+    character(96)::message
+    if(present(sparse_x))then
+      n=sparse_x%n_rows;p=sparse_x%n_cols
+    else
+      call check_x(x);n=size(x,1);p=size(x,2)
+    end if
+    q=min(n,p);k=self%n_components;if(k==0)k=q-1
+    call require(self%dimension_mode=='count','PCA ARPACK requires positive integer component count')
+    call require(k>0.and.k<q,'PCA ARPACK requires 0 < n_components < min(samples,features)')
+    call require(ieee_is_finite(self%tol),'PCA tol must be finite')
+    call require(self%tol>=0,'PCA tol must be nonnegative')
+    call require(self%random_state>=0,'PCA random_state must be nonnegative')
+    call require(self%iterated_power>=-1,'PCA iterated_power must be >= -1 (automatic)')
+    call require(self%n_oversamples>0,'PCA n_oversamples must be positive')
+    call require(any(self%power_iteration_normalizer==[character(8)::'auto','none','LU','QR']), &
+      'unsupported PCA power_iteration_normalizer')
+    if(allocated(self%mle_log_likelihood_))deallocate(self%mle_log_likelihood_)
+    if(present(sparse_x))then
+      call mean_variance_axis(sparse_x,0,self%mean_,variance)
+      total=sum(variance)*real(n,dp)/real(n-1,dp)
+    else
+      self%mean_=sum(x,dim=1)/n;centered=x-spread(self%mean_,1,n)
+      total=sum(centered**2)/(n-1)
+    end if
+    allocate(initial(q),rows(n),columns(p));call rng%seed(self%random_state)
+    do i=1,q
+      initial(i)=2*rng%uniform()-1
+    end do
+    call symmetric_arpack(q,k,normal_operator,initial,values,basis,self%tol**2,info)
+    write(message,'(A,I0)')'PCA ARPACK iteration/extraction failed with info=',info
+    call require(info==0,trim(message))
+    basis=qr_basis(basis,source_reflector=.true.)
+    allocate(av(max(n,p),k),u(max(n,p),k),small_v(k,k),singular(k))
+    do i=1,k
+      if(n>=p)then
+        call forward(basis(:,i),av(:,i))
+      else
+        call backward(basis(:,i),av(:,i))
+      end if
+    end do
+    call dense_svd(av,singular,u,small_v);call pca_complete_thin_left(u)
+    if(n>=p)then
+      left=u;right=matmul(basis,small_v)
+    else
+      left=matmul(basis,small_v);right=u
+    end if
+    do i=1,k
+      index=maxloc(abs(right(:,i)),dim=1)
+      if(right(index,i)<0)then
+        right(:,i)=-right(:,i);left(:,i)=-left(:,i)
+      end if
+    end do
+    self%n_samples_=n;self%n_features_in_=p;self%n_components_=k;self%fit_svd_solver_='arpack'
+    self%components_=transpose(right);self%singular_values_=singular
+    self%explained_variance_=singular**2/real(n-1,dp)
+    self%explained_variance_ratio_=self%explained_variance_/total
+    self%noise_variance_=(total-sum(self%explained_variance_))/(q-k)
+    if(present(fit_transformed))then
+      if(self%whiten)then
+        fit_transformed=left*sqrt(real(n-1,dp))
+      else
+        fit_transformed=left*spread(singular,1,n)
+      end if
+    end if
+  contains
+    subroutine forward(input,output)
+      real(dp),intent(in)::input(:)
+      real(dp),intent(out)::output(:)
+      integer::row,entry
+      if(present(sparse_x))then
+        output=0
+        do row=1,n
+          do entry=sparse_x%indptr(row),sparse_x%indptr(row+1)-1
+            output(row)=output(row)+sparse_x%data(entry)*input(sparse_x%indices(entry))
+          end do
+        end do
+        output=output-dot_product(self%mean_,input)
+      else
+        output=matmul(centered,input)
+      end if
+    end subroutine
+    subroutine backward(input,output)
+      real(dp),intent(in)::input(:)
+      real(dp),intent(out)::output(:)
+      integer::row,entry,col
+      if(present(sparse_x))then
+        output=0
+        do row=1,n
+          do entry=sparse_x%indptr(row),sparse_x%indptr(row+1)-1
+            col=sparse_x%indices(entry);output(col)=output(col)+sparse_x%data(entry)*input(row)
+          end do
+        end do
+        output=output-self%mean_*sum(input)
+      else
+        output=matmul(transpose(centered),input)
+      end if
+    end subroutine
+    subroutine normal_operator(input,output)
+      real(dp),intent(in)::input(:)
+      real(dp),intent(out)::output(:)
+      if(n>=p)then
+        call forward(input,rows);call backward(rows,output)
+      else
+        call backward(input,columns);call forward(columns,output)
+      end if
+    end subroutine
+  end subroutine
+  function pca_transform_sparse(self,x)result(z)
+    class(pca),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::z(:,:)
+    call require(allocated(self%components_),'PCA is not fitted')
+    call x%validate();call require(x%n_rows>0.and.x%n_cols==size(self%mean_),'PCA sparse query shape mismatch')
+    call require(all(ieee_is_finite(x%data)),'PCA sparse query contains NaN or infinity')
+    z=x%matmul(transpose(self%components_))
+    z=z-spread(matmul(self%mean_,transpose(self%components_)),1,x%n_rows)
+    if(self%whiten)z=z/spread(max(sqrt(self%explained_variance_),epsilon(1._dp)),1,x%n_rows)
+  end function
+  subroutine pca_complete_thin_left(a)
+    ! A zero singular value leaves a native SVD left column unset. Complete
+    ! an orthonormal thin basis without scanning n full canonical vectors.
+    ! For fixed component count this costs linear storage and row work.
+    real(dp),intent(inout)::a(:,:)
+    real(dp),allocatable::norms(:),candidate(:)
+    real(dp)::length
+    integer::j,index,pass
+    allocate(norms(size(a,1)),candidate(size(a,1)))
+    do j=1,size(a,2)
+      if(sum(a(:,j)**2)>0)cycle
+      norms=1-sum(a(:,:j-1)**2,dim=2);index=maxloc(norms,dim=1)
+      candidate=0;candidate(index)=1
+      do pass=1,2
+        candidate=candidate-matmul(a(:,:j-1),matmul(transpose(a(:,:j-1)),candidate))
+      end do
+      length=sqrt(sum(candidate*candidate))
+      call require(length>epsilon(1._dp),'PCA thin null basis completion failed')
+      a(:,j)=candidate/length
+    end do
+  end subroutine
   subroutine pca_complete_columns(a)
     real(dp), intent(inout) :: a(:,:)
     real(dp), allocatable :: candidate(:),best(:)
@@ -388,18 +661,80 @@ contains
     class(pca), intent(in) :: self
     real(dp), allocatable :: precision(:,:),l(:,:),rhs(:)
     integer :: p,j
+    call require(allocated(self%components_),'PCA is not fitted')
+    if(self%noise_variance_<0)then
+      precision=pca_indefinite_precision(self);return
+    end if
     l=pca_probability_factor(self);p=size(l,1);allocate(precision(p,p),rhs(p))
     do j=1,p
       rhs=0;rhs(j)=1;precision(:,j)=solve_upper(transpose(l),solve_lower(l,rhs))
     end do
   end function
+  function pca_inverse_square(a)result(inverse)
+    real(dp),intent(in)::a(:,:)
+    real(dp),allocatable::inverse(:,:),lu(:,:),rhs(:)
+    integer,allocatable::pivots(:)
+    integer::n,j,i,k,info,sign_det
+    real(dp)::logabsdet,temp
+    call require(all(ieee_is_finite(a)),'PCA precision inverse requires finite values')
+    call factor_logdet(a,lu,pivots,info,sign_det,logabsdet)
+    call require(info==0,'PCA covariance must be positive definite or nonsingular for precision and scoring')
+    n=size(a,1);allocate(inverse(n,n),rhs(n))
+    do j=1,n
+      rhs=0;rhs(j)=1
+      do k=1,n
+        i=pivots(k);temp=rhs(k);rhs(k)=rhs(i);rhs(i)=temp
+      end do
+      do i=1,n
+        rhs(i)=rhs(i)-dot_product(lu(i,:i-1),rhs(:i-1))
+      end do
+      do i=n,1,-1
+        rhs(i)=(rhs(i)-dot_product(lu(i,i+1:),rhs(i+1:)))/lu(i,i)
+      end do
+      inverse(:,j)=rhs
+    end do
+  end function
+  function pca_indefinite_precision(self)result(precision)
+    ! Source's inversion lemma also operates on negative sparse noise estimates.
+    class(pca),intent(in)::self
+    real(dp),allocatable::precision(:,:),components(:,:),difference(:),middle(:,:)
+    integer::p,k,j
+    p=size(self%components_,2);k=size(self%components_,1)
+    if(k==0)then
+      allocate(precision(p,p));precision=0
+      do j=1,p
+        precision(j,j)=1/self%noise_variance_
+      end do
+      return
+    end if
+    components=self%components_
+    if(self%whiten)components=components*spread(sqrt(self%explained_variance_),2,p)
+    difference=max(self%explained_variance_-self%noise_variance_,0._dp)
+    call require(all(difference>0),'PCA precision inverse requires finite values')
+    middle=matmul(components,transpose(components))/self%noise_variance_
+    do j=1,k
+      middle(j,j)=middle(j,j)+1/difference(j)
+    end do
+    precision=matmul(transpose(components),matmul(pca_inverse_square(middle),components))
+    precision=precision/(-self%noise_variance_**2)
+    do j=1,p
+      precision(j,j)=precision(j,j)+1/self%noise_variance_
+    end do
+  end function
   function pca_score_samples(self,x) result(scores)
     class(pca), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: scores(:),l(:,:),centered(:,:)
+    real(dp), allocatable :: scores(:),l(:,:),centered(:,:),precision(:,:)
     real(dp) :: normalizer
     integer :: i,j
     call require(allocated(self%components_),'PCA is not fitted')
+    if(self%noise_variance_<0)then
+      call check_xy(transpose(x),size(self%mean_));precision=self%get_precision()
+      centered=x-spread(self%mean_,1,size(x,1))
+      scores=-.5_dp*sum(centered*matmul(centered,precision),dim=2)
+      scores=scores-.5_dp*(size(x,2)*log(2*acos(-1._dp))-fast_logdet(precision))
+      return
+    end if
     call check_xy(transpose(x),size(self%mean_));l=pca_probability_factor(self)
     normalizer=size(x,2)*log(2*acos(-1._dp))
     do j=1,size(l,1)
@@ -444,6 +779,18 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
     call pca_fit_core(self,x,z)
+  end function
+  function pca_inverse_sparse(self,z)result(x)
+    class(pca),intent(in)::self
+    type(csr_matrix),intent(in)::z
+    real(dp),allocatable::x(:,:),components(:,:)
+    call require(allocated(self%components_),'PCA is not fitted')
+    call z%validate()
+    call require(z%n_rows>0.and.z%n_cols==size(self%components_,1),'PCA sparse inverse shape mismatch')
+    call require(all(ieee_is_finite(z%data)),'PCA sparse inverse contains NaN or infinity')
+    components=self%components_
+    if(self%whiten)components=components*spread(sqrt(self%explained_variance_),2,size(components,2))
+    x=z%matmul(components)+spread(self%mean_,1,z%n_rows)
   end function
   subroutine svd_controls(self,n,p,sparse)
     class(truncated_svd), intent(in) :: self

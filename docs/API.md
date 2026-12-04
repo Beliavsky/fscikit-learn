@@ -8324,8 +8324,8 @@ The internal randomized SVD helper now accepts optional oversampling (including
 zero), normalization and sign controls. Its existing 4/7-power, ten-oversample,
 LU-normalized, sign-flipped defaults are preserved. Requested ranks larger than
 the matrix's smaller dimension are truncated to that dimension, including the
-new unnormalized path. See `example/pca_solver_selection.f90`. ARPACK, sparse
-inputs and alternate numerical dtypes remain outside this implementation.
+new unnormalized path. See `example/pca_solver_selection.f90`. ARPACK and CSR input routes are documented in the dense/CSR PCA section below;
+alternate numerical dtypes remain outside this implementation.
 
 
 ## Dense and CSR randomized TruncatedSVD
@@ -16193,3 +16193,95 @@ end program
 
 The example prints candidate counts 9, 3, 1, resource counts 8, 24, 72 and
 prediction count 72. See example/successive_halving.f90.
+
+
+## Dense/CSR PCA with ARPACK and covariance fitting
+
+`pca%fit` and `%fit_transform` accept the native real64 `csr_matrix` for
+`svd_solver='auto'`, 'arpack' or 'covariance_eigh'. Sparse 'auto' selects ARPACK,
+independently of dense automatic routing. Dense input also accepts the new
+explicit 'arpack' solver. The native constructor still defaults to 'full'; set
+'auto' explicitly for Source sparse automatic routing. CSR with 'full' or
+'randomized' is rejected, as in sklearn 1.6.1. CSC and float32 storage remain
+unexposed. New `n_features_in_` joins the existing fitted sample/component counts.
+
+`tol` is finite and nonnegative, default zero. ARPACK requires an integer count
+strictly between zero and min(samples,features). The native count sentinel
+n_components=0 means Source None: ARPACK selects min(shape)-1, other solvers
+retain min(shape). Explicit dimension_mode='zero', 'variance' and 'mle' are
+rejected by ARPACK. The sparse covariance solver supports the existing count,
+zero, variance-fraction and Minka modes, including the samples>=features MLE
+constraint. Existing native dense constructor and dimension-mode conventions
+are retained.
+
+The internal ARPACK-NG adapter follows scipy svds: operate on the smaller normal
+operator, use Source's seeded uniform starting vector, pass tol squared to the
+eigensolver, orthogonalize the returned basis, compute a posterior thin SVD,
+and orient components by the largest absolute right coordinate. ncv defaults
+to min(q,max(2*k+1,20)), and maximum update iterations to 10*q, where q is the
+smaller input dimension. The actual ARPACK symmetric restart routines and their
+reference BLAS/LAPACK support are vendored under retained BSD terms. No external
+ARPACK, BLAS or LAPACK DLL is required. The posterior SVD/QR use the existing
+native kernels; nonunique bases and ill-conditioned numerical trajectories keep
+their documented native limitations. ARPACK contains saved state, so concurrent
+calls within one process must be serialized. It does not alter Fortran's global
+random-number stream.
+
+CSR ARPACK applies centering implicitly in forward/transpose products. It stores
+a smaller-side Lanczos basis and thin projected factors, without allocating a
+dense input or a full feature covariance. CSR covariance_eigh accumulates the
+feature-square Gram matrix directly from stored entries; feature-square storage
+is intrinsic to that solver. Duplicate/unsorted indices and explicit zeros are
+preserved. Its mean scales stored values before column accumulation, as scipy
+sparse mean does; ARPACK reuses sklearn-compatible sparse mean/variance moments.
+Successful sparse fitting restores the caller's IEEE flags and halting modes.
+
+`transform` accepts dense or CSR queries after either dense or sparse fitting;
+sparse projection subtracts the projected mean after the sparse matrix product.
+`inverse_transform` accepts dense or CSR latent scores and returns dense feature
+rows, with the Source whitening rescaling. Zero-width latent CSR scores are
+valid for covariance models with zero components. Fit-transform returns the
+ARPACK left factors (and sqrt(n_samples-1) under whitening), preserving Source's
+separate fit-transform and transform computations. Outputs own their storage.
+
+`get_covariance` and `get_precision` still require feature-square output storage.
+`score_samples` and `score` take dense queries, as in the baseline Source API.
+Raw duplicate storage can make the Source ARPACK noise estimate negative; it is
+retained rather than clamped. Negative-noise precision uses Source's matrix
+inversion lemma and log-determinant scoring, including negative-infinite scores
+for nonpositive determinant. The existing zero-noise/singular positive-model
+precision/scoring restrictions remain. No probability interpretation is claimed
+for the negative-noise computational corner case.
+
+Nested parameter search now forwards PCA solver, tolerance, oversampling, power
+normalizer, iterated-power and seed controls. Its n_components parameter accepts
+param() for None, param(integer) for counts (including explicit zero), real
+fractions and param('mle'). Thus param(0) selects zero components while the bare
+native n_components=0 field keeps its legacy None sentinel. Parameter-only PCA
+clones clear all fitted arrays/counts and retain constructor controls. Dense
+Pipeline search supports the new solver through existing composition adapters;
+this addition does not broaden the generic Pipeline sparse-input interface.
+
+```fortran
+program sparse_pca_arpack_example
+  use sklearn,only:dp,pca
+  use sklearn_sparse,only:csr_matrix,csr_from_arrays
+  implicit none
+  type(pca)::model,covariance
+  type(csr_matrix)::x
+  real(dp),allocatable::scores(:,:),projected(:,:)
+  x=csr_from_arrays(6,4,[1,3,4,5,7,9,11],[1,4,2,3,1,4,2,3,3,4], &
+    [1._dp,2._dp,3._dp,4._dp,2._dp,1._dp,2._dp,1._dp,3._dp,1._dp])
+  model%svd_solver='auto';model%n_components=2;model%random_state=7
+  scores=model%fit_transform(x);projected=model%transform(x)
+  covariance%svd_solver='covariance_eigh';covariance%n_components=2
+  call covariance%fit(x)
+  print *,trim(model%fit_svd_solver_) ! arpack
+  print *,shape(scores)              ! 6, 2
+  print *,maxval(abs(scores-projected))
+  print *,maxval(abs(model%explained_variance_-covariance%explained_variance_))
+end program
+```
+
+The example selects 'arpack', returns a 6-by-2 dense score matrix and prints two
+small differences between equivalent projections/spectra.

@@ -18018,3 +18018,32 @@ remain. The overall translation is ongoing.
   pass, including zero-operator failure and successful subsequent solve.
 - fpm dependency registered; full package validation and public dense/CSR PCA
   integration still in progress. No full PCA/ARPACK parity claim and no push.
+
+
+2026-12-04 PCA ARPACK/CSR integration implementation
+- Added actual ARPACK dense/CSR PCA and sparse covariance_eigh fitting, native
+  tol/fitted-feature metadata, CSR query and latent inverse routes, whitening,
+  implicit offset products and Source default sparse solver/count conventions.
+- Source duplicate CSR storage can produce negative noise. Preserved it and
+  translated Source inversion-lemma precision/logdet scoring for that branch;
+  analytical tests cover finite and negative-infinite computational scores.
+- Added PCA nested-search controls and constructor-only fitted-state reset.
+- Development: 280 Source cases (265 successful/15 paired rejections) pass;
+  tall/wide 6.55 GB dense-equivalent memory probes pass at 29278208/34086912 bytes.
+  Retained suites pass 11578 solver groups / 686 PCA+380 core fixtures / 13
+  guards, and 5270 probability groups / 252 fixtures / 19 guards (16 retained
+  basis certificates). Expanded CSR inverse/query guards pending fresh run.
+- Full fpm package, Source composition, fresh checked/scoped O3 validation and
+  post-validation executable cleanup pending. No push; translation goal open.
+
+- Expanded standalone development audit passes 284 cases: 265 successful and
+  19 controlled paired rejections, including CSR latent inverse and query guards.
+- Constructor-clone/parameter tests pass. PCA/Ridge search matches a well-
+  separated Source case. The original sine case retains strict score differences
+  at a numerically unresolved/ill-conditioned eigenvalue cut; it is not counted
+  as Source equality. All 38 actual fold/refit states pass independent eigenpair
+  and sklearn-Ridge replay checks. Explicit spectral-diagnostic mode retains
+  Source failures; default strict mode still fails that case.
+- Thin null-left-vector completion now uses linear row work/storage for fixed
+  component count; a rank-one sparse whitening test passes. Full package and
+  fresh checked/scoped O3 validation remain pending.

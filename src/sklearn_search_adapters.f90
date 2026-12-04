@@ -55,8 +55,16 @@ contains
   end subroutine
   recursive subroutine reset_search_clone(model)
     class(*), intent(inout) :: model
+    type(pca)::fresh_pca
     integer :: i
     select type(model)
+    type is(pca)
+      fresh_pca%n_components=model%n_components;fresh_pca%dimension_mode=model%dimension_mode
+      fresh_pca%svd_solver=model%svd_solver;fresh_pca%whiten=model%whiten
+      fresh_pca%power_iteration_normalizer=model%power_iteration_normalizer
+      fresh_pca%iterated_power=model%iterated_power;fresh_pca%n_oversamples=model%n_oversamples
+      fresh_pca%random_state=model%random_state;fresh_pca%variance_fraction=model%variance_fraction
+      fresh_pca%tol=model%tol;model=fresh_pca
     type is(pipeline)
       if(allocated(model%steps)) then
         do i=1,size(model%steps)
@@ -866,8 +874,34 @@ contains
       end select
     type is(pca)
       select case(name)
-      case('n_components');model%n_components=value%as_integer()
+      case('n_components')
+        select case(value%kind)
+        case(1)
+          model%dimension_mode='variance';model%variance_fraction=value%as_real()
+        case(2)
+          model%n_components=value%as_integer();model%dimension_mode='count'
+          if(model%n_components==0)model%dimension_mode='zero'
+        case(4)
+          call require(value%as_text()=='mle','search PCA string n_components must be mle')
+          model%dimension_mode='mle'
+        case(5)
+          model%dimension_mode='count';model%n_components=0
+        case default
+          call require(.false.,'search PCA n_components must be a count, fraction, mle or None')
+        end select
       case('whiten');model%whiten=value%as_logical()
+      case('svd_solver');model%svd_solver=value%as_text()
+      case('tol');model%tol=value%as_real()
+      case('n_oversamples');model%n_oversamples=value%as_integer()
+      case('random_state');model%random_state=value%as_integer()
+      case('power_iteration_normalizer');model%power_iteration_normalizer=value%as_text()
+      case('iterated_power')
+        if(value%kind==4)then
+          call require(value%as_text()=='auto','search PCA string iterated_power must be auto')
+          model%iterated_power=-1
+        else
+          model%iterated_power=value%as_integer()
+        end if
       case default;done=.false.
       end select
     type is(select_k_best)

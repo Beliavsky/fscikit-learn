@@ -90,7 +90,7 @@ Global scope: dense real64 CPU arrays, integer classification labels, generally 
 per sample; cross-decomposition, multi-task regression, joint CART/ExtraTree regression and classification, joint MLP and neighbor regression, joint KNN/radius classification, KernelRidge, Dummy baselines and independent multioutput wrappers explicitly accept multiple response columns. Sparse support is specific to each native estimator interface. Pandas integration, Python estimator cloning,
 general metadata routing, parallel backends and binary model persistence remain
 outside the current native interface. The neighbor graph transformers provide CSR graph outputs and
-accept CSR precomputed distances, as do Isomap and Barnes-Hut TSNE. Randomized TruncatedSVD and direct Multinomial/
+accept CSR precomputed distances, as do Isomap and Barnes-Hut TSNE. PCA's ARPACK/covariance_eigh routes, randomized TruncatedSVD and direct Multinomial/
 Bernoulli/Complement Naive Bayes, SGD and MLP regression/classification, random projections, RBFSampler, Nystroem, AdditiveChi2Sampler, PolynomialCountSketch, StandardScaler, MaxAbsScaler, RobustScaler, QuantileTransformer, SimpleImputer, Normalizer/Binarizer and PolynomialFeatures also accept CSR matrices. KernelRidge (within its documented kernel limits) and Dummy baselines also accept CSR feature inputs. Weighted Lloyd and Elkan KMeans accept CSR fitting and query inputs; DBSCAN and NearestNeighbors accept CSR features and precomputed distances. Other estimator and
 meta-estimator inputs have their individually documented storage limits.
 OVR, OVO and output-code reductions accept CSR through their supported native
@@ -116,7 +116,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | naive_bayes | `gaussian_nb`, `multinomial_nb`, `bernoulli_nb`, `complement_nb`, `categorical_nb` | Weighted/streaming Gaussian moments, empirical/fixed priors and variance smoothing; dense/CSR weighted and streaming discrete event counts and fixed/empirical priors; nonnegative scalar alpha and force_alpha flooring, plus feature-wise Multinomial/Complement smoothing; Bernoulli threshold or raw-feature mode; optional complement normalization |
 | neighbors | `neighborhood_components_analysis`, `nearest_neighbors`, `kneighbors_classifier`, `kneighbors_regressor`, `radius_neighbors_classifier`, `radius_neighbors_regressor`, `nearest_centroid`; re-exports `local_outlier_factor`, `kernel_density` | Supervised NCA metric learning; dense NearestNeighbors with automatic, brute, KDTree and BallTree search, CSR brute fitting and mixed dense/CSR queries, and CSR graphs; brute dense/CSR fixed-count classifier/regressor search with uniform/distance weights, plus dense/CSR radius queries; mean/median nearest centroids with shrinkage, uniform/empirical/custom priors and Euclidean discriminant probabilities; tree-based kernel density |
 | cluster | `kmeans`, `bisecting_kmeans`, `mini_batch_kmeans`, `spectral_coclustering`, `spectral_biclustering`, `hdbscan`, `dbscan`, `agglomerative_clustering`, `feature_agglomeration`, `mean_shift`, `affinity_propagation`, `spectral_clustering`, `optics`, `birch`; `k_means`, `kmeans_plusplus`, `estimate_bandwidth`, `cluster_optics_dbscan`, `cluster_optics_xi`, `ward_tree`, `linkage_tree` | Weighted dense/CSR Lloyd and Elkan with source-seeded k-means++/random restarts and functional results; paired row/column spectral partitions and checkerboard biclustering; weighted streaming mini-batch centroids; bisecting centroid hierarchy with Lloyd/Elkan splits; density expansion; single/complete/average/Ward merge trees and feature pooling; flat-kernel mode seeking; damped exemplar messages; normalized-Laplacian clustering with k-means or pivoted QR assignment; OPTICS reachability ordering, Xi hierarchy and DBSCAN extraction; BIRCH streaming CF tree and optional Ward clustering; public full/partial Ward trees with connectivity completion and parent forests; fitted Ward/single/complete/average connectivity and threshold cuts; streamed/sparse single-linkage MSTs |
-| decomposition | `pca`, `incremental_pca`, `truncated_svd`, `nmf`, `mini_batch_nmf`, `sparse_pca`, `mini_batch_sparse_pca`, `dictionary_learning`, `mini_batch_dictionary_learning`, `sparse_coder`, `latent_dirichlet_allocation`; `sparse_encode`, `dict_learning`, `dict_learning_online`, `non_negative_factorization`; re-exports `kernel_pca`, `factor_analysis`, `fast_ica` | Full/randomized/covariance PCA with automatic routing; PCA whitening/inversion, variance/Minka dimension selection and probabilistic scores; streaming stacked-SVD IncrementalPCA; exact dense and randomized dense/CSR TruncatedSVD; regularized NMF coordinate descent and beta-divergence multiplicative updates, with a free function supporting fixed-H solves; sparse dictionary factorization and SparsePCA; batch/online functional dictionary entry points with owned results and mutable typed callbacks; five sparse coding methods; nonlinear kernel PCA; full/randomized-SVD factor analysis with orthogonal rotations; parallel/deflation ICA |
+| decomposition | `pca`, `incremental_pca`, `truncated_svd`, `nmf`, `mini_batch_nmf`, `sparse_pca`, `mini_batch_sparse_pca`, `dictionary_learning`, `mini_batch_dictionary_learning`, `sparse_coder`, `latent_dirichlet_allocation`; `sparse_encode`, `dict_learning`, `dict_learning_online`, `non_negative_factorization`; re-exports `kernel_pca`, `factor_analysis`, `fast_ica` | Full/randomized/covariance/ARPACK PCA with automatic routing and CSR ARPACK/covariance fitting; PCA whitening/inversion, variance/Minka dimension selection and probabilistic scores; streaming stacked-SVD IncrementalPCA; exact dense and randomized dense/CSR TruncatedSVD; regularized NMF coordinate descent and beta-divergence multiplicative updates, with a free function supporting fixed-H solves; sparse dictionary factorization and SparsePCA; batch/online functional dictionary entry points with owned results and mutable typed callbacks; five sparse coding methods; nonlinear kernel PCA; full/randomized-SVD factor analysis with orthogonal rotations; parallel/deflation ICA |
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
@@ -21441,3 +21441,54 @@ objects are preserved. The verified deletion inventory and summary are retained
 in validation/results/halving/cleanup.json and its referenced plan. Executable
 hashes describe the completed verification run; rebuilding is required to rerun
 those deleted programs. No push was performed.
+
+
+## CSR PCA, dense ARPACK and source negative-noise algebra
+
+PCA now accepts CSR fitting through Source sparse auto/arpack and covariance_eigh
+routes. Dense arpack is also implemented, with smaller-side implicit normal
+products, ARPACK restarts, Source starting vectors/tolerance, posterior QR/SVD and
+right-coordinate sign selection. CSR transform and inverse transform operate on
+stored entries and return dense outputs. The covariance route supports existing
+count/fraction/Minka modes without a dense design. Fitted n_features_in_ and tol
+controls are public. New nested-search controls and constructor-only clones
+preserve their dense composition behavior. Core estimator/type count stays 225.
+
+The symmetric ARPACK-NG 3.9.1 dependency closure and reference BLAS/LAPACK 3.9.1
+are vendored as 50 namespaced free-form files. Original BSD licenses, archive and
+source hashes and adaptations are recorded in vendor/arpack/PROVENANCE.json.
+There is no external numerical-library runtime dependency. Package originals
+remain MIT; retained third-party terms apply to their portions.
+
+Development validation passes 280 Source cases (265 successful and 15 paired
+rejections) across dense/sparse fitting, raw duplicate/unsorted/zero storage,
+query storage, whitening, fit-transform, component selection and probability
+methods. Negative sparse noise estimates expose Source's algebraic precision
+path, now translated without clamping; analytical tests cover both determinant
+signs. Existing positive-model probability paths are retained. Expanded query
+checks and final package/profile validation follow below. Existing dense solver
+and probability reference suites pass in development. Basis/singular-density
+limits inherited from the native eigensolver/SVD remain documented.
+
+Tall 200000-by-4096 and wide 4096-by-200000 CSR ARPACK checks match Source
+spectra, noise and query projections. Native peaks are 29,278,208 / 34,086,912
+bytes, below 128 MiB, while each equivalent dense design requires 6,553,600,000
+bytes. ARPACK fits avoid both dense designs and feature-square covariance; the
+latter is still required by covariance_eigh and public covariance/precision
+outputs. Explicit exclusions and constructor adaptations are in API.md.
+
+
+The dense PCA/Ridge search audit additionally retains a near-degenerate sine
+fixture: one CV fold has a second/third eigenvalue gap near 5.6e-16 and a
+third/fourth gap near 6e-12. Its candidate scores and best score differ strictly
+from Source. Those outputs remain recorded as Source differences; this is not
+Source CV equality or a widened score tolerance. Each actual native fold/refit
+state is captured by a fit callback, checked for orthonormal leading eigenvectors
+and tight covariance residuals, then independently replayed through sklearn
+Ridge to check coefficients, intercepts and every native CV/refit prediction.
+A separate well-separated fixture compares directly with Source. Strict mode
+continues to fail on the retained sensitive case; the explicit
+--allow-spectral-diagnostics option permits only successful independent state
+replays of that fixture. Final profile reports retain both cases and Source
+outputs. Thin zero-singular left-basis completion avoids a quadratic row scan;
+a rank-one sparse whitening test verifies its orthonormal completion.

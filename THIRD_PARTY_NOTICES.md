@@ -4286,3 +4286,15 @@ DSAUPD/DSEUPD dependency closure is included; all symbols and COMMON blocks are
 prefixed fsk_arpack_. The upstream no-timing implementation avoids an ETIME
 runtime dependency. No external BLAS/LAPACK/ARPACK library is required. Original
 typed reverse-communication and IEEE-state adapters are MIT contributions.
+
+
+PCA's dense/CSR ARPACK dispatch, implicit column centering, variance/noise
+updates, projected transform/inverse and negative-noise precision/scoring follow
+scikit-learn 1.6.1 decomposition/_pca.py and _base.py, and SciPy 1.15.3 sparse
+linalg/_eigen/_svds.py (ARPACK normal-operator, QR and posterior-SVD contract).
+Existing scikit-learn BSD terms apply; SciPy developers' retained BSD terms
+are in LICENSES/scipy-COPYING. ARPACK/LAPACK BSD terms are listed above.
+QR/SVD reuse existing attributed native kernels. The negative-
+noise inverse reuses the existing OpenBLAS-derived LU core under its retained
+BSD notice. Typed CSR products, reverse-communication callbacks, constructor
+clones and IEEE adapters are original MIT contributions.
