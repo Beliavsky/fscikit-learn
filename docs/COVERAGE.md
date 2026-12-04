@@ -21621,4 +21621,41 @@ fallback, inverse fitting, invalid data/controls and nonconvergence. Native
 tests independently check algebraic eigenvalues and residuals, RNG isolation,
 owned state, fallback and backend recovery after iteration-limit failure.
 Existing KernelPCA dense/randomized bodies and all PCA/TruncatedSVD bodies
-are retained. Final package/profile results follow after validation.
+are retained. Final package/profile results are recorded below.
+
+
+Final KernelPCA ARPACK verification (implementation 4a2169e and validation
+refinement 61c45c8): the checked fpm package passes all 26 selected native
+programs. Fresh checked and scoped O3 profiles each pass the same 26 tests
+and all 225 new Source cases: 188 successful fits and 37 controlled paired
+rejections. Eigenvalues, eigenvectors, training/query coordinates and learned
+inverse outputs use ordinary comparisons, without numerical certificates or
+widened tolerances in the new suite. Rejection checks require the specific
+ARPACK info codes for nonconvergence and zero-start failures.
+
+Both profiles also pass 216 retained sparse KernelPCA cases and 274 retained
+dense/randomized KernelPCA cases, with the existing null-basis comparison
+conventions. All 284 retained standalone PCA cases pass (265 fits and 19 paired
+rejections). All 259 retained TruncatedSVD ARPACK cases pass their existing
+policy (244 fits and 15 paired rejections), explicitly preserving the two
+constant-data Source-infinity/native-NaN ratio differences and their existing
+undefined-variance certificates. Those diagnostics are not Source equality
+and are separate from the new KernelPCA suite.
+
+The sparse facade example compiles and runs against the resulting package
+archive, exercising explicit auto selection on 221 samples and mixed CSR/dense
+queries. All 19 affected library modules are rebuilt. O3 covers the ARPACK
+adapter and KernelPCA module; other consumers, vendor kernels and harnesses
+remain checked. Exact normalized-source checks retain default LM operations
+and the existing dense/randomized KernelPCA, PCA and TruncatedSVD bodies.
+
+Vendor provenance, frozen package inputs, integrated archive symbols, dependency
+snapshots, objects, binaries and nested report hashes were verified in
+validation/results/kernel_arpack/verification.json. Post-validation cleanup
+removed 1,445 generated executables / 10,641,855,123 bytes (about 9.9 GiB)
+from three task-owned temporary roots. All planned paths are absent; source,
+Git, reports, reusable archives, modules and objects remain. The inventory and
+absence checks are in validation/results/kernel_arpack/cleanup.json. Source,
+object and report hashes still verify after cleanup. Binary hashes describe
+the completed runs; rerunning those programs requires rebuilding. Nothing was
+pushed, and the full sklearn translation goal remains open.

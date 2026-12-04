@@ -18083,3 +18083,6 @@ TruncatedSVD ARPACK final verification: implementation 0846bf1 and validation do
 
 
 KernelPCA ARPACK: added LA eigenvalue selection, tol, max_iter and explicit auto routing with dense fallback. Backend default LM operations and existing KernelPCA/PCA/TruncatedSVD mathematical bodies are retained. Development Source audits and independent native algebraic/residual/RNG/fallback checks pass. Package and profile validation pending.
+
+
+KernelPCA ARPACK final verification: implementation 4a2169e and validation refinement 61c45c8. Checked fpm package and fresh checked/scoped O3 profiles each pass 26 native tests. New Source suite: 225 cases, 188 fits and 37 controlled paired rejections, no numerical certificates; specific ARPACK failure codes checked. Retained KernelPCA suites: 216 sparse and 274 dense/randomized cases; PCA: 284 cases; TruncatedSVD ARPACK: 259 cases with the two existing undefined-ratio diagnostics preserved. Sparse facade example and artifact hashes verify. Removed 1445 generated executables / 10641855123 bytes; source, Git, reports, archives, mods and objects retained. Post-cleanup hashes verify. No push; overall translation remains open.
