@@ -21857,4 +21857,45 @@ unbounded below: a class has negative effective weight mass and the total is
 positive. Probability and label agreement does not certify fitted-path parity.
 All 40 new dense CV cases match Source, including capped paths and refit modes.
 The validators retain their strict failure results and raw Source/native data.
-Fresh coherent checked/scoped-optimized and fpm consumer validation is pending.
+Final coherent build and fpm consumer verification is recorded below.
+
+
+Final logistic L-BFGS verification (core 6d41ff7 and estimator integration
+2e3929c): fresh checked and scoped-O3 numerical-core profiles each pass all
+29 selected native programs. The complete reverse dependency closure of the
+new core, linear-model module and search adapter is rebuilt. Unchanged vendor
+and other modules use the previously verified coherent dependency snapshot.
+A fresh external fpm consumer builds the actual package and both vendor
+dependencies and runs the facade's CSR logistic example successfully.
+
+Both profiles complete all 156 kernel comparisons, 218 public estimator cases
+and 40 new dense LogisticRegressionCV cases. All direct kernel losses and
+gradients match; case 147 retains its one-iteration signed-CSR stopping
+difference, with coefficient error about 2.4e-10. The public audit has 205
+successful Source fits and 13 paired controlled rejections. All 206 ordinary/
+invalid-input cases match. Four unbounded signed-weight trajectories retain
+strict iteration/intercept/decision differences; labels, probabilities and
+regularized coefficients match within their ordinary tolerances. Raw Source
+model parameters, weights/class masses, native output and strict failure lists
+remain recorded. Neither default validator suppresses these differences, and
+completed profile verification is not a claim of full fitted-path parity.
+All 40 new CV cases, including zero/two-iteration caps and refit/no-refit modes,
+match Source coefficient paths, outputs and iteration counts.
+
+The unchanged legacy Newton/CV route also passes all 7,560 retained comparison
+groups across 255 fixtures per profile, with its previously documented Source
+intercept gauges and independent stationarity checks. Static comparisons
+preserve its Newton and CV mathematical bodies and all other search dispatch.
+The 64-by-200,000 CSR case peaks at 65,003,520 bytes checked and 64,937,984 bytes
+scoped-O3, below its 102,400,000-byte dense design footprint. Its 200,001-square
+dense Hessian would require 320,003,200,008 bytes. The implemented CSR backend
+uses stored-entry actions and coefficient-linear L-BFGS workspace.
+
+Source/compiler/DLL, object, executable and nested report hashes, integrated
+new helper/vendor symbols and the reusable package dependency snapshot verify
+in validation/results/logistic_lbfgs/verification.json. Post-validation cleanup
+removed 70 executables / 2,011,234,664 bytes (about 1.87 GiB) from three resolved
+task-owned temporary roots; every planned path is absent. Source, Git, reports,
+archives, modules and objects remain, and their recorded hashes verify again
+after cleanup. The inventory/absence result is cleanup.json in that directory.
+Nothing was pushed; the overall sklearn translation goal remains open.

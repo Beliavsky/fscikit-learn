@@ -16470,5 +16470,6 @@ represented explicitly through the existing sample-weight argument.
 Dense LogisticRegressionCV propagates solver='lbfgs' to its warm coefficient
 paths and refit. It retains its existing class-weight, fold and scoring controls.
 Sparse CV fitting/scoring remains unbound and is rejected explicitly; CSR
-prediction methods are inherited. Typed search accepts solver and penalty.
+prediction methods are inherited. CV retains its existing positive-tolerance
+and class-mass validation limits. Typed search accepts solver and penalty.
 See example/logistic_lbfgs.f90 for facade usage.

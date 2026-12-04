@@ -88,3 +88,15 @@ and argmax behavior using quiet IEEE arithmetic. These are storage/status
 adapters of the same sklearn algorithms, with no added algorithm or integration
 and no additional public type count. KNN affinity remains CSR; RBF affinity is
 dense. See the label-diffusion contract in API.md.
+
+
+## Core logistic compatibility route
+
+LogisticRegression's 'native-newton' label identifies the native Newton
+implementation that existed before the L-BFGS translation. It is retained
+for existing numerical behavior and is not a sklearn solver name or a claim
+of equivalence to sklearn's newton-cg/newton-cholesky paths. The new 'lbfgs'
+route follows the baseline algorithm and mass-normalized regularization.
+Naming the pre-existing compatibility implementation adds no estimator or
+new optimizer implementation to the extension inventory. Its differences,
+including the retained native default, are explicit in API.md and COVERAGE.md.
