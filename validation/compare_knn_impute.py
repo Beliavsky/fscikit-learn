@@ -12,7 +12,7 @@ RESULTS = ROOT / "validation/results"
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path)
     ap.add_argument('--report',type=Path,default=RESULTS/'knn_impute.json');args=ap.parse_args()
-    work=args.report.parent;work.mkdir(parents=True,exist_ok=True)
+    work=args.report.parent/args.report.stem;work.mkdir(parents=True,exist_ok=True)
     digest=None if args.executable is None else hashlib.sha256(args.executable.read_bytes()).hexdigest()
     checks = []
     for seed, n, p in ((7, 45, 5), (42, 60, 7), (2026, 24, 4)):

@@ -20665,7 +20665,14 @@ NumPy 2.2.6: 1,016 accepted cases and 28 paired rejections, at 3e-12 absolute/
 relative tolerances with signed-zero checks. Seven procedure/shape/memory
 diagnostics pass. The million-row no-imputation path uses about 89 MB, below
 256 MiB, without materializing an 8 TB distance matrix. Both native tests pass.
-Final fpm integration and fresh checked/optimized KNN audits are still running.
+Final fpm integration passes 18 selected tests. Fresh checked and scoped O3
+audits using frozen rebuilt dependencies each pass all 1,044 configurations,
+156 retained imputation result groups, seven native programs, seven lifecycle/
+shape/memory diagnostics and the million-row fast-path memory check. The
+documented callback example compiles and runs through the sklearn facade.
+Source, dependency, object, executable, reference-runtime and nested report
+hashes are verified in validation/results/knn_callbacks/verification.json.
+No numerical certificate or comparison tolerance was loosened.
 Typed callback signatures, owned inputs, finite memory controls and omitted
 Python kwargs/copy-aliasing/warnings are explicit binding limits. Sparse
 imputation remains unexposed. This expands core sklearn coverage; no estimator

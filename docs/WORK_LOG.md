@@ -17674,3 +17674,18 @@ fast path pass (about 89 MB versus a hypothetical 8 TB distance matrix).
 Existing and new native tests pass. Final package and fresh profile audits
 are pending. Documented callable batching, borrowing, numeric sentinels and
 memory limits, with retained sklearn/NumPy/order-helper provenance and MIT.
+
+
+2026-12-03: Final extended KNNImputer integration verified.
+Fpm passes 18 selected tests. Fresh checked and scoped O3 profiles each pass
+all 1,044 Source configurations (1,016 accepted and 28 paired rejections),
+156 retained imputation result groups, seven native tests, seven lifecycle/
+shape/memory diagnostics and the million-row no-imputation memory check.
+The documented custom-metric/matrix-weight example compiles and runs through
+use sklearn. Current source, frozen dependencies, objects, executables,
+reference runtimes and reports are rehashed in
+validation/results/knn_callbacks/verification.json. Existing tolerances remain;
+new cases include strict signed-zero checks and use no numerical certificates.
+Numeric markers, callbacks and donor partition behavior remain core sklearn
+coverage with explicit Fortran binding adaptations. MIT and third-party
+notices are retained. Overall translation is ongoing.
