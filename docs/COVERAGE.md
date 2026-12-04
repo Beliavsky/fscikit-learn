@@ -21918,4 +21918,49 @@ Zero class mass can produce a nonattained intercept limit; negative class mass
 can make the objective unbounded below. Some negative multinomial fits retain
 large coefficient, probability and label differences as well as trajectory
 changes. No parity is claimed for these recorded failures. Forty typed CV
-cases match Source. Fresh coherent/profile/package verification is pending.
+cases match Source. Final coherent/profile/package verification is recorded below.
+
+
+Final logistic control verification (implementation cc71dfd and harness fix
+ea5de89): fresh checked and scoped-O3 builds each pass all 31 selected native
+programs. Scoped optimization includes the numerical core, linear-model module
+and search adapter; the full reverse dependency closure is rebuilt. An external
+fpm consumer freshly compiles the actual package and both vendor dependencies
+and runs the facade's balanced CSR OvR example successfully.
+
+Both profiles complete the 381-case class/multiclass audit: 370 fits match
+Source within ordinary tolerances and five paired controlled rejections match.
+Six zero/negative-class-mass fits retain strict failures (334,335,348,349,350,351).
+The two zero-class-mass joint fits retain intercept/raw-decision differences
+in a nonattained intercept limit. The four negative-class-mass fits are
+unbounded below; two joint fits additionally have large coefficient/probability
+and selected-label differences. Default comparison continues to fail for these
+cases. Effective class masses and raw Source/native model outputs are retained;
+no convergence or fitted-path parity is inferred from warning/status agreement.
+
+All 40 typed CV cases and all 40 retained automatic-mode L-BFGS CV cases match
+Source paths, parameters, outputs and iteration counts. Each profile also passes
+7,560 retained legacy CV groups across 255 fixtures with the existing explicit
+intercept-gauge/stationarity conventions. The 156-case numerical-kernel audit
+retains its one signed-CSR iteration difference, and the 218-case older base
+estimator audit retains its four previously documented unbounded signed-weight
+trajectories. These inherited strict failures remain visible. Static checks
+preserve legacy Newton/CV mathematical bodies, auto-mode probability operations
+and all unrelated search dispatch. The 64-by-200,000 CSR memory case peaks at
+66,625,536 bytes checked and 66,564,096 bytes scoped-O3.
+
+The initial profile runs reached their memory stage and failed on a runner
+lookup typo. Their logs/reports and runner are retained under
+validation/results/logistic_controls/initial_harness_failure. The corrected
+runner repeats both coherent profiles through memory measurement and final
+frozen-input verification; package algorithms were unchanged by the runner fix.
+
+Source/compiler/DLL, object, executable and nested report hashes, integrated
+helper/vendor symbols and a reusable full-package dependency snapshot verify
+in validation/results/logistic_controls/verification.json. Cleanup removes
+74 generated executables / 2,176,658,587 bytes (about 2.03 GiB) from three
+resolved task-owned temporary roots. Every planned path is absent, with source,
+Git, reports, archives, modules and objects preserved. Source/object/nested-report,
+initial-failure-record and snapshot hashes verify again after cleanup; see
+cleanup.json in that directory. Nothing was pushed; the overall sklearn
+translation goal remains open.

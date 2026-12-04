@@ -16463,9 +16463,8 @@ No convergence warning is printed; inspect the native diagnostics.
 The existing native default remains solver='native-newton', preserving its
 historical numerical and regularization conventions. L-BFGS does not apply
 the native Newton multinomial intercept gauge correction. Class-weight
-parameters on the base type, warm starts, explicit OvR/multinomial overrides
-and the other sklearn solvers remain future work. Class weighting can be
-represented explicitly through the existing sample-weight argument.
+setters and explicit multiclass controls are described below. Warm starts and the
+other sklearn solvers remain future work.
 
 Dense LogisticRegressionCV propagates solver='lbfgs' to its warm coefficient
 paths and refit. It retains its existing class-weight, fold and scoring controls.
@@ -16500,7 +16499,8 @@ all actual solver calls: one entry for binary/joint fits or one per OvR head.
 The retained scalar n_iter_ is their maximum, converged_ requires every head,
 and optimization_message_ selects a failed head when present. multi_class_used_
 records fitting dispatch; probability prediction follows the current multi_class
-parameter, as Source does. Native Newton retains its old default and supports
+parameter, as Source does. These fields describe base LogisticRegression fits;
+CV retains its existing path/status arrays. Native Newton retains its old default and supports
 only the pre-existing auto/no-class-weight control combination.
 
 Dense LogisticRegressionCV accepts the typed class-weight setters as well as
