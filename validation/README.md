@@ -8697,3 +8697,31 @@ still-canonical-only Laplacian adapter. The retained kernel checker accepts
 module/shim configuration while keeping its original defaults. Profile
 dependencies include a private locale interposer object, so temporary-folder
 cleanup cannot invalidate an in-progress profile link.
+
+
+## TruncatedSVD ARPACK dense/CSR validation
+
+`compare_truncated_arpack.py --executable PATH --report REPORT` checks 259
+sklearn 1.6.1 / SciPy 1.15.3 cases across tall/wide designs, seeded starting
+vectors, raw duplicate/unsorted CSR storage, fit/fit_transform, dense/CSR
+queries, inverse maps and controlled rejections. Default strict mode records
+and rejects two constant-input Source-infinity/native-NaN variance ratios.
+`--allow-undefined-ratios` permits only independently certified zero-total-
+variance cases and keeps them in source_failures; it does not assert parity.
+
+`compare_truncated_search.py` checks Pipeline(TruncatedSVD, Ridge) across six
+distinct component-count/regularization candidates and three folds, comparing
+train/test tables, means, exact ranks, best index/score and refit predictions.
+`check_truncated_arpack_memory.py` checks Source spectra, explained variances
+and query projections for 200000-by-4096 and 4096-by-200000 CSR matrices. Each
+would require 6,553,600,000 bytes dense; native peak working set must stay below
+128 MiB. These peak checks currently target Windows process memory counters.
+
+`check_truncated_arpack_profiles.py --deps DIR --profile checked|optimized
+--work-dir DIR --report REPORT` rebuilds all 27 affected library modules and
+runs 21 native tests, the new reference suites, retained randomized TruncatedSVD
+and PCA standalone/composition regressions. The optimized scope is the ARPACK
+adapter and decomposition module; vendor kernels, other consumers and harnesses
+remain checked. Frozen input, object and binary hashes accompany nested reports.
+The dependency directory must contain coherent module files, dependency.a and
+windows_locale_copy.o, as documented by previous profile workflows.
