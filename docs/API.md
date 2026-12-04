@@ -16351,3 +16351,53 @@ the full dense eigendecomposition but does not make kernel storage linear.
 The backend has saved state and requires serialized calls within a process.
 Existing dense/randomized operations, centering, projection and inverse bodies
 are retained. See `example/kernel_arpack.f90`.
+
+
+## SpectralEmbedding ARPACK and LOBPCG
+
+`spectral_embedding` adds `eigen_solver='arpack'|'lobpcg'`, scalar
+`random_state=0` and `eigen_tol=-1._dp` (Source 'auto'). The native 'dense'
+default retains the existing Jacobi implementation. Explicit nonnegative
+tolerances are supported; ARPACK auto uses zero and LOBPCG follows SciPy's
+standard default residual tolerance. `fit` and `fit_transform` support the
+existing dense/CSR design and precomputed-affinity routes. The functional
+`spectral_embedding(adjacency,...)` interface accepts these controls as optional
+keywords after its existing component/normalization/drop arguments.
+
+ARPACK uses actual normal shift-invert mode on the negative Laplacian with
+sigma=1, seeded uniform starting vectors, pivoted LU solve actions and original
+eigenvalue extraction. CSR and dense Laplacians retain their Source-specific
+degree reductions and normalization order. Source's small dense fallback and
+sparse k>=n rejection apply. Explicit LOBPCG follows Source's small dense
+shortcut, Gaussian block initialization, active residual columns, restart
+logic, generalized Rayleigh-Ritz steps, best-iterate selection and final
+postprocessing. The internal implementation covers the standard real symmetric
+case used by sklearn; generalized mass matrices, constraints and preconditioners
+are outside this internal helper's interface.
+
+A singular sparse shift falls back to LOBPCG. The pinned SciPy dense LU path
+propagates a nonfinite-solve error for the same singular shift; native fitting
+retains that controlled rejection. LOBPCG may return a best approximation before
+meeting tolerance, as Source does with a warning. Native diagnostic fields
+`eigen_solver_used_` and `eigen_info_` identify the actual solver and status
+(0 meets the helper tolerance, 1 retains an unconverged best block). Dense
+shortcuts report 'dense'. The status considers the full internal block, which
+can include unused extra vectors. Repeated eigenspaces retain their existing
+basis ambiguity; exact entry equality is not generally meaningful there.
+
+The new functional dense routes ignore diagonal self-loops before validating
+the Laplacian, including NaN/Inf self-loops, as Source does. Estimator input
+validation and sparse functional paths still reject nonfinite input. Existing
+legacy dense validation remains unchanged. `eigen_solver='amg'`, callable
+estimator affinities and general Python RNG objects remain outside this API.
+
+Affinity/Laplacian storage and LU factors remain dense. CSR inputs therefore
+do not imply memory proportional to nnz for spectral decomposition. See
+`example/spectral_arpack.f90`.
+
+One internal LOBPCG diagnostic deliberately retains a Source difference: an
+exactly rank-deficient initial block can pass SciPy's floating-point Cholesky
+check and return warned, unconverged results, while the native helper reports
+a controlled breakdown. Ordinary valid-initial-block comparisons remain
+strict. The explicit --allow-dependent-breakdown validator policy records
+this difference in source_failures and does not assert Source equality.

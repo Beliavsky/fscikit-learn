@@ -4319,3 +4319,15 @@ contracts. Existing scikit-learn BSD and LICENSES/scipy-COPYING terms apply to
 their respective portions. Numerical kernels retain the previously recorded
 ARPACK-NG/reference LAPACK BSD notices and provenance. Original typed adapter
 and integration contributions remain MIT.
+
+
+### SpectralEmbedding shift-invert and LOBPCG integration
+
+Spectral solver selection, Laplacian scaling, shift-invert convention, random
+starts, dense/sparse exception behavior and LOBPCG fallbacks follow scikit-learn
+1.6.1 manifold/_spectral_embedding.py and SciPy 1.15.3 sparse/csgraph/_laplacian.py,
+sparse/linalg/_eigen/arpack/arpack.py and sparse/linalg/_eigen/lobpcg/lobpcg.py.
+The standard real symmetric LOBPCG control flow is translated with retained
+SciPy BSD attribution; full SciPy terms are in LICENSES/scipy-COPYING. Existing
+scikit-learn, ARPACK-NG, reference LAPACK and OpenBLAS LU notices remain in force.
+Original typed solve integration, diagnostics and tests remain MIT.

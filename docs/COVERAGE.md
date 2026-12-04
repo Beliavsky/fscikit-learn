@@ -129,7 +129,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi, seeded randomized-SVD or ARPACK eigensolver with automatic selection; out-of-sample transform and learned kernel-ridge pre-images |
 | manifold | `isomap`, `tsne`; `trustworthiness`; re-exports `spectral_embedding`, `mds`, `locally_linear_embedding` | Isomap radius/fixed-count graphs, dense/CSR precomputed distances and FW/Dijkstra paths; exact and Barnes-Hut t-SNE with sparse affinities, CSR distances, adaptive gains and two-stage momentum; neighborhood rank trustworthiness; spectral embedding; metric/nonmetric SMACOF; dense standard/Hessian/modified LLE and LTSA with barycentric query transforms |
-| spectral | `spectral_embedding` | Dense symmetric eigensolver; RBF, symmetrized nearest-neighbor or precomputed affinity; degree normalization; connected-component count |
+| spectral | `spectral_embedding` | Dense Jacobi, shift-invert ARPACK and standard LOBPCG eigensolvers; RBF, symmetrized nearest-neighbor or precomputed affinity; degree normalization; connected-component count |
 | density | `kernel_density` | KD/Ball-tree log densities with six kernels; Minkowski-family metrics and feature weights; query tolerances/traversal controls; sample weights and bandwidth rules; NumPy-compatible Gaussian/tophat draws |
 | outlier | `local_outlier_factor` | Training outlier scores and novelty detection, automatic/percentile threshold, Minkowski and other supported pairwise metrics |
 | semi_supervised | `label_propagation`, `label_spreading`, `self_training_classifier` | Dense RBF or directed k-neighbor graph, hard/soft clamping, transductive labels and inductive probabilities; threshold/k-best self-training with logistic, Gaussian NB or KNN bases |
@@ -21659,3 +21659,32 @@ absence checks are in validation/results/kernel_arpack/cleanup.json. Source,
 object and report hashes still verify after cleanup. Binary hashes describe
 the completed runs; rerunning those programs requires rebuilding. Nothing was
 pushed, and the full sklearn translation goal remains open.
+
+
+## SpectralEmbedding shift-invert ARPACK and standard LOBPCG
+
+Added explicit ARPACK and LOBPCG routes to the SpectralEmbedding estimator and
+functional interface, with seeded starting vectors, eigen_tol, actual-backend
+and convergence-status diagnostics. The old native dense default remains.
+The shared ARPACK adapter adds normal shift-invert mode and original eigenvalue
+extraction; existing LM/LA modes remain available. Dense shifted LU actions and
+the standard real symmetric SciPy 1.15.3 LOBPCG flow are internal helpers.
+Core estimator/type count remains 225. No new external dependency was added.
+
+Development public-reference coverage includes 162 cases across functional and
+estimator APIs, dense/CSR storage, normalization/drop choices, affinity routes,
+seeds, tolerance/default controls, singleton/full-rank bounds, invalid inputs
+and singular shifts. Source solver calls are traced to verify actual backend
+selection, including small dense shortcuts and sparse LOBPCG fallback. Dense
+singular shifts retain the Source nonfinite-solve rejection. Functional dense
+self-loop NaN/Inf entries are discarded as Source does; estimator and sparse
+input checks retain controlled rejections. Native tests independently check
+shifted tridiagonal spectra, original residuals, orthogonality, RNG isolation,
+backend recovery and unconverged best-block status.
+
+The LOBPCG helper comparison has 36 strict valid-start cases and one retained
+rank-deficient-start diagnostic: Source returns warned, unconverged output
+where the native helper reports breakdown. Default strict mode rejects the
+difference. --allow-dependent-breakdown requires independent rank deficiency
+and an unconverged Source residual, preserves source_failures and does not
+claim Source equality. Final package/profile verification is pending.

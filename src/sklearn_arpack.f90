@@ -36,7 +36,7 @@ module sklearn_arpack
     end subroutine
   end interface
 contains
-  subroutine symmetric_arpack(n,k,operator,initial,values,vectors,tol,info,iterations,applications,selection,max_iter)
+  subroutine symmetric_arpack(n,k,operator,initial,values,vectors,tol,info,iterations,applications,selection,max_iter,sigma)
     integer,intent(in)::n,k
     procedure(arpack_operator)::operator
     real(dp),intent(in)::initial(:),tol
@@ -45,11 +45,12 @@ contains
     integer,optional,intent(out)::iterations,applications
     character(*),optional,intent(in)::selection
     integer,optional,intent(in)::max_iter
+    real(dp),optional,intent(in)::sigma
     character(2)::which
     real(dp),allocatable::resid(:),v(:,:),workd(:),workl(:)
     logical,allocatable::selected(:)
     integer::ncv,lworkl,ido,iparam(11),ipntr(11),first,last
-    real(dp)::tolerance
+    real(dp)::tolerance,shift
     logical::flags(size(ieee_all)),modes(size(ieee_all))
     call require(n>1.and.k>0.and.k<n,'ARPACK requires 0 < k < dimension')
     call require(size(initial)==n,'ARPACK initial-vector length mismatch')
@@ -63,6 +64,11 @@ contains
       which=selection
     end if
     if(present(max_iter))call require(max_iter>0,'ARPACK max_iter must be positive')
+    shift=0
+    if(present(sigma))then
+      call require(ieee_is_finite(sigma),'ARPACK sigma must be finite')
+      shift=sigma
+    end if
     ncv=min(n,max(2*k+1,20))
     call require(int(ncv,int64)*(ncv+8_int64)<=huge(0),'ARPACK projected workspace exceeds native index range')
     call require(int(n,int64)*ncv<=huge(0),'ARPACK basis exceeds native index range')
@@ -70,6 +76,7 @@ contains
     allocate(resid(n),v(n,ncv),workd(3*n),workl(lworkl),selected(ncv),values(k),vectors(n,k))
     resid=initial;v=0;workd=0;workl=0;selected=.false.;values=0;vectors=0
     iparam=0;ipntr=0;iparam(1)=1;iparam(3)=10*n;iparam(7)=1
+    if(present(sigma))iparam(7)=3
     if(present(max_iter))iparam(3)=max_iter
     ido=0;info=1;tolerance=tol
     ! ARPACK uses saved iteration state. Calls must be serialized in a process.
@@ -81,19 +88,26 @@ contains
       if(ido==99)exit
       if(ido==-1.or.ido==1.or.ido==2)then
         first=ipntr(1);last=ipntr(2)
+        if(present(sigma).and.ido==1)first=ipntr(3)
         call require(first>=1.and.first+n-1<=size(workd),'ARPACK invalid input work pointer')
         call require(last>=1.and.last+n-1<=size(workd),'ARPACK invalid output work pointer')
         if(ido==2)then
           workd(last:last+n-1)=workd(first:first+n-1)
         else
           call operator(workd(first:first+n-1),workd(last:last+n-1))
-          call require(all(ieee_is_finite(workd(last:last+n-1))),'ARPACK operator returned nonfinite values')
+          if(present(sigma))then
+            if(.not.all(ieee_is_finite(workd(last:last+n-1))))then
+              info=-9998;exit
+            end if
+          else
+            call require(all(ieee_is_finite(workd(last:last+n-1))),'ARPACK operator returned nonfinite values')
+          end if
         end if
       else
         info=-9999;exit
       end if
     end do
-    if(info==0)call fsk_arpack_dseupd(.true.,'A',selected,values,vectors,n,0._dp,'I',n,which,k, &
+    if(info==0)call fsk_arpack_dseupd(.true.,'A',selected,values,vectors,n,shift,'I',n,which,k, &
       tolerance,resid,ncv,v,n,iparam,ipntr,workd,workl,lworkl,info)
     if(present(iterations))iterations=iparam(3)
     if(present(applications))applications=iparam(9)

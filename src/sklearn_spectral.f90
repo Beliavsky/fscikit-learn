@@ -1,6 +1,8 @@
 ! sklearn 1.6.1 manifold/_spectral_embedding.py; see THIRD_PARTY_NOTICES.md.
 module sklearn_spectral
   use sklearn_common
+  use sklearn_shift_invert,only:dense_shift_invert
+  use sklearn_lobpcg,only:lobpcg_standard
   use sklearn_model_distances, only: pairwise_distances
   use sklearn_metrics, only: rbf_kernel
   use sklearn_sparse,only:csr_matrix
@@ -15,6 +17,9 @@ module sklearn_spectral
   public :: spectral_discretize,spectral_vectors_from_affinity
   type :: spectral_embedding
     integer :: n_components=2,n_neighbors=0,n_neighbors_=0,n_connected_components_=0
+    real(dp)::eigen_tol=-1
+    integer::random_state=0,eigen_info_=0
+    character(16)::eigen_solver='dense',eigen_solver_used_=''
     real(dp) :: gamma=-1,gamma_=0
     character(32) :: affinity='nearest_neighbors'
     real(dp), allocatable :: affinity_matrix_(:,:),embedding_(:,:)
@@ -31,22 +36,36 @@ module sklearn_spectral
     module procedure affinity_dense,affinity_csr,affinity_dense_controls,affinity_csr_controls
   end interface
 contains
-  function spectral_embedding_dense_function(adjacency,n_components,norm_laplacian,drop_first) result(embedding)
+  function spectral_embedding_dense_function(adjacency,n_components,norm_laplacian,drop_first,eigen_solver,random_state,eigen_tol) result(embedding)
     real(dp),intent(in)::adjacency(:,:)
-    integer,optional,intent(in)::n_components
+    integer,optional,intent(in)::n_components,random_state
+    character(*),optional,intent(in)::eigen_solver
+    real(dp),optional,intent(in)::eigen_tol
     logical,optional,intent(in)::norm_laplacian,drop_first
     real(dp),allocatable::embedding(:,:)
     integer::count,connected
     logical::normalized,drop
-    call check_x(adjacency)
+    if(present(eigen_solver))then
+      if(eigen_solver/='dense')then
+        ! Source functional dense Laplacians discard self-loops, including
+        ! nonfinite diagonal entries, before checking the eigenproblem.
+        call require(size(adjacency,1)>0.and.size(adjacency,2)>0,'spectral adjacency must be nonempty')
+      else
+        call check_x(adjacency)
+      end if
+    else
+      call check_x(adjacency)
+    end if
     count=8;if(present(n_components))count=n_components
     normalized=.true.;if(present(norm_laplacian))normalized=norm_laplacian
     drop=.true.;if(present(drop_first))drop=drop_first
-    embedding=spectral_vectors_from_affinity(adjacency,count,drop,connected,.false.,normalized)
+    embedding=spectral_vectors_from_affinity(adjacency,count,drop,connected,.false.,normalized,eigen_solver,random_state,eigen_tol)
   end function
-  function spectral_embedding_sparse_function(adjacency,n_components,norm_laplacian,drop_first) result(embedding)
+  function spectral_embedding_sparse_function(adjacency,n_components,norm_laplacian,drop_first,eigen_solver,random_state,eigen_tol) result(embedding)
     type(csr_matrix),intent(in)::adjacency
-    integer,optional,intent(in)::n_components
+    integer,optional,intent(in)::n_components,random_state
+    character(*),optional,intent(in)::eigen_solver
+    real(dp),optional,intent(in)::eigen_tol
     logical,optional,intent(in)::norm_laplacian,drop_first
     real(dp),allocatable::embedding(:,:),dense(:,:)
     integer::count,connected
@@ -55,7 +74,7 @@ contains
     count=8;if(present(n_components))count=n_components
     normalized=.true.;if(present(norm_laplacian))normalized=norm_laplacian
     drop=.true.;if(present(drop_first))drop=drop_first
-    embedding=spectral_vectors_from_affinity(dense,count,drop,connected,.true.,normalized)
+    embedding=spectral_vectors_from_affinity(dense,count,drop,connected,.true.,normalized,eigen_solver,random_state,eigen_tol)
   end function
   function spectral_discretize(vectors,random_state,n_iter_max,max_svd_restarts,rng)result(labels)
     ! sklearn.cluster._spectral.discretize (BSD-3-Clause).
@@ -213,13 +232,24 @@ contains
     real(dp),allocatable::z(:,:)
     z=spectral_vectors_from_affinity(a,n_components,drop_first,n_connected,.false.)
   end function
-  function spectral_vectors_from_affinity(a,n_components,drop_first,n_connected,source_sparse,norm_laplacian) result(z)
+  function spectral_vectors_from_affinity(a,n_components,drop_first,n_connected,source_sparse,norm_laplacian,eigen_solver,random_state,eigen_tol,solver_used,solver_info) result(z)
     real(dp), intent(in) :: a(:,:)
     integer, intent(in) :: n_components
     logical, intent(in) :: drop_first,source_sparse
     logical,optional,intent(in)::norm_laplacian
+    character(*),optional,intent(in)::eigen_solver
+    integer,optional,intent(in)::random_state
+    real(dp),optional,intent(in)::eigen_tol
+    character(*),optional,intent(out)::solver_used
+    integer,optional,intent(out)::solver_info
     integer, intent(out) :: n_connected
-    real(dp), allocatable :: z(:,:)
+    real(dp), allocatable :: z(:,:),initial(:),eigenvalues(:),eigenvectors(:,:),block(:,:),residuals(:)
+    real(dp)::initial_diagonal(size(a,1)),tol
+    logical::isolated(size(a,1))
+    type(legacy_random_state)::state
+    character(16)::solver,requested
+    integer::seed,info,factor_info,iterations,ii,jj
+    character(96)::message
     real(dp) :: lap(size(a,1),size(a,1)),degree(size(a,1)),values(size(a,1)),v(size(a,1),size(a,1))
     logical :: visited(size(a,1))
     integer :: n,i,j,first,queue(size(a,1)),head,tail,k,c
@@ -228,10 +258,18 @@ contains
     logical::symmetric,normalized
     real(dp)::adj(size(a,1),size(a,2))
     normalized=.true.;if(present(norm_laplacian))normalized=norm_laplacian
+    solver='dense';if(present(eigen_solver))solver=eigen_solver
+    call require(any(solver==[character(16)::'dense','arpack','lobpcg']),'unsupported spectral eigen_solver')
+    requested=solver;seed=0;if(present(random_state))seed=random_state
+    call require(seed>=0,'spectral random_state must be nonnegative')
+    tol=-1;if(present(eigen_tol))tol=eigen_tol
+    call require(ieee_is_finite(tol),'spectral eigen_tol must be finite')
+    call require(tol>=0.or.tol==-1,'spectral eigen_tol must be nonnegative or -1 for auto')
+    info=0;call state%seed(seed)
     n=size(a,1); first=1
     if(drop_first) first=2
     call require(n_components>0,'invalid spectral n_components')
-    if(source_sparse)call require(n_components<n-first+1, &
+    if(source_sparse.and.solver/='lobpcg')call require(n_components<n-first+1, &
       'sparse spectral ARPACK cannot select n_components >= n_samples')
     c=min(n_components,n);if(drop_first.and.c<n)c=c+1
     call require(size(a,2)==n,'spectral affinity must be square')
@@ -265,33 +303,92 @@ contains
     do i=1,n
       lap(i,i)=0
       degree(i)=-ieee_total(lap(i,:))
+      if(requested/='dense')then
+        if(source_sparse)then
+          degree(i)=ieee_difference(ieee_total(adj(:,i)),adj(i,i))
+        else
+          degree(i)=-ieee_total(lap(:,i))
+        end if
+      end if
     end do
     call require(.not.any(ieee_is_nan(degree)),'spectral graph degrees must be real')
     if(normalized)then
       call require(all(degree>=0),'spectral graph has negative degrees')
+      isolated=degree==0
       degree=sqrt(degree);where(degree==0)degree=1
+      initial_diagonal=degree
       do j=1,n
         do i=1,n
-          lap(i,j)=ieee_quotient(ieee_quotient(lap(i,j),degree(i)),degree(j))
+          if(requested/='dense'.and..not.source_sparse)then
+            lap(i,j)=ieee_quotient(ieee_quotient(lap(i,j),degree(j)),degree(i))
+          else
+            lap(i,j)=ieee_quotient(ieee_quotient(lap(i,j),degree(i)),degree(j))
+          end if
         end do
       end do
       ! Source default ARPACK's _set_diag sets one even on isolated vertices.
       do i=1,n
         lap(i,i)=1
+        if(requested=='lobpcg'.and.n<5*c+1.and.isolated(i))lap(i,i)=0
       end do
     else
       ! Unnormalized graph Laplacian: D-A, with adjacency self-loops ignored.
       do i=1,n
         lap(i,i)=degree(i)
       end do
-      degree=1
+      initial_diagonal=degree;degree=1
     end if
     call check_x(lap)
-    call symmetric_eigen(-lap,values,v)
-    ! Shift-invert ARPACK selects values nearest sigma=1 before ordering them.
-    order=argsort(abs(values-1._dp));selected=order(:c)
-    order=argsort(-values(selected));selected=selected(order)
-    z=v(:,selected(first:c))/spread(degree,2,c-first+1)
+    if(solver=='arpack'.and.c<n)then
+      allocate(initial(n))
+      do i=1,n
+        initial(i)=2*state%uniform()-1
+      end do
+      call dense_shift_invert(-lap,c,initial,1._dp,max(tol,0._dp),eigenvalues,eigenvectors,info,factor_info)
+      if(info/=0.or.factor_info/=0)then
+        ! Dense SciPy LU propagates a nonfinite-solve ValueError; sparse
+        ! SuperLU raises RuntimeError, which Source catches for LOBPCG.
+        if(.not.source_sparse.and.(factor_info/=0.or.info==-9998)) &
+          call require(.false.,'spectral dense shift inversion produced nonfinite solve')
+        solver='lobpcg'
+      end if
+    end if
+    if(solver=='lobpcg')then
+      if(n<5*c+1)then
+        ! Source short-circuits LOBPCG to dense eigh for small blocks.
+        do jj=1,n
+          do ii=1,jj-1
+            lap(ii,jj)=lap(jj,ii)
+          end do
+        end do
+        call symmetric_eigen(lap,values,v)
+        z=v(:,n-first+1:n-c+1:-1)/spread(degree,2,c-first+1);info=0
+        solver='dense'
+      else
+        allocate(block(n,c+1))
+        do ii=1,n
+          do jj=1,c+1
+            block(ii,jj)=state%normal()
+          end do
+        end do
+        block(:,1)=initial_diagonal
+        call lobpcg_standard(lap,block,eigenvalues,eigenvectors,tol,2000,info,residuals,iterations)
+        write(message,'(A,I0)')'spectral LOBPCG failed with info=',info
+        call require(info>=0,trim(message))
+        z=eigenvectors(:,first:c)/spread(degree,2,c-first+1)
+      end if
+    else if(solver=='arpack'.and.c<n)then
+      z=eigenvectors(:,c-first+1:1:-1)/spread(degree,2,c-first+1)
+    else
+      if(solver=='arpack')solver='dense'
+      call symmetric_eigen(-lap,values,v)
+      ! Shift-invert ARPACK selects values nearest sigma=1 before ordering them.
+      order=argsort(abs(values-1._dp));selected=order(:c)
+      order=argsort(-values(selected));selected=selected(order)
+      z=v(:,selected(first:c))/spread(degree,2,c-first+1)
+    end if
+    if(present(solver_used))solver_used=solver
+    if(present(solver_info))solver_info=info
     do j=1,size(z,2)
       i=maxloc(abs(z(:,j)),dim=1)
       if(z(i,j)<0) z(:,j)=-z(:,j)
@@ -330,7 +427,9 @@ contains
     if(self%n_neighbors==0) self%n_neighbors_=max(1,size(x,1)/10)
     self%affinity_matrix_=spectral_affinity_matrix(x,self%affinity,self%gamma_,self%n_neighbors_)
     self%embedding_=spectral_vectors_from_affinity(self%affinity_matrix_,self%n_components,.true., &
-      self%n_connected_components_,any(self%affinity==[character(32)::'nearest_neighbors','precomputed_nearest_neighbors']))
+      self%n_connected_components_,any(self%affinity==[character(32)::'nearest_neighbors','precomputed_nearest_neighbors']), &
+      eigen_solver=self%eigen_solver,random_state=self%random_state,eigen_tol=self%eigen_tol, &
+      solver_used=self%eigen_solver_used_,solver_info=self%eigen_info_)
   end subroutine
   subroutine embedding_fit_csr(self,x)
     class(spectral_embedding),intent(inout)::self
@@ -345,7 +444,9 @@ contains
       call require(self%n_neighbors>0,'precomputed nearest neighbors requires an explicit neighbor count')
     self%affinity_matrix_=spectral_affinity_matrix(x,self%affinity,self%gamma_,self%n_neighbors_)
     self%embedding_=spectral_vectors_from_affinity(self%affinity_matrix_,self%n_components,.true., &
-      self%n_connected_components_,any(self%affinity==[character(32)::'precomputed','precomputed_nearest_neighbors']))
+      self%n_connected_components_,any(self%affinity==[character(32)::'precomputed','precomputed_nearest_neighbors']), &
+      eigen_solver=self%eigen_solver,random_state=self%random_state,eigen_tol=self%eigen_tol, &
+      solver_used=self%eigen_solver_used_,solver_info=self%eigen_info_)
   end subroutine
   function embedding_fit_transform(self,x) result(z)
     class(spectral_embedding), intent(inout) :: self
