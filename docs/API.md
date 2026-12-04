@@ -15359,3 +15359,56 @@ model%degree = 2.5_dp
 model%n_components = 2
 embedding = model%fit_transform(x)
 ```
+
+### KernelPCA callable kernels
+
+Set `%kernel='callable'` and associate `%kernel_function` with a function taking
+two real64 row vectors and returning a real64 scalar. Dense and CSR fitting,
+both query storage types, and dense learned inverse transforms use that same
+callback. The callable remains borrowed; its procedure and any host/module
+state must remain valid while the model uses it. Model assignment copies the
+procedure association. Named-kernel refits ignore the stored procedure pointer.
+
+The callback receives dense vectors, including when feature input is CSR. Rows
+are materialized with duplicate entries summed; callable evaluation can require
+feature-width scratch storage. This typed row interface is an explicit Fortran
+adaptation of sklearn's callable interface, whose Python functions may also
+receive sparse rows. It does not imply sparse callback algorithms or bounded
+workspace independent of feature count. Fitting still uses a dense Gram matrix.
+
+There is no native kernel_params dictionary. Carry callback-specific parameters
+in host or module state. The estimator's gamma, degree and coef0 are validated
+but are not automatically passed to the callback. Dense inverse fitting calls
+the same function on latent rows. Missing or subsequently cleared callbacks
+produce diagnostics. CSR inverse fitting remains unsupported.
+Callback kernel matrices must be finite; training retains the existing
+positive-semidefinite checks. Nonfinite query kernels are rejected before
+centering, matching KernelCenterer's source validation.
+
+KernelPCA's named kernels remain linear, RBF, polynomial ('poly'), sigmoid,
+cosine and dense precomputed. The retained native 'polynomial' spelling is an
+alias for 'poly'. Other strings, including 'laplacian', 'chi2' and 'additive_chi2',
+are rejected for both dense and CSR fits, matching sklearn's named-parameter
+restriction. Custom kernels can be supplied through the callable interface.
+
+```fortran
+program custom_kernel_example
+  use sklearn, only: dp, kernel_pca
+  implicit none
+  type(kernel_pca) :: model
+  real(dp) :: x(4,1), scale
+  real(dp), allocatable :: embedding(:,:)
+  x(:,1) = [0._dp, 0.1_dp, 0.4_dp, 0.8_dp]
+  scale = 0.5_dp
+  model%n_components = 2
+  model%kernel = 'callable'
+  model%kernel_function => custom_kernel
+  embedding = model%fit_transform(x)
+contains
+  function custom_kernel(a,b) result(value)
+    real(dp), intent(in) :: a(:), b(:)
+    real(dp) :: value
+    value = exp(-scale*sum(abs(a-b)))
+  end function
+end program
+```

@@ -9,6 +9,13 @@ module sklearn_kernel_pca
   implicit none
   private
   public :: kernel_pca
+  abstract interface
+    function kernel_row(x,y)result(value)
+      import dp
+      real(dp),intent(in)::x(:),y(:)
+      real(dp)::value
+    end function
+  end interface
   type :: kernel_pca
     integer :: n_components=0
     real(dp) :: degree=3
@@ -21,6 +28,7 @@ module sklearn_kernel_pca
     real(dp) :: alpha=1
     logical :: remove_zero_eig=.false.,fit_inverse_transform=.false.
     character(16) :: kernel='linear'
+    procedure(kernel_row),pointer,nopass::kernel_function=>null()
     real(dp), allocatable :: x_transformed_fit_(:,:),dual_coef_(:,:)
     real(dp), allocatable :: x_fit_(:,:),eigenvalues_(:),eigenvectors_(:,:),k_fit_rows_(:)
   contains
@@ -41,6 +49,9 @@ contains
     case('linear','rbf','poly','polynomial','sigmoid','cosine')
       k=pairwise_kernels(x,y,metric=trim(self%kernel),gamma=self%gamma_,degree=self%degree, &
         coef0=self%coef0,filter_params=.true.)
+    case('callable')
+      call require(associated(self%kernel_function),'kernel PCA callable kernel is not associated')
+      k=pairwise_kernels(x,y,metric=self%kernel_function)
     case('precomputed'); k=x
     case default; call require(.false.,'unknown kernel PCA kernel')
     end select
@@ -54,6 +65,13 @@ contains
   subroutine initialize_fit(self,n,p)
     class(kernel_pca),intent(inout)::self
     integer,intent(in)::n,p
+    select case(trim(self%kernel))
+    case('linear','rbf','poly','polynomial','sigmoid','cosine','precomputed')
+    case('callable')
+      call require(associated(self%kernel_function),'kernel PCA callable kernel is not associated')
+    case default
+      call require(.false.,'unknown kernel PCA kernel')
+    end select
     call require(self%n_components>=0,'kernel PCA n_components must be nonnegative')
     call require(self%eigen_solver=='dense'.or.self%eigen_solver=='randomized','unsupported kernel PCA eigen_solver')
     call require(self%iterated_power>=-1,'kernel PCA iterated_power must be nonnegative or -1 for auto')
@@ -89,7 +107,11 @@ contains
     call require(.not.self%fit_inverse_transform,'kernel PCA inverse fitting does not support sparse designs')
     self%x_fit_csr_=x;self%sparse_fit_=.true.
     if(allocated(self%x_fit_))deallocate(self%x_fit_)
-    k=pairwise_kernels(x,x,metric=self%kernel,gamma=self%gamma_,degree=self%degree,coef0=self%coef0,filter_params=.true.)
+    if(self%kernel=='callable')then
+      k=pairwise_kernels(x,x,metric=self%kernel_function)
+    else
+      k=pairwise_kernels(x,x,metric=self%kernel,gamma=self%gamma_,degree=self%degree,coef0=self%coef0,filter_params=.true.)
+    end if
     call fit_kernel(self,k)
   end subroutine
   subroutine fit_kernel(self,k)
@@ -186,8 +208,13 @@ contains
       call require(size(x,2)==self%n_features_in_,'kernel PCA feature count mismatch')
     end if
     if(self%sparse_fit_)then
-      k=pairwise_kernels(x,self%x_fit_csr_,metric=self%kernel,gamma=self%gamma_,degree=self%degree, &
-        coef0=self%coef0,filter_params=.true.)
+      if(self%kernel=='callable')then
+        call require(associated(self%kernel_function),'kernel PCA callable kernel is not associated')
+        k=pairwise_kernels(x,self%x_fit_csr_,metric=self%kernel_function)
+      else
+        k=pairwise_kernels(x,self%x_fit_csr_,metric=self%kernel,gamma=self%gamma_,degree=self%degree, &
+          coef0=self%coef0,filter_params=.true.)
+      end if
     else
       k=gram(self,x,self%x_fit_)
     end if
@@ -202,7 +229,14 @@ contains
     call require(self%kernel/='precomputed','kernel PCA precomputed queries must be dense')
     width=self%n_features_in_;if(self%kernel=='precomputed')width=self%n_samples_fit_
     call require(x%n_cols==width,'kernel PCA sparse query width mismatch')
-    if(self%sparse_fit_)then
+    if(self%kernel=='callable')then
+      call require(associated(self%kernel_function),'kernel PCA callable kernel is not associated')
+      if(self%sparse_fit_)then
+        k=pairwise_kernels(x,self%x_fit_csr_,metric=self%kernel_function)
+      else
+        k=pairwise_kernels(x,self%x_fit_,metric=self%kernel_function)
+      end if
+    else if(self%sparse_fit_)then
       k=pairwise_kernels(x,self%x_fit_csr_,metric=self%kernel,gamma=self%gamma_,degree=self%degree, &
         coef0=self%coef0,filter_params=.true.)
     else
@@ -216,6 +250,7 @@ contains
     real(dp),intent(in)::raw(:,:)
     real(dp),allocatable::z(:,:),k(:,:),scaled(:,:)
     integer::n,j
+    call check_x(raw)
     n=self%n_samples_fit_;k=raw
     k=k-spread(self%k_fit_rows_,1,size(k,1))-spread(sum(k,dim=2)/n,2,n)+self%k_fit_all_
     scaled=self%eigenvectors_

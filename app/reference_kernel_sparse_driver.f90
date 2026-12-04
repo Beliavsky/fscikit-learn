@@ -1,15 +1,18 @@
 program reference_kernel_sparse_driver
   use sklearn_kernel_pca,only:kernel_pca
   use sklearn_sparse,only:csr_matrix,csr_from_dense,csr_from_arrays
-  use sklearn_common,only:dp
+  use sklearn_common,only:dp,require
+  use,intrinsic::ieee_arithmetic,only:ieee_value,ieee_quiet_nan,ieee_positive_inf
   implicit none
   type(kernel_pca)::model
   type(csr_matrix)::s,t
   real(dp),allocatable::x(:,:),q(:,:),z(:,:),projected(:,:)
   integer::n,p,m,kernel,solver,train_storage,query_storage,i,unit,out,ios,inverse
   logical::controls
+  real(dp)::callback_scale=.4_dp,callback_power,callback_offset
   character(1024)::path
-  character(16),parameter::names(6)=[character(16)::'linear','rbf','poly','cosine','precomputed','sigmoid']
+  character(16),parameter::names(9)=[character(16)::'linear','rbf','poly','cosine','precomputed','sigmoid', &
+    'laplacian','additive_chi2','chi2']
   call get_command_argument(1,path);open(newunit=unit,file=trim(path),status='old')
   read(unit,*)n,p,m,model%n_components,kernel,solver,train_storage,query_storage
   allocate(x(n,p),q(m,p))
@@ -23,7 +26,15 @@ program reference_kernel_sparse_driver
   ! Optional trailing controls retain the original reference-driver protocol.
   read(unit,*,iostat=ios)model%degree,model%gamma,model%coef0,model%alpha,inverse
   controls=ios==0
-  close(unit);model%kernel=names(kernel+1);model%random_state=42
+  if(controls)read(unit,*,iostat=ios)callback_scale
+  close(unit)
+  if(kernel>=9)then
+    model%kernel='callable';model%kernel_function=>row_function
+  else
+    model%kernel=names(kernel+1)
+  end if
+  callback_power=model%degree;callback_offset=model%coef0
+  model%random_state=42
   model%fit_inverse_transform=inverse/=0
   model%iterated_power=1;if(solver==1)model%eigen_solver='randomized'
   if(train_storage==0)then
@@ -54,6 +65,36 @@ program reference_kernel_sparse_driver
   end if
   close(out)
 contains
+  function row_function(a,b)result(value)
+    real(dp),intent(in)::a(:),b(:)
+    real(dp)::value,den
+    integer::j
+    select case(kernel)
+    case(9);value=dot_product(a,b)
+    case(10);value=exp(-callback_scale*sum(abs(a-b)))
+    case(11,12)
+      call require(all(a>=0).and.all(b>=0),'callback requires nonnegative rows')
+      value=0
+      do j=1,size(a)
+        den=a(j)+b(j)
+        if(den/=0)value=value-(a(j)-b(j))**2/den
+      end do
+      if(kernel==11)value=exp(callback_scale*value)
+    case(13);value=(callback_scale*dot_product(a,b)+callback_offset)**callback_power
+    case(14);value=dot_product(a,b)+callback_offset
+    case(15);value=dot_product(a,b)+callback_offset+callback_scale*(sum(a)-sum(b))
+    case(16);value=ieee_value(0._dp,ieee_quiet_nan)
+    case(17);value=ieee_value(0._dp,ieee_positive_inf)
+    case(18);value=-dot_product(a,b)
+    case(19,20)
+      value=dot_product(a,b)+1
+      if(a(1)>.9_dp)then
+        value=ieee_value(0._dp,ieee_quiet_nan)
+        if(kernel==20)value=ieee_value(0._dp,ieee_positive_inf)
+      end if
+    case default;call require(.false.,'unknown reference callback')
+    end select
+  end function
   function raw(a)result(matrix)
     real(dp),intent(in)::a(:,:)
     type(csr_matrix)::matrix

@@ -20562,3 +20562,36 @@ Input, dependency, object, executable and report hashes are verified. Two app
 audit drivers absent from the completed build cache were relinked against the
 frozen rebuilt archive before their comparisons. This is core sklearn coverage, with no public
 extension or new external code. MIT licensing and existing attribution remain.
+
+
+### KernelPCA callable kernels (scikit-learn 1.6.1)
+
+KernelPCA accepts a borrowed real64 row procedure through kernel='callable' and
+kernel_function. Dense/CSR fitting, either query storage, and dense learned
+inverse transforms use the callback. Parameters can be carried in host/module
+state; there is no native kernel_params dictionary. CSR callback rows are
+materialized as dense vectors with duplicates accumulated. This is an explicit
+Fortran binding adaptation and can require feature-width workspace. Model
+assignment retains the procedure association; named refits ignore it. The
+procedure and its context must outlive model use.
+
+KernelPCA validates named kernels before either fit storage path. Unsupported
+names, including laplacian and both chi-squared names, are rejected as in the
+Source parameter validator; the existing polynomial alias is retained as a
+native spelling adaptation. Missing/cleared procedure pointers have explicit
+lifecycle diagnostics. Query kernel matrices are now checked for finiteness
+before centering, matching KernelCenterer validation, including callbacks that
+first return NaN/infinity after a successful fit. Callback kernel matrices must
+be finite; existing PSD, solver and sparse inverse limitations remain.
+
+The isolated checked build passes six native programs, five lifecycle guards
+and 1,167 Source configurations: 657 callable/control cases (465 accepted and
+192 paired rejections), 294 retained real-degree cases and 216 retained kernel
+storage cases. Comparisons retain 3e-7 absolute/relative tolerances without new
+certificates. Callable fixtures cover symmetric/asymmetric functions, explicit
+parameters, both solvers, raw CSR and mixed queries, dense inverse fits,
+automatic/full component counts, and invalid fit/query results and parameters.
+The optimized audit and fpm integration are still running. Checked input,
+object and report hashes are verified in
+validation/results/kernel_callable/checked_verification.json. This expands the
+existing core estimator; MIT and existing attribution are retained.
