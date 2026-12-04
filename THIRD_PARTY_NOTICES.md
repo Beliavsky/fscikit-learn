@@ -4225,3 +4225,16 @@ Batched estimate_bandwidth follows scikit-learn 1.6.1 cluster/_mean_shift.py, ne
 MeanShift radius-neighbor hill climbing, center suppression, final nearest-center labeling and brute prediction follow scikit-learn 1.6.1 cluster/_mean_shift.py, neighbors/_base.py and metrics/pairwise.py under the retained sklearn BSD-3-Clause notice. One-feature mean reduction and convergence norms reuse the existing NumPy/OpenBLAS-compatible helpers and retained BSD attributions. Original typed seed forwarding, fitted-width state, owned compact neighbor integration and IEEE preservation are MIT contributions.
 
 Public MurmurHash3 integer/boolean keys, uint32 seeds, positive results and shaped int32 arrays follow scikit-learn 1.6.1 utils/murmurhash.pyx under the retained sklearn BSD-3-Clause notice. The original Fortran byte kernel and bounded uint32 arithmetic retain the Austin Appleby public-domain provenance recorded above. New typed scalar/rank adapters, portable int64 result storage and facade integration are original MIT contributions; no C++ hash implementation or external hash binary is distributed or linked.
+
+
+Public MinCovDet/EllipticEnvelope correction and reweighting follow scikit-learn
+1.6.1 covariance/_robust_covariance.py and _empirical_covariance.py under the
+retained scikit-learn BSD notice. Fixed-probability chi-square inversion in
+src/sklearn_robust_quantiles.f90 adapts SciPy 1.15.3 special/xsf/cephes/igami.h,
+igam.h, igam_asymp_coeff.h, lanczos.h, gamma.h, ndtr.h and unity.h. Inverse-gamma
+and Lanczos contributions are Copyright John Maddock 2006 under Boost-1.0;
+see LICENSES/Boost-1.0. Cephes kernels retain Stephen L. Moshier and SciPy
+copyrights and BSD terms in LICENSES/scipy-cephes-igam-BSD. The translation
+specializes to the two probabilities and positive half-integer shapes used
+by these public methods. Original typed method adapters, owned output arrays,
+IEEE guards and the scalar C pow runtime bridge are MIT contributions.

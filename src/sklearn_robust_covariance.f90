@@ -3,8 +3,13 @@
 module sklearn_robust_covariance
   use sklearn_common, only: dp,require,check_x,argsort,symmetric_eigen
   use sklearn_legacy_rng, only: legacy_random_state
+  use sklearn_robust_quantiles,only:robust_chi2_isf
+  use sklearn_covariance_functions,only:empirical_array
+  use sklearn_numpy_ordering,only:numpy_argpartition
+  use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
+  use,intrinsic::ieee_exceptions,only:ieee_all,ieee_get_flag,ieee_set_flag,ieee_get_halting_mode,ieee_set_halting_mode
   use sklearn_metrics, only: accuracy_score
-  use ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf
+  use ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf,ieee_is_nan,ieee_quiet_nan
   implicit none
   private
   public :: min_cov_det,elliptic_envelope,fast_mcd
@@ -21,6 +26,8 @@ module sklearn_robust_covariance
     real(dp), allocatable :: raw_location_(:),raw_covariance_(:,:)
     logical, allocatable :: support_(:),raw_support_(:)
   contains
+    procedure :: correct_covariance=>robust_correct_covariance
+    procedure :: reweight_covariance=>robust_reweight_covariance
     procedure :: get_precision
     procedure :: mahalanobis
     procedure :: error_norm
@@ -303,6 +310,91 @@ contains
     if(allocated(self%precision_)) deallocate(self%precision_)
     if(self%store_precision) self%precision_=precision
     self%dist_=distances(x,self%location_,precision)
+  end subroutine
+  real(dp) function postprocess_median(values)result(value)
+    real(dp),intent(in)::values(:)
+    integer,allocatable::order(:)
+    integer::n,k
+    n=size(values)
+    if(n==0)then
+      value=ieee_value(0._dp,ieee_quiet_nan);return
+    end if
+    if(any(ieee_is_nan(values)))then
+      value=ieee_value(0._dp,ieee_quiet_nan);return
+    end if
+    k=n/2+1;order=numpy_argpartition(values,k)
+    if(mod(n,2)==1)then
+      value=0._dp+values(order(k))
+    else
+      value=((0._dp+maxval(values(order(:k-1))))+values(order(k)))/2
+    end if
+  end function
+  real(dp) function postprocess_quantile(p,probability)result(value)
+    integer,intent(in)::p
+    real(dp),intent(in)::probability
+    value=ieee_value(0._dp,ieee_quiet_nan)
+    if(probability==.5_dp)then
+      value=robust_chi2_isf(p,.5_dp)
+    else
+      value=robust_chi2_isf(p,.025_dp)
+    end if
+  end function
+  function robust_correct_covariance(self,data)result(covariance_corrected)
+    class(robust_storage),intent(inout)::self
+    real(dp),intent(in)::data(:,:)
+    real(dp),allocatable::covariance_corrected(:,:)
+    logical::flags(size(ieee_all)),modes(size(ieee_all))
+    real(dp)::correction
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.)
+    call require(allocated(self%raw_covariance_).and.allocated(self%dist_).and.allocated(self%support_), &
+      'MCD raw covariance state is not fitted')
+    if(count(self%support_)<size(self%dist_))call require(.not.all(abs(self%raw_covariance_)<=1.e-8_dp), &
+      'MCD raw covariance is zero; increase support_fraction')
+    correction=postprocess_median(self%dist_)/postprocess_quantile(size(data,2),.5_dp)
+    covariance_corrected=self%raw_covariance_*correction
+    self%dist_=self%dist_/correction;self%correction_=correction
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
+  end function
+  subroutine robust_reweight_covariance(self,data,location,covariance,support)
+    class(robust_storage),intent(inout)::self
+    real(dp),intent(in)::data(:,:)
+    real(dp),allocatable,optional,intent(out)::location(:),covariance(:,:)
+    logical,allocatable,optional,intent(out)::support(:)
+    real(dp),allocatable::selected(:,:),center(:),estimate(:,:),precision(:,:)
+    logical,allocatable::mask(:)
+    logical::flags(size(ieee_all)),modes(size(ieee_all))
+    integer::p,i,rank
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.)
+    call require(allocated(self%dist_),'MCD distance state is not fitted')
+    call require(size(self%dist_)==size(data,1),'MCD reweight data and distance lengths differ')
+    p=size(data,2);self%reweight_threshold_=postprocess_quantile(p,.975_dp)
+    mask=self%dist_<self%reweight_threshold_
+    call require(any(mask),'MCD reweighting selected no samples')
+    selected=pack_rows(data,mask);allocate(center(p));center=0
+    if(.not.self%assume_centered)then
+      if(p==1)then
+        center(1)=(0._dp+numpy_sum(selected(:,1)))/size(selected,1)
+      else
+        do i=1,size(selected,1)
+          center=center+selected(i,:)
+        end do
+        center=center/size(selected,1)
+      end if
+    end if
+    estimate=empirical_array(selected,self%assume_centered)
+    call check_x(estimate)
+    precision=inverse_covariance(estimate,rank)
+    self%covariance_=estimate
+    if(allocated(self%precision_))deallocate(self%precision_)
+    if(self%store_precision)self%precision_=precision
+    self%location_=center;self%support_=mask;self%rank_=rank
+    self%dist_=distances(data,center,precision)
+    if(present(location))location=center
+    if(present(covariance))covariance=estimate
+    if(present(support))support=mask
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end subroutine
   function pack_rows(x,mask) result(rows)
     real(dp), intent(in) :: x(:,:)

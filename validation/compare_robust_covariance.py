@@ -15,7 +15,9 @@ FLAGS = "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow"
 
 
 def main():
-    parser = argparse.ArgumentParser(); parser.add_argument("--executable", type=Path); args = parser.parse_args()
+    parser = argparse.ArgumentParser(); parser.add_argument("--executable", type=Path)
+    parser.add_argument("--report", type=Path, default=RESULTS / "robust_covariance.json"); args = parser.parse_args()
+    args.report.parent.mkdir(parents=True, exist_ok=True)
     RESULTS.mkdir(exist_ok=True)
     if args.executable:
         executable = args.executable.resolve()
@@ -45,13 +47,13 @@ def main():
             query = np.vstack([x+.137, np.zeros((1,p)), np.full((1,p), 15.)])
             labels = np.ones(len(query), dtype=int); labels[:n//8] = -1; labels[-1] = -1
             weights = rng.uniform(.2, 2, len(query)); weights[0] = 0
-            data, output = RESULTS / "robust_covariance_input.txt", RESULTS / "robust_covariance_actual.txt"
+            data, output = args.report.with_suffix('.in'), args.report.with_suffix('.out')
             with data.open("w") as stream:
                 stream.write(f"{n} {p} {len(query)} {int(centered)} {int(store)}\n")
                 stream.write(f"{fraction or 0} {seed} {contamination}\n")
                 np.savetxt(stream, x, fmt="%.17g")
                 np.savetxt(stream, np.column_stack([query, labels, weights]), fmt="%.17g")
-            subprocess.run([str(executable), str(data), str(output)], cwd=ROOT, check=True)
+            subprocess.run([str(executable), str(data), str(output)], cwd=ROOT, stdin=subprocess.DEVNULL, check=True)
             actual = {}
             for line in output.read_text().splitlines():
                 name, *values = line.split(); actual[name] = np.array(values, dtype=float)
@@ -105,7 +107,7 @@ def main():
                 np.testing.assert_allclose(actual[name], np.asarray(value).ravel(order="F"), atol=tolerance, rtol=tolerance,
                                            err_msg=f"seed={seed} case={case} {name}")
                 checks.append(dict(seed=seed, case=case, name=name, kind="tie_certificate" if name in tie_fields else "sklearn", passed=True))
-    (RESULTS / "robust_covariance.json").write_text(json.dumps(dict(sklearn=sklearn.__version__, checks=checks), indent=2)+"\n")
+    args.report.write_text(json.dumps(dict(sklearn=sklearn.__version__, checks=checks), indent=2)+"\n")
     print(f"{len(checks)} robust covariance result groups passed")
 
 

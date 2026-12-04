@@ -16020,3 +16020,53 @@ contains
   end function
 end program
 ```
+
+
+## Robust covariance public postprocessing
+
+Both `min_cov_det` and `elliptic_envelope` provide:
+
+```fortran
+corrected = model%correct_covariance(data)
+call model%reweight_covariance(data, location, covariance, support)
+call model%reweight_covariance(data) ! Optional outputs may be discarded.
+```
+
+`corrected` and `covariance` are allocatable real64 matrices, `location` is
+an allocatable real64 vector, and `support` is an allocatable logical vector.
+Returned arrays own their storage. Named optional arguments are supported.
+These methods operate on current estimator state; they do not rerun FastMCD.
+
+Correction uses `raw_covariance_`, current `dist_` and current `support_`.
+It returns the corrected raw covariance and normalizes distances in place,
+without replacing `covariance_`, `precision_`, `location_` or `support_`.
+Only the data feature width enters its calculation. Repeated correction
+uses the already normalized distances; the result is not cumulative.
+Reweighting selects `dist_ < chi2.isf(.025, size(data,2))`, updates fitted
+moments, support, precision cache and distances, and leaves raw fields intact.
+The data row count must match the distance count. `assume_centered` and
+`store_precision` apply; a disabled precision cache is cleared. Standalone
+EllipticEnvelope calls preserve `offset_`, as in sklearn.
+
+Explicit calls use translated fixed-probability SciPy inverse-gamma kernels.
+The existing fit path retains its earlier bisection quantiles. Numerical
+cutoffs may differ from SciPy by a few ULP at some feature counts; points
+within that discrepancy can receive different support decisions. See
+COVERAGE.md and `validation/check_robust_quantiles.py` for measured limits.
+
+```fortran
+program robust_postprocess_example
+  use sklearn, only: dp, min_cov_det
+  implicit none
+  type(min_cov_det) :: model
+  real(dp) :: x(7,1)
+  real(dp), allocatable :: corrected(:,:), location(:), covariance(:,:)
+  logical, allocatable :: support(:)
+  x(:,1) = [0._dp, 1._dp, 2._dp, 3._dp, 4._dp, 5._dp, 20._dp]
+  model%random_state = 7
+  call model%fit(x)
+  corrected = model%correct_covariance(x)
+  call model%reweight_covariance(x, location, covariance, support)
+  print *, location, covariance, count(support)
+end program
+```

@@ -3377,7 +3377,9 @@ covariance after support selection and fixes reweighted/raw location at zero,
 as in sklearn. store_precision controls caching; get_precision works in both
 modes. Native symmetric eigendecomposition supplies Moore-Penrose precision,
 including singular covariance, and native regularized-gamma evaluation and
-bisection supply the chi-square quantiles. No SciPy/LAPACK runtime is needed.
+bisection supply the existing fit-path chi-square quantiles. The public
+postprocessing methods described below use translated fixed-probability
+SciPy kernels. No SciPy/LAPACK runtime is needed.
 
 Native support_fraction=0 selects automatic ceil((n+p+1)/2) support; a fraction
 in (0,1] selects floor(fraction*n) rows. The resulting raw support count must
@@ -3394,8 +3396,9 @@ raw_covariance_ and raw_support_. Methods include fit, get_precision,
 mahalanobis and Frobenius/spectral error_norm; MinCovDet.score returns Gaussian
 log likelihood. Standalone fast_mcd returns allocated raw location, covariance,
 logical support and squared-distance arrays. Sparse data, custom covariance
-callbacks, random-state objects, public standalone C-step/candidate APIs and
-separate correction/reweight method calls are outside this subset.
+callbacks, random-state objects and public standalone C-step/candidate APIs
+are outside this subset. Public correction/reweight method calls are available
+as described below.
 
 EllipticEnvelope uses the same robust fit, sets offset_ to the contamination
 percentile of negative fitted distances, and exposes score_samples,
@@ -21178,3 +21181,45 @@ reference-runtime and nested report hashes are verified in
 validation/results/murmurhash/verification.json. No numerical certificates
 are used. Optimized scope is the hash module; dependent callers retain checked
 compilation from the full rebuilt package.
+
+
+## Public robust covariance correction and reweighting
+
+MinCovDet and EllipticEnvelope now expose sklearn's correct_covariance and
+reweight_covariance methods. Correction returns raw_covariance_ times the
+current distance median divided by the chi-square median, and divides dist_
+by that factor. It leaves fitted covariance, precision, location, support and
+raw estimates unchanged. Repeated calls use the current distances. Data values
+and row count are ignored by correction; only the feature width is used.
+
+Reweighting uses the strict current-distance upper-tail .025 cutoff, computes
+selected-row empirical covariance and centered/ordinary location, replaces
+support_, covariance_, location_, precision cache and all distances, and
+returns optional owned location/covariance/support arrays. Calls may discard
+all three outputs. store_precision=false clears the cache; assume_centered
+fixes location at zero. Raw estimates, n_features_in_ and EllipticEnvelope's
+offset_ remain unchanged. Selected nonfinite data and empty selections are
+rejected; unselected nonfinite rows can produce nonfinite final distances,
+as in sklearn. Native state diagnostics and IEEE-state preservation apply.
+
+The new private fixed-probability chi-square inverse translates SciPy 1.15.3
+Cephes/Boost kernels for positive integer feature counts. It is not a general
+statistics API. Retained Boost-1.0 and Cephes/SciPy BSD notices accompany these
+kernels; original adapters are MIT and the package license remains MIT.
+Existing FastMCD search, fit calculations and all previous robust procedures
+are retained unchanged. Therefore ordinary fit still uses the older bisection
+quantiles, while explicit method calls use the new inverse kernels.
+
+Development validation passes 1,336 sklearn state-transition cases, including
+56 exact support-cutoff fixtures at feature widths 1, 2, 3, 5, 10, 17 and 65,
+repeated operations, both estimator types, centering/cache choices and
+nonfinite/empty cases. Supports and immutable state are checked exactly;
+other outputs use 3e-12 tolerance, including matching NaNs and zero signs.
+A separate 4,106-value quantile probe covers degrees 1 through 2,048 and
+4,096, 10,000, 100,000, 1,000,000 and 2,147,483,647. The checked development
+build has 50 non-bitwise values, at most four ULP apart. Consequently support
+decisions within a few ULP of cutoffs at other dimensions can differ from
+SciPy. This is an explicit numerical limitation, not full bitwise parity.
+Six state diagnostics and a million-row one-feature workspace check pass;
+the latter matches sklearn moments and distance sums at about 66 MB.
+Final package/profile evidence is recorded after integration below.
