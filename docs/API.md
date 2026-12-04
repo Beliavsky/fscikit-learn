@@ -16508,7 +16508,8 @@ its existing legacy class-weight fields; setters clear those legacy choices.
 L-BFGS CV supports all three multiclass modes through the class-indexed path
 layouts documented below. Existing positive/nonnegative CV weight limits remain. Base
 class weighting, explicit multiclass controls and typed search support are
-implemented; warm starts and additional solvers remain future work. Search
+implemented; additional solvers remain future work. Base warm starts are
+documented below. Search
 accepts multi_class and class_weight='balanced'/typed None; typed None also
 selects no penalty. See example/logistic_class_weights.f90.
 
@@ -16559,3 +16560,34 @@ contract; a multiclass final response with the binary roc_auc scorer remains
 an explicit rejection. CSR fits require lbfgs; Native Newton keeps dense-only
 fitting. Existing CV weight/class-mass and working-range limits remain.
 See example/logistic_cv_sparse.f90.
+
+
+## LogisticRegression warm fitting and clone boundaries
+
+Base LogisticRegression adds warm_start (default false) to dense and CSR
+fitting. When enabled and coef_ is allocated, the next fit copies the current
+published coefficients and, when fit_intercept is true, intercepts before
+replacing fitted arrays. It restarts the optimizer from that point; L-BFGS
+history is not retained. Changing C, class/sample weights, data, targets,
+multi_class or fit_intercept takes effect on the next fit. Disabling warm_start
+starts from zero even when prior fitted arrays remain. With no coef_, an enabled
+warm start is also a cold fit. Manually replaced public coefficients are used.
+
+Binary multinomial starts expand the public positive row to negative/positive
+optimizer rows. OvR reuses leading coefficient rows when reducing the class
+count; joint multinomial requires its public row count to match. Shape checks
+follow the source packed coefficient/intercept convention, including accepting
+a packed row with exactly the new feature width and a zero new intercept.
+Missing required intercepts and incompatible shapes reject explicitly. Existing
+finite-array and estimator working-range checks remain. Native Newton also
+accepts the copied initial point with its existing intercept-centering behavior;
+it remains the documented native solver rather than a sklearn solver port.
+
+Constructor-only clones used by native composition, validation and search
+preserve warm_start and other base controls but omit coefficients, class arrays,
+intercepts and optimizer diagnostics. Class-weight maps are copied independently.
+Direct Pipeline.fit retains its contained estimator's warm state; cloning the
+pipeline for CV/search clears it. Typed search accepts warm_start for the base
+LogisticRegression type. LogisticRegressionCV retains its own internally warmed
+C paths and has no new public warm-start search parameter; its inherited field
+does not control those paths. See example/logistic_warm.f90.

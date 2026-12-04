@@ -5,7 +5,7 @@ module sklearn_sgd_clone
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_perceptron,only:perceptron,clone_perceptron_parameters
   use sklearn_sgd, only: sgd_regressor,sgd_classifier
-  use sklearn_linear_model,only:passive_aggressive_regressor,passive_aggressive_classifier
+  use sklearn_linear_model,only:passive_aggressive_regressor,passive_aggressive_classifier,logistic_regression
   use sklearn_quantile,only:quantile_regressor
   use sklearn_linear_model,only:ard_regression,bayesian_ridge,huber_regressor,tweedie_regressor,poisson_regressor,gamma_regressor
   implicit none
@@ -69,6 +69,15 @@ contains
   subroutine reset_sgd_fit(model)
     class(*), intent(inout) :: model
     select type(model)
+    type is(logistic_regression)
+      block
+        type(logistic_regression)::copy
+        copy%c=model%c;copy%tol=model%tol;copy%max_iter=model%max_iter
+        copy%fit_intercept=model%fit_intercept;copy%warm_start=model%warm_start
+        copy%solver=model%solver;copy%penalty=model%penalty;copy%multi_class=model%multi_class
+        copy%class_weight_mode=model%class_weight_mode;copy%class_weights=model%class_weights
+        model=copy
+      end block
     type is(hist_gradient_boosting_regressor)
       block
         type(hist_gradient_boosting_regressor) :: copy

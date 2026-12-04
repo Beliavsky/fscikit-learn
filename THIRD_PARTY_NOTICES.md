@@ -4381,3 +4381,13 @@ scikit-learn 1.6.1 linear_model/_logistic.py and SciPy CSR row-indexing contract
 Existing scikit-learn/SciPy BSD terms and the previously attributed logistic
 loss/optimizer kernels apply. Shared typed preparation, stored-entry fold
 copies, 64-bit capacity checks and native score/storage adapters are MIT.
+
+
+### LogisticRegression warm starts and clone boundaries
+
+Warm coefficient/intercept packing, binary multinomial initialization and OvR
+row reuse follow scikit-learn 1.6.1 linear_model/_logistic.py
+(LogisticRegression.fit and _logistic_regression_path). Constructor-only clone
+semantics follow sklearn/base.py. Existing scikit-learn BSD attribution and
+the previously attributed loss/optimizer terms apply. Native safe copies,
+typed clone/search integration and validation adapters are MIT.

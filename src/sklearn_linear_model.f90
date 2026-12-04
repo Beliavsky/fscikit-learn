@@ -133,7 +133,7 @@ module sklearn_linear_model
     procedure :: fit_dense=>lasso_cv_fit
   end type
   type :: logistic_regression
-    logical :: fit_intercept=.true., converged_=.false.
+    logical :: fit_intercept=.true., converged_=.false.,warm_start=.false.
     real(dp) :: c=1, tol=1.e-8_dp
     integer :: max_iter=200,n_iter_=0
     integer, allocatable :: classes_(:)
@@ -2590,15 +2590,48 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: sample_weight(:)
-    call logistic_fit_core(self,x,y,sample_weight)
+    real(dp),allocatable::initial_coef(:,:),initial_intercept(:)
+    if(self%warm_start)call logistic_warm_initial(self,size(x,2),size(unique_labels(y)),initial_coef,initial_intercept)
+    call logistic_fit_core(self,x,y,sample_weight,initial_coef,initial_intercept)
   end subroutine
   subroutine logistic_fit_csr(self,x,y,sample_weight)
     class(logistic_regression),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::initial_coef(:,:),initial_intercept(:)
     call require(self%solver=='lbfgs','CSR LogisticRegression fitting requires lbfgs')
-    call logistic_fit_lbfgs(self,y,sample_weight,sparse=x)
+    if(self%warm_start)call logistic_warm_initial(self,x%n_cols,size(unique_labels(y)),initial_coef,initial_intercept)
+    call logistic_fit_lbfgs(self,y,sample_weight,sparse=x,initial_coef=initial_coef,initial_intercept=initial_intercept)
+  end subroutine
+  subroutine logistic_warm_initial(self,p,k,coef,intercept)
+    ! sklearn 1.6.1 LogisticRegression.fit/_logistic_regression_path (BSD).
+    ! Copy before fitting: the solver replaces the public coefficient arrays.
+    class(logistic_regression),intent(in)::self
+    integer,intent(in)::p,k
+    real(dp),allocatable,intent(out)::coef(:,:),intercept(:)
+    real(dp),allocatable::packed(:,:)
+    integer::rows,old_rows,columns
+    logical::joint
+    if(.not.allocated(self%coef_))return
+    call require(p>0.and.k>=2,'logistic warm fit requires features and at least two classes')
+    rows=k;if(k==2)rows=1
+    joint=self%multi_class=='multinomial'.or.(self%multi_class=='auto'.and.k>2)
+    old_rows=size(self%coef_,1);columns=size(self%coef_,2)+merge(1,0,self%fit_intercept)
+    if(joint)then
+      call require(old_rows==rows,'logistic warm multinomial coefficient row mismatch')
+    else
+      call require(old_rows>=rows,'logistic warm OvR coefficient row mismatch')
+    end if
+    call require(columns==p.or.columns==p+merge(1,0,self%fit_intercept),'logistic warm coefficient feature mismatch')
+    allocate(packed(rows,columns));packed(:,:size(self%coef_,2))=self%coef_(:rows,:)
+    if(self%fit_intercept)then
+      call require(allocated(self%intercept_),'logistic warm intercepts are missing')
+      call require(size(self%intercept_)==old_rows,'logistic warm intercept row mismatch')
+      packed(:,columns)=self%intercept_(:rows)
+    end if
+    coef=packed(:,:p);allocate(intercept(rows));intercept=0
+    if(self%fit_intercept.and.columns>p)intercept=packed(:,p+1)
   end subroutine
   subroutine logistic_set_weight_mode(self,mode)
     class(logistic_regression),intent(inout)::self

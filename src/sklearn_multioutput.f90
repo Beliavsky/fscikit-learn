@@ -438,6 +438,7 @@ contains
         call model%fit(x,y,weights)
       end if
     class is(logistic_regression)
+      call reset_sgd_fit(model)
       call model%fit(x,y,weights)
     type is(kneighbors_classifier)
       call model%fit(x,y)

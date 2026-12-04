@@ -767,7 +767,7 @@ contracts and numerical behavior within existing counterparts. No overall
 feature-completeness percentage has been measured.
 
 Priority gaps include additional estimator solvers and warm-start controls
-(including LogisticRegression), broader sparse fitting/query and wrapper
+(including further LogisticRegression solvers), broader sparse fitting/query and wrapper
 paths, further SVM/GLM/SGD and ensemble options, calibration and multiclass
 base-estimator combinations, and inspection/feature-selection integration.
 Recorded strict numerical differences still require investigation; passing
@@ -22096,3 +22096,29 @@ Git, reports, archives, modules and objects remain. Source/object/nested-report,
 initial-failure-record and snapshot hashes verify again after cleanup; see
 cleanup.json in that directory. Nothing was pushed. Core type count remains
 225, and the overall sklearn translation goal remains open.
+
+
+## LogisticRegression warm starts and constructor-only clones
+
+Base dense/CSR LogisticRegression adds warm_start, retaining the published
+coefficient/intercept initial point across repeated fits while restarting the
+optimizer history. Packed feature/bias shapes, leading OvR rows and binary
+multinomial negative/positive initial rows follow sklearn 1.6.1. Class weights,
+data, targets, C and intercept/multiclass controls can change between fits.
+Cold fitting and default solver/CV mathematics remain unchanged.
+
+Native composition/search clones preserve base controls and independent class
+weight maps while clearing learned state. Multioutput/classifier-chain logistic
+training now resets its freshly copied base explicitly. Direct Pipeline.fit
+retains contained warm state; validation/search pipeline clones start cold.
+LogisticRegressionCV keeps its own existing warm C paths and rejects a new
+warm_start search parameter rather than treating it as a CV constructor option.
+
+The development Source audit matches all 111 scenarios / 331 successful fits
+and 11 paired shape/missing-intercept rejections, including class-count/feature
+changes, public seed edits, cloning, zero iteration caps and dense/CSR switches.
+Native tests pass direct warm fitting, constructor-only map copies and 825
+collected outputs across composition/nested-search clone boundaries, plus the
+unsupported CV-parameter guard. A 256-by-200,000 two-row binary multinomial
+warm CSR lifecycle passes without a dense design or feature-square Hessian.
+Full coherent/profile/package verification remains pending.

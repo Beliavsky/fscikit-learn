@@ -308,6 +308,11 @@ contains
       model%steps(step)%action='passthrough'
     class is(logistic_regression)
       select case(name)
+      case('warm_start')
+        select type(model)
+        type is(logistic_regression);model%warm_start=value%as_logical()
+        class default;done=.false.
+        end select
       case('C');model%c=value%as_real()
       case('solver');model%solver=value%as_text()
       case('penalty')
