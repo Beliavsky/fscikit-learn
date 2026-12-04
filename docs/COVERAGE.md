@@ -125,6 +125,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | sparse_operations | `min_max_axis`, `inplace_row_scale`, `inplace_column_scale`, `inplace_csr_row_scale`, `inplace_csr_column_scale` | CSR extrema with Source axis-dependent canonicalization, NaN/implicit-zero rules, typed stored-entry scaling and IEEE-state preservation |
 | sparse_moments | `mean_variance_axis`, `incr_mean_variance_axis` | Weighted real64 CSR moments on both axes, NaN counts, corrected two-pass variance, incremental Source state mutation and implicit uniform weights |
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
+| murmurhash | `murmurhash3_32` | Raw-byte/UTF-8 and bounded integer/boolean keys; int32 arrays through rank 15; uint32 seeds and signed/positive results in portable int64 storage |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
 | manifold | `isomap`, `tsne`; `trustworthiness`; re-exports `spectral_embedding`, `mds`, `locally_linear_embedding` | Isomap radius/fixed-count graphs, dense/CSR precomputed distances and FW/Dijkstra paths; exact and Barnes-Hut t-SNE with sparse affinities, CSR distances, adaptive gains and two-stage momentum; neighborhood rank trustworthiness; spectral embedding; metric/nonmetric SMACOF; dense standard/Hessian/modified LLE and LTSA with barycentric query transforms |
@@ -6578,10 +6579,11 @@ The native byte implementation matches sklearn's MurmurHash3 x86_32 at seed
 zero. Categorical keys represent UTF-8 text. Numeric item keys and string-mode
 tokens may also contain raw bytes corresponding to Python byte names. Native
 records do not infer Python repr(bytes_key) when combining a byte key with a
-string category. The numerical helper murmurhash3_32 additionally accepts a uint32 seed
-through int64, returns the signed result in int64 and is available only through
-sklearn_murmurhash, not the sklearn facade. Its modular arithmetic avoids
-signed integer overflow and is independent of host endianness.
+string category. The public murmurhash3_32 helper is now also exported by the
+sklearn facade, with integer/boolean scalar keys, int32 arrays through rank 15,
+uint32 seeds and signed/positive results in int64 storage. See the expanded
+public MurmurHash section below for typed scope and validation. Its modular
+arithmetic avoids signed overflow and assembles words explicitly little-endian.
 
 IEEE NaN/Inf numeric values follow the installed forward-transform behavior,
 including FeatureHasher's implementation despite its finite-value docstring.
@@ -21164,5 +21166,15 @@ array ranks/layouts/empty shapes and inverse-generated signed/unsigned output
 boundaries. Six native type/range diagnostics pass. A million-key vector/matrix
 check matches independently computed sklearn checksums and uses about 41 MB,
 below 256 MiB. Existing native hashing/mapping tests pass; the retained mapping
-suite passes 2,945 groups / 853 fixtures without roundoff certificates. Full
-package and fresh-profile integration verification is pending.
+suite passes 2,945 groups / 853 fixtures without roundoff certificates.
+Final fpm integration passes 13 selected utility, feature/text and pipeline
+programs. Fresh checked/scoped O3 builds each pass the same 13 native programs,
+all 1,672 bit-exact hash cases, all 2,945 retained mapping groups, 14,232
+HashingVectorizer groups / 1,779 fixtures / 13 diagnostics, six new binding
+diagnostics and million-key checksums at about 41 MB. The documented scalar
+and unsigned-matrix example compiles/runs through use sklearn. Exact retained-
+kernel/caller comparisons and frozen source, dependencies, objects, binaries,
+reference-runtime and nested report hashes are verified in
+validation/results/murmurhash/verification.json. No numerical certificates
+are used. Optimized scope is the hash module; dependent callers retain checked
+compilation from the full rebuilt package.
