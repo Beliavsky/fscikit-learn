@@ -21983,5 +21983,41 @@ on restarting a repeated C. Coefficient paths remain within ordinary tolerance;
 selected C values, final coefficients and predictions match. A reconstructed
 Source gradient at the preceding point is about 2.4e-10 for Source and 2.4e-9
 for native fitting around tol=1e-9, with effectively equal losses. The strict
-iteration failures remain visible. Full coherent/profile/package validation
-is pending.
+iteration failures remain visible. Final coherent/profile/package validation is recorded below.
+
+
+Final CV-layout verification (implementation a897daa): fresh checked and
+scoped-O3 builds each pass all 32 selected native programs and rebuild the
+complete affected module closure. The actual package and both vendor
+dependencies compile in a fresh fpm consumer, which runs the class-indexed
+OvR CV example successfully.
+
+Both profiles complete all 372 new Source cases. Parameters, coefficient paths,
+score curves, selected indices/C values and final outputs match within ordinary
+tolerances. In 144 OvR cases Source selects different C values across classes;
+all those classwise selections match. Six binary-multinomial weighted/no-bias
+cases retain one strict iteration-count difference when a repeated C restarts.
+Their prior path losses agree to about 1.1e-16, while Source gradient evaluation
+on an anti-symmetric reconstruction is approximately 2.4004e-10 for Source and
+2.4075e-9 for native output around tol=1e-9. Source takes zero extra steps and
+native takes one. The raw count failures remain in both default validator
+results; reconstructed-gradient diagnostics are explanatory evidence, not an
+assertion of exact full-point or iteration parity.
+
+Each profile also completes both 40-case existing CV audits, 7,560 legacy CV
+comparison groups across 255 fixtures, 156 numerical-kernel cases, 218 older
+base-estimator cases and 381 class/multiclass-control cases. Their previously
+documented signed-weight, zero-class-mass and unbounded-trajectory failures
+remain recorded without blanket Source equality. Independent static checks
+preserve the base solver, fold construction, legacy Native CV mathematical
+body and search dispatch. The wide CSR case peaks at 66,678,784 bytes checked
+and 66,576,384 bytes scoped-O3.
+
+Compiler/Source/DLL, object, executable and nested report hashes, integrated
+new CV helper/vendor symbols and a coherent full-package dependency snapshot
+verify in validation/results/logistic_cv_layouts/verification.json. Cleanup
+removes 78 executables / 2,311,010,334 bytes (about 2.15 GiB) from three resolved
+task-owned temporary roots. All planned paths are absent; source, Git, reports,
+archives, modules and objects remain. Their source/object/nested-report and
+snapshot hashes verify again after cleanup; see cleanup.json in that directory.
+Nothing was pushed, and the full sklearn translation goal remains open.

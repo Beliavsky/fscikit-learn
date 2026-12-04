@@ -16505,10 +16505,8 @@ only the pre-existing auto/no-class-weight control combination.
 
 Dense LogisticRegressionCV accepts the typed class-weight setters as well as
 its existing legacy class-weight fields; setters clear those legacy choices.
-Its current joint path layout supports auto, explicit OvR for binary targets,
-and explicit multinomial for three or more classes. Multi-class OvR CV and
-binary multinomial CV paths are explicitly rejected pending their separate
-path layouts. Existing positive/nonnegative CV weight limits remain. Base
+L-BFGS CV supports all three multiclass modes through the class-indexed path
+layouts documented below. Existing positive/nonnegative CV weight limits remain. Base
 class weighting, explicit multiclass controls and typed search support are
 implemented; warm starts and additional solvers remain future work. Search
 accepts multi_class and class_weight='balanced'/typed None; typed None also
