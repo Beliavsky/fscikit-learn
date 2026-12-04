@@ -23,7 +23,7 @@ CASES={
     'cv_one':'invalid KFold n_splits','cv_large':'invalid KFold n_splits','cv_empty':'at least one CV split',
     'cv_unallocated':'CV indices are unallocated','cv_empty_train':'CV splits must be nonempty',
     'cv_empty_test':'CV splits must be nonempty','cv_train_zero':'train index out of bounds',
-    'cv_test_large':'test index out of bounds','unsupported_scorer':'unsupported native regression search scorer',
+    'cv_test_large':'test index out of bounds','unsupported_scorer':'unsupported native named scorer',
     'error_score':'supports only error_score=raise','unknown_parameter':'unsupported native search parameter',
     'parameter_type':'parameter value must be numeric','nested_parameter':'no supported nested parameter',
     'bad_nested_name':'invalid nested parameter name','unfitted_predict':'search is not fitted',
@@ -36,7 +36,7 @@ CASES={
     'weight_count':'fit weight count mismatch','weight_nan':'fit weights must be finite',
     'weight_negative':'weights must be nonnegative','classifier_continuous':'classifier targets must be integral',
     'classifier_large':'classifier label exceeds integer range','classifier_cv':'cv exceeds every class count',
-    'log_loss_classes':'log loss class count mismatch','unknown_pipeline_step':'unknown Pipeline step',
+    'log_loss_classes':'log_loss needs at least two fitted classes','unknown_pipeline_step':'unknown Pipeline step',
 }
 
 
@@ -46,9 +46,9 @@ def main():
     exe=args.executable.resolve() if args.executable else resolve(args.profile,'search_invalid_driver')
     checks=[]
     for name,message in CASES.items():
-        run=subprocess.run([str(exe),name],text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+        run=subprocess.run([str(exe),name],stdin=subprocess.DEVNULL,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
         assert run.returncode!=0 and 'fscikit-learn:' in run.stdout and message in run.stdout,(name,run.stdout)
-        checks.append(dict(name=name,expected=message,passed=True))
+        checks.append(dict(name=name,expected=message,diagnostic=run.stdout.splitlines()[0],passed=True))
     report=dict(profile=args.profile,checks=checks,native_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                 validator_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
     (ROOT/'validation/results').mkdir(exist_ok=True)
