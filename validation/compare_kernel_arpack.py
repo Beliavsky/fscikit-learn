@@ -83,10 +83,15 @@ def run(executable,report,start=0):
             native=subprocess.run([str(executable),str(file)],stdin=subprocess.DEVNULL,capture_output=True,text=True)
             differences=[];comparisons={}
             if error is not None:
-                if native.returncode==0 or 'fscikit-learn:' not in native.stdout+native.stderr:differences.append('controlled paired rejection')
+                diagnostic=native.stdout+native.stderr
+                if native.returncode==0 or 'fscikit-learn:' not in diagnostic:differences.append('controlled paired rejection')
+                if error.startswith('ArpackNoConvergence') and 'info=1' not in diagnostic:differences.append('ARPACK nonconvergence info')
+                if error.startswith('ArpackError') and 'error -9' in error and 'info=-9' not in diagnostic:differences.append('ARPACK zero-start info')
             elif native.returncode:differences.append('native execution')
             else:
                 lines=native.stdout.splitlines()
+                if len(lines)!=6:raise AssertionError(('unexpected native output',index,lines))
+                if not c['inverse'] and lines[-1].strip():differences.append('unexpected inverse output')
                 if int(lines[0])!=len(model.eigenvalues_):differences.append('component count')
                 for j,(name,expected) in enumerate(outputs.items(),1):
                     actual=np.fromstring(lines[j],sep=' ');expected=np.asarray(expected).ravel(order='F')

@@ -8725,3 +8725,29 @@ adapter and decomposition module; vendor kernels, other consumers and harnesses
 remain checked. Frozen input, object and binary hashes accompany nested reports.
 The dependency directory must contain coherent module files, dependency.a and
 windows_locale_copy.o, as documented by previous profile workflows.
+
+
+## KernelPCA ARPACK and auto validation
+
+`compare_kernel_arpack.py --executable PATH --report REPORT` checks 225 Source
+cases: dense/CSR and mixed queries, noncanonical sparse storage, callable and
+built-in kernels, selected algebraic spectra from indefinite kernels, the
+200/201-sample auto boundary, dense fallback, inverse fitting and controlled
+validation/nonconvergence failures. It uses sklearn 1.6.1 and SciPy 1.15.3.
+No numerical certificates or widened tolerances are used in this new suite.
+The optional `--start N` restricts development checks to a suffix; final profile
+runs always use the complete fixture set.
+
+`check_kernel_arpack_profiles.py --deps DIR --profile checked|optimized
+--work-dir DIR --report REPORT` rebuilds all 19 affected modules, runs 26 native
+programs and compares the new suite, 216 retained sparse KernelPCA cases,
+274 retained dense/randomized KernelPCA cases, 284 retained PCA cases and
+259 retained TruncatedSVD ARPACK cases. The TruncatedSVD suite retains its
+two documented constant-data undefined-ratio diagnostics through an explicit
+option; these do not apply to the new KernelPCA comparison.
+
+The optimized scope covers the ARPACK adapter and KernelPCA module. Other
+consumers, vendor kernels and harnesses remain checked. Exact normalized-source
+checks preserve old default ARPACK operations, old KernelPCA solver/transform
+bodies and the unchanged PCA/TruncatedSVD implementations. Reports freeze
+inputs, dependency snapshots, objects, binaries and nested reference reports.
