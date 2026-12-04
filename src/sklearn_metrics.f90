@@ -1,4 +1,5 @@
 module sklearn_metrics
+ use sklearn_silhouette,only:silhouette_samples,silhouette_score,silhouette_metric
  use sklearn_pairwise_distances,only:pairwise_distances,pairwise_distances_csr
  use sklearn_model_distances,only:model_pairwise_distances=>pairwise_distances
  use sklearn_public_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel
@@ -81,6 +82,7 @@ module sklearn_metrics
   public :: linear_kernel, rbf_kernel, polynomial_kernel, sigmoid_kernel
   public :: linear_kernel_csr,cosine_similarity_csr
   public :: silhouette_samples, silhouette_score, calinski_harabasz_score, davies_bouldin_score
+  public::silhouette_metric
   public :: adjusted_rand_score, rand_score, homogeneity_score, completeness_score, v_measure_score
 contains
   subroutine check_targets(y,p)
@@ -88,32 +90,6 @@ contains
     call require(size(y)>0.and.size(y)==size(p),'invalid metric target sizes')
     call check_x(reshape(y,[size(y),1])); call check_x(reshape(p,[size(p),1]))
   end subroutine
-  function silhouette_samples(x,labels) result(s)
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: labels(:)
-    real(dp) :: s(size(labels)),a,b,t
-    real(dp), allocatable :: d(:,:)
-    integer, allocatable :: classes(:)
-    integer :: i,j,n
-    call check_xy(x,size(labels)); classes=unique_labels(labels)
-    call require(size(classes)>1.and.size(classes)<size(labels),'invalid number of clusters')
-    d=model_pairwise_distances(x,x)
-    do i=1,size(labels)
-      n=count(labels==labels(i)); s(i)=0
-      if(n==1) cycle
-      a=sum(d(i,:),mask=labels==labels(i))/(n-1); b=huge(1._dp)
-      do j=1,size(classes)
-        if(classes(j)==labels(i)) cycle
-        t=sum(d(i,:),mask=labels==classes(j))/count(labels==classes(j)); b=min(b,t)
-      end do
-      if(max(a,b)>0) s(i)=(b-a)/max(a,b)
-    end do
-  end function
-  real(dp) function silhouette_score(x,labels) result(v)
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: labels(:)
-    v=sum(silhouette_samples(x,labels))/size(labels)
-  end function
   real(dp) function calinski_harabasz_score(x,labels) result(v)
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: labels(:)

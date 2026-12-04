@@ -551,7 +551,8 @@ ROC, precision-recall and DET threshold curves; generic trapezoidal AUC; binary
 Brier probability loss. Calibration curves use uniform or quantile bins. Precision/recall/F1/Jaccard support binary,
 micro, macro and support-weighted averaging. Zero denominators yield zero.
 
-Clustering: silhouette samples/score, Calinski-Harabasz, Davies-Bouldin,
+Clustering: streamed dense/CSR silhouette samples/score with metric dispatch,
+precomputed distances, callbacks and seeded subsampling; Calinski-Harabasz, Davies-Bouldin,
 Rand/adjusted Rand, homogeneity, completeness and V measure.
 
 Pairwise: Euclidean/squared Euclidean, Manhattan, Chebyshev, Minkowski and cosine
@@ -20718,3 +20719,32 @@ exactly; retained KNN tolerances and signed-zero checks are unchanged.
 Typed 0/1 CSR, omitted object/string/Pandas data and explicit result methods
 are documented binding adaptations. MIT and sklearn BSD attribution remain;
 no estimator type or public algorithm extension is added.
+
+
+### Streamed silhouette samples and scores (scikit-learn 1.6.1)
+
+silhouette_samples and silhouette_score now accept dense/CSR features,
+precomputed distances, named pairwise metrics and typed row procedures.
+Integer/int64, real32/real64, logical, character and feature_string labels
+are accepted as vectors or single columns. Int64 identities retain precision.
+Score subsampling uses NumPy-compatible uint32 scalar seeds, slicing both
+axes of precomputed matrices. Omitted native seeds are deterministic zero.
+
+Computed distances use bounded vertical blocks; data-derived V/VI are prepared
+once on the selected input. CSR precomputed reductions avoid densification
+and retain raw stored-entry accumulation order. Source callback symmetry,
+chunk-dependent nonzero diagonals, epsilon diagonal checks, singleton/nonfinite
+sanitization and nested finite-option behavior are retained. All original X
+values must be finite. Optional memory targets adapt Source configuration;
+typed kwargs, callback context, RNG-object/global-state, dtype/backend and
+warning limitations are documented in the API. No new estimator type or
+public extension is added; existing public distance bodies are unchanged.
+
+The updated development audit passes 3,662 configurations against sklearn
+1.6.1 / NumPy 2.2.6 / SciPy 1.15.3: 2,213 accepted and 1,449 paired rejections,
+at 3e-12 absolute/relative tolerances with signed-zero checks. Two native
+diagonal/VI-buffer diagnostics pass. Billion-feature CSR and million-row
+precomputed reductions pass below 256 MiB (about 49 MB measured), avoiding an
+8 TB distance matrix. Analytic, label, callback and sampling native tests pass.
+Final fpm integration and fresh checked/optimized silhouette audits are pending.
+MIT and retained sklearn/NumPy and reused distance-kernel attribution apply.

@@ -9462,6 +9462,67 @@ are native integers; string labels, sparse inputs and Array API backends are
 unsupported. Top-k saturation returns the source result without a Python
 warning.
 
+## Silhouette coefficients
+
+`silhouette_samples(x,labels,metric='euclidean',...)` returns an owned real(dp)
+vector. `silhouette_score` returns its mean and additionally accepts optional
+`sample_size` and `random_state`. Dense real(dp) features and native CSR are
+supported. Labels may be default/int64 integers, real32/real64, logical,
+fixed-length character or `feature_string`, as a vector or single column.
+Numeric labels must be finite; fractional labels are valid cluster identities.
+Int64 labels are grouped without converting to real64. Use `feature_string`
+when variable lengths or significant trailing blanks matter. There must be
+between two and n_samples-1 distinct labels after sampling. Noise labels such
+as -1 count as ordinary clusters.
+
+```fortran
+program silhouette_example
+  use sklearn,only:dp,silhouette_samples,silhouette_score,csr_matrix,csr_from_arrays
+  implicit none
+  type(csr_matrix) :: x
+  real(dp),allocatable :: values(:)
+  integer :: labels(4)=[0,0,1,1]
+  x=csr_from_arrays(4,1,[1,2,3,4,5],[1,1,1,1],[0._dp,1._dp,3._dp,4._dp])
+  values=silhouette_samples(x,labels,metric='manhattan',working_memory=0._dp)
+  print *,values
+  print *,silhouette_score(x,labels,sample_size=4,random_state=0)
+end program
+```
+
+Named metrics follow the public pairwise-distance subset. Optional `p`, `w`,
+`v`, `vi`, `squared`, `missing_values`, norm hints and finite-check keywords
+are forwarded with their metric-specific restrictions. Data-derived V/VI are
+computed once on the selected full input before distance chunks. Supply a
+real(dp) row procedure as `metric` for custom distances; it receives two dense
+row vectors, materializing CSR rows when needed. `silhouette_metric` is the
+public procedure interface. Carry callback parameters in live host/module
+context; arbitrary Python keyword dictionaries are unexposed.
+
+`working_memory` is a per-call MiB target adapting sklearn's global setting
+(default 1024). Computed distances use vertical blocks with at least one row;
+zero or negative targets use one-row blocks. Other workspaces and callback
+allocations are additional. As in Source, a full self block symmetrizes
+callables and uses SciPy self diagonals; smaller blocks evaluate cross pairs.
+Only Euclidean/l2 diagonals are explicitly zeroed across every chunk. This can
+make asymmetric callbacks or nonzero-diagonal dissimilarities budget-dependent.
+
+`metric='precomputed'` accepts square dense or CSR distance matrices. Implicit
+CSR entries mean zero distances. Raw duplicates are accumulated in stored
+order. Diagonals may differ from zero by at most 100*epsilon(real64); stored
+negative distances in the evaluated submatrix are rejected. Sparse precomputed reduction stays sparse.
+All original X values must be finite even for nan_euclidean or a disabled
+inner finite check. Successful calls preserve input arrays and incoming IEEE
+flags/halting modes. Source NaN coefficients become zero and infinities become
+signed huge values; overflow in their final score mean is retained.
+
+Sampling permutes rows with NumPy RandomState-compatible scalar seeds and
+selects both axes for precomputed matrices. sample_size is a positive default
+or int64 integer, clipped to n_samples. random_state accepts uint32-range
+default/int64 seeds (and logical seeds); omitted seeds use native deterministic
+zero. RandomState objects, global NumPy RNG state, Python warnings, n_jobs and
+Array API backends are unexposed. Named metric kwargs are retained unchanged
+after slicing, matching Source validation of supplied norm hints.
+
 ## Additional pairwise distances and kernels
 
 The public `pairwise_distances` generic accepts dense real(dp), native CSR and

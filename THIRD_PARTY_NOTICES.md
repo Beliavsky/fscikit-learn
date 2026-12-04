@@ -1,5 +1,20 @@
 # Third-party notices and provenance
 
+`src/sklearn_silhouette.f90` follows scikit-learn 1.6.1
+`metrics/cluster/_unsupervised.py` and `metrics/pairwise.py`: per-cluster
+bincount reductions, precomputed-diagonal tolerance, chunk identity rules,
+NaN/infinity sanitization and seeded subset selection. Label encoding reuses
+the existing attributed `preprocessing/_label.py` translation; permutation
+sampling reuses the NumPy-compatible legacy RNG. NumPy 2.2.6 pairwise sums
+follow `core/src/umath/loops_utils.h.src`. The sklearn and NumPy BSD notices
+remain in `LICENSES/scikit-learn-COPYING` and `LICENSES/numpy-COPYING`.
+Typed label/rank adapters, compact raw CSR indexing, integer merge sorting,
+owned outputs and IEEE-state preservation are original MIT integration.
+The internal data-derived parameter bridge reuses the already attributed
+Mahalanobis precision implementation; existing public distance calculations
+are retained unchanged. The project remains MIT with retained notices and
+adds no runtime dependency.
+
 `src/sklearn_missing_indicator.f90` follows scikit-learn 1.6.1
 `impute/_base.py` MissingIndicator and `utils/_mask.py`: dense/CSR masks,
 stored-entry comparisons, missing-only/all feature selection, new-missing

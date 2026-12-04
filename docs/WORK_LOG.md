@@ -17720,3 +17720,17 @@ The first checked KNN audit stopped before launching a fixture because Windows
 rejected duplication of an inherited stdin handle (WinError 50). File-driven
 audit subprocesses now use explicit null stdin. Both complete profiles were
 repeated with the hardened harness; no Fortran source change was required.
+
+
+2026-12-03: Expanded silhouette_samples/score with streamed dense/CSR metrics,
+precomputed matrices, row callbacks, typed/ranked labels and seeded sampling.
+Added private compact CSR indexing and an internal self-parameter bridge for
+V/VI; existing public pairwise-distance calculations are unchanged. Matched
+Source chunk identity/diagonals, raw sparse bincounts and nonfinite cleanup.
+The first audit identified 14 nested finite-option validation differences;
+these were corrected without changing the direct pairwise API. Corrected
+parameter fixtures and added squared/missing-marker cases. Final development
+audit passes all 3,662 cases (2,213 accepted, 1,449 paired rejects), two native
+diagnostics and billion-feature/million-row tests (about 49 MB). Package and
+fresh profiles remain pending. Documented native seed, kwargs, memory and
+callback adaptations; MIT and existing BSD attribution are retained.

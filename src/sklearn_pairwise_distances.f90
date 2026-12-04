@@ -16,6 +16,8 @@ module sklearn_pairwise_distances
  implicit none
  private
  public::pairwise_distances,pairwise_distances_csr
+ ! Internal data-derived parameter bridge; not re-exported by sklearn_metrics.
+ public::pairwise_self_parameters
  abstract interface
   function row_metric(x,y)result(value)
    import dp
@@ -43,6 +45,32 @@ module sklearn_pairwise_distances
   module procedure precomputed_ss,precomputed_sd
  end interface
 contains
+ subroutine pairwise_self_parameters(x,metric,v,vi)
+  real(dp),target,intent(in)::x(:,:)
+  character(*),intent(in)::metric
+  real(dp),allocatable,intent(out)::v(:),vi(:,:)
+  type(row_view)::a
+  real(dp)::mean_,total
+  integer::i,j
+  logical::flags(size(ieee_all)),modes(size(ieee_all))
+  call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+  call ieee_set_halting_mode(ieee_all,.false.)
+  allocate(v(0),vi(0,0))
+  if(metric=='seuclidean')then
+   deallocate(v);allocate(v(size(x,2)))
+   do j=1,size(x,2)
+    mean_=sum(x(:,j))/size(x,1);total=0
+    do i=1,size(x,1)
+     total=total+(x(i,j)-mean_)**2
+    end do
+    v(j)=total/real(size(x,1)-1,dp)
+   end do
+  else if(metric=='mahalanobis')then
+   call require(size(x,2)>1,'automatic Mahalanobis covariance requires multiple features')
+   a%dense=>x;a%n=size(x,1);a%p=size(x,2);vi=automatic_precision(a)
+  end if
+  call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
+ end subroutine
  logical function same_inputs(a,b)result(same)
   type(row_view),intent(in)::a,b
   same=.false.
