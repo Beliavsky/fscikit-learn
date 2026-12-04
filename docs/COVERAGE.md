@@ -20591,7 +20591,12 @@ storage cases. Comparisons retain 3e-7 absolute/relative tolerances without new
 certificates. Callable fixtures cover symmetric/asymmetric functions, explicit
 parameters, both solvers, raw CSR and mixed queries, dense inverse fits,
 automatic/full component counts, and invalid fit/query results and parameters.
-The optimized audit and fpm integration are still running. Checked input,
-object and report hashes are verified in
-validation/results/kernel_callable/checked_verification.json. This expands the
+Final fpm integration passes 44 selected tests. Fresh checked and scoped O3
+audits using frozen rebuilt modules/archive each pass the same 1,167 Source
+configurations, six native programs and five lifecycle guards. The packaged
+archive separately passes all 1,167 Source configurations. Isomap passes 362
+Source fixtures, 4,478 comparison groups and 31 diagnostics. The documented
+callable example compiles and runs through the sklearn facade. Current source,
+dependency, object, executable and report hashes are verified in
+validation/results/kernel_callable/verification.json. This expands the
 existing core estimator; MIT and existing attribution are retained.

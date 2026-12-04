@@ -17616,3 +17616,18 @@ The optimized audit and fpm integration are still running. Checked input,
 object and report hashes are verified in
 validation/results/kernel_callable/checked_verification.json. This expands the
 existing core estimator; MIT and existing attribution are retained.
+
+
+2026-12-03: Final callable KernelPCA integration verified.
+Fpm completed with 44 selected tests. Checked and scoped O3 audits were repeated
+using frozen rebuilt dependencies: 1,167 Source configurations, six native
+programs and five lifecycle diagnostics per profile, all passing. The packaged
+archive also passes all 1,167 Source configurations. Isomap passes 362 fixtures,
+4,478 groups and 31 diagnostics. The documented procedure-pointer example
+compiles and runs through the sklearn facade. Source, dependencies, objects,
+executables and reports are rehashed in
+validation/results/kernel_callable/verification.json. Comparisons retain the
+existing tolerances and use no new numerical certificates. An initial build
+was stopped to add the required finite query-kernel check; the resumed build
+and final audits include that check and its NaN/infinity query fixtures.
+MIT and retained third-party notices remain unchanged. Translation is ongoing.
