@@ -100,7 +100,7 @@ def main():
                     got=actual.get(key,[])
                     if np.shape(got)!=np.shape(want):differences.append(key+'_shape')
                     elif 'centers' in key:
-                        if not np.allclose(got,want,rtol=3e-12,atol=3e-12,equal_nan=True):differences.append(key)
+                        if not np.allclose(got,want,rtol=3e-12,atol=0. if c['pattern']=='tiny' else 3e-12,equal_nan=True):differences.append(key)
                         elif any(v==w==0 and np.signbit(v)!=np.signbit(w) for v,w in zip(got,want)):differences.append(key+'_zero_sign')
                     elif not np.array_equal(got,want):differences.append(key)
             elif (p.returncode==0)!=(error is None):differences.append('acceptance')

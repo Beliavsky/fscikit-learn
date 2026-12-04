@@ -21116,10 +21116,19 @@ entry points, copying/refitting, explicit/bin/default seeds, iteration caps,
 training orphans and query predictions, signed zeros, exact radius boundaries,
 translated data, subnormals and large finite values. Labels/predictions/iteration
 counts are exact; centers use 3e-12 and zero-sign checks without certificates.
+Tiny-value fixtures use relative agreement without an absolute-error floor.
 The retained MeanShift suite passes 17,382 groups / 3,235 fixtures / 14
 diagnostics, and all 231 retained mode/spectral/density groups pass. Seven new
 native fitting/query diagnostics and copy/refit/IEEE checks pass. Fitting and
 predicting 12,000 distinct modes uses about 18 MB, below 256 MiB; a previous
-full distance table would need 1.152 GB. Final fpm/fresh-profile verification
-will be recorded once complete. MIT integration and retained sklearn, NumPy
+full distance table would need 1.152 GB. Final fpm integration passes 56
+selected tests. Fresh checked/scoped O3 builds each pass 19 native programs,
+all 553 Source configurations, 17,382 retained MeanShift groups/14 diagnostics,
+231 mode/spectral/density groups, seven new diagnostics and the large distinct-
+mode memory check at about 18 MB. The documented seeded fit_predict/orphan
+example compiles and runs through use sklearn. Tiny-value centers pass the
+relative-only comparison. Exact unchanged-source checks and frozen source,
+dependency, object, binary, reference-runtime and nested report hashes are
+verified in validation/results/mean_shift_neighbors/verification.json. No
+numerical certificates are used. MIT integration and retained sklearn, NumPy
 and OpenBLAS BSD terms apply.
