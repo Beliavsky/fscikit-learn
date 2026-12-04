@@ -761,14 +761,24 @@ Cosine similarity and linear, RBF, polynomial and sigmoid kernels are available.
 
 ## Remaining major scikit-learn areas
 
-Remaining gaps include broader sparse data paths, general Python estimator base/clone/parameter
-reflection, sparse/parallel/recoverable-error search paths, sparse/cached/metadata-routed pipeline paths, broader SVM/GLM/SGD options,
-broader histogram boosting, AdaBoost and bagging APIs,
-outlier detection beyond LOF/OneClassSVM/SGDOneClassSVM/IsolationForest/EllipticEnvelope,
-calibration with further base estimators and general metadata routing,
-additional multiclass base estimators and sparse reductions,
-additional inspection utilities, further feature-selection wrappers,
-remote dataset loaders and the full plotting/display API.
+The 207-name estimator inventory above measures breadth only. Remaining work
+is primarily missing methods, parameters, storage combinations, composition
+contracts and numerical behavior within existing counterparts. No overall
+feature-completeness percentage has been measured.
+
+Priority gaps include additional estimator solvers and warm-start controls
+(including LogisticRegression), broader sparse fitting/query and wrapper
+paths, further SVM/GLM/SGD and ensemble options, calibration and multiclass
+base-estimator combinations, and inspection/feature-selection integration.
+Recorded strict numerical differences still require investigation; passing
+native tests does not establish universal sklearn numerical equivalence.
+
+Cross-cutting gaps include general clone/parameter reflection, sparse/cached/
+metadata-routed pipeline and search paths, recoverable errors, parallel
+execution, binary persistence and broader dtypes beyond the documented
+real64 interfaces. Remote dataset loaders and the full plotting/display API
+also remain incomplete. Python-specific integration is outside the current
+native interface and should be distinguished from missing numerical kernels.
 
 SciFort is available at `../scifort` but not linked by this initial package.
 An optional SciFort/LAPACK backend and recoverable errors would be useful next
@@ -22038,5 +22048,51 @@ Independent Source scoring on every actual native coefficient path reproduces
 every selected index exactly. For the two coordinate gaps, complete Source
 multinomial loss/gradient evaluation gives essentially equal losses and norms
 below 7e-9. These diagnostics retain direct comparison failures and do not
-assert fitted-path or iteration equality. Full coherent/profile/package
-verification remains pending.
+assert fitted-path or iteration equality. Final coherent/profile/package
+verification is recorded below.
+
+Final sparse-CV verification (implementation 5a63686, diagnostic fix c58ad74):
+fresh checked and scoped-O3 builds each pass all 34 selected native programs,
+including storage preservation, mixed dense/CSR lifecycle and wide sparse CV.
+The complete affected module closure is rebuilt; the optimized profile applies
+O3 to the logistic kernel, linear-model and search-adapter modules while
+retaining checked consumers. A fresh external fpm consumer compiles the actual
+package and vendor dependencies and runs the sparse CV example successfully.
+
+Both profiles complete all 252 new Source cases with exactly the 13 strict
+differences listed above. Every actual native path's selected indices are
+reproduced by independent Source scoring. The two different duplicate-C indices
+select the same numeric C. The two path-coordinate differences retain complete
+Source multinomial objective certificates: losses differ by about 1.1e-16,
+with Source/native gradient infinity norms about 6.60e-9 and 1.23e-9. These
+explain the retained differences without claiming strict path or stopping
+parity. The default comparison still fails for all 13 cases.
+
+Each profile also completes the 372-case dense layout suite, both retained
+40-case CV suites, 381 class-weight/control cases, 218 older estimator cases,
+156 numerical-kernel cases and 7,560 legacy CV groups across 255 fixtures.
+Previously documented iteration, signed-weight and unbounded-trajectory strict
+failures remain explicit. Static checks preserve the base solver, dense CV
+selection mathematics, legacy Native Newton CV body, folds and unrelated search
+dispatch. The 512-by-200,000 CSR CV memory case peaks at 81,354,752 bytes checked
+and 81,301,504 bytes scoped-O3, below the 819,200,000-byte dense design alone.
+The inherited 64-by-200,000 base-estimator case peaks at 66,617,344 and
+66,584,576 bytes respectively.
+
+The initial checked run stopped on a comparison-script floating-point index
+array used to inspect selected C values. Its logs/reports and script are retained
+under validation/results/logistic_cv_sparse/initial_harness_failure. The initial
+optimized run was deliberately terminated before changing frozen inputs. The
+index fix validates integral values before converting to NumPy integer indices;
+both coherent builds and full audits were then repeated. Fortran algorithms
+were unchanged by this diagnostic fix.
+
+Source/compiler/DLL, object, executable and nested report hashes, integrated
+CSR CV helper/vendor symbols and a reusable full-package dependency snapshot
+verify in validation/results/logistic_cv_sparse/verification.json. Cleanup
+removes 86 generated executables / 2,512,968,663 bytes (about 2.34 GiB) from three
+resolved task-owned temporary roots. All planned paths are absent; source,
+Git, reports, archives, modules and objects remain. Source/object/nested-report,
+initial-failure-record and snapshot hashes verify again after cleanup; see
+cleanup.json in that directory. Nothing was pushed. Core type count remains
+225, and the overall sklearn translation goal remains open.

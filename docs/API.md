@@ -16468,9 +16468,9 @@ other sklearn solvers remain future work.
 
 Dense LogisticRegressionCV propagates solver='lbfgs' to its warm coefficient
 paths and refit. It retains its existing class-weight, fold and scoring controls.
-Sparse CV fitting/scoring remains unbound and is rejected explicitly; CSR
-prediction methods are inherited. CV retains its existing positive-tolerance
-and class-mass validation limits. Typed search accepts solver and penalty.
+CSR CV fitting/scoring with L-BFGS is documented below. CV retains its
+existing class-mass/weight validation limits; L-BFGS supports zero tolerance.
+Typed search accepts solver and penalty.
 See example/logistic_lbfgs.f90 for facade usage.
 
 
@@ -16537,10 +16537,10 @@ With refit=False each class averages its independently selected fold paths and
 C values; no refit-only status entries remain. L-BFGS CV accepts tol=0 and its
 existing zero/two-iteration cap behavior. OvR multiclass CV supports per-head
 ROC AUC selection; final multiclass scoring with the binary roc_auc scorer
-still rejects the multiclass response, as Source does. Existing CV storage,
-class-mass/weight validation and scorer subset limits remain. Sparse CV fitting,
-warm starts and additional solvers remain future work. See
-example/logistic_cv_multiclass.f90.
+still rejects the multiclass response, as Source does. Existing CV class-mass/
+weight validation and scorer subset limits remain.
+CSR CV fitting/scoring is documented below. Warm starts and additional solvers
+remain future work. See example/logistic_cv_multiclass.f90.
 
 
 ## CSR LogisticRegressionCV fitting and scoring
