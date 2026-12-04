@@ -20746,5 +20746,13 @@ at 3e-12 absolute/relative tolerances with signed-zero checks. Two native
 diagonal/VI-buffer diagnostics pass. Billion-feature CSR and million-row
 precomputed reductions pass below 256 MiB (about 49 MB measured), avoiding an
 8 TB distance matrix. Analytic, label, callback and sampling native tests pass.
-Final fpm integration and fresh checked/optimized silhouette audits are pending.
+Final fpm integration passes 23 selected tests. Fresh checked and scoped O3
+audits using frozen rebuilt dependencies each pass all 3,662 configurations,
+seven native programs, two controlled diagnostics and the wide/million-row
+memory check. The documented CSR/sampling example compiles and runs through
+the sklearn facade. Source, dependency, object, executable, reference-runtime
+and nested evidence hashes are verified in
+validation/results/silhouette/verification.json. Existing public distance
+function bodies match commit f5f138f unchanged. Comparisons retain 3e-12
+absolute/relative tolerances and zero-sign checks, with no numeric certificates.
 MIT and retained sklearn/NumPy and reused distance-kernel attribution apply.

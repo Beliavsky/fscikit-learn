@@ -17734,3 +17734,17 @@ audit passes all 3,662 cases (2,213 accepted, 1,449 paired rejects), two native
 diagnostics and billion-feature/million-row tests (about 49 MB). Package and
 fresh profiles remain pending. Documented native seed, kwargs, memory and
 callback adaptations; MIT and existing BSD attribution are retained.
+
+
+2026-12-04: Final streamed silhouette integration verified.
+Fpm completed with 23 selected tests. Fresh checked and scoped O3 profiles
+each pass all 3,662 Source configurations (2,213 accepted and 1,449 paired
+rejections), seven native programs, two diagnostics and the wide/million-row
+sparse memory check. The documented CSR/sampling example compiles and runs
+through use sklearn. Current sources, frozen dependencies, objects,
+executables, reference runtimes and reports are rehashed in
+validation/results/silhouette/verification.json. Existing public distance
+function bodies match commit f5f138f; only an internal self-parameter bridge
+was added to that module. New comparisons use 3e-12 tolerances and signed-zero
+checks without numerical certificates. MIT and retained sklearn/NumPy/reused
+distance-kernel attribution remain. Overall translation is still ongoing.
