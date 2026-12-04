@@ -16463,8 +16463,8 @@ No convergence warning is printed; inspect the native diagnostics.
 The existing native default remains solver='native-newton', preserving its
 historical numerical and regularization conventions. L-BFGS does not apply
 the native Newton multinomial intercept gauge correction. Class-weight
-setters and explicit multiclass controls are described below. Warm starts and the
-other sklearn solvers remain future work.
+setters, explicit multiclass controls and base warm starts are described below.
+Other sklearn solvers remain future work.
 
 Dense LogisticRegressionCV propagates solver='lbfgs' to its warm coefficient
 paths and refit. It retains its existing class-weight, fold and scoring controls.
@@ -16540,8 +16540,8 @@ existing zero/two-iteration cap behavior. OvR multiclass CV supports per-head
 ROC AUC selection; final multiclass scoring with the binary roc_auc scorer
 still rejects the multiclass response, as Source does. Existing CV class-mass/
 weight validation and scorer subset limits remain.
-CSR CV fitting/scoring is documented below. Warm starts and additional solvers
-remain future work. See example/logistic_cv_multiclass.f90.
+CSR CV fitting/scoring is documented below. Additional solvers remain future
+work. See example/logistic_cv_multiclass.f90.
 
 
 ## CSR LogisticRegressionCV fitting and scoring

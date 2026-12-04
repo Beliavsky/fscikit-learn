@@ -22121,4 +22121,47 @@ Native tests pass direct warm fitting, constructor-only map copies and 825
 collected outputs across composition/nested-search clone boundaries, plus the
 unsupported CV-parameter guard. A 256-by-200,000 two-row binary multinomial
 warm CSR lifecycle passes without a dense design or feature-square Hessian.
-Full coherent/profile/package verification remains pending.
+Final coherent/profile/package verification is recorded below.
+
+Final warm-start verification (implementation 16e7031): fresh checked and
+scoped-O3 builds each pass all 40 selected native programs, including the
+three new warm tests and retained SGD/passive-aggressive/CV clone regressions.
+Both profiles reject the unsupported LogisticRegressionCV warm_start search
+parameter. A fresh external fpm consumer compiles the actual package and both
+vendor dependencies and runs the facade warm-start example successfully.
+
+Both profiles match all 111 new Source scenarios / 331 successful fits with
+11 paired shape or missing-intercept rejections and no strict differences.
+They cover binary/multiclass auto/OvR/multinomial modes, class/sample weights,
+changed C/data/targets, enabling/disabling warm starts, public seed edits,
+clone resets, intercept toggles, zero iteration caps and dense/CSR storage.
+The class-count and packed feature-width boundary behavior matches Source.
+The native composition test compares 825 collected values from unfitted and
+already-fitted wider-feature prototypes across multiclass/multioutput/chain,
+bagging/voting/stacking, selection, thresholding, CV and nested pipeline search;
+outputs agree and the caller prototype remains unchanged. Direct pipeline
+fitting instead retains its contained estimator's warm point.
+
+Each profile also completes 156 numerical-kernel cases, 218 older estimator
+cases, 381 class-weight/control cases, both 40-case CV suites, 372 dense CV
+layout cases, 252 sparse CV cases and 7,560 legacy CV groups across 255 fixtures.
+Previously documented strict iteration, tied-C/path and unbounded signed-weight
+differences remain retained; the new warm audit does not establish universal
+Source numerical parity. Entire prior-module reconstruction against c1e63f3
+confirms that solver/CV mathematics, other clone branches and unrelated
+multioutput/search dispatch remain unchanged.
+
+The 256-by-200,000 two-row binary multinomial CSR warm lifecycle peaks at
+124,338,176 bytes checked and 124,289,024 bytes scoped-O3, below the
+409,600,000-byte dense design alone. The inherited sparse CV case peaks at
+81,330,176 and 81,248,256 bytes; the base sparse case peaks at 66,646,016 and
+66,629,632 bytes respectively.
+
+Source/compiler/DLL, object, executable and nested report hashes, integrated
+warm-initialization/clone/vendor symbols and a reusable full-package dependency
+snapshot verify in validation/results/logistic_warm/verification.json. Cleanup
+removes all 100 planned generated executables / 3,024,805,567 bytes (about
+2.82 GiB) from three resolved task-owned temporary roots. Source, Git, reports,
+archives, modules and objects remain; source/object/nested-report and snapshot
+hashes verify again after cleanup in cleanup.json. Core type count remains 225.
+Nothing was pushed, and the overall sklearn translation goal remains open.
