@@ -20,6 +20,12 @@
       "file": "src/lbfgsb_blas_module.F90",
       "description": "Real64 contiguous DDOT and DAXPY use attributed scalar OpenBLAS SkylakeX accumulation/FMA, improving SciPy finite-iteration trajectory fidelity.",
       "normalized_sha256": "ea000630e55ed004198b3509c9bd35de75e9dff7a87e9e04da07ff0abb2ad77e"
+    },
+    {
+      "file": "src/lbfgsb.f90",
+      "description": "Expose the existing DCSRCH reverse-communication line search for sklearn Newton-CG. Only PUBLIC visibility changes; all vendor numerical bodies are unchanged.",
+      "before_normalized_sha256": "916500695278b4e0a167acc2bd8ed46433144076b985872c2c82c3c60212ce85",
+      "normalized_sha256": "b4df99db58e40dccfcf728ddfe0da97a03fb277bd6c9ad9293d14e09966db3b9"
     }
   ]
 }

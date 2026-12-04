@@ -22165,3 +22165,30 @@ removes all 100 planned generated executables / 3,024,805,567 bytes (about
 archives, modules and objects remain; source/object/nested-report and snapshot
 hashes verify again after cleanup in cleanup.json. Core type count remains 225.
 Nothing was pushed, and the overall sklearn translation goal remains open.
+
+
+## Logistic Newton-CG solver development
+
+Added a matrix-free Newton-CG solver with Source pointwise gradients,
+Hessian-vector products, truncated inner CG/curvature rules and strong-Wolfe
+search, including precision and Wolfe2/zoom fallbacks. Dense/CSR base and CV
+dispatch share existing weights, multiclass, warm-start and C-path machinery.
+The vendor DCSRCH visibility patch changes no existing numerical body.
+
+The initial kernel audit matches 228 Source cases (four paired zero-mass
+rejections), including losses, gradients, Hessian products, points, iteration
+counts and convergence status. Eight dedicated line-search cases match all
+three search paths, including precision acceptance, zoom, exhaustion and
+failure. Native finite-difference, estimator/warm/CV and 256-by-200,000 sparse
+tests pass; wide multinomial sparse fitting peaks at 76,136,448 bytes.
+
+Development estimator/CV audits retain strict differences requiring final
+verification. Two zero-tolerance dense CV cases retain iteration-count gaps;
+their ordinary numeric comparisons pass and reconstructed Source objective
+diagnostics are recorded without asserting hidden full-point parity. Six raw
+CSR CV cases retain one-iteration differences; two typed CV cases retain small
+path-coordinate differences. A negative-class-mass joint fit is unbounded and
+retains different trajectories. Initial nonfinite-weight query traps were
+identified; quiet queries and first-NaN argmax now pass native IEEE-state tests
+and a Source smoke case. Full corrected audits, coherent checked/optimized
+builds, external fpm verification and executable cleanup remain pending.

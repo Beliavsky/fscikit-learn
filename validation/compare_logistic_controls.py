@@ -19,7 +19,7 @@ def fixtures():
     yield {**base,**dict(multi='bad')}
 
 
-def run(executable,report,start=0,limit=None):
+def run(executable,report,start=0,limit=None,solver='lbfgs'):
     import sklearn.linear_model._logistic as source,sklearn.utils.class_weight as class_weight
     sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
     frozen={str(p):sha(p) for p in [executable,Path(__file__),Path(source.__file__),Path(class_weight.__file__)]};records=[]
@@ -45,7 +45,7 @@ def run(executable,report,start=0,limit=None):
             try:
                 with warnings.catch_warnings(record=True) as caught:
                     warnings.simplefilter('always')
-                    model=LogisticRegression(solver='lbfgs',C=.7,tol=1e-9,max_iter=c['maxiter'],fit_intercept=bool(c['intercept']),
+                    model=LogisticRegression(solver=solver,C=.7,tol=1e-9,max_iter=c['maxiter'],fit_intercept=bool(c['intercept']),
                         multi_class=c['multi'],class_weight=cw).fit(train,y,sample_weight=weight if c['weighted'] else None)
                     z=model.decision_function(test)
                     if z.ndim==1:z=z[:,None]
@@ -56,7 +56,7 @@ def run(executable,report,start=0,limit=None):
             rows.extend(' '.join(format(t,'.17g') for t in row) for row in x);rows.extend(' '.join(format(t,'.17g') for t in row) for row in query)
             rows+=[' '.join(map(str,y)),' '.join(format(t,'.17g') for t in weight)]
             if mapping:rows+=[' '.join(map(str,mapping)),' '.join(format(t,'.17g') for t in mapping.values())]
-            path.write_text('\n'.join(rows)+'\n');native=subprocess.run([str(executable),str(path)],stdin=subprocess.DEVNULL,capture_output=True,text=True)
+            path.write_text('\n'.join(rows)+'\n');native=subprocess.run([str(executable),str(path),solver],stdin=subprocess.DEVNULL,capture_output=True,text=True)
             differences=[];metrics={};source_model=None
             if error is not None:
                 if native.returncode==0 or 'fscikit-learn:' not in native.stdout+native.stderr:differences.append('controlled rejection')
@@ -79,10 +79,10 @@ def run(executable,report,start=0,limit=None):
                 class_weight=mapping if mode==2 else cw,effective_class_masses={str(int(label)):float(np.sum((weight if c['weighted'] else np.ones(n))[y==label]))*(mapping.get(int(label),1.) if mode==2 else 1.) for label in classes},differences=differences,metrics=metrics,stdout=native.stdout,stderr=native.stderr))
     assert frozen=={p:sha(p) for p in frozen}
     failures=[t['case'] for t in records if t['differences']];report.parent.mkdir(parents=True,exist_ok=True)
-    report.write_text(json.dumps(dict(configurations=len(records),failures=failures,paired_rejections=sum(t['source_error'] is not None and not t['differences'] for t in records),records=records,inputs_sha256=frozen),indent=2)+'\n')
+    report.write_text(json.dumps(dict(solver=solver,configurations=len(records),failures=failures,paired_rejections=sum(t['source_error'] is not None and not t['differences'] for t in records),records=records,inputs_sha256=frozen),indent=2)+'\n')
     print('Logistic controls:',len(records),'cases; strict differences:',failures,flush=True)
     return not failures
 
 if __name__=='__main__':
-    ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True);ap.add_argument('--start',type=int,default=0);ap.add_argument('--limit',type=int);a=ap.parse_args()
-    raise SystemExit(not run(a.executable.resolve(),a.report,a.start,a.limit))
+    ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True);ap.add_argument('--start',type=int,default=0);ap.add_argument('--limit',type=int);ap.add_argument('--solver',choices=['lbfgs','newton-cg'],default='lbfgs');a=ap.parse_args()
+    raise SystemExit(not run(a.executable.resolve(),a.report,a.start,a.limit,a.solver))

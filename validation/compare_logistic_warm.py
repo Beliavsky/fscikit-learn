@@ -71,8 +71,8 @@ def write_input(path,stages):
             lines+=[' '.join(format(v,'.17g') for v in bias)]
     path.write_text('\n'.join(lines)+'\n')
 
-def source_fit(stages):
-    model=LogisticRegression(solver='lbfgs');records=[];failure=None;caught=[]
+def source_fit(stages,solver='lbfgs'):
+    model=LogisticRegression(solver=solver);records=[];failure=None;caught=[]
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter('always')
         for number,s in enumerate(stages):
@@ -106,7 +106,7 @@ def parse_output(path):
                             prediction=values[5],iterations=values[6],niter=niter))
     return records
 
-def run(executable,report,start=0,limit=None):
+def run(executable,report,start=0,limit=None,solver='lbfgs'):
     import sklearn.linear_model._logistic as source
     sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
     frozen={str(p):sha(p) for p in [executable,Path(__file__),Path(source.__file__)]};records=[]
@@ -114,8 +114,8 @@ def run(executable,report,start=0,limit=None):
         inp=Path(directory)/'input.txt';out=Path(directory)/'output.txt'
         for number,config in enumerate(fixtures()):
             if number<start or limit is not None and number>=start+limit:continue
-            write_input(inp,config['stages']);expected,error,caught=source_fit(config['stages'])
-            native=subprocess.run([str(executable),str(inp),str(out)],stdin=subprocess.DEVNULL,capture_output=True,text=True)
+            write_input(inp,config['stages']);expected,error,caught=source_fit(config['stages'],solver)
+            native=subprocess.run([str(executable),str(inp),str(out),solver],stdin=subprocess.DEVNULL,capture_output=True,text=True)
             actual=parse_output(out);differences=[];metrics=[]
             if bool(native.returncode)!=bool(error):differences.append('rejection')
             if error and native.returncode and 'logistic warm' not in native.stdout+native.stderr:differences.append('rejection reason')
@@ -138,7 +138,7 @@ def run(executable,report,start=0,limit=None):
     assert frozen=={p:sha(p) for p in frozen}
     failures=[item['case'] for item in records if item['differences']]
     report.parent.mkdir(parents=True,exist_ok=True)
-    result=dict(configurations=len(records),successful_fits=sum(item['completed_stages'] for item in records),
+    result=dict(solver=solver,configurations=len(records),successful_fits=sum(item['completed_stages'] for item in records),
                 paired_rejections=sum(bool(item['source_error']) and item['native_returncode']!=0 for item in records),
                 failures=failures,records=records,inputs_sha256=frozen)
     report.write_text(json.dumps(result,indent=2)+'\n')
@@ -147,5 +147,5 @@ def run(executable,report,start=0,limit=None):
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True)
-    ap.add_argument('--start',type=int,default=0);ap.add_argument('--limit',type=int);a=ap.parse_args()
-    raise SystemExit(not run(a.executable.resolve(),a.report,a.start,a.limit))
+    ap.add_argument('--start',type=int,default=0);ap.add_argument('--limit',type=int);ap.add_argument('--solver',choices=['lbfgs','newton-cg'],default='lbfgs');a=ap.parse_args()
+    raise SystemExit(not run(a.executable.resolve(),a.report,a.start,a.limit,a.solver))

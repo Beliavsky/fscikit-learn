@@ -13,3 +13,6 @@ L-BFGS-B algorithm logic and termination tests are unchanged.
 PROVENANCE.json retains upstream hashes and records the patched source hash.
 This local fpm dependency supplies the optimizer for NCA and other estimators. It builds its own
 Fortran BLAS/LINPACK helpers and requires no binary BLAS library or network.
+
+Newton-CG integration also exposes the existing DCSRCH reverse-communication
+line search. Its numerical body is unchanged; see PROVENANCE.json.

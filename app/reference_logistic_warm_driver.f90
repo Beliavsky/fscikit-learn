@@ -12,15 +12,17 @@ program reference_logistic_warm_driver
   integer::n,p,nq,stages,stage,intercept,storage,weighted,warm,reset,seed,mode,mapsize,i,u,v,rows,cols
   character(1024)::path
   character(16)::multi
+  character(16)::solver
   call get_command_argument(1,path);open(newunit=u,file=trim(path),status='old')
   call get_command_argument(2,path);open(newunit=v,file=trim(path),status='replace')
+  call get_command_argument(3,solver);if(len_trim(solver)==0)solver='lbfgs'
   read(u,*)stages
   do stage=1,stages
     read(u,*)n,p,nq,intercept,storage,weighted,warm,reset,seed,mode,mapsize
     if(reset==1)call reset_sgd_fit(model)
     read(u,*)model%c,model%tol,model%max_iter
     read(u,*)multi
-    model%solver='lbfgs';model%multi_class=multi;model%fit_intercept=intercept==1;model%warm_start=warm==1
+    model%solver=solver;model%multi_class=multi;model%fit_intercept=intercept==1;model%warm_start=warm==1
     allocate(x(n,p),query(nq,p),weight(n),y(n))
     do i=1,n
       read(u,*)x(i,:)

@@ -10,6 +10,7 @@ program reference_logistic_controls_driver
   integer,allocatable::y(:),pred(:)
   integer::n,p,nq,intercept,storage,weighted,mode,mapsize,i,u
   character(1024)::path
+  character(16)::solver
   call get_command_argument(1,path);open(newunit=u,file=trim(path),status='old')
   read(u,*)n,p,nq,intercept,storage,weighted,mode,mapsize,model%c,model%tol,model%max_iter
   read(u,*)model%multi_class
@@ -30,7 +31,8 @@ program reference_logistic_controls_driver
   else if(mode==1)then
     call model%set_class_weight('balanced')
   end if
-  close(u);model%solver='lbfgs';model%fit_intercept=intercept==1
+  call get_command_argument(2,solver);if(len_trim(solver)==0)solver='lbfgs'
+  close(u);model%solver=solver;model%fit_intercept=intercept==1
   if(mod(storage,2)==0)then
     if(weighted==1)then
       call model%fit(x,y,weight)

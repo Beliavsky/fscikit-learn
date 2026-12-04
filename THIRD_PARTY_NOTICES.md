@@ -4391,3 +4391,16 @@ row reuse follow scikit-learn 1.6.1 linear_model/_logistic.py
 semantics follow sklearn/base.py. Existing scikit-learn BSD attribution and
 the previously attributed loss/optimizer terms apply. Native safe copies,
 typed clone/search integration and validation adapters are MIT.
+
+
+### Logistic Newton-CG and strong-Wolfe line search
+
+Truncated Newton/conjugate-gradient stopping and curvature rules, precision
+fallback and binary/multinomial Hessian-vector products follow scikit-learn
+1.6.1 utils/optimize.py, linear_model/_linear_loss.py and _loss/_loss.pyx.tp.
+Wolfe2 expansion, cubic/quadratic zoom interpolation and failure behavior follow
+SciPy 1.15.3 optimize/_linesearch.py. Existing scikit-learn and SciPy BSD terms
+apply to translated portions. The existing attributed L-BFGS-B dependency now
+exposes its unchanged DCSRCH routine for the More-Thuente search; the visibility
+patch and normalized hashes are recorded in its PROVENANCE.json. Original
+matrix-free dense/CSR adapters, estimator/CV dispatch and validation glue are MIT.

@@ -16591,3 +16591,37 @@ pipeline for CV/search clears it. Typed search accepts warm_start for the base
 LogisticRegression type. LogisticRegressionCV retains its own internally warmed
 C paths and has no new public warm-start search parameter; its inherited field
 does not control those paths. See example/logistic_warm.f90.
+
+
+## LogisticRegression and LogisticRegressionCV Newton-CG solver
+
+Set solver='newton-cg' on base or CV logistic regression for sklearn's Newton-CG
+algorithm. Dense and CSR fits share the existing class/sample-weight,
+auto/OvR/multinomial, probability and fitted-state contracts. Base fits support
+L2 or no penalty and published-point warm starts; CV retains its L2 C grids,
+classwise scoring/selection, path layouts and refit/averaging contracts. Native
+typed search already forwards solver to both estimator types.
+
+Newton-CG uses pointwise gradient/Hessian formulas and Hessian-vector products,
+truncated inner conjugate gradients, curvature stopping, a More-Thuente strong
+Wolfe search, the source precision fallback and Wolfe2/zoom fallback. It forms
+no feature-square Hessian. Binary products evaluate weighted rows without
+materializing a second full design; multinomial products retain per-row class
+probabilities. Sparse products traverse stored entries and preserve caller
+storage. Existing finite-input and CV working-range/weight limits remain.
+
+tol is the infinity-norm threshold for the normalized regularized gradient.
+max_iter counts outer Newton updates; unlike L-BFGS, max_iter=0 performs no
+updates. n_iter_per_class_ reports actual outer counts; solver_used_ identifies
+newton-cg. converged_ is true only when the outer gradient check succeeds before
+the cap; inspect optimization_messages_ for caps or line-search failure.
+Zero total sample weight rejects when evaluating the weighted-average loss,
+matching Source. Signed effective weights can produce indefinite or unbounded
+objectives; termination status alone does not establish a minimum.
+Nonfinite fitted coefficients can produce NaN probabilities/decisions. Queries
+preserve caller IEEE state; class prediction follows NumPy's first-NaN argmax
+rule, including first-class predictions for all-NaN multiclass decisions.
+
+The native-newton default remains its separately documented native algorithm.
+Other sklearn logistic solvers remain future work. See
+example/logistic_newton_cg.f90.

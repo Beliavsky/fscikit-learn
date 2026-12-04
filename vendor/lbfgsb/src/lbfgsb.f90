@@ -52,7 +52,7 @@
     real(wp),parameter :: two   = 2.0_wp
     real(wp),parameter :: three = 3.0_wp
 
-    public :: setulb
+    public :: setulb,dcsrch
 
     contains
 !*******************************************************************************

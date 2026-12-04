@@ -13,7 +13,7 @@ def fixtures():
     for k,refit,maxiter in itertools.product([2,3],range(2),[0,2]):yield {**base,**dict(k=k,refit=refit,maxiter=maxiter)}
 
 
-def run(executable,report):
+def run(executable,report,solver='lbfgs'):
     import sklearn.linear_model._logistic as source
     sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
     frozen={str(p):sha(p) for p in [executable,Path(__file__),Path(source.__file__)]};records=[]
@@ -26,14 +26,14 @@ def run(executable,report):
             balanced=number%2==0
             with warnings.catch_warnings(record=True) as caught:
                 warnings.simplefilter('always')
-                model=LogisticRegressionCV(Cs=[1.,.1,.1],cv=3,max_iter=c['maxiter'],tol=1e-9,solver='lbfgs',fit_intercept=bool(c['intercept']),
+                model=LogisticRegressionCV(Cs=[1.,.1,.1],cv=3,max_iter=c['maxiter'],tol=1e-9,solver=solver,fit_intercept=bool(c['intercept']),
                     refit=bool(c['refit']),scoring=c['scoring'],class_weight='balanced' if balanced else None).fit(x,y,sample_weight=weight if c['weighted'] else None)
             rows=[f'{n} {p} 9 3 0 {c["weighted"]} {int(balanced)}',f'3 3 {c["maxiter"]} 1e-9 {c["intercept"]} {c["refit"]} {c["scoring"]}','1 .1 .1']
             rows.extend(' '.join(format(t,'.17g') for t in row) for row in x);rows+=[' '.join(map(str,y))]
             if c['weighted']:rows+=[' '.join(format(t,'.17g') for t in weight)]
             rows.extend(' '.join(format(t,'.17g') for t in row) for row in query)
             rows+=[' '.join(map(str,truth)),' '.join(map(str,test_weight))];inp.write_text('\n'.join(rows)+'\n')
-            native=subprocess.run([str(executable),str(inp),str(out),'lbfgs'],stdin=subprocess.DEVNULL,capture_output=True,text=True)
+            native=subprocess.run([str(executable),str(inp),str(out),solver],stdin=subprocess.DEVNULL,capture_output=True,text=True)
             differences=[];metrics={};actual={}
             if native.returncode:differences.append('native execution')
             else:
@@ -51,10 +51,10 @@ def run(executable,report):
             records.append(dict(case=number,config=c,differences=differences,metrics=metrics,source_warnings=[str(t.message) for t in caught],stdout=native.stdout,stderr=native.stderr))
     assert frozen=={p:sha(p) for p in frozen}
     failures=[t['case'] for t in records if t['differences']];report.parent.mkdir(parents=True,exist_ok=True)
-    report.write_text(json.dumps(dict(configurations=len(records),failures=failures,records=records,inputs_sha256=frozen),indent=2)+'\n')
+    report.write_text(json.dumps(dict(solver=solver,configurations=len(records),failures=failures,records=records,inputs_sha256=frozen),indent=2)+'\n')
     print('LogisticRegressionCV L-BFGS:',len(records),'cases; strict differences:',failures,flush=True)
     return not failures
 
 if __name__=='__main__':
-    ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True);a=ap.parse_args()
-    raise SystemExit(not run(a.executable.resolve(),a.report))
+    ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True);ap.add_argument('--solver',choices=['lbfgs','newton-cg'],default='lbfgs');a=ap.parse_args()
+    raise SystemExit(not run(a.executable.resolve(),a.report,a.solver))
