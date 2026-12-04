@@ -17905,3 +17905,15 @@ reports are rehashed in
 validation/results/typed_cluster_information/verification.json. Comparisons
 use 3e-12 with zero-sign/equal-NaN checks and no certificates. MIT and existing
 third-party terms remain. The translation goal is ongoing.
+
+
+2026-12-04: Added expected_mutual_information CSR overload, composing with
+contingency_matrix_csr. Reused the unchanged mixed-gamma kernel; compacted
+occupied columns and removed zero margins while preserving original extent
+shortcuts and summation order. Raw CSR storage and IEEE state are preserved.
+Retained the existing native finite nonnegative integral-count/sample/index
+contract. All 432 valid raw-CSR Source cases pass at 3e-12 with zero signs and
+no certificates. Eleven binding diagnostics and new/existing native tests
+pass. Wide/million-row and million-sample checks peak around 37 MB, avoiding
+8 PB dense storage and an 8 GB column-margin vector. Final fpm/fresh audits
+remain pending. No public extension/type added; MIT/retained terms unchanged.

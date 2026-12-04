@@ -4012,10 +4012,33 @@ NMI divides observed MI by the chosen entropy average. AMI subtracts the
 hypergeometric expectation and retains the source signed-epsilon denominator
 floor; negative adjusted scores are valid. Entropy and expected MI use natural
 logarithms (nats). `expected_mutual_information(counts,n_samples)` accepts
-default-integer or int64 nonnegative matrices, with a nonnegative default-integer
+default-integer or int64 nonnegative matrices, or a native CSR matrix containing
+finite nonnegative integral real64 values, with a nonnegative default-integer
 sample count equal to their sum. Zero margins and nonempty all-zero tables are
 supported. Empty matrix extents and work sizes outside native indexing limits
-raise diagnostics. Smoothed real-valued contingency matrices are not raw counts.
+raise diagnostics. Smoothed/fractional contingency values are not raw counts;
+the existing native integral-count contract is retained rather than exposing
+the reference helper's unvalidated behavior on arbitrary numeric tables.
+
+CSR input can be unsorted and contain duplicates or explicit zeros. Neither
+storage nor values are changed. Positive occupied-column indices are compacted
+and zero margins are skipped without changing summation order or the reference
+one-axis shortcut. No dense table or vector covering all sparse columns is
+allocated. Storage is O(n_rows + nnz + n_samples), including the existing gamma
+caches; hypergeometric work depends on occupied margins. Successful CSR calls
+preserve IEEE flags and halting modes. CSC/COO containers and real-valued dense
+count matrices remain outside this overload.
+
+```fortran
+program expected_csr_example
+  use sklearn,only:dp,contingency_matrix_csr,expected_mutual_information
+  use sklearn_sparse,only:csr_matrix
+  implicit none
+  type(csr_matrix) :: counts
+  counts=contingency_matrix_csr([0,0,1,1],['a','a','b','b'])
+  print *,expected_mutual_information(counts,4) ! log(2)/3
+end program
+```
 
 Internal marginal/joint histograms use heap sorting and O(N) storage. Entropy,
 observed MI, pair scores and H/C/V use O(N*log(N)) sorting work without a dense

@@ -1,5 +1,12 @@
 # Third-party notices and provenance
 
+`sklearn_expected_sparse.f90` adapts scikit-learn 1.6.1
+`metrics/cluster/_expected_mutual_info_fast.pyx` sparse contingency margins to
+the existing attributed mixed-gamma kernel. Compact occupied-column indexing,
+zero-margin extent preservation, integral raw-count validation and IEEE-state
+preservation are original MIT code. Existing sklearn/SciPy/Cephes terms remain;
+no dependency, estimator type or public algorithm extension is added.
+
 The NMI/AMI and combined H/C/V adapters in `sklearn_cluster_information.f90`,
 and the scalar H/C/V adapters in `sklearn_metrics.f90`, follow scikit-learn
 1.6.1 `metrics/cluster/_supervised.py` label validation and parameter contracts.

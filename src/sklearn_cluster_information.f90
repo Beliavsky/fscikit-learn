@@ -10,6 +10,7 @@ module sklearn_cluster_information
  use sklearn_cluster_metrics_core,only:encode_labels,integer_codes
  use sklearn_feature_extraction,only:feature_string
  use sklearn_sparse,only:csr_matrix
+ use sklearn_expected_sparse,only:expected_csr
  use,intrinsic::iso_fortran_env,only:int64,real32
  use,intrinsic::ieee_arithmetic
  use,intrinsic::ieee_exceptions
@@ -20,6 +21,9 @@ module sklearn_cluster_information
  public::pair_confusion_matrix,fowlkes_mallows_score
  interface contingency_matrix
   module procedure contingency_counts,contingency_smoothed
+ end interface
+ interface expected_mutual_information
+  module procedure expected_csr
  end interface
 contains
  real(dp)function normalized_mutual_info_score(labels_true,labels_pred,average_method)result(value)

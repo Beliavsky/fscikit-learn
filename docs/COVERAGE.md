@@ -20969,3 +20969,28 @@ validation/results/typed_cluster_information/verification.json. New comparisons
 retain 3e-12 tolerances with zero-sign/equal-NaN checks and no certificates.
 No public algorithm extension or estimator type is added. MIT and retained
 sklearn/NumPy/SciPy/Cephes terms remain.
+
+
+### CSR expected mutual information (scikit-learn 1.6.1)
+
+expected_mutual_information accepts native CSR contingency matrices through
+the existing generic, so contingency_matrix_csr results compose directly.
+Stored values must be finite nonnegative integers in real64 storage, with
+the same sample-count consistency/index bounds as existing dense integer
+overloads. Fractional/smoothed values are rejected under the documented native
+raw-count contract; arbitrary invalid Source-helper inputs are not a parity
+claim. Unsorted duplicates and explicit zeros remain unmodified.
+
+Positive occupied columns are compacted; zero margins add no summands, and
+original extents preserve the one-axis shortcut. No dense table or full-width
+column vector is allocated. The corrected numerical kernel, integer overloads,
+typed scores and other calculations remain unchanged. Successful CSR calls
+preserve IEEE flags/modes. No new algorithm extension or estimator is added.
+
+Development validation passes 432 valid raw-CSR Source cases at 3e-12 with
+zero-sign checks and no certificates. Eleven native raw-count/index diagnostics
+pass separately. New CSR and existing clustering-information native programs
+pass. Million-row/billion-column CSR and million-sample cache checks use around
+37 MB, below 256 MiB; the largest shape would require an 8 PB dense table and
+an 8 GB column-margin vector. Final package integration and fresh CSR-EMI audits
+are pending. MIT integration and retained third-party terms remain.
