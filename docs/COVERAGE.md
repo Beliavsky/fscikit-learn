@@ -21223,3 +21223,18 @@ SciPy. This is an explicit numerical limitation, not full bitwise parity.
 Six state diagnostics and a million-row one-feature workspace check pass;
 the latter matches sklearn moments and distance sums at about 66 MB.
 Final package/profile evidence is recorded after integration below.
+
+Final integration: fpm passes 11 selected native programs. Fresh checked and
+scoped optimized builds each pass those same 11 programs, all 1,336 new
+state-transition fixtures (1,294 successful calls and 42 paired rejections),
+782 retained robust-covariance result groups with their existing univariate
+tie certificates, six diagnostics and the million-row workspace check at
+about 65 MB. The quantile probe in both profiles records 4,056 bitwise matches
+and 50 differences of at most four ULP among 4,106 values; no cutoff-parity
+claim is made for dimensions with those differences. Optimization is scoped
+to the new quantile and robust-covariance modules; dependent callers retain
+checked compilation. The API example compiles and runs through use sklearn.
+Exact retained-procedure comparisons and frozen input, dependency, object,
+executable and nested-report hashes are verified in
+validation/results/robust_postprocess/verification.json. Implementation
+commit: 7f9db2e. Root package MIT licensing and third-party notices are retained.
