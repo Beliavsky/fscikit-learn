@@ -16322,3 +16322,32 @@ not imply equality. No ordinary comparison tolerance is widened.
 TruncatedSVD constructor-only cloning and nested search accept n_components,
 algorithm, tol, n_iter, n_oversamples, power_iteration_normalizer and random_state.
 See `example/truncated_arpack.f90` for a CSR example.
+
+
+## KernelPCA ARPACK and automatic solver selection
+
+`kernel_pca%eigen_solver='arpack'` uses the shared namespaced ARPACK backend
+with largest-algebraic (`LA`) eigenvalue selection, Source-seeded initial
+vectors and direct `tol=0._dp` by default. Finite nonnegative tolerances are
+accepted. Native `max_iter=0` represents Source None (10*n_samples iterations);
+positive integers set an explicit limit. Nonconvergence produces a controlled
+native diagnostic containing the ARPACK info code.
+
+Explicit `eigen_solver='auto'` follows sklearn 1.6.1: ARPACK when n_samples>200
+and the clipped component count is less than 10; dense otherwise. The native
+default remains 'dense'. Requested ARPACK with a component count at least the
+sample count uses the dense fallback, matching SciPy eigsh on a dense kernel.
+The existing n_components=0/None and remove_zero_eig rules remain unchanged.
+
+Dense/CSR designs, mixed dense/CSR queries, noncanonical CSR entries, built-in
+and row-callback kernels use their existing Gram construction and projection
+paths. Precomputed input remains dense only. Learned inverse fitting remains
+dense-design only and rejects precomputed kernels. The selected eigenvalues
+undergo the existing PSD checks; unselected negative eigenvalues are not grounds
+for rejection, as in Source. This distinction requires LA rather than LM.
+
+KernelPCA still allocates the dense sample-by-sample kernel matrix. ARPACK avoids
+the full dense eigendecomposition but does not make kernel storage linear.
+The backend has saved state and requires serialized calls within a process.
+Existing dense/randomized operations, centering, projection and inverse bodies
+are retained. See `example/kernel_arpack.f90`.

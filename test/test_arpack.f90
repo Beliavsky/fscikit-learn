@@ -29,6 +29,13 @@ program test_arpack
   diagonal=[(real(i,dp),i=1,n)]
   call symmetric_arpack(n,k,multiply,initial,values,vectors,1.e-10_dp,info)
   call require(info==0.and.maxval(abs(values-expected))<2.e-9_dp,'ARPACK restarts cleanly after failure')
+  diagonal(1)=-500
+  call symmetric_arpack(n,k,multiply,initial,values,vectors,0._dp,info,selection='LA')
+  call require(info==0.and.maxval(abs(values-expected))<3.e-12_dp,'ARPACK largest algebraic selection')
+  call symmetric_arpack(n,k,multiply,initial,values,vectors,0._dp,info,max_iter=1)
+  call require(info==1,'ARPACK explicit iteration limit retains nonconvergence')
+  call symmetric_arpack(n,k,multiply,initial,values,vectors,0._dp,info,selection='LA',max_iter=800)
+  call require(info==0.and.maxval(abs(values-expected))<3.e-12_dp,'ARPACK recovers after iteration limit')
   print *,'Namespaced symmetric ARPACK: PASS'
 contains
   subroutine multiply(x,y)

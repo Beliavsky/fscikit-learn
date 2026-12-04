@@ -4308,3 +4308,14 @@ SciPy 1.15.3 sparse/linalg/_eigen/_svds.py. Existing scikit-learn BSD terms and
 LICENSES/scipy-COPYING apply to their respective translated contracts. The
 shared numerical backend retains the ARPACK-NG and reference LAPACK notices
 and provenance listed above. Original project contributions remain MIT.
+
+
+### KernelPCA ARPACK and auto selection
+
+KernelPCA solver routing, uniform starting vectors, direct tolerance and maximum
+iteration handling follow scikit-learn 1.6.1 decomposition/_kernel_pca.py and
+utils/_arpack.py, with SciPy 1.15.3 sparse/linalg/_eigen/arpack/arpack.py eigsh
+contracts. Existing scikit-learn BSD and LICENSES/scipy-COPYING terms apply to
+their respective portions. Numerical kernels retain the previously recorded
+ARPACK-NG/reference LAPACK BSD notices and provenance. Original typed adapter
+and integration contributions remain MIT.

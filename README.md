@@ -302,7 +302,9 @@ TruncatedSVD also supports dense/CSR ARPACK fitting with tolerance controls; see
 [the ARPACK example](example/truncated_arpack.f90) and
 [its numerical contract](docs/API.md#dense-and-csr-truncatedsvd-arpack).
 
-KernelPCA can learn an approximate inverse using kernel ridge regression; see
+KernelPCA supports dense, randomized and ARPACK eigensolvers plus explicit auto
+selection; see [the ARPACK example](example/kernel_arpack.f90).
+It can learn an approximate inverse using kernel ridge regression; see
 [the reconstruction example](example/kernel_preimage.f90).
 
 LinearDiscriminantAnalysis offers SVD classification and discriminant projection

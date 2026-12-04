@@ -18080,3 +18080,6 @@ TruncatedSVD ARPACK: implemented dense/CSR normal-operator fitting, tol, Source 
 
 
 TruncatedSVD ARPACK final verification: implementation 0846bf1 and validation documentation 3ff5a30. Checked fpm package and fresh checked/scoped O3 builds each pass 21 native tests. New standalone audit: 259 cases, 244 fits, 15 paired rejections, two explicitly retained constant zero-variance ratio differences. Six-candidate Pipeline/Ridge search matches Source scores and exact ranks; original tied-rank difference is retained separately. Retained randomized TruncatedSVD: 680 fixtures/8160 groups; PCA: 284 cases plus composition state replays. Example and artifact hashes verified. Removed 1460 generated executables / 11179863472 bytes; source, Git, reports, archives, mods and objects retained. Post-cleanup hashes verify. No push; full translation goal remains open.
+
+
+KernelPCA ARPACK: added LA eigenvalue selection, tol, max_iter and explicit auto routing with dense fallback. Backend default LM operations and existing KernelPCA/PCA/TruncatedSVD mathematical bodies are retained. Development Source audits and independent native algebraic/residual/RNG/fallback checks pass. Package and profile validation pending.

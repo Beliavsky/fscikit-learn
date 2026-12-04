@@ -2,6 +2,7 @@
 module sklearn_kernel_pca
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   use sklearn_common
+  use sklearn_arpack,only:symmetric_arpack
   use sklearn_randomized_svd_core,only:randomized_svd
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_sparse,only:csr_matrix
@@ -19,7 +20,8 @@ module sklearn_kernel_pca
   type :: kernel_pca
     integer :: n_components=0
     real(dp) :: degree=3
-    integer :: iterated_power=-1,random_state=0
+    integer :: iterated_power=-1,random_state=0,max_iter=0
+    real(dp)::tol=0
     character(16)::eigen_solver='dense'
     integer::n_features_in_=0,n_samples_fit_=0
     logical::sparse_fit_=.false.
@@ -73,7 +75,11 @@ contains
       call require(.false.,'unknown kernel PCA kernel')
     end select
     call require(self%n_components>=0,'kernel PCA n_components must be nonnegative')
-    call require(self%eigen_solver=='dense'.or.self%eigen_solver=='randomized','unsupported kernel PCA eigen_solver')
+    call require(any(self%eigen_solver==[character(16)::'dense','randomized','arpack','auto']), &
+      'unsupported kernel PCA eigen_solver')
+    call require(ieee_is_finite(self%tol),'kernel PCA tol must be finite')
+    call require(self%tol>=0,'kernel PCA tol must be nonnegative')
+    call require(self%max_iter>=0,'kernel PCA max_iter must be positive or 0 for default')
     call require(self%iterated_power>=-1,'kernel PCA iterated_power must be nonnegative or -1 for auto')
     call require(self%random_state>=0,'kernel PCA random_state must be nonnegative')
     call require(ieee_is_finite(self%alpha),'kernel PCA alpha must be finite and nonnegative')
@@ -117,10 +123,12 @@ contains
   subroutine fit_kernel(self,k)
     class(kernel_pca),intent(inout)::self
     real(dp),intent(inout)::k(:,:)
-    real(dp),allocatable::values(:),vectors(:,:),right(:,:)
+    real(dp),allocatable::values(:),vectors(:,:),right(:,:),initial(:)
     integer,allocatable::order(:)
     type(legacy_random_state)::rng
-    integer::n,c,j,p
+    integer::n,c,j,p,info
+    character(16)::solver
+    character(96)::message
     real(dp)::largest,negative_limit,orientation
     n=self%n_samples_fit_;call check_x(k)
     call require(all(shape(k)==[n,n]),'precomputed kernel must be square')
@@ -130,7 +138,24 @@ contains
     k=k-spread(self%k_fit_rows_,1,n)-spread(sum(k,dim=2)/n,2,n)+self%k_fit_all_
     c=self%n_components; if(c==0) c=n
     c=min(c,n)
-    if(self%eigen_solver=='randomized')then
+    solver=self%eigen_solver
+    if(solver=='auto')then
+      solver='dense'
+      if(n>200.and.c<10)solver='arpack'
+    end if
+    if(solver=='arpack'.and.c<n)then
+      allocate(initial(n));call rng%seed(self%random_state)
+      do j=1,n
+        initial(j)=2*rng%uniform()-1
+      end do
+      if(self%max_iter==0)then
+        call symmetric_arpack(n,c,multiply,initial,values,vectors,self%tol,info,selection='LA')
+      else
+        call symmetric_arpack(n,c,multiply,initial,values,vectors,self%tol,info,selection='LA',max_iter=self%max_iter)
+      end if
+      write(message,'(A,I0)')'kernel PCA ARPACK iteration/extraction failed with info=',info
+      call require(info==0,trim(message))
+    else if(solver=='randomized')then
       call rng%seed(self%random_state)
       if(self%iterated_power==-1)then
         call randomized_svd(k,c,rng,values,vectors,right,flip_sign=.false.)
@@ -162,6 +187,12 @@ contains
       p=maxloc(abs(self%eigenvectors_(:,j)),dim=1)
       if(self%eigenvectors_(p,j)<0) self%eigenvectors_(:,j)=-self%eigenvectors_(:,j)
     end do
+  contains
+    subroutine multiply(input,output)
+      real(dp),intent(in)::input(:)
+      real(dp),intent(out)::output(:)
+      output=matmul(k,input)
+    end subroutine
   end subroutine
   subroutine learn_inverse(self,x)
     class(kernel_pca),intent(inout)::self

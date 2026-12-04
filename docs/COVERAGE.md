@@ -127,7 +127,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | random | `sample_without_replacement` | Auto/permutation, tracking, reservoir and pool; zero-based sampled values; scalar uint32 seeds or mutable native RNG state |
 | murmurhash | `murmurhash3_32` | Raw-byte/UTF-8 and bounded integer/boolean keys; int32 arrays through rank 15; uint32 seeds and signed/positive results in portable int64 storage |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
-| kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi or seeded randomized-SVD eigensolver; out-of-sample transform and learned kernel-ridge pre-images |
+| kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi, seeded randomized-SVD or ARPACK eigensolver with automatic selection; out-of-sample transform and learned kernel-ridge pre-images |
 | manifold | `isomap`, `tsne`; `trustworthiness`; re-exports `spectral_embedding`, `mds`, `locally_linear_embedding` | Isomap radius/fixed-count graphs, dense/CSR precomputed distances and FW/Dijkstra paths; exact and Barnes-Hut t-SNE with sparse affinities, CSR distances, adaptive gains and two-stage momentum; neighborhood rank trustworthiness; spectral embedding; metric/nonmetric SMACOF; dense standard/Hessian/modified LLE and LTSA with barycentric query transforms |
 | spectral | `spectral_embedding` | Dense symmetric eigensolver; RBF, symmetrized nearest-neighbor or precomputed affinity; degree normalization; connected-component count |
 | density | `kernel_density` | KD/Ball-tree log densities with six kernels; Minkowski-family metrics and feature weights; query tolerances/traversal controls; sample weights and bandwidth rules; NumPy-compatible Gaussian/tophat draws |
@@ -21603,3 +21603,22 @@ modules and objects are preserved. The inventory and result are recorded in
 validation/results/truncated_arpack/cleanup.json. Binary hashes describe the
 completed runs; those programs require rebuilding for another run. No push
 was performed. The overall sklearn translation goal remains open.
+
+
+## KernelPCA ARPACK and auto routing
+
+Added sklearn 1.6.1 KernelPCA ARPACK fitting and explicit auto selection,
+finite nonnegative tol and max_iter (native zero maps Source None). The
+shared ARPACK adapter adds optional LA selection and iteration limits;
+default LM operations remain structurally identical after removing the new
+optional controls. All affected module consumers are rebuilt to keep the
+Fortran interfaces coherent. Core type count remains 225.
+
+Development checks cover dense/CSR and mixed queries, noncanonical duplicate
+CSR storage, callable and built-in kernels, positive selected eigenvalues
+from indefinite kernels, the 200/201-sample auto boundary, full-rank dense
+fallback, inverse fitting, invalid data/controls and nonconvergence. Native
+tests independently check algebraic eigenvalues and residuals, RNG isolation,
+owned state, fallback and backend recovery after iteration-limit failure.
+Existing KernelPCA dense/randomized bodies and all PCA/TruncatedSVD bodies
+are retained. Final package/profile results follow after validation.
