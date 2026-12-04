@@ -116,7 +116,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | naive_bayes | `gaussian_nb`, `multinomial_nb`, `bernoulli_nb`, `complement_nb`, `categorical_nb` | Weighted/streaming Gaussian moments, empirical/fixed priors and variance smoothing; dense/CSR weighted and streaming discrete event counts and fixed/empirical priors; nonnegative scalar alpha and force_alpha flooring, plus feature-wise Multinomial/Complement smoothing; Bernoulli threshold or raw-feature mode; optional complement normalization |
 | neighbors | `neighborhood_components_analysis`, `nearest_neighbors`, `kneighbors_classifier`, `kneighbors_regressor`, `radius_neighbors_classifier`, `radius_neighbors_regressor`, `nearest_centroid`; re-exports `local_outlier_factor`, `kernel_density` | Supervised NCA metric learning; dense NearestNeighbors with automatic, brute, KDTree and BallTree search, CSR brute fitting and mixed dense/CSR queries, and CSR graphs; brute dense/CSR fixed-count classifier/regressor search with uniform/distance weights, plus dense/CSR radius queries; mean/median nearest centroids with shrinkage, uniform/empirical/custom priors and Euclidean discriminant probabilities; tree-based kernel density |
 | cluster | `kmeans`, `bisecting_kmeans`, `mini_batch_kmeans`, `spectral_coclustering`, `spectral_biclustering`, `hdbscan`, `dbscan`, `agglomerative_clustering`, `feature_agglomeration`, `mean_shift`, `affinity_propagation`, `spectral_clustering`, `optics`, `birch`; `k_means`, `kmeans_plusplus`, `estimate_bandwidth`, `cluster_optics_dbscan`, `cluster_optics_xi`, `ward_tree`, `linkage_tree` | Weighted dense/CSR Lloyd and Elkan with source-seeded k-means++/random restarts and functional results; paired row/column spectral partitions and checkerboard biclustering; weighted streaming mini-batch centroids; bisecting centroid hierarchy with Lloyd/Elkan splits; density expansion; single/complete/average/Ward merge trees and feature pooling; flat-kernel mode seeking; damped exemplar messages; normalized-Laplacian clustering with k-means or pivoted QR assignment; OPTICS reachability ordering, Xi hierarchy and DBSCAN extraction; BIRCH streaming CF tree and optional Ward clustering; public full/partial Ward trees with connectivity completion and parent forests; fitted Ward/single/complete/average connectivity and threshold cuts; streamed/sparse single-linkage MSTs |
-| decomposition | `pca`, `incremental_pca`, `truncated_svd`, `nmf`, `mini_batch_nmf`, `sparse_pca`, `mini_batch_sparse_pca`, `dictionary_learning`, `mini_batch_dictionary_learning`, `sparse_coder`, `latent_dirichlet_allocation`; `sparse_encode`, `dict_learning`, `dict_learning_online`, `non_negative_factorization`; re-exports `kernel_pca`, `factor_analysis`, `fast_ica` | Full/randomized/covariance/ARPACK PCA with automatic routing and CSR ARPACK/covariance fitting; PCA whitening/inversion, variance/Minka dimension selection and probabilistic scores; streaming stacked-SVD IncrementalPCA; exact dense and randomized dense/CSR TruncatedSVD; regularized NMF coordinate descent and beta-divergence multiplicative updates, with a free function supporting fixed-H solves; sparse dictionary factorization and SparsePCA; batch/online functional dictionary entry points with owned results and mutable typed callbacks; five sparse coding methods; nonlinear kernel PCA; full/randomized-SVD factor analysis with orthogonal rotations; parallel/deflation ICA |
+| decomposition | `pca`, `incremental_pca`, `truncated_svd`, `nmf`, `mini_batch_nmf`, `sparse_pca`, `mini_batch_sparse_pca`, `dictionary_learning`, `mini_batch_dictionary_learning`, `sparse_coder`, `latent_dirichlet_allocation`; `sparse_encode`, `dict_learning`, `dict_learning_online`, `non_negative_factorization`; re-exports `kernel_pca`, `factor_analysis`, `fast_ica` | Full/randomized/covariance/ARPACK PCA with automatic routing and CSR ARPACK/covariance fitting; PCA whitening/inversion, variance/Minka dimension selection and probabilistic scores; streaming stacked-SVD IncrementalPCA; exact dense and randomized/ARPACK dense/CSR TruncatedSVD; regularized NMF coordinate descent and beta-divergence multiplicative updates, with a free function supporting fixed-H solves; sparse dictionary factorization and SparsePCA; batch/online functional dictionary entry points with owned results and mutable typed callbacks; five sparse coding methods; nonlinear kernel PCA; full/randomized-SVD factor analysis with orthogonal rotations; parallel/deflation ICA |
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
@@ -21536,3 +21536,29 @@ validation/results/pca_sparse/cleanup.json. Binary hashes refer to the completed
 run; deleted executables must be rebuilt to rerun validation. Package source and
 report hashes were checked again after cleanup. No push was performed, and the
 full sklearn translation goal remains open.
+
+
+## Dense/CSR TruncatedSVD ARPACK
+
+TruncatedSVD adds the sklearn 1.6.1 ARPACK algorithm, finite nonnegative tol,
+raw-CSR total variance, Source U*S versus X*V fit-transform selection, and
+constructor-only search cloning and parameter updates. The smaller-side
+normal operator and posterior factorization share PCA's existing ARPACK path.
+PCA factor extraction is shared without changing its operations; retained
+procedure checks and PCA reference regressions protect the existing contract.
+Core type count remains 225. Full/randomized mathematical bodies are retained.
+
+Development standalone checks cover 259 cases: 244 successful fits and 15
+paired rejections. Two constant-input zero-tolerance cases retain strict
+Source infinity versus native NaN ratio differences; both total variances are
+zero and independent certificates require nonfinite ratios and negligible
+coordinate variance. All other ordinary fields use unchanged tolerances.
+Default strict validation rejects these differences; --allow-undefined-ratios
+permits only those certified cases while retaining source_failures.
+
+The initial search fixture compared duplicate tolerance candidates whose
+mathematically tied scores acquired different ranks through rounding. Its
+failed report remains saved as initial_tied_composition.json. The replacement
+fixture varies component count and Ridge regularization with positive ARPACK
+tolerance, testing six distinct candidates across three folds with exact ranks.
+Final package and profile validation follows when completed.

@@ -16,7 +16,7 @@ REJECTIONS={'algorithm':'unsupported SVD algorithm','power':'n_iter must be nonn
  'normalizer':'unsupported SVD power_iteration_normalizer','rank':'invalid SVD n_components',
  'rank_large':'invalid SVD n_components','capacity':'sampling dimension exceeds integer capacity',
  'single_feature':'randomized SVD requires at least two features','dense_nan':'X contains NaN or infinity',
- 'csr_full':'CSR fitting requires randomized algorithm','csr_nan':'CSR data must be finite',
+ 'csr_full':'CSR fitting requires randomized or arpack algorithm','csr_nan':'CSR data must be finite',
  'csr_empty':'CSR shape must be nonempty','csr_pointer':'CSR pointer endpoints are invalid',
  'csr_column':'CSR column index is out of bounds','csr_unfitted':'truncated_svd is not fitted',
  'csr_features':'CSR feature count mismatch','csr_query_nan':'CSR data must be finite',

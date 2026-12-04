@@ -19,7 +19,7 @@ module sklearn_search_adapters
   use sklearn_ensemble, only: random_forest_classifier,random_forest_regressor, &
     gradient_boosting_classifier,gradient_boosting_regressor,reset_forest_fit
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler
-  use sklearn_decomposition, only: pca
+  use sklearn_decomposition, only: pca,truncated_svd
   use sklearn_feature_selection, only: select_k_best,variance_threshold,select_from_model
   use sklearn_pipeline, only: pipeline
   use sklearn_mlp_adapters,only:reset_mlp_fit,set_mlp_params
@@ -56,6 +56,7 @@ contains
   recursive subroutine reset_search_clone(model)
     class(*), intent(inout) :: model
     type(pca)::fresh_pca
+    type(truncated_svd)::fresh_svd
     integer :: i
     select type(model)
     type is(pca)
@@ -65,6 +66,11 @@ contains
       fresh_pca%iterated_power=model%iterated_power;fresh_pca%n_oversamples=model%n_oversamples
       fresh_pca%random_state=model%random_state;fresh_pca%variance_fraction=model%variance_fraction
       fresh_pca%tol=model%tol;model=fresh_pca
+    type is(truncated_svd)
+      fresh_svd%n_components=model%n_components;fresh_svd%algorithm=model%algorithm
+      fresh_svd%n_iter=model%n_iter;fresh_svd%n_oversamples=model%n_oversamples
+      fresh_svd%power_iteration_normalizer=model%power_iteration_normalizer
+      fresh_svd%random_state=model%random_state;fresh_svd%tol=model%tol;model=fresh_svd
     type is(pipeline)
       if(allocated(model%steps)) then
         do i=1,size(model%steps)
@@ -902,6 +908,17 @@ contains
         else
           model%iterated_power=value%as_integer()
         end if
+      case default;done=.false.
+      end select
+    type is(truncated_svd)
+      select case(name)
+      case('n_components');model%n_components=value%as_integer()
+      case('algorithm');model%algorithm=value%as_text()
+      case('n_iter');model%n_iter=value%as_integer()
+      case('n_oversamples');model%n_oversamples=value%as_integer()
+      case('random_state');model%random_state=value%as_integer()
+      case('tol');model%tol=value%as_real()
+      case('power_iteration_normalizer');model%power_iteration_normalizer=value%as_text()
       case default;done=.false.
       end select
     type is(select_k_best)

@@ -28,10 +28,10 @@ module sklearn_arpack
     subroutine fsk_arpack_dseupd(rvec,howmny,selected,d,z,ldz,sigma,bmat,n,which,nev,tol, &
         resid,ncv,v,ldv,iparam,ipntr,workd,workl,lworkl,info)
       import dp
+      integer::ldz,n,nev,ncv,ldv,lworkl,info,iparam(11),ipntr(11)
       logical::rvec,selected(ncv)
       character::howmny,bmat
       character(2)::which
-      integer::ldz,n,nev,ncv,ldv,lworkl,info,iparam(11),ipntr(11)
       real(dp)::d(nev),z(ldz,nev),sigma,tol,resid(n),v(ldv,ncv),workd(3*n),workl(lworkl)
     end subroutine
   end interface

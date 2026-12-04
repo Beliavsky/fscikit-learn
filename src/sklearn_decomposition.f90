@@ -37,6 +37,13 @@ module sklearn_decomposition
   interface non_negative_factorization
     module procedure non_negative_factorization_dense,non_negative_factorization_sparse
   end interface
+  abstract interface
+    subroutine svd_vector_operator(x,y)
+      import dp
+      real(dp),intent(in)::x(:)
+      real(dp),intent(out)::y(:)
+    end subroutine
+  end interface
   type :: pca
     integer :: n_components=0,n_samples_=0,n_components_=0,n_features_in_=0
     character(16) :: dimension_mode='count',svd_solver='full',fit_svd_solver_='full'
@@ -65,6 +72,7 @@ module sklearn_decomposition
   type :: truncated_svd
     integer :: n_components=2,n_components_=0,n_features_in_=0,n_iter=5,n_oversamples=10,random_state=0
     character(16) :: algorithm='full'
+    real(dp) :: tol=0
     character(8) :: power_iteration_normalizer='auto'
     real(dp), allocatable :: components_(:,:),singular_values_(:),explained_variance_(:)
     real(dp), allocatable :: explained_variance_ratio_(:)
@@ -435,16 +443,65 @@ contains
     self%noise_variance_=0
     if(k<r)self%noise_variance_=sum(values(k+1:))/(p-k)
   end subroutine
+  subroutine arpack_svd_factors(n,p,k,seed,tol,forward,backward,left,singular,vt,info)
+    ! scipy 1.15.3 _svds.py: smaller normal operator, QR and posterior SVD.
+    integer,intent(in)::n,p,k,seed
+    real(dp),intent(in)::tol
+    procedure(svd_vector_operator)::forward,backward
+    real(dp),allocatable,intent(out)::left(:,:),singular(:),vt(:,:)
+    integer,intent(out)::info
+    real(dp),allocatable::initial(:),values(:),basis(:,:),av(:,:),u(:,:),small_v(:,:),right(:,:),rows(:),columns(:)
+    type(legacy_random_state)::rng
+    integer::q,i,index
+    q=min(n,p)
+    call require(int(max(n,p),int64)*k<=huge(0),'ARPACK thin SVD workspace exceeds native index range')
+    allocate(initial(q),rows(n),columns(p));call rng%seed(seed)
+    do i=1,q
+      initial(i)=2*rng%uniform()-1
+    end do
+    call symmetric_arpack(q,k,normal_operator,initial,values,basis,tol**2,info)
+    if(info/=0)return
+    basis=qr_basis(basis,source_reflector=.true.)
+    allocate(av(max(n,p),k),u(max(n,p),k),small_v(k,k),singular(k))
+    do i=1,k
+      if(n>=p)then
+        call forward(basis(:,i),av(:,i))
+      else
+        call backward(basis(:,i),av(:,i))
+      end if
+    end do
+    call dense_svd(av,singular,u,small_v);call pca_complete_thin_left(u)
+    if(n>=p)then
+      left=u;right=matmul(basis,small_v)
+    else
+      left=matmul(basis,small_v);right=u
+    end if
+    do i=1,k
+      index=maxloc(abs(right(:,i)),dim=1)
+      if(right(index,i)<0)then
+        right(:,i)=-right(:,i);left(:,i)=-left(:,i)
+      end if
+    end do
+    vt=transpose(right)
+  contains
+    subroutine normal_operator(input,output)
+      real(dp),intent(in)::input(:)
+      real(dp),intent(out)::output(:)
+      if(n>=p)then
+        call forward(input,rows);call backward(rows,output)
+      else
+        call backward(input,columns);call forward(columns,output)
+      end if
+    end subroutine
+  end subroutine
   subroutine pca_arpack_core(self,x,sparse_x,fit_transformed)
     class(pca),intent(inout)::self
     real(dp),optional,intent(in)::x(:,:)
     type(csr_matrix),optional,intent(in)::sparse_x
     real(dp),allocatable,optional,intent(out)::fit_transformed(:,:)
-    real(dp),allocatable::centered(:,:),variance(:),initial(:),values(:),basis(:,:),av(:,:), &
-      u(:,:),small_v(:,:),singular(:),left(:,:),right(:,:),rows(:),columns(:)
-    type(legacy_random_state)::rng
+    real(dp),allocatable::centered(:,:),variance(:),singular(:),left(:,:),vt(:,:)
     real(dp)::total
-    integer::n,p,q,k,i,index,info
+    integer::n,p,q,k,info
     character(96)::message
     if(present(sparse_x))then
       n=sparse_x%n_rows;p=sparse_x%n_cols
@@ -469,36 +526,11 @@ contains
       self%mean_=sum(x,dim=1)/n;centered=x-spread(self%mean_,1,n)
       total=sum(centered**2)/(n-1)
     end if
-    allocate(initial(q),rows(n),columns(p));call rng%seed(self%random_state)
-    do i=1,q
-      initial(i)=2*rng%uniform()-1
-    end do
-    call symmetric_arpack(q,k,normal_operator,initial,values,basis,self%tol**2,info)
+    call arpack_svd_factors(n,p,k,self%random_state,self%tol,forward,backward,left,singular,vt,info)
     write(message,'(A,I0)')'PCA ARPACK iteration/extraction failed with info=',info
     call require(info==0,trim(message))
-    basis=qr_basis(basis,source_reflector=.true.)
-    allocate(av(max(n,p),k),u(max(n,p),k),small_v(k,k),singular(k))
-    do i=1,k
-      if(n>=p)then
-        call forward(basis(:,i),av(:,i))
-      else
-        call backward(basis(:,i),av(:,i))
-      end if
-    end do
-    call dense_svd(av,singular,u,small_v);call pca_complete_thin_left(u)
-    if(n>=p)then
-      left=u;right=matmul(basis,small_v)
-    else
-      left=matmul(basis,small_v);right=u
-    end if
-    do i=1,k
-      index=maxloc(abs(right(:,i)),dim=1)
-      if(right(index,i)<0)then
-        right(:,i)=-right(:,i);left(:,i)=-left(:,i)
-      end if
-    end do
     self%n_samples_=n;self%n_features_in_=p;self%n_components_=k;self%fit_svd_solver_='arpack'
-    self%components_=transpose(right);self%singular_values_=singular
+    self%components_=vt;self%singular_values_=singular
     self%explained_variance_=singular**2/real(n-1,dp)
     self%explained_variance_ratio_=self%explained_variance_/total
     self%noise_variance_=(total-sum(self%explained_variance_))/(q-k)
@@ -540,15 +572,6 @@ contains
         output=output-self%mean_*sum(input)
       else
         output=matmul(transpose(centered),input)
-      end if
-    end subroutine
-    subroutine normal_operator(input,output)
-      real(dp),intent(in)::input(:)
-      real(dp),intent(out)::output(:)
-      if(n>=p)then
-        call forward(input,rows);call backward(rows,output)
-      else
-        call backward(input,columns);call forward(columns,output)
       end if
     end subroutine
   end subroutine
@@ -796,13 +819,21 @@ contains
     class(truncated_svd), intent(in) :: self
     integer, intent(in) :: n,p
     logical, intent(in) :: sparse
-    call require(any(self%algorithm==[character(16)::'full','randomized']),'unsupported SVD algorithm')
+    call require(any(self%algorithm==[character(16)::'full','randomized','arpack']),'unsupported SVD algorithm')
     call require(self%n_iter>=0,'SVD n_iter must be nonnegative')
     call require(self%n_oversamples>0,'SVD n_oversamples must be positive')
     call require(self%random_state>=0,'SVD random_state must be nonnegative')
     call require(any(self%power_iteration_normalizer==[character(8)::'auto','none','LU','QR']), &
       'unsupported SVD power_iteration_normalizer')
-    if(sparse) call require(self%algorithm=='randomized','SVD CSR fitting requires randomized algorithm')
+    call require(ieee_is_finite(self%tol),'SVD tol must be finite')
+    call require(self%tol>=0,'SVD tol must be nonnegative')
+    if(sparse) call require(self%algorithm=='randomized'.or.self%algorithm=='arpack', &
+      'SVD CSR fitting requires randomized or arpack algorithm')
+    if(self%algorithm=='arpack')then
+      call require(p>=2,'ARPACK SVD requires at least two features')
+      call require(self%n_components>0.and.self%n_components<min(n,p),'ARPACK SVD requires 0 < n_components < min(shape)')
+      return
+    end if
     if(self%algorithm=='full') then
       call require(self%n_components>0.and.self%n_components<=min(n,p),'invalid SVD n_components')
     else
@@ -810,6 +841,85 @@ contains
       call require(self%n_components>0.and.self%n_components<=p,'invalid SVD n_components')
       call require(self%n_components<=huge(1)-self%n_oversamples,'SVD sampling dimension exceeds integer capacity')
     end if
+  end subroutine
+  subroutine svd_arpack_core(self,x,sparse_x,fit_transformed)
+    class(truncated_svd),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix),optional,intent(in)::sparse_x
+    real(dp),allocatable,optional,intent(out)::fit_transformed(:,:)
+    real(dp),allocatable::u(:,:),s(:),vt(:,:),z(:,:),means(:),variance(:)
+    real(dp)::total
+    integer::n,p,k,j,info
+    logical::flags(size(ieee_all)),modes(size(ieee_all))
+    character(96)::message
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.);call ieee_set_flag(ieee_all,.false.)
+    if(present(sparse_x))then
+      call sparse_x%validate();n=sparse_x%n_rows;p=sparse_x%n_cols
+      call require(n>0.and.p>0,'SVD CSR shape must be nonempty')
+      call require(all(ieee_is_finite(sparse_x%data)),'SVD CSR data must be finite')
+      call svd_controls(self,n,p,.true.)
+    else
+      call check_x(x);n=size(x,1);p=size(x,2);call svd_controls(self,n,p,.false.)
+    end if
+    k=self%n_components
+    call arpack_svd_factors(n,p,k,self%random_state,self%tol,forward,backward,u,s,vt,info)
+    write(message,'(A,I0)')'TruncatedSVD ARPACK iteration/extraction failed with info=',info
+    call require(info==0,trim(message))
+    self%components_=vt;self%singular_values_=s;self%n_components_=k;self%n_features_in_=p
+    if(self%tol>0)then
+      if(present(sparse_x))then
+        z=self%transform(sparse_x)
+      else
+        z=self%transform(x)
+      end if
+    else
+      z=u*spread(s,1,n)
+    end if
+    if(present(sparse_x))then
+      ! Source uses raw sparse moment semantics, including duplicate storage.
+      call mean_variance_axis(sparse_x,0,means,variance);total=sum(variance)
+    else
+      total=0
+      do j=1,p
+        total=total+sum((x(:,j)-sum(x(:,j))/n)**2)/n
+      end do
+    end if
+    call svd_statistics(self,z,total)
+    self%explained_variance_ratio_=self%explained_variance_/total
+    if(present(fit_transformed))call move_alloc(z,fit_transformed)
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
+  contains
+    subroutine forward(input,output)
+      real(dp),intent(in)::input(:)
+      real(dp),intent(out)::output(:)
+      integer::row,entry
+      if(present(sparse_x))then
+        output=0
+        do row=1,n
+          do entry=sparse_x%indptr(row),sparse_x%indptr(row+1)-1
+            output(row)=output(row)+sparse_x%data(entry)*input(sparse_x%indices(entry))
+          end do
+        end do
+      else
+        output=matmul(x,input)
+      end if
+    end subroutine
+    subroutine backward(input,output)
+      real(dp),intent(in)::input(:)
+      real(dp),intent(out)::output(:)
+      integer::row,entry,col
+      if(present(sparse_x))then
+        output=0
+        do row=1,n
+          do entry=sparse_x%indptr(row),sparse_x%indptr(row+1)-1
+            col=sparse_x%indices(entry);output(col)=output(col)+sparse_x%data(entry)*input(row)
+          end do
+        end do
+      else
+        output=matmul(transpose(x),input)
+      end if
+    end subroutine
   end subroutine
   subroutine svd_orient(self,u,vt)
     class(truncated_svd), intent(inout) :: self
@@ -843,6 +953,9 @@ contains
     real(dp) :: total
     type(legacy_random_state) :: rng
     integer :: k,j,n,p
+    if(self%algorithm=='arpack')then
+      call svd_arpack_core(self,x=x);return
+    end if
     call check_x(x);n=size(x,1);p=size(x,2);k=self%n_components;call svd_controls(self,n,p,.false.)
     if(self%algorithm=='full') then
       allocate(u(n,p),values(p),vectors(p,p));call dense_svd(x,values,u,vectors)
@@ -865,6 +978,9 @@ contains
     type(csr_matrix), intent(in) :: x
     real(dp), allocatable :: u(:,:),s(:),vt(:,:),z(:,:)
     type(legacy_random_state) :: rng
+    if(self%algorithm=='arpack')then
+      call svd_arpack_core(self,sparse_x=x);return
+    end if
     call x%validate();call require(x%n_rows>0.and.x%n_cols>0,'SVD CSR shape must be nonempty')
     call require(all(ieee_is_finite(x%data)),'SVD CSR data must be finite')
     call svd_controls(self,x%n_rows,x%n_cols,.true.);call rng%seed(self%random_state)
@@ -918,6 +1034,9 @@ contains
     class(truncated_svd), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     real(dp), allocatable :: z(:,:)
+    if(self%algorithm=='arpack')then
+      call svd_arpack_core(self,sparse_x=x,fit_transformed=z);return
+    end if
     call self%fit(x);z=self%transform(x)
   end function
   function svd_transform(self,x) result(z)
@@ -938,6 +1057,9 @@ contains
     class(truncated_svd), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
+    if(self%algorithm=='arpack')then
+      call svd_arpack_core(self,x=x,fit_transformed=z);return
+    end if
     call self%fit(x); z=self%transform(x)
   end function
   function nmf_fit_transform(self,x,w0,h0) result(w)

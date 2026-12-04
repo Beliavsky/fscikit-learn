@@ -4298,3 +4298,13 @@ QR/SVD reuse existing attributed native kernels. The negative-
 noise inverse reuses the existing OpenBLAS-derived LU core under its retained
 BSD notice. Typed CSR products, reverse-communication callbacks, constructor
 clones and IEEE adapters are original MIT contributions.
+
+
+### TruncatedSVD ARPACK integration
+
+The original Fortran TruncatedSVD ARPACK dispatch, tolerance, fit-transform and
+variance integration follows sklearn 1.6.1 decomposition/_truncated_svd.py and
+SciPy 1.15.3 sparse/linalg/_eigen/_svds.py. Existing scikit-learn BSD terms and
+LICENSES/scipy-COPYING apply to their respective translated contracts. The
+shared numerical backend retains the ARPACK-NG and reference LAPACK notices
+and provenance listed above. Original project contributions remain MIT.

@@ -8366,8 +8366,8 @@ Duplicate input references use a canonicalized copy of the same scipy CSR matrix
 for numerical matrix semantics. Native inputs need not be sorted or canonical.
 SVD null bases are nonunique and are verified against source null spaces;
 nonzero coordinates remain compared directly. See
-`example/sparse_latent_semantics.f90`. ARPACK, CSC input storage and sparse
-inverse outputs remain outside this increment.
+`example/sparse_latent_semantics.f90`. CSC input storage and sparse inverse
+outputs remain outside this increment. ARPACK support is described below.
 
 
 ## KernelPCA learned inverse
@@ -16285,3 +16285,38 @@ end program
 
 The example selects 'arpack', returns a 6-by-2 dense score matrix and prints two
 small differences between equivalent projections/spectra.
+
+
+## Dense and CSR TruncatedSVD ARPACK
+
+`truncated_svd%algorithm='arpack'` adds dense/CSR fit, fit_transform and
+transform using the namespaced symmetric ARPACK backend. `tol=0._dp` is the
+default; finite nonnegative tolerances are accepted. ARPACK requires at least
+two input features and `0 < n_components < min(n_samples,n_features)`. The
+existing native default `algorithm='full'` is retained. CSR fitting accepts
+randomized and ARPACK algorithms; full fitting remains dense only.
+
+The smaller normal operator uses matrix/vector products, without allocating a
+dense CSR design or a square normal matrix. Seeded starting vectors, tolerance
+squaring, posterior QR/SVD and right-vector sign selection follow the sklearn
+1.6.1 / SciPy svds contracts. Fitted arrays and n_features_in_ are owned; input
+storage, global Fortran RNG and IEEE state are preserved. ARPACK's saved backend
+state requires serialized calls within a process.
+
+For ARPACK with zero tolerance, fit_transform and the fitted variance use U*S;
+transform always computes X*V. With positive tolerance, fit_transform also uses
+X*V, as in sklearn. Explained variance is population variance of these training
+coordinates. Its denominator uses the Source raw-CSR moment algorithm, including
+noncanonical duplicate behavior. The existing randomized route retains its
+documented canonical-matrix variance convention. Inverse transformation takes
+a dense latent matrix and returns a dense feature matrix.
+
+Constant input has zero total feature variance, so ARPACK variance ratios remain
+undefined. Two zero-tolerance reference fixtures yield Source infinity versus
+native NaN from tiny coordinate-variance differences. These are recorded as
+strict Source differences; an independent zero-total-variance certificate does
+not imply equality. No ordinary comparison tolerance is widened.
+
+TruncatedSVD constructor-only cloning and nested search accept n_components,
+algorithm, tol, n_iter, n_oversamples, power_iteration_normalizer and random_state.
+See `example/truncated_arpack.f90` for a CSR example.

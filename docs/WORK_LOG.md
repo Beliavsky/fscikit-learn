@@ -18074,3 +18074,6 @@ remain. The overall translation is ongoing.
   hashes verified; ignored cleanup.json records results.
 - No push. Translation goal remains active; sensitive spectral trajectories and
   inherited singular-density limitations remain documented.
+
+
+TruncatedSVD ARPACK: implemented dense/CSR normal-operator fitting, tol, Source training projection/variance conventions and constructor-only search adapters. Development native checks pass; constant zero-variance ratios retain two explicit Source differences. Final package/profile verification is pending.
