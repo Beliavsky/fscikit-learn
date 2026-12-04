@@ -2407,6 +2407,55 @@ member columns. Median and maximum pooling use 'median' and 'max'. See
 COVERAGE.md for tree attributes, ordering and scope.
 
 
+A custom pooling procedure receives an owned `(samples, group_features)` array,
+with member columns in original feature order. It returns an allocated real64
+vector with one value per sample. Set `pooling_func='callable'` and associate
+`pooling_function`; `feature_pooling` is the public abstract interface.
+
+```fortran
+program feature_pooling_example
+ use sklearn, only: dp, feature_agglomeration
+ implicit none
+ type(feature_agglomeration) :: model
+ real(dp) :: x(3,4)
+ real(dp), allocatable :: pooled(:,:), restored(:)
+ x(:,1)=[1._dp,2._dp,3._dp]; x(:,2)=x(:,1)+.1_dp
+ x(:,3)=[20._dp,30._dp,40._dp]; x(:,4)=x(:,3)+.2_dp
+ model%n_clusters=2
+ model%pooling_func='callable'
+ model%pooling_function=>group_range
+ pooled=model%fit_transform(x)
+ restored=model%inverse_transform(pooled(1,:))
+ if(any(shape(pooled)/=[3,2]).or.size(restored)/=4)error stop
+ print *, 'Feature pooling callback and vector inverse: PASS'
+contains
+ function group_range(group) result(values)
+  real(dp), intent(in) :: group(:,:)
+  real(dp), allocatable :: values(:)
+  values=maxval(group,dim=2)-minval(group,dim=2)
+ end function
+end program
+```
+
+`fit` never invokes the callback. Each transform invokes it once per cluster,
+in ascending native cluster ID order. Native IDs retain first-feature order;
+scikit-learn's raw IDs can differ. A callback can retain state, and its computed
+NaN or infinity values are allowed. Inputs to fit/transform must remain finite
+and nonempty. Successful transforms preserve the caller's IEEE flags and
+halting modes.
+
+The procedure pointer is borrowed: its procedure and any host context must
+outlive every use of the model or an assigned copy. Assignment copies the
+association; refitting retains it. Pooling can be changed after fitting.
+The typed result contract does not support arbitrary Python return ranks.
+
+`inverse_transform` accepts a pooled vector or matrix, including nonfinite
+values and zero-row matrices. It repeats entries according to `labels_` and
+ignores extra pooled columns; too few entries are rejected. No callback is
+invoked during reconstruction. Named mean and even-size median pooling retain
+scikit-learn's overflow behavior; maximum pooling preserves signed-zero ties.
+
+
 ## Selecting elastic-net regularization
 
 ```fortran

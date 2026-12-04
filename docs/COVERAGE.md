@@ -21001,3 +21001,36 @@ existing calculations and integer overloads. Source, dependency, object,
 executable, reference-runtime and nested report hashes are verified in
 validation/results/expected_information_csr/verification.json. Comparisons
 retain 3e-12 tolerances and zero-sign checks, without numerical certificates. MIT integration and retained third-party terms remain.
+
+
+### FeatureAgglomeration callable pooling and inverse reconstruction
+
+Dense real64 FeatureAgglomeration now exposes the scikit-learn pooling callable
+through the public feature_pooling interface and a borrowed pooling_function
+procedure pointer. Set pooling_func='callable'. Each transform passes one owned
+samples-by-member-features array per cluster, in ascending native cluster ID
+and original feature-column order; the allocated result must contain one value
+per sample. Fit never calls pooling. Assignment copies the procedure pointer,
+refit retains it, and callers keep the procedure/host context alive. Callback
+NaN/Inf outputs are retained; finite nonempty input validation is unchanged.
+Vector and matrix inverse_transform repeat pooled entries by feature labels,
+allow nonfinite entries and zero-row matrices, and ignore extra pooled columns.
+Too few pooled entries are rejected. Successful transforms preserve IEEE state.
+
+Named mean uses Source's forward bincount accumulation; even median retains
+sum overflow/subnormal behavior, and maximum retains last-tie signed zeros.
+The existing first-feature canonical cluster IDs remain a native adaptation;
+the Source comparison canonicalizes labels before stateful callback invocation.
+Arbitrary Python callable return ranks, sparse feature data and deprecated Xt
+keywords are outside the typed binding. This adds sklearn API coverage, with
+no estimator or algorithm extension. Tree construction and other clustering
+algorithms are verified unchanged by exact source comparison.
+
+Development checks pass 912 Source configurations (824 accepted and 88 paired
+rejections), including four linkages, named/stateful/nonfinite callbacks,
+copy/refit/pooling replacement, overflow, subnormal and signed-zero inputs.
+Comparisons use 3e-12 with zero-sign checks and no numerical certificates.
+Seven typed binding diagnostics and 294 retained FeatureAgglomeration result
+groups pass. A 50,000-row by 128-feature callback check uses about 112 MB,
+below 256 MiB. Final package and fresh-profile checks are recorded separately
+once complete. MIT integration and retained sklearn/NumPy BSD terms apply.

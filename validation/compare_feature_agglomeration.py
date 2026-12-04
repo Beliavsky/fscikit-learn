@@ -14,19 +14,20 @@ def main():
     parser.add_argument("--executable")
     parser.add_argument("--report",type=Path,default=RESULTS/"feature_agglomeration.json")
     args=parser.parse_args()
+    work=args.report.resolve().with_suffix('');work.mkdir(parents=True,exist_ok=True)
     RESULTS.mkdir(exist_ok=True)
     checks = []
     for seed, n, p in ((7, 37, 8), (42, 19, 6), (2026, 5, 11)):
         rng = np.random.default_rng(seed)
         x = rng.normal(size=(n, p))*np.arange(1, p+1)+np.arange(p)*.3
-        data, output = RESULTS/f"feature_agg_{seed}.txt", RESULTS/f"feature_agg_actual_{seed}.txt"
+        data, output = work/f"feature_agg_{seed}.txt", work/f"feature_agg_actual_{seed}.txt"
         with data.open("w") as stream:
             stream.write(f"{n} {p}\n")
             np.savetxt(stream, x, fmt="%.17g")
         command=([args.executable] if args.executable else ["fpm", "run", "--flag",
                  "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow", "--target",
                  "reference_feature_agglomeration_driver", "--"])
-        subprocess.run(command+[str(data),str(output)],cwd=ROOT,check=True)
+        subprocess.run(command+[str(data),str(output)],cwd=ROOT,stdin=subprocess.DEVNULL,check=True)
         actual, expected = {}, {}
         for line in output.read_text().splitlines():
             name, *values = line.split(); actual[name] = np.array(values, dtype=float)

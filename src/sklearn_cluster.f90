@@ -34,7 +34,14 @@ module sklearn_cluster
   public :: kmeans,dbscan,dbscan_result,agglomerative_clustering
   public :: mean_shift,estimate_bandwidth,get_bin_seeds,affinity_propagation,spectral_clustering
   public :: affinity_propagation_result,mean_shift_result
-  public :: feature_agglomeration
+  public :: feature_agglomeration,feature_pooling
+  abstract interface
+    function feature_pooling(group) result(values)
+      import dp
+      real(dp),intent(in)::group(:,:)
+      real(dp),allocatable::values(:)
+    end function
+  end interface
   public :: birch
   ! CF tree contracts follow sklearn 1.6.1 cluster/_birch.py (BSD notices retained).
   type :: cf_summary
@@ -114,10 +121,12 @@ module sklearn_cluster
     type(csr_matrix),allocatable :: connectivity_csr
     integer, allocatable :: labels_(:),children_(:,:)
     real(dp), allocatable :: distances_(:)
+    procedure(feature_pooling),pointer,nopass::pooling_function=>null()
   contains
     procedure :: fit=>feature_agg_fit
     procedure :: transform=>feature_agg_transform
-    procedure :: inverse_transform=>feature_agg_inverse
+    procedure,private::inverse_matrix=>feature_agg_inverse,inverse_vector=>feature_agg_inverse_vector
+    generic::inverse_transform=>inverse_matrix,inverse_vector
     procedure :: fit_transform=>feature_agg_fit_transform
   end type
   type :: mean_shift
@@ -1032,7 +1041,7 @@ contains
     type(agglomerative_clustering) :: tree
     call check_x(x)
     call require(size(x,2)>=2,'FeatureAgglomeration needs at least two features')
-    call require(any(self%pooling_func==['mean  ','median','max   ']),'unknown feature pooling function')
+    call feature_pooling_controls(self)
     tree%n_clusters=self%n_clusters; tree%linkage=self%linkage;tree%metric=self%metric
     tree%compute_full_tree=self%compute_full_tree;tree%compute_distances=self%compute_distances
     if(allocated(self%distance_threshold))tree%distance_threshold=self%distance_threshold
@@ -1046,37 +1055,78 @@ contains
     self%compute_full_tree_=tree%compute_full_tree_;self%connectivity_completed_=tree%connectivity_completed_
   end subroutine
 
+  subroutine feature_pooling_controls(self)
+    class(feature_agglomeration),intent(in)::self
+    call require(self%pooling_func=='mean'.or.self%pooling_func=='median'.or.self%pooling_func=='max'.or. &
+      self%pooling_func=='callable','unknown feature pooling function')
+    if(self%pooling_func=='callable')call require(associated(self%pooling_function),'feature pooling callable is not associated')
+  end subroutine
+
   function feature_agg_transform(self,x) result(z)
     class(feature_agglomeration), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: z(:,:),values(:)
-    integer :: c,i,n
+    real(dp), allocatable :: z(:,:),values(:),group(:,:),pooled(:)
+    integer,allocatable::columns(:)
+    integer :: c,i,j,n
+    logical::flags(size(ieee_all)),modes(size(ieee_all))
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.)
     call require(allocated(self%labels_),'FeatureAgglomeration is not fitted'); call check_x(x)
     call require(size(x,2)==self%n_features_in_,'FeatureAgglomeration feature count mismatch')
-    call require(any(self%pooling_func==['mean  ','median','max   ']),'unknown feature pooling function')
+    call feature_pooling_controls(self)
     allocate(z(size(x,1),self%n_clusters_))
     do c=0,self%n_clusters_-1
       n=count(self%labels_==c)
+      if(self%pooling_func=='callable')then
+        columns=pack([(j,j=1,size(x,2))],self%labels_==c);group=x(:,columns)
+        pooled=self%pooling_function(group)
+        call require(size(pooled)==size(x,1),'feature pooling callable result length differs from samples')
+        z(:,c+1)=pooled
+        cycle
+      end if
       do i=1,size(x,1)
         values=pack(x(i,:),self%labels_==c)
         select case(self%pooling_func)
-        case('mean'); z(i,c+1)=sum(values)/n
-        case('max'); z(i,c+1)=maxval(values)
+        case('mean')
+          z(i,c+1)=0
+          do j=1,n
+            z(i,c+1)=z(i,c+1)+values(j)
+          end do
+          z(i,c+1)=z(i,c+1)/n
+        case('max')
+          z(i,c+1)=values(1)
+          do j=2,n
+            if(values(j)>=z(i,c+1))z(i,c+1)=values(j)
+          end do
         case('median')
           values=values(argsort(values))
-          z(i,c+1)=.5_dp*values((n+1)/2)+.5_dp*values(n/2+1)
+          if(mod(n,2)==1)then
+            z(i,c+1)=values((n+1)/2)
+          else
+            z(i,c+1)=(values(n/2)+values(n/2+1))/2
+          end if
         end select
       end do
     end do
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end function
 
   function feature_agg_inverse(self,z) result(x)
     class(feature_agglomeration), intent(in) :: self
     real(dp), intent(in) :: z(:,:)
     real(dp), allocatable :: x(:,:)
-    call require(allocated(self%labels_),'FeatureAgglomeration is not fitted'); call check_x(z)
-    call require(size(z,2)==self%n_clusters_,'FeatureAgglomeration pooled width mismatch')
+    call require(allocated(self%labels_),'FeatureAgglomeration is not fitted')
+    call require(size(z,2)>=self%n_clusters_,'FeatureAgglomeration pooled width mismatch')
     x=z(:,self%labels_+1)
+  end function
+
+  function feature_agg_inverse_vector(self,z)result(x)
+    class(feature_agglomeration),intent(in)::self
+    real(dp),intent(in)::z(:)
+    real(dp),allocatable::x(:)
+    call require(allocated(self%labels_),'FeatureAgglomeration is not fitted')
+    call require(size(z)>=self%n_clusters_,'FeatureAgglomeration pooled width mismatch')
+    x=z(self%labels_+1)
   end function
 
   function feature_agg_fit_transform(self,x) result(z)

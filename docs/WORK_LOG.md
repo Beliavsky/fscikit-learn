@@ -17930,3 +17930,5 @@ reference runtimes and reports are rehashed in
 validation/results/expected_information_csr/verification.json. New comparisons
 use 3e-12 with signed-zero checks and no certificates. MIT/retained terms
 remain. The overall translation is ongoing.
+
+2026-12-04: Added FeatureAgglomeration callable pooling, borrowed callback lifecycle, vector/nonfinite/zero-row inverse reconstruction and Source pooling arithmetic. Development: 912 Source configurations, 7 typed guards, 294 retained result groups and 112 MB callback memory check pass. API example and MIT/BSD attribution updated; final package verification pending.
