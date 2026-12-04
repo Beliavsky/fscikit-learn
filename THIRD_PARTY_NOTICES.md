@@ -1,5 +1,18 @@
 # Third-party notices and provenance
 
+`src/sklearn_mutual_information_score.f90` follows scikit-learn 1.6.1
+`metrics/cluster/_supervised.py` mutual information: contingency conversion,
+nonzero cell and marginal reductions, integer outer products, epsilon cleanup
+and clipping. SciPy 1.15.3 `sparse/_extract.py` / `_compressed.py` supply the
+raw-CSR conversion and duplicate-summing contract; NumPy 2.2.6 supplies the
+integer-cast, modular integer arithmetic and pairwise reduction contracts.
+Existing sklearn, SciPy and NumPy BSD notices remain in `LICENSES/`.
+Typed labels reuse the existing attributed label encoders. Compact occupied
+row/column indexing, portable modular int64 arithmetic, immutable storage and
+IEEE-state preservation are original MIT integration. Feature-selection MI
+calculations remain unchanged. The project remains MIT with retained notices
+and adds no runtime dependency.
+
 `src/sklearn_rand_scores.f90` follows scikit-learn 1.6.1
 `metrics/cluster/_supervised.py` Rand and adjusted Rand indices, using the
 existing attributed compact `pair_confusion_matrix` and shared label encoders.

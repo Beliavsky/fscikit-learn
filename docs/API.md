@@ -3918,14 +3918,60 @@ roundoff values because BLAS reduction order changes an undefined correlation.
 The reference suite reports those checks with an explicit constant-column
 certificate; ordinary correlations remain direct source comparisons.
 
-`mutual_info_score(labels_true,labels_pred)` accepts equally sized, nonempty
-integer cluster-label arrays and returns discrete MI, invariant under label
-renaming. Its zero-entropy case is zero; a precomputed contingency matrix is
-not exposed. All score functions reject empty/nonfinite feature/real-target
-data and inconsistent lengths. Sparse matrices and estimator callbacks are
-outside the interface. To select columns using MI, pass its score vector to
+`mutual_info_score` supports typed labels and precomputed dense/CSR counts as
+described below. Feature-selection score functions reject empty/nonfinite
+feature/real-target data and inconsistent lengths. Sparse feature matrices and
+estimator callbacks remain outside those feature-selection interfaces.
+To select columns using MI, pass its score vector to
 `generic_univariate_select%fit_scores`, using a score-only mode such as k_best
 or percentile. See `example/nonlinear_feature_scoring.f90`.
+
+## Mutual information from labels and contingency counts
+
+`mutual_info_score(labels_true,labels_pred,contingency=...)` is exported through
+`sklearn`, `sklearn_metrics` and `sklearn_mutual_info`. Without a contingency,
+both labels must be equally sized, one-dimensional vectors. Each independently
+accepts default/int64 integer, real32/real64, logical, character or
+`feature_string` identities. Int64 values remain exact, fractional labels
+retain their identities, numeric labels must be finite, and column matrices
+are rejected. Empty pairs retain the reference logarithm-domain rejection;
+one-sample or single-cluster inputs return zero. Noise labels are ordinary
+identities. Python continuous-label warnings are unexposed.
+
+With `contingency`, label array contents/shapes are ignored and labels may be
+omitted in this Fortran binding. Supplied numeric scalars are rejected by the
+outer parameter validator, as in Source. Dense default/int64 integer,
+real32/real64 or logical matrices and
+native real64 CSR matrices are supported. Axes must be nonempty. Dense floats
+must be finite and are truncated toward zero to int64; finite out-of-range
+values convert to INT64_MIN as in NumPy. Raw CSR stored values are cast before
+duplicate summation, retaining Source sparse validation order: nonfinite
+stored values also convert to INT64_MIN. Zero entries after coalescing are
+removed. Inputs, stored order and raw duplicates remain unchanged.
+
+```fortran
+program mutual_information_example
+  use sklearn,only:dp,mutual_info_score
+  use sklearn_sparse,only:csr_from_arrays,csr_matrix
+  implicit none
+  type(csr_matrix) :: counts
+  counts=csr_from_arrays(2,2,[1,3,4],[1,1,2],[1._dp,1._dp,2._dp])
+  print *,mutual_info_score(contingency=counts) ! log(2)
+  print *,mutual_info_score(['a','a','b','b'],[1,1,2,2]) ! log(2)
+end program
+```
+
+Marginal sums and outer products retain NumPy's modular int64 semantics,
+including overflow-driven infinity/NaN results. Negative counts are accepted
+as by Source. Except for a one-row/one-column matrix (which returns zero), a
+nonpositive wrapped total is a logarithm-domain error. Individual negative
+counts or marginals can yield NaN. Terms below binary64 epsilon are zeroed
+before NumPy-order summation and nonnegative clipping. Successful calls
+preserve IEEE flags and halting modes. Count dtype selection, object/string
+count conversion, CSC/COO containers and array backends are unexposed; native
+CSR is a real64 container, so exact counts beyond its precision should use a
+dense int64 table. Occupied row/column indexing avoids allocating a dense
+label contingency or a vector covering every sparse column.
 
 ## Clustering information and pair agreement
 

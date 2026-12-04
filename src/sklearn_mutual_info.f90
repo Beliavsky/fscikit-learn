@@ -3,6 +3,7 @@
 ! Kraskov, Stogbauer & Grassberger (2004); Ross (2014).
 ! See THIRD_PARTY_NOTICES.md and retained upstream licenses.
 module sklearn_mutual_info
+  use sklearn_mutual_information_score,only:mutual_info_score
   use sklearn_common, only: dp,require,check_xy,check_x
   use sklearn_legacy_rng, only: legacy_random_state
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value, &
@@ -289,12 +290,6 @@ contains
       if(abs(term)>=epsilon(1._dp)) value=value+term
     end do
     value=max(0._dp,value)
-  end function
-  real(dp) function mutual_info_score(labels_true,labels_pred) result(value)
-    integer, intent(in) :: labels_true(:),labels_pred(:)
-    call require(size(labels_true)==size(labels_pred),'mutual_info_score label count mismatch')
-    call require(size(labels_true)>0,'mutual_info_score labels must be nonempty')
-    value=discrete_mi(real(labels_true,dp),real(labels_pred,dp))
   end function
   function r_regression(x,y,center,force_finite) result(scores)
     real(dp), intent(in) :: x(:,:),y(:)

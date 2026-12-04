@@ -17800,3 +17800,14 @@ runtimes and reports are rehashed in validation/results/rand_scores/verification
 Reference comparisons use 2e-15 tolerances and signed-zero checks without
 numerical certificates. MIT integration and retained BSD notices remain.
 The overall translation goal is ongoing.
+
+
+2026-12-04: Expanded mutual_info_score with typed labels and optional dense/CSR
+contingencies, compact occupied marginals, Source int64 conversion and modular
+sum/product semantics, duplicate coalescing and IEEE preservation. Feature MI
+and Pearson bodies remain unchanged. The first audit exposed outer label
+parameter validation even when contingency is supplied; the binding and fixture
+were corrected. The full audit passes 2,984 cases (2014 accepted,
+970 paired rejections). Million-row/billion-column tests peak around 61 MB;
+private modular helpers match 10,169 exact NumPy cases. Final fpm rebuild and
+fresh checked/scoped O3 audits remain pending. MIT/BSD attribution retained.

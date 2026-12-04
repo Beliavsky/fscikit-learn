@@ -20823,3 +20823,33 @@ are unchanged by exact source comparison. Source, dependency, object,
 executable, reference-runtime and evidence hashes are verified in
 validation/results/rand_scores/verification.json. Reference comparisons use
 2e-15 tolerances and zero-sign checks without numerical certificates.
+
+
+### Typed/precomputed mutual information score (scikit-learn 1.6.1)
+
+mutual_info_score accepts independently typed one-dimensional labels: exact
+default/int64 integers, finite real32/real64, logical, character and
+feature_string identities. Nonfinite numeric labels, mismatched lengths and
+rank-two labels are rejected. Empty pairs retain Source's logarithm-domain
+rejection; one-sample/single-cluster inputs return zero. A supplied contingency
+ignores label-array shape/content; scalar numeric label parameters still fail
+outer validation. Labels may be omitted with contingency as a native binding.
+
+Precomputed dense numeric/logical and native real64 CSR matrices are accepted.
+Source int64 conversion, sparse cast-before-duplicate summation, zero removal,
+modular sums/products, epsilon cleanup and nonnegative clipping are retained.
+Negative/overflowing counts can retain Source NaN/infinity or domain errors.
+Successful calls preserve IEEE state and inputs. Compact occupied marginal
+indexing avoids full label tables and billion-column vectors. Native CSR
+precision, other sparse containers, warnings, dtype selection and object count
+conversion limits are documented. No new estimator or public extension is added.
+
+The development audit passes all 2,984 configurations (2014 accepted,
+970 paired rejections) against sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3,
+at 3e-12 absolute/relative tolerances with signed-zero checks. A million-row
+singleton/billion-column CSR check peaks around 61 MB, below 256 MiB, avoiding
+8 TB of dense contingency storage. Private modular arithmetic matches NumPy
+exactly in 10,169 cases. Feature-selection MI/Pearson calculations and shared
+clustering helpers are unchanged by exact source comparison.
+Final package integration and fresh mutual-information profile audits are pending.
+Original integration remains MIT with sklearn/NumPy/SciPy BSD notices retained.
