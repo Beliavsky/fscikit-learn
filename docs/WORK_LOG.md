@@ -17811,3 +17811,16 @@ were corrected. The full audit passes 2,984 cases (2014 accepted,
 970 paired rejections). Million-row/billion-column tests peak around 61 MB;
 private modular helpers match 10,169 exact NumPy cases. Final fpm rebuild and
 fresh checked/scoped O3 audits remain pending. MIT/BSD attribution retained.
+
+
+2026-12-04: Final typed/precomputed mutual information integration verified.
+Fpm passes 31 selected tests. Fresh checked and scoped O3 profiles each pass
+2,984 reference cases (2,014 accepted, 970 paired rejections), seven native
+programs, million-row/billion-column memory checks below 256 MiB and 10,169
+exact NumPy modular-arithmetic cases. The documented CSR/typed-label example
+compiles and runs through use sklearn. Exact source comparisons preserve
+feature MI/Pearson calculations, Rand and shared clustering helpers. Current
+sources, dependencies, objects, executables, reference runtimes and reports
+are rehashed in validation/results/mutual_information_score/verification.json.
+Reference comparisons use 3e-12 tolerances and signed-zero checks without
+numerical certificates. MIT and BSD notices remain. Translation is ongoing.

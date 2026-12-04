@@ -20851,5 +20851,14 @@ singleton/billion-column CSR check peaks around 61 MB, below 256 MiB, avoiding
 8 TB of dense contingency storage. Private modular arithmetic matches NumPy
 exactly in 10,169 cases. Feature-selection MI/Pearson calculations and shared
 clustering helpers are unchanged by exact source comparison.
-Final package integration and fresh mutual-information profile audits are pending.
+Final fpm integration passes 31 selected tests. Fresh checked and scoped O3
+profiles each pass all 2,984 reference cases, seven native programs, the
+million-row/billion-column memory check below 256 MiB and 10,169 exact private
+modular-arithmetic comparisons. The documented CSR/typed-label example compiles
+and runs through the sklearn facade. Feature MI/Pearson calculations, Rand
+and shared cluster helpers are unchanged by exact source comparison. Source,
+dependency, object, executable, reference-runtime and evidence hashes are
+verified in validation/results/mutual_information_score/verification.json.
+Reference comparisons use 3e-12 tolerances and zero-sign checks without
+numerical certificates.
 Original integration remains MIT with sklearn/NumPy/SciPy BSD notices retained.
