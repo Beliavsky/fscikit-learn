@@ -1,13 +1,15 @@
 program reference_logistic_cv_driver
   use sklearn_linear_model, only: logistic_regression_cv,logistic_regression
-  use sklearn_common, only: dp
+  use sklearn_common, only: dp,unique_labels
+  use sklearn_class_weight,only:class_weight_map
   implicit none
   type(logistic_regression_cv) :: model
   type(logistic_regression) :: base
+  type(class_weight_map)::mapping
   real(dp), allocatable :: x(:,:),query(:,:),weight(:),test_weight(:),prob(:,:),decision(:,:),base_weight(:)
   integer, allocatable :: y(:),truth(:),predicted(:)
   integer :: input,output,n,p,m,ncs,nfolds,weighted,classmode,intercept,refit,i,j,f,nt,nv
-  character(16)::solver
+  character(16)::solver,weight_interface,multi_class
   character(512) :: file
   call get_command_argument(1,file); open(newunit=input,file=trim(file),status='old')
   call get_command_argument(2,file); open(newunit=output,file=trim(file),status='replace')
@@ -41,6 +43,18 @@ program reference_logistic_cv_driver
       read(input,*) model%splits(f)%train; read(input,*) model%splits(f)%test
     end do
   end if
+  call get_command_argument(4,weight_interface);call get_command_argument(5,multi_class)
+  if(len_trim(multi_class)>0)model%multi_class=multi_class
+  if(weight_interface=='typed')then
+    if(classmode==1)then
+      call model%set_class_weight('balanced')
+    else if(classmode==2)then
+      mapping%labels=unique_labels(y);mapping%weights=model%class_weight
+      call model%set_class_weight(mapping)
+    else
+      call model%set_class_weight('none')
+    end if
+  end if
   call model%fit(x,y,weight)
   call emit('classes',real(model%classes_,dp)); call emit('path_classes',real(model%path_classes_,dp))
   call emit('grid',model%cs_); call emit('selected',model%c_); call emit('cw',model%class_weight_)
@@ -68,6 +82,7 @@ program reference_logistic_cv_driver
   if(allocated(model%cs)) deallocate(model%cs)
   if(allocated(model%splits)) deallocate(model%splits)
   if(allocated(model%class_weight)) deallocate(model%class_weight)
+  call model%set_class_weight('none');model%multi_class='auto'
   model%cv=2; model%n_cs=2; model%scoring='accuracy'; model%class_weight_balanced=.false.; model%refit=.true.
   call model%fit(reshape([-2._dp,-1._dp,-.5_dp,.5_dp,1._dp,2._dp],[6,1]),[9,9,4,9,4,4])
   call emit('refit_classes',real(model%classes_,dp)); call emit('refit_features',[real(model%n_features_in_,dp)])

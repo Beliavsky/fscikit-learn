@@ -21899,3 +21899,23 @@ task-owned temporary roots; every planned path is absent. Source, Git, reports,
 archives, modules and objects remain, and their recorded hashes verify again
 after cleanup. The inventory/absence result is cleanup.json in that directory.
 Nothing was pushed; the overall sklearn translation goal remains open.
+
+
+## Logistic class weighting and multiclass controls
+
+Added typed original-label class-weight maps and balanced mode, explicit
+independent OvR fits and joint binary/multi-class multinomial fitting, correct
+binary multinomial probability conversion, per-head iteration/status metadata
+and parameter-search dispatch. Dense and CSR fits share the Source weighting
+contract. Typed CV class maps use the existing global-weight path; unsupported
+CV layouts have explicit guards. Warm starts and other solvers remain open.
+
+Development native identities pass for independently balanced binary heads,
+custom-weight/sample-weight equivalence, binary multinomial regularization,
+refit metadata and CV setter replacement. The 381-case Source audit retains
+six strict differences on zero/negative class-mass fits; all other cases match.
+Zero class mass can produce a nonattained intercept limit; negative class mass
+can make the objective unbounded below. Some negative multinomial fits retain
+large coefficient, probability and label differences as well as trajectory
+changes. No parity is claimed for these recorded failures. Forty typed CV
+cases match Source. Fresh coherent/profile/package verification is pending.

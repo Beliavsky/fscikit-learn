@@ -13,6 +13,7 @@ module sklearn_linear_model
   use sklearn_glm_lbfgs,only:glm_lbfgs_solve,glm_suspend_ieee,glm_restore_ieee
   use sklearn_logistic_lbfgs,only:logistic_lbfgs_solve
   use sklearn_glm_newton,only:glm_newton_solve
+  use sklearn_class_weight,only:class_weight_map,compute_class_weight
   use sklearn_sparse,only:csr_matrix
   use sklearn_ridge_solver,only:ridge_regression,ridge_solver_options,ridge_solution
   use sklearn_coordinate_paths,only:enet_path,lasso_path,coordinate_path_options,coordinate_path_result
@@ -140,7 +141,15 @@ module sklearn_linear_model
     character(16)::solver='native-newton',solver_used_=''
     character(8)::penalty='l2'
     character(128)::optimization_message_=''
+    character(16)::multi_class='auto',multi_class_used_=''
+    character(8)::class_weight_mode='none'
+    type(class_weight_map)::class_weights
+    integer,allocatable::n_iter_per_class_(:)
+    logical,allocatable::converged_per_class_(:)
+    character(128),allocatable::optimization_messages_(:)
   contains
+    procedure::set_weight_mode=>logistic_set_weight_mode,set_weight_map=>logistic_set_weight_map
+    generic::set_class_weight=>set_weight_mode,set_weight_map
     procedure :: fit_dense=>logistic_fit,fit_csr=>logistic_fit_csr
     generic :: fit=>fit_dense,fit_csr
     procedure :: decision_dense=>logistic_decision,decision_csr=>logistic_decision_csr
@@ -2588,17 +2597,40 @@ contains
     call require(self%solver=='lbfgs','CSR LogisticRegression fitting requires lbfgs')
     call logistic_fit_lbfgs(self,y,sample_weight,sparse=x)
   end subroutine
+  subroutine logistic_set_weight_mode(self,mode)
+    class(logistic_regression),intent(inout)::self
+    character(*),intent(in)::mode
+    call require(mode=='none'.or.mode=='balanced','logistic class weight mode must be none or balanced')
+    self%class_weight_mode=mode
+    select type(self)
+    class is(logistic_regression_cv)
+      self%class_weight_balanced=.false.
+      if(allocated(self%class_weight))deallocate(self%class_weight)
+    end select
+    if(allocated(self%class_weights%labels))deallocate(self%class_weights%labels)
+    if(allocated(self%class_weights%weights))deallocate(self%class_weights%weights)
+  end subroutine
+  subroutine logistic_set_weight_map(self,mapping)
+    class(logistic_regression),intent(inout)::self
+    type(class_weight_map),intent(in)::mapping
+    self%class_weight_mode='custom';self%class_weights=mapping
+    select type(self)
+    class is(logistic_regression_cv)
+      self%class_weight_balanced=.false.
+      if(allocated(self%class_weight))deallocate(self%class_weight)
+    end select
+  end subroutine
   subroutine logistic_fit_lbfgs(self,y,sample_weight,dense,sparse,initial_coef,initial_intercept,classes)
     class(logistic_regression),intent(inout)::self
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:),dense(:,:),initial_coef(:,:),initial_intercept(:)
     type(csr_matrix),optional,intent(in)::sparse
     integer,optional,intent(in)::classes(:)
-    real(dp),allocatable::point(:,:),weight(:)
-    integer,allocatable::target(:)
-    integer::n,p,k,i
+    real(dp),allocatable::point(:,:),weight(:),original_weight(:),factors(:)
+    integer,allocatable::target(:),encoded(:)
+    integer::n,p,k,i,rows,heads,head,positive,selected
     real(dp)::alpha
-    logical::halting(size(ieee_all)),raised(size(ieee_all))
+    logical::multinomial,halting(size(ieee_all)),raised(size(ieee_all))
     call require(present(dense).neqv.present(sparse),'logistic fit requires exactly one input matrix')
     if(present(dense))then
       call check_xy(dense,size(y));n=size(dense,1);p=size(dense,2)
@@ -2612,37 +2644,104 @@ contains
     call require(ieee_is_finite(self%tol),'logistic tolerance must be finite')
     call require(self%tol>=0.and.self%max_iter>=0,'invalid logistic L-BFGS controls')
     call require(self%penalty=='l2'.or.self%penalty=='none','logistic lbfgs supports l2 or none penalty')
+    call require(any(self%multi_class==[character(16)::'auto','ovr','multinomial']),'unsupported logistic multi_class')
+    call require(any(self%class_weight_mode==[character(8)::'none','balanced','custom']),'unsupported logistic class weight mode')
     self%classes_=unique_labels(y);if(present(classes))self%classes_=classes
     k=size(self%classes_);call require(k>=2,'logistic regression requires at least two classes')
-    allocate(target(n),weight(n));weight=1
+    multinomial=self%multi_class=='multinomial'.or.(self%multi_class=='auto'.and.k>2)
+    self%multi_class_used_='ovr';if(multinomial)self%multi_class_used_='multinomial'
+    heads=1;if(.not.multinomial.and.k>2)heads=k
+    rows=k;if(k==2)rows=1
+    if(present(initial_coef))then
+      call require(all(shape(initial_coef)==[rows,p]),'logistic initial coefficient shape mismatch')
+      call require(all(ieee_is_finite(initial_coef)),'logistic initial coefficients must be finite')
+    end if
+    if(present(initial_intercept).and.self%fit_intercept)then
+      call require(size(initial_intercept)==rows,'logistic initial intercept shape mismatch')
+      call require(all(ieee_is_finite(initial_intercept)),'logistic initial intercepts must be finite')
+    end if
+    allocate(target(n),encoded(n),weight(n),original_weight(n));original_weight=1
     if(present(sample_weight))then
       call require(size(sample_weight)==n,'logistic sample weight length mismatch')
       call require(all(ieee_is_finite(sample_weight)),'logistic sample weights must be finite')
-      weight=sample_weight
+      original_weight=sample_weight
     end if
     do i=1,n
-      target(i)=label_index(self%classes_,y(i))-1
+      encoded(i)=label_index(self%classes_,y(i))-1
     end do
-    if(k==2)k=1
-    allocate(point(k,p+merge(1,0,self%fit_intercept)));point=0
-    if(present(initial_coef))then
-      call require(all(shape(initial_coef)==[k,p]),'logistic initial coefficient shape mismatch')
-      call require(all(ieee_is_finite(initial_coef)),'logistic initial coefficients must be finite')
-      point(:,:p)=initial_coef
-    end if
-    if(present(initial_intercept).and.self%fit_intercept)then
-      call require(size(initial_intercept)==k,'logistic initial intercept shape mismatch')
-      call require(all(ieee_is_finite(initial_intercept)),'logistic initial intercepts must be finite')
-      point(:,p+1)=initial_intercept
-    end if
+    ! Custom maps always use the original labels. Balanced OvR weights are
+    ! computed on each binary mask; joint multinomial uses original classes.
     call glm_suspend_ieee(halting,raised)
-    alpha=0;if(self%penalty=='l2')alpha=1/(self%c*numpy_sum(weight))
+    if(self%class_weight_mode=='custom')then
+      factors=compute_class_weight(self%classes_,y,class_weight=self%class_weights)
+      original_weight=original_weight*factors(encoded+1)
+    else if(self%class_weight_mode=='balanced'.and.multinomial)then
+      factors=compute_class_weight(self%classes_,y,mode='balanced')
+      original_weight=original_weight*factors(encoded+1)
+    end if
     call glm_restore_ieee(halting,raised)
-    call logistic_lbfgs_solve(point,target,weight,alpha,self%tol,self%max_iter,self%n_iter_,self%converged_, &
-      self%optimization_message_,dense,sparse)
-    self%coef_=point(:,:p);self%intercept_=spread(0._dp,1,k)
-    if(self%fit_intercept)self%intercept_=point(:,p+1)
-    self%solver_used_='lbfgs'
+    self%coef_=spread(spread(0._dp,1,rows),2,p);self%intercept_=spread(0._dp,1,rows)
+    self%n_iter_per_class_=spread(0,1,heads);self%converged_per_class_=spread(.false.,1,heads)
+    if(allocated(self%optimization_messages_))deallocate(self%optimization_messages_)
+    allocate(self%optimization_messages_(heads))
+    do head=1,heads
+      weight=original_weight
+      if(multinomial)then
+        target=encoded;allocate(point(k,p+merge(1,0,self%fit_intercept)));point=0
+        if(present(initial_coef))then
+          if(k==2)then
+            point(1,:p)=-initial_coef(1,:);point(2,:p)=initial_coef(1,:)
+          else
+            point(:,:p)=initial_coef
+          end if
+        end if
+        if(present(initial_intercept).and.self%fit_intercept)then
+          if(k==2)then
+            point(1,p+1)=-initial_intercept(1);point(2,p+1)=initial_intercept(1)
+          else
+            point(:,p+1)=initial_intercept
+          end if
+        end if
+      else
+        positive=head-1;if(k==2)positive=1
+        target=merge(1,0,encoded==positive)
+        call glm_suspend_ieee(halting,raised)
+        if(self%class_weight_mode=='balanced')then
+          factors=compute_class_weight([0,1],target,mode='balanced')
+          weight=weight*factors(target+1)
+        end if
+        call glm_restore_ieee(halting,raised)
+        allocate(point(1,p+merge(1,0,self%fit_intercept)));point=0
+        if(present(initial_coef))point(1,:p)=initial_coef(head,:)
+        if(present(initial_intercept).and.self%fit_intercept)point(1,p+1)=initial_intercept(head)
+      end if
+      call glm_suspend_ieee(halting,raised)
+      alpha=0;if(self%penalty=='l2')alpha=1/(self%c*numpy_sum(weight))
+      call glm_restore_ieee(halting,raised)
+      call logistic_lbfgs_solve(point,target,weight,alpha,self%tol,self%max_iter,self%n_iter_per_class_(head), &
+        self%converged_per_class_(head),self%optimization_messages_(head),dense,sparse)
+      if(multinomial)then
+        if(k==2)then
+          self%coef_(1,:)=point(2,:p)
+          if(self%fit_intercept)self%intercept_(1)=point(2,p+1)
+        else
+          self%coef_=point(:,:p)
+          if(self%fit_intercept)self%intercept_=point(:,p+1)
+        end if
+      else
+        self%coef_(head,:)=point(1,:p)
+        if(self%fit_intercept)self%intercept_(head)=point(1,p+1)
+      end if
+      deallocate(point)
+    end do
+    self%n_iter_=maxval(self%n_iter_per_class_);self%converged_=all(self%converged_per_class_)
+    selected=1
+    do head=1,heads
+      if(.not.self%converged_per_class_(head))then
+        selected=head;exit
+      end if
+    end do
+    self%optimization_message_=self%optimization_messages_(selected);self%solver_used_='lbfgs'
   end subroutine
   subroutine logistic_cv_fit_csr(self,x,y,sample_weight)
     class(logistic_regression_cv),intent(inout)::self
@@ -2674,6 +2773,7 @@ contains
       return
     end if
     call require(self%solver=='native-newton','unsupported logistic solver')
+    call require(self%multi_class=='auto'.and.self%class_weight_mode=='none','native Newton does not bind new logistic class/multiclass controls')
     call require(self%penalty=='l2','native Newton logistic requires l2 penalty')
     self%solver_used_='native-newton';self%optimization_message_='legacy native Newton solver'
     call check_xy(x,size(y)); self%classes_=unique_labels(y)
@@ -2790,6 +2890,10 @@ contains
     ! Remove the softmax intercept null mode: fold-dependent numerical drift
     ! changes raw scores used by downstream calibration despite identical proba.
     if(k>1) self%intercept_=self%intercept_-sum(self%intercept_)/k
+    self%multi_class_used_='ovr';if(size(self%classes_)>2)self%multi_class_used_='multinomial'
+    self%n_iter_per_class_=[self%n_iter_];self%converged_per_class_=[self%converged_]
+    if(allocated(self%optimization_messages_))deallocate(self%optimization_messages_)
+    allocate(self%optimization_messages_(1));self%optimization_messages_(1)=self%optimization_message_
   contains
     subroutine evaluate(weights,loss,probabilities)
       real(dp), intent(in) :: weights(:,:)
@@ -2826,7 +2930,11 @@ contains
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::prob(:,:),z(:,:)
     integer::i,k
-    z=self%decision_function(x);k=size(self%classes_);allocate(prob(x%n_rows,k))
+    z=self%decision_function(x);k=size(self%classes_)
+    if(self%multi_class/='auto')then
+      prob=logistic_controlled_proba(self,z);return
+    end if
+    allocate(prob(x%n_rows,k))
     if(k==2)then
       prob(:,2)=sigmoid(z(:,1));prob(:,1)=1-prob(:,2)
     else
@@ -2869,12 +2977,45 @@ contains
     call check_xy(transpose(x),size(self%coef_,2))
     z=matmul(x,transpose(self%coef_))+spread(self%intercept_,1,size(x,1))
   end function
+  function logistic_controlled_proba(self,z)result(prob)
+    class(logistic_regression),intent(in)::self
+    real(dp),intent(in)::z(:,:)
+    real(dp),allocatable::prob(:,:)
+    real(dp)::binary(2),denom
+    logical::halting(size(ieee_all)),raised(size(ieee_all))
+    integer::n,k,i
+    n=size(z,1);k=size(self%classes_);allocate(prob(n,k))
+    call glm_suspend_ieee(halting,raised)
+    if(self%multi_class=='ovr')then
+      if(k==2)then
+        prob(:,2)=sigmoid(z(:,1));prob(:,1)=1-prob(:,2)
+      else
+        prob=sigmoid(z)
+        do i=1,n
+          denom=numpy_sum(prob(i,:));prob(i,:)=prob(i,:)/denom
+        end do
+      end if
+    else
+      do i=1,n
+        if(k==2)then
+          binary=[-z(i,1),z(i,1)];binary=exp(binary-maxval(binary));prob(i,:)=binary/sum(binary)
+        else
+          prob(i,:)=exp(z(i,:)-logsumexp(z(i,:)))
+        end if
+      end do
+    end if
+    call glm_restore_ieee(halting,raised)
+  end function
   function logistic_proba(self,x) result(prob)
     class(logistic_regression), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: prob(:,:),z(:,:)
     integer :: i,k
-    z=self%decision_function(x); k=size(self%classes_); allocate(prob(size(x,1),k))
+    z=self%decision_function(x); k=size(self%classes_)
+    if(self%multi_class/='auto')then
+      prob=logistic_controlled_proba(self,z);return
+    end if
+    allocate(prob(size(x,1),k))
     if(k==2) then
       prob(:,2)=sigmoid(z(:,1)); prob(:,1)=1-prob(:,2)
     else
@@ -3036,6 +3177,9 @@ contains
     call check_xy(x,size(y)); n=size(y); p=size(x,2)
     self%classes_=unique_labels(y); k=size(self%classes_)
     call require(k>=2,'LogisticRegressionCV requires at least two classes')
+    call require(any(self%multi_class==[character(16)::'auto','ovr','multinomial']),'unsupported LogisticRegressionCV multi_class')
+    call require(.not.(k>2.and.self%multi_class=='ovr'),'LogisticRegressionCV multi-class OvR paths are not yet bound')
+    call require(.not.(k==2.and.self%multi_class=='multinomial'),'LogisticRegressionCV binary multinomial paths are not yet bound')
     call require(ieee_is_finite(self%tol),'nonfinite LogisticRegressionCV tolerance')
     call require(self%tol>0.and.self%max_iter>=0,'invalid LogisticRegressionCV solver controls')
     call require(logistic_cv_scoring_supported(self%scoring),'unknown LogisticRegressionCV scoring mode')
@@ -3070,7 +3214,19 @@ contains
       'LogisticRegressionCV class weight modes are mutually exclusive')
     if(allocated(self%class_weight_)) deallocate(self%class_weight_)
     allocate(self%class_weight_(k)); self%class_weight_=1
-    if(allocated(self%class_weight)) then
+    call require(any(self%class_weight_mode==[character(8)::'none','balanced','custom']),'unsupported LogisticRegressionCV class weight mode')
+    call require(self%class_weight_mode=='none'.or.(.not.self%class_weight_balanced.and..not.allocated(self%class_weight)), &
+      'LogisticRegressionCV class weight interfaces are mutually exclusive')
+    if(self%class_weight_mode=='custom')then
+      if(allocated(self%class_weights%labels))then
+        do c=1,size(self%class_weights%labels)
+          call require(any(self%classes_==self%class_weights%labels(c)),'LogisticRegressionCV class map contains unknown labels')
+        end do
+      end if
+      self%class_weight_=compute_class_weight(self%classes_,y,class_weight=self%class_weights)
+    else if(self%class_weight_mode=='balanced')then
+      self%class_weight_=compute_class_weight(self%classes_,y,mode='balanced')
+    else if(allocated(self%class_weight)) then
       call require(size(self%class_weight)==k,'LogisticRegressionCV class weight length mismatch')
       call require(all(ieee_is_finite(self%class_weight)),'LogisticRegressionCV class weights must be finite')
       call require(all(self%class_weight>=0),'LogisticRegressionCV class weights must be nonnegative')
@@ -3080,6 +3236,8 @@ contains
         self%class_weight_(c)=real(n,dp)/(real(k,dp)*count(y==self%classes_(c)))
       end do
     end if
+    call require(all(ieee_is_finite(self%class_weight_)),'LogisticRegressionCV class weights must be finite')
+    call require(all(self%class_weight_>=0),'LogisticRegressionCV class weights must be nonnegative')
     do i=1,n
       c=label_index(self%classes_,y(i)); fit_weight(i)=0
       if(raw_weight(i)==0.or.self%class_weight_(c)==0) cycle
@@ -3097,7 +3255,7 @@ contains
     allocate(self%coefs_paths_(m,nfolds,size(self%cs_),q),self%scores_(nfolds,size(self%cs_)), &
       self%n_iter_path_(nfolds,size(self%cs_)),self%converged_path_(nfolds,size(self%cs_)))
     allocate(initial_coef(m,p),initial_bias(m)); worker%fit_intercept=self%fit_intercept
-    worker%tol=self%tol; worker%max_iter=self%max_iter;worker%solver=self%solver;worker%penalty=self%penalty
+    worker%tol=self%tol; worker%max_iter=self%max_iter;worker%solver=self%solver;worker%penalty=self%penalty;worker%multi_class=self%multi_class
     do f=1,nfolds
       train=self%cv_splits_(f)%train; test=self%cv_splits_(f)%test
       call require(sum(fit_weight(train))>0,'LogisticRegressionCV training weights require positive total')

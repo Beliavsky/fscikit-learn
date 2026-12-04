@@ -16473,3 +16473,43 @@ Sparse CV fitting/scoring remains unbound and is rejected explicitly; CSR
 prediction methods are inherited. CV retains its existing positive-tolerance
 and class-mass validation limits. Typed search accepts solver and penalty.
 See example/logistic_lbfgs.f90 for facade usage.
+
+
+## Logistic class weights and explicit multiclass fitting
+
+For solver='lbfgs', multi_class accepts 'auto', 'ovr' or 'multinomial'. Auto
+uses one binary logit for two classes and a joint multinomial fit otherwise.
+Explicit OvR solves independent binary heads for each of three or more classes.
+Its sigmoid probabilities are normalized across heads. Explicit multinomial
+with two classes optimizes both logits, stores the positive class row and uses
+softmax([-decision, decision]) for probabilities. The reported decision remains
+the stored positive-class logit, following sklearn 1.6.1.
+
+Call set_class_weight('none'), set_class_weight('balanced') or
+set_class_weight(mapping), where mapping is the existing class_weight_map with
+integer labels and real weights. Custom maps refer to original target labels;
+missing keys default to one under the Source map-validation rules. Balanced
+OvR computes weights separately on every binary mask. Multinomial balancing
+uses original class counts. Class factors multiply sample weights before
+regularization is scaled. The typed setters replace prior map/mode choices.
+None/positive maps, signed/zero factors and nonfinite Source optimizer outcomes
+are retained; inspect termination diagnostics and documented comparison gaps.
+
+n_iter_per_class_, converged_per_class_ and optimization_messages_ describe
+all actual solver calls: one entry for binary/joint fits or one per OvR head.
+The retained scalar n_iter_ is their maximum, converged_ requires every head,
+and optimization_message_ selects a failed head when present. multi_class_used_
+records fitting dispatch; probability prediction follows the current multi_class
+parameter, as Source does. Native Newton retains its old default and supports
+only the pre-existing auto/no-class-weight control combination.
+
+Dense LogisticRegressionCV accepts the typed class-weight setters as well as
+its existing legacy class-weight fields; setters clear those legacy choices.
+Its current joint path layout supports auto, explicit OvR for binary targets,
+and explicit multinomial for three or more classes. Multi-class OvR CV and
+binary multinomial CV paths are explicitly rejected pending their separate
+path layouts. Existing positive/nonnegative CV weight limits remain. Base
+class weighting, explicit multiclass controls and typed search support are
+implemented; warm starts and additional solvers remain future work. Search
+accepts multi_class and class_weight='balanced'/typed None; typed None also
+selects no penalty. See example/logistic_class_weights.f90.

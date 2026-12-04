@@ -4352,3 +4352,13 @@ optimize/_lbfgsb_py.py. Existing scikit-learn BSD, SciPy COPYING and vendored
 L-BFGS-B terms apply to their translated portions. Matrix reductions reuse
 the existing attributed OpenBLAS-derived native kernels. Original typed
 dense/CSR integration, numerical diagnostics and tests remain MIT.
+
+
+### Logistic class weights and multiclass controls
+
+Original-label dictionary weighting, per-binary-mask balanced weighting,
+multinomial/OvR dispatch, binary multinomial coefficient conventions and
+probabilities follow scikit-learn 1.6.1 linear_model/_logistic.py, _base.py
+and utils/class_weight.py. Existing scikit-learn BSD terms apply. The existing
+attributed L-BFGS and loss kernels are reused. Typed class-weight setters,
+per-head status storage, CSR integration and validation adapters are MIT.

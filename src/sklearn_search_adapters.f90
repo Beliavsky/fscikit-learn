@@ -310,7 +310,15 @@ contains
       select case(name)
       case('C');model%c=value%as_real()
       case('solver');model%solver=value%as_text()
-      case('penalty');model%penalty=value%as_text()
+      case('penalty')
+        model%penalty='none';if(value%kind/=5)model%penalty=value%as_text()
+      case('multi_class');model%multi_class=value%as_text()
+      case('class_weight')
+        if(value%kind==5)then
+          call model%set_class_weight('none')
+        else
+          call model%set_class_weight(value%as_text())
+        end if
       case('tol');model%tol=value%as_real()
       case('max_iter');model%max_iter=value%as_integer()
       case('fit_intercept');model%fit_intercept=value%as_logical()
