@@ -18246,3 +18246,11 @@ regressions plus facade and all 119 exact Source configurations. The profile
 harness refreshes the intermediate sklearn_extmath module for facade generic
 visibility. Prior numeric bodies reconstruct against 334d2ef; 284 other
 native sources unchanged. Final package snapshot/cleanup pending.
+
+Final CSC norms verification for ecffb6c: fresh checked fpm consumer passed
+default/squared facade checks; 288-file snapshot and three norm symbols
+verified. Both profiles pass 15 native regressions plus facade and all 119
+exact reference cases. Sparse peaks 15,065,088/14,663,680 bytes. All 284 other
+native sources unchanged; prior numeric bodies reconstruct against 334d2ef.
+Cleanup removed 35 EXEs / 993,040,459 bytes; retained hashes verify afterward.
+Free space 4,139,941,888 bytes. Core types 225; broader goal active. No push.

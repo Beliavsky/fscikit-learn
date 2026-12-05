@@ -22746,7 +22746,26 @@ are unchanged. Native tests include a 100,000-by-200,000 sparse shape.
 
 The reference audit covers raw/sorted duplicates, zero signs, empty axes,
 nonfinite data, subnormals, overflow, trailing capacity and long-row accumulation
-against sklearn 1.6.1. Final coherent verification and cleanup will be recorded
+against sklearn 1.6.1. Final coherent verification and cleanup is recorded
 below. Original storage/IEEE adapters remain MIT with existing sklearn/SciPy
 BSD notices retained. No estimator type or extension algorithm is added; core
 types stay 225 and the broader translation remains unfinished.
+
+
+Final verification of implementation ecffb6c: checked and scoped-O3 profiles
+each pass fifteen native regressions, the facade example and all 119 exact
+Source configurations. Norms, squares, zero signs and raw storage agree without
+widened tolerances. The large sparse lifecycle peaks at 15,065,088 bytes checked
+and 14,663,680 bytes optimized, below its fixed 128 MiB bound and the
+160,000,000,000-byte dense shape. A fresh checked external fpm consumer builds
+the actual package and three vendor dependencies and passes both facade checks.
+
+The reusable snapshot contains 288 files; the new CSC and prior dense/CSR norm
+procedure symbols verify. All 284 other native sources are unchanged. Removing
+only the CSC import, overload and adapter reconstructs the previous numeric
+module exactly against 334d2ef. Evidence is retained under
+validation/results/csc_norms. Cleanup removes all 35 generated executables /
+993,040,459 bytes (about 0.92 GiB) from two resolved task-owned temporary roots.
+Post-cleanup source/object/report/snapshot hashes verify; free space is
+4,139,941,888 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.

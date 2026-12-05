@@ -10215,3 +10215,45 @@ temporary roots. Post-cleanup source/object/report/snapshot hashes verify in
 cleanup.json; free space is 4,341,583,872 bytes. Original MIT integration and
 retained BSD terms remain; core types stay 225 and the overall goal stays open.
 Nothing was pushed.
+
+
+## CSC row norms
+
+Implementation ecffb6c extends row_norms to owned real64 CSC input using the
+existing stable active-prefix CSR conversion and stored-entry kernel. Prior
+dense/CSR routines remain unchanged. check_csc_norms_profiles.py refreshes the
+numeric module, intermediate sklearn_extmath re-export and facade before
+running checked/scoped-O3 regressions. compare_csc_norms.py uses
+reference_csc_norms_driver and records source hashes for extmath.py, the Cython
+source and installed sparsefuncs_fast binary, and SciPy's CSC converter.
+
+Both profiles pass fifteen native regressions, the facade example and all
+119 exact Source configurations. Comparisons include both norms and squared
+norms, zero signs and unchanged raw pointers/indices/data. Coverage includes
+matrix/array inputs, empty axes, sorted/raw duplicates, zero signs, inactive
+capacity, nonfinite values, overflow, subnormals and long stored rows up to
+8,193 entries. Native tests preserve caller IEEE modes/raised flags and use a
+100,000-by-200,000 sparse shape with no dense allocation. Peak working sets are
+15,065,088 bytes checked and 14,663,680 bytes optimized, below the fixed 128 MiB
+bound and the 160,000,000,000-byte dense shape.
+
+check_csc_norms_package.py builds a fresh checked external fpm consumer of the
+actual package and three vendor dependencies. verify_csc_norms.py checks
+artifact hashes, prepares a task-owned executable cleanup plan and rechecks
+retained evidence with --after-cleanup. Final package and cleanup results are
+recorded below. Original adapters remain MIT with existing sklearn/SciPy
+BSD attribution. No core type or extension algorithm is added.
+
+
+The fresh checked fpm consumer passes both default and squared facade checks.
+Its reusable snapshot contains 288 files, with new CSC and prior dense/CSR norm
+procedure symbols verified. All 284 other native sources match the prior
+package; removing only the identified additions reconstructs the existing
+numeric module exactly against 334d2ef.
+
+Evidence is retained under validation/results/csc_norms. Cleanup removes all
+35 generated executables / 993,040,459 bytes from two resolved task-owned
+temporary roots. Post-cleanup source/object/report/snapshot hashes verify in
+cleanup.json; free space is 4,139,941,888 bytes. Original MIT integration and
+retained BSD terms remain; core types stay 225 and the overall goal stays open.
+Nothing was pushed.
