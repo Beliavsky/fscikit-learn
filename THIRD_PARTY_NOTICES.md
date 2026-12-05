@@ -4530,3 +4530,14 @@ redistribution terms are retained in `LICENSES/libsvm-COPYRIGHT`; sklearn
 BSD-3-Clause and NumPy notices remain in `LICENSES/`. These are native Fortran
 translations; no LIBSVM C++ source or binary is compiled or linked. The package
 retains its MIT license with the required upstream notices.
+
+
+## Sparse SVM scale-gamma reductions
+
+`sklearn_libsvm_sparse` follows sklearn 1.6.1 `svm/_base.py` scale gamma and
+SciPy 1.15.3 sparse `_base.py`, `_data.py`, `_compressed.py` scalar division,
+mean and elementwise multiplication contracts. Raw CSR row reductions and
+noncanonical duplicate products follow the installed sparse runtime ordering.
+The existing NumPy pairwise reduction and C pow reproduce NumPy 2.2.6 scalar
+mean squaring. The bounded row-local hash workspace is an original MIT native
+adapter; existing sklearn/SciPy/NumPy BSD notices remain in LICENSES.

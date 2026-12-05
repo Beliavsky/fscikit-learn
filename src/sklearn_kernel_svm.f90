@@ -9,7 +9,7 @@ module sklearn_kernel_svm
   use,intrinsic::iso_fortran_env,only:real32
   use sklearn_sparse, only:csr_matrix,csr_from_dense
   use sklearn_stateless_preprocessing, only:sorted_sparse
-  use sklearn_libsvm_sparse,only:sparse_inner,svm_sorted,sparse_rows,libsvm_sparse_gram
+  use sklearn_libsvm_sparse,only:sparse_inner,svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_fma
   implicit none
   private
@@ -144,8 +144,6 @@ contains
     class(kernel_model),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable,intent(out)::gram(:,:)
-    type(csr_matrix)::canonical
-    real(dp)::mean,variance,mass
     call check_csr(x);call setup_controls(self)
     call require(self%kernel_fit_/='precomputed','kernel SVM precomputed inputs must be dense')
     self%x_fit_csr_=svm_sorted(x);self%sparse_fit_=.true.
@@ -155,11 +153,7 @@ contains
     if(self%gamma_==-1)then
       self%gamma_=1._dp/x%n_cols
       if(self%gamma_rule=='scale')then
-        ! SciPy multiply/mean coalesce duplicates for the second moment.
-        canonical=sorted_sparse(x,.true.);mass=real(x%n_rows,dp)*real(x%n_cols,dp)
-        mean=sum(canonical%data)/mass
-        variance=sum(canonical%data**2)/mass-mean**2;self%gamma_=1
-        if(variance/=0)self%gamma_=1/(x%n_cols*variance)
+        self%gamma_=libsvm_scale_gamma(x,check_parameter=.true.)
       end if
     end if
     gram=sparse_gram(self,self%x_fit_csr_,self%x_fit_csr_,.true.)

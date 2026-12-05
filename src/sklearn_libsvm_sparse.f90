@@ -1,12 +1,78 @@
 ! LIBSVM stored-node kernels and owned CSR sorting/gathers.
 ! sklearn 1.6.1 / LIBSVM BSD notices retained in LICENSES/.
 module sklearn_libsvm_sparse
-  use sklearn_common,only:dp
+  use sklearn_common,only:dp,require
+  use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
+  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
+  use,intrinsic::iso_c_binding,only:c_double
   use sklearn_sparse,only:csr_matrix
   implicit none
   private
-  public::sparse_inner,svm_sorted,sparse_rows,libsvm_sparse_gram
+  public::sparse_inner,svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma
+  interface
+    function svm_c_pow(x,y)bind(C,name='pow')result(value)
+      import c_double
+      real(c_double),value::x,y
+      real(c_double)::value
+    end function
+  end interface
 contains
+  real(dp)function libsvm_scale_gamma(x,check_parameter)result(gamma)
+    type(csr_matrix),intent(in)::x
+    logical,optional,intent(in)::check_parameter
+    type(ieee_status_type)::status
+    real(dp)::rows(x%n_rows),square_rows(x%n_rows),scale,mean,variance,term
+    real(dp),allocatable::values(:)
+    integer,allocatable::keys(:),positions(:)
+    integer::i,k,start,finish,capacity,slot,used,j,max_row
+    logical::canonical
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call x%validate();call require(x%n_rows>0.and.x%n_cols>0,'SVM gamma design must be nonempty')
+    ! sklearn _base.py / SciPy CSR mean: scale each entry, row matvec, NumPy sum.
+    ! X.multiply(X) combines raw duplicates and reverses first-seen columns when
+    ! either input is noncanonical; no feature-width workspace is required here.
+    scale=1._dp/(real(x%n_rows,dp)*real(x%n_cols,dp));canonical=.true.;max_row=0
+    do i=1,x%n_rows
+      start=x%indptr(i);finish=x%indptr(i+1)-1;max_row=max(max_row,finish-start+1)
+      if(any(x%indices(start+1:finish)<=x%indices(start:finish-1)))canonical=.false.
+    end do
+    if(.not.canonical)then
+      capacity=max(1,2*max_row+1);allocate(keys(capacity),positions(capacity),values(max_row))
+    end if
+    rows=0;square_rows=0
+    do i=1,x%n_rows
+      start=x%indptr(i);finish=x%indptr(i+1)-1
+      do k=start,finish
+        term=x%data(k)*scale;rows(i)=rows(i)+term
+      end do
+      if(canonical)then
+        do k=start,finish
+          term=x%data(k)*x%data(k);term=term*scale;square_rows(i)=square_rows(i)+term
+        end do
+      else
+        keys=0;used=0
+        do k=start,finish
+          slot=modulo(x%indices(k),capacity)+1
+          do while(keys(slot)/=0.and.keys(slot)/=x%indices(k))
+            slot=modulo(slot,capacity)+1
+          end do
+          if(keys(slot)==0)then
+            used=used+1;keys(slot)=x%indices(k);positions(slot)=used;values(used)=0
+          end if
+          j=positions(slot);values(j)=values(j)+x%data(k)
+        end do
+        do j=used,1,-1
+          term=values(j)*values(j);term=term*scale;square_rows(i)=square_rows(i)+term
+        end do
+      end if
+    end do
+    mean=numpy_sum(rows);variance=numpy_sum(square_rows)-svm_c_pow(mean,2._dp);gamma=1
+    if(variance/=0)gamma=1/(x%n_cols*variance)
+    if(present(check_parameter))then
+      if(check_parameter)call require(.not.(gamma<0),'SVM derived gamma must be nonnegative')
+    end if
+    call ieee_set_status(status)
+  end function
   real(dp) function sparse_inner(x,i,y,j,distance) result(value)
     type(csr_matrix),intent(in)::x,y
     integer,intent(in)::i,j

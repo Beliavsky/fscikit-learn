@@ -17758,3 +17758,23 @@ Precomputed decision, predict, score and probability queries all use Source
 compressed query columns. The reference suites now call Source with the
 unfiltered fit/query matrices, rather than adapting its precomputed inputs.
 Independent dual/KKT checks still use original rows through support_original_.
+
+
+## Sparse SVM scale-gamma arithmetic
+
+SVC, NuSVC, SVR, NuSVR and OneClassSVM share the CSR `gamma_rule='scale'`
+calculation from sklearn 1.6.1 and SciPy 1.15.3. Each raw stored entry is
+scaled before row summation; the row totals use NumPy pairwise reduction.
+The second moment follows CSR elementwise multiplication, combining duplicates
+and preserving Source result order for noncanonical rows. Mean squaring uses
+C pow, matching NumPy scalar power even near zero variance. Source negative
+roundoff variances can yield negative derived gamma, which the estimator
+backend rejects; zero variance still selects gamma one. Explicit gamma and
+`gamma_rule='auto'` retain their previous behavior. Dense scaling is unchanged.
+
+The shared internal `libsvm_scale_gamma` helper preserves full IEEE status and
+leaves sparse buffers intact. Noncanonical multiplication uses storage bounded
+by row entry count, avoiding a feature-width or dense-design workspace.
+No estimator types or public algorithm extensions are added. The numerical
+contract is pinned to the documented NumPy/SciPy/sklearn versions; complete
+solver trajectory equivalence beyond the tested fixtures remains unfinished.

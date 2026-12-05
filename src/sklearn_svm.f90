@@ -10,7 +10,7 @@ module sklearn_svm
   use sklearn_kernel_svm, only: svr,nu_svr,one_class_svm
   use sklearn_metrics, only: linear_kernel,accuracy_score
   use sklearn_sparse,only:csr_matrix,csr_from_dense
-  use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram
+  use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma
   use sklearn_stateless_preprocessing,only:sorted_sparse
   use,intrinsic::iso_fortran_env,only:real32
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
@@ -370,8 +370,7 @@ contains
     integer,allocatable::ids(:),encoded(:),supports(:),positions(:)
     logical::support(size(y))
     integer::a,b,k,m,n,p,i,j,t,calibration_seed
-    real(dp)::variance,mean,mass
-    type(csr_matrix)::canonical
+    real(dp)::variance,mean
     type(legacy_random_state)::seed_rng,calibration_rng
     logical::folds_converged
     type(ieee_status_type)::status
@@ -421,9 +420,7 @@ contains
       if(self%gamma_==-1)then
         self%gamma_=1._dp/p
         if(self%gamma_rule=='scale')then
-          canonical=sorted_sparse(sparse,.true.);mass=real(n,dp)*p
-          mean=sum(canonical%data)/mass;variance=sum(canonical%data**2)/mass-mean**2;self%gamma_=1
-          if(variance/=0)self%gamma_=1/(p*variance)
+          self%gamma_=libsvm_scale_gamma(sparse,check_parameter=.true.)
         end if
       end if
       gram=libsvm_sparse_gram(self%x_fit_csr_,self%x_fit_csr_,self%kernel,self%gamma_,self%coef0,self%degree,.true.)

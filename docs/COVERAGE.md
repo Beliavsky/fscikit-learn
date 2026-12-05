@@ -24509,3 +24509,15 @@ after final verification: 38 total / 264,275,317 bytes recovered. Retained
 source/object/report/snapshot hashes verify afterward; free space is
 2,958,995,456 bytes. Nothing was pushed. Core types remain 225; complete
 sklearn numerical and API equivalence remain unfinished.
+
+
+## Shared sparse SVM scale-gamma reductions
+
+Five kernel SVM estimators share Source CSR mean/second-moment reduction
+ordering, duplicate aggregation and NumPy scalar pow. Exact gamma corrects
+the previously recorded three NuSVC polynomial iteration-count differences
+in the initial 896-case CSR replay. Negative derived gamma retains Source
+backend rejection; automatic/explicit and dense gamma routes are unchanged.
+Final package, checked/optimized, reference and cleanup evidence follows.
+Core types remain 225; broader translation remains unfinished. Existing
+MIT/BSD attribution is retained.

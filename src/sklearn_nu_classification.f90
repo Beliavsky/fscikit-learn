@@ -7,7 +7,7 @@ module sklearn_nu_classification
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels
   use sklearn_metrics, only: linear_kernel,accuracy_score
   use sklearn_sparse,only:csr_matrix,csr_from_dense
-  use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram
+  use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma
   use sklearn_stateless_preprocessing,only:sorted_sparse
   use,intrinsic::iso_fortran_env,only:real32
   use ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_positive_inf,ieee_negative_inf
@@ -368,9 +368,8 @@ contains
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:),dense(:,:)
     type(csr_matrix),optional,intent(in)::sparse
-    type(csr_matrix)::canonical
     real(dp), allocatable :: gram(:,:),weights(:),mass(:),labels(:),alpha(:),dual(:)
-    real(dp) :: mean,variance,total,bias,r,gap,entries
+    real(dp) :: mean,variance,total,bias,r,gap
     integer, allocatable :: ids(:),left(:),right(:),supports(:),positions(:)
     logical :: active(size(y)),pair_converged
     integer :: n,p,k,pairs,i,j,a,b,m,t,iterations,row,calibration_seed
@@ -432,9 +431,7 @@ contains
       if(self%gamma_==-1)then
         self%gamma_=1._dp/p
         if(self%gamma_rule=='scale')then
-          canonical=sorted_sparse(sparse,.true.);entries=real(n,dp)*p
-          mean=sum(canonical%data)/entries;variance=sum(canonical%data**2)/entries-mean**2;self%gamma_=1
-          if(variance/=0)self%gamma_=1/(p*variance)
+          self%gamma_=libsvm_scale_gamma(sparse,check_parameter=.true.)
         end if
       end if
       gram=libsvm_sparse_gram(self%x_fit_csr_,self%x_fit_csr_,self%fitted_kernel,self%gamma_, &
