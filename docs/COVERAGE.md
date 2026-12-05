@@ -23042,3 +23042,29 @@ separately in reference reports. New type bindings require a coherent package
 rebuild. Final verification and executable cleanup will be recorded below.
 Original typed adapters remain MIT with retained sklearn/SciPy BSD attribution.
 Core types stay 225; broader translation remains open.
+
+
+Final verification of implementation f0055f4: checked and scoped-O3 profiles
+each pass thirteen native regressions and the facade example. Both reference
+runs cover 287 configurations and 6,548 comparison groups, including 14 paired
+rejections. There are 56 retained strict-difference configurations, all using
+unit variance; maximum relative error is 4.1338877384992784e-16. The existing
+inverse-normal approximation is not described as exact SciPy ndtri parity.
+The remaining 231 configurations match exactly, including paired rejections;
+zero signs, sparse formats and raw storage are checked.
+
+Separate controls verify fitted CSC scales bit for bit against the unchanged
+CSR implementation in all 273 accepted configurations in each profile. Removing
+only the identified additions reconstructs the original robust scaler module
+against 5127f28; all 284 other native source files remain unchanged. Axis-one
+functional fitting reuses the existing CSR path. The fresh checked fpm consumer
+builds the actual package and three vendors; its 288-file dependency snapshot,
+five new procedure symbols and coherent compiler module hashes verify.
+
+The 100,000-by-100,000 sparse lifecycle peaks at 11,202,560 bytes checked and
+11,681,792 bytes optimized, below the fixed 128 MiB limit. Evidence is retained
+under validation/results/csc_robust and audited by validation/verify_csc_robust.py.
+Cleanup removes all 33 generated executables / 329,845,322 bytes (about 315 MiB)
+from two resolved task-owned temporary roots. Source, object, report and snapshot
+hashes verify afterward; free space is 3,511,652,352 bytes. Core types stay 225;
+broader translation remains unfinished. Nothing was pushed.
