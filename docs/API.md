@@ -1,5 +1,25 @@
 # API conventions and recipes
 
+## CSC row and column extrema
+
+`call min_max_axis(x,axis,mins,maxs,ignore_nan)` accepts owned real64 CSC
+as well as CSR matrices. Import it from `sklearn_sparse_operations` or the
+`sklearn` facade. Axes 0/-2 reduce rows into column extrema; axes 1/-1 reduce
+columns into row extrema. The optional `ignore_nan` defaults to false.
+Implicit zeros participate; returned zero extrema have positive sign.
+Reducing a zero-length axis is diagnosed; an empty retained axis is allowed.
+
+For CSC column extrema, unsorted indices and duplicate coordinates are
+canonicalized in place and unused capacity is pruned. Already canonical CSC
+storage retains unused capacity. Row extrema leave the original CSC arrays
+unchanged. Source's canonical reduction includes trailing data in the last
+nonempty column's extrema, even though those slots are outside logical nnz;
+this behavior is retained. These are the sklearn 1.6.1/SciPy 1.15.3 rules for consistent
+format metadata; Python cached format flags and external array aliases are
+not represented by native owned storage. Caller IEEE state is preserved and
+no dense rows-by-columns matrix is allocated. Run the public example with
+`fpm run --example csc_extrema`.
+
 ## CSC row and column scaling
 
 `inplace_column_scale(x,scale)` and `inplace_row_scale(x,scale)` now accept

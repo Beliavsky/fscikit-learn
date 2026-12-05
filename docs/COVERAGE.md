@@ -22612,3 +22612,23 @@ Evidence is retained under validation/results/csc_scaling. Cleanup removes
 task-owned temporary roots. Post-cleanup source/object/report/snapshot hashes
 verify; free space is 5,084,372,992 bytes. Core type count stays 225 and the
 broader sklearn translation remains unfinished. Nothing was pushed.
+
+
+## CSC row and column extrema
+
+Extended sklearn min_max_axis to owned real64 CSC matrices through the existing
+sparse-operations module and public facade. Both axes and negative aliases,
+optional NaN omission, implicit zeros and positive-zero output conventions
+reuse the existing CSR numerical reduction. Prior CSR procedure bodies remain
+unchanged. Column reductions canonicalize and prune noncanonical CSC input;
+canonical input retains trailing capacity. Row reductions leave CSC input intact.
+The SciPy 1.15.3 reduceat tail behavior is retained: unused data participate in
+the last nonempty column when canonical storage bypasses pruning. Python cached
+format flags and external aliases are outside native owned storage semantics.
+
+Native regressions include raw mutation/capacity, trailing empty columns,
+NaNs, IEEE state and a 100,000-by-200,000 sparse shape. The reference audit
+compares raw arrays as well as exact extrema and zero signs for sklearn 1.6.1.
+Final coherent build and cleanup verification will be recorded below.
+Original adapters remain MIT with existing sklearn/SciPy BSD notices retained.
+No estimator type or extension algorithm is added; core type count stays 225.

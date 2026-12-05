@@ -18183,3 +18183,11 @@ CSC median final verification (588417b): checked/scoped-O3 each pass 14 native r
 CSC scaling development: extended generic row/column scale helpers to owned CSC matrices, retaining typed scales, active-prefix sharing and copy-pruned transpose no-op behavior. CSR implementations unchanged. All 336 Source cases / 84 paired rejections pass; native signed-zero, pruning threshold, IEEE-state and 100000x200000 sparse tests pass. Original MIT and retained sklearn/SciPy BSD terms remain. Broader profiles, fpm consumer and cleanup pending; goal active.
 
 CSC scaling final verification (a43569e): checked/scoped-O3 each pass 12 native regressions, facade example and 336 exact Source cases / 84 paired rejections. Large sparse shape peaks 12406784 / 12386304 bytes under fixed 128 MiB. Fresh fpm consumer, 288-file snapshot and 2 procedure symbols verify; 284 other native sources unchanged and sparse operations reconstructs after only new additions, preserving CSR bodies. Removed 31 generated executables / 820791714 bytes; post-cleanup source/object/report/snapshot hashes verify, free 5084372992 bytes. Original MIT and retained sklearn/SciPy BSD terms remain. 225 core types; broader goal active, no push.
+
+
+CSC min_max_axis implementation: owned CSC row/column extrema, NaN omission,
+negative axes, canonicalization/pruning and Source canonical reduceat tail
+semantics. Checked and scoped-O3 profiles pass 13 native regressions plus
+facade example and 227 exact Source configurations (67 paired rejections).
+Prior CSR bodies reconstruct exactly; 284 other native sources unchanged.
+Final fresh package snapshot and generated-executable cleanup are pending.

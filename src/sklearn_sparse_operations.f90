@@ -17,6 +17,9 @@ module sklearn_sparse_operations
   public::csc_median_axis_0
   public::inplace_swap_row,inplace_swap_column,inplace_swap_row_csr,inplace_swap_row_csc
   public::min_max_axis,inplace_column_scale,inplace_row_scale,inplace_csr_column_scale,inplace_csr_row_scale
+  interface min_max_axis
+    module procedure min_max_axis,csc_min_max_axis
+  end interface
   interface inplace_column_scale
     module procedure column_scale,csc_column_scale
   end interface
@@ -30,6 +33,79 @@ module sklearn_sparse_operations
     module procedure row_scale
   end interface
 contains
+  subroutine csc_min_max_axis(x,axis,mins,maxs,ignore_nan)
+    type(csc_matrix),intent(inout)::x
+    integer,intent(in)::axis
+    real(dp),allocatable,intent(out)::mins(:),maxs(:)
+    logical,optional,intent(in)::ignore_nan
+    type(csr_matrix)::transposed
+    type(ieee_status_type)::status
+    integer::along,j,k,active
+    logical::canonical,ignore,seen,has_nan
+    real(dp)::value
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call x%validate();along=axis;if(along<0)along=along+2
+    call require(along==0.or.along==1,'sparse extrema axis must be zero or one')
+    ! A CSC matrix is CSR storage for its transpose. Copy only the active
+    ! prefix so existing strict CSR consumers never see unused capacity.
+    active=x%nnz();transposed%n_rows=x%n_cols;transposed%n_cols=x%n_rows
+    transposed%indptr=x%indptr;transposed%indices=x%indices(:active);transposed%data=x%data(:active)
+    canonical=.true.
+    if(along==0)then
+      do j=1,x%n_cols
+        do k=x%indptr(j)+1,x%indptr(j+1)-1
+          if(x%indices(k)<=x%indices(k-1))canonical=.false.
+        end do
+      end do
+    end if
+    call min_max_axis(transposed,1-along,mins,maxs,ignore_nan)
+    if(along==0.and.canonical.and.active<size(x%data))then
+      ! SciPy _minor_reduce uses reduceat on the entire data array. Its last
+      ! nonempty column therefore includes trailing capacity when the early
+      ! canonical-format return in sum_duplicates has left that capacity.
+      ignore=.false.;if(present(ignore_nan))ignore=ignore_nan
+      do j=x%n_cols,1,-1
+        if(x%indptr(j)==x%indptr(j+1))cycle
+        seen=.false.;has_nan=.false.
+        do k=x%indptr(j),size(x%data)
+          value=x%data(k)
+          if(ieee_is_nan(value))then
+            has_nan=.true.;cycle
+          end if
+          if(.not.seen)then
+            mins(j)=value;maxs(j)=value;seen=.true.
+          else
+            mins(j)=min(mins(j),value);maxs(j)=max(maxs(j),value)
+          end if
+        end do
+        if(has_nan.and..not.ignore)then
+          mins(j)=ieee_value(0._dp,ieee_quiet_nan);maxs(j)=mins(j)
+        else
+          if(x%indptr(j+1)-x%indptr(j)<x%n_rows)then
+            if(.not.seen)then
+              mins(j)=0;maxs(j)=0
+            else
+              mins(j)=min(mins(j),0._dp);maxs(j)=max(maxs(j),0._dp)
+            end if
+            seen=.true.
+          end if
+          if(.not.seen)then
+            mins(j)=ieee_value(0._dp,ieee_quiet_nan);maxs(j)=mins(j)
+          end if
+        end if
+        if(mins(j)==0)mins(j)=0
+        if(maxs(j)==0)maxs(j)=0
+        exit
+      end do
+    end if
+    ! SciPy sum_duplicates mutates the input only for the major-axis route.
+    ! Canonical input returns early and keeps its unused trailing capacity.
+    ! Cached Python format flags are not part of owned native CSC storage.
+    if(along==0.and..not.canonical)then
+      x%indptr=transposed%indptr;x%indices=transposed%indices;x%data=transposed%data
+    end if
+    call ieee_set_status(status)
+  end subroutine
   function canonical_rows(x)result(z)
     type(csr_matrix),intent(in)::x
     type(csr_matrix)::z
