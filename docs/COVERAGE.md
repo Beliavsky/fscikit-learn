@@ -23138,3 +23138,29 @@ caller IEEE state. Existing dense/CSR bodies are unchanged. New estimator
 bindings require a coherent full package rebuild. Final verification and
 executable cleanup will be recorded below. Original MIT adapters retain
 sklearn/SciPy BSD attribution. Core types stay 225; broader translation stays open.
+
+
+Final verification of implementation 35adfb4: checked and scoped-O3 profiles
+each pass eleven native regressions and the facade example. Both reference
+runs cover 312 exact configurations and 3,220 comparison groups, including 82
+paired rejections with native validation diagnostics. Values, signed zeros,
+raw CSC order/duplicates, capacity pruning, metadata and input mutation match
+without numerical tolerance. Three fit-only cases exposed and corrected an
+inherited validation mismatch: CSC fit accepts infinite/NaN thresholds, while
+transform rejects them. The older dense/CSR fit restriction remains documented.
+
+The corrected fresh checked fpm consumer builds the actual package and three
+vendors. Its 288-file final dependency snapshot, six new procedure symbols and
+coherent compiler module hashes verify. Initial build/report/snapshot evidence
+is retained as historical evidence, separate from final results. All 283 other
+native source files are unchanged; removing only the identified additions
+reconstructs both edited modules exactly against 24f07a6. Existing dense/CSR
+bodies remain intact. The 100,000-by-100,000 sparse lifecycle peaks at
+11,497,472 bytes checked and 11,493,376 bytes optimized, below 128 MiB.
+
+Evidence is retained under validation/results/csc_binary and audited by
+validation/verify_csc_binary.py. Cleanup removes all 28 generated executables /
+260,057,451 bytes (about 248 MiB) from three resolved task-owned temporary roots,
+including both consumer builds. Source, object, report and snapshot hashes
+verify afterward; free space is 1,953,693,696 bytes. Core types stay 225; broader
+translation remains unfinished. Nothing was pushed.
