@@ -22,6 +22,7 @@ if its level is within the cutoff. A zero cutoff returns only the source.
 CSR traversal uses O(rows+stored entries) time and O(rows) auxiliary storage,
 without constructing a dense adjacency matrix. Edge values do not act as
 distances; this is the unweighted sklearn graph helper.
+Run the facade example with `fpm run --example graph_paths`.
 
 ## Logistic SAG/SAGA interfaces
 

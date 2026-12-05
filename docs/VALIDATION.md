@@ -10018,3 +10018,21 @@ and 3,294,692,214 bytes; post-cleanup hashes verify. Evidence is retained under
 validation/results/logistic_sag. Original MIT and retained sklearn BSD terms
 remain; no extension algorithm or new core type was added. Overall translation
 remains open; nothing was pushed.
+
+## Single-source graph shortest paths
+
+Implementation bc54046 adds the public sklearn unweighted BFS helper for dense
+real64/integer/logical and CSR graphs. Checked/scoped-O3 builds each pass nine
+native graph regressions, the facade example and 420 exact Source comparisons
+(including 52 paired rejections). Cases cover disconnected/directed/cyclic
+graphs, cutoff boundaries, nonfinite dense edges, raw stored zeros/cancelled
+duplicates, rectangular inputs and invalid sources/cutoffs. A 100,000-node
+sparse chain uses about 10.7 MiB peak memory in each profile. The independent
+fresh fpm consumer passes dense and sparse facade queries.
+
+The 284-file fresh package snapshot verifies. All 279 other native source files
+are unchanged, and the facade reconstructs exactly after removing the import.
+Evidence is retained under validation/results/graph_paths. Cleanup removes
+25 generated executables and 645,056,579 bytes; post-cleanup source/object/report/
+snapshot hashes verify. MIT integration and retained sklearn/NetworkX BSD
+attribution remain; no extension algorithm or core estimator type is added.

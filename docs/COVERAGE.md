@@ -22470,7 +22470,22 @@ public core estimator type is added.
 
 The development reference audit passes 420 configurations with exact integer
 length/rejection comparisons. Native tests include a 100,000-node sparse chain
-with all-zero stored edge values, requiring no dense adjacency. Checked and
-optimized profiles and a fresh fpm consumer remain pending. Original queue and
+with all-zero stored edge values, requiring no dense adjacency. Original queue and
 typed storage adapters remain MIT, with sklearn and NetworkX BSD credit and
 retained notices; NetworkX is not a native runtime dependency.
+
+Final verification of implementation bc54046: checked and scoped-O3 builds
+each pass nine native graph regressions, the public-facade example and all
+420 exact Source configurations, including 52 paired rejections. The sparse
+chain peaks at 11,194,368 bytes checked and 11,177,984 bytes optimized, versus
+80,000,000,000 bytes for dense real64 adjacency. A fresh checked external fpm
+consumer builds the actual package and three vendor dependencies and runs both
+dense and CSR facade queries. The reusable package snapshot contains 284 files.
+All 279 other native source files match the prior snapshot; removing only the
+new graph import reconstructs the previous facade exactly.
+
+verification.json and cleanup.json under validation/results/graph_paths record
+source/object/report/snapshot hash checks. Cleanup removes all 25 generated
+executables / 645,056,579 bytes (about 0.60 GiB) from four resolved task-owned
+temporary roots. Post-cleanup hashes verify; free space is 5,706,575,872 bytes.
+Core type count stays 225; the overall sklearn translation remains open.
