@@ -1,5 +1,26 @@
 # API conventions and recipes
 
+## CSC SimpleImputer
+
+`simple_imputer` accepts CSC in `fit`, `fit_transform` and `transform`.
+Owned CSC results retain raw column order, duplicates and explicit zeros;
+empty-feature selection and appended indicator columns follow the fitted state.
+Both fitting and query paths copy/prune inactive capacity before validation.
+Sparse missing_values=0 is rejected. NaN and finite nonzero sentinels, mean,
+median, most_frequent, constant and native callable strategies are supported.
+
+Sparse callable statistics see the observed nonzero values in stored column
+order, as in Source. Indicators are computed from the original query buffer,
+including dropped data columns and duplicate missing coordinates. Native
+feature names, keep_empty_features, nonfinite constant fills and new missing
+values in query features use the existing fitted-state rules. All new CSC
+entry points preserve caller IEEE state and avoid dense matrix storage.
+The shared sparse empty-sum identity is now positive zero, matching NumPy.
+The existing dense inverse interface remains available for converted results;
+the pinned Source sparse inverse path itself raises an error. Reference cases
+use SciPy CSC matrices; Python sparse-array class-specific behavior is outside
+the owned native buffer interface. Run `fpm run --example csc_imputer`.
+
 ## CSC Normalizer and normalization helpers
 
 `normalizer` accepts CSC in `fit`, `fit_transform` and `transform`. Fitting

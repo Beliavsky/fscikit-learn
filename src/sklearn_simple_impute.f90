@@ -3,6 +3,8 @@
 module sklearn_simple_impute
  use sklearn_common,only:dp,require,argsort
  use sklearn_sparse,only:csr_matrix
+ use sklearn_csc,only:csc_matrix
+ use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
  use sklearn_feature_extraction,only:feature_string
  use sklearn_ieee_math,only:ieee_difference,ieee_quotient
  use,intrinsic::iso_fortran_env,only:int64
@@ -34,13 +36,126 @@ module sklearn_simple_impute
   procedure(imputer_statistic),pointer,nopass::statistic=>null()
  contains
   procedure,private::fit_dense,fit_csr,transform_dense,transform_csr,fit_transform_dense,fit_transform_csr
-  generic::fit=>fit_dense,fit_csr
-  generic::transform=>transform_dense,transform_csr
-  generic::fit_transform=>fit_transform_dense,fit_transform_csr
+  procedure,private::fit_csc,transform_csc,fit_transform_csc
+  generic::fit=>fit_dense,fit_csr,fit_csc
+  generic::transform=>transform_dense,transform_csr,transform_csc
+  generic::fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
   procedure::inverse_transform=>inverse_dense
   procedure::get_feature_names_out=>feature_names
  end type
 contains
+ function csc_owned_prefix(x)result(z)
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::z
+  call x%validate();z=x
+  z%indices=x%indices(:x%nnz());z%data=x%data(:x%nnz())
+ end function
+ subroutine csc_check(self,x)
+  class(simple_imputer),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  call x%validate()
+  call require(x%n_rows>0.and.x%n_cols>0,'imputer X is empty')
+  if(ieee_is_nan(self%missing_values))then
+   call require(all(ieee_is_finite(x%data).or.ieee_is_nan(x%data)),'SimpleImputer input contains infinity')
+  else
+   call require(all(ieee_is_finite(x%data)),'SimpleImputer input contains NaN or infinity')
+   call require(self%missing_values/=0,'SimpleImputer sparse missing_values cannot be zero')
+  end if
+ end subroutine
+ subroutine fit_csc(self,x,feature_names)
+  class(simple_imputer),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  type(feature_string),optional,intent(in)::feature_names(:)
+  type(csc_matrix)::owned
+  type(ieee_status_type)::status
+  real(dp),allocatable::a(:)
+  logical,allocatable::valid(:),has_missing(:)
+  integer::j,i,first,last,zeros,d
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  owned=csc_owned_prefix(x);call csc_check(self,owned);call initialize(self,owned%n_cols,feature_names)
+  allocate(has_missing(owned%n_cols))
+  do j=1,owned%n_cols
+   first=owned%indptr(j);last=owned%indptr(j+1)-1;d=last-first+1
+   if(allocated(valid))deallocate(valid)
+   allocate(valid(d))
+   do i=1,d
+    valid(i)=.not.missing(self,owned%data(first+i-1))
+   end do
+   has_missing(j)=any(.not.valid);a=pack(owned%data(first:last),valid)
+   zeros=owned%n_rows-d+count(a==0);a=pack(a,a/=0)
+   if(self%strategy=='constant')then
+    self%statistics_(j)=self%fill_value
+   else if(size(a)==0.and.self%keep_empty_features)then
+    self%statistics_(j)=0
+   else
+    select case(self%strategy)
+    case('mean')
+     if(size(a)+zeros/=0)self%statistics_(j)=ieee_quotient(numpy_total(a),real(size(a)+zeros,dp))
+    case('median');self%statistics_(j)=median(a,zeros,.false.)
+    case('most_frequent');self%statistics_(j)=mode(a,zeros)
+    case('callable');self%statistics_(j)=self%statistic(a)
+    end select
+   end if
+  end do
+  call fit_indicator(self,has_missing)
+  call ieee_set_status(status)
+ end subroutine
+ function transform_csc(self,x,feature_names)result(z)
+  class(simple_imputer),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  type(feature_string),optional,intent(in)::feature_names(:)
+  type(csc_matrix)::z,owned
+  type(ieee_status_type)::status
+  logical,allocatable::keep(:)
+  integer::j,k,n,ind,column,slot,original
+  integer(int64)::capacity
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call ready(self,x%n_cols,feature_names);owned=csc_owned_prefix(x);call csc_check(self,owned)
+  keep=retained(self);n=count(keep);ind=indicator_count(self)
+  call require(int(n,int64)+int(ind,int64)<int(huge(1),int64),'SimpleImputer CSC feature capacity overflow')
+  capacity=0
+  do j=1,owned%n_cols
+   if(keep(j))capacity=capacity+owned%indptr(j+1)-owned%indptr(j)
+  end do
+  do j=1,ind
+   original=self%indicator_%features_(j)
+   do k=owned%indptr(original),owned%indptr(original+1)-1
+    if(missing(self,owned%data(k)))capacity=capacity+1
+   end do
+  end do
+  call require(capacity<int(huge(1),int64),'SimpleImputer sparse output capacity overflow')
+  z%n_rows=owned%n_rows;z%n_cols=n+ind
+  allocate(z%indptr(z%n_cols+1),z%indices(int(capacity)),z%data(int(capacity)))
+  slot=1;column=0
+  do j=1,owned%n_cols
+   if(.not.keep(j))cycle
+   column=column+1;z%indptr(column)=slot
+   do k=owned%indptr(j),owned%indptr(j+1)-1
+    z%indices(slot)=owned%indices(k);z%data(slot)=owned%data(k)
+    if(missing(self,owned%data(k)))z%data(slot)=self%statistics_(j)
+    slot=slot+1
+   end do
+  end do
+  do j=1,ind
+   column=column+1;z%indptr(column)=slot;original=self%indicator_%features_(j)
+   do k=owned%indptr(original),owned%indptr(original+1)-1
+    if(.not.missing(self,owned%data(k)))cycle
+    z%indices(slot)=owned%indices(k);z%data(slot)=1;slot=slot+1
+   end do
+  end do
+  z%indptr(z%n_cols+1)=slot
+  call ieee_set_status(status)
+ end function
+ function fit_transform_csc(self,x,feature_names)result(z)
+  class(simple_imputer),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  type(feature_string),optional,intent(in)::feature_names(:)
+  type(csc_matrix)::z
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call self%fit(x,feature_names);z=self%transform(x,feature_names)
+  call ieee_set_status(status)
+ end function
  logical function missing(self,x) result(value)
   class(simple_imputer),intent(in)::self
   real(dp),intent(in)::x
@@ -106,6 +221,9 @@ contains
   real(dp)::lane(8)
   integer::i,j,n,last,split
   n=size(a);value=-0._dp
+  if(n==0)then
+   value=0;return
+  end if
   if(n<8) then
    do i=1,n
     value=ieee_difference(value,-a(i))

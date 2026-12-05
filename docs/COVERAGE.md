@@ -23211,3 +23211,25 @@ validation/verify_csc_normalize.py. Cleanup removes all 29 generated executables
 Source, object, report and snapshot hashes verify afterward; free space is
 1,822,502,912 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## CSC SimpleImputer statistics and indicators
+
+Added direct CSC fit/fit_transform/transform for numeric mean, median,
+most_frequent, constant and native callable strategies. Fitting and queries
+copy/prune before finite validation. Raw column order, duplicates, explicit
+zeros and original input buffers remain intact. Statistics reuse the existing
+masked/implicit-zero numerical kernels without converting CSC to CSR. Indicator
+columns append original-query missing entries, including dropped data features,
+without coalescing or sorting. Empty-feature retention, sentinel checks and
+native feature-name state follow the existing interfaces. New entry points
+restore complete caller IEEE state and never allocate a dense matrix.
+
+The shared empty sparse sum now returns positive zero, aligning CSR mean
+statistics with NumPy as well. Other dense/CSR bodies remain unchanged. The
+existing dense inverse interface can consume converted CSC results; direct
+sparse inverse is not supported by the pinned Source path. Reference cases use
+CSC matrices, excluding Python sparse-array class-specific metadata/failures.
+New type bindings require a coherent full package rebuild. Final verification
+and executable cleanup will be recorded below. MIT adapters and retained
+sklearn/NumPy/SciPy BSD terms remain; core types stay 225 and broader work is open.
