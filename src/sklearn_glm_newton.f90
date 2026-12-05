@@ -3,6 +3,7 @@
 module sklearn_glm_newton
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_glm_lbfgs,only:glm_loss_gradient,glm_lbfgs_solve,glm_raw_prediction,glm_suspend_ieee,glm_restore_ieee
   use sklearn_kernel_dispatch,only:kernel_blas_transpose_column,kernel_blas_inner_product
   use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
@@ -12,13 +13,15 @@ module sklearn_glm_newton
   private
   public::glm_newton_solve,glm_gradient_hessian,glm_symmetric_step
 contains
-  subroutine glm_gradient_hessian(point,raw,y,weight,power,link,alpha,g,h,warning,dense,sparse)
+  subroutine glm_gradient_hessian(point,raw,y,weight,power,link,alpha,g,h,warning,dense,sparse,columns)
     real(dp),intent(in)::point(:),raw(:),y(:),weight(:),power,alpha
     character(*),intent(in)::link
     real(dp),intent(out)::g(:),h(:,:)
     logical,intent(out)::warning
     real(dp),optional,intent(in)::dense(:,:)
     type(csr_matrix),optional,intent(in)::sparse
+    type(csc_matrix),optional,intent(in)::columns
+    type(csr_matrix)::hessian_rows
     real(dp)::gp(size(y)),hp(size(y)),mu,a,b,mass
     integer::i,j,k,l,c,d,p,q
     logical::halting(size(ieee_all)),raised(size(ieee_all))
@@ -26,6 +29,7 @@ contains
     q=size(point);p=q
     if(present(dense))p=size(dense,2)
     if(present(sparse))p=sparse%n_cols
+    if(present(columns))p=columns%n_cols
     do i=1,size(y)
       if(link=='log')then
         mu=exp(raw(i))
@@ -59,6 +63,12 @@ contains
       do j=1,p
         g(j)=kernel_blas_transpose_column(dense(:,j),gp,j,p)
       end do
+    else if(present(columns))then
+      do j=1,p
+        do k=columns%indptr(j),columns%indptr(j+1)-1
+          g(j)=g(j)+columns%data(k)*gp(columns%indices(k))
+        end do
+      end do
     else
       do i=1,size(y)
         do k=sparse%indptr(i),sparse%indptr(i+1)-1
@@ -80,16 +90,29 @@ contains
         h(q,:p)=h(:p,q)
       end if
     else
+      if(present(columns))then
+        hessian_rows=csr_from_csc(columns)
+      else
+        hessian_rows=sparse
+      end if
       ! Pair stored entries within each row; duplicate cross terms are retained.
       do i=1,size(y)
-        do k=sparse%indptr(i),sparse%indptr(i+1)-1
-          c=sparse%indices(k)
-          do l=sparse%indptr(i),sparse%indptr(i+1)-1
-            d=sparse%indices(l);h(c,d)=h(c,d)+sparse%data(k)*hp(i)*sparse%data(l)
+        do k=hessian_rows%indptr(i),hessian_rows%indptr(i+1)-1
+          c=hessian_rows%indices(k)
+          do l=hessian_rows%indptr(i),hessian_rows%indptr(i+1)-1
+            d=hessian_rows%indices(l);h(c,d)=h(c,d)+hessian_rows%data(k)*hp(i)*hessian_rows%data(l)
           end do
-          if(q>p)h(c,q)=h(c,q)+sparse%data(k)*hp(i)
+          if(q>p)h(c,q)=h(c,q)+hessian_rows%data(k)*hp(i)
         end do
       end do
+      if(present(columns).and.q>p)then
+        h(:p,q)=0
+        do j=1,p
+          do k=columns%indptr(j),columns%indptr(j+1)-1
+            h(j,q)=h(j,q)+columns%data(k)*hp(columns%indices(k))
+          end do
+        end do
+      end if
       if(q>p)h(q,:p)=h(:p,q)
     end if
     do j=1,p
@@ -141,7 +164,7 @@ contains
     end subroutine
   end subroutine
 
-  subroutine glm_newton_solve(point,y,weight,power,link,alpha,tol,max_iter,n_iter,converged,message,dense,sparse)
+  subroutine glm_newton_solve(point,y,weight,power,link,alpha,tol,max_iter,n_iter,converged,message,dense,sparse,columns)
     real(dp),intent(inout)::point(:)
     real(dp),intent(in)::y(:),weight(:),power,alpha,tol
     character(*),intent(in)::link
@@ -151,6 +174,7 @@ contains
     character(*),intent(out)::message
     real(dp),optional,intent(in)::dense(:,:)
     type(csr_matrix),optional,intent(in)::sparse
+    type(csc_matrix),optional,intent(in)::columns
     real(dp)::raw(size(y)),delta(size(y)),trial_raw(size(y)),loss,old_loss,rate,improvement,gd,rcond,decrement
     real(dp)::g(size(point)),old_g(size(point)),h(size(point),size(point)),step(size(point)),old(size(point))
     integer::iteration,ls,lb_iterations
@@ -158,11 +182,11 @@ contains
     character(24)::reason
     character(60)::lb_message
     call glm_suspend_ieee(halting,raised)
-    call glm_raw_prediction(point,raw,dense,sparse)
-    call glm_loss_gradient(point,y,weight,power,link,alpha,loss,g,dense,sparse,raw)
+    call glm_raw_prediction(point,raw,dense,sparse,columns)
+    call glm_loss_gradient(point,y,weight,power,link,alpha,loss,g,dense,sparse,raw,columns)
     converged=.false.;reason='';iteration=1;message='Newton iteration limit'
     do while(iteration<=max_iter)
-      call glm_gradient_hessian(point,raw,y,weight,power,link,alpha,g,h,warning,dense,sparse)
+      call glm_gradient_hessian(point,raw,y,weight,power,link,alpha,g,h,warning,dense,sparse,columns)
       if(warning)then
         reason='curvature';exit
       end if
@@ -175,10 +199,10 @@ contains
         reason='non-descent';exit
       end if
       old=point;old_g=g;old_loss=loss;rate=1;accepted=.false.
-      call glm_raw_prediction(step,delta,dense,sparse)
+      call glm_raw_prediction(step,delta,dense,sparse,columns)
       do ls=0,20
         point=old+rate*step;trial_raw=raw+rate*delta
-        call glm_loss_gradient(point,y,weight,power,link,alpha,loss,g,dense,sparse,trial_raw)
+        call glm_loss_gradient(point,y,weight,power,link,alpha,loss,g,dense,sparse,trial_raw,columns)
         improvement=loss-old_loss
         accepted=improvement<=rate*0.00048828125_dp*gd
         if(.not.accepted.and.abs(improvement)<=abs(old_loss*16*epsilon(1._dp))) &
@@ -199,7 +223,7 @@ contains
     end do
     if(len_trim(reason)>0)then
       call glm_lbfgs_solve(point,y,weight,power,link,alpha,tol,max_iter-iteration,lb_iterations, &
-        converged,lb_message,dense,sparse)
+        converged,lb_message,dense,sparse,columns)
       iteration=iteration+lb_iterations
       message='Newton->L-BFGS '//trim(reason)//': '//trim(lb_message)
     end if

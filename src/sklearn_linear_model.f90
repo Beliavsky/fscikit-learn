@@ -10,7 +10,7 @@ module sklearn_linear_model
   use sklearn_bagging_sampling,only:sample_indices
   use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
   use sklearn_huber_solver,only:huber_solve
-  use sklearn_glm_lbfgs,only:glm_lbfgs_solve,glm_suspend_ieee,glm_restore_ieee
+  use sklearn_glm_lbfgs,only:glm_lbfgs_solve,glm_suspend_ieee,glm_restore_ieee,glm_raw_prediction
   use sklearn_logistic_lbfgs,only:logistic_lbfgs_solve
   use sklearn_logistic_newton_cg,only:logistic_newton_cg_solve
   use sklearn_logistic_newton_cholesky,only:logistic_newton_cholesky_solve
@@ -371,6 +371,11 @@ module sklearn_linear_model
     procedure :: predict_sparse=>glm_predict_sparse,score_sv=>glm_score_sv,score_sm=>glm_score_sm
     procedure :: predict_dense=>glm_predict
     procedure :: score_dense=>glm_score
+    procedure::glm_fit_csc,glm_fit_csc_scalar,glm_fit_csc_matrix,glm_fit_csc_matrix_scalar
+    generic::fit=>glm_fit_csc,glm_fit_csc_scalar,glm_fit_csc_matrix,glm_fit_csc_matrix_scalar
+    procedure::glm_predict_csc,glm_score_csc,glm_score_csc_matrix
+    generic::predict=>glm_predict_csc
+    generic::score=>glm_score_csc,glm_score_csc_matrix
   end type
   type, extends(tweedie_regressor) :: poisson_regressor
   contains
@@ -1850,21 +1855,90 @@ contains
     call require(size(y,2)==1,'GLM requires one target column')
     call glm_fit_common(self,y(:,1),spread(sample_weight,1,size(y,1)),sparse=x)
   end subroutine
-  subroutine glm_fit_common(self,y,sample_weight,dense,sparse)
+  subroutine glm_fit_csc(self,x,y,sample_weight)
+    class(tweedie_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call glm_fit_common(self,y,sample_weight,columns=x)
+  end subroutine
+  subroutine glm_fit_csc_scalar(self,x,y,sample_weight)
+    class(tweedie_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:),sample_weight
+    call glm_fit_common(self,y,spread(sample_weight,1,size(y)),columns=x)
+  end subroutine
+  subroutine glm_fit_csc_matrix(self,x,y,sample_weight)
+    class(tweedie_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(size(y,2)==1,'GLM requires one target column')
+    call glm_fit_common(self,y(:,1),sample_weight,columns=x)
+  end subroutine
+  subroutine glm_fit_csc_matrix_scalar(self,x,y,sample_weight)
+    class(tweedie_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:),sample_weight
+    call require(size(y,2)==1,'GLM requires one target column')
+    call glm_fit_common(self,y(:,1),spread(sample_weight,1,size(y,1)),columns=x)
+  end subroutine
+  function glm_predict_csc(self,x)result(y)
+    class(tweedie_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp)::y(x%n_rows)
+    real(dp),allocatable::point(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call require(allocated(self%coef_),'GLM is not fitted')
+    call x%validate();call require(x%n_rows>0.and.x%n_cols==size(self%coef_),'GLM query shape differs')
+    call require(all(ieee_is_finite(x%data)),'GLM CSC query data must be finite')
+    point=[self%coef_,self%intercept_];call glm_raw_prediction(point,y,columns=x)
+    if(self%link_=='log')then
+      call require(maxval(abs(y))<log(huge(1._dp)),'GLM prediction exceeds numerical range');y=exp(y)
+    end if
+    call ieee_set_status(status)
+  end function
+  real(dp)function glm_score_csc(self,x,y,sample_weight)result(value)
+    class(tweedie_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    value=glm_score_values(self,self%predict(x),y,sample_weight)
+    call ieee_set_status(status)
+  end function
+  real(dp)function glm_score_csc_matrix(self,x,y,sample_weight)result(value)
+    class(tweedie_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(size(y,2)==1,'GLM score requires one target column')
+    value=self%glm_score_csc(x,y(:,1),sample_weight)
+  end function
+  subroutine glm_fit_common(self,y,sample_weight,dense,sparse,columns)
     class(tweedie_regressor), intent(inout) :: self
     real(dp), intent(in) :: y(:)
     real(dp),optional,intent(in)::dense(:,:)
     type(csr_matrix),optional,intent(in)::sparse
+    type(csc_matrix),optional,intent(in)::columns
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp)::weight(size(y)),mean_y
     real(dp), allocatable :: design(:,:),w(:),trial(:),g(:),h(:,:),gt(:),ht(:,:),step(:),s(:),v(:,:)
     real(dp) :: loss,next,rate,cutoff
     integer :: n,p,q,it,ls
     logical :: valid
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     call check_positive_regression(self)
-    call require(present(dense).neqv.present(sparse),'GLM requires one feature representation')
+    call require(count([present(dense),present(sparse),present(columns)])==1,'GLM requires one feature representation')
     if(present(dense))then
       call check_xy(dense,size(y));p=size(dense,2)
+    else if(present(columns))then
+      call columns%validate()
+      call require(columns%n_rows==size(y).and.columns%n_rows>0.and.columns%n_cols>0,'invalid GLM CSC shape')
+      call require(all(ieee_is_finite(columns%data)),'GLM CSC data must be finite');p=columns%n_cols
     else
       call sparse%validate()
       call require(sparse%n_rows==size(y).and.sparse%n_rows>0.and.sparse%n_cols>0,'invalid GLM CSR shape')
@@ -1907,10 +1981,10 @@ contains
     end if
     if(self%solver=='lbfgs')then
       call glm_lbfgs_solve(w,y,weight,self%power,self%link_,self%alpha,self%tol,self%max_iter, &
-        self%n_iter_,self%converged_,self%optimization_message_,dense,sparse)
+        self%n_iter_,self%converged_,self%optimization_message_,dense,sparse,columns)
     else if(self%solver=='newton-cholesky')then
       call glm_newton_solve(w,y,weight,self%power,self%link_,self%alpha,self%tol,self%max_iter, &
-        self%n_iter_,self%converged_,self%optimization_message_,dense,sparse)
+        self%n_iter_,self%converged_,self%optimization_message_,dense,sparse,columns)
     else
       allocate(design(n,q),trial(q),g(q),h(q,q),gt(q),ht(q,q),step(q),s(q),v(q,q))
       design(:,:p)=dense;if(self%fit_intercept)design(:,q)=1
@@ -1944,6 +2018,7 @@ contains
     self%power_=self%power;self%n_features_in_=p;self%n_targets_=1;self%matrix_target_=.false.
     self%coef_=w(:p); self%intercept_=0
     if(self%fit_intercept) self%intercept_=w(q)
+    call ieee_set_status(status)
   end subroutine
   function glm_predict(self,x) result(y)
     class(tweedie_regressor), intent(in) :: self

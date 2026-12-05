@@ -24275,3 +24275,17 @@ and memory executables remain until their checks finish. Final cleanup removes
 verified task-owned temporary roots. Retained source/object/report/snapshot
 hashes verify afterward; free space is 1,460,674,560 bytes. Nothing was pushed.
 Core types stay 225; complete API and numerical equivalence remain unfinished.
+
+
+## Direct CSC GLM kernels and estimator routes
+
+Poisson, Gamma and Tweedie regressors support direct CSC L-BFGS and
+Newton-Cholesky fitting, predictions and weighted D2. Column-ordered matvecs
+and gradients retain raw entry order; Newton uses a sparse row view only for
+feature Hessian assembly, retaining column order for intercept curvature and
+fallback evaluations. Vector/column targets, scalar/vector weights and warm
+states are covered, preserving whole IEEE status and caller buffers. Three
+identified modules reconstruct against 587402b; other native sources are
+unchanged. Final package/profile/reference/cleanup evidence follows. Core
+types stay 225; broader translation remains unfinished. MIT/BSD attribution
+is retained.

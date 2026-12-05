@@ -1,3 +1,29 @@
+## CSC generalized linear models
+
+PoissonRegressor, GammaRegressor and TweedieRegressor accept `csc_matrix`
+features for `fit`, `predict` and D2 `score`, with vector/column fit targets and
+omitted, scalar or vector fit weights. Scoring accepts optional vector weights;
+the existing column-score adapter remains a native convenience extension because
+Source score expects a vector. Poisson/Gamma enforce their power and log link
+through the new overloads. Warm fits retain the existing controls and state.
+
+L-BFGS and Newton-Cholesky evaluate CSC matrix-vector products and transposed
+gradients in the caller's column-entry order. This preserves unsorted and
+duplicate storage semantics instead of silently changing gradient reduction order
+by converting the design to CSR. Newton builds a sparse row view for its feature
+Hessian and retains the column route for its gradient, intercept curvature,
+line search and L-BFGS fallback. No dense feature design is constructed. Newton
+still has quadratic feature memory; L-BFGS does not form a Hessian.
+
+The public low-level GLM routines accept optional `columns=csc_matrix` alongside
+the existing mutually exclusive `dense`/`sparse` routes. CSC fitting and queries
+validate all allocated data values, including inactive capacity, matching
+Source's direct CSC validation. Native allocated indices must all be in bounds.
+Caller buffers and complete IEEE status are preserved. The native-newton
+extension remains dense-only. Recompile consumers after interface/binding
+changes. Existing extreme-domain, boundary-power scoring and factorization
+limits remain; see `example/csc_glm.f90`.
+
 ## CSC RANSACRegressor
 
 RANSACRegressor accepts `csc_matrix` features with vector, one-column or joint
