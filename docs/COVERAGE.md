@@ -23327,3 +23327,36 @@ coherent package rebuild. New kernel provenance, URLs and normalized hashes
 are in validation/csc_polynomial_sources.json; existing sklearn/SciPy BSD terms
 are retained and original adapters remain MIT. Final verification and executable
 cleanup will be recorded below. Core types stay 225 and broader work is open.
+
+
+Final verification of implementation 66bfbf4: checked and scoped-O3 profiles
+each pass ten native regressions and the facade example. Both reference runs
+cover 278 exact configurations and 5,145 comparison groups, including 33 paired
+rejections with native diagnostics. Degrees zero through five, ranged degrees,
+bias/interaction controls, raw duplicates and interaction aliases, explicit
+signed zeros, overflow/implicit-zero products, cancellation, inactive capacity
+and single-row/feature cases match without numerical tolerance. Nonempty power
+and feature-name properties also match. Empty high-degree stacks retain the
+pinned Source rejection.
+
+Two additional native-only guards pass in both profiles: invalid generated raw
+interaction indices and a CSC output exceeding native int32 pointer capacity.
+Source is deliberately not invoked on unsafe/huge transforms. Native fitting
+still verifies the int64 count of 5,000,150,000 features for a 100,000-feature
+quadratic model. The large sparse transform lifecycle uses degree one and peaks
+at 10,702,848 bytes checked and 10,739,712 bytes optimized, below 128 MiB.
+
+The fresh checked fpm consumer builds the actual package and three vendors.
+Its 288-file dependency snapshot, all seven required new/private procedure
+symbols, complete frozen dependency inventories and coherent compiler module
+hashes verify. All 284 other native source files remain unchanged; removing
+only the identified additions reconstructs the original module exactly against
+f90f7b6. Existing dense/CSR bodies remain intact. Kernel URLs, hashes and retained
+BSD attribution verify through validation/csc_polynomial_sources.json.
+
+Evidence is retained under validation/results/csc_polynomial and audited by
+validation/verify_csc_polynomial.py. Cleanup removes all 25 generated executables /
+301,264,370 bytes (about 287 MiB) from two resolved task-owned temporary roots.
+Source, object, report and snapshot hashes verify afterward; free space is
+5,640,859,648 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.
