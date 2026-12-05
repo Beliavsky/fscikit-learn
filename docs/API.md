@@ -1,5 +1,22 @@
 # API conventions and recipes
 
+## CSC safe sparse dot
+
+`call safe_sparse_dot(a,b,out)` accepts CSC with dense real64 vectors, matrices
+and rank-three tensors on either side, and every CSR/CSC sparse pair.
+Import it from `sklearn_sparse_dot`, `sklearn_extmath` or the facade. A real64
+allocatable output requests dense results. For sparse results, use CSC output
+when the left operand is CSC and CSR output when it is CSR, matching Source's
+left-format convention. Native dense rank/shape conventions remain unchanged.
+
+CSC sparse products use transposed CSR factors, preserving Source raw output
+index order and arithmetic order. Dense-by-CSC products follow unsorted stored
+column order; converting those columns to CSR first can change cancellation.
+Raw duplicates, stored zeros and nonfinite arithmetic are retained. Inputs,
+including unused CSC capacity, stay unchanged; inactive slots are ignored.
+Zero contraction in a sparse/tensor reshape is diagnosed as in Source.
+Sparse results do not allocate dense matrices. Run `fpm run --example csc_dot`.
+
 ## CSC safe squaring
 
 `y=safe_sqr(x)` and `call safe_sqr_inplace(x)` accept owned real64 CSC through

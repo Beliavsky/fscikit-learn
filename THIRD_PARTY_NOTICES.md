@@ -1,3 +1,12 @@
+## CSC safe sparse dot
+
+CSC routes in `src/sklearn_sparse_dot.f90` follow sklearn 1.6.1
+`utils/extmath.py` and SciPy 1.15.3 `sparse/sparsetools/csc.h` dispatch,
+including transposed CSR matrix multiplication and stored-column dense products.
+Existing SciPy/SMMP BSD notices in `LICENSES/scipy-sparsetools-BSD` and sklearn
+BSD terms remain. Original typed rank/format adapters are MIT contributions.
+Pinned header provenance is recorded in `validation/csc_dot_sources.json`.
+
 # Third-party notices and provenance
 
 CSC overloads of inplace_column_scale and inplace_row_scale in

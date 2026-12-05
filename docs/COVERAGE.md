@@ -22844,3 +22844,26 @@ validation/results/csc_square. Cleanup removes all 39 generated executables /
 Post-cleanup source/object/report/snapshot hashes verify; free space is
 3,751,112,704 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## CSC and mixed-format safe sparse dot
+
+Extended safe_sparse_dot to dense real64 vectors/matrices/rank-three tensors
+paired with CSC on either side, and CSC/CSC, CSC/CSR and CSR/CSC sparse products
+with typed dense or compressed outputs. Compressed output follows the left
+operand format. CSC sparse multiplication delegates to the existing CSR kernel
+on transposed factors, preserving SciPy's reversed-factor arithmetic and raw
+index ordering. Dense/CSC products retain each unsorted column's stored order;
+a CSR conversion there would alter cancellation. CSC/dense traversal uses the
+stable conversion compatible with Source per-output accumulation.
+
+Raw duplicates, stored zeros and nonfinite arithmetic retain Source semantics;
+unused CSC capacity is ignored and original arrays stay unchanged. Existing
+dense/CSR implementation bodies are unchanged. No dense adjacency/design is
+allocated for sparse results. Native tests include a 100,000-by-100,000 diagonal
+sparse product and complete caller IEEE-state checks. The checked reference
+audit passes all 206 configurations with exact values, zero signs, compressed
+structure and input snapshots. Final coherent verification/cleanup is recorded
+below when complete. Original adapters remain MIT with sklearn and SciPy/SMMP
+BSD terms; pinned csc.h provenance is in validation/csc_dot_sources.json.
+No estimator type or extension algorithm is added; core types stay 225.

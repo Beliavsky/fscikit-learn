@@ -1,0 +1,11 @@
+{
+  "scipy": "1.15.3",
+  "sources": {
+    "csc.h": {
+      "url": "https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/sparse/sparsetools/csc.h",
+      "sha256": "2a3b010ac504a79eff082a99d3462cbc4183209fb68e9e765a18ef8fc0573376"
+    }
+  },
+  "license": "LICENSES/scipy-sparsetools-BSD",
+  "canonical_line_endings": "LF"
+}

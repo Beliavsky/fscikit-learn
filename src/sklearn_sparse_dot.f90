@@ -6,6 +6,7 @@
 module sklearn_sparse_dot
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc,csc_from_csr
   use sklearn_ieee_math,only:ieee_product,ieee_difference
   use,intrinsic::iso_fortran_env,only:int64
   use,intrinsic::ieee_arithmetic,only:ieee_is_nan,ieee_fma
@@ -17,8 +18,128 @@ module sklearn_sparse_dot
     module procedure dense11,dense12,dense13,dense21,dense22,dense23,dense31,dense32,dense33
     module procedure csr_vector,csr_dense,csr_tensor,vector_csr,dense_csr,tensor_csr
     module procedure csr_csr,csr_csr_dense
+    module procedure csc_vector,csc_dense,csc_tensor,vector_csc,dense_csc,tensor_csc
+    module procedure csc_csc,csc_csr,csr_csc,csc_csc_dense,csc_csr_dense,csr_csc_dense
   end interface
 contains
+  function csc_transpose_prefix(x)result(t)
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::t
+    integer::active
+    call x%validate();active=x%nnz()
+    t%n_rows=x%n_cols;t%n_cols=x%n_rows;t%indptr=x%indptr
+    t%indices=x%indices(:active);t%data=x%data(:active)
+  end function
+  subroutine csc_csc(a,b,out)
+    type(csc_matrix),intent(in)::a,b
+    type(csc_matrix),intent(out)::out
+    type(csr_matrix)::at,bt,ct
+    ! SciPy csc_matmat delegates to csr_matmat(B.T,A.T). Reversing the
+    ! factors retains both arithmetic order and raw output index order.
+    at=csc_transpose_prefix(a);bt=csc_transpose_prefix(b)
+    call csr_csr(bt,at,ct)
+    out%n_rows=ct%n_cols;out%n_cols=ct%n_rows
+    out%indptr=ct%indptr;out%indices=ct%indices;out%data=ct%data
+  end subroutine
+  subroutine csc_csr(a,b,out)
+    type(csc_matrix),intent(in)::a
+    type(csr_matrix),intent(in)::b
+    type(csc_matrix),intent(out)::out
+    type(csc_matrix)::columns
+    columns=csc_from_csr(b);call csc_csc(a,columns,out)
+  end subroutine
+  subroutine csr_csc(a,b,out)
+    type(csr_matrix),intent(in)::a
+    type(csc_matrix),intent(in)::b
+    type(csr_matrix),intent(out)::out
+    type(csr_matrix)::rows
+    rows=csr_from_csc(b);call csr_csr(a,rows,out)
+  end subroutine
+  subroutine csc_csc_dense(a,b,out)
+    type(csc_matrix),intent(in)::a
+    type(csc_matrix),intent(in)::b
+    real(dp),allocatable,intent(out)::out(:,:)
+    type(csc_matrix)::product
+    integer::count
+    count=elements([a%n_rows,b%n_cols])
+    call csc_csc(a,b,product);out=product%to_dense()
+  end subroutine
+  subroutine csc_csr_dense(a,b,out)
+    type(csc_matrix),intent(in)::a
+    type(csr_matrix),intent(in)::b
+    real(dp),allocatable,intent(out)::out(:,:)
+    type(csc_matrix)::product
+    integer::count
+    count=elements([a%n_rows,b%n_cols])
+    call csc_csr(a,b,product);out=product%to_dense()
+  end subroutine
+  subroutine csr_csc_dense(a,b,out)
+    type(csr_matrix),intent(in)::a
+    type(csc_matrix),intent(in)::b
+    real(dp),allocatable,intent(out)::out(:,:)
+    type(csr_matrix)::product
+    integer::count
+    count=elements([a%n_rows,b%n_cols])
+    call csr_csc(a,b,product);out=product%to_dense()
+  end subroutine
+  subroutine csc_vector(a,b,out)
+    type(csc_matrix),intent(in)::a
+    real(dp),intent(in)::b(:)
+    real(dp),allocatable,intent(out)::out(:)
+    type(csr_matrix)::rows
+    rows=csr_from_csc(a);call csr_vector(rows,b,out)
+  end subroutine
+  subroutine csc_dense(a,b,out)
+    type(csc_matrix),intent(in)::a
+    real(dp),intent(in)::b(:,:)
+    real(dp),allocatable,intent(out)::out(:,:)
+    type(csr_matrix)::rows
+    rows=csr_from_csc(a);call csr_dense(rows,b,out)
+  end subroutine
+  subroutine csc_tensor(a,b,out)
+    type(csc_matrix),intent(in)::a
+    real(dp),intent(in)::b(:,:,:)
+    real(dp),allocatable,intent(out)::out(:,:,:)
+    type(csr_matrix)::rows
+    rows=csr_from_csc(a);call csr_tensor(rows,b,out)
+  end subroutine
+  function dense_csc_product(a,b)result(out)
+    real(dp),intent(in)::a(:,:)
+    type(csc_matrix),intent(in)::b
+    real(dp),allocatable::out(:,:)
+    integer::column,entry,i,count
+    call b%validate()
+    call require(size(a,2)==b%n_rows,'safe_sparse_dot contraction dimension mismatch')
+    count=elements([size(a,1),b%n_cols]);allocate(out(size(a,1),b%n_cols));out=0
+    ! dense @ CSC is evaluated as (CSC.T @ dense.T).T in Source. Retain
+    ! each unsorted column's stored order; a CSR conversion would change it.
+    do column=1,b%n_cols
+      do entry=b%indptr(column),b%indptr(column+1)-1
+        do i=1,size(a,1)
+          out(i,column)=ieee_difference(out(i,column),-ieee_product(b%data(entry),a(i,b%indices(entry))))
+        end do
+      end do
+    end do
+  end function
+  subroutine vector_csc(a,b,out)
+    real(dp),intent(in)::a(:)
+    type(csc_matrix),intent(in)::b
+    real(dp),allocatable,intent(out)::out(:)
+    out=reshape(dense_csc_product(reshape(a,[1,size(a)]),b),[b%n_cols])
+  end subroutine
+  subroutine dense_csc(a,b,out)
+    real(dp),intent(in)::a(:,:)
+    type(csc_matrix),intent(in)::b
+    real(dp),allocatable,intent(out)::out(:,:)
+    out=dense_csc_product(a,b)
+  end subroutine
+  subroutine tensor_csc(a,b,out)
+    real(dp),intent(in)::a(:,:,:)
+    type(csc_matrix),intent(in)::b
+    real(dp),allocatable,intent(out)::out(:,:,:)
+    call require(size(a,3)>0,'safe_sparse_dot sparse tensor zero contraction cannot be inferred')
+    out=reshape(dense_csc_product(left_tensor(a),b),[size(a,1),size(a,2),b%n_cols])
+  end subroutine
   integer function elements(dims) result(n)
     integer,intent(in)::dims(:)
     integer::i

@@ -18291,3 +18291,14 @@ Sparse peaks 13,225,984/13,221,888 bytes. All 284 other native sources unchanged
 prior square bodies reconstruct against f3d03e6. Cleanup removed 39 EXEs /
 1,109,778,991 bytes; retained hashes verify afterward. Free space
 3,751,112,704 bytes. Core types 225; broader goal active. No push.
+
+
+CSC safe sparse dot implementation: 12 typed overloads cover dense ranks
+1/2/3 and all CSC/CSR combinations, with sparse format following the left
+operand and explicit dense output types. CSC matmat uses transposed reversed
+CSR factors; dense/CSC retains raw column cancellation order. Inputs and
+inactive capacity preserved. Both profiles pass 19 native regressions plus
+facade and 206 exact Source cases, including 10 paired rejections. Prior dot
+bodies reconstruct against d693639; 284 other native sources unchanged.
+SciPy csc.h BSD/SMMP credit and pinned provenance retained; adapters MIT.
+Final package snapshot and executable cleanup pending.
