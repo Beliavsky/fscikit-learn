@@ -1,8 +1,9 @@
 ! sklearn 1.6.1 impute/_base.py MissingIndicator (BSD-3-Clause).
-! Typed output methods, canonical numeric CSR and compact workspaces are MIT adapters.
+! Raw CSC masks, logical dense outputs, canonical numeric CSR and workspaces are MIT adapters.
 module sklearn_missing_indicator
  use sklearn_common,only:dp,require
  use sklearn_sparse,only:csr_matrix
+ use sklearn_csc,only:csc_matrix,csr_from_csc
  use sklearn_feature_extraction,only:feature_string
  use,intrinsic::iso_fortran_env,only:int64
  use,intrinsic::ieee_arithmetic
@@ -20,16 +21,139 @@ module sklearn_missing_indicator
  contains
   procedure,private::fit_dense,fit_sparse,dd=>transform_dd,sd=>transform_sd,ds=>transform_ds,ss=>transform_ss
   procedure,private::fit_dd,fit_sd,fit_ds,fit_ss
-  generic::fit=>fit_dense,fit_sparse
-  generic::transform=>dd,ss
-  generic::transform_dense=>dd,sd
-  generic::transform_csr=>ds,ss
-  generic::fit_transform=>fit_dd,fit_ss
-  generic::fit_transform_dense=>fit_dd,fit_sd
-  generic::fit_transform_csr=>fit_ds,fit_ss
+  procedure,private::fit_csc,cc=>transform_cc,cd=>transform_cd,cs=>transform_cs
+  procedure,private::fit_cc,fit_cd,fit_cs
+  generic::fit=>fit_dense,fit_sparse,fit_csc
+  generic::transform=>dd,ss,cc
+  generic::transform_dense=>dd,sd,cd
+  generic::transform_csr=>ds,ss,cs
+  generic::transform_csc=>cc
+  generic::fit_transform=>fit_dd,fit_ss,fit_cc
+  generic::fit_transform_dense=>fit_dd,fit_sd,fit_cd
+  generic::fit_transform_csr=>fit_ds,fit_ss,fit_cs
+  generic::fit_transform_csc=>fit_cc
   procedure::get_feature_names_out=>feature_names
  end type
 contains
+ subroutine check_csc(self,x)
+  class(missing_indicator),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  call x%validate()
+  call require(x%n_rows>0.and.x%n_cols>0,'imputation X must be nonempty')
+  if(ieee_is_nan(self%missing_values))then
+   call require(all(ieee_is_finite(x%data).or.ieee_is_nan(x%data)),'imputation X contains infinity')
+  else
+   call require(all(ieee_is_finite(x%data)),'non-NaN imputation marker requires finite X')
+   call require(self%missing_values/=0,'sparse indicator does not support missing_values=0; use dense input')
+  end if
+ end subroutine
+ subroutine fit_csc(self,x)
+  class(missing_indicator),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  type(ieee_status_type)::status
+  integer,allocatable::found(:)
+  integer::j,n
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call controls(self);call check_csc(self,x);self%n_features_in_=x%n_cols
+  allocate(found(x%n_cols));n=0
+  do j=1,x%n_cols
+   if(self%features=='all')then
+    n=n+1;found(n)=j
+   else if(any(mask_values(x%data(x%indptr(j):x%indptr(j+1)-1),self%missing_values)))then
+    n=n+1;found(n)=j
+   end if
+  end do
+  self%features_=found(:n)
+  call ieee_set_status(status)
+ end subroutine
+ function transform_cc(self,x)result(mask)
+  class(missing_indicator),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::mask
+  type(ieee_status_type)::status
+  logical,allocatable::missing(:)
+  integer::j,k,original,width,n,dest
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call check_query(self,x%n_cols);call check_csc(self,x)
+  call require(all(self%features_>=1).and.all(self%features_<=x%n_cols),'MissingIndicator fitted feature index is out of range')
+  missing=mask_values(x%data(:x%nnz()),self%missing_values)
+  do j=1,x%n_cols
+   if(any(missing(x%indptr(j):x%indptr(j+1)-1)))call check_new(self,j)
+  end do
+  width=size(self%features_);if(self%features=='all')width=x%n_cols
+  call require(width<huge(1),'CSC indicator feature capacity overflow')
+  n=0
+  do j=1,width
+   original=j;if(self%features=='missing-only')original=self%features_(j)
+   n=n+count(missing(x%indptr(original):x%indptr(original+1)-1))
+  end do
+  mask%n_rows=x%n_rows;mask%n_cols=width
+  allocate(mask%indptr(width+1),mask%indices(n),mask%data(n));dest=1
+  do j=1,width
+   original=j;if(self%features=='missing-only')original=self%features_(j)
+   mask%indptr(j)=dest
+   do k=x%indptr(original),x%indptr(original+1)-1
+    if(.not.missing(k))cycle
+    mask%indices(dest)=x%indices(k);mask%data(dest)=1;dest=dest+1
+   end do
+  end do
+  mask%indptr(width+1)=dest
+  call ieee_set_status(status)
+ end function
+ function transform_cd(self,x)result(mask)
+  class(missing_indicator),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  logical,allocatable::mask(:,:)
+  type(csc_matrix)::raw
+  type(ieee_status_type)::status
+  integer::j,k
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  raw=transform_cc(self,x)
+  call require(int(raw%n_rows,int64)*raw%n_cols<huge(1),'dense indicator result exceeds native array capacity')
+  allocate(mask(raw%n_rows,raw%n_cols));mask=.false.
+  do j=1,raw%n_cols
+   do k=raw%indptr(j),raw%indptr(j+1)-1
+    mask(raw%indices(k),j)=.true.
+   end do
+  end do
+  call ieee_set_status(status)
+ end function
+ function transform_cs(self,x)result(mask)
+  class(missing_indicator),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  type(csr_matrix)::mask,rows
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call check_csc(self,x);rows=csr_from_csc(x);mask=transform_ss(self,rows)
+  call ieee_set_status(status)
+ end function
+ function fit_cc(self,x)result(mask)
+  class(missing_indicator),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::mask
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call self%fit(x);mask=transform_cc(self,x)
+  call ieee_set_status(status)
+ end function
+ function fit_cd(self,x)result(mask)
+  class(missing_indicator),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  logical,allocatable::mask(:,:)
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call self%fit(x);mask=transform_cd(self,x)
+  call ieee_set_status(status)
+ end function
+ function fit_cs(self,x)result(mask)
+  class(missing_indicator),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  type(csr_matrix)::mask
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call self%fit(x);mask=transform_cs(self,x)
+  call ieee_set_status(status)
+ end function
  subroutine sort_integer(x)
   integer,intent(inout)::x(:)
   integer::start,last,temp

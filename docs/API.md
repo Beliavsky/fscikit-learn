@@ -1,5 +1,26 @@
 # API conventions and recipes
 
+## CSC MissingIndicator
+
+`missing_indicator` accepts CSC in `fit`, `fit_transform`, `transform` and the
+explicit `transform_csc`/`fit_transform_csc` methods. Results preserve raw CSC
+row order and duplicate missing entries; stored True values are represented by
+real64 ones. This is raw sparse mask storage: numeric `to_dense()` adds duplicate
+ones. Use `transform_dense` for a logical matrix with Boolean OR semantics, or
+`transform_csr` for the existing canonical numeric CSR adapter, which merges
+Boolean duplicates before representing True as one. Matching typed
+fit_transform methods are also available for logical dense and canonical CSR.
+
+Fitting and queries validate the full input buffer, including inactive capacity;
+mask construction uses only the active prefix and preserves input storage.
+`features`, `error_on_new`, nonzero numeric/NaN missing markers, generated or
+supplied feature names and refitting use the existing contracts. Sparse
+missing_values=0 is rejected even when logical dense output is requested.
+New CSC entry points preserve complete caller IEEE status and avoid dense input
+storage. Reference behavior uses SciPy CSC matrices; Python sparse-array class
+metadata is outside the owned native buffer interface.
+Run `fpm run --example csc_indicator`.
+
 ## CSC SimpleImputer
 
 `simple_imputer` accepts CSC in `fit`, `fit_transform` and `transform`.

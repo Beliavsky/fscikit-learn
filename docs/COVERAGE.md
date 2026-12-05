@@ -23260,3 +23260,25 @@ validation/verify_csc_imputer.py. Cleanup removes all 29 generated executables /
 Source, object, report and snapshot hashes verify afterward; free space is
 6,128,078,848 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## CSC MissingIndicator and typed Boolean outputs
+
+Added CSC fitting and raw CSC mask output, plus CSC-input logical dense and
+canonical numeric CSR adapters and all matching fit_transform routes. Raw CSC
+outputs preserve duplicate missing entries and row order, representing True as
+real64 one. Logical dense output combines duplicates by Boolean OR; canonical
+CSR follows the existing Boolean-OR adapter before numeric representation.
+Numeric CSC to_dense sums duplicate ones and is not the logical dense adapter.
+
+Input buffers and capacity remain unchanged. Full allocated data is validated,
+while active-prefix masks and fitted feature selection ignore inactive values.
+Both features modes, new-missing-feature checks, parameter transitions,
+refitting and native feature-name methods follow the existing contracts.
+Sparse zero markers remain invalid. New entry points restore complete caller
+IEEE status. Compact sparse/selected logical outputs avoid dense input storage.
+Existing dense/CSR bodies are unchanged; new bindings require a coherent full
+package rebuild. References use CSC matrices and exclude Python sparse-array
+class metadata/failures. Final verification and executable cleanup will be
+recorded below. Original MIT integration and retained BSD terms remain; core
+types stay 225 and broader translation remains open.
