@@ -23164,3 +23164,24 @@ validation/verify_csc_binary.py. Cleanup removes all 28 generated executables /
 including both consumer builds. Source, object, report and snapshot hashes
 verify afterward; free space is 1,953,693,696 bytes. Core types stay 225; broader
 translation remains unfinished. Nothing was pushed.
+
+
+## CSC Normalizer and all-format Binarizer fit validation
+
+Added CSC Normalizer fit/fit_transform/transform and normalization on both axes.
+CSC estimator transforms return CSR, matching Source. The normalize generic
+returns CSR for either CSC axis; normalize_columns provides the exact CSC
+column format. Both paths copy/prune before finite validation. L1/L2 preserve
+raw duplicates; max normalization follows Source std::sort/coalescing order,
+retains explicit zeros and permits overflow/NaN results created by duplicate
+sums after finite input validation. Sparse returned norms are max-only, as in
+Source. Inputs, RNG state and complete caller IEEE status are preserved.
+
+Removed the inherited finite-threshold fit restriction from dense/CSR Binarizer
+methods, making all formats match Source fit-only validation. Transformation
+restrictions are unchanged. The obsolete legacy binary_fit rejection case is
+removed and replaced by positive nonfinite fit comparisons in all formats.
+Other existing dense/CSR numerical bodies are unchanged. New normalizer
+bindings require a coherent package rebuild. Final validation and executable
+cleanup will be recorded below. MIT integration and retained BSD attribution
+remain; core types stay 225 and broader translation remains open.

@@ -1,5 +1,25 @@
 # API conventions and recipes
 
+## CSC Normalizer and normalization helpers
+
+`normalizer` accepts CSC in `fit`, `fit_transform` and `transform`. Fitting
+converts to CSR before finite checks and records native feature names.
+Transformations return owned CSR, matching scikit-learn row normalization.
+Unfitted transforms remain supported. L1/L2 operate on raw duplicate entries;
+max normalization sorts and coalesces duplicates using the pinned source sort
+order, retains explicit zeros and allows IEEE results from duplicate overflow.
+
+`normalize(x,norm,axis,norms)` accepts CSC and returns CSR for either axis.
+For an exact CSC column result, call `normalize_columns(x,norm,norms)`.
+The optional norms result is supported for sparse max normalization; requesting
+L1/L2 sparse norms is rejected as in Source. Owned results prune inactive
+storage before finite checks. Both helpers preserve input and caller IEEE state
+and avoid dense matrix storage. Run `fpm run --example csc_normalize`.
+
+`binarizer` dense and CSR fits now accept nonfinite thresholds, matching CSC and
+Source fit-only validation. Transformations still require finite thresholds;
+sparse transformations also require nonnegative thresholds.
+
 ## CSC Binarizer and dummy features
 
 `binarizer` accepts CSC in `fit`, `fit_transform` and `transform`. Fitting
@@ -8,8 +28,8 @@ transformations return owned CSC results, preserve duplicate/index order and
 remove entries at or below the threshold. Fit records feature counts and
 optional native feature names. An unfitted transform remains supported.
 Fit accepts negative and nonfinite thresholds; sparse transformations reject
-negative or nonfinite thresholds, matching Source. Existing dense/CSR fit
-methods retain their earlier finite-threshold restriction.
+negative or nonfinite thresholds, matching Source. Fit-only validation is consistent across dense,
+CSR and CSC inputs.
 
 `binarize(x,threshold)` copies and prunes before finite checks.
 `call binarize_inplace(x,threshold)` checks the full buffer, modifies CSC storage,

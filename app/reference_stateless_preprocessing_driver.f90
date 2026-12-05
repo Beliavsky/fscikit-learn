@@ -187,7 +187,6 @@ contains
     case('csr_index');s%indices(1)=0;r=binarize(s)
     case('csr_empty');s=csr_from_arrays(0,2,[1],[integer::],[real(dp)::]);r=normalize(s)
     case('norm_fit');unit%norm='invalid';call unit%fit(data)
-    case('binary_fit');binary%threshold=bad;call binary%fit(data)
     case('norm_query_width');call unit%fit(data);z=unit%transform(data(:,:1))
     case('binary_query_width');call binary%fit(data);z=binary%transform(data(:,:1))
     case('sparse_query_width');call unit%fit(data);s=csr_from_dense(data(:,:1));r=unit%transform(s)

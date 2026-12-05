@@ -7,19 +7,20 @@ module sklearn_stateless_preprocessing
   use sklearn_common, only: dp,require,check_x
   use sklearn_sparse, only: csr_matrix
   use sklearn_csc, only: csc_matrix,csr_from_csc
+  use sklearn_libsvm_sparse,only:svm_sorted
   use sklearn_feature_extraction, only: feature_string
   use sklearn_transformer_protocol, only: dense_transformer
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
   implicit none
   private
-  public :: normalizer,binarizer,normalize,binarize,binarize_inplace,add_dummy_feature
+  public :: normalizer,binarizer,normalize,binarize,binarize_inplace,add_dummy_feature,normalize_columns
   public :: sorted_sparse ! Internal shared CSR helper; not re-exported by facade.
   interface add_dummy_feature
     module procedure dummy_dense,dummy_sparse,dummy_csc
   end interface
   interface normalize
-    module procedure normalize_dense,normalize_sparse
+    module procedure normalize_dense,normalize_sparse,normalize_csc
   end interface
   interface binarize
     module procedure binarize_dense,binarize_sparse,binarize_csc
@@ -38,12 +39,15 @@ module sklearn_stateless_preprocessing
   contains
     procedure :: fit_data=>normalizer_fit
     procedure, private :: fit_sparse=>normalizer_fit_sparse
-    generic :: fit=>fit_data,fit_sparse
+    procedure,private :: fit_csc=>normalizer_fit_csc
+    generic :: fit=>fit_data,fit_sparse,fit_csc
     procedure :: map_data=>normalizer_transform
     procedure, private :: transform_sparse=>normalizer_transform_sparse
-    generic :: transform=>map_data,transform_sparse
+    procedure,private :: transform_csc=>normalizer_transform_csc
+    generic :: transform=>map_data,transform_sparse,transform_csc
     procedure, private :: fit_transform_dense=>normalizer_fit_transform,fit_transform_sparse=>normalizer_fit_transform_sparse
-    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse
+    procedure,private :: fit_transform_csc=>normalizer_fit_transform_csc
+    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse,fit_transform_csc
   end type
   type, extends(stateless_transformer) :: binarizer
     real(dp) :: threshold=0
@@ -61,6 +65,112 @@ module sklearn_stateless_preprocessing
     generic :: fit_transform=>fit_transform_dense,fit_transform_sparse,fit_transform_csc
   end type
 contains
+  function normalize_owned_rows(x,norm,norms)result(z)
+    type(csr_matrix),intent(in)::x
+    character(*),optional,intent(in)::norm
+    real(dp),allocatable,optional,intent(out)::norms(:)
+    type(csr_matrix)::z
+    real(dp),allocatable::scales(:)
+    character(:),allocatable::kind
+    integer::i,k,first,last,dest,start
+    kind='l2';if(present(norm))kind=norm
+    if(kind/='max')then
+      z=normalize_sparse(x,norm,1,norms);return
+    end if
+    call sparse_data(x);z=svm_sorted(x);dest=1
+    ! Source max reductions sort/coalesce first, including its std::sort tie order.
+    do i=1,z%n_rows
+      first=z%indptr(i);last=z%indptr(i+1)-1;z%indptr(i)=dest;start=dest
+      do k=first,last
+        if(dest>start)then
+          if(z%indices(dest-1)==z%indices(k))then
+            z%data(dest-1)=ieee_difference(z%data(dest-1),-z%data(k));cycle
+          end if
+        end if
+        z%indices(dest)=z%indices(k);z%data(dest)=z%data(k);dest=dest+1
+      end do
+    end do
+    z%indptr(z%n_rows+1)=dest;z%indices=z%indices(:dest-1);z%data=z%data(:dest-1)
+    allocate(scales(z%n_rows));scales=0
+    do i=1,z%n_rows
+      do k=z%indptr(i),z%indptr(i+1)-1
+        if(ieee_is_nan(z%data(k)))then
+          scales(i)=z%data(k)
+        else if(.not.ieee_is_nan(scales(i)))then
+          scales(i)=max(scales(i),abs(z%data(k)))
+        end if
+      end do
+      if(ieee_is_nan(scales(i)).or.scales(i)/=0)then
+        do k=z%indptr(i),z%indptr(i+1)-1
+          z%data(k)=ieee_quotient(z%data(k),scales(i))
+        end do
+      end if
+    end do
+    if(present(norms))norms=scales
+  end function
+  function normalize_columns(x,norm,norms)result(z)
+    type(csc_matrix),intent(in)::x
+    character(*),optional,intent(in)::norm
+    real(dp),allocatable,optional,intent(out)::norms(:)
+    type(csc_matrix)::z
+    type(csr_matrix)::columns,scaled
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    z=csc_owned_prefix(x)
+    columns%n_rows=z%n_cols;columns%n_cols=z%n_rows
+    columns%indptr=z%indptr;columns%indices=z%indices;columns%data=z%data
+    scaled=normalize_owned_rows(columns,norm,norms)
+    z%indptr=scaled%indptr;z%indices=scaled%indices;z%data=scaled%data
+    call ieee_set_status(status)
+  end function
+  function normalize_csc(x,norm,axis,norms)result(z)
+    type(csc_matrix),intent(in)::x
+    character(*),optional,intent(in)::norm
+    integer,optional,intent(in)::axis
+    real(dp),allocatable,optional,intent(out)::norms(:)
+    type(csr_matrix)::z,rows
+    type(csc_matrix)::columns
+    type(ieee_status_type)::status
+    integer::along
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    along=1;if(present(axis))along=axis
+    call require(along==0.or.along==1,'normalization axis must be zero or one')
+    if(along==1)then
+      rows=csr_from_csc(x);z=normalize_owned_rows(rows,norm,norms)
+    else
+      columns=normalize_columns(x,norm,norms);z=csr_from_csc(columns)
+    end if
+    call ieee_set_status(status)
+  end function
+  subroutine normalizer_fit_csc(self,x,feature_names)
+    class(normalizer),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::rows
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    rows=csr_from_csc(x);call self%fit_sparse(rows,feature_names)
+    call ieee_set_status(status)
+  end subroutine
+  function normalizer_transform_csc(self,x)result(z)
+    class(normalizer),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::z
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call query_width(self,x%n_cols);z=normalize_csc(x,self%norm)
+    call ieee_set_status(status)
+  end function
+  function normalizer_fit_transform_csc(self,x,feature_names)result(z)
+    class(normalizer),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::z
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call self%fit(x,feature_names);z=self%transform(x)
+    call ieee_set_status(status)
+  end function
   subroutine csc_data(x)
     type(csc_matrix),intent(in)::x
     call x%validate()
@@ -583,14 +693,12 @@ contains
     class(binarizer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     type(feature_string), optional, intent(in) :: feature_names(:)
-    call require(ieee_is_finite(self%threshold),'binarization threshold must be finite')
     call check_x(x);call record_metadata(self,size(x,2),feature_names)
   end subroutine
   subroutine binarizer_fit_sparse(self,x,feature_names)
     class(binarizer), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     type(feature_string), optional, intent(in) :: feature_names(:)
-    call require(ieee_is_finite(self%threshold),'binarization threshold must be finite')
     call sparse_data(x);call record_metadata(self,x%n_cols,feature_names)
   end subroutine
   function binarizer_transform(self,x) result(z)

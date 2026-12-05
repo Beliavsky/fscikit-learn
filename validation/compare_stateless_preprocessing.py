@@ -28,7 +28,7 @@ REJECTIONS = {
     'empty_features': 'must be nonempty', 'dense_nan': 'NaN or infinity', 'dense_inf': 'NaN or infinity',
     'sparse_nan': 'NaN or infinity', 'sparse_inf': 'NaN or infinity',
     'csr_pointer': 'CSR pointer endpoints', 'csr_index': 'CSR column index', 'csr_empty': 'must be nonempty',
-    'norm_fit': 'unknown normalization norm', 'binary_fit': 'threshold must be finite',
+    'norm_fit': 'unknown normalization norm',
     'norm_query_width': 'feature count mismatch', 'binary_query_width': 'feature count mismatch',
     'sparse_query_width': 'feature count mismatch', 'fit_name_count': 'fit name count mismatch',
     'fit_name_unallocated': 'feature name is unallocated', 'unfitted_names': 'feature names require fit',
