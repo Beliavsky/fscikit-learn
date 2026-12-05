@@ -23376,3 +23376,29 @@ All new entry points restore caller IEEE status. Unrelated selector bodies and
 checked and scoped-O3 validation; final results and cleanup are recorded below.
 Original integration remains MIT with retained sklearn/NumPy BSD notices. Core
 types stay 225 and broader translation remains unfinished.
+
+
+Final verification of implementation 2254d0a: checked and scoped-O3 profiles
+each pass nine native regressions and the facade example. Both reference runs
+cover 260 exact configurations and 5,082 comparison groups, including 38 paired
+rejections with native diagnostics. Raw duplicates, unsorted storage, missing
+values, inactive capacity, overflow/underflow, near-constant inputs, threshold
+changes, feature names, sparse inverse layouts and input mutation match without
+numerical tolerance. The 100,000-by-100,000 sparse lifecycle peaks at 15,273,984
+bytes checked and 15,192,064 bytes optimized, below 128 MiB.
+
+The fresh checked fpm consumer builds the actual package and all three vendors.
+Its 288-file snapshot, eleven new binding symbols and complete frozen dependency
+inventories verify. Aligning isolated compiler flags with fpm's -fimplicit-none
+removes imported intrinsic SIZE metadata differences; final module hashes agree
+across the package and both profiles. The initial passing reference runs are
+superseded by complete reruns with aligned flags. All 284 other native source
+files are unchanged. Replacing only VarianceThreshold's type, methods and imports
+reconstructs the original feature-selection module exactly against 5dfdb9c.
+
+Evidence is retained under validation/results/sparse_variance and audited by
+validation/verify_sparse_variance.py. Cleanup removes all 23 generated
+executables / 294,888,122 bytes (about 281 MiB) from two verified task-owned
+temporary roots. Source, object, report and snapshot hashes verify afterward;
+free space is 5,342,814,208 bytes. Core types stay 225, broader translation remains
+unfinished and nothing was pushed.

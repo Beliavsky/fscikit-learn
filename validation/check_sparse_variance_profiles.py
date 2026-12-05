@@ -23,7 +23,7 @@ def main():
     def save():a.report.write_text(json.dumps(result,indent=2)+'\n')
     def run(command,**kw):return subprocess.run(list(map(str,command)),stdin=subprocess.DEVNULL,**kw)
     save();objects=[]
-    flags=['-ffree-line-length-none','-I'+str(work),'-I'+str(deps),'-J'+str(work)]
+    flags=['-ffree-line-length-none','-fimplicit-none','-Werror=implicit-interface','-ffree-form','-I'+str(work),'-I'+str(deps),'-J'+str(work)]
     checked=['-fcheck=all','-fbacktrace','-ffpe-trap=invalid,zero,overflow']
     for name in ['sklearn_feature_selection']:
         obj=work/(name+'.o');mode=['-O3','-funroll-loops'] if a.profile=='optimized' and name in {'sklearn_feature_selection'} else checked
