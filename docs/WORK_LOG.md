@@ -18426,3 +18426,19 @@ coherence verify; 284 other native sources unchanged. Sparse peak memory
 19279872/19251200 bytes. Removed 31 EXEs / 698812983 bytes; retained hashes
 verify afterward. Matrix targets/streaming/composition remain gaps. No push;
 overall translation remains unfinished.
+
+
+2026-12-05: SelectFromModel matrix targets (803a189). CSR/CSC real/integer
+matrix fit/fit_transform, joint OLS/Ridge/RANSAC/MLP, multilabel MLP and
+one-column vector routes; dense joint OLS/Ridge/RANSAC integration. Correct
+full coefficient matrix norms and prefit recognition without scalar coef.
+Checked/O3 each pass 12 native regressions, facade, 570 cases / 10800 groups /
+30 rejections and the prior 252 vector cases / 3960 groups / 54 rejections.
+New numeric fields: inherited 3e-8 tolerance, 304 nonexact cases, max scaled
+1.3157606267296802e-14. Initial norm-type/vector-rank harness mistakes retained
+and corrected. Prior vector 108 nonexact cases retain max 2.0201269738328208e-10.
+Fresh fpm consumer, 288 snapshots, 12 symbols and coherent interfaces verify;
+284 other native sources unchanged. Joint sparse OLS peak memory
+24649728/24551424 bytes. Removed 33 EXEs / 737582364 bytes; retained hashes
+verify afterward. Streaming/additional bases/composition remain gaps. No push;
+overall translation remains unfinished.

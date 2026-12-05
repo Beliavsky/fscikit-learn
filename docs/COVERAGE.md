@@ -23855,3 +23855,43 @@ metadata, cold clones and IEEE isolation. Identified changes reconstruct the
 original module against 247abf8; 284 other native sources are unchanged. Final
 package/profile/Source/cleanup evidence follows. Broader translation remains
 unfinished; core public types stay 225. Existing MIT/BSD notices are retained.
+
+
+Final verification of implementation 803a189: checked and scoped-O3 profiles
+each pass twelve native regressions and the facade example. Both new reference
+runs cover 570 configurations / 10,800 comparison groups, including 30 matching
+input rejections. The corpus covers dense/CSR/CSC OLS and per-target-alpha Ridge;
+one/two/three response columns; integer/real matrices; fitted prototypes and
+prefit copies; weights; and 1/2/-1/+infinity/-infinity coefficient norms. Masks,
+indices, names, projections/inverses, raw storage and RNG preservation are exact.
+Fitted numeric fields retain the inherited relative/absolute 3e-8 tolerance;
+304 cases per profile are nonexact, with maximum scaled difference
+1.3157606267296802e-14. This does not establish universal backend parity.
+
+The initial diagnostic used real-valued finite norm orders in Python and reduced
+one-column Ridge coefficient vectors as if they were matrices. The corrected
+Source adapter uses integer finite orders and vector absolute values where
+Source exposes a vector; all 570 cases then pass. The initial report is retained.
+The prior vector suite also passes all 252 configurations / 3,960 groups and
+54 paired rejections in each profile, retaining its 108 nonexact cases and
+maximum scaled difference 2.0201269738328208e-10 under the same solver tolerance.
+Native tests additionally exercise joint RANSAC, per-target Ridge, multilabel
+and joint MLP callbacks, integer/one-column routes, matrix-prefit recognition,
+fitted MLP clones and IEEE preservation.
+
+The fresh checked fpm consumer builds the actual package and all three vendors.
+Its 288-file dependency snapshot, twelve required new/updated procedure symbols,
+frozen inputs and matching model-selector compiler interfaces verify. Restoring
+only the identified header, coefficient/prefit/dense-fit edits and removing new
+procedures reconstructs the original module against 247abf8; 284 other native
+sources are unchanged. The 100,000-by-100,000 two-response sparse OLS fit/selection
+lifecycle peaks at 24,649,728 bytes checked and 24,551,424 bytes optimized, below
+128 MiB, without a dense design. Further matrix-target bases, streaming and
+sparse composition remain gaps. Core types stay 225; broader work is unfinished.
+
+Evidence is retained under validation/results/sparse_model_matrix and audited
+by validation/verify_sparse_model_matrix.py. Cleanup removes all 33 generated
+executables / 737,582,364 bytes (about 703 MiB) from two verified task-owned
+temporary roots. Retained source/object/report/snapshot hashes verify afterward;
+free space is 2,954,457,088 bytes. Existing attribution is retained. Nothing was
+pushed.
