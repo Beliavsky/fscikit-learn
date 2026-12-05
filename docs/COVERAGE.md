@@ -22268,5 +22268,59 @@ gaps in unregularized separable multinomial cases; all initial losses, gradients
 Hessians, iteration/convergence/fallback statuses and added fallback-budget cases
 match. Four zero-mass rejections are paired. Separation diagnostics retain the
 strict failures and explicitly reconstruct cached predictions for certificates.
-Full coherent checked/optimized and external fpm validation remains pending.
+Final coherent checked/optimized and external fpm verification is recorded below.
 Core type count remains 225; overall feature completeness remains unmeasured.
+
+
+Final Newton-Cholesky verification (implementation e45d2b2): coherent checked
+and scoped-O3 builds each pass all 43 selected native programs. A fresh checked
+external fpm consumer compiles the actual package and all three vendor
+subpackages and runs the dense/CSR facade example successfully. The reusable
+full-package archive/module snapshot is in
+validation/results/logistic_newton_cholesky/deps_fresh.
+
+Both profiles complete 252 kernel, 36 symmetric-solve, 381 estimator-control,
+111 warm-start, 372 dense CV layout, 252 sparse CV, 40 typed CV and 40 automatic
+CV configurations. All warm scenarios (331 fits and 11 paired rejections),
+symmetric solves and automatic CV cases match. Four kernel zero-mass rejections
+and five control rejections are paired. The strict comparison failures remain:
+
+- Four unregularized separable kernel cases differ in final coefficients.
+  Separation and reconstructed cached-gradient diagnostics pass; strict
+  coefficient parity is not asserted.
+- Four signed-class-mass control cases follow different unbounded trajectories.
+  Direct Source solver inspection also distinguishes successful L-BFGS fallback
+  from a convergence warning issued when changing optimizers.
+- Six ordinary dense CV cases, four sparse CV cases and one typed CV case have
+  duplicate-C iteration-count differences. Their complete OvR public optimizer
+  points meet the original tolerance and agree in loss. One other sparse case
+  selects a different duplicate-C index; the actual C values are identical.
+- Six zero-tolerance dense CV cases differ in iteration accounting. Two also
+  differ in intermediate paths (maximum difference about 0.0971 in an intercept).
+  Final selected C values, coefficients, probabilities and predictions pass the
+  comparisons. Binary multinomial diagnostics explicitly reconstruct public
+  rows rather than claiming hidden full-point access. Zero-tolerance path parity
+  remains unresolved; no comparison tolerance was widened.
+
+Each profile also completes retained L-BFGS (156 cases), Newton-CG (228 cases)
+and Wolfe-search (8 cases) audits, with only the previously retained signed-weight
+L-BFGS iteration difference. Complete reconstruction of the three modified
+logistic modules matches fffa0ac after removing the new optional routes; 270
+other source modules are unchanged. All 25 imported symmetric routines have
+verified namespaced symbols, with retained upstream license and file hashes.
+
+A separate 100,000-by-256 two-entry-per-row CSR multinomial/OvR warm lifecycle
+peaks at 43,831,296 bytes checked and 37,089,280 bytes scoped-O3, below the
+204,800,000-byte dense input alone. This does not remove the solver's quadratic
+coefficient-Hessian cost. Its standalone regression and memory harness are
+preserved in test/test_logistic_newton_cholesky_sparse.f90 and
+validation/check_logistic_cholesky_memory.py.
+
+Artifact verification is recorded in
+validation/results/logistic_newton_cholesky/verification.json. All 114 generated
+executables (3,439,872,100 bytes, about 3.20 GiB) were removed from the four
+resolved task-owned temporary roots. Post-cleanup checks verify their absence
+and retained source, object, report and dependency-snapshot hashes; see
+cleanup.json. Source, Git, reports and reusable archives/modules/objects remain.
+Core type count remains 225. Nothing was pushed; the overall translation remains
+open and strict universal sklearn numerical parity is not established.

@@ -16659,3 +16659,9 @@ rejections. Four unregularized separable cases retain strict final-coefficient
 differences. Their separation/probability and reconstructed cached-gradient
 certificates do not establish strict parameter parity. Final coherent estimator,
 CV and package validation is tracked separately in the coverage record.
+
+Newton-Cholesky validation note: checked and scoped-O3 builds and a fresh fpm
+consumer pass native tests. Strict Source comparisons retain separable/signed-
+weight trajectories, duplicate-C counts/indices and zero-tolerance path gaps.
+The zero-tolerance path gap can be material despite matching final predictions;
+inspect per-path convergence state. See docs/COVERAGE.md for the full record.
