@@ -24396,3 +24396,48 @@ random_state controls integrate with shared dense base dispatch and search.
 The final package/reference/profile evidence is recorded after validation.
 Existing solver/storage limits remain. Core public types remain 225; broader
 API and numerical equivalence are unfinished. MIT/BSD attribution is retained.
+
+
+Final verification of implementation 32a9bf7: checked and scoped-O3 profiles
+both pass 13 native regressions, the facade example and four guarded error
+paths. Each calibration reference run passes all 185 configurations, covering
+two to four classes, five kernels, dense/CSR and precomputed designs, two seeds,
+nonnegative/zero sample weights, balanced/explicit class weights, tiny datasets
+and capped fits. probA_, probB_, probabilities, log probabilities and decisions
+match relative/absolute 3e-8 bounds. Maximum absolute probability difference is
+1.7208456881689926e-15; calibration parameter differences are at most
+2.220446049250313e-15. Predictions, fit status and final-fit iteration counts
+match exactly in these fixtures. Source versions remain sklearn 1.6.1,
+NumPy 2.2.6 and SciPy 1.15.3. The existing zero-weight precomputed query-column
+convention is retained; equivalent feature-kernel predictions can differ.
+
+Each profile also repeats 789 weighted dense fits / 11,046 comparison groups,
+1,224 CSR fits / 22,032 groups and 1,956 precomputed fits / 27,384 groups, with
+no recorded gaps under the existing comparisons and numerical certificates.
+These 3,969 prior fit configurations retain their original oracle/tolerance
+contracts. No universal solver trajectory or exact floating-point parity is
+claimed. Ordinary SVC fitting is unchanged when probability is disabled, apart
+from complete IEEE-status preservation and validation of its new seed control.
+New native checks cover probability dispatch and parameter assignment, refits,
+missing/disabled calibration diagnostics, full IEEE flags/halting modes,
+intrinsic RNG preservation and a 12-by-50,000,000 CSR design. Its probabilities
+agree with a two-feature representation; peak working sets are 9,875,456 bytes
+checked and 9,719,808 bytes optimized, below 128 MiB without a 4.8 GB dense design.
+
+A fresh checked fpm consumer builds the actual package and all vendors. Its
+289-file dependency snapshot, nine required procedure symbols and four
+compiler interfaces verify. One new numerical helper and three existing
+modules implement calibration and dispatch/search integration; all 282 other
+tracked native sources match baseline 12ad8a5 after newline normalization.
+Existing sklearn/LIBSVM BSD attribution and MIT package licensing are retained.
+
+Evidence is retained under validation/results/svc_probability and audited by
+validation/verify_svc_probability.py. An optimized linking attempt exhausts
+available disk before smaller cleanup batches are applied; its passed native
+records are retained separately, and the final optimized profile is rerun to
+completion. Cleanup hash-verifies 41 passed native executables before removal
+and removes 14 remaining generated executables after final verification:
+55 total / 1,486,069,942 bytes recovered. Source/object/report/snapshot hashes
+verify afterward; free space is 3,321,548,800 bytes. Nothing was pushed.
+Core types remain 225; complete sklearn numerical and API equivalence remain
+unfinished.
