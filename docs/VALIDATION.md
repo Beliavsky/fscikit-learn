@@ -10174,3 +10174,44 @@ validation/results/csc_moments. Cleanup removes 33 generated executables /
 source/object/report/snapshot hashes verify. Original native adapters remain
 MIT with existing sklearn BSD notices. No core type or extension algorithm is
 added; overall translation remains open and nothing was pushed.
+
+
+## CSC single-source graph paths
+
+Implementation fe22b85 extends single_source_shortest_path_length to owned
+real64 CSC adjacency through the existing active-prefix CSR conversion. Prior
+dense/CSR routines are unchanged. check_csc_graph_profiles.py builds checked
+and scoped-O3 regressions and runs compare_csc_graph.py against the installed
+sklearn 1.6.1 / SciPy 1.15.3 reference. reference_csc_graph_driver emits integer
+lengths and post-call raw storage; comparison includes data values and zero
+signs, pointers, indices and allocated/active counts.
+
+Each profile passes twelve native regressions, the facade example and all
+143 Source configurations, including 17 paired rejections. Coverage includes
+matrix/array inputs, directed/disconnected and rectangular graphs, cutoff
+limits, explicit zeros, unsorted duplicates and numeric cancellation, NaN/Inf
+entries and unused trailing capacity. Native checks verify caller IEEE state
+and traverse a 100,000-node zero-valued CSC chain with no dense adjacency.
+Peak memory is 13,062,144 / 13,053,952 bytes checked/optimized, below the fixed
+128 MiB bound and the 80,000,000,000-byte dense shape.
+
+check_csc_graph_package.py builds a fresh checked external fpm consumer of the
+actual package and three vendor dependencies. verify_csc_graph.py verifies
+retained artifact hashes and prepares a task-owned executable cleanup plan;
+--after-cleanup rechecks evidence. Final package and cleanup results are
+recorded below. Original integration remains MIT with existing sklearn/SciPy/
+NetworkX BSD attribution; no core type or extension algorithm is added.
+
+
+The fresh checked fpm consumer passes both full/cutoff facade queries. The
+reusable snapshot contains 288 files, with the new CSC and five prior graph
+procedure symbols verified. All 284 other native sources match the prior
+package; removing only the identified additions reconstructs the existing
+graph module exactly against 317b7ab.
+
+Evidence is retained under validation/results/csc_graph. Cleanup removes all
+29 generated executables / 816,740,143 bytes from two resolved task-owned
+temporary roots. Post-cleanup source/object/report/snapshot hashes verify in
+cleanup.json; free space is 4,341,583,872 bytes. Original MIT integration and
+retained BSD terms remain; core types stay 225 and the overall goal stays open.
+Nothing was pushed.

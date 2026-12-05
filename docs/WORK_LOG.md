@@ -18227,3 +18227,12 @@ IEEE state remain unchanged. Checked/scoped-O3 profiles each pass 12 native
 regressions plus facade example and all 143 exact Source cases, including
 17 paired rejections. Prior graph bodies reconstruct against 317b7ab; 284
 other native sources unchanged. Final package snapshot/cleanup pending.
+
+Final CSC graph verification for fe22b85: fresh checked fpm consumer passed
+full/cutoff facade queries; 288-file snapshot and six graph symbols verified.
+Both profiles pass 12 native regressions plus facade and 143 exact reference
+cases, including 17 paired rejections. Sparse peaks 13,062,144/13,053,952 bytes.
+All 284 other native sources unchanged; prior graph bodies reconstruct against
+317b7ab. Cleanup removed 29 EXEs / 816,740,143 bytes; retained hashes verify
+afterward. Free space 4,341,583,872 bytes. Core types 225; broad goal active.
+No push.

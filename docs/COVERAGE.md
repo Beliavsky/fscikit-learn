@@ -22708,6 +22708,25 @@ Native regressions include structural/cancelled/nonfinite edges, disconnected
 queries, raw capacity and caller IEEE state, plus a 100,000-node zero-valued
 sparse chain. The checked reference audit passes all 143 configurations with
 exact integer lengths and raw-storage comparisons. Final coherent optimized,
-package and cleanup verification will be recorded below. Original typed
+package and cleanup verification is recorded below. Original typed
 integration remains MIT with retained sklearn, SciPy and NetworkX BSD credit.
 No core estimator type or extension algorithm is added; core types stay 225.
+
+
+Final verification of implementation fe22b85: checked and scoped-O3 profiles
+each pass twelve native regressions, the facade example and all 143 exact
+Source configurations, including 17 paired rejections. The 100,000-node sparse
+chain peaks at 13,062,144 bytes checked and 13,053,952 bytes optimized, below
+its fixed 128 MiB bound and the 80,000,000,000-byte dense adjacency. A fresh
+checked external fpm consumer builds the actual package and three vendor
+dependencies and passes full/cutoff facade queries.
+
+The reusable snapshot contains 288 files; the new CSC and five prior graph
+procedure symbols verify. All 284 other native sources are unchanged. Removing
+only the CSC import, overload and adapter reconstructs the previous graph
+module exactly against 317b7ab. Evidence is retained under
+validation/results/csc_graph. Cleanup removes all 29 generated executables /
+816,740,143 bytes (about 0.76 GiB) from two resolved task-owned temporary roots.
+Post-cleanup source/object/report/snapshot hashes verify; free space is
+4,341,583,872 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.
