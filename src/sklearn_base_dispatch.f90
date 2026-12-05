@@ -282,6 +282,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:,:)
     select type(model)
+    type is(svc);values=model%predict_proba(x)
     type is(mlp_classifier);values=model%predict_proba(x)
     class is(logistic_regression)
       values=model%predict_proba(x)
@@ -394,6 +395,7 @@ contains
     class(*), intent(in) :: model
     ok=.true.
     select type(model)
+    type is(svc);ok=model%probability
     type is(mlp_classifier)
     class is(logistic_regression)
     type is(categorical_nb)
@@ -506,6 +508,7 @@ contains
     integer :: value
     call rng%seed(seed); value=rng%integer_index(2147483647)-1
     select type(model)
+    type is(svc);model%random_state=value
     type is(mlp_classifier);model%random_state=value
     type is(mlp_regressor);model%random_state=value
     type is(hist_gradient_boosting_classifier)

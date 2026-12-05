@@ -24385,3 +24385,14 @@ native executables early and 24 remaining executables after final verification:
 roots. Source/object/report/snapshot hashes verify afterward; free space is
 908,800,000 bytes. Existing MIT/BSD notices are retained. Nothing was pushed.
 Core types remain 225; complete numerical and API equivalence remain unfinished.
+
+
+## SVC probability calibration
+
+SVC gains the sklearn 1.6.1 bundled LIBSVM five-fold sigmoid calibration and
+multiclass probability coupling. Dense/CSR and dense precomputed inputs expose
+predict_proba, predict_log_proba, probA_ and probB_; probability and seeded
+random_state controls integrate with shared dense base dispatch and search.
+The final package/reference/profile evidence is recorded after validation.
+Existing solver/storage limits remain. Core public types remain 225; broader
+API and numerical equivalence are unfinished. MIT/BSD attribution is retained.

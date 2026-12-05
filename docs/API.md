@@ -4047,7 +4047,7 @@ sorting acts on an owned copy. Training still builds a dense sample Gram and
 pair Q matrices, but never a dense feature design. The shared LIBSVM CSR
 helpers also serve SVR, NuSVR and OneClassSVM.
 
-Probability calibration, Python warning objects,
+Python warning objects,
 nonpositive class weights, classes with no positive capacity and an unbounded
 iteration cap remain outside this subset. No full LIBSVM trajectory or
 universal optimality claim is made for indefinite sigmoid kernels.
@@ -17694,3 +17694,33 @@ difference from score roundoff, with identical numeric C values and paths.
 LIBLINEAR requires positive tol; nonfinite TRON objectives or invalid CG
 curvature fail through the native error path. See docs/COVERAGE.md for evidence
 and the preserved Source 1.6.1 CV-refit and filtered-class conventions.
+
+
+## SVC probability calibration
+
+Set `model%probability=.true.` before fitting `svc`; `random_state` is a
+nonnegative native integer seed (default zero). `predict_proba(x)` and
+`predict_log_proba(x)` return one column per sorted `classes_` label. Dense,
+CSR and dense precomputed-kernel routes follow the ordinary SVC storage
+contract. Fitted `probA_` and `probB_` contain one sigmoid pair per OVO model.
+Refitting with probability disabled clears both arrays; enabling it after
+such a fit does not create a calibrated model. Query methods diagnose disabled
+or missing calibration. Ordinary predict and decision_function retain their
+vote/margin semantics; probability argmax need not equal predict.
+
+Calibration translates sklearn 1.6.1 bundled LIBSVM: shuffled five-fold binary
+fits, count-smoothed sigmoid targets, Newton/line-search sigmoid fitting,
+1e-7 pair probability clipping and Wu-Lin-Weng multiclass coupling, including
+binary coupling. Sample and class weights affect fold SVM fits; sigmoid target
+counts remain unweighted, as in Source. Degenerate folds use the Source constant
+decisions. Nested fold fitting sorts +/-1 labels and resets the shared MT19937
+seed; native calibration uses owned state and leaves the intrinsic RNG intact.
+Fit status includes iteration caps reached during calibration, while reported
+pair iteration counts describe the final full-data SVM fits. Successful fits
+and probability/log-probability queries restore complete IEEE status.
+
+Shared dense base probability dispatch recognizes SVC when probability is
+enabled. Search assignment accepts probability and random_state, and ensemble
+base seeding forwards random_state. Other composition/storage restrictions
+remain those documented for the existing wrappers. No new public estimator
+or extension is introduced. Existing sklearn and LIBSVM BSD notices are retained.

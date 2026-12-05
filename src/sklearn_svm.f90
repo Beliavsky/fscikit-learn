@@ -5,12 +5,15 @@ module sklearn_svm
   use sklearn_nu_classification, only: nu_svc
   use sklearn_linear_svm, only: linear_svc,linear_svr
   use sklearn_common
+  use sklearn_legacy_rng,only:legacy_random_state
+  use sklearn_svm_probability,only:svm_bounded_random,svm_sigmoid_train,svm_sigmoid_predict,svm_multiclass_probability
   use sklearn_kernel_svm, only: svr,nu_svr,one_class_svm
   use sklearn_metrics, only: linear_kernel,accuracy_score
   use sklearn_sparse,only:csr_matrix,csr_from_dense
   use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram
   use sklearn_stateless_preprocessing,only:sorted_sparse
   use,intrinsic::iso_fortran_env,only:real32
+  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite
   implicit none
   private
@@ -26,6 +29,9 @@ module sklearn_svm
   end type
   type :: svc
     real(dp) :: c=1,gamma=-1,coef0=0,tol=1.e-4_dp
+    integer :: random_state=0
+    logical :: probability=.false.
+    real(dp),allocatable::probA_(:),probB_(:)
     integer :: degree=3,max_iter=10000,n_iter_=0
     character(16) :: kernel='rbf',gamma_rule='scale',decision_function_shape='ovr'
     logical :: converged_=.false.,class_weight_balanced=.false.,break_ties=.false.,shrinking=.true.
@@ -46,6 +52,10 @@ module sklearn_svm
     generic::predict=>predict_dense,predict_csr
     procedure,private::score_dense=>svc_score,score_csr=>svc_score_csr
     generic::score=>score_dense,score_csr
+    procedure,private::proba_dense=>svc_proba,proba_csr=>svc_proba_csr
+    generic::predict_proba=>proba_dense,proba_csr
+    procedure,private::log_proba_dense=>svc_log_proba,log_proba_csr=>svc_log_proba_csr
+    generic::predict_log_proba=>log_proba_dense,log_proba_csr
   end type
 contains
   function kernel_matrix(self,x,y) result(k)
@@ -359,9 +369,14 @@ contains
     real(dp),allocatable::gram(:,:),target(:),weights(:),capacity(:)
     integer,allocatable::ids(:),encoded(:),supports(:),positions(:)
     logical::support(size(y))
-    integer::a,b,k,m,n,p,i,j,t
+    integer::a,b,k,m,n,p,i,j,t,calibration_seed
     real(dp)::variance,mean,mass
     type(csr_matrix)::canonical
+    type(legacy_random_state)::seed_rng,calibration_rng
+    logical::folds_converged
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call require(self%random_state>=0,'SVC random_state must be nonnegative')
     call shape_controls(self)
     call require(all(ieee_is_finite([self%c,self%tol,self%gamma,self%coef0])),'nonfinite SVC controls')
     call require(self%c>0.and.self%tol>0.and.self%max_iter>0,'invalid SVC controls')
@@ -434,6 +449,13 @@ contains
     allocate(self%models_(k*(k-1)/2));m=0;support=.false.;self%converged_=.true.;self%n_iter_=0
     self%n_iter_per_pair_=spread(0,1,size(self%models_));self%kkt_violation_=spread(0._dp,1,size(self%models_))
     self%intercept_=spread(0._dp,1,size(self%models_))
+    self%probA_=[real(dp)::];self%probB_=[real(dp)::]
+    if(self%probability)then
+      self%probA_=spread(0._dp,1,size(self%models_));self%probB_=self%probA_
+      call seed_rng%seed(self%random_state)
+      calibration_seed=seed_rng%integer_index(huge(1))-1
+      call calibration_rng%seed(calibration_seed)
+    end if
     do a=1,k-1
       do b=a+1,k
         m=m+1
@@ -441,6 +463,10 @@ contains
         ids=pack([(i,i=1,n)],encoded==b.and.capacity>0);ids=[supports,ids]
         target=merge(-1._dp,1._dp,encoded(ids)==a)
         self%models_(m)%first=a;self%models_(m)%second=b
+        if(self%probability)then
+          call binary_probability(self,gram(ids,ids),target,capacity(ids),calibration_rng,calibration_seed,self%probA_(m),self%probB_(m),folds_converged)
+          self%converged_=self%converged_.and.folds_converged
+        end if
         call binary_fit(self%models_(m),gram(ids,ids),target,capacity(ids),self%tol,self%max_iter,self%shrinking, &
           row_kernel=self%kernel=='precomputed')
         target=self%models_(m)%dual;self%models_(m)%dual=spread(0._dp,1,n);self%models_(m)%dual(ids)=target
@@ -497,6 +523,50 @@ contains
       end if
     end if
     self%n_features_in_=p;self%fit_status_=merge(0,1,self%converged_)
+    call ieee_set_status(status)
+  end subroutine
+  subroutine binary_probability(self,gram,target,capacity,rng,seed,a,b,converged)
+    class(svc),intent(in)::self
+    real(dp),intent(in)::gram(:,:),target(:),capacity(:)
+    type(legacy_random_state),intent(inout)::rng
+    real(dp),intent(out)::a,b
+    logical,intent(out)::converged
+    type(binary_svm)::model
+    integer,intent(in)::seed
+    integer::n,i,j,fold,first,last,tmp
+    integer,allocatable::permutation(:),train(:),grouped(:),holdout(:)
+    real(dp)::decisions(size(target)),margin
+    n=size(target);permutation=[(i,i=1,n)];converged=.true.
+    do i=1,n
+      j=i+svm_bounded_random(rng,n-i+1);tmp=permutation(i);permutation(i)=permutation(j);permutation(j)=tmp
+    end do
+    do fold=0,4
+      first=fold*n/5+1;last=(fold+1)*n/5
+      holdout=permutation(first:last);train=[permutation(:first-1),permutation(last+1:)]
+      if(size(train)==0)then
+        decisions(holdout)=0
+      else if(all(target(train)<0))then
+        decisions(holdout)=1
+      else if(all(target(train)>0))then
+        decisions(holdout)=-1
+      else
+        ! sklearn sorts labels: -1 precedes +1 in each nested training problem.
+        ! Nested train also resets the shared MT19937 state to the fit seed.
+        call rng%seed(seed)
+        grouped=[pack(train,target(train)>0),pack(train,target(train)<0)]
+        call binary_fit(model,gram(grouped,grouped),-target(grouped),capacity(grouped),self%tol,self%max_iter,self%shrinking, &
+          row_kernel=self%kernel=='precomputed')
+        converged=converged.and.model%converged
+        do i=1,size(holdout)
+          margin=model%intercept
+          do j=1,size(grouped)
+            margin=margin+gram(holdout(i),grouped(j))*model%dual(j)
+          end do
+          decisions(holdout(i))=margin
+        end do
+      end if
+    end do
+    call svm_sigmoid_train(decisions,-target,a,b)
   end subroutine
   subroutine sparse_linear_coef(self)
     class(svc),intent(inout)::self
@@ -644,6 +714,67 @@ contains
         votes(i,winner)=votes(i,winner)+1
       end do
       y(i)=self%classes_(maxloc(votes(i,:),dim=1))
+    end do
+  end function
+  function svc_proba(self,x)result(values)
+    class(svc),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call check_probability(self)
+    values=probabilities_from_pairs(self,pair_margins(self,x))
+    call ieee_set_status(status)
+  end function
+  function svc_proba_csr(self,x)result(values)
+    class(svc),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call check_probability(self)
+    values=probabilities_from_pairs(self,pair_margins_csr(self,x))
+    call ieee_set_status(status)
+  end function
+  function svc_log_proba(self,x)result(values)
+    class(svc),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    values=log(self%predict_proba(x))
+    call ieee_set_status(status)
+  end function
+  function svc_log_proba_csr(self,x)result(values)
+    class(svc),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    values=log(self%predict_proba(x))
+    call ieee_set_status(status)
+  end function
+  subroutine check_probability(self)
+    class(svc),intent(in)::self
+    call require(self%probability,'SVC predict_proba requires probability enabled')
+    call require(allocated(self%probA_).and.allocated(self%probB_),'SVC probability model is not fitted')
+    call require(size(self%probA_)>0.and.size(self%probB_)>0,'SVC was fitted without probability calibration')
+  end subroutine
+  function probabilities_from_pairs(self,pairs)result(values)
+    class(svc),intent(in)::self
+    real(dp),intent(in)::pairs(:,:)
+    real(dp),allocatable::values(:,:),r(:,:)
+    real(dp)::p
+    integer::i,m,a,b,k
+    k=size(self%classes_);allocate(values(size(pairs,1),k),r(k,k))
+    do i=1,size(pairs,1)
+      r=0
+      do m=1,size(self%models_)
+        a=self%models_(m)%first;b=self%models_(m)%second
+        p=svm_sigmoid_predict(-pairs(i,m),self%probA_(m),self%probB_(m))
+        r(a,b)=min(max(p,1.e-7_dp),1-1.e-7_dp);r(b,a)=1-r(a,b)
+      end do
+      call svm_multiclass_probability(r,values(i,:))
     end do
   end function
   real(dp) function svc_score(self,x,y,sample_weight) result(v)

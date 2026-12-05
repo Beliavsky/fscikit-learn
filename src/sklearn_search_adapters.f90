@@ -988,6 +988,8 @@ contains
       end select
     type is(svc)
       select case(name)
+      case('probability');model%probability=value%as_logical()
+      case('random_state');model%random_state=value%as_integer()
       case('decision_function_shape');model%decision_function_shape=value%as_text()
       case('break_ties');model%break_ties=value%as_logical()
       case('shrinking');model%shrinking=value%as_logical()
