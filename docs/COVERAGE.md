@@ -23282,3 +23282,29 @@ package rebuild. References use CSC matrices and exclude Python sparse-array
 class metadata/failures. Final verification and executable cleanup will be
 recorded below. Original MIT integration and retained BSD terms remain; core
 types stay 225 and broader translation remains open.
+
+
+Final verification of implementation a81074b: checked and scoped-O3 profiles
+each pass eleven native regressions and the facade example. Both reference
+runs cover 233 exact configurations and 4,708 comparison groups, including 19
+paired rejections with native validation diagnostics. Raw CSC Boolean storage,
+logical dense OR semantics, canonical numeric CSR adapters, names, fitted
+features, mode/error transitions, refits and preserved input buffers match
+without numerical tolerance. Full-buffer nonfinite checks and inactive-prefix
+mask exclusion are independently covered.
+
+The fresh checked fpm consumer builds the actual package and three vendors.
+Its 288-file dependency snapshot and all seven new binding symbols verify.
+Both profile input inventories freeze every snapshot file; compiler module
+hashes agree with the coherent package. All 284 other native source files are
+unchanged. Removing only the identified additions and restoring the prior
+adapter header reconstructs the original module exactly against 9f694a4;
+existing dense/CSR bodies remain intact. The 100,000-by-100,000 sparse lifecycle
+peaks at 11,206,656 bytes checked and 11,264,000 bytes optimized, below 128 MiB.
+
+Evidence is retained under validation/results/csc_indicator and audited by
+validation/verify_csc_indicator.py. Cleanup removes all 27 generated executables /
+318,972,903 bytes (about 304 MiB) from two resolved task-owned temporary roots.
+Source, object, report and snapshot hashes verify afterward; free space is
+5,900,177,408 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.
