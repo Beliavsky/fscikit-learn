@@ -18254,3 +18254,12 @@ exact reference cases. Sparse peaks 15,065,088/14,663,680 bytes. All 284 other
 native sources unchanged; prior numeric bodies reconstruct against 334d2ef.
 Cleanup removed 35 EXEs / 993,040,459 bytes; retained hashes verify afterward.
 Free space 4,139,941,888 bytes. Core types 225; broader goal active. No push.
+
+
+CSC density implementation: density accepts owned CSC through its scalar
+typed branch, counting active stored zeros/duplicates/nonfinite values and
+ignoring inactive capacity. int64 shape products, zero-denominator rejection,
+input nonmutation and caller IEEE state retained. Both profiles pass 16 native
+regressions plus facade and all 122 exact Source cases, including 48 paired
+rejections and three products beyond 2**53. Prior numeric bodies reconstruct
+against 82efe54; 284 other native sources unchanged. Package/cleanup pending.

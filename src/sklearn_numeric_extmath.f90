@@ -120,6 +120,11 @@ contains
       call require(total>0,'density denominator is zero')
       call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
       value=real(w%nnz(),dp)/real(total,dp)
+    class is(csc_matrix)
+      call w%validate();total=int(w%n_rows,int64)*w%n_cols
+      call require(total>0,'density denominator is zero')
+      call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+      value=real(w%nnz(),dp)/real(total,dp)
     class default
       call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
       value=merge(1._dp,0._dp,nonzero(w))

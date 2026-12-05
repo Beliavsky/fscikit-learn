@@ -22769,3 +22769,20 @@ validation/results/csc_norms. Cleanup removes all 35 generated executables /
 Post-cleanup source/object/report/snapshot hashes verify; free space is
 4,139,941,888 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## CSC stored density
+
+Extended sklearn density to owned real64 CSC matrices. The pointer-defined
+active nnz includes duplicates, explicit zeros and nonfinite entries; unused
+capacity is excluded. Duplicates can produce density above one. The dimension
+product is computed in int64 and converted for Source-compatible floating
+numerator/integer denominator division. Empty dimensions are diagnosed.
+Original input storage and complete caller IEEE state are preserved, with no
+CSR conversion or dense allocation. Existing density branches remain unchanged.
+
+Native and reference checks include raw storage, zero signs, duplicate counts,
+empty axes and large shapes whose products exceed 2**53. Final coherent build,
+package and cleanup verification will be recorded below. Original typed/IEEE
+integration remains MIT with retained sklearn/SciPy BSD terms. No core type or
+extension algorithm is added; core types stay 225 and the overall goal is open.

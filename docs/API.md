@@ -1,5 +1,17 @@
 # API conventions and recipes
 
+## CSC stored density
+
+`value=density(x)` accepts owned real64 CSC storage through the numeric module,
+`sklearn_extmath` and the facade. It returns `nnz/(n_rows*n_cols)` using the
+pointer-defined active count. Explicit zeros, NaNs and duplicates count as
+stored entries; duplicates can make the result exceed one. Unused capacity
+does not count. A zero dimension is diagnosed, matching Source's undefined
+zero-denominator case. The shape product is formed in int64 before conversion
+to real64, following Source's float numerator and integer denominator division.
+Input storage and caller IEEE state remain unchanged. No matrix conversion or
+dense allocation occurs. Run `fpm run --example csc_density`.
+
 ## CSC row norms
 
 `values=row_norms(x,squared)` accepts owned real64 CSC storage through
