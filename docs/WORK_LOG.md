@@ -18411,3 +18411,18 @@ plus incremental correction, current 288 snapshots, 10 symbols and module
 coherence verify; 284 other native sources unchanged. Sparse peak memory
 14041088/13996032 bytes. Removed 27 EXEs / 622435205 bytes; retained hashes
 verify after cleanup. No push; overall translation unfinished.
+
+
+2026-12-05: Sparse SelectFromModel fitting (181e8eb). Added CSR/CSC real/integer
+vector fit/fit_transform, typed sparse dispatch for 19 native bases, constructor
+resets, weights, metadata and IEEE isolation. Native direct/cold coefficient
+checks cover all 19; Source comparison covers 9 families. Checked/O3 each pass
+11 native regressions, facade, 252 new cases / 3960 groups / 54 rejections plus
+270 prefit cases / 3816 exact groups / 58 rejections. New fitted numeric fields
+retain inherited 3e-8 relative/absolute tolerance: 108 nonexact cases per profile,
+max scaled 2.0201269738328208e-10. Three prior Source capacity adapters retained.
+Fresh fpm plus format-only rebuild, 288 snapshot files, 12 symbols and interface
+coherence verify; 284 other native sources unchanged. Sparse peak memory
+19279872/19251200 bytes. Removed 31 EXEs / 698812983 bytes; retained hashes
+verify afterward. Matrix targets/streaming/composition remain gaps. No push;
+overall translation remains unfinished.

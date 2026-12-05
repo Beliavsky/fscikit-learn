@@ -23805,3 +23805,39 @@ reconstruct the original module against 7197681; 284 other native sources remain
 unchanged. Sparse matrix targets, streaming and composition remain gaps. Final
 package, checked/O3 reference and cleanup evidence follows. Core types stay 225;
 broader translation remains unfinished. Existing MIT/BSD notices are retained.
+
+
+Final verification of implementation 181e8eb: checked and scoped-O3 profiles
+each pass eleven native regressions and the facade example. Both new reference
+runs cover 252 configurations / 3,960 comparison groups across nine Source base
+families, including 54 matching input rejections. Masks, indices, names, sparse
+projection/inverse storage and input/RNG preservation are exact. Coefficients,
+biases, importances and thresholds retain the inherited relative/absolute 3e-8
+solver tolerance. Each profile records 108 nonexact numerical cases, with maximum
+scaled difference 2.0201269738328208e-10. This is bounded fixture agreement, not
+universal fitted-trajectory or whole-estimator parity.
+
+Native lifecycle tests compare importance-bearing coefficients/weights from
+cold direct fits and wrapper clones of fitted prototypes across nineteen base
+types, including warm starts, weighted routes, both sparse formats and integer/
+real target dispatch. MLP/NB callbacks expose their fitted importance arrays.
+The previous prefit suite also passes all 270 configurations / 3,816 exact groups
+and 58 paired rejections in both profiles. Its three finite-inactive CSR Source
+capacity adapters remain explicitly recorded and source-hash guarded.
+
+A fresh checked fpm consumer builds the actual package and all three vendors;
+a formatting-only incremental rebuild is separately retained and verified.
+The current 288-file snapshot, twelve new procedure symbols and matching model-
+selector compiler interfaces verify. The identified changes reconstruct the
+original module against 7197681; 284 other native sources are unchanged. The
+100,000-by-100,000 sparse SGD-fit/selection lifecycle peaks at 19,279,872 bytes
+checked and 19,251,200 bytes optimized, below 128 MiB, without densification.
+Sparse matrix targets, partial_fit, additional bases and sparse composition
+remain open. Core types stay 225; broader translation remains unfinished.
+
+Evidence is retained under validation/results/sparse_model_fit and audited by
+validation/verify_sparse_model_fit.py. Cleanup removes all 31 generated
+executables / 698,812,983 bytes (about 666 MiB) from two verified task-owned
+temporary roots. Retained source/object/report/snapshot hashes verify afterward;
+free space is 3,192,201,216 bytes. Existing attribution is retained. Nothing was
+pushed.
