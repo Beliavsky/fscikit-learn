@@ -4,6 +4,8 @@ module sklearn_multitask
   use sklearn_common, only: dp,require,check_x,check_xy,argsort,unique_labels
   use sklearn_legacy_rng, only: legacy_random_state
   use, intrinsic :: iso_fortran_env, only: int64
+  use sklearn_resampling, only: index_split
+  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   use sklearn_metrics, only: r2_score
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   implicit none
@@ -33,6 +35,7 @@ module sklearn_multitask
     real(dp), allocatable :: alphas(:),l1_ratios(:),alphas_(:,:),mse_path_(:,:,:),fold_dual_gaps_(:,:,:)
     integer, allocatable :: test_fold(:),fold_labels_(:),fold_test_sizes_(:),fold_n_iter_(:,:,:)
     logical :: all_cv_converged_=.false.
+    type(index_split),allocatable::splits(:)
   contains
     procedure :: fit=>multitask_cv_fit
   end type
@@ -203,16 +206,46 @@ contains
         'MultiTask CV folds require nonempty train and test sets')
     end do
   end subroutine
+  subroutine multitask_cv_splits(self,n,folds)
+    class(multi_task_elastic_net_cv),intent(inout)::self
+    integer,intent(in)::n
+    type(index_split),allocatable,intent(out)::folds(:)
+    integer,allocatable::assignment(:),ids(:)
+    integer::f
+    if(allocated(self%splits))then
+      folds=self%splits
+      call require(size(folds)>0,'MultiTask CV needs at least one split')
+      self%n_splits_=size(folds);self%fold_labels_=[(f-1,f=1,size(folds))]
+      if(allocated(self%fold_test_sizes_))deallocate(self%fold_test_sizes_)
+      allocate(self%fold_test_sizes_(size(folds)))
+      do f=1,size(folds)
+        call require(allocated(folds(f)%train).and.allocated(folds(f)%test),'MultiTask CV split indices are unallocated')
+        call require(size(folds(f)%train)>0.and.size(folds(f)%test)>0,'MultiTask CV split indices must be nonempty')
+        call require(all(folds(f)%train>=1).and.all(folds(f)%train<=n).and. &
+          all(folds(f)%test>=1).and.all(folds(f)%test<=n),'MultiTask CV split index is out of bounds')
+        self%fold_test_sizes_(f)=size(folds(f)%test)
+      end do
+    else
+      call fold_assignment(self,n,assignment);ids=[(f,f=1,n)];allocate(folds(self%n_splits_))
+      do f=1,self%n_splits_
+        folds(f)%train=pack(ids,assignment/=self%fold_labels_(f))
+        folds(f)%test=pack(ids,assignment==self%fold_labels_(f))
+      end do
+    end if
+  end subroutine
   subroutine fit_cv(self,x,y,lasso)
     class(multi_task_elastic_net_cv), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
     logical, intent(in) :: lasso
     type(multi_task_elastic_net) :: model
     type(legacy_random_state) :: rng
+    type(index_split),allocatable::folds(:)
+    type(ieee_status_type)::status
     real(dp), allocatable :: ratios(:),grid(:),a(:,:),b(:,:),xm(:),ym(:),correlation(:,:),prediction(:,:)
-    integer, allocatable :: assignment(:),train(:),test(:),ids(:),order(:)
+    integer, allocatable :: train(:),test(:),order(:)
     real(dp) :: alpha_max,mse
     integer :: n,p,t,nr,na,r,f,j,best_r,best_a
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     call check_xy(x,size(y,1)); call check_x(y)
     call require(self%max_iter>0,'MultiTask max_iter must be positive')
     call require(ieee_is_finite(self%tol),'nonfinite MultiTask tolerance')
@@ -233,7 +266,7 @@ contains
     call require(all(ieee_is_finite(ratios)),'MultiTask CV ratios must be finite')
     call require(all(ratios>=0).and.all(ratios<=1),'MultiTask CV ratios must be in [0,1]')
     n=size(x,1); p=size(x,2); t=size(y,2); nr=size(ratios)
-    call fold_assignment(self,n,assignment); ids=[(j,j=1,n)]
+    call multitask_cv_splits(self,n,folds)
     if(allocated(self%alphas)) then
       call require(size(self%alphas)>0,'MultiTask CV needs candidate alphas')
       call require(all(ieee_is_finite(self%alphas)),'MultiTask CV alphas must be finite')
@@ -267,7 +300,7 @@ contains
     do r=1,nr
       order=argsort(-self%alphas_(:,r)); grid=self%alphas_(order,r)
       do f=1,self%n_splits_
-        train=pack(ids,assignment/=self%fold_labels_(f)); test=pack(ids,assignment==self%fold_labels_(f))
+        train=folds(f)%train;test=folds(f)%test
         xm=sum(x(train,:),dim=1)/real(size(train),dp); ym=sum(y(train,:),dim=1)/real(size(train),dp)
         if(.not.self%fit_intercept) then
           xm=0; ym=0
@@ -295,5 +328,6 @@ contains
     self%alpha_=self%alphas_(best_a,best_r); self%l1_ratio_=ratios(best_r)
     self%alpha=self%alpha_; self%warm_start=.false.
     call multitask_solve(self,x,y,self%l1_ratio_)
+    call ieee_set_status(status)
   end subroutine
 end module

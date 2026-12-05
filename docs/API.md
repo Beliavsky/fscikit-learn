@@ -1,3 +1,27 @@
+## Multi-task CV explicit validation splits
+
+`multi_task_elastic_net_cv` and `multi_task_lasso_cv` accept an allocated
+`splits(:)` array of `index_split`, using one-based `train` and `test` indices.
+It overrides both `test_fold` and integer `cv`. Deallocate `splits` to return
+to those controls. The list and both arrays per split must be nonempty, with
+indices in `1:n_samples`. Row order, repeated rows, overlaps, omitted rows,
+single splits and unequal test sizes are retained. Existing group and
+time-series splitters can supply the index arrays.
+
+Inputs remain dense real64 matrices, including one-column targets. These
+estimators do not accept sample weights or sparse designs, matching sklearn
+1.6.1. Paths warm-start across alphas separately for each fold and ratio;
+validation MSE averages over response columns and then equally over folds.
+The final full-data fit remains cold. `fold_labels_` is `0:n_splits_-1` for
+explicit arrays, while predefined fold maps retain their original labels.
+`fold_test_sizes_` counts repeated validation rows. Existing alpha, iteration
+and dual-gap metadata retains `(alpha,fold,ratio)` layout.
+
+Fitting preserves the complete caller IEEE status and leaves data and split
+arrays unchanged. SelectFromModel constructor clones retain the split controls
+and fitted prototypes remain unchanged. Recompile consumers after the public
+layout change. See `example/multitask_cv_splits.f90`.
+
 ## ElasticNetCV/LassoCV explicit validation splits
 
 Set `model%splits` to an array of `index_split`, with allocated one-based
@@ -4564,6 +4588,7 @@ control a full-data alpha grid. Zero mixing requires explicit alphas. LassoCV
 fixes mixing to one. Allocate test_fold(N) for predefined validation folds,
 with -1 for training-only rows and all other integer labels identifying folds.
 A predefined map can contain one holdout; integer cv otherwise needs 2..N splits.
+Explicit `splits(:)` arrays, described above, override both controls.
 
 alphas_ is (n_alpha,n_ratio); mse_path_, fold_n_iter_ and fold_dual_gaps_ are
 (n_alpha,n_fold,n_ratio). Singleton axes remain present. coef_/intercept_ use

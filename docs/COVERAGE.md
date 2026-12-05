@@ -24104,3 +24104,15 @@ Source/object/report/snapshot hashes verify afterward; free space is
 2,095,206,400 bytes. Existing MIT/BSD attribution is retained. Nothing was
 pushed. Parallelism, caller Gram arrays, metadata routing and broader
 numerical/API parity remain unfinished; core types stay 225.
+
+
+## Multi-task coordinate CV explicit validation splits
+
+MultiTaskElasticNetCV/MultiTaskLassoCV accept one-based index_split arrays,
+preserving arbitrary order, repeated rows, overlaps and unequal/single folds.
+Explicit arrays override test_fold and integer cv, with unchanged fallback
+fold-map behavior. Dense matrix targets, warm per-fold paths, cold final fits,
+selector clones and complete IEEE-state preservation are covered. One identified
+module reconstructs against 488d0ac; other native sources are unchanged. Final
+package/profile/reference/cleanup evidence follows. Core types remain 225;
+broader translation is unfinished. Existing MIT/BSD attribution is retained.
