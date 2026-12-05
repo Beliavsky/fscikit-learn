@@ -23706,3 +23706,37 @@ files are unchanged. Source finite-inactive CSC ANOVA remains excluded with the
 existing capacity guard. Final package, profiles and cleanup evidence follow.
 Original integration remains MIT with existing retained notices. Core types stay
 225; broader translation remains unfinished.
+
+
+Final verification of implementation 74e473a: checked and scoped-O3 profiles
+each pass seventeen native regressions and the facade example. Both Source
+reference runs cover 344 configurations / 2,065 comparison groups, including
+49 matching input rejections with native diagnostics. Public and paired native
+scores agree exactly. Classification and sparse-regression scores, metadata,
+raw storage and RNG preservation pass strict comparisons. Twenty-three dense
+regression cases per profile retain rounding differences, with maximum scaled
+error 5.961504290899238e-16 within the inherited relative/absolute 3e-8 contract.
+These results do not establish universal backend or numerical parity.
+
+Coverage includes dense/CSR/CSC helpers, center/force_finite combinations,
+constant and near-perfect signals, long reductions, one/two-sample behavior,
+undefined ANOVA/chi2 outputs, invalid labels/data and inactive capacity. Initial
+diagnostics exposed the shifted near-perfect dense regression discrepancy;
+corrected target centering/norm and the shared F-score finish resolve it in the
+fixed corpus. The inherited finite-inactive CSC ANOVA Source capacity guard
+remains explicit, with native active-prefix behavior tested independently.
+
+A fresh checked fpm consumer builds the actual package and all three vendors.
+Its 288-file dependency snapshot and eleven required symbols verify. All three
+changed compiler interfaces match across the package and both profiles. The
+identified changes reconstruct the original three modules against 4feff89;
+282 other native source files are unchanged. The 100,000-by-100,000 sparse
+helper lifecycle peaks at 19,005,440 bytes checked and 18,886,656 bytes optimized,
+below 128 MiB, without a dense design.
+
+Evidence is retained under validation/results/public_feature_scores and audited
+by validation/verify_public_feature_scores.py. Cleanup removes all 41 generated
+executables / 413,807,325 bytes (about 395 MiB) from two verified task-owned
+temporary roots. Retained source/object/report/snapshot hashes verify afterward;
+free space is 3,563,024,384 bytes. Core types stay 225; broader translation remains
+unfinished. Nothing was pushed.
