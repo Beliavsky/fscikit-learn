@@ -24018,3 +24018,33 @@ are unchanged. Six unregularized Gram iteration-count differences remain
 strict Source failures and are not hidden or counted as exact parity. Final
 package/profile/reference/cleanup evidence follows. Broader translation is
 unfinished; core types stay 225. Existing MIT/BSD notices are retained.
+
+
+Final verification of implementation 2c9e149: checked and scoped-O3 profiles
+both pass 24 native regressions and the facade example. Each reference run
+covers 360 configurations / 4,752 comparison groups and 63 paired input/control
+rejections. Both retain six strict iteration-count failures (cases 3, 11, 19,
+147, 155 and 163), with no unexpected differences. These dense explicit-Gram,
+zero-selected-alpha cases match coefficients, predictions, chosen parameters,
+MSE paths and dual gaps within relative 3e-8 / absolute 3e-9 tolerance; an
+independent weighted least-squares solution checks their fitted coefficients.
+Strict Source parity is false. Both profiles record 221 nonexact numerical
+cases, with maximum scaled difference 7.330074076234902e-10. The reference
+baseline remains sklearn 1.6.1, SciPy 1.15.3 and NumPy 2.2.6.
+
+The actual fpm consumer first built freshly and then rebuilt after the final
+explicit-Gram refit correction in sklearn_linear_model. Both package reports
+are retained; their frozen input sets differ only in that source file. The
+288-file dependency snapshot, ten procedure symbols, two compiler interfaces,
+identified baseline reconstruction and 283 unchanged native sources verify.
+The 100,000-by-100,000 sparse CV lifecycle peaks at 28,868,608 bytes checked and
+28,803,072 bytes optimized, below 128 MiB, without a dense feature design.
+Custom CV splitters, parallelism, caller Gram arrays, metadata routing and
+broader numerical/API parity remain unfinished.
+
+Evidence is retained under validation/results/coordinate_cv_paths and audited
+by validation/verify_coordinate_cv_paths.py, including the strict failures.
+Cleanup removes 56 generated executables / 1,152,143,486 bytes from two verified
+task-owned temporary roots. Source/object/report/snapshot hashes verify after
+cleanup; free space is 2,453,807,104 bytes. Existing MIT/BSD attribution is
+retained. Nothing was pushed; broader translation remains unfinished.
