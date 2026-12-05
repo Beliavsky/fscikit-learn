@@ -18650,3 +18650,55 @@ source/object/report/snapshot hashes verify afterward; free space is
 1,646,718,976 bytes. Existing MIT/BSD attribution is retained. Nothing was
 pushed. Core types stay 225; complete APIs, solver equivalence and broader
 translation remain unfinished.
+
+
+2026-12-05: CSC RANSAC scalar/joint fits, queries, scoring and complete fit IEEE preservation.
+Implementation cb878a9.
+
+
+Final verification of implementation cb878a9: checked and scoped-O3 profiles
+both pass 32 native regressions and the facade example. Each CSC reference
+run covers 306 configurations / 5,256 comparison groups: 292 successful
+numerical cases and 14 matching input/query rejections. No nonexact numerical
+cases are recorded in either profile. Tested coefficients, intercepts, scalar
+and joint predictions, scores, masks, trial/skip counters, fitted shape,
+thresholds, raw buffers and RNG preservation match the pinned Source outputs.
+The unchanged comparison tolerance remains relative/absolute 3e-8; these finite
+fixtures do not establish universal exactness. Coverage includes canonical and
+unsorted/duplicate CSC, explicit zeros, scalar/column/joint targets, scalar/vector
+weights, both losses, minimum subset sizes and inactive nonfinite storage.
+
+An independently compiled old-interface driver links the previous coherent
+package snapshot. Its module source bytes match the prior fpm frozen input at
+1586693, and the retained archive hash matches the previous symbol audit.
+It reproduces all 17 previously documented differences in the 714-case RANSAC
+suite. Both new profiles repeat those same 17 case indices with identical input
+payload hashes: 3, 9, 15, 39, 45, 51, 81, 87, 219, 225, 231, 255, 261, 267,
+291, 297 and 303. Source has 599 accepted fits and 115 rejections; one accepted
+Source case still has a native rejection. These zero-threshold, one-sample
+consensus/fit-acceptance differences remain strict failures. The standalone
+prior comparison exits nonzero, and no threshold, oracle or expected output is
+changed to hide it. Overall strict parity and broader translation remain false.
+
+A fresh checked fpm consumer builds the actual package and all three vendors;
+no production changes follow that build. The final 288-file dependency snapshot,
+nine required procedure symbols and two compiler interfaces verify. Restoring
+only the identified RANSAC bindings, CSC adapters and fit IEEE guard reconstructs
+sklearn_linear_model against 1586693. Sampler/consensus arithmetic, OLS backend
+and all 284 other native sources are unchanged. Native tests compare converted
+CSR and CSC joint fits, masks/counters and weighted scores, preserve fitted
+selector prototypes, test scalar/column fits and unused NaN capacity, and restore
+complete IEEE flags/halting modes. The 50,000-by-50,000 sparse lifecycle peaks at
+17,682,432 bytes checked and 17,584,128 bytes optimized, below 128 MiB, without
+the 20 GB dense design. Source versions are sklearn 1.6.1, SciPy 1.15.3 and
+NumPy 2.2.6; all upstream MIT/BSD attribution is retained.
+
+Evidence is retained under validation/results/csc_ransac and audited by
+validation/verify_csc_ransac.py. To bound disk use, 33 passed native executables
+are hash-verified and deleted after their individual tests finish; their copied
+passing records and hashes are audited against final profiles. Reference drivers
+and memory executables remain until their checks finish. Final cleanup removes
+41 remaining executables, for 74 total / 1,514,477,728 bytes recovered from two
+verified task-owned temporary roots. Retained source/object/report/snapshot
+hashes verify afterward; free space is 1,460,674,560 bytes. Nothing was pushed.
+Core types stay 225; complete API and numerical equivalence remain unfinished.
