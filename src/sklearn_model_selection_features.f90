@@ -66,6 +66,11 @@ module sklearn_model_selection_features
     generic :: fit=>fit_prefit,fit_regression,fit_classification,fit_multioutput,fit_integer_matrix,fit_prefit_csr,fit_prefit_csc, &
       fit_regression_csr,fit_regression_csc,fit_classification_csr,fit_classification_csc
     procedure :: partial_fit_regression,partial_fit_classification,partial_fit_multioutput,partial_fit_integer_matrix
+    procedure::partial_fit_regression_csr,partial_fit_regression_csc,partial_fit_classification_csr,partial_fit_classification_csc
+    procedure::partial_fit_multioutput_csr,partial_fit_multioutput_csc,partial_fit_integer_matrix_csr,partial_fit_integer_matrix_csc
+    generic::partial_fit=>partial_fit_regression_csr,partial_fit_regression_csc,partial_fit_classification_csr, &
+      partial_fit_classification_csc,partial_fit_multioutput_csr,partial_fit_multioutput_csc, &
+      partial_fit_integer_matrix_csr,partial_fit_integer_matrix_csc
     generic :: partial_fit=>partial_fit_regression,partial_fit_classification,partial_fit_multioutput,partial_fit_integer_matrix
     procedure :: fit_transform_regression,fit_transform_classification,fit_transform_prefit,fit_transform_multioutput
     procedure :: fit_transform_integer_matrix
@@ -1237,6 +1242,277 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     type(feature_string),optional,intent(in)::feature_names(:)
     call self%partial_fit_multioutput(x,real(y,dp),classes,sample_weight,feature_names)
+  end subroutine
+  subroutine prepare_incremental_csr(self,x,feature_names)
+    class(select_from_model),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(feature_string),allocatable::names(:)
+    call check_partial_estimator(self)
+    if(.not.allocated(self%estimator_))then
+      if(self%prefit)then
+        call prepare_training_csr(self,x)
+      else
+        call prepare_training_csr(self,x,feature_names=feature_names)
+      end if
+    else if(.not.self%prefit)then
+      call require(x%n_cols==self%n_features_in_,'SelectFromModel partial_fit feature count mismatch')
+      if(present(feature_names))names=self%get_feature_names_out(feature_names)
+    end if
+  end subroutine
+  function partial_design_csr(x,rows)result(work)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::rows
+    type(csr_matrix)::work
+    call validate_compressed_storage(x%n_rows,x%n_cols,x%indptr,x%indices,x%data)
+    call require(x%n_rows>0.and.x%n_cols>0,'SelectFromModel partial_fit design must be nonempty')
+    call require(x%n_rows==rows,'SelectFromModel partial_fit target count mismatch')
+    call require(all(ieee_is_finite(x%data)),'SelectFromModel partial_fit design must be finite')
+    work=csr_active_prefix(x)
+  end function
+  subroutine partial_fit_regression_csr(self,x,y,sample_weight,feature_names,classes)
+    class(select_from_model),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::work
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call prepare_incremental_csr(self,x,feature_names)
+    if(.not.self%prefit)then
+      work=partial_design_csr(x,size(y))
+      if(is_classifier(self%estimator_))then
+        block
+          integer,allocatable::labels(:,:)
+          labels=selector_labels(reshape(y,[size(y),1]));call partial_classifier_sparse(self%estimator_,work,labels(:,1),classes,sample_weight)
+        end block
+      else
+        call partial_regressor_sparse(self%estimator_,work,y,classes,sample_weight)
+      end if
+    end if
+    call ieee_set_status(status)
+  end subroutine
+  subroutine partial_fit_classification_csr(self,x,y,classes,sample_weight,feature_names)
+    class(select_from_model),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::work
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call prepare_incremental_csr(self,x,feature_names)
+    if(.not.self%prefit)then
+      work=partial_design_csr(x,size(y))
+      if(is_classifier(self%estimator_))then
+        call partial_classifier_sparse(self%estimator_,work,y,classes,sample_weight)
+      else
+        call partial_regressor_sparse(self%estimator_,work,real(y,dp),classes,sample_weight)
+      end if
+    end if
+    call ieee_set_status(status)
+  end subroutine
+  subroutine partial_fit_multioutput_csr(self,x,y,classes,sample_weight,feature_names)
+    class(select_from_model),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::work
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call prepare_incremental_csr(self,x,feature_names)
+    if(.not.self%prefit)then
+      work=partial_design_csr(x,size(y,1));call check_x(y)
+      select type(model=>self%estimator_)
+      type is(mlp_regressor)
+        call require(.not.present(classes),'MLPRegressor partial_fit has no classes parameter')
+        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+        call model%partial_fit(work,y)
+      type is(mlp_classifier)
+        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+        call model%partial_fit(work,selector_labels(y),classes)
+      class default
+        call require(size(y,2)==1,'SelectFromModel incremental base requires a vector or column target')
+        if(is_classifier(model))then
+          block
+            integer,allocatable::labels(:,:)
+            labels=selector_labels(y);call partial_classifier_sparse(model,work,labels(:,1),classes,sample_weight)
+          end block
+        else
+          call partial_regressor_sparse(model,work,y(:,1),classes,sample_weight)
+        end if
+      end select
+    end if
+    call ieee_set_status(status)
+  end subroutine
+  subroutine partial_fit_integer_matrix_csr(self,x,y,classes,sample_weight,feature_names)
+    class(select_from_model),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    call self%partial_fit_multioutput_csr(x,real(y,dp),classes,sample_weight,feature_names)
+  end subroutine
+  subroutine prepare_incremental_csc(self,x,feature_names)
+    class(select_from_model),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(feature_string),allocatable::names(:)
+    call check_partial_estimator(self)
+    if(.not.allocated(self%estimator_))then
+      if(self%prefit)then
+        call prepare_training_csc(self,x)
+      else
+        call prepare_training_csc(self,x,feature_names=feature_names)
+      end if
+    else if(.not.self%prefit)then
+      call require(x%n_cols==self%n_features_in_,'SelectFromModel partial_fit feature count mismatch')
+      if(present(feature_names))names=self%get_feature_names_out(feature_names)
+    end if
+  end subroutine
+  function partial_design_csc(x,rows)result(work)
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::rows
+    type(csr_matrix)::work
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'SelectFromModel partial_fit design must be nonempty')
+    call require(x%n_rows==rows,'SelectFromModel partial_fit target count mismatch')
+    call require(all(ieee_is_finite(x%data)),'SelectFromModel partial_fit design must be finite')
+    work=csr_from_csc(x)
+  end function
+  subroutine partial_fit_regression_csc(self,x,y,sample_weight,feature_names,classes)
+    class(select_from_model),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::work
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call prepare_incremental_csc(self,x,feature_names)
+    if(.not.self%prefit)then
+      work=partial_design_csc(x,size(y))
+      if(is_classifier(self%estimator_))then
+        block
+          integer,allocatable::labels(:,:)
+          labels=selector_labels(reshape(y,[size(y),1]));call partial_classifier_sparse(self%estimator_,work,labels(:,1),classes,sample_weight)
+        end block
+      else
+        call partial_regressor_sparse(self%estimator_,work,y,classes,sample_weight)
+      end if
+    end if
+    call ieee_set_status(status)
+  end subroutine
+  subroutine partial_fit_classification_csc(self,x,y,classes,sample_weight,feature_names)
+    class(select_from_model),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::work
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call prepare_incremental_csc(self,x,feature_names)
+    if(.not.self%prefit)then
+      work=partial_design_csc(x,size(y))
+      if(is_classifier(self%estimator_))then
+        call partial_classifier_sparse(self%estimator_,work,y,classes,sample_weight)
+      else
+        call partial_regressor_sparse(self%estimator_,work,real(y,dp),classes,sample_weight)
+      end if
+    end if
+    call ieee_set_status(status)
+  end subroutine
+  subroutine partial_fit_multioutput_csc(self,x,y,classes,sample_weight,feature_names)
+    class(select_from_model),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::work
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call prepare_incremental_csc(self,x,feature_names)
+    if(.not.self%prefit)then
+      work=partial_design_csc(x,size(y,1));call check_x(y)
+      select type(model=>self%estimator_)
+      type is(mlp_regressor)
+        call require(.not.present(classes),'MLPRegressor partial_fit has no classes parameter')
+        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+        call model%partial_fit(work,y)
+      type is(mlp_classifier)
+        call require(.not.present(sample_weight),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+        call model%partial_fit(work,selector_labels(y),classes)
+      class default
+        call require(size(y,2)==1,'SelectFromModel incremental base requires a vector or column target')
+        if(is_classifier(model))then
+          block
+            integer,allocatable::labels(:,:)
+            labels=selector_labels(y);call partial_classifier_sparse(model,work,labels(:,1),classes,sample_weight)
+          end block
+        else
+          call partial_regressor_sparse(model,work,y(:,1),classes,sample_weight)
+        end if
+      end select
+    end if
+    call ieee_set_status(status)
+  end subroutine
+  subroutine partial_fit_integer_matrix_csc(self,x,y,classes,sample_weight,feature_names)
+    class(select_from_model),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    call self%partial_fit_multioutput_csc(x,real(y,dp),classes,sample_weight,feature_names)
+  end subroutine
+  subroutine partial_classifier_sparse(model,x,y,classes,weights)
+    class(*),intent(inout)::model
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::weights(:)
+    select type(model)
+    class is(multinomial_nb);call model%partial_fit(x,y,classes,weights)
+    type is(sgd_classifier);call model%partial_fit(x,y,classes,weights)
+    type is(perceptron);call model%partial_fit(x,y,classes,weights)
+    type is(passive_aggressive_classifier)
+      call require(.not.present(weights),'PassiveAggressiveClassifier partial_fit has no sample_weight')
+      call model%partial_fit(x,y,classes)
+    type is(mlp_classifier)
+      call require(.not.present(weights),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+      call model%partial_fit(x,y,classes)
+    class default
+      call require(.false.,'SelectFromModel unsupported sparse incremental classifier')
+    end select
+  end subroutine
+  subroutine partial_regressor_sparse(model,x,y,classes,weights)
+    class(*),intent(inout)::model
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    integer,optional,intent(in)::classes(:)
+    real(dp),optional,intent(in)::weights(:)
+    call require(.not.present(classes),'regressor partial_fit has no classes parameter')
+    select type(model)
+    type is(sgd_regressor);call model%partial_fit(x,y,weights)
+    type is(passive_aggressive_regressor)
+      call require(.not.present(weights),'PassiveAggressiveRegressor partial_fit has no sample_weight')
+      call model%partial_fit(x,y)
+    type is(mlp_regressor)
+      call require(.not.present(weights),'MLP partial_fit has no sample_weight in sklearn 1.6.1')
+      call model%partial_fit(x,y)
+    class default
+      call require(.false.,'SelectFromModel unsupported sparse incremental regressor')
+    end select
   end subroutine
   function transform_csr(self,x)result(z)
     class(select_from_model),intent(in)::self

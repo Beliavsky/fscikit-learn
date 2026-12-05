@@ -23895,3 +23895,17 @@ executables / 737,582,364 bytes (about 703 MiB) from two verified task-owned
 temporary roots. Retained source/object/report/snapshot hashes verify afterward;
 free space is 2,954,457,088 bytes. Existing attribution is retained. Nothing was
 pushed.
+
+
+## Sparse SelectFromModel incremental state
+
+Added CSR/CSC partial_fit for real/integer vectors and matrices, backed by ten
+sparse incremental types. First-call constructor cloning and cap caching, later
+state reuse/format changes, names and width checks, prefit no-op behavior and
+IEEE isolation follow the existing native/Source contracts. Joint/multilabel
+MLP and one-column vector routes retain backend restrictions. Sparse designs
+are never densified. Removing identified new bindings/procedures reconstructs
+the original module against d07abfb; 284 other native sources and all previous
+procedure bodies are unchanged. Final package/profile/Source/cleanup evidence
+follows. Core types stay 225; broader translation is unfinished. Existing
+MIT/BSD attribution is retained.

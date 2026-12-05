@@ -1,3 +1,32 @@
+## Sparse SelectFromModel incremental lifecycle
+
+`partial_fit` now accepts CSR/CSC designs with real/integer vectors and target
+matrices. Sparse incremental bases are SGDRegressor/SGDClassifier, Perceptron,
+PassiveAggressiveRegressor/Classifier, Multinomial/Bernoulli/ComplementNB and
+MLPRegressor/Classifier. Matrix targets use joint or multilabel MLP methods;
+other bases accept one-column matrices. NB/MLP importance getters retain the
+previously documented callback contracts. Weights and classes pass through to
+the backend; unsupported weights/classes are rejected as in sklearn 1.6.1.
+
+The first call makes an unfitted owned estimator copy, resolves the sparse
+feature-cap callback once, and records names/feature count. Subsequent batches
+reuse fitted state, check width and supplied names, and may switch CSR/CSC
+format without invoking the cap callback again. Start with the desired base in
+`estimator`; no estimator replacement argument is provided by partial_fit.
+Existing fit state is also reused if partial_fit follows fit.
+
+With prefit=true, the first call copies a fitted incremental-capable prototype
+and resolves the cap, then returns. Later calls are no-ops, including ignored
+targets, weights, classes, names and invalid sparse buffers. Feature names are
+not learned through this prefit no-op. Availability of the base partial_fit
+method is still checked. General metadata routing remains outside the interface.
+
+Sparse batch validation/conversion uses owned active prefixes and never creates
+a dense design. Caller IEEE state is preserved throughout vector/matrix calls.
+Existing numerical/backend, finite-query and sparse index limits apply. See
+`example/sparse_model_partial.f90` and `validation/compare_sparse_model_partial.py`.
+Recompile users after the new generic bindings.
+
 ## SelectFromModel matrix targets and coefficient norms
 
 CSR/CSC `fit` and `fit_transform` now accept real or integer target matrices.
@@ -51,7 +80,7 @@ Real classifier targets must be finite integral native integers; integer targets
 can also fit a regression base. With prefit=true, supplied targets/weights remain
 ignored. Non-prefit designs must be nonempty, finite, and have matching targets.
 Raw duplicate/zero storage is preserved through active-prefix conversion and
-existing backend contracts. Additional sparse matrix-target bases, partial_fit, further bases
+existing backend contracts. Additional sparse matrix-target bases and further bases
 (including sparse coordinate-descent estimators) and sparse pipeline composition
 remain gaps. Recompile users after the new type-bound generic overloads. See
 `example/sparse_model_fit.f90` and `validation/compare_sparse_model_fit.py`.
@@ -83,8 +112,8 @@ queries do not invoke the callback again. Direct prefit queries truncate a
 positive oversized integer cap to the available features, as in sklearn; fit
 continues validating it against input width. Metadata, thresholds, importance
 callbacks and supported prefit base models retain the existing native contracts.
-Sparse projections and prefit calls restore full caller IEEE status. Sparse vector and matrix base fitting are described above; partial_fit
-and sparse pipeline composition remain gaps.
+Sparse projections and prefit calls restore full caller IEEE status. Sparse vector/matrix fitting and incremental calls are described above;
+sparse pipeline composition remains a gap.
 Recompile dependent code after the public type/binding changes. See
 `example/sparse_model_selection.f90`. Reference comparisons use an identified
 active-prefix Source adapter for finite inactive CSR capacity, avoiding the
