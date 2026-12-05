@@ -62,5 +62,5 @@ def run(executable,report,solver='lbfgs'):
     return not failures
 
 if __name__=='__main__':
-    ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True);ap.add_argument('--solver',choices=['lbfgs','newton-cg'],default='lbfgs');a=ap.parse_args()
+    ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True);ap.add_argument('--solver',choices=['lbfgs','newton-cg','newton-cholesky'],default='lbfgs');a=ap.parse_args()
     raise SystemExit(not run(a.executable.resolve(),a.report,a.solver))

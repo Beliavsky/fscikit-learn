@@ -4406,3 +4406,15 @@ patch and normalized hashes are recorded in its PROVENANCE.json. Original
 matrix-free dense/CSR adapters, estimator/CV dispatch and validation glue are MIT.
 Binary sparse Hessian products also follow SciPy's diagonal-times-CSR duplicate
 accumulation and reverse first-touch entry order; native owned row caches are MIT.
+
+### Logistic Newton-Cholesky and symmetric indefinite solves
+
+Newton iterations, cached raw predictions, multinomial gauge reductions,
+backtracking, stopping and L-BFGS fallback follow scikit-learn 1.6.1
+linear_model/_glm/_newton_solver.py and linear_model/_linear_loss.py.
+Existing scikit-learn BSD attribution applies to translated portions.
+The Source solver uses SciPy's symmetric indefinite solve; the native adapter
+uses the selected Reference-LAPACK 3.12.0 DSYTRF/DSYTRS/DSYCON/DLAMCH closure.
+Its original BSD license, upstream archive hash, per-file hashes and namespacing
+adaptations are retained in vendor/lapack-symmetric/LICENSE and PROVENANCE.json.
+Typed dense/CSR integration, capacity checks and validation glue are MIT.

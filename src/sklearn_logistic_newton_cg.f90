@@ -16,6 +16,10 @@ module sklearn_logistic_newton_cg
   implicit none
   private
   public::logistic_newton_cg_solve,logistic_cg_loss_gradient,logistic_cg_hessian_product,logistic_cg_wolfe12
+  public::logistic_weighted_rows
+  interface logistic_weighted_rows
+    module procedure weighted_rows
+  end interface
   abstract interface
     subroutine objective(x,loss,g)
       import dp
@@ -31,13 +35,14 @@ module sklearn_logistic_newton_cg
     end function
   end interface
 contains
-  subroutine logistic_cg_loss_gradient(point,target,weight,alpha,loss,g,dense,sparse,curvature)
+  subroutine logistic_cg_loss_gradient(point,target,weight,alpha,loss,g,dense,sparse,curvature,raw_prediction)
     real(dp),intent(in)::point(:,:),weight(:),alpha
     integer,intent(in)::target(:)
     real(dp),intent(out)::loss,g(:,:)
     real(dp),optional,intent(in)::dense(:,:)
     type(csr_matrix),optional,intent(in)::sparse
     real(dp),optional,intent(out)::curvature(:,:)
+    real(dp),optional,intent(in)::raw_prediction(:,:)
     real(dp)::raw(size(target),size(point,1)),gp(size(target),size(point,1)),values(size(target))
     real(dp)::prob(size(point,1)),mass,t,z,largest,total,h
     logical::halting(size(ieee_all)),raised(size(ieee_all))
@@ -46,7 +51,11 @@ contains
     c=size(point,1);p=0
     if(present(dense))p=size(dense,2)
     if(present(sparse))p=sparse%n_cols
-    call logistic_raw_prediction(point,raw,dense,sparse)
+    if(present(raw_prediction))then
+      raw=raw_prediction
+    else
+      call logistic_raw_prediction(point,raw,dense,sparse)
+    end if
     mass=numpy_sum(weight)
     call require(mass/=0,'logistic Newton-CG loss requires nonzero total sample weight')
     do i=1,size(target)

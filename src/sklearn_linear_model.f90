@@ -13,6 +13,7 @@ module sklearn_linear_model
   use sklearn_glm_lbfgs,only:glm_lbfgs_solve,glm_suspend_ieee,glm_restore_ieee
   use sklearn_logistic_lbfgs,only:logistic_lbfgs_solve
   use sklearn_logistic_newton_cg,only:logistic_newton_cg_solve
+  use sklearn_logistic_newton_cholesky,only:logistic_newton_cholesky_solve
   use sklearn_glm_newton,only:glm_newton_solve
   use sklearn_class_weight,only:class_weight_map,compute_class_weight
   use sklearn_sparse,only:csr_matrix
@@ -2601,7 +2602,7 @@ contains
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp),allocatable::initial_coef(:,:),initial_intercept(:)
-    call require((self%solver=='lbfgs'.or.self%solver=='newton-cg'),'CSR LogisticRegression fitting requires lbfgs or newton-cg')
+    call require((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'),'CSR LogisticRegression fitting requires lbfgs, newton-cg or newton-cholesky')
     if(self%warm_start)call logistic_warm_initial(self,x%n_cols,size(unique_labels(y)),initial_coef,initial_intercept)
     call logistic_fit_lbfgs(self,y,sample_weight,sparse=x,initial_coef=initial_coef,initial_intercept=initial_intercept)
   end subroutine
@@ -2644,7 +2645,9 @@ contains
     character(*),intent(out)::message
     real(dp),optional,intent(in)::dense(:,:)
     type(csr_matrix),optional,intent(in)::sparse
-    if(solver=='newton-cg')then
+    if(solver=='newton-cholesky')then
+      call logistic_newton_cholesky_solve(point,target,weight,alpha,tol,max_iter,n_iter,converged,message,dense,sparse)
+    else if(solver=='newton-cg')then
       call logistic_newton_cg_solve(point,target,weight,alpha,tol,max_iter,n_iter,converged,message,dense,sparse)
     else
       call require(solver=='lbfgs','unsupported logistic iterative solver')
@@ -2803,7 +2806,7 @@ contains
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp),allocatable::raw_weight(:),fit_weight(:)
-    call require((self%solver=='lbfgs'.or.self%solver=='newton-cg'),'CSR LogisticRegressionCV fitting requires lbfgs or newton-cg')
+    call require((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'),'CSR LogisticRegressionCV fitting requires lbfgs, newton-cg or newton-cholesky')
     call x%validate()
     call require(x%n_rows>0.and.x%n_cols>0.and.x%n_rows==size(y),'LogisticRegressionCV sparse fit shape mismatch')
     call require(all(ieee_is_finite(x%data)),'LogisticRegressionCV sparse values must be finite')
@@ -2853,7 +2856,7 @@ contains
     real(dp), allocatable :: design(:,:),w(:,:),prob(:,:),gradient(:,:),hess(:,:),step(:),trial(:,:),scaling(:)
     real(dp) :: objective,new_objective,rate,penalty,v,objective_slack
     integer :: n,p,k,q,it,i,j,a,b,ia,ib,target
-    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'))then
+    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'))then
       call logistic_fit_lbfgs(self,y,sample_weight,dense=x,initial_coef=initial_coef,initial_intercept=initial_intercept,classes=classes)
       return
     end if
@@ -3538,13 +3541,13 @@ contains
     call require(any(self%multi_class==[character(16)::'auto','ovr','multinomial']),'unsupported LogisticRegressionCV multi_class')
     if(self%solver=='native-newton')call require(self%multi_class=='auto','native Newton CV supports auto multiclass only')
     call require(ieee_is_finite(self%tol),'nonfinite LogisticRegressionCV tolerance')
-    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'))then
+    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'))then
       call require(self%tol>=0.and.self%max_iter>=0,'invalid LogisticRegressionCV solver controls')
     else
       call require(self%tol>0.and.self%max_iter>=0,'invalid LogisticRegressionCV solver controls')
     end if
     call require(logistic_cv_scoring_supported(self%scoring),'unknown LogisticRegressionCV scoring mode')
-    if(self%scoring=='roc_auc') call require(k==2.or.(self%solver=='lbfgs'.or.self%solver=='newton-cg').and.self%multi_class=='ovr', &
+    if(self%scoring=='roc_auc') call require(k==2.or.(self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky').and.self%multi_class=='ovr', &
       'LogisticRegressionCV ROC AUC requires binary scoring heads')
     if(allocated(self%cs)) then
       call require(size(self%cs)>0,'LogisticRegressionCV C grid must be nonempty')
@@ -3557,7 +3560,7 @@ contains
       allocate(self%cs_(self%n_cs)); self%cs_=1.e-4_dp
       if(self%n_cs>1) self%cs_=[(10._dp**(-4+8*real(j-1,dp)/real(self%n_cs-1,dp)),j=1,self%n_cs)]
     end if
-    call require(any(self%solver==[character(16)::'native-newton','lbfgs','newton-cg']),'unsupported LogisticRegressionCV solver')
+    call require(any(self%solver==[character(16)::'native-newton','lbfgs','newton-cg','newton-cholesky']),'unsupported LogisticRegressionCV solver')
     call require(self%penalty=='l2','LogisticRegressionCV supports l2 penalty')
     self%solver_used_=self%solver
     allocate(raw_weight(n),fit_weight(n)); raw_weight=1
@@ -3623,7 +3626,7 @@ contains
     k=size(self%classes_);nfolds=size(self%cv_splits_)
     call require(maxval(abs(x))<=sqrt(huge(1._dp))/(16*real(n,dp)*real(p,dp)*real(k,dp)), &
       'LogisticRegressionCV data exceeds safe Hessian range')
-    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'))then
+    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'))then
       call logistic_cv_finish_lbfgs(self,y,raw_weight,fit_weight,dense=x);return
     end if
     m=k; if(k==2) m=1

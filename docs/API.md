@@ -16627,3 +16627,35 @@ rule, including first-class predictions for all-NaN multiclass decisions.
 The native-newton default remains its separately documented native algorithm.
 Other sklearn logistic solvers remain future work. See
 example/logistic_newton_cg.f90.
+
+
+## LogisticRegression and LogisticRegressionCV Newton-Cholesky solver
+
+Set solver='newton-cholesky' on base or CV logistic regression. Dense and CSR
+inputs share the existing class/sample weights, auto/OvR/multinomial modes,
+base warm starts and CV C-path/refit controls. Base fits accept L2 or no penalty;
+CV retains its L2 grids. Other logistic solver defaults remain unchanged.
+
+This solver constructs the full coefficient Hessian. Memory grows quadratically
+with feature count times optimizer class count, even for CSR inputs. Sparse
+input traversal avoids creating a dense sample-by-feature design. Use Newton-CG
+for large feature counts when a full Hessian would be impractical.
+
+The algorithm follows sklearn 1.6.1's NewtonCholeskySolver: symmetric indefinite
+factorization with condition estimation, multinomial gauge reduction, cached
+predictions, backtracking with precision acceptance, gradient and Newton-decrement
+stopping, and L-BFGS fallback. The selected LAPACK routines are namespaced and
+retain their BSD license. Original package code remains MIT.
+
+max_iter=0 performs setup/finalization without Newton updates. n_iter_per_class_
+includes Source fallback accounting; a zero remaining L-BFGS budget can still
+produce one update. optimization_messages_ identifies fallback and its reason.
+Nonzero initial multinomial points retain Source's cached-prediction/gauge order;
+returned coefficients alone need not reconstruct those intermediate predictions.
+
+Development comparison: all 252 kernel cases match initial loss, gradient,
+Hessian, iterations, convergence and fallback, including four paired zero-mass
+rejections. Four unregularized separable cases retain strict final-coefficient
+differences. Their separation/probability and reconstructed cached-gradient
+certificates do not establish strict parameter parity. Final coherent estimator,
+CV and package validation is tracked separately in the coverage record.

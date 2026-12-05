@@ -22251,3 +22251,22 @@ archives, modules and objects remain; their source/object/nested-report/snapshot
 hashes and initial nonfinite-query failure records verify after cleanup in
 cleanup.json. Core type count remains 225; original code remains MIT with
 retained BSD attribution. Nothing pushed; the full translation goal remains open.
+
+
+## Logistic Newton-Cholesky development
+
+Added dense/CSR base and CV dispatch for Source NewtonCholeskySolver, with full
+Hessians, multinomial gauge handling, cached predictions, backtracking,
+condition-estimated symmetric indefinite solves and L-BFGS fallback. The
+namespaced Reference-LAPACK 3.12.0 subset retains its BSD license and reproducible
+archive/per-file provenance. Original typed integration remains MIT.
+
+The native finite-difference Hessian, indefinite pivot, singular fallback,
+estimator and CV test passes. All 36 SciPy symmetric solve/condition comparisons
+pass. The expanded 252-case kernel audit retains only four strict coefficient
+gaps in unregularized separable multinomial cases; all initial losses, gradients,
+Hessians, iteration/convergence/fallback statuses and added fallback-budget cases
+match. Four zero-mass rejections are paired. Separation diagnostics retain the
+strict failures and explicitly reconstruct cached predictions for certificates.
+Full coherent checked/optimized and external fpm validation remains pending.
+Core type count remains 225; overall feature completeness remains unmeasured.

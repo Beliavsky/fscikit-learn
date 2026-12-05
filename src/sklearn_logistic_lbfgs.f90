@@ -134,7 +134,7 @@ contains
     end if
     call glm_restore_ieee(halting,raised)
   end subroutine
-  subroutine logistic_lbfgs_solve(point,target,weight,alpha,tol,max_iter,n_iter,converged,message,dense,sparse)
+  subroutine logistic_lbfgs_solve(point,target,weight,alpha,tol,max_iter,n_iter,converged,message,dense,sparse,uncapped_iterations)
     real(dp),intent(inout)::point(:,:)
     integer,intent(in)::target(:),max_iter
     real(dp),intent(in)::weight(:),alpha,tol
@@ -143,6 +143,7 @@ contains
     character(*),intent(out)::message
     real(dp),optional,intent(in)::dense(:,:)
     type(csr_matrix),optional,intent(in)::sparse
+    logical,optional,intent(in)::uncapped_iterations
     integer,parameter::memory=10
     real(dp),allocatable::w(:),g(:),gradient(:,:),wa(:),lower(:),upper(:)
     integer,allocatable::iwa(:),nbd(:)
@@ -180,7 +181,12 @@ contains
         exit
       end if
     end do
-    point=reshape(w,[c,features]);n_iter=min(n_iter,max_iter)
+    point=reshape(w,[c,features])
+    if(present(uncapped_iterations))then
+      if(.not.uncapped_iterations)n_iter=min(n_iter,max_iter)
+    else
+      n_iter=min(n_iter,max_iter)
+    end if
     call glm_restore_ieee(halting,raised)
     converged=task(:4)=='CONV';message=task
   end subroutine
