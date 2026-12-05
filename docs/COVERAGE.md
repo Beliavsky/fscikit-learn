@@ -23419,3 +23419,39 @@ extreme endpoints. A fresh whole-package rebuild precedes checked/scoped-O3 vali
 final reference counts, memory and cleanup are recorded below. Original MIT
 integration retains sklearn BSD attribution. Core types stay 225; broader work
 remains unfinished.
+
+
+Final verification of implementation 4fb9a95: checked and scoped-O3 profiles
+each pass ten native regressions and the facade example. Both reference runs
+cover 483 exact configurations and 8,692 comparison groups, including 34 paired
+rejections with native diagnostics. All five selectors, generic modes, mutable
+controls, names, raw duplicates, signed zeros, inactive capacity, nonfinite
+validation and sparse inverse storage match without numerical tolerance.
+Reference scores are supplied through custom callbacks / native fit_scores;
+this suite isolates projection and does not claim sparse statistical fitting.
+
+The first 303-case run exposed three percentile mismatches at a rounded finite
+extreme endpoint. NumPy's actual subtract/multiply/endpoint interpolation now
+replaces the inaccurate preemptive overflow check. Expanded cases include large
+finite endpoints, equal/mixed infinities, NaNs and several percentile positions.
+The corrected module passes a diagnostic run and complete final profiles after
+a second fresh whole-package build. Prior failed reports remain under attempt1.
+Installed selector, NumPy interpolation and SciPy sparse sources/kernels are
+hashed in the final reference input inventories.
+
+The checked fpm consumer builds the actual package and all three vendors. Its
+288-file corrected dependency snapshot, five new procedure symbols, frozen
+profile inputs and matching compiler module hashes verify. Replacing only the
+identified type/method/import additions and percentile correction reconstructs
+the original univariate module against dc43dd7; statistical score bodies and
+284 other native source files remain unchanged. The 100,000-by-100,000 sparse
+lifecycle peaks at 13,631,488 bytes checked and 13,606,912 bytes optimized, below
+128 MiB.
+
+Evidence is retained under validation/results/sparse_univariate and audited by
+validation/verify_sparse_univariate.py. Cleanup removes all 27 generated
+executables / 304,963,318 bytes (about 291 MiB), including the diagnostic and
+initial consumer, from three verified task-owned temporary roots. Retained
+source/object/report/snapshot hashes verify afterward; free space is
+4,759,601,152 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.
