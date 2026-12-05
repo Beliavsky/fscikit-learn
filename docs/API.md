@@ -1,5 +1,28 @@
 # API conventions and recipes
 
+## Single-source unweighted graph paths
+
+Import `single_source_shortest_path_length` from `sklearn_graph` or `sklearn`.
+It accepts a real64, default-integer or logical adjacency matrix, or a native
+`csr_matrix`, and a one-based source row. Optional integer `cutoff>=0` limits
+the number of hops. The integer result has one element per graph row, with
+zero at the source and -1 for unreachable or cutoff-excluded nodes. This vector
+and one-based indexing adapt sklearn's zero-based dictionary result.
+
+```fortran
+lengths=single_source_shortest_path_length(graph,source=1,cutoff=3)
+```
+
+Edges are directed. Dense nonzero entries, including NaN/infinity, are edges;
+for CSR, all stored entries are edges, including zeros and cancelled duplicates.
+CSR inputs retain their original storage. Unlike Source's CSR-to-LIL conversion,
+the native routine does not canonicalize/mutate the caller's CSR arrays.
+Rectangular inputs are accepted: a reachable column lacking a row is diagnosed
+if its level is within the cutoff. A zero cutoff returns only the source.
+CSR traversal uses O(rows+stored entries) time and O(rows) auxiliary storage,
+without constructing a dense adjacency matrix. Edge values do not act as
+distances; this is the unweighted sklearn graph helper.
+
 ## Logistic SAG/SAGA interfaces
 
 `logistic_regression` and `logistic_regression_cv` accept `solver='sag'` or

@@ -1,0 +1,15 @@
+{
+  "reference": "scikit-learn 1.6.1",
+  "networkx_notice": "NetworkX 3.6.1 installed distribution; Source credits NetworkX",
+  "normalization": "CRLF to LF",
+  "files": [
+    {
+      "path": "sklearn/utils/graph.py",
+      "sha256_lf": "268ae0d86df7aef2440bdc9229f437d128aefca199dd52c0468f14f7100ac407"
+    },
+    {
+      "path": "networkx-3.6.1.dist-info/licenses/LICENSE.txt",
+      "sha256_lf": "3cf7c3a179d817b23b8b8568211769fefdf93797d207d984b8b2fa24d0220b33"
+    }
+  ]
+}

@@ -22455,3 +22455,22 @@ Post-cleanup verification confirms removal and preserves source, object,
 report and snapshot hashes; free space is 5,718,671,360 bytes at verification.
 Original code remains MIT with retained sklearn BSD attribution. Core type
 count stays 225; the overall sklearn translation remains unfinished.
+
+## Single-source unweighted graph paths
+
+Added sklearn 1.6.1 utils.graph.single_source_shortest_path_length, exported by
+sklearn_graph and the sklearn facade. Dense real64/default-integer/logical and
+CSR inputs support directed breadth-first search, nonnegative depth cutoffs,
+isolated vertices and rectangular-input behavior. CSR traversal treats stored
+zeros and duplicate cancellations as edges, as in Source's LIL conversion.
+Native CSR inputs remain unmodified; Source may canonicalize its CSR input.
+One-based indices and an integer length vector with -1 for unreachable nodes
+explicitly adapt the Python zero-based dictionary. No extension algorithm or
+public core estimator type is added.
+
+The development reference audit passes 420 configurations with exact integer
+length/rejection comparisons. Native tests include a 100,000-node sparse chain
+with all-zero stored edge values, requiring no dense adjacency. Checked and
+optimized profiles and a fresh fpm consumer remain pending. Original queue and
+typed storage adapters remain MIT, with sklearn and NetworkX BSD credit and
+retained notices; NetworkX is not a native runtime dependency.

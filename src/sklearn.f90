@@ -1,5 +1,6 @@
 ! Convenience facade; individual sklearn_* modules may also be imported.
 module sklearn
+  use sklearn_graph,only:single_source_shortest_path_length
   use sklearn_murmurhash,only:murmurhash3_32
   use sklearn_scorers,only:named_scorer,get_scorer,get_scorer_names,make_scorer,metric_scorer,metric_response
   use sklearn_extmath,only:weighted_mode,weighted_mode_result,randomized_range_finder

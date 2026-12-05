@@ -1,5 +1,14 @@
 # Third-party notices and provenance
 
+`src/sklearn_graph.f90` follows scikit-learn 1.6.1 `utils/graph.py`
+`single_source_shortest_path_length` graph/cutoff semantics. That Source file
+credits NetworkX for its BFS algorithm. Existing sklearn BSD attribution applies;
+the NetworkX BSD notice is retained in LICENSES/NetworkX-LICENSE.txt (from the
+installed NetworkX 3.6.1 distribution). Queue traversal, typed dense/CSR adapters
+and the one-based length-vector result are original MIT integration. Reference
+file hashes are in validation/graph_paths_provenance.json. NetworkX is not a
+runtime dependency of the Fortran package.
+
 `sklearn_expected_sparse.f90` adapts scikit-learn 1.6.1
 `metrics/cluster/_expected_mutual_info_fast.pyx` sparse contingency margins to
 the existing attributed mixed-gamma kernel. Compact occupied-column indexing,
