@@ -18442,3 +18442,19 @@ Fresh fpm consumer, 288 snapshots, 12 symbols and coherent interfaces verify;
 24649728/24551424 bytes. Removed 33 EXEs / 737582364 bytes; retained hashes
 verify afterward. Streaming/additional bases/composition remain gaps. No push;
 overall translation remains unfinished.
+
+
+2026-12-05: Sparse SelectFromModel partial_fit (34e59e1). Added eight CSR/CSC
+vector/matrix incremental overloads, first-call cold cloning/cap caching,
+subsequent state reuse and format switches, names/width checks, prefit no-ops
+and IEEE isolation. Ten native backends directly checked, including all joint/
+multilabel MLP layer weights/biases after two updates. Checked/O3 each pass 13
+native regressions, facade, 252 three-batch cases / 7176 groups / 96 rejections.
+Numeric fields retain 3e-8 tolerance: 120 nonexact cases, max scaled
+2.166581944496071e-16. Initial oracle borrowed-array checkpoint bug and MLP
+error masking corrected; failed report retained. Fresh fpm consumer, 288
+snapshots, 14 symbols and coherent interfaces verify; all old procedure bodies
+and 284 other native sources unchanged. Sparse peak 18092032/18006016 bytes.
+Removed 33 EXEs / 739750395 bytes; retained hashes verify afterward. Further
+backends/sparse composition/metadata routing remain gaps. No push; broader
+translation remains unfinished.

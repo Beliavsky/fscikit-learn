@@ -23909,3 +23909,42 @@ the original module against d07abfb; 284 other native sources and all previous
 procedure bodies are unchanged. Final package/profile/Source/cleanup evidence
 follows. Core types stay 225; broader translation is unfinished. Existing
 MIT/BSD attribution is retained.
+
+
+Final verification of implementation 34e59e1: checked and scoped-O3 profiles
+each pass thirteen native regressions and the facade example. Both reference
+runs cover 252 three-batch configurations / 7,176 comparison groups, including
+96 matching input/parameter rejections. Ten Source incremental bases cover CSR,
+CSC and alternating formats; weighted/unweighted updates; fitted prototypes,
+prefit no-ops and cached feature caps. Coefficients, biases, importances and
+thresholds retain the inherited relative/absolute 3e-8 tolerance. Each profile
+records 120 nonexact cases, with maximum scaled difference
+2.166581944496071e-16. Masks, indices, metadata/callback counts, sparse queries,
+raw inputs and global RNG preservation are exact at all tested checkpoints.
+These results do not establish universal numerical or complete API parity.
+
+The initial diagnostic kept views of fitted NumPy coefficient/bias arrays, so
+later partial_fit calls changed earlier expected checkpoints. The corrected
+oracle copies checkpoint arrays and avoids unsupported MLP weights masking
+input-error tests; all 252 cases then pass. The initial report is retained.
+Native tests independently compare all ten backends against cold direct updates,
+including copies of fitted prototypes, cap invocation once, format switches,
+full joint/multilabel MLP layer weights and biases after two updates, prefit
+ignoring invalid later buffers/fit arguments, and IEEE-state preservation.
+
+The fresh checked fpm consumer builds the actual package and all three vendors.
+Its 288-file snapshot, fourteen new procedure symbols, frozen inputs and matching
+model-selector compiler interfaces verify. Removing only the new bindings and
+procedures reconstructs the original module against d07abfb; every old procedure
+body and 284 other native sources are unchanged. A 100,000-by-100,000 two-update
+sparse SGD selection lifecycle peaks at 18,092,032 bytes checked and 18,006,016
+bytes optimized, below 128 MiB, without a dense design. Sparse composition,
+further backends and general metadata routing remain gaps. Core types stay 225;
+broader translation is unfinished.
+
+Evidence is retained under validation/results/sparse_model_partial and audited
+by validation/verify_sparse_model_partial.py. Cleanup removes all 33 generated
+executables / 739,750,395 bytes (about 705 MiB) from two verified task-owned
+temporary roots. Retained source/object/report/snapshot hashes verify afterward;
+free space is 2,745,651,200 bytes. Existing attribution is retained. Nothing was
+pushed.
