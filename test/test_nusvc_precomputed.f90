@@ -32,8 +32,8 @@ program test_nusvc_precomputed
   raw(:,1)=[-4._dp,-1._dp,1._dp,3._dp];queries(:,1)=[-2._dp,0._dp,2._dp]
   gram=matmul(raw,transpose(raw));query_gram=matmul(queries,transpose(raw))
   call model%fit(gram,[-3,-3,9,9],[0._dp,1._dp,1._dp,1._dp]);scores=model%decision_function(query_gram)
-  call require(all(abs(scores(:,1)-queries(:,1))<1.e-10_dp),'precomputed NuSVC original query columns after zero weights')
-  call require(all(model%support_==[2,3]),'precomputed NuSVC original support mapping')
+  call require(all(abs(scores(:,1)-1.5_dp*queries(:,1))<1.e-10_dp),'precomputed NuSVC Source compressed query columns after zero weights')
+  call require(all(model%support_==[1,2]).and.all(model%support_original_==[2,3]),'precomputed NuSVC compressed/original support mapping')
   model%kernel='linear';call model%fit(raw,[-3,-3,9,9]);call require(allocated(model%coef_),'dense linear refit')
   model%kernel='precomputed';call model%fit(asym,[-3,9]);scores=model%decision_function(asym)
   call require(.not.allocated(model%coef_).and.all(shape(model%support_vectors_)==[0,0]),'precomputed refit clears feature storage')

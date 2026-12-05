@@ -40,7 +40,7 @@ program reference_nusvc_sparse_driver
     call emit('dense_predict',real(model%predict(q%to_dense()),dp));call emit('score',[model%score(x,y),model%score(x,y,weights)])
     call emit('native_storage',real([merge(1,0,allocated(model%support_vectors_)), &
       merge(1,0,allocated(model%coef_))],dp))
-    call emit('native_support_original',real(model%support_-1,dp))
+    call emit('native_support_original',real(model%support_original_-1,dp))
     call emit('native_iterations',real(model%n_iter_,dp));call emit('native_kkt',model%kkt_violation_)
     call emit('native_alpha',reshape(model%pair_alpha_,[size(model%pair_alpha_)]))
     call emit('native_scales',model%pair_scales_)

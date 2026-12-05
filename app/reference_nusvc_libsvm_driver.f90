@@ -33,7 +33,7 @@ program reference_nusvc_libsvm_driver
     scores=model%decision_function(x);call emit('train',reshape(scores,[size(scores)]))
     scores=model%decision_function(q);call emit('query',reshape(scores,[size(scores)]))
     call emit('predict',real(model%predict(q),dp));call emit('score',[model%score(x,y),model%score(x,y,weights)])
-    call emit('native_support_original',real(model%support_-1,dp))
+    call emit('native_support_original',real(model%support_original_-1,dp))
     call emit('native_iterations',real(model%n_iter_,dp));call emit('native_kkt',model%kkt_violation_)
     call emit('native_alpha',reshape(model%pair_alpha_,[size(model%pair_alpha_)]))
     call emit('native_scales',model%pair_scales_)

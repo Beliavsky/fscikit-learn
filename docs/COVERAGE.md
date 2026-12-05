@@ -24441,3 +24441,16 @@ and removes 14 remaining generated executables after final verification:
 verify afterward; free space is 3,321,548,800 bytes. Nothing was pushed.
 Core types remain 225; complete sklearn numerical and API equivalence remain
 unfinished.
+
+
+## NuSVC probability calibration and Source support indexing
+
+NuSVC gains native five-fold probability calibration, sigmoid parameters,
+predict_proba and predict_log_proba for dense/CSR and dense precomputed
+kernels. Fold-only undefined normalization arithmetic follows bundled LIBSVM
+without changing ordinary full-fit guards. Source compressed support/query
+indexing replaces the former original-index adapter; support_original_ retains
+that mapping explicitly for native diagnostics. Final actual-package,
+reference/profile and cleanup evidence follows. Core types remain 225; broader
+translation and complete numerical/API parity remain unfinished. Existing
+MIT/BSD attribution is retained.

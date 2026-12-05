@@ -4515,3 +4515,18 @@ rule. Copyright (c) 2021, The OpenBLAS Project. The retained BSD terms are in
 `LICENSES/OpenBLAS-dense-classification-BSD.txt`. Original typed integration and
 IEEE-state handling remain MIT. Versioned source URLs and hashes are recorded
 in `validation/dense_classification_sources.json`; no SIMD runtime is required.
+
+
+## LIBSVM classification probability calibration
+
+`sklearn_svm_probability`, `sklearn_svm` and `sklearn_nu_classification`
+translate sklearn 1.6.1 bundled `svm/src/libsvm/svm.cpp` sigmoid_train,
+sigmoid_predict, multiclass_probability and svm_binary_svc_probability.
+The five-fold C-SVC/NuSVC fitting routes retain sklearn's sorted labels,
+weighted subproblems and nested random-seed resets. Bounded draws follow
+`svm/src/newrand/newrand.h` with the existing native MT19937 implementation.
+LIBSVM copyright (c) 2000-2009 Chih-Chung Chang and Chih-Jen Lin and its
+redistribution terms are retained in `LICENSES/libsvm-COPYRIGHT`; sklearn
+BSD-3-Clause and NumPy notices remain in `LICENSES/`. These are native Fortran
+translations; no LIBSVM C++ source or binary is compiled or linked. The package
+retains its MIT license with the required upstream notices.

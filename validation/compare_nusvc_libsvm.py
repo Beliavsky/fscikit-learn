@@ -48,14 +48,13 @@ def main():
     data=[arrays(c) for c in cases];payload=str(len(cases))+'\n'
     for c,(x,q,y,w,gram) in zip(cases,data):
         pre=c['kind'].startswith('pre_');kernel='precomputed' if pre else c['kind'];positive=np.flatnonzero(w>0)
-        fit_x=x[np.ix_(positive,positive)] if pre else x
-        fit_y=y[positive] if pre else y;fit_w=w[positive] if pre else w
-        train=x[:,positive] if pre else x;query=q[:,positive] if pre else q
+        # Compare the actual Source fit/query contract, including zero-weight rows.
+        fit_x=x;fit_y=y;fit_w=w;train=x;query=q
         model=NuSVC(kernel=kernel,nu=c['nu'],gamma=.4,coef0=.2,degree=2,tol=1e-8,max_iter=c['max_iter'],
                     shrinking=c['shrinking'],decision_function_shape='ovo' if c['shape']==0 else 'ovr',break_ties=c['shape']==2)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore');model.fit(fit_x,fit_y,sample_weight=fit_w)
-        v=dict(classes=model.classes_,support=positive[model.support_],n_support=model.n_support_,
+        v=dict(classes=model.classes_,support=model.support_,n_support=model.n_support_,
                support_vectors=model.support_vectors_,dual_coef=model.dual_coef_,intercept=model.intercept_,
                coef=model.coef_ if kernel=='linear' else [],status=[model.fit_status_],gamma=[model._gamma],
                train=model.decision_function(train),query=model.decision_function(query),predict=model.predict(query),
@@ -84,7 +83,7 @@ def main():
     assert len(actual)==len(cases);certificates=[]
     for case_id,(c,values,v) in enumerate(zip(cases,data,actual)):
         x,q,y,w,gram=values;k=c['classes'];alpha=np.asarray(v['native_alpha']).reshape((len(y),-1),order='F')
-        labels=np.unique(y);pair=0;records=[];support=np.asarray(v['support'],int)
+        labels=np.unique(y);pair=0;records=[];support=np.asarray(v['native_support_original'],int)
         dual=np.asarray(v['dual_coef']).reshape((k-1,len(support)),order='F')
         assert np.all(alpha>=-1e-10) and np.all(alpha<=w[:,None]+1e-10)
         for a in range(k-1):
@@ -110,7 +109,7 @@ def main():
         certificates.append(records)
     gaps=[check for check in checks if not check['passed']]
     assert hashes=={p:sha(p) for p in hashes}
-    report=dict(cases=cases,checks=checks,gaps=gaps,actual=actual,expected=expected,certificates=certificates,
+    report=dict(source_oracle_contract="unfiltered sklearn fit/query; original rows retained only for independent certificates",cases=cases,checks=checks,gaps=gaps,actual=actual,expected=expected,certificates=certificates,
                 source_iterations=source_iterations,iteration_disagreements=[i for i,(v,s) in enumerate(zip(actual,source_iterations)) if v['native_iterations']!=s],
                 hashes=hashes,strict_parity=not gaps,sklearn=sklearn.__version__)
     args.report.write_text(json.dumps(report,indent=2)+'\n')

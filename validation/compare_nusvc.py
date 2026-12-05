@@ -86,21 +86,13 @@ def main():
                 name, *values = line.split(); actual[name] = np.array(values, dtype=float)
             fit_train, fit_y, fit_w = train, y, w
             evaluate_train, evaluate_query = train, query
-            if case == 16:
-                # sklearn 1.6.1's zero-weight precomputed wrapper retains compacted
-                # support indices but indexes unreduced query columns. Supply the
-                # equivalent explicitly reduced positive-weight Gram to its backend.
-                positive = np.flatnonzero(w > 0)
-                fit_train = train[np.ix_(positive, positive)]
-                fit_y, fit_w = y[positive], w[positive]
-                evaluate_train, evaluate_query = train[:, positive], query[:, positive]
             model = NuSVC(**options).fit(fit_train, fit_y, sample_weight=fit_w)
             alpha = actual["alpha"].reshape(n, -1, order="F")
             gram = train if options["kernel"] == "precomputed" else pairwise_kernels(
                 train, metric=options["kernel"], filter_params=True, gamma=model._gamma,
                 degree=options["degree"], coef0=options["coef0"])
             original_support = np.flatnonzero(w > 0)[model.support_]
-            native_support = actual["support"].astype(int)-1
+            native_support = actual["support_original"].astype(int)-1
             native_dual = actual["dual"].reshape(k-1, len(native_support), order="F")
             native_full = np.zeros((n, k*(k-1)//2)); source_full = np.zeros_like(native_full); channel = 0
             for a in range(k-1):
@@ -214,6 +206,10 @@ def main():
             gquery = query if options["kernel"] == "precomputed" else pairwise_kernels(
                 query, train, metric=options["kernel"], filter_params=True, gamma=model._gamma,
                 degree=options["degree"], coef0=options["coef0"])
+            if options["kernel"] == "precomputed":
+                original_query = np.zeros_like(gquery)
+                original_query[:,native_support] = query[:,actual["support"].astype(int)-1]
+                gquery = original_query
             raw = gquery @ (unscaled/actual["scales"])
             raw += actual["intercept"]*(-1 if k == 2 else 1)
             if k == 2: mapped = -raw
@@ -225,7 +221,7 @@ def main():
                          "unscaled_primal", "public_dual_layout", "public_support_counts", "query_identity", "score_identity"):
                 checks.append(dict(seed=seed, case=case, name=name, kind="certificate", passed=True))
     assert hashes=={p:sha(p) for p in hashes}
-    args.report.write_text(json.dumps(dict(sklearn=sklearn.__version__, checks=checks,hashes=hashes), indent=2)+"\n")
+    args.report.write_text(json.dumps(dict(source_oracle_contract="unfiltered sklearn fit/query; original rows retained only for independent certificates",sklearn=sklearn.__version__, checks=checks,hashes=hashes), indent=2)+"\n")
     print(f"{len(checks)} NuSVC result groups passed")
 
 

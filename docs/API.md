@@ -4120,7 +4120,10 @@ matrices must be finite and square; symmetric, indefinite and asymmetric
 matrices are accepted, following LIBSVM row-cache behavior. The fitted model
 does not retain a training-Gram copy. Precomputed queries have
 one column per original training row, including zero-weight rows. Support
-indices refer to original training rows and start at one. See COVERAGE.md for
+indices refer to the positive-weight compressed training problem and start at one.
+The native support_original_ field records original training rows. Precomputed
+queries retain Source compressed support-column indexing, so zero-weight rows
+can make their predictions differ from equivalent feature-kernel fits. See COVERAGE.md for
 fully bound normalizations, solver differences, explicit degenerate errors,
 parameter scope and the standard multiclass coefficient layout.
 
@@ -17724,3 +17727,34 @@ enabled. Search assignment accepts probability and random_state, and ensemble
 base seeding forwards random_state. Other composition/storage restrictions
 remain those documented for the existing wrappers. No new public estimator
 or extension is introduced. Existing sklearn and LIBSVM BSD notices are retained.
+
+
+## NuSVC probability calibration
+
+Set `model%probability=.true.` before fitting `nu_svc`; native `random_state`
+is a nonnegative integer seed, default zero. `predict_proba(x)` and
+`predict_log_proba(x)` return columns in sorted `classes_` order for dense,
+CSR or dense precomputed queries under the existing storage rules. Fitted
+`probA_` and `probB_` contain one sigmoid parameter pair per OVO classifier.
+A nonprobability refit clears them; enabling the flag after such a fit cannot
+supply missing calibration. Probabilities need not select the same class as
+ordinary vote-based predict. Successful fitting and probability queries restore
+complete IEEE flags and halting modes and leave the intrinsic RNG untouched.
+
+The five-fold NuSVC calibration translates sklearn 1.6.1 bundled LIBSVM and
+uses the shared sigmoid fit and Wu-Lin-Weng coupling routines. Fold SVMs use
+sample weights, sorted +/-1 labels and Source nested RNG resets. Unlike a
+public fit, nested probability folds do not recheck nu feasibility; Source
+can produce undefined normalization/decision values there. Those values pass
+through the Source sigmoid fitting arithmetic, while ordinary full-fit
+normalization guards remain. Fit status includes fold iteration caps; n_iter_
+continues to describe final full-data pair fits. No additional composition
+or search-estimator types are enabled by these native query methods.
+
+This addition also corrects the prior NuSVC original-index adapter:
+`support_` now follows actual Source compressed positions after zero-weight
+row removal; `support_original_` exposes the former original-row mapping.
+Precomputed decision, predict, score and probability queries all use Source
+compressed query columns. The reference suites now call Source with the
+unfiltered fit/query matrices, rather than adapting its precomputed inputs.
+Independent dual/KKT checks still use original rows through support_original_.

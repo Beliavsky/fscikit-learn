@@ -1,22 +1,28 @@
 ! NuSVC formulation and scaling: sklearn 1.6.1 and bundled LIBSVM (BSD notices retained).
 module sklearn_nu_classification
   use sklearn_model_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel
+  use sklearn_legacy_rng,only:legacy_random_state
+  use sklearn_svm_probability,only:svm_bounded_random,svm_sigmoid_train,svm_sigmoid_predict,svm_multiclass_probability
+  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels
   use sklearn_metrics, only: linear_kernel,accuracy_score
   use sklearn_sparse,only:csr_matrix,csr_from_dense
   use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram
   use sklearn_stateless_preprocessing,only:sorted_sparse
   use,intrinsic::iso_fortran_env,only:real32
-  use ieee_arithmetic, only: ieee_is_finite
+  use ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_positive_inf,ieee_negative_inf
   implicit none
   private
   public :: nu_svc
   type :: nu_svc
     real(dp) :: nu=.5_dp,gamma=-1,gamma_=0,coef0=0,tol=1.e-3_dp
+    logical::probability=.false.
+    integer::random_state=0
+    real(dp),allocatable::probA_(:),probB_(:)
     integer :: degree=3,max_iter=200000,n_features_in_=0,fit_status_=1
     character(16) :: kernel='rbf',gamma_rule='scale',decision_function_shape='ovr'
     logical :: break_ties=.false.,converged_=.false.,shrinking=.true.
-    integer, allocatable :: classes_(:),support_(:),n_support_(:),n_iter_(:)
+    integer, allocatable :: classes_(:),support_(:),support_original_(:),n_support_(:),n_iter_(:)
     real(dp), allocatable :: support_vectors_(:,:),dual_coef_(:,:),coef_(:,:),intercept_(:)
     real(dp), allocatable :: pair_alpha_(:,:),pair_scales_(:),kkt_violation_(:)
     real(dp), allocatable, private :: x_fit(:,:),dual_full(:,:)
@@ -35,6 +41,10 @@ module sklearn_nu_classification
     generic::predict=>predict_dense,predict_csr
     procedure,private::score_dense=>score,score_csr
     generic::score=>score_dense,score_csr
+    procedure,private::proba_dense=>nu_proba,proba_csr=>nu_proba_csr
+    generic::predict_proba=>proba_dense,proba_csr
+    procedure,private::log_proba_dense=>nu_log_proba,log_proba_csr=>nu_log_proba_csr
+    generic::predict_log_proba=>log_proba_dense,log_proba_csr
   end type
 contains
   function kernel_matrix(self,x,y) result(gram)
@@ -49,13 +59,15 @@ contains
     case('precomputed'); gram=x
     end select
   end function
-  subroutine optimize(gram,labels,c,nu,tol,max_iter,shrinking,alpha_out,dual,bias,r,gap,iterations,converged)
+  subroutine optimize(gram,labels,c,nu,tol,max_iter,shrinking,alpha_out,dual,bias,r,gap,iterations,converged,probability_fold)
     real(dp),intent(in)::gram(:,:),labels(:),c(:),nu,tol
     integer,intent(in)::max_iter
     logical,intent(in)::shrinking
     real(dp),intent(out)::alpha_out(:),dual(:),bias,r,gap
     integer,intent(out)::iterations
     logical,intent(out)::converged
+    logical,optional,intent(in)::probability_fold
+    logical::calibration
     real(dp)::alpha(size(labels)),g(size(labels)),q(size(labels),size(labels)),y(size(labels)),qd(size(labels))
     real(dp)::gmax,gmax2,best,diff,quad,obj,oldi,oldj,delta,total,ci,cj,di,dj,rho,ub,lb
     integer::n,i,j,k,t,last,free_count,active,counter,order(size(labels))
@@ -66,6 +78,7 @@ contains
     real(dp)::gmaxn,gmaxn2
     ! LIBSVM nu-SVC two-group second-order selection, active-set shrinking and box updates.
     ! Its float Q cache is distinct from the double diagonal and query kernels.
+    calibration=.false.;if(present(probability_fold))calibration=probability_fold
     n=size(labels);y=labels;alpha=0;g=0;gbar=0;boxes=c
     order=[(i,i=1,n)];active=n;counter=min(n,1000)+1;unshrink=.false.
     do j=1,n
@@ -174,16 +187,23 @@ contains
       if(free_count>0)then
         levels(h)=total/free_count
       else
-        call require(ub/=huge(1._dp).and.lb/=-huge(1._dp),'NuSVC unbounded margin normalization')
+        if(calibration)then
+          if(ub==huge(1._dp))ub=ieee_value(0._dp,ieee_positive_inf)
+          if(lb==-huge(1._dp))lb=ieee_value(0._dp,ieee_negative_inf)
+        else
+          call require(ub/=huge(1._dp).and.lb/=-huge(1._dp),'NuSVC unbounded margin normalization')
+        end if
         levels(h)=(ub+lb)/2
       end if
     end do
     r=(levels(1)+levels(2))/2;rho=(levels(1)-levels(2))/2
-    call require(ieee_is_finite(r),'NuSVC nonfinite margin normalization')
-    call require(abs(r)>tiny(1._dp),'NuSVC zero margin normalization')
+    if(.not.calibration)then
+      call require(ieee_is_finite(r),'NuSVC nonfinite margin normalization')
+      call require(abs(r)>tiny(1._dp),'NuSVC zero margin normalization')
+    end if
     restored(order)=alpha;alpha_out=restored
     dual=alpha_out*(labels/r);bias=-rho/r
-    call require(all(ieee_is_finite(dual)).and.ieee_is_finite(bias),'NuSVC nonfinite coefficients')
+    if(.not.calibration)call require(all(ieee_is_finite(dual)).and.ieee_is_finite(bias),'NuSVC nonfinite coefficients')
     ! Keep the public residual on the original double kernel, independently of
     ! the float-cache stopping test and the active-set cap status.
     g=labels*matmul(gram,alpha_out*labels);gap=0
@@ -351,9 +371,14 @@ contains
     type(csr_matrix)::canonical
     real(dp), allocatable :: gram(:,:),weights(:),mass(:),labels(:),alpha(:),dual(:)
     real(dp) :: mean,variance,total,bias,r,gap,entries
-    integer, allocatable :: ids(:),left(:),right(:),supports(:)
+    integer, allocatable :: ids(:),left(:),right(:),supports(:),positions(:)
     logical :: active(size(y)),pair_converged
-    integer :: n,p,k,pairs,i,j,a,b,m,t,iterations,row
+    integer :: n,p,k,pairs,i,j,a,b,m,t,iterations,row,calibration_seed
+    logical::folds_converged
+    type(legacy_random_state)::seed_rng,calibration_rng
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call require(self%random_state>=0,'NuSVC random_state must be nonnegative')
     n=size(y)
     if(present(sparse))then
       p=sparse%n_cols
@@ -443,6 +468,12 @@ contains
       self%intercept_(pairs),self%kkt_violation_(pairs),self%n_iter_(pairs), &
       self%first_class(pairs),self%second_class(pairs))
     self%dual_full=0; self%pair_alpha_=0; active=.false.; m=0; self%converged_=.true.
+    self%probA_=[real(dp)::];self%probB_=[real(dp)::]
+    if(self%probability)then
+      self%probA_=spread(0._dp,1,pairs);self%probB_=self%probA_
+      call seed_rng%seed(self%random_state);calibration_seed=seed_rng%integer_index(huge(1))-1
+      call calibration_rng%seed(calibration_seed)
+    end if
     do a=1,k-1
       do b=a+1,k
         m=m+1; self%first_class(m)=a; self%second_class(m)=b
@@ -450,6 +481,10 @@ contains
         right=pack([(i,i=1,n)],y==self%classes_(b).and.weights>0); ids=[left,right]
         labels=merge(1._dp,-1._dp,y(ids)==self%classes_(a)); t=size(ids)
         allocate(alpha(t),dual(t))
+        if(self%probability)then
+          call nu_binary_probability(self,gram(ids,ids),labels,weights(ids),calibration_rng,calibration_seed,self%probA_(m),self%probB_(m),folds_converged)
+          self%converged_=self%converged_.and.folds_converged
+        end if
         call optimize(gram(ids,ids),labels,weights(ids),self%nu,self%tol,self%max_iter,self%shrinking,alpha,dual,bias,r,gap,iterations,pair_converged)
         self%pair_alpha_(ids,m)=alpha; self%dual_full(ids,m)=dual
         self%pair_scales_(m)=r; self%intercept_(m)=bias; self%kkt_violation_(m)=gap; self%n_iter_(m)=iterations
@@ -461,7 +496,13 @@ contains
     do a=1,k
       ids=pack([(i,i=1,n)],active.and.y==self%classes_(a)); self%n_support_(a)=size(ids); supports=[supports,ids]
     end do
-    self%support_=supports
+    self%support_original_=supports;positions=spread(0,1,n);t=0
+    do i=1,n
+      if(weights(i)>0)then
+        t=t+1;positions(i)=t
+      end if
+    end do
+    self%support_=positions(supports)
     if(present(sparse))then
       self%support_vectors_csr_=sparse_rows(self%x_fit_csr_,supports)
     else if(self%kernel=='precomputed') then
@@ -490,6 +531,52 @@ contains
       end if
     end if
     self%fit_status_=merge(0,1,self%converged_)
+    call ieee_set_status(status)
+  end subroutine
+  subroutine nu_binary_probability(self,gram,labels,weights,rng,seed,a,b,converged)
+    class(nu_svc),intent(in)::self
+    real(dp),intent(in)::gram(:,:),labels(:),weights(:)
+    type(legacy_random_state),intent(inout)::rng
+    integer,intent(in)::seed
+    real(dp),intent(out)::a,b
+    logical,intent(out)::converged
+    real(dp)::decisions(size(labels)),bias,r,gap,margin
+    real(dp),allocatable::alpha(:),dual(:)
+    integer::n,i,j,fold,first,last,tmp,iterations
+    integer,allocatable::permutation(:),train(:),grouped(:),holdout(:)
+    logical::fold_converged
+    n=size(labels);permutation=[(i,i=1,n)];converged=.true.
+    do i=1,n
+      j=i+svm_bounded_random(rng,n-i+1);tmp=permutation(i);permutation(i)=permutation(j);permutation(j)=tmp
+    end do
+    do fold=0,4
+      first=fold*n/5+1;last=(fold+1)*n/5
+      holdout=permutation(first:last);train=[permutation(:first-1),permutation(last+1:)]
+      if(size(train)==0)then
+        decisions(holdout)=0
+      else if(all(labels(train)>0))then
+        decisions(holdout)=1
+      else if(all(labels(train)<0))then
+        decisions(holdout)=-1
+      else
+        ! Nested sklearn LIBSVM training sorts -1 before +1 and resets its RNG.
+        call rng%seed(seed);grouped=[pack(train,labels(train)<0),pack(train,labels(train)>0)]
+        allocate(alpha(size(grouped)),dual(size(grouped)))
+        ! Source does not recheck nu feasibility inside probability folds.
+        call optimize(gram(grouped,grouped),-labels(grouped),weights(grouped),self%nu,self%tol,self%max_iter,self%shrinking, &
+          alpha,dual,bias,r,gap,iterations,fold_converged,probability_fold=.true.)
+        converged=converged.and.fold_converged
+        do i=1,size(holdout)
+          margin=bias
+          do j=1,size(grouped)
+            margin=margin+gram(holdout(i),grouped(j))*dual(j)
+          end do
+          decisions(holdout(i))=-margin
+        end do
+        deallocate(alpha,dual)
+      end if
+    end do
+    call svm_sigmoid_train(decisions,labels,a,b)
   end subroutine
   subroutine sparse_linear_coef(self)
     class(nu_svc),intent(inout)::self
@@ -530,17 +617,23 @@ contains
     call require(.not.(self%break_ties.and.self%decision_function_shape=='ovo'), &
       'NuSVC break_ties requires ovr decision scores')
   end subroutine
-  function pair_scores(self,x) result(z)
+  function pair_scores(self,x,probability_query) result(z)
     class(nu_svc), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:),gram(:,:)
     integer :: m
+    logical,optional,intent(in)::probability_query
     type(csr_matrix)::query
     call require(allocated(self%dual_full),'NuSVC is not fitted'); call check_x(x)
     call require(size(x,2)==self%n_features_in_,'NuSVC query feature count mismatch')
-    call shape_controls(self)
+    if(.not.present(probability_query))call shape_controls(self)
     if(self%fitted_kernel=='precomputed')then
-      gram=x
+      ! sklearn LIBSVM queries use support positions in the positive-weight problem.
+      z=matmul(x(:,self%support_),self%dual_full(self%support_original_,:))
+      do m=1,size(z,2)
+        z(:,m)=z(:,m)+self%intercept_(m)
+      end do
+      return
     else if(self%sparse_fit_)then
       query=csr_from_dense(x)
       gram=libsvm_sparse_gram(query,self%x_fit_csr_,self%fitted_kernel,self%gamma_, &
@@ -553,16 +646,17 @@ contains
       z(:,m)=z(:,m)+self%intercept_(m)
     end do
   end function
-  function pair_scores_csr(self,x)result(z)
+  function pair_scores_csr(self,x,probability_query)result(z)
     class(nu_svc),intent(in)::self
     type(csr_matrix),intent(in)::x
     type(csr_matrix)::query
     real(dp),allocatable::z(:,:),gram(:,:)
     integer::m
+    logical,optional,intent(in)::probability_query
     call require(allocated(self%dual_full),'NuSVC is not fitted');call check_csr(x)
     call require(self%sparse_fit_,'NuSVC CSR query requires a CSR fit')
     call require(x%n_cols==self%n_features_in_,'NuSVC query feature count mismatch')
-    call shape_controls(self);query=svm_sorted(x)
+    if(.not.present(probability_query))call shape_controls(self);query=svm_sorted(x)
     gram=libsvm_sparse_gram(query,self%x_fit_csr_,self%fitted_kernel,self%gamma_, &
       self%fitted_coef0,self%fitted_degree,.false.)
     z=matmul(gram,self%dual_full)
@@ -652,6 +746,68 @@ contains
     end do
     do i=1,size(y)
       y(i)=self%classes_(maxloc(votes(i,:),dim=1))
+    end do
+  end function
+  function nu_proba(self,x)result(values)
+    class(nu_svc),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call check_probability(self)
+    values=probabilities_from_pairs(self,pair_scores(self,x,probability_query=.true.))
+    call ieee_set_status(status)
+  end function
+  function nu_proba_csr(self,x)result(values)
+    class(nu_svc),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call check_probability(self)
+    values=probabilities_from_pairs(self,pair_scores_csr(self,x,probability_query=.true.))
+    call ieee_set_status(status)
+  end function
+  function nu_log_proba(self,x)result(values)
+    class(nu_svc),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    values=log(self%predict_proba(x))
+    call ieee_set_status(status)
+  end function
+  function nu_log_proba_csr(self,x)result(values)
+    class(nu_svc),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    values=log(self%predict_proba(x))
+    call ieee_set_status(status)
+  end function
+  subroutine check_probability(self)
+    class(nu_svc),intent(in)::self
+    call require(self%probability,'NuSVC predict_proba requires probability enabled')
+    call require(allocated(self%probA_).and.allocated(self%probB_),'NuSVC probability model is not fitted')
+    call require(size(self%probA_)>0.and.size(self%probB_)>0,'NuSVC was fitted without probability calibration')
+  end subroutine
+  function probabilities_from_pairs(self,pairs)result(values)
+    class(nu_svc),intent(in)::self
+    real(dp),intent(in)::pairs(:,:)
+    real(dp),allocatable::values(:,:),r(:,:)
+    real(dp)::p,margin
+    integer::i,m,a,b,k
+    k=size(self%classes_);allocate(values(size(pairs,1),k),r(k,k))
+    do i=1,size(pairs,1)
+      r=0
+      do m=1,size(self%first_class)
+        a=self%first_class(m);b=self%second_class(m)
+        margin=pairs(i,m);if(k==2)margin=-margin
+        p=svm_sigmoid_predict(margin,self%probA_(m),self%probB_(m))
+        r(a,b)=min(max(p,1.e-7_dp),1-1.e-7_dp);r(b,a)=1-r(a,b)
+      end do
+      call svm_multiclass_probability(r,values(i,:))
     end do
   end function
   real(dp) function score(self,x,y,sample_weight) result(value)

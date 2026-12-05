@@ -50,7 +50,7 @@ def main():
                     shrinking=c['shrinking'],decision_function_shape='ovo' if c['shape']==0 else 'ovr',break_ties=c['shape']==2)
         with warnings.catch_warnings():
             warnings.simplefilter('ignore');model.fit(x.copy(),y,sample_weight=w)
-        v=dict(classes=model.classes_,support=positive[model.support_],n_support=model.n_support_,
+        v=dict(classes=model.classes_,support=model.support_,n_support=model.n_support_,
                sv_indptr=model.support_vectors_.indptr+1,sv_indices=model.support_vectors_.indices+1,sv_data=model.support_vectors_.data,
                dual_coef=model.dual_coef_.toarray(),intercept=model.intercept_,coef=model.coef_.toarray() if kernel=='linear' else [],
                status=[model.fit_status_],gamma=[model._gamma],train=model.decision_function(x.copy()),
@@ -83,7 +83,7 @@ def main():
         x,q,y,w=values;k=c['classes'];gram=raw_gram(x,c['kernel'],v['gamma'][0],.2,2)
         assert v['native_storage']==[0,0]
         alpha=np.asarray(v['native_alpha']).reshape((len(y),-1),order='F')
-        labels=np.unique(y);pair=0;records=[];support=np.asarray(v['support'],int)
+        labels=np.unique(y);pair=0;records=[];support=np.asarray(v['native_support_original'],int)
         dual=np.asarray(v['dual_coef']).reshape((k-1,len(support)),order='F')
         assert np.all(alpha>=-1e-10) and np.all(alpha<=w[:,None]+1e-10)
         for a in range(k-1):
@@ -107,7 +107,7 @@ def main():
         certificates.append(records)
     gaps=[check for check in checks if not check['passed']]
     assert hashes=={p:sha(p) for p in hashes}
-    report=dict(cases=cases,checks=checks,gaps=gaps,actual=actual,expected=expected,certificates=certificates,
+    report=dict(source_oracle_contract="unfiltered sklearn fit/query; original rows retained only for independent certificates",cases=cases,checks=checks,gaps=gaps,actual=actual,expected=expected,certificates=certificates,
                 source_iterations=source_iterations,iteration_disagreements=[i for i,(v,s) in enumerate(zip(actual,source_iterations)) if v['native_iterations']!=s],
                 hashes=hashes,strict_parity=not gaps,sklearn=sklearn.__version__,scipy=scipy.__version__)
     args.report.write_text(json.dumps(report,indent=2)+'\n')

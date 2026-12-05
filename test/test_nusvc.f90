@@ -54,7 +54,7 @@ program test_nusvc
   weights=1; weights(1)=0; call model%fit(x,y,weights)
   call require(model%score(x,y,weights)==1,'NuSVC weighted scoring')
   call require(all(model%pair_alpha_(1,:)==0),'NuSVC excludes zero weight')
-  call require(all(model%support_/=1),'NuSVC original sample support indices')
+  call require(all(model%support_original_/=1),'NuSVC original sample support indices')
   m=0
   do a=1,2
     do b=a+1,3

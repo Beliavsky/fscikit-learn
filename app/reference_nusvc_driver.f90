@@ -22,7 +22,7 @@ program reference_nusvc_driver
   call get_command_argument(3,path);model%shrinking=trim(path)/='--no-shrinking'
   call model%fit(x,y,w)
   call get_command_argument(2,path); open(newunit=output,file=trim(path),status='replace')
-  call vector('classes',real(model%classes_,dp)); call vector('support',real(model%support_,dp))
+  call vector('classes',real(model%classes_,dp)); call vector('support',real(model%support_,dp));call vector('support_original',real(model%support_original_,dp))
   call vector('n_support',real(model%n_support_,dp)); call matrix('dual',model%dual_coef_)
   call matrix('vectors',model%support_vectors_); call vector('intercept',model%intercept_)
   call matrix('train',model%decision_function(x)); call matrix('query',model%decision_function(query))
