@@ -23091,3 +23091,31 @@ differences remain identified rather than described as exact parity. Public
 binding and facade changes require a coherent package rebuild. Final validation
 and executable cleanup will be recorded below. Original MIT adapters retain
 sklearn/NumPy/SciPy BSD attribution. Core types stay 225; broader work stays open.
+
+
+Final verification of implementation 3dfe0a8: checked and scoped-O3 profiles
+each pass twelve native regressions and the facade example. Both reference
+runs cover 237 configurations and 3,340 comparison groups, including 46 paired
+rejections with native validation diagnostics. Fitted quantiles/references,
+metadata, sparse layouts and uniform results match exactly. There are 78
+retained strict normal-output difference configurations; maximum absolute
+error is 8.881784197001252e-16. The independent verifier requires at most 1e-15
+absolute error for this corpus. Existing normal CDF/inverse-CDF kernels and
+previous comparison tolerances are unchanged. The remaining 159 configurations
+match exactly, including paired rejections. Both the Source-format CSR row
+adapter and the owned CSC generic conversion are checked.
+
+The fresh checked fpm consumer builds the actual package and three vendors.
+Its 288-file dependency snapshot, six new procedure symbols and coherent
+compiler module hashes verify. All 283 other native source files remain
+unchanged; removing only the identified additions reconstructs both edited
+modules exactly against 1eb8a66. Existing dense/CSR numerical bodies are intact.
+The 100,000-by-100,000 sparse lifecycle peaks at 11,661,312 bytes checked and
+11,743,232 bytes optimized, below the fixed 128 MiB limit.
+
+Evidence is retained under validation/results/csc_quantile and audited by
+validation/verify_csc_quantile.py. Cleanup removes all 29 generated executables /
+265,759,108 bytes (about 253 MiB) from two resolved task-owned temporary roots.
+Source, object, report and snapshot hashes verify afterward; free space is
+2,352,611,328 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.
