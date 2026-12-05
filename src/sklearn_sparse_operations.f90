@@ -6,6 +6,7 @@ module sklearn_sparse_operations
   use sklearn_sparse_permutations,only:inplace_swap_row,inplace_swap_column,inplace_swap_row_csr,inplace_swap_row_csc
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix
   use sklearn_libsvm_sparse,only:svm_sorted
   use sklearn_stateless_preprocessing,only:sorted_sparse
   use,intrinsic::iso_fortran_env,only:int8,int16,int64,real32
@@ -17,13 +18,13 @@ module sklearn_sparse_operations
   public::inplace_swap_row,inplace_swap_column,inplace_swap_row_csr,inplace_swap_row_csc
   public::min_max_axis,inplace_column_scale,inplace_row_scale,inplace_csr_column_scale,inplace_csr_row_scale
   interface inplace_column_scale
-    module procedure column_scale
+    module procedure column_scale,csc_column_scale
   end interface
   interface inplace_csr_column_scale
     module procedure column_scale
   end interface
   interface inplace_row_scale
-    module procedure row_scale
+    module procedure row_scale,csc_row_scale
   end interface
   interface inplace_csr_row_scale
     module procedure row_scale
@@ -168,6 +169,41 @@ contains
       do k=x%indptr(i),x%indptr(i+1)-1
         x%data(k)=x%data(k)*factor(scale(i))
       end do
+    end do
+    call ieee_set_status(status)
+  end subroutine
+  subroutine csc_column_scale(x,scale)
+    type(csc_matrix),intent(inout)::x
+    class(*),intent(in)::scale(:)
+    type(ieee_status_type)::status
+    integer::j,k
+    call x%validate()
+    call require(size(scale,kind=int64)==int(x%n_cols,int64),'CSC column scale length mismatch')
+    call scale_type(scale)
+    ! Source scales X.T. SciPy prunes that CSR view; if fewer than half
+    ! (integer division) of the owned data slots are active it copies instead
+    ! of sharing, so the original CSC data are unchanged.
+    if(int(x%nnz(),int64)<size(x%data,kind=int64)/2)return
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    do j=1,x%n_cols
+      do k=x%indptr(j),x%indptr(j+1)-1
+        x%data(k)=x%data(k)*factor(scale(j))
+      end do
+    end do
+    call ieee_set_status(status)
+  end subroutine
+  subroutine csc_row_scale(x,scale)
+    type(csc_matrix),intent(inout)::x
+    class(*),intent(in)::scale(:)
+    type(ieee_status_type)::status
+    integer::k
+    call x%validate()
+    call require(size(scale,kind=int64)==int(x%n_rows,int64),'CSC row scale length mismatch')
+    call scale_type(scale)
+    if(int(x%nnz(),int64)<size(x%data,kind=int64)/2)return
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    do k=1,x%nnz()
+      x%data(k)=x%data(k)*factor(scale(x%indices(k)))
     end do
     call ieee_set_status(status)
   end subroutine

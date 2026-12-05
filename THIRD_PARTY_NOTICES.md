@@ -1,5 +1,13 @@
 # Third-party notices and provenance
 
+CSC overloads of inplace_column_scale and inplace_row_scale in
+`src/sklearn_sparse_operations.f90` follow scikit-learn 1.6.1
+`utils/sparsefuncs.py`. Active-prefix sharing and copy-pruning behavior follow
+SciPy 1.15.3 `sparse/_csc.py`, `sparse/_compressed.py` and `_lib/_util.py`.
+Existing sklearn/SciPy BSD terms apply. Native owned CSC traversal, typed
+scale adapters and IEEE isolation remain original MIT integration. Reference
+hashes are in validation/csc_scaling_provenance.json.
+
 `src/sklearn_sparse_medians.f90` follows scikit-learn 1.6.1
 `utils/sparsefuncs.py` csc_median_axis_0, _get_median and _get_elem_at_rank.
 Existing sklearn BSD attribution applies. Raw duplicate/implicit-zero handling

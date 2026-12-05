@@ -22575,3 +22575,22 @@ executables / 996,430,220 bytes (about 0.93 GiB) from four resolved task-owned
 temporary roots. Post-cleanup source/object/report/snapshot hashes verify in
 cleanup.json; free space is 5,282,713,600 bytes. Core type count stays 225;
 the overall sklearn translation remains open. Nothing was pushed.
+
+## CSC typed row and column scaling
+
+Extended inplace_column_scale and inplace_row_scale to owned real64 CSC inputs,
+retaining real64/real32, integer-kind and logical scale adapters. Original CSR
+procedures are unchanged. New CSC procedures retain raw duplicate/zero order,
+nonfinite arithmetic and caller IEEE state. They follow Source's transpose
+sharing/pruning behavior: active-prefix slots alone are scaled while data share;
+with active_nnz < allocated_slots/2 (integer division), a copied transpose makes
+the original CSC operation a no-op. This models native owned buffers; Python
+external-base/view metadata is outside the value-storage interface.
+
+Development checks pass all 336 Source configurations, including 84 paired
+rejections, for matrix/array inputs, seven supported scale kinds, complex/string
+rejections, wrong lengths, signed zeros, nonfinite data and capacity boundaries.
+Native tests verify IEEE modes/raised flags and a 100,000-by-200,000 sparse shape.
+Coherent build profiles, fresh fpm consumer and final cleanup remain pending.
+MIT integration and retained sklearn/SciPy BSD terms remain; no core estimator
+type or extension algorithm is added.

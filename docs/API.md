@@ -1,5 +1,22 @@
 # API conventions and recipes
 
+## CSC row and column scaling
+
+`inplace_column_scale(x,scale)` and `inplace_row_scale(x,scale)` now accept
+owned real64 CSC as well as CSR matrices through `sklearn_sparse_operations`
+and the facade. The CSC overloads accept the existing real64/real32,
+default-integer/int64/int8/int16 and logical scale arrays. Column scales have
+one entry per column; row scales have one per row. Complex/string scales and
+incorrect lengths are diagnosed. Duplicates and explicit zeros retain their
+storage order, and caller IEEE state is restored after nonfinite arithmetic.
+
+The sklearn 1.6.1 CSC path scales a SciPy transpose. For owned CSC buffers, only
+the pointer-defined active prefix shares data; unused trailing slots remain
+unchanged. When `active_nnz < allocated_slots/2` using integer division, SciPy
+copy-prunes that transpose and the original CSC remains unchanged. The native
+overloads retain this behavior. Native ownership models the allocated data
+buffer; Python external-base/view metadata is not represented.
+
 ## CSC column medians
 
 `medians=csc_median_axis_0(x)` accepts an owned real64 `csc_matrix` and returns
