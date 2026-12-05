@@ -23360,3 +23360,19 @@ validation/verify_csc_polynomial.py. Cleanup removes all 25 generated executable
 Source, object, report and snapshot hashes verify afterward; free space is
 5,640,859,648 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## VarianceThreshold dense corrections and CSR/CSC lifecycle
+
+Added CSR/CSC fit, fit_transform, selection and sparse inverse selection, feature
+names and native one-based support indices. Dense fitting now follows the pinned
+NumPy C-contiguous NaN variance reduction and zero-threshold peak-to-peak
+correction. Support is recomputed from the current threshold. CSC zero-threshold
+fit retains source in-place canonicalization; CSR fit preserves its input.
+Query transforms accept NaN/infinity; dense inverse rejects them, sparse inverse
+retains them. Empty sparse selection uses an explicitly identified CSR adapter.
+All new entry points restore caller IEEE status. Unrelated selector bodies and
+284 other native sources are unchanged. A coherent package rebuild precedes
+checked and scoped-O3 validation; final results and cleanup are recorded below.
+Original integration remains MIT with retained sklearn/NumPy BSD notices. Core
+types stay 225 and broader translation remains unfinished.

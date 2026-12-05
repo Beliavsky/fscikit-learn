@@ -1,3 +1,36 @@
+## VarianceThreshold: dense, CSR and CSC
+
+`variance_threshold` supports `fit`, `fit_transform`, `transform`,
+`inverse_transform`, `get_support`, `get_support_indices` and
+`get_feature_names_out`. Fit accepts optional `feature_string` names. Learned
+`variances_` and `n_features_in_` describe the last fit; support queries use the
+current `threshold`, including changes after fitting. Native support indices
+are one-based. The retained `support_` component is the mask cached at fit.
+
+Dense fitting ignores NaNs and rejects infinities. Population variance follows
+the pinned NumPy C-contiguous, real64 reduction order; a single feature uses
+pairwise reduction. At threshold zero, the source peak-to-peak correction is
+applied. Entirely missing features have NaN variance. Fitting requires at least
+one finite variance above the threshold. Fit thresholds must be finite and
+nonnegative. Query transforms allow both NaN and infinity, as in the source
+selector interface. Dense inverse transforms require finite values.
+
+Sparse fitting uses raw compressed moments without densifying. CSR fit leaves
+its input unchanged. CSC fit takes an `intent(inout)` matrix: at threshold zero,
+source extrema calculation may sort/coalesce entries and prune inactive storage
+in place. Nonzero thresholds retain raw CSC storage. Finite checks include the
+full allocated fit buffer, while statistics use pointer-defined active entries.
+Sparse transform returns CSR, including for CSC input. Sparse inverse transform
+returns CSC with zero columns inserted and permits nonfinite stored values.
+With no selected columns, the native sparse transform returns an empty CSR
+matrix; sklearn instead returns an empty dense array. Sparse inverse requires at
+least one selected feature. These typed storage adaptations are explicit.
+
+Example: `example/sparse_variance.f90`. Checked and optimized source comparisons
+and a 100,000-by-100,000 sparse lifecycle are recorded under
+`validation/results/sparse_variance`. This is an extension of the existing core
+counterpart, not a new estimator or a public extension.
+
 # API conventions and recipes
 
 ## CSC PolynomialFeatures
@@ -837,7 +870,7 @@ std=model%predict_std(x_query)
 covariance=model%predict_cov(x_query)
 ```
 
-The fixed kernel is `amplitude * exp(-||x-y||ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²/(2*length_scaleÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²))` plus
+The fixed kernel is `amplitude * exp(-||x-y||ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²/(2*length_scaleÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²))` plus
 `noise_level` on the covariance diagonal. `alpha` is added only to the training
 covariance. Predictive variance includes white-noise variance, and is rescaled
 to original target units when `normalize_y` is set. No hyperparameter optimizer
