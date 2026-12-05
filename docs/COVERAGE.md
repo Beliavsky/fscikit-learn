@@ -23962,3 +23962,45 @@ identified modules reconstruct against 62f8002; 281 other native sources are
 unchanged. Final package/profiles/Source and cleanup evidence follows. Existing
 MIT/BSD attribution is retained; core types remain 225 and broader translation
 is unfinished.
+
+
+Final verification of implementation a4d5465: checked and scoped-O3 profiles
+each pass twenty-two native regressions and the facade example. Both Source
+runs cover 372 configurations / 4,134 comparison groups, including 54 matching
+input/control rejections. Coverage spans ElasticNet/Lasso, dense/CSR/CSC inputs,
+vector/one-column/multiple targets, positivity, intercepts, cyclic/random updates,
+normalized vector weights, ignored scalar weights (including zero/NaN/infinity),
+warm refits and invalid controls/data. Iteration counts, metadata, buffers and
+RNG preservation are exact. Fitted numerical fields use relative 3e-8 / absolute
+3e-9 tolerance. Checked records 270 nonexact cases with maximum scaled difference
+5.551050773659893e-15; scoped-O3 records 272 with maximum
+3.4806071026349805e-15. Existing path numerical/certificate limits still apply;
+these results do not establish universal fitted-trajectory or complete API parity.
+
+Replacing the old dense change-only stopping rule exposed an outdated CV test:
+for constant targets Source exhausts max_iter despite a zero dual gap because
+its stopping comparison is strict at zero effective tolerance. A direct pinned
+Source check records 10,000 iterations and ConvergenceWarning; the native test
+now checks that behavior, and six constant-target fixtures verify it at 100
+iterations in both profiles. The initial profiles are retained under attempt1.
+A new composition test initially tried warm refitting after changing the target
+count; correcting its setup to create the matrix prototype cold preserves the
+shape guard. Those reports are retained under attempt2. Corrected native tests
+verify weighted selectors, matrix constructor clones, RFE and CV prototype
+preservation. No production changes were made after the fresh package build.
+
+A fresh checked fpm consumer builds the actual package and all three vendors.
+Its 288-file snapshot, thirteen required procedure symbols, frozen inputs and
+all four changed compiler interfaces verify. Identified header/procedure edits
+reconstruct the original modules against 62f8002; 281 other native sources are
+unchanged. A 100,000-by-100,000 sparse coordinate estimator lifecycle peaks at
+21,475,328 bytes checked and 22,286,336 bytes optimized, below 128 MiB, without
+a dense design. Sparse CV controllers, complete precompute/RNG/warning APIs and
+other documented gaps remain. Core types stay 225; broader work is unfinished.
+
+Evidence is retained under validation/results/coordinate_estimators and audited
+by validation/verify_coordinate_estimators.py. Cleanup removes all 51 generated
+executables / 1,057,110,812 bytes (about 1,008 MiB) from two verified task-owned
+temporary roots. Retained source/object/report/snapshot hashes verify afterward;
+free space is 2,550,689,792 bytes. Existing MIT/BSD attribution is retained.
+Nothing was pushed.

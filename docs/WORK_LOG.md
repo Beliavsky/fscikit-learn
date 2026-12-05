@@ -18458,3 +18458,19 @@ and 284 other native sources unchanged. Sparse peak 18092032/18006016 bytes.
 Removed 33 EXEs / 739750395 bytes; retained hashes verify afterward. Further
 backends/sparse composition/metadata routing remain gaps. No push; broader
 translation remains unfinished.
+
+
+2026-12-05: Coordinate estimator backends (a4d5465). ElasticNet/Lasso now use
+shared paths for dense/CSR/CSC vector/matrix fits, normalized vector or ignored
+scalar weights, centering, positivity, seeded selection, warm starts and dual
+gaps; prediction/score and selector/clone/RFE integration added. Dense CV final
+fit uses shared kernels; CV controller/sparse CV gaps remain. Checked/O3 each
+pass 22 native regressions, facade, 372 Source cases / 4134 groups / 54 guards.
+Numerics use rtol 3e-8 / atol 3e-9: checked 270 nonexact cases max scaled
+5.551050773659893e-15, optimized 272 max 3.4806071026349805e-15. Constant-target
+strict zero-tolerance stopping verified against Source; old CV assertion fixed
+and 6 cases added. Warm target-count setup in new composition test corrected;
+failed attempts retained. Fresh fpm, 288 snapshot files, 13 symbols and all 4
+module interfaces verify; 281 other native sources unchanged. Sparse peaks
+21475328/22286336 bytes. Removed 51 EXEs / 1057110812 bytes; retained hashes
+verify afterward. No push; overall translation remains unfinished.
