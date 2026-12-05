@@ -22591,6 +22591,24 @@ Development checks pass all 336 Source configurations, including 84 paired
 rejections, for matrix/array inputs, seven supported scale kinds, complex/string
 rejections, wrong lengths, signed zeros, nonfinite data and capacity boundaries.
 Native tests verify IEEE modes/raised flags and a 100,000-by-200,000 sparse shape.
-Coherent build profiles, fresh fpm consumer and final cleanup remain pending.
+Final coherent verification is recorded below.
 MIT integration and retained sklearn/SciPy BSD terms remain; no core estimator
 type or extension algorithm is added.
+
+Final verification of implementation a43569e: checked and scoped-O3 profiles
+each pass twelve native regressions, the facade example and all 336 exact Source
+cases, including 84 paired rejections. The 100,000-by-200,000 sparse lifecycle
+peaks at 12,406,784 bytes checked and 12,386,304 bytes optimized, below its fixed
+128 MiB bound and the 160,000,000,000-byte dense shape. The fresh checked fpm
+consumer builds the actual package and three vendor dependencies and passes
+typed-scaling and copied-transpose facade examples.
+
+The reusable package snapshot contains 288 files, with both new CSC procedures
+verified. All 284 other native sources are unchanged. Removing only the CSC
+import, overload entries and new procedures reconstructs the existing sparse
+operations module exactly against f886dcf; all prior CSR bodies are unchanged.
+Evidence is retained under validation/results/csc_scaling. Cleanup removes
+31 generated executables / 820,791,714 bytes (about 0.76 GiB) from four resolved
+task-owned temporary roots. Post-cleanup source/object/report/snapshot hashes
+verify; free space is 5,084,372,992 bytes. Core type count stays 225 and the
+broader sklearn translation remains unfinished. Nothing was pushed.

@@ -10082,3 +10082,22 @@ Evidence is retained under validation/results/csc_median. Cleanup removes
 verify. Original MIT integration and retained sklearn/NumPy/Intel BSD and
 Microsoft STL terms remain. No core estimator type or extension algorithm is
 added; overall translation remains unfinished and nothing was pushed.
+
+## CSC row/column scaling
+
+Implementation a43569e extends the existing generic scale functions to owned
+CSC inputs without changing prior CSR implementations. Checked/scoped-O3
+profiles each pass twelve native regressions, the facade example and 336 exact
+Source cases / 84 paired rejections. Coverage includes typed scales, empty
+axes, wrong lengths, rejected complex/string scales, signed zeros, nonfinite
+arithmetic, raw duplicates and integer-half transpose-pruning boundaries.
+Native tests preserve caller IEEE modes/flags and exercise a 100,000-by-200,000
+sparse shape under a fixed 128 MiB bound (about 11.8 MiB measured).
+
+The fresh fpm consumer passes both facade checks. Its 288-file snapshot and
+two new procedure symbols verify. All 284 other native sources are unchanged;
+the edited module reconstructs exactly after removing only the new additions.
+Evidence is retained under validation/results/csc_scaling. Cleanup removes
+31 generated executables and 820,791,714 bytes; retained hashes verify afterward.
+MIT integration and retained sklearn/SciPy BSD terms remain; no core estimator
+type or extension algorithm is added. The broader translation remains open.

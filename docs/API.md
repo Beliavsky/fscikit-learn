@@ -16,6 +16,7 @@ unchanged. When `active_nnz < allocated_slots/2` using integer division, SciPy
 copy-prunes that transpose and the original CSC remains unchanged. The native
 overloads retain this behavior. Native ownership models the allocated data
 buffer; Python external-base/view metadata is not represented.
+Run the facade example with `fpm run --example csc_scaling`.
 
 ## CSC column medians
 
