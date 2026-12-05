@@ -1,5 +1,27 @@
 # API conventions and recipes
 
+## CSC batch and incremental moments
+
+`mean_variance_axis(x,axis,means,variances,weights,sum_weights)` and
+`incr_mean_variance_axis(x,axis,last_mean,last_var,last_n,means,variances,n,weights)`
+accept owned real64 CSC as well as CSR storage. Import them from
+`sklearn_sparse_moments` or the facade. Axis 0 computes column statistics;
+axis 1 computes row statistics. Other axes are diagnosed. Stored NaNs are
+omitted, implicit zeros participate, and population variances use the corrected
+two-pass algorithm. Raw duplicates are processed separately without coalescing.
+The input matrix, including unused trailing capacity, remains unchanged.
+
+Batch weights are optional real64 vectors; `sum_weights` is optional output.
+As in Source, surplus batch weights contribute to totals; short buffers are
+diagnosed natively because the Cython path can read outside them. Incremental
+weights accept either a real64 vector of the reduced-axis length or a scalar
+uniform weight. The existing scalar/vector numeric and logical `last_n`
+adapters also apply to CSC inputs. Incremental updates retain the documented
+Source mutation of `last_mean` and `last_var`; `last_n` stays unchanged.
+Existing weight validation, zero-count and nonfinite-result conventions apply.
+Both helpers preserve caller IEEE state and allocate no dense matrix.
+Run `fpm run --example csc_moments` for batch and incremental facade calls.
+
 ## CSC row and column extrema
 
 `call min_max_axis(x,axis,mins,maxs,ignore_nan)` accepts owned real64 CSC

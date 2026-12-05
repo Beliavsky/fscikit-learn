@@ -18200,3 +18200,12 @@ native sources unchanged; original CSR module bodies reconstruct against
 5f77ab2. Cleanup removed 33 EXEs / 904,940,115 bytes; retained hashes verify
 afterward. Free space 4,750,499,840 bytes. Core types 225; goal stays active.
 No push. Initial pre-correction package is historical only, not final proof.
+
+
+CSC moments implementation: mean_variance_axis and incr_mean_variance_axis
+now accept owned CSC on both axes with vector/scalar weights, typed previous
+counts, raw duplicates, NaN omission and Source previous-statistic mutation.
+Checked/scoped-O3 profiles each pass 14 native regressions plus facade example
+and 2,640 exact accepted Source cases / 1,268 paired rejections, comparing
+842,546 values and storage entries. Prior CSR bodies reconstruct exactly;
+284 other native sources unchanged. Final package snapshot/cleanup pending.

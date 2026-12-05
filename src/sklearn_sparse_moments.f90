@@ -4,6 +4,7 @@
 module sklearn_sparse_moments
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix
   use sklearn_ieee_math,only:ieee_difference,ieee_product,ieee_quotient
   use sklearn_boosting_loss,only:boosting_sum
   use,intrinsic::iso_fortran_env,only:int8,int16,int64,real32
@@ -12,10 +13,67 @@ module sklearn_sparse_moments
   implicit none
   private
   public::mean_variance_axis,incr_mean_variance_axis
+  interface mean_variance_axis
+    module procedure mean_variance_axis,csc_mean_variance_axis
+  end interface
   interface incr_mean_variance_axis
     module procedure incremental_vector_weights,incremental_scalar_weights
+    module procedure csc_incremental_vector_weights,csc_incremental_scalar_weights
   end interface
 contains
+  function csc_transpose_prefix(x,axis)result(transposed)
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::axis
+    type(csr_matrix)::transposed
+    integer::active
+    call x%validate()
+    call require(axis==0.or.axis==1,'sparse moments axis must be zero or one')
+    ! CSC axis 0 uses the same stored traversal as CSR axis 1 on X.T;
+    ! CSC axis 1 similarly maps to CSR axis 0. No sorting/coalescing occurs.
+    active=x%nnz();transposed%n_rows=x%n_cols;transposed%n_cols=x%n_rows
+    transposed%indptr=x%indptr;transposed%indices=x%indices(:active);transposed%data=x%data(:active)
+  end function
+  subroutine csc_mean_variance_axis(x,axis,means,variances,weights,sum_weights)
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::axis
+    real(dp),allocatable,intent(out)::means(:),variances(:)
+    real(dp),optional,intent(in)::weights(:)
+    real(dp),allocatable,optional,intent(out)::sum_weights(:)
+    type(csr_matrix)::transposed
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    transposed=csc_transpose_prefix(x,axis)
+    call mean_variance_axis(transposed,1-axis,means,variances,weights,sum_weights)
+    call ieee_set_status(status)
+  end subroutine
+  subroutine csc_incremental_vector_weights(x,axis,last_mean,last_var,last_n,means,variances,n,weights)
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::axis
+    real(dp),intent(inout)::last_mean(:),last_var(:)
+    class(*),intent(in)::last_n(..)
+    real(dp),allocatable,intent(out)::means(:),variances(:),n(:)
+    real(dp),optional,intent(in)::weights(:)
+    type(csr_matrix)::transposed
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    transposed=csc_transpose_prefix(x,axis)
+    call incremental(transposed,1-axis,last_mean,last_var,last_n,means,variances,n,weights)
+    call ieee_set_status(status)
+  end subroutine
+  subroutine csc_incremental_scalar_weights(x,axis,last_mean,last_var,last_n,means,variances,n,weights)
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::axis
+    real(dp),intent(inout)::last_mean(:),last_var(:)
+    class(*),intent(in)::last_n(..)
+    real(dp),allocatable,intent(out)::means(:),variances(:),n(:)
+    real(dp),intent(in)::weights
+    type(csr_matrix)::transposed
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    transposed=csc_transpose_prefix(x,axis)
+    call incremental(transposed,1-axis,last_mean,last_var,last_n,means,variances,n,uniform=weights)
+    call ieee_set_status(status)
+  end subroutine
   real(dp) function add(a,b)result(y)
     real(dp),intent(in)::a,b
     y=ieee_difference(a,-b)

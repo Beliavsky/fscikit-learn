@@ -22651,3 +22651,23 @@ validation/results/csc_extrema. Cleanup removes all 33 generated executables /
 roots. Post-cleanup source/object/report/snapshot hashes verify; free space is
 4,750,499,840 bytes. Core type count stays 225; the broader translation remains
 unfinished. Nothing was pushed.
+
+
+## CSC batch and incremental moments
+
+Extended mean_variance_axis and incr_mean_variance_axis to owned real64 CSC
+input on both axes, with weighted corrected two-pass variance and incremental
+state updates. The typed count adapters and vector/scalar online weights reuse
+the existing CSR kernels through a copied active-prefix transpose. No dense
+matrix is allocated, no sorting/coalescing occurs, and raw duplicates, NaNs,
+implicit zeros and surplus batch weights retain Source semantics. The input
+matrix including trailing capacity is unchanged; previous-statistic arrays
+retain Source's visible unnormalization during subsequent updates.
+
+Short batch weight buffers are diagnosed natively rather than reproducing
+unchecked Cython reads. Existing incremental finite-weight, total-range and
+state-shape checks apply. Native tests cover both axes, default/scalar/vector
+adapters, input nonmutation, IEEE modes/flags and a 100,000-by-200,000 sparse
+shape. Final coherent reference/package verification is recorded below when
+complete. Existing sklearn BSD attribution and MIT native adapters remain;
+no estimator type or extension algorithm is added. Core type count stays 225.
