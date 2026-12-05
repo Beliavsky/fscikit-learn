@@ -282,60 +282,49 @@ contains
   end function
 
   subroutine classification_scores_dense(x,y,scores,pvalues,score_func)
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: y(:)
-    real(dp), allocatable, intent(out) :: scores(:),pvalues(:)
-    character(*), optional, intent(in) :: score_func
-    integer, allocatable :: labels(:)
-    real(dp), allocatable :: totals(:),sums(:),squares(:),between(:),within(:),expected(:)
-    real(dp) :: nan_value
-    integer :: c,j,n,k,nc
-    character(16) :: kind
-    kind='f_classif'; if(present(score_func)) kind=score_func
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),allocatable,intent(out)::scores(:),pvalues(:)
+    character(*),optional,intent(in)::score_func
+    integer,allocatable::classes(:),counts(:)
+    real(dp),allocatable::sums(:,:),squares(:,:),terms(:)
+    type(ieee_status_type)::status
+    character(16)::kind
+    integer::i,j,c,k,p,n,t
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    kind='f_classif';if(present(score_func))kind=score_func
     call require(kind=='f_classif'.or.kind=='chi2','unknown univariate classification score')
-    call check_xy(x,size(y)); n=size(y); labels=unique_labels(y); k=size(labels)
-    allocate(scores(size(x,2)),pvalues(size(x,2)))
-    nan_value=ieee_value(0._dp,ieee_quiet_nan); scores=nan_value; pvalues=nan_value
-    if(kind=='chi2') then
-      call require(all(x>=0),'univariate chi2 requires nonnegative X')
-      if(k<2) return
-      totals=sum(x,dim=1); scores=0
-      do c=1,k
-        sums=matmul(real(merge(1,0,y==labels(c)),dp),x)
-        expected=totals*(real(count(y==labels(c)),dp)/n)
-        do j=1,size(x,2)
-          if(expected(j)>0) then
-            scores(j)=scores(j)+(sums(j)-expected(j))**2/expected(j)
-          else
-            scores(j)=nan_value
-          end if
-        end do
-      end do
-      do j=1,size(scores)
-        pvalues(j)=chi_tail(scores(j),k-1)
-      end do
+    call check_xy(x,size(y));call classification_partition(y,classes,counts)
+    p=size(x,2);n=size(x,1);k=size(counts)
+    if(kind=='chi2')then
+      call classification_dense_chi2(x,classes,counts,scores,pvalues)
     else
-      if(k<2.or.n<=k) return
-      totals=sum(x,dim=1); squares=0*totals; between=0*totals
-      do c=1,k
-        nc=count(y==labels(c)); sums=0*totals
-        do j=1,n
-          if(y(j)/=labels(c)) cycle
-          sums=sums+x(j,:); squares=squares+x(j,:)**2
+      allocate(sums(p,k),squares(p,k));sums=0;squares=0
+      if(p==1)then
+        do c=1,k
+          allocate(terms(counts(c)));t=0
+          do i=1,n
+            if(classes(i)/=c)cycle
+            t=t+1;terms(t)=x(i,1)
+          end do
+          sums(1,c)=ieee_difference(0._dp,-anova_numpy_sum(terms))
+          do i=1,size(terms);terms(i)=ieee_product(terms(i),terms(i));end do
+          squares(1,c)=ieee_difference(0._dp,-anova_numpy_sum(terms));deallocate(terms)
         end do
-        between=between+sums**2/real(nc,dp)
-      end do
-      within=squares-totals**2/real(n,dp)
-      between=between-totals**2/real(n,dp); within=within-between
-      do j=1,size(scores)
-        if(within(j)==0) then
-          if(between(j)/=0) scores(j)=sign(ieee_value(0._dp,ieee_positive_inf),between(j))
-        else
-          scores(j)=(between(j)/real(k-1,dp))/(within(j)/real(n-k,dp))
-        end if
-        pvalues(j)=f_tail(scores(j),k-1,n-k)
-      end do
+      else
+        ! Source boolean row selection creates C-contiguous class groups.
+        do i=1,n
+          c=classes(i)
+          do j=1,p
+            sums(j,c)=ieee_difference(sums(j,c),-x(i,j))
+            squares(j,c)=ieee_difference(squares(j,c),-ieee_product(x(i,j),x(i,j)))
+          end do
+        end do
+      end if
+      call classification_anova(sums,squares,counts,scores,pvalues)
+      do j=1,p;pvalues(j)=classification_dense_tail(scores(j),k-1,n-k);end do
     end if
+    call ieee_set_status(status)
   end subroutine
 
   subroutine regression_scores_dense(x,y,scores,pvalues,center)
@@ -987,4 +976,103 @@ contains
     end if
     probability=max(0._dp,min(1._dp,probability))
   end function
+  subroutine classification_dense_chi2(x,classes,counts,scores,pvalues)
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::classes(:),counts(:)
+    real(dp),allocatable,intent(out)::scores(:),pvalues(:)
+    real(dp),allocatable::observed(:,:),total(:),probability(:),terms(:)
+    real(dp)::expected,difference,fraction
+    integer::k,p,n,i,j,c
+    n=size(x,1);p=size(x,2);k=size(counts)
+    call require(all(x>=0),'univariate chi2 requires nonnegative X')
+    allocate(scores(p),pvalues(p));scores=ieee_value(0._dp,ieee_quiet_nan);pvalues=scores
+    if(k==1)return
+    allocate(observed(p,k),total(p),probability(k),terms(k));observed=0;total=0;probability=0
+    fraction=ieee_quotient(1._dp,real(n,dp))
+    if(k==2)then
+      probability=real(counts,dp)/real(n,dp)
+    else
+      do i=1,n
+        c=classes(i);probability(c)=ieee_difference(probability(c),-fraction)
+      end do
+    end if
+    do i=1,n
+      c=classes(i)
+      do j=1,p
+        observed(j,c)=ieee_difference(observed(j,c),-x(i,j))
+        total(j)=ieee_difference(total(j),-x(i,j))
+      end do
+    end do
+    if(p==1)total(1)=ieee_difference(0._dp,-anova_numpy_sum(x(:,1)))
+    if(k==2)call classification_binary_observed(x,classes,observed)
+    do j=1,p
+      do c=1,k
+        expected=ieee_product(probability(c),total(j));difference=ieee_difference(observed(j,c),expected)
+        terms(c)=ieee_quotient(ieee_product(difference,difference),expected)
+      end do
+      scores(j)=0
+      if(p==1)then
+        scores(j)=ieee_difference(scores(j),-anova_numpy_sum(terms))
+      else
+        ! Dense observed arrays are C-contiguous; reduce classes serially.
+        do c=1,k;scores(j)=ieee_difference(scores(j),-terms(c));end do
+      end if
+      pvalues(j)=chi_tail(scores(j),k-1)
+    end do
+  end subroutine
+  real(dp) function classification_dense_tail(value,df1,df2)result(probability)
+    ! Pinned SciPy fdtrc beta argument: df2/(df2+df1*F).
+    real(dp),intent(in)::value
+    integer,intent(in)::df1,df2
+    real(dp)::a,b,x,y,prefactor
+    probability=ieee_value(0._dp,ieee_quiet_nan)
+    if(df1<=0.or.df2<=0.or.ieee_is_nan(value))return
+    if(value<0)return
+    x=ieee_quotient(real(df2,dp),ieee_difference(real(df2,dp),-ieee_product(real(df1,dp),value)))
+    if(x==1)then
+      probability=1;return
+    else if(x==0)then
+      probability=0;return
+    end if
+    a=.5_dp*df2;b=.5_dp*df1;y=ieee_difference(1._dp,x)
+    prefactor=exp(log_gamma(a+b)-log_gamma(a)-log_gamma(b)+a*log(x)+b*log(y))
+    if(x<(a+1)/(a+b+2))then
+      probability=prefactor*beta_fraction(a,b,x)/a
+    else
+      probability=1-prefactor*beta_fraction(b,a,y)/b
+    end if
+    probability=max(0._dp,min(1._dp,probability))
+  end function
+  subroutine classification_binary_observed(x,classes,observed)
+    ! Scalar OpenBLAS 0.3.29 SkylakeX NN small-GEMM remainder protocol.
+    ! Copyright (c) 2021 The OpenBLAS Project; retained BSD license/notices.
+    ! NumPy casts the binary integer label matrix to a C-contiguous double
+    ! operand. Its small GEMM uses eight K lanes on up to four leftover rows
+    ! when K>=16; larger remainders or shorter K use serial feature lanes.
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::classes(:)
+    real(dp),intent(inout)::observed(:,:)
+    real(dp)::lane(8),v(4),left,right
+    integer::p,n,rem,first,j,c,i,index
+    p=size(x,2);n=size(x,1);rem=modulo(p,8);first=p-rem+1
+    if(p<=1.or.rem==0.or.rem>4.or.n<16)return
+    if(real(p,dp)*2*real(n,dp)>1.e6_dp)return
+    do j=first,p
+      do c=1,2
+        lane=0
+        do i=1,n
+          if(classes(i)/=c)cycle
+          index=modulo(i-1,8)+1;lane(index)=ieee_difference(lane(index),-x(i,j))
+        end do
+        if(rem>=4.and.j<first+4)then
+          left=ieee_difference(ieee_difference(lane(1),-lane(2)),-ieee_difference(lane(3),-lane(4)))
+          right=ieee_difference(ieee_difference(lane(5),-lane(6)),-ieee_difference(lane(7),-lane(8)))
+          observed(j,c)=ieee_difference(left,-right)
+        else
+          do i=1,4;v(i)=ieee_difference(lane(i),-lane(i+4));end do
+          observed(j,c)=ieee_difference(ieee_difference(v(1),-v(3)),-ieee_difference(v(2),-v(4)))
+        end if
+      end do
+    end do
+  end subroutine
 end module

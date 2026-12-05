@@ -23628,3 +23628,19 @@ validation/verify_kbest_sparse.py. Cleanup removes all 35 generated executables 
 Retained source/object/report/snapshot hashes verify afterward; free space is
 4,041,306,112 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## Dense classification score grouping and priors
+
+Reworked dense paired ANOVA into class-first moments with Source group ordering
+and single-feature pairwise reductions. Dense chi2 now retains binary/multiclass
+label-probability rules and C-order observed/class reductions. A scalar adaptation
+of the pinned OpenBLAS 0.3.29 SkylakeX NN small-GEMM remainder handles binary
+multi-feature rounding; original integration remains MIT and the 2021 OpenBLAS
+BSD notice/source hashes are retained. Dense F-tail coordinates match the pinned
+Source convention. New kernels preserve full IEEE state on finite, degenerate,
+overflow and underflow inputs and flow through all six selector counterparts.
+Binary single-feature BLAS and probability approximation limits remain explicit.
+Sparse/regression/f_oneway bodies and 284 other native source files are unchanged.
+Final checked/scoped-O3 reference, package and cleanup results follow below.
+Core types stay 225; broader translation remains unfinished.

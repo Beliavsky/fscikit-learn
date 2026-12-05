@@ -1,0 +1,18 @@
+{
+  "openblas": "0.3.29",
+  "scope": "portable scalar emulation of binary dense chi2 NN small-GEMM remainder reduction; original MIT glue",
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/dgemm_small_kernel_nn_skylakex.c",
+      "path": "C:\\fortran\\fscikit-learn\\validation\\results\\dense_classification_scores\\upstream\\dgemm_small_kernel_nn_skylakex.c",
+      "sha256": "ccdc85c653f4706cac738e846cb64ba2d403ef03b1594a0e53f1b51483067620"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/dgemm_small_kernel_permit_skylakex.c",
+      "path": "C:\\fortran\\fscikit-learn\\validation\\results\\dense_classification_scores\\upstream\\dgemm_small_kernel_permit_skylakex.c",
+      "sha256": "c827e79edf82985a6f5918ef22de3b7c4147246938259d5cfb1e4716683adbec"
+    }
+  ],
+  "license": "LICENSES\\OpenBLAS-dense-classification-BSD.txt",
+  "license_sha256": "66e64d8c08aadd0a29c0f9e32008009606605c5d8ff7e71fa4f30dd630a8714e"
+}

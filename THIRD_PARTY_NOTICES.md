@@ -4504,3 +4504,14 @@ _csr_polynomial_expansion.pyx (BSD-3-Clause), and SciPy 1.15.3 sparsetools/csr.h
 canonical/general sparse binary-product traversal (retained SciPy BSD terms).
 Source URLs and LF-normalized hashes are in validation/csc_polynomial_sources.json.
 The independent owned-buffer and counting adapters are original MIT code.
+
+
+### OpenBLAS binary dense classification reduction
+
+The scalar binary chi-squared observed-count remainder reduction in
+`src/sklearn_univariate_selection.f90` follows OpenBLAS 0.3.29
+`kernel/x86_64/dgemm_small_kernel_nn_skylakex.c` and its small-kernel permit
+rule. Copyright (c) 2021, The OpenBLAS Project. The retained BSD terms are in
+`LICENSES/OpenBLAS-dense-classification-BSD.txt`. Original typed integration and
+IEEE-state handling remain MIT. Versioned source URLs and hashes are recorded
+in `validation/dense_classification_sources.json`; no SIMD runtime is required.
