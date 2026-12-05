@@ -1,5 +1,23 @@
 # API conventions and recipes
 
+## RobustScaler CSC methods and functional scaling
+
+`robust_scaler` accepts CSC in `fit`, `fit_transform`, `transform` and
+`inverse_transform`. Sparse fitting requires `with_centering=.false.` and
+computes percentiles from raw stored values and implicit zeros. Duplicates
+remain separate; a column with more stored entries than rows is rejected as
+in the reference. Fitting validates the full buffer and leaves input intact.
+Owned CSC query results prune inactive capacity before infinity checks and
+preserve active index order, duplicates and explicit zeros.
+
+`robust_scale` accepts CSC for axes 0 and 1 with the existing keyword controls.
+Sparse centering is rejected. Both axes return CSC without changing input.
+New CSC entry points preserve caller IEEE flags and halting modes. Quantiles
+reuse the existing implicit-zero kernel without allocating a dense matrix.
+Unit-variance scaling reuses the existing native inverse-normal approximation;
+its rounding differences from SciPy are reported separately in validation.
+Run `fpm run --example csc_robust`.
+
 ## MaxAbsScaler CSC methods and free scaling
 
 `maxabs_scaler` accepts CSC in `fit`, `partial_fit`, `fit_transform`, `transform`

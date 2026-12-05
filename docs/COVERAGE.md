@@ -23022,3 +23022,23 @@ Cleanup removes all 31 generated executables / 314,022,343 bytes (about 299 MiB)
 from two resolved task-owned temporary roots. Source, object, report and snapshot
 hashes verify afterward; free space is 3,782,176,768 bytes. Core types stay 225;
 broader translation remains unfinished. Nothing was pushed.
+
+
+## RobustScaler CSC estimator and functional paths
+
+Added CSC fit/fit_transform/transform/inverse_transform and both-axis
+robust_scale. Sparse fitting rejects centering, validates the full raw buffer,
+and computes percentiles of stored values plus implicit zeros without merging
+duplicates. Columns whose raw entry count exceeds the row count are rejected
+as in Source. Input is preserved; inactive capacity does not enter quantiles.
+Owned transformations and inverses return CSC, copy-prune before infinity
+validation, and preserve active storage order, duplicates and explicit zeros.
+Axis-one functional scaling uses a raw transpose and stable sparse grouping;
+no dense matrix is allocated. New entry points restore caller IEEE state.
+
+Existing dense/CSR bodies remain unchanged. The native inverse-normal helper
+is reused for unit-variance scaling, with its numerical differences identified
+separately in reference reports. New type bindings require a coherent package
+rebuild. Final verification and executable cleanup will be recorded below.
+Original typed adapters remain MIT with retained sklearn/SciPy BSD attribution.
+Core types stay 225; broader translation remains open.

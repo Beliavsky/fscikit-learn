@@ -3,6 +3,9 @@
 module sklearn_robust_scaling
  use sklearn_common,only:dp,require,argsort
  use sklearn_sparse,only:csr_matrix
+ use sklearn_csc,only:csc_matrix
+ use sklearn_sparse_operations,only:inplace_column_scale
+ use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
  use sklearn_ieee_math,only:ieee_difference,ieee_product,ieee_quotient
  use,intrinsic::ieee_arithmetic,only:ieee_is_nan,ieee_is_finite,ieee_value,ieee_quiet_nan,ieee_positive_inf
  implicit none
@@ -16,15 +19,122 @@ module sklearn_robust_scaling
  contains
   procedure,private::fit_dense,fit_csr,transform_dense,transform_csr,inverse_dense,inverse_csr
   procedure,private::fit_transform_dense,fit_transform_csr
-  generic::fit=>fit_dense,fit_csr
-  generic::transform=>transform_dense,transform_csr
-  generic::inverse_transform=>inverse_dense,inverse_csr
-  generic::fit_transform=>fit_transform_dense,fit_transform_csr
+  procedure,private::fit_csc,transform_csc,inverse_csc,fit_transform_csc
+  generic::fit=>fit_dense,fit_csr,fit_csc
+  generic::transform=>transform_dense,transform_csr,transform_csc
+  generic::inverse_transform=>inverse_dense,inverse_csr,inverse_csc
+  generic::fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
  end type
  interface robust_scale
-  module procedure scale_matrix,scale_vector,scale_csr
+  module procedure scale_matrix,scale_vector,scale_csr,scale_csc
  end interface
 contains
+ subroutine csc_input(x)
+  type(csc_matrix),intent(in)::x
+  call x%validate()
+  call require(x%n_rows>0.and.x%n_cols>0,'RobustScaler CSC input must be nonempty')
+  call require(all(ieee_is_finite(x%data).or.ieee_is_nan(x%data)),'RobustScaler input contains infinity')
+ end subroutine
+ function csc_owned_prefix(x)result(z)
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::z
+  integer::active
+  call x%validate();active=x%nnz();z=x
+  z%data=x%data(:active);z%indices=x%indices(:active)
+ end function
+ subroutine fit_csc(self,x)
+  class(robust_scaler),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  type(ieee_status_type)::status
+  real(dp),allocatable::a(:)
+  integer::j,first,last,stored
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call csc_input(x);call require(.not.self%with_centering,'RobustScaler cannot center sparse matrices')
+  call controls(self,x%n_cols)
+  if(self%with_scaling)then
+   do j=1,x%n_cols
+    first=x%indptr(j);last=x%indptr(j+1)-1;stored=last-first+1
+    ! Source percentiles use raw entries followed by implicit zeros, without coalescing.
+    call require(stored<=x%n_rows,'RobustScaler source sparse column has more stored entries than rows')
+    a=pack(x%data(first:last),.not.ieee_is_nan(x%data(first:last)));a=a(argsort(a))
+    self%scale_(j)=ieee_difference(quantile(a,x%n_rows-stored,self%quantile_high), &
+     quantile(a,x%n_rows-stored,self%quantile_low))
+   end do
+   call finish_scale(self)
+  end if
+  call ieee_set_status(status)
+ end subroutine
+ function transform_csc(self,x)result(z)
+  class(robust_scaler),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::z
+  real(dp),allocatable::factors(:)
+  type(ieee_status_type)::status
+  integer::j
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call ready(self);z=csc_owned_prefix(x);call csc_input(z)
+  call require(z%n_cols==self%n_features_in_,'RobustScaler feature count mismatch')
+  if(self%with_scaling)then
+   call require(allocated(self%scale_),'RobustScaler fitted scale is absent')
+   allocate(factors(size(self%scale_)))
+   do j=1,size(factors);factors(j)=ieee_quotient(1._dp,self%scale_(j));end do
+   call inplace_column_scale(z,factors)
+  end if
+  call ieee_set_status(status)
+ end function
+ function inverse_csc(self,x)result(z)
+  class(robust_scaler),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::z
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call ready(self);z=csc_owned_prefix(x);call csc_input(z)
+  if(self%with_scaling)then
+   call require(allocated(self%scale_),'RobustScaler fitted scale is absent')
+   call require(z%n_cols==size(self%scale_),'RobustScaler CSC inverse width mismatch')
+   call inplace_column_scale(z,self%scale_)
+  end if
+  call ieee_set_status(status)
+ end function
+ function fit_transform_csc(self,x)result(z)
+  class(robust_scaler),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::z
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call self%fit(x);z=self%transform(x)
+  call ieee_set_status(status)
+ end function
+ function scale_csc(x,with_centering,with_scaling,quantile_low,quantile_high,unit_variance,axis)result(z)
+  type(csc_matrix),intent(in)::x
+  logical,intent(in),optional::with_centering,with_scaling,unit_variance
+  real(dp),intent(in),optional::quantile_low,quantile_high
+  integer,intent(in),optional::axis
+  type(csc_matrix)::z
+  type(csr_matrix)::transposed
+  type(robust_scaler)::model
+  type(ieee_status_type)::status
+  integer::along,j,k
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call configure(model,with_centering,with_scaling,quantile_low,quantile_high,unit_variance,axis,along)
+  call csc_input(x)
+  if(along==0)then
+   z=model%fit_transform(x)
+  else
+   ! A raw transpose is CSR; fit_csr groups its columns stably and never densifies.
+   transposed%n_rows=x%n_cols;transposed%n_cols=x%n_rows
+   transposed%indptr=x%indptr;transposed%indices=x%indices(:x%nnz());transposed%data=x%data(:x%nnz())
+   call model%fit(transposed);z=csc_owned_prefix(x)
+   if(model%with_scaling)then
+    do j=1,z%n_cols
+     do k=z%indptr(j),z%indptr(j+1)-1
+      z%data(k)=ieee_product(z%data(k),ieee_quotient(1._dp,model%scale_(z%indices(k))))
+     end do
+    end do
+   end if
+  end if
+  call ieee_set_status(status)
+ end function
  subroutine dense_input(x)
   real(dp),intent(in)::x(:,:)
   call require(size(x,1)>0.and.size(x,2)>0,'RobustScaler input must be nonempty')
