@@ -2,7 +2,8 @@
 ! feature_selection/_univariate_selection.py, BSD-3-Clause.
 ! Upstream notice retained in LICENSES/scikit-learn-COPYING.
 module sklearn_univariate_selection
-  use sklearn_ieee_math,only:ieee_difference,ieee_product
+  use sklearn_ieee_math,only:ieee_difference,ieee_product,ieee_quotient
+  use sklearn_numpy_ordering,only:numpy_argsort
   use sklearn_sparse, only: csr_matrix
   use sklearn_csc,only:csc_matrix,csr_from_csc,csc_from_csr,csr_active_prefix,validate_compressed_storage
   use sklearn_feature_extraction,only:feature_string
@@ -31,6 +32,9 @@ module sklearn_univariate_selection
   interface f_oneway
     module procedure anova_groups,anova_two_dense,anova_two_sparse
   end interface
+  interface univariate_classification_scores
+    module procedure classification_scores_dense,classification_scores_csr,classification_scores_csc
+  end interface
   type :: generic_univariate_select
     real(dp) :: alpha=.05_dp,percentile=10,param=1.e-5_dp
     integer :: n_features_in_=0
@@ -41,7 +45,12 @@ module sklearn_univariate_selection
   contains
     procedure :: fit_classification=>selector_class_fit
     procedure :: fit_regression=>selector_reg_fit
-    generic :: fit=>fit_classification,fit_regression
+    procedure,private::fit_class_csr=>selector_class_csr,fit_class_csc=>selector_class_csc
+    generic :: fit=>fit_classification,fit_regression,fit_class_csr,fit_class_csc
+    procedure,private::fit_transform_class_dense=>selector_fit_transform_class_dense, &
+      fit_transform_reg_dense=>selector_fit_transform_reg_dense,fit_transform_class_csr=>selector_fit_transform_class_csr, &
+      fit_transform_class_csc=>selector_fit_transform_class_csc
+    generic::fit_transform=>fit_transform_class_dense,fit_transform_reg_dense,fit_transform_class_csr,fit_transform_class_csc
     procedure :: fit_scores=>selector_scores_fit
     procedure :: get_support=>selector_support
     procedure :: get_support_indices=>selector_indices
@@ -265,7 +274,7 @@ contains
     probability=max(0._dp,min(1._dp,probability))
   end function
 
-  subroutine univariate_classification_scores(x,y,scores,pvalues,score_func)
+  subroutine classification_scores_dense(x,y,scores,pvalues,score_func)
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     real(dp), allocatable, intent(out) :: scores(:),pvalues(:)
@@ -614,5 +623,239 @@ contains
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     work=csr_active_prefix(x);columns=csc_from_csr(work);z=selector_inverse_csc(self,columns)
     call ieee_set_status(status)
+  end function
+  subroutine classification_partition(y,classes,counts)
+    integer,intent(in)::y(:)
+    integer,allocatable,intent(out)::classes(:),counts(:)
+    integer,allocatable::order(:),work(:)
+    integer::i,k,last
+    call require(size(y)>0,'classification labels must be nonempty')
+    order=numpy_argsort(real(y,dp));allocate(classes(size(y)),work(size(y)));work=0;k=0;last=0
+    do i=1,size(y)
+      if(i==1)then
+        k=k+1
+      else if(y(order(i))/=last)then
+        k=k+1
+      end if
+      last=y(order(i));classes(order(i))=k;work(k)=work(k)+1
+    end do
+    counts=work(:k)
+  end subroutine
+  subroutine classification_csr_check(x,y)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    call validate_compressed_storage(x%n_rows,x%n_cols,x%indptr,x%indices,x%data)
+    call require(x%n_rows>0.and.x%n_cols>0,'classification X must be nonempty')
+    call require(x%n_rows==size(y),'classification label count mismatch')
+    call require(all(ieee_is_finite(x%data)),'classification X contains nonfinite values')
+  end subroutine
+  subroutine classification_anova(sums,squares,counts,scores,pvalues)
+    real(dp),intent(in)::sums(:,:),squares(:,:)
+    integer,intent(in)::counts(:)
+    real(dp),allocatable,intent(out)::scores(:),pvalues(:)
+    real(dp),allocatable::total(:),square(:),between(:),within(:)
+    real(dp)::correction,msb,msw
+    integer::c,j,n,k,p
+    p=size(sums,1);k=size(counts);n=sum(counts)
+    allocate(total(p),square(p),between(p),within(p),scores(p),pvalues(p));total=0;square=0;between=0
+    do c=1,k
+      do j=1,p
+        total(j)=ieee_difference(total(j),-sums(j,c));square(j)=ieee_difference(square(j),-squares(j,c))
+        between(j)=ieee_difference(between(j),-ieee_quotient(ieee_product(sums(j,c),sums(j,c)),real(counts(c),dp)))
+      end do
+    end do
+    do j=1,p
+      correction=ieee_quotient(ieee_product(total(j),total(j)),real(n,dp))
+      within(j)=ieee_difference(square(j),correction);between(j)=ieee_difference(between(j),correction)
+      within(j)=ieee_difference(within(j),between(j))
+      msb=ieee_quotient(between(j),real(k-1,dp));msw=ieee_quotient(within(j),real(n-k,dp))
+      scores(j)=ieee_quotient(msb,msw);pvalues(j)=f_tail(scores(j),k-1,n-k)
+    end do
+  end subroutine
+  real(dp) function classification_reduceat(values)result(value)
+    real(dp),intent(in)::values(:)
+    value=values(1)
+    if(size(values)>1)value=ieee_difference(value,-anova_numpy_sum(values(2:)))
+  end function
+  subroutine classification_chi2(x,classes,counts,scores,pvalues)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::classes(:),counts(:)
+    real(dp),allocatable,intent(out)::scores(:),pvalues(:)
+    real(dp),allocatable::observed(:,:),total(:),probability(:),terms(:)
+    real(dp)::expected,difference,fraction
+    integer::k,p,i,j,t,c
+    k=size(counts);p=x%n_cols
+    call require(all(x%data>=0),'univariate chi2 requires nonnegative X')
+    allocate(scores(p),pvalues(p));scores=ieee_value(0._dp,ieee_quiet_nan);pvalues=scores
+    ! LabelBinarizer's single-column result expands to two classes even when
+    ! there is only one observed label; the zero-probability head yields NaNs.
+    if(k==1)return
+    allocate(observed(p,k),total(p),probability(k),terms(k));observed=0;total=0;probability=0
+    fraction=ieee_quotient(1._dp,real(x%n_rows,dp))
+    if(k==2)then
+      probability=real(counts,dp)/real(x%n_rows,dp)
+    else
+      ! Sparse Y.mean(axis=0) scales each stored one before summing.
+      do i=1,x%n_rows
+        c=classes(i);probability(c)=ieee_difference(probability(c),-fraction)
+      end do
+    end if
+    do i=1,x%n_rows
+      c=classes(i)
+      do t=x%indptr(i),x%indptr(i+1)-1
+        j=x%indices(t);observed(j,c)=ieee_difference(observed(j,c),-x%data(t))
+        total(j)=ieee_difference(total(j),-x%data(t))
+      end do
+    end do
+    do j=1,p
+      do c=1,k
+        expected=ieee_product(probability(c),total(j));difference=ieee_difference(observed(j,c),expected)
+        terms(c)=ieee_quotient(ieee_product(difference,difference),expected)
+      end do
+      ! Both dense binary Y.T@X and sparse multiclass CSC products yield
+      ! Fortran-contiguous observed arrays; NumPy reduces classes pairwise.
+      scores(j)=ieee_difference(0._dp,-anova_numpy_sum(terms))
+      pvalues(j)=chi_tail(scores(j),k-1)
+    end do
+  end subroutine
+  subroutine classification_scores_csr(x,y,scores,pvalues,score_func)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),allocatable,intent(out)::scores(:),pvalues(:)
+    character(*),optional,intent(in)::score_func
+    character(16)::kind
+    integer,allocatable::classes(:),counts(:)
+    real(dp),allocatable::sums(:,:),squares(:,:)
+    type(csr_matrix)::work
+    type(ieee_status_type)::status
+    integer::i,j,t,c
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call classification_csr_check(x,y);kind='f_classif';if(present(score_func))kind=score_func
+    call require(kind=='f_classif'.or.kind=='chi2','unknown univariate classification score')
+    call classification_partition(y,classes,counts);work=csr_active_prefix(x)
+    if(kind=='chi2')then
+      ! Check the full allocated CSR buffer, including inactive capacity.
+      call require(all(x%data>=0),'univariate chi2 requires nonnegative X')
+      call classification_chi2(work,classes,counts,scores,pvalues)
+    else
+      allocate(sums(x%n_cols,size(counts)),squares(x%n_cols,size(counts)));sums=0;squares=0
+      do i=1,x%n_rows
+        c=classes(i)
+        do t=work%indptr(i),work%indptr(i+1)-1
+          j=work%indices(t);sums(j,c)=ieee_difference(sums(j,c),-work%data(t))
+          squares(j,c)=ieee_difference(squares(j,c),-ieee_product(work%data(t),work%data(t)))
+        end do
+      end do
+      call classification_anova(sums,squares,counts,scores,pvalues)
+    end if
+    call ieee_set_status(status)
+  end subroutine
+  subroutine classification_scores_csc(x,y,scores,pvalues,score_func)
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),allocatable,intent(out)::scores(:),pvalues(:)
+    character(*),optional,intent(in)::score_func
+    character(16)::kind
+    integer,allocatable::classes(:),counts(:),length(:),offset(:),cursor(:)
+    real(dp),allocatable::sums(:,:),squares(:,:),values(:)
+    type(csr_matrix)::rows
+    type(ieee_status_type)::status
+    integer::j,t,c,k,n,first,last
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    kind='f_classif';if(present(score_func))kind=score_func
+    call require(kind=='f_classif'.or.kind=='chi2','unknown univariate classification score')
+    if(kind=='chi2')then
+      ! Source chi2 converts CSC to CSR before finite/nonnegative checking.
+      rows=csr_from_csc(x);call classification_scores_csr(rows,y,scores,pvalues,kind)
+    else
+      call x%validate();call require(x%n_rows>0.and.x%n_cols>0,'classification X must be nonempty')
+      call require(x%n_rows==size(y),'classification label count mismatch')
+      call require(all(ieee_is_finite(x%data)),'classification X contains nonfinite values')
+      call classification_partition(y,classes,counts);k=size(counts)
+      allocate(sums(x%n_cols,k),squares(x%n_cols,k),length(k),offset(k+1),cursor(k));sums=0;squares=0
+      do j=1,x%n_cols
+        length=0
+        do t=x%indptr(j),x%indptr(j+1)-1;c=classes(x%indices(t));length(c)=length(c)+1;end do
+        offset(1)=1
+        do c=1,k;offset(c+1)=offset(c)+length(c);end do
+        n=offset(k+1)-1;allocate(values(n));cursor=offset(:k)
+        do t=x%indptr(j),x%indptr(j+1)-1
+          c=classes(x%indices(t));values(cursor(c))=x%data(t);cursor(c)=cursor(c)+1
+        end do
+        do c=1,k
+          first=offset(c);last=offset(c+1)-1
+          if(last<first)cycle
+          sums(j,c)=classification_reduceat(values(first:last))
+          values(first:last)=values(first:last)**2
+          squares(j,c)=classification_reduceat(values(first:last))
+        end do
+        deallocate(values)
+      end do
+      call classification_anova(sums,squares,counts,scores,pvalues)
+    end if
+    call ieee_set_status(status)
+  end subroutine
+  subroutine selector_class_csr(self,x,y,score_func,feature_names)
+    class(generic_univariate_select),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    character(*),optional,intent(in)::score_func
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::scores(:),pvalues(:)
+    character(16)::kind
+    kind=self%score_func;if(kind=='auto')kind='f_classif'
+    if(present(score_func))kind=score_func
+    call univariate_classification_scores(x,y,scores,pvalues,kind);call self%fit_scores(scores,pvalues,feature_names)
+  end subroutine
+  subroutine selector_class_csc(self,x,y,score_func,feature_names)
+    class(generic_univariate_select),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    character(*),optional,intent(in)::score_func
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::scores(:),pvalues(:)
+    type(ieee_status_type)::status
+    character(16)::kind
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call x%validate();call require(all(ieee_is_finite(x%data)),'classification X contains nonfinite values')
+    kind=self%score_func;if(kind=='auto')kind='f_classif'
+    if(present(score_func))kind=score_func
+    call univariate_classification_scores(x,y,scores,pvalues,kind);call self%fit_scores(scores,pvalues,feature_names)
+    call ieee_set_status(status)
+  end subroutine
+  function selector_fit_transform_class_dense(self,x,y,score_func,feature_names)result(z)
+    class(generic_univariate_select),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    character(*),optional,intent(in)::score_func
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::z(:,:)
+    call self%fit(x,y,score_func,feature_names);z=self%transform(x)
+  end function
+  function selector_fit_transform_reg_dense(self,x,y,feature_names)result(z)
+    class(generic_univariate_select),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::z(:,:)
+    call self%fit(x,y,feature_names);z=self%transform(x)
+  end function
+  function selector_fit_transform_class_csr(self,x,y,score_func,feature_names)result(z)
+    class(generic_univariate_select),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    character(*),optional,intent(in)::score_func
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::z
+    call self%fit(x,y,score_func,feature_names);z=self%transform(x)
+  end function
+  function selector_fit_transform_class_csc(self,x,y,score_func,feature_names)result(z)
+    class(generic_univariate_select),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    character(*),optional,intent(in)::score_func
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::z
+    call self%fit(x,y,score_func,feature_names);z=self%transform(x)
   end function
 end module

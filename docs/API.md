@@ -1,3 +1,43 @@
+## Sparse classification scoring and univariate fitting
+
+`univariate_classification_scores(X,y,scores,pvalues,score_func)` accepts dense,
+CSR and CSC matrices. New sparse routes support `f_classif` (default) and `chi2`
+with integer labels. The five univariate selector types accept CSR/CSC
+classification `fit` and `fit_transform`, including optional feature names.
+`score_func='auto'` chooses ANOVA for integer labels; `score_func='chi2'` requires
+nonnegative stored entries. Existing dense statistical scoring is unchanged.
+Dense classification and regression also gain `fit_transform`; sparse regression
+fitting remains open. Query projection and sparse inverse retain their previously
+documented storage contracts and current-control behavior.
+
+ANOVA squares physical stored entries before reducing, retaining noncanonical
+duplicates. CSR class sums follow row traversal. CSC class sums preserve raw
+column order and the source reduceat accumulation (first value plus a pairwise
+sum of the remaining values). Chi-squared counts retain the binary dense-label
+and multiclass sparse-label probability reduction rules. Observed-count arrays
+are column-major, so class contributions use NumPy-style pairwise reduction.
+One-class chi-squared scores are NaN, following LabelBinarizer's two-head
+expansion. Zero residual degrees of freedom and overflow return source-style
+nonfinite scores while preserving full caller IEEE status.
+
+Estimator fit validates the full allocated buffer before calling its scorer.
+The standalone CSC chi2 helper converts to CSR before finite/nonnegative checks,
+matching the source function. CSR checks include inactive allocated capacity.
+CSC ANOVA statistics use only pointer-defined active entries and preserve all
+buffers. Finite inactive CSC ANOVA tails are a native storage adaptation:
+pinned SciPy row fancy indexing can overrun its selected output on such input,
+so reference tests exclude that unsafe call and native tests cover the adapter.
+The kernel evidence is retained in the validation source-capacity guard record.
+
+Sparse designs are never densified; class-by-feature statistics and score arrays
+remain dense, as in the source. Tests include a 100,000-by-100,000 sparse fit,
+projection and inverse lifecycle. New raw statistics, masks and storage are
+compared exactly; probability values retain the existing native distribution-
+tail approximation tolerance (relative 3e-10, absolute 1e-300), with nonexact
+cases recorded explicitly. These comparisons do not establish universal
+probability or API equivalence. See `example/sparse_classification_selection.f90`
+and `validation/compare_sparse_classification_selection.py`.
+
 ## Univariate selector sparse projection and feature names
 
 `select_percentile`, `select_fpr`, `select_fdr`, `select_fwe` and
@@ -25,8 +65,9 @@ and mask calculations preserve full caller IEEE status. Percentile interpolation
 uses NumPy's subtract/multiply/endpoint sequence, including rounded finite
 extremes, infinities and NaNs.
 
-Sparse statistical fit and sparse score generation are not added by these
-projection methods. `fit_scores` remains the native adapter for externally
+CSR/CSC classification fitting and paired score generation are described in
+the classification scoring section above. Sparse regression fitting remains
+unimplemented. These projection methods also accept externally fitted scores. `fit_scores` remains the native adapter for externally
 computed scores. Source projection validation uses custom scoring callbacks to
 isolate the shared selector contract. See `example/sparse_univariate.f90` and
 `validation/compare_sparse_univariate.py`.
@@ -903,7 +944,7 @@ std=model%predict_std(x_query)
 covariance=model%predict_cov(x_query)
 ```
 
-The fixed kernel is `amplitude * exp(-||x-y||ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²/(2*length_scaleÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²))` plus
+The fixed kernel is `amplitude * exp(-||x-y||ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²/(2*length_scaleÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â‚¬Å¾Ã‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²))` plus
 `noise_level` on the covariance diagonal. `alpha` is added only to the training
 covariance. Predictive variance includes white-noise variance, and is rescaled
 to original target units when `normalize_y` is set. No hyperparameter optimizer
@@ -4277,8 +4318,8 @@ its arrays. Percentile and k_best also accept `fit_scores(scores)` alone;
 probability-threshold modes require p-values. Score NaNs/infinities are supported
 with source selection semantics. Inputs to ordinary fit and transform must be
 finite dense real64 arrays. CSR/CSC transform and inverse transform and typed
-feature names are supported as described below. Statistical fitting still
-requires dense input; object labels and Python callback objects are outside
+feature names are supported as described below. Classification statistical fitting also accepts CSR/CSC input; regression
+fitting requires dense input; object labels and Python callback objects are outside
 this interface.
 
 Transforming to zero columns is supported. The native inverse of an N-by-zero

@@ -23455,3 +23455,26 @@ initial consumer, from three verified task-owned temporary roots. Retained
 source/object/report/snapshot hashes verify afterward; free space is
 4,759,601,152 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## Sparse classification scores and univariate selector fitting
+
+Added CSR/CSC f_classif and chi2 paired scores and classification fit/fit_transform
+for all five generic univariate selector types. Dense classification/regression
+fit_transform wrappers use existing unchanged dense scoring. CSR raw sums and CSC
+class-filtered reduceat order preserve physical duplicate semantics. Chi2 retains
+binary/multiclass label-probability rules and column-major pairwise class sums.
+Source nonfinite outputs and full caller IEEE status are preserved. Statistical
+work arrays are class-by-feature; sparse designs are never densified. Sparse
+regression remains unfinished. Existing probability-tail approximations are
+explicit; statistics/storage/masks use exact reference comparisons.
+
+Source CSC ANOVA with finite inactive capacity is excluded: the pinned SciPy
+minor fancy-index kernel can overrun selected storage by traversing allocated
+capacity. Native active-prefix handling is tested separately without invoking
+that unsafe Source path; the original buffers remain intact. Kernel evidence
+and hashes are retained in source_capacity_guard.json. Dense scoring and prior
+methods reconstruct exactly; 284 other native sources are unchanged. Fresh
+package rebuild and final checked/scoped-O3 validation results follow below.
+Original MIT integration retains sklearn/NumPy BSD attribution. Core types stay
+225 and broader translation remains unfinished.
