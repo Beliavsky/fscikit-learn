@@ -3,7 +3,10 @@
 module sklearn_standard_scaling
  use sklearn_common,only:dp,require
  use sklearn_sparse,only:csr_matrix
+ use sklearn_csc,only:csc_matrix,csr_from_csc
+ use sklearn_sparse_moments,only:mean_variance_axis,incr_mean_variance_axis
  use sklearn_ieee_math,only:ieee_difference,ieee_product,ieee_quotient
+ use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
  use,intrinsic::iso_fortran_env,only:int64
  use,intrinsic::ieee_arithmetic,only:ieee_is_nan,ieee_is_finite,ieee_value,ieee_quiet_nan
  implicit none
@@ -24,13 +27,143 @@ module sklearn_standard_scaling
   procedure,private::partial_dense,partial_csr,partial_dense_scalar,partial_csr_scalar
   procedure,private::transform_dense,transform_csr,inverse_dense,inverse_csr
   procedure,private::fit_transform_dense,fit_transform_csr,fit_transform_dense_scalar,fit_transform_csr_scalar
-  generic::fit=>fit_dense,fit_csr,fit_dense_scalar,fit_csr_scalar
-  generic::partial_fit=>partial_dense,partial_csr,partial_dense_scalar,partial_csr_scalar
-  generic::transform=>transform_dense,transform_csr
-  generic::inverse_transform=>inverse_dense,inverse_csr
-  generic::fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_dense_scalar,fit_transform_csr_scalar
+  procedure,private::fit_csc,fit_csc_scalar,partial_csc,partial_csc_scalar
+  procedure,private::transform_csc,inverse_csc,fit_transform_csc,fit_transform_csc_scalar
+  generic::fit=>fit_dense,fit_csr,fit_dense_scalar,fit_csr_scalar,fit_csc,fit_csc_scalar
+  generic::partial_fit=>partial_dense,partial_csr,partial_dense_scalar,partial_csr_scalar,partial_csc,partial_csc_scalar
+  generic::transform=>transform_dense,transform_csr,transform_csc
+  generic::inverse_transform=>inverse_dense,inverse_csr,inverse_csc
+  generic::fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_dense_scalar,fit_transform_csr_scalar, &
+   fit_transform_csc,fit_transform_csc_scalar
  end type
 contains
+ subroutine csc_input(x)
+  type(csc_matrix),intent(in)::x
+  call x%validate()
+  call require(x%n_rows>0.and.x%n_cols>0,'StandardScaler CSC input must be nonempty')
+  call require(all(ieee_is_finite(x%data).or.ieee_is_nan(x%data)),'StandardScaler input contains infinity')
+ end subroutine
+ subroutine csc_update(self,x,w,weighted)
+  class(standard_scaler),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  real(dp),intent(in)::w(:)
+  logical,intent(in)::weighted
+  real(dp),allocatable::mean(:),var(:),n(:)
+  real(dp)::nan_weight,sum_weights,t
+  logical::first
+  integer::j,k
+  first=self%n_features_in_==0;call prepare(self,x%n_cols,weighted)
+  if(.not.self%with_std)then
+   if(allocated(self%mean_))deallocate(self%mean_)
+   if(allocated(self%var_))deallocate(self%var_)
+   sum_weights=numpy_total(w)
+   ! Source dense weights @ a CSC missing-value mask follows stored column
+   ! order. Do not sort or coalesce raw duplicate coordinates.
+   do j=1,x%n_cols
+    nan_weight=0
+    do k=x%indptr(j),x%indptr(j+1)-1
+     t=ieee_product(w(x%indices(k)),merge(1._dp,0._dp,ieee_is_nan(x%data(k))))
+     nan_weight=add(nan_weight,t)
+    end do
+    t=ieee_difference(sum_weights,nan_weight);if(.not.weighted)t=integer_cast(t)
+    self%n_samples_seen_(j)=add(self%n_samples_seen_(j),t)
+   end do
+   call finish(self);return
+  end if
+  if(first)then
+   call mean_variance_axis(x,0,mean,var,w,n)
+  else
+   call require(allocated(self%mean_).and.allocated(self%var_),'StandardScaler fitted sparse statistics are absent')
+   call incr_mean_variance_axis(x,0,self%mean_,self%var_,self%n_samples_seen_,mean,var,n,w)
+  end if
+  self%mean_=mean;self%var_=var;self%n_samples_seen_=n
+  self%sample_count_real_=.true.;call finish(self)
+ end subroutine
+ subroutine partial_csc(self,x,sample_weight)
+  class(standard_scaler),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  real(dp),intent(in),optional::sample_weight(:)
+  real(dp)::w(x%n_rows)
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call csc_input(x);call require(.not.self%with_mean,'StandardScaler cannot center sparse matrices')
+  w=1
+  if(present(sample_weight))then
+   call weight_input(sample_weight,x%n_rows);w=sample_weight
+  end if
+  call csc_update(self,x,w,present(sample_weight))
+  call ieee_set_status(status)
+ end subroutine
+ subroutine partial_csc_scalar(self,x,sample_weight)
+  class(standard_scaler),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  real(dp),intent(in)::sample_weight
+  real(dp)::w(x%n_rows)
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call csc_input(x);call require(.not.self%with_mean,'StandardScaler cannot center sparse matrices')
+  w=sample_weight
+  if(.not.self%with_std)call weight_input(w,x%n_rows)
+  call csc_update(self,x,w,.true.)
+  call ieee_set_status(status)
+ end subroutine
+ subroutine fit_csc(self,x,sample_weight)
+  class(standard_scaler),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  real(dp),intent(in),optional::sample_weight(:)
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call reset(self);call self%partial_fit(x,sample_weight)
+  call ieee_set_status(status)
+ end subroutine
+ subroutine fit_csc_scalar(self,x,sample_weight)
+  class(standard_scaler),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  real(dp),intent(in)::sample_weight
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call reset(self);call self%partial_fit(x,sample_weight)
+  call ieee_set_status(status)
+ end subroutine
+ function transform_csc(self,x)result(z)
+  class(standard_scaler),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  type(csr_matrix)::z,rows
+  ! Source converts CSC to CSR before validating values for transform.
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  rows=csr_from_csc(x);z=self%transform(rows)
+  call ieee_set_status(status)
+ end function
+ function inverse_csc(self,x)result(z)
+  class(standard_scaler),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  type(csr_matrix)::z,rows
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  rows=csr_from_csc(x);z=self%inverse_transform(rows)
+  call ieee_set_status(status)
+ end function
+ function fit_transform_csc(self,x,sample_weight)result(z)
+  class(standard_scaler),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  real(dp),intent(in),optional::sample_weight(:)
+  type(csr_matrix)::z
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call self%fit(x,sample_weight);z=self%transform(x)
+  call ieee_set_status(status)
+ end function
+ function fit_transform_csc_scalar(self,x,sample_weight)result(z)
+  class(standard_scaler),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  real(dp),intent(in)::sample_weight
+  type(csr_matrix)::z
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call self%fit(x,sample_weight);z=self%transform(x)
+  call ieee_set_status(status)
+ end function
  real(dp) function add(a,b) result(v)
   real(dp),intent(in)::a,b
   v=ieee_difference(a,-b)

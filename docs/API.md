@@ -1,5 +1,21 @@
 # API conventions and recipes
 
+## StandardScaler CSC methods
+
+`standard_scaler` accepts owned real64 CSC matrices in `fit`, `partial_fit`,
+`fit_transform`, `transform` and `inverse_transform`. Fitting requires
+`with_mean=.false.` and accepts the existing optional real64 vector or scalar
+`sample_weight` adapters. CSC statistics follow raw stored-column order without
+coalescing duplicates. Missing values, weighted counts and scalar/vector count
+metadata follow the documented streaming conventions. CSC updates preserve
+caller IEEE state.
+
+CSC transformations return owned CSR matrices, matching Source's format
+conversion. Conversion precedes query value validation, so inactive CSC slots
+are discarded before checking infinity. Fitting instead validates the full
+CSC data buffer. Input storage stays unchanged. The free `scale` function's
+previous dense/CSR interface is unchanged. Run `fpm run --example csc_standard`.
+
 ## CSC safe sparse dot
 
 `call safe_sparse_dot(a,b,out)` accepts CSC with dense real64 vectors, matrices

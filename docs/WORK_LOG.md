@@ -18311,3 +18311,17 @@ CSC header verified. Both profiles pass 19 native regressions plus facade and
 bodies reconstruct against d693639. Cleanup removed 43 EXEs / 1,229,068,484
 bytes; retained hashes verify afterward. Free space 3,548,807,168 bytes.
 Core types 225; broader goal active. No push.
+
+
+StandardScaler CSC implementation: eight new type-bound methods cover fit,
+partial_fit, fit_transform, transform and inverse_transform, with vector/scalar
+weights. Raw CSC column moments and missing-mask order retained; queries return
+CSR and convert before checking data. Complete IEEE guards fixed an inexact
+flag leak. Full package rebuilt for changed binding layout; profile compiler
+module bytes match that coherent interface. Both profiles pass 16 native
+regressions plus facade and audit 170 Source cases: 165 exact configurations
+including 15 paired rejections, with five inherited dense roundoff cases
+retained (maximum two ULP). Source state replay verifies new CSC transitions
+exactly; old-version control outputs match all five current outputs byte for
+byte. Prior dense/CSR code reconstructs against dc605f0; 284 other sources
+unchanged. Final package/snapshot/cleanup records pending.

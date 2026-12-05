@@ -22888,3 +22888,22 @@ all 43 generated executables / 1,229,068,484 bytes (about 1.14 GiB) from two
 resolved task-owned temporary roots. Post-cleanup source/object/report/snapshot
 hashes verify; free space is 3,548,807,168 bytes. Core types stay 225; the broader
 translation remains unfinished. Nothing was pushed.
+
+
+## StandardScaler CSC estimator lifecycle
+
+Added CSC fitting, partial fitting, fit_transform, transform and inverse_transform
+with the existing real64 vector/scalar weight adapters. CSC moments retain raw
+column traversal through the shared sparse kernels; the disabled-variance path
+uses CSC missing-mask multiplication order. Transformations return CSR as in
+Source. CSC fitting checks full-buffer values, whereas query conversion drops
+inactive storage before infinity validation. Original input buffers stay intact.
+CSC updates preserve caller IEEE state and sparse storage remains sparse.
+
+Existing dense/CSR procedure bodies are unchanged. Public type bindings changed,
+so the validation builds a fresh complete package before linking regressions;
+old compiled consumers cannot be reused as if their binding layouts matched.
+The free scale interface is unchanged. Final coherent reference/build/package
+verification and cleanup will be recorded below. Original adapters remain MIT
+with existing sklearn BSD attribution. No core type or extension algorithm is
+added; core types stay 225 and the broader translation remains unfinished.
