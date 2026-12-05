@@ -338,6 +338,12 @@ module sklearn_linear_model
     procedure,private::ransac_set_min_integer,ransac_set_min_fraction
     generic::set_min_samples=>ransac_set_min_integer,ransac_set_min_fraction
     procedure::clear_min_samples=>ransac_clear_min
+    procedure::ransac_fit_csc,ransac_fit_csc_scalar,ransac_fit_csc_matrix,ransac_fit_csc_matrix_scalar
+    generic::fit=>ransac_fit_csc,ransac_fit_csc_scalar,ransac_fit_csc_matrix,ransac_fit_csc_matrix_scalar
+    procedure::ransac_predict_csc,ransac_predict_csc_matrix,ransac_score_csc,ransac_score_csc_matrix
+    generic::predict=>ransac_predict_csc
+    generic::predict_matrix=>ransac_predict_csc_matrix
+    generic::score=>ransac_score_csc,ransac_score_csc_matrix
   end type
   type, extends(linear_regression) :: theil_sen_regressor
     integer :: n_subsamples=0,max_subpopulation=10000,max_iter=300,random_state=0
@@ -1416,6 +1422,70 @@ contains
     real(dp),intent(in)::y(:,:),sample_weight
     call ransac_fit_common(self,y,.true.,spread(sample_weight,1,size(y,1)),sparse=x)
   end subroutine
+  subroutine ransac_fit_csc(self,x,y,sample_weight)
+    class(ransac_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ransac_fit_common(self,reshape(y,[size(y),1]),.false.,sample_weight,sparse=csr_from_csc(x))
+  end subroutine
+  subroutine ransac_fit_csc_scalar(self,x,y,sample_weight)
+    class(ransac_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:),sample_weight
+    call ransac_fit_common(self,reshape(y,[size(y),1]),.false.,spread(sample_weight,1,size(y)),sparse=csr_from_csc(x))
+  end subroutine
+  subroutine ransac_fit_csc_matrix(self,x,y,sample_weight)
+    class(ransac_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ransac_fit_common(self,y,.true.,sample_weight,sparse=csr_from_csc(x))
+  end subroutine
+  subroutine ransac_fit_csc_matrix_scalar(self,x,y,sample_weight)
+    class(ransac_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:),sample_weight
+    call ransac_fit_common(self,y,.true.,spread(sample_weight,1,size(y,1)),sparse=csr_from_csc(x))
+  end subroutine
+  function ransac_predict_csc(self,x)result(y)
+    class(ransac_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp)::y(x%n_rows)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call x%validate();call require(all(ieee_is_finite(x%data)),'RANSAC CSC query data must be finite')
+    y=self%predict(csr_from_csc(x));call ieee_set_status(status)
+  end function
+  function ransac_predict_csc_matrix(self,x)result(y)
+    class(ransac_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::y(:,:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call x%validate();call require(all(ieee_is_finite(x%data)),'RANSAC CSC query data must be finite')
+    y=self%predict_matrix(csr_from_csc(x));call ieee_set_status(status)
+  end function
+  real(dp)function ransac_score_csc(self,x,y,sample_weight)result(value)
+    class(ransac_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call x%validate();call require(all(ieee_is_finite(x%data)),'RANSAC CSC query data must be finite')
+    value=self%score(csr_from_csc(x),y,sample_weight);call ieee_set_status(status)
+  end function
+  real(dp)function ransac_score_csc_matrix(self,x,y,sample_weight)result(value)
+    class(ransac_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call x%validate();call require(all(ieee_is_finite(x%data)),'RANSAC CSC query data must be finite')
+    value=self%score(csr_from_csc(x),y,sample_weight);call ieee_set_status(status)
+  end function
   function ransac_csr_rows(x,rows)result(subset)
     type(csr_matrix),intent(in)::x
     integer,intent(in)::rows(:)
@@ -1448,6 +1518,8 @@ contains
     logical,allocatable::mask(:)
     real(dp)::threshold,score,best_score,nom,den,bound
     logical::found
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     call check_positive_regression(self)
     call require(present(dense).neqv.present(sparse),'RANSAC requires one feature representation')
     n=size(y,1);call check_x(y)
@@ -1570,6 +1642,7 @@ contains
     call require(found,'RANSAC could not find a valid consensus set')
     inliers=pack([(i,i=1,n)],self%inlier_mask_);call fit_candidate(inliers)
     self%estimator_=candidate;self%linear_regression=candidate
+    call ieee_set_status(status)
   contains
     subroutine fit_candidate(rows)
       integer,intent(in)::rows(:)

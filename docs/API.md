@@ -1,3 +1,27 @@
+## CSC RANSACRegressor
+
+RANSACRegressor accepts `csc_matrix` features with vector, one-column or joint
+matrix targets. Fit weights may be omitted, scalar or vector. Active CSC entries
+are converted stably to CSR before the existing seeded OLS consensus loop;
+no full dense feature matrix is constructed. The subset sampler, loss controls,
+callbacks, trial/skip counters and final inlier refit retain their existing
+contracts. Sparse callback features still use the documented dense subset adapter.
+
+Use `predict(csc)` for vector fits and `predict_matrix(csc)` for matrix fits.
+`score(csc,y[,sample_weight])` supports both target ranks and optional vector
+weights, corresponding to Source's metadata-routed weighted base scoring.
+Inherited coefficients, intercepts and `estimator_` retain their fitted aliases.
+SelectFromModel clones support these CSC prototypes through existing sparse
+matrix/vector dispatch.
+
+Unused nonfinite CSC data capacity is ignored during fit conversion and rejected
+during prediction/scoring, matching Source's validation order. All allocated
+native row indices, including unused capacity, must remain in bounds. Data,
+index and pointer buffers stay unchanged. RANSAC fits and the new CSC query
+routes save and restore the complete caller IEEE status. Recompile consumers
+after the binding change. Existing zero-threshold consensus and numerical limits
+remain; see `example/csc_ransac.f90` and the recorded coverage reports.
+
 ## CSC HuberRegressor
 
 HuberRegressor accepts `csc_matrix` features for vector and one-column targets,
@@ -1730,8 +1754,8 @@ Fortran-contiguous matrix reduction order; it is not a constructor parameter
 and is excluded from the `sklearn` facade.
 
 RANSAC fits ordinary least squares to NumPy-compatible random subsets and
-refits the best consensus. Vector and joint matrix targets support dense and
-CSR features. `estimator_` is the fitted OLS model; inherited coefficients,
+refits the best consensus. Vector and joint matrix targets support dense, CSR and
+CSC features. `estimator_` is the fitted OLS model; inherited coefficients,
 intercepts and shape attributes mirror it. Use `predict_matrix` for matrix
 targets. Scalar/vector sample weights reach each selected subset and the
 final inlier refit; consensus scores remain unweighted, matching Source with

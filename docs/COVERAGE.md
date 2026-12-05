@@ -24214,3 +24214,16 @@ source/object/report/snapshot hashes verify afterward; free space is
 1,646,718,976 bytes. Existing MIT/BSD attribution is retained. Nothing was
 pushed. Core types stay 225; complete APIs, solver equivalence and broader
 translation remain unfinished.
+
+
+## CSC RANSAC fits and joint queries
+
+RANSACRegressor accepts CSC scalar/column/joint targets, scalar/vector fit
+weights, predictions and vector-weighted scoring. Stable CSR conversion retains
+raw duplicates and explicit zeros without a full dense design. Fit/query
+inactive nonfinite validation follows Source conversion ordering. Whole IEEE
+status is preserved for fits and new queries. One identified module reconstructs
+against 1586693; sampler, consensus algorithm, OLS backend and all 284 other
+native sources are unchanged. Final package/profile/reference/cleanup evidence
+follows. Core types remain 225; broader translation is unfinished. Existing
+MIT/BSD notices are retained.
