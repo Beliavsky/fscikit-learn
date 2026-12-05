@@ -18272,3 +18272,13 @@ symbols verified. Both profiles pass 16 native regressions plus facade and
 numeric bodies reconstruct against 82efe54. Cleanup removed 37 EXEs /
 1,051,228,365 bytes; retained hashes verify afterward. Free space
 3,950,993,408 bytes. Core types 225; broader goal active. No push.
+
+
+CSC safe square implementation: safe_sqr and safe_sqr_inplace accept owned
+CSC. Full allocated data are checked before copy; copied results prune unused
+capacity while in-place calls square all allocated slots. Raw duplicates and
+zeros retained; finite underflow/overflow and complete IEEE state handled.
+Both profiles pass 17 native regressions plus facade and all 254 exact Source
+cases, including 192 paired rejections with native validation diagnostics.
+Prior square bodies reconstruct against f3d03e6; 284 other native sources
+unchanged. Final package snapshot and executable cleanup pending.

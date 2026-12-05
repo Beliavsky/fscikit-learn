@@ -4,6 +4,7 @@
 module sklearn_safe_square
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix
   use,intrinsic::iso_fortran_env,only:int8,int16,int64,real32
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
@@ -26,6 +27,7 @@ module sklearn_safe_square
     module procedure owned_bool_1
     module procedure owned_bool_2
     module procedure owned_csr
+    module procedure owned_csc
   end interface
   interface safe_sqr_inplace
     module procedure inplace_r64_1
@@ -43,8 +45,34 @@ module sklearn_safe_square
     module procedure inplace_bool_1
     module procedure inplace_bool_2
     module procedure inplace_csr
+    module procedure inplace_csc
   end interface
 contains
+  function owned_csc(x)result(y)
+    type(csc_matrix),intent(in)::x
+    type(csc_matrix)::y
+    type(ieee_status_type)::status
+    integer::active
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'safe_sqr requires nonempty samples and features')
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    ! check_array validates the full data buffer before SciPy copy prunes it.
+    call require(all(ieee_is_finite(x%data)),'safe_sqr requires finite input')
+    active=x%nnz();y=x;y%indices=x%indices(:active);y%data=x%data(:active)
+    call inplace_csc(y)
+    call ieee_set_status(status)
+  end function
+  subroutine inplace_csc(x)
+    type(csc_matrix),intent(inout)::x
+    type(ieee_status_type)::status
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'safe_sqr requires nonempty samples and features')
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call require(all(ieee_is_finite(x%data)),'safe_sqr requires finite input')
+    ! copy=False squares every allocated slot, including inactive capacity.
+    x%data=x%data*x%data
+    call ieee_set_status(status)
+  end subroutine
   elemental integer(int64) function square_bits(x,width)result(y)
     integer(int64),intent(in)::x
     integer,intent(in)::width

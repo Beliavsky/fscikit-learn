@@ -1,5 +1,19 @@
 # API conventions and recipes
 
+## CSC safe squaring
+
+`y=safe_sqr(x)` and `call safe_sqr_inplace(x)` accept owned real64 CSC through
+`sklearn_safe_square`, `sklearn_extmath` and the facade. Both require nonempty
+matrix dimensions and finite values in the entire allocated data buffer,
+including inactive capacity. A nonempty shape with no stored entries is valid.
+
+The owned result prunes inactive capacity and leaves the original input intact.
+The in-place form keeps capacity and squares every allocated slot. Stored
+duplicates are squared separately without sorting or coalescing; explicit zeros
+remain stored and squared zeros are positive. Finite inputs may overflow to
+infinity or underflow to zero. Caller IEEE state is restored and no dense
+matrix is allocated. Run `fpm run --example csc_square`.
+
 ## CSC stored density
 
 `value=density(x)` accepts owned real64 CSC storage through the numeric module,

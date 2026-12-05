@@ -22805,3 +22805,22 @@ removes all 37 generated executables / 1,051,228,365 bytes (about 0.98 GiB) from
 two resolved task-owned temporary roots. Post-cleanup source/object/report/
 snapshot hashes verify; free space is 3,950,993,408 bytes. Core types stay 225;
 the broader translation remains unfinished. Nothing was pushed.
+
+
+## CSC safe squaring
+
+Extended safe_sqr and safe_sqr_inplace to owned real64 CSC storage. Both
+validate all allocated values before copying or mutation, so nonfinite unused
+capacity is rejected even when the owned result would prune that tail. Owned
+results retain only the active prefix; in-place calls square every allocated
+slot. Neither sorts/coalesces duplicates nor eliminates explicit zeros. Finite
+overflow/underflow results and positive squared zeros follow Source arithmetic,
+while caller IEEE state is restored. Empty dimensions are diagnosed, whereas
+nonempty shapes with no stored entries are accepted. No dense matrix is built.
+
+Original dense/CSR procedure bodies remain unchanged. Tests cover copied and
+in-place raw matrix/array storage, inactive finite/nonfinite tails, overflow,
+subnormals, duplicate coordinates and a 100,000-by-200,000 sparse shape. Final
+coherent build/package verification and cleanup will be recorded below.
+Original adapters remain MIT with retained sklearn/SciPy BSD attribution; no
+core type or extension algorithm is added and core types stay 225.
