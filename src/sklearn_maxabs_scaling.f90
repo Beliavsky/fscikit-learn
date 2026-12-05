@@ -3,6 +3,9 @@
 module sklearn_maxabs_scaling
  use sklearn_common,only:dp,require
  use sklearn_sparse,only:csr_matrix
+ use sklearn_csc,only:csc_matrix
+ use sklearn_sparse_operations,only:min_max_axis,inplace_column_scale
+ use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
  use sklearn_stateless_preprocessing,only:sorted_sparse
  use sklearn_ieee_math,only:ieee_difference,ieee_product,ieee_quotient
  use,intrinsic::iso_fortran_env,only:int64
@@ -17,16 +20,126 @@ module sklearn_maxabs_scaling
  contains
   procedure,private::fit_dense,fit_csr,partial_dense,partial_csr
   procedure,private::transform_dense,transform_csr,inverse_dense,inverse_csr,fit_transform_dense,fit_transform_csr
-  generic::fit=>fit_dense,fit_csr
-  generic::partial_fit=>partial_dense,partial_csr
-  generic::transform=>transform_dense,transform_csr
-  generic::inverse_transform=>inverse_dense,inverse_csr
-  generic::fit_transform=>fit_transform_dense,fit_transform_csr
+  procedure,private::fit_csc,partial_csc,transform_csc,inverse_csc,fit_transform_csc
+  generic::fit=>fit_dense,fit_csr,fit_csc
+  generic::partial_fit=>partial_dense,partial_csr,partial_csc
+  generic::transform=>transform_dense,transform_csr,transform_csc
+  generic::inverse_transform=>inverse_dense,inverse_csr,inverse_csc
+  generic::fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
  end type
  interface maxabs_scale
-  module procedure scale_dense,scale_vector,scale_csr
+  module procedure scale_dense,scale_vector,scale_csr,scale_csc
  end interface
 contains
+ subroutine check_csc(x)
+  type(csc_matrix),intent(in)::x
+  call x%validate()
+  call require(x%n_rows>0.and.x%n_cols>0,'MaxAbsScaler CSC input must be nonempty')
+  call require(all(ieee_is_finite(x%data).or.ieee_is_nan(x%data)),'MaxAbsScaler input contains infinity')
+ end subroutine
+ function csc_owned_prefix(x)result(z)
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::z
+  integer::active
+  call x%validate();active=x%nnz();z=x
+  z%indices=x%indices(:active);z%data=x%data(:active)
+ end function
+ function csc_extrema(x,axis)result(values)
+  type(csc_matrix),intent(inout)::x
+  integer,intent(in)::axis
+  real(dp),allocatable::values(:),low(:),high(:)
+  integer::j
+  call min_max_axis(x,axis,low,high,ignore_nan=.true.)
+  allocate(values(size(low)))
+  do j=1,size(low)
+   values(j)=ieee_value(0._dp,ieee_quiet_nan)
+   if(.not.ieee_is_nan(low(j)).and..not.ieee_is_nan(high(j)))values(j)=max(abs(low(j)),abs(high(j)))
+  end do
+ end function
+ subroutine partial_csc(self,x)
+  class(maxabs_scaler),intent(inout)::self
+  type(csc_matrix),intent(inout)::x
+  type(ieee_status_type)::status
+  real(dp),allocatable::values(:)
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call check_csc(x)
+  if(self%n_samples_seen_>0)call require(x%n_cols==self%n_features_in_,'MaxAbsScaler feature count mismatch')
+  ! Source major-axis extrema canonicalize noncanonical CSC input in place.
+  values=csc_extrema(x,0);call update(self,values,x%n_rows)
+  call ieee_set_status(status)
+ end subroutine
+ subroutine fit_csc(self,x)
+  class(maxabs_scaler),intent(inout)::self
+  type(csc_matrix),intent(inout)::x
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call reset(self);call self%partial_fit(x)
+  call ieee_set_status(status)
+ end subroutine
+ function transform_csc(self,x)result(z)
+  class(maxabs_scaler),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::z
+  real(dp),allocatable::factors(:)
+  integer::j
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call fitted(self);z=csc_owned_prefix(x);call check_csc(z)
+  call require(z%n_cols==self%n_features_in_,'MaxAbsScaler feature count mismatch')
+  allocate(factors(size(self%scale_)))
+  do j=1,size(factors);factors(j)=ieee_quotient(1._dp,self%scale_(j));end do
+  call inplace_column_scale(z,factors)
+  call ieee_set_status(status)
+ end function
+ function inverse_csc(self,x)result(z)
+  class(maxabs_scaler),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::z
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call fitted(self);z=csc_owned_prefix(x);call check_csc(z)
+  call require(z%n_cols==size(self%scale_),'MaxAbsScaler CSC inverse width mismatch')
+  call inplace_column_scale(z,self%scale_)
+  call ieee_set_status(status)
+ end function
+ function fit_transform_csc(self,x)result(z)
+  class(maxabs_scaler),intent(inout)::self
+  type(csc_matrix),intent(inout)::x
+  type(csc_matrix)::z
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call self%fit(x);z=self%transform(x)
+  call ieee_set_status(status)
+ end function
+ function scale_csc(x,axis)result(z)
+  type(csc_matrix),intent(inout)::x
+  integer,intent(in),optional::axis
+  type(csc_matrix)::z
+  type(maxabs_scaler)::model
+  real(dp),allocatable::scales(:)
+  type(ieee_status_type)::status
+  integer::along,j,k
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  along=0;if(present(axis))along=axis
+  call require(along==0.or.along==1,'maxabs_scale axis must be zero or one')
+  call check_csc(x)
+  if(along==0)then
+   z=model%fit_transform(x)
+  else
+   scales=csc_extrema(x,1);z=csc_owned_prefix(x)
+   do j=1,size(scales)
+    if(.not.ieee_is_nan(scales(j)))then
+     if(scales(j)<10*epsilon(1._dp))scales(j)=1
+    end if
+   end do
+   do j=1,z%n_cols
+    do k=z%indptr(j),z%indptr(j+1)-1
+     z%data(k)=ieee_product(z%data(k),ieee_quotient(1._dp,scales(z%indices(k))))
+    end do
+   end do
+  end if
+  call ieee_set_status(status)
+ end function
  subroutine check_dense(x)
   real(dp),intent(in)::x(:,:)
   call require(size(x,1)>0.and.size(x,2)>0,'MaxAbsScaler input must be nonempty')

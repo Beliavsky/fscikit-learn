@@ -1,5 +1,22 @@
 # API conventions and recipes
 
+## MaxAbsScaler CSC methods and free scaling
+
+`maxabs_scaler` accepts CSC in `fit`, `partial_fit`, `fit_transform`, `transform`
+and `inverse_transform`. CSC transformations return owned CSC results. Fitting
+uses Source's major-axis extrema reduction, so noncanonical CSC input may be
+sorted, coalesced and pruned in place. The fitting arguments therefore have
+`intent(inout)` and require variables. Already canonical input retains its
+capacity and the pinned SciPy tail-reduction behavior. Queries copy-prune
+inactive slots before value validation and preserve the original query buffer.
+
+`z=maxabs_scale(x,axis)` also accepts CSC, with axes 0 and 1. Axis 0 can
+canonicalize the input during fitting; axis 1 leaves original CSC storage intact
+and retains raw duplicates in the returned CSC matrix. NaNs, near-zero maxima,
+streaming counts and fitted maximum propagation follow Source. All new CSC
+entry points preserve caller IEEE state and avoid dense matrix allocation.
+Run `fpm run --example csc_maxabs`.
+
 ## CSC free scaling
 
 `z=scale(x,axis=0,with_mean=.false.)` accepts CSC and returns an owned CSC copy.

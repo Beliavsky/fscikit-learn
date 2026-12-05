@@ -22980,3 +22980,24 @@ task-owned temporary roots. Retained source/object/report/snapshot hashes verify
 afterward; free space is 2,891,059,200 bytes. Original MIT integration and retained
 BSD terms remain; core types stay 225 and the broader goal stays open. Nothing
 was pushed.
+
+
+## MaxAbsScaler CSC estimator and functional paths
+
+Added direct CSC fit/partial_fit/fit_transform/transform/inverse_transform and
+both-axis maxabs_scale. Fitting retains Source input canonicalization, including
+sorting/coalescing/pruning of noncanonical CSC arrays. Fitting arguments are
+therefore inout. Canonical capacity and pinned tail-reduction behavior remain.
+Owned CSC query results prune inactive storage before infinity validation;
+query inputs remain intact. Axis-zero functional scaling may canonicalize input,
+whereas axis-one scaling retains original input and raw returned duplicates.
+Streaming maxima, NaN propagation, near-zero scale handling and caller IEEE
+state follow the documented numerical/typed contracts. No dense matrix is built.
+
+Existing dense/CSR bodies are unchanged. New bindings require a coherent full
+package rebuild before dependent regressions. Reference/native checks include
+raw mutation, sparse formats, tails, streaming/refits, missing values, inverse
+operations and a 100,000-by-100,000 sparse lifecycle. Final verification and
+cleanup will be recorded below. Original adapters remain MIT with retained
+sklearn/SciPy BSD terms; no core type or extension algorithm is added. Core types
+stay 225 and the broader goal remains open.
