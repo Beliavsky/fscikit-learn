@@ -4432,3 +4432,15 @@ refit convention follow svm/_base.py and linear_model/_logistic.py. Native typed
 CSR storage, ownership, clone/search integration and validation glue are MIT.
 OvR probability evaluation follows sklearn linear_model/_base.py and SciPy
 1.15.3 special/xsf/log_exp.h (expit); existing SciPy BSD attribution applies.
+
+### Logistic SAG/SAGA and elastic-net cross-validation
+
+Gradient memory, lazy coefficient updates, proximal updates, step sizes,
+seeded row sampling, sparse intercept decay and stopping follow scikit-learn
+1.6.1 linear_model/_sag.py, linear_model/_sag_fast.pyx.tp,
+utils/_seq_dataset.pyx.tp and _loss/_loss.pyx.tp. Base fitting, warm-start
+boundaries and joint C/l1-ratio CV selection follow linear_model/_logistic.py.
+Existing scikit-learn BSD attribution in LICENSES/scikit-learn-COPYING applies
+to translated portions. Native typed state, owned dense/CSR storage, explicit
+ratio-axis path arrays, clone/search integration and validation glue are MIT.
+Pinned reference file hashes are in validation/logistic_sag_provenance.json.

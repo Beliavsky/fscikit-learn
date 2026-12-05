@@ -22388,3 +22388,23 @@ task-owned temporary roots. Post-cleanup checks verify their absence and retaine
 source, object, report and dependency-snapshot hashes in cleanup.json. Source,
 Git, reports and reusable archives/modules/objects remain. Core type count stays
 225; the overall sklearn translation remains open. Nothing was pushed.
+
+## Logistic SAG/SAGA development
+
+Added dense/CSR SAG and SAGA logistic solvers, including SAGA L1 and elastic-net
+penalties, coefficient warm starts, and cross-validation with complete
+optimizer-memory continuation across C. Elastic-net CV retains all ratio paths
+and selects C and ratio jointly. Native ratio-axis arrays and legacy
+selected-ratio views are described in API.md.
+
+Development reference checks pass 468 kernel cases / 1,404 solve stages,
+four 324-case base-estimator matrices (SAG L2 and SAGA L2/L1/elastic-net),
+three 192-case ordinary CV matrices, and 96 full elastic-net CV configurations.
+The latter compare paths, scores, iterations, selected C/ratio, coefficients
+and predictions, including duplicate ratios, ratio endpoints, multiclass,
+dense/CSR, weights and both refit modes. sklearn 1.6.1 refit=False requires a
+NumPy ratio array to avoid its list-indexing TypeError; the reference uses one.
+Independent native tests verify weighted objective KKT conditions and exact
+elastic-net CV endpoint equivalence to L2/L1. These are development checks;
+coherent checked/optimized package validation remains pending.
+Both unpenalized base solvers additionally pass 381 Source configurations each.

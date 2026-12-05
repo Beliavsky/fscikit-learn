@@ -76,6 +76,7 @@ contains
         copy%fit_intercept=model%fit_intercept;copy%warm_start=model%warm_start
         copy%solver=model%solver;copy%penalty=model%penalty;copy%multi_class=model%multi_class
         copy%dual=model%dual;copy%intercept_scaling=model%intercept_scaling;copy%random_state=model%random_state
+        copy%l1_ratio=model%l1_ratio
         copy%class_weight_mode=model%class_weight_mode;copy%class_weights=model%class_weights
         model=copy
       end block

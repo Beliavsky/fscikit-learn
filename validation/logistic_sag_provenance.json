@@ -1,0 +1,27 @@
+{
+  "reference": "scikit-learn 1.6.1",
+  "license": "BSD-3-Clause; see LICENSES/scikit-learn-COPYING",
+  "normalization": "CRLF to LF",
+  "files": [
+    {
+      "path": "linear_model/_sag.py",
+      "sha256_lf": "e7a5fdd1d78f22f404406e930c3afa3d6327a0beb2614435d0d405e3d2621a15"
+    },
+    {
+      "path": "linear_model/_sag_fast.pyx.tp",
+      "sha256_lf": "d12b911d4d57f14a7beb76831f9e4aa54c38860aa4f0a297b54b77c7438f6e8c"
+    },
+    {
+      "path": "utils/_seq_dataset.pyx.tp",
+      "sha256_lf": "e38fd8e3c6385e1c0f62246a96413ebef978dcebdc22bf0ade23ed1e57878be0"
+    },
+    {
+      "path": "_loss/_loss.pyx.tp",
+      "sha256_lf": "e4526fe44a183fecc042950462f45ebb08dc02640921534f4814b2b8f2d098fe"
+    },
+    {
+      "path": "linear_model/_logistic.py",
+      "sha256_lf": "148a6827b2b62cac430cb28990323fb94d554c8c07a497601e84fd219c800fdc"
+    }
+  ]
+}

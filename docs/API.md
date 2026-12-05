@@ -1,5 +1,28 @@
 # API conventions and recipes
 
+## Logistic SAG/SAGA development interfaces
+
+`logistic_regression` and `logistic_regression_cv` accept `solver='sag'` or
+`solver='saga'` with dense or CSR fitting. SAG supports L2 or no penalty;
+SAGA also supports L1 and elastic-net. For elastic-net base fits set
+`penalty='elasticnet'` and `l1_ratio` in [0,1]. For CV allocate `l1_ratios(:)`;
+`l1_ratio_(:)` publishes selected ratios and `l1_ratios_(:)` the fitted grid.
+CV supports L1/L2/elastic-net penalties; unpenalized fitting is base-only.
+
+Elastic-net CV exposes `elastic_coefs_paths_` with axes
+(published class, fold, C, ratio, coefficient/intercept), `elastic_score_paths_`
+with axes (published class, fold, C, ratio), and `elastic_n_iter_paths_` /
+`elastic_converged_paths_` with axes (optimizer head, fold, C, ratio).
+`best_l1_indices_by_class_` gives one-based ratio indices per class/fold.
+Existing path arrays expose the selected ratio for each class/fold. With
+`refit=.false.`, coefficients, C and selected ratios are fold averages.
+
+Integer `random_state` controls row sampling. CV continues gradient memory
+across C; separate base warm fits reuse coefficients and restart that memory.
+Sparse intercept updates retain the source 0.01 decay. Source coefficient-only
+stopping and zero-epoch iteration accounting are preserved. Development
+reference checks pass; coherent package validation remains pending.
+
 ## Package use
 
 `use sklearn` exposes the core scikit-learn algorithm surface. Any future

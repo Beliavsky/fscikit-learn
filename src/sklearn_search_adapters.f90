@@ -308,6 +308,12 @@ contains
       model%steps(step)%action='passthrough'
     class is(logistic_regression)
       select case(name)
+      case('l1_ratio')
+        select type(model)
+        type is(logistic_regression)
+          model%l1_ratio=-1;if(value%kind/=5)model%l1_ratio=value%as_real()
+        class default;done=.false.
+        end select
       case('dual');model%dual=value%as_logical()
       case('intercept_scaling');model%intercept_scaling=value%as_real()
       case('random_state');model%random_state=value%as_integer()

@@ -15,6 +15,8 @@ module sklearn_linear_model
   use sklearn_logistic_newton_cg,only:logistic_newton_cg_solve
   use sklearn_logistic_newton_cholesky,only:logistic_newton_cholesky_solve
   use sklearn_logistic_liblinear,only:logistic_liblinear_solve
+  use sklearn_logistic_sag,only:logistic_sag_state,logistic_sag_solve
+  use sklearn_kernel_dispatch,only:sag_row_norm=>kernel_dense_norm_squared
   use sklearn_glm_newton,only:glm_newton_solve
   use sklearn_class_weight,only:class_weight_map,compute_class_weight
   use sklearn_sparse,only:csr_matrix,csr_from_dense
@@ -140,12 +142,13 @@ module sklearn_linear_model
     logical :: dual=.false.
     real(dp) :: c=1, tol=1.e-8_dp
     real(dp) :: intercept_scaling=1
+    real(dp) :: l1_ratio=-1
     integer :: max_iter=200,n_iter_=0
     integer :: random_state=0
     integer, allocatable :: classes_(:)
     real(dp), allocatable :: coef_(:,:),intercept_(:)
     character(16)::solver='native-newton',solver_used_=''
-    character(8)::penalty='l2'
+    character(16)::penalty='l2'
     character(128)::optimization_message_=''
     character(16)::multi_class='auto',multi_class_used_=''
     character(8)::class_weight_mode='none'
@@ -180,6 +183,10 @@ module sklearn_linear_model
     real(dp),allocatable::score_paths_(:,:,:)
     integer,allocatable::n_iter_paths_(:,:,:),best_c_indices_by_class_(:,:)
     logical,allocatable::converged_paths_(:,:,:)
+    real(dp),allocatable::l1_ratios(:),l1_ratio_(:),l1_ratios_(:)
+    real(dp),allocatable::elastic_coefs_paths_(:,:,:,:,:),elastic_score_paths_(:,:,:,:)
+    integer,allocatable::elastic_n_iter_paths_(:,:,:,:),best_l1_indices_by_class_(:,:)
+    logical,allocatable::elastic_converged_paths_(:,:,:,:)
   contains
     procedure :: fit_dense=>logistic_cv_fit,fit_csr=>logistic_cv_fit_csr
     procedure :: score_dense=>logistic_cv_score,score_csr=>logistic_cv_score_csr
@@ -2610,7 +2617,7 @@ contains
       call logistic_fit_liblinear(self,y,sample_weight,sparse=x);return
     end if
     call require(.not.self%dual,'dual logistic fitting requires liblinear')
-    call require((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'),'CSR LogisticRegression fitting requires lbfgs, newton-cg or newton-cholesky')
+    call require((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'.or.self%solver=='sag'.or.self%solver=='saga'),'CSR LogisticRegression fitting requires an iterative logistic solver')
     if(self%warm_start)call logistic_warm_initial(self,x%n_cols,size(unique_labels(y)),initial_coef,initial_intercept)
     call logistic_fit_lbfgs(self,y,sample_weight,sparse=x,initial_coef=initial_coef,initial_intercept=initial_intercept)
   end subroutine
@@ -2768,6 +2775,69 @@ contains
       call logistic_lbfgs_solve(point,target,weight,alpha,tol,max_iter,n_iter,converged,message,dense,sparse)
     end if
   end subroutine
+  subroutine logistic_sag_controls(self)
+    class(logistic_regression),intent(in)::self
+    call require(.not.self%dual,'dual logistic fitting requires liblinear')
+    call require(self%random_state>=0,'logistic SAG random_state must be nonnegative')
+    if(self%solver=='saga')then
+      call require(any(self%penalty==[character(16)::'l1','l2','none','elasticnet']),'unsupported SAGA logistic penalty')
+    else
+      call require(self%penalty=='l2'.or.self%penalty=='none','SAG logistic supports l2 or no penalty')
+    end if
+    if(self%penalty=='elasticnet')then
+      call require(ieee_is_finite(self%l1_ratio),'SAGA l1_ratio must be finite')
+      call require(self%l1_ratio>=0.and.self%l1_ratio<=1,'SAGA elasticnet requires l1_ratio between zero and one')
+    end if
+  end subroutine
+  subroutine logistic_sag_call(self,point,target,weight,rng,state,n_iter,converged,message,dense,sparse,max_squared_sum)
+    class(logistic_regression),intent(in)::self
+    real(dp),intent(inout)::point(:,:)
+    integer,intent(in)::target(:)
+    real(dp),intent(in)::weight(:)
+    type(legacy_random_state),intent(inout)::rng
+    type(logistic_sag_state),intent(inout)::state
+    integer,intent(out)::n_iter
+    logical,intent(out)::converged
+    character(*),intent(out)::message
+    real(dp),optional,intent(in)::dense(:,:),max_squared_sum
+    type(csr_matrix),optional,intent(in)::sparse
+    real(dp)::alpha,beta
+    logical::halting(size(ieee_all)),raised(size(ieee_all))
+    call glm_suspend_ieee(halting,raised)
+    alpha=0;beta=0
+    select case(self%penalty)
+    case('l2');alpha=1/self%c
+    case('l1');beta=1/self%c
+    case('elasticnet');alpha=(1/self%c)*(1-self%l1_ratio);beta=(1/self%c)*self%l1_ratio
+    end select
+    call logistic_sag_solve(point,target,weight,alpha,beta,self%tol,self%max_iter,self%solver=='saga',rng,state, &
+      n_iter,converged,dense,sparse,max_squared_sum)
+    call glm_restore_ieee(halting,raised)
+    message=trim(self%solver)//' logistic converged'
+    if(.not.converged)message=trim(self%solver)//' logistic epoch limit'
+  end subroutine
+  real(dp)function logistic_sag_maxnorm(dense,sparse)result(maximum)
+    real(dp),optional,intent(in)::dense(:,:)
+    type(csr_matrix),optional,intent(in)::sparse
+    real(dp)::value
+    integer::i,j
+    logical::halting(size(ieee_all)),raised(size(ieee_all))
+    call glm_suspend_ieee(halting,raised);maximum=0
+    if(present(dense))then
+      do i=1,size(dense,1)
+        maximum=max(maximum,sag_row_norm(dense(i,:)))
+      end do
+    else
+      do i=1,sparse%n_rows
+        value=0
+        do j=sparse%indptr(i),sparse%indptr(i+1)-1
+          value=value+sparse%data(j)*sparse%data(j)
+        end do
+        maximum=max(maximum,value)
+      end do
+    end if
+    call glm_restore_ieee(halting,raised)
+  end function
   subroutine logistic_set_weight_mode(self,mode)
     class(logistic_regression),intent(inout)::self
     character(*),intent(in)::mode
@@ -2797,11 +2867,13 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),dense(:,:),initial_coef(:,:),initial_intercept(:)
     type(csr_matrix),optional,intent(in)::sparse
     integer,optional,intent(in)::classes(:)
+    type(logistic_sag_state)::sag_memory
+    type(legacy_random_state)::sag_rng
     real(dp),allocatable::point(:,:),weight(:),original_weight(:),factors(:)
     integer,allocatable::target(:),encoded(:)
     integer::n,p,k,i,rows,heads,head,positive,selected
     real(dp)::alpha
-    logical::multinomial,halting(size(ieee_all)),raised(size(ieee_all))
+    logical::multinomial,stochastic,halting(size(ieee_all)),raised(size(ieee_all))
     call require(present(dense).neqv.present(sparse),'logistic fit requires exactly one input matrix')
     if(present(dense))then
       call check_xy(dense,size(y));n=size(dense,1);p=size(dense,2)
@@ -2814,7 +2886,12 @@ contains
     call require(self%c>0,'logistic C must be positive')
     call require(ieee_is_finite(self%tol),'logistic tolerance must be finite')
     call require(self%tol>=0.and.self%max_iter>=0,'invalid logistic iterative solver controls')
-    call require(self%penalty=='l2'.or.self%penalty=='none','logistic iterative solvers support l2 or none penalty')
+    stochastic=self%solver=='sag'.or.self%solver=='saga'
+    if(stochastic)then
+      call logistic_sag_controls(self)
+    else
+      call require(self%penalty=='l2'.or.self%penalty=='none','logistic iterative solvers support l2 or none penalty')
+    end if
     call require(any(self%multi_class==[character(16)::'auto','ovr','multinomial']),'unsupported logistic multi_class')
     call require(any(self%class_weight_mode==[character(8)::'none','balanced','custom']),'unsupported logistic class weight mode')
     self%classes_=unique_labels(y);if(present(classes))self%classes_=classes
@@ -2889,8 +2966,14 @@ contains
       call glm_suspend_ieee(halting,raised)
       alpha=0;if(self%penalty=='l2')alpha=1/(self%c*numpy_sum(weight))
       call glm_restore_ieee(halting,raised)
-      call logistic_iterative_solve(self%solver,point,target,weight,alpha,self%tol,self%max_iter,self%n_iter_per_class_(head), &
-        self%converged_per_class_(head),self%optimization_messages_(head),dense,sparse)
+      if(stochastic)then
+        sag_memory=logistic_sag_state();call sag_rng%seed(self%random_state)
+        call logistic_sag_call(self,point,target,weight,sag_rng,sag_memory,self%n_iter_per_class_(head), &
+          self%converged_per_class_(head),self%optimization_messages_(head),dense,sparse)
+      else
+        call logistic_iterative_solve(self%solver,point,target,weight,alpha,self%tol,self%max_iter,self%n_iter_per_class_(head), &
+          self%converged_per_class_(head),self%optimization_messages_(head),dense,sparse)
+      end if
       if(multinomial)then
         if(k==2)then
           self%coef_(1,:)=point(2,:p)
@@ -2920,14 +3003,18 @@ contains
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp),allocatable::raw_weight(:),fit_weight(:)
-    call require((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'.or.self%solver=='liblinear'),'CSR LogisticRegressionCV fitting requires an iterative logistic solver or liblinear')
+    call require((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'.or.self%solver=='liblinear'.or.self%solver=='sag'.or.self%solver=='saga'),'CSR LogisticRegressionCV fitting requires an iterative logistic solver or liblinear')
     call x%validate()
     call require(x%n_rows>0.and.x%n_cols>0.and.x%n_rows==size(y),'LogisticRegressionCV sparse fit shape mismatch')
     call require(all(ieee_is_finite(x%data)),'LogisticRegressionCV sparse values must be finite')
     call logistic_cv_prepare(self,y,x%n_rows,x%n_cols,sample_weight,raw_weight,fit_weight)
     call require(maxval(abs(x%data))<=sqrt(huge(1._dp))/(16*real(x%n_rows,dp)*real(x%n_cols,dp)*size(self%classes_)), &
       'LogisticRegressionCV sparse values exceed existing working range')
-    call logistic_cv_finish_lbfgs(self,y,raw_weight,fit_weight,sparse=x)
+    if(self%penalty=='elasticnet')then
+      call logistic_cv_finish_elastic(self,y,raw_weight,fit_weight,sparse=x)
+    else
+      call logistic_cv_finish_lbfgs(self,y,raw_weight,fit_weight,sparse=x)
+    end if
   end subroutine
   real(dp)function logistic_cv_score_csr(self,x,y,sample_weight)result(value)
     class(logistic_regression_cv),intent(in)::self
@@ -2974,7 +3061,7 @@ contains
       call logistic_fit_liblinear(self,y,sample_weight,dense=x);return
     end if
     call require(.not.self%dual,'dual logistic fitting requires liblinear')
-    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'))then
+    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'.or.self%solver=='sag'.or.self%solver=='saga'))then
       call logistic_fit_lbfgs(self,y,sample_weight,dense=x,initial_coef=initial_coef,initial_intercept=initial_intercept,classes=classes)
       return
     end if
@@ -3466,17 +3553,21 @@ contains
     integer,intent(in)::y(:)
     type(logistic_regression)::worker
     type(legacy_random_state)::liblinear_seeds
+    type(legacy_random_state)::sag_rng
+    type(logistic_sag_state)::sag_memory
     real(dp),allocatable::point(:,:),averaged(:,:),totals(:),fold_weight(:)
     integer,allocatable::encoded(:),target(:),test_target(:),train(:),test(:),present_classes(:)
-    logical::joint,ok,halting(size(ieee_all)),raised(size(ieee_all))
+    logical::joint,stochastic,ok,halting(size(ieee_all)),raised(size(ieee_all))
     integer::n,p,k,m,q,heads,rows,h,f,j,c,i,best,iterations,nfolds,positive,selected
-    real(dp)::alpha,chosen_c,mass
+    real(dp)::alpha,chosen_c,mass,maxnorm
     character(128)::message
     call require(present(dense).neqv.present(sparse),'LogisticRegressionCV path engine requires exactly one matrix')
     n=size(y);p=0
     if(present(dense))p=size(dense,2)
     if(present(sparse))p=sparse%n_cols
     k=size(self%classes_);m=k;if(k==2)m=1
+    stochastic=self%solver=='sag'.or.self%solver=='saga';maxnorm=0
+    if(stochastic)maxnorm=logistic_sag_maxnorm(dense,sparse)
     q=p+merge(1,0,self%fit_intercept);nfolds=size(self%cv_splits_)
     joint=self%multi_class=='multinomial'.or.(self%multi_class=='auto'.and.k>2.and.self%solver/='liblinear')
     heads=1;rows=k
@@ -3502,6 +3593,7 @@ contains
     worker%tol=self%tol;worker%max_iter=self%max_iter
     worker%penalty=self%penalty;worker%dual=self%dual;worker%random_state=self%random_state
     worker%intercept_scaling=self%intercept_scaling
+    worker%l1_ratio=self%l1_ratio
     do h=1,heads
       positive=h-1;if(k==2)positive=1
       do f=1,nfolds
@@ -3529,13 +3621,25 @@ contains
         end if
         fold_weight=fit_weight(train);allocate(point(rows,q));point=0
         if(self%solver=='liblinear')call liblinear_seeds%seed(self%random_state)
+        if(stochastic)then
+          sag_memory=logistic_sag_state();call sag_rng%seed(self%random_state)
+        end if
         do j=1,size(self%cs_)
           call glm_suspend_ieee(halting,raised)
           alpha=1/(self%cs_(j)*numpy_sum(fold_weight))
           call glm_restore_ieee(halting,raised)
           ! Preserve the complete optimizer point along Cs, including both
           ! binary-multinomial rows that the public coefficient path compresses.
-          if(self%solver=='liblinear')then
+          if(stochastic)then
+            worker%c=self%cs_(j)
+            if(present(dense))then
+              call logistic_sag_call(worker,point,target,fold_weight,sag_rng,sag_memory,iterations,ok,message, &
+                dense=train_dense,max_squared_sum=maxnorm)
+            else
+              call logistic_sag_call(worker,point,target,fold_weight,sag_rng,sag_memory,iterations,ok,message, &
+                sparse=train_sparse,max_squared_sum=maxnorm)
+            end if
+          else if(self%solver=='liblinear')then
             worker%c=self%cs_(j)
             if(present(dense))then
               call logistic_fit_liblinear(worker,2*target-1,fold_weight,dense=train_dense,seed_stream=liblinear_seeds)
@@ -3581,6 +3685,7 @@ contains
     self%n_iter_path_=maxval(self%n_iter_paths_,dim=1);self%converged_path_=all(self%converged_paths_,dim=1)
     self%all_cv_converged_=all(self%converged_paths_)
     self%c_=spread(0._dp,1,m);self%refit_init_=spread(spread(0._dp,1,m),2,q)
+    self%l1_ratio_=spread(-1._dp,1,m);if(self%penalty=='elasticnet')self%l1_ratio_=self%l1_ratio
     self%coef_=spread(spread(0._dp,1,m),2,p);self%intercept_=spread(0._dp,1,m)
     self%n_iter_per_class_=spread(0,1,merge(heads,0,self%refit))
     self%converged_per_class_=spread(.false.,1,merge(heads,0,self%refit))
@@ -3639,7 +3744,10 @@ contains
         call glm_suspend_ieee(halting,raised)
         alpha=1/(chosen_c*numpy_sum(fit_weight))
         call glm_restore_ieee(halting,raised)
-        if(self%solver=='liblinear')then
+        if(stochastic)then
+          worker%c=chosen_c;sag_memory=logistic_sag_state();call sag_rng%seed(self%random_state)
+          call logistic_sag_call(worker,point,target,fit_weight,sag_rng,sag_memory,iterations,ok,message,dense,sparse,maxnorm)
+        else if(self%solver=='liblinear')then
           worker%c=chosen_c
           ! sklearn 1.6.1 CV refit omits dual/intercept_scaling when it calls
           ! _logistic_regression_path, so only the CV folds use those controls.
@@ -3683,6 +3791,177 @@ contains
       self%optimization_message_=self%optimization_messages_(selected)
     end if
   end subroutine
+  subroutine logistic_cv_finish_elastic(self,y,raw_weight,fit_weight,dense,sparse)
+    ! Independent Source C paths per ratio, followed by joint C/ratio selection.
+    ! Full arrays keep an explicit ratio axis; legacy views select that ratio.
+    class(logistic_regression_cv),intent(inout)::self
+    integer,intent(in)::y(:)
+    real(dp),intent(in)::raw_weight(:),fit_weight(:)
+    real(dp),optional,intent(in)::dense(:,:)
+    type(csr_matrix),optional,intent(in)::sparse
+    type(logistic_regression_cv)::part
+    type(logistic_regression)::worker
+    type(logistic_sag_state)::memory
+    type(legacy_random_state)::rng
+    real(dp),allocatable::totals(:),averaged(:,:),point(:,:)
+    integer,allocatable::encoded(:),target(:)
+    real(dp)::chosen_c,chosen_ratio,maxnorm
+    integer::p,k,m,q,nc,nr,nf,heads,rows,r,j,f,h,channel,best,bc,br,positive,iterations,selected,i
+    logical::joint,ok
+    character(128)::message
+    call require(self%solver=='saga'.and.self%penalty=='elasticnet','elastic-net logistic CV requires SAGA')
+    p=0;if(present(dense))p=size(dense,2)
+    if(present(sparse))p=sparse%n_cols
+    k=size(self%classes_);m=k;if(k==2)m=1
+    q=p+merge(1,0,self%fit_intercept);nc=size(self%cs_);nr=size(self%l1_ratios);nf=size(self%cv_splits_)
+    joint=self%multi_class=='multinomial'.or.(self%multi_class=='auto'.and.k>2)
+    heads=1;rows=k
+    if(.not.joint)then
+      rows=1;if(k>2)heads=k
+    end if
+    part=self;part%refit=.false.
+    allocate(self%elastic_coefs_paths_(m,nf,nc,nr,q),self%elastic_score_paths_(m,nf,nc,nr), &
+      self%elastic_n_iter_paths_(heads,nf,nc,nr),self%elastic_converged_paths_(heads,nf,nc,nr), &
+      self%best_l1_indices_by_class_(m,nf))
+    do r=1,nr
+      part%l1_ratio=self%l1_ratios(r)
+      call logistic_cv_finish_lbfgs(part,y,raw_weight,fit_weight,dense,sparse)
+      self%elastic_coefs_paths_(:,:,:,r,:)=part%coefs_paths_
+      self%elastic_score_paths_(:,:,:,r)=part%score_paths_
+      self%elastic_n_iter_paths_(:,:,:,r)=part%n_iter_paths_
+      self%elastic_converged_paths_(:,:,:,r)=part%converged_paths_
+    end do
+    self%coefs_paths_=self%elastic_coefs_paths_(:,:,:,1,:)
+    self%score_paths_=self%elastic_score_paths_(:,:,:,1)
+    self%n_iter_paths_=self%elastic_n_iter_paths_(:,:,:,1)
+    self%converged_paths_=self%elastic_converged_paths_(:,:,:,1)
+    self%best_c_indices_by_class_=spread(spread(1,1,m),2,nf)
+    self%c_=spread(0._dp,1,m);self%l1_ratio_=spread(0._dp,1,m)
+    self%refit_init_=spread(spread(0._dp,1,m),2,q)
+    self%coef_=spread(spread(0._dp,1,m),2,p);self%intercept_=spread(0._dp,1,m)
+    self%n_iter_per_class_=spread(0,1,merge(heads,0,self%refit))
+    self%converged_per_class_=spread(.false.,1,merge(heads,0,self%refit))
+    if(allocated(self%optimization_messages_))deallocate(self%optimization_messages_)
+    allocate(self%optimization_messages_(merge(heads,0,self%refit)))
+    self%n_iter_=0;self%converged_=.true.;self%all_cv_converged_=all(self%elastic_converged_paths_)
+    self%n_features_in_=p;self%solver_used_=self%solver;self%multi_class_used_='ovr'
+    if(joint)self%multi_class_used_='multinomial'
+    self%path_classes_=self%classes_;if(k==2)self%path_classes_=self%classes_(2:)
+    self%optimization_message_='cross-validated elastic-net coefficient average'
+    encoded=[(label_index(self%classes_,y(i))-1,i=1,size(y))]
+    allocate(totals(nc*nr));maxnorm=logistic_sag_maxnorm(dense,sparse)
+    worker%solver=self%solver;worker%penalty=self%penalty;worker%fit_intercept=self%fit_intercept
+    worker%tol=self%tol;worker%max_iter=self%max_iter;worker%random_state=self%random_state
+    do h=1,heads
+      channel=h;if(joint)channel=1
+      allocate(averaged(merge(m,1,joint),q));averaged=0;chosen_c=0;chosen_ratio=0
+      if(self%refit)then
+        do r=1,nr
+          do j=1,nc
+            totals(j+(r-1)*nc)=sum(self%elastic_score_paths_(channel,:,j,r))
+          end do
+        end do
+        best=logistic_cv_best(totals);bc=modulo(best-1,nc)+1;br=(best-1)/nc+1
+        chosen_c=self%cs_(bc);chosen_ratio=self%l1_ratios(br)
+        self%best_c_indices_by_class_(channel,:)=bc;self%best_l1_indices_by_class_(channel,:)=br
+        do f=1,nf
+          if(joint)then
+            averaged=averaged+self%elastic_coefs_paths_(:,f,bc,br,:)
+          else
+            averaged(1,:)=averaged(1,:)+self%elastic_coefs_paths_(h,f,bc,br,:)
+          end if
+        end do
+      else
+        do f=1,nf
+          do r=1,nr
+            do j=1,nc
+              totals(j+(r-1)*nc)=self%elastic_score_paths_(channel,f,j,r)
+            end do
+          end do
+          best=logistic_cv_best(totals);bc=modulo(best-1,nc)+1;br=(best-1)/nc+1
+          self%best_c_indices_by_class_(channel,f)=bc;self%best_l1_indices_by_class_(channel,f)=br
+          chosen_c=chosen_c+self%cs_(bc);chosen_ratio=chosen_ratio+self%l1_ratios(br)
+          if(joint)then
+            averaged=averaged+self%elastic_coefs_paths_(:,f,bc,br,:)
+          else
+            averaged(1,:)=averaged(1,:)+self%elastic_coefs_paths_(h,f,bc,br,:)
+          end if
+          self%converged_=self%converged_.and.self%elastic_converged_paths_(h,f,bc,br)
+        end do
+        chosen_c=chosen_c/nf;chosen_ratio=chosen_ratio/nf
+      end if
+      averaged=averaged/nf
+      if(joint)then
+        self%c_=chosen_c;self%l1_ratio_=chosen_ratio;self%refit_init_=averaged
+        do i=2,m
+          self%best_c_indices_by_class_(i,:)=self%best_c_indices_by_class_(1,:)
+          self%best_l1_indices_by_class_(i,:)=self%best_l1_indices_by_class_(1,:)
+        end do
+      else
+        self%c_(h)=chosen_c;self%l1_ratio_(h)=chosen_ratio;self%refit_init_(h,:)=averaged(1,:)
+      end if
+      do f=1,nf
+        br=self%best_l1_indices_by_class_(channel,f)
+        if(joint)then
+          self%coefs_paths_(:,f,:,:)=self%elastic_coefs_paths_(:,f,:,br,:)
+          self%score_paths_(:,f,:)=self%elastic_score_paths_(:,f,:,br)
+        else
+          self%coefs_paths_(h,f,:,:)=self%elastic_coefs_paths_(h,f,:,br,:)
+          self%score_paths_(h,f,:)=self%elastic_score_paths_(h,f,:,br)
+        end if
+        self%n_iter_paths_(h,f,:)=self%elastic_n_iter_paths_(h,f,:,br)
+        self%converged_paths_(h,f,:)=self%elastic_converged_paths_(h,f,:,br)
+      end do
+      if(self%refit)then
+        allocate(point(rows,q));point=0
+        if(joint)then
+          target=encoded
+          if(k==2)then
+            point(1,:)=-averaged(1,:);point(2,:)=averaged(1,:)
+          else
+            point=averaged
+          end if
+        else
+          positive=h-1;if(k==2)positive=1
+          target=merge(1,0,encoded==positive);point=averaged
+        end if
+        worker%c=chosen_c;worker%l1_ratio=chosen_ratio
+        memory=logistic_sag_state();call rng%seed(self%random_state)
+        call logistic_sag_call(worker,point,target,fit_weight,rng,memory,iterations,ok,message,dense,sparse,maxnorm)
+        self%n_iter_per_class_(h)=iterations;self%converged_per_class_(h)=ok;self%optimization_messages_(h)=message
+        self%n_iter_=max(self%n_iter_,iterations);self%converged_=self%converged_.and.ok
+        if(joint)then
+          if(k==2)then
+            self%coef_=point(2:2,:p);if(self%fit_intercept)self%intercept_=point(2:2,q)
+          else
+            self%coef_=point(:,:p);if(self%fit_intercept)self%intercept_=point(:,q)
+          end if
+        else
+          self%coef_(h,:)=point(1,:p);if(self%fit_intercept)self%intercept_(h)=point(1,q)
+        end if
+        deallocate(point)
+      else
+        if(joint)then
+          self%coef_=averaged(:,:p);if(self%fit_intercept)self%intercept_=averaged(:,q)
+        else
+          self%coef_(h,:)=averaged(1,:p);if(self%fit_intercept)self%intercept_(h)=averaged(1,q)
+        end if
+      end if
+      deallocate(averaged)
+    end do
+    self%scores_=self%score_paths_(1,:,:);self%best_c_indices_=self%best_c_indices_by_class_(1,:)
+    self%n_iter_path_=maxval(self%n_iter_paths_,dim=1);self%converged_path_=all(self%converged_paths_,dim=1)
+    if(self%refit)then
+      selected=1
+      do h=1,heads
+        if(.not.self%converged_per_class_(h))then
+          selected=h;exit
+        end if
+      end do
+      self%optimization_message_=self%optimization_messages_(selected)
+    end if
+  end subroutine
+
   subroutine logistic_cv_prepare(self,y,n,p,sample_weight,raw_weight,fit_weight)
     class(logistic_regression_cv),intent(inout)::self
     integer,intent(in)::y(:),n,p
@@ -3695,13 +3974,13 @@ contains
     call require(any(self%multi_class==[character(16)::'auto','ovr','multinomial']),'unsupported LogisticRegressionCV multi_class')
     if(self%solver=='native-newton')call require(self%multi_class=='auto','native Newton CV supports auto multiclass only')
     call require(ieee_is_finite(self%tol),'nonfinite LogisticRegressionCV tolerance')
-    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'))then
+    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'.or.self%solver=='sag'.or.self%solver=='saga'))then
       call require(self%tol>=0.and.self%max_iter>=0,'invalid LogisticRegressionCV solver controls')
     else
       call require(self%tol>0.and.self%max_iter>=0,'invalid LogisticRegressionCV solver controls')
     end if
     call require(logistic_cv_scoring_supported(self%scoring),'unknown LogisticRegressionCV scoring mode')
-    if(self%scoring=='roc_auc') call require(k==2.or.(self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky').and.self%multi_class=='ovr'.or.self%solver=='liblinear', &
+    if(self%scoring=='roc_auc') call require(k==2.or.(self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky').and.self%multi_class=='ovr'.or.self%solver=='liblinear'.or.(self%solver=='sag'.or.self%solver=='saga').and.self%multi_class=='ovr', &
       'LogisticRegressionCV ROC AUC requires binary scoring heads')
     if(allocated(self%cs)) then
       call require(size(self%cs)>0,'LogisticRegressionCV C grid must be nonempty')
@@ -3714,13 +3993,27 @@ contains
       allocate(self%cs_(self%n_cs)); self%cs_=1.e-4_dp
       if(self%n_cs>1) self%cs_=[(10._dp**(-4+8*real(j-1,dp)/real(self%n_cs-1,dp)),j=1,self%n_cs)]
     end if
-    call require(any(self%solver==[character(16)::'native-newton','lbfgs','newton-cg','newton-cholesky','liblinear']),'unsupported LogisticRegressionCV solver')
+    call require(any(self%solver==[character(16)::'native-newton','lbfgs','newton-cg','newton-cholesky','liblinear','sag','saga']),'unsupported LogisticRegressionCV solver')
+    if(allocated(self%elastic_coefs_paths_))deallocate(self%elastic_coefs_paths_,self%elastic_score_paths_, &
+      self%elastic_n_iter_paths_,self%elastic_converged_paths_,self%best_l1_indices_by_class_)
     if(self%solver=='liblinear')then
       call logistic_liblinear_controls(self)
+    else if(self%solver=='sag'.or.self%solver=='saga')then
+      call require(self%penalty/='none','LogisticRegressionCV does not support no penalty')
+      if(self%penalty=='elasticnet')then
+        call require(allocated(self%l1_ratios),'elastic-net CV requires l1_ratios')
+        call require(size(self%l1_ratios)>0,'elastic-net CV requires a nonempty l1_ratios grid')
+        call require(all(ieee_is_finite(self%l1_ratios)),'elastic-net CV l1_ratios must be finite')
+        call require(all(self%l1_ratios>=0).and.all(self%l1_ratios<=1),'CV l1_ratios must lie between zero and one')
+        self%l1_ratio=self%l1_ratios(1)
+      end if
+      call logistic_sag_controls(self)
     else
       call require(.not.self%dual,'dual logistic fitting requires liblinear')
       call require(self%penalty=='l2','LogisticRegressionCV supports l2 penalty')
     end if
+    self%l1_ratios_=[-1._dp]
+    if(self%penalty=='elasticnet')self%l1_ratios_=self%l1_ratios
     self%solver_used_=self%solver
     allocate(raw_weight(n),fit_weight(n)); raw_weight=1
     if(present(sample_weight)) then
@@ -3785,8 +4078,14 @@ contains
     k=size(self%classes_);nfolds=size(self%cv_splits_)
     call require(maxval(abs(x))<=sqrt(huge(1._dp))/(16*real(n,dp)*real(p,dp)*real(k,dp)), &
       'LogisticRegressionCV data exceeds safe Hessian range')
-    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'.or.self%solver=='liblinear'))then
-      call logistic_cv_finish_lbfgs(self,y,raw_weight,fit_weight,dense=x);return
+    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'.or.self%solver=='liblinear'.or. &
+      self%solver=='sag'.or.self%solver=='saga'))then
+      if(self%penalty=='elasticnet')then
+        call logistic_cv_finish_elastic(self,y,raw_weight,fit_weight,dense=x)
+      else
+        call logistic_cv_finish_lbfgs(self,y,raw_weight,fit_weight,dense=x)
+      end if
+      return
     end if
     m=k; if(k==2) m=1
     q=p+merge(1,0,self%fit_intercept); self%n_features_in_=p
