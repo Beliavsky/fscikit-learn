@@ -24289,3 +24289,49 @@ identified modules reconstruct against 587402b; other native sources are
 unchanged. Final package/profile/reference/cleanup evidence follows. Core
 types stay 225; broader translation remains unfinished. MIT/BSD attribution
 is retained.
+
+
+Final verification of implementation 7d331cd: checked and scoped-O3 profiles
+both pass 37 native regressions and the facade example. Each fitted reference
+run covers 384 configurations / 6,868 comparison groups: 372 accepted sequences,
+404 fitted checkpoints and 12 matching input/query rejections. Both record 354
+nonexact numerical sequences, with maximum scaled difference
+3.196277404466296e-13 under relative/absolute 3e-8 tolerance. Coefficients,
+intercepts, fitted power/link, predictions and weighted scores match within that
+contract; iterations, convergence/fallback flags, raw buffers and RNG state are
+exact in the successful tested routes. Coverage includes Poisson/Gamma/Tweedie,
+two solvers, vector/column targets, scalar/vector/zero weights, warm fits with
+changing regularization, iteration caps, raw duplicates and curvature fallback.
+
+Each profile also passes 128 new CSC loss/gradient/Hessian configurations and
+192 prior dense/CSR gradient plus 192 prior Hessian configurations. These
+independent LinearModelLoss probes cover eight powers, identity/log links,
+intercepts and signed weights, including nonfinite trial arithmetic. Losses,
+gradients and defined Hessians use relative/absolute 3e-12 tolerance. Hessians
+are not compared when Source's curvature warning leaves the output undefined;
+the warning and gradients are still compared. All tested calls preserve IEEE
+flags and halting modes. This is 512 kernel-check configurations per profile.
+The pinned baseline remains sklearn 1.6.1, SciPy 1.15.3 and NumPy 2.2.6.
+
+A fresh checked fpm consumer builds the actual package and all three vendors;
+no production changes follow that build. Its 288-file dependency snapshot,
+twelve required procedure symbols and four compiler interfaces verify. Restoring
+identified procedure/import/binding edits reconstructs the three changed native
+modules against 587402b; 282 other native sources are unchanged. CSC matvec and
+gradient reductions follow raw column order. Newton assembles its Hessian through
+a sparse row view, retaining column order for intercept curvature, line search
+and L-BFGS fallback. The 50,000-by-50,000 CSC L-BFGS lifecycle peaks at 24,154,112
+bytes checked and 24,092,672 bytes optimized, below 128 MiB, without a 20 GB dense
+design or Hessian. Newton's quadratic feature-Hessian memory remains explicit.
+
+Evidence is retained under validation/results/csc_glm and audited by
+validation/verify_csc_glm.py. To bound disk use, 71 passed native executables
+are hash-verified and deleted after their individual checks; copied passing
+records and hashes verify against final profiles. Memory/reference executables
+remain until their checks finish. Final cleanup removes 17 remaining executables,
+for 88 total / 1,797,175,988 bytes recovered from two verified task-owned roots.
+Source/object/report/snapshot hashes verify afterward; free space is
+1,324,265,472 bytes. Existing MIT/BSD attribution is retained. Nothing was pushed.
+The earlier boundary-power scoring, extreme-domain and near-singular solver
+limits remain; these finite fixtures do not establish universal fitted or API
+parity. Core types stay 225 and broader translation remains unfinished.
