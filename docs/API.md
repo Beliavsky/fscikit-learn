@@ -16,6 +16,7 @@ Source overflow/invalid results. The caller's IEEE flags and modes are restored.
 Signed-zero selection follows the pinned NumPy 2.2.6 AVX512 value-sort behavior,
 emulated by scalar Fortran. Internal sorting uses retained BSD/Apache credits;
 the Fortran package does not require NumPy, AVX512 hardware or a C++ runtime.
+Run the facade example with `fpm run --example csc_median`.
 
 ## Sparse row/column permutations and CSC utility storage
 

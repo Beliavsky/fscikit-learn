@@ -22555,5 +22555,23 @@ remain. No core estimator type or extension algorithm is added.
 Development checks pass 515 exact value-sort cases, including signed-zero
 positions, and 272 CSC median cases against sklearn 1.6.1. Native tests verify
 raw duplicate semantics, nonmutation, IEEE modes/raised flags, overflow and a
-two-billion-row sparse shape. Coherent checked/optimized builds, fresh fpm
-consumer verification and final cleanup remain pending.
+two-billion-row sparse shape. Final coherent verification is recorded below.
+
+Final verification of implementation 588417b: checked and scoped-O3 profiles
+each pass fourteen native regressions, the facade example, all 272 CSC median
+cases and all 515 exact value-sort cases. Both value and signed-zero comparisons
+pass without widened tolerances. The tall sparse lifecycle peaks at 9,158,656
+bytes checked and 9,187,328 bytes optimized, below its fixed 128 MiB limit and
+the 64,000,000,000-byte dense shape. A fresh checked external fpm consumer
+builds the actual package and three existing vendor dependencies and runs the
+ordinary and implicit-zero facade examples.
+
+The reusable snapshot contains 288 files, with the median, value-sort and
+fallback adapter symbols verified. All 280 other native sources are unchanged;
+removing only the new exports and fallback adapter reconstructs the three
+modified pre-existing modules exactly against ec0ad56. Evidence is retained in
+validation/results/csc_median/verification.json. Cleanup removes all 38 generated
+executables / 996,430,220 bytes (about 0.93 GiB) from four resolved task-owned
+temporary roots. Post-cleanup source/object/report/snapshot hashes verify in
+cleanup.json; free space is 5,282,713,600 bytes. Core type count stays 225;
+the overall sklearn translation remains open. Nothing was pushed.

@@ -10059,3 +10059,26 @@ removes 27 generated executables and 702,525,658 bytes; preserved source/object/
 report/snapshot hashes verify afterward. MIT integration and retained sklearn/
 SciPy BSD terms remain. No extension algorithm or core estimator type is added;
 the overall translation remains open and nothing was pushed.
+
+## CSC medians and portable value sorting
+
+Implementation 588417b adds sklearn's raw CSC column median, with implicit-zero,
+duplicate and nonfinite semantics preserved. The scalar value-sort backend
+matches the pinned NumPy 2.2.6 AVX512 path, including signed-zero selection,
+optimal networks, NaN replacement, pivot sampling and partitioning. Existing
+attributed STL fallback code is reused; no architecture-specific SIMD intrinsics
+or C++ runtime is introduced. IEEE state and input buffers remain intact.
+
+Checked/scoped-O3 profiles each pass fourteen native regressions, the facade
+example, 272 CSC median configurations and 515 exact sorter configurations.
+The two-billion-row sparse fixture uses under 9 MiB peak memory per profile,
+below the fixed 128 MiB bound. The fresh fpm consumer passes both facade checks.
+The 288-file snapshot and three new symbols verify. All 280 other native sources
+are unchanged, and the three edited pre-existing modules reconstruct after
+removing only the identified additions.
+
+Evidence is retained under validation/results/csc_median. Cleanup removes
+38 generated executables and 996,430,220 bytes; post-cleanup retained hashes
+verify. Original MIT integration and retained sklearn/NumPy/Intel BSD and
+Microsoft STL terms remain. No core estimator type or extension algorithm is
+added; overall translation remains unfinished and nothing was pushed.
