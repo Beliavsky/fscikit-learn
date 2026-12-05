@@ -18302,3 +18302,12 @@ facade and 206 exact Source cases, including 10 paired rejections. Prior dot
 bodies reconstruct against d693639; 284 other native sources unchanged.
 SciPy csc.h BSD/SMMP credit and pinned provenance retained; adapters MIT.
 Final package snapshot and executable cleanup pending.
+
+Final CSC dot verification for 7271192: fresh checked fpm consumer passed
+sparse/dense examples; 288-file snapshot, fourteen product symbols and pinned
+CSC header verified. Both profiles pass 19 native regressions plus facade and
+206 exact Source cases, including ten paired rejections. Sparse peaks
+19,234,816/19,169,280 bytes. All 284 other native sources unchanged; prior dot
+bodies reconstruct against d693639. Cleanup removed 43 EXEs / 1,229,068,484
+bytes; retained hashes verify afterward. Free space 3,548,807,168 bytes.
+Core types 225; broader goal active. No push.

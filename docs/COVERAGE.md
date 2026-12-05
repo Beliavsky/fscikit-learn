@@ -22864,6 +22864,27 @@ allocated for sparse results. Native tests include a 100,000-by-100,000 diagonal
 sparse product and complete caller IEEE-state checks. The checked reference
 audit passes all 206 configurations with exact values, zero signs, compressed
 structure and input snapshots. Final coherent verification/cleanup is recorded
-below when complete. Original adapters remain MIT with sklearn and SciPy/SMMP
+below. Original adapters remain MIT with sklearn and SciPy/SMMP
 BSD terms; pinned csc.h provenance is in validation/csc_dot_sources.json.
 No estimator type or extension algorithm is added; core types stay 225.
+
+
+Final verification of implementation 7271192: checked and scoped-O3 profiles
+each pass nineteen native regressions, the facade example and all 206 exact
+Source cases, including ten paired rejections with native validation diagnostics.
+No tolerances are widened for values, zero signs, sparse format, raw output
+order or input snapshots. The large sparse product peaks at 19,234,816 bytes
+checked and 19,169,280 bytes optimized, below the fixed 128 MiB bound and the
+80,000,000,000-byte dense shape. A fresh checked external fpm consumer builds
+the actual package and three vendor dependencies and passes both sparse/dense
+CSC facade examples.
+
+The reusable snapshot contains 288 files; all twelve new CSC/mixed and both
+prior CSR product procedure symbols verify. All 284 other native sources are
+unchanged. Removing only the CSC import, overloads and new routines reconstructs
+the previous dot module exactly against d693639. The pinned header LF hash also
+verifies. Evidence is retained under validation/results/csc_dot. Cleanup removes
+all 43 generated executables / 1,229,068,484 bytes (about 1.14 GiB) from two
+resolved task-owned temporary roots. Post-cleanup source/object/report/snapshot
+hashes verify; free space is 3,548,807,168 bytes. Core types stay 225; the broader
+translation remains unfinished. Nothing was pushed.

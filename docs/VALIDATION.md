@@ -10340,3 +10340,46 @@ temporary roots. Post-cleanup source/object/report/snapshot hashes verify in
 cleanup.json; free space is 3,751,112,704 bytes. Original MIT integration and
 retained BSD terms remain; core types stay 225 and the overall goal stays open.
 Nothing was pushed.
+
+
+## CSC and mixed-format safe sparse dot
+
+Implementation 7271192 adds twelve typed CSC/mixed-format routes. CSC sparse
+products use reversed transposed CSR factors as in SciPy csc_matmat; dense/CSC
+products retain raw stored-column order. Existing dense/CSR procedure bodies
+are unchanged. check_csc_dot_profiles.py refreshes the dot module, extmath export
+and facade. compare_csc_dot.py checks sklearn 1.6.1 / SciPy 1.15.3 products and
+post-call input storage for dense ranks 1/2/3 and all mixed CSR/CSC pairs.
+
+Each checked/scoped-O3 profile passes nineteen native regressions, the facade
+example and all 206 exact Source configurations, including ten paired
+rejections. Comparisons include shape, sparse format, raw pointers/indices/data,
+zero signs, dense values and unchanged input capacity. Cases cover seeded raw
+and sorted data, cancellation, nonfinite values, stored zeros, unused CSC tails,
+empty dimensions and sparse/tensor zero-contraction diagnostics. Native checks
+include exact CSC output order, unsorted dense/CSC cancellation, full caller
+IEEE state and a 100,000-by-100,000 diagonal sparse product. Peak working sets
+are 19,234,816 / 19,169,280 bytes checked/optimized, below the fixed 128 MiB bound
+and the 80,000,000,000-byte dense shape.
+
+Pinned csc.h URL/LF hash is versioned in csc_dot_sources.json; the verifier checks
+the retained header against that hash. Existing sklearn and SciPy/SMMP BSD
+notices apply; original typed/rank/format adapters remain MIT. The fresh fpm
+consumer and artifact/executable cleanup gates use check_csc_dot_package.py
+and verify_csc_dot.py, with --after-cleanup rechecking retained evidence.
+Final package and cleanup results are recorded below. No core type or
+extension algorithm is added.
+
+
+The fresh checked fpm consumer passes sparse and dense CSC facade examples.
+Its reusable snapshot contains 288 files, with all twelve new CSC/mixed and
+both prior CSR product symbols verified. All 284 other native sources match
+the prior package; removing only the identified additions reconstructs the
+existing dot module exactly against d693639. The pinned header LF hash verifies.
+
+Evidence is retained under validation/results/csc_dot. Cleanup removes all
+43 generated executables / 1,229,068,484 bytes from two resolved task-owned
+temporary roots. Post-cleanup source/object/report/snapshot hashes verify in
+cleanup.json; free space is 3,548,807,168 bytes. Original MIT integration and
+retained BSD terms remain; core types stay 225 and the overall goal stays open.
+Nothing was pushed.
