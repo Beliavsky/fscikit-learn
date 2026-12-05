@@ -6,22 +6,23 @@ module sklearn_stateless_preprocessing
   use, intrinsic :: ieee_exceptions
   use sklearn_common, only: dp,require,check_x
   use sklearn_sparse, only: csr_matrix
+  use sklearn_csc, only: csc_matrix,csr_from_csc
   use sklearn_feature_extraction, only: feature_string
   use sklearn_transformer_protocol, only: dense_transformer
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
   implicit none
   private
-  public :: normalizer,binarizer,normalize,binarize,add_dummy_feature
+  public :: normalizer,binarizer,normalize,binarize,binarize_inplace,add_dummy_feature
   public :: sorted_sparse ! Internal shared CSR helper; not re-exported by facade.
   interface add_dummy_feature
-    module procedure dummy_dense,dummy_sparse
+    module procedure dummy_dense,dummy_sparse,dummy_csc
   end interface
   interface normalize
     module procedure normalize_dense,normalize_sparse
   end interface
   interface binarize
-    module procedure binarize_dense,binarize_sparse
+    module procedure binarize_dense,binarize_sparse,binarize_csc
   end interface
   type, abstract, extends(dense_transformer) :: stateless_transformer
     integer :: n_features_in_=0
@@ -49,14 +50,109 @@ module sklearn_stateless_preprocessing
   contains
     procedure :: fit_data=>binarizer_fit
     procedure, private :: fit_sparse=>binarizer_fit_sparse
-    generic :: fit=>fit_data,fit_sparse
+    procedure,private :: fit_csc=>binarizer_fit_csc
+    generic :: fit=>fit_data,fit_sparse,fit_csc
     procedure :: map_data=>binarizer_transform
     procedure, private :: transform_sparse=>binarizer_transform_sparse
-    generic :: transform=>map_data,transform_sparse
+    procedure,private :: transform_csc=>binarizer_transform_csc
+    generic :: transform=>map_data,transform_sparse,transform_csc
     procedure, private :: fit_transform_dense=>binarizer_fit_transform,fit_transform_sparse=>binarizer_fit_transform_sparse
-    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse
+    procedure,private :: fit_transform_csc=>binarizer_fit_transform_csc
+    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse,fit_transform_csc
   end type
 contains
+  subroutine csc_data(x)
+    type(csc_matrix),intent(in)::x
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'X must be nonempty')
+    call require(all(ieee_is_finite(x%data)),'X contains NaN or infinity')
+  end subroutine
+  function csc_owned_prefix(x)result(z)
+    type(csc_matrix),intent(in)::x
+    type(csc_matrix)::z
+    call x%validate();z=x
+    z%indices=x%indices(:x%nnz());z%data=x%data(:x%nnz())
+  end function
+  subroutine binarize_inplace(x,threshold)
+    type(csc_matrix),intent(inout)::x
+    real(dp),optional,intent(in)::threshold
+    real(dp)::t
+    type(ieee_status_type)::status
+    integer::j,k,first,last,dest
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call csc_data(x);t=0;if(present(threshold))t=threshold
+    call require(ieee_is_finite(t),'binarization threshold must be finite')
+    call require(t>=0,'cannot binarize a sparse matrix with threshold below zero')
+    dest=1
+    do j=1,x%n_cols
+      first=x%indptr(j);last=x%indptr(j+1)-1;x%indptr(j)=dest
+      do k=first,last
+        if(x%data(k)<=t)cycle
+        x%indices(dest)=x%indices(k);x%data(dest)=1;dest=dest+1
+      end do
+    end do
+    x%indptr(x%n_cols+1)=dest;x%indices=x%indices(:dest-1);x%data=x%data(:dest-1)
+    call ieee_set_status(status)
+  end subroutine
+  function binarize_csc(x,threshold)result(z)
+    type(csc_matrix),intent(in)::x
+    real(dp),optional,intent(in)::threshold
+    type(csc_matrix)::z
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    z=csc_owned_prefix(x);call binarize_inplace(z,threshold)
+    call ieee_set_status(status)
+  end function
+  subroutine binarizer_fit_csc(self,x,feature_names)
+    class(binarizer),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::rows
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    ! Source fit accepts CSR, converting and pruning CSC before finite checking.
+    rows=csr_from_csc(x);call sparse_data(rows);call record_metadata(self,x%n_cols,feature_names)
+    call ieee_set_status(status)
+  end subroutine
+  function binarizer_transform_csc(self,x)result(z)
+    class(binarizer),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csc_matrix)::z
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call query_width(self,x%n_cols);z=binarize(x,self%threshold)
+    call ieee_set_status(status)
+  end function
+  function binarizer_fit_transform_csc(self,x,feature_names)result(z)
+    class(binarizer),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csc_matrix)::z
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call self%fit(x,feature_names);z=self%transform(x)
+    call ieee_set_status(status)
+  end function
+  function dummy_csc(x,value)result(z)
+    type(csc_matrix),intent(in)::x
+    real(dp),optional,intent(in)::value
+    type(csc_matrix)::z
+    type(ieee_status_type)::status
+    real(dp)::amount
+    integer::i,n,active
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call csc_data(x);amount=1;if(present(value))amount=value
+    call require(ieee_is_finite(amount),'dummy feature value must be finite')
+    call require(x%n_cols<huge(1)-1,'dummy feature count exceeds index capacity')
+    active=x%nnz();call require(int(active,int64)+int(x%n_rows,int64)<int(huge(1),int64), &
+      'dummy feature storage exceeds index capacity')
+    n=active+x%n_rows;z%n_rows=x%n_rows;z%n_cols=x%n_cols+1
+    allocate(z%indptr(z%n_cols+1),z%indices(n),z%data(n))
+    z%indptr(1)=1;z%indptr(2:)=x%indptr+x%n_rows
+    z%indices(:x%n_rows)=[(i,i=1,x%n_rows)];z%data(:x%n_rows)=amount
+    z%indices(x%n_rows+1:)=x%indices(:active);z%data(x%n_rows+1:)=x%data(:active)
+    call ieee_set_status(status)
+  end function
   function dummy_dense(x,value)result(z)
     real(dp),intent(in)::x(:,:)
     real(dp),optional,intent(in)::value

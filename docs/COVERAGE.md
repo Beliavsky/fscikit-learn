@@ -23119,3 +23119,22 @@ validation/verify_csc_quantile.py. Cleanup removes all 29 generated executables 
 Source, object, report and snapshot hashes verify afterward; free space is
 2,352,611,328 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## CSC Binarizer, binarize and dummy-feature paths
+
+Added CSC Binarizer fit/fit_transform/transform with native feature-name metadata;
+copied binarize and the explicit CSC binarize_inplace adapter; and direct CSC
+add_dummy_feature. Thresholding retains positive duplicate entries and their
+raw row order, removes entries at/below threshold and prunes storage. Fitting
+converts to CSR before finite validation. Owned thresholding copies/prunes
+before finite validation; in-place thresholding validates full allocated data.
+Sparse negative and nonfinite thresholds can fit but cannot transform, as in Source.
+
+Dummy features validate full input, prepend a fully stored finite column
+(including signed zeros), retain original raw order/duplicates and prune inactive
+capacity. No dense matrix is allocated. New entry points preserve complete
+caller IEEE state. Existing dense/CSR bodies are unchanged. New estimator
+bindings require a coherent full package rebuild. Final verification and
+executable cleanup will be recorded below. Original MIT adapters retain
+sklearn/SciPy BSD attribution. Core types stay 225; broader translation stays open.

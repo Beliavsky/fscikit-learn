@@ -1,5 +1,26 @@
 # API conventions and recipes
 
+## CSC Binarizer and dummy features
+
+`binarizer` accepts CSC in `fit`, `fit_transform` and `transform`. Fitting
+converts to CSR before finite checks, so inactive nonfinite capacity is pruned;
+transformations return owned CSC results, preserve duplicate/index order and
+remove entries at or below the threshold. Fit records feature counts and
+optional native feature names. An unfitted transform remains supported.
+Fit accepts negative and nonfinite thresholds; sparse transformations reject
+negative or nonfinite thresholds, matching Source. Existing dense/CSR fit
+methods retain their earlier finite-threshold restriction.
+
+`binarize(x,threshold)` copies and prunes before finite checks.
+`call binarize_inplace(x,threshold)` checks the full buffer, modifies CSC storage,
+removes zero results and prunes capacity, matching Source copy=False behavior.
+`add_dummy_feature(x,value)` validates the full CSC buffer, prepends a fully
+stored column (including explicit signed zeros), preserves raw original entries
+and prunes inactive capacity in the result. Dummy values and transformation
+thresholds must be finite.
+All new entry points preserve caller IEEE state and avoid dense matrix storage.
+Run `fpm run --example csc_binary`.
+
 ## QuantileTransformer CSC fitting and transformations
 
 `quantile_transformer` accepts CSC in `fit`, `fit_transform`, `transform` and
