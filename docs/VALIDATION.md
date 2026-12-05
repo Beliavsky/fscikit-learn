@@ -10138,3 +10138,39 @@ cleanup.json. All 33 generated executables / 904,940,115 bytes are removed from
 three resolved task-owned temporary roots. Post-cleanup retained hashes verify.
 Original adapters remain MIT with existing sklearn/SciPy BSD notices; no core
 type or extension algorithm is added and the overall translation stays open.
+
+
+## CSC batch and incremental sparse moments
+
+Implementation 61d91ac adds owned CSC overloads to mean_variance_axis and
+incr_mean_variance_axis without changing prior CSR routine bodies. Run
+check_csc_moments_profiles.py for checked/scoped-O3 native and reference audits;
+compare_csc_moments.py uses reference_csc_moments_driver and the existing seeded
+CSR fixture generator adapted to raw CSC storage. Every Python subprocess uses
+closed stdin. Reference provenance retains hashes for sparsefuncs.py, the
+Cython source and installed binary, both comparator files and the executable.
+
+Each profile passes fourteen native regressions, the facade example, 2,640
+accepted Source cases and 1,268 paired rejections. All 842,546 compared values
+and storage entries, including zero signs, agree exactly. Coverage includes
+both axes, matrix/array inputs, typed previous counts, scalar/vector weights,
+surplus batch weights, signed/nonfinite arithmetic, missing values, raw
+duplicates, inactive capacity and 530 previous-statistic mutation cases.
+Native guards reject short batch weights and invalid CSC indices. Peak sparse
+working sets are 28,770,304 / 28,717,056 bytes checked/optimized, below the fixed
+128 MiB bound and the 160,000,000,000-byte dense shape.
+
+check_csc_moments_package.py builds a fresh checked external fpm consumer of the
+actual package and three vendor dependencies. Both facade examples pass; its
+reusable snapshot contains 288 files, with three new CSC and three prior CSR
+procedure symbols verified. All 284 other native sources match the prior
+package; the modified module reconstructs exactly against 96040e7 after
+removing only the identified additions.
+
+verify_csc_moments.py checks artifact hashes and prepares the executable cleanup
+plan; --after-cleanup rechecks retained evidence. Reports are retained under
+validation/results/csc_moments. Cleanup removes 33 generated executables /
+930,942,208 bytes from two resolved task-owned temporary roots. Post-cleanup
+source/object/report/snapshot hashes verify. Original native adapters remain
+MIT with existing sklearn BSD notices. No core type or extension algorithm is
+added; overall translation remains open and nothing was pushed.

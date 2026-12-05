@@ -18209,3 +18209,12 @@ Checked/scoped-O3 profiles each pass 14 native regressions plus facade example
 and 2,640 exact accepted Source cases / 1,268 paired rejections, comparing
 842,546 values and storage entries. Prior CSR bodies reconstruct exactly;
 284 other native sources unchanged. Final package snapshot/cleanup pending.
+
+Final CSC moments verification for 61d91ac: fresh checked external fpm consumer
+passed batch/incremental examples; 288-file snapshot and six required CSC/CSR
+symbols verified. Both profiles pass 14 native regressions plus facade, 2,640
+exact accepted Source cases and 1,268 paired rejections / 842,546 values each.
+Sparse peaks 28,770,304/28,717,056 bytes, below 128 MiB. All 284 other native
+sources unchanged; prior CSR bodies reconstruct against 96040e7. Cleanup
+removed 33 EXEs / 930,942,208 bytes; retained hashes verify afterward. Free
+space 4,540,379,136 bytes. Core types 225; broader goal active. No push.

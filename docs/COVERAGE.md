@@ -22668,6 +22668,27 @@ Short batch weight buffers are diagnosed natively rather than reproducing
 unchecked Cython reads. Existing incremental finite-weight, total-range and
 state-shape checks apply. Native tests cover both axes, default/scalar/vector
 adapters, input nonmutation, IEEE modes/flags and a 100,000-by-200,000 sparse
-shape. Final coherent reference/package verification is recorded below when
-complete. Existing sklearn BSD attribution and MIT native adapters remain;
+shape. Final coherent reference/package verification is recorded below. Existing sklearn BSD attribution and MIT native adapters remain;
 no estimator type or extension algorithm is added. Core type count stays 225.
+
+
+Final verification of implementation 61d91ac: checked and scoped-O3 profiles
+each pass fourteen native regressions, the facade example, 2,640 accepted
+Source configurations and 1,268 paired rejections. All 842,546 compared values,
+zero signs and storage entries agree exactly per profile, including 530 cases
+with visible previous-statistic mutation. Two additional native guards diagnose
+short batch weights and invalid compressed indices. The large sparse lifecycle
+peaks at 28,770,304 bytes checked and 28,717,056 bytes optimized, below its fixed
+128 MiB bound and the 160,000,000,000-byte dense shape.
+
+A fresh checked external fpm consumer builds the actual package and three vendor
+dependencies and passes batch/incremental facade examples. The reusable snapshot
+contains 288 files; all three new CSC and three prior CSR procedure symbols
+verify. All 284 other native sources are unchanged; removing only the CSC
+import, generic declarations and adapter routines reconstructs the existing
+sparse-moments module exactly against 96040e7. Evidence is retained under
+validation/results/csc_moments. Cleanup removes all 33 generated executables /
+930,942,208 bytes (about 0.87 GiB) from two resolved task-owned temporary roots.
+Post-cleanup source/object/report/snapshot hashes verify; free space is
+4,540,379,136 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.
