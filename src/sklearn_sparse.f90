@@ -37,6 +37,13 @@ contains
   integer function csr_nnz(self) result(count)
     class(csr_matrix), intent(in) :: self
     count=0; if(allocated(self%data)) count=size(self%data)
+    ! SciPy counts the active compressed prefix, which can be smaller than
+    ! allocated capacity after its 1.6.1 equal-row permutation helper.
+    if(allocated(self%indptr))then
+      if(self%n_rows>=0.and.self%n_rows<huge(1))then
+        if(size(self%indptr)==self%n_rows+1)count=self%indptr(self%n_rows+1)-1
+      end if
+    end if
   end function
   function csr_from_arrays(n_rows,n_cols,indptr,indices,data) result(matrix)
     integer, intent(in) :: n_rows,n_cols,indptr(:),indices(:)

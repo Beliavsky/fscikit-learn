@@ -1,5 +1,14 @@
 # Third-party notices and provenance
 
+`src/sklearn_sparse_permutations.f90` follows scikit-learn 1.6.1
+`utils/sparsefuncs.py` inplace_swap_row, inplace_swap_column and specialized
+CSR/CSC row swaps. Existing sklearn BSD terms apply to translated portions,
+including version-specific equal-segment duplication. Owned CSC storage,
+one-based/negative-index adapters and active-prefix copies are original MIT
+integration. CSC/CSR conversion order and compressed-prefix semantics follow
+the existing attributed SciPy sparse interface; existing SciPy BSD notices
+remain. Reference hashes are in validation/sparse_permutations_provenance.json.
+
 `src/sklearn_graph.f90` follows scikit-learn 1.6.1 `utils/graph.py`
 `single_source_shortest_path_length` graph/cutoff semantics. That Source file
 credits NetworkX for its BFS algorithm. Existing sklearn BSD attribution applies;

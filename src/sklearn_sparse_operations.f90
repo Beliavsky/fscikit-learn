@@ -2,6 +2,7 @@
 ! Retained sklearn BSD-3-Clause terms: LICENSES/scikit-learn-COPYING.
 ! Native CSR storage/typed scale adapters and IEEE isolation are MIT.
 module sklearn_sparse_operations
+  use sklearn_sparse_permutations,only:inplace_swap_row,inplace_swap_column,inplace_swap_row_csr,inplace_swap_row_csc
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix
   use sklearn_libsvm_sparse,only:svm_sorted
@@ -11,6 +12,7 @@ module sklearn_sparse_operations
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   implicit none
   private
+  public::inplace_swap_row,inplace_swap_column,inplace_swap_row_csr,inplace_swap_row_csc
   public::min_max_axis,inplace_column_scale,inplace_row_scale,inplace_csr_column_scale,inplace_csr_row_scale
   interface inplace_column_scale
     module procedure column_scale

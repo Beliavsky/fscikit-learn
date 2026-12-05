@@ -1,5 +1,34 @@
 # API conventions and recipes
 
+## Sparse row/column permutations and CSC utility storage
+
+`inplace_swap_row(x,m,n)` and `inplace_swap_column(x,m,n)` accept owned CSR or
+CSC matrices. Import them from `sklearn_sparse_permutations`,
+`sklearn_sparse_operations` or `sklearn`. Specialized `inplace_swap_row_csr`
+and `inplace_swap_row_csc` are also public. Positive indices are one-based;
+negative indices count from the end (-1 is the last row/column). Zero and
+indices outside the selected axis are diagnosed. Storage order, explicit
+zeros, duplicates and data values are retained; index-remapping swaps may
+leave indices unsorted, as in Source.
+
+`csc_matrix`, `csc_from_arrays`, `csc_from_dense`, `csc_from_csr`,
+`csr_from_csc` and `csr_active_prefix` are exported by `sklearn_csc` and the
+facade. CSC has `n_rows`, `n_cols`, one-based column `indptr`, row `indices`,
+real64 `data`, and `validate`, `nnz` and `to_dense` methods. Dense construction
+accepts optional `store_zeros`; conversions retain active stored entries and
+duplicate order within a coordinate. CSC is currently utility storage; convert
+with `csr_from_csc` for estimators whose fitting interface accepts CSR.
+
+The pinned sklearn 1.6.1 segment-swap code duplicates a segment when swapping
+it with itself: CSR row self-swaps and CSC column self-swaps can change the
+logical matrix and increase allocated storage while leaving pointers fixed.
+This behavior is retained. CSR column and CSC row self-swaps are identities.
+`nnz()` reports the active pointer-defined count. CSC methods accept unused
+trailing capacity. Existing strict native CSR consumers require
+`compact=csr_active_prefix(x)` after a capacity-producing swap; this copies the
+current logical prefix without restoring the pre-swap matrix. The original
+CSR arrays are left intact by that adapter.
+
 ## Single-source unweighted graph paths
 
 Import `single_source_shortest_path_length` from `sklearn_graph` or `sklearn`.

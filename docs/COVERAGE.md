@@ -22489,3 +22489,30 @@ source/object/report/snapshot hash checks. Cleanup removes all 25 generated
 executables / 645,056,579 bytes (about 0.60 GiB) from four resolved task-owned
 temporary roots. Post-cleanup hashes verify; free space is 5,706,575,872 bytes.
 Core type count stays 225; the overall sklearn translation remains open.
+
+## CSR/CSC row and column permutations
+
+Added sklearn inplace_swap_row, inplace_swap_column and the specialized CSR/CSC
+row helpers, with owned real64 CSC utility storage and format conversions.
+Valid positive indices are one-based and negative indices count from the end.
+Raw order, duplicate entries, explicit/signed zeros and nonfinite values are
+retained. Native bounds validation diagnoses out-of-axis indices; Source's
+low-level index remapping can accept such invalid indices and corrupt storage,
+which is outside this native valid-index contract.
+
+The sklearn 1.6.1 equal-segment bug is retained: CSR row self-swaps and CSC
+column self-swaps duplicate a segment and can change the logical matrix while
+retaining pointer-defined nnz and extra allocated capacity. CSR nnz now returns
+the active prefix count; valid strict CSR counts are unchanged. The native
+csr_active_prefix adapter copies that logical prefix for existing strict CSR
+consumers. It does not restore the original matrix. CSC methods accept the
+inactive capacity, and format conversions discard it as SciPy does.
+
+The development Source audit passes all 80 cases / 1,068 snapshots, comparing
+raw pointers, indices, data, signed zeros, nnz and dense logical prefixes across
+CSR/CSC, negative indices, unequal/empty/equal segments, repeated operations,
+noncanonical duplicates, nonfinite values, empty axes and conversions. Native
+tests also exercise a 100,000-by-200,000 sparse matrix. Coherent build profiles,
+fresh fpm consumer verification and final cleanup remain pending. Original
+storage/adapters remain MIT with sklearn/SciPy BSD attribution retained.
+CSC is utility storage, not an additional estimator type or extension algorithm.

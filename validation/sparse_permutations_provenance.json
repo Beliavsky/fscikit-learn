@@ -1,0 +1,22 @@
+{
+  "reference": "scikit-learn 1.6.1 and SciPy 1.15.3",
+  "normalization": "CRLF to LF",
+  "files": [
+    {
+      "path": "sklearn/utils/sparsefuncs.py",
+      "sha256_lf": "7e0b4471f8cb4f0cf925806cd3d619ab3bc9445f8966e79a9789519d162c1cba"
+    },
+    {
+      "path": "scipy/sparse/_csr.py",
+      "sha256_lf": "1db1da8b6e32c3e24f83d3d9ae07052c475fa907e3d418e6bcd17fd35aa3fa8b"
+    },
+    {
+      "path": "scipy/sparse/_csc.py",
+      "sha256_lf": "28a57322e58509195618d090319a59a7efdeb3445e7c78a66fe0d6d8084d8fa5"
+    },
+    {
+      "path": "scipy/sparse/_compressed.py",
+      "sha256_lf": "edf3ed1981cb43c8566eb4aaaac6845c07f80dd2bd22104989b23afe8b84fa05"
+    }
+  ]
+}

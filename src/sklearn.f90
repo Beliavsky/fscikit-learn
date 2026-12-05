@@ -1,5 +1,7 @@
 ! Convenience facade; individual sklearn_* modules may also be imported.
 module sklearn
+  use sklearn_csc,only:csc_matrix,csc_from_arrays,csc_from_dense,csc_from_csr,csr_from_csc,csr_active_prefix
+  use sklearn_sparse_permutations,only:inplace_swap_row,inplace_swap_column,inplace_swap_row_csr,inplace_swap_row_csc
   use sklearn_graph,only:single_source_shortest_path_length
   use sklearn_murmurhash,only:murmurhash3_32
   use sklearn_scorers,only:named_scorer,get_scorer,get_scorer_names,make_scorer,metric_scorer,metric_response
