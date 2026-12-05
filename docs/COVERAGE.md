@@ -23841,3 +23841,17 @@ executables / 698,812,983 bytes (about 666 MiB) from two verified task-owned
 temporary roots. Retained source/object/report/snapshot hashes verify afterward;
 free space is 3,192,201,216 bytes. Existing attribution is retained. Nothing was
 pushed.
+
+
+## SelectFromModel sparse matrix targets and joint coefficients
+
+Added CSR/CSC real/integer matrix fit and fit_transform for joint OLS, Ridge,
+RANSAC and MLP regression, multilabel MLP classification and one-column routes
+through existing sparse vector backends. Dense joint OLS/Ridge/RANSAC fitting
+is also connected. Importance extraction and prefit detection now recognize
+full linear coefficient matrices without requiring scalar coef storage. Norms
+span all response rows. Sparse data stay compressed, with weighted fits,
+metadata, cold clones and IEEE isolation. Identified changes reconstruct the
+original module against 247abf8; 284 other native sources are unchanged. Final
+package/profile/Source/cleanup evidence follows. Broader translation remains
+unfinished; core public types stay 225. Existing MIT/BSD notices are retained.

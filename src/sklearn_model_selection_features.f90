@@ -61,12 +61,17 @@ module sklearn_model_selection_features
   contains
     procedure :: fit_prefit,fit_regression,fit_classification,fit_multioutput,fit_integer_matrix
     procedure::fit_prefit_csr,fit_prefit_csc,fit_regression_csr,fit_regression_csc,fit_classification_csr,fit_classification_csc
+    procedure::fit_multioutput_csr,fit_multioutput_csc,fit_integer_matrix_csr,fit_integer_matrix_csc
+    generic::fit=>fit_multioutput_csr,fit_multioutput_csc,fit_integer_matrix_csr,fit_integer_matrix_csc
     generic :: fit=>fit_prefit,fit_regression,fit_classification,fit_multioutput,fit_integer_matrix,fit_prefit_csr,fit_prefit_csc, &
       fit_regression_csr,fit_regression_csc,fit_classification_csr,fit_classification_csc
     procedure :: partial_fit_regression,partial_fit_classification,partial_fit_multioutput,partial_fit_integer_matrix
     generic :: partial_fit=>partial_fit_regression,partial_fit_classification,partial_fit_multioutput,partial_fit_integer_matrix
     procedure :: fit_transform_regression,fit_transform_classification,fit_transform_prefit,fit_transform_multioutput
     procedure :: fit_transform_integer_matrix
+    procedure::fit_transform_multioutput_csr,fit_transform_multioutput_csc,fit_transform_integer_matrix_csr,fit_transform_integer_matrix_csc
+    generic::fit_transform=>fit_transform_multioutput_csr,fit_transform_multioutput_csc, &
+      fit_transform_integer_matrix_csr,fit_transform_integer_matrix_csc
     generic :: fit_transform=>fit_transform_regression,fit_transform_classification, &
       fit_transform_prefit,fit_transform_multioutput,fit_transform_integer_matrix
     procedure::fit_transform_prefit_csr,fit_transform_prefit_csc
@@ -106,6 +111,7 @@ contains
     select type(model)
     class is(linear_regression)
       fitted=allocated(model%coef_)
+      if(model%matrix_target_)fitted=allocated(model%coef_matrix_)
     class is(multi_task_elastic_net)
       fitted=allocated(model%coef_)
     type is(sgd_regressor)
@@ -138,7 +144,12 @@ contains
     else
       select type(model)
       class is(linear_regression)
-        if(allocated(model%coef_)) vector=model%coef_
+        if(model%matrix_target_)then
+          if(allocated(model%coef_matrix_))values=model%coef_matrix_
+          matrix=.true.
+        else
+          if(allocated(model%coef_))vector=model%coef_
+        end if
       class is(logistic_regression)
         if(allocated(model%coef_)) values=model%coef_
         matrix=.true.
@@ -751,6 +762,135 @@ contains
       call require(.false.,'SelectFromModel unsupported sparse classifier base')
     end select
   end subroutine
+  subroutine fit_multioutput_csr(self,x,y,estimator,feature_names,sample_weight)
+    class(select_from_model),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csr_matrix)::work
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call prepare_training_csr(self,x,estimator,feature_names)
+    if(.not.self%prefit)then
+      call validate_compressed_storage(x%n_rows,x%n_cols,x%indptr,x%indices,x%data)
+      call require(x%n_rows>0.and.x%n_cols>0,'SelectFromModel training design must be nonempty')
+      call require(size(y,1)==x%n_rows.and.size(y,2)>0,'SelectFromModel target shape mismatch')
+      call require(all(ieee_is_finite(x%data)),'SelectFromModel training design must be finite')
+      call require(all(ieee_is_finite(y)),'SelectFromModel target must be finite')
+      work=csr_active_prefix(x)
+      call fit_matrix_sparse(self%estimator_,work,y,sample_weight)
+    end if
+    call ieee_set_status(status)
+  end subroutine
+  subroutine fit_integer_matrix_csr(self,x,y,estimator,feature_names,sample_weight)
+    class(select_from_model),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call self%fit_multioutput_csr(x,real(y,dp),estimator,feature_names,sample_weight)
+  end subroutine
+  function fit_transform_multioutput_csr(self,x,y,estimator,feature_names,sample_weight)result(z)
+    class(select_from_model),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csr_matrix)::z
+    call self%fit_multioutput_csr(x,y,estimator,feature_names,sample_weight);z=self%transform(x)
+  end function
+  function fit_transform_integer_matrix_csr(self,x,y,estimator,feature_names,sample_weight)result(z)
+    class(select_from_model),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csr_matrix)::z
+    call self%fit_integer_matrix_csr(x,y,estimator,feature_names,sample_weight);z=self%transform(x)
+  end function
+  subroutine fit_multioutput_csc(self,x,y,estimator,feature_names,sample_weight)
+    class(select_from_model),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csr_matrix)::work
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call prepare_training_csc(self,x,estimator,feature_names)
+    if(.not.self%prefit)then
+      call x%validate()
+      call require(x%n_rows>0.and.x%n_cols>0,'SelectFromModel training design must be nonempty')
+      call require(size(y,1)==x%n_rows.and.size(y,2)>0,'SelectFromModel target shape mismatch')
+      call require(all(ieee_is_finite(x%data)),'SelectFromModel training design must be finite')
+      call require(all(ieee_is_finite(y)),'SelectFromModel target must be finite')
+      work=csr_from_csc(x)
+      call fit_matrix_sparse(self%estimator_,work,y,sample_weight)
+    end if
+    call ieee_set_status(status)
+  end subroutine
+  subroutine fit_integer_matrix_csc(self,x,y,estimator,feature_names,sample_weight)
+    class(select_from_model),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call self%fit_multioutput_csc(x,real(y,dp),estimator,feature_names,sample_weight)
+  end subroutine
+  function fit_transform_multioutput_csc(self,x,y,estimator,feature_names,sample_weight)result(z)
+    class(select_from_model),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csr_matrix)::z
+    call self%fit_multioutput_csc(x,y,estimator,feature_names,sample_weight);z=self%transform(x)
+  end function
+  function fit_transform_integer_matrix_csc(self,x,y,estimator,feature_names,sample_weight)result(z)
+    class(select_from_model),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csr_matrix)::z
+    call self%fit_integer_matrix_csc(x,y,estimator,feature_names,sample_weight);z=self%transform(x)
+  end function
+  subroutine fit_matrix_sparse(model,x,y,weights)
+    class(*),intent(inout)::model
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::weights(:)
+    select type(model)
+    type is(linear_regression);call model%fit(x,y,weights)
+    type is(ridge);call model%fit(x,y,weights)
+    type is(ransac_regressor);call model%fit(x,y,weights)
+    type is(mlp_regressor)
+      call require(.not.present(weights),'MLP fit has no sample_weight in sklearn 1.6.1')
+      call model%fit(x,y)
+    type is(mlp_classifier)
+      call require(.not.present(weights),'MLP fit has no sample_weight in sklearn 1.6.1')
+      call model%fit(x,selector_labels(y))
+    class default
+      call require(size(y,2)==1,'SelectFromModel unsupported joint sparse base')
+      if(is_classifier(model))then
+        block
+          integer,allocatable::labels(:,:)
+          labels=selector_labels(y);call fit_classifier_sparse(model,x,labels(:,1),weights)
+        end block
+      else
+        call fit_regressor_sparse(model,x,y(:,1),weights)
+      end if
+    end select
+  end subroutine
   subroutine fit_prefit(self,x,estimator,feature_names)
     class(select_from_model), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -913,6 +1053,12 @@ contains
     call prepare(self,x,estimator,feature_names)
     if(.not.self%prefit) then
       select type(model=>self%estimator_)
+      type is(linear_regression)
+        call model%fit(x,y,sample_weight)
+      type is(ridge)
+        call model%fit(x,y,sample_weight)
+      type is(ransac_regressor)
+        call model%fit(x,y,sample_weight)
       type is(mlp_regressor)
         call require(.not.present(sample_weight),'MLP fit has no sample_weight in sklearn 1.6.1')
         call model%fit(x,y)
