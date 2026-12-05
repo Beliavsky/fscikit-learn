@@ -1,6 +1,6 @@
 # API conventions and recipes
 
-## Logistic SAG/SAGA development interfaces
+## Logistic SAG/SAGA interfaces
 
 `logistic_regression` and `logistic_regression_cv` accept `solver='sag'` or
 `solver='saga'` with dense or CSR fitting. SAG supports L2 or no penalty;
@@ -20,8 +20,10 @@ Existing path arrays expose the selected ratio for each class/fold. With
 Integer `random_state` controls row sampling. CV continues gradient memory
 across C; separate base warm fits reuse coefficients and restart that memory.
 Sparse intercept updates retain the source 0.01 decay. Source coefficient-only
-stopping and zero-epoch iteration accounting are preserved. Development
-reference checks pass; coherent package validation remains pending.
+stopping and zero-epoch iteration accounting are preserved. Source reference
+checks, checked/scoped-O3 builds and a fresh external fpm consumer
+validate these interfaces. See COVERAGE.md for retained differences and
+historical artifact limits.
 
 ## Package use
 

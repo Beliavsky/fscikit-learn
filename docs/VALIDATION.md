@@ -9995,3 +9995,26 @@ No runtime dependency, public core estimator type or algorithm outside sklearn
 was added. Inventory: 222 public core types, 178 source modules, 248 native
 programs, 221 reference suites / 4,281,536 retained groups and 120 invalid
 registries / 6,416 cases. The broader translation remains unfinished.
+
+## Logistic SAG/SAGA final verification
+
+Implementation 7f2f70d and supplementary tests/recovery 62d8d86 add logistic SAG,
+SAGA L2/L1/elastic-net and joint C/ratio cross-validation. Checked/scoped-O3
+profiles each pass 50 native programs, 3,426 new Source configurations and 222
+additional warm scenarios. Native objective KKT, gradient-memory invariants,
+IEEE preservation, zero epochs, CV endpoint equivalence, clone/search and wide
+CSR checks pass. A fresh external fpm consumer builds the actual package and
+three vendor dependencies and runs the public-facade example. Retained strict
+differences are unchanged: LIBLINEAR duplicate-C index 269 and signed-weight
+L-BFGS iteration 147. See COVERAGE.md for configuration counts and memory peaks.
+
+Original temporary executables disappeared before CV completed. Recovery uses
+retained coherent objects, reruns all native programs and completes the CV
+matrices. Twenty-six referenced historical executable paths are explicitly
+missing; their bytes are not claimed verified. Retained source/object/report
+hashes and the 283-file fresh package snapshot verify. The fpm tool is restored
+byte-identically outside TEMP. Final cleanup removes 104 generated executables
+and 3,294,692,214 bytes; post-cleanup hashes verify. Evidence is retained under
+validation/results/logistic_sag. Original MIT and retained sklearn BSD terms
+remain; no extension algorithm or new core type was added. Overall translation
+remains open; nothing was pushed.

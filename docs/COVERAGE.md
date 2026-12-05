@@ -766,8 +766,8 @@ is primarily missing methods, parameters, storage combinations, composition
 contracts and numerical behavior within existing counterparts. No overall
 feature-completeness percentage has been measured.
 
-Priority gaps include additional estimator solvers and warm-start controls
-(including further LogisticRegression solvers), broader sparse fitting/query and wrapper
+Priority gaps include additional estimator solvers and warm-start lifecycle
+controls, broader sparse fitting/query and wrapper
 paths, further SVM/GLM/SGD and ensemble options, calibration and multiclass
 base-estimator combinations, and inspection/feature-selection integration.
 Recorded strict numerical differences still require investigation; passing
@@ -22406,14 +22406,14 @@ dense/CSR, weights and both refit modes. sklearn 1.6.1 refit=False requires a
 NumPy ratio array to avoid its list-indexing TypeError; the reference uses one.
 Independent native tests verify weighted objective KKT conditions and exact
 elastic-net CV endpoint equivalence to L2/L1. These are development checks;
-coherent checked/optimized package validation remains pending.
+final checked/optimized verification is recorded below.
 Both unpenalized base solvers additionally pass 381 Source configurations each.
 
 The fresh checked external fpm consumer builds the actual package with its
 three vendor dependencies and runs the SAGA elastic-net facade example.
 Coherent checked and scoped-O3 builds each pass 47 native regression programs.
-Their complete Source comparison jobs are still pending, so these native and
-package results alone do not establish numerical parity.
+These native and package results alone do not establish numerical parity;
+the final Source comparisons and artifact limits are recorded below.
 
 Additional checked/scoped-O3 audits each pass 111 SAG and 111 SAGA warm-start
 scenarios: 331 successful fits and 11 matching rejections per solver, using
@@ -22425,3 +22425,33 @@ SAG, SAGA L2, SAGA L1 and SAGA elastic-net, including repeated warm fits.
 Peak working sets are 41,525,248 bytes checked and 40,939,520 bytes scoped-O3,
 below the 204,800,000-byte dense input alone. This measures sparse storage
 behavior; the five-epoch memory fixture does not certify convergence.
+
+Final SAG/SAGA verification (implementation 7f2f70d, supplementary tests and
+recovery 62d8d86): checked and scoped-O3 profiles each pass 50 native programs
+and 3,426 SAG/SAGA Source configurations: 468 kernel cases / 1,404 solve stages,
+six 381-case base matrices, three 192-case CV matrices and 96 elastic-net CV
+configurations. All new strict comparisons pass. Each profile also passes the
+222 additional SAG/SAGA warm scenarios described above. The complete retained
+and new main audit inventory is 6,125 configurations per profile; this excludes
+the additional 222 warm scenarios. Existing LIBLINEAR duplicate-C case 269 and
+signed-weight L-BFGS iteration case 147 remain explicit strict differences.
+Both duplicate-C first-argmax rules replay correctly, with identical actual C,
+paths and predictions. No tolerance was widened.
+
+Temporary executables disappeared during the original full jobs, including
+the private fpm tool. Source, objects, archives and completed reports remained.
+Recovery relinked and reran all 50 native programs from the retained coherent
+objects and completed all four remaining CV matrices. Hashes verify retained
+inputs, reports and the fresh 283-file package snapshot. Twenty-six referenced
+historical executable paths were already missing; their original bytes cannot
+be verified and are explicitly recorded separately from agent cleanup. The
+restored fpm 0.14.0 tool is byte-identical to its pinned original and is retained
+outside TEMP under ignored validation/tools.
+
+verification.json and cleanup.json under validation/results/logistic_sag record
+the evidence and its limits. Cleanup removed 104 generated executables /
+3,294,692,214 bytes (about 3.07 GiB) from six resolved task-owned temporary roots.
+Post-cleanup verification confirms removal and preserves source, object,
+report and snapshot hashes; free space is 5,718,671,360 bytes at verification.
+Original code remains MIT with retained sklearn BSD attribution. Core type
+count stays 225; the overall sklearn translation remains unfinished.
