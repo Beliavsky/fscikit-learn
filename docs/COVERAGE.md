@@ -22408,3 +22408,20 @@ Independent native tests verify weighted objective KKT conditions and exact
 elastic-net CV endpoint equivalence to L2/L1. These are development checks;
 coherent checked/optimized package validation remains pending.
 Both unpenalized base solvers additionally pass 381 Source configurations each.
+
+The fresh checked external fpm consumer builds the actual package with its
+three vendor dependencies and runs the SAGA elastic-net facade example.
+Coherent checked and scoped-O3 builds each pass 47 native regression programs.
+Their complete Source comparison jobs are still pending, so these native and
+package results alone do not establish numerical parity.
+
+Additional checked/scoped-O3 audits each pass 111 SAG and 111 SAGA warm-start
+scenarios: 331 successful fits and 11 matching rejections per solver, using
+integer seed zero on both sides. Independent tests verify gradient-history
+sum invariants, preservation of all five IEEE exception flags/halting modes,
+zero-epoch initialization, constructor-only clones and typed elastic-net
+parameter search. A 128-by-200,000 two-entry-per-row CSR lifecycle exercises
+SAG, SAGA L2, SAGA L1 and SAGA elastic-net, including repeated warm fits.
+Peak working sets are 41,525,248 bytes checked and 40,939,520 bytes scoped-O3,
+below the 204,800,000-byte dense input alone. This measures sparse storage
+behavior; the five-epoch memory fixture does not certify convergence.
