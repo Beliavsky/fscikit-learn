@@ -24348,3 +24348,40 @@ One identified module reconstructs against 4588c1e; 284 other native sources
 are unchanged. Final package/profiles/reference/cleanup evidence follows.
 Core types stay 225; broader translation remains unfinished. MIT/BSD notices
 are retained.
+
+
+Final verification of implementation a5425fe: checked and scoped-O3 profiles
+both pass 38 native regressions and the example. Each scoring reference run
+covers 1,608 configurations: 1,024 accepted scores and 584 matching native
+rejections. Accepted cases include 536 Source nonfinite results; NaN and signed
+infinities are compared explicitly. Sixteen finite scores are nonexact, with
+maximum scaled difference 5.551115123125783e-16 under relative/absolute 3e-8
+tolerance. Accepted calls preserve complete IEEE status and caller RNG state.
+Tests cover 15 powers including boundaries near one and two, identity/log links,
+dense/CSR/canonical and duplicate CSC, scalar/column native target adapters,
+signed/zero/scalar/vector weights, raw overflow and fitted-loss retention after
+constructor mutation. The pinned reference remains sklearn 1.6.1, NumPy 2.2.6
+and SciPy 1.15.3. Source rejection records retain 216 ValueError, 168
+ZeroDivisionError and 200 AttributeError results; the last arise from Source's
+invalid-target diagnostic. Native errors are guarded diagnostics rather than
+Python exception objects. These fixtures do not establish universal API parity.
+
+Each profile also repeats the prior 384 fitted CSC GLM configurations / 6,868
+comparison groups, with 404 fitted checkpoints and 12 matching rejections,
+without failures. The score fix changes no fitting objective or optimizer.
+A fresh checked fpm consumer builds the actual package and vendors; incremental
+rebuilds retain the initial and intermediate evidence, including eight diagnosed
+signed-zero failures corrected before final validation. The final 288-file
+snapshot, ten required procedure symbols and two compiler interfaces verify.
+Restoring the identified scoring edits reconstructs sklearn_linear_model against
+4588c1e; all 284 other native sources are unchanged. The 50,000-by-50,000 CSC
+score peaks at 14,061,568 bytes checked and 13,959,168 bytes optimized, below
+128 MiB without a 20 GB dense feature matrix.
+
+Evidence is retained under validation/results/glm_loss_scores and audited by
+validation/verify_glm_loss_scores.py. Cleanup removes 65 individually passed
+native executables early and 24 remaining executables after final verification:
+89 total / 1,800,490,971 bytes recovered from verified task-owned temporary
+roots. Source/object/report/snapshot hashes verify afterward; free space is
+908,800,000 bytes. Existing MIT/BSD notices are retained. Nothing was pushed.
+Core types remain 225; complete numerical and API equivalence remain unfinished.
