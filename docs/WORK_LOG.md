@@ -18508,3 +18508,52 @@ Cleanup removes 56 generated executables / 1,152,143,486 bytes from two verified
 task-owned temporary roots. Source/object/report/snapshot hashes verify after
 cleanup; free space is 2,453,807,104 bytes. Existing MIT/BSD attribution is
 retained. Nothing was pushed; broader translation remains unfinished.
+
+
+2026-12-05: Explicit ElasticNetCV/LassoCV validation splits.
+Implementation b62fd61.
+
+
+Final verification of implementation b62fd61: checked and scoped-O3 profiles
+both pass 25 native regressions and the facade example. The custom-split
+reference suite covers 162 configurations / 2,932 comparison groups: 142
+successful numerical comparisons, 18 invalid-input rejections and two Source
+internal failures matched by explicit native selection diagnostics. Both
+profiles record 116 nonexact numerical cases with maximum scaled difference
+7.921137040632454e-13 at relative 3e-8 / absolute 3e-9 tolerance. Iterations,
+metadata, caller split order/repetitions, sparse buffers and RNG preservation
+are exact in successful tested routes. Coverage includes single, unequal,
+repeated and overlapping splits, GroupKFold and gapped TimeSeriesSplit inputs,
+weights, automatic/manual grids, positivity and seeded random selection.
+
+The original comparison oracle used an ordinary minimum across all ratio
+scores, incorrectly reporting NaN when Source had selected a valid ratio.
+Inspecting sklearn 1.6.1 shows argmin within each ratio, where NaN disqualifies
+that entire ratio from the outer comparison. The corrected native selection
+and oracle preserve this behavior. Two weighted sparse grouped LassoCV fixtures
+have finite alternatives but a NaN at the argmin-selected entry; Source raises
+UnboundLocalError while native fitting reports a guarded selection failure.
+Their fold-MSE evidence and initial diagnostics are retained, and the report
+explicitly marks the numerical oracle incomplete for those cases. This does
+not claim numerical parity where Source cannot produce a fitted result.
+
+Both profiles also repeat the earlier 360-case / 4,752-group KFold reference
+suite with 63 paired rejections. Six zero-alpha explicit-Gram iteration-count
+differences remain strict failures; no unexpected differences occur. Overall
+strict Source parity and broader translation completeness remain false.
+
+The actual fpm consumer first builds freshly with the new public layout and
+then rebuilds after the NaN-selection correction. Initial, intermediate and
+final package reports are retained, including a corrected missing IEEE import.
+The 288-file final snapshot, ten required procedure symbols, two compiler
+interfaces, baseline reconstruction and 284 unchanged native sources verify.
+The 100,000-by-100,000 sparse lifecycle peaks at 30,121,984 bytes checked and
+30,052,352 bytes optimized, below 128 MiB, without a dense feature design.
+
+Evidence is retained under validation/results/coordinate_cv_splits and audited
+by validation/verify_coordinate_cv_splits.py. Cleanup removes all 61 generated
+executables / 1,248,158,171 bytes from two verified task-owned temporary roots.
+Source/object/report/snapshot hashes verify afterward; free space is
+2,095,206,400 bytes. Existing MIT/BSD attribution is retained. Nothing was
+pushed. Parallelism, caller Gram arrays, metadata routing and broader
+numerical/API parity remain unfinished; core types stay 225.
