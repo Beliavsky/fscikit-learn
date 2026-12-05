@@ -18898,3 +18898,56 @@ after final verification: 38 total / 264,275,317 bytes recovered. Retained
 source/object/report/snapshot hashes verify afterward; free space is
 2,958,995,456 bytes. Nothing was pushed. Core types remain 225; complete
 sklearn numerical and API equivalence remain unfinished.
+
+
+2026-12-05 Shared sparse SVM scale gamma: implementation 803ff39.
+
+
+Final verification of implementation 803ff39: checked and scoped-O3 profiles
+both pass 16 native regressions, the facade example and five guarded backend
+rejections. Each direct reduction comparison passes all 579 configurations:
+finite/infinite gamma bits agree exactly, NaNs agree by classification, and
+complete IEEE flags/halting modes are preserved. Fixtures span canonical,
+unsorted, duplicate and explicit-zero CSR, empty rows/design storage, pairwise
+reduction boundaries, large/tiny/cancellation/constant values and overflow.
+All five Source estimator backends reject the reproduced negative derived
+gamma, matching the guarded native routes. Mean squaring uses C pow rather
+than multiplication, retaining NumPy scalar rounding near zero variance.
+These exact-bit observations describe the pinned Windows GNU/Python runtime.
+Versions remain sklearn 1.6.1, SciPy 1.15.3 and NumPy 2.2.6.
+
+Each profile repeats all 896 sparse NuSVC fits / 15,232 comparison groups with
+2,944 independent certificates and no gaps. All gamma values and complete
+iteration vectors now match Source. The retained baseline reports record
+iteration differences at indices 585, 587 and 591 (215 native versus 214
+Source updates); the new reports record none. The evidence verifier asserts
+identical case descriptors and Source expected outputs across the baseline
+and corrected reports, so the improvement does not change the oracle.
+
+Each profile also passes 1,224 sparse SVC fits / 22,032 groups and 4,056
+independent certificates: all gamma values and iteration vectors agree with
+Source. SVR/NuSVR/OneClassSVM repeat 1,296 fixtures / 15,120 comparison groups
+without gaps. All 524 NuSVC and 185 SVC probability cases pass their unchanged
+relative/absolute 3e-8 contracts. Existing independent QP certificates and
+comparison tolerances are retained. These finite fixtures do not establish
+universal optimizer or API equivalence; broader translation remains unfinished.
+
+A fresh checked fpm consumer builds the actual package and vendors. The
+289-file dependency snapshot, required shared procedure symbol and four
+compiler interfaces verify. Four native sources implement the shared helper
+and its callers; all 282 other tracked native sources match baseline 54c2b68
+after newline normalization. Dense scaling, explicit/automatic gamma choices
+and solver arithmetic are unchanged. A 12-by-50,000,000 CSR lifecycle fits all
+five estimator families using scale gamma: peak working sets are 9,863,168
+bytes checked and 9,740,288 bytes optimized, below 128 MiB without a 4.8 GB
+dense design or a feature-width duplicate workspace. The native row-local
+hash adapter and retained sklearn/SciPy/NumPy attribution preserve MIT package
+licensing and upstream BSD notices.
+
+Evidence is retained under validation/results/sparse_svm_gamma and audited
+by validation/verify_sparse_svm_gamma.py. Cleanup hash-verifies and removes
+34 passed native executables early and 15 remaining generated executables
+after final verification: 49 total / 333,371,670 bytes recovered. Retained
+source/object/report/snapshot hashes verify afterward; free space is
+2,466,725,888 bytes. Nothing was pushed. Core types remain 225; complete
+sklearn numerical and API equivalence remain unfinished.
