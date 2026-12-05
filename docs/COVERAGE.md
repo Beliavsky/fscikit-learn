@@ -23571,3 +23571,21 @@ diagnostic executables, from two verified task-owned temporary roots. Retained
 source/object/report/snapshot hashes verify afterward; free space is
 4,244,942,848 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## SelectKBest shared scoring and sparse lifecycle
+
+Connected SelectKBest to the generic univariate selector through native type
+extension. Added inherited dense/CSR/CSC fit/fit_transform, paired probabilities,
+feature metadata/names, custom fit_scores, support indices and sparse projection
+and inverse. Current k/k_all controls drive queries; support_ remains a fit-time
+cache. Oversized k selects all, zero selects none, and stable merge ordering
+handles ties/NaNs/infinities with O(p log p) comparisons and O(p) work storage.
+The positional integer constructor remains supported. Legacy exported score-only
+functions and unrelated feature-selection bodies are unchanged, as are 284 other
+native source files. Existing paired-kernel numerical limits apply, including
+the inherited dense scoring contract; this does not establish full numerical
+parity. Public layout changes require a fresh coherent package rebuild. Final
+checked/scoped-O3 results, memory and executable cleanup are recorded below.
+Original MIT integration retains sklearn/NumPy notices. Core types stay 225;
+broader translation remains unfinished.

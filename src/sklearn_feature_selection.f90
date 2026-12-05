@@ -48,18 +48,16 @@ module sklearn_feature_selection
     procedure::get_support_indices=>variance_indices
     procedure :: get_support=>variance_support
   end type
-  type :: select_k_best
-    integer :: k=10
-    real(dp), allocatable :: scores_(:)
-    logical, allocatable :: support_(:)
+  type,extends(generic_univariate_select)::select_k_best
+    integer::k=10
+    logical,allocatable::support_(:)
   contains
-    procedure :: fit_classification=>select_class_fit
-    procedure :: fit_regression=>select_reg_fit
-    generic :: fit=>fit_classification,fit_regression
-    procedure :: transform=>select_transform
-    procedure :: inverse_transform=>select_inverse
-    procedure :: get_support=>select_support
+    procedure::fit_scores=>select_scores_fit
+    procedure::get_support=>select_support
   end type
+  interface select_k_best
+    module procedure k_best_constructor
+  end interface
 contains
   function f_classif(x,y) result(scores)
     real(dp), intent(in) :: x(:,:)
@@ -252,32 +250,6 @@ contains
     end if
     call ieee_set_status(status)
   end subroutine
-  subroutine choose(self)
-    class(select_k_best), intent(inout) :: self
-    integer :: order(size(self%scores_))
-    call require(self%k>=0.and.self%k<=size(self%scores_),'invalid k in select_k_best')
-    order=argsort(self%scores_); self%support_=self%scores_<-huge(1._dp)
-    self%support_(order(size(order)-self%k+1:))=.true.
-  end subroutine
-  subroutine select_class_fit(self,x,y,score_func)
-    class(select_k_best), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: y(:)
-    character(*), intent(in), optional :: score_func
-    character(16) :: kind
-    kind='f_classif'; if(present(score_func)) kind=score_func
-    select case(trim(kind))
-    case('f_classif'); self%scores_=f_classif(x,y)
-    case('chi2'); self%scores_=chi2(x,y)
-    case default; call require(.false.,'unknown classification feature score')
-    end select
-    call choose(self)
-  end subroutine
-  subroutine select_reg_fit(self,x,y)
-    class(select_k_best), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:),y(:)
-    self%scores_=f_regression(x,y); call choose(self)
-  end subroutine
   function subset(x,support) result(z)
     real(dp), intent(in) :: x(:,:)
     logical, intent(in) :: support(:)
@@ -444,21 +416,77 @@ contains
     type(csr_matrix)::z
     call self%fit(x,feature_names);z=self%transform(x)
   end function
-  function select_transform(self,x) result(z)
-    class(select_k_best), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: z(:,:)
-    call require(allocated(self%support_),'select_k_best is not fitted'); z=subset(x,self%support_)
+  function k_best_constructor(k)result(model)
+    integer,intent(in)::k
+    type(select_k_best)::model
+    model%k=k;model%mode='k_best'
   end function
-  function select_inverse(self,x) result(z)
-    class(select_k_best), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: z(:,:)
-    call require(allocated(self%support_),'select_k_best is not fitted'); z=restore(x,self%support_)
-  end function
-  function select_support(self) result(mask)
-    class(select_k_best), intent(in) :: self
-    logical, allocatable :: mask(:)
-    call require(allocated(self%support_),'select_k_best is not fitted'); mask=self%support_
+  subroutine select_scores_fit(self,scores,pvalues,feature_names)
+    class(select_k_best),intent(inout)::self
+    real(dp),intent(in)::scores(:)
+    real(dp),optional,intent(in)::pvalues(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    integer::j
+    call require(self%k>=0.or.self%k_all,'SelectKBest k must be nonnegative')
+    call require(size(scores)>0,'SelectKBest scores must be nonempty')
+    self%mode='k_best';self%param=real(self%k,dp)
+    self%scores_=scores;self%n_features_in_=size(scores)
+    if(allocated(self%pvalues_))deallocate(self%pvalues_)
+    if(present(pvalues))then
+      call require(size(pvalues)==size(scores),'SelectKBest p-value count mismatch')
+      self%pvalues_=pvalues
+    end if
+    if(allocated(self%feature_names_in_))deallocate(self%feature_names_in_)
+    if(present(feature_names))then
+      call require(size(feature_names)==size(scores),'SelectKBest feature name count mismatch')
+      do j=1,size(feature_names)
+        call require(allocated(feature_names(j)%text),'SelectKBest feature name is unallocated')
+      end do
+      self%feature_names_in_=feature_names
+    end if
+    self%support_=self%get_support()
+  end subroutine
+  recursive subroutine select_merge_order(values,order,work,left,right)
+    real(dp),intent(in)::values(:)
+    integer,intent(inout)::order(:),work(:)
+    integer,intent(in)::left,right
+    integer::mid,i,j,k
+    if(left>=right)return
+    mid=left+(right-left)/2
+    call select_merge_order(values,order,work,left,mid);call select_merge_order(values,order,work,mid+1,right)
+    i=left;j=mid+1
+    do k=left,right
+      if(i>mid)then
+        work(k)=order(j);j=j+1
+      else if(j>right)then
+        work(k)=order(i);i=i+1
+      else if(values(order(i))<=values(order(j)))then
+        work(k)=order(i);i=i+1
+      else
+        work(k)=order(j);j=j+1
+      end if
+    end do
+    order(left:right)=work(left:right)
+  end subroutine
+  function select_support(self)result(mask)
+    class(select_k_best),intent(in)::self
+    logical,allocatable::mask(:)
+    real(dp),allocatable::clean(:)
+    integer,allocatable::order(:),work(:)
+    type(ieee_status_type)::status
+    integer::p,j,keep
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call require(allocated(self%scores_),'select_k_best is not fitted')
+    call require(self%k>=0.or.self%k_all,'SelectKBest k must be nonnegative')
+    p=size(self%scores_);allocate(mask(p));mask=.false.
+    if(self%k_all.or.self%k>=p)then
+      mask=.true.
+    else if(self%k>0)then
+      clean=self%scores_
+      do j=1,p;if(ieee_is_nan(clean(j)))clean(j)=-huge(1._dp);end do
+      order=[(j,j=1,p)];allocate(work(p));call select_merge_order(clean,order,work,1,p)
+      keep=min(p,self%k);mask(order(p-keep+1:))=.true.
+    end if
+    call ieee_set_status(status)
   end function
 end module
