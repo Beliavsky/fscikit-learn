@@ -23644,3 +23644,47 @@ Binary single-feature BLAS and probability approximation limits remain explicit.
 Sparse/regression/f_oneway bodies and 284 other native source files are unchanged.
 Final checked/scoped-O3 reference, package and cleanup results follow below.
 Core types stay 225; broader translation remains unfinished.
+
+
+Final verification of implementation cbbcccd: checked and scoped-O3 profiles
+each pass fifteen native regressions and the facade example. Both reference
+runs cover 327 configurations / 3,132 comparison groups, including 39 paired
+rejections with native diagnostics. All tested statistics, masks, metadata,
+names and storage match exactly, including the binary chi2 cases. No statistical
+rounding tolerance is used in the final comparator. The 109 nonexact probability
+cases per profile retain the existing relative 3e-10 / absolute 1e-300 tolerance;
+maximum reported relative difference is 1.3961389900692282e-12. These retained
+probability approximations do not establish universal numerical parity.
+
+Coverage includes all six selectors and standalone helpers; one/binary/multiple
+classes; one/two-sample and zero-residual cases; long single-feature reductions;
+constant, offset, overflow/underflow and tiny-signal inputs; invalid targets,
+nonfinite data and query failures. Binary offset sweeps cover 1 through 17
+features and short/long inner dimensions. Initial diagnostics exposed a binary
+observed-count rounding issue and missing small-GEMM dispatch conditions. The
+scalar protocol now follows the pinned source's four-row/inner-length and volume
+rules. Initial reports remain under attempt1. The final corpus is held fixed
+through both profiles, with all numerical statistics checked strictly.
+
+The fresh checked fpm consumer builds the actual package and all three vendors.
+Its 288-file snapshot, four required dense-scoring/reduction symbols, frozen
+inputs and coherent module hashes verify. Replacing only the identified dense
+classification kernel and removing its new helpers reconstructs the original
+univariate module against 749f1f6. Sparse/regression/f_oneway bodies and all 284
+other native source files remain unchanged. The shared SelectKBest 100,000-square
+sparse lifecycle peaks at 25,227,264 bytes checked and 22,564,864 bytes optimized,
+below 128 MiB; no sparse storage regression is observed.
+
+OpenBLAS 0.3.29 source URLs, cached-source hashes and the retained 2021 BSD license
+verify through validation/dense_classification_sources.json. The reference pins
+the actual NumPy OpenBLAS DLL, SkylakeX architecture and single-thread setting;
+the native scalar reduction has no SIMD/BLAS runtime dependency. General backend
+and memory-order limits remain documented; the core interfaces use real64 C-order
+Source contracts. Original integration remains MIT with third-party BSD terms.
+
+Evidence is retained under validation/results/dense_classification_scores and
+audited by validation/verify_dense_classification_scores.py. Cleanup removes all
+37 generated executables / 344,480,269 bytes (about 329 MiB) from two verified
+task-owned temporary roots. Retained source/object/report/snapshot/license hashes
+verify afterward; free space is 3,767,578,624 bytes. Core types stay 225; broader
+translation remains unfinished. Nothing was pushed.
