@@ -24582,3 +24582,51 @@ buffering. Probability validation adds learned scale gamma and exact fitted
 gamma metadata. Final actual-package/profile/reference and cleanup evidence
 follows. Core types remain 225; broader translation remains unfinished.
 Existing MIT/BSD attribution is retained.
+
+
+Final verification of implementation 491f911: checked and scoped-O3 profiles
+both pass 17 native regressions, the facade example and five empty-design
+validation guards. Each profile passes 342 dense and 643 sparse direct gamma
+configurations: finite/infinite bits agree exactly with Source, NaNs agree by
+classification and whole IEEE flags/halting modes are preserved. Shapes cover
+pairwise and 8192-element reduction-buffer boundaries, multiple outer buffers,
+C-order row/column traversals, decimal constants, offsets, cancellation,
+large/tiny values and overflow. Sparse fixtures retain raw duplicate and
+noncanonical moment order plus the five Source negative-gamma rejections.
+NumPy buffering is explicitly pinned to its default 8192 elements. Versions
+remain sklearn 1.6.1, SciPy 1.15.3 and NumPy 2.2.6 on the tested Windows runtime.
+
+Each profile also passes 789 dense SVC fits / 11,046 comparison groups with
+2,946 independent certificates, 1,403 legacy NuSVC result groups, 318 dense
+SVR/NuSVR/OneClassSVM comparisons and 1,296 sparse regression/outlier fixtures /
+15,120 groups. All dense SVC gamma values and full iteration vectors match
+Source in that suite. Probability tests now compare exact learned gamma
+metadata and run both explicit and scale modes: 185 SVC cases per mode and
+524 NuSVC cases per mode, with 449 accepted/75 matching rejections in each
+NuSVC run. Probability parameters/outputs retain relative/absolute 3e-8 bounds;
+no comparison tolerance or expected result is changed to mask a discrepancy.
+These finite fixtures do not establish universal optimizer or API parity.
+
+The 17-by-700,000 dense variance lifecycle allocates a 95,200,000-byte input
+and peaks at 104,996,864 bytes checked and 104,898,560 bytes optimized, below
+128 MiB. A simultaneous full-sized residual or C-order copy would exceed that
+limit. The helper instead streams bounded pairwise blocks and retains full
+IEEE state and caller data. Native tests fit all five kernel SVM families,
+check explicit/automatic and precomputed routes and verify the large integer-
+valued design's independent population-variance identity.
+
+A fresh checked fpm consumer builds the actual package and vendors. Its
+289-file snapshot, three required shared procedure symbols and four compiler
+interfaces verify. Four native sources implement scaling and its callers;
+all 282 other tracked native sources match baseline a39d72d after newline
+normalization. Precomputed kernel setup skips unused variance calculations;
+solver objectives and kernel arithmetic are unchanged. Existing sklearn,
+SciPy and NumPy attribution is retained with MIT package licensing.
+
+Evidence is retained under validation/results/dense_svm_gamma and audited by
+validation/verify_dense_svm_gamma.py. Cleanup hash-verifies and removes 36
+passed native executables early and 20 remaining generated executables after
+final verification: 56 total / 363,943,976 bytes recovered. Retained source,
+object, report and snapshot hashes verify afterward; free space is
+2,185,768,960 bytes. Nothing was pushed. Core types remain 225; complete
+sklearn numerical and API equivalence remain unfinished.
