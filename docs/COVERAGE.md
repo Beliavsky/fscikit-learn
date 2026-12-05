@@ -23533,3 +23533,41 @@ source files are unchanged. Fresh whole-package validation and final source
 comparison, memory and cleanup evidence follow below. Original MIT integration
 retains sklearn/NumPy/OpenBLAS BSD notices. Core types stay 225; broader work
 remains unfinished.
+
+
+Final verification of implementation 05a1ead: checked and scoped-O3 profiles
+each pass thirteen native regressions and the facade example. Both reference
+runs cover 418 configurations / 6,664 comparison groups, including 26 paired
+rejections with native diagnostics. New correlations, F statistics, masks,
+metadata, names and raw storage match exactly. The 248 nonexact probability
+cases per profile retain the prior relative 3e-10 / absolute 1e-300 tolerance;
+maximum reported relative difference is 1.3440383265458986e-12. These distribution
+approximations remain explicit and do not establish universal probability parity.
+
+Coverage includes all five selectors; fit, fit_transform and standalone helpers;
+CSR/CSC raw duplicates, cancellation and unsorted slots; centered/uncentered
+scores; both standalone force_finite modes; perfect/near-perfect correlations;
+constant/overflow/underflow inputs; one/two-sample behavior; long reductions;
+inactive capacity and validation failures; sparse projection/inverse lifecycles.
+The initial diagnostic matched numerical fields except probability tails in
+40 tiny-F cases. Forming the rounded SciPy beta argument df/(df+F) and its 1-x
+complement fixes the exact-one endpoint plateau while retaining the existing
+incomplete-beta approximation. Corrected diagnostics and both final profiles
+pass. The initial report is retained under attempt1.
+
+A fresh checked fpm consumer builds the actual package and all three vendors.
+Its 288-file dependency snapshot, eleven new/private symbols and frozen input
+inventories verify. Both changed compiler module interfaces agree across the
+package and profiles. Removing identified additions and restoring dense helper
+names reconstructs both original modules exactly against c064010. Dense scoring,
+mutual-information bodies and prior methods are unchanged, as are 283 other
+native source files. The 100,000-by-100,000 sparse regression lifecycle peaks at
+15,265,792 bytes checked and 15,224,832 bytes optimized, below 128 MiB.
+
+Evidence is retained under validation/results/sparse_regression_selection and
+audited by validation/verify_sparse_regression_selection.py. Cleanup removes
+all 33 generated executables / 332,404,608 bytes (about 317 MiB), including the
+diagnostic executables, from two verified task-owned temporary roots. Retained
+source/object/report/snapshot hashes verify afterward; free space is
+4,244,942,848 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.
