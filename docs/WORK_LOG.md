@@ -18263,3 +18263,12 @@ input nonmutation and caller IEEE state retained. Both profiles pass 16 native
 regressions plus facade and all 122 exact Source cases, including 48 paired
 rejections and three products beyond 2**53. Prior numeric bodies reconstruct
 against 82efe54; 284 other native sources unchanged. Package/cleanup pending.
+
+Final CSC density verification for e5b2bee: fresh checked fpm consumer passed
+stored-count/duplicate-density examples; 288-file snapshot and five density
+symbols verified. Both profiles pass 16 native regressions plus facade and
+122 exact reference cases, including 48 paired rejections. Sparse peaks
+25,927,680/25,931,776 bytes. All 284 other native sources unchanged; prior
+numeric bodies reconstruct against 82efe54. Cleanup removed 37 EXEs /
+1,051,228,365 bytes; retained hashes verify afterward. Free space
+3,950,993,408 bytes. Core types 225; broader goal active. No push.

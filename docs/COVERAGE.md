@@ -22783,6 +22783,25 @@ CSR conversion or dense allocation. Existing density branches remain unchanged.
 
 Native and reference checks include raw storage, zero signs, duplicate counts,
 empty axes and large shapes whose products exceed 2**53. Final coherent build,
-package and cleanup verification will be recorded below. Original typed/IEEE
+package and cleanup verification is recorded below. Original typed/IEEE
 integration remains MIT with retained sklearn/SciPy BSD terms. No core type or
 extension algorithm is added; core types stay 225 and the overall goal is open.
+
+
+Final verification of implementation e5b2bee: checked and scoped-O3 profiles
+each pass sixteen native regressions, the facade example and all 122 exact
+Source configurations, including 48 paired zero-denominator rejections. Three
+large-shape references verify products beyond 2**53. The huge sparse lifecycle
+peaks at 25,927,680 bytes checked and 25,931,776 bytes optimized, below the fixed
+128 MiB bound and the 72,057,611,184,242,680-byte dense shape. A fresh checked
+external fpm consumer builds the actual package and three vendor dependencies
+and passes both stored-count and duplicate-density facade checks.
+
+The reusable snapshot contains 288 files; all five density procedure symbols
+verify. All 284 other native sources are unchanged. Removing only the new CSC
+select-type branch reconstructs the previous numeric module exactly against
+82efe54. Evidence is retained under validation/results/csc_density. Cleanup
+removes all 37 generated executables / 1,051,228,365 bytes (about 0.98 GiB) from
+two resolved task-owned temporary roots. Post-cleanup source/object/report/
+snapshot hashes verify; free space is 3,950,993,408 bytes. Core types stay 225;
+the broader translation remains unfinished. Nothing was pushed.

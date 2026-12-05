@@ -10257,3 +10257,43 @@ temporary roots. Post-cleanup source/object/report/snapshot hashes verify in
 cleanup.json; free space is 4,139,941,888 bytes. Original MIT integration and
 retained BSD terms remain; core types stay 225 and the overall goal stays open.
 Nothing was pushed.
+
+
+## CSC stored density
+
+Implementation e5b2bee extends density to owned real64 CSC inputs without
+changing prior density branches. check_csc_density_profiles.py refreshes the
+numeric module, intermediate extmath export and facade for checked/scoped-O3
+profiles. compare_csc_density.py reuses the seeded CSC norm fixtures, checks
+raw post-call storage and adds three large sparse shapes with dimension
+products beyond 2**53. The large-case protocol generates pointer patterns
+natively, avoiding huge text fixtures or dense allocation.
+
+Both profiles pass sixteen native regressions, the facade example and all
+122 exact Source configurations, including 48 paired zero-denominator
+rejections. Counts include zeros, duplicates and nonfinite data and exclude
+unused capacity. Native tests preserve complete caller IEEE state and use a
+2,147,483,647-by-4,194,305 shape. Peak working sets are 25,927,680 / 25,931,776
+bytes checked/optimized, below the fixed 128 MiB bound; dense real64 storage
+would require 72,057,611,184,242,680 bytes.
+
+check_csc_density_package.py builds a fresh checked external fpm consumer of
+the actual package and three vendor dependencies. verify_csc_density.py checks
+artifact hashes, prepares a task-owned executable cleanup plan and rechecks
+retained evidence with --after-cleanup. Final package and cleanup results are
+recorded below. Original adapters remain MIT with retained sklearn/SciPy
+BSD attribution. No core type or extension algorithm is added.
+
+
+The fresh checked fpm consumer passes stored-count and duplicate-density facade
+checks. Its reusable snapshot contains 288 files, with all five density
+procedure symbols verified. All 284 other native sources match the prior
+package; removing only the CSC select-type branch reconstructs the existing
+numeric module exactly against 82efe54.
+
+Evidence is retained under validation/results/csc_density. Cleanup removes all
+37 generated executables / 1,051,228,365 bytes from two resolved task-owned
+temporary roots. Post-cleanup source/object/report/snapshot hashes verify in
+cleanup.json; free space is 3,950,993,408 bytes. Original MIT integration and
+retained BSD terms remain; core types stay 225 and the overall goal stays open.
+Nothing was pushed.
