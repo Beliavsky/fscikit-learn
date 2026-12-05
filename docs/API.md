@@ -16667,7 +16667,7 @@ The zero-tolerance path gap can be material despite matching final predictions;
 inspect per-path convergence state. See docs/COVERAGE.md for the full record.
 
 
-## LogisticRegression and LogisticRegressionCV LIBLINEAR development
+## LogisticRegression and LogisticRegressionCV LIBLINEAR solvers
 
 Set solver='liblinear' for L2 primal trust-region Newton fitting, L2 dual
 coordinate descent (dual=.true.), or L1 primal fitting (penalty='l1'). The
@@ -16694,6 +16694,14 @@ ordinary base-control cases for each of the three variants with intercept
 scaling 3. Initial 288-case CV matrices match all three variants with scaling 1.
 With scaling 3, L2 primal and dual match all 288; one L1 duplicate-C index differs
 at roundoff in scores, with identical paths and matching final predictions.
-Independent native KKT, ignored-warm-state and CV-refit tests pass. Fresh coherent
-checked/optimized, clone/search/wide-sparse and external fpm validation remains
-pending. No overall sklearn numerical-parity claim is made.
+Independent native KKT, ignored-warm-state and CV-refit tests pass. Final coherent
+checked/optimized, clone/search/wide-sparse and external fpm verification is
+recorded in the coverage document. No overall numerical-parity claim is made.
+
+LIBLINEAR validation: both profiles pass 46 selected native programs, 360 kernel
+cases, all three 324-case ordinary estimator matrices, L2 primal/dual CV matrices
+and 180 additional row-filtering cases. L1 CV retains one duplicate-C index
+difference from score roundoff, with identical numeric C values and paths.
+LIBLINEAR requires positive tol; nonfinite TRON objectives or invalid CG
+curvature fail through the native error path. See docs/COVERAGE.md for evidence
+and the preserved Source 1.6.1 CV-refit and filtered-class conventions.

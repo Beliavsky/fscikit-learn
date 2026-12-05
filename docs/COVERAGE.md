@@ -22336,5 +22336,55 @@ The initial 360 kernel cases match Source coefficients and iterations. Three
 at unit intercept scaling. Scaling 3 retains one L1 duplicate-C selection-index
 gap from score roundoff; ordinary outputs and paths pass. Source 1.6.1 CV final
 refit defaults for dual/intercept_scaling are preserved explicitly. Independent
-native KKT, malformed ignored-warm-state and refit tests pass. Full coherent
-profiles and package validation are pending; core type count remains 225.
+native KKT, malformed ignored-warm-state and refit tests pass. Final coherent
+profiles and package verification are recorded below; core type count remains 225.
+
+
+Final LIBLINEAR verification (implementation 0f74ae7): coherent checked and
+scoped-O3 builds each pass all 46 selected native programs, including independent
+objective/KKT checks, ignored malformed warm state, Source CV-refit defaults,
+constructor clones, typed parameter search and wide CSR fitting. A fresh checked
+external fpm consumer compiles the actual package and all three existing vendor
+subpackages and runs the L1/CV facade example successfully. No C++ solver binary
+is required by the native package. Original code remains MIT with retained BSD
+attribution for translated sklearn/LIBLINEAR/SciPy portions.
+
+Each profile completes 2,196 new Source configurations: 360 direct binary-kernel
+cases, three 324-case ordinary base-control matrices and three 288-case CV
+matrices. The base matrices each include 108 paired multinomial rejections.
+All kernel coefficients/iterations and base coefficients, queries, iterations
+and status comparisons pass. L2 primal and dual CV matrices pass all comparisons.
+The L1 CV matrix retains only case 269, a strict duplicate-C selection-index gap:
+paths and numeric selected C values are identical, scores differ by about
+4.44e-16, and final coefficients/probabilities/predictions pass. Both first-argmax
+rules replay exactly on their own scores. The original strict failure remains;
+no tolerance is widened and universal numerical/index parity is not asserted.
+
+An additional 180 Source cases per profile match positive-sample filtering of
+zero/negative input weights, one or several effective classes, balanced/custom
+class weights and dense/CSR queries. Source keeps original public classes_ even
+when backend filtering reduces coefficient and probability widths; this
+version-specific behavior is preserved rather than relabeling the fitted model.
+The native no-intercept array result adapts Source's scalar zero publication.
+
+Each profile also passes all 111 retained warm scenarios / 331 successful fits /
+11 paired rejections, all 228 retained Newton-CG and eight Wolfe-search cases.
+The 156 retained L-BFGS cases keep only the previously recorded signed-weight
+iteration difference. Complete reconstruction of the modified linear-model,
+clone and search modules matches 07c859a after removing only new controls/routes.
+
+The 128-by-200,000 two-entry-per-row CSR lifecycle exercises all three LIBLINEAR
+variants, multiclass fitting and repeated fits despite warm_start. Peak working
+sets are 24,870,912 bytes checked and 24,829,952 bytes scoped-O3, below the
+204,800,000-byte dense design alone. None of these solvers forms a full feature
+Hessian. The fresh reusable dependency snapshot contains 282 files in
+validation/results/logistic_liblinear/deps_fresh; archive symbol checks confirm
+all three solver implementations and integrated estimator/clone routines.
+
+Artifact verification is recorded in
+validation/results/logistic_liblinear/verification.json. Cleanup removes all
+122 generated executables / 3,693,372,642 bytes (about 3.44 GiB) from four resolved
+task-owned temporary roots. Post-cleanup checks verify their absence and retained
+source, object, report and dependency-snapshot hashes in cleanup.json. Source,
+Git, reports and reusable archives/modules/objects remain. Core type count stays
+225; the overall sklearn translation remains open. Nothing was pushed.
