@@ -1,5 +1,25 @@
 # API conventions and recipes
 
+## QuantileTransformer CSC fitting and transformations
+
+`quantile_transformer` accepts CSC in `fit`, `fit_transform`, `transform` and
+`inverse_transform`. CSC fitting preserves raw column order for seeded
+subsampling, leaves duplicates separate, includes or ignores implicit zeros
+according to `ignore_implicit_zeros`, and preserves the original input buffer.
+Fitting checks the full buffer. Owned CSC queries prune inactive storage before
+infinity and nonnegative-input checks. Inverse queries accept negative values.
+NaNs, empty ignored-zero columns, clipping, fitted quantiles and seed controls
+reuse the existing sparse numerical kernels. `subsample=0` denotes Python None.
+
+`quantile_transform` accepts CSC on both axes and returns owned CSC storage.
+For axis 1, scikit-learn returns CSR; `quantile_transform_rows(x,...)` provides
+that exact typed format, while the generic converts it to CSC. The conversion
+sorts row indices within columns stably without coalescing duplicates. Axis-one
+fitting prunes inactive storage before value validation through source-style
+format conversion. All new CSC entry points preserve caller IEEE state.
+Uniform and normal outputs are supported; inherited normal CDF/inverse-CDF
+rounding differences are recorded separately. Run `fpm run --example csc_quantile`.
+
 ## RobustScaler CSC methods and functional scaling
 
 `robust_scaler` accepts CSC in `fit`, `fit_transform`, `transform` and

@@ -23068,3 +23068,26 @@ Cleanup removes all 33 generated executables / 329,845,322 bytes (about 315 MiB)
 from two resolved task-owned temporary roots. Source, object, report and snapshot
 hashes verify afterward; free space is 3,511,652,352 bytes. Core types stay 225;
 broader translation remains unfinished. Nothing was pushed.
+
+
+## QuantileTransformer CSC estimator and functional paths
+
+Added CSC fit/fit_transform/transform/inverse_transform and both-axis
+quantile_transform. Fitting keeps raw column order for seeded sampling, does
+not coalesce duplicates, and preserves input. The existing sparse percentile
+kernel handles implicit zeros, ignored-zero empty columns and NaNs. Fitting
+validates full allocated data; owned CSC queries copy-prune before infinity
+and sign checks. Inverse transforms accept negative values. New entry points
+restore the caller's complete IEEE status and never allocate a dense matrix.
+
+The quantile_transform_rows adapter returns the CSR result of Source axis-one
+CSC transformation. The generic CSC overload converts this result to CSC,
+retaining duplicates with stable sorted row indices. Row fitting converts and
+prunes before value checks, unlike the direct axis-zero fit. This is a typed
+storage adaptation of the core algorithm, not an extension algorithm.
+
+Existing dense/CSR bodies remain unchanged; normal CDF/inverse-CDF numerical
+differences remain identified rather than described as exact parity. Public
+binding and facade changes require a coherent package rebuild. Final validation
+and executable cleanup will be recorded below. Original MIT adapters retain
+sklearn/NumPy/SciPy BSD attribution. Core types stay 225; broader work stays open.

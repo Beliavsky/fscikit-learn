@@ -18,7 +18,7 @@ module sklearn_preprocessing
   use sklearn_spline, only: spline_transformer
   use sklearn_knn_impute, only: knn_imputer,missing_indicator,imputer_distance,imputer_weights
   use sklearn_common
-  use sklearn_quantile_transform, only: quantile_transformer,quantile_transform
+  use sklearn_quantile_transform, only: quantile_transformer,quantile_transform,quantile_transform_rows
   use sklearn_power_transform, only: power_transformer,power_transform
   use sklearn_discretization, only: kbins_discretizer
   implicit none
@@ -36,7 +36,7 @@ module sklearn_preprocessing
   public :: knn_imputer,missing_indicator
   public::imputer_distance,imputer_weights
   public :: power_transform
-  public :: quantile_transform
+  public :: quantile_transform,quantile_transform_rows
   public :: power_transformer,kbins_discretizer,quantile_transformer
   public :: robust_scale
   public :: minmax_scale

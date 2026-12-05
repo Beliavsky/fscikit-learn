@@ -3,13 +3,15 @@
 module sklearn_quantile_transform
  use sklearn_common,only:dp,require,argsort
  use sklearn_sparse,only:csr_matrix
+ use sklearn_csc,only:csc_matrix,csr_from_csc,csc_from_csr
+ use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
  use sklearn_legacy_rng,only:legacy_random_state
  use sklearn_ieee_math,only:ieee_difference,ieee_product,ieee_quotient
  use,intrinsic::iso_fortran_env,only:int64
  use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
  implicit none
  private
- public::quantile_transformer,quantile_transform
+ public::quantile_transformer,quantile_transform,quantile_transform_rows
  real(dp),parameter::bounds_threshold=1.e-7_dp
  type::quantile_transformer
   integer::n_quantiles=1000,subsample=10000,random_state=0,n_quantiles_=0,n_features_in_=0
@@ -19,15 +21,130 @@ module sklearn_quantile_transform
  contains
   procedure,private::fit_dense,fit_csr,transform_dense,transform_csr,inverse_dense,inverse_csr
   procedure,private::fit_transform_dense,fit_transform_csr
-  generic::fit=>fit_dense,fit_csr
-  generic::transform=>transform_dense,transform_csr
-  generic::inverse_transform=>inverse_dense,inverse_csr
-  generic::fit_transform=>fit_transform_dense,fit_transform_csr
+  procedure,private::fit_csc,transform_csc,inverse_csc,fit_transform_csc
+  generic::fit=>fit_dense,fit_csr,fit_csc
+  generic::transform=>transform_dense,transform_csr,transform_csc
+  generic::inverse_transform=>inverse_dense,inverse_csr,inverse_csc
+  generic::fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
  end type
  interface quantile_transform
-  module procedure free_dense,free_csr
+  module procedure free_dense,free_csr,free_csc
  end interface
 contains
+ subroutine csc_check(self,x,inverse)
+  class(quantile_transformer),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  logical,intent(in)::inverse
+  integer::k
+  call x%validate()
+  call require(x%n_rows>0.and.x%n_cols>0,'QuantileTransformer X must be nonempty')
+  call require(all(ieee_is_finite(x%data).or.ieee_is_nan(x%data)),'QuantileTransformer input contains infinity')
+  if(.not.inverse.and..not.self%ignore_implicit_zeros)then
+   do k=1,size(x%data)
+    if(ieee_is_nan(x%data(k)))cycle
+    call require(x%data(k)>=0,'QuantileTransformer only accepts non-negative sparse matrices')
+   end do
+  end if
+ end subroutine
+ function csc_owned_prefix(x)result(z)
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::z
+  call x%validate();z=x
+  z%indices=x%indices(:x%nnz());z%data=x%data(:x%nnz())
+ end function
+ subroutine fit_csc(self,x)
+  class(quantile_transformer),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  type(csr_matrix)::columns
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call controls(self);call csc_check(self,x,.false.)
+  ! Preserve stored column order: seeded sampling observes unsorted raw CSC values.
+  columns%n_rows=x%n_cols;columns%n_cols=x%n_rows;columns%indptr=x%indptr
+  columns%indices=x%indices(:x%nnz());columns%data=x%data(:x%nnz())
+  call fit_sparse_columns(self,columns)
+  call ieee_set_status(status)
+ end subroutine
+ function apply_csc(self,x,inverse)result(z)
+  class(quantile_transformer),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  logical,intent(in)::inverse
+  type(csc_matrix)::z
+  type(ieee_status_type)::status
+  integer::j,k,ga,gb
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call ready(self,x%n_cols);z=csc_owned_prefix(x);call csc_check(self,z,inverse)
+  do j=1,z%n_cols
+   ga=0;gb=0
+   do k=z%indptr(j),z%indptr(j+1)-1
+    z%data(k)=mapped(self,x%data(k),j,inverse,ga,gb)
+   end do
+  end do
+  call ieee_set_status(status)
+ end function
+ function transform_csc(self,x)result(z)
+  class(quantile_transformer),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::z
+  z=apply_csc(self,x,.false.)
+ end function
+ function inverse_csc(self,x)result(z)
+  class(quantile_transformer),intent(in)::self
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::z
+  z=apply_csc(self,x,.true.)
+ end function
+ function fit_transform_csc(self,x)result(z)
+  class(quantile_transformer),intent(inout)::self
+  type(csc_matrix),intent(in)::x
+  type(csc_matrix)::z
+  type(ieee_status_type)::status
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call self%fit(x);z=self%transform(x)
+  call ieee_set_status(status)
+ end function
+ function quantile_transform_rows(x,n_quantiles,output_distribution,ignore_implicit_zeros,subsample,random_state)result(z)
+  type(csc_matrix),intent(in)::x
+  integer,intent(in),optional::n_quantiles,subsample,random_state
+  character(*),intent(in),optional::output_distribution
+  logical,intent(in),optional::ignore_implicit_zeros
+  type(csr_matrix)::z
+  type(quantile_transformer)::model
+  type(ieee_status_type)::status
+  integer::axis,i,k,ga,gb
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call free_controls(model,1,n_quantiles,output_distribution,ignore_implicit_zeros,subsample,random_state,axis)
+  ! Source fits X.T after converting CSR to CSC, dropping unused storage first.
+  z=csr_from_csc(x);call controls(model);call sparse_check(model,z,.false.)
+  call fit_sparse_columns(model,z)
+  do i=1,z%n_rows
+   ga=0;gb=0
+   do k=z%indptr(i),z%indptr(i+1)-1
+    z%data(k)=mapped(model,z%data(k),i,.false.,ga,gb)
+   end do
+  end do
+  call ieee_set_status(status)
+ end function
+ function free_csc(x,axis,n_quantiles,output_distribution,ignore_implicit_zeros,subsample,random_state)result(z)
+  type(csc_matrix),intent(in)::x
+  integer,intent(in),optional::axis,n_quantiles,subsample,random_state
+  character(*),intent(in),optional::output_distribution
+  logical,intent(in),optional::ignore_implicit_zeros
+  type(csc_matrix)::z
+  type(quantile_transformer)::model
+  type(csr_matrix)::rows
+  type(ieee_status_type)::status
+  integer::along
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call free_controls(model,axis,n_quantiles,output_distribution,ignore_implicit_zeros,subsample,random_state,along)
+  if(along==0)then
+   z=model%fit_transform(x)
+  else
+   rows=quantile_transform_rows(x,n_quantiles,output_distribution,ignore_implicit_zeros,subsample,random_state)
+   z=csc_from_csr(rows)
+  end if
+  call ieee_set_status(status)
+ end function
  subroutine quantile_check(x)
   real(dp),intent(in)::x(:,:)
   call require(size(x,1)>0.and.size(x,2)>0,'QuantileTransformer X must be nonempty')
