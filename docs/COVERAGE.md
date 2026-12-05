@@ -23589,3 +23589,42 @@ parity. Public layout changes require a fresh coherent package rebuild. Final
 checked/scoped-O3 results, memory and executable cleanup are recorded below.
 Original MIT integration retains sklearn/NumPy notices. Core types stay 225;
 broader translation remains unfinished.
+
+
+Final verification of implementation bdc5415: checked and scoped-O3 profiles
+each pass fourteen native regressions and the facade example, including the
+existing supervised pipeline tests. Both reference runs cover 371 configurations
+and 8,388 comparison groups, including 30 paired rejections with native guards.
+Custom/sparse scores, masks, names, metadata and raw storage match exactly.
+Thirty inherited dense-score differences per profile have maximum scaled error
+8.942256436348856e-16 within the established relative/absolute 3e-8 contract.
+Seventy-four probability differences have maximum reported relative error
+2.6646720124610812e-14 within the existing probability tolerance. These recorded
+inherited differences do not establish universal numerical parity.
+
+Coverage includes score-only/paired callbacks; finite/nonfinite scores and stable
+ties; k=0, oversized k and all; post-fit changes; name validation; dense/CSR/CSC
+ANOVA/chi2/regression fit and fit_transform; sparse projection/inverse; raw
+storage and inactive-capacity validation. The custom fit_scores Source adapter
+fits a callback on a finite placeholder because the native API has no design
+argument. The initial harness incorrectly validated an unused matrix in four
+custom-score cases; that harness mismatch was corrected before final profiles.
+Source finite-inactive CSC ANOVA remains excluded with pinned capacity-kernel
+evidence, and the inherited native active-prefix adapter is independently tested.
+
+The fresh checked fpm consumer builds the actual package and all three vendors.
+Its 288-file snapshot, four required constructor/control/sort procedure symbols,
+frozen dependencies and coherent compiler module hashes verify. Restoring only
+the identified SelectKBest type/procedures reconstructs the original module
+against 67922e0. Unrelated bodies and all 284 other native source files remain
+unchanged. Native tests verify stable ordering of 100,000 random scores and
+100,000-by-100,000 sparse custom, regression and classification lifecycles.
+Peak memory is 22,675,456 bytes checked and 22,642,688 bytes optimized, below
+128 MiB. Sparse designs are never densified.
+
+Evidence is retained under validation/results/kbest_sparse and audited by
+validation/verify_kbest_sparse.py. Cleanup removes all 35 generated executables /
+352,616,149 bytes (about 336 MiB) from two verified task-owned temporary roots.
+Retained source/object/report/snapshot hashes verify afterward; free space is
+4,041,306,112 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.
