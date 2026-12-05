@@ -23478,3 +23478,42 @@ methods reconstruct exactly; 284 other native sources are unchanged. Fresh
 package rebuild and final checked/scoped-O3 validation results follow below.
 Original MIT integration retains sklearn/NumPy BSD attribution. Core types stay
 225 and broader translation remains unfinished.
+
+
+Final verification of implementation e9fac29: checked and scoped-O3 profiles
+each pass eleven native regressions and the facade example. Both reference
+runs cover 300 configurations / 4,628 comparison groups, including 68 paired
+rejections with native diagnostics. New statistics, masks, metadata, names and
+raw storage match exactly. The 186 nonexact probability-tail cases retain the
+existing relative 3e-10 / absolute 1e-300 tolerance; maximum reported relative
+difference is 3.5359947618919787e-13 in each profile. These inherited probability
+approximations are explicit and do not establish universal numerical parity.
+
+Coverage includes all five selectors, fit/fit_transform/free helpers, CSR/CSC,
+raw duplicates, unsorted columns, signed zeros, one/binary/multiple classes,
+int32 endpoint labels, degenerate/overflow/underflow scores, long reductions,
+inactive capacity validation and projection/inverse lifecycles. A native-only
+finite inactive CSC ANOVA test verifies the documented active-prefix adapter;
+the unsafe Source call is excluded with pinned kernel evidence and hashes.
+
+The first diagnostic found two chi2 reduction mismatches at 17 classes. Actual
+Source observed arrays are column-major; pairwise class reduction now matches
+for every feature. Corrected diagnostics and complete final profiles pass after
+a second fresh checked whole-package consumer build. The final corpus is held
+fixed during both profiles. Initial diagnostics are retained under attempt1.
+
+The actual package and all three vendors build; the 288-file dependency
+snapshot, thirteen new/private procedure symbols, frozen input inventories and
+coherent compiler module hashes verify. Removing identified additions and
+restoring the dense helper name reconstructs the original univariate module
+exactly against 4aa4b28. Existing dense scoring and prior methods are unchanged,
+as are 284 other native source files. The 100,000-by-100,000 sparse lifecycle
+peaks at 18,194,432 bytes checked and 18,100,224 bytes optimized, below 128 MiB.
+
+Evidence is retained under validation/results/sparse_classification_selection
+and audited by validation/verify_sparse_classification_selection.py. Cleanup
+removes all 30 generated executables / 315,820,149 bytes (about 301 MiB), including
+diagnostics and the initial consumer, from three verified task-owned temporary
+roots. Retained source/object/report/snapshot hashes verify afterward; free
+space is 4,660,518,912 bytes. Sparse regression remains open; core types stay
+225 and broader translation remains unfinished. Nothing was pushed.
