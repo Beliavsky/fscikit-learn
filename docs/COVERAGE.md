@@ -23233,3 +23233,30 @@ CSC matrices, excluding Python sparse-array class-specific metadata/failures.
 New type bindings require a coherent full package rebuild. Final verification
 and executable cleanup will be recorded below. MIT adapters and retained
 sklearn/NumPy/SciPy BSD terms remain; core types stay 225 and broader work is open.
+
+
+Final verification of implementation f5dc1c4: checked and scoped-O3 profiles
+each pass twelve native regressions and the facade example. Both reference
+runs cover 319 exact configurations and 6,552 comparison groups, including
+seven paired rejections with native validation diagnostics. Statistics, signed
+zeros, raw CSC layouts, indicator duplicates, callable counts/order, feature
+names and preserved buffers match without numerical tolerance. Dense/CSR fit
+and query adapters, long pairwise-sum columns, dropped/retained empty features,
+nonfinite constant fills and inactive nonfinite capacity are covered.
+
+The fresh checked fpm consumer builds the actual package and three vendors.
+Its 288-file dependency snapshot, three new binding symbols and shared sum
+symbol verify. Both profile input inventories freeze every dependency snapshot
+file, and compiler module hashes agree with the coherent package. All 284 other
+native source files are unchanged. Removing only the identified additions and
+restoring the former negative-zero empty-sum identity reconstructs the imputer
+module exactly against f129d7f. Other existing dense/CSR bodies remain intact.
+The 100,000-by-100,000 sparse lifecycle peaks at 11,169,792 bytes checked and
+11,198,464 bytes optimized, below the fixed 128 MiB limit.
+
+Evidence is retained under validation/results/csc_imputer and audited by
+validation/verify_csc_imputer.py. Cleanup removes all 29 generated executables /
+322,116,222 bytes (about 307 MiB) from two resolved task-owned temporary roots.
+Source, object, report and snapshot hashes verify afterward; free space is
+6,128,078,848 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.
