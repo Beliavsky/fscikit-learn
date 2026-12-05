@@ -1,3 +1,36 @@
+## Univariate selector sparse projection and feature names
+
+`select_percentile`, `select_fpr`, `select_fdr`, `select_fwe` and
+`generic_univariate_select` now accept dense, CSR and CSC `transform` inputs.
+These methods use the existing fitted scores and current selection controls.
+Sparse transform returns CSR and retains selected raw entries, including
+unsorted indices, duplicate slots and explicit signed zeros. Finite checks
+cover the full allocated CSR input buffer. CSC is converted to CSR first, as
+in sklearn, so inactive CSC capacity is excluded before finite checks. Neither
+route densifies the input or mutates it. No-selected-column output is an empty
+CSR matrix; the source returns an empty dense array.
+
+Sparse `inverse_transform` returns CSC with zero columns inserted, retains raw
+stored nonfinite values, and requires at least one selected feature. Zero-row
+sparse inverse inputs are accepted. Dense inverse retains the existing native
+empty-column zero-fill adaptation; the source rejects that empty input.
+
+`get_feature_names_out(input_features)` accepts optional `feature_string` arrays.
+Without supplied names it uses fitted names or generated x0, x1, ... names.
+`fit_scores(scores,pvalues,feature_names)` and dense classification/regression
+`fit(...,feature_names=...)` accept optional names, validate counts and reset
+old names on refit. Supplied query names must match fitted names. Support
+indices remain one-based. New projection methods and existing dense queries
+and mask calculations preserve full caller IEEE status. Percentile interpolation
+uses NumPy's subtract/multiply/endpoint sequence, including rounded finite
+extremes, infinities and NaNs.
+
+Sparse statistical fit and sparse score generation are not added by these
+projection methods. `fit_scores` remains the native adapter for externally
+computed scores. Source projection validation uses custom scoring callbacks to
+isolate the shared selector contract. See `example/sparse_univariate.f90` and
+`validation/compare_sparse_univariate.py`.
+
 ## VarianceThreshold: dense, CSR and CSC
 
 `variance_threshold` supports `fit`, `fit_transform`, `transform`,
@@ -870,7 +903,7 @@ std=model%predict_std(x_query)
 covariance=model%predict_cov(x_query)
 ```
 
-The fixed kernel is `amplitude * exp(-||x-y||ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²/(2*length_scaleÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²))` plus
+The fixed kernel is `amplitude * exp(-||x-y||ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²/(2*length_scaleÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â²))` plus
 `noise_level` on the covariance diagonal. `alpha` is added only to the training
 covariance. Predictive variance includes white-noise variance, and is rescaled
 to original target units when `normalize_y` is set. No hyperparameter optimizer
@@ -4243,8 +4276,10 @@ For a custom scoring routine, call `fit_scores(scores,pvalues)` after computing
 its arrays. Percentile and k_best also accept `fit_scores(scores)` alone;
 probability-threshold modes require p-values. Score NaNs/infinities are supported
 with source selection semantics. Inputs to ordinary fit and transform must be
-finite dense real64 arrays. Sparse matrices, object labels, feature names and
-Python callback objects are outside this interface.
+finite dense real64 arrays. CSR/CSC transform and inverse transform and typed
+feature names are supported as described below. Statistical fitting still
+requires dense input; object labels and Python callback objects are outside
+this interface.
 
 Transforming to zero columns is supported. The native inverse of an N-by-zero
 matrix returns an N-by-P zero matrix, consistent with the other native selectors;

@@ -23402,3 +23402,20 @@ executables / 294,888,122 bytes (about 281 MiB) from two verified task-owned
 temporary roots. Source, object, report and snapshot hashes verify afterward;
 free space is 5,342,814,208 bytes. Core types stay 225, broader translation remains
 unfinished and nothing was pushed.
+
+
+## Five univariate selectors: sparse projection and feature names
+
+Added CSR/CSC transforms and sparse CSC inverse transforms to SelectPercentile,
+SelectFpr, SelectFdr, SelectFwe and GenericUnivariateSelect counterparts. Current
+selection controls determine projections without rescoring. Names may be fitted
+or supplied at query time. Full IEEE status is preserved in mask and projection
+queries. Raw duplicate/signed-zero storage, CSC-to-CSR conversion before finite
+checking, nonfinite sparse inverse data and empty-selection storage adapters
+are explicit. Statistical fit remains dense; fit_scores is the native adapter
+for externally computed scores. Existing scoring algorithms are preserved. Percentile interpolation now follows
+NumPy arithmetic directly, correcting premature overflow detection at finite
+extreme endpoints. A fresh whole-package rebuild precedes checked/scoped-O3 validation;
+final reference counts, memory and cleanup are recorded below. Original MIT
+integration retains sklearn BSD attribution. Core types stay 225; broader work
+remains unfinished.

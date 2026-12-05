@@ -2,7 +2,10 @@
 ! feature_selection/_univariate_selection.py, BSD-3-Clause.
 ! Upstream notice retained in LICENSES/scikit-learn-COPYING.
 module sklearn_univariate_selection
+  use sklearn_ieee_math,only:ieee_difference,ieee_product
   use sklearn_sparse, only: csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc,csc_from_csr,csr_active_prefix,validate_compressed_storage
+  use sklearn_feature_extraction,only:feature_string
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_exceptions
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels,argsort
@@ -34,6 +37,7 @@ module sklearn_univariate_selection
     character(16) :: mode='percentile',score_func='auto'
     logical :: center=.true.,k_all=.false.
     real(dp), allocatable :: scores_(:),pvalues_(:)
+    type(feature_string),allocatable::feature_names_in_(:)
   contains
     procedure :: fit_classification=>selector_class_fit
     procedure :: fit_regression=>selector_reg_fit
@@ -41,8 +45,11 @@ module sklearn_univariate_selection
     procedure :: fit_scores=>selector_scores_fit
     procedure :: get_support=>selector_support
     procedure :: get_support_indices=>selector_indices
-    procedure :: transform=>selector_transform
-    procedure :: inverse_transform=>selector_inverse
+    procedure,private::transform_dense=>selector_transform,transform_csr=>selector_transform_csr,transform_csc=>selector_transform_csc
+    generic::transform=>transform_dense,transform_csr,transform_csc
+    procedure,private::inverse_dense=>selector_inverse,inverse_csr=>selector_inverse_csr,inverse_csc=>selector_inverse_csc
+    generic::inverse_transform=>inverse_dense,inverse_csr,inverse_csc
+    procedure::get_feature_names_out=>selector_names
   end type
   type, extends(generic_univariate_select) :: select_percentile
   end type
@@ -350,8 +357,9 @@ contains
     end do
   end subroutine
 
-  subroutine selector_class_fit(self,x,y,score_func)
+  subroutine selector_class_fit(self,x,y,score_func,feature_names)
     class(generic_univariate_select), intent(inout) :: self
+    type(feature_string),optional,intent(in)::feature_names(:)
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     character(*), optional, intent(in) :: score_func
@@ -360,27 +368,38 @@ contains
     kind=self%score_func; if(kind=='auto') kind='f_classif'
     if(present(score_func)) kind=score_func
     call univariate_classification_scores(x,y,scores,pvalues,kind)
-    call self%fit_scores(scores,pvalues)
+    call self%fit_scores(scores,pvalues,feature_names)
   end subroutine
-  subroutine selector_reg_fit(self,x,y)
+  subroutine selector_reg_fit(self,x,y,feature_names)
     class(generic_univariate_select), intent(inout) :: self
+    type(feature_string),optional,intent(in)::feature_names(:)
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), allocatable :: scores(:),pvalues(:)
     call require(self%score_func=='auto'.or.self%score_func=='f_regression','unknown univariate regression score')
     call univariate_regression_scores(x,y,scores,pvalues,self%center)
-    call self%fit_scores(scores,pvalues)
+    call self%fit_scores(scores,pvalues,feature_names)
   end subroutine
-  subroutine selector_scores_fit(self,scores,pvalues)
+  subroutine selector_scores_fit(self,scores,pvalues,feature_names)
     class(generic_univariate_select), intent(inout) :: self
+    type(feature_string),optional,intent(in)::feature_names(:)
     real(dp), intent(in) :: scores(:)
     real(dp), optional, intent(in) :: pvalues(:)
     logical, allocatable :: mask(:)
+    integer::j
     call require(size(scores)>0,'univariate scores must be nonempty')
     self%scores_=scores; self%n_features_in_=size(scores)
     if(allocated(self%pvalues_)) deallocate(self%pvalues_)
     if(present(pvalues)) then
       call require(size(pvalues)==size(scores),'univariate p-value count mismatch')
       self%pvalues_=pvalues
+    end if
+    if(allocated(self%feature_names_in_))deallocate(self%feature_names_in_)
+    if(present(feature_names))then
+      call require(size(feature_names)==size(scores),'univariate feature name count mismatch')
+      do j=1,size(feature_names)
+        call require(allocated(feature_names(j)%text),'univariate feature name is unallocated')
+      end do
+      self%feature_names_in_=feature_names
     end if
     mask=self%get_support()
   end subroutine
@@ -414,6 +433,8 @@ contains
     real(dp) :: value,threshold,position,fraction,lower,upper
     character(16) :: kind
     integer :: p,j,left,right,keep
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     call require(allocated(self%scores_),'univariate selector is not fitted')
     call selection_control(self,kind,value); p=size(self%scores_); allocate(mask(p)); mask=.false.
     if(kind=='percentile'.or.kind=='k_best') then
@@ -429,32 +450,13 @@ contains
       else if(value/=0) then
         position=real(p-1,dp)*((100-value)/100); left=int(floor(position))+1; right=min(p,left+1)
         fraction=position-floor(position); lower=clean(order(left)); upper=clean(order(right))
-        threshold=ieee_value(0._dp,ieee_quiet_nan)
-        if(ieee_is_finite(lower).and.ieee_is_finite(upper)) then
-          if(lower<0.and.upper>0) then
-            if(upper>huge(1._dp)+lower) then
-              if(fraction>0.and.fraction<1) then
-                threshold=ieee_value(0._dp,ieee_positive_inf)
-                if(fraction>=.5_dp) threshold=-threshold
-              end if
-            else if(fraction<.5_dp) then
-              threshold=lower+(upper-lower)*fraction
-            else
-              threshold=upper-(upper-lower)*(1-fraction)
-            end if
-          else if(fraction<.5_dp) then
-            threshold=lower+(upper-lower)*fraction
-          else
-            threshold=upper-(upper-lower)*(1-fraction)
-          end if
-        else if(lower==upper) then
-          ! NumPy interpolation subtracts equal infinities, yielding NaN.
-        else if(fraction>0.and.fraction<1) then
-          if(fraction<.5_dp.and.ieee_is_finite(lower)) then
-            threshold=upper
-          else if(fraction>=.5_dp.and.ieee_is_finite(upper)) then
-            threshold=lower
-          end if
+        ! NumPy 2.2.6 _function_base_impl._lerp: subtract, multiply, add;
+        ! then use the upper endpoint when the fraction is at least one half.
+        threshold=ieee_difference(upper,lower)
+        if(fraction<.5_dp)then
+          threshold=ieee_difference(lower,-ieee_product(threshold,fraction))
+        else
+          threshold=ieee_difference(upper,ieee_product(threshold,ieee_difference(1._dp,fraction)))
         end if
         if(.not.ieee_is_nan(threshold)) then
           mask=clean>threshold; ids=[(j,j=1,p)]; ties=pack(ids,clean==threshold)
@@ -487,6 +489,7 @@ contains
         end do
       end select
     end if
+    call ieee_set_status(status)
   end function
   function selector_indices(self) result(indices)
     class(generic_univariate_select), intent(in) :: self
@@ -500,19 +503,116 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
     integer, allocatable :: indices(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     indices=self%get_support_indices(); call check_x(x)
     call require(size(x,2)==self%n_features_in_,'univariate transform feature count mismatch')
     z=x(:,indices)
+    call ieee_set_status(status)
   end function
   function selector_inverse(self,x) result(z)
     class(generic_univariate_select), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
     integer, allocatable :: indices(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     indices=self%get_support_indices()
     call require(size(x,1)>0,'univariate inverse requires nonempty rows')
     call require(all(ieee_is_finite(x)),'univariate inverse contains nonfinite values')
     call require(size(x,2)==size(indices),'univariate inverse feature count mismatch')
     allocate(z(size(x,1),self%n_features_in_)); z=0; z(:,indices)=x
+    call ieee_set_status(status)
+  end function
+  function selector_names(self,input_features)result(names)
+    class(generic_univariate_select),intent(in)::self
+    type(feature_string),optional,intent(in)::input_features(:)
+    type(feature_string),allocatable::names(:),all_names(:)
+    integer,allocatable::indices(:)
+    integer::j
+    character(32)::text
+    indices=self%get_support_indices()
+    if(present(input_features))then
+      call require(size(input_features)==self%n_features_in_,'univariate selector feature name count mismatch')
+      all_names=input_features
+      do j=1,size(all_names)
+        call require(allocated(all_names(j)%text),'univariate selector feature name is unallocated')
+        if(allocated(self%feature_names_in_))call require(all_names(j)%text==self%feature_names_in_(j)%text, &
+          'univariate selector feature names differ')
+      end do
+    else if(allocated(self%feature_names_in_))then
+      all_names=self%feature_names_in_
+    else
+      allocate(all_names(self%n_features_in_))
+      do j=1,size(all_names);write(text,'(a,i0)')'x',j-1;all_names(j)%text=trim(text);end do
+    end if
+    names=all_names(indices)
+  end function
+  function selector_transform_csr(self,x)result(z)
+    class(generic_univariate_select),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::z,work
+    logical,allocatable::mask(:)
+    integer,allocatable::mapping(:)
+    type(ieee_status_type)::status
+    integer::i,k,n,j
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call validate_compressed_storage(x%n_rows,x%n_cols,x%indptr,x%indices,x%data)
+    call require(all(ieee_is_finite(x%data)),'univariate transform contains nonfinite values')
+    mask=self%get_support();work=csr_active_prefix(x)
+    call require(work%n_rows>0.and.work%n_cols>0,'univariate selector X must be nonempty')
+    call require(work%n_cols==size(mask),'univariate selector feature count mismatch')
+    allocate(mapping(size(mask)));mapping=0;j=0
+    do i=1,size(mask);if(mask(i))then;j=j+1;mapping(i)=j;end if;end do
+    n=count(mask(work%indices));z%n_rows=work%n_rows;z%n_cols=count(mask)
+    allocate(z%indptr(z%n_rows+1),z%indices(n),z%data(n));n=1;z%indptr(1)=1
+    do i=1,z%n_rows
+      do k=work%indptr(i),work%indptr(i+1)-1
+        if(.not.mask(work%indices(k)))cycle
+        z%indices(n)=mapping(work%indices(k));z%data(n)=work%data(k);n=n+1
+      end do
+      z%indptr(i+1)=n
+    end do
+    call ieee_set_status(status)
+  end function
+  function selector_transform_csc(self,x)result(z)
+    class(generic_univariate_select),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::z,rows
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    rows=csr_from_csc(x);z=selector_transform_csr(self,rows)
+    call ieee_set_status(status)
+  end function
+  function selector_inverse_csc(self,x)result(z)
+    class(generic_univariate_select),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csc_matrix)::z
+    logical,allocatable::mask(:)
+    type(ieee_status_type)::status
+    integer::j,k,n
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    mask=self%get_support();call x%validate()
+    call require(count(mask)>0.and.x%n_cols==count(mask),'inverse feature count mismatch')
+    z%n_rows=x%n_rows;z%n_cols=size(mask)
+    allocate(z%indptr(z%n_cols+1));z%indices=x%indices(:x%nnz());z%data=x%data(:x%nnz());k=1;n=1
+    do j=1,size(mask)
+      z%indptr(j)=n
+      if(mask(j))then
+        n=n+x%indptr(k+1)-x%indptr(k);k=k+1
+      end if
+    end do
+    z%indptr(z%n_cols+1)=n
+    call ieee_set_status(status)
+  end function
+  function selector_inverse_csr(self,x)result(z)
+    class(generic_univariate_select),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(csc_matrix)::z,columns
+    type(csr_matrix)::work
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    work=csr_active_prefix(x);columns=csc_from_csr(work);z=selector_inverse_csc(self,columns)
+    call ieee_set_status(status)
   end function
 end module
