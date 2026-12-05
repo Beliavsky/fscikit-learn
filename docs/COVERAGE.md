@@ -24116,3 +24116,45 @@ selector clones and complete IEEE-state preservation are covered. One identified
 module reconstructs against 488d0ac; other native sources are unchanged. Final
 package/profile/reference/cleanup evidence follows. Core types remain 225;
 broader translation is unfinished. Existing MIT/BSD attribution is retained.
+
+
+Final verification of implementation 8c8465f: checked and scoped-O3 profiles
+both pass 28 native regressions and the facade example. Each new reference run
+covers 202 configurations / 3,968 comparison groups: 192 successful numerical
+cases and 10 matching invalid-input failures. Both record 192 nonexact numerical
+cases; maximum scaled difference is 9.276524532143657e-15 checked and
+6.66133346392283e-15 optimized, within relative 3e-8 / absolute 3e-9 tolerance.
+Coefficients, biases, selected penalties, grids, predictions, per-fold MSE and
+dual gaps are compared. Iterations, fold sizes/labels, metadata, raw data,
+caller index order/repetitions and global RNG preservation are exact in the
+successful tested routes. Source raises UnboundLocalError on the two empty-test
+fixtures; native fitting rejects these invalid empty arrays with a guard.
+
+Both profiles also pass 7,960 prior multi-task result groups spanning 192 CV
+and 80 base-estimator configurations, including predefined/default folds,
+random/cyclic paths, multiple targets, refits and predictions/scores. Checked
+retains one zero-alpha configuration whose inactive selected mixing ratio
+differs at three fit/predict/score checkpoints: native 0.5 versus Source 0.
+Both effective penalties are zero and the fitted numerical results agree within
+tolerance. Optimized records no such ratio differences. These equivalences are
+explicitly retained; overall strict Source parity and complete translation
+remain false. The pinned baseline is sklearn 1.6.1, SciPy 1.15.3, NumPy 2.2.6.
+
+The fresh checked fpm consumer builds the actual package and all three vendors.
+No production changes follow that build. Its 288-file dependency snapshot,
+six required procedure symbols and multi-task compiler interface match both
+profiles. Restoring identified imports, the new field/helper and CV-controller
+edits reconstructs the module against 488d0ac; the coordinate-descent kernel,
+old fold-assignment body and all 284 other native sources are unchanged.
+Native tests independently compare repeated-row fold scores to cold direct
+fits, exercise selector clones and fitted prototypes, switch from explicit to
+predefined/default folds, and verify complete IEEE flags and halting modes.
+
+Evidence is retained under validation/results/multitask_cv_splits and audited
+by validation/verify_multitask_cv_splits.py. Cleanup removes all 65 generated
+executables / 953,223,456 bytes from two verified task-owned temporary roots.
+Source/object/report/snapshot hashes verify afterward; free space is
+1,885,032,448 bytes. Existing MIT/BSD attribution is retained. Nothing was
+pushed. Sparse designs and sample weights remain excluded for these estimators,
+as in Source; further APIs and broader numerical parity remain unfinished.
+Core public types stay 225.
