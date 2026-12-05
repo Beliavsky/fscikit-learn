@@ -10297,3 +10297,46 @@ temporary roots. Post-cleanup source/object/report/snapshot hashes verify in
 cleanup.json; free space is 3,950,993,408 bytes. Original MIT integration and
 retained BSD terms remain; core types stay 225 and the overall goal stays open.
 Nothing was pushed.
+
+
+## CSC safe squaring
+
+Implementation fb83dbe extends safe_sqr/safe_sqr_inplace to owned real64 CSC
+storage, retaining full-buffer finite validation before copy pruning. Owned
+results prune unused capacity; in-place calls square it. check_csc_square_profiles.py
+refreshes the safe-square module, extmath re-export and facade for checked and
+scoped-O3 profiles. compare_csc_square.py uses seeded raw CSC fixtures and
+explicit finite/nonfinite tails, comparing both original and returned storage
+against sklearn safe_sqr(copy=True/False).
+
+Each profile passes seventeen native regressions, the facade example and all
+254 exact Source cases, including 192 paired rejections. The verifier requires
+native safe_sqr validation diagnostics for rejected cases and excludes SIGFPE
+failures. Comparisons include raw pointers, indices, capacity/nnz, data and zero
+signs. Cases cover matrix/array inputs, empty axes, duplicate coordinates,
+copy pruning, full-capacity mutation, finite overflow/underflow and nonfinite
+values in inactive slots. Native tests preserve complete caller IEEE state and
+use a 100,000-by-200,000 sparse shape. Peak working sets are 13,225,984 /
+13,221,888 bytes checked/optimized, below the fixed 128 MiB bound and the
+160,000,000,000-byte dense shape.
+
+check_csc_square_package.py builds a fresh checked external fpm consumer of the
+actual package and three vendor dependencies. verify_csc_square.py checks
+artifact hashes and prepares executable cleanup; --after-cleanup checks retained
+evidence again. Final package and cleanup results are recorded below.
+Original adapters remain MIT with retained sklearn/SciPy BSD attribution; no
+core type or extension algorithm is added.
+
+
+The fresh checked fpm consumer passes copied and in-place facade examples. Its
+reusable snapshot contains 288 files, with new CSC and prior CSR square
+procedure symbols verified. All 284 other native sources match the prior
+package; removing only the identified additions reconstructs the existing
+safe-square module exactly against f3d03e6.
+
+Evidence is retained under validation/results/csc_square. Cleanup removes all
+39 generated executables / 1,109,778,991 bytes from two resolved task-owned
+temporary roots. Post-cleanup source/object/report/snapshot hashes verify in
+cleanup.json; free space is 3,751,112,704 bytes. Original MIT integration and
+retained BSD terms remain; core types stay 225 and the overall goal stays open.
+Nothing was pushed.

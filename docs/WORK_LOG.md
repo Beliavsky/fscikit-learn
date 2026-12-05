@@ -18282,3 +18282,12 @@ Both profiles pass 17 native regressions plus facade and all 254 exact Source
 cases, including 192 paired rejections with native validation diagnostics.
 Prior square bodies reconstruct against f3d03e6; 284 other native sources
 unchanged. Final package snapshot and executable cleanup pending.
+
+Final CSC square verification for fb83dbe: fresh checked fpm consumer passed
+copied/in-place examples; 288-file snapshot and four CSC/CSR square symbols
+verified. Both profiles pass 17 native regressions plus facade and 254 exact
+reference cases, including 192 paired rejections with native diagnostics.
+Sparse peaks 13,225,984/13,221,888 bytes. All 284 other native sources unchanged;
+prior square bodies reconstruct against f3d03e6. Cleanup removed 39 EXEs /
+1,109,778,991 bytes; retained hashes verify afterward. Free space
+3,751,112,704 bytes. Core types 225; broader goal active. No push.

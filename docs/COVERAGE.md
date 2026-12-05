@@ -22821,6 +22821,26 @@ nonempty shapes with no stored entries are accepted. No dense matrix is built.
 Original dense/CSR procedure bodies remain unchanged. Tests cover copied and
 in-place raw matrix/array storage, inactive finite/nonfinite tails, overflow,
 subnormals, duplicate coordinates and a 100,000-by-200,000 sparse shape. Final
-coherent build/package verification and cleanup will be recorded below.
+coherent build/package verification and cleanup is recorded below.
 Original adapters remain MIT with retained sklearn/SciPy BSD attribution; no
 core type or extension algorithm is added and core types stay 225.
+
+
+Final verification of implementation fb83dbe: checked and scoped-O3 profiles
+each pass seventeen native regressions, the facade example and all 254 exact
+Source cases, including 192 paired rejections with native validation diagnostics.
+Both copy modes retain exact pointers, indices, capacity/nnz, data and zero
+signs. The sparse lifecycle peaks at 13,225,984 bytes checked and 13,221,888 bytes
+optimized, below the fixed 128 MiB bound and the 160,000,000,000-byte dense shape.
+A fresh checked external fpm consumer builds the actual package and three vendor
+dependencies and passes copied/in-place facade examples.
+
+The reusable snapshot contains 288 files; both new CSC and both prior CSR square
+procedure symbols verify. All 284 other native sources are unchanged. Removing
+only the CSC import, overload declarations and new routines reconstructs the
+previous safe-square module exactly against f3d03e6. Evidence is retained under
+validation/results/csc_square. Cleanup removes all 39 generated executables /
+1,109,778,991 bytes (about 1.03 GiB) from two resolved task-owned temporary roots.
+Post-cleanup source/object/report/snapshot hashes verify; free space is
+3,751,112,704 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.
