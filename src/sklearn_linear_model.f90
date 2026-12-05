@@ -39,7 +39,7 @@ module sklearn_linear_model
   use sklearn_ridge_classification, only: ridge_classifier,ridge_classifier_cv
   use sklearn_common
   use sklearn_metrics, only: r2_score,accuracy_score,roc_auc_score
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf,ieee_fma
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf,ieee_positive_inf,ieee_fma
   implicit none
   private
   public::ridge_regression,ridge_solver_options,ridge_solution
@@ -150,6 +150,7 @@ module sklearn_linear_model
     real(dp), allocatable :: alphas(:),l1_ratios(:),alphas_(:,:),mse_path_(:,:,:)
     logical :: all_cv_converged_=.false.
     character(16)::precompute='auto'
+    type(index_split),allocatable::splits(:)
   contains
     procedure :: fit_dense=>elastic_cv_fit,fit_dense_weighted=>coordinate_cv_dw,fit_scalar_dw=>coordinate_cv_dws
     procedure :: fit_matrix=>coordinate_cv_dm,fit_scalar_dm=>coordinate_cv_dms
@@ -2996,12 +2997,13 @@ contains
     type(csr_matrix),optional,intent(in)::sparse
     type(ieee_status_type)::status
     type(coordinate_path_result)::path
+    type(index_split),allocatable::folds(:)
     type(elastic_net)::model
     type(csr_matrix)::work,train_x,test_x
     real(dp),allocatable::ratios(:),grid(:),xm(:),coefs(:,:),prediction(:,:),residual(:),fold_weights(:)
     integer,allocatable::indices(:),train(:),test(:),order(:)
-    real(dp)::ym,total,mse,best
-    integer::n,p,na,nr,r,f,a,i,first,last,fold_size,best_a,best_r
+    real(dp)::ym,total,mse,best,ratio_mse
+    integer::n,p,na,nr,r,f,a,i,first,last,fold_size,best_a,best_r,nfolds,ratio_a
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     n=size(y);call check_x(reshape(y,[n,1]))
     if(present(dense))then;call check_xy(dense,n);p=size(dense,2)
@@ -3010,7 +3012,25 @@ contains
       call require(work%n_rows==n.and.p>0,'coordinate CV sparse shape mismatch')
       call require(all(ieee_is_finite(work%data)),'coordinate CV sparse values must be finite')
     end if
-    call require(self%cv>=2.and.self%cv<=n,'invalid coordinate CV fold count')
+    if(allocated(self%splits))then
+      folds=self%splits
+      call require(size(folds)>0,'coordinate CV needs at least one split')
+    else
+      call require(self%cv>=2.and.self%cv<=n,'invalid coordinate CV fold count')
+      allocate(folds(self%cv));indices=[(i,i=1,n)];first=1
+      do f=1,self%cv
+        fold_size=n/self%cv;if(f<=mod(n,self%cv))fold_size=fold_size+1
+        last=first+fold_size-1;folds(f)%test=indices(first:last)
+        folds(f)%train=pack(indices,indices<first.or.indices>last);first=last+1
+      end do
+    end if
+    nfolds=size(folds)
+    do f=1,nfolds
+      call require(allocated(folds(f)%train).and.allocated(folds(f)%test),'coordinate CV split indices are unallocated')
+      call require(size(folds(f)%train)>0.and.size(folds(f)%test)>0,'coordinate CV split indices must be nonempty')
+      call require(all(folds(f)%train>=1).and.all(folds(f)%train<=n).and. &
+        all(folds(f)%test>=1).and.all(folds(f)%test<=n),'coordinate CV split index is out of bounds')
+    end do
     call require(ieee_is_finite(self%tol).and.self%tol>=0.and.self%max_iter>0,'invalid coordinate CV iteration controls')
     call require(self%random_state>=0,'coordinate CV random_state must be nonnegative')
     call require(self%selection=='cyclic'.or.self%selection=='random','invalid coordinate CV selection')
@@ -3042,12 +3062,10 @@ contains
       na=self%n_alphas
     end if
     if(allocated(self%mse_path_))deallocate(self%mse_path_)
-    allocate(self%mse_path_(na,self%cv,nr));indices=[(i,i=1,n)];self%all_cv_converged_=.true.
+    allocate(self%mse_path_(na,nfolds,nr));self%all_cv_converged_=.true.
     do r=1,nr
-      first=1
-      do f=1,self%cv
-        fold_size=n/self%cv;if(f<=mod(n,self%cv))fold_size=fold_size+1
-        last=first+fold_size-1;test=indices(first:last);train=pack(indices,indices<first.or.indices>last)
+      do f=1,nfolds
+        test=folds(f)%test;train=folds(f)%train;fold_size=size(test)
         if(present(sample_weight))then
           fold_weights=sample_weight(train)
           call require(numpy_sum(fold_weights)/=0.and.numpy_sum(sample_weight(test))/=0,'coordinate CV fold weights have zero total')
@@ -3073,16 +3091,22 @@ contains
           if(present(sample_weight))then;self%mse_path_(a,f,r)=total/numpy_sum(sample_weight(test))
           else;self%mse_path_(a,f,r)=total/fold_size;end if
         end do
-        first=last+1
       end do
     end do
-    best=huge(1._dp);best_a=1;best_r=1
+    best=ieee_value(0._dp,ieee_positive_inf);best_a=0;best_r=0
     do r=1,nr
       do a=1,na
-        mse=0;do f=1,self%cv;mse=mse+self%mse_path_(a,f,r);end do;mse=mse/self%cv
-        if(mse<best)then;best=mse;best_a=a;best_r=r;end if
+        mse=0;do f=1,nfolds;mse=mse+self%mse_path_(a,f,r);end do;mse=mse/nfolds
+        ! NumPy argmin selects the first NaN within a ratio. The outer
+        ! comparison then skips that entire ratio, even if other alphas are finite.
+        if(a==1)then;ratio_mse=mse;ratio_a=a
+        else if(ieee_is_nan(mse))then
+          if(.not.ieee_is_nan(ratio_mse))then;ratio_mse=mse;ratio_a=a;end if
+        else if(mse<ratio_mse)then;ratio_mse=mse;ratio_a=a;end if
       end do
+      if(ratio_mse<best)then;best=ratio_mse;best_a=ratio_a;best_r=r;end if
     end do
+    call require(best_a>0,'coordinate CV cannot select from nonfinite fold errors')
     self%best_mse_=best;self%alpha_=self%alphas_(best_a,best_r);self%l1_ratio_=ratios(best_r)
     model%alpha=self%alpha_;model%l1_ratio=self%l1_ratio_;model%fit_intercept=self%fit_intercept;model%positive=self%positive
     model%tol=self%tol;model%max_iter=self%max_iter;model%selection=self%selection;model%random_state=self%random_state

@@ -1,3 +1,25 @@
+## ElasticNetCV/LassoCV explicit validation splits
+
+Set `model%splits` to an array of `index_split`, with allocated one-based
+`train` and `test` integer arrays. It overrides integer `cv`; deallocate it
+to return to default KFold. Splits may have unequal sizes, a single fold,
+repeated rows, overlapping training/test sets or arbitrary row order. The
+controller retains those indices and averages validation MSE equally across
+folds. Sample weights follow repeated rows in training and validation.
+Existing splitters can supply this array, including group and time-series
+splitters. The same controller supports dense/CSR/CSC, scalar/vector weights,
+column targets and LassoCV; constructor clones retain the split configuration.
+
+Native indices must lie in `1:n_samples`; arrays and the split list must be
+nonempty. Python negative-index conventions and Boolean masks are not native
+index adapters. No disjointness or uniqueness restriction is imposed. Metadata
+`mse_path_` uses `(alpha,actual_split_count,ratio)`. Fitting leaves the caller's
+split arrays unchanged and restores IEEE status. As in NumPy argmin,
+a NaN candidate mean MSE disqualifies its entire ratio. If no ratio provides
+a selectable minimum, fitting reports an explicit selection failure instead
+of silently refitting the first grid entry. Public layout changes require
+recompilation. See `example/coordinate_cv_splits.f90`.
+
 ## ElasticNetCV/LassoCV weighted sparse paths
 
 ElasticNetCV and LassoCV now fit dense/CSR/CSC designs with scalar/vector weights
@@ -18,8 +40,8 @@ densified. Metadata retains the native `(alpha,fold,ratio)` MSE and
 
 SelectFromModel accepts these weighted CV fits, column adapters and fitted
 constructor prototypes. Multiresponse targets require the separate multi-task
-estimators. Custom splitters, parallelism, caller Gram arrays and general metadata
-routing remain gaps. Recompile users after the public binding/field changes.
+estimators. Parallelism, caller Gram arrays and general metadata
+routing remain gaps; explicit custom split arrays are described above. Recompile users after the public binding/field changes.
 
 Six retained unregularized dense Gram cases have different final iteration counts
 from pinned sklearn 1.6.1. Coefficients, selected parameters, predictions, MSE paths

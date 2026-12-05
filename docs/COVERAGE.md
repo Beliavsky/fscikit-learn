@@ -24048,3 +24048,14 @@ Cleanup removes 56 generated executables / 1,152,143,486 bytes from two verified
 task-owned temporary roots. Source/object/report/snapshot hashes verify after
 cleanup; free space is 2,453,807,104 bytes. Existing MIT/BSD attribution is
 retained. Nothing was pushed; broader translation remains unfinished.
+
+
+## Explicit coordinate CV validation splits
+
+ElasticNetCV/LassoCV accept one-based index_split arrays, preserving order,
+repeated rows, overlaps and unequal/single folds in dense/CSR/CSC weighted
+validation. Integer cv remains the default when splits is unallocated.
+The shared controller keeps per-fold MSE and constructor clone controls.
+One identified module reconstructs against a3f00c8; final package/profile/
+reference and cleanup evidence follows. Core types stay 225; broader
+translation remains unfinished. Existing MIT/BSD attribution is retained.
