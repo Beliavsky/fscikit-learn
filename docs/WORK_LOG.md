@@ -18348,3 +18348,12 @@ module hashes match both profiles. Both profiles pass 17 native regressions
 plus facade and all 527 exact Source cases, including 337 paired rejections.
 Previous standard/preprocessing bodies reconstruct against 05a2417; 283 other
 native sources unchanged. Final artifact verification and cleanup pending.
+
+Final CSC free scale verification for 0ee0eb6: coherent fresh fpm consumer
+passed copy/in-place examples; 288-file snapshot and five symbols verified.
+Module hashes match both profiles. Both pass 17 native regressions plus facade
+and all 527 exact Source cases, including 337 paired rejections. Sparse peaks
+15,540,224/15,544,320 bytes. Old standard/preprocessing code reconstructs
+against 05a2417; 283 other native sources unchanged. Cleanup removed 39 EXEs /
+145,770,540 bytes; retained hashes verify afterward. Free space
+2,891,059,200 bytes. Core types 225; broader goal active. No push.

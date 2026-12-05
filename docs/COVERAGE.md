@@ -22954,6 +22954,29 @@ Prior dense/CSR procedures and estimator methods are unchanged. Compiler module
 descriptors require a coherent package rebuild before dependent regressions.
 Reference checks cover both copy modes, raw CSC matrix/array storage, finite/
 nonfinite tails, variance threshold neighbors and transpose-sharing boundaries.
-Final coherent verification and cleanup will be recorded below. Original typed
+Final coherent verification and cleanup is recorded below. Original typed
 adapters remain MIT with retained sklearn/SciPy BSD attribution. No core type or
 extension algorithm is added; core types stay 225 and broader work stays open.
+
+
+Final verification of implementation 0ee0eb6: checked and scoped-O3 profiles
+each pass seventeen native regressions, the facade example and all 527 exact
+Source cases, including 337 paired rejections with native validation diagnostics.
+No value, zero-sign or raw-storage tolerances are widened. Both copy modes,
+variance-boundary neighbors and integer-half transpose-sharing limits match.
+The sparse lifecycle peaks at 15,540,224 bytes checked and 15,544,320 bytes
+optimized, below the fixed 128 MiB bound and the 80,000,000,000-byte dense shape.
+
+The fresh checked fpm consumer builds the actual package and three vendors and
+passes copied/in-place examples. Its 288-file dependency snapshot and all five
+new/prior free-scale procedure symbols verify. Compiler module hashes agree
+between the coherent package and both profiles. All 283 other native source
+files are unchanged; removing only the new adapters/import/export declarations
+reconstructs both edited modules exactly against 05a2417.
+
+Evidence is retained under validation/results/csc_free_scale. Cleanup removes
+all 39 generated executables / 145,770,540 bytes (about 0.14 GiB) from two resolved
+task-owned temporary roots. Retained source/object/report/snapshot hashes verify
+afterward; free space is 2,891,059,200 bytes. Original MIT integration and retained
+BSD terms remain; core types stay 225 and the broader goal stays open. Nothing
+was pushed.

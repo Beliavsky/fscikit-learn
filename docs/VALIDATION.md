@@ -10429,3 +10429,39 @@ resolved task-owned temporary roots, including historical/debug/control
 binaries. Retained hashes verify afterward; free space is 3,077,726,208 bytes.
 Original MIT integration and retained sklearn BSD terms remain. Core types stay
 225, the overall goal remains open, and nothing was pushed.
+
+
+## CSC free scale copy and in-place contracts
+
+Implementation 0ee0eb6 adds CSC to scale and the scale_inplace adapter for Source
+copy=False. Owned copies prune unused storage before validation; in-place calls
+validate full buffers and retain SciPy transpose-sharing/no-op behavior.
+Variance is thresholded before sqrt, distinct from the estimator constant mask.
+The actual complete package is rebuilt before regressions because cached
+compiler descriptors from the preceding generic interface cannot be mixed.
+Both profile module hashes agree with the resulting coherent package.
+
+check_csc_free_scale_profiles.py runs seventeen native regressions plus the
+facade example in checked/scoped-O3 modes. compare_csc_free_scale.py compares
+527 configurations against installed sklearn 1.6.1 / SciPy 1.15.3, with 337
+paired rejections. All values, zero signs, pointers, indices, capacity/nnz and
+correction flags agree exactly. Cases include CSC matrix/array inputs, both
+copy modes, empty axes, raw duplicates, NaNs, finite/nonfinite inactive tails,
+variance-threshold neighbors and integer-half transpose-pruning boundaries.
+Native checks preserve complete caller IEEE state and use a 100,000-by-100,000
+sparse shape. Peak working sets are 15,540,224 / 15,544,320 bytes checked/optimized,
+below the fixed 128 MiB bound and the 80,000,000,000-byte dense shape.
+
+check_csc_free_scale_package.py builds a fresh checked external fpm consumer of
+the actual package and three vendors. Both facade examples pass. Its reusable
+snapshot contains 288 files, with all five new/prior free-scale symbols verified.
+All 283 other native sources match the preceding package; removing only the
+identified additions reconstructs the two edited modules against 05a2417.
+
+verify_csc_free_scale.py checks artifacts and compiler-interface identity and
+prepares a task-owned executable cleanup plan. Its --after-cleanup mode checks
+retained evidence again. Reports are retained under validation/results/csc_free_scale.
+Cleanup removes 39 generated EXEs / 145,770,540 bytes from two resolved task-owned
+temporary roots; retained hashes verify afterward. Free space is 2,891,059,200
+bytes. Original adapters remain MIT with retained sklearn/SciPy BSD attribution.
+Core types stay 225, the broader goal stays open, and nothing was pushed.
