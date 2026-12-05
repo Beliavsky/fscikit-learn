@@ -23185,3 +23185,29 @@ Other existing dense/CSR numerical bodies are unchanged. New normalizer
 bindings require a coherent package rebuild. Final validation and executable
 cleanup will be recorded below. MIT integration and retained BSD attribution
 remain; core types stay 225 and broader translation remains open.
+
+
+Final verification of implementation 0d1a84f: checked and scoped-O3 profiles
+each pass twelve native regressions and the facade example. Both reference
+runs cover 360 exact configurations and 4,365 comparison groups, including 69
+paired rejections with native validation diagnostics. Values, signed zeros,
+returned max norms, sparse layouts, overflow-created NaNs, input preservation
+and metadata match without numerical tolerance. All fifteen Binarizer fit
+format/threshold combinations pass, closing the earlier dense/CSR restriction.
+
+The fresh checked fpm consumer builds the actual package and three vendors.
+Its 288-file dependency snapshot, six new procedure symbols and coherent
+compiler module hashes verify. All 283 other native source files remain
+unchanged. Removing identified additions and restoring the two obsolete fit
+guards reconstructs both edited modules exactly against 6c09a3e. The two legacy
+validation files reconstruct by restoring only the obsolete binary_fit case.
+Other dense/CSR numerical bodies remain unchanged. The 100,000-by-100,000 sparse
+lifecycle peaks at 11,624,448 bytes checked and 11,530,240 bytes optimized,
+below the fixed 128 MiB limit.
+
+Evidence is retained under validation/results/csc_normalize and audited by
+validation/verify_csc_normalize.py. Cleanup removes all 29 generated executables /
+263,366,315 bytes (about 251 MiB) from two resolved task-owned temporary roots.
+Source, object, report and snapshot hashes verify afterward; free space is
+1,822,502,912 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.
