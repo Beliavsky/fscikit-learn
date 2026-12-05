@@ -22629,6 +22629,25 @@ format flags and external aliases are outside native owned storage semantics.
 Native regressions include raw mutation/capacity, trailing empty columns,
 NaNs, IEEE state and a 100,000-by-200,000 sparse shape. The reference audit
 compares raw arrays as well as exact extrema and zero signs for sklearn 1.6.1.
-Final coherent build and cleanup verification will be recorded below.
+Final coherent build and cleanup verification is recorded below.
 Original adapters remain MIT with existing sklearn/SciPy BSD notices retained.
 No estimator type or extension algorithm is added; core type count stays 225.
+
+
+Final verification of implementation f0eb2eb: checked and scoped-O3 profiles
+each pass thirteen native regressions, the facade example and all 227 exact
+Source configurations, including 67 paired rejections. The large sparse
+lifecycle peaks at 20,348,928 bytes checked and 20,320,256 bytes optimized,
+below the fixed 128 MiB bound and the 160,000,000,000-byte dense shape. A fresh
+checked external fpm consumer builds the actual package and three vendor
+dependencies and passes both column-extrema facade checks.
+
+The reusable snapshot contains 288 files; both new CSC and prior CSR extrema
+symbols verify. All 284 other native sources are unchanged. Removing only the
+new generic interface and CSC routine reconstructs the previous sparse
+operations module exactly against 5f77ab2. Evidence is retained under
+validation/results/csc_extrema. Cleanup removes all 33 generated executables /
+904,940,115 bytes (about 0.84 GiB) from three resolved task-owned temporary
+roots. Post-cleanup source/object/report/snapshot hashes verify; free space is
+4,750,499,840 bytes. Core type count stays 225; the broader translation remains
+unfinished. Nothing was pushed.

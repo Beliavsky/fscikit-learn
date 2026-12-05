@@ -10101,3 +10101,40 @@ Evidence is retained under validation/results/csc_scaling. Cleanup removes
 31 generated executables and 820,791,714 bytes; retained hashes verify afterward.
 MIT integration and retained sklearn/SciPy BSD terms remain; no core estimator
 type or extension algorithm is added. The broader translation remains open.
+
+
+## CSC sparse extrema
+
+Implementation f0eb2eb extends min_max_axis to owned real64 CSC matrices without
+changing the prior CSR procedure body. Run compare_csc_extrema.py with a built
+reference_csc_extrema_driver executable. check_csc_extrema_profiles.py builds
+checked and scoped-O3 native regressions and runs the exact reference audit;
+check_csc_extrema_package.py builds an independent checked fpm consumer of the
+actual package and its three vendor dependencies. check_csc_extrema_memory.py
+measures the native large-sparse lifecycle under a fixed 128 MiB bound.
+verify_csc_extrema.py checks retained artifact hashes and prepares a literal-path
+executable cleanup plan; --after-cleanup checks retained evidence again.
+
+Both profiles pass thirteen native regressions, the facade example and all
+227 reference configurations, including 67 paired rejections. Comparisons cover
+extrema, zero signs, raw pointers/indices/data and capacity, matrix/array input,
+negative axes, empty shapes, NaN omission, duplicate canonicalization and
+SciPy's canonical trailing-data reduction behavior. The native fixture covers
+100,000-by-200,000 CSC storage, IEEE state and trailing empty columns. The
+package snapshot and final cleanup results are recorded below.
+
+
+The final fresh checked fpm consumer passes; its reusable snapshot contains
+288 files with CSC and unchanged CSR reduction symbols verified. All 284 other
+native sources match the prior package; the edited module reconstructs exactly
+against 5f77ab2 after removing only the generic overload and CSC routine.
+Peak working sets are 20,348,928 / 20,320,256 bytes checked/optimized, versus
+the 160,000,000,000-byte dense shape and fixed 128 MiB bound. The initial
+package build predates the trailing-data correction and is retained only as
+historical evidence, explicitly excluded from final implementation proof.
+
+Evidence under validation/results/csc_extrema includes verification.json and
+cleanup.json. All 33 generated executables / 904,940,115 bytes are removed from
+three resolved task-owned temporary roots. Post-cleanup retained hashes verify.
+Original adapters remain MIT with existing sklearn/SciPy BSD notices; no core
+type or extension algorithm is added and the overall translation stays open.

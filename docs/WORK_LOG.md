@@ -18191,3 +18191,12 @@ semantics. Checked and scoped-O3 profiles pass 13 native regressions plus
 facade example and 227 exact Source configurations (67 paired rejections).
 Prior CSR bodies reconstruct exactly; 284 other native sources unchanged.
 Final fresh package snapshot and generated-executable cleanup are pending.
+
+Final CSC extrema verification for f0eb2eb: fresh checked fpm consumer passed;
+288-file dependency snapshot and CSC/prior CSR symbols verified. Both profiles
+pass 13 native regressions plus facade and 227 exact reference cases, including
+67 paired rejections. Sparse peaks 20,348,928/20,320,256 bytes. All 284 other
+native sources unchanged; original CSR module bodies reconstruct against
+5f77ab2. Cleanup removed 33 EXEs / 904,940,115 bytes; retained hashes verify
+afterward. Free space 4,750,499,840 bytes. Core types 225; goal stays active.
+No push. Initial pre-correction package is historical only, not final proof.
