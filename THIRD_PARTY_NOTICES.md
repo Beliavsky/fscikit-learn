@@ -4497,3 +4497,10 @@ Existing scikit-learn BSD attribution in LICENSES/scikit-learn-COPYING applies
 to translated portions. Native typed state, owned dense/CSR storage, explicit
 ratio-axis path arrays, clone/search integration and validation glue are MIT.
 Pinned reference file hashes are in validation/logistic_sag_provenance.json.
+
+
+CSC PolynomialFeatures adapters follow scikit-learn 1.6.1 _polynomial.py and
+_csr_polynomial_expansion.pyx (BSD-3-Clause), and SciPy 1.15.3 sparsetools/csr.h
+canonical/general sparse binary-product traversal (retained SciPy BSD terms).
+Source URLs and LF-normalized hashes are in validation/csc_polynomial_sources.json.
+The independent owned-buffer and counting adapters are original MIT code.

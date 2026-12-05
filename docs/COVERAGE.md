@@ -23308,3 +23308,22 @@ validation/verify_csc_indicator.py. Cleanup removes all 27 generated executables
 Source, object, report and snapshot hashes verify afterward; free space is
 5,900,177,408 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## CSC PolynomialFeatures expansion and column products
+
+Added CSC fit/fit_transform/transform across scalar/ranged degrees, bias and
+interaction controls. Low degrees retain Source raw CSR slot combinations and
+CSC conversion order, including valid raw duplicate interaction aliases.
+Invalid generated native indices are guarded. High degrees implement pinned
+SciPy canonical/general sparse column products, including raw accumulation,
+reverse first-visit traversal, zero removal and overflow with implicit zeros.
+Raw degree-one columns retain duplicates/zeros. Full input capacity is validated
+and preserved. New entry points restore complete caller IEEE state. Fit counts
+remain int64; CSC pointer/index capacity remains the documented native limit.
+
+Existing dense/CSR bodies are unchanged. Public binding changes require a
+coherent package rebuild. New kernel provenance, URLs and normalized hashes
+are in validation/csc_polynomial_sources.json; existing sklearn/SciPy BSD terms
+are retained and original adapters remain MIT. Final verification and executable
+cleanup will be recorded below. Core types stay 225 and broader work is open.

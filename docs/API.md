@@ -1,5 +1,26 @@
 # API conventions and recipes
 
+## CSC PolynomialFeatures
+
+`polynomial_features` accepts CSC in `fit`, `fit_transform` and `transform`.
+Results are CSC. Degrees below four follow Source CSC-to-CSR expansion and
+conversion back, retaining raw slot products, duplicate coordinates and explicit
+zeros. Raw interaction duplicates can alias earlier feature columns, as in
+Source. Expansions whose resulting indices fall outside the native output shape
+are rejected instead of constructing invalid compressed buffers.
+
+Degrees four and above follow Source column products: canonical columns use
+sorted union traversal, while raw columns accumulate duplicates in stored order
+and emit reverse first-visit order. Degree-one columns retain their raw entries;
+subsequent products drop zeros and retain overflow-created Inf/NaN values,
+including products with implicit zeros. Empty high-degree column stacks are
+rejected as in the pinned Source. Fitted counts, powers and native names use
+existing int64 metadata; CSC output pointers/indices retain native int32 limits.
+Input capacity is validated in full and remains unchanged. New entry points
+preserve complete caller IEEE status and avoid dense matrix storage.
+Run `fpm run --example csc_polynomial`. Source kernels and retained BSD attribution
+are recorded in `validation/csc_polynomial_sources.json`.
+
 ## CSC MissingIndicator
 
 `missing_indicator` accepts CSC in `fit`, `fit_transform`, `transform` and the

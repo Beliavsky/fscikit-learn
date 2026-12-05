@@ -3,10 +3,12 @@
 module sklearn_polynomial
   use sklearn_common, only: dp,require,check_x
   use sklearn_sparse, only: csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc,csc_from_csr
+  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   use sklearn_feature_extraction, only: feature_string
   use sklearn_transformer_protocol, only: dense_transformer
   use sklearn_stateless_preprocessing, only: sorted_sparse
-  use sklearn_ieee_math, only: ieee_product
+  use sklearn_ieee_math, only: ieee_product,ieee_difference
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
   implicit none
@@ -22,12 +24,13 @@ module sklearn_polynomial
     procedure :: bridge_features=>bridge_features
     procedure :: fit_data=>poly_fit
     procedure, private :: fit_sparse=>poly_fit_sparse
-    generic :: fit=>fit_data,fit_sparse
+    procedure,private::fit_csc=>poly_fit_csc,transform_csc=>poly_csc,fit_transform_csc=>poly_fit_transform_csc
+    generic :: fit=>fit_data,fit_sparse,fit_csc
     procedure :: map_data=>poly_dense
     procedure, private :: transform_sparse=>poly_sparse
-    generic :: transform=>map_data,transform_sparse
+    generic :: transform=>map_data,transform_sparse,transform_csc
     procedure, private :: fit_transform_dense=>poly_fit_transform,fit_transform_sparse=>poly_fit_transform_sparse
-    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse
+    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse,fit_transform_csc
     procedure :: feature_names=>poly_names
     procedure :: get_feature_names_out=>poly_names
     procedure :: get_powers=>poly_powers
@@ -37,6 +40,215 @@ module sklearn_polynomial
     module procedure polynomial_array
   end interface
 contains
+  subroutine csc_data(x)
+    type(csc_matrix),intent(in)::x
+    call x%validate();call require(x%n_rows>0.and.x%n_cols>0,'polynomial input must be nonempty')
+    call require(all(ieee_is_finite(x%data)),'polynomial input contains NaN or infinity')
+  end subroutine
+  subroutine poly_fit_csc(self,x,feature_names)
+    class(polynomial_features),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call csc_data(x);call record_fit(self,x%n_cols,feature_names)
+    call ieee_set_status(status)
+  end subroutine
+  integer(int64) function slot_rank(columns,power,p,degree,interaction)result(rank)
+    integer,intent(in)::columns(:)
+    integer(int64),intent(in)::power(:),p,degree
+    logical,intent(in)::interaction
+    integer(int64)::total,previous,position,chosen,repetition
+    integer::j
+    rank=0;total=p;if(.not.interaction)total=p+degree-1
+    previous=-1;position=0
+    do j=1,size(power)
+      do repetition=1,power(j)
+        position=position+1;chosen=int(columns(j),int64)-1
+        if(.not.interaction)chosen=chosen+position-1
+        ! Signed gaps preserve Source raw duplicate interaction rank aliases.
+        rank=rank+choose(total-previous-1,degree-position+1)-choose(total-chosen,degree-position+1)
+        previous=chosen
+      end do
+    end do
+  end function
+  function csc_fast(self,x)result(z)
+    class(polynomial_features),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csc_matrix)::z
+    type(csr_matrix)::rows,expanded
+    integer,allocatable::indices(:),columns(:)
+    real(dp),allocatable::data(:)
+    integer(int64),allocatable::power(:)
+    integer(int64)::degree,last,offset,column,repetition
+    integer::row,first,last_slot,m,j,used
+    real(dp)::value
+    logical::done
+    rows=csr_from_csc(x);expanded%n_rows=x%n_rows;expanded%n_cols=int(self%n_output_features_)
+    allocate(expanded%indptr(x%n_rows+1),indices(16),data(16));used=0;expanded%indptr(1)=1
+    do row=1,x%n_rows
+      if(self%include_bias)call push(indices,data,used,1_int64,1._dp)
+      first=rows%indptr(row);last_slot=rows%indptr(row+1)-1;m=last_slot-first+1
+      if(m>0)then
+        columns=rows%indices(first:last_slot);allocate(power(m))
+        degree=max(1_int64,self%min_degree_);last=self%max_degree_
+        if(self%interaction_only)last=min(last,int(min(m,x%n_cols),int64))
+        do while(degree<=last)
+          offset=output_count(int(x%n_cols,int64),self%min_degree_,degree-1,self%interaction_only,self%include_bias)
+          call initial_power(power,degree,self%interaction_only)
+          do
+            value=1
+            do j=1,m
+              do repetition=1,power(j)
+                value=ieee_product(value,rows%data(first+j-1))
+              end do
+            end do
+            column=slot_rank(columns,power,int(x%n_cols,int64),degree,self%interaction_only)+offset+1
+            call require(column>=1.and.column<=self%n_output_features_, &
+              'polynomial raw expansion index lies outside native output shape')
+            call push(indices,data,used,column,value)
+            call next_power(power,self%interaction_only,done);if(done)exit
+          end do
+        if(degree==last)exit
+        degree=degree+1
+        end do
+        deallocate(power,columns)
+      end if
+      expanded%indptr(row+1)=used+1
+    end do
+    expanded%indices=indices(:used);expanded%data=data(:used);z=csc_from_csr(expanded)
+  end function
+  logical function canonical_column(indices)result(ok)
+    integer,intent(in)::indices(:)
+    integer::i
+    ok=.true.
+    do i=2,size(indices)
+      if(indices(i)<=indices(i-1))ok=.false.
+    end do
+  end function
+  subroutine column_product(ai,av,bi,bv,n,ci,cv)
+    integer,intent(in)::ai(:),bi(:),n
+    real(dp),intent(in)::av(:),bv(:)
+    integer,allocatable,intent(out)::ci(:)
+    real(dp),allocatable,intent(out)::cv(:)
+    integer,allocatable::links(:),indices(:)
+    real(dp),allocatable::a(:),b(:),data(:)
+    real(dp)::left,right,value
+    integer::i,j,row,used,head,k
+    allocate(indices(size(ai)+size(bi)),data(size(ai)+size(bi)));used=0
+    if(canonical_column(ai).and.canonical_column(bi))then
+      i=1;j=1
+      do while(i<=size(ai).or.j<=size(bi))
+        left=0;right=0
+        if(i>size(ai))then
+          row=bi(j);right=bv(j);j=j+1
+        else if(j>size(bi))then
+          row=ai(i);left=av(i);i=i+1
+        else if(ai(i)==bi(j))then
+          row=ai(i);left=av(i);right=bv(j);i=i+1;j=j+1
+        else if(ai(i)<bi(j))then
+          row=ai(i);left=av(i);i=i+1
+        else
+          row=bi(j);right=bv(j);j=j+1
+        end if
+        value=ieee_product(left,right)
+        if(ieee_is_nan(value).or.value/=0)then
+          used=used+1;indices(used)=row;data(used)=value
+        end if
+      end do
+    else
+      allocate(links(n),a(n),b(n));links=0;a=0;b=0;head=-1
+      do i=1,size(ai)
+        row=ai(i);a(row)=ieee_difference(a(row),-av(i))
+        if(links(row)==0)then
+          links(row)=head;head=row
+        end if
+      end do
+      do i=1,size(bi)
+        row=bi(i);b(row)=ieee_difference(b(row),-bv(i))
+        if(links(row)==0)then
+          links(row)=head;head=row
+        end if
+      end do
+      do while(head/=-1)
+        value=ieee_product(a(head),b(head))
+        if(ieee_is_nan(value).or.value/=0)then
+          used=used+1;indices(used)=head;data(used)=value
+        end if
+        k=links(head);head=k
+      end do
+    end if
+    ci=indices(:used);cv=data(:used)
+  end subroutine
+  function csc_products(self,x)result(z)
+    class(polynomial_features),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csc_matrix)::z
+    integer,allocatable::indices(:),rows(:),next_rows(:)
+    real(dp),allocatable::data(:),values(:),next_values(:)
+    integer(int64),allocatable::power(:)
+    integer(int64)::degree,last,repetition
+    integer::used,col,j,k,first,finish
+    logical::done,initial
+    call require(self%n_output_features_>0,'polynomial high-degree sparse stack has no columns')
+    z%n_rows=x%n_rows;z%n_cols=int(self%n_output_features_)
+    allocate(z%indptr(z%n_cols+1),indices(16),data(16),power(x%n_cols));used=0;col=0
+    if(self%include_bias)then
+      col=1;z%indptr(col)=1
+      do j=1,x%n_rows;call push(indices,data,used,int(j,int64),1._dp);end do
+    end if
+    degree=max(1_int64,self%min_degree_);last=self%max_degree_
+    if(self%interaction_only)last=min(last,int(x%n_cols,int64))
+    do while(degree<=last)
+      call initial_power(power,degree,self%interaction_only)
+      do
+        initial=.true.
+        do j=1,x%n_cols
+          first=x%indptr(j);finish=x%indptr(j+1)-1
+          do repetition=1,power(j)
+            if(initial)then
+              rows=x%indices(first:finish);values=x%data(first:finish);initial=.false.
+            else
+              call column_product(x%indices(first:finish),x%data(first:finish),rows,values,x%n_rows,next_rows,next_values)
+              call move_alloc(next_rows,rows);call move_alloc(next_values,values)
+            end if
+          end do
+        end do
+        col=col+1;z%indptr(col)=used+1
+        do k=1,size(rows);call push(indices,data,used,int(rows(k),int64),values(k));end do
+        call next_power(power,self%interaction_only,done);if(done)exit
+      end do
+      if(degree==last)exit
+      degree=degree+1
+    end do
+    call require(col==z%n_cols,'polynomial CSC column count mismatch')
+    z%indptr(col+1)=used+1;z%indices=indices(:used);z%data=data(:used)
+  end function
+  function poly_csc(self,x)result(z)
+    class(polynomial_features),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csc_matrix)::z
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call fitted(self,x%n_cols);call csc_data(x)
+    call require(self%n_output_features_<int(huge(1),int64),'polynomial CSC feature count exceeds native index range')
+    if(self%max_degree_<4)then
+      z=csc_fast(self,x)
+    else
+      z=csc_products(self,x)
+    end if
+    call ieee_set_status(status)
+  end function
+  function poly_fit_transform_csc(self,x,feature_names)result(z)
+    class(polynomial_features),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csc_matrix)::z
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call self%fit(x,feature_names);z=self%transform(x)
+    call ieee_set_status(status)
+  end function
   integer(int64) function gcd(a,b) result(value)
     integer(int64), intent(in) :: a,b
     integer(int64) :: x,y,t

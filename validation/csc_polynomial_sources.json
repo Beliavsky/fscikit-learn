@@ -1,0 +1,19 @@
+{
+  "scipy": "1.15.3",
+  "sklearn": "1.6.1",
+  "sources": {
+    "csr.h": {
+      "url": "https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/sparse/sparsetools/csr.h",
+      "sha256": "2064bcb579658d0a94ce04e8f4955f307f985a63ec15db293f2cd6018a2b0e7a"
+    },
+    "_csr_polynomial_expansion.pyx": {
+      "url": "https://raw.githubusercontent.com/scikit-learn/scikit-learn/1.6.1/sklearn/preprocessing/_csr_polynomial_expansion.pyx",
+      "sha256": "bdb4c358639dcc2eb16ff0314e3f967985a08570ced1162a9712b1ed5f8ddeec"
+    }
+  },
+  "canonical_line_endings": "LF",
+  "licenses": [
+    "LICENSES/scipy-sparsetools-BSD",
+    "LICENSES/scikit-learn-COPYING"
+  ]
+}
