@@ -1,5 +1,23 @@
 # API conventions and recipes
 
+## CSC free scaling
+
+`z=scale(x,axis=0,with_mean=.false.)` accepts CSC and returns an owned CSC copy.
+`call scale_inplace(x,axis=0,with_mean=.false.)` is the CSC adapter for Source's
+`copy=False` mode. Import both from `sklearn_standard_scaling`,
+`sklearn_preprocessing` or the facade. Sparse centering and axes other than zero
+are diagnosed. Optional `with_std` defaults to true; sparse correction flags
+are false.
+
+The owned path prunes unused capacity before infinity validation; the in-place
+path validates the full buffer. NaNs are allowed. Scaling thresholds variance
+below `10*epsilon(real64)` before taking its square root, following the free
+function's rule. The in-place path preserves CSC transpose-sharing behavior:
+if copy-pruning detaches the transpose, the original data remain unchanged.
+Otherwise only active entries scale and unused slots stay intact. Caller IEEE
+state is restored and no dense matrix is allocated.
+Run `fpm run --example csc_free_scale`.
+
 ## StandardScaler CSC methods
 
 `standard_scaler` accepts owned real64 CSC matrices in `fit`, `partial_fit`,

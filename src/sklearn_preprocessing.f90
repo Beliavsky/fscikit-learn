@@ -3,7 +3,7 @@ module sklearn_preprocessing
   use sklearn_label_binarize,only:label_binarize,label_binarize_csr
   use sklearn_one_hot_encoding,only:one_hot_encoder,onehot_category,onehot_inverse_result,onehot_name_combiner,onehot_name_value
   use sklearn_simple_impute, only: simple_imputer,imputer_statistic
-  use sklearn_standard_scaling, only: standard_scaler,scale
+  use sklearn_standard_scaling, only: standard_scaler,scale,scale_inplace
   use sklearn_robust_scaling, only: robust_scaler,robust_scale
   use sklearn_minmax_scaling, only: minmax_scaler,minmax_scale
   use sklearn_maxabs_scaling, only: maxabs_scaler,maxabs_scale
@@ -41,7 +41,7 @@ module sklearn_preprocessing
   public :: robust_scale
   public :: minmax_scale
   public :: maxabs_scale
-  public :: scale
+  public :: scale,scale_inplace
   public :: standard_scaler, minmax_scaler, maxabs_scaler, robust_scaler, simple_imputer
   public :: normalize, binarize, polynomial_features, label_encoder, one_hot_encoder
   public :: add_dummy_feature

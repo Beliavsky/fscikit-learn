@@ -22937,3 +22937,23 @@ task-owned temporary roots, including initial/debug/control binaries. Retained
 source/object/report/snapshot hashes verify afterward; free space is
 3,077,726,208 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## CSC free scale and in-place adapter
+
+Added CSC scale(copy=True) through the existing owned scale generic, plus the
+CSC scale_inplace adapter for Source copy=False. Both use the free function's
+variance threshold before sqrt, raw CSC moments and no sparse centering or
+nonzero axes. Owned results prune unused capacity before infinity checks;
+in-place calls validate the full buffer. NaNs are allowed. In-place transpose
+copy-pruning/no-op behavior is retained through the existing sparse scale
+helper. Active storage order and duplicates remain intact, correction flags
+are false, IEEE state is restored and no dense matrix is allocated.
+
+Prior dense/CSR procedures and estimator methods are unchanged. Compiler module
+descriptors require a coherent package rebuild before dependent regressions.
+Reference checks cover both copy modes, raw CSC matrix/array storage, finite/
+nonfinite tails, variance threshold neighbors and transpose-sharing boundaries.
+Final coherent verification and cleanup will be recorded below. Original typed
+adapters remain MIT with retained sklearn/SciPy BSD attribution. No core type or
+extension algorithm is added; core types stay 225 and broader work stays open.

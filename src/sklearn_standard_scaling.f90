@@ -5,15 +5,19 @@ module sklearn_standard_scaling
  use sklearn_sparse,only:csr_matrix
  use sklearn_csc,only:csc_matrix,csr_from_csc
  use sklearn_sparse_moments,only:mean_variance_axis,incr_mean_variance_axis
+ use sklearn_sparse_operations,only:inplace_column_scale
  use sklearn_ieee_math,only:ieee_difference,ieee_product,ieee_quotient
  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
  use,intrinsic::iso_fortran_env,only:int64
  use,intrinsic::ieee_arithmetic,only:ieee_is_nan,ieee_is_finite,ieee_value,ieee_quiet_nan
  implicit none
  private
- public::standard_scaler,scale
+ public::standard_scaler,scale,scale_inplace
  interface scale
-  module procedure free_scale_dense,free_scale_vector,free_scale_csr
+  module procedure free_scale_dense,free_scale_vector,free_scale_csr,free_scale_csc
+ end interface
+ interface scale_inplace
+  module procedure free_scale_csc_inplace
  end interface
  type::standard_scaler
   logical::with_mean=.true.,with_std=.true.
@@ -37,6 +41,56 @@ module sklearn_standard_scaling
    fit_transform_csc,fit_transform_csc_scalar
  end type
 contains
+ function free_scale_csc(x,axis,with_mean,with_std,centering_corrected,scaling_corrected)result(z)
+  type(csc_matrix),intent(in)::x
+  integer,intent(in),optional::axis
+  logical,intent(in),optional::with_mean,with_std
+  logical,intent(out),optional::centering_corrected,scaling_corrected
+  type(csc_matrix)::z
+  type(ieee_status_type)::status
+  integer::active
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call x%validate();active=x%nnz()
+  ! check_array(copy=True) prunes the CSC copy before finite validation.
+  z=x;z%indices=x%indices(:active);z%data=x%data(:active)
+  call free_scale_csc_inplace(z,axis,with_mean,with_std,centering_corrected,scaling_corrected)
+  call ieee_set_status(status)
+ end function
+ subroutine free_scale_csc_inplace(x,axis,with_mean,with_std,centering_corrected,scaling_corrected)
+  type(csc_matrix),intent(inout)::x
+  integer,intent(in),optional::axis
+  logical,intent(in),optional::with_mean,with_std
+  logical,intent(out),optional::centering_corrected,scaling_corrected
+  type(ieee_status_type)::status
+  real(dp),allocatable::mean(:),var(:)
+  real(dp)::factor
+  logical::center,standardize
+  integer::ax,j
+  call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+  call csc_input(x);ax=0;if(present(axis))ax=axis
+  center=.true.;if(present(with_mean))center=with_mean
+  standardize=.true.;if(present(with_std))standardize=with_std
+  call require(.not.center,'scale cannot center sparse matrices')
+  call require(ax==0,'scale sparse axis must be 0')
+  if(standardize)then
+   call mean_variance_axis(x,0,mean,var)
+   do j=1,x%n_cols
+    if(.not.ieee_is_nan(var(j)))then
+     if(var(j)<10*epsilon(1._dp))var(j)=1
+    end if
+    factor=ieee_value(0._dp,ieee_quiet_nan)
+    if(.not.ieee_is_nan(var(j)))then
+     if(var(j)>=0)factor=ieee_quotient(1._dp,sqrt(var(j)))
+    end if
+    var(j)=factor
+   end do
+   ! This helper retains Source transpose copy-pruning and sharing behavior.
+   call inplace_column_scale(x,var)
+  end if
+  if(present(centering_corrected))centering_corrected=.false.
+  if(present(scaling_corrected))scaling_corrected=.false.
+  call ieee_set_status(status)
+ end subroutine
  subroutine csc_input(x)
   type(csc_matrix),intent(in)::x
   call x%validate()

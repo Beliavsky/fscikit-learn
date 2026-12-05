@@ -18337,3 +18337,14 @@ Sparse peaks 16,809,984/16,814,080 bytes. Previous bodies reconstruct against
 dc605f0; 284 other source files unchanged. Cleanup removed 40 generated EXEs /
 371,567,563 bytes; retained evidence verifies afterward. Free space
 3,077,726,208 bytes. Core types 225; broader goal active. No push.
+
+
+CSC free scale implementation: scale accepts owned CSC and scale_inplace
+adapts Source copy=False. Owned copies prune capacity before validation;
+in-place calls validate full buffers and retain transpose copy-pruning no-ops.
+Raw moments, variance-before-sqrt threshold, NaNs, corrections and IEEE state
+retained. Rebuilt the full package to avoid cached compiler descriptor mismatch;
+module hashes match both profiles. Both profiles pass 17 native regressions
+plus facade and all 527 exact Source cases, including 337 paired rejections.
+Previous standard/preprocessing bodies reconstruct against 05a2417; 283 other
+native sources unchanged. Final artifact verification and cleanup pending.
