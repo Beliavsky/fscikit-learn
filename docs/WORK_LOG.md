@@ -18325,3 +18325,15 @@ retained (maximum two ULP). Source state replay verifies new CSC transitions
 exactly; old-version control outputs match all five current outputs byte for
 byte. Prior dense/CSR code reconstructs against dc605f0; 284 other sources
 unchanged. Final package/snapshot/cleanup records pending.
+
+Final CSC StandardScaler verification for ef4d11a: final fresh fpm consumer
+passed; current 288-file deps_final snapshot and eight binding symbols verified.
+Coherent interface module hashes match baseline, both profiles and final build.
+Both profiles pass 16 native regressions plus facade; 170 reference cases audit
+with 165 exact configurations including 15 paired rejections. Five inherited
+dense differences remain explicitly recorded, maximum two ULP; exact Source
+state replay and byte-identical pre-change controls prove new CSC correctness.
+Sparse peaks 16,809,984/16,814,080 bytes. Previous bodies reconstruct against
+dc605f0; 284 other source files unchanged. Cleanup removed 40 generated EXEs /
+371,567,563 bytes; retained evidence verifies afterward. Free space
+3,077,726,208 bytes. Core types 225; broader goal active. No push.

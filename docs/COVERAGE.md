@@ -22904,6 +22904,36 @@ Existing dense/CSR procedure bodies are unchanged. Public type bindings changed,
 so the validation builds a fresh complete package before linking regressions;
 old compiled consumers cannot be reused as if their binding layouts matched.
 The free scale interface is unchanged. Final coherent reference/build/package
-verification and cleanup will be recorded below. Original adapters remain MIT
+verification and cleanup is recorded below. Original adapters remain MIT
 with existing sklearn BSD attribution. No core type or extension algorithm is
 added; core types stay 225 and the broader translation remains unfinished.
+
+
+Final verification of implementation ef4d11a: both checked/scoped-O3 profiles
+pass sixteen native regressions and the facade example against a coherently
+rebuilt binding interface. The 170-case Source audit has 165 exact configurations
+(including fifteen paired rejections), with five strict differences retained in
+pre-existing dense statistics paths. Their maximum observed difference is two
+ULP, including a 3.55e-15 count difference. No tolerances are widened or these
+cases relabeled exact. Replaying the native learned state through sklearn
+verifies all new CSC transitions and queries exactly. An independently compiled
+pre-change scaler produces byte-identical outputs for all five configurations.
+Dense NumPy layout/reduction/BLAS parity remains separate unfinished work.
+
+The sparse estimator lifecycle peaks at 16,809,984 bytes checked and 16,814,080
+bytes optimized, below the fixed 128 MiB bound and the 80,000,000,000-byte dense
+shape. A final fresh checked external fpm consumer builds the actual package
+and three vendors and passes the CSC fitting/incremental/query example. Its
+288-file current snapshot is validation/results/csc_standard/deps_final; the
+earlier interface baseline is explicitly separate. Compiler module hashes match
+between the coherent interface baseline, both profiles and final package.
+All eight new binding symbols verify. All 284 other native source files are
+unchanged; removing only the identified additions reconstructs the original
+scaler module against dc605f0.
+
+Evidence is retained under validation/results/csc_standard. Cleanup removes all
+40 generated executables / 371,567,563 bytes (about 0.35 GiB) from three resolved
+task-owned temporary roots, including initial/debug/control binaries. Retained
+source/object/report/snapshot hashes verify afterward; free space is
+3,077,726,208 bytes. Core types stay 225; broader translation remains unfinished.
+Nothing was pushed.

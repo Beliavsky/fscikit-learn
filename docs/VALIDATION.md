@@ -10383,3 +10383,49 @@ temporary roots. Post-cleanup source/object/report/snapshot hashes verify in
 cleanup.json; free space is 3,548,807,168 bytes. Original MIT integration and
 retained BSD terms remain; core types stay 225 and the overall goal stays open.
 Nothing was pushed.
+
+
+## StandardScaler direct CSC lifecycle
+
+Implementation ef4d11a adds eight type-bound procedures for CSC fitting, partial
+fitting, fit_transform, transform and inverse_transform with scalar/vector
+weights. Sparse statistics use raw column traversal; CSC queries convert to CSR
+before value validation. All CSC entry points preserve caller IEEE state.
+Public binding layout changed, so a complete actual-package rebuild supplies
+profile dependency objects; old compiled binding layouts are not reused.
+The initial interface package precedes the final IEEE guard refinement and is
+used only for its byte-identical compiler interface, with the current scaler
+object explicitly linked into each profile. The final fresh package independently
+builds current sources. Interface module hashes match for both profiles and
+that final package.
+
+check_csc_standard_profiles.py runs sixteen native regressions and the facade
+example in checked/scoped-O3 modes, including preprocessing, pipelines, frozen
+estimators, k-means, power transforms, linear models and sparse moments.
+compare_csc_standard.py audits 170 seeded configurations, CSC matrix/array
+storage, raw duplicates, missing/zero/extreme values, vector/scalar/nonfinite
+weights, count metadata, mixed dense/CSC updates, refitting and query formats.
+Both profiles complete with 165 exact configurations, including fifteen paired
+rejections. Five inherited dense-path configurations remain strict differences,
+with a maximum observed gap of two ULP; they are explicitly recorded without
+widening tolerances. Source replay from native learned state verifies the new
+CSC transitions and queries exactly. A separate pre-change compiled control
+produces byte-identical outputs for all five cases, proving they were not
+introduced by the CSC work. Dense layout/reduction/BLAS parity remains open.
+
+Native IEEE checks and a 100,000-by-100,000 sparse estimator lifecycle pass;
+peak working sets are 16,809,984 / 16,814,080 bytes checked/optimized, below the
+fixed 128 MiB bound and the 80,000,000,000-byte dense shape. The final fresh fpm
+consumer builds the package and three vendors and passes the CSC example. The
+current 288-file snapshot is validation/results/csc_standard/deps_final, with
+all eight new binding symbols verified. All 284 other native sources match the
+prior package; previous scaler bodies reconstruct against dc605f0.
+
+verify_csc_standard.py checks source/object/binary/report hashes, final and
+interface snapshots, compiler-interface identity and the old dense control.
+Its --after-cleanup mode verifies retained evidence after deleting the planned
+executables. Cleanup removes 40 generated EXEs / 371,567,563 bytes from three
+resolved task-owned temporary roots, including historical/debug/control
+binaries. Retained hashes verify afterward; free space is 3,077,726,208 bytes.
+Original MIT integration and retained sklearn BSD terms remain. Core types stay
+225, the overall goal remains open, and nothing was pushed.
