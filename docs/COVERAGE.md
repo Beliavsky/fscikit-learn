@@ -22512,7 +22512,25 @@ The development Source audit passes all 80 cases / 1,068 snapshots, comparing
 raw pointers, indices, data, signed zeros, nnz and dense logical prefixes across
 CSR/CSC, negative indices, unequal/empty/equal segments, repeated operations,
 noncanonical duplicates, nonfinite values, empty axes and conversions. Native
-tests also exercise a 100,000-by-200,000 sparse matrix. Coherent build profiles,
-fresh fpm consumer verification and final cleanup remain pending. Original
+tests also exercise a 100,000-by-200,000 sparse matrix. Final build/package
+verification is recorded below. Original
 storage/adapters remain MIT with sklearn/SciPy BSD attribution retained.
 CSC is utility storage, not an additional estimator type or extension algorithm.
+
+Final verification of implementation 6371c8b: checked and scoped-O3 builds each
+pass ten native regressions, the facade example and all 80 Source cases /
+1,068 exact raw-storage/logical snapshots. The sparse lifecycle peaks at
+14,307,328 bytes checked and 14,290,944 bytes optimized, below its fixed
+128 MiB limit and the 160,000,000,000-byte dense design. A fresh external fpm
+consumer builds the actual package and three existing vendor dependencies and
+runs CSR/CSC examples including Source self-swap capacity and prefix copying.
+The reusable package snapshot contains 286 files, with all nine required
+storage/permutation symbols verified. All 278 other native sources are
+unchanged. Removing only the known exports and active-prefix nnz branch
+reconstructs the three edited pre-existing modules exactly against 3250f1b.
+
+verification.json and cleanup.json under validation/results/sparse_permutations
+record source/object/report/snapshot verification. Cleanup removes 27 generated
+executables / 702,525,658 bytes (about 0.65 GiB) from four resolved task-owned
+temporary roots. Post-cleanup hashes verify; free space is 5,485,326,336 bytes.
+The broader sklearn translation remains unfinished; core type count stays 225.

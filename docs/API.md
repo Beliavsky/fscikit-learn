@@ -28,6 +28,7 @@ trailing capacity. Existing strict native CSR consumers require
 `compact=csr_active_prefix(x)` after a capacity-producing swap; this copies the
 current logical prefix without restoring the pre-swap matrix. The original
 CSR arrays are left intact by that adapter.
+Run the facade example with `fpm run --example sparse_permutations`.
 
 ## Single-source unweighted graph paths
 

@@ -10036,3 +10036,26 @@ Evidence is retained under validation/results/graph_paths. Cleanup removes
 25 generated executables and 645,056,579 bytes; post-cleanup source/object/report/
 snapshot hashes verify. MIT integration and retained sklearn/NetworkX BSD
 attribution remain; no extension algorithm or core estimator type is added.
+
+## Sparse CSR/CSC permutations and utility storage
+
+Implementation 6371c8b adds the four public sklearn sparse row/column swap
+helpers, owned CSC storage, CSR/CSC conversion and active-prefix adapters.
+Checked/scoped-O3 profiles each pass ten native regressions, the public-facade
+example and 80 Source cases / 1,068 snapshots. Exact comparisons cover raw
+pointers/indices/data, signed zeros, nonfinite values, duplicate entries, empty
+axes, negative/equal indices, repeated operations, conversions and logical
+dense prefixes. Source 1.6.1 equal-segment duplication is retained explicitly.
+Bounds outside the selected axis are native validation errors, as documented.
+
+The 100,000-by-200,000 sparse lifecycle peaks at about 13.6 MiB in each profile,
+below its fixed 128 MiB limit. The fresh fpm consumer passes CSR/CSC facade
+queries. Its 286-file snapshot and nine required symbols verify; the other
+278 native sources are unchanged, and all three pre-existing modified modules
+reconstruct exactly after removing only the identified changes.
+
+Evidence is retained under validation/results/sparse_permutations. Cleanup
+removes 27 generated executables and 702,525,658 bytes; preserved source/object/
+report/snapshot hashes verify afterward. MIT integration and retained sklearn/
+SciPy BSD terms remain. No extension algorithm or core estimator type is added;
+the overall translation remains open and nothing was pushed.
