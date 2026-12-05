@@ -17778,3 +17778,25 @@ by row entry count, avoiding a feature-width or dense-design workspace.
 No estimator types or public algorithm extensions are added. The numerical
 contract is pinned to the documented NumPy/SciPy/sklearn versions; complete
 solver trajectory equivalence beyond the tested fixtures remains unfinished.
+
+
+## Dense SVM scale gamma and default NumPy reduction buffers
+
+SVC, NuSVC, SVR, NuSVR and OneClassSVM compute dense `gamma_rule='scale'`
+from NumPy population variance of the C-order float64 design used by sklearn.
+The shared native helper streams a C-order traversal of Fortran arrays,
+computes the mean, and then reduces squared deviations from that mean.
+Both reductions reproduce NumPy 2.2.6's default 8192-element ufunc buffers
+and pairwise summation, without a full-size residual or C-order copy.
+Sparse row reductions use the same outer buffer convention; CSR moment and
+scalar-power semantics otherwise remain as documented previously.
+
+Zero variance selects gamma one; nonfinite variance propagates through the
+private gamma arithmetic as in Source. Successful helper calls preserve whole
+IEEE status and caller data. Explicit gamma, gamma_rule='auto' and precomputed
+kernel behavior are unchanged; precomputed kernels bypass the variance helper.
+Probability comparisons cover both explicit and learned scale gamma, including
+exact fitted gamma metadata. Native reduction buffering targets the default
+NumPy configuration; changing Python np.setbufsize is outside this interface.
+No estimator types or public algorithm extensions are added. Existing solver,
+validation and storage limitations still apply.

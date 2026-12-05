@@ -4541,3 +4541,13 @@ noncanonical duplicate products follow the installed sparse runtime ordering.
 The existing NumPy pairwise reduction and C pow reproduce NumPy 2.2.6 scalar
 mean squaring. The bounded row-local hash workspace is an original MIT native
 adapter; existing sklearn/SciPy/NumPy BSD notices remain in LICENSES.
+
+
+## Dense SVM scale-gamma reductions and NumPy buffers
+
+`sklearn_libsvm_sparse` also implements dense SVM scale gamma from sklearn
+1.6.1 `svm/_base.py` and NumPy 2.2.6 `_core/_methods.py` population variance.
+C-order pairwise reductions use the default 8192-element ufunc buffers; the
+same outer buffering is retained for long sparse row reductions. The streamed
+dense traversal is an original MIT storage adapter. Existing sklearn, SciPy
+and NumPy notices remain in LICENSES; package licensing remains MIT.

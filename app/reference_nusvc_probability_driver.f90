@@ -36,7 +36,7 @@ program reference_nusvc_probability_driver
    probs=model%predict_proba(query);logs=model%predict_log_proba(query)
    decisions=model%decision_function(query);prediction=model%predict(query)
   end if
-  write(v,*)case_id,model%fit_status_,maxval(model%n_iter_)
+  write(v,*)case_id,model%fit_status_,maxval(model%n_iter_),model%gamma_
   write(v,*)model%probA_;write(v,*)model%probB_;write(v,*)probs;write(v,*)logs;write(v,*)decisions
   write(v,*)prediction
   deallocate(x,query,y,w,cw)

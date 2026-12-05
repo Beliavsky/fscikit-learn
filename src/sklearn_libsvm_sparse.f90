@@ -4,11 +4,12 @@ module sklearn_libsvm_sparse
   use sklearn_common,only:dp,require
   use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
+  use,intrinsic::iso_fortran_env,only:int64
   use,intrinsic::iso_c_binding,only:c_double
   use sklearn_sparse,only:csr_matrix
   implicit none
   private
-  public::sparse_inner,svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma
+  public::sparse_inner,svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma,libsvm_dense_scale_gamma
   interface
     function svm_c_pow(x,y)bind(C,name='pow')result(value)
       import c_double
@@ -17,6 +18,65 @@ module sklearn_libsvm_sparse
     end function
   end interface
 contains
+  real(dp)function libsvm_dense_scale_gamma(x)result(gamma)
+    real(dp),intent(in)::x(:,:)
+    type(ieee_status_type)::status
+    real(dp)::mean,variance,total
+    integer(int64)::count,columns,first,block
+    real(dp)::part
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call require(size(x,1)>0.and.size(x,2)>0,'SVM dense gamma design must be nonempty')
+    count=size(x,kind=int64);columns=size(x,2,kind=int64)
+    ! sklearn materializes C-order float64 data before NumPy population variance.
+    ! Stream its default 8192-element ufunc reduction buffers and pairwise blocks
+    ! without an additional full-size matrix.
+    total=0
+    do first=1_int64,count,8192_int64
+      block=min(8192_int64,count-first+1);part=stream_sum(first,block,0._dp,.false.);total=total+part
+    end do
+    if(total==0)total=0._dp
+    mean=total/real(count,dp)
+    total=0
+    do first=1_int64,count,8192_int64
+      block=min(8192_int64,count-first+1);part=stream_sum(first,block,mean,.true.);total=total+part
+    end do
+    if(total==0)total=0._dp
+    variance=total/real(count,dp);gamma=1
+    if(variance/=0)gamma=1/(size(x,2)*variance)
+    call ieee_set_status(status)
+  contains
+    recursive real(dp)function stream_sum(first,n,center,squares)result(value)
+      integer(int64),intent(in)::first,n
+      real(dp),intent(in)::center
+      logical,intent(in)::squares
+      real(dp)::buffer(128),point,left,right
+      integer(int64)::split,index,i,j
+      integer::k
+      if(n<=128)then
+        do k=1,int(n)
+          index=first+k-2;i=index/columns+1;j=modulo(index,columns)+1;point=x(i,j)
+          if(squares)then
+            point=point-center;point=point*point
+          end if
+          buffer(k)=point
+        end do
+        value=numpy_sum(buffer(:int(n)))
+      else
+        split=n/2;split=split-modulo(split,8_int64)
+        left=stream_sum(first,split,center,squares);right=stream_sum(first+split,n-split,center,squares)
+        value=left+right
+      end if
+    end function
+  end function
+  real(dp)function libsvm_buffered_sum(values)result(total)
+    real(dp),intent(in)::values(:)
+    integer::first,last
+    real(dp)::part
+    total=0
+    do first=1,size(values),8192
+      last=min(first+8191,size(values));part=numpy_sum(values(first:last));total=total+part
+    end do
+  end function
   real(dp)function libsvm_scale_gamma(x,check_parameter)result(gamma)
     type(csr_matrix),intent(in)::x
     logical,optional,intent(in)::check_parameter
@@ -66,7 +126,7 @@ contains
         end do
       end if
     end do
-    mean=numpy_sum(rows);variance=numpy_sum(square_rows)-svm_c_pow(mean,2._dp);gamma=1
+    mean=libsvm_buffered_sum(rows);variance=libsvm_buffered_sum(square_rows)-svm_c_pow(mean,2._dp);gamma=1
     if(variance/=0)gamma=1/(x%n_cols*variance)
     if(present(check_parameter))then
       if(check_parameter)call require(.not.(gamma<0),'SVM derived gamma must be nonnegative')

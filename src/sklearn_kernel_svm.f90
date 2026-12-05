@@ -9,7 +9,7 @@ module sklearn_kernel_svm
   use,intrinsic::iso_fortran_env,only:real32
   use sklearn_sparse, only:csr_matrix,csr_from_dense
   use sklearn_stateless_preprocessing, only:sorted_sparse
-  use sklearn_libsvm_sparse,only:sparse_inner,svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma
+  use sklearn_libsvm_sparse,only:sparse_inner,svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma,libsvm_dense_scale_gamma
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_fma
   implicit none
   private
@@ -99,17 +99,16 @@ contains
     class(kernel_model), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable, intent(out) :: gram(:,:)
-    real(dp) :: variance,mean,diagonal
+    real(dp) :: diagonal
     integer :: n,i,j
     call check_x(x); n=size(x,1);call setup_controls(self)
     self%sparse_fit_=.false.
     if(allocated(self%x_fit_csr_))deallocate(self%x_fit_csr_)
     self%x_fit_=x; self%gamma_=self%gamma
-    if(self%gamma_==-1) then
+    if(self%gamma_==-1.and.self%kernel_fit_/='precomputed') then
       self%gamma_=1._dp/size(x,2)
       if(self%gamma_rule=='scale') then
-        mean=sum(x)/size(x); variance=sum((x-mean)**2)/size(x); self%gamma_=1
-        if(variance>0) self%gamma_=1/(size(x,2)*variance)
+        self%gamma_=libsvm_dense_scale_gamma(x)
       end if
     end if
     if(self%kernel_fit_=='precomputed') then

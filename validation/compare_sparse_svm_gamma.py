@@ -10,6 +10,7 @@ from compare_kernel_svm_sparse import matrix,csr_payload
 def fixtures():
  for n,p,layout,kind in itertools.product([1,7,8,9,127,128,129,257],[1,3,17],range(4),['ordinary','large','tiny','constant','cancellation','overflow']):
   yield dict(n=n,p=p,layout=layout,kind=kind)
+ for n,p,layout,kind in itertools.product([8191,8192,8193,16385],[1,3],[0,2],['ordinary','large','cancellation','constant']):yield dict(n=n,p=p,layout=layout,kind=kind)
  for n,p in [(1,1),(129,17),(12,50000000)]:yield dict(n=n,p=p,layout=0,kind='empty')
 
 def arrays(c):
@@ -24,6 +25,7 @@ def arrays(c):
 
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True);a=ap.parse_args()
+ assert np.getbufsize()==8192
  root=Path(__file__).resolve().parents[1];sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
  import sklearn.svm._base as svm_base
  import sklearn.svm._libsvm_sparse as svm_backend
@@ -54,6 +56,6 @@ def main():
   except ValueError as e:rejections.append(dict(estimator=type(model).__name__,error=type(e).__name__+': '+str(e)))
   else:raise AssertionError(type(model).__name__+' unexpectedly accepted negative derived gamma')
  assert frozen=={p:sha(p) for p in frozen};failures=[r['case'] for r in records if r['differences']]
- result=dict(negative_gamma_backend_rejections=rejections,configurations=len(records),failures=failures,records=records,inputs_sha256=frozen,versions=dict(sklearn=sklearn.__version__,numpy=np.__version__,scipy=scipy.__version__),contract='exact finite/infinite gamma bits; NaN equivalence; whole IEEE status')
+ result=dict(numpy_buffer_size=8192,negative_gamma_backend_rejections=rejections,configurations=len(records),failures=failures,records=records,inputs_sha256=frozen,versions=dict(sklearn=sklearn.__version__,numpy=np.__version__,scipy=scipy.__version__),contract='exact finite/infinite gamma bits; NaN equivalence; whole IEEE status')
  a.report.parent.mkdir(parents=True,exist_ok=True);a.report.write_text(json.dumps(result,indent=2)+'\n');print('Sparse SVM gamma',len(records),'cases; failures',failures,flush=True);raise SystemExit(bool(failures))
 if __name__=='__main__':main()

@@ -24571,3 +24571,14 @@ after final verification: 49 total / 333,371,670 bytes recovered. Retained
 source/object/report/snapshot hashes verify afterward; free space is
 2,466,725,888 bytes. Nothing was pushed. Core types remain 225; complete
 sklearn numerical and API equivalence remain unfinished.
+
+
+## Dense SVM scale gamma and buffered reductions
+
+All five kernel SVM families share C-order NumPy population variance for
+dense scale gamma, streaming default 8192-element reduction buffers without
+a full-sized temporary. Long sparse row reductions gain the same outer
+buffering. Probability validation adds learned scale gamma and exact fitted
+gamma metadata. Final actual-package/profile/reference and cleanup evidence
+follows. Core types remain 225; broader translation remains unfinished.
+Existing MIT/BSD attribution is retained.

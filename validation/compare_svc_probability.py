@@ -26,7 +26,7 @@ def arrays(c):
  return x,y,query,w,cw
 
 def main():
- ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True);a=ap.parse_args()
+ ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True);ap.add_argument('--scale-gamma',action='store_true');a=ap.parse_args()
  import sklearn.svm._base as base
  import sklearn.svm._libsvm as libsvm
  import sklearn.svm._libsvm_sparse as sparse_libsvm
@@ -37,29 +37,29 @@ def main():
  frozen={str(p.resolve()):sha(p) for p in files};configs=list(fixtures());records=[];encoded=[]
  for i,c in enumerate(configs):
   x,y,q,w,cw=arrays(c);balance=c['weights'];weights='balanced' if balance==1 else dict(zip(np.unique(y),cw)) if balance==2 else None
-  model=SVC(C=1.3,kernel=c['kernel'],gamma=.4,probability=True,random_state=c['seed'],tol=1e-6,max_iter=c['cap'],class_weight=weights)
+  model=SVC(C=1.3,kernel=c['kernel'],gamma='scale' if a.scale_gamma else .4,probability=True,random_state=c['seed'],tol=1e-6,max_iter=c['cap'],class_weight=weights)
   xx=sp.csr_matrix(x) if c['sparse'] else x;qq=sp.csr_matrix(q) if c['sparse'] else q
   with warnings.catch_warnings():
    warnings.simplefilter('ignore');model.fit(xx,y,sample_weight=w)
-  expected=dict(a=model.probA_.tolist(),b=model.probB_.tolist(),proba=model.predict_proba(qq).tolist(),log_proba=model.predict_log_proba(qq).tolist(),decision=model.decision_function(qq).reshape(len(q),-1).tolist(),prediction=model.predict(qq).tolist(),status=int(model.fit_status_),iterations=int(max(model.n_iter_)))
+  expected=dict(gamma=float(model._gamma),a=model.probA_.tolist(),b=model.probB_.tolist(),proba=model.predict_proba(qq).tolist(),log_proba=model.predict_log_proba(qq).tolist(),decision=model.decision_function(qq).reshape(len(q),-1).tolist(),prediction=model.predict(qq).tolist(),status=int(model.fit_status_),iterations=int(max(model.n_iter_)))
   records.append(dict(case=i,config=c,source=expected,differences=[]))
-  header=f"{len(x)} {x.shape[1]} {len(q)} {c['classes']} {c['seed']} {c['sparse']} {balance} {c['cap']} {c['kernel']} .4 1.3 1e-6\n"
+  header=f"{len(x)} {x.shape[1]} {len(q)} {c['classes']} {c['seed']} {c['sparse']} {balance} {c['cap']} {c['kernel']} {-1 if a.scale_gamma else .4} 1.3 1e-6\n"
   encoded.append(header+''.join(' '.join(format(v,'.17g') for v in arr.ravel(order='F'))+'\n' for arr in [x,y,w,cw,q]))
  with tempfile.TemporaryDirectory(prefix='fsklearn-svc-probability-inputs-') as directory:
   inp=Path(directory)/'input.txt';out=Path(directory)/'output.txt';inp.write_text(str(len(configs))+'\n'+''.join(encoded))
   p=subprocess.run([str(a.executable.resolve()),str(inp),str(out)],stdin=subprocess.DEVNULL,capture_output=True,text=True)
   assert p.returncode==0,(p.stdout,p.stderr);lines=out.read_text().splitlines();assert len(lines)==7*len(configs)
   for record in records:
-   i=record['case'];c=record['config'];k=c['classes'];block=lines[7*i:7*i+7];ident,status,iterations=map(int,block[0].split());assert ident==i+1
-   native=dict(status=status,iterations=iterations)
+   i=record['case'];c=record['config'];k=c['classes'];block=lines[7*i:7*i+7];header_values=block[0].split();ident,status,iterations=map(int,header_values[:3]);assert ident==i+1
+   native=dict(status=status,iterations=iterations,gamma=float(header_values[3]))
    for name,line,shape in zip(['a','b','proba','log_proba','decision','prediction'],block[1:],[(k*(k-1)//2,),(k*(k-1)//2,),(9,k),(9,k),(9,1 if k==2 else k),(9,)]):
     native[name]=np.fromstring(line,sep=' ').reshape(shape,order='F').tolist()
    record['native']=native
    for name,expected in record['source'].items():
-    exact=name in ['prediction','status','iterations']
+    exact=name in ['prediction','status','iterations','gamma']
     if not (np.array_equal(native[name],expected) if exact else np.allclose(native[name],expected,rtol=3e-8,atol=3e-8)):
      record['differences'].append(name)
  assert frozen=={p:sha(p) for p in frozen};failures=[r['case'] for r in records if r['differences']]
- result=dict(configurations=len(records),failures=failures,records=records,inputs_sha256=frozen,versions=dict(sklearn=sklearn.__version__,numpy=np.__version__,scipy=scipy.__version__),rtol=3e-8,atol=3e-8)
+ result=dict(scale_gamma=a.scale_gamma,configurations=len(records),failures=failures,records=records,inputs_sha256=frozen,versions=dict(sklearn=sklearn.__version__,numpy=np.__version__,scipy=scipy.__version__),rtol=3e-8,atol=3e-8)
  a.report.parent.mkdir(parents=True,exist_ok=True);a.report.write_text(json.dumps(result,indent=2)+'\n');print('SVC probability',len(records),'cases; failures',failures,flush=True);raise SystemExit(bool(failures))
 if __name__=='__main__':main()
