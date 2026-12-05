@@ -23755,3 +23755,39 @@ module against ff8c5b2; 284 other native sources are unchanged. Final Source,
 package, profile and cleanup evidence follows. Core types stay 225; broader
 translation remains unfinished. Original MIT integration retains existing
 sklearn/SciPy BSD notices.
+
+
+Final verification of implementation 035bdc5: checked and scoped-O3 profiles
+each pass ten native regressions and the facade example. Both reference runs
+cover 270 configurations / 3,816 exact comparison groups, with 58 paired input
+rejections and native guard diagnostics. Scores, thresholds, support, feature
+names, sparse projections/inverses, raw buffers and RNG preservation pass. Three
+finite-inactive CSR queries use an explicitly recorded pointer-defined active-
+prefix Source adapter: pinned SciPy 1.15.3 minor fancy indexing allocates by
+pointer nnz but scans all allocated indices. Native original buffers remain
+unchanged. No universal numerical or complete estimator parity is claimed.
+
+Initial diagnostics exposed two harness mistakes (querying Source threshold_
+before fit and assigning an unallocated unfitted base vector) and an actual
+native oversized-direct-prefit-cap rejection. The harness now uses Source's
+threshold calculation helper for the constructor-only scalar query, and the
+native support mask truncates oversized positive direct caps as Source does.
+This shared correction also applies to dense queries; fit still validates the
+cap against width. Historical failed reports remain under attempt1. Sparse
+non-prefit estimator fitting, partial_fit, NaN tags and composition remain gaps.
+
+An initially fresh checked fpm consumer builds the actual package and all three
+vendors, then incrementally rebuilds after the cap correction. Both package
+reports/logs, the current 288-file snapshot and ten required procedure symbols
+verify. The changed compiler interface agrees across the package and profiles.
+The identified additions/control edits reconstruct the original model-selection
+module against ff8c5b2; 284 other native source files are unchanged. The sparse
+100,000-by-100,000 prefit/projection/inverse lifecycle peaks at 14,041,088 bytes
+checked and 13,996,032 bytes optimized, below 128 MiB, without a dense design.
+
+Evidence is retained under validation/results/sparse_model_selection and audited
+by validation/verify_sparse_model_selection.py. Cleanup removes all 27 generated
+executables / 622,435,205 bytes (about 594 MiB) from two verified task-owned
+temporary roots. Retained source/object/report/snapshot hashes verify afterward;
+free space is 3,342,172,160 bytes. Core types stay 225; broader translation remains
+unfinished. Nothing was pushed.

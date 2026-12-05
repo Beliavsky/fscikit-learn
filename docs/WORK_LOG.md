@@ -18397,3 +18397,17 @@ Fresh fpm package, 288 snapshot files, 11 symbols and all three module interface
 verify. Sparse memory 19005440/18886656 bytes. Verifier retained; removed 41
 task-owned EXEs / 413807325 bytes; hashes verify after cleanup. No push.
 Overall translation remains unfinished.
+
+
+2026-12-05: Sparse SelectFromModel prefit/projections (035bdc5). Added CSR/CSC
+transform/inverse and prefit fit/fit_transform, owned clones, typed sparse
+feature-cap callbacks, names and IEEE isolation. Corrected oversized direct
+prefit caps for all storage formats. Sparse base fitting/partial_fit/composition
+remain gaps. Checked/O3 each pass 10 native tests, facade and 270 Source cases /
+3816 exact groups / 58 paired rejections. Three finite-inactive CSR Source
+queries use the identified active-prefix adapter for the pinned SciPy capacity
+kernel issue. Initial harness/cap failures retained. Initially fresh fpm consumer
+plus incremental correction, current 288 snapshots, 10 symbols and module
+coherence verify; 284 other native sources unchanged. Sparse peak memory
+14041088/13996032 bytes. Removed 27 EXEs / 622435205 bytes; retained hashes
+verify after cleanup. No push; overall translation unfinished.
