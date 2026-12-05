@@ -24158,3 +24158,16 @@ Source/object/report/snapshot hashes verify afterward; free space is
 pushed. Sparse designs and sample weights remain excluded for these estimators,
 as in Source; further APIs and broader numerical parity remain unfinished.
 Core public types stay 225.
+
+
+## CSC Huber fitting and queries
+
+HuberRegressor accepts CSC fits, vector/column targets, scalar/vector weights,
+warm states, predictions and vector-weighted scores. Stable sparse
+conversion follows the existing CSR objective without a dense feature design.
+Fit/query inactive nonfinite storage follows Source conversion/validation
+ordering. Huber fits and new CSC queries preserve whole IEEE status. One
+identified module reconstructs against 4446d59; the sparse objective/optimizer
+and all 284 other native sources are unchanged. Final package/profile/Source
+and cleanup evidence follows. Core types stay 225; broader translation remains
+unfinished. Existing MIT/BSD attribution is retained.

@@ -305,6 +305,11 @@ module sklearn_linear_model
     procedure :: predict_sparse=>huber_predict_sparse
     procedure :: score_dw=>huber_score_dw,score_sv=>huber_score_sv
     procedure :: score_dm=>huber_score_dm,score_sm=>huber_score_sm
+    procedure::huber_fit_csc,huber_fit_csc_scalar,huber_fit_csc_matrix,huber_fit_csc_matrix_scalar
+    generic::fit=>huber_fit_csc,huber_fit_csc_scalar,huber_fit_csc_matrix,huber_fit_csc_matrix_scalar
+    procedure::huber_predict_csc,huber_score_csc,huber_score_csc_matrix
+    generic::predict=>huber_predict_csc
+    generic::score=>huber_score_csc,huber_score_csc_matrix
   end type
   type, extends(linear_regression) :: ransac_regressor
     integer :: min_samples=0,max_trials=100,random_state=0,stop_n_inliers=huge(1),max_skips=huge(1)
@@ -1197,6 +1202,62 @@ contains
     call require(size(y,2)==1,'Huber requires one target column')
     call huber_fit_common(self,y(:,1),spread(sample_weight,1,size(y,1)),sparse=x)
   end subroutine
+  subroutine huber_fit_csc(self,x,y,sample_weight)
+    class(huber_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call huber_fit_common(self,y,sample_weight,sparse=csr_from_csc(x))
+  end subroutine
+  subroutine huber_fit_csc_scalar(self,x,y,sample_weight)
+    class(huber_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:),sample_weight
+    call huber_fit_common(self,y,spread(sample_weight,1,size(y)),sparse=csr_from_csc(x))
+  end subroutine
+  subroutine huber_fit_csc_matrix(self,x,y,sample_weight)
+    class(huber_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(size(y,2)==1,'Huber requires one target column')
+    call huber_fit_common(self,y(:,1),sample_weight,sparse=csr_from_csc(x))
+  end subroutine
+  subroutine huber_fit_csc_matrix_scalar(self,x,y,sample_weight)
+    class(huber_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:),sample_weight
+    call require(size(y,2)==1,'Huber requires one target column')
+    call huber_fit_common(self,y(:,1),spread(sample_weight,1,size(y,1)),sparse=csr_from_csc(x))
+  end subroutine
+  function huber_predict_csc(self,x)result(y)
+    class(huber_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp)::y(x%n_rows)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call x%validate();call require(all(ieee_is_finite(x%data)),'Huber CSC query data must be finite')
+    y=self%predict(csr_from_csc(x))
+    call ieee_set_status(status)
+  end function
+  real(dp)function huber_score_csc(self,x,y,sample_weight)result(value)
+    class(huber_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    value=r2_score(y,self%predict(x),sample_weight=sample_weight)
+    call ieee_set_status(status)
+  end function
+  real(dp)function huber_score_csc_matrix(self,x,y,sample_weight)result(value)
+    class(huber_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(size(y,2)==1,'Huber score requires one target column')
+    value=self%huber_score_csc(x,y(:,1),sample_weight)
+  end function
   ! Internal bagging adapter: NumPy advanced column indexing produces an
   ! F-contiguous dense design, which changes BLAS reduction order.
   subroutine fit_huber_column_subset(self,x,y,sample_weight)
@@ -1212,6 +1273,8 @@ contains
     logical,optional,intent(in)::dense_fortran
     real(dp),allocatable::point(:),weight(:),pred(:,:)
     integer::p,q
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     call check_positive_regression(self)
     p=0;if(present(dense))p=size(dense,2)
     if(present(sparse))p=sparse%n_cols
@@ -1238,6 +1301,7 @@ contains
       pred=sparse%matmul(reshape(self%coef_,[p,1]))
       self%outliers_=abs(y-pred(:,1)-self%intercept_)>self%epsilon*self%scale_
     end if
+    call ieee_set_status(status)
   end subroutine
   function huber_predict_sparse(self,x)result(y)
     class(huber_regressor),intent(in)::self

@@ -1,3 +1,27 @@
+## CSC HuberRegressor
+
+HuberRegressor accepts `csc_matrix` features for vector and one-column targets,
+with omitted, scalar or vector fit weights. CSC fitting converts active entries
+to CSR in stable column order and uses the existing sparse Huber objective and
+bounded L-BFGS-B solver. It preserves duplicates and explicit zeros without
+creating a dense design. Warm starts retain the existing Source intercept
+convention, including toggling `fit_intercept` off after a fitted model.
+
+`predict(csc)` returns a vector; `score(csc,y[,sample_weight])` accepts vector
+or one-column targets and optional vector weights. CSC prediction validates
+all allocated data values before converting the active prefix. Thus unused
+NaN/infinite capacity is ignored during fit, where sklearn converts to CSR,
+but rejected during prediction, where sklearn validates CSC directly. Caller
+buffers are unchanged. Native compressed-storage validation still requires
+all allocated indices, including inactive capacity, to be in bounds.
+
+Huber fitting now saves, suspends and restores complete caller IEEE status for
+all existing feature routes. The new CSC prediction/scoring routes do likewise.
+SelectFromModel can clone and fit a fitted CSC Huber prototype through its existing
+sparse dispatch. Existing optimizer and numerical limits still apply; this
+storage addition does not establish full convergence or API parity. Recompile
+consumers after the binding-table change. See `example/csc_huber.f90`.
+
 ## Multi-task CV explicit validation splits
 
 `multi_task_elastic_net_cv` and `multi_task_lasso_cv` accept an allocated
@@ -1666,7 +1690,7 @@ Huber and RANSAC use R2 scoring; GLMs use explained deviance (D2).
 
 Huber jointly estimates `coef_`, `intercept_` and positive `scale_` using
 bounded limited-memory L-BFGS-B. Set finite `epsilon>=1` (default 1.35),
-`alpha>=0`, `max_iter>=0` and `tol>=0`. Dense and CSR features accept vector
+`alpha>=0`, `max_iter>=0` and `tol>=0`. Dense, CSR and CSC features accept vector
 or one-column targets. `fit(x,y,sample_weight)` accepts scalar or vector
 weights, including zero and signed weights under the Source objective.
 Sparse fitting traverses CSR entries without constructing a dense design;
