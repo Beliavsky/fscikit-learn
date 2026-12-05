@@ -58,57 +58,108 @@ module sklearn_feature_selection
   interface select_k_best
     module procedure k_best_constructor
   end interface
+  interface f_classif
+    module procedure classif_dense_scores,classif_csr_scores,classif_csc_scores
+  end interface
+  interface chi2
+    module procedure chi2_dense_scores,chi2_csr_scores,chi2_csc_scores
+  end interface
+  interface f_regression
+    module procedure regression_dense_scores,regression_csr_scores,regression_csc_scores
+  end interface
 contains
-  function f_classif(x,y) result(scores)
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: y(:)
-    real(dp) :: scores(size(x,2)),mean(size(x,2)),center(size(x,2)),between(size(x,2)),within(size(x,2))
-    integer, allocatable :: classes(:)
-    integer :: c,i,n,k
-    call check_xy(x,size(y)); classes=unique_labels(y); k=size(classes); n=size(y)
-    call require(k>1.and.n>k,'ANOVA requires multiple classes and residual degrees of freedom')
-    mean=sum(x,dim=1)/n; between=0; within=0
-    do c=1,k
-      center=0
-      do i=1,n
-        if(y(i)==classes(c)) center=center+x(i,:)
-      end do
-      center=center/count(y==classes(c)); between=between+count(y==classes(c))*(center-mean)**2
-      do i=1,n
-        if(y(i)==classes(c)) within=within+(x(i,:)-center)**2
-      end do
-    end do
-    scores=between/(k-1)/max(within/(n-k),tiny(1._dp))
+  function classif_dense_scores(x,y)result(scores)
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp)::scores(size(x,2))
+    real(dp),allocatable::values(:),pvalues(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call univariate_classification_scores(x,y,values,pvalues,'f_classif');scores=values
+    call ieee_set_status(status)
   end function
-  function f_regression(x,y) result(scores)
-    real(dp), intent(in) :: x(:,:),y(:)
-    real(dp) :: scores(size(x,2)),xc(size(x,1)),yc(size(y)),r,den
-    integer :: j,n
-    call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
-    n=size(y); call require(n>2,'F regression requires n>2')
-    yc=y-sum(y)/n
-    do j=1,size(x,2)
-      xc=x(:,j)-sum(x(:,j))/n; den=sqrt(sum(xc**2)*sum(yc**2)); r=0
-      if(den>0) r=min(1._dp,(dot_product(xc,yc)/den)**2)
-      scores(j)=r*real(n-2,dp)/max(1-r,epsilon(1._dp))
-    end do
+  function classif_csr_scores(x,y)result(scores)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),allocatable::scores(:)
+    real(dp),allocatable::values(:),pvalues(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call univariate_classification_scores(x,y,values,pvalues,'f_classif');scores=values
+    call ieee_set_status(status)
   end function
-  function chi2(x,y) result(scores)
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: y(:)
-    real(dp) :: scores(size(x,2)),observed(size(x,2)),expected(size(x,2)),total(size(x,2))
-    integer, allocatable :: classes(:)
-    integer :: c,i
-    call check_xy(x,size(y)); call require(all(x>=0),'chi2 requires nonnegative X')
-    classes=unique_labels(y); scores=0; total=sum(x,dim=1)
-    do c=1,size(classes)
-      observed=0
-      do i=1,size(y)
-        if(y(i)==classes(c)) observed=observed+x(i,:)
-      end do
-      expected=total*real(count(y==classes(c)),dp)/size(y)
-      scores=scores+(observed-expected)**2/max(expected,tiny(1._dp))
-    end do
+  function classif_csc_scores(x,y)result(scores)
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),allocatable::scores(:)
+    real(dp),allocatable::values(:),pvalues(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call univariate_classification_scores(x,y,values,pvalues,'f_classif');scores=values
+    call ieee_set_status(status)
+  end function
+  function chi2_dense_scores(x,y)result(scores)
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp)::scores(size(x,2))
+    real(dp),allocatable::values(:),pvalues(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call univariate_classification_scores(x,y,values,pvalues,'chi2');scores=values
+    call ieee_set_status(status)
+  end function
+  function chi2_csr_scores(x,y)result(scores)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),allocatable::scores(:)
+    real(dp),allocatable::values(:),pvalues(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call univariate_classification_scores(x,y,values,pvalues,'chi2');scores=values
+    call ieee_set_status(status)
+  end function
+  function chi2_csc_scores(x,y)result(scores)
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),allocatable::scores(:)
+    real(dp),allocatable::values(:),pvalues(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call univariate_classification_scores(x,y,values,pvalues,'chi2');scores=values
+    call ieee_set_status(status)
+  end function
+  function regression_dense_scores(x,y,center,force_finite)result(scores)
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    logical,optional,intent(in)::center,force_finite
+    real(dp)::scores(size(x,2))
+    real(dp),allocatable::values(:),pvalues(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call univariate_regression_scores(x,y,values,pvalues,center,force_finite);scores=values
+    call ieee_set_status(status)
+  end function
+  function regression_csr_scores(x,y,center,force_finite)result(scores)
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    logical,optional,intent(in)::center,force_finite
+    real(dp),allocatable::scores(:)
+    real(dp),allocatable::values(:),pvalues(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call univariate_regression_scores(x,y,values,pvalues,center,force_finite);scores=values
+    call ieee_set_status(status)
+  end function
+  function regression_csc_scores(x,y,center,force_finite)result(scores)
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    logical,optional,intent(in)::center,force_finite
+    real(dp),allocatable::scores(:)
+    real(dp),allocatable::values(:),pvalues(:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call univariate_regression_scores(x,y,values,pvalues,center,force_finite);scores=values
+    call ieee_set_status(status)
   end function
   recursive real(dp) function variance_pairwise(a)result(value)
     real(dp),intent(in)::a(:)

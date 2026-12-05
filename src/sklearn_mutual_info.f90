@@ -300,44 +300,40 @@ contains
     end do
     value=max(0._dp,value)
   end function
-  function r_regression_dense(x,y,center,force_finite) result(scores)
-    real(dp), intent(in) :: x(:,:),y(:)
-    logical, intent(in), optional :: center,force_finite
-    real(dp), allocatable :: scores(:)
-    real(dp) :: target(size(y)),variance,numerator,norm_y,value
-    logical :: centered,finite
-    integer :: j,n
-    call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
-    centered=.true.; finite=.true.
-    if(present(center)) centered=center
-    if(present(force_finite)) finite=force_finite
-    n=size(y); target=y
-    if(centered) target=target-numpy_sum(target)/n
-    norm_y=sqrt(sum(target**2)); allocate(scores(size(x,2)))
+  function r_regression_dense(x,y,center,force_finite)result(scores)
+    real(dp),intent(in)::x(:,:),y(:)
+    logical,optional,intent(in)::center,force_finite
+    real(dp),allocatable::scores(:),target(:)
+    real(dp)::variance,numerator,norm_y,value,mean_y,mean_x,total
+    type(ieee_status_type)::status
+    logical::centered,finite
+    integer::i,j,n
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call check_xy(x,size(y));call check_x(reshape(y,[size(y),1]))
+    centered=.true.;finite=.true.;if(present(center))centered=center;if(present(force_finite))finite=force_finite
+    n=size(y);target=y
+    if(centered)then
+      mean_y=ieee_quotient(ieee_difference(0._dp,-boosting_sum(y)),real(n,dp))
+      do i=1,n;target(i)=ieee_difference(y(i),mean_y);end do
+    end if
+    norm_y=sqrt(count_dot_real(target,target,1,.false.));allocate(scores(size(x,2)))
     do j=1,size(x,2)
-      variance=sum(x(:,j)**2)
-      if(centered) variance=variance-real(n,dp)*(sum(x(:,j))/n)**2
-      numerator=dot_product(target,x(:,j)); value=ieee_value(0._dp,ieee_quiet_nan)
-      if(variance>=0) then
-        if(variance>0) then
-          value=numerator/sqrt(variance)
-        else if(numerator/=0) then
-          value=sign(ieee_value(0._dp,ieee_positive_inf),numerator)
-        end if
-        if(norm_y>0) then
-          if(.not.ieee_is_nan(value)) value=value/norm_y
-        else if(ieee_is_finite(value)) then
-          if(value==0) then
-            value=ieee_value(0._dp,ieee_quiet_nan)
-          else
-            value=sign(ieee_value(0._dp,ieee_positive_inf),value)
-          end if
-        end if
+      variance=0;numerator=0;total=0
+      do i=1,n
+        variance=ieee_difference(variance,-ieee_product(x(i,j),x(i,j)))
+        numerator=ieee_difference(numerator,-ieee_product(target(i),x(i,j)))
+        total=ieee_difference(total,-x(i,j))
+      end do
+      if(centered)then
+        if(size(x,2)==1)total=ieee_difference(0._dp,-boosting_sum(x(:,j)))
+        mean_x=ieee_quotient(total,real(n,dp))
+        variance=ieee_difference(variance,ieee_product(real(n,dp),ieee_product(mean_x,mean_x)))
       end if
-      ! Source force_finite replaces NaNs only; signed infinities survive.
-      if(finite.and.ieee_is_nan(value)) value=0
+      value=ieee_quotient(numerator,sqrt(variance));value=ieee_quotient(value,norm_y)
+      if(finite.and.ieee_is_nan(value))value=0
       scores(j)=value
     end do
+    call ieee_set_status(status)
   end function
   function sparse_correlation(columns,y,csr_order,center,force_finite)result(scores)
     ! sklearn 1.6.1 _univariate_selection.r_regression; SciPy 1.15.3

@@ -23688,3 +23688,21 @@ audited by validation/verify_dense_classification_scores.py. Cleanup removes all
 task-owned temporary roots. Retained source/object/report/snapshot/license hashes
 verify afterward; free space is 3,767,578,624 bytes. Core types stay 225; broader
 translation remains unfinished. Nothing was pushed.
+
+
+## Public f_classif, chi2 and f_regression helper integration
+
+Replaced the independent legacy score-only functions with shared paired-kernel
+adapters and added CSR/CSC overloads. Dense result shapes/two-argument calls remain
+supported; sparse vectors are owned. Dense regression now exposes center and
+force_finite alongside sparse overloads. Its target mean/norm and paired-score
+path are unified with source-style centering, quiet IEEE arithmetic, two-stage
+finite forcing and low-sample handling. This corrects a shifted near-perfect
+case found in the diagnostic. Public helpers and paired outputs must agree
+exactly. Classification/sparse-regression comparisons are strict; inherited
+dense regression backend-rounding limits remain explicit. Sparse/regression
+kernel bodies outside the identified dense changes and 282 other native source
+files are unchanged. Source finite-inactive CSC ANOVA remains excluded with the
+existing capacity guard. Final package, profiles and cleanup evidence follow.
+Original integration remains MIT with existing retained notices. Core types stay
+225; broader translation remains unfinished.

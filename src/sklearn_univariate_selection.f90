@@ -327,39 +327,18 @@ contains
     call ieee_set_status(status)
   end subroutine
 
-  subroutine regression_scores_dense(x,y,scores,pvalues,center)
-    real(dp), intent(in) :: x(:,:),y(:)
-    real(dp), allocatable, intent(out) :: scores(:),pvalues(:)
-    logical, optional, intent(in) :: center
-    real(dp) :: target(size(y)),norm_x,norm_y,r,r2,mean
-    logical :: centered
-    integer :: j,n,df
-    call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
-    centered=.true.; if(present(center)) centered=center
-    n=size(y); df=n-merge(2,1,centered)
-    call require(df>0,'univariate regression requires positive residual degrees of freedom')
-    allocate(scores(size(x,2)),pvalues(size(x,2))); target=y
-    if(centered) target=y-sum(y)/real(n,dp)
-    norm_y=sqrt(sum(target**2))
-    do j=1,size(x,2)
-      mean=0; if(centered) mean=sum(x(:,j))/real(n,dp)
-      norm_x=sqrt(max(0._dp,sum(x(:,j)**2)-real(n,dp)*mean**2))
-      if(norm_x==0.or.norm_y==0) then
-        scores(j)=0; pvalues(j)=1; cycle
-      end if
-      r=dot_product(target,x(:,j))/norm_x/norm_y; r2=r*r
-      if(r2==1) then
-        scores(j)=huge(1._dp); pvalues(j)=0
-      else
-        scores(j)=r2/(1-r2)*df
-        if(scores(j)<0) then
-          ! stats.f.sf returns one below support; ANOVA uses special.fdtrc.
-          pvalues(j)=1
-        else
-          pvalues(j)=f_tail(scores(j),1,df)
-        end if
-      end if
-    end do
+  subroutine regression_scores_dense(x,y,scores,pvalues,center,force_finite)
+    real(dp),intent(in)::x(:,:),y(:)
+    real(dp),allocatable,intent(out)::scores(:),pvalues(:)
+    logical,optional,intent(in)::center,force_finite
+    real(dp),allocatable::correlation(:)
+    type(ieee_status_type)::status
+    logical::centered,finite
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    centered=.true.;finite=.true.;if(present(center))centered=center;if(present(force_finite))finite=force_finite
+    correlation=r_regression(x,y,centered,finite)
+    call regression_f_scores(correlation,size(y),centered,finite,scores,pvalues)
+    call ieee_set_status(status)
   end subroutine
 
   subroutine selector_class_fit(self,x,y,score_func,feature_names)
