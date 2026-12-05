@@ -87,6 +87,7 @@ fpm run --example random_feature_maps
 fpm run --example threshold_tuning
 fpm run --example logistic_cv
 fpm run --example logistic_newton_cholesky
+fpm run --example logistic_liblinear
 fpm run --example graphical_cv
 fpm run --example ordinal_encoding
 fpm run --example target_encoding

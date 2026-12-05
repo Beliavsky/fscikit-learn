@@ -16665,3 +16665,35 @@ consumer pass native tests. Strict Source comparisons retain separable/signed-
 weight trajectories, duplicate-C counts/indices and zero-tolerance path gaps.
 The zero-tolerance path gap can be material despite matching final predictions;
 inspect per-path convergence state. See docs/COVERAGE.md for the full record.
+
+
+## LogisticRegression and LogisticRegressionCV LIBLINEAR development
+
+Set solver='liblinear' for L2 primal trust-region Newton fitting, L2 dual
+coordinate descent (dual=.true.), or L1 primal fitting (penalty='l1'). The
+regularization applies to the synthetic intercept feature as well as ordinary
+features; intercept_scaling controls its value. auto and ovr modes use
+independent binary heads; multinomial is rejected. LIBLINEAR ignores warm_start
+and any previously published coefficients. random_state is a native nonnegative
+integer seed. CSR storage remains sparse; the L1 solver owns a sparse transpose.
+
+The new constructor controls dual, intercept_scaling and random_state are
+forwarded by typed parameter search and constructor-only cloning. dual requires
+LIBLINEAR with L2. Existing solver defaults and non-LIBLINEAR arithmetic remain.
+The native no-intercept result owns one zero per coefficient row; Source's
+LIBLINEAR estimator instead publishes scalar zero in that case.
+
+CV uses cold solves along its C grid, with a Source-compatible advancing seed
+stream in each fold/head. Pinned sklearn 1.6.1 omits dual and intercept_scaling
+from the final refit call: the native CV final refit likewise uses a primal
+solver and unit intercept scaling. Fold fitting still honors both controls.
+This convention is version-specific and distinct from base-estimator fitting.
+
+The development audit matches all 360 primary binary-kernel cases and all 324
+ordinary base-control cases for each of the three variants with intercept
+scaling 3. Initial 288-case CV matrices match all three variants with scaling 1.
+With scaling 3, L2 primal and dual match all 288; one L1 duplicate-C index differs
+at roundoff in scores, with identical paths and matching final predictions.
+Independent native KKT, ignored-warm-state and CV-refit tests pass. Fresh coherent
+checked/optimized, clone/search/wide-sparse and external fpm validation remains
+pending. No overall sklearn numerical-parity claim is made.

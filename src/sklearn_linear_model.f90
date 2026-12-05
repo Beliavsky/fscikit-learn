@@ -14,9 +14,10 @@ module sklearn_linear_model
   use sklearn_logistic_lbfgs,only:logistic_lbfgs_solve
   use sklearn_logistic_newton_cg,only:logistic_newton_cg_solve
   use sklearn_logistic_newton_cholesky,only:logistic_newton_cholesky_solve
+  use sklearn_logistic_liblinear,only:logistic_liblinear_solve
   use sklearn_glm_newton,only:glm_newton_solve
   use sklearn_class_weight,only:class_weight_map,compute_class_weight
-  use sklearn_sparse,only:csr_matrix
+  use sklearn_sparse,only:csr_matrix,csr_from_dense
   use sklearn_ridge_solver,only:ridge_regression,ridge_solver_options,ridge_solution
   use sklearn_coordinate_paths,only:enet_path,lasso_path,coordinate_path_options,coordinate_path_result
   use sklearn_omp_paths,only:orthogonal_mp,orthogonal_mp_gram,omp_result
@@ -136,8 +137,11 @@ module sklearn_linear_model
   end type
   type :: logistic_regression
     logical :: fit_intercept=.true., converged_=.false.,warm_start=.false.
+    logical :: dual=.false.
     real(dp) :: c=1, tol=1.e-8_dp
+    real(dp) :: intercept_scaling=1
     integer :: max_iter=200,n_iter_=0
+    integer :: random_state=0
     integer, allocatable :: classes_(:)
     real(dp), allocatable :: coef_(:,:),intercept_(:)
     character(16)::solver='native-newton',solver_used_=''
@@ -2593,7 +2597,7 @@ contains
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: sample_weight(:)
     real(dp),allocatable::initial_coef(:,:),initial_intercept(:)
-    if(self%warm_start)call logistic_warm_initial(self,size(x,2),size(unique_labels(y)),initial_coef,initial_intercept)
+    if(self%warm_start.and.self%solver/='liblinear')call logistic_warm_initial(self,size(x,2),size(unique_labels(y)),initial_coef,initial_intercept)
     call logistic_fit_core(self,x,y,sample_weight,initial_coef,initial_intercept)
   end subroutine
   subroutine logistic_fit_csr(self,x,y,sample_weight)
@@ -2602,9 +2606,119 @@ contains
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp),allocatable::initial_coef(:,:),initial_intercept(:)
+    if(self%solver=='liblinear')then
+      call logistic_fit_liblinear(self,y,sample_weight,sparse=x);return
+    end if
+    call require(.not.self%dual,'dual logistic fitting requires liblinear')
     call require((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'),'CSR LogisticRegression fitting requires lbfgs, newton-cg or newton-cholesky')
     if(self%warm_start)call logistic_warm_initial(self,x%n_cols,size(unique_labels(y)),initial_coef,initial_intercept)
     call logistic_fit_lbfgs(self,y,sample_weight,sparse=x,initial_coef=initial_coef,initial_intercept=initial_intercept)
+  end subroutine
+  subroutine logistic_liblinear_controls(self)
+    class(logistic_regression),intent(in)::self
+    call require(.not.ieee_is_nan(self%c),'LIBLINEAR logistic C must not be NaN')
+    call require(self%c>0,'LIBLINEAR logistic C must be positive')
+    call require(ieee_is_finite(self%tol),'LIBLINEAR logistic tolerance must be finite')
+    call require(self%tol>0.and.self%max_iter>=0,'invalid LIBLINEAR logistic controls')
+    call require(self%random_state>=0,'LIBLINEAR logistic random_state must be nonnegative')
+    call require(self%penalty=='l1'.or.self%penalty=='l2','LIBLINEAR logistic supports l1 or l2 penalty')
+    call require(.not.self%dual.or.self%penalty=='l2','LIBLINEAR logistic dual requires l2 penalty')
+    call require(self%multi_class=='auto'.or.self%multi_class=='ovr','LIBLINEAR logistic does not support multinomial')
+    call require(.not.self%fit_intercept.or.(ieee_is_finite(self%intercept_scaling).and.self%intercept_scaling>0), &
+      'LIBLINEAR logistic intercept_scaling must be positive')
+  end subroutine
+  subroutine logistic_fit_liblinear(self,y,sample_weight,dense,sparse,seed_stream)
+    class(logistic_regression),intent(inout)::self
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:),dense(:,:)
+    type(csr_matrix),optional,intent(in)::sparse
+    type(legacy_random_state),optional,intent(inout)::seed_stream
+    type(csr_matrix)::x,grouped
+    type(legacy_random_state)::rng,seeds
+    real(dp),allocatable::weight(:),factors(:),target(:),cost(:),w(:)
+    integer,allocatable::encoded(:),active_classes(:),rows(:),selected(:)
+    integer::n,p,k,i,j,head,heads,offset,a,b,q,entries,solver
+    logical::halting(size(ieee_all)),raised(size(ieee_all))
+    call logistic_liblinear_controls(self)
+    call require(present(dense).neqv.present(sparse),'LIBLINEAR logistic requires exactly one matrix')
+    if(present(dense))then
+      call check_xy(dense,size(y));x=csr_from_dense(dense)
+    else
+      call sparse%validate();x=sparse
+      call require(x%n_rows==size(y).and.x%n_rows>0.and.x%n_cols>0,'LIBLINEAR logistic CSR shape mismatch')
+      call require(all(ieee_is_finite(x%data)),'LIBLINEAR logistic features must be finite')
+    end if
+    n=x%n_rows;p=x%n_cols
+    call require(p<huge(1).or..not.self%fit_intercept,'LIBLINEAR logistic synthetic feature exceeds capacity')
+    q=p+merge(1,0,self%fit_intercept)
+    self%classes_=unique_labels(y);k=size(self%classes_)
+    call require(k>=2,'LIBLINEAR logistic requires at least two classes')
+    encoded=[(label_index(self%classes_,y(i)),i=1,n)]
+    weight=spread(1._dp,1,n)
+    if(present(sample_weight))then
+      call require(size(sample_weight)==n,'LIBLINEAR logistic sample weight length mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'LIBLINEAR logistic sample weights must be finite')
+      weight=sample_weight
+    end if
+    call require(any(weight>0),'LIBLINEAR logistic needs positive sample weight')
+    call require(any(self%class_weight_mode==[character(8)::'none','balanced','custom']),'invalid LIBLINEAR class weight mode')
+    factors=spread(1._dp,1,k)
+    if(self%class_weight_mode=='balanced')factors=compute_class_weight(self%classes_,y,mode='balanced')
+    if(self%class_weight_mode=='custom')factors=compute_class_weight(self%classes_,y,class_weight=self%class_weights)
+    active_classes=pack([(i,i=1,k)],[(any(weight>0.and.encoded==i),i=1,k)])
+    allocate(rows(count(weight>0)));offset=0
+    do j=1,size(active_classes)
+      selected=pack([(i,i=1,n)],weight>0.and.encoded==active_classes(j))
+      rows(offset+1:offset+size(selected))=selected;offset=offset+size(selected)
+    end do
+    call require(int(size(x%data),int64)+size(rows,kind=int64)<=huge(entries),'LIBLINEAR logistic sparse storage exceeds capacity')
+    grouped%n_rows=size(rows);grouped%n_cols=q;allocate(grouped%indptr(size(rows)+1));grouped%indptr(1)=1
+    do i=1,size(rows)
+      grouped%indptr(i+1)=grouped%indptr(i)+x%indptr(rows(i)+1)-x%indptr(rows(i))+merge(1,0,self%fit_intercept)
+    end do
+    entries=grouped%indptr(size(rows)+1)-1;allocate(grouped%indices(entries),grouped%data(entries));offset=0
+    do i=1,size(rows)
+      a=x%indptr(rows(i));b=x%indptr(rows(i)+1)-1
+      grouped%indices(offset+1:offset+b-a+1)=x%indices(a:b);grouped%data(offset+1:offset+b-a+1)=x%data(a:b)
+      offset=offset+b-a+1
+      if(self%fit_intercept)then
+        offset=offset+1;grouped%indices(offset)=q;grouped%data(offset)=self%intercept_scaling
+      end if
+    end do
+    if(present(seed_stream))then
+      call rng%seed(seed_stream%integer_index(huge(1))-1)
+    else
+      call seeds%seed(self%random_state);call rng%seed(seeds%integer_index(huge(1))-1)
+    end if
+    solver=0;if(self%penalty=='l1')solver=6
+    if(self%dual)solver=7
+    heads=size(active_classes);if(heads<=2)heads=1
+    self%coef_=spread(spread(0._dp,1,heads),2,p);self%intercept_=spread(0._dp,1,heads)
+    self%n_iter_per_class_=spread(0,1,heads);self%converged_per_class_=spread(.false.,1,heads)
+    if(allocated(self%optimization_messages_))deallocate(self%optimization_messages_)
+    allocate(self%optimization_messages_(heads))
+    do head=1,heads
+      if(size(active_classes)==2)then
+        target=merge(1._dp,-1._dp,encoded(rows)==active_classes(2))
+        call glm_suspend_ieee(halting,raised)
+        cost=weight(rows)*(self%c*factors(encoded(rows)))
+      else
+        target=merge(1._dp,-1._dp,encoded(rows)==active_classes(head))
+        call glm_suspend_ieee(halting,raised)
+        cost=weight(rows)*(self%c*merge(factors(active_classes(head)),1._dp,encoded(rows)==active_classes(head)))
+      end if
+      call logistic_liblinear_solve(grouped,target,cost,solver,self%tol,self%max_iter,rng,w, &
+        self%n_iter_per_class_(head),self%converged_per_class_(head))
+      self%coef_(head,:)=w(:p)
+      if(self%fit_intercept)self%intercept_(head)=self%intercept_scaling*w(q)
+      call glm_restore_ieee(halting,raised)
+      self%optimization_messages_(head)='LIBLINEAR logistic converged'
+      if(.not.self%converged_per_class_(head))self%optimization_messages_(head)='LIBLINEAR logistic iteration limit'
+    end do
+    self%n_iter_=maxval(self%n_iter_per_class_);self%converged_=all(self%converged_per_class_)
+    self%optimization_message_='LIBLINEAR logistic converged'
+    if(.not.self%converged_)self%optimization_message_='LIBLINEAR logistic iteration limit'
+    self%solver_used_='liblinear';self%multi_class_used_='ovr'
   end subroutine
   subroutine logistic_warm_initial(self,p,k,coef,intercept)
     ! sklearn 1.6.1 LogisticRegression.fit/_logistic_regression_path (BSD).
@@ -2806,7 +2920,7 @@ contains
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp),allocatable::raw_weight(:),fit_weight(:)
-    call require((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'),'CSR LogisticRegressionCV fitting requires lbfgs, newton-cg or newton-cholesky')
+    call require((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'.or.self%solver=='liblinear'),'CSR LogisticRegressionCV fitting requires an iterative logistic solver or liblinear')
     call x%validate()
     call require(x%n_rows>0.and.x%n_cols>0.and.x%n_rows==size(y),'LogisticRegressionCV sparse fit shape mismatch')
     call require(all(ieee_is_finite(x%data)),'LogisticRegressionCV sparse values must be finite')
@@ -2856,6 +2970,10 @@ contains
     real(dp), allocatable :: design(:,:),w(:,:),prob(:,:),gradient(:,:),hess(:,:),step(:),trial(:,:),scaling(:)
     real(dp) :: objective,new_objective,rate,penalty,v,objective_slack
     integer :: n,p,k,q,it,i,j,a,b,ia,ib,target
+    if(self%solver=='liblinear')then
+      call logistic_fit_liblinear(self,y,sample_weight,dense=x);return
+    end if
+    call require(.not.self%dual,'dual logistic fitting requires liblinear')
     if((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'))then
       call logistic_fit_lbfgs(self,y,sample_weight,dense=x,initial_coef=initial_coef,initial_intercept=initial_intercept,classes=classes)
       return
@@ -3024,7 +3142,7 @@ contains
     integer::i,k
     z=self%decision_function(x);k=size(self%classes_)
     call glm_suspend_ieee(halting,raised)
-    if(self%multi_class/='auto')then
+    if(self%multi_class/='auto'.or.self%solver=='liblinear')then
       prob=logistic_controlled_proba(self,z);call glm_restore_ieee(halting,raised);return
     end if
     allocate(prob(x%n_rows,k))
@@ -3045,7 +3163,7 @@ contains
     logical::halting(size(ieee_all)),raised(size(ieee_all))
     decision=self%decision_function(x)
     call glm_suspend_ieee(halting,raised)
-    if(size(self%classes_)==2)then
+    if(size(self%classes_)==2.or.(self%solver=='liblinear'.and.size(decision,2)==1))then
       y=self%classes_(merge(2,1,decision(:,1)>0))
     else
       do i=1,x%n_rows
@@ -3084,13 +3202,24 @@ contains
     real(dp)::binary(2),denom
     logical::halting(size(ieee_all)),raised(size(ieee_all))
     integer::n,k,i
-    n=size(z,1);k=size(self%classes_);allocate(prob(n,k))
+    n=size(z,1);k=size(self%classes_)
+    if(self%solver=='liblinear')k=merge(2,size(z,2),size(z,2)==1)
+    allocate(prob(n,k))
     call glm_suspend_ieee(halting,raised)
-    if(self%multi_class=='ovr')then
+    if(self%multi_class=='ovr'.or.self%solver=='liblinear')then
       if(k==2)then
-        prob(:,2)=sigmoid(z(:,1));prob(:,1)=1-prob(:,2)
+        if(self%solver=='liblinear')then
+          prob(:,2)=1/(1+exp(-z(:,1)))
+        else
+          prob(:,2)=sigmoid(z(:,1))
+        end if
+        prob(:,1)=1-prob(:,2)
       else
-        prob=sigmoid(z)
+        if(self%solver=='liblinear')then
+          prob=1/(1+exp(-z))
+        else
+          prob=sigmoid(z)
+        end if
         do i=1,n
           denom=numpy_sum(prob(i,:));prob(i,:)=prob(i,:)/denom
         end do
@@ -3114,7 +3243,7 @@ contains
     integer :: i,k
     z=self%decision_function(x); k=size(self%classes_)
     call glm_suspend_ieee(halting,raised)
-    if(self%multi_class/='auto')then
+    if(self%multi_class/='auto'.or.self%solver=='liblinear')then
       prob=logistic_controlled_proba(self,z);call glm_restore_ieee(halting,raised);return
     end if
     allocate(prob(size(x,1),k))
@@ -3135,7 +3264,7 @@ contains
     logical::halting(size(ieee_all)),raised(size(ieee_all))
     decision=self%decision_function(x)
     call glm_suspend_ieee(halting,raised)
-    if(size(self%classes_)==2) then
+    if(size(self%classes_)==2.or.(self%solver=='liblinear'.and.size(decision,2)==1)) then
       y=self%classes_(merge(2,1,decision(:,1)>0))
     else
       do i=1,size(y)
@@ -3336,6 +3465,7 @@ contains
     real(dp),allocatable::train_dense(:,:),test_dense(:,:)
     integer,intent(in)::y(:)
     type(logistic_regression)::worker
+    type(legacy_random_state)::liblinear_seeds
     real(dp),allocatable::point(:,:),averaged(:,:),totals(:),fold_weight(:)
     integer,allocatable::encoded(:),target(:),test_target(:),train(:),test(:),present_classes(:)
     logical::joint,ok,halting(size(ieee_all)),raised(size(ieee_all))
@@ -3348,7 +3478,7 @@ contains
     if(present(sparse))p=sparse%n_cols
     k=size(self%classes_);m=k;if(k==2)m=1
     q=p+merge(1,0,self%fit_intercept);nfolds=size(self%cv_splits_)
-    joint=self%multi_class=='multinomial'.or.(self%multi_class=='auto'.and.k>2)
+    joint=self%multi_class=='multinomial'.or.(self%multi_class=='auto'.and.k>2.and.self%solver/='liblinear')
     heads=1;rows=k
     if(.not.joint)then
       rows=1;if(k>2)heads=k
@@ -3370,6 +3500,8 @@ contains
     end do
     worker%solver=self%solver;worker%multi_class=self%multi_class_used_;worker%fit_intercept=self%fit_intercept
     worker%tol=self%tol;worker%max_iter=self%max_iter
+    worker%penalty=self%penalty;worker%dual=self%dual;worker%random_state=self%random_state
+    worker%intercept_scaling=self%intercept_scaling
     do h=1,heads
       positive=h-1;if(k==2)positive=1
       do f=1,nfolds
@@ -3383,7 +3515,7 @@ contains
         call require(sum(raw_weight(test))>0,'LogisticRegressionCV test weights require positive total')
         present_classes=unique_labels(y(train))
         if(joint.and.k>2)call require(size(present_classes)==k,'LogisticRegressionCV multinomial fold lacks a class')
-        if(self%fit_intercept.and.self%max_iter>0)then
+        if(self%fit_intercept.and.self%max_iter>0.and.self%solver/='liblinear')then
           do c=1,k
             mass=sum(pack(fit_weight(train),y(train)==self%classes_(c)))
             call require(mass>0,'LogisticRegressionCV intercept fit needs positive class mass in every training fold')
@@ -3396,13 +3528,24 @@ contains
           worker%classes_=[-1,1]
         end if
         fold_weight=fit_weight(train);allocate(point(rows,q));point=0
+        if(self%solver=='liblinear')call liblinear_seeds%seed(self%random_state)
         do j=1,size(self%cs_)
           call glm_suspend_ieee(halting,raised)
           alpha=1/(self%cs_(j)*numpy_sum(fold_weight))
           call glm_restore_ieee(halting,raised)
           ! Preserve the complete optimizer point along Cs, including both
           ! binary-multinomial rows that the public coefficient path compresses.
-          if(present(dense))then
+          if(self%solver=='liblinear')then
+            worker%c=self%cs_(j)
+            if(present(dense))then
+              call logistic_fit_liblinear(worker,2*target-1,fold_weight,dense=train_dense,seed_stream=liblinear_seeds)
+            else
+              call logistic_fit_liblinear(worker,2*target-1,fold_weight,sparse=train_sparse,seed_stream=liblinear_seeds)
+            end if
+            point(1,:p)=worker%coef_(1,:)
+            if(self%fit_intercept)point(1,q)=worker%intercept_(1)
+            iterations=worker%n_iter_;ok=worker%converged_;message=worker%optimization_message_
+          else if(present(dense))then
             call logistic_iterative_solve(self%solver,point,target,fold_weight,alpha,self%tol,self%max_iter,iterations,ok,message,dense=train_dense)
           else
             call logistic_iterative_solve(self%solver,point,target,fold_weight,alpha,self%tol,self%max_iter,iterations,ok,message,sparse=train_sparse)
@@ -3496,7 +3639,18 @@ contains
         call glm_suspend_ieee(halting,raised)
         alpha=1/(chosen_c*numpy_sum(fit_weight))
         call glm_restore_ieee(halting,raised)
-        call logistic_iterative_solve(self%solver,point,target,fit_weight,alpha,self%tol,self%max_iter,iterations,ok,message,dense,sparse)
+        if(self%solver=='liblinear')then
+          worker%c=chosen_c
+          ! sklearn 1.6.1 CV refit omits dual/intercept_scaling when it calls
+          ! _logistic_regression_path, so only the CV folds use those controls.
+          worker%dual=.false.;worker%intercept_scaling=1
+          call logistic_fit_liblinear(worker,2*target-1,fit_weight,dense,sparse)
+          point(1,:p)=worker%coef_(1,:)
+          if(self%fit_intercept)point(1,q)=worker%intercept_(1)
+          iterations=worker%n_iter_;ok=worker%converged_;message=worker%optimization_message_
+        else
+          call logistic_iterative_solve(self%solver,point,target,fit_weight,alpha,self%tol,self%max_iter,iterations,ok,message,dense,sparse)
+        end if
         self%n_iter_per_class_(h)=iterations;self%converged_per_class_(h)=ok;self%optimization_messages_(h)=message
         self%n_iter_=max(self%n_iter_,iterations);self%converged_=self%converged_.and.ok
         if(joint)then
@@ -3547,7 +3701,7 @@ contains
       call require(self%tol>0.and.self%max_iter>=0,'invalid LogisticRegressionCV solver controls')
     end if
     call require(logistic_cv_scoring_supported(self%scoring),'unknown LogisticRegressionCV scoring mode')
-    if(self%scoring=='roc_auc') call require(k==2.or.(self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky').and.self%multi_class=='ovr', &
+    if(self%scoring=='roc_auc') call require(k==2.or.(self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky').and.self%multi_class=='ovr'.or.self%solver=='liblinear', &
       'LogisticRegressionCV ROC AUC requires binary scoring heads')
     if(allocated(self%cs)) then
       call require(size(self%cs)>0,'LogisticRegressionCV C grid must be nonempty')
@@ -3560,8 +3714,13 @@ contains
       allocate(self%cs_(self%n_cs)); self%cs_=1.e-4_dp
       if(self%n_cs>1) self%cs_=[(10._dp**(-4+8*real(j-1,dp)/real(self%n_cs-1,dp)),j=1,self%n_cs)]
     end if
-    call require(any(self%solver==[character(16)::'native-newton','lbfgs','newton-cg','newton-cholesky']),'unsupported LogisticRegressionCV solver')
-    call require(self%penalty=='l2','LogisticRegressionCV supports l2 penalty')
+    call require(any(self%solver==[character(16)::'native-newton','lbfgs','newton-cg','newton-cholesky','liblinear']),'unsupported LogisticRegressionCV solver')
+    if(self%solver=='liblinear')then
+      call logistic_liblinear_controls(self)
+    else
+      call require(.not.self%dual,'dual logistic fitting requires liblinear')
+      call require(self%penalty=='l2','LogisticRegressionCV supports l2 penalty')
+    end if
     self%solver_used_=self%solver
     allocate(raw_weight(n),fit_weight(n)); raw_weight=1
     if(present(sample_weight)) then
@@ -3626,7 +3785,7 @@ contains
     k=size(self%classes_);nfolds=size(self%cv_splits_)
     call require(maxval(abs(x))<=sqrt(huge(1._dp))/(16*real(n,dp)*real(p,dp)*real(k,dp)), &
       'LogisticRegressionCV data exceeds safe Hessian range')
-    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'))then
+    if((self%solver=='lbfgs'.or.self%solver=='newton-cg'.or.self%solver=='newton-cholesky'.or.self%solver=='liblinear'))then
       call logistic_cv_finish_lbfgs(self,y,raw_weight,fit_weight,dense=x);return
     end if
     m=k; if(k==2) m=1

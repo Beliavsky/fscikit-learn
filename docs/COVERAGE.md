@@ -22324,3 +22324,17 @@ and retained source, object, report and dependency-snapshot hashes; see
 cleanup.json. Source, Git, reports and reusable archives/modules/objects remain.
 Core type count remains 225. Nothing was pushed; the overall translation remains
 open and strict universal sklearn numerical parity is not established.
+
+
+## LIBLINEAR logistic development
+
+Added L2 primal TRON, L2 dual coordinate descent and L1 primal logistic kernels,
+plus dense/CSR base and CV dispatch, regularized synthetic intercepts, cold
+LIBLINEAR fits and C paths, seeded permutations and clone/search controls.
+The initial 360 kernel cases match Source coefficients and iterations. Three
+324-case ordinary estimator matrices match; three 288-case CV matrices match
+at unit intercept scaling. Scaling 3 retains one L1 duplicate-C selection-index
+gap from score roundoff; ordinary outputs and paths pass. Source 1.6.1 CV final
+refit defaults for dual/intercept_scaling are preserved explicitly. Independent
+native KKT, malformed ignored-warm-state and refit tests pass. Full coherent
+profiles and package validation are pending; core type count remains 225.

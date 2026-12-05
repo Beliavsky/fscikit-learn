@@ -308,6 +308,9 @@ contains
       model%steps(step)%action='passthrough'
     class is(logistic_regression)
       select case(name)
+      case('dual');model%dual=value%as_logical()
+      case('intercept_scaling');model%intercept_scaling=value%as_real()
+      case('random_state');model%random_state=value%as_integer()
       case('warm_start')
         select type(model)
         type is(logistic_regression);model%warm_start=value%as_logical()

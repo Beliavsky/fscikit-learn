@@ -4418,3 +4418,17 @@ uses the selected Reference-LAPACK 3.12.0 DSYTRF/DSYTRS/DSYCON/DLAMCH closure.
 Its original BSD license, upstream archive hash, per-file hashes and namespacing
 adaptations are retained in vendor/lapack-symmetric/LICENSE and PROVENANCE.json.
 Typed dense/CSR integration, capacity checks and validation glue are MIT.
+
+### LIBLINEAR logistic regression
+
+L2 primal logistic objectives/Hessian products and trust-region Newton updates,
+L2 dual coordinate descent and L1 primal Newton/coordinate descent follow the
+scikit-learn 1.6.1 copies of svm/src/liblinear/linear.cpp and tron.cpp. Existing
+LIBLINEAR and scikit-learn BSD notices in LICENSES/liblinear-COPYRIGHT and
+LICENSES/scikit-learn-COPYING apply to translated portions. Backend random
+permutations follow the previously attributed newrand.h/NumPy MT19937 contracts.
+Grouping, class/sample weights, synthetic bias, cold C paths and the CV final
+refit convention follow svm/_base.py and linear_model/_logistic.py. Native typed
+CSR storage, ownership, clone/search integration and validation glue are MIT.
+OvR probability evaluation follows sklearn linear_model/_base.py and SciPy
+1.15.3 special/xsf/log_exp.h (expit); existing SciPy BSD attribution applies.
