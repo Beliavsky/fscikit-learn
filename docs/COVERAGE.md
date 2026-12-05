@@ -22730,3 +22730,23 @@ validation/results/csc_graph. Cleanup removes all 29 generated executables /
 Post-cleanup source/object/report/snapshot hashes verify; free space is
 4,341,583,872 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## CSC row norms
+
+Extended sklearn row_norms to owned real64 CSC storage through the numeric
+module, extmath re-export and public facade. A stable active-prefix CSR
+conversion preserves Source traversal order without coalescing duplicates;
+stored +3/-4 at one coordinate yield squared norm 25 rather than 1. Default
+square roots and optional squared results retain direct arithmetic, NaN/Inf
+propagation and overflow, with complete caller IEEE-state preservation.
+Unused capacity is ignored and all original input arrays remain unchanged.
+No dense rows-by-columns matrix is allocated. Existing dense/CSR procedures
+are unchanged. Native tests include a 100,000-by-200,000 sparse shape.
+
+The reference audit covers raw/sorted duplicates, zero signs, empty axes,
+nonfinite data, subnormals, overflow, trailing capacity and long-row accumulation
+against sklearn 1.6.1. Final coherent verification and cleanup will be recorded
+below. Original storage/IEEE adapters remain MIT with existing sklearn/SciPy
+BSD notices retained. No estimator type or extension algorithm is added; core
+types stay 225 and the broader translation remains unfinished.

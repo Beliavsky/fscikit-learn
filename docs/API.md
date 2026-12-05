@@ -1,5 +1,19 @@
 # API conventions and recipes
 
+## CSC row norms
+
+`values=row_norms(x,squared)` accepts owned real64 CSC storage through
+`sklearn_numeric_extmath`, `sklearn_extmath` and the facade. The optional logical
+`squared` defaults to false. CSC entries are stably converted to CSR, then
+squared and accumulated individually in stored row order. Duplicate coordinates
+are not coalesced: stored `3` and `-4` at one coordinate contribute 25 to the
+squared norm. Implicit zeros contribute nothing and inactive capacity is ignored.
+
+Raw input storage remains unchanged. NaNs propagate and direct squaring may
+overflow to infinity, as in Source; caller IEEE state is preserved. Empty rows
+return positive zero. No dense matrix is allocated. Run the public example with
+`fpm run --example csc_norms`.
+
 ## CSC single-source graph paths
 
 `lengths=single_source_shortest_path_length(graph,source,cutoff)` also accepts

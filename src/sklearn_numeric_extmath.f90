@@ -4,6 +4,7 @@
 module sklearn_numeric_extmath
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
   use,intrinsic::iso_fortran_env,only:int8,int16,int64,real32
   use,intrinsic::ieee_arithmetic,only:ieee_fma,ieee_is_nan,ieee_value,ieee_quiet_nan
@@ -17,11 +18,25 @@ module sklearn_numeric_extmath
   end interface
   interface row_norms
     module procedure dense_row_norms,sparse_row_norms
+    module procedure csc_row_norms
   end interface
   interface squared_norm
     module procedure scalar_squared_norm,vector_squared_norm,matrix_squared_norm,tensor_squared_norm
   end interface
 contains
+  function csc_row_norms(x,squared)result(values)
+    type(csc_matrix),intent(in)::x
+    logical,optional,intent(in)::squared
+    real(dp),allocatable::values(:)
+    type(csr_matrix)::rows
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    ! Source converts CSC to CSR without merging duplicate coordinates.
+    ! Stable conversion preserves the stored accumulation order per row.
+    rows=csr_from_csc(x)
+    values=sparse_row_norms(rows,squared)
+    call ieee_set_status(status)
+  end function
   real(dp) function decision_sign(values)result(value)
     real(dp),intent(in)::values(:)
     real(dp)::largest

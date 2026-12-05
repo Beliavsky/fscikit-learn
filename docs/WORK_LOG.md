@@ -18236,3 +18236,13 @@ All 284 other native sources unchanged; prior graph bodies reconstruct against
 317b7ab. Cleanup removed 29 EXEs / 816,740,143 bytes; retained hashes verify
 afterward. Free space 4,341,583,872 bytes. Core types 225; broad goal active.
 No push.
+
+
+CSC row norms implementation: row_norms accepts owned CSC storage through
+a stable active-prefix CSR conversion, retaining raw duplicate squares,
+nonfinite arithmetic and stored accumulation order. Input storage and caller
+IEEE state remain unchanged. Checked/scoped-O3 profiles each pass 15 native
+regressions plus facade and all 119 exact Source configurations. The profile
+harness refreshes the intermediate sklearn_extmath module for facade generic
+visibility. Prior numeric bodies reconstruct against 334d2ef; 284 other
+native sources unchanged. Final package snapshot/cleanup pending.
