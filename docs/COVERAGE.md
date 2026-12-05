@@ -23001,3 +23001,24 @@ operations and a 100,000-by-100,000 sparse lifecycle. Final verification and
 cleanup will be recorded below. Original adapters remain MIT with retained
 sklearn/SciPy BSD terms; no core type or extension algorithm is added. Core types
 stay 225 and the broader goal remains open.
+
+
+Final verification of implementation 0121e10: checked and scoped-O3 profiles
+both pass thirteen native regression programs, the facade example and all 290
+exact Source configurations (9,318 comparison groups per profile), including
+17 paired rejections with native validation diagnostics. Snapshots copy raw
+buffers before later refits can mutate them; no tolerances are widened.
+The 100,000-by-100,000 sparse lifecycle peaks at 12,775,424 bytes checked and
+12,787,712 bytes optimized, below the fixed 128 MiB limit.
+
+The fresh checked fpm consumer builds the actual package and all three vendors.
+Its 288-file dependency snapshot, six new procedure symbols and coherent
+compiler module hashes verify. All other native source files are unchanged;
+removing only the identified additions reconstructs the original MaxAbsScaler
+module exactly against 0d754ba. Evidence is retained under
+validation/results/csc_maxabs and audited by validation/verify_csc_maxabs.py.
+
+Cleanup removes all 31 generated executables / 314,022,343 bytes (about 299 MiB)
+from two resolved task-owned temporary roots. Source, object, report and snapshot
+hashes verify afterward; free space is 3,782,176,768 bytes. Core types stay 225;
+broader translation remains unfinished. Nothing was pushed.

@@ -18357,3 +18357,5 @@ and all 527 exact Source cases, including 337 paired rejections. Sparse peaks
 against 05a2417; 283 other native sources unchanged. Cleanup removed 39 EXEs /
 145,770,540 bytes; retained hashes verify afterward. Free space
 2,891,059,200 bytes. Core types 225; broader goal active. No push.
+
+2026-12-05: CSC MaxAbsScaler increment 0121e10 validated. Added CSC fit, partial_fit, fit_transform, transform, inverse_transform and both-axis maxabs_scale. Checked/scoped-O3: 13 native regressions plus facade, 290 exact reference configurations, 17 paired rejections, 9318 groups each. Fresh actual-package fpm consumer, 288-file snapshot and interface coherence verified. Memory peaks 12775424/12787712 bytes. Removed 31 task-owned EXEs / 314022343 bytes; retained artifacts reverified. No push; full translation remains open.
