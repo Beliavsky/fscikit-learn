@@ -11,6 +11,7 @@ module sklearn_numpy_ordering
  implicit none
  private
  public::numpy_argsort,numpy_argpartition
+ public::numpy_stl_sort_values
 contains
  subroutine layer(key,idx,perm,mask)
   real(dp),intent(inout)::key(0:7)
@@ -353,6 +354,13 @@ contains
   real(dp),intent(in)::x(:)
   integer,intent(inout)::ids(0:)
   call stl_sort(x,ids,0,size(ids),size(ids))
+ end subroutine
+ subroutine numpy_stl_sort_values(x)
+  real(dp),intent(inout)::x(:)
+  integer::ids(size(x)),i
+  ids=[(i,i=1,size(x))]
+  call fallback(x,ids)
+  x=x(ids)
  end subroutine
  recursive subroutine sort_range(x,ids,left,right,depth,kth)
   real(dp),intent(in)::x(:)

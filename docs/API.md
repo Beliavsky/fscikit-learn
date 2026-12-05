@@ -1,5 +1,22 @@
 # API conventions and recipes
 
+## CSC column medians
+
+`medians=csc_median_axis_0(x)` accepts an owned real64 `csc_matrix` and returns
+one real64 result per column. Import it from `sklearn_sparse_medians`,
+`sklearn_sparse_operations` or the `sklearn` facade. It copies one stored
+column at a time, includes implicit zeros and leaves all input arrays intact.
+It allocates no dense rows-by-columns matrix; zero-row columns return NaN.
+
+The pinned sklearn 1.6.1 helper uses raw stored entries without coalescing
+duplicates. Implicit zeros can mask NaNs, and duplicate-heavy columns can have
+a negative implicit-zero count; these Source behaviors are retained. Even
+medians use the direct sum of their central values divided by two, preserving
+Source overflow/invalid results. The caller's IEEE flags and modes are restored.
+Signed-zero selection follows the pinned NumPy 2.2.6 AVX512 value-sort behavior,
+emulated by scalar Fortran. Internal sorting uses retained BSD/Apache credits;
+the Fortran package does not require NumPy, AVX512 hardware or a C++ runtime.
+
 ## Sparse row/column permutations and CSC utility storage
 
 `inplace_swap_row(x,m,n)` and `inplace_swap_column(x,m,n)` accept owned CSR or

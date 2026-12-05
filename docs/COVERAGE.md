@@ -22534,3 +22534,26 @@ record source/object/report/snapshot verification. Cleanup removes 27 generated
 executables / 702,525,658 bytes (about 0.65 GiB) from four resolved task-owned
 temporary roots. Post-cleanup hashes verify; free space is 5,485,326,336 bytes.
 The broader sklearn translation remains unfinished; core type count stays 225.
+
+## CSC column medians and value-sort fidelity
+
+Added sklearn csc_median_axis_0 for native real64 CSC matrices, with raw stored
+entries, implicit zeros, noncanonical duplicates, NaN/Inf and inactive trailing
+capacity. The input arrays remain unchanged. The helper retains Source's
+implicit-zero NaN masking, negative zero counts for duplicate-heavy columns,
+and direct even-rank sum with its overflow/invalid results. Caller IEEE state
+is preserved. No dense rows-by-columns matrix is allocated.
+
+A scalar Fortran adaptation of the pinned NumPy 2.2.6 AVX512 double value-sort
+path retains signed-zero tie behavior, NaN replacement, optimal comparator
+networks, pivot selection and unrolled partitioning. The existing attributed
+Microsoft STL fallback is reused through a value adapter. This is internal
+backend fidelity, with no architecture-specific SIMD intrinsics or C++ runtime.
+MIT integration and retained sklearn/NumPy/Intel BSD and Microsoft STL terms
+remain. No core estimator type or extension algorithm is added.
+
+Development checks pass 515 exact value-sort cases, including signed-zero
+positions, and 272 CSC median cases against sklearn 1.6.1. Native tests verify
+raw duplicate semantics, nonmutation, IEEE modes/raised flags, overflow and a
+two-billion-row sparse shape. Coherent checked/optimized builds, fresh fpm
+consumer verification and final cleanup remain pending.

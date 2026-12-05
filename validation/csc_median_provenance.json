@@ -1,0 +1,51 @@
+{
+  "reference": "sklearn 1.6.1; NumPy 2.2.6 AVX512 double value quicksort",
+  "normalization": "CRLF to LF",
+  "numpy_dispatch": "https://raw.githubusercontent.com/numpy/numpy/v2.2.6/numpy/_core/src/npysort/x86_simd_qsort.dispatch.cpp",
+  "files": [
+    {
+      "path": "sklearn/utils/sparsefuncs.py",
+      "sha256_lf": "7e0b4471f8cb4f0cf925806cd3d619ab3bc9445f8966e79a9789519d162c1cba"
+    },
+    {
+      "path": "avx512-64bit-common.h",
+      "url": "https://raw.githubusercontent.com/intel/x86-simd-sort/9a1b616d5cd4eaf49f7664fb86ccc1d18bad2b8d/src/avx512-64bit-common.h",
+      "sha256_lf": "474f593ce71326101944a6d33f12a8b6241fea482082918c674da9c97cb726c2"
+    },
+    {
+      "path": "x86simdsort-static-incl.h",
+      "url": "https://raw.githubusercontent.com/intel/x86-simd-sort/9a1b616d5cd4eaf49f7664fb86ccc1d18bad2b8d/src/x86simdsort-static-incl.h",
+      "sha256_lf": "a83c115c925e241ea3ccb1b8e75602ee133584ed05a9faf3b8f7cb7dbe828ac6"
+    },
+    {
+      "path": "xss-common-comparators.hpp",
+      "url": "https://raw.githubusercontent.com/intel/x86-simd-sort/9a1b616d5cd4eaf49f7664fb86ccc1d18bad2b8d/src/xss-common-comparators.hpp",
+      "sha256_lf": "afa5b468d21f382570b50e1bb71d33d84636541875323182724b2dc6bff23dbe"
+    },
+    {
+      "path": "xss-common-includes.h",
+      "url": "https://raw.githubusercontent.com/intel/x86-simd-sort/9a1b616d5cd4eaf49f7664fb86ccc1d18bad2b8d/src/xss-common-includes.h",
+      "sha256_lf": "11e56823a9953cc117e1b3afbadd9cc49c0d838f7e0fbfe154f5a579425828a3"
+    },
+    {
+      "path": "xss-common-qsort.h",
+      "url": "https://raw.githubusercontent.com/intel/x86-simd-sort/9a1b616d5cd4eaf49f7664fb86ccc1d18bad2b8d/src/xss-common-qsort.h",
+      "sha256_lf": "5750968ff73f70840f13a7b455725e42eadf19b8e9e91451208ea2d5eb29808a"
+    },
+    {
+      "path": "xss-network-qsort.hpp",
+      "url": "https://raw.githubusercontent.com/intel/x86-simd-sort/9a1b616d5cd4eaf49f7664fb86ccc1d18bad2b8d/src/xss-network-qsort.hpp",
+      "sha256_lf": "cb8579cf4e532d97b980bb59cfc4f82f530f70e5aac0ed8afb324cda6d25ce70"
+    },
+    {
+      "path": "xss-optimal-networks.hpp",
+      "url": "https://raw.githubusercontent.com/intel/x86-simd-sort/9a1b616d5cd4eaf49f7664fb86ccc1d18bad2b8d/src/xss-optimal-networks.hpp",
+      "sha256_lf": "2189f5de95404f88c46c5a097d12bfe0d6fcd0f40fceac4b438847f56d8f4160"
+    },
+    {
+      "path": "xss-pivot-selection.hpp",
+      "url": "https://raw.githubusercontent.com/intel/x86-simd-sort/9a1b616d5cd4eaf49f7664fb86ccc1d18bad2b8d/src/xss-pivot-selection.hpp",
+      "sha256_lf": "c610c443791e85d56bf2dbafee75c43442cd0d0c20062a3669ac9987653afc85"
+    }
+  ]
+}

@@ -1,5 +1,23 @@
 # Third-party notices and provenance
 
+`src/sklearn_sparse_medians.f90` follows scikit-learn 1.6.1
+`utils/sparsefuncs.py` csc_median_axis_0, _get_median and _get_elem_at_rank.
+Existing sklearn BSD attribution applies. Raw duplicate/implicit-zero handling
+and the direct central-value sum are retained. Typed CSC and IEEE-state
+adapters are original MIT integration.
+
+`src/sklearn_numpy_value_sort.f90` is a scalar Fortran adaptation of Intel
+x86-simd-sort revision 9a1b616d5cd4eaf49f7664fb86ccc1d18bad2b8d, as used by
+NumPy 2.2.6's value quicksort. Copyright (C) 2022 Intel Corporation and
+Copyright (C) 2021 Serge Sans Paille; existing BSD terms are retained in
+LICENSES/x86-simd-sort-BSD. Its comparator pair tables are generated from Bert
+Dobbelaere's networks as shipped by that revision. The existing attributed
+Microsoft STL fallback in sklearn_numpy_ordering is reused through a value
+adapter; existing Apache-2.0 WITH LLVM-exception terms remain. NumPy dispatch
+provenance retains the existing NumPy BSD notice. No SIMD intrinsics or C++ runtime is
+required by the native implementation. Reference hashes and URLs are recorded
+in validation/csc_median_provenance.json.
+
 `src/sklearn_sparse_permutations.f90` follows scikit-learn 1.6.1
 `utils/sparsefuncs.py` inplace_swap_row, inplace_swap_column and specialized
 CSR/CSC row swaps. Existing sklearn BSD terms apply to translated portions,
