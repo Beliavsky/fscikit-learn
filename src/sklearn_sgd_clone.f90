@@ -7,7 +7,7 @@ module sklearn_sgd_clone
   use sklearn_sgd, only: sgd_regressor,sgd_classifier
   use sklearn_linear_model,only:passive_aggressive_regressor,passive_aggressive_classifier,logistic_regression
   use sklearn_quantile,only:quantile_regressor
-  use sklearn_linear_model,only:ard_regression,bayesian_ridge,huber_regressor,tweedie_regressor,poisson_regressor,gamma_regressor
+  use sklearn_linear_model,only:elastic_net,ard_regression,bayesian_ridge,huber_regressor,tweedie_regressor,poisson_regressor,gamma_regressor
   implicit none
   private
   public :: clone_sgd_parameters,reset_sgd_fit
@@ -69,6 +69,15 @@ contains
   subroutine reset_sgd_fit(model)
     class(*), intent(inout) :: model
     select type(model)
+    class is(elastic_net)
+      if(allocated(model%coef_))deallocate(model%coef_)
+      if(allocated(model%coef_matrix_))deallocate(model%coef_matrix_)
+      if(allocated(model%intercepts_))deallocate(model%intercepts_)
+      if(allocated(model%dual_gaps_))deallocate(model%dual_gaps_)
+      if(allocated(model%n_iter_per_target_))deallocate(model%n_iter_per_target_)
+      if(allocated(model%converged_per_target_))deallocate(model%converged_per_target_)
+      model%intercept_=0;model%matrix_target_=.false.;model%n_features_in_=0;model%n_targets_=0
+      model%n_iter_=0;model%dual_gap_=0;model%converged_=.false.
     type is(logistic_regression)
       block
         type(logistic_regression)::copy

@@ -23948,3 +23948,17 @@ executables / 739,750,395 bytes (about 705 MiB) from two verified task-owned
 temporary roots. Retained source/object/report/snapshot hashes verify afterward;
 free space is 2,745,651,200 bytes. Existing attribution is retained. Nothing was
 pushed.
+
+
+## ElasticNet/Lasso estimator coordinate backends
+
+Connected dense/CSR/CSC scalar/matrix estimator fits to existing coordinate
+paths, including vector/scalar weights, implicit centering, independent target
+solves, positive constraints, seeded selection, warm coefficients and dual-gap
+metadata. Added predictions/scores and selector integration. Shared constructor
+clones and RFE clear learned warm state. Dense CV final refits use the new
+backend; the CV controller and sparse-CV limitations remain explicit. Four
+identified modules reconstruct against 62f8002; 281 other native sources are
+unchanged. Final package/profiles/Source and cleanup evidence follows. Existing
+MIT/BSD attribution is retained; core types remain 225 and broader translation
+is unfinished.

@@ -26,6 +26,8 @@ program test_coordinate_cv
   call require(all(model%coef_==0).and.abs(model%intercept_-3)<1.e-14_dp,'constant target refit')
   sparse%n_alphas=5; sparse%cv=3; sparse%l1_ratios=[.2_dp]; call sparse%fit(x,y)
   call require(all(sparse%alphas_==1.e-15_dp).and.sparse%l1_ratio_==1,'zero correlation grid and Lasso ratio')
-  call require(sparse%converged_.and.sparse%all_cv_converged_,'convergence diagnostics')
+  ! Source's strict gap < tolerance test exhausts max_iter for a zero target norm.
+  call require(.not.sparse%converged_.and..not.sparse%all_cv_converged_.and.sparse%n_iter_==sparse%max_iter, &
+    'constant-target zero-tolerance stopping follows Source')
   print *, 'Coordinate-descent CV tests passed'
 end program

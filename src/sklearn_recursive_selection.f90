@@ -1,7 +1,8 @@
 ! Native adaptation of sklearn 1.6.1 feature_selection/_rfe.py (BSD-3-Clause).
 module sklearn_recursive_selection
   use sklearn_common
-  use sklearn_linear_model, only: linear_regression,logistic_regression
+  use sklearn_linear_model, only: linear_regression,logistic_regression,elastic_net
+  use sklearn_sgd_clone,only:reset_sgd_fit
   use sklearn_model_selection, only: kfold,index_split
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   implicit none
@@ -108,6 +109,9 @@ contains
       if(present(reg)) then
         if(allocated(self%regression_estimator_)) deallocate(self%regression_estimator_)
         allocate(self%regression_estimator_,source=reg)
+        select type(model=>self%regression_estimator_)
+        class is(elastic_net);call reset_sgd_fit(model)
+        end select
         call self%regression_estimator_%fit(x(:,features),yr)
         importance=self%regression_estimator_%coef_**2
         if(present(path)) path(stage)=self%regression_estimator_%score(test_x(:,features),test_yr)

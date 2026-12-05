@@ -1,7 +1,7 @@
 module sklearn_linear_model
   use sklearn_perceptron,only:perceptron
   use,intrinsic::iso_fortran_env,only:int64
-  use,intrinsic::ieee_exceptions,only:ieee_all,ieee_get_flag,ieee_set_flag,ieee_get_halting_mode,ieee_set_halting_mode
+  use,intrinsic::ieee_exceptions,only:ieee_all,ieee_get_flag,ieee_set_flag,ieee_get_halting_mode,ieee_set_halting_mode,ieee_status_type,ieee_get_status,ieee_set_status
   use sklearn_ard_core,only:ard_solve
   use sklearn_bayesian_ridge_core,only:bayesian_ridge_solve,bayesian_posterior_std
   use sklearn_ols_core,only:fit_ols_estimator,ols_solution
@@ -21,6 +21,8 @@ module sklearn_linear_model
   use sklearn_class_weight,only:class_weight_map,compute_class_weight
   use sklearn_sparse,only:csr_matrix,csr_from_dense
   use sklearn_ridge_solver,only:ridge_regression,ridge_solver_options,ridge_solution
+  use sklearn_csc,only:csc_matrix,csr_from_csc,csr_active_prefix
+  use sklearn_sparse_moments,only:mean_variance_axis
   use sklearn_coordinate_paths,only:enet_path,lasso_path,coordinate_path_options,coordinate_path_result
   use sklearn_omp_paths,only:orthogonal_mp,orthogonal_mp_gram,omp_result
   use sklearn_nnls, only: positive_least_squares
@@ -116,9 +118,26 @@ module sklearn_linear_model
   type, extends(linear_regression) :: elastic_net
     real(dp) :: alpha=1, l1_ratio=0.5_dp,tol=1.e-8_dp
     integer :: max_iter=10000,n_iter_=0
-    logical :: converged_=.false.
+    logical :: converged_=.false.,warm_start=.false.
+    integer::random_state=0
+    character(16)::selection='cyclic'
+    real(dp)::dual_gap_=0
+    real(dp),allocatable::dual_gaps_(:)
+    integer,allocatable::n_iter_per_target_(:)
+    logical,allocatable::converged_per_target_(:)
   contains
-    procedure :: fit_dense=>elastic_fit
+    procedure :: fit_dense=>elastic_fit,fit_dense_weighted=>elastic_fit_dw,fit_scalar_dw=>elastic_fit_dws
+    procedure :: fit_matrix=>elastic_fit_dm,fit_scalar_dm=>elastic_fit_dms
+    procedure :: fit_sparse=>elastic_fit_sv,fit_scalar_sv=>elastic_fit_svs
+    procedure :: fit_sparse_matrix=>elastic_fit_sm,fit_scalar_sm=>elastic_fit_sms
+    procedure::elastic_fit_cv,elastic_fit_cm,elastic_fit_cvs,elastic_fit_cms
+    generic::fit=>elastic_fit_cv,elastic_fit_cm,elastic_fit_cvs,elastic_fit_cms
+    procedure::predict_sparse=>elastic_predict_sparse,predict_matrix_dense=>elastic_predict_dm,predict_matrix_sparse=>elastic_predict_sm
+    procedure::score_dw=>elastic_score_dw,score_sv=>elastic_score_sv,score_dm=>elastic_score_dm,score_sm=>elastic_score_sm
+    procedure::elastic_predict_cv,elastic_predict_cm,elastic_score_cv,elastic_score_cm
+    generic::predict=>elastic_predict_cv
+    generic::predict_matrix=>elastic_predict_cm
+    generic::score=>elastic_score_cv,elastic_score_cm
   end type
   type, extends(elastic_net) :: lasso
   contains
@@ -2470,49 +2489,284 @@ contains
     call elastic_fit(self,x,y)
   end subroutine
   subroutine elastic_fit(self,x,y)
-    class(elastic_net), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:),y(:)
-    real(dp) :: xc(size(x,1),size(x,2)),yc(size(y)),xm(size(x,2)),ym
-    real(dp) :: residual(size(y)),old,update,rho,den,change
-    integer :: it,j,n
-    call check_positive_regression(self)
-    if(self%positive) then
-      call require(all(ieee_is_finite([self%alpha,self%l1_ratio,self%tol])),'positive elastic controls must be finite')
-      call positive_data_check(x,y)
-    end if
-    call require(self%alpha>=0.and.self%l1_ratio>=0.and.self%l1_ratio<=1,'invalid elastic net penalties')
-    call require(self%max_iter>0.and.self%tol>0,'invalid elastic net iteration controls')
-    call centered(x,y,self%fit_intercept,xc,yc,xm,ym); n=size(y)
-    self%coef_=spread(0._dp,1,size(x,2)); residual=yc; self%converged_=.false.
-    do it=1,self%max_iter
-      change=0
-      do j=1,size(x,2)
-        old=self%coef_(j); residual=residual+xc(:,j)*old
-        rho=dot_product(xc(:,j),residual)/n
-        den=sum(xc(:,j)**2)/n+self%alpha*(1-self%l1_ratio)
-        update=0
-        if(den>0) then
-          if(self%positive) then
-            update=ieee_quotient(max(rho-self%alpha*self%l1_ratio,0._dp),den)
-            call require(ieee_is_finite(update),'positive elastic coordinate exceeds working range')
-          else
-            update=sign(max(abs(rho)-self%alpha*self%l1_ratio,0._dp),rho)/den
-          end if
-        end if
-        self%coef_(j)=update; residual=residual-xc(:,j)*update
-        change=max(change,abs(update-old))
-      end do
-      if(change<self%tol*max(1._dp,maxval(abs(self%coef_)))) then
-        self%converged_=.true.; exit
-      end if
-    end do
-    self%n_iter_=min(it,self%max_iter)
-    if(self%positive) then
-      self%intercept_=ieee_difference(ym,positive_dot(xm,self%coef_))
-      call require(ieee_is_finite(self%intercept_),'positive linear intercept exceeds working range')
+    class(elastic_net),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:)
+    call elastic_estimator_fit(self,reshape(y,[size(y),1]),.false.,dense=x)
+  end subroutine
+  subroutine elastic_fit_dw(self,x,y,sample_weight)
+    class(elastic_net),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    real(dp),intent(in)::sample_weight(:)
+    call elastic_estimator_fit(self,reshape(y,[size(y),1]),.false.,sample_weight,dense=x)
+  end subroutine
+  subroutine elastic_fit_dws(self,x,y,sample_weight)
+    class(elastic_net),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:),sample_weight
+    ! sklearn 1.6.1 discards any scalar sample_weight for this estimator.
+    call elastic_estimator_fit(self,reshape(y,[size(y),1]),.false.,dense=x)
+  end subroutine
+  subroutine elastic_fit_dm(self,x,y,sample_weight)
+    class(elastic_net),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call elastic_estimator_fit(self,y,.true.,sample_weight,dense=x)
+  end subroutine
+  subroutine elastic_fit_dms(self,x,y,sample_weight)
+    class(elastic_net),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:),sample_weight
+    ! sklearn 1.6.1 discards any scalar sample_weight for this estimator.
+    call elastic_estimator_fit(self,y,.true.,dense=x)
+  end subroutine
+  subroutine elastic_fit_sv(self,x,y,sample_weight)
+    class(elastic_net),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call elastic_estimator_fit(self,reshape(y,[size(y),1]),.false.,sample_weight,sparse=x)
+  end subroutine
+  subroutine elastic_fit_svs(self,x,y,sample_weight)
+    class(elastic_net),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:),sample_weight
+    ! sklearn 1.6.1 discards any scalar sample_weight for this estimator.
+    call elastic_estimator_fit(self,reshape(y,[size(y),1]),.false.,sparse=x)
+  end subroutine
+  subroutine elastic_fit_sm(self,x,y,sample_weight)
+    class(elastic_net),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call elastic_estimator_fit(self,y,.true.,sample_weight,sparse=x)
+  end subroutine
+  subroutine elastic_fit_sms(self,x,y,sample_weight)
+    class(elastic_net),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:),sample_weight
+    ! sklearn 1.6.1 discards any scalar sample_weight for this estimator.
+    call elastic_estimator_fit(self,y,.true.,sparse=x)
+  end subroutine
+  subroutine elastic_fit_cv(self,x,y,sample_weight)
+    class(elastic_net),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call x%validate();call require(all(ieee_is_finite(x%data)),'coordinate CSC data must be finite')
+    call elastic_estimator_fit(self,reshape(y,[size(y),1]),.false.,sample_weight,sparse=csr_from_csc(x))
+  end subroutine
+  subroutine elastic_fit_cvs(self,x,y,sample_weight)
+    class(elastic_net),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),intent(in)::sample_weight
+    call x%validate();call require(all(ieee_is_finite(x%data)),'coordinate CSC data must be finite')
+    call elastic_estimator_fit(self,reshape(y,[size(y),1]),.false.,sparse=csr_from_csc(x))
+  end subroutine
+  subroutine elastic_fit_cm(self,x,y,sample_weight)
+    class(elastic_net),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call x%validate();call require(all(ieee_is_finite(x%data)),'coordinate CSC data must be finite')
+    call elastic_estimator_fit(self,y,.true.,sample_weight,sparse=csr_from_csc(x))
+  end subroutine
+  subroutine elastic_fit_cms(self,x,y,sample_weight)
+    class(elastic_net),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),intent(in)::sample_weight
+    call x%validate();call require(all(ieee_is_finite(x%data)),'coordinate CSC data must be finite')
+    call elastic_estimator_fit(self,y,.true.,sparse=csr_from_csc(x))
+  end subroutine
+  function elastic_predict_sparse(self,x)result(y)
+    class(elastic_net),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp)::y(x%n_rows)
+    real(dp),allocatable::matrix(:,:)
+    call require(.not.self%matrix_target_,'matrix-target coordinate estimator requires predict_matrix')
+    call require(allocated(self%coef_),'coordinate estimator is not fitted')
+    call x%validate();call require(x%n_rows>0,'coordinate estimator query must be nonempty')
+    call require(x%n_cols==size(self%coef_),'coordinate estimator query feature count differs')
+    call require(all(ieee_is_finite(x%data)),'coordinate estimator query data must be finite')
+    matrix=x%matmul(reshape(self%coef_,[size(self%coef_),1]));y=matrix(:,1)+self%intercept_
+  end function
+  function elastic_predict_dm(self,x)result(y)
+    class(elastic_net),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::y(:,:)
+    call require(allocated(self%coef_matrix_),'matrix coordinate estimator is not fitted')
+    call check_x(x);call require(size(x,2)==size(self%coef_matrix_,2),'coordinate estimator query feature count differs')
+    y=matmul(x,transpose(self%coef_matrix_))+spread(self%intercepts_,1,size(x,1))
+  end function
+  function elastic_predict_sm(self,x)result(y)
+    class(elastic_net),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::y(:,:)
+    call require(allocated(self%coef_matrix_),'matrix coordinate estimator is not fitted')
+    call x%validate();call require(x%n_rows>0,'coordinate estimator query must be nonempty')
+    call require(x%n_cols==size(self%coef_matrix_,2),'coordinate estimator query feature count differs')
+    call require(all(ieee_is_finite(x%data)),'coordinate estimator query data must be finite')
+    y=x%matmul(transpose(self%coef_matrix_))+spread(self%intercepts_,1,x%n_rows)
+  end function
+  real(dp)function elastic_score_dw(self,x,y,sample_weight)result(value)
+    class(elastic_net),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    real(dp),intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+  real(dp)function elastic_score_sv(self,x,y,sample_weight)result(value)
+    class(elastic_net),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+  real(dp)function elastic_score_dm(self,x,y,sample_weight)result(value)
+    class(elastic_net),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+  real(dp)function elastic_score_sm(self,x,y,sample_weight)result(value)
+    class(elastic_net),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+  function elastic_predict_cv(self,x)result(y)
+    class(elastic_net),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp)::y(x%n_rows)
+    y=self%predict(csr_from_csc(x))
+  end function
+  real(dp)function elastic_score_cv(self,x,y,sample_weight)result(value)
+    class(elastic_net),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+  function elastic_predict_cm(self,x)result(y)
+    class(elastic_net),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::y(:,:)
+    y=self%predict_matrix(csr_from_csc(x))
+  end function
+  real(dp)function elastic_score_cm(self,x,y,sample_weight)result(value)
+    class(elastic_net),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+  subroutine elastic_estimator_fit(self,y,matrix_target,sample_weight,dense,sparse)
+    class(elastic_net),intent(inout)::self
+    real(dp),intent(in)::y(:,:)
+    logical,intent(in)::matrix_target
+    real(dp),optional,intent(in)::sample_weight(:),dense(:,:)
+    type(csr_matrix),optional,intent(in)::sparse
+    type(coordinate_path_options)::control
+    type(coordinate_path_result)::path
+    type(csr_matrix)::work
+    type(ieee_status_type)::status
+    real(dp),allocatable::weights(:),xm(:),ym(:),a(:,:),b(:,:),initial(:,:),coef(:,:),gaps(:),variance(:),scales(:)
+    integer,allocatable::iterations(:)
+    logical,allocatable::converged(:)
+    real(dp)::mass,factor
+    integer::n,p,t,i,j
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    select type(self)
+    type is(elastic_net)
+    type is(lasso);self%l1_ratio=1
+    class default
+      call require(.false.,'these coordinate-estimator overloads require ElasticNet or Lasso, not CV subclasses')
+    end select
+    call require(all(ieee_is_finite([self%alpha,self%l1_ratio,self%tol])),'coordinate estimator controls must be finite')
+    call require(self%alpha>=0.and.self%l1_ratio>=0.and.self%l1_ratio<=1,'invalid coordinate estimator penalties')
+    call require(self%max_iter>0.and.self%tol>=0,'invalid coordinate estimator iteration controls')
+    call require(self%selection=='cyclic'.or.self%selection=='random','invalid coordinate estimator selection')
+    call require(self%random_state>=0,'coordinate estimator random_state must be nonnegative')
+    call check_x(y);n=size(y,1);t=size(y,2)
+    if(present(dense))then
+      call check_xy(dense,n);p=size(dense,2)
     else
-      self%intercept_=ym-dot_product(xm,self%coef_)
+      call require(present(sparse),'coordinate estimator design is absent')
+      work=csr_active_prefix(sparse);call work%validate();p=work%n_cols
+      call require(work%n_rows==n.and.p>0,'coordinate estimator sparse shape mismatch')
+      call require(all(ieee_is_finite(work%data)),'coordinate estimator sparse values must be finite')
     end if
+    allocate(weights(n));weights=1
+    if(present(sample_weight))then
+      call require(size(sample_weight)==n,'coordinate estimator weight count mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'coordinate estimator weights must be finite')
+      mass=numpy_sum(sample_weight);call require(mass/=0,'coordinate estimator weights must have nonzero total')
+      factor=ieee_quotient(real(n,dp),mass)
+      do i=1,n;weights(i)=ieee_product(sample_weight(i),factor);end do
+      call require(all(ieee_is_finite(weights)),'normalized coordinate weights must be finite')
+    end if
+    allocate(xm(p),ym(t),scales(p),initial(t,p),coef(t,p),gaps(t),iterations(t),converged(t));xm=0;ym=0;scales=1;initial=0;b=y
+    if(self%fit_intercept)then
+      if(present(sample_weight))then
+        mass=numpy_sum(weights)
+        do j=1,t;ym(j)=ieee_quotient(numpy_sum(y(:,j)*weights),mass);end do
+      else
+        do j=1,t;ym(j)=ieee_quotient(numpy_sum(y(:,j)),real(n,dp));end do
+      end if
+      if(present(dense))then
+        do j=1,p
+          if(present(sample_weight))then;xm(j)=ieee_quotient(numpy_sum(dense(:,j)*weights),mass)
+          else;xm(j)=ieee_quotient(numpy_sum(dense(:,j)),real(n,dp));end if
+        end do
+      else
+        if(present(sample_weight))then;call mean_variance_axis(work,0,xm,variance,weights)
+        else;call mean_variance_axis(work,0,xm,variance);end if
+      end if
+      b=b-spread(ym,1,n)
+    end if
+    if(self%warm_start)then
+      if(self%matrix_target_.and.allocated(self%coef_matrix_))then
+        call require(all(shape(self%coef_matrix_)==[t,p]),'coordinate warm coefficient shape mismatch')
+        initial=self%coef_matrix_
+      else if(allocated(self%coef_))then
+        call require(t==1.and.size(self%coef_)==p,'coordinate warm coefficient shape mismatch')
+        initial(1,:)=self%coef_
+      end if
+    end if
+    control%l1_ratio=self%l1_ratio;control%positive=self%positive;control%tol=self%tol
+    control%max_iter=self%max_iter;control%selection=self%selection;control%random_state=self%random_state;control%precompute='false'
+    if(present(dense))then
+      a=dense-spread(xm,1,n)
+      if(present(sample_weight))then
+        do i=1,n
+          factor=sqrt(weights(i));a(i,:)=a(i,:)*factor;b(i,:)=b(i,:)*factor
+        end do
+      end if
+    end if
+    do j=1,t
+      if(present(dense))then
+        path=enet_path(a,b(:,j),control,[self%alpha],initial(j,:))
+      else if(present(sample_weight))then
+        path=enet_path(work,b(:,j),control,[self%alpha],initial(j,:),sample_weight=weights,x_offset=xm,x_scale=scales)
+      else
+        path=enet_path(work,b(:,j),control,[self%alpha],initial(j,:),x_offset=xm,x_scale=scales)
+      end if
+      coef(j,:)=path%coefficients(1,:,1);gaps(j)=path%dual_gaps(1);iterations(j)=path%n_iter(1);converged(j)=path%converged(1)
+    end do
+    self%coef_matrix_=coef;self%intercepts_=ym-matmul(coef,xm)
+    call require(all(ieee_is_finite(coef)).and.all(ieee_is_finite(self%intercepts_)),'coordinate descent returned nonfinite parameters')
+    self%n_features_in_=p;self%n_targets_=t;self%matrix_target_=matrix_target;self%rank_=0
+    if(allocated(self%coef_))deallocate(self%coef_)
+    self%intercept_=0
+    if(.not.matrix_target)then;self%coef_=coef(1,:);self%intercept_=self%intercepts_(1);end if
+    self%dual_gaps_=gaps;self%dual_gap_=gaps(1);self%n_iter_per_target_=iterations;self%n_iter_=maxval(iterations)
+    self%converged_per_target_=converged;self%converged_=all(converged)
+    call ieee_set_status(status)
   end subroutine
   subroutine lasso_cv_fit(self,x,y)
     class(lasso_cv), intent(inout) :: self
@@ -2595,7 +2849,9 @@ contains
     end do
     self%alpha_=self%alphas_(best_a,best_r); self%l1_ratio_=ratios(best_r)
     self%alpha=self%alpha_; self%l1_ratio=self%l1_ratio_
-    call elastic_fit(self,x,y); self%n_features_in_=p
+    model%alpha=self%alpha;model%l1_ratio=self%l1_ratio;model%selection=self%selection;model%random_state=self%random_state
+    call model%fit(x,y)
+    self%elastic_net=model;self%n_features_in_=p
   end subroutine
 
   subroutine logistic_fit(self,x,y,sample_weight)

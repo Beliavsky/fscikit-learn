@@ -733,6 +733,8 @@ contains
     select type(model)
     type is(linear_regression);call model%fit(x,y,weights)
     type is(ridge);call model%fit(x,y,weights)
+    type is(elastic_net);call model%fit(x,y,weights)
+    type is(lasso);call model%fit(x,y,weights)
     type is(huber_regressor);call model%fit(x,y,weights)
     type is(ransac_regressor);call model%fit(x,y,weights)
     class is(tweedie_regressor);call model%fit(x,y,weights)
@@ -877,6 +879,8 @@ contains
     select type(model)
     type is(linear_regression);call model%fit(x,y,weights)
     type is(ridge);call model%fit(x,y,weights)
+    type is(elastic_net);call model%fit(x,y,weights)
+    type is(lasso);call model%fit(x,y,weights)
     type is(ransac_regressor);call model%fit(x,y,weights)
     type is(mlp_regressor)
       call require(.not.present(weights),'MLP fit has no sample_weight in sklearn 1.6.1')
@@ -924,6 +928,12 @@ contains
       call weighted_fit(0._dp)
     type is(ridge)
       call weighted_fit(model%alpha)
+    type is(elastic_net)
+      if(present(sample_weight))then;call model%fit(x,y,sample_weight)
+      else;call model%fit(x,y);end if
+    type is(lasso)
+      if(present(sample_weight))then;call model%fit(x,y,sample_weight)
+      else;call model%fit(x,y);end if
     class is(random_forest_regressor)
       call model%fit(x,y,sample_weight)
     type is(gradient_boosting_regressor)
@@ -974,6 +984,10 @@ contains
     call reset_boosting_fit(model)
     call reset_forest_fit(model)
     select type(model)
+    class is(elastic_net)
+      if(allocated(model%coef_))deallocate(model%coef_)
+      if(allocated(model%coef_matrix_))deallocate(model%coef_matrix_)
+      model%intercept_=0;model%matrix_target_=.false.
     type is(categorical_nb)
       categorical%alpha=model%alpha;categorical%force_alpha=model%force_alpha
       categorical%fit_prior=model%fit_prior;categorical%min_categories=model%min_categories
@@ -1061,6 +1075,10 @@ contains
       type is(linear_regression)
         call model%fit(x,y,sample_weight)
       type is(ridge)
+        call model%fit(x,y,sample_weight)
+      type is(elastic_net)
+        call model%fit(x,y,sample_weight)
+      type is(lasso)
         call model%fit(x,y,sample_weight)
       type is(ransac_regressor)
         call model%fit(x,y,sample_weight)

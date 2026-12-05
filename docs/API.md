@@ -1,3 +1,36 @@
+## ElasticNet and Lasso estimator coordinate backends
+
+ElasticNet and Lasso now use the shared sklearn-style coordinate paths for
+estimator fitting on dense, CSR and CSC designs. Vector and matrix targets,
+vector/scalar sample weights, implicit sparse centering, positive coefficients,
+cyclic/random selection, integer random_state and warm_start are supported.
+Multiple responses are independent ElasticNet/Lasso solves, distinct from the
+joint penalty in MultiTaskElasticNet/MultiTaskLasso. Sparse feature designs stay
+compressed. Scalar weights are ignored, including zero/nonfinite scalars, as in
+sklearn 1.6.1; vector weights are normalized to sum to the sample count.
+
+`coef_`/`intercept_` describe vector fits; `coef_matrix_`/`intercepts_` retain all
+responses. Matrix input keeps the native explicit matrix prediction convention,
+even for one response. `dual_gaps_`, `n_iter_per_target_` and
+`converged_per_target_` expose each response; scalar `dual_gap_` is the first
+response, `n_iter_` the maximum iteration count, and `converged_` requires all
+responses to converge. Fitting restores full caller IEEE status. Dense/CSR/CSC
+predictions and weighted vector/matrix R2 use the corresponding native methods.
+
+Dense weighted/matrix fitting and sparse fitting now reject CV subclasses rather
+than accidentally invoking inherited OLS methods. ElasticNetCV/LassoCV retain
+the existing CV controller, with their final dense fit using the shared backend.
+Sparse CV estimator fitting remains a gap. SelectFromModel supports these new
+fits and clears warm coefficients on constructor clones; shared clone sites and
+RFE do so as well. The new public fields/bindings require recompilation.
+
+The old dense change-only stopping rule is replaced by the shared dual-gap
+stopping contract. Existing path reduction, capacity, extreme-value and numerical
+certificate limits apply. The estimator does not yet expose the complete Python
+precompute, mutable RNG, warning, sparse_coef_ or parameter-reflection surface.
+See `example/coordinate_estimators.f90` and
+`validation/compare_coordinate_estimators.py`.
+
 ## Sparse SelectFromModel incremental lifecycle
 
 `partial_fit` now accepts CSR/CSC designs with real/integer vectors and target
@@ -34,7 +67,7 @@ Joint regression uses LinearRegression, Ridge (including per-target alpha),
 RANSACRegressor or MLPRegressor. MLPClassifier accepts multilabel indicator
 matrices through its existing sparse method. Other supported vector backends
 accept one-column matrices. Sparse multi-task coordinate-descent fitting remains
-unsupported. Matrix overloads follow the existing dense argument order:
+unsupported; independent ElasticNet/Lasso responses are described above. Matrix overloads follow the existing dense argument order:
 `(X, Y, estimator, feature_names, sample_weight)`; keywords are recommended.
 
 Dense matrix fitting also dispatches directly to joint LinearRegression, Ridge
@@ -81,7 +114,7 @@ can also fit a regression base. With prefit=true, supplied targets/weights remai
 ignored. Non-prefit designs must be nonempty, finite, and have matching targets.
 Raw duplicate/zero storage is preserved through active-prefix conversion and
 existing backend contracts. Additional sparse matrix-target bases and further bases
-(including sparse coordinate-descent estimators) and sparse pipeline composition
+and sparse pipeline composition
 remain gaps. Recompile users after the new type-bound generic overloads. See
 `example/sparse_model_fit.f90` and `validation/compare_sparse_model_fit.py`.
 
