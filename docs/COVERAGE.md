@@ -24454,3 +24454,58 @@ that mapping explicitly for native diagnostics. Final actual-package,
 reference/profile and cleanup evidence follows. Core types remain 225; broader
 translation and complete numerical/API parity remain unfinished. Existing
 MIT/BSD attribution is retained.
+
+
+Final verification of implementation eaf3972: checked and scoped-O3 profiles
+both pass 12 native regressions, the facade example and four guarded error
+paths. Each new probability comparison covers 524 configurations: 449 accepted
+fits/queries and 75 matching rejections. Tests include two to four classes,
+five kernels, dense/CSR and dense precomputed inputs, three nu levels plus
+high-nu/tiny/fully-bound fixtures, two seeds, nonnegative/zero sample weights
+and iteration caps. Accepted probA_, probB_, probabilities, log probabilities
+and decisions match relative/absolute 3e-8 bounds; predictions, fit status and
+maximum final pair iteration counts match exactly. Maximum probability
+absolute differences are 7.602425411423752e-9 checked and
+7.602400625694727e-9 optimized. 144 accepted configurations contain a zero
+Source sigmoid slope, including undefined fold-normalization cases. The
+reference remains sklearn 1.6.1, NumPy 2.2.6 and SciPy 1.15.3.
+
+Each profile additionally passes 1,728 dense/precomputed NuSVC fits / 22,464
+comparison groups, 896 CSR fits / 15,232 groups and 1,403 legacy result groups.
+The dense/precomputed and CSR checks retain 5,760 and 2,944 independent dual/
+feasibility/residual certificates, respectively. Their actual Source oracle
+now uses unfiltered fit/query inputs, replacing the earlier precomputed
+original-index adaptation; independent certificates use support_original_.
+Both CSR reports retain three iteration-vector differences at case indices
+585, 587 and 591: weighted binary polynomial fits take 215 native updates
+versus 214 Source updates. Numerical/metadata groups pass their original
+3e-6 bounds, while these trajectory differences remain explicitly recorded.
+The comparison framework's strict_parity flag covers its comparison fields;
+it does not assert iteration-vector equality. Overall exact Source parity
+remains false. Both profiles also repeat all 185 SVC calibration cases
+without failures, verifying the shared probability routines and re-exported
+interfaces after the NuSVC change.
+
+Native checks cover calibration availability/refits, compressed/original
+support indices, Source precomputed queries with zero-weight rows, high-nu
+fold IEEE behavior, complete status/RNG preservation and a 12-by-50,000,000
+CSR lifecycle. Peak working sets are 9,748,480 bytes checked and 9,646,080
+bytes optimized, below 128 MiB without a 4.8 GB dense design. Its probabilities
+agree with the corresponding two-feature representation.
+
+A fresh checked fpm consumer builds the actual package and all vendors. The
+289-file dependency snapshot, seven required procedure symbols and two
+compiler interfaces verify. sklearn_nu_classification is the only changed
+native source; all 285 other tracked native sources match baseline 5389514
+after newline normalization. Ordinary full-fit normalization guards remain;
+only probability fold normalization permits Source undefined intermediate
+arithmetic. sklearn/LIBSVM/NumPy attribution is recorded in the notices;
+the package retains its MIT license.
+
+Evidence is retained under validation/results/nusvc_probability and audited
+by validation/verify_nusvc_probability.py. Cleanup hash-verifies and removes
+26 passed native executables early and 12 remaining generated executables
+after final verification: 38 total / 264,275,317 bytes recovered. Retained
+source/object/report/snapshot hashes verify afterward; free space is
+2,958,995,456 bytes. Nothing was pushed. Core types remain 225; complete
+sklearn numerical and API equivalence remain unfinished.
