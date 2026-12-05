@@ -4,6 +4,12 @@
 ! See THIRD_PARTY_NOTICES.md and retained upstream licenses.
 module sklearn_mutual_info
   use sklearn_mutual_information_score,only:mutual_info_score
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csc_from_csr,csr_active_prefix,validate_compressed_storage
+  use sklearn_boosting_loss,only:boosting_sum
+  use sklearn_count_dot,only:count_dot_real
+  use sklearn_ieee_math,only:ieee_difference,ieee_product,ieee_quotient
+  use,intrinsic::ieee_exceptions
   use sklearn_common, only: dp,require,check_xy,check_x
   use sklearn_legacy_rng, only: legacy_random_state
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value, &
@@ -11,6 +17,9 @@ module sklearn_mutual_info
   implicit none
   private
   public :: mutual_info_classif,mutual_info_regression,r_regression,mutual_info_score
+  interface r_regression
+    module procedure r_regression_dense,r_regression_csr,r_regression_csc
+  end interface
   interface mutual_info_classif
     module procedure classif_mask,classif_scalar,classif_indices
   end interface
@@ -291,7 +300,7 @@ contains
     end do
     value=max(0._dp,value)
   end function
-  function r_regression(x,y,center,force_finite) result(scores)
+  function r_regression_dense(x,y,center,force_finite) result(scores)
     real(dp), intent(in) :: x(:,:),y(:)
     logical, intent(in), optional :: center,force_finite
     real(dp), allocatable :: scores(:)
@@ -329,5 +338,81 @@ contains
       if(finite.and.ieee_is_nan(value)) value=0
       scores(j)=value
     end do
+  end function
+  function sparse_correlation(columns,y,csr_order,center,force_finite)result(scores)
+    ! sklearn 1.6.1 _univariate_selection.r_regression; SciPy 1.15.3
+    ! compressed mean/reduceat; existing NumPy/OpenBLAS BSD notices apply.
+    type(csc_matrix),intent(in)::columns
+    real(dp),intent(in)::y(:)
+    logical,intent(in)::csr_order,center,force_finite
+    real(dp),allocatable::scores(:),target(:),terms(:)
+    real(dp)::mean_y,norm_y,mean_x,norm2,numerator,fraction,value,scaled
+    integer::j,t,first,last
+    target=y
+    if(center)then
+      mean_y=ieee_quotient(ieee_difference(0._dp,-boosting_sum(y)),real(size(y),dp))
+      do t=1,size(y);target(t)=ieee_difference(y(t),mean_y);end do
+    end if
+    ! NumPy linalg.norm's contiguous real64 dot, portable single-thread order.
+    norm_y=sqrt(count_dot_real(target,target,1,.false.))
+    fraction=ieee_quotient(1._dp,real(columns%n_rows,dp));allocate(scores(columns%n_cols))
+    do j=1,columns%n_cols
+      first=columns%indptr(j);last=columns%indptr(j+1)-1;norm2=0;numerator=0;mean_x=0
+      if(center)then
+        if(csr_order)then
+          do t=first,last
+            scaled=ieee_product(columns%data(t),fraction);mean_x=ieee_difference(mean_x,-scaled)
+          end do
+        else if(last>=first)then
+          allocate(terms(last-first+1))
+          do t=first,last;terms(t-first+1)=ieee_product(columns%data(t),fraction);end do
+          mean_x=terms(1)
+          if(size(terms)>1)mean_x=ieee_difference(mean_x,-boosting_sum(terms(2:)))
+          deallocate(terms)
+        end if
+      end if
+      do t=first,last
+        norm2=ieee_difference(norm2,-ieee_product(columns%data(t),columns%data(t)))
+        numerator=ieee_difference(numerator,-ieee_product(columns%data(t),target(columns%indices(t))))
+      end do
+      if(center)norm2=ieee_difference(norm2,ieee_product(real(columns%n_rows,dp),ieee_product(mean_x,mean_x)))
+      value=ieee_quotient(numerator,sqrt(norm2));value=ieee_quotient(value,norm_y)
+      ! Source only replaces NaNs; signed infinite correlations survive.
+      if(force_finite.and.ieee_is_nan(value))value=0
+      scores(j)=value
+    end do
+  end function
+  function r_regression_csr(x,y,center,force_finite)result(scores)
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    logical,optional,intent(in)::center,force_finite
+    real(dp),allocatable::scores(:)
+    type(csc_matrix)::columns
+    type(csr_matrix)::rows
+    type(ieee_status_type)::status
+    logical::centered,finite
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call validate_compressed_storage(x%n_rows,x%n_cols,x%indptr,x%indices,x%data)
+    call require(x%n_rows>0.and.x%n_cols>0,'regression X must be nonempty')
+    call require(x%n_rows==size(y),'regression target count mismatch')
+    call require(all(ieee_is_finite(x%data)).and.all(ieee_is_finite(y)),'regression input contains nonfinite values')
+    centered=.true.;finite=.true.;if(present(center))centered=center;if(present(force_finite))finite=force_finite
+    rows=csr_active_prefix(x);columns=csc_from_csr(rows);scores=sparse_correlation(columns,y,.true.,centered,finite)
+    call ieee_set_status(status)
+  end function
+  function r_regression_csc(x,y,center,force_finite)result(scores)
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    logical,optional,intent(in)::center,force_finite
+    real(dp),allocatable::scores(:)
+    type(ieee_status_type)::status
+    logical::centered,finite
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call x%validate();call require(x%n_rows>0.and.x%n_cols>0,'regression X must be nonempty')
+    call require(x%n_rows==size(y),'regression target count mismatch')
+    call require(all(ieee_is_finite(x%data)).and.all(ieee_is_finite(y)),'regression input contains nonfinite values')
+    centered=.true.;finite=.true.;if(present(center))centered=center;if(present(force_finite))finite=force_finite
+    scores=sparse_correlation(x,y,.false.,centered,finite)
+    call ieee_set_status(status)
   end function
 end module

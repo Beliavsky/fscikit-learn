@@ -4,6 +4,7 @@
 module sklearn_univariate_selection
   use sklearn_ieee_math,only:ieee_difference,ieee_product,ieee_quotient
   use sklearn_numpy_ordering,only:numpy_argsort
+  use sklearn_mutual_info,only:r_regression
   use sklearn_sparse, only: csr_matrix
   use sklearn_csc,only:csc_matrix,csr_from_csc,csc_from_csr,csr_active_prefix,validate_compressed_storage
   use sklearn_feature_extraction,only:feature_string
@@ -35,6 +36,9 @@ module sklearn_univariate_selection
   interface univariate_classification_scores
     module procedure classification_scores_dense,classification_scores_csr,classification_scores_csc
   end interface
+  interface univariate_regression_scores
+    module procedure regression_scores_dense,regression_scores_csr,regression_scores_csc
+  end interface
   type :: generic_univariate_select
     real(dp) :: alpha=.05_dp,percentile=10,param=1.e-5_dp
     integer :: n_features_in_=0
@@ -46,11 +50,14 @@ module sklearn_univariate_selection
     procedure :: fit_classification=>selector_class_fit
     procedure :: fit_regression=>selector_reg_fit
     procedure,private::fit_class_csr=>selector_class_csr,fit_class_csc=>selector_class_csc
-    generic :: fit=>fit_classification,fit_regression,fit_class_csr,fit_class_csc
+    procedure,private::fit_reg_csr=>selector_reg_csr,fit_reg_csc=>selector_reg_csc
+    generic :: fit=>fit_classification,fit_regression,fit_class_csr,fit_class_csc,fit_reg_csr,fit_reg_csc
     procedure,private::fit_transform_class_dense=>selector_fit_transform_class_dense, &
       fit_transform_reg_dense=>selector_fit_transform_reg_dense,fit_transform_class_csr=>selector_fit_transform_class_csr, &
-      fit_transform_class_csc=>selector_fit_transform_class_csc
-    generic::fit_transform=>fit_transform_class_dense,fit_transform_reg_dense,fit_transform_class_csr,fit_transform_class_csc
+      fit_transform_class_csc=>selector_fit_transform_class_csc,fit_transform_reg_csr=>selector_fit_transform_reg_csr, &
+      fit_transform_reg_csc=>selector_fit_transform_reg_csc
+    generic::fit_transform=>fit_transform_class_dense,fit_transform_reg_dense,fit_transform_class_csr,fit_transform_class_csc, &
+      fit_transform_reg_csr,fit_transform_reg_csc
     procedure :: fit_scores=>selector_scores_fit
     procedure :: get_support=>selector_support
     procedure :: get_support_indices=>selector_indices
@@ -331,7 +338,7 @@ contains
     end if
   end subroutine
 
-  subroutine univariate_regression_scores(x,y,scores,pvalues,center)
+  subroutine regression_scores_dense(x,y,scores,pvalues,center)
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), allocatable, intent(out) :: scores(:),pvalues(:)
     logical, optional, intent(in) :: center
@@ -857,5 +864,127 @@ contains
     type(feature_string),optional,intent(in)::feature_names(:)
     type(csr_matrix)::z
     call self%fit(x,y,score_func,feature_names);z=self%transform(x)
+  end function
+  subroutine regression_f_scores(correlation,n,center,force_finite,scores,pvalues)
+    real(dp),intent(in)::correlation(:)
+    integer,intent(in)::n
+    logical,intent(in)::center,force_finite
+    real(dp),allocatable,intent(out)::scores(:),pvalues(:)
+    real(dp)::square
+    integer::df,j
+    df=n-merge(2,1,center);allocate(scores(size(correlation)),pvalues(size(correlation)))
+    pvalues=ieee_value(0._dp,ieee_quiet_nan)
+    do j=1,size(correlation)
+      square=ieee_product(correlation(j),correlation(j))
+      scores(j)=ieee_product(ieee_quotient(square,ieee_difference(1._dp,square)),real(df,dp))
+      ! stats.f.sf checks distribution parameters first and returns one below
+      ! support; f_tail represents the different ANOVA fdtrc contract.
+      if(df>0)then
+        if(scores(j)<0)then
+          pvalues(j)=1
+        else
+          pvalues(j)=regression_tail(scores(j),df)
+        end if
+      end if
+      if(force_finite)then
+        if(ieee_is_nan(scores(j)))then
+          scores(j)=0;pvalues(j)=1
+        else if(.not.ieee_is_finite(scores(j)))then
+          scores(j)=huge(1._dp)
+        end if
+      end if
+    end do
+  end subroutine
+  subroutine regression_scores_csr(x,y,scores,pvalues,center,force_finite)
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),allocatable,intent(out)::scores(:),pvalues(:)
+    logical,optional,intent(in)::center,force_finite
+    real(dp),allocatable::correlation(:)
+    type(ieee_status_type)::status
+    logical::centered,finite
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    centered=.true.;finite=.true.;if(present(center))centered=center;if(present(force_finite))finite=force_finite
+    correlation=r_regression(x,y,centered,finite)
+    call regression_f_scores(correlation,size(y),centered,finite,scores,pvalues)
+    call ieee_set_status(status)
+  end subroutine
+  subroutine selector_reg_csr(self,x,y,feature_names)
+    class(generic_univariate_select),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::scores(:),pvalues(:)
+    call require(self%score_func=='auto'.or.self%score_func=='f_regression','unknown univariate regression score')
+    call univariate_regression_scores(x,y,scores,pvalues,self%center)
+    call self%fit_scores(scores,pvalues,feature_names)
+  end subroutine
+  function selector_fit_transform_reg_csr(self,x,y,feature_names)result(z)
+    class(generic_univariate_select),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::z
+    call self%fit(x,y,feature_names);z=self%transform(x)
+  end function
+  subroutine regression_scores_csc(x,y,scores,pvalues,center,force_finite)
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),allocatable,intent(out)::scores(:),pvalues(:)
+    logical,optional,intent(in)::center,force_finite
+    real(dp),allocatable::correlation(:)
+    type(ieee_status_type)::status
+    logical::centered,finite
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    centered=.true.;finite=.true.;if(present(center))centered=center;if(present(force_finite))finite=force_finite
+    correlation=r_regression(x,y,centered,finite)
+    call regression_f_scores(correlation,size(y),centered,finite,scores,pvalues)
+    call ieee_set_status(status)
+  end subroutine
+  subroutine selector_reg_csc(self,x,y,feature_names)
+    class(generic_univariate_select),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::scores(:),pvalues(:)
+    call require(self%score_func=='auto'.or.self%score_func=='f_regression','unknown univariate regression score')
+    call univariate_regression_scores(x,y,scores,pvalues,self%center)
+    call self%fit_scores(scores,pvalues,feature_names)
+  end subroutine
+  function selector_fit_transform_reg_csc(self,x,y,feature_names)result(z)
+    class(generic_univariate_select),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::z
+    call self%fit(x,y,feature_names);z=self%transform(x)
+  end function
+  real(dp) function regression_tail(value,df)result(probability)
+    ! SciPy 1.15.3 fdtrc: I_[df/(df+F)](df/2,1/2).
+    ! Match the rounded argument and its 1-x complement before evaluating
+    ! the retained native incomplete-beta approximation. In particular a tiny
+    ! positive F can round the beta argument to exactly one.
+    real(dp),intent(in)::value
+    integer,intent(in)::df
+    real(dp)::a,b,x,y,prefactor
+    probability=ieee_value(0._dp,ieee_quiet_nan)
+    if(df<=0.or.ieee_is_nan(value))return
+    if(value<0)then
+      probability=1;return
+    end if
+    x=ieee_quotient(real(df,dp),ieee_difference(real(df,dp),-value))
+    if(x==1)then
+      probability=1;return
+    else if(x==0)then
+      probability=0;return
+    end if
+    a=.5_dp*df;b=.5_dp;y=ieee_difference(1._dp,x)
+    prefactor=exp(log_gamma(a+b)-log_gamma(a)-log_gamma(b)+a*log(x)+b*log(y))
+    if(x<(a+1)/(a+b+2))then
+      probability=prefactor*beta_fraction(a,b,x)/a
+    else
+      probability=1-prefactor*beta_fraction(b,a,y)/b
+    end if
+    probability=max(0._dp,min(1._dp,probability))
   end function
 end module

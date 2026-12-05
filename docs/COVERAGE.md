@@ -23517,3 +23517,19 @@ diagnostics and the initial consumer, from three verified task-owned temporary
 roots. Retained source/object/report/snapshot hashes verify afterward; free
 space is 4,660,518,912 bytes. Sparse regression remains open; core types stay
 225 and broader translation remains unfinished. Nothing was pushed.
+
+
+## Sparse regression correlations, F scores and selector fitting
+
+Added CSR/CSC r_regression and paired F scores, with centered/uncentered and
+force_finite controls on standalone helpers. All five univariate selectors gain
+sparse regression fit/fit_transform. Sparse feature means preserve storage-specific
+scaled-entry reduction; norms square raw slots without coalescing duplicates;
+target means and norms use pinned NumPy/OpenBLAS order. Source low-sample,
+nonfinite-output and near-perfect correlation rules remain explicit. New entry
+points preserve caller IEEE status and never densify sparse designs. Existing
+dense implementations and prior methods reconstruct exactly; 283 other native
+source files are unchanged. Fresh whole-package validation and final source
+comparison, memory and cleanup evidence follow below. Original MIT integration
+retains sklearn/NumPy/OpenBLAS BSD notices. Core types stay 225; broader work
+remains unfinished.
