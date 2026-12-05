@@ -24171,3 +24171,46 @@ identified module reconstructs against 4446d59; the sparse objective/optimizer
 and all 284 other native sources are unchanged. Final package/profile/Source
 and cleanup evidence follows. Core types stay 225; broader translation remains
 unfinished. Existing MIT/BSD attribution is retained.
+
+
+Final verification of implementation 0467dbb: checked and scoped-O3 profiles
+both pass 30 native regressions and the facade example. Each CSC reference run
+covers 254 configurations / 5,780 comparison groups: 244 successful sequences
+with 340 fitted checkpoints, plus 10 matching input/query rejections. Both
+record 140 nonexact numerical sequences with maximum scaled difference
+3.3700047244436253e-15 under relative/absolute 3e-8 tolerance. Coefficients,
+intercept/scale/objective, predictions and weighted scores are compared;
+iterations/convergence, outlier masks, caller sparse buffers and RNG state are
+exact in successful tested routes. Coverage includes canonical and duplicate/
+unsorted CSC, explicit zeros, vector/column targets, scalar/vector/zero weights,
+iteration caps, warm intercept toggles and unused capacity. Inactive NaN fit
+capacity is pruned by conversion, while query validation rejects it, matching
+pinned sklearn 1.6.1 / SciPy 1.15.3 / NumPy 2.2.6.
+
+The prior dense/CSR Huber suite repeats all 528 configurations / 744 fitted
+checkpoints. Six wide, near-interpolating configurations (496, 502, 508, 514,
+520 and 526) still exceed strict numerical bounds. Both implementations remain
+non-converged at the iteration cap in these fixtures. The standalone prior
+comparison exits nonzero and its failures remain in the reports; the profile
+runner records that expected failure set without declaring strict Source parity.
+No objective, optimizer, tolerance or expected output was altered to hide it.
+Overall numerical equivalence and the broader translation remain unfinished.
+
+A fresh checked fpm consumer builds the actual package and all three vendors;
+no production changes follow that build. Its 288-file dependency snapshot,
+eight required procedure symbols and two compiler interfaces verify. Restoring
+only the identified Huber bindings, new adapters and fit IEEE guard reconstructs
+sklearn_linear_model against 4446d59. The Huber objective/optimizer and all 284
+other native sources are unchanged. Native tests independently compare CSC and
+converted CSR fits/scores, exercise fitted selector prototypes and scalar/column
+warm routes, preserve whole IEEE flags/halting modes and verify unused storage.
+The 50,000-by-50,000 CSC fit peaks at 25,894,912 bytes checked and 25,837,568 bytes
+optimized, below 128 MiB, without the 20 GB dense design.
+
+Evidence is retained under validation/results/csc_huber and audited by
+validation/verify_csc_huber.py. Cleanup removes all 69 generated executables /
+1,411,725,621 bytes from two verified task-owned temporary roots. Retained
+source/object/report/snapshot hashes verify afterward; free space is
+1,646,718,976 bytes. Existing MIT/BSD attribution is retained. Nothing was
+pushed. Core types stay 225; complete APIs, solver equivalence and broader
+translation remain unfinished.
