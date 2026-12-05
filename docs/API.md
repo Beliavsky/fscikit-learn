@@ -1,3 +1,27 @@
+## GLM loss-based D2 scoring
+
+PoissonRegressor, GammaRegressor and TweedieRegressor compute D2 from raw linear
+predictions, the fitted half-loss and its constant-to-zero term, matching
+sklearn 1.6.1. The null model applies the fitted link to the weighted target
+mean. This retains Source's cancellation and undefined-result behavior,
+including NaN and signed infinities, instead of imposing an extra positive
+prediction/null-mean restriction or calling the overflow-limited predict route.
+Negative identity-link predictions and nonpositive null means are evaluated
+where Source does so; this is observed scoring behavior, not a wider promise
+about the underlying statistical loss domain.
+
+All dense/CSR/CSC score routes accept omitted, vector or scalar real64 weights.
+Scalar NaN/infinity weights follow Source's scalar expansion and can propagate
+NaN; nonfinite vector weights are rejected. Zero total weights are rejected.
+Negative uniform weights retain the sign of zero null deviance. Complete caller
+IEEE flags/modes and RNG state are preserved. Constructor changes after fit do
+not change the fitted loss/link used by score. Existing one-column score
+adapters remain identified native conveniences; Source score expects a vector.
+
+The optimizer, fit objectives and standalone mean-Tweedie/D2 metric functions
+are unchanged. Existing fit/solver extreme-domain limits still apply. Recompile
+consumers after the added scalar-score bindings. See `example/glm_loss_scores.f90`.
+
 ## CSC generalized linear models
 
 PoissonRegressor, GammaRegressor and TweedieRegressor accept `csc_matrix`
@@ -1874,9 +1898,8 @@ fitted loss settings, so constructor changes alone do not change scoring.
 Weighted `score` is D2. The one-column score adapter is an identified native
 convenience extension: it flattens the target; sklearn 1.6.1 GLM score rejects
 two-dimensional targets. Undefined null deviances return IEEE NaN/infinity.
-Scoring near powers one/two retains documented strict numeric differences.
-Native nonzero-power D2 requires positive predictions and a positive target
-mean; Source loss scoring outside that domain is not fully reproduced.
+Loss-based scoring, including boundary powers and signed/null-mean behavior,
+is described above; the earlier positive-mean/prediction restriction is removed.
 Warm fits reuse coefficients/intercepts, and parameter-only clones discard fit
 state while preserving constructor controls, including the solver.
 

@@ -376,6 +376,10 @@ module sklearn_linear_model
     procedure::glm_predict_csc,glm_score_csc,glm_score_csc_matrix
     generic::predict=>glm_predict_csc
     generic::score=>glm_score_csc,glm_score_csc_matrix
+    procedure::glm_score_dense_scalar,glm_score_dense_matrix_scalar,glm_score_csr_scalar,glm_score_csr_matrix_scalar
+    procedure::glm_score_csc_scalar,glm_score_csc_matrix_scalar
+    generic::score=>glm_score_dense_scalar,glm_score_dense_matrix_scalar,glm_score_csr_scalar,glm_score_csr_matrix_scalar, &
+      glm_score_csc_scalar,glm_score_csc_matrix_scalar
   end type
   type, extends(tweedie_regressor) :: poisson_regressor
   contains
@@ -1906,7 +1910,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     type(ieee_status_type)::status
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
-    value=glm_score_values(self,self%predict(x),y,sample_weight)
+    value=glm_score_features(self,y,sample_weight,columns=x)
     call ieee_set_status(status)
   end function
   real(dp)function glm_score_csc_matrix(self,x,y,sample_weight)result(value)
@@ -2107,14 +2111,14 @@ contains
     class(tweedie_regressor),intent(in)::self
     real(dp),intent(in)::x(:,:),y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call check_xy(x,size(y));s=glm_score_values(self,self%predict(x),y,sample_weight)
+    s=glm_score_features(self,y,sample_weight,dense=x)
   end function
   real(dp) function glm_score_sv(self,x,y,sample_weight)result(s)
     class(tweedie_regressor),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    s=glm_score_values(self,self%predict(x),y,sample_weight)
+    s=glm_score_features(self,y,sample_weight,sparse=x)
   end function
   real(dp) function glm_score_sm(self,x,y,sample_weight)result(s)
     class(tweedie_regressor),intent(in)::self
@@ -2122,32 +2126,140 @@ contains
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     call require(size(y,2)==1,'GLM score requires one target column')
-    s=glm_score_values(self,self%predict(x),y(:,1),sample_weight)
+    s=glm_score_features(self,y(:,1),sample_weight,sparse=x)
   end function
-  real(dp) function glm_score_values(self,prediction,y,sample_weight) result(s)
-    class(tweedie_regressor), intent(in) :: self
-    real(dp), intent(in) :: prediction(:),y(:)
+  real(dp)function glm_score_features(self,y,sample_weight,dense,sparse,columns,scalar_weight)result(value)
+    class(tweedie_regressor),intent(in)::self
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:),dense(:,:)
+    type(csr_matrix),optional,intent(in)::sparse
+    type(csc_matrix),optional,intent(in)::columns
+    logical,optional,intent(in)::scalar_weight
+    type(ieee_status_type)::status
+    real(dp),allocatable::raw(:),point(:),prediction(:,:)
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call require(allocated(self%coef_),'GLM is not fitted')
+    if(present(dense))then
+      call check_xy(dense,size(y));call require(size(dense,2)==size(self%coef_),'GLM query shape differs')
+      raw=matmul(dense,self%coef_)+self%intercept_
+    else if(present(sparse))then
+      call sparse%validate();call require(sparse%n_rows>0.and.sparse%n_rows==size(y).and.sparse%n_cols==size(self%coef_),'GLM query shape differs')
+      call require(all(ieee_is_finite(sparse%data)),'GLM query data must be finite')
+      prediction=sparse%matmul(reshape(self%coef_,[size(self%coef_),1]));raw=prediction(:,1)+self%intercept_
+    else
+      call columns%validate();call require(columns%n_rows>0.and.columns%n_rows==size(y).and.columns%n_cols==size(self%coef_),'GLM query shape differs')
+      call require(all(ieee_is_finite(columns%data)),'GLM CSC query data must be finite')
+      allocate(raw(size(y)));point=[self%coef_,self%intercept_];call glm_raw_prediction(point,raw,columns=columns)
+    end if
+    value=glm_score_values(self,raw,y,sample_weight,scalar_weight)
+    call ieee_set_status(status)
+  end function
+  real(dp)function glm_score_point_loss(y,raw,power,link)result(value)
+    real(dp),intent(in)::y,raw,power
+    character(*),intent(in)::link
+    real(dp)::mu,tmp
+    if(link=='log')then
+      if(power==0)then
+        mu=exp(raw);value=.5_dp*(y-mu)*(y-mu)
+      else if(power==1)then
+        value=exp(raw)-y*raw
+      else if(power==2)then
+        value=raw+y*exp(-raw)
+      else
+        value=exp((2-power)*raw)/(2-power)-y*exp((1-power)*raw)/(1-power)
+      end if
+    else
+      if(power==0)then
+        value=.5_dp*(y-raw)*(y-raw)
+      else if(power==1)then
+        value=raw;if(y/=0)value=y*log(y/raw)+raw-y
+      else if(power==2)then
+        value=log(raw/y)+y/raw-1
+      else
+        tmp=raw**(1-power);value=raw*tmp/(2-power)-y*tmp/(1-power)
+        if(y>0)value=value+y**(2-power)/((1-power)*(2-power))
+      end if
+    end if
+  end function
+  real(dp)function glm_score_values(self,raw,y,sample_weight,scalar_weight)result(value)
+    class(tweedie_regressor),intent(in)::self
+    real(dp),intent(in)::raw(:),y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    real(dp)::weight(size(y)),mean_y,numerator,denominator,one(1),mu(1)
+    logical,optional,intent(in)::scalar_weight
+    logical::scalar
+    real(dp)::weight(size(y)),constant(size(y)),loss(size(y)),null_loss(size(y)),mass,mean_y,raw_null,power,offset
     integer::i
-    call require(size(prediction)==size(y),'GLM score target length differs');call glm_target_check(y,self%power_)
+    call require(size(raw)==size(y),'GLM score target length differs');call glm_target_check(y,self%power_)
     weight=1
     if(present(sample_weight))then
       call require(size(sample_weight)==size(y),'GLM score sample_weight length mismatch');weight=sample_weight
     end if
-    call require(all(ieee_is_finite(weight)),'GLM score weights must be finite')
-    call require(numpy_sum(weight)/=0,'GLM score weights must have nonzero sum')
-    mean_y=numpy_sum(weight*y)/numpy_sum(weight)
-    if(self%power_/=0)then
-      call require(all(prediction>0).and.mean_y>0,'GLM deviance requires positive predictions and target mean')
-    end if
-    numerator=0;denominator=0
+    scalar=.false.;if(present(scalar_weight))scalar=scalar_weight
+    if(.not.scalar)call require(all(ieee_is_finite(weight)),'GLM score weights must be finite')
+    mass=glm_score_sum(weight);call require(mass/=0,'GLM score weights must have nonzero sum')
+    power=self%power_;mean_y=glm_score_sum(weight*y)/mass;raw_null=mean_y
+    if(self%link_=='log')raw_null=log(mean_y)
+    constant=0
     do i=1,size(y)
-      one=y(i);mu=prediction(i)
-      numerator=numerator+weight(i)*tweedie_deviance(one,mu,self%power_)
-      mu=mean_y;denominator=denominator+weight(i)*tweedie_deviance(one,mu,self%power_)
+      loss(i)=glm_score_point_loss(y(i),raw(i),power,self%link_)
+      null_loss(i)=glm_score_point_loss(y(i),raw_null,power,self%link_)
+      if(self%link_/='log')cycle
+      if(power==1)then
+        constant(i)=-y(i);if(y(i)/=0)constant(i)=y(i)*log(y(i))-y(i)
+      else if(power==2)then
+        constant(i)=-log(y(i))-1
+      else if(power/=0)then
+        constant(i)=max(y(i),0._dp)**(2-power)/(1-power)/(2-power)
+      end if
     end do
-    s=1-ieee_quotient(numerator,denominator)
+    offset=glm_score_sum(constant*weight)/mass
+    value=1-(glm_score_sum(loss*weight)/mass+offset)/(glm_score_sum(null_loss*weight)/mass+offset)
+  end function
+  real(dp)function glm_score_sum(values)result(value)
+    real(dp),intent(in)::values(:)
+    value=numpy_sum(values)
+    ! NumPy reduction adds its positive-zero identity to the pairwise sum.
+    ! This sign matters when a negative mass produces a negative-zero null loss.
+    if(value==0)value=0._dp
+  end function
+  real(dp)function glm_score_dense_scalar(self,x,y,sample_weight)result(value)
+    class(tweedie_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:),sample_weight
+    value=glm_score_features(self,y,spread(sample_weight,1,size(y,1)),dense=x,scalar_weight=.true.)
+  end function
+  real(dp)function glm_score_dense_matrix_scalar(self,x,y,sample_weight)result(value)
+    class(tweedie_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:),sample_weight
+    call require(size(y,2)==1,'GLM score requires one target column')
+    value=glm_score_features(self,y(:,1),spread(sample_weight,1,size(y,1)),dense=x,scalar_weight=.true.)
+  end function
+  real(dp)function glm_score_csr_scalar(self,x,y,sample_weight)result(value)
+    class(tweedie_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:),sample_weight
+    value=glm_score_features(self,y,spread(sample_weight,1,size(y,1)),sparse=x,scalar_weight=.true.)
+  end function
+  real(dp)function glm_score_csr_matrix_scalar(self,x,y,sample_weight)result(value)
+    class(tweedie_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:),sample_weight
+    call require(size(y,2)==1,'GLM score requires one target column')
+    value=glm_score_features(self,y(:,1),spread(sample_weight,1,size(y,1)),sparse=x,scalar_weight=.true.)
+  end function
+  real(dp)function glm_score_csc_scalar(self,x,y,sample_weight)result(value)
+    class(tweedie_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:),sample_weight
+    value=glm_score_features(self,y,spread(sample_weight,1,size(y,1)),columns=x,scalar_weight=.true.)
+  end function
+  real(dp)function glm_score_csc_matrix_scalar(self,x,y,sample_weight)result(value)
+    class(tweedie_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:),sample_weight
+    call require(size(y,2)==1,'GLM score requires one target column')
+    value=glm_score_features(self,y(:,1),spread(sample_weight,1,size(y,1)),columns=x,scalar_weight=.true.)
   end function
   ! Bayesian precision updates and OMP selection follow sklearn 1.6.1
   ! linear_model/_bayes.py and _omp.py. See THIRD_PARTY_NOTICES.md.

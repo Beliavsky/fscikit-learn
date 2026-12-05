@@ -24335,3 +24335,16 @@ Source/object/report/snapshot hashes verify afterward; free space is
 The earlier boundary-power scoring, extreme-domain and near-singular solver
 limits remain; these finite fixtures do not establish universal fitted or API
 parity. Core types stay 225 and broader translation remains unfinished.
+
+
+## GLM fitted-loss D2 and scalar score weights
+
+GLM score routes use raw predictors and fitted half-loss/constants, following
+Source null-link, signed-weight and undefined-result behavior. Dense/CSR/CSC
+scalar score weights include Source scalar-NaN/infinity expansion while vector
+nonfinite weights retain rejection. Local positive-zero reduction semantics
+retain signed null-deviance infinities. Fitting/standalone metrics are unchanged.
+One identified module reconstructs against 4588c1e; 284 other native sources
+are unchanged. Final package/profiles/reference/cleanup evidence follows.
+Core types stay 225; broader translation remains unfinished. MIT/BSD notices
+are retained.
