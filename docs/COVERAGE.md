@@ -23740,3 +23740,18 @@ executables / 413,807,325 bytes (about 395 MiB) from two verified task-owned
 temporary roots. Retained source/object/report/snapshot hashes verify afterward;
 free space is 3,563,024,384 bytes. Core types stay 225; broader translation remains
 unfinished. Nothing was pushed.
+
+
+## Sparse SelectFromModel prefit and projections
+
+Added CSR/CSC transform/inverse and prefit fit/fit_transform, owned prefit
+copies, sparse feature-cap callbacks, metadata and full IEEE isolation.
+Queries preserve active raw storage without a dense design; empty selections
+use an identified CSR adapter. Finite-only queries and sparse non-prefit base
+fitting/partial_fit/composition remain explicit limitations. Existing dense
+bodies are retained apart from callback validation, binding dispatch and
+shared cap detection. The identified additions reconstruct the original
+module against ff8c5b2; 284 other native sources are unchanged. Final Source,
+package, profile and cleanup evidence follows. Core types stay 225; broader
+translation remains unfinished. Original MIT integration retains existing
+sklearn/SciPy BSD notices.

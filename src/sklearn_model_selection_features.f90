@@ -20,6 +20,9 @@ module sklearn_model_selection_features
   use sklearn_naive_bayes,only:gaussian_nb,multinomial_nb,bernoulli_nb,complement_nb,categorical_nb
   use sklearn_neural_network,only:mlp_classifier,mlp_regressor
   use sklearn_mlp_adapters,only:reset_mlp_fit
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc,csc_from_csr,csr_active_prefix,validate_compressed_storage
+  use,intrinsic::ieee_exceptions
   implicit none
   private
   public :: select_from_model
@@ -34,6 +37,14 @@ module sklearn_model_selection_features
       import dp
       real(dp), intent(in) :: x(:,:)
     end function
+    integer function csr_feature_cap_function(x)result(n)
+      import csr_matrix
+      type(csr_matrix),intent(in)::x
+    end function
+    integer function csc_feature_cap_function(x)result(n)
+      import csc_matrix
+      type(csc_matrix),intent(in)::x
+    end function
   end interface
   type :: select_from_model
     class(*), allocatable :: estimator,estimator_
@@ -44,22 +55,33 @@ module sklearn_model_selection_features
     integer :: max_features=-1,max_features_=-1,n_features_in_=0
     procedure(model_importance_function), pointer, nopass :: importance_func=>null()
     procedure(feature_cap_function), pointer, nopass :: max_features_func=>null()
+    procedure(csr_feature_cap_function),pointer,nopass::max_features_csr_func=>null()
+    procedure(csc_feature_cap_function),pointer,nopass::max_features_csc_func=>null()
     type(feature_string), allocatable :: feature_names_in_(:)
   contains
     procedure :: fit_prefit,fit_regression,fit_classification,fit_multioutput,fit_integer_matrix
-    generic :: fit=>fit_prefit,fit_regression,fit_classification,fit_multioutput,fit_integer_matrix
+    procedure::fit_prefit_csr,fit_prefit_csc
+    generic :: fit=>fit_prefit,fit_regression,fit_classification,fit_multioutput,fit_integer_matrix,fit_prefit_csr,fit_prefit_csc
     procedure :: partial_fit_regression,partial_fit_classification,partial_fit_multioutput,partial_fit_integer_matrix
     generic :: partial_fit=>partial_fit_regression,partial_fit_classification,partial_fit_multioutput,partial_fit_integer_matrix
     procedure :: fit_transform_regression,fit_transform_classification,fit_transform_prefit,fit_transform_multioutput
     procedure :: fit_transform_integer_matrix
     generic :: fit_transform=>fit_transform_regression,fit_transform_classification, &
       fit_transform_prefit,fit_transform_multioutput,fit_transform_integer_matrix
-    procedure :: transform, inverse_transform,get_support,get_support_indices,get_feature_names_out
+    procedure::fit_transform_prefit_csr,fit_transform_prefit_csc
+    generic::fit_transform=>fit_transform_prefit_csr,fit_transform_prefit_csc
+    procedure,private::transform_dense=>transform,transform_csr,transform_csc
+    generic::transform=>transform_dense,transform_csr,transform_csc
+    procedure,private::inverse_dense=>inverse_transform,inverse_csr,inverse_csc
+    generic::inverse_transform=>inverse_dense,inverse_csr,inverse_csc
+    procedure :: get_support,get_support_indices,get_feature_names_out
     procedure :: threshold_value,feature_importances
   end type
 contains
   subroutine controls(self)
     class(select_from_model), intent(in) :: self
+    call require(count([associated(self%max_features_func),associated(self%max_features_csr_func), &
+      associated(self%max_features_csc_func)])<=1,'SelectFromModel multiple max_features callbacks')
     call require(.not.ieee_is_nan(self%norm_order),'SelectFromModel norm_order is NaN')
     if(ieee_is_finite(self%norm_order)) then
       call require(self%norm_order/=0,'SelectFromModel norm_order must be nonzero')
@@ -312,10 +334,11 @@ contains
     if(allocated(self%estimator_)) then
       cap=self%max_features_
     else
-      call require(.not.associated(self%max_features_func),'SelectFromModel callable max_features requires fit')
+      call require(.not.has_cap_callback(self),'SelectFromModel callable max_features requires fit')
     end if
-    if(self%max_features/=-1.or.associated(self%max_features_func)) then
-      call require(cap>=0.and.cap<=size(scores),'SelectFromModel max_features exceeds feature count')
+    if(self%max_features/=-1.or.has_cap_callback(self)) then
+      call require(cap>=0,'SelectFromModel max_features must be nonnegative')
+      cap=min(cap,size(scores))
       indices=argsort(-scores);mask=.false.;mask(indices(:cap))=.true.
     end if
     where(scores<calculate_threshold(self,scores)) mask=.false.
@@ -337,6 +360,8 @@ contains
     integer :: i
     type(feature_string), allocatable :: names(:)
     call controls(self)
+    call require(.not.associated(self%max_features_csr_func).and..not.associated(self%max_features_csc_func), &
+      'SelectFromModel dense input requires a dense max_features callback')
     first=.true.
     if(present(incremental)) then
       if(incremental) first=.not.allocated(self%estimator_)
@@ -394,6 +419,101 @@ contains
       self%feature_names_in_=feature_names
     end if
   end subroutine
+  subroutine prepare_sparse_prefit(self,ncols,cap,estimator,feature_names)
+    class(select_from_model), intent(inout) :: self
+    integer,intent(in)::ncols,cap
+    class(*), optional, intent(in) :: estimator
+    type(feature_string), optional, intent(in) :: feature_names(:)
+    integer::i
+    call controls(self)
+    call require(self%prefit,'SelectFromModel sparse fitting currently requires prefit=true')
+    if(present(estimator)) then
+      if(allocated(self%estimator)) deallocate(self%estimator)
+      allocate(self%estimator,source=estimator)
+    end if
+    call require(allocated(self%estimator),'SelectFromModel estimator is unallocated')
+    if(allocated(self%estimator_)) deallocate(self%estimator_)
+    allocate(self%estimator_,source=self%estimator)
+    call check_prefitted(self%estimator_)
+    self%n_features_in_=ncols;self%max_features_=self%max_features
+    if(self%prefit)then
+      select type(model=>self%estimator_)
+      type is(mlp_classifier);self%n_features_in_=model%n_features_in_
+      type is(mlp_regressor);self%n_features_in_=model%n_features_in_
+      type is(sgd_classifier);self%n_features_in_=model%n_features_in_
+      type is(sgd_regressor);self%n_features_in_=model%n_features_in_
+      type is(categorical_nb);self%n_features_in_=model%n_features_in_
+      type is(gaussian_nb);self%n_features_in_=model%n_features_in_
+      class is(multinomial_nb);self%n_features_in_=model%n_features_in_
+      type is(perceptron);self%n_features_in_=model%n_features_in_
+      type is(passive_aggressive_classifier);self%n_features_in_=model%n_features_in_
+      type is(passive_aggressive_regressor);self%n_features_in_=model%n_features_in_
+      end select
+    end if
+    if(has_cap_callback(self))self%max_features_=cap
+    call require(self%max_features_>=-1.and.self%max_features_<=ncols, &
+      'SelectFromModel max_features exceeds feature count')
+    if(has_cap_callback(self))call require(self%max_features_>=0, &
+      'SelectFromModel max_features callback must return a nonnegative count')
+    if(allocated(self%feature_names_in_))deallocate(self%feature_names_in_)
+    if(present(feature_names)) then
+      call require(size(feature_names)==ncols,'SelectFromModel feature name count mismatch')
+      do i=1,size(feature_names)
+        call require(allocated(feature_names(i)%text),'SelectFromModel feature name is unallocated')
+      end do
+      self%feature_names_in_=feature_names
+    end if
+  end subroutine
+  logical function has_cap_callback(self)result(value)
+    class(select_from_model),intent(in)::self
+    value=associated(self%max_features_func).or.associated(self%max_features_csr_func).or.associated(self%max_features_csc_func)
+  end function
+  subroutine fit_prefit_csr(self,x,estimator,feature_names)
+    class(select_from_model),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(ieee_status_type)::status
+    integer::cap
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call require(.not.associated(self%max_features_func).and..not.associated(self%max_features_csc_func), &
+      'SelectFromModel CSR input requires a CSR max_features callback')
+    cap=self%max_features
+    if(associated(self%max_features_csr_func))cap=self%max_features_csr_func(x)
+    call prepare_sparse_prefit(self,x%n_cols,cap,estimator,feature_names)
+    call ieee_set_status(status)
+  end subroutine
+  function fit_transform_prefit_csr(self,x,estimator,feature_names)result(z)
+    class(select_from_model),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::z
+    call self%fit(x,estimator,feature_names);z=self%transform(x)
+  end function
+  subroutine fit_prefit_csc(self,x,estimator,feature_names)
+    class(select_from_model),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(ieee_status_type)::status
+    integer::cap
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call require(.not.associated(self%max_features_func).and..not.associated(self%max_features_csr_func), &
+      'SelectFromModel CSC input requires a CSC max_features callback')
+    cap=self%max_features
+    if(associated(self%max_features_csc_func))cap=self%max_features_csc_func(x)
+    call prepare_sparse_prefit(self,x%n_cols,cap,estimator,feature_names)
+    call ieee_set_status(status)
+  end subroutine
+  function fit_transform_prefit_csc(self,x,estimator,feature_names)result(z)
+    class(select_from_model),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    class(*),optional,intent(in)::estimator
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::z
+    call self%fit(x,estimator,feature_names);z=self%transform(x)
+  end function
   subroutine fit_prefit(self,x,estimator,feature_names)
     class(select_from_model), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -735,6 +855,73 @@ contains
     type(feature_string),optional,intent(in)::feature_names(:)
     call self%partial_fit_multioutput(x,real(y,dp),classes,sample_weight,feature_names)
   end subroutine
+  function transform_csr(self,x)result(z)
+    class(select_from_model),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::z,work
+    logical,allocatable::mask(:)
+    integer,allocatable::mapping(:)
+    type(ieee_status_type)::status
+    integer::i,k,n,j
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call validate_compressed_storage(x%n_rows,x%n_cols,x%indptr,x%indices,x%data)
+    call require(all(ieee_is_finite(x%data)),'SelectFromModel transform contains nonfinite values')
+    mask=self%get_support();work=csr_active_prefix(x)
+    call require(work%n_rows>0.and.work%n_cols>0,'SelectFromModel selector X must be nonempty')
+    call require(work%n_cols==size(mask),'SelectFromModel selector feature count mismatch')
+    allocate(mapping(size(mask)));mapping=0;j=0
+    do i=1,size(mask);if(mask(i))then;j=j+1;mapping(i)=j;end if;end do
+    n=count(mask(work%indices));z%n_rows=work%n_rows;z%n_cols=count(mask)
+    allocate(z%indptr(z%n_rows+1),z%indices(n),z%data(n));n=1;z%indptr(1)=1
+    do i=1,z%n_rows
+      do k=work%indptr(i),work%indptr(i+1)-1
+        if(.not.mask(work%indices(k)))cycle
+        z%indices(n)=mapping(work%indices(k));z%data(n)=work%data(k);n=n+1
+      end do
+      z%indptr(i+1)=n
+    end do
+    call ieee_set_status(status)
+  end function
+  function transform_csc(self,x)result(z)
+    class(select_from_model),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::z,rows
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    rows=csr_from_csc(x);z=transform_csr(self,rows)
+    call ieee_set_status(status)
+  end function
+  function inverse_csc(self,x)result(z)
+    class(select_from_model),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csc_matrix)::z
+    logical,allocatable::mask(:)
+    type(ieee_status_type)::status
+    integer::j,k,n
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    mask=self%get_support();call x%validate()
+    call require(count(mask)>0.and.x%n_cols==count(mask),'inverse feature count mismatch')
+    z%n_rows=x%n_rows;z%n_cols=size(mask)
+    allocate(z%indptr(z%n_cols+1));z%indices=x%indices(:x%nnz());z%data=x%data(:x%nnz());k=1;n=1
+    do j=1,size(mask)
+      z%indptr(j)=n
+      if(mask(j))then
+        n=n+x%indptr(k+1)-x%indptr(k);k=k+1
+      end if
+    end do
+    z%indptr(z%n_cols+1)=n
+    call ieee_set_status(status)
+  end function
+  function inverse_csr(self,x)result(z)
+    class(select_from_model),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(csc_matrix)::z,columns
+    type(csr_matrix)::work
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    work=csr_active_prefix(x);columns=csc_from_csr(work);z=inverse_csc(self,columns)
+    call ieee_set_status(status)
+  end function
   function transform(self,x) result(z)
     class(select_from_model), intent(in) :: self
     real(dp), intent(in) :: x(:,:)

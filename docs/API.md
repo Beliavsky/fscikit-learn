@@ -1,3 +1,38 @@
+## Sparse SelectFromModel prefit and projections
+
+`select_from_model` accepts CSR and CSC inputs for `transform` and
+`inverse_transform`, and for `fit`/`fit_transform` when `prefit=true`. Supply a
+supported fitted native estimator through the existing `estimator` argument or
+field. Prefit fitting makes an owned estimator copy, records optional feature
+names and resolves the feature cap; it never fits the base estimator or makes a
+dense design. Its constructor-only `get_support`/transform path also accepts
+sparse matrices when no callable feature cap requires fitting first.
+
+Projection returns owned CSR storage, preserving active duplicates, explicit
+zeros and entry order under the documented CSR/CSC conversion. Inverse projection
+returns CSC and inserts zero columns. A zero-column selection returns native CSR
+rather than Python's empty dense result. Inverse with zero selected columns
+retains the existing selector rejection. Inactive capacity follows the shared
+compressed-prefix adapters: CSR queries check all allocated values, while CSC
+queries convert their active prefix before finite checks. Query designs must be
+finite; estimator-specific NaN tags are not propagated by this native selector.
+
+Set `max_features_csr_func` or `max_features_csc_func` for a feature-cap callback
+receiving the actual sparse input. Exactly one cap callback may be associated,
+and its type must match the fitted input. Dense callbacks remain available as
+`max_features_func`. Fitting caches the returned integer in `max_features_`;
+queries do not invoke the callback again. Direct prefit queries truncate a
+positive oversized integer cap to the available features, as in sklearn; fit
+continues validating it against input width. Metadata, thresholds, importance
+callbacks and supported prefit base models retain the existing native contracts.
+Sparse projections and prefit calls restore full caller IEEE status. Sparse
+non-prefit base fitting, partial_fit and sparse pipeline composition remain gaps.
+Recompile dependent code after the public type/binding changes. See
+`example/sparse_model_selection.f90`. Reference comparisons use an identified
+active-prefix Source adapter for finite inactive CSR capacity, avoiding the
+pinned SciPy 1.15.3 minor-index allocation/scan mismatch. Native raw buffers
+are checked independently for preservation.
+
 ## Public score-only feature-selection helpers
 
 `f_classif(X,y)`, `chi2(X,y)` and `f_regression(X,y,center,force_finite)` are
