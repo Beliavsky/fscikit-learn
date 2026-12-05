@@ -1,5 +1,19 @@
 # API conventions and recipes
 
+## CSC single-source graph paths
+
+`lengths=single_source_shortest_path_length(graph,source,cutoff)` also accepts
+owned real64 CSC adjacency through `sklearn_graph` and the facade. The source
+is one-based; the integer result has one entry per row and uses -1 for
+unreachable vertices. An optional nonnegative cutoff limits the number of hops.
+Every active stored coordinate is an edge, including explicit zeros, duplicate
+cancellations and NaN/Inf data. Unused trailing capacity is ignored.
+
+The CSC adapter copies active entries into CSR and runs the existing directed
+BFS without densifying or modifying input storage. Rectangular inputs retain
+the existing reachable-column bounds checks. Caller IEEE state is unchanged.
+Run `fpm run --example csc_graph` for full and cutoff facade queries.
+
 ## CSC batch and incremental moments
 
 `mean_variance_axis(x,axis,means,variances,weights,sum_weights)` and

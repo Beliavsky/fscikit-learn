@@ -22692,3 +22692,22 @@ validation/results/csc_moments. Cleanup removes all 33 generated executables /
 Post-cleanup source/object/report/snapshot hashes verify; free space is
 4,540,379,136 bytes. Core types stay 225; broader translation remains unfinished.
 Nothing was pushed.
+
+
+## CSC single-source unweighted graph paths
+
+Extended sklearn single_source_shortest_path_length to owned real64 CSC
+adjacency, using the existing stable active-prefix CSR conversion and directed
+BFS. Explicit stored zeros and duplicate cancellations remain structural edges;
+NaN/Inf values need no arithmetic. Unused capacity is ignored, raw CSC input
+remains unchanged and no dense adjacency is allocated. The existing one-based
+source / integer length-vector adapter, cutoff rules, unreachable -1 values and
+rectangular reachable-column diagnostics apply unchanged.
+
+Native regressions include structural/cancelled/nonfinite edges, disconnected
+queries, raw capacity and caller IEEE state, plus a 100,000-node zero-valued
+sparse chain. The checked reference audit passes all 143 configurations with
+exact integer lengths and raw-storage comparisons. Final coherent optimized,
+package and cleanup verification will be recorded below. Original typed
+integration remains MIT with retained sklearn, SciPy and NetworkX BSD credit.
+No core estimator type or extension algorithm is added; core types stay 225.

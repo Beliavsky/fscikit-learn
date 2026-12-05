@@ -18218,3 +18218,12 @@ Sparse peaks 28,770,304/28,717,056 bytes, below 128 MiB. All 284 other native
 sources unchanged; prior CSR bodies reconstruct against 96040e7. Cleanup
 removed 33 EXEs / 930,942,208 bytes; retained hashes verify afterward. Free
 space 4,540,379,136 bytes. Core types 225; broader goal active. No push.
+
+
+CSC graph BFS implementation: single_source_shortest_path_length accepts
+owned CSC adjacency through an active-prefix CSR conversion. Structural zeros,
+duplicate cancellations and nonfinite values remain edges; input storage and
+IEEE state remain unchanged. Checked/scoped-O3 profiles each pass 12 native
+regressions plus facade example and all 143 exact Source cases, including
+17 paired rejections. Prior graph bodies reconstruct against 317b7ab; 284
+other native sources unchanged. Final package snapshot/cleanup pending.

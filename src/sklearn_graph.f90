@@ -4,14 +4,29 @@
 module sklearn_graph
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use,intrinsic::ieee_arithmetic,only:ieee_is_nan
   implicit none
   private
   public::single_source_shortest_path_length
   interface single_source_shortest_path_length
     module procedure shortest_real,shortest_integer,shortest_logical,shortest_csr
+    module procedure shortest_csc
   end interface
 contains
+  function shortest_csc(graph,source,cutoff) result(lengths)
+    type(csc_matrix),intent(in)::graph
+    integer,intent(in)::source
+    integer,optional,intent(in)::cutoff
+    integer,allocatable::lengths(:)
+    type(csr_matrix)::rows
+    ! Source CSC -> LIL traverses a CSR conversion. Preserve every active
+    ! stored edge, including explicit zeros and duplicate cancellations.
+    ! The owned conversion copies storage and ignores inactive capacity.
+    rows=csr_from_csc(graph)
+    lengths=shortest_csr(rows,source,cutoff)
+  end function
+
   function shortest_real(graph,source,cutoff) result(lengths)
     real(dp),intent(in)::graph(:,:)
     integer,intent(in)::source
