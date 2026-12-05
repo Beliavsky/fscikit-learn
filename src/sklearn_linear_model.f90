@@ -120,7 +120,7 @@ module sklearn_linear_model
     integer :: max_iter=10000,n_iter_=0
     logical :: converged_=.false.,warm_start=.false.
     integer::random_state=0
-    character(16)::selection='cyclic'
+    character(16)::selection='cyclic',precompute_mode='false'
     real(dp)::dual_gap_=0
     real(dp),allocatable::dual_gaps_(:)
     integer,allocatable::n_iter_per_target_(:)
@@ -149,8 +149,14 @@ module sklearn_linear_model
     real(dp) :: eps=1.e-3_dp,alpha_=0,l1_ratio_=0,best_mse_=0
     real(dp), allocatable :: alphas(:),l1_ratios(:),alphas_(:,:),mse_path_(:,:,:)
     logical :: all_cv_converged_=.false.
+    character(16)::precompute='auto'
   contains
-    procedure :: fit_dense=>elastic_cv_fit
+    procedure :: fit_dense=>elastic_cv_fit,fit_dense_weighted=>coordinate_cv_dw,fit_scalar_dw=>coordinate_cv_dws
+    procedure :: fit_matrix=>coordinate_cv_dm,fit_scalar_dm=>coordinate_cv_dms
+    procedure :: fit_sparse=>coordinate_cv_sv,fit_scalar_sv=>coordinate_cv_svs
+    procedure :: fit_sparse_matrix=>coordinate_cv_sm,fit_scalar_sm=>coordinate_cv_sms
+    procedure :: elastic_fit_cv=>coordinate_cv_cv,elastic_fit_cvs=>coordinate_cv_cvs
+    procedure :: elastic_fit_cm=>coordinate_cv_cm,elastic_fit_cms=>coordinate_cv_cms
   end type
   type, extends(elastic_net_cv) :: lasso_cv
   contains
@@ -2691,6 +2697,7 @@ contains
     call require(self%alpha>=0.and.self%l1_ratio>=0.and.self%l1_ratio<=1,'invalid coordinate estimator penalties')
     call require(self%max_iter>0.and.self%tol>=0,'invalid coordinate estimator iteration controls')
     call require(self%selection=='cyclic'.or.self%selection=='random','invalid coordinate estimator selection')
+    call require(self%precompute_mode=='false'.or.self%precompute_mode=='true','coordinate estimator precompute_mode must be false or true')
     call require(self%random_state>=0,'coordinate estimator random_state must be nonnegative')
     call check_x(y);n=size(y,1);t=size(y,2)
     if(present(dense))then
@@ -2739,7 +2746,7 @@ contains
       end if
     end if
     control%l1_ratio=self%l1_ratio;control%positive=self%positive;control%tol=self%tol
-    control%max_iter=self%max_iter;control%selection=self%selection;control%random_state=self%random_state;control%precompute='false'
+    control%max_iter=self%max_iter;control%selection=self%selection;control%random_state=self%random_state;control%precompute=self%precompute_mode
     if(present(dense))then
       a=dense-spread(xm,1,n)
       if(present(sample_weight))then
@@ -2776,84 +2783,317 @@ contains
   end subroutine
 
   subroutine elastic_cv_fit(self,x,y)
-    class(elastic_net_cv), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:),y(:)
-    type(elastic_net) :: model
-    real(dp), allocatable :: ratios(:),grid(:),xc(:,:),yc(:),xm(:),prediction(:)
-    integer, allocatable :: indices(:),train(:)
-    real(dp) :: ym,alpha_max,mse
-    integer :: n,p,na,nr,r,a,f,first,last,fold_size,i,best_a,best_r
-    call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1])); n=size(y); p=size(x,2)
-    if(self%positive) call positive_data_check(x,y)
-    call require(self%cv>=2.and.self%cv<=n,'invalid coordinate CV fold count')
-    call require(ieee_is_finite(self%tol),'nonfinite coordinate CV tolerance')
-    call require(self%tol>0.and.self%max_iter>0,'invalid coordinate CV iteration controls')
-    ratios=[self%l1_ratio]
-    if(allocated(self%l1_ratios)) ratios=self%l1_ratios
-    call require(size(ratios)>0,'empty coordinate CV l1 ratios')
-    call require(all(ieee_is_finite(ratios)),'nonfinite coordinate CV l1 ratios')
-    call require(all(ratios>0).and.all(ratios<=1),'coordinate CV l1 ratios must be in (0,1]')
-    nr=size(ratios)
-    if(allocated(self%alphas)) then
-      call require(size(self%alphas)>0,'empty coordinate CV alpha grid')
-      call require(all(ieee_is_finite(self%alphas)),'nonfinite coordinate CV alphas')
-      call require(all(self%alphas>0),'coordinate CV alphas must be positive')
-      grid=self%alphas(argsort(-self%alphas)); na=size(grid)
-    else
-      call require(self%n_alphas>0,'coordinate CV n_alphas must be positive')
-      call require(ieee_is_finite(self%eps),'nonfinite coordinate CV eps')
-      call require(self%eps>0.and.self%eps<=1,'coordinate CV eps must be in (0,1]')
-      na=self%n_alphas
+    class(elastic_net_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:)
+    call coordinate_cv_solve(self,y,dense=x)
+  end subroutine
+  subroutine coordinate_cv_dw(self,x,y,sample_weight)
+    class(elastic_net_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    real(dp),intent(in)::sample_weight(:)
+    call coordinate_cv_solve(self,y,sample_weight,dense=x)
+  end subroutine
+  subroutine coordinate_cv_dws(self,x,y,sample_weight)
+    class(elastic_net_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    real(dp),intent(in)::sample_weight
+    call coordinate_cv_solve(self,y,dense=x)
+  end subroutine
+  subroutine coordinate_cv_dm(self,x,y,sample_weight)
+    class(elastic_net_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(size(y,2)==1,'coordinate CV requires one response; use MultiTask models for multiple responses')
+    call coordinate_cv_solve(self,y(:,1),sample_weight,dense=x)
+  end subroutine
+  subroutine coordinate_cv_dms(self,x,y,sample_weight)
+    class(elastic_net_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    real(dp),intent(in)::sample_weight
+    call require(size(y,2)==1,'coordinate CV requires one response; use MultiTask models for multiple responses')
+    call coordinate_cv_solve(self,y(:,1),dense=x)
+  end subroutine
+  subroutine coordinate_cv_sv(self,x,y,sample_weight)
+    class(elastic_net_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call coordinate_cv_solve(self,y,sample_weight,sparse=x)
+  end subroutine
+  subroutine coordinate_cv_svs(self,x,y,sample_weight)
+    class(elastic_net_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),intent(in)::sample_weight
+    call coordinate_cv_solve(self,y,sparse=x)
+  end subroutine
+  subroutine coordinate_cv_sm(self,x,y,sample_weight)
+    class(elastic_net_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(size(y,2)==1,'coordinate CV requires one response; use MultiTask models for multiple responses')
+    call coordinate_cv_solve(self,y(:,1),sample_weight,sparse=x)
+  end subroutine
+  subroutine coordinate_cv_sms(self,x,y,sample_weight)
+    class(elastic_net_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),intent(in)::sample_weight
+    call require(size(y,2)==1,'coordinate CV requires one response; use MultiTask models for multiple responses')
+    call coordinate_cv_solve(self,y(:,1),sparse=x)
+  end subroutine
+  subroutine coordinate_cv_cv(self,x,y,sample_weight)
+    class(elastic_net_cv),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call x%validate();call require(all(ieee_is_finite(x%data)),'coordinate CV CSC data must be finite')
+    call coordinate_cv_solve(self,y,sample_weight,sparse=csr_from_csc(x))
+  end subroutine
+  subroutine coordinate_cv_cvs(self,x,y,sample_weight)
+    class(elastic_net_cv),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),intent(in)::sample_weight
+    call x%validate();call require(all(ieee_is_finite(x%data)),'coordinate CV CSC data must be finite')
+    call coordinate_cv_solve(self,y,sparse=csr_from_csc(x))
+  end subroutine
+  subroutine coordinate_cv_cm(self,x,y,sample_weight)
+    class(elastic_net_cv),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(size(y,2)==1,'coordinate CV requires one response; use MultiTask models for multiple responses')
+    call x%validate();call require(all(ieee_is_finite(x%data)),'coordinate CV CSC data must be finite')
+    call coordinate_cv_solve(self,y(:,1),sample_weight,sparse=csr_from_csc(x))
+  end subroutine
+  subroutine coordinate_cv_cms(self,x,y,sample_weight)
+    class(elastic_net_cv),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),intent(in)::sample_weight
+    call require(size(y,2)==1,'coordinate CV requires one response; use MultiTask models for multiple responses')
+    call x%validate();call require(all(ieee_is_finite(x%data)),'coordinate CV CSC data must be finite')
+    call coordinate_cv_solve(self,y(:,1),sparse=csr_from_csc(x))
+  end subroutine
+  function coordinate_cv_path(self,y,ratio,alphas,xm,ym,sample_weight,dense,sparse,normalize)result(fit)
+    class(elastic_net_cv),intent(in)::self
+    real(dp),intent(in)::y(:),ratio
+    real(dp),optional,intent(in)::alphas(:),sample_weight(:),dense(:,:)
+    type(csr_matrix),optional,intent(in)::sparse
+    logical,optional,intent(in)::normalize
+    real(dp),allocatable,intent(out)::xm(:)
+    real(dp),intent(out)::ym
+    type(coordinate_path_result)::fit
+    type(coordinate_path_options)::control
+    real(dp),allocatable::weights(:),a(:,:),target(:),variance(:),scales(:)
+    real(dp)::mass,factor,total
+    logical::rescale
+    integer::n,p,i,j
+    n=size(y);if(present(dense))then;p=size(dense,2);else;p=sparse%n_cols;end if
+    rescale=.true.;if(present(normalize))rescale=normalize
+    weights=spread(1._dp,1,n)
+    if(present(sample_weight))then
+      weights=sample_weight
+      if(rescale)weights=weights*(real(n,dp)/numpy_sum(weights))
     end if
-    if(allocated(self%alphas_)) deallocate(self%alphas_,self%mse_path_)
-    allocate(self%alphas_(na,nr),self%mse_path_(na,self%cv,nr))
-    allocate(xc(n,p),yc(n),xm(p)); call centered(x,y,self%fit_intercept,xc,yc,xm,ym)
-    do r=1,nr
-      if(allocated(self%alphas)) then
-        self%alphas_(:,r)=grid
+    allocate(xm(p),scales(p));xm=0;ym=0;scales=1;target=y
+    if(self%fit_intercept)then
+      mass=real(n,dp);if(present(sample_weight))mass=numpy_sum(weights)
+      if(present(sample_weight))then;ym=numpy_sum(y*weights)/mass
+      else;ym=numpy_sum(y)/mass;end if
+      if(present(dense))then
+        do j=1,p
+          ! Fold row selection produces C-order Source arrays before preprocessing.
+          total=0
+          do i=1,n
+            if(present(sample_weight))then;total=total+dense(i,j)*weights(i)
+            else;total=total+dense(i,j);end if
+          end do
+          xm(j)=total/mass
+        end do
       else
-        alpha_max=maxval(abs(matmul(transpose(xc),yc)))/(n*ratios(r))
-        if(alpha_max<=1.e-15_dp) then
-          self%alphas_(:,r)=1.e-15_dp
-        else
-          self%alphas_(:,r)=[(alpha_max*exp(log(self%eps)*real(a-1,dp)/max(1,na-1)),a=1,na)]
-        end if
+        if(present(sample_weight))then;call mean_variance_axis(sparse,0,xm,variance,weights)
+        else;call mean_variance_axis(sparse,0,xm,variance);end if
+      end if
+      target=target-ym
+    end if
+    control%l1_ratio=ratio;control%tol=self%tol;control%max_iter=self%max_iter
+    control%selection=self%selection;control%random_state=self%random_state;control%positive=self%positive;control%precompute=self%precompute
+    if(present(dense))then
+      a=dense-spread(xm,1,n)
+      if(present(sample_weight))then
+        do i=1,n
+          factor=sqrt(weights(i));a(i,:)=a(i,:)*factor;target(i)=target(i)*factor
+        end do
+      end if
+      fit=enet_path(a,target,control,alphas)
+    else if(present(sample_weight))then
+      fit=enet_path(sparse,target,control,alphas,sample_weight=weights,x_offset=xm,x_scale=scales)
+    else
+      fit=enet_path(sparse,target,control,alphas,x_offset=xm,x_scale=scales)
+    end if
+  end function
+  function coordinate_cv_grid(self,y,ratios,sample_weight,dense,sparse)result(grid)
+    class(elastic_net_cv),intent(in)::self
+    real(dp),intent(in)::y(:),ratios(:)
+    real(dp),optional,intent(in)::sample_weight(:),dense(:,:)
+    type(csr_matrix),optional,intent(in)::sparse
+    real(dp),allocatable::grid(:,:),xm(:),variance(:),target(:),weighted_y(:),cross(:),a(:,:)
+    real(dp)::mass,ym,maximum
+    integer::n,p,j,k,r,i
+    n=size(y);if(present(dense))then;p=size(dense,2);else;p=sparse%n_cols;end if
+    allocate(xm(p));xm=0;ym=0;mass=real(n,dp);target=y
+    if(present(sample_weight))mass=numpy_sum(sample_weight)
+    if(self%fit_intercept)then
+      if(present(sample_weight))then;ym=numpy_sum(y*sample_weight)/mass
+      else;ym=numpy_sum(y)/mass;end if
+      if(present(dense))then
+        do j=1,p
+          if(present(sample_weight))then;xm(j)=numpy_sum(dense(:,j)*sample_weight)/mass
+          else;xm(j)=numpy_sum(dense(:,j))/mass;end if
+        end do
+      else
+        if(present(sample_weight))then;call mean_variance_axis(sparse,0,xm,variance,sample_weight)
+        else;call mean_variance_axis(sparse,0,xm,variance);end if
+      end if
+      target=target-ym
+    end if
+    weighted_y=target;if(present(sample_weight))weighted_y=weighted_y*sample_weight
+    if(present(dense))then
+      a=dense-spread(xm,1,n);cross=matmul(transpose(a),weighted_y)
+    else
+      allocate(cross(p));cross=0
+      do i=1,n
+        do k=sparse%indptr(i),sparse%indptr(i+1)-1
+          j=sparse%indices(k);cross(j)=cross(j)+sparse%data(k)*weighted_y(i)
+        end do
+      end do
+      cross=cross-numpy_sum(weighted_y)*xm
+    end if
+    allocate(grid(self%n_alphas,size(ratios)))
+    do r=1,size(ratios)
+      maximum=maxval(sqrt(cross**2))/(mass*ratios(r))
+      if(maximum<=1.e-15_dp)then;grid(:,r)=1.e-15_dp
+      else
+        do k=1,self%n_alphas
+          if(self%n_alphas==1)then;grid(k,r)=maximum
+          else;grid(k,r)=10._dp**(log10(maximum)+(k-1)*(log10(maximum*self%eps)-log10(maximum))/(self%n_alphas-1));end if
+        end do
+        grid(1,r)=maximum;if(self%n_alphas>1)grid(self%n_alphas,r)=maximum*self%eps
       end if
     end do
-    indices=[(i,i=1,n)]; self%all_cv_converged_=.true.
-    model%fit_intercept=self%fit_intercept; model%positive=self%positive
-    model%max_iter=self%max_iter; model%tol=self%tol
+  end function
+  subroutine coordinate_cv_solve(self,y,sample_weight,dense,sparse)
+    class(elastic_net_cv),intent(inout)::self
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:),dense(:,:)
+    type(csr_matrix),optional,intent(in)::sparse
+    type(ieee_status_type)::status
+    type(coordinate_path_result)::path
+    type(elastic_net)::model
+    type(csr_matrix)::work,train_x,test_x
+    real(dp),allocatable::ratios(:),grid(:),xm(:),coefs(:,:),prediction(:,:),residual(:),fold_weights(:)
+    integer,allocatable::indices(:),train(:),test(:),order(:)
+    real(dp)::ym,total,mse,best
+    integer::n,p,na,nr,r,f,a,i,first,last,fold_size,best_a,best_r
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    n=size(y);call check_x(reshape(y,[n,1]))
+    if(present(dense))then;call check_xy(dense,n);p=size(dense,2)
+    else
+      work=csr_active_prefix(sparse);call work%validate();p=work%n_cols
+      call require(work%n_rows==n.and.p>0,'coordinate CV sparse shape mismatch')
+      call require(all(ieee_is_finite(work%data)),'coordinate CV sparse values must be finite')
+    end if
+    call require(self%cv>=2.and.self%cv<=n,'invalid coordinate CV fold count')
+    call require(ieee_is_finite(self%tol).and.self%tol>=0.and.self%max_iter>0,'invalid coordinate CV iteration controls')
+    call require(self%random_state>=0,'coordinate CV random_state must be nonnegative')
+    call require(self%selection=='cyclic'.or.self%selection=='random','invalid coordinate CV selection')
+    call require(any(self%precompute==[character(16)::'auto','true','false']),'invalid coordinate CV precompute')
+    call require(ieee_is_finite(self%eps).and.self%eps>0.and.self%n_alphas>=1,'invalid coordinate CV grid controls')
+    if(present(sample_weight))then
+      call require(size(sample_weight)==n,'coordinate CV sample weight count mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'coordinate CV sample weights must be finite')
+      call require(numpy_sum(sample_weight)/=0,'coordinate CV weights must have nonzero total')
+    end if
+    ratios=[self%l1_ratio];if(allocated(self%l1_ratios))ratios=self%l1_ratios
+    select type(self)
+    type is(lasso_cv);ratios=[1._dp];self%l1_ratios=ratios;self%l1_ratio=1
+    end select
+    call require(size(ratios)>0,'coordinate CV ratio grid must be nonempty')
+    call require(all(ieee_is_finite(ratios)),'coordinate CV ratios must be finite')
+    call require(all(ratios>=0).and.all(ratios<=1),'coordinate CV ratios must lie in [0,1]')
+    nr=size(ratios)
+    if(allocated(self%alphas))then
+      call require(size(self%alphas)>0,'coordinate CV alpha grid must be nonempty')
+      call require(all(ieee_is_finite(self%alphas)).and.all(self%alphas>=0),'coordinate CV alphas must be finite and nonnegative')
+      order=argsort(-self%alphas);grid=self%alphas(order);na=size(grid)
+      if(allocated(self%alphas_))deallocate(self%alphas_)
+      self%alphas_=spread(grid,2,nr)
+    else
+      call require(all(ratios>0),'automatic coordinate CV grid requires positive ratios')
+      if(present(dense))then;self%alphas_=coordinate_cv_grid(self,y,ratios,sample_weight,dense=dense)
+      else;self%alphas_=coordinate_cv_grid(self,y,ratios,sample_weight,sparse=work);end if
+      na=self%n_alphas
+    end if
+    if(allocated(self%mse_path_))deallocate(self%mse_path_)
+    allocate(self%mse_path_(na,self%cv,nr));indices=[(i,i=1,n)];self%all_cv_converged_=.true.
     do r=1,nr
-      model%l1_ratio=ratios(r); first=1
+      first=1
       do f=1,self%cv
-        fold_size=n/self%cv
-        if(f<=mod(n,self%cv)) fold_size=fold_size+1
-        last=first+fold_size-1; train=pack(indices,indices<first.or.indices>last)
+        fold_size=n/self%cv;if(f<=mod(n,self%cv))fold_size=fold_size+1
+        last=first+fold_size-1;test=indices(first:last);train=pack(indices,indices<first.or.indices>last)
+        if(present(sample_weight))then
+          fold_weights=sample_weight(train)
+          call require(numpy_sum(fold_weights)/=0.and.numpy_sum(sample_weight(test))/=0,'coordinate CV fold weights have zero total')
+        end if
+        if(present(dense))then
+          if(present(sample_weight))then;path=coordinate_cv_path(self,y(train),ratios(r),self%alphas_(:,r),xm,ym,fold_weights,dense=dense(train,:))
+          else;path=coordinate_cv_path(self,y(train),ratios(r),self%alphas_(:,r),xm,ym,dense=dense(train,:));end if
+          coefs=path%coefficients(1,:,:);prediction=matmul(dense(test,:),coefs)
+        else
+          train_x=ransac_csr_rows(work,train);test_x=ransac_csr_rows(work,test)
+          if(present(sample_weight))then;path=coordinate_cv_path(self,y(train),ratios(r),self%alphas_(:,r),xm,ym,fold_weights,sparse=train_x)
+          else;path=coordinate_cv_path(self,y(train),ratios(r),self%alphas_(:,r),xm,ym,sparse=train_x);end if
+          coefs=path%coefficients(1,:,:);prediction=test_x%matmul(coefs)
+        end if
+        self%all_cv_converged_=self%all_cv_converged_.and.all(path%converged)
         do a=1,na
-          model%alpha=self%alphas_(a,r); call model%fit(x(train,:),y(train))
-          prediction=model%predict(x(first:last,:))
-          self%mse_path_(a,f,r)=sum((prediction-y(first:last))**2)/fold_size
-          self%all_cv_converged_=self%all_cv_converged_.and.model%converged_
+          residual=prediction(:,a)-y(test);residual=residual+(ym-dot_product(xm,coefs(:,a)));residual=residual**2
+          if(present(sample_weight))residual=residual*sample_weight(test)
+          if(na==1)then;total=numpy_sum(residual)
+          else
+            total=0;do i=1,size(residual);total=total+residual(i);end do
+          end if
+          if(present(sample_weight))then;self%mse_path_(a,f,r)=total/numpy_sum(sample_weight(test))
+          else;self%mse_path_(a,f,r)=total/fold_size;end if
         end do
         first=last+1
       end do
     end do
-    self%best_mse_=huge(1._dp); best_a=1; best_r=1
+    best=huge(1._dp);best_a=1;best_r=1
     do r=1,nr
       do a=1,na
-        mse=sum(self%mse_path_(a,:,r))/self%cv
-        if(mse<self%best_mse_) then
-          self%best_mse_=mse; best_a=a; best_r=r
-        end if
+        mse=0;do f=1,self%cv;mse=mse+self%mse_path_(a,f,r);end do;mse=mse/self%cv
+        if(mse<best)then;best=mse;best_a=a;best_r=r;end if
       end do
     end do
-    self%alpha_=self%alphas_(best_a,best_r); self%l1_ratio_=ratios(best_r)
-    self%alpha=self%alpha_; self%l1_ratio=self%l1_ratio_
-    model%alpha=self%alpha;model%l1_ratio=self%l1_ratio;model%selection=self%selection;model%random_state=self%random_state
-    call model%fit(x,y)
-    self%elastic_net=model;self%n_features_in_=p
+    self%best_mse_=best;self%alpha_=self%alphas_(best_a,best_r);self%l1_ratio_=ratios(best_r)
+    model%alpha=self%alpha_;model%l1_ratio=self%l1_ratio_;model%fit_intercept=self%fit_intercept;model%positive=self%positive
+    model%tol=self%tol;model%max_iter=self%max_iter;model%selection=self%selection;model%random_state=self%random_state
+    if(self%precompute/='auto')model%precompute_mode=self%precompute
+    if(present(dense))then
+      if(present(sample_weight))then;call model%fit(dense,y,sample_weight)
+      else;call model%fit(dense,y);end if
+    else;call model%fit(work,y,sample_weight);end if
+    self%elastic_net=model
+    call ieee_set_status(status)
   end subroutine
-
   subroutine logistic_fit(self,x,y,sample_weight)
     class(logistic_regression), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)

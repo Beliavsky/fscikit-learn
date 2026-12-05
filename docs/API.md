@@ -1,3 +1,34 @@
+## ElasticNetCV/LassoCV weighted sparse paths
+
+ElasticNetCV and LassoCV now fit dense/CSR/CSC designs with scalar/vector weights
+and vector or one-column targets. Each fold preprocesses its training rows,
+normalizes training weights, solves one warm alpha path per ratio, and computes
+weighted validation MSE. Fold scores are averaged without weighting folds.
+Manual grids allow zero/duplicate alphas; automatic grids use weighted centered
+correlations and preserve the Source grid order. LassoCV forces ratio one.
+Selected parameters are refitted on the complete design with the original weights.
+
+Set CV `precompute` to `auto`, `true` or `false`; sparse paths ignore Gram storage.
+The final dense refit uses Gram when explicitly requested, while CV auto refits
+use the direct estimator route. Plain ElasticNet/Lasso expose `precompute_mode`
+(`true`/`false`) for the corresponding dense fit control. Scalar weights remain
+ignored. Fitting preserves full caller IEEE status; sparse designs are not
+densified. Metadata retains the native `(alpha,fold,ratio)` MSE and
+`(alpha,ratio)` grid layout, including Lasso's explicit ratio axis.
+
+SelectFromModel accepts these weighted CV fits, column adapters and fitted
+constructor prototypes. Multiresponse targets require the separate multi-task
+estimators. Custom splitters, parallelism, caller Gram arrays and general metadata
+routing remain gaps. Recompile users after the public binding/field changes.
+
+Six retained unregularized dense Gram cases have different final iteration counts
+from pinned sklearn 1.6.1. Coefficients, selected parameters, predictions, MSE paths
+and final dual gaps agree within the documented tolerance; strict iteration parity
+is false. Reference reports retain those failures separately from unexpected
+failures and check the fitted least-squares solution independently. The goal of
+broader numerical equivalence remains unfinished. See
+`example/coordinate_cv_paths.f90` and `validation/compare_coordinate_cv_paths.py`.
+
 ## ElasticNet and Lasso estimator coordinate backends
 
 ElasticNet and Lasso now use the shared sklearn-style coordinate paths for
@@ -17,10 +48,9 @@ response, `n_iter_` the maximum iteration count, and `converged_` requires all
 responses to converge. Fitting restores full caller IEEE status. Dense/CSR/CSC
 predictions and weighted vector/matrix R2 use the corresponding native methods.
 
-Dense weighted/matrix fitting and sparse fitting now reject CV subclasses rather
-than accidentally invoking inherited OLS methods. ElasticNetCV/LassoCV retain
-the existing CV controller, with their final dense fit using the shared backend.
-Sparse CV estimator fitting remains a gap. SelectFromModel supports these new
+CV weighted and sparse overloads now use the controller described above.
+The plain estimator helper still excludes CV subclasses to keep their fit
+controllers distinct. SelectFromModel supports these new
 fits and clears warm coefficients on constructor clones; shared clone sites and
 RFE do so as well. The new public fields/bindings require recompilation.
 

@@ -24004,3 +24004,17 @@ executables / 1,057,110,812 bytes (about 1,008 MiB) from two verified task-owned
 temporary roots. Retained source/object/report/snapshot hashes verify afterward;
 free space is 2,550,689,792 bytes. Existing MIT/BSD attribution is retained.
 Nothing was pushed.
+
+
+## Weighted dense/sparse coordinate CV paths
+
+Replaced independent per-alpha CV fits with shared fold paths for dense/CSR/CSC
+ElasticNetCV/LassoCV, weighted automatic grids, fold-specific weight normalization,
+weighted validation MSE and full-data refits. Added scalar/column adapters and
+selector integration, preserving IEEE state without a dense sparse design.
+Explicit Gram refit routing also exposes plain-estimator precompute_mode.
+Two identified modules reconstruct against ddbbd46; 283 other native sources
+are unchanged. Six unregularized Gram iteration-count differences remain
+strict Source failures and are not hidden or counted as exact parity. Final
+package/profile/reference/cleanup evidence follows. Broader translation is
+unfinished; core types stay 225. Existing MIT/BSD notices are retained.
