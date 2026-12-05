@@ -23791,3 +23791,17 @@ executables / 622,435,205 bytes (about 594 MiB) from two verified task-owned
 temporary roots. Retained source/object/report/snapshot hashes verify afterward;
 free space is 3,342,172,160 bytes. Core types stay 225; broader translation remains
 unfinished. Nothing was pushed.
+
+
+## Sparse SelectFromModel estimator fitting
+
+Added CSR/CSC real/integer vector fit and fit_transform with typed native sparse
+base dispatch, fit weights, constructor-only fitted-prototype cloning, feature
+metadata and IEEE preservation. Nineteen native base types are covered; MLP/NB
+importance callbacks and existing solver limits remain explicit. Sparse designs
+are never densified by this wrapper. Dense fitting and prior sparse projections
+remain unchanged. The identified header/preparation changes and new procedures
+reconstruct the original module against 7197681; 284 other native sources remain
+unchanged. Sparse matrix targets, streaming and composition remain gaps. Final
+package, checked/O3 reference and cleanup evidence follows. Core types stay 225;
+broader translation remains unfinished. Existing MIT/BSD notices are retained.

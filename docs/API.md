@@ -1,3 +1,35 @@
+## Sparse SelectFromModel fitting
+
+`select_from_model%fit` and `%fit_transform` accept CSR/CSC designs with real
+or integer vector targets. Non-prefit calls clone the estimator parameters,
+fit the owned copy through native CSR methods, and retain the existing sparse
+projections, inverse maps, feature names and cap callbacks. Sparse inputs stay
+compressed; CSC is converted to CSR without a dense design. Fits and projections
+preserve full caller IEEE status. Supplied fitted or warm-start prototypes are
+left unchanged and their fitted state does not initialize the new fit.
+
+Supported regression bases are LinearRegression, Ridge, HuberRegressor,
+RANSACRegressor, Tweedie/Poisson/GammaRegressor, SGDRegressor,
+PassiveAggressiveRegressor and MLPRegressor. Classification supports
+LogisticRegression/LogisticRegressionCV, SGDClassifier, Perceptron,
+PassiveAggressiveClassifier, Multinomial/Bernoulli/ComplementNB and MLPClassifier.
+Choose a CSR-capable logistic solver such as `lbfgs`; the legacy
+`native-newton` logistic route remains dense-only. Weights pass through where
+supported; passive-aggressive and MLP fits reject
+sample_weight, as in sklearn 1.6.1. MLP and discrete NB need an importance
+callback, just as their Python counterparts need an explicit importance getter;
+RANSAC's native coefficient field is an existing adapter for its fitted base's
+coefficients. All underlying solver and importance-extraction limits still apply.
+
+Real classifier targets must be finite integral native integers; integer targets
+can also fit a regression base. With prefit=true, supplied targets/weights remain
+ignored. Non-prefit designs must be nonempty, finite, and have matching targets.
+Raw duplicate/zero storage is preserved through active-prefix conversion and
+existing backend contracts. Sparse matrix targets, partial_fit, further bases
+(including sparse coordinate-descent estimators) and sparse pipeline composition
+remain gaps. Recompile users after the new type-bound generic overloads. See
+`example/sparse_model_fit.f90` and `validation/compare_sparse_model_fit.py`.
+
 ## Sparse SelectFromModel prefit and projections
 
 `select_from_model` accepts CSR and CSC inputs for `transform` and
@@ -25,8 +57,8 @@ queries do not invoke the callback again. Direct prefit queries truncate a
 positive oversized integer cap to the available features, as in sklearn; fit
 continues validating it against input width. Metadata, thresholds, importance
 callbacks and supported prefit base models retain the existing native contracts.
-Sparse projections and prefit calls restore full caller IEEE status. Sparse
-non-prefit base fitting, partial_fit and sparse pipeline composition remain gaps.
+Sparse projections and prefit calls restore full caller IEEE status. Sparse vector base fitting is described above; sparse matrix targets, partial_fit
+and sparse pipeline composition remain gaps.
 Recompile dependent code after the public type/binding changes. See
 `example/sparse_model_selection.f90`. Reference comparisons use an identified
 active-prefix Source adapter for finite inactive CSR capacity, avoiding the
