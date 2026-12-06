@@ -35,6 +35,10 @@ and the `callable_diffusion` example.
 IsolationForest supports CSR scoring, decisions and prediction. See the
 [CSR query API](docs/API.md#isolationforest-csr-queries) and the `isolation_csr` example.
 
+FunctionTransformer supports CSR callbacks, sparse validation and inverse
+checks. See the [CSR callback API](docs/API.md#functiontransformer-csr-callbacks)
+and the `function_csr` example.
+
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).
 Trees and forests also support integer, fractional, `sqrt`, `log2`, and all-feature

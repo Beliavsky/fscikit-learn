@@ -20,7 +20,8 @@ def main():
     modules=['sklearn_function_transformer','sklearn_feature_composition','sklearn_compose']
     tests=['test_function_csr','test_function_csr_clones','test_function_transformer','test_column_transformer','test_feature_union','test_transformed_target','test_pipeline','test_frozen']
     drivers=['reference_function_csr_driver','reference_function_transformer_driver','reference_composition_driver','reference_transformed_target_driver']
-    files=[*root.glob('src/*.f90'),*[root/'test'/(n+'.f90') for n in tests],*[root/'app'/(n+'.f90') for n in drivers],root/'example/function_csr.f90',root/'example/feature_composition.f90',root/'example/transformed_targets.f90',*root.glob('validation/*.py'),*deps.iterdir(),root/'LICENSE',root/'THIRD_PARTY_NOTICES.md',fc,Path(sys.executable)]
+    helpers=['reference_transform_functions','reference_composition_models']
+    files=[*[root/'app'/(n+'.f90') for n in helpers],*root.glob('src/*.f90'),*[root/'test'/(n+'.f90') for n in tests],*[root/'app'/(n+'.f90') for n in drivers],root/'example/function_csr.f90',root/'example/feature_composition.f90',root/'example/transformed_targets.f90',*root.glob('validation/*.py'),*deps.iterdir(),root/'LICENSE',root/'THIRD_PARTY_NOTICES.md',fc,Path(sys.executable)]
     frozen={str(p.resolve()):sha(p) for p in files if p.is_file()}
     result=dict(profile=a.profile,status='running',inputs_sha256=frozen,objects_sha256={},binaries={},native=[],guards=[],audits={},retained_objects={})
     def save():a.report.write_text(json.dumps(result,indent=2)+'\n')
@@ -37,6 +38,10 @@ def main():
             target=retained/original.name;shutil.copy2(original,target)
             result['retained_objects'][str(original)]=dict(copy=str(target.resolve()),sha256=sha(target))
         save()
+    for name in helpers:
+        obj=work/(name+'.o')
+        run([fc,*flags,*checked,'-c',root/'app'/(name+'.f90'),'-o',obj],check=True)
+        objects.append(obj);result['objects_sha256'][str(obj)]=sha(obj);save()
     for folder,names in [('test',tests),('example',['function_csr','feature_composition','transformed_targets']),('app',drivers)]:
         for name in names:
             source=root/folder/(name+'.f90');assert source.is_file(),source
@@ -60,7 +65,7 @@ def main():
     result['audits']['csr']=dict(path=str(report.resolve()),sha256=sha(report),returncode=p.returncode);save()
     legacy_profile='checked' if a.profile=='checked' else 'release'
     for key,script,driver in [('dense','compare_function_transformer.py',drivers[1]),
-            ('columns','compare_feature_composition.py',drivers[2]),('union','compare_feature_union.py',drivers[2]),
+            ('columns','compare_column_transformer.py',drivers[2]),('union','compare_feature_union.py',drivers[2]),
             ('target','compare_transformed_target.py',drivers[3])]:
         command=[sys.executable,root/'validation'/script,'--executable',result['binaries'][driver]['path'],'--profile',legacy_profile]
         if key=='target':

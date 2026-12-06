@@ -19394,3 +19394,48 @@ lifecycle, both constructor clone paths and five CSR guards pass. The
 pending. CSR callbacks preserve CSR output; mixed-storage callbacks and sparse
 composition graphs remain future work. Original MIT adapters retain sklearn /
 SciPy BSD attribution. Counts stay 225 / 207; full translation is unfinished.
+
+
+Final verification of implementation 1a87521: checked and scoped-O3 profiles
+each pass eight native tests, three facade examples, five CSR rejection guards
+and all 12,672 new Source configurations. Metadata, CSR structure, names and
+callback traces are exact; data comparisons retain rtol=2e-14/atol=1e-15.
+All original Source expectations remain unchanged. Independent lifecycle/storage
+reconstruction passes all cases with zero data error, including 1,584 sampled
+inverse checks, 360 inconsistent round trips, 2,304 empty batches and 9,216
+unvalidated sparse cases. It shares fixture generation/SciPy CSR primitives but
+calls no sklearn FunctionTransformer methods.
+
+Both profiles also pass 1,572 older fixtures / 9,474 groups: dense function
+transformers 300 / 1,410; column composition 360 / 2,160; feature union 240 /
+1,200; transformed targets 672 / 4,704. No earlier tolerances change. Native
+constructor tests inspect preserved sparse callbacks/accept_sparse in column
+and target clones, reset fitted metadata, prototype independence and unchanged
+dense regression behavior. All sources remain frozen through both terminal
+runs. Optimization is scoped to the three changed library modules; validation
+support modules/drivers and remaining package objects use checked compilation.
+
+Two earlier harness attempts terminated: the first omitted validation-only
+callback support modules, and the second invoked an import-only comparison
+module instead of compare_column_transformer.py. Their reports, runner sources,
+objects, native results and successful partial comparisons are retained. The
+runner now freezes/compiles/links both app support modules and calls the proper
+CLI wrapper. No numerical implementation or Source expectations changed during
+these harness corrections. Both final profiles complete successfully.
+
+verify_function_csr.py audits frozen inputs, current/failed-attempt evidence,
+290 actual package snapshot files, consumer metadata, archive symbols, all
+three module interfaces against the fresh package and 284 unchanged tracked
+sources against e1cda87 (CRLF/LF normalized). Peak memory for the 10,000-row,
+billion-feature CSR callback fixture is 9,887,744 bytes checked / 9,904,128
+optimized, below 128 MiB versus an 80-TB dense real64 array.
+
+Hash/size-checked cleanup removes 88 generated temporary executables, recovering
+2,053,775,851 bytes. Sources, objects, modules, archives, reports and failure
+evidence remain retained. Original MIT adapters retain sklearn/SciPy BSD
+attribution. Core counts stay 225 / 207; mixed-storage callbacks, sparse
+composition graphs and broader API/numerical parity remain unfinished. No push.
+
+Post-cleanup verification passes with retained hashes intact. Free disk space
+is 16,494,297,088 bytes. All 88 recorded temporary executables are removed.
+The broader translation remains active; nothing was pushed.

@@ -10779,3 +10779,20 @@ Local evidence is under validation/results/isolation_csr. Use
 `python validation/verify_isolation_csr.py --after-cleanup` after hash-checked
 removal of 20 temporary executables (76,334,709 bytes). CSR fitting remains
 future work; the current addition covers score_samples/decision_function/predict.
+
+
+## CSR FunctionTransformer (2026-12-06)
+
+Implementation 1a87521 is validated by check_function_csr_package.py,
+check_function_csr_snapshot.py, check_function_csr_profiles.py,
+compare_function_csr.py, check_function_csr_memory.py and
+verify_function_csr.py. Each checked/scoped-O3 profile passes 12,672 new
+configurations, 1,572 older fixtures / 9,474 groups, eight native tests, three
+facade examples and five guards. Independent lifecycle/storage reconstruction
+has zero data error. Both native column/target constructor clone paths preserve
+sparse configuration and reset fitted state. Two terminal harness attempts
+are retained separately; their fixes change no numerical code or Source oracles.
+Local evidence is under validation/results/function_csr. Use
+`python validation/verify_function_csr.py --after-cleanup` to recheck retained
+hashes after removing 88 temporary executables (2,053,775,851 bytes). Mixed
+output storage and sparse composition remain future work.
