@@ -19119,3 +19119,27 @@ object/archive/report hashes match. Free space 25333248000 bytes. Original
 MIT integration / retained BSD notices unchanged. Core 225 types and 207
 baseline estimator names unchanged; complete numerical/API parity and wider
 translation remain unfinished. Nothing pushed. Goal remains active.
+
+Persistent SVM class weights checkpoint (2026-12-06)
+Added None/balanced/class_weight_map configuration to SVC and NuSVC, using
+the existing label-map utility. Balanced counts follow sklearn 1.6.1's
+unweighted labels, including zero-weight rows. SVC multiplies capacities;
+NuSVC preserves metadata and ignores class coefficients in main/probability
+optimization, including Source-accepted negative/NaN/Inf values. Added search
+None/balanced support and constructor-only SVC reset. Both clone helpers
+preserve maps/callbacks and drop fitted class-weight metadata.
+Translated LIBSVM bound-state priority, upper-bound Gbar initialization and
+infinite rho sentinels for persistent nonpositive/nonfinite class maps;
+final dual/intercept finiteness matches Source rejection outcomes. Legacy
+positive-vector fit adapter restrictions retained. Preliminary comparison
+passes 7240 configurations / 6720 accepted / 520 matching rejections across
+both estimators and five input/kernel routes. General bounds 3e-6 and
+probability-related bounds 3e-8; no prior bounds relaxed. Initial oracles
+retained in diagnostic_oracles.json. Actual fresh fpm consumer passes;
+289 snapshot artifacts and five configuration/clone/search symbols saved.
+New lifecycle test passes checked/O3, covering maps, clone ownership,
+reset/search, wrappers, valid empty Source models and 36-by-50000000 CSR.
+Checked 24 native tests + one example + eight guards pass. Full profiles,
+reference/IEEE/identity audits, memory and executable cleanup pending.
+Core 225 types / 207 estimator-name counterparts unchanged. Original MIT
+integration retains BSD attribution; wider goal unfinished. Nothing pushed.

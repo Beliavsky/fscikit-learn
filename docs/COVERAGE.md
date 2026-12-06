@@ -24931,3 +24931,29 @@ translation remain unfinished. Nothing was pushed.
 
 Post-cleanup audit passes; retained artifact hashes match. Free disk space is
 25,333,248,000 bytes.
+
+## Persistent SVM class weights and Source bound states
+
+SVC and NuSVC add persistent None/balanced/label-map class weights using the
+existing class_weight_map utility. SVC weights affect class capacities and
+survive cloning/wrapper/search fits; NuSVC preserves metadata while retaining
+Source's ignored-class-weight optimization behavior. Search accepts None and
+balanced choices. SVC reset/cloning now clears fitted state and retains its
+complete constructor configuration, including callback associations.
+
+The translated C-SVC solver now preserves LIBSVM UPPER-before-LOWER bound
+states for zero, negative and NaN capacities, initializes upper-bound gradient
+sums, and uses infinite rho sentinels. Source's final finite-dual/intercept
+check distinguishes valid empty models from invalid degenerate fits. Legacy
+positive fit-time class-weight vectors retain their previous restrictions.
+
+A preliminary reference comparison passes 7,240 configurations: 6,720 accepted
+fits and 520 matching rejections. It includes both classifiers, binary/four-
+class imbalanced labels, dense/CSR/precomputed/callable routes, class-weight
+maps with partial/extra/unknown keys and zero/negative/NaN/Inf values, sample
+weights including zero rows, shrinking, probability calibration and finite /
+unlimited budgets. General bounds are 3e-6 and probability-related bounds
+3e-8; IEEE states are preserved. Fresh package, clone/search/wrapper, broad
+profile, memory and cleanup evidence follows. Core types stay 225 / 207
+estimator names; broader translation remains unfinished. Original MIT
+integration retains sklearn/LIBSVM BSD attribution.

@@ -16,6 +16,10 @@ Kernel SVMs support typed dense and CSR callable kernels, including classifier
 probability predictions. See the [callback interfaces](docs/API.md#callable-kernels-for-svc-and-nusvc)
 and the `callable_svm` and `callable_classifiers` examples.
 
+SVC class-weight settings persist through cloning and parameter search.
+NuSVC retains the baseline's ignored-weight metadata behavior; see the
+[persistent weight API](docs/API.md#persistent-svc-and-nusvc-class-weights).
+
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).
 Trees and forests also support integer, fractional, `sqrt`, `log2`, and all-feature

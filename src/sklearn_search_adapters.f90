@@ -28,7 +28,7 @@ module sklearn_search_adapters
   use sklearn_ridge_classification,only:ridge_classifier,ridge_classifier_cv
   use sklearn_compose, only: transformed_target_regressor
   use sklearn_nu_classification,only:reset_nu_svc_fit
-  use sklearn_svm, only: svc,linear_svc,nu_svc
+  use sklearn_svm, only: svc,linear_svc,nu_svc,reset_svc_fit
   use sklearn_weighted_linear, only: weighted_linear
   use sklearn_composite_scores, only: regression_score
   use sklearn_metrics, only: accuracy_score,roc_auc_score,average_precision_score,brier_score_loss,log_loss
@@ -62,6 +62,8 @@ contains
     select type(model)
     type is(nu_svc)
       call reset_nu_svc_fit(model)
+    type is(svc)
+      call reset_svc_fit(model)
     type is(pca)
       fresh_pca%n_components=model%n_components;fresh_pca%dimension_mode=model%dimension_mode
       fresh_pca%svd_solver=model%svd_solver;fresh_pca%whiten=model%whiten
@@ -991,6 +993,12 @@ contains
       end select
     type is(nu_svc)
       select case(name)
+      case('class_weight')
+        if(value%kind==5)then
+          call model%set_class_weight('none')
+        else
+          call model%set_class_weight(value%as_text())
+        end if
       case('probability');model%probability=value%as_logical()
       case('random_state');model%random_state=value%as_integer()
       case('decision_function_shape');model%decision_function_shape=value%as_text()
@@ -1013,6 +1021,12 @@ contains
       end select
     type is(svc)
       select case(name)
+      case('class_weight')
+        if(value%kind==5)then
+          call model%set_class_weight('none')
+        else
+          call model%set_class_weight(value%as_text())
+        end if
       case('probability');model%probability=value%as_logical()
       case('random_state');model%random_state=value%as_integer()
       case('decision_function_shape');model%decision_function_shape=value%as_text()

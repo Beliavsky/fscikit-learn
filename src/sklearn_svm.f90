@@ -5,6 +5,7 @@ module sklearn_svm
   use sklearn_nu_classification, only: nu_svc
   use sklearn_linear_svm, only: linear_svc,linear_svr
   use sklearn_common
+  use sklearn_class_weight,only:class_weight_map,compute_class_weight
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_svm_probability,only:svm_bounded_random,svm_sigmoid_train,svm_sigmoid_predict,svm_multiclass_probability
   use sklearn_kernel_svm, only: svr,nu_svr,one_class_svm
@@ -14,12 +15,13 @@ module sklearn_svm
   use sklearn_stateless_preprocessing,only:sorted_sparse
   use,intrinsic::iso_fortran_env,only:real32
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
-  use,intrinsic::ieee_arithmetic,only:ieee_is_finite
+  use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_value,ieee_positive_inf,ieee_negative_inf
   implicit none
   private
   public :: nu_svc
   public :: linear_svc,linear_svr
   public :: svc,svr,nu_svr,one_class_svm
+  public :: reset_svc_fit
   type :: binary_svm
     integer :: first=0,second=0
     real(dp), allocatable :: dual(:)
@@ -45,7 +47,11 @@ module sklearn_svm
     type(csr_matrix),allocatable::x_fit_csr_,support_vectors_csr_,coef_csr_
     logical::sparse_fit_=.false.
     real(dp) :: gamma_=0
+    character(8)::class_weight_mode='none'
+    type(class_weight_map)::class_weights
   contains
+    procedure,private::set_weight_mode,set_weight_map
+    generic::set_class_weight=>set_weight_mode,set_weight_map
     procedure,private::fit_dense=>svc_fit,fit_csr=>svc_fit_csr
     generic::fit=>fit_dense,fit_csr
     procedure,private::decision_dense=>svc_decision,decision_csr=>svc_decision_csr
@@ -60,6 +66,33 @@ module sklearn_svm
     generic::predict_log_proba=>log_proba_dense,log_proba_csr
   end type
 contains
+  subroutine reset_svc_fit(model)
+    class(*),intent(inout)::model
+    type(svc)::fresh
+    select type(model)
+    type is(svc)
+      fresh%c=model%c;fresh%gamma=model%gamma;fresh%coef0=model%coef0;fresh%tol=model%tol
+      fresh%random_state=model%random_state;fresh%probability=model%probability
+      fresh%degree=model%degree;fresh%max_iter=model%max_iter;fresh%kernel=model%kernel;fresh%gamma_rule=model%gamma_rule
+      fresh%decision_function_shape=model%decision_function_shape;fresh%break_ties=model%break_ties;fresh%shrinking=model%shrinking
+      fresh%class_weight_balanced=model%class_weight_balanced;fresh%class_weight_mode=model%class_weight_mode
+      fresh%class_weights=model%class_weights
+      fresh%kernel_function=>model%kernel_function;fresh%sparse_kernel_function=>model%sparse_kernel_function
+      model=fresh
+    end select
+  end subroutine
+  subroutine set_weight_mode(self,mode)
+    class(svc),intent(inout)::self
+    character(*),intent(in)::mode
+    call require(mode=='none'.or.mode=='balanced','SVC class weight mode must be none or balanced')
+    self%class_weight_mode=mode;self%class_weight_balanced=.false.
+    self%class_weights=class_weight_map()
+  end subroutine
+  subroutine set_weight_map(self,mapping)
+    class(svc),intent(inout)::self
+    type(class_weight_map),intent(in)::mapping
+    self%class_weight_mode='custom';self%class_weight_balanced=.false.;self%class_weights=mapping
+  end subroutine
   function kernel_matrix(self,x,y) result(k)
     class(svc), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
@@ -118,6 +151,12 @@ contains
         else
           q(i,j)=real(real(y(i)*y(j)*gram(i,j),real32),dp)
         end if
+      end do
+    end do
+    do i=1,n
+      if(.not.upper(i))cycle
+      do j=1,n
+        gbar(j)=gbar(j)+boxes(i)*q(order(j),order(i))
       end do
     end do
     model%n_iter=0;model%converged=.false.
@@ -208,7 +247,7 @@ contains
         end do
       end if
     end do
-    ub=huge(1._dp);lb=-huge(1._dp);total=0;free_count=0
+    ub=ieee_value(0._dp,ieee_positive_inf);lb=ieee_value(0._dp,ieee_negative_inf);total=0;free_count=0
     do i=1,active
       yg=y(i)*g(i)
       if(alpha(i)>=boxes(i))then
@@ -237,16 +276,29 @@ contains
     end do
     model%kkt_violation=violation
   contains
+    logical function upper(a)result(value)
+      integer,intent(in)::a
+      value=alpha(a)>=boxes(a)
+    end function
+    logical function lower(a)result(value)
+      integer,intent(in)::a
+      ! LIBSVM assigns UPPER before LOWER, including zero/negative capacities.
+      value=.not.upper(a).and.alpha(a)<=0
+    end function
+    logical function free_variable(a)result(value)
+      integer,intent(in)::a
+      value=.not.upper(a).and..not.lower(a)
+    end function
     subroutine select_pair(optimal)
       logical,intent(out)::optimal
       gmax=-huge(1._dp);gmax2=-huge(1._dp);first=0;last=0;best=huge(1._dp)
       do t=1,active
         if(y(t)>0)then
-          if(alpha(t)<boxes(t).and.-g(t)>=gmax)then
+          if(.not.upper(t).and.-g(t)>=gmax)then
             gmax=-g(t);first=t
           end if
         else
-          if(alpha(t)>0.and.g(t)>=gmax)then
+          if(.not.lower(t).and.g(t)>=gmax)then
             gmax=g(t);first=t
           end if
         end if
@@ -257,10 +309,10 @@ contains
       i=first
       do j=1,active
         if(y(j)>0)then
-          if(alpha(j)<=0)cycle
+          if(lower(j))cycle
           diff=gmax+g(j);gmax2=max(gmax2,g(j));quad=qd(order(i))+qd(order(j))-2*y(i)*q(order(j),order(i))
         else
-          if(alpha(j)>=boxes(j))cycle
+          if(upper(j))cycle
           diff=gmax-g(j);gmax2=max(gmax2,-g(j));quad=qd(order(i))+qd(order(j))+2*y(i)*q(order(j),order(i))
         end if
         if(diff>0)then
@@ -277,17 +329,20 @@ contains
       integer::a,b,nfree
       if(active==n)return
       g(active+1:)=gbar(active+1:)-1
-      nfree=count(alpha(:active)>0.and.alpha(:active)<boxes(:active))
+      nfree=0
+      do a=1,active
+        if(free_variable(a))nfree=nfree+1
+      end do
       if(real(nfree,dp)*n>2._dp*active*(n-active))then
         do a=active+1,n
           do b=1,active
-            if(alpha(b)>0.and.alpha(b)<boxes(b)) &
+            if(free_variable(b)) &
               g(a)=g(a)+alpha(b)*q(order(b),order(a))
           end do
         end do
       else
         do a=1,active
-          if(alpha(a)<=0.or.alpha(a)>=boxes(a))cycle
+          if(.not.free_variable(a))cycle
           do b=active+1,n
             g(b)=g(b)+alpha(a)*q(order(b),order(a))
           end do
@@ -318,11 +373,11 @@ contains
       g1=-huge(1._dp);g2=-huge(1._dp)
       do a=1,active
         if(y(a)>0)then
-          if(alpha(a)<boxes(a))g1=max(g1,-g(a))
-          if(alpha(a)>0)g2=max(g2,g(a))
+          if(.not.upper(a))g1=max(g1,-g(a))
+          if(.not.lower(a))g2=max(g2,g(a))
         else
-          if(alpha(a)<boxes(a))g2=max(g2,-g(a))
-          if(alpha(a)>0)g1=max(g1,g(a))
+          if(.not.upper(a))g2=max(g2,-g(a))
+          if(.not.lower(a))g1=max(g1,g(a))
         end if
       end do
       if(.not.unshrink.and.g1+g2<=tol*10)then
@@ -411,21 +466,23 @@ contains
       call require(all(sample_weight>=0),'negative SVC sample weights');weights=sample_weight
     end if
     encoded=[(label_index(self%classes_,y(i)),i=1,n)];self%class_weight_=spread(1._dp,1,k)
+    call require(any(self%class_weight_mode==[character(8)::'none','balanced','custom']),'invalid SVC class weight mode')
     if(present(class_weight))then
-      call require(.not.self%class_weight_balanced,'choose balanced or explicit SVC class weights')
+      call require(.not.self%class_weight_balanced.and.self%class_weight_mode=='none','choose configured or explicit SVC class weights')
       call require(size(class_weight)==k,'SVC class weight count mismatch')
       call require(all(ieee_is_finite(class_weight)),'nonfinite SVC class weights')
       call require(all(class_weight>0),'SVC class weights must be positive')
       self%class_weight_=class_weight
-    else if(self%class_weight_balanced)then
-      do a=1,k
-        self%class_weight_(a)=real(n,dp)/(k*real(count(encoded==a),dp))
-      end do
+    else if(self%class_weight_mode=='custom')then
+      call require(.not.self%class_weight_balanced,'choose balanced or custom SVC class weights')
+      self%class_weight_=compute_class_weight(self%classes_,y,class_weight=self%class_weights)
+    else if(self%class_weight_balanced.or.self%class_weight_mode=='balanced')then
+      self%class_weight_=compute_class_weight(self%classes_,y,mode='balanced')
     end if
     capacity=weights*(self%c*self%class_weight_(encoded))
-    call require(all(ieee_is_finite(capacity)),'SVC capacity overflow')
+    if(self%class_weight_mode/='custom')call require(all(ieee_is_finite(capacity)),'SVC capacity overflow')
     do a=1,k
-      call require(any(capacity>0.and.encoded==a),'SVC every class needs positive capacity')
+      call require(any(weights>0.and.encoded==a),'SVC every class needs positive sample weight')
     end do
     self%sparse_fit_=present(sparse)
     if(allocated(self%x_fit_))deallocate(self%x_fit_)
@@ -484,8 +541,8 @@ contains
     do a=1,k-1
       do b=a+1,k
         m=m+1
-        supports=pack([(i,i=1,n)],encoded==a.and.capacity>0)
-        ids=pack([(i,i=1,n)],encoded==b.and.capacity>0);ids=[supports,ids]
+        supports=pack([(i,i=1,n)],encoded==a.and.weights>0)
+        ids=pack([(i,i=1,n)],encoded==b.and.weights>0);ids=[supports,ids]
         target=merge(-1._dp,1._dp,encoded(ids)==a)
         self%models_(m)%first=a;self%models_(m)%second=b
         if(self%probability)then
@@ -537,6 +594,8 @@ contains
         end do
       end do
     end do
+    call require(all(ieee_is_finite(self%dual_coef_)).and.all(ieee_is_finite(self%intercept_)), &
+      'SVC dual coefficients or intercepts are not finite')
     if(k==2)then
       self%dual_coef_=-self%dual_coef_;self%intercept_=-self%intercept_
     end if

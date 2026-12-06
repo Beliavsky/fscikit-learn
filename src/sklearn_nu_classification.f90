@@ -5,6 +5,7 @@ module sklearn_nu_classification
   use sklearn_svm_probability,only:svm_bounded_random,svm_sigmoid_train,svm_sigmoid_predict,svm_multiclass_probability
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels
+  use sklearn_class_weight,only:class_weight_map,compute_class_weight
   use sklearn_metrics, only: linear_kernel,accuracy_score
   use sklearn_sparse,only:csr_matrix,csr_from_dense
   use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma,libsvm_dense_scale_gamma
@@ -34,7 +35,12 @@ module sklearn_nu_classification
     character(16), private :: fitted_kernel='rbf'
     real(dp), private :: fitted_coef0=0
     integer, private :: fitted_degree=3
+    character(8)::class_weight_mode='none'
+    type(class_weight_map)::class_weights
+    real(dp),allocatable::class_weight_(:)
   contains
+    procedure,private::set_weight_mode,set_weight_map
+    generic::set_class_weight=>set_weight_mode,set_weight_map
     procedure,private::fit_dense=>fit,fit_csr
     generic::fit=>fit_dense,fit_csr
     procedure,private::decision_dense=>decision_function,decision_csr
@@ -49,6 +55,17 @@ module sklearn_nu_classification
     generic::predict_log_proba=>log_proba_dense,log_proba_csr
   end type
 contains
+  subroutine set_weight_mode(self,mode)
+    class(nu_svc),intent(inout)::self
+    character(*),intent(in)::mode
+    call require(mode=='none'.or.mode=='balanced','NuSVC class weight mode must be none or balanced')
+    self%class_weight_mode=mode;self%class_weights=class_weight_map()
+  end subroutine
+  subroutine set_weight_map(self,mapping)
+    class(nu_svc),intent(inout)::self
+    type(class_weight_map),intent(in)::mapping
+    self%class_weight_mode='custom';self%class_weights=mapping
+  end subroutine
   subroutine reset_nu_svc_fit(model)
     class(*),intent(inout)::model
     type(nu_svc)::fresh
@@ -60,6 +77,7 @@ contains
       fresh%decision_function_shape=model%decision_function_shape;fresh%break_ties=model%break_ties;fresh%shrinking=model%shrinking
       fresh%probability=model%probability;fresh%random_state=model%random_state
       fresh%kernel_function=>model%kernel_function;fresh%sparse_kernel_function=>model%sparse_kernel_function
+      fresh%class_weight_mode=model%class_weight_mode;fresh%class_weights=model%class_weights
       model=fresh
     end select
   end subroutine
@@ -430,6 +448,15 @@ contains
     call shape_controls(self)
     self%classes_=unique_labels(y); k=size(self%classes_)
     call require(k>=2,'NuSVC requires at least two classes')
+    call require(any(self%class_weight_mode==[character(8)::'none','balanced','custom']),'invalid NuSVC class weight mode')
+    self%class_weight_=spread(1._dp,1,k)
+    if(self%class_weight_mode=='custom')then
+      self%class_weight_=compute_class_weight(self%classes_,y,class_weight=self%class_weights)
+    else if(self%class_weight_mode=='balanced')then
+      self%class_weight_=compute_class_weight(self%classes_,y,mode='balanced')
+    end if
+    ! sklearn/LIBSVM computes this metadata but NU_SVC ignores class Cp/Cn,
+    ! including inside probability folds. Sample weights remain effective.
     weights=spread(1._dp,1,n)
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'NuSVC sample weight shape mismatch')

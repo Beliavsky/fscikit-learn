@@ -17985,3 +17985,44 @@ input feature count, although Source callable models omit that attribute.
 Mixed-storage procedure signatures, Python object inputs, sparse-valued
 callback results and callback assignment through parameter search values are
 not exposed. Caller procedures/state must remain valid during model use.
+
+## Persistent SVC and NuSVC class weights
+
+SVC and NuSVC expose set_class_weight('none'), set_class_weight('balanced')
+and set_class_weight(mapping), where mapping is the existing class_weight_map
+with integer labels(:) and real64 weights(:). These settings persist through
+assignment, cloning, parameter search and estimator wrappers. The public
+class_weight_mode and class_weights store configuration; fitted class_weight_
+is aligned with sorted classes_. Empty maps are uniform. Partial maps default
+unlisted observed labels to one. Extra unknown keys are allowed when all
+observed labels are covered; a map combining omitted observed labels and
+unknown keys is rejected, following the reference utility.
+
+For scikit-learn 1.6.1, balanced weights use unweighted label counts from the
+current fit, including zero-sample-weight rows. SVC multiplies class weights
+with C and sample weights. NuSVC records class_weight_ but its LIBSVM NU_SVC
+solver ignores class weights in both the main fit and probability folds;
+sample weights remain effective. Negative, zero and nonfinite NuSVC metadata
+are therefore preserved where Source accepts them.
+
+Persistent SVC maps follow the reference solver's bound-state priority,
+including zero/negative capacities and NaN/Inf class coefficients. Some such
+settings produce valid empty models; others fail the final finite-dual /
+finite-intercept check. All-zero and all-negative class weights can produce
+empty SVC models. Probability fields follow the recorded Source outcomes.
+These statements concern the documented class-weight route and do not remove
+other native input/working-range limits.
+
+The existing positive-vector fit(...,class_weight=...) SVC adapter and
+class_weight_balanced flag remain available. The legacy vector retains its
+finite-positive validation and cannot accompany persistent or balanced
+configuration. The setters clear the legacy flag and old map when appropriate.
+Search supports class_weight=None via param(), and 'balanced' via
+param('balanced'); dictionary-valued search entries are not exposed by the
+scalar parameter_value type, but a fixed map can be stored on a prototype.
+
+reset_svc_fit in sklearn_svm now drops fitted state while preserving constructor
+settings, callbacks and class weights; reset_search_clone uses it. NuSVC's
+existing reset likewise preserves the new configuration and clears fitted
+class_weight_. Map arrays are owned copies. See example/svm_class_weight.f90.
+The dense SVC default tol remains 1e-4; it is unchanged by this increment.
