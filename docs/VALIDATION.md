@@ -10729,3 +10729,19 @@ creates a task-workspace EXE cleanup plan. After deleting only its hash-checked
 entries, rerun with --after-cleanup. The two changed modules alone form the
 optimization scope. The final plan removes 35 executables / 103,521,749 bytes;
 retained source/object/module/archive/report evidence is audited again.
+
+
+## Callable Gaussian-process optimizers (2026-12-06)
+
+Implementation 56764e0 is validated by check_gp_callable_package.py,
+check_gp_callable_snapshot.py, check_gp_callable_profiles.py,
+compare_gp_callable.py and verify_gp_callable.py. Both checked and scoped-O3
+profiles pass 1,536 new Source configurations, seven native tests, one facade
+example, six new rejection guards, 23,964 older numeric groups and 63 older
+rejection cases. Independent Cholesky/gradient identities cover all 384 new
+GPR fits. Source minima/restart selection is checked for both GP families.
+Local evidence is retained under validation/results/gp_callable; preliminary
+Source expectations remain under validation/results/gp_callable_optimizer.
+Use `python validation/verify_gp_callable.py --after-cleanup` to recheck the
+retained evidence after hash-checked executable removal. This does not claim
+universal API/numerical equivalence or a complete sklearn translation.

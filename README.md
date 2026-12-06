@@ -24,6 +24,10 @@ Count, TF-IDF and hashing vectorizers accept typed preprocessing, tokenizer,
 analyzer and accent callbacks; see the [text callback API](docs/API.md#text-preprocessor-tokenizer-analyzer-and-accent-callbacks)
 and the `text_callbacks` example.
 
+Gaussian-process regression and classification accept typed custom optimizers.
+See the [optimizer API](docs/API.md#callable-gaussian-process-optimizers) and
+the `gp_callable_optimizer` example.
+
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).
 Trees and forests also support integer, fractional, `sqrt`, `log2`, and all-feature

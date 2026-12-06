@@ -19237,3 +19237,21 @@ Source comparison passes 1,536 cases. New lifecycle test passes against the
 checked diagnostic modules: callback counts, assignment, no objective calls,
 unevaluated returned points, cached custom minima and fixed-kernel bypass.
 Fresh actual fpm consumer and final checked/O3 regression profiles are pending.
+
+
+## 2026-12-06 Callable GP optimizer final profiles
+
+Fresh actual fpm consumer passes with 290 retained package snapshot files.
+Both checked and scoped-O3 profiles terminate successfully: seven native
+tests, one facade example, six callback guards, 1,536 new Source cases,
+23,964 older GP comparison groups and 63 older rejection cases each.
+Independent audit passes with stable original Source oracles, actual-package
+module interfaces, 284 unchanged sources and Cholesky/analytic-gradient
+certificates. Corrected superseded GP/text summary limitations in COVERAGE.
+Hash/size-checked cleanup removes 29 temporary executables (110,389,738 bytes).
+Broader translation remains active; nothing was pushed.
+
+Post-cleanup audit passes with all retained hashes intact. Independent regression
+maximum absolute error is 2.1316282072803006e-14 in both profiles. Free disk
+space after cleanup is 17,918,169,088 bytes. No generated executables from this
+increment remain. The overall translation goal is not complete.

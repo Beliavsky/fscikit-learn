@@ -718,10 +718,13 @@ Cosine similarity and linear, RBF, polynomial and sigmoid kernels are available.
 - MLP supports seeded minibatch Adam/SGD and full-data L-BFGS. Validation-set
   early stopping and sparse input remain outside its interface. Floating-point rounding
   can amplify in sensitive trajectories; see the stochastic MLP increment below.
-- Gaussian-process kernel hyperparameters are fixed; no optimizer or kernel
-  algebra interface. Only one real target and isotropic RBF are supported.
-- Text uses ASCII unigrams only, without Unicode word rules, custom tokenizers,
-  n-grams, stop words, hashing, fixed vocabulary, or sparse output.
+- Gaussian processes support composable kernels, likelihood gradients, built-in
+  and callable optimization, and matrix-target regression. Interfaces remain
+  dense; detailed sections describe numerical, cache and per-head limits.
+- Text supports UTF-8 processing, n-grams, stop words, learned/fixed vocabularies,
+  sparse counts/TF-IDF/hashing and typed callbacks. Python warning objects and
+  stop-word consistency probe calls are not reproduced. See the detailed text
+  sections for decoding, Unicode and storage contracts.
 - Imputation rejects all-missing columns unless strategy is constant; it does
   not silently drop columns. One-hot encoding has no category dropping/grouping.
 - Stratified folds currently require at least `n_splits` samples in each class.
@@ -25061,6 +25064,43 @@ been evaluated. Custom minima preserve Source NaN/Inf selection and cached
 likelihood semantics. The preliminary Source comparison passes 1,536 cases
 covering scalar/ARD/fixed kernels, scalar/matrix regression, classification
 reductions, warm starts, low Laplace iteration limits and eight callback modes.
-Fresh fpm, checked/O3 and previous-reference regression validation are pending.
+Fresh fpm, checked/scoped-O3 and previous-reference regression validation pass.
 Original MIT integration retains sklearn BSD attribution. Core counts remain
 225 public types / 207 estimator-name counterparts; full translation is unfinished.
+
+
+Final verification of implementation 56764e0: a fresh external fpm consumer
+compiles and runs the facade example against the actual package. Its archive,
+290 snapshot files, consumer manifest/compile commands and optimizer symbols
+are retained. Checked and scoped-O3 profiles each pass seven native tests,
+one facade example, six callback rejection guards and all 1,536 callback
+configurations. Original Source expectations remain unchanged, with numeric
+absolute/relative tolerance 3e-6 and exact classification predictions.
+
+Each profile also passes 23,964 earlier comparison groups: advanced GPR 8,070
+across 384 fixtures; fixed-kernel GPC 312 groups; kernels 9,132 across 876
+fixtures; sampling 6,450 across 588 fixtures, including 108 moment fixtures.
+The three earlier rejection registries pass 28/27/8 cases. No earlier tolerance
+is relaxed. All native library inputs remain fixed through both terminal runs.
+Optimization is scoped to the two GP estimator modules and interface module;
+other package objects retain the fresh checked build.
+
+verify_gp_callable.py checks every retained artifact/input hash, both profiles,
+Source oracle stability, restart selection/cached minima for both GP families,
+three module interfaces against the actual fresh package, and 284 unchanged
+tracked native sources against 30eaba7 (normalizing CRLF/LF). Independent NumPy
+Cholesky calculations reconstruct 384 regression fits, 512 objective values
+and 128 analytic negative-LML gradients per profile. These identities share
+deterministic fixture generation but call no sklearn kernels or estimators.
+Custom convergence status remains explicitly unavailable. Broad numerical/API
+parity is unfinished; core counts remain 225 types / 207 estimator names.
+
+Hash/size-checked cleanup removes 29 generated temporary executables,
+recovering 110,389,738 bytes. Sources, objects, modules, archives and reports
+are retained for the post-cleanup hash audit. Original MIT integration retains
+sklearn BSD attribution. Nothing was pushed.
+
+Post-cleanup audit passes with all retained hashes intact. Independent regression
+maximum absolute error is 2.1316282072803006e-14 in both profiles. Free disk
+space after cleanup is 17,918,169,088 bytes. No generated executables from this
+increment remain. The overall translation goal is not complete.
