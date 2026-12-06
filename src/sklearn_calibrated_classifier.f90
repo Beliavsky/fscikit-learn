@@ -9,6 +9,8 @@ module sklearn_calibrated_classifier
   use sklearn_linear_model, only: logistic_regression
   use sklearn_naive_bayes, only: gaussian_nb,categorical_nb,multinomial_nb
   use sklearn_neighbors, only: kneighbors_classifier
+  use sklearn_svm,only:svc,nu_svc
+  use sklearn_nu_classification,only:reset_nu_svc_fit
   use sklearn_isotonic, only: isotonic_regression
   use sklearn_frozen, only: frozen_estimator
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
@@ -42,6 +44,8 @@ contains
     class(*), intent(in) :: model
     available=.true.
     select type(model)
+    type is(svc)
+    type is(nu_svc)
     type is(hist_gradient_boosting_classifier)
     type is(gradient_boosting_classifier)
     class is(logistic_regression)
@@ -66,6 +70,10 @@ contains
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: sample_weight(:)
     select type(model)
+    type is(svc)
+      call model%fit(x,y,sample_weight)
+    type is(nu_svc)
+      call reset_nu_svc_fit(model);call model%fit(x,y,sample_weight)
     type is(hist_gradient_boosting_classifier)
       call reset_sgd_fit(model);call model%fit(x,y,sample_weight)
     type is(gradient_boosting_classifier)
@@ -91,6 +99,10 @@ contains
     class(*), intent(in) :: model
     integer, allocatable :: labels(:)
     select type(model)
+    type is(svc)
+      call require(allocated(model%classes_),'prefit calibration estimator is not fitted');labels=model%classes_
+    type is(nu_svc)
+      call require(allocated(model%classes_),'prefit calibration estimator is not fitted');labels=model%classes_
     type is(hist_gradient_boosting_classifier)
       call require(allocated(model%classes_),'prefit calibration estimator is not fitted')
       labels=model%classes_
@@ -128,6 +140,10 @@ contains
     integer, allocatable :: labels(:)
     labels=base_labels(model);raw=.false.;if(present(raw_cv)) raw=raw_cv
     select type(model)
+    type is(svc)
+      values=model%decision_function(x)
+    type is(nu_svc)
+      values=model%decision_function(x)
     type is(hist_gradient_boosting_classifier)
       values=model%decision_function(x)
     type is(gradient_boosting_classifier)
@@ -228,10 +244,11 @@ contains
     integer, intent(in) :: y(:),classes(:)
     character(*), intent(in) :: method
     real(dp) :: target(size(y))
-    integer :: c,k,label
+    integer :: c,k,label,q
     k=size(classes)
-    allocate(pair%calibrators_(size(scores,2)))
-    do c=1,size(scores,2)
+    q=min(size(scores,2),k);if(k==2)q=min(q,1)
+    allocate(pair%calibrators_(q))
+    do c=1,q
       label=classes(c); if(k==2) label=classes(2)
       target=merge(1._dp,0._dp,y==label)
       if(k==1) target=0 ! Source label_binarize has an all-zero single-class column.
@@ -291,6 +308,8 @@ contains
     self%fitted_=.false.; call check_xy(x,size(y)); n=size(y)
     call require(self%method=='sigmoid'.or.self%method=='isotonic','unknown calibration method')
     select type(estimator)
+    type is(svc)
+    type is(nu_svc)
     type is(hist_gradient_boosting_classifier)
     type is(gradient_boosting_classifier)
     type is(frozen_estimator)
@@ -344,12 +363,12 @@ contains
           call fit_base(model,x(train,:),y(train))
         end if
         scores=response(model,x(test,:),raw_cv=.not.self%ensemble)
-        call require(size(scores,2)==q,'calibration response width differs from global classes')
+        call require(size(scores,2)>=q,'calibration response width differs from global classes')
         if(self%ensemble) then
           call move_alloc(model,self%calibrated_classifiers_(f)%estimator_)
           call fit_maps(self%calibrated_classifiers_(f),scores,y(test),self%classes_,self%method,weights(test))
         else
-          oof(test,:)=scores; deallocate(model)
+          oof(test,:)=scores(:,1:q); deallocate(model)
         end if
       end do
       if(.not.self%ensemble) then
@@ -393,7 +412,7 @@ contains
     k=size(self%classes_); allocate(prob(size(x,1),k),current(size(x,1),k)); prob=0
     do f=1,size(self%calibrated_classifiers_)
       scores=response(self%calibrated_classifiers_(f)%estimator_,x); current=0
-      do c=1,size(scores,2)
+      do c=1,min(size(scores,2),size(self%calibrated_classifiers_(f)%calibrators_))
         i=c; if(k==2) i=2
         current(:,i)=map_predict(self%calibrated_classifiers_(f)%calibrators_(c),scores(:,c))
       end do

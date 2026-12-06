@@ -13,6 +13,7 @@ module sklearn_voting
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb
   use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
+  use sklearn_nu_classification,only:reset_nu_svc_fit
   use sklearn_svm, only: svc,linear_svc
   use sklearn_dummy, only: dummy_classifier,dummy_regressor
   use sklearn_kernel_ridge, only: kernel_ridge
@@ -175,6 +176,7 @@ contains
       call reset_sgd_fit(self%estimators_(i)%estimator)
       call reset_boosting_fit(self%estimators_(i)%estimator)
       call reset_mlp_fit(self%estimators_(i)%estimator)
+      call reset_nu_svc_fit(self%estimators_(i)%estimator)
       call train_classifier(self%estimators_(i)%estimator,x,encoded,sample_weight)
     end do
     self%n_features_in_=size(x,2); self%configured_count_=size(estimators); self%fitted_=.true.
@@ -196,6 +198,7 @@ contains
       call reset_sgd_fit(self%estimators_(i)%estimator)
       call reset_boosting_fit(self%estimators_(i)%estimator)
       call reset_mlp_fit(self%estimators_(i)%estimator)
+      call reset_nu_svc_fit(self%estimators_(i)%estimator)
       call train_regressor(self%estimators_(i)%estimator,x,y,sample_weight)
     end do
     self%n_features_in_=size(x,2); self%configured_count_=size(estimators); self%fitted_=.true.

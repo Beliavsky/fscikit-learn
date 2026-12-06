@@ -14,7 +14,7 @@ module sklearn_base_dispatch
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,categorical_nb
   use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
-  use sklearn_svm, only: svc,linear_svc
+  use sklearn_svm, only: svc,linear_svc,nu_svc
   use sklearn_dummy, only: dummy_classifier,dummy_regressor
   use sklearn_kernel_ridge, only: kernel_ridge
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
@@ -61,6 +61,8 @@ contains
     class is(ridge_classifier)
       ok=allocated(model%classes_)
     type is(linear_svc)
+      ok=allocated(model%classes_)
+    type is(nu_svc)
       ok=allocated(model%classes_)
     type is(svc)
       ok=allocated(model%classes_)
@@ -112,6 +114,8 @@ contains
     class is(ridge_classifier)
       call model%fit(x,y,weights)
     type is(linear_svc)
+      call model%fit(x,y,weights)
+    type is(nu_svc)
       call model%fit(x,y,weights)
     type is(svc)
       call model%fit(x,y,weights)
@@ -231,6 +235,8 @@ contains
       values=model%predict(x)
     type is(linear_svc)
       values=model%predict(x)
+    type is(nu_svc)
+      values=model%predict(x)
     type is(svc)
       values=model%predict(x)
     type is(dummy_classifier)
@@ -282,6 +288,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:,:)
     select type(model)
+    type is(nu_svc);values=model%predict_proba(x)
     type is(svc);values=model%predict_proba(x)
     type is(mlp_classifier);values=model%predict_proba(x)
     class is(logistic_regression)
@@ -333,6 +340,7 @@ contains
       type is(passive_aggressive_classifier)
       class is(ridge_classifier)
       type is(linear_svc)
+      type is(nu_svc)
       type is(svc)
       type is(dummy_classifier)
       class default
@@ -385,6 +393,7 @@ contains
     class is(decision_tree_regressor)
     class is(ridge_classifier)
     type is(linear_svc)
+    type is(nu_svc)
     type is(svc)
     type is(adaboost_classifier)
     class default
@@ -395,6 +404,7 @@ contains
     class(*), intent(in) :: model
     ok=.true.
     select type(model)
+    type is(nu_svc);ok=model%probability
     type is(svc);ok=model%probability
     type is(mlp_classifier)
     class is(logistic_regression)
@@ -446,6 +456,8 @@ contains
       values=model%classes_
     type is(linear_svc)
       values=model%classes_
+    type is(nu_svc)
+      values=model%classes_
     type is(svc)
       values=model%classes_
     type is(adaboost_classifier)
@@ -464,6 +476,7 @@ contains
     type is(passive_aggressive_classifier)
     class is(ridge_classifier)
     type is(linear_svc)
+    type is(nu_svc)
     type is(svc)
     type is(hist_gradient_boosting_classifier)
     type is(gradient_boosting_classifier)
@@ -489,6 +502,8 @@ contains
       value=model%decision_function(x)
     type is(linear_svc)
       value=model%decision_function(x)
+    type is(nu_svc)
+      value=model%decision_function(x)
     type is(svc)
       value=model%decision_function(x)
     type is(hist_gradient_boosting_classifier)
@@ -508,6 +523,7 @@ contains
     integer :: value
     call rng%seed(seed); value=rng%integer_index(2147483647)-1
     select type(model)
+    type is(nu_svc);model%random_state=value
     type is(svc);model%random_state=value
     type is(mlp_classifier);model%random_state=value
     type is(mlp_regressor);model%random_state=value

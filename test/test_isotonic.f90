@@ -42,5 +42,11 @@ program test_isotonic
   call require(size(model%x_thresholds_)==2,'isotonic near-duplicate tolerance')
   query=model%predict([0._dp,2.e-15_dp])
   call require(maxval(abs(query-[2._dp,5._dp]))<1.e-12_dp,'isotonic near-duplicate mean')
+  ! Equal probability plateaus must stay bitwise constant at interpolated queries.
+  call model%fit([0._dp,1._dp,2._dp,3._dp],[1._dp,0._dp,0._dp,1._dp])
+  query=model%predict([0.17_dp,0.93_dp,1.23_dp,1.99_dp])
+  call require(all(query==1._dp/3),'isotonic exact one-third plateau')
+  z=isotonic_fit([1._dp,0._dp,0._dp,1._dp],increasing=.false.)
+  call require(all(z==[1._dp,1._dp/3,1._dp/3,1._dp/3]),'decreasing PAVA reversal')
   print *, 'isotonic regression: PASS'
 end program

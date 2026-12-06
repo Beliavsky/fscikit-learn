@@ -11,7 +11,8 @@ module sklearn_multiclass
   use sklearn_ridge_classification, only: ridge_classifier
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
   use sklearn_sgd_clone, only: clone_sgd_parameters,reset_sgd_fit
-  use sklearn_svm, only: svc,linear_svc
+  use sklearn_nu_classification,only:reset_nu_svc_fit
+  use sklearn_svm, only: svc,linear_svc,nu_svc
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,bernoulli_nb,complement_nb,categorical_nb
   use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
@@ -404,6 +405,9 @@ contains
     type is(linear_svc)
       call require(.not.streaming,'multiclass base has no native partial_fit')
       call model%fit(x%sparse,y,weights)
+    type is(nu_svc)
+      call require(.not.streaming,'multiclass base has no native partial_fit')
+      call model%fit(x%sparse,y,weights)
     type is(svc)
       call require(.not.streaming,'multiclass base has no native partial_fit')
       call model%fit(x%sparse,y,weights)
@@ -434,6 +438,8 @@ contains
       values=real(model%predict(x),dp)
     type is(linear_svc)
       values=real(model%predict(x),dp)
+    type is(nu_svc)
+      values=real(model%predict(x),dp)
     type is(svc)
       values=real(model%predict(x),dp)
     class is(multinomial_nb)
@@ -460,6 +466,8 @@ contains
       matrix=model%decision_function(x)
     type is(linear_svc)
       matrix=model%decision_function(x)
+    type is(nu_svc)
+      matrix=model%decision_function(x)
     type is(svc)
       matrix=model%decision_function(x)
     class default
@@ -474,6 +482,8 @@ contains
     real(dp),allocatable::values(:),matrix(:,:)
     call require(has_probability(model),'multiclass base lacks predict_proba')
     select type(model)
+    type is(svc);matrix=model%predict_proba(x)
+    type is(nu_svc);matrix=model%predict_proba(x)
     type is(sgd_classifier)
       matrix=model%predict_proba(x)
     class is(multinomial_nb)
@@ -531,6 +541,7 @@ contains
     type is(passive_aggressive_classifier)
     class is(ridge_classifier)
     type is(linear_svc)
+    type is(nu_svc)
     type is(svc)
     class default
       value=.false.
@@ -541,6 +552,8 @@ contains
     class(*), intent(in) :: model
     value=.true.
     select type(model)
+    type is(svc);value=model%probability
+    type is(nu_svc);value=model%probability
     type is(hist_gradient_boosting_classifier)
     type is(gradient_boosting_classifier)
     class is(logistic_regression)
@@ -583,6 +596,8 @@ contains
       return
     type is(passive_aggressive_classifier)
       call require(.not.weighted,'multiclass base has no native weighted fit'); return
+    type is(nu_svc)
+      call require(.not.streaming,'multiclass base has no native partial_fit'); return
     type is(svc)
       call require(.not.streaming,'multiclass base has no native partial_fit'); return
     type is(kneighbors_classifier)
@@ -627,6 +642,7 @@ contains
     allocate(slot%estimator_,source=base)
     call reset_sgd_fit(slot%estimator_)
     call reset_boosting_fit(slot%estimator_)
+    call reset_nu_svc_fit(slot%estimator_)
     call train_view(slot%estimator_,x,y,weights,.false.)
   end subroutine
 
@@ -687,6 +703,8 @@ contains
       else
         call model%fit(x,y)
       end if
+    type is(nu_svc)
+      call model%fit(x,y,weights)
     type is(svc)
       call model%fit(x,y,weights)
     type is(kneighbors_classifier)
@@ -804,6 +822,8 @@ contains
       values=real(model%predict(x),dp)
     type is(linear_svc)
       values=real(model%predict(x),dp)
+    type is(nu_svc)
+      values=real(model%predict(x),dp)
     type is(svc)
       values=real(model%predict(x),dp)
     type is(kneighbors_classifier)
@@ -845,6 +865,8 @@ contains
       matrix=model%decision_function(x)
     type is(linear_svc)
       matrix=model%decision_function(x)
+    type is(nu_svc)
+      matrix=model%decision_function(x)
     type is(svc)
       matrix=model%decision_function(x)
     end select
@@ -858,6 +880,8 @@ contains
     real(dp), allocatable :: values(:),matrix(:,:)
     call require(has_probability(model),'multiclass base lacks predict_proba')
     select type(model)
+    type is(svc);matrix=model%predict_proba(x)
+    type is(nu_svc);matrix=model%predict_proba(x)
     type is(hist_gradient_boosting_classifier)
       matrix=model%predict_proba(x)
     type is(gradient_boosting_classifier)

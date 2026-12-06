@@ -711,10 +711,10 @@ Cosine similarity and linear, RBF, polynomial and sigmoid kernels are available.
   accepts singular and unregularized SVD fits; native null-space/rank choices
   can change wide or rank-deficient predictions, as detailed below. Gaussian NB
   retains zero-variance statistics and source-compatible undefined posteriors.
-- SVC exposes one decision column per class pair, positive toward the pair's
-  second class. This differs from sklearn's multiclass decision conventions.
-  SVR, NuSVC and one-class SVM are separate native types. Platt probability
-  scaling and LIBSVM model-file compatibility are not provided.
+- Kernel SVC and NuSVC support the documented OVR/OVO decision conventions,
+  probability calibration, and dense/CSR prediction routes. SVR, NuSVR and
+  one-class SVM are separate native types. Their detailed sections record
+  numerical and storage limits; LIBSVM model-file compatibility is not provided.
 - MLP supports seeded minibatch Adam/SGD and full-data L-BFGS. Validation-set
   early stopping and sparse input remain outside its interface. Floating-point rounding
   can amplify in sensitive trajectories; see the stochastic MLP increment below.
@@ -24630,3 +24630,32 @@ final verification: 56 total / 363,943,976 bytes recovered. Retained source,
 object, report and snapshot hashes verify afterward; free space is
 2,185,768,960 bytes. Nothing was pushed. Core types remain 225; complete
 sklearn numerical and API equivalence remain unfinished.
+## NuSVC composition and kernel-classifier calibration
+
+NuSVC gains shared classifier dispatch, parameter search, hard/soft voting,
+and one-vs-rest, one-vs-one and output-code bases. Both kernel classifiers
+provide the probability response needed by one-vs-rest, when probability
+fitting is enabled. Multiclass reductions accept dense and CSR feature inputs;
+the voting, calibration and search paths tested in this increment are dense.
+Native NuSVC cloning retains all constructor controls and drops fitted state.
+Fitted caller prototypes are preserved. NuSVC still has no incremental fit.
+
+SVC and NuSVC gain decision-based sigmoid/isotonic calibration, including
+prefit, cross-validation ensembles and single-model out-of-fold fitting.
+The reference's four-class OVO response-column behavior is retained explicitly.
+The OVO/break_ties incompatibility is checked at NuSVC prediction rather than
+rejecting fitting or calibration. Isotonic regression now follows the pinned
+SciPy PAVA accumulation order, lexicographic duplicate aggregation and NumPy
+slope interpolation. This avoids one-bit changes on constant probability
+plateaus that can alter calibrated predictions at class ties.
+
+The new reference suite exercises 600 configurations: 48 voting, 384
+calibration, 144 multiclass and 24 grid searches, using both classifier types,
+two through four classes, sample weights, fitted prototypes and the supported
+dense/CSR routes. Class labels, predictions and prototype preservation are
+checked exactly; calibration probabilities retain 3e-6 relative/absolute
+tolerances and other numerical outputs retain 3e-8. Broader typed composition,
+storage, lifecycle and numerical limits remain. No new estimator type or
+public extension is introduced; core counts remain 225 types and 207
+estimator-name counterparts. Evidence is under
+`validation/results/nusvc_composition`.

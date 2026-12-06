@@ -17800,3 +17800,34 @@ exact fitted gamma metadata. Native reduction buffering targets the default
 NumPy configuration; changing Python np.setbufsize is outside this interface.
 No estimator types or public algorithm extensions are added. Existing solver,
 validation and storage limitations still apply.
+# Kernel classifier composition (scikit-learn 1.6.1)
+
+`nu_svc` is accepted by the shared classifier dispatch, hard/soft voting,
+parameter search, calibration, and one-vs-rest, one-vs-one and output-code
+classification. Multiclass wrappers support their dense and CSR routes;
+voting, calibration and the search route covered here use dense input.
+Soft voting and one-vs-rest probabilities require `probability=.true.`.
+Calibration uses decision scores and does not require probability fitting.
+Both `svc` and `nu_svc` support sigmoid/isotonic calibration, prefit models,
+cross-validation ensembles and a single model fitted after out-of-fold scores.
+See `example/nusvc_composition.f90`.
+
+NuSVC search parameters include `nu`, numeric/text `gamma`, `gamma_rule`,
+`kernel`, `degree`, `coef0`, `tol`, `max_iter`, `shrinking`, `probability`,
+`random_state`, `decision_function_shape` and `break_ties`. `C` is not a
+NuSVC parameter. `reset_nu_svc_fit` in `sklearn_nu_classification` retains
+these constructor controls and clears learned state for native cloning.
+Fitted caller prototypes are copied, not trained in place by these wrappers.
+NuSVC has no `partial_fit`; incremental multiclass fitting is rejected.
+OVO decision scores can be fitted and calibrated with `break_ties=.true.`;
+the incompatible combination is rejected when calling the base `predict`.
+
+For four or more classes, OVO calibration retains sklearn 1.6.1's use of
+the first class-count decision columns. This follows the reference's current
+behavior and is not a reinterpretation of pairwise scores as class scores.
+Isotonic pooling follows SciPy 1.15.3 accumulation and decreasing reversal,
+with lexicographic duplicate aggregation and slope-based interpolation.
+Inputs remain real64 with the existing finite-input and nonnegative-weight
+contracts; extreme weighted products can overflow. General Python metadata
+routing, arbitrary estimator objects and universal numerical parity are not
+provided by these typed adapters.

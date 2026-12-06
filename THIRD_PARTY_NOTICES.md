@@ -4551,3 +4551,22 @@ C-order pairwise reductions use the default 8192-element ufunc buffers; the
 same outer buffering is retained for long sparse row reductions. The streamed
 dense traversal is an original MIT storage adapter. Existing sklearn, SciPy
 and NumPy notices remain in LICENSES; package licensing remains MIT.
+
+
+## Kernel classifier composition adapters
+
+NuSVC shared classifier dispatch, clone reset, voting/multiclass integration
+and parameter adapters follow sklearn 1.6.1 base.py, ensemble/_voting.py,
+multiclass.py and model_selection/_search.py. SVC/NuSVC calibration response
+routing follows calibration.py, including first-class-count pairing of OVO
+margin columns. Original typed dispatch/storage adapters are MIT contributions;
+existing sklearn and LIBSVM BSD notices remain in LICENSES.
+# Isotonic accumulation and interpolation
+
+The isotonic regression pooling order follows SciPy 1.15.3's BSD-3-Clause
+PAVA implementation, Copyright SciPy Developers:
+https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/optimize/_pava/pava_pybind.cpp
+The native translation retains the upstream weighted accumulation order.
+Duplicate aggregation follows scikit-learn's `_make_unique`, and interpolation
+uses NumPy's slope formulation. The existing SciPy, scikit-learn and NumPy
+license notices apply to these adaptations; original contributions remain MIT.

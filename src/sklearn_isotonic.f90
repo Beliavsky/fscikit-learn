@@ -53,41 +53,58 @@ contains
     real(dp), intent(in) :: y(:)
     real(dp), intent(in), optional :: sample_weight(:),y_min,y_max
     logical, intent(in), optional :: increasing
-    real(dp), allocatable :: fitted(:),weights(:),means(:),mass(:)
-    integer, allocatable :: first(:),last(:)
-    real(dp) :: direction,total,lo,hi
-    integer :: n,i,j,blocks
+    real(dp), allocatable :: fitted(:),weights(:),means(:)
+    integer, allocatable :: boundary(:)
+    real(dp) :: previous,previous_weight,value,weight,total,lo,hi
+    integer :: n,i,j,blocks,finish
+    logical :: forward
     call check_vector(y); n=size(y); lo=-huge(1._dp); hi=huge(1._dp)
     if(present(y_min)) lo=y_min
     if(present(y_max)) hi=y_max
     call require(ieee_is_finite(lo).and.ieee_is_finite(hi).and.lo<=hi,'invalid isotonic bounds')
-    allocate(weights(n),means(n),mass(n),first(n),last(n),fitted(n)); weights=1
+    allocate(weights(n),means(n),boundary(n+1),fitted(n)); weights=1
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'isotonic weight count mismatch')
       call require(all(ieee_is_finite(sample_weight)),'invalid isotonic weights')
       call require(all(sample_weight>0),'isotonic_fit weights must be positive')
       weights=sample_weight
     end if
-    weights=weights/maxval(weights)
-    call require(all(weights>0),'isotonic weight dynamic range is too large')
-    direction=1
-    if(present(increasing)) then
-      if(.not.increasing) direction=-1
+    forward=.true.
+    if(present(increasing)) forward=increasing
+    means=y
+    if(.not.forward) then
+      means=y(n:1:-1); weights=weights(n:1:-1)
     end if
-    blocks=0
-    do i=1,n
-      blocks=blocks+1; means(blocks)=direction*y(i); mass(blocks)=weights(i)
-      first(blocks)=i; last(blocks)=i
-      do while(blocks>1)
-        if(means(blocks-1)<=means(blocks)) exit
-        total=mass(blocks-1)+mass(blocks)
-        means(blocks-1)=means(blocks-1)*(mass(blocks-1)/total)+means(blocks)*(mass(blocks)/total)
-        mass(blocks-1)=total; last(blocks-1)=last(blocks); blocks=blocks-1
-      end do
+    ! SciPy 1.15.3 PAVA: retain its accumulation order, including equal pools.
+    boundary(1)=1; boundary(2)=2; blocks=1
+    previous=means(1); previous_weight=weights(1); i=2
+    do while(i<=n)
+      blocks=blocks+1; value=means(i); weight=weights(i)
+      if(previous>=value) then
+        blocks=blocks-1
+        total=previous_weight*previous+weight*value
+        weight=weight+previous_weight; value=total/weight
+        do while(i<n)
+          if(value<means(i+1)) exit
+          i=i+1; total=total+weights(i)*means(i)
+          weight=weight+weights(i); value=total/weight
+        end do
+        do while(blocks>1)
+          if(means(blocks-1)<value) exit
+          blocks=blocks-1; total=total+weights(blocks)*means(blocks)
+          weight=weight+weights(blocks); value=total/weight
+        end do
+      end if
+      means(blocks)=value; previous=value
+      weights(blocks)=weight; previous_weight=weight
+      boundary(blocks+1)=i+1; i=i+1
     end do
-    do j=1,blocks
-      fitted(first(j):last(j))=max(lo,min(hi,direction*means(j)))
+    finish=n
+    do j=blocks,1,-1
+      fitted(boundary(j):finish)=max(lo,min(hi,means(j)))
+      finish=boundary(j)-1
     end do
+    if(.not.forward) fitted=fitted(n:1:-1)
   end function
   subroutine iso_fit(self,x,y,sample_weight)
     class(isotonic_regression), intent(inout) :: self
@@ -96,8 +113,7 @@ contains
     real(dp), allocatable :: weights(:),ux(:),uy(:),uw(:),fitted(:)
     integer, allocatable :: order(:)
     logical, allocatable :: keep(:)
-    integer :: n,i,j,k,m
-    real(dp) :: total
+    integer :: n,i,j,k,m,v
     call check_vector(x); call check_vector(y); n=size(x)
     call require(size(y)==n,'isotonic sample counts differ')
     call require(self%out_of_bounds=='nan'.or.self%out_of_bounds=='clip'.or. &
@@ -109,7 +125,17 @@ contains
       call require(all(sample_weight>=0).and.any(sample_weight>0),'invalid isotonic weights')
       weights=sample_weight
     end if
-    weights=weights/maxval(weights); order=argsort(x); m=0
+    order=argsort(x); m=0
+    ! lexsort((y,x)): stable insertion within exact x ties.
+    do j=2,n
+      v=order(j); k=j-1
+      do while(k>=1)
+        if(x(order(k))/=x(v)) exit
+        if(y(order(k))<=y(v)) exit
+        order(k+1)=order(k); k=k-1
+      end do
+      order(k+1)=v
+    end do
     self%increasing_=self%increasing
     if(self%auto_increasing) self%increasing_=check_increasing(x,y)
     do j=1,n
@@ -117,13 +143,13 @@ contains
       if(weights(i)==0) cycle
       if(m>0) then
         if(x(i)-ux(m)<1.e-15_dp) then
-          total=uw(m)+weights(i)
-          uy(m)=uy(m)*(uw(m)/total)+y(i)*(weights(i)/total); uw(m)=total
+          uy(m)=uy(m)+y(i)*weights(i); uw(m)=uw(m)+weights(i)
           cycle
         end if
       end if
-      m=m+1; ux(m)=x(i); uy(m)=y(i); uw(m)=weights(i)
+      m=m+1; ux(m)=x(i); uy(m)=y(i)*weights(i); uw(m)=weights(i)
     end do
+    uy(:m)=uy(:m)/uw(:m)
     fitted=isotonic_fit(uy(:m),uw(:m),self%increasing_,self%y_min,self%y_max)
     allocate(keep(m)); keep=.true.
     do k=2,m-1
@@ -162,8 +188,15 @@ contains
           hi=mid
         end if
       end do
-      ratio=(t-self%x_thresholds_(lo))/(self%x_thresholds_(hi)-self%x_thresholds_(lo))
-      y(i)=(1-ratio)*self%y_thresholds_(lo)+ratio*self%y_thresholds_(hi)
+      if(t==self%x_thresholds_(lo)) then
+        y(i)=self%y_thresholds_(lo)
+      else if(t==self%x_thresholds_(hi)) then
+        y(i)=self%y_thresholds_(hi)
+      else
+        ratio=(self%y_thresholds_(hi)-self%y_thresholds_(lo))/ &
+          (self%x_thresholds_(hi)-self%x_thresholds_(lo))
+        y(i)=ratio*(t-self%x_thresholds_(lo))+self%y_thresholds_(lo)
+      end if
     end do
   end function
   function iso_fit_transform(self,x,y,sample_weight) result(z)

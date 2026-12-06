@@ -13,7 +13,7 @@ module sklearn_nu_classification
   use ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_positive_inf,ieee_negative_inf
   implicit none
   private
-  public :: nu_svc
+  public :: nu_svc,reset_nu_svc_fit
   type :: nu_svc
     real(dp) :: nu=.5_dp,gamma=-1,gamma_=0,coef0=0,tol=1.e-3_dp
     logical::probability=.false.
@@ -47,6 +47,19 @@ module sklearn_nu_classification
     generic::predict_log_proba=>log_proba_dense,log_proba_csr
   end type
 contains
+  subroutine reset_nu_svc_fit(model)
+    class(*),intent(inout)::model
+    type(nu_svc)::fresh
+    select type(model)
+    type is(nu_svc)
+      fresh=nu_svc()
+      fresh%nu=model%nu;fresh%gamma=model%gamma;fresh%coef0=model%coef0;fresh%tol=model%tol
+      fresh%degree=model%degree;fresh%max_iter=model%max_iter;fresh%kernel=model%kernel;fresh%gamma_rule=model%gamma_rule
+      fresh%decision_function_shape=model%decision_function_shape;fresh%break_ties=model%break_ties;fresh%shrinking=model%shrinking
+      fresh%probability=model%probability;fresh%random_state=model%random_state
+      model=fresh
+    end select
+  end subroutine
   function kernel_matrix(self,x,y) result(gram)
     class(nu_svc), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
@@ -610,8 +623,6 @@ contains
     class(nu_svc), intent(in) :: self
     call require(self%decision_function_shape=='ovo'.or.self%decision_function_shape=='ovr', &
       'NuSVC decision_function_shape must be ovo or ovr')
-    call require(.not.(self%break_ties.and.self%decision_function_shape=='ovo'), &
-      'NuSVC break_ties requires ovr decision scores')
   end subroutine
   function pair_scores(self,x,probability_query) result(z)
     class(nu_svc), intent(in) :: self
@@ -714,6 +725,7 @@ contains
     integer,allocatable::y(:),votes(:,:)
     integer::i,m,a,b
     real(dp),allocatable::z(:,:)
+    call require(.not.(self%break_ties.and.self%decision_function_shape=='ovo'),'NuSVC break_ties requires ovr prediction scores')
     allocate(y(size(raw,1)))
     if(self%break_ties) then
       z=decision_from_pairs(self,raw)

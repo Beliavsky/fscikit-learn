@@ -19002,3 +19002,5 @@ final verification: 56 total / 363,943,976 bytes recovered. Retained source,
 object, report and snapshot hashes verify afterward; free space is
 2,185,768,960 bytes. Nothing was pushed. Core types remain 225; complete
 sklearn numerical and API equivalence remain unfinished.
+
+NuSVC composition checkpoint (2026-12-05): added shared dispatch, clone/parameter adapters, voting and dense/CSR multiclass bases; SVC/NuSVC decision calibration; source-order isotonic pooling/duplicate aggregation/interpolation. Fresh actual-package consumer passes. Checked native tests/example and the 600-case composition comparison pass with exact labels, resolving four previous isotonic tie discrepancies; 189 isotonic/kernel comparisons pass. Checked legacy calibration/voting and optimized validation are still in progress. MIT original code and retained BSD attribution; 225 core types / 207 estimator-name counterparts, overall translation unfinished. Final verification and executable cleanup follow separately.
