@@ -19337,3 +19337,43 @@ ownership, six query guards and a 300,000-by-10,000 CSR memory fixture pass.
 Preliminary peak memory is 24,723,456 bytes, versus a 24-GB dense real64 query.
 Final checked/O3 and older-reference profiles are pending. Original MIT adapters
 retain sklearn/SciPy BSD attribution. Core counts stay 225 / 207; no push.
+
+
+Final verification of implementation f0c1861: checked and scoped-O3 profiles
+each pass three native tests, three facade examples, six new CSR guards and
+792 new reference fixtures / 56,064 comparison groups / 24 matching component
+rejections. Earlier validation passes 9,060 finite-forest groups, 132 unchecked
+fixtures / 8,960 groups / four matching rejections, and 11 old invalid-input
+guards. All earlier tolerances remain unchanged. The new matrix retains 585
+Source storage-dependent score cases; numeric comparisons use the existing
+absolute/relative 3e-10 and integer fields/predictions remain exact.
+
+verify_isolation_csr.py checks frozen inputs, original Source expectations,
+256 retained native forest states, actual fresh fpm consumer evidence, 290
+package snapshot files, two CSR archive symbols, the module interface against
+the actual package, and 286 unchanged tracked native sources against 61887ef
+(normalizing CRLF/LF). Optimization is scoped to sklearn_isolation_forest;
+other objects retain the fresh checked package build. Source provenance includes
+CSR conversion/coalescing, tree apply implementations and compiled tree runtime.
+
+Independent traversal replays 61,440 leaf paths across 768 accepted query
+configurations and 3,840 tree instances per profile. It reconstructs dense and
+sparse anomaly scores and decisions exactly in this matrix, using retained
+native node graphs, shared fixtures and SciPy float32 CSR conversion, without
+calling sklearn score/predict/tree.apply. The original 792-case Source
+expectations remain unchanged. Near-zero decisions are counted separately
+(2,459 per profile); Source label comparisons remain strict, and exact native
+score-offset/prediction algebra is verified for all accepted configurations.
+
+The 300,000-by-10,000 CSR query peaks at 24,698,880 bytes checked / 24,670,208
+optimized, below 128 MiB versus a 24-GB dense real64 query. It fits an actual
+dense four-row forest and compares all large-query scores with the small dense
+reference. Hash/size-checked cleanup removes 20 task-owned temporary executables,
+recovering 76,334,709 bytes. Sources, objects, modules, archives, tree graphs and
+reports are retained. Original MIT adapters retain sklearn/SciPy BSD attribution.
+Core counts stay 225 / 207. CSR fitting, broader API/numerical equivalence and
+the overall translation remain unfinished. Nothing was pushed.
+
+Post-cleanup verification passes and all retained artifact hashes match.
+Free disk space is 17,384,534,016 bytes; all 20 recorded temporary executables
+are removed. The broader translation remains active. Nothing was pushed.

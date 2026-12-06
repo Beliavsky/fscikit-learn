@@ -10762,3 +10762,20 @@ The corrected code aggregates duplicate sparse diagonals before subtraction.
 Local artifacts are under validation/results/callable_diffusion. Reaudit with
 `python validation/verify_callable_diffusion.py --after-cleanup` after the
 hash-checked removal of 26 temporary executables (193,210,173 bytes).
+
+
+## IsolationForest CSR queries (2026-12-06)
+
+Implementation f0c1861 is validated by check_isolation_csr_package.py,
+check_isolation_csr_snapshot.py, check_isolation_csr_profiles.py,
+compare_isolation_csr.py, check_isolation_csr_memory.py and
+verify_isolation_csr.py. Each checked/scoped-O3 profile passes 792 new
+fixtures / 56,064 groups / 24 matching component rejections; 18,020 older
+forest groups and 11 older guards also pass. Native coverage includes three
+tests, three facade examples and six new query guards. Independent replay
+reconstructs 61,440 leaf traversals, scores and decisions from retained native
+tree graphs. Source label comparisons remain strict at near-zero decisions.
+Local evidence is under validation/results/isolation_csr. Use
+`python validation/verify_isolation_csr.py --after-cleanup` after hash-checked
+removal of 20 temporary executables (76,334,709 bytes). CSR fitting remains
+future work; the current addition covers score_samples/decision_function/predict.

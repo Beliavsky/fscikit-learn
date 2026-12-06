@@ -32,6 +32,9 @@ LabelPropagation and LabelSpreading accept typed matrix callbacks with dense
 or CSR affinities. See the [affinity API](docs/API.md#callable-labelpropagation-and-labelspreading-affinities)
 and the `callable_diffusion` example.
 
+IsolationForest supports CSR scoring, decisions and prediction. See the
+[CSR query API](docs/API.md#isolationforest-csr-queries) and the `isolation_csr` example.
+
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).
 Trees and forests also support integer, fractional, `sqrt`, `log2`, and all-feature
