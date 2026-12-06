@@ -10745,3 +10745,20 @@ Source expectations remain under validation/results/gp_callable_optimizer.
 Use `python validation/verify_gp_callable.py --after-cleanup` to recheck the
 retained evidence after hash-checked executable removal. This does not claim
 universal API/numerical equivalence or a complete sklearn translation.
+
+
+## Callable label diffusion (2026-12-06)
+
+Implementation 574c15b is checked by check_callable_diffusion_package.py,
+check_callable_diffusion_snapshot.py, check_callable_diffusion_profiles.py,
+compare_callable_diffusion.py, check_callable_diffusion_memory.py and
+verify_callable_diffusion.py. Each checked/scoped-O3 profile passes 960 new
+cases, 3,160 older sparse fixtures / 22,120 groups / 80 query rejections,
+120 older graph comparisons and 11 invalid-input guards. Native validation
+covers five tests, two facade examples and nine callback guards. Independent
+iteration/induction identities cover all 960 cases. The original 576-case
+Source inventory and the expanded pre-fix 80-failure evidence remain retained.
+The corrected code aggregates duplicate sparse diagonals before subtraction.
+Local artifacts are under validation/results/callable_diffusion. Reaudit with
+`python validation/verify_callable_diffusion.py --after-cleanup` after the
+hash-checked removal of 26 temporary executables (193,210,173 bytes).

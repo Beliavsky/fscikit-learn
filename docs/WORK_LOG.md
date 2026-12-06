@@ -19275,3 +19275,42 @@ dense feature matrix and 800-MB dense affinity. Final checked/O3 and previous
 reference regression profiles are pending. The affinity result is a storage
 helper, not a new estimator: counts remain 225 core types / 207 estimator names.
 Original MIT interfaces retain sklearn/SciPy BSD attribution. Nothing pushed.
+
+
+Final verification of implementation 574c15b: checked and scoped-O3 profiles
+each pass five native tests, two facade examples, nine new callback guards,
+960 new reference configurations, 3,160 older sparse diffusion fixtures /
+22,120 groups / 80 matching query rejections, 120 graph/neighbor comparisons
+and 11 older invalid-input guards. Earlier comparison tolerances are unchanged.
+New callback comparisons use absolute/relative 3e-8 and exact classes, labels,
+iteration counts and four-call argument-shape traces. The original 576 Source
+expectations remain unchanged; all 960 pre-fix expanded Source expectations
+also remain unchanged. The original 80 strict failures are retained separately.
+
+verify_callable_diffusion.py audits both frozen profiles, actual fpm evidence,
+290 current snapshot artifacts, the prior copied pre-fix snapshot, both archive
+callback symbols, the module interface against the actual package, and 286
+unchanged tracked native sources against d33bf88 (CRLF/LF normalized). Initial
+fresh package compilation and the subsequent incremental correction build both
+pass. Optimization is scoped to sklearn_semi_supervised; remaining package
+objects retain the fresh checked build.
+
+Independent NumPy/SciPy-CSR reconstruction checks all 960 graph normalizations,
+iterations, clamping, final distributions, predictions and weighted scores,
+including 768 sparse graphs, 128 duplicate-diagonal spreading graphs and 4,128
+nonfinite distribution entries. It shares the affinity fixture function but
+calls neither sklearn estimators nor scipy csgraph Laplacian routines. Maximum
+absolute numeric error is 1.6653345369377348e-16 in both profiles; metadata,
+transduction, predictions, scores and callback-shape traces are exact.
+
+The 10,000-row billion-feature CSR fixture peaks at 10,395,648 bytes checked /
+10,366,976 optimized, below 128 MiB versus 80 TB of dense features and an
+800-MB dense affinity. Hash/size-checked cleanup removes 26 task-owned temporary
+executables, recovering 193,210,173 bytes. Sources, objects, modules, archives,
+Source expectations and failure evidence are retained. Original MIT adapters
+retain sklearn/SciPy BSD attribution. Core counts stay 225 / 207. Complete
+numerical/API parity and the overall translation remain unfinished; no push.
+
+Post-cleanup verification passes with all retained hashes intact. Free disk
+space is 17,621,549,056 bytes. All 26 recorded generated executables are gone.
+The broader translation remains active; nothing was pushed.
