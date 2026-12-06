@@ -25226,3 +25226,20 @@ the overall translation remain unfinished. Nothing was pushed.
 Post-cleanup verification passes and all retained artifact hashes match.
 Free disk space is 17,384,534,016 bytes; all 20 recorded temporary executables
 are removed. The broader translation remains active. Nothing was pushed.
+
+
+## FunctionTransformer CSR callback lifecycle
+
+FunctionTransformer adds CSR identity/callback fit, transform, inverse and
+fit_transform routes, sparse validation, sampled inverse checks and metadata.
+Native column/target clone sites preserve all constructor configuration while
+resetting fitted state. Preliminary comparison passes 12,672 Source cases,
+covering three sparse layouts, callback combinations, empty batches, validation,
+inverse checks, explicit zeros, duplicate storage, output width and names.
+A fresh actual fpm consumer passes with 290 retained snapshot files. Native
+lifecycle, both constructor clone paths and five CSR guards pass. The
+10,000-by-billion-column callback fixture peaks at 9,863,168 bytes, versus an
+80-TB dense real64 matrix. Final checked/O3 and older-reference profiles are
+pending. CSR callbacks preserve CSR output; mixed-storage callbacks and sparse
+composition graphs remain future work. Original MIT adapters retain sklearn /
+SciPy BSD attribution. Counts stay 225 / 207; full translation is unfinished.

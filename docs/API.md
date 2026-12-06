@@ -18177,3 +18177,33 @@ Python float32 CSR objects with uncoalesced duplicates are a separate dtype rout
 
 See `example/isolation_csr.f90`. Existing native error-stop handling, integer
 prediction labels (-1/+1), owned model state and documented defaults apply.
+
+
+## FunctionTransformer CSR callbacks
+
+FunctionTransformer accepts owned real64 CSR inputs through fit, transform,
+inverse_transform and fit_transform overloads. Set `func_csr` and
+`inverse_func_csr` to procedures matching `sparse_matrix_function` from
+sklearn_function_transformer. Each receives and returns `csr_matrix`; an unset
+callback is identity for that storage route. Dense `func`/`inverse_func` remain
+independent dense-to-dense callbacks. Mixed-storage callback outputs and sparse
+composition graphs remain future work. See example/function_csr.f90.
+
+With validate=true, accept_sparse must be true, inputs must be nonempty and
+finite, and forward transforms enforce fitted feature width. Inverse transforms
+validate input without enforcing the fitted forward width. With validate=false,
+accept_sparse is ignored, including empty batches. Native CSR representation
+checks always apply; callback outputs must have valid CSR storage. Fit resets
+feature metadata and inverse diagnostics for either storage type.
+
+When both sparse callbacks and check_inverse are enabled, fit selects every
+max(1,n_rows/100)-th row and records inverse_checked_/inverse_consistent_. The
+comparison follows sklearn 1.6.1: canonicalize duplicate storage, compare CSR
+indices/pointers and allclose data with rtol=1e-7/atol=1e-9. Explicit zero
+structure matters; a separate column-count equality check is absent in Source.
+Warnings are represented by the existing inverse diagnostics. Sparse storage
+is preserved throughout without a dense feature matrix. Assignment and native
+column/target constructor clones preserve sparse callbacks and accept_sparse;
+constructor clones discard fitted metadata. Existing owned-array and error-stop
+adapters apply; Python aliasing, arbitrary objects and other sparse formats are
+outside these typed CSR entrypoints.

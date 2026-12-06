@@ -252,9 +252,9 @@ contains
     type(function_transformer) :: fresh
     select type(prototype)
     type is(function_transformer)
-      fresh%func=>prototype%func;fresh%inverse_func=>prototype%inverse_func;fresh%names_func=>prototype%names_func
-      fresh%validate=prototype%validate;fresh%check_inverse=prototype%check_inverse
-      fresh%feature_names_out=prototype%feature_names_out
+      fresh=prototype
+      fresh%n_features_in_=0;fresh%inverse_checked_=.false.;fresh%inverse_consistent_=.true.
+      if(allocated(fresh%feature_names_in_))deallocate(fresh%feature_names_in_)
       allocate(model,source=fresh)
     class default
       allocate(model,source=prototype)
