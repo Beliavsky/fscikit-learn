@@ -19255,3 +19255,23 @@ Post-cleanup audit passes with all retained hashes intact. Independent regressio
 maximum absolute error is 2.1316282072803006e-14 in both profiles. Free disk
 space after cleanup is 17,918,169,088 bytes. No generated executables from this
 increment remain. The overall translation goal is not complete.
+
+
+## Callable label diffusion affinities
+
+LabelPropagation and LabelSpreading add typed dense/CSR/mixed matrix callbacks
+with either dense or owned CSR affinity results. The native path preserves
+training-by-query orientation, sparse graph storage, Source normalization and
+quiet IEEE mathematical results. A 960-case preliminary Source comparison
+passes all four input combinations, five output storage patterns and eight
+positive/asymmetric/zero/signed/nonfinite affinity families. The initial 576
+cases and the expanded pre-fix matrix (80 strict failures) remain retained.
+The correction sums duplicate diagonal entries before subtraction and preserves
+Source's explicit Laplacian diagonal replacement. A fresh actual package build
+and subsequent incremental correction consumer pass with 290 retained snapshot
+files. Native lifecycle, nine callback guards and a 10,000-by-billion-column
+CSR fixture pass; preliminary peak memory is 10,375,168 bytes versus an 80-TB
+dense feature matrix and 800-MB dense affinity. Final checked/O3 and previous
+reference regression profiles are pending. The affinity result is a storage
+helper, not a new estimator: counts remain 225 core types / 207 estimator names.
+Original MIT interfaces retain sklearn/SciPy BSD attribution. Nothing pushed.

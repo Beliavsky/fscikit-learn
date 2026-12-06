@@ -18104,3 +18104,47 @@ status. Existing convergence flags are false for callable runs and messages say
 GPC stores these fields per binary head. Assignment preserves the callback
 association. Existing native real64 storage, error-stop handling and defaults
 (including `optimizer='none'`) continue to apply.
+
+
+## Callable LabelPropagation and LabelSpreading affinities
+
+Set `kernel='callable'` and associate the needed procedure components. The
+public `diffusion_affinity` result contains exactly one allocated component:
+`dense(:,:)` or `sparse` (an owned `csr_matrix`). The storage helper and callback
+interfaces are exported by `sklearn_semi_supervised` and the `sklearn` facade.
+See `example/callable_diffusion.f90` for a dense affinity callback.
+
+| Component | Training argument | Second argument |
+| --- | --- | --- |
+| `kernel_function` | dense | dense |
+| `kernel_dense_sparse` | dense | CSR |
+| `kernel_sparse_dense` | CSR | dense |
+| `sparse_kernel_function` | CSR | CSR |
+
+The interfaces are `diffusion_kernel_dd`, `diffusion_kernel_ds`,
+`diffusion_kernel_sd` and `diffusion_kernel_ss`. Each is a function of two
+feature matrices returning `diffusion_affinity`. Fit calls the callback with
+training data twice and requires an `(n_train,n_train)` affinity. Prediction
+passes training data first and query data second, requiring `(n_train,n_query)`.
+The native implementation transposes this orientation for induction. Missing
+callbacks, invalid CSR storage, missing/ambiguous result components and incorrect
+shapes are diagnosed. CSR feature arguments and sparse affinity results are
+handled without allocating dense feature or graph matrices. Callback authors
+remain responsible for their own temporary storage.
+
+Both estimators preserve Source's graph normalization, iteration counting,
+clamping and query normalization. In sklearn 1.6.1, LabelPropagation divides
+a CSR affinity's data by the first column sum; dense affinities use the
+column-sum vector as row divisors. LabelSpreading subtracts the aggregated
+sparse diagonal once, replaces duplicate/missing diagonal entries with one
+explicit zero per row, and coalesces the normalized sparse graph. These storage
+rules matter for custom asymmetric, duplicate and poorly scaled affinities.
+
+Signed and nonfinite affinities retain mathematical NaN/Inf outcomes instead
+of imposing positivity/finite checks absent from Source. Native graph/query
+calculations preserve the caller's IEEE status and halting modes. Input feature
+validation still requires finite real64 dense/CSR data. Classification labels
+remain integer, with -1 reserved for unlabeled samples. Existing owned-feature
+storage and `error stop` validation conventions apply; Python aliasing/warning
+objects and other sparse container formats are not reproduced. Assignment
+preserves callback associations. Built-in RBF/KNN refits bypass these callbacks.
