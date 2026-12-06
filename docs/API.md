@@ -17905,3 +17905,50 @@ compressed support positions. Bounds and numerical tolerances are unchanged.
 Empty CSR SVC coefficient matrices retain Source's `(1,0)` shape, including
 multiclass initialization-only fits. The existing kernel, storage, parameter
 and numerical limits still apply. See `example/svm_iteration_controls.f90`.
+
+## Callable kernels for SVR, NuSVR and OneClassSVM
+
+Set kernel='callable' and associate kernel_function with a procedure having
+this interface for dense inputs:
+
+```fortran
+function my_kernel(x,y) result(gram)
+  use sklearn, only: dp
+  real(dp), intent(in) :: x(:,:), y(:,:)
+  real(dp), allocatable :: gram(:,:)
+  gram = (1._dp + matmul(x,transpose(y)))**2
+end function
+```
+
+For CSR fitting, associate sparse_kernel_function instead; its two arguments
+are scalar type(csr_matrix) values and its result is the same dense real64
+matrix. Both pointers may be installed on the same model. Named abstract
+interfaces svm_matrix_kernel and svm_sparse_matrix_kernel are available from
+sklearn_model_kernels. See example/callable_svm.f90 for a facade example.
+
+The callback receives all original training rows, including zero-weight rows,
+at fitting and as its second argument at prediction. Its result must have
+shape (query rows, training rows), contain finite values, and remain within
+available memory. The training Gram matrix is square. Callbacks are evaluated
+once per fit or prediction call; hyperparameters and callback state belong to
+the caller. The procedure must remain valid while the model uses it. Model
+assignment preserves pointer association and copies the stored training data.
+
+As in sklearn's callable/precomputed route, gamma_ is zero and
+support_vectors_ is an empty (0,0) dense matrix. Public support_ uses compressed
+positive-weight positions; support_original_ maps back to original design
+rows. Prediction selects callback-matrix columns using public support_, even
+when zero weights make those positions differ from original rows. NuSVR
+retains its fitted epsilon state; OneClassSVM score_samples/decision_function,
+offset_, predict and fit_predict use the callable route.
+
+The native CSR callback receives original stored nodes without sorting or
+feature-width densification. sparse_fit_ marks this native input-storage
+choice; sklearn dispatches callable CSR inputs through dense LIBSVM after
+constructing the Gram matrix. A dense query to a CSR-trained native model is
+converted to CSR before calling sparse_kernel_function. CSR queries require
+CSR fitting. Mixed dense/CSR callback argument signatures, Python object
+inputs and sparse callback result matrices are not exposed by this typed API.
+Callbacks may compute asymmetric or indefinite Gram matrices, with the same
+solver caveats as precomputed kernels. Callable classification SVM kernels
+remain outside this increment.

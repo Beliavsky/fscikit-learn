@@ -19033,3 +19033,19 @@ retained and verified. Free space 26567303168 bytes. Core counts unchanged:
 225 public types and 207 sklearn 1.6.1 estimator-name counterparts. Original
 MIT and retained third-party notices unchanged. Nothing pushed. Overall
 translation remains unfinished and the goal remains active.
+
+Callable regression/outlier SVM kernels checkpoint (2026-12-05)
+Added typed dense and CSR matrix callbacks to SVR, NuSVR, OneClassSVM.
+Original design rows and CSR stored nodes retained; callback Gram shape and
+finite values checked; gamma zero and empty support-vector metadata follow
+Source callable/precomputed behavior. Query columns use compressed public
+support positions after zero weights, retaining support_original_ mappings.
+Preliminary Source suite passes 576 configurations. Fresh actual-package fpm
+consumer passes; 289 dependency artifacts and three archive symbols retained.
+New native lifecycle test passes in checked and scoped-O3 builds, including
+12-by-50000000 CSR storage, assignment, dense query bridge, refits, epsilon,
+offset/raw-score and fit_predict identities. Final profiles, invalid callback
+checks, broad SVM audits, memory measurement and executable cleanup pending.
+Only model-kernel and regression/outlier SVM modules are changed. SVC/NuSVC
+callbacks remain future work. Core 225 types / 207 baseline estimator names
+unchanged; broader translation remains unfinished. No push authorized.

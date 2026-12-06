@@ -2,7 +2,7 @@
 ! _classes.py and its bundled LIBSVM. SVR/OneClassSVM use translated Solver; NuSVR uses Solver_NU.
 ! See THIRD_PARTY_NOTICES.md and LICENSES/libsvm-COPYRIGHT for attribution.
 module sklearn_kernel_svm
-  use sklearn_model_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel
+  use sklearn_model_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel,svm_matrix_kernel,svm_sparse_matrix_kernel
   use sklearn_common
   use sklearn_metrics, only: linear_kernel,r2_score
   use sklearn_libsvm_solver,only:libsvm_solve,libsvm_solve_nu
@@ -15,6 +15,8 @@ module sklearn_kernel_svm
   private
   public :: svr,nu_svr,one_class_svm
   type :: kernel_model
+    procedure(svm_matrix_kernel),pointer,nopass::kernel_function=>null()
+    procedure(svm_sparse_matrix_kernel),pointer,nopass::sparse_kernel_function=>null()
     character(16) :: kernel='rbf',gamma_rule='scale'
     real(dp) :: gamma=-1,gamma_=0,coef0=0,tol=1.e-3_dp,intercept_=0,kkt_violation_=0
     integer :: degree=3,max_iter=-1,n_iter_=0,fit_status_=1,n_support_=0,n_features_in_=0
@@ -78,8 +80,18 @@ contains
     case('poly','polynomial'); k=polynomial_kernel(x,y,self%degree_fit_,self%gamma_,self%coef0_fit_)
     case('sigmoid');k=sigmoid_kernel(x,y,self%gamma_,self%coef0_fit_)
     case('precomputed'); k=x
+    case('callable')
+      call require(associated(self%kernel_function),'kernel SVM dense callback is unset')
+      k=self%kernel_function(x,y)
+      call check_callback(k,size(x,1),size(y,1))
     end select
   end function
+  subroutine check_callback(gram,n,m)
+    real(dp),intent(in)::gram(:,:)
+    integer,intent(in)::n,m
+    call require(size(gram,1)==n.and.size(gram,2)==m,'kernel SVM callback matrix shape mismatch')
+    call require(all(ieee_is_finite(gram)),'kernel SVM callback matrix must be finite')
+  end subroutine
   subroutine setup_controls(self)
     class(kernel_model), intent(inout) :: self
     call require(self%max_iter>=-1,'kernel SVM max_iter must be >= -1')
@@ -87,7 +99,7 @@ contains
     call require(self%tol>0,'invalid kernel SVM tolerance')
     call require(ieee_is_finite(self%gamma).and.ieee_is_finite(self%coef0),'invalid kernel SVM parameters')
     call require((self%gamma>=0.or.self%gamma==-1).and.self%degree>=0,'invalid kernel SVM parameters')
-    call require(any(self%kernel==[character(16)::'rbf','linear','poly','polynomial','sigmoid','precomputed']), &
+    call require(any(self%kernel==[character(16)::'rbf','linear','poly','polynomial','sigmoid','precomputed','callable']), &
       'unsupported kernel SVM kernel')
     call require(self%gamma_rule=='scale'.or.self%gamma_rule=='auto','invalid kernel SVM gamma rule')
     self%kernel_fit_=self%kernel; self%degree_fit_=self%degree; self%coef0_fit_=self%coef0
@@ -105,6 +117,10 @@ contains
     self%sparse_fit_=.false.
     if(allocated(self%x_fit_csr_))deallocate(self%x_fit_csr_)
     self%x_fit_=x; self%gamma_=self%gamma
+    if(self%kernel_fit_=='callable')then
+      call require(associated(self%kernel_function),'kernel SVM dense callback is unset')
+      self%gamma_=0
+    end if
     if(self%gamma_==-1.and.self%kernel_fit_/='precomputed') then
       self%gamma_=1._dp/size(x,2)
       if(self%gamma_rule=='scale') then
@@ -145,10 +161,17 @@ contains
     real(dp),allocatable,intent(out)::gram(:,:)
     call check_csr(x);call setup_controls(self);self%n_features_in_=x%n_cols
     call require(self%kernel_fit_/='precomputed','kernel SVM precomputed inputs must be dense')
-    self%x_fit_csr_=svm_sorted(x);self%sparse_fit_=.true.
+    if(self%kernel_fit_=='callable')then
+      call require(associated(self%sparse_kernel_function),'kernel SVM CSR callback is unset')
+      self%x_fit_csr_=x
+    else
+      self%x_fit_csr_=svm_sorted(x)
+    end if
+    self%sparse_fit_=.true.
     if(allocated(self%x_fit_))deallocate(self%x_fit_)
     if(allocated(self%support_vectors_))deallocate(self%support_vectors_)
     self%gamma_=self%gamma
+    if(self%kernel_fit_=='callable')self%gamma_=0
     if(self%gamma_==-1)then
       self%gamma_=1._dp/x%n_cols
       if(self%gamma_rule=='scale')then
@@ -163,7 +186,13 @@ contains
     type(csr_matrix),intent(in)::x,y
     logical,intent(in)::training
     real(dp),allocatable::k(:,:)
-    k=libsvm_sparse_gram(x,y,self%kernel_fit_,self%gamma_,self%coef0_fit_,self%degree_fit_,training)
+    if(self%kernel_fit_=='callable')then
+      call require(associated(self%sparse_kernel_function),'kernel SVM CSR callback is unset')
+      k=self%sparse_kernel_function(x,y)
+      call check_callback(k,x%n_rows,y%n_rows)
+    else
+      k=libsvm_sparse_gram(x,y,self%kernel_fit_,self%gamma_,self%coef0_fit_,self%degree_fit_,training)
+    end if
   end function
   function bounds(n,c,sample_weight) result(cap)
     integer, intent(in) :: n
@@ -312,7 +341,7 @@ contains
     self%dual_full_=beta; self%support_=pack([(i,i=1,n)],abs(beta)>0)
     self%support_original_=self%support_
     self%n_support_=size(self%support_); self%dual_coef_=beta(self%support_)
-    if(self%kernel_fit_=='precomputed') then
+    if(self%kernel_fit_=='precomputed'.or.self%kernel_fit_=='callable') then
       self%support_vectors_=reshape([real(dp)::],[0,0])
     else if(self%sparse_fit_)then
       self%support_vectors_csr_=sparse_rows(self%x_fit_csr_,self%support_)
@@ -457,8 +486,16 @@ contains
     call require(self%sparse_fit_,'cannot use CSR input in kernel SVM trained on dense data')
     call check_csr(x)
     call require(x%n_cols==self%x_fit_csr_%n_cols,'kernel SVM CSR feature count mismatch')
-    query=svm_sorted(x)
-    values=matmul(sparse_gram(self,query,self%support_vectors_csr_,.false.),self%dual_coef_)
+    if(self%kernel_fit_=='callable')then
+      block
+        real(dp),allocatable::gram(:,:)
+        gram=sparse_gram(self,x,self%x_fit_csr_,.false.)
+        values=matmul(gram(:,self%support_),self%dual_coef_)
+      end block
+    else
+      query=svm_sorted(x)
+      values=matmul(sparse_gram(self,query,self%support_vectors_csr_,.false.),self%dual_coef_)
+    end if
   end function
   function kernel_raw(self,x) result(values)
     class(kernel_model), intent(in) :: self
@@ -469,7 +506,13 @@ contains
       call check_x(x);values=kernel_raw_csr(self,csr_from_dense(x));return
     end if
     call check_xy(transpose(x),self%n_features_in_)
-    if(self%kernel_fit_=='precomputed')then
+    if(self%kernel_fit_=='callable')then
+      block
+        real(dp),allocatable::gram(:,:)
+        gram=gram_matrix(self,x,self%x_fit_)
+        values=matmul(gram(:,self%support_),self%dual_coef_)
+      end block
+    else if(self%kernel_fit_=='precomputed')then
       ! Retain Source's compressed query-column convention after zero weights.
       values=matmul(x(:,self%support_),self%dual_coef_)
     else

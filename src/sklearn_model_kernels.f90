@@ -4,9 +4,23 @@
 module sklearn_model_kernels
   use sklearn_common,only:dp,require,check_x
   use sklearn_pairwise_products,only:linear_kernel
+  use sklearn_sparse,only:csr_matrix
   implicit none
   private
   public::rbf_kernel,polynomial_kernel,sigmoid_kernel
+  public::svm_matrix_kernel,svm_sparse_matrix_kernel
+  abstract interface
+    function svm_matrix_kernel(x,y) result(gram)
+      import dp
+      real(dp),intent(in)::x(:,:),y(:,:)
+      real(dp),allocatable::gram(:,:)
+    end function
+    function svm_sparse_matrix_kernel(x,y) result(gram)
+      import dp,csr_matrix
+      type(csr_matrix),intent(in)::x,y
+      real(dp),allocatable::gram(:,:)
+    end function
+  end interface
 contains
   function rbf_kernel(x,y,gamma) result(d)
     real(dp), intent(in) :: x(:,:),y(:,:)

@@ -24811,3 +24811,24 @@ counterparts. Nothing was pushed; broader translation remains unfinished.
 
 Post-cleanup audit passes; retained artifact hashes match. Free disk space is
 26,567,303,168 bytes.
+
+## Callable regression and outlier SVM kernels
+
+SVR, NuSVR and OneClassSVM accept kernel='callable' with typed dense or CSR
+matrix callbacks. The original training design is retained for query callback
+evaluation; CSR nodes are preserved without feature-width densification.
+Callback shape/finiteness, empty support-vector metadata, zero gamma, support
+compression after zero sample weights and original-row mappings are explicit.
+Named-kernel refits and model assignment retain their documented behavior.
+Source callback/precomputed query-column conventions are preserved.
+
+The preliminary Source comparison passes 576 configurations across all three
+estimators, dense/CSR designs, RBF/quadratic matrix callbacks, three seeds,
+weighted/zero-weight rows, shrinking and unlimited/zero/positive iteration
+budgets. The separate native fixture includes callback lifecycle and six
+invalid-callback modes, plus a 12-by-50-million-column CSR design. Fresh fpm,
+checked/O3, memory and cleanup evidence will be recorded after validation.
+SVC/NuSVC callbacks, mixed-storage callback signatures, Python object inputs
+and sparse-valued callback results remain outside this increment. Core types
+remain 225; complete scikit-learn API and numerical equivalence remain open.
+Original integration is MIT; sklearn/LIBSVM attribution remains in force.
