@@ -38,6 +38,9 @@ IsolationForest supports CSR scoring, decisions and prediction. See the
 FunctionTransformer supports CSR callbacks, sparse validation and inverse
 checks. See the [CSR callback API](docs/API.md#functiontransformer-csr-callbacks)
 and the `function_csr` example.
+Dense/CSR conversion callbacks use explicit result-storage methods; see the
+[mixed-storage API](docs/API.md#functiontransformer-mixed-densecsr-storage)
+and the `function_mixed` example.
 
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).

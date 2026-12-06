@@ -25309,3 +25309,43 @@ storage errors and 72 dense broadcasting errors. Checked/O3 and previous
 references are pending. Mixed outputs in composition graphs remain future work.
 Original MIT adapters retain sklearn/SciPy BSD attribution. Counts remain 225 /
 207; complete API/numerical parity and the full translation remain unfinished.
+
+
+## Mixed dense/CSR FunctionTransformer final validation (2026-12-06)
+
+Implementation d32d90d passes both checked and scoped-O3 profiles. Each passes
+14 native tests/examples, ten route/configuration rejection guards, 6,480 mixed
+storage configurations, all 12,672 earlier CSR configurations and 1,572 older
+fixtures / 9,474 groups for dense functions, column composition, feature union
+and transformed targets. All original Source expectations and tolerances remain
+unchanged. The mixed matrix includes 5,112 accepted cases, 1,296 final-storage
+rejections and 72 dense broadcasting rejections; each rejected case must emit
+the intended native diagnostic, rather than merely exit unsuccessfully.
+
+Independent storage-route/callback reconstruction passes all mixed cases,
+including 576 sampled inverse checks and 306 inconsistent round trips among
+accepted configurations. Maximum absolute data difference is
+1.1102230246251565e-16 in both profiles. Earlier CSR lifecycle reconstruction
+also passes. These checks share fixture/SciPy primitives but call no sklearn
+FunctionTransformer methods. The retained initial 546 fixture differences were
+corrected only in validation callback ordering; library and Source expectations
+were unchanged. Frozen inputs are checked through both terminal profile runs.
+
+verify_function_mixed.py audits the actual fpm consumer, 290 retained package
+snapshot files, archive symbols, object/module hashes, strict rejection families
+and 286 unchanged native sources against 34d3175, normalizing CRLF/LF. Sparse
+same-storage regression memory peaks at 9,928,704 bytes checked / 9,838,592 bytes
+optimized for 10,000 rows and one billion columns, versus 80 TB dense real64.
+This memory claim applies to the CSR regression fixture; conversion callbacks
+can intentionally allocate a dense result.
+
+Hash/size-checked cleanup removes 43 task-owned temporary executables, recovering
+594,308,845 bytes. Sources, modules, objects, archives, original Source oracles,
+reports and initial failure evidence remain. Free disk space is 15,705,055,232
+bytes immediately after cleanup. Existing MIT adapters and upstream BSD notices
+are retained. Counts stay 225 public types / 207 estimator-name counterparts.
+Mixed outputs in composition graphs and broader API/numerical parity remain
+unfinished. The overall translation remains active; nothing was pushed.
+
+Post-cleanup verification passes with retained hashes intact and all 43 recorded
+temporary executables absent. The overall translation remains active. No push.

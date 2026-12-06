@@ -18186,8 +18186,9 @@ inverse_transform and fit_transform overloads. Set `func_csr` and
 `inverse_func_csr` to procedures matching `sparse_matrix_function` from
 sklearn_function_transformer. Each receives and returns `csr_matrix`; an unset
 callback is identity for that storage route. Dense `func`/`inverse_func` remain
-independent dense-to-dense callbacks. Mixed-storage callback outputs and sparse
-composition graphs remain future work. See example/function_csr.f90.
+independent dense-to-dense callbacks. Mixed-storage outputs use the explicit
+conversion methods described below; sparse composition graphs remain future
+work. See example/function_csr.f90.
 
 With validate=true, accept_sparse must be true, inputs must be nonempty and
 finite, and forward transforms enforce fitted feature width. Inverse transforms

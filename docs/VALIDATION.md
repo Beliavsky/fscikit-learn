@@ -10796,3 +10796,20 @@ Local evidence is under validation/results/function_csr. Use
 `python validation/verify_function_csr.py --after-cleanup` to recheck retained
 hashes after removing 88 temporary executables (2,053,775,851 bytes). Mixed
 output storage and sparse composition remain future work.
+
+
+## Mixed-storage FunctionTransformer (2026-12-06)
+
+Implementation d32d90d is validated by check_function_mixed_package.py,
+check_function_mixed_snapshot.py, check_function_mixed_profiles.py,
+compare_function_mixed.py and verify_function_mixed.py. Both checked/scoped-O3
+profiles pass 6,480 mixed configurations (5,112 accepted / 1,368 strict expected
+errors), 12,672 prior CSR configurations, 1,572 older fixtures / 9,474 groups,
+14 native tests/examples and ten guards. Independent reconstruction has maximum
+absolute data difference 1.1102230246251565e-16. Actual fpm facade consumption,
+290 snapshot files, stable Source expectations and unchanged native sources
+are audited. The initial fixture ordering mismatch and its evidence are retained.
+Local reports are under validation/results/function_mixed. After hash-checked
+cleanup of 43 temporary executables (594,308,845 bytes), run
+`python validation/verify_function_mixed.py --after-cleanup` to audit retained
+artifacts. Mixed output composition graphs remain future work.
