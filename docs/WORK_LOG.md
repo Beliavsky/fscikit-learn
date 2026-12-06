@@ -19314,3 +19314,26 @@ numerical/API parity and the overall translation remain unfinished; no push.
 Post-cleanup verification passes with all retained hashes intact. Free disk
 space is 17,621,549,056 bytes. All 26 recorded generated executables are gone.
 The broader translation remains active; nothing was pushed.
+
+
+## IsolationForest CSR anomaly queries
+
+IsolationForest adds dense/CSR overloads for score_samples, decision_function
+and predict. The sparse path reproduces float32 conversion/coalescing, Source
+sort tie order, local-to-global feature mappings and sparse NaN-right traversal.
+It accepts nonfinite/cast-overflowing data without densifying query features.
+Dense fitting and existing lifecycle controls remain the training interface.
+
+The preliminary Source matrix passes 792 fixtures / 56,064 groups, including
+24 matching component-width rejections. It covers canonical and long raw CSR
+duplicates, cancellation/overflow, signed/zero sample weights, bootstrapping,
+warm starts, contamination, feature subsets and explicit missing-direction flags.
+There are 585 observed storage-dependent dense/CSR score cases, retained as
+expected behavior. Initial Source expectations remain under attempt1; native
+tree graphs are additionally retained for independent path reconstruction.
+A fresh actual fpm facade consumer passes with 290 snapshot files. Native
+known-tree scores, precision cancellation, NaN directions, assignment, buffer
+ownership, six query guards and a 300,000-by-10,000 CSR memory fixture pass.
+Preliminary peak memory is 24,723,456 bytes, versus a 24-GB dense real64 query.
+Final checked/O3 and older-reference profiles are pending. Original MIT adapters
+retain sklearn/SciPy BSD attribution. Core counts stay 225 / 207; no push.

@@ -3,6 +3,8 @@
 module sklearn_isolation_forest
   use sklearn_bagging_sampling, only: sample_indices
   use sklearn_common, only: dp,require,argsort
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_libsvm_sparse,only:svm_sorted
   use sklearn_tree, only: decision_tree_regressor,fit_isolation_tree
   use sklearn_legacy_rng, only: legacy_random_state
   use iso_fortran_env, only: real32
@@ -23,9 +25,12 @@ module sklearn_isolation_forest
     type(sampled_indices), allocatable :: estimators_features_(:),estimators_samples_(:)
   contains
     procedure :: fit
-    procedure :: score_samples
-    procedure :: decision_function
-    procedure :: predict
+    procedure :: score_samples_dense=>score_samples,score_samples_csr
+    generic :: score_samples=>score_samples_dense,score_samples_csr
+    procedure :: decision_dense=>decision_function,decision_csr
+    generic :: decision_function=>decision_dense,decision_csr
+    procedure :: predict_dense=>predict,predict_csr
+    generic :: predict=>predict_dense,predict_csr
     procedure :: fit_predict
   end type
 contains
@@ -183,6 +188,111 @@ contains
     real(dp), optional, intent(in) :: sample_weight(:)
     integer :: labels(size(x,1))
     call self%fit(x,sample_weight); labels=self%predict(x)
+  end function
+  function float_sparse(x)result(z)
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::z
+    type(ieee_status_type)::status
+    real(real32)::summed
+    integer::i,e,first,last,destination,start
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'IsolationForest CSR features must be nonempty')
+    ! Source CSR real64->float32 casts each stored value, then sorts/coalesces
+    ! in float32 arithmetic. It accepts NaN/Inf and cast/duplicate overflow.
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    z=x;z%data=real(real(x%data,real32),dp);z=svm_sorted(z)
+    destination=1
+    do i=1,x%n_rows
+      first=z%indptr(i);last=z%indptr(i+1)-1;start=destination;z%indptr(i)=destination
+      do e=first,last
+        if(destination>start)then
+          if(z%indices(destination-1)==z%indices(e))then
+            summed=real(z%data(destination-1),real32)+real(z%data(e),real32)
+            z%data(destination-1)=real(summed,dp);cycle
+          end if
+        end if
+        z%indices(destination)=z%indices(e);z%data(destination)=z%data(e);destination=destination+1
+      end do
+    end do
+    z%indptr(x%n_rows+1)=destination
+    z%indices=z%indices(:destination-1);z%data=z%data(:destination-1)
+    call ieee_set_status(status)
+  end function
+  function sparse_leaves(tree,x,features,subsample)result(leaves)
+    type(decision_tree_regressor),intent(in)::tree
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::features(:)
+    logical,intent(in)::subsample
+    integer::leaves(x%n_rows),i,node,feature,lo,hi,mid
+    real(dp)::value
+    logical::go_left
+    call require(merge(size(features),x%n_cols,subsample)==tree%n_features_in_, &
+      'IsolationForest component query feature count mismatch')
+    do i=1,x%n_rows
+      node=1
+      do while(tree%nodes_(node)%left/=0)
+        feature=tree%nodes_(node)%feature
+        if(subsample)feature=features(feature)
+        value=0;lo=x%indptr(i);hi=x%indptr(i+1)-1
+        do while(lo<=hi)
+          mid=lo+(hi-lo)/2
+          if(x%indices(mid)<feature)then
+            lo=mid+1
+          else if(x%indices(mid)>feature)then
+            hi=mid-1
+          else
+            value=x%data(mid);exit
+          end if
+        end do
+        ! sklearn Tree._apply_sparse_csr compares directly; unlike dense apply,
+        ! NaN goes right even when missing_go_to_left is set on the node.
+        go_left=.false.
+        if(.not.ieee_is_nan(value).and..not.ieee_is_nan(tree%nodes_(node)%threshold)) &
+          go_left=value<=tree%nodes_(node)%threshold
+        if(go_left)then
+          node=tree%nodes_(node)%left
+        else
+          node=tree%nodes_(node)%right
+        end if
+      end do
+      leaves(i)=node
+    end do
+  end function
+  function score_samples_csr(self,x)result(scores)
+    class(isolation_forest),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp)::scores(x%n_rows),denominator
+    type(csr_matrix)::z
+    integer::leaves(x%n_rows),k,i,node
+    call require(allocated(self%estimators_),'IsolationForest is not fitted')
+    call require(x%n_cols==self%n_features_in_,'IsolationForest query feature count mismatch')
+    z=float_sparse(x);scores=0
+    do k=1,size(self%estimators_)
+      leaves=sparse_leaves(self%estimators_(k),z,self%estimators_features_(k)%values,self%max_features_/=z%n_cols)
+      do i=1,size(scores)
+        node=leaves(i)
+        scores(i)=scores(i)+(real(self%estimators_(k)%nodes_(node)%depth+1,dp)+ &
+          path_length(self%estimators_(k)%nodes_(node)%n_samples)-1)
+      end do
+    end do
+    denominator=size(self%estimators_)*path_length(self%max_samples_)
+    if(denominator==0)then
+      scores=-.5_dp
+    else
+      scores=-2._dp**(-scores/denominator)
+    end if
+  end function
+  function decision_csr(self,x)result(scores)
+    class(isolation_forest),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp)::scores(x%n_rows)
+    scores=self%score_samples(x)-self%offset_
+  end function
+  function predict_csr(self,x)result(labels)
+    class(isolation_forest),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer::labels(x%n_rows)
+    labels=merge(1,-1,self%decision_function(x)>=0)
   end function
   function isolation_leaves(tree,x)result(leaves)
     type(decision_tree_regressor),intent(in)::tree

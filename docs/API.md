@@ -18148,3 +18148,32 @@ remain integer, with -1 reserved for unlabeled samples. Existing owned-feature
 storage and `error stop` validation conventions apply; Python aliasing/warning
 objects and other sparse container formats are not reproduced. Assignment
 preserves callback associations. Built-in RBF/KNN refits bypass these callbacks.
+
+
+## IsolationForest CSR queries
+
+`isolation_forest%score_samples`, `%decision_function` and `%predict` accept an
+owned real64 `csr_matrix` in addition to dense matrices. Training continues
+through the existing dense `%fit` interface. The CSR query path validates the
+fitted feature width and compressed storage, casts stored entries to float32,
+sorts and coalesces duplicates using float32 arithmetic, and traverses trees
+without allocating a dense feature matrix or a workspace indexed by all features.
+
+This reproduces sklearn 1.6.1's real64-CSR-to-float32 validation route. It can
+produce different results from first converting the original CSR to a dense
+real64 matrix: duplicate summation occurs after per-entry float32 conversion.
+Finite values overflowing during conversion and nonfinite entries are accepted,
+as in the existing dense IsolationForest interface. Casting/coalescing preserves
+the caller's IEEE flags and halting modes; sparse NaN comparisons avoid traps.
+
+Sparse tree traversal sends NaNs right, following Tree._apply_sparse_csr.
+Dense traversal honors each node's missing-value direction. The distinction is
+observable for fitted or modified missing-direction flags. Feature subsets,
+bootstrap/weighted fitted trees, anomaly normalization and contamination offsets
+use the existing fitted model. Warm-start feature-count incompatibilities retain
+Source's component-width rejection. Assignment preserves both query interfaces;
+CSR input buffers are unchanged. Native CSR storage represents real64 inputs;
+Python float32 CSR objects with uncoalesced duplicates are a separate dtype route.
+
+See `example/isolation_csr.f90`. Existing native error-stop handling, integer
+prediction labels (-1/+1), owned model state and documented defaults apply.
