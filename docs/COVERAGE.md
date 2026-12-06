@@ -24685,3 +24685,38 @@ Cleanup removes 34 passed native/example executables early and 12 remaining
 task-owned executables after verification: 46 total / 1,330,381,081 bytes
 recovered. The post-cleanup audit verifies retained source, object, report
 and snapshot hashes; free space is 10,932,011,008 bytes. Nothing was pushed.
+## CSR calibration and Source L-BFGS-B sigmoid fitting
+
+Calibration exposes dense/CSR overloads for fitting, probabilities, labels and
+weighted scores. CSR bases include kernel SVC/NuSVC, logistic regression,
+Multinomial/Bernoulli/Complement NB and KNN. Ordinary sparse features use
+borrowed views and owned row subsets without dense conversion or feature-width
+gather workspaces. Single-model precomputed CV uses Source row/column slicing;
+the ensemble path retains the reference's row-only slicing and rejections.
+Existing native prefit storage and dense-only base limits remain documented.
+
+Sigmoid fitting now follows Source L-BFGS-B stopping and the unnormalized
+HalfBinomialLoss joint loss/gradient, using the existing optimizer dependency.
+NaN-generating Bernoulli raw-CSR responses retain the reference's sigmoid
+propagation and isotonic rejection. Probability calls preserve full IEEE
+state, and argmax selects the first NaN as in NumPy. A previous native unit
+test required a more accurate ideal constant-response optimum than Source;
+it now checks the pinned Source output at 1e-14. The Source output is
+1.447e-10 away from the ideal mean, exceeding the old ideal-mean 1e-10 bound.
+
+The expanded suite contains 1,200 dense/canonical-CSR/raw-CSR configurations,
+including 1,080 Source-accepted cases and 120 matching rejection cases.
+Raw storage reverses column order, duplicates entries and retains explicit
+zeros. Strict labels/scores remain different in six BernoulliNB near-tie
+fixtures in the checked diagnostic: 534,535,546,547,864,865. Probability errors
+are at most 1.11e-16 there, and both native and Source class margins are within
+1.67e-16. Exact comparisons remain failures; separate machine-precision
+certificates explain their sensitivity without changing expected outputs or
+comparison tolerances. Universal numerical/prediction parity is not claimed.
+
+The native comparison driver explicitly uses the same 10,000-iteration SVM
+cap as Source. Its initial NuSVC default of 200,000 caused six false optimizer
+discrepancies; no NuSVC solver change is made in this increment. The package
+keeps 225 core types and 207 estimator-name counterparts. New example:
+`example/calibration_csr.f90`. Evidence is under
+`validation/results/calibration_csr`; final profile and cleanup evidence follows.

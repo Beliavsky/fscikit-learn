@@ -12,15 +12,17 @@ program test_calibrated
   model%prefit=.true.
   call model%fit(zero,[0,0,0,1],lr)
   prob=model%predict_proba(query)
-  call require(maxval(abs(prob(:,2)-19._dp/60))<1.e-10_dp,'constant sigmoid smoothed target mean')
+  ! sklearn 1.6.1 L-BFGS-B stopping leaves a 1.447e-10 offset from 19/60.
+  ! Compare the pinned Source output rather than an over-solved ideal optimum.
+  call require(maxval(abs(prob(:,2)-.3166666668113877_dp))<1.e-14_dp,'Source constant sigmoid stopping')
   call require(model%score(query,[0,0,0])==1,'calibrated accuracy')
   call require(.not.allocated(model%fold_id_),'prefit has no CV assignment')
   copy=model
   call model%fit(zero,[1,1,1,0],lr)
   prob=model%predict_proba(query)
-  call require(maxval(abs(prob(:,2)-41._dp/60))<1.e-10_dp,'complemented sigmoid targets')
+  call require(maxval(abs(prob(:,2)-.6833333331886123_dp))<1.e-14_dp,'Source complemented sigmoid stopping')
   prob=copy%predict_proba(query)
-  call require(maxval(abs(prob(:,2)-19._dp/60))<1.e-10_dp,'deep-copy calibrated state')
+  call require(maxval(abs(prob(:,2)-.3166666668113877_dp))<1.e-14_dp,'deep-copy calibrated state')
   call model%fit(zero,[0,0,0,1],lr,[1._dp,2._dp,0._dp,3._dp])
   prob=model%predict_proba(query)
   call require(maxval(abs(prob-.5_dp))<1.e-10_dp,'weighted sigmoid priors and zero weights')

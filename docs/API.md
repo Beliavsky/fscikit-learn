@@ -17831,3 +17831,49 @@ Inputs remain real64 with the existing finite-input and nonnegative-weight
 contracts; extreme weighted products can overflow. General Python metadata
 routing, arbitrary estimator objects and universal numerical parity are not
 provided by these typed adapters.
+## CSR calibrated classifiers and Source sigmoid stopping
+
+`calibrated_classifier_cv` overloads `fit`, `predict_proba`, `predict` and
+`score` for `csr_matrix`. Dense and CSR fitting share the same fold and
+calibration-map implementation. CSR dispatch supports `svc`, `nu_svc`,
+`logistic_regression`, `multinomial_nb`, `bernoulli_nb`, `complement_nb` and
+`kneighbors_classifier`. Dense-only bases retain their existing dense routes.
+The optional `sample_weight` in `score` weights classification accuracy for
+both storage formats. KNN training ignores calibration weights, as sklearn's
+non-metadata-routed calibration does; weights still train the calibration maps.
+
+CSR features are borrowed during the call and copied only into owned fold
+subsets or the base estimator's own storage. No dense feature conversion or
+feature-width gather map is introduced for ordinary CSR features. A KNN CSR
+response uses a private model copy because its native query methods have an
+inout interface. Caller prototypes and compressed input arrays are preserved.
+The existing native SVM restriction applies to prefit models: CSR queries
+require a CSR-trained SVC/NuSVC base. Frozen CSR calibration is not exposed.
+
+For precomputed inputs with `ensemble=.false.`, training folds select rows
+and columns, and validation folds select held-out rows and training columns.
+The final estimator fits the complete matrix. Prefit models accept their
+existing query-column layout. The `ensemble=.true.` path retains sklearn
+1.6.1's row-only slicing and its resulting precomputed-matrix rejections.
+Sparse precomputed kernels remain unsupported by SVC/NuSVC; KNN's sparse
+precomputed distance route is supported where the Source accepts it.
+
+Sigmoid fitting follows the reference L-BFGS-B initialization, unnormalized
+HalfBinomialLoss, `gtol=1e-6`, `ftol=64*epsilon`, and default line-search limit.
+It uses the existing attributed optimizer dependency. This replaces the
+previous damped Newton solve, which could solve beyond Source stopping.
+For example, a constant binary response with three negative targets and one
+positive target produces approximately `.3166666668113877` rather than the
+ideal smoothed-target mean `19/60`. Probability evaluation follows SciPy's
+expit expression. Probability calls preserve the complete caller IEEE state.
+
+Undefined base responses are retained by sigmoid calibration: a nonfinite
+initial objective leaves the initial sigmoid parameters, and prediction can
+return NaNs. Isotonic calibration rejects nonfinite responses. Prediction
+uses the reference's first-NaN argmax behavior. These cases arise, for example,
+from BernoulliNB with repeated positive stored entries in a CSR column.
+
+Finite arithmetic differences remain at some BernoulliNB probability ties.
+The expanded reference comparison retains exact-label failures and separate
+machine-precision certificates; it does not claim strict prediction parity.
+See `validation/compare_calibration_csr.py` and the coverage record.

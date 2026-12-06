@@ -4570,3 +4570,18 @@ The native translation retains the upstream weighted accumulation order.
 Duplicate aggregation follows scikit-learn's `_make_unique`, and interpolation
 uses NumPy's slope formulation. The existing SciPy, scikit-learn and NumPy
 license notices apply to these adaptations; original contributions remain MIT.
+## CSR calibration and pairwise fold slicing
+
+The dense/CSR calibration adapters in `src/sklearn_calibrated_classifier.f90`
+follow scikit-learn 1.6.1 `calibration.py`, `model_selection/_validation.py`
+and `utils/metaestimators.py` (`_safe_split`). Source ensemble and single-model
+fold slicing remain distinct. Existing sklearn BSD-3-Clause terms are retained
+in `LICENSES/scikit-learn-COPYING`. Borrowed feature views, owned CSR row/column
+gathers and typed dispatch are original MIT integration. No additional public
+algorithm extension or external runtime is introduced.
+Sigmoid calibration follows scikit-learn 1.6.1 `calibration.py` and the
+HalfBinomialLoss joint loss/gradient in `_loss/_loss.pyx.tp`, using the
+existing attributed L-BFGS-B dependency with SciPy-compatible stopping,
+line-search limits, BLAS reductions and initialization. The negative-tail
+probability expression follows SciPy's expit. Existing sklearn/SciPy BSD and
+L-BFGS-B notices apply. IEEE isolation and typed callbacks are MIT integration.

@@ -1,7 +1,7 @@
 ! Adapted from sklearn 1.6.1 calibration.py; retained BSD attribution in
 ! THIRD_PARTY_NOTICES.md and LICENSES/scikit-learn-COPYING.
 module sklearn_calibrated_classifier
-  use sklearn_common, only: dp,require,unique_labels,sigmoid
+  use sklearn_common, only: dp,require,unique_labels
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_classifier
   use sklearn_classic_gradient_boosting,only:gradient_boosting_classifier,reset_boosting_fit
   use sklearn_sgd_clone,only:reset_sgd_fit
@@ -13,10 +13,24 @@ module sklearn_calibrated_classifier
   use sklearn_nu_classification,only:reset_nu_svc_fit
   use sklearn_isotonic, only: isotonic_regression
   use sklearn_frozen, only: frozen_estimator
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_libsvm_sparse,only:sparse_rows
+  use sklearn_ieee_math,only:ieee_argmax
+  use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
+  use sklearn_kernel_dispatch,only:kernel_blas_inner_product
+  use lbfgsb_module,only:setulb
+  use,intrinsic::iso_c_binding,only:c_double
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
+  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   implicit none
   private
   public :: calibrated_classifier_cv
+  ! Borrowed only during a public call; no dense conversion of sparse features.
+  type :: feature_view
+    real(dp),pointer::dense(:,:)=>null()
+    type(csr_matrix),pointer::sparse=>null()
+    integer::n_rows=0,n_cols=0
+  end type
   type :: calibration_map
     real(dp) :: a_=0,b_=0
     logical :: isotonic_=.false.
@@ -34,12 +48,146 @@ module sklearn_calibrated_classifier
     type(calibrated_pair), allocatable :: calibrated_classifiers_(:)
     logical, private :: fitted_=.false.
   contains
-    procedure :: fit=>calibrated_fit
-    procedure :: predict_proba=>calibrated_proba
-    procedure :: predict=>calibrated_predict
-    procedure :: score=>calibrated_score
+    procedure,private::fit_dense,fit_csr
+    generic::fit=>fit_dense,fit_csr
+    procedure,private::proba_dense,proba_csr
+    generic::predict_proba=>proba_dense,proba_csr
+    procedure,private::predict_dense,predict_csr
+    generic::predict=>predict_dense,predict_csr
+    procedure,private::score_dense,score_csr
+    generic::score=>score_dense,score_csr
   end type
+interface
+    function calibration_log1p(x)bind(C,name='log1p')result(value)
+      import c_double
+      real(c_double),value::x
+      real(c_double)::value
+    end function
+  end interface
 contains
+  function dense_features(x)result(view)
+    real(dp),target,intent(in)::x(:,:)
+    type(feature_view)::view
+    view%dense=>x;view%n_rows=size(x,1);view%n_cols=size(x,2)
+  end function
+  function sparse_features(x)result(view)
+    type(csr_matrix),target,intent(in)::x
+    type(feature_view)::view
+    view%sparse=>x;view%n_rows=x%n_rows;view%n_cols=x%n_cols
+  end function
+  subroutine fit_dense(self,x,y,estimator,sample_weight)
+    class(calibrated_classifier_cv),intent(inout)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    class(*),intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call calibrated_fit(self,dense_features(x),y,estimator,sample_weight)
+  end subroutine
+  subroutine fit_csr(self,x,y,estimator,sample_weight)
+    class(calibrated_classifier_cv),intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:)
+    class(*),intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call calibrated_fit(self,sparse_features(x),y,estimator,sample_weight)
+  end subroutine
+  function proba_dense(self,x)result(prob)
+    class(calibrated_classifier_cv),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    real(dp),allocatable::prob(:,:)
+    prob=calibrated_proba(self,dense_features(x))
+  end function
+  function proba_csr(self,x)result(prob)
+    class(calibrated_classifier_cv),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),allocatable::prob(:,:)
+    prob=calibrated_proba(self,sparse_features(x))
+  end function
+  function predict_dense(self,x)result(labels)
+    class(calibrated_classifier_cv),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer::labels(size(x,1))
+    real(dp),allocatable::prob(:,:)
+    integer::i
+    prob=self%predict_proba(x)
+    do i=1,size(x,1)
+      labels(i)=self%classes_(ieee_argmax(prob(i,:)))
+    end do
+  end function
+  function predict_csr(self,x)result(labels)
+    class(calibrated_classifier_cv),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    integer::labels(x%n_rows)
+    real(dp),allocatable::prob(:,:)
+    integer::i
+    prob=self%predict_proba(x)
+    do i=1,x%n_rows
+      labels(i)=self%classes_(ieee_argmax(prob(i,:)))
+    end do
+  end function
+  real(dp)function score_dense(self,x,y,sample_weight)result(value)
+    class(calibrated_classifier_cv),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+  real(dp)function score_csr(self,x,y,sample_weight)result(value)
+    class(calibrated_classifier_cv),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+  logical function pairwise_estimator(model)result(pairwise)
+    class(*),intent(in)::model
+    pairwise=.false.
+    select type(model)
+    type is(svc);pairwise=model%kernel=='precomputed'
+    type is(nu_svc);pairwise=model%kernel=='precomputed'
+    type is(kneighbors_classifier);pairwise=model%metric=='precomputed'
+    end select
+  end function
+  function sparse_columns(x,columns)result(y)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::columns(:)
+    type(csr_matrix)::y
+    integer,allocatable::mapping(:)
+    integer::i,j,k,nnz
+    ! Called only for pairwise matrices: mapping size is the training sample count.
+    allocate(mapping(x%n_cols));mapping=0
+    mapping(columns)=[(i,i=1,size(columns))]
+    nnz=count(mapping(x%indices)/=0)
+    y%n_rows=x%n_rows;y%n_cols=size(columns)
+    allocate(y%indptr(y%n_rows+1),y%indices(nnz),y%data(nnz));k=1;y%indptr(1)=1
+    do i=1,x%n_rows
+      do j=x%indptr(i),x%indptr(i+1)-1
+        if(mapping(x%indices(j))==0)cycle
+        y%indices(k)=mapping(x%indices(j));y%data(k)=x%data(j);k=k+1
+      end do
+      y%indptr(i+1)=k
+    end do
+  end function
+  subroutine subset_features(x,rows,dense,stored,view,columns)
+    type(feature_view),intent(in)::x
+    integer,intent(in)::rows(:)
+    integer,optional,intent(in)::columns(:)
+    real(dp),allocatable,target,intent(out)::dense(:,:)
+    type(csr_matrix),target,intent(out)::stored
+    type(feature_view),intent(out)::view
+    if(associated(x%sparse))then
+      stored=sparse_rows(x%sparse,rows)
+      if(present(columns))stored=sparse_columns(stored,columns)
+      view=sparse_features(stored)
+    else
+      if(present(columns))then
+        dense=x%dense(rows,columns)
+      else
+        dense=x%dense(rows,:)
+      end if
+      view=dense_features(dense)
+    end if
+  end subroutine
   logical function has_margin(model) result(available)
     class(*), intent(in) :: model
     available=.true.
@@ -56,40 +204,52 @@ contains
     end select
   end function
   subroutine check_x(x)
-    real(dp), intent(in) :: x(:,:)
-    call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+    type(feature_view),intent(in)::x
+    if(associated(x%sparse))call x%sparse%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'X must be nonempty')
   end subroutine
   subroutine check_xy(x,n)
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view),intent(in)::x
     integer, intent(in) :: n
-    call check_x(x);call require(size(x,1)==n,'X and y sample counts differ')
+    call check_x(x);call require(x%n_rows==n,'X and y sample counts differ')
   end subroutine
   subroutine fit_base(model,x,y,sample_weight)
     class(*), intent(inout) :: model
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view),intent(in)::x
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: sample_weight(:)
+    if(associated(x%sparse))then
+      select type(model)
+      type is(svc);call model%fit(x%sparse,y,sample_weight)
+      type is(nu_svc);call reset_nu_svc_fit(model);call model%fit(x%sparse,y,sample_weight)
+      class is(logistic_regression);call reset_sgd_fit(model);call model%fit(x%sparse,y,sample_weight)
+      class is(multinomial_nb);call model%fit(x%sparse,y,sample_weight)
+      type is(kneighbors_classifier);call model%fit(x%sparse,y)
+      class default;call require(.false.,'calibration base does not accept CSR features')
+      end select
+      return
+    end if
     select type(model)
     type is(svc)
-      call model%fit(x,y,sample_weight)
+      call model%fit(x%dense,y,sample_weight)
     type is(nu_svc)
-      call reset_nu_svc_fit(model);call model%fit(x,y,sample_weight)
+      call reset_nu_svc_fit(model);call model%fit(x%dense,y,sample_weight)
     type is(hist_gradient_boosting_classifier)
-      call reset_sgd_fit(model);call model%fit(x,y,sample_weight)
+      call reset_sgd_fit(model);call model%fit(x%dense,y,sample_weight)
     type is(gradient_boosting_classifier)
-      call reset_boosting_fit(model);call model%fit(x,y,sample_weight)
+      call reset_boosting_fit(model);call model%fit(x%dense,y,sample_weight)
     type is(frozen_estimator)
-      call model%fit(x,y,sample_weight)
+      call model%fit(x%dense,y,sample_weight)
     class is(logistic_regression)
-      call model%fit(x,y,sample_weight)
+      call reset_sgd_fit(model);call model%fit(x%dense,y,sample_weight)
     type is(categorical_nb)
-      call model%fit(x,y,sample_weight)
+      call model%fit(x%dense,y,sample_weight)
     class is(multinomial_nb)
-      call model%fit(x,y,sample_weight)
+      call model%fit(x%dense,y,sample_weight)
     type is(gaussian_nb)
-      call model%fit(x,y,sample_weight)
+      call model%fit(x%dense,y,sample_weight)
     type is(kneighbors_classifier)
-      call model%fit(x,y)
+      call model%fit(x%dense,y)
     class default
       call require(.false.,'unsupported calibrated classifier estimator')
     end select
@@ -133,38 +293,51 @@ contains
 
   function response(model,x,raw_cv) result(values)
     class(*), intent(in) :: model
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view),intent(in)::x
     logical, optional, intent(in) :: raw_cv
     logical :: raw
     real(dp), allocatable :: values(:,:),prob(:,:)
     integer, allocatable :: labels(:)
+    type(kneighbors_classifier)::neighbor_copy
     labels=base_labels(model);raw=.false.;if(present(raw_cv)) raw=raw_cv
+    if(associated(x%sparse))then
+      select type(model)
+      type is(svc);values=model%decision_function(x%sparse)
+      type is(nu_svc);values=model%decision_function(x%sparse)
+      class is(logistic_regression);values=model%decision_function(x%sparse)
+      class is(multinomial_nb);prob=model%predict_proba(x%sparse)
+      type is(kneighbors_classifier)
+        neighbor_copy=model;prob=neighbor_copy%predict_proba(x%sparse)
+      class default;call require(.false.,'calibration base does not accept CSR features')
+      end select
+    else
     select type(model)
     type is(svc)
-      values=model%decision_function(x)
+      values=model%decision_function(x%dense)
     type is(nu_svc)
-      values=model%decision_function(x)
+      values=model%decision_function(x%dense)
     type is(hist_gradient_boosting_classifier)
-      values=model%decision_function(x)
+      values=model%decision_function(x%dense)
     type is(gradient_boosting_classifier)
-      values=model%decision_function(x)
+      values=model%decision_function(x%dense)
     type is(frozen_estimator)
       if(model%has_method('decision_function')) then
-        values=model%decision_function(x)
+        values=model%decision_function(x%dense)
       else
-        prob=model%predict_proba(x)
+        prob=model%predict_proba(x%dense)
       end if
     class is(logistic_regression)
-      values=model%decision_function(x)
+      values=model%decision_function(x%dense)
     type is(categorical_nb)
-      prob=model%predict_proba(x)
+      prob=model%predict_proba(x%dense)
     class is(multinomial_nb)
-      prob=model%predict_proba(x)
+      prob=model%predict_proba(x%dense)
     type is(gaussian_nb)
-      prob=model%predict_proba(x)
+      prob=model%predict_proba(x%dense)
     type is(kneighbors_classifier)
-      prob=model%predict_proba(x)
+      prob=model%predict_proba(x%dense)
     end select
+    end if
     if(allocated(prob)) then
       if(.not.raw.and.size(labels)<=2) call require(size(prob,2)>=2, &
         'calibration probability response requires two columns')
@@ -175,66 +348,70 @@ contains
       end if
     end if
     if(.not.allocated(prob).and.size(labels)==1.and..not.raw) values=-values
-    call require(all(ieee_is_finite(values)),'calibration responses must be finite')
   end function
 
   subroutine sigmoid_fit(map,x,y,weights)
-    type(calibration_map), intent(inout) :: map
-    real(dp), intent(in) :: x(:),y(:),weights(:)
-    real(dp) :: f(size(x)),target(size(x)),w(size(x)),theta(2),trial(2),g(2),h(2,2),step(2)
-    real(dp) :: prior0,prior1,scale,loss,next_loss,rate,det,trace,directional,next_g(2),next_h(2,2)
-    integer :: it,j
-    prior0=sum(weights,mask=y<=0); prior1=sum(weights,mask=y>0)
-    target=merge((prior1+1)/(prior1+2),1/(prior0+2),y>0)
-    scale=1; if(maxval(abs(x))>=30) scale=maxval(abs(x))
-    f=x/scale; w=weights/max(1._dp,sum(weights))
-    theta=[0._dp,log(prior0+1)-log(prior1+1)]
-    ! Damped two-variable Newton minimizes exactly the source Platt objective.
-    do it=1,300
-      call evaluate(theta,loss,g,h)
-      if(maxval(abs(g))<=1.e-11_dp) exit
-      trace=h(1,1)+h(2,2); det=h(1,1)*h(2,2)-h(1,2)**2
-      if(det>1.e-12_dp*h(1,1)*h(2,2)) then
-        step=[h(2,2)*g(1)-h(1,2)*g(2),h(1,1)*g(2)-h(1,2)*g(1)]/det
-      else
-        ! Moore-Penrose Newton direction for constant/rank-one score designs.
-        step=g/max(trace,1.e-16_dp)
-      end if
-      step=step/max(1._dp,maxval(abs(step))/100)
-      directional=dot_product(g,step); rate=1
-      do j=1,60
-        trial=theta-rate*step
-        call evaluate(trial,next_loss,next_g,next_h)
-        if(next_loss<=loss-1.e-4_dp*rate*directional) exit
-        ! Near the optimum, summed loss can round upward by an ulp even while
-        ! the Newton step reduces the independently evaluated gradient.
-        if(next_loss<=loss+8*epsilon(1._dp)*(1+abs(loss)).and.maxval(abs(next_g))<maxval(abs(g))) exit
-        rate=rate/2
-      end do
-      theta=trial
-    end do
-    call evaluate(theta,loss,g,h)
-    call require(maxval(abs(g))<=2.e-9_dp,'sigmoid calibration failed to converge')
-    map%a_=theta(1)/scale; map%b_=theta(2)
-  contains
-    subroutine evaluate(coefficients,value,gradient,hessian)
-      real(dp), intent(in) :: coefficients(2)
-      real(dp), intent(out) :: value
-      real(dp), intent(out), optional :: gradient(2),hessian(2,2)
-      real(dp) :: raw,p,d,v,design(2)
-      integer :: i
-      value=0
-      if(present(gradient)) gradient=0
-      if(present(hessian)) hessian=0
-      do i=1,size(f)
-        raw=-(coefficients(1)*f(i)+coefficients(2)); p=sigmoid(raw)
-        value=value+w(i)*(max(raw,0._dp)-target(i)*raw+log(1+exp(-abs(raw))))
-        if(present(gradient)) then
-          design=[f(i),1._dp]; d=w(i)*(target(i)-p); gradient=gradient+d*design
-          v=w(i)*p*(1-p); hessian(:,1)=hessian(:,1)+v*design*f(i)
-          hessian(:,2)=hessian(:,2)+v*design
+    type(calibration_map),intent(inout)::map
+    real(dp),intent(in)::x(:),y(:),weights(:)
+    integer,parameter::memory=10,n=2
+    real(dp)::f(size(x)),target(size(x)),point(2),gradient(2),loss,prior0,prior1,scale
+    real(dp)::wa(2*memory*n+5*n+11*memory**2+8*memory),lower(2),upper(2),dsave(29)
+    integer::iwa(6),nbd(2),isave(44),iterations,evaluations
+    logical::lsave(4)
+    character(60)::task,csave
+    type(ieee_status_type)::status
+    prior0=numpy_sum(pack(weights,y<=0));prior1=numpy_sum(pack(weights,y>0))
+    point=[0._dp,log((prior0+1)/(prior1+1))]
+    if(.not.all(ieee_is_finite(x)))then
+      ! Source L-BFGS-B retains AB0 when its initial loss/gradient is NaN.
+      map%a_=point(1);map%b_=point(2);return
+    end if
+    scale=1;if(maxval(abs(x))>=30)scale=maxval(abs(x))
+    f=x/scale;target=merge((prior1+1)/(prior1+2),1/(prior0+2),y>0)
+    wa=0;lower=0;upper=0;iwa=0;nbd=0;isave=0;dsave=0;lsave=.false.
+    task='START';csave='';loss=0;gradient=0;iterations=0;evaluations=0
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    do
+      call setulb(n,memory,point,lower,upper,nbd,loss,gradient,64._dp,1.e-6_dp,wa,iwa,task,-1, &
+        csave,lsave,isave,dsave,ScipyNorm=.true.,MaxLineSearch=20)
+      if(task(:2)=='FG')then
+        call evaluate();evaluations=evaluations+1
+      else if(task(:5)=='NEW_X')then
+        iterations=iterations+1
+        if(iterations>=15000)then
+          task='STOP: TOTAL NO. OF ITERATIONS REACHED LIMIT'
+        else if(evaluations>15000)then
+          task='STOP: TOTAL NO. OF F,G EVALUATIONS EXCEEDS LIMIT'
         end if
+      else
+        exit
+      end if
+    end do
+    map%a_=point(1)/scale;map%b_=point(2)
+    call ieee_set_status(status)
+  contains
+    subroutine evaluate()
+      real(dp)::value(size(x)),g(size(x)),raw,t
+      integer::i
+      do i=1,size(x)
+        raw=-(point(1)*f(i)+point(2))
+        ! HalfBinomialLoss joint loss/gradient branches, including soft targets.
+        if(raw<=-37)then
+          t=exp(raw);value(i)=t-target(i)*raw;g(i)=t-target(i)
+        else if(raw<=-2)then
+          t=exp(raw);value(i)=calibration_log1p(t)-target(i)*raw
+          g(i)=((1-target(i))*t-target(i))/(1+t)
+        else if(raw<=18)then
+          t=exp(-raw);value(i)=calibration_log1p(t)+(1-target(i))*raw
+          g(i)=((1-target(i))-target(i)*t)/(1+t)
+        else
+          t=exp(-raw);value(i)=t+(1-target(i))*raw
+          g(i)=((1-target(i))-target(i)*t)/(1+t)
+        end if
+        value(i)=value(i)*weights(i);g(i)=g(i)*weights(i)
       end do
+      loss=numpy_sum(value)
+      gradient=[-kernel_blas_inner_product(g,f),-numpy_sum(g)]
     end subroutine
   end subroutine
 
@@ -296,7 +473,7 @@ contains
 
   subroutine calibrated_fit(self,x,y,estimator,sample_weight)
     class(calibrated_classifier_cv), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view),intent(in)::x
     integer, intent(in) :: y(:)
     class(*), intent(in) :: estimator
     real(dp), intent(in), optional :: sample_weight(:)
@@ -305,6 +482,10 @@ contains
     real(dp), allocatable :: scores(:,:),oof(:,:)
     integer :: ids(size(y)),i,n,k,q,f,pair_count
     integer, allocatable :: train(:),test(:)
+    logical::pairwise
+    type(feature_view)::training,testing
+    real(dp),allocatable,target::dense_train(:,:),dense_test(:,:)
+    type(csr_matrix),target::sparse_train,sparse_test
     self%fitted_=.false.; call check_xy(x,size(y)); n=size(y)
     call require(self%method=='sigmoid'.or.self%method=='isotonic','unknown calibration method')
     select type(estimator)
@@ -324,6 +505,18 @@ contains
     class default
       call require(.false.,'unsupported calibrated classifier estimator')
     end select
+    if(associated(x%sparse))then
+      select type(estimator)
+      type is(svc)
+      type is(nu_svc)
+      class is(logistic_regression)
+      class is(multinomial_nb)
+      type is(kneighbors_classifier)
+      class default;call require(.false.,'calibration base does not accept CSR features')
+      end select
+    end if
+    pairwise=pairwise_estimator(estimator)
+    if(pairwise.and..not.self%prefit)call require(x%n_rows==x%n_cols,'precomputed calibration training matrix must be square')
     weights=1
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'calibration sample weight length mismatch')
@@ -340,7 +533,7 @@ contains
     k=size(self%classes_); call require(k>=1,'calibration requires estimator classes')
     if(.not.self%prefit.and..not.self%ensemble.and.k==1) call require(.not.has_margin(estimator), &
       'single-class calibration CV margin output is not supported by source')
-    self%n_features_in_=size(x,2); ids=[(i,i=1,n)]
+    self%n_features_in_=x%n_cols; ids=[(i,i=1,n)]
     if(allocated(self%calibrated_classifiers_)) deallocate(self%calibrated_classifiers_)
     if(allocated(self%fold_id_)) deallocate(self%fold_id_)
     if(self%prefit) then
@@ -356,13 +549,22 @@ contains
       allocate(oof(n,q))
       do f=1,self%cv
         train=pack(ids,self%fold_id_/=f); test=pack(ids,self%fold_id_==f)
+        ! Source cross_val_predict uses _safe_split only for ensemble=False.
+        ! Its ensemble=True path takes row slices even for pairwise inputs.
+        if(pairwise.and..not.self%ensemble)then
+          call subset_features(x,train,dense_train,sparse_train,training,train)
+          call subset_features(x,test,dense_test,sparse_test,testing,train)
+        else
+          call subset_features(x,train,dense_train,sparse_train,training)
+          call subset_features(x,test,dense_test,sparse_test,testing)
+        end if
         allocate(model,source=estimator)
         if(present(sample_weight)) then
-          call fit_base(model,x(train,:),y(train),weights(train))
+          call fit_base(model,training,y(train),weights(train))
         else
-          call fit_base(model,x(train,:),y(train))
+          call fit_base(model,training,y(train))
         end if
-        scores=response(model,x(test,:),raw_cv=.not.self%ensemble)
+        scores=response(model,testing,raw_cv=.not.self%ensemble)
         call require(size(scores,2)>=q,'calibration response width differs from global classes')
         if(self%ensemble) then
           call move_alloc(model,self%calibrated_classifiers_(f)%estimator_)
@@ -391,25 +593,35 @@ contains
     else
       allocate(values(size(x)))
       do i=1,size(x)
+        if(ieee_is_nan(x(i)))then
+          values(i)=ieee_value(0._dp,ieee_quiet_nan);cycle
+        end if
+        if(.not.ieee_is_finite(x(i)).and.map%a_==0)then
+          values(i)=ieee_value(0._dp,ieee_quiet_nan);cycle
+        end if
         if(abs(map%a_)>1) then
           if(abs(x(i))>huge(1._dp)/(2*abs(map%a_))) then
             values(i)=merge(0._dp,1._dp,sign(1._dp,map%a_)==sign(1._dp,x(i))); cycle
           end if
         end if
-        raw=-(map%a_*x(i)+map%b_); values(i)=sigmoid(raw)
+        ! scipy.special.expit uses this expression on both signs; the
+        ! algebraically equivalent negative-tail form changes probability ties.
+        raw=-(map%a_*x(i)+map%b_);values(i)=1/(1+exp(-raw))
       end do
     end if
   end function
 
   function calibrated_proba(self,x) result(prob)
     class(calibrated_classifier_cv), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(feature_view),intent(in)::x
     real(dp), allocatable :: prob(:,:),scores(:,:),current(:,:)
     real(dp) :: total
     integer :: f,c,i,k
+    type(ieee_status_type)::status
     call require(self%fitted_,'calibrated classifier is not fitted')
-    call check_x(x); call require(size(x,2)==self%n_features_in_,'calibration feature count mismatch')
-    k=size(self%classes_); allocate(prob(size(x,1),k),current(size(x,1),k)); prob=0
+    call check_x(x); call require(x%n_cols==self%n_features_in_,'calibration feature count mismatch')
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    k=size(self%classes_); allocate(prob(x%n_rows,k),current(x%n_rows,k)); prob=0
     do f=1,size(self%calibrated_classifiers_)
       scores=response(self%calibrated_classifiers_(f)%estimator_,x); current=0
       do c=1,min(size(scores,2),size(self%calibrated_classifiers_(f)%calibrators_))
@@ -419,7 +631,7 @@ contains
       if(k==2) then
         current(:,1)=1-current(:,2)
       else
-        do i=1,size(x,1)
+        do i=1,x%n_rows
           total=sum(current(i,:))
           if(total==0) then
             current(i,:)=1._dp/k
@@ -432,20 +644,7 @@ contains
       prob=prob+current
     end do
     prob=prob/size(self%calibrated_classifiers_)
+    call ieee_set_status(status)
   end function
 
-  function calibrated_predict(self,x) result(labels)
-    class(calibrated_classifier_cv), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    integer :: labels(size(x,1))
-    real(dp), allocatable :: prob(:,:)
-    prob=self%predict_proba(x); labels=self%classes_(maxloc(prob,dim=2))
-  end function
-
-  real(dp) function calibrated_score(self,x,y) result(value)
-    class(calibrated_classifier_cv), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: y(:)
-    value=accuracy_score(y,self%predict(x))
-  end function
 end module
