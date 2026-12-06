@@ -10637,3 +10637,53 @@ LIBSVM votes and OVR confidence conventions, dual balance, SVC bounds, weighted
 scores and probability/log-probability identities. It also validates unchanged
 sources against 155740e using an in-memory git archive and rechecks the older
 callable-regression/iteration Source expectations. No old tolerances change.
+
+## Persistent SVM class weights and cloning
+
+Implementation ed04425 is exercised by check_svm_class_weight_package.py,
+check_svm_class_weight_snapshot.py, check_svm_class_weight_profiles.py and
+check_svm_class_weight_memory.py. A fresh external fpm consumer builds the
+actual package; 289 archive/module/shim files and five configuration/clone/
+search symbols are retained. Checked and scoped-O3 profiles rebuild the three
+changed modules: sklearn_nu_classification, sklearn_svm and
+sklearn_search_adapters. Retained module interfaces match the fresh package.
+
+Each profile passes 24 native programs, one facade example and eight intended
+configuration/rejection guards. The new lifecycle test checks balanced/full
+label maps, legacy positive-vector equivalence, map ownership, constructor-only
+SVC/NuSVC clones, search None/balanced choices, multiclass/calibration wrappers,
+valid empty models and wide CSR storage. The 36-by-50-million-column design
+would require 14.4 GB as a dense array; its process peak must stay below 128 MiB.
+
+compare_svm_class_weight.py passes 7,240 configurations: 6,720 accepted and
+520 matching Source rejections. Both classifiers, five named/precomputed/
+callable dense/CSR routes, imbalanced binary/four-class targets, sample weights,
+shrinking, probabilities and iteration budgets are exercised. Maps include
+partial/extra/unknown labels, empty maps and zero/negative/NaN/Inf coefficients.
+General numeric bounds remain 3e-6 and probability-related bounds 3e-8. Source
+oracles were saved before the initial native run, and are compared with final
+oracles using explicit IEEE-aware equality. Additional class-weight utility,
+sparse LIBSVM binary and C++ source pins were captured during final profile
+execution, separately from the comparison's initially frozen input list.
+
+The runners also repeat 704 classifier-callback cases, 576 regression-callback
+cases, 1,056 iteration controls, seven broader deterministic SVM suites,
+probability suites and legacy rejection registries. Source class-weight
+metadata is independently derived from label counts/maps, and NuSVC outputs
+are compared bit for bit with its no-class-weight baseline. Final independent
+model-state, source/artifact and cleanup evidence is recorded in COVERAGE.md.
+These fixtures do not establish universal numerical/API equivalence.
+
+Run python validation/verify_svm_class_weight.py to audit source/oracle
+stability, exact metadata, independent model-state identities and retained
+artifacts, then create a bounded EXE cleanup plan. After removing only its
+hash-verified entries, rerun with --after-cleanup. The verifier checks 283
+unchanged sources against 1ce037a using an in-memory git archive, as well as
+three actual-package-compatible module interfaces and older reference oracles.
+Nonfinite class metadata is compared explicitly with IEEE-aware equality;
+probability and other numerical bounds are unchanged. NuSVC's ignored-weight
+outputs are independently compared with its no-class-weight baseline.
+Supplementary nu_numeric_bit_identity.json compares serialized numeric-array
+bytes in both profiles, excluding class metadata, and pins both weight reports.
+The final cleanup removes 79 executables / 2,195,821,036 bytes; retained evidence
+passes the post-cleanup audit. Wider sklearn translation remains unfinished.

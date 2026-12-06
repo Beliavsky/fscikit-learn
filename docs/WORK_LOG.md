@@ -19143,3 +19143,32 @@ Checked 24 native tests + one example + eight guards pass. Full profiles,
 reference/IEEE/identity audits, memory and executable cleanup pending.
 Core 225 types / 207 estimator-name counterparts unchanged. Original MIT
 integration retains BSD attribution; wider goal unfinished. Nothing pushed.
+
+Persistent SVM class weights final verification (2026-12-06)
+Implementation ed04425: checked and scoped-O3 profiles complete. Each passes
+24 native programs, one facade example, eight intended guards, 7240 new
+configurations / 6720 accepted / 520 Source-matched rejections, and 6720
+independent metadata/dual/bound/decision/vote/score/probability certificates.
+Maximum reconstruction errors 2.930988785010413e-14 checked and
+4.241051954068098e-14 optimized. All metadata exact, including 2400 nonfinite
+cases. All 3600 NuSVC fits preserve baseline numeric outputs; a supplementary
+encoded-array byte comparison confirms identity and zero nonfinite numeric
+outputs after excluding class metadata. Original oracles unchanged, including
+prior 704 classifier callbacks / 576 regression callbacks / 1056 iteration
+controls. General numeric bounds 3e-6 and probability bounds 3e-8 unchanged.
+Broad suites pass 12468 configurations / 209275 groups / 23537 certificates
+per profile; probability suites 185/524 and legacy guards 18/15/15/14 pass.
+No strict gaps or iteration disagreements here. Existing calibration six
+near-tie label gaps remain recorded and unresolved. Wide 36-by-50000000 CSR
+lifecycle peaks 10981376 / 10711040 bytes checked/optimized versus a
+14400000000-byte dense design, below the 128-MiB limit. Verifier checks actual
+fpm consumer, 289 retained snapshot files, five symbols, three module/object
+pairs per profile and 283 unchanged sources against 1ce037a. Module hashes
+match the fresh actual package. Original snapshots all present. Additional
+reference pins were captured during profile execution, not at its beginning.
+Optimization scope is the three changed modules. Hash-checked cleanup removes
+79 task EXEs / 2195821036 bytes. Post-cleanup retained-source/module/object /
+archive/report verification passes. Free space 23668027392 bytes. Original
+MIT integration and retained BSD notices unchanged. Core 225 types / 207
+estimator names unchanged; complete API/numerical parity and wider translation
+unfinished. Nothing pushed. Goal remains active.

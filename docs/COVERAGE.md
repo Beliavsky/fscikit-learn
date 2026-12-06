@@ -24957,3 +24957,40 @@ unlimited budgets. General bounds are 3e-6 and probability-related bounds
 profile, memory and cleanup evidence follows. Core types stay 225 / 207
 estimator names; broader translation remains unfinished. Original MIT
 integration retains sklearn/LIBSVM BSD attribution.
+
+Final verification of ed04425: checked and scoped-O3 profiles each pass 24
+native programs, one facade example, eight intended rejection guards and all
+7,240 new reference configurations (6,720 accepted / 520 matched rejections).
+Independent certificates reconstruct every accepted fit's metadata, dual
+balance/finite box bounds, public-support decisions, votes, weighted scores
+and probability identities. Maximum decision reconstruction error is
+2.930988785010413e-14 checked / 4.241051954068098e-14 optimized. All fitted
+class-weight metadata is exact, including 2,400 nonfinite metadata cases.
+All 3,600 NuSVC configurations match their no-class-weight numeric baseline;
+nu_numeric_bit_identity.json separately records identical encoded numeric
+array bytes, with no nonfinite numeric outputs after excluding metadata.
+
+Initial Source oracles remain unchanged, using IEEE-aware comparisons. The
+704 classifier-callback, 576 regression-callback and 1,056 iteration-control
+expectations also remain stable. Both profiles pass seven broad SVM suites:
+12,468 configurations / 209,275 groups / 23,537 certificates, plus 185 SVC
+and 524 NuSVC probability cases and 18/15/15/14 legacy rejection modes. No
+strict comparison gaps or iteration disagreements occur in these suites.
+The earlier six calibration near-tie label gaps remain recorded and unresolved.
+Wide 36-by-50-million-column lifecycle tests peak at 10,981,376 bytes checked /
+10,711,040 optimized, below 128 MiB versus a 14.4-GB dense training design.
+
+verify_svm_class_weight.py audits all frozen inputs, retained evidence,
+289 actual-package snapshot artifacts, five configuration/clone/search symbols
+and 283 unchanged tracked sources against 1ce037a. All original package
+snapshot files remain present, and all three retained module interfaces per
+profile match the actual fresh package. Additional dependency pins captured
+during profile execution remain explicit; they are not described as initial
+comparison freezes. Optimization is limited to the three changed modules.
+
+Hash-checked cleanup removes 79 task-owned temporary executables, recovering
+2,195,821,036 bytes. Post-cleanup verification passes and retained source /
+module/object/archive/report hashes match. Free space is 23,668,027,392 bytes.
+Original MIT integration and retained BSD notices remain. Core counts stay
+225 public types / 207 estimator names. Complete numerical/API equivalence
+and the broader translation remain unfinished. Nothing was pushed.
