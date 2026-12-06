@@ -24659,3 +24659,29 @@ storage, lifecycle and numerical limits remain. No new estimator type or
 public extension is introduced; core counts remain 225 types and 207
 estimator-name counterparts. Evidence is under
 `validation/results/nusvc_composition`.
+
+Final checked and scoped-O3 profiles for implementation 78a389a both pass
+16 native regression tests, the facade example, five validation guards and
+all 600 composition configurations. The four original isotonic label
+discrepancies are resolved with identical Source expected outputs and
+unchanged tolerances; maximum absolute probability error across these
+fixtures is about 1.034e-7 in each profile. Each profile also passes 189
+isotonic/kernel comparisons, 810 existing calibration fixtures / 13,760
+groups and 1,200 existing voting fixtures / 16,965 groups. The legacy suites
+retain their existing numerical certificates and recorded prediction ties;
+these are finite regression checks, not universal numerical-parity claims.
+
+An actual-package external fpm consumer passes, with a 289-file dependency
+snapshot, five required procedure symbols and eight matching compiler module
+interfaces. Seven production sources change; all 279 other tracked native
+sources match baseline d4a2c00 after newline normalization. Pinned isotonic
+source/backend and license hashes are retained alongside the downloaded
+SciPy 1.15.3 PAVA source. `validation/verify_nusvc_composition.py` audits the
+package, frozen profile inputs, reference reports, unchanged Source oracle,
+module coherence and executable cleanup. The complete translation remains
+unfinished.
+
+Cleanup removes 34 passed native/example executables early and 12 remaining
+task-owned executables after verification: 46 total / 1,330,381,081 bytes
+recovered. The post-cleanup audit verifies retained source, object, report
+and snapshot hashes; free space is 10,932,011,008 bytes. Nothing was pushed.

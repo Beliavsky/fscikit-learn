@@ -10465,3 +10465,29 @@ Cleanup removes 39 generated EXEs / 145,770,540 bytes from two resolved task-own
 temporary roots; retained hashes verify afterward. Free space is 2,891,059,200
 bytes. Original adapters remain MIT with retained sklearn/SciPy BSD attribution.
 Core types stay 225, the broader goal stays open, and nothing was pushed.
+## NuSVC composition and kernel calibration
+
+Implementation 78a389a is validated against scikit-learn 1.6.1, SciPy 1.15.3
+and NumPy 2.2.6. Rebuild the actual-package consumer with
+`validation/check_nusvc_composition_package.py`, retain its module/archive
+snapshot, then run `validation/check_nusvc_composition_profiles.py` with
+separate `--profile checked` and `--profile optimized` work directories below
+the task's temporary workspace. Its reports retain full commands/inputs in
+the package report and source, object, executable and audit hashes in each
+profile report. The optimized profile applies scoped O3 to the eight listed
+native modules; the unchanged dependencies retain their package build.
+
+Each profile passes 16 native tests, one example, five rejection guards,
+600 exact-label composition configurations, 189 isotonic/kernel comparisons,
+13,760 calibration groups and 16,965 voting groups. The new composition suite
+keeps 3e-6 calibration and 3e-8 other numerical tolerances. Its original four
+isotonic label discrepancies are resolved without changing expected outputs
+or tolerances. Legacy reference suites retain their numerical certificates
+and documented tie handling. No universal API or numerical parity is claimed.
+
+The frozen evidence is under `validation/results/nusvc_composition`.
+`python validation/verify_nusvc_composition.py` validates it and prepares a
+task-owned temporary EXE cleanup plan. After deleting only the hash-verified
+planned executables, rerun with `--after-cleanup` to verify retained sources,
+objects, reports, snapshots and compiler interfaces. Reports include the
+before-fix diagnostic and pinned isotonic upstream provenance.
