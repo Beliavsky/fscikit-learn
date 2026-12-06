@@ -25015,3 +25015,39 @@ assignment, TF-IDF inheritance and billion-feature sparse hashing. Fresh fpm,
 checked/O3, previous-reference, memory and cleanup evidence follows. Original
 MIT adapters retain sklearn BSD attribution. Core counts stay 225 types /
 207 estimator-name counterparts; complete translation remains unfinished.
+
+Final verification of 443fcd8: checked and scoped-O3 profiles each pass eight
+native programs, one facade example, eight new rejection guards and all 1,152
+callback configurations. The original 864 Source configurations/expectations
+remain unchanged. Independent certificates reconstruct every callback case's
+vocabulary/pruning, count/IDF/TF-IDF values, signed hashes/collisions and row
+normalization. Maximum error is 1.1102230246251565e-16 in both profiles.
+UTF-8 report loading is explicit; exact tokens and feature names remain intact.
+
+Both profiles also pass 2,941 earlier fixtures / 31,744 groups: hashing
+1,779 / 14,232; learned text 304 / 3,880; fixed/inverse text 696 / 12,752;
+raw TF-IDF 162 / 880. These retain 43 matched Source rejection fixtures,
+13 hashing rejection guards and 18/15 text/fixed rejection registries.
+Hashing retains its original 2e-14 relative / 1e-15 absolute comparisons;
+callback numeric comparisons remain 3e-13. No earlier tolerances change.
+Historical limitation strings in the built-in hashing suite are fixture-scope
+labels and do not describe the newly added callback API. Python warning and
+stop-word consistency probe calls remain an explicit native limitation.
+
+The two-row billion-feature hashing lifecycle peaks at 9,576,448 bytes checked /
+9,478,144 optimized, below 128 MiB versus a 16-GB dense array. Independent
+verification checks actual fpm consumer evidence, 289 retained snapshot files,
+three analyzer/validation symbols, four retained object/module artifacts per
+profile and 284 unchanged tracked sources against 4f4b04e. Both retained module
+interfaces match the fresh package. All original snapshot files remain
+present. Optimization is scoped to the two changed text-vectorizer modules.
+
+Cleanup hash-verifies and removes 35 generated task executables, recovering
+103,521,749 bytes. Sources, objects, modules, archives and reports are retained;
+the --after-cleanup audit rechecks their hashes. Original MIT adapters retain
+BSD notices. Core counts remain 225 types / 207 estimator-name counterparts;
+universal API/numerical equivalence and broader translation remain unfinished.
+Nothing was pushed.
+
+Post-cleanup audit passes; retained artifact hashes match. Free disk space is
+23,335,223,296 bytes.

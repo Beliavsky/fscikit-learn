@@ -19192,3 +19192,29 @@ eight native tests + example pass. Full profiles, old text/CSR/TF-IDF/hash
 comparisons, rejection/memory audits, final verifier and EXE cleanup pending.
 Original MIT adapters retain sklearn BSD notices. Core 225 types / 207 names
 unchanged; broader translation unfinished. Nothing pushed.
+
+Text vectorizer callbacks final verification (2026-12-06)
+Implementation 443fcd8: both checked and scoped-O3 profiles complete. Each
+passes eight native programs, one facade example, eight new guards and 1152
+callback reference configurations. Original 864 Source oracles unchanged.
+Independent vocabulary/pruning/count/IDF/TF-IDF/signed-hash/normalization
+certificates pass all 1152 cases per profile; max error 1.1102230246251565e-16.
+UTF-8 JSON must be read explicitly; the first independent harness used Windows
+locale decoding, was corrected, and then both complete reconstructions passed.
+Both profiles pass earlier 2941 fixtures / 31744 groups: hashing 1779/14232,
+learned text 304/3880, fixed/inverse 696/12752, raw TF-IDF 162/880. Retained
+Source rejections 6+7+30; hashing guards 13 and text/fixed guards 18/15 pass.
+Callback bounds 3e-13; older hashing bounds 2e-14 relative / 1e-15 absolute
+unchanged. Historical legacy hashing limitation strings describe old fixture
+scope, not the new callback API. Warning/stop-word consistency probe calls
+remain outside the typed native contract. Wide two-row billion-feature hashing
+peaks 9576448 / 9478144 bytes checked/optimized versus 16000000000 bytes dense,
+below 128 MiB. Verifier checks actual fpm consumer, 289 retained snapshots,
+three symbols, two module/object pairs per profile, and 284 unchanged sources
+against 4f4b04e. Module interfaces match actual fresh package; original snapshots
+all present. Optimization scope is two changed text modules. SHA-checked
+cleanup removes 35 task EXEs / 103521749 bytes. Post-cleanup artifact audit
+passes; retained source/module/object/archive/report hashes match. Free space
+23335223296 bytes. Original MIT adapters retain BSD notices. Core 225 types /
+207 estimator-name counterparts unchanged; complete numerical/API parity and
+broader translation unfinished. Nothing pushed; goal remains active.

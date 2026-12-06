@@ -10687,3 +10687,45 @@ Supplementary nu_numeric_bit_identity.json compares serialized numeric-array
 bytes in both profiles, excluding class metadata, and pins both weight reports.
 The final cleanup removes 79 executables / 2,195,821,036 bytes; retained evidence
 passes the post-cleanup audit. Wider sklearn translation remains unfinished.
+
+## Text vectorizer callback pipelines
+
+Implementation 443fcd8 is exercised by check_text_callbacks_package.py,
+check_text_callbacks_snapshot.py, check_text_callbacks_profiles.py and
+check_text_callbacks_memory.py. The external fpm consumer builds the actual
+package and vendors; 289 archive/module/shim artifacts and three analyzer /
+validation symbols are retained. Both checked and scoped-O3 profiles rebuild
+only sklearn_hashing_text and sklearn_feature_extraction_text. Other objects
+come from the coherent fresh-package snapshot.
+
+Each profile runs eight native programs, one facade example and eight
+missing-procedure/token-storage/UTF-8 guards. The native fixture checks bypass
+callbacks that must not execute, exact token whitespace, empty tokens,
+assignment, fixed vocabulary and TF-IDF inheritance. A two-row billion-feature
+hashing design has a 16-GB dense equivalent; process peak must stay below
+128 MiB. The model retains sparse output throughout that fixture.
+
+compare_text_callbacks.py compares 1,152 configurations with sklearn 1.6.1.
+It checks exact analyzed UTF-8 tokens, feature names and CSR structure; count,
+IDF and normalized values use absolute/relative 3e-13. The first 864 cases are
+retained under attempt1 and remain unchanged when callable accents add 288
+cases. Independent reconstruction derives counts/vocabulary pruning, smooth
+IDF, normalization and signed hash/collision behavior from the analyzed tokens.
+All UTF-8 JSON evidence must be read explicitly with encoding='utf8'; the
+Windows default locale can silently corrupt non-ASCII strings.
+
+The profiles repeat previous hashing, learned Count/TF-IDF, fixed-vocabulary /
+inverse and raw-CSR TF-IDF suites, plus their rejection registries. Historical
+limitation strings in the legacy hashing report describe that suite's earlier
+built-in-only fixtures; current callback coverage is recorded separately here.
+Python warning/stop-word consistency probe calls remain outside the native
+callback contract. Final source/oracle/artifact and cleanup evidence follows
+in COVERAGE.md; this does not establish universal API/numerical equivalence.
+
+Run python validation/verify_text_callbacks.py to audit UTF-8 oracle stability,
+exact tokens/names/CSR structure, independent matrix reconstructions, actual
+package/module hashes and 284 unchanged sources against 4f4b04e. The verifier
+creates a task-workspace EXE cleanup plan. After deleting only its hash-checked
+entries, rerun with --after-cleanup. The two changed modules alone form the
+optimization scope. The final plan removes 35 executables / 103,521,749 bytes;
+retained source/object/module/archive/report evidence is audited again.
