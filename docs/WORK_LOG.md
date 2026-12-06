@@ -19439,3 +19439,24 @@ composition graphs and broader API/numerical parity remain unfinished. No push.
 Post-cleanup verification passes with retained hashes intact. Free disk space
 is 16,494,297,088 bytes. All 88 recorded temporary executables are removed.
 The broader translation remains active; nothing was pushed.
+
+
+## FunctionTransformer mixed-storage callbacks
+
+Typed dense-to-CSR and CSR-to-dense forward/inverse methods add storage-aware
+sampled roundtrip checks and explicit result-storage routing. Constructor clones
+preserve new callback configuration through the existing constructor-state copy.
+The preliminary Source matrix covers 6,480 configurations: 5,112 accepted and
+1,368 rejected. Native cycle/assignment, explicit-zero inverse diagnostics,
+ten route/configuration guards and column/target clone checks pass. A fresh
+actual fpm facade consumer passes with 290 retained snapshot files.
+
+The first matrix retained 546 differences because the Fortran validation callback
+packed explicit-zero CSR rows in ascending order while the Source fixture used
+reverse order. The validation callback was corrected; library source and all
+Source expectations remained unchanged. The corrected matrix passes. Final
+profiles additionally require the intended rejection family: 1,296 mixed final
+storage errors and 72 dense broadcasting errors. Checked/O3 and previous
+references are pending. Mixed outputs in composition graphs remain future work.
+Original MIT adapters retain sklearn/SciPy BSD attribution. Counts remain 225 /
+207; complete API/numerical parity and the full translation remain unfinished.

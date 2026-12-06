@@ -10,7 +10,22 @@ module sklearn_function_transformer
   implicit none
   private
   public :: function_transformer,matrix_function,sparse_matrix_function,matrices_close
+  public::dense_to_csr_function,csr_to_dense_function
+  type::function_matrix
+    real(dp),allocatable::dense(:,:)
+    type(csr_matrix),allocatable::sparse
+  end type
   abstract interface
+    function dense_to_csr_function(x)result(z)
+      import dp,csr_matrix
+      real(dp),intent(in)::x(:,:)
+      type(csr_matrix)::z
+    end function
+    function csr_to_dense_function(x)result(z)
+      import dp,csr_matrix
+      type(csr_matrix),intent(in)::x
+      real(dp),allocatable::z(:,:)
+    end function
     function sparse_matrix_function(x)result(z)
       import csr_matrix
       type(csr_matrix),intent(in)::x
@@ -31,6 +46,8 @@ module sklearn_function_transformer
   type :: function_transformer
     procedure(matrix_function), pointer, nopass :: func=>null(),inverse_func=>null()
     procedure(sparse_matrix_function),pointer,nopass::func_csr=>null(),inverse_func_csr=>null()
+    procedure(dense_to_csr_function),pointer,nopass::func_dense_to_csr=>null(),inverse_func_dense_to_csr=>null()
+    procedure(csr_to_dense_function),pointer,nopass::func_csr_to_dense=>null(),inverse_func_csr_to_dense=>null()
     procedure(name_function), pointer, nopass :: names_func=>null()
     logical::accept_sparse=.false.
     logical :: validate=.false.,check_inverse=.true.,inverse_checked_=.false.,inverse_consistent_=.true.
@@ -46,6 +63,8 @@ module sklearn_function_transformer
     generic::inverse_transform=>inverse_dense,inverse_csr
     procedure :: fit_transform_dense=>function_fit_transform,fit_transform_csr=>function_fit_transform_csr
     generic::fit_transform=>fit_transform_dense,fit_transform_csr
+    procedure::transform_to_csr,transform_to_dense,inverse_to_csr,inverse_to_dense
+    procedure::fit_transform_to_csr,fit_transform_to_dense
     procedure :: get_feature_names_out=>function_names
   end type
 contains
@@ -85,6 +104,14 @@ contains
       'FunctionTransformer invalid feature_names_out')
     call require(.not.(self%feature_names_out=='one-to-one'.and.associated(self%names_func)), &
       'FunctionTransformer choose one-to-one or a names callback')
+    call require(.not.(associated(self%func).and.associated(self%func_dense_to_csr)), &
+      'FunctionTransformer dense forward callbacks are ambiguous')
+    call require(.not.(associated(self%func_csr).and.associated(self%func_csr_to_dense)), &
+      'FunctionTransformer CSR forward callbacks are ambiguous')
+    call require(.not.(associated(self%inverse_func).and.associated(self%inverse_func_dense_to_csr)), &
+      'FunctionTransformer dense inverse callbacks are ambiguous')
+    call require(.not.(associated(self%inverse_func_csr).and.associated(self%inverse_func_csr_to_dense)), &
+      'FunctionTransformer CSR inverse callbacks are ambiguous')
   end subroutine
   subroutine function_fit(self,x,feature_names)
     class(function_transformer), intent(inout) :: self
@@ -95,12 +122,7 @@ contains
     call controls(self)
     if(self%validate) call check_x(x)
     call fit_metadata(self,size(x,2),feature_names)
-    if(self%check_inverse.and.associated(self%func).and.associated(self%inverse_func)) then
-      step=max(1,size(x,1)/100)
-      z=self%transform(x(1:size(x,1):step,:));roundtrip=self%inverse_transform(z)
-      self%inverse_checked_=.true.
-      self%inverse_consistent_=matrices_close(x(1:size(x,1):step,:),roundtrip,1.e-7_dp,1.e-9_dp)
-    end if
+    call check_roundtrip(self,dense=x)
   end subroutine
   function function_forward(self,x) result(z)
     class(function_transformer), intent(in) :: self
@@ -112,6 +134,7 @@ contains
       if(self%n_features_in_>0) call require(size(x,2)==self%n_features_in_, &
         'FunctionTransformer transform feature width mismatch')
     end if
+    call require(.not.associated(self%func_dense_to_csr),'FunctionTransformer use transform_to_csr for dense-to-CSR output')
     if(associated(self%func)) then
       z=self%func(x)
     else
@@ -125,6 +148,7 @@ contains
     call controls(self)
     ! Source inverse validates input but does not enforce fitted forward width.
     if(self%validate) call check_x(x)
+    call require(.not.associated(self%inverse_func_dense_to_csr),'FunctionTransformer use inverse_to_csr for dense-to-CSR output')
     if(associated(self%inverse_func)) then
       z=self%inverse_func(x)
     else
@@ -203,17 +227,14 @@ contains
     integer::step,i
     ! Fit validates but establishes, rather than enforces, the feature count.
     call sparse_input(self,x,.false.);call fit_metadata(self,x%n_cols,feature_names)
-    if(self%check_inverse.and.associated(self%func_csr).and.associated(self%inverse_func_csr))then
-      step=max(1,x%n_rows/100);sample=sparse_rows(x,[(i,i=1,x%n_rows,step)])
-      z=self%transform(sample);roundtrip=self%inverse_transform(z)
-      self%inverse_checked_=.true.;self%inverse_consistent_=sparse_close(sample,roundtrip)
-    end if
+    call check_roundtrip(self,sparse=x)
   end subroutine
   function function_forward_csr(self,x)result(z)
     class(function_transformer),intent(in)::self
     type(csr_matrix),intent(in)::x
     type(csr_matrix)::z
     call sparse_input(self,x,.true.)
+    call require(.not.associated(self%func_csr_to_dense),'FunctionTransformer use transform_to_dense for CSR-to-dense output')
     if(associated(self%func_csr))then
       z=self%func_csr(x)
     else
@@ -226,6 +247,7 @@ contains
     type(csr_matrix),intent(in)::x
     type(csr_matrix)::z
     call sparse_input(self,x,.false.)
+    call require(.not.associated(self%inverse_func_csr_to_dense),'FunctionTransformer use inverse_to_dense for CSR-to-dense output')
     if(associated(self%inverse_func_csr))then
       z=self%inverse_func_csr(x)
     else
@@ -239,6 +261,129 @@ contains
     type(feature_string),optional,intent(in)::feature_names(:)
     type(csr_matrix)::z
     call self%fit(x,feature_names);z=self%transform(x)
+  end function
+  function transform_to_csr(self,x)result(z)
+    class(function_transformer),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(csr_matrix)::z
+    call controls(self)
+    call require(associated(self%func_dense_to_csr),'FunctionTransformer dense-to-CSR forward callback is unset')
+    if(self%validate)then
+      call check_x(x)
+      if(self%n_features_in_>0)call require(size(x,2)==self%n_features_in_,'FunctionTransformer transform feature width mismatch')
+    end if
+    z=self%func_dense_to_csr(x);call z%validate()
+  end function
+  function inverse_to_csr(self,x)result(z)
+    class(function_transformer),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(csr_matrix)::z
+    call controls(self)
+    call require(associated(self%inverse_func_dense_to_csr),'FunctionTransformer dense-to-CSR inverse callback is unset')
+    if(self%validate)call check_x(x)
+    z=self%inverse_func_dense_to_csr(x);call z%validate()
+  end function
+  function transform_to_dense(self,x)result(z)
+    class(function_transformer),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::z(:,:)
+    call sparse_input(self,x,.true.)
+    call require(associated(self%func_csr_to_dense),'FunctionTransformer CSR-to-dense forward callback is unset')
+    z=self%func_csr_to_dense(x)
+  end function
+  function inverse_to_dense(self,x)result(z)
+    class(function_transformer),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::z(:,:)
+    call sparse_input(self,x,.false.)
+    call require(associated(self%inverse_func_csr_to_dense),'FunctionTransformer CSR-to-dense inverse callback is unset')
+    z=self%inverse_func_csr_to_dense(x)
+  end function
+  function fit_transform_to_csr(self,x,feature_names)result(z)
+    class(function_transformer),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(csr_matrix)::z
+    call self%fit(x,feature_names);z=self%transform_to_csr(x)
+  end function
+  function fit_transform_to_dense(self,x,feature_names)result(z)
+    class(function_transformer),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::z(:,:)
+    call self%fit(x,feature_names);z=self%transform_to_dense(x)
+  end function
+  subroutine check_roundtrip(self,dense,sparse)
+    class(function_transformer),intent(inout)::self
+    real(dp),optional,intent(in)::dense(:,:)
+    type(csr_matrix),optional,intent(in)::sparse
+    type(function_matrix)::sample,mapped,roundtrip
+    logical::input_dense,output_dense,has_forward,has_inverse
+    integer::n,step,i
+    if(.not.self%check_inverse)return
+    input_dense=present(dense)
+    if(input_dense)then
+      has_forward=associated(self%func).or.associated(self%func_dense_to_csr)
+      output_dense=.not.associated(self%func_dense_to_csr)
+    else
+      has_forward=associated(self%func_csr).or.associated(self%func_csr_to_dense)
+      output_dense=associated(self%func_csr_to_dense)
+    end if
+    if(output_dense)then
+      has_inverse=associated(self%inverse_func).or.associated(self%inverse_func_dense_to_csr)
+    else
+      has_inverse=associated(self%inverse_func_csr).or.associated(self%inverse_func_csr_to_dense)
+    end if
+    if(.not.(has_forward.and.has_inverse))return
+    if(input_dense)then
+      n=size(dense,1);step=max(1,n/100);sample%dense=dense(1:n:step,:)
+    else
+      n=sparse%n_rows;step=max(1,n/100);sample%sparse=sparse_rows(sparse,[(i,i=1,n,step)])
+    end if
+    mapped=map_value(self,sample,.false.);roundtrip=map_value(self,mapped,.true.)
+    call require(allocated(sample%dense).eqv.allocated(roundtrip%dense), &
+      'FunctionTransformer inverse roundtrip storage differs')
+    self%inverse_checked_=.true.
+    if(input_dense)then
+      self%inverse_consistent_=matrices_close(sample%dense,roundtrip%dense,1.e-7_dp,1.e-9_dp)
+    else
+      self%inverse_consistent_=sparse_close(sample%sparse,roundtrip%sparse)
+    end if
+  end subroutine
+  function map_value(self,x,inverse)result(z)
+    class(function_transformer),intent(in)::self
+    type(function_matrix),intent(in)::x
+    logical,intent(in)::inverse
+    type(function_matrix)::z
+    if(allocated(x%dense))then
+      if(inverse)then
+        if(associated(self%inverse_func_dense_to_csr))then
+          z%sparse=self%inverse_to_csr(x%dense)
+        else
+          z%dense=self%inverse_transform(x%dense)
+        end if
+      else
+        if(associated(self%func_dense_to_csr))then
+          z%sparse=self%transform_to_csr(x%dense)
+        else
+          z%dense=self%transform(x%dense)
+        end if
+      end if
+    else
+      if(inverse)then
+        if(associated(self%inverse_func_csr_to_dense))then
+          z%dense=self%inverse_to_dense(x%sparse)
+        else
+          z%sparse=self%inverse_transform(x%sparse)
+        end if
+      else
+        if(associated(self%func_csr_to_dense))then
+          z%dense=self%transform_to_dense(x%sparse)
+        else
+          z%sparse=self%transform(x%sparse)
+        end if
+      end if
+    end if
   end function
   function function_names(self,input_features) result(names)
     class(function_transformer), intent(in) :: self

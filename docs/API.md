@@ -18207,3 +18207,33 @@ column/target constructor clones preserve sparse callbacks and accept_sparse;
 constructor clones discard fitted metadata. Existing owned-array and error-stop
 adapters apply; Python aliasing, arbitrary objects and other sparse formats are
 outside these typed CSR entrypoints.
+
+
+## FunctionTransformer mixed dense/CSR storage
+
+FunctionTransformer adds dense_to_csr_function and csr_to_dense_function typed
+interfaces, with func_dense_to_csr / func_csr_to_dense and corresponding
+inverse_func_dense_to_csr / inverse_func_csr_to_dense procedure components.
+Use transform_to_csr(dense), transform_to_dense(csr), inverse_to_csr(dense),
+inverse_to_dense(csr), fit_transform_to_csr(dense) and fit_transform_to_dense(csr)
+for these fixed-result-type Fortran entrypoints. Existing transform/inverse
+entrypoints retain same-storage return types and diagnose an active cross route
+instead of silently using identity. Cross methods require an associated callback.
+See example/function_mixed.f90.
+
+Only one callback per input storage/direction may be associated: dense forward
+func versus func_dense_to_csr, CSR forward func_csr versus func_csr_to_dense,
+and the analogous inverse pairs. Different input domains may have different
+callbacks. Dense/CSR validation and fitted forward widths apply to the actual
+input at each step. Thus a validated dense fit can require accept_sparse=true
+when its sampled inverse check passes through CSR storage. Inverse input width
+is validated without enforcing the fitted forward width.
+
+Fit now performs storage-aware sampled inverse checks across both conversions.
+The final roundtrip must have the original input storage, matching sklearn 1.6.1
+_allclose_dense_sparse; a mixed final type is an error. Dense comparisons retain
+NumPy broadcasting; CSR comparisons retain their structural/column-count rules.
+Callback output storage and dense allocation costs are controlled by the caller's
+procedure. Column/target constructor clones preserve the new configuration;
+existing composition graph entrypoints remain dense and cannot consume mixed
+outputs automatically. Native owned storage and error-stop conventions apply.
