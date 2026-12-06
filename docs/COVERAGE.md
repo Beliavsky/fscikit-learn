@@ -24832,3 +24832,37 @@ SVC/NuSVC callbacks, mixed-storage callback signatures, Python object inputs
 and sparse-valued callback results remain outside this increment. Core types
 remain 225; complete scikit-learn API and numerical equivalence remain open.
 Original integration is MIT; sklearn/LIBSVM attribution remains in force.
+
+Final verification of c9784e2: checked and scoped-O3 profiles each pass 22
+native programs, one facade example, six malformed-callback guards, all 576
+new Source configurations and 576 independent dual/support/mass/prediction
+certificates. Maximum independent prediction-reconstruction errors are
+8.881784197001252e-16 checked / 1.7763568394002505e-15 optimized. New Source
+oracles are unchanged from the preliminary diagnostic. The prior 1,056
+iteration-control Source expectations are unchanged from 1941d01's evidence.
+
+Both profiles also pass 12,468 broad SVM configurations / 209,275 comparison
+groups / 23,537 independent certificates, 185 SVC and 524 NuSVC probability
+configurations, and 18/15/15/14 legacy rejection modes. No strict comparison
+gaps or iteration disagreements occur in these suites. Existing calibration
+near-tie label gaps remain separately recorded and are not resolved here.
+The wide CSR fixture peaks at 9,519,104 / 9,531,392 bytes in checked/optimized
+builds, below the 128-MiB limit and the 4.8-GB dense-design equivalent.
+
+verify_callable_svm.py audits actual fpm consumer hashes, 289 retained
+package snapshot files, three callback-dispatch archive symbols, the two
+changed module interfaces and objects per profile, 284 unchanged tracked
+source files against 1941d01, Source oracle stability and independent
+mathematical identities. Both retained module interfaces match the fresh
+package. Optimization is limited to the two changed kernel modules. All
+original snapshot files remain present at verification time.
+
+Cleanup hash-verifies and removes 70 generated executables from the two
+named temporary workspaces, recovering 533,907,477 bytes. Sources, objects,
+modules, archives and reports are retained; post-cleanup verification checks
+their hashes again. Core types stay 225 / 207 estimator-name counterparts;
+universal API/numerical equivalence and broader translation remain unfinished.
+SVC/NuSVC callbacks remain future core work. Nothing was pushed.
+
+Post-cleanup audit passes; retained artifact hashes match. Free disk space is
+25,962,098,688 bytes.

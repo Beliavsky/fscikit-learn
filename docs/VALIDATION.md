@@ -10557,3 +10557,38 @@ profiles' retained objects/modules. Its cleanup plan includes only executables
 inside the two specifically named task workspaces. After hash-checked removal,
 run the same command with --after-cleanup to verify retained evidence again.
 These checks establish the recorded fixtures, not universal sklearn parity.
+
+## Callable kernels for regression and outlier SVMs
+
+Implementation c9784e2 is exercised by check_callable_svm_package.py,
+check_callable_svm_snapshot.py, check_callable_svm_profiles.py and
+check_callable_svm_memory.py under validation/. The external fpm consumer
+builds the actual package and all vendor dependencies; a 289-file snapshot
+retains its archive, module interfaces and Windows locale shim. Checked and
+scoped-O3 runners compile the two changed modules against that fresh snapshot;
+optimization is limited to sklearn_model_kernels and sklearn_kernel_svm.
+
+Each profile runs 22 native programs, one facade example and six malformed
+callback checks. compare_callable_svm.py compares 576 accepted configurations
+with installed sklearn 1.6.1: three estimators, two kernels, dense/CSR inputs,
+three seeds, optional weights with zero rows, both shrinking choices, and
+unlimited/zero/finite iteration budgets. Support rows and counters are exact;
+other numerical comparisons use unchanged absolute/relative 3e-6 bounds.
+The oracle calls Source on the original complete input matrices and checks
+its empty support-vector matrix and zero fitted gamma. Native tests also
+check assignment, refits, original CSR storage and the dense-to-CSR query bridge.
+
+The wide native fixture has 12 rows and 50 million columns, whose dense
+training design alone would require 4.8 GB. A separate process-memory audit
+requires the executable to stay below 128 MiB. All callback Gram results are
+dense sample-by-sample matrices; the feature design itself remains CSR.
+Earlier iteration, broad numerical, probability and rejection suites also run.
+Final evidence and cleanup results are recorded in COVERAGE.md.
+
+Run python validation/verify_callable_svm.py to audit the frozen evidence,
+repeat independent dual/mass/support and prediction identities, and create
+an EXE cleanup plan. Remove only the hash-verified plan entries; then run the
+same command with --after-cleanup. The verifier also checks 284 unchanged
+sources against 1941d01 using an in-memory git archive, retained module ABI
+hashes, prior iteration-control Source expectations and the preliminary
+callable Source expectations. No numerical bounds are relaxed.

@@ -19049,3 +19049,27 @@ checks, broad SVM audits, memory measurement and executable cleanup pending.
 Only model-kernel and regression/outlier SVM modules are changed. SVC/NuSVC
 callbacks remain future work. Core 225 types / 207 baseline estimator names
 unchanged; broader translation remains unfinished. No push authorized.
+
+Callable regression/outlier SVM final verification (2026-12-05)
+Implementation c9784e2: both checked and scoped-O3 profiles complete. Each
+passes 22 native programs, one facade example, six malformed-callback modes,
+576 Source configurations and 576 independent dual/support/mass/prediction
+certificates. Reconstruction errors <=8.881784197001252e-16 checked and
+1.7763568394002505e-15 optimized. Preliminary callable Source oracles and
+prior 1056 iteration Source expectations unchanged. Seven broad SVM suites
+pass 12468 configurations / 209275 groups / 23537 certificates per profile,
+plus probability suites 185/524 and legacy guards 18/15/15/14. No strict gaps
+or iteration disagreements in these suites. Previous calibration near-tie
+label gaps remain recorded and unresolved. Wide 12-by-50000000 CSR peak is
+9519104 / 9531392 bytes checked/optimized versus 4800000000 bytes dense.
+Independent verifier checks real fpm consumer, 289 retained snapshot files,
+three dispatch symbols, four retained object/module artifacts per profile,
+and 284 unchanged sources against 1941d01. Module interfaces match actual
+fresh-package interfaces. Optimization scope is two changed kernel modules.
+All original snapshot files still present. Hash-checked cleanup removes 70
+task-owned temporary EXEs / 533907477 bytes. Post-cleanup audit passes and
+retained source/object/module/archive/report hashes match. Free disk space
+25962098688 bytes. Original MIT integration / retained BSD notices unchanged.
+Core 225 types / 207 estimator-name counterparts unchanged. SVC/NuSVC
+callbacks and broader translation remain unfinished. Nothing pushed; goal
+remains active.
