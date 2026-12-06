@@ -20,8 +20,7 @@ program reference_nusvr_libsvm_driver
     else
       allocate(x(n,p),q(m,p));read(*,*)x;read(*,*)q;read(*,*)y;read(*,*)w;call model%fit(x,y,w)
     end if
-    positive=pack([(i,i=1,n)],w>0);original=model%support_
-    if(fmt==1)original=positive(model%support_)
+    positive=pack([(i,i=1,n)],w>0);original=model%support_original_
     print *,'BEGIN',c
     call emit('support',real(model%support_-1,dp));call emit('support_original',real(original-1,dp))
     call emit('n_support',[real(model%n_support_,dp)]);call emit('dual_coef',model%dual_coef_)

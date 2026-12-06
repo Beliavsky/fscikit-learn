@@ -2296,7 +2296,9 @@ labels=novelty%predict(query)
 The optional last fit argument is `sample_weight(:)` for all three types.
 SVR/NuSVR score also accepts optional sample_weight for weighted R2.
 For gamma strings, leave `gamma=-1` and set `gamma_rule='scale'` or `'auto'`.
-For dense fits, `support_` uses original one-based training indices; `dual_coef_` is a vector
+`support_` uses one-based positions in the positive-weight training problem;
+`support_original_` maps those vectors to original input rows. This applies to
+both dense and CSR fits. `dual_coef_` is a vector
 and `intercept_` is a scalar. For dense linear fits, `coef_` is a feature vector; CSR linear fits expose
 canonical one-row `coef_csr_` and leave `coef_` unallocated.
 With `kernel='precomputed'`, predict from the query-to-training Gram matrix.
@@ -2323,10 +2325,9 @@ distance calculations. The tested SciPy wheel's equal-column sorting order is
 retained; that order can depend on the upstream C++ library for noncanonical
 CSR. Scale gamma uses sparse mathematical first/second moments, including
 coalescing duplicates for the second moment, as in sklearn. For zero-weight
-CSR fits, `support_` follows sparse LIBSVM's indices in the filtered
-positive-weight problem, shifted to one base. Support-vector rows contain the
-actual original observations. This differs from this package's established
-dense-fit index convention and is retained for reference compatibility.
+fits, `support_` follows LIBSVM's indices in the filtered positive-weight
+problem, shifted to one base. Support-vector rows contain actual original
+observations, indexed by `support_original_` in both storage formats.
 
 NuSVR additionally exposes native diagnostics dual_variables_(n_samples,2),
 the two nonnegative unscaled dual copies in original-row order, and
@@ -17877,3 +17878,30 @@ Finite arithmetic differences remain at some BernoulliNB probability ties.
 The expanded reference comparison retains exact-label failures and separate
 machine-precision certificates; it does not claim strict prediction parity.
 See `validation/compare_calibration_csr.py` and the coverage record.
+## Kernel SVM iteration controls and support-row mappings
+
+`svc`, `nu_svc`, `svr`, `nu_svr` and `one_class_svm` now default to
+`max_iter=-1`, matching scikit-learn 1.6.1's unlimited iteration sentinel.
+`max_iter=0` validates inputs, builds the kernel and initializes the solver,
+but performs no SMO updates. Positive values cap updates as before; values
+below `-1` are rejected. `fit_status_=1` and `converged_=.false.` retain Source
+cap behavior at zero or an exactly exhausted positive budget. Initial Nu
+coefficients can be nonzero even when no optimization updates are performed.
+LinearSVC/LinearSVR keep their separate LIBLINEAR iteration contracts.
+
+SVR, NuSVR and OneClassSVM additionally expose `n_features_in_` and
+`support_original_`. Their dense `support_` convention changes to match Source:
+indices refer to the compressed positive-weight training problem, just as for
+CSR. Use `support_original_` to index original training arrays or reconstruct
+the mathematical dual problem. Support-vector rows and linear coefficients
+continue to refer to the actual original observations.
+
+Precomputed prediction accepts the full unfiltered query matrix and follows
+Source's compressed support-column convention after zero-weight removal.
+This replaces the former original-column adaptation. The broad reference
+validators now fit/query Source with those unfiltered inputs; independent
+dual/KKT certificates use original rows, and public query reconstruction uses
+compressed support positions. Bounds and numerical tolerances are unchanged.
+Empty CSR SVC coefficient matrices retain Source's `(1,0)` shape, including
+multiclass initialization-only fits. The existing kernel, storage, parameter
+and numerical limits still apply. See `example/svm_iteration_controls.f90`.

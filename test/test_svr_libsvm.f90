@@ -16,7 +16,7 @@ program test_svr_libsvm
   case('epsilon_nan');model%epsilon=ieee_value(0._dp,ieee_quiet_nan);call model%fit(x,y)
   case('c_zero');model%c=0;call model%fit(x,y)
   case('c_nan');model%c=ieee_value(0._dp,ieee_quiet_nan);call model%fit(x,y)
-  case('cap_zero');model%max_iter=0;call model%fit(x,y)
+  case('cap_negative');model%max_iter=-2;call model%fit(x,y)
   case('tol_zero');model%tol=0;call model%fit(x,y)
   case('weight_count');call model%fit(x,y,[1._dp])
   case('weight_zero');call model%fit(x,y,[0._dp,0._dp])

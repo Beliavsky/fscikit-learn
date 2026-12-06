@@ -16,7 +16,7 @@ program test_nusvr_libsvm
   case('nu_high');model%nu=2;call model%fit(x,y)
   case('nu_nan');model%nu=ieee_value(0._dp,ieee_quiet_nan);call model%fit(x,y)
   case('c_zero');model%c=0;call model%fit(x,y)
-  case('cap_zero');model%max_iter=0;call model%fit(x,y)
+  case('cap_negative');model%max_iter=-2;call model%fit(x,y)
   case('tol_zero');model%tol=0;call model%fit(x,y)
   case('weight_count');call model%fit(x,y,[1._dp])
   case('weight_zero');call model%fit(x,y,[0._dp,0._dp])

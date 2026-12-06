@@ -17,11 +17,11 @@ module sklearn_kernel_svm
   type :: kernel_model
     character(16) :: kernel='rbf',gamma_rule='scale'
     real(dp) :: gamma=-1,gamma_=0,coef0=0,tol=1.e-3_dp,intercept_=0,kkt_violation_=0
-    integer :: degree=3,max_iter=100000,n_iter_=0,fit_status_=1,n_support_=0
+    integer :: degree=3,max_iter=-1,n_iter_=0,fit_status_=1,n_support_=0,n_features_in_=0
     logical :: converged_=.false.
     logical :: sparse_fit_=.false.
     type(csr_matrix), allocatable :: x_fit_csr_,support_vectors_csr_,coef_csr_
-    integer, allocatable :: support_(:)
+    integer, allocatable :: support_(:),support_original_(:)
     real(dp), allocatable :: support_vectors_(:,:),dual_coef_(:),coef_(:),x_fit_(:,:)
     real(dp), allocatable, private :: dual_full_(:)
     character(16), private :: kernel_fit_='rbf'
@@ -82,7 +82,7 @@ contains
   end function
   subroutine setup_controls(self)
     class(kernel_model), intent(inout) :: self
-    call require(self%max_iter>0,'kernel SVM max_iter must be positive')
+    call require(self%max_iter>=-1,'kernel SVM max_iter must be >= -1')
     call require(ieee_is_finite(self%tol),'invalid kernel SVM tolerance')
     call require(self%tol>0,'invalid kernel SVM tolerance')
     call require(ieee_is_finite(self%gamma).and.ieee_is_finite(self%coef0),'invalid kernel SVM parameters')
@@ -101,7 +101,7 @@ contains
     real(dp), allocatable, intent(out) :: gram(:,:)
     real(dp) :: diagonal
     integer :: n,i,j
-    call check_x(x); n=size(x,1);call setup_controls(self)
+    call check_x(x); n=size(x,1);call setup_controls(self);self%n_features_in_=size(x,2)
     self%sparse_fit_=.false.
     if(allocated(self%x_fit_csr_))deallocate(self%x_fit_csr_)
     self%x_fit_=x; self%gamma_=self%gamma
@@ -143,7 +143,7 @@ contains
     class(kernel_model),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable,intent(out)::gram(:,:)
-    call check_csr(x);call setup_controls(self)
+    call check_csr(x);call setup_controls(self);self%n_features_in_=x%n_cols
     call require(self%kernel_fit_/='precomputed','kernel SVM precomputed inputs must be dense')
     self%x_fit_csr_=svm_sorted(x);self%sparse_fit_=.true.
     if(allocated(self%x_fit_))deallocate(self%x_fit_)
@@ -310,6 +310,7 @@ contains
       call require(.false.,'internal kernel solver mode mismatch')
     end if
     self%dual_full_=beta; self%support_=pack([(i,i=1,n)],abs(beta)>0)
+    self%support_original_=self%support_
     self%n_support_=size(self%support_); self%dual_coef_=beta(self%support_)
     if(self%kernel_fit_=='precomputed') then
       self%support_vectors_=reshape([real(dp)::],[0,0])
@@ -363,6 +364,7 @@ contains
     call require(ieee_is_finite(self%epsilon),'invalid SVR epsilon')
     call require(self%epsilon>=0,'invalid SVR epsilon'); cap=bounds(size(y),self%c,sample_weight)
     call setup(self,x,gram); call optimize(self,gram,y,cap,1,self%epsilon,0._dp,levels)
+    call remap_support(self,sample_weight)
     self%intercept_=-levels(1)
   end subroutine
   subroutine nusvr_fit(self,x,y,sample_weight)
@@ -375,6 +377,7 @@ contains
     call require(ieee_is_finite(self%nu),'invalid NuSVR nu')
     call require(self%nu>0.and.self%nu<=1,'invalid NuSVR nu'); cap=bounds(size(y),self%c,sample_weight)
     call setup(self,x,gram); call optimize(self,gram,y,cap,2,0._dp,self%nu,levels)
+    call remap_support(self,sample_weight)
     self%intercept_=-levels(1);self%epsilon_=max(0._dp,levels(2))
   end subroutine
   subroutine one_fit(self,x,sample_weight)
@@ -387,6 +390,7 @@ contains
     call require(self%nu>0.and.self%nu<1,'OneClassSVM requires 0 < nu < 1')
     call setup(self,x,gram); cap=bounds(size(x,1),1._dp,sample_weight)
     call optimize(self,gram,spread(0._dp,1,size(x,1)),cap,3,0._dp,self%nu,levels)
+    call remap_support(self,sample_weight)
     self%offset_=levels(1); self%intercept_=-self%offset_
   end subroutine
   subroutine svr_fit_csr(self,x,y,sample_weight)
@@ -401,7 +405,7 @@ contains
     call require(ieee_is_finite(self%epsilon),'invalid SVR epsilon')
     call require(self%epsilon>=0,'invalid SVR epsilon');cap=bounds(size(y),self%c,sample_weight)
     call setup_csr(self,x,gram);call optimize(self,gram,y,cap,1,self%epsilon,0._dp,levels)
-    call remap_sparse_support(self,sample_weight)
+    call remap_support(self,sample_weight)
     self%intercept_=-levels(1)
   end subroutine
   subroutine nusvr_fit_csr(self,x,y,sample_weight)
@@ -416,7 +420,7 @@ contains
     call require(ieee_is_finite(self%nu),'invalid NuSVR nu')
     call require(self%nu>0.and.self%nu<=1,'invalid NuSVR nu');cap=bounds(size(y),self%c,sample_weight)
     call setup_csr(self,x,gram);call optimize(self,gram,y,cap,2,0._dp,self%nu,levels)
-    call remap_sparse_support(self,sample_weight)
+    call remap_support(self,sample_weight)
     self%intercept_=-levels(1);self%epsilon_=max(0._dp,levels(2))
   end subroutine
   subroutine one_fit_csr(self,x,sample_weight)
@@ -429,14 +433,14 @@ contains
     call require(self%nu>0.and.self%nu<1,'OneClassSVM requires 0 < nu < 1')
     call setup_csr(self,x,gram);cap=bounds(x%n_rows,1._dp,sample_weight)
     call optimize(self,gram,spread(0._dp,1,x%n_rows),cap,3,0._dp,self%nu,levels)
-    call remap_sparse_support(self,sample_weight)
+    call remap_support(self,sample_weight)
     self%offset_=levels(1);self%intercept_=-self%offset_
   end subroutine
-  subroutine remap_sparse_support(self,sample_weight)
+  subroutine remap_support(self,sample_weight)
     class(kernel_model),intent(inout)::self
     real(dp),optional,intent(in)::sample_weight(:)
     integer::i
-    ! LIBSVM's sparse wrapper reports indices in its positive-weight problem.
+    ! Both LIBSVM wrappers report indices in the positive-weight problem.
     ! Support vector rows themselves still refer to the original design.
     if(present(sample_weight))then
       do i=1,size(self%support_)
@@ -464,8 +468,13 @@ contains
     if(self%sparse_fit_)then
       call check_x(x);values=kernel_raw_csr(self,csr_from_dense(x));return
     end if
-    call check_xy(transpose(x),size(self%x_fit_,2))
-    values=matmul(gram_matrix(self,x,self%x_fit_),self%dual_full_)
+    call check_xy(transpose(x),self%n_features_in_)
+    if(self%kernel_fit_=='precomputed')then
+      ! Retain Source's compressed query-column convention after zero weights.
+      values=matmul(x(:,self%support_),self%dual_coef_)
+    else
+      values=matmul(gram_matrix(self,x,self%x_fit_),self%dual_full_)
+    end if
   end function
   function kernel_decision(self,x) result(values)
     class(kernel_model), intent(in) :: self

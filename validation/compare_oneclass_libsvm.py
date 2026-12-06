@@ -62,8 +62,8 @@ def main():
     payload=str(len(cases))+'\n';expected=[];source_iterations=[];source_sparse_n_support=[]
     for c,(x,q,w) in zip(cases,data):
         pre=c['fmt']==2;sparse=c['fmt']==1;positive=np.flatnonzero(w>0)
-        fx=x[np.ix_(positive,positive)] if pre else x.copy();fw=w[positive] if pre else w
-        tx=x[:,positive] if pre else x.copy();qx=q[:,positive] if pre else q.copy()
+        fx=x.copy();fw=w
+        tx=x.copy();qx=q.copy()
         model=OneClassSVM(kernel='precomputed' if pre else c['kernel'],gamma=c['gamma'],coef0=c['coef0'],degree=2,
                           nu=c['nu'],tol=c['tol'],max_iter=c['max_iter'],shrinking=c['shrinking'])
         with warnings.catch_warnings():warnings.simplefilter('ignore');model.fit(fx,sample_weight=fw)
@@ -72,7 +72,7 @@ def main():
         # returns without writing for regression/one-class (model.label NULL).
         # Preserve this undefined metadata, using actual Source SV rows as oracle.
         if sparse:source_sparse_n_support.append(dict(case=len(expected),raw=model.n_support_.tolist(),support_rows=model.support_vectors_.shape[0]))
-        v=dict(support=model.support_ if sparse else original,support_original=original,n_support=[model.support_vectors_.shape[0]] if sparse else model.n_support_,
+        v=dict(support=model.support_,support_original=original,n_support=[model.support_vectors_.shape[0]] if sparse else model.n_support_,
                dual_coef=model.dual_coef_.toarray() if sparse else model.dual_coef_,intercept=model.intercept_,offset=model.offset_,gamma=[model._gamma],
                coef=(model.coef_.toarray() if sparse else model.coef_) if c['kernel']=='linear' and not pre else [],
                vectors=[] if sparse else model.support_vectors_,sv_indptr=model.support_vectors_.indptr+1 if sparse else [],

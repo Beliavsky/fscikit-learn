@@ -4585,3 +4585,11 @@ existing attributed L-BFGS-B dependency with SciPy-compatible stopping,
 line-search limits, BLAS reductions and initialization. The negative-tail
 probability expression follows SciPy's expit. Existing sklearn/SciPy BSD and
 L-BFGS-B notices apply. IEEE isolation and typed callbacks are MIT integration.
+## Kernel SVM iteration controls
+
+SVC, NuSVC, SVR, NuSVR and OneClassSVM iteration sentinels follow scikit-learn
+1.6.1 `svm/_base.py`, `svm/_classes.py` and the bundled `svm/src/libsvm/svm.cpp`.
+The `max_iter=-1` default/unlimited sentinel and zero-update initialization
+follow LIBSVM's loop ordering. Existing sklearn and LIBSVM BSD notices remain
+in `LICENSES/scikit-learn-COPYING` and `LICENSES/libsvm-COPYRIGHT`. Native typed
+control dispatch and tests are MIT integration. No public extension is added.

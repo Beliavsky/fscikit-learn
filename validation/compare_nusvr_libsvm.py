@@ -70,12 +70,12 @@ def main():
     payload='';expected=[];source_iterations=[];source_sparse_n_support=[];source_rejections=[];valid_cases=[];valid_data=[]
     for original_case,(c,(x,q,y,w)) in enumerate(zip(cases,data)):
         pre=c['fmt']==2;sparse=c['fmt']==1;positive=np.flatnonzero(w>0)
-        fx=x[np.ix_(positive,positive)] if pre else x.copy();fw=w[positive] if pre else w
-        tx=x[:,positive] if pre else x.copy();qx=q[:,positive] if pre else q.copy()
+        fx=x.copy();fw=w
+        tx=x.copy();qx=q.copy()
         model=NuSVR(C=c['c'],nu=c['nu'],kernel='precomputed' if pre else c['kernel'],gamma=c['gamma'],coef0=c['coef0'],degree=2,
                           tol=c['tol'],max_iter=c['max_iter'],shrinking=c['shrinking'])
         try:
-            with warnings.catch_warnings():warnings.simplefilter('ignore');model.fit(fx,y[positive] if pre else y,sample_weight=fw)
+            with warnings.catch_warnings():warnings.simplefilter('ignore');model.fit(fx,y,sample_weight=fw)
         except ValueError as error:
             if 'dual coefficients or intercepts are not finite' not in str(error):raise
             rejected=subprocess.run([str(args.executable)],input='1\n'+native_payload(c,(x,q,y,w)),capture_output=True,text=True)
@@ -90,7 +90,7 @@ def main():
         # returns without writing for regression/one-class (model.label NULL).
         # Preserve this undefined metadata, using actual Source SV rows as oracle.
         if sparse:source_sparse_n_support.append(dict(case=len(expected),raw=model.n_support_.tolist(),support_rows=model.support_vectors_.shape[0]))
-        v=dict(support=model.support_ if sparse else original,support_original=original,n_support=[model.support_vectors_.shape[0]] if sparse else model.n_support_,
+        v=dict(support=model.support_,support_original=original,n_support=[model.support_vectors_.shape[0]] if sparse else model.n_support_,
                dual_coef=model.dual_coef_.toarray() if sparse else model.dual_coef_,intercept=model.intercept_,gamma=[model._gamma],
                coef=(model.coef_.toarray() if sparse else model.coef_) if c['kernel']=='linear' and not pre else [],
                vectors=[] if sparse else model.support_vectors_,sv_indptr=model.support_vectors_.indptr+1 if sparse else [],
@@ -151,7 +151,10 @@ def main():
                 assert np.all(np.abs(gradient[free]-level)<=tolerance),(i,group,'free level')
                 assert np.all(gradient[upper]<=level+tolerance) and np.all(gradient[lower]>=level-tolerance),(i,group,'bound level')
         np.testing.assert_allclose(v['native_epsilon'][0],max(0.,v['native_epsilon_signed'][0]),atol=1e-12,rtol=1e-12)
-        np.testing.assert_allclose(gram@beta+v['intercept'][0],v['train'],atol=1e-8,rtol=1e-7)
+        query_beta=beta.copy()
+        if c['fmt']==2:
+            query_beta[:]=0;query_beta[np.asarray(v['support'],int)]=v['dual_coef']
+        np.testing.assert_allclose(gram@query_beta+v['intercept'][0],v['train'],atol=1e-8,rtol=1e-7)
         certificates.append(dict(passed=True,balance=float(sum(beta)),group_mass=alpha.sum(axis=0).tolist(),physical_gap=gap,
                                  cache_error=error,symmetric_qp_bound_applicable=applicable,capped=bool(v['status'][0])))
     checks.extend(dict(case=r['original_case'],field='source_rejection',oracle='source_nonfinite_fit',passed=r['passed']) for r in source_rejections)

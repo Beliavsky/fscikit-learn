@@ -17,7 +17,7 @@ program test_oneclass_libsvm
   case('nu_zero');model%nu=0;call model%fit(x)
   case('nu_one');model%nu=1;call model%fit(x)
   case('nu_nan');model%nu=ieee_value(0._dp,ieee_quiet_nan);call model%fit(x)
-  case('cap_zero');model%max_iter=0;call model%fit(x)
+  case('cap_negative');model%max_iter=-2;call model%fit(x)
   case('tol_zero');model%tol=0;call model%fit(x)
   case('weight_count');call model%fit(x,[1._dp])
   case('weight_zero');call model%fit(x,[0._dp,0._dp,0._dp,0._dp])

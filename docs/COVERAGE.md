@@ -24757,3 +24757,30 @@ strict label gaps explicit. Free space is 26,671,362,048 bytes. No credit is
 claimed for the original consumer executable that was already missing.
 Nothing was pushed; complete scikit-learn API and numerical parity remain
 unfinished.
+## Kernel SVM iteration sentinels and support metadata
+
+SVC, NuSVC, SVR, NuSVR and OneClassSVM use the Source `max_iter=-1`
+unlimited default and accept initialization-only `max_iter=0`. Positive
+budgets preserve the existing loop order and cap metadata; values below -1
+are rejected. Nu initialization can retain nonzero dual variables at zero
+updates. The guard suites now exercise invalid negative budgets and reject
+their own "guard unexpectedly accepted" fallback, avoiding false guard passes.
+
+SVR/NuSVR/OneClassSVM expose `n_features_in_` and the native original-row
+mapping `support_original_`. Public `support_` now uses Source compressed
+positive-weight positions for dense as well as CSR fitting. Precomputed
+queries use those compressed column positions, replacing the former dense
+original-column adaptation. The broad validators now call Source on the full
+unfiltered fitting/query inputs. Original-row dual/KKT certificates and their
+bounds remain; public prediction reconstruction follows compressed columns.
+Empty CSR SVC dual coefficients preserve Source's `(1,0)` matrix shape.
+
+The new comparison covers 1,056 configurations, 924 accepted fits and 132
+matching invalid-budget rejections. It includes -1, zero and positive budgets,
+the exact uncapped stopping count and one additional update, both shrinking
+settings, sample weights with zero rows, probability models, dense/CSR and
+precomputed inputs, binary/multiclass predictions and complete iteration/status
+metadata. All new comparisons pass. Core counts remain 225 public types and
+207 estimator-name counterparts; existing unrelated API/numerical limits remain.
+Evidence is under `validation/results/svm_iteration_controls`; broader profile
+and cleanup verification follows.

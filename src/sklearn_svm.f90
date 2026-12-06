@@ -32,7 +32,7 @@ module sklearn_svm
     integer :: random_state=0
     logical :: probability=.false.
     real(dp),allocatable::probA_(:),probB_(:)
-    integer :: degree=3,max_iter=10000,n_iter_=0
+    integer :: degree=3,max_iter=-1,n_iter_=0
     character(16) :: kernel='rbf',gamma_rule='scale',decision_function_shape='ovr'
     logical :: converged_=.false.,class_weight_balanced=.false.,break_ties=.false.,shrinking=.true.
     integer :: n_features_in_=0,fit_status_=1
@@ -101,7 +101,7 @@ contains
       end do
     end do
     model%n_iter=0;model%converged=.false.
-    do while(model%n_iter<max_iter)
+    do while(max_iter==-1.or.model%n_iter<max_iter)
       counter=counter-1
       if(counter==0)then
         counter=min(n,1000)
@@ -377,7 +377,7 @@ contains
     call require(self%random_state>=0,'SVC random_state must be nonnegative')
     call shape_controls(self)
     call require(all(ieee_is_finite([self%c,self%tol,self%gamma,self%coef0])),'nonfinite SVC controls')
-    call require(self%c>0.and.self%tol>0.and.self%max_iter>0,'invalid SVC controls')
+    call require(self%c>0.and.self%tol>0.and.self%max_iter>=-1,'invalid SVC controls')
     call require(any(self%kernel==[character(16)::'linear','rbf','poly','polynomial','sigmoid','precomputed']),'unknown SVC kernel')
     call require(self%gamma>=0.or.self%gamma==-1,'invalid SVC gamma')
     call require(self%gamma_rule=='scale'.or.self%gamma_rule=='auto','invalid SVC gamma rule')
@@ -490,7 +490,13 @@ contains
     else
       self%support_vectors_=dense(self%support_original_,:)
     end if
-    self%dual_coef_=spread(spread(0._dp,1,k-1),2,size(self%support_));m=0
+    if(present(sparse).and.size(self%support_)==0)then
+      ! sklearn's empty CSR coefficient constructor retains a single row.
+      self%dual_coef_=reshape([real(dp)::],[1,0])
+    else
+      self%dual_coef_=spread(spread(0._dp,1,k-1),2,size(self%support_))
+    end if
+    m=0
     do a=1,k-1
       do b=a+1,k
         m=m+1

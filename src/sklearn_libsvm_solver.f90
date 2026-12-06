@@ -31,8 +31,9 @@ contains
         if(alpha(i)>=c(i))gbar(j)=gbar(j)+c(i)*q(j,i)
       end do
     end do
+    call require(max_iter>=-1,'LIBSVM max_iter must be >= -1')
     iterations=0;converged=.false.
-    do while(iterations<max_iter)
+    do while(max_iter==-1.or.iterations<max_iter)
       counter=counter-1
       if(counter==0)then
         counter=min(n,1000)
@@ -290,8 +291,9 @@ contains
         if(alpha(i)>=c(i))gbar(j)=gbar(j)+c(i)*q(j,i)
       end do
     end do
+    call require(max_iter>=-1,'LIBSVM nu max_iter must be >= -1')
     iterations=0;converged=.false.
-    do while(iterations<max_iter)
+    do while(max_iter==-1.or.iterations<max_iter)
       counter=counter-1
       if(counter==0)then
         counter=min(n,1000)

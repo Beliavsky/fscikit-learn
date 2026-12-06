@@ -19,7 +19,7 @@ module sklearn_nu_classification
     logical::probability=.false.
     integer::random_state=0
     real(dp),allocatable::probA_(:),probB_(:)
-    integer :: degree=3,max_iter=200000,n_features_in_=0,fit_status_=1
+    integer :: degree=3,max_iter=-1,n_features_in_=0,fit_status_=1
     character(16) :: kernel='rbf',gamma_rule='scale',decision_function_shape='ovr'
     logical :: break_ties=.false.,converged_=.false.,shrinking=.true.
     integer, allocatable :: classes_(:),support_(:),support_original_(:),n_support_(:),n_iter_(:)
@@ -121,7 +121,7 @@ contains
       end do
     end do
     iterations=0;converged=.false.
-    do while(iterations<max_iter)
+    do while(max_iter==-1.or.iterations<max_iter)
       counter=counter-1
       if(counter==0)then
         counter=min(n,1000)
@@ -400,7 +400,7 @@ contains
     call require(ieee_is_finite(self%nu),'NuSVC nu must be finite and in (0,1]')
     call require(self%nu>0.and.self%nu<=1,'NuSVC nu must be finite and in (0,1]')
     call require(ieee_is_finite(self%tol),'NuSVC tolerance must be finite and positive')
-    call require(self%tol>0.and.self%max_iter>0,'NuSVC tolerance and max_iter must be positive')
+    call require(self%tol>0.and.self%max_iter>=-1,'NuSVC requires positive tolerance and max_iter >= -1')
     call require(any(self%kernel==[character(16)::'linear','rbf','poly','polynomial','sigmoid','precomputed']), &
       'unknown NuSVC kernel')
     call require(self%gamma_rule=='scale'.or.self%gamma_rule=='auto','unknown NuSVC gamma rule')

@@ -21,7 +21,7 @@ program test_nusvc
   case('nu_high');model%nu=2;call model%fit(x,y)
   case('nu_nan');model%nu=ieee_value(0._dp,ieee_quiet_nan);call model%fit(x,y)
   case('tol_zero');model%tol=0;call model%fit(x,y)
-  case('cap_zero');model%max_iter=0;call model%fit(x,y)
+  case('cap_negative');model%max_iter=-2;call model%fit(x,y)
   case('kernel');model%kernel='bad';call model%fit(x,y)
   case('weight_count');call model%fit(x,y,weights(:2))
   case('weight_negative');weights(1)=-1;call model%fit(x,y,weights)
