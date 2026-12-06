@@ -19093,3 +19093,29 @@ CSR multiclass/calibration wrappers and 36-by-50000000 CSR storage. Final
 verification and executable cleanup pending. Original MIT integration and
 retained BSD notices unchanged. Core 225 types / 207 estimator names remain;
 complete sklearn APIs/numerical parity remain unfinished. Nothing pushed.
+
+Callable SVC/NuSVC final verification (2026-12-05)
+Implementation e0907c7: checked and scoped-O3 profiles both complete. Each
+passes 23 native programs, one facade example, 12 intended callback guards,
+704 new Source configurations (192 asymmetric), and 704 independent dual /
+support / LIBSVM-vote / OVR-decision / score / probability certificates.
+Maximum reconstructed decision error 2.842170943040401e-14 in both profiles.
+Source oracles unchanged from the preliminary diagnostic; prior 576 callable
+regression and 1056 iteration expectations stable. General bounds 3e-6 and
+probability/log-probability/sigmoid bounds 3e-8; no older tolerance relaxed.
+Broad suites pass 12468 configurations / 209275 groups / 23537 certificates
+per profile, probability suites 185/524 and legacy guards 18/15/15/14. No
+strict gaps or iteration disagreements in these suites. Previous calibration
+six near-tie label gaps remain recorded and unresolved. Wide 36-by-50000000
+CSR fixture peaks at 10690560 / 10354688 bytes checked/optimized versus a
+14400000000-byte dense training design, below the 128-MiB limit.
+Verifier audits actual fpm consumer, 289 retained dependency snapshot files,
+four dispatch symbols, module/object hashes and 284 unchanged tracked sources
+against 155740e. Both changed module interfaces match the fresh package.
+Optimization is scoped to the two classification SVM modules. Original
+snapshot files all present. Hash-checked cleanup removes 75 temporary task
+EXEs / 630272050 bytes. Post-cleanup audit passes; retained source/module /
+object/archive/report hashes match. Free space 25333248000 bytes. Original
+MIT integration / retained BSD notices unchanged. Core 225 types and 207
+baseline estimator names unchanged; complete numerical/API parity and wider
+translation remain unfinished. Nothing pushed. Goal remains active.

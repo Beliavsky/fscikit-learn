@@ -10592,3 +10592,48 @@ same command with --after-cleanup. The verifier also checks 284 unchanged
 sources against 1941d01 using an in-memory git archive, retained module ABI
 hashes, prior iteration-control Source expectations and the preliminary
 callable Source expectations. No numerical bounds are relaxed.
+
+## Callable SVC and NuSVC kernels
+
+Implementation e0907c7 is exercised by the check_callable_classifiers package,
+snapshot, profiles and memory runners under validation/. A fresh external
+fpm consumer compiles the actual package and vendor dependencies, then retains
+289 archive/module/shim files and four callback-dispatch symbols. Checked and
+scoped-O3 profiles rebuild only sklearn_nu_classification and sklearn_svm;
+other objects come from that coherent fresh-package snapshot. Both changed
+module interfaces are compared with the actual-package interfaces.
+
+Each profile runs 23 native programs, one facade example and 12 malformed-
+callback rejection modes. The native callback fixture checks SVC class
+weights and tie handling, NuSVC reset/cloning, model assignment, dense-to-CSR
+queries, refits, original CSR node storage and both classifiers through
+multiclass/calibration wrappers. Its wide design has 36 rows and 50 million
+columns; a dense training array would require 14.4 GB. Process peak memory
+must stay below 128 MiB.
+
+compare_callable_classifiers.py compares 704 configurations with unfiltered
+sklearn 1.6.1 fits/queries. It includes binary/four-class labels, dense/CSR
+inputs, zero sample weights, shrinking, probability models, OVO/OVR outputs,
+weighted scoring and unlimited/zero/finite iteration budgets. Kernels are RBF,
+quadratic and finite-budget asymmetric callbacks. General numerical bounds
+are absolute/relative 3e-6; probability, log-probability and sigmoid parameters
+use 3e-8. Classes, supports, iteration vectors and predictions are exact.
+Source metadata includes empty support vectors and zero fitted gamma; the
+native feature-count field is separately derived from input shape because
+Source callable models omit n_features_in_.
+
+The runners also repeat the earlier 576 callable-regression configurations,
+1,056 iteration controls, seven broad deterministic SVM suites, two probability
+suites and four legacy rejection registries. Final source/oracle/artifact and
+cleanup evidence is recorded in COVERAGE.md. These fixtures do not establish
+universal numerical or API equivalence.
+
+Run python validation/verify_callable_classifiers.py to audit frozen artifacts,
+unchanged Source oracles and independent decision/score/probability identities,
+then produce a bounded task-workspace EXE cleanup plan. After removing only
+its hash-checked entries, rerun with --after-cleanup. The verifier independently
+rebuilds all 704 query kernel matrices and public dual combinations, checks
+LIBSVM votes and OVR confidence conventions, dual balance, SVC bounds, weighted
+scores and probability/log-probability identities. It also validates unchanged
+sources against 155740e using an in-memory git archive and rechecks the older
+callable-regression/iteration Source expectations. No old tolerances change.

@@ -24893,3 +24893,41 @@ multiclass/calibration wrappers and a 36-by-50-million-column CSR design.
 Fresh package/profile/memory/cleanup evidence follows. The core inventory
 stays 225 public types and 207 estimator-name counterparts; complete API and
 numerical equivalence remain unfinished.
+
+Final verification of implementation e0907c7: checked and scoped-O3 profiles
+each pass 23 native programs, one facade example, 12 callback rejection modes,
+704 new classifier configurations (192 asymmetric) and 704 independent
+support/dual/vote/decision/score/probability certificates. Maximum independent
+decision reconstruction error is 2.842170943040401e-14 in both profiles.
+Probability fields retain the 3e-8 contract; general numeric fields use 3e-6.
+All 704 preliminary Source oracles remain unchanged. Earlier 576 callable
+regression and 1,056 iteration-control Source expectations also remain stable.
+
+Each profile also passes seven broad SVM suites: 12,468 configurations /
+209,275 comparison groups / 23,537 certificates, plus 185 SVC and 524 NuSVC
+probability configurations and 18/15/15/14 legacy rejection modes. No strict
+comparison gaps or iteration disagreements occur in these suites. The earlier
+six calibration near-tie label gaps remain separately recorded and unresolved.
+Peak process memory for the 36-by-50-million-column callback fixture is
+10,690,560 bytes checked / 10,354,688 optimized, below 128 MiB; its dense
+training design alone would require 14.4 GB.
+
+verify_callable_classifiers.py verifies frozen package/profile inputs, all
+retained artifacts, four callback-dispatch archive symbols, 289 actual fpm
+snapshot files and 284 unchanged tracked sources against 155740e. The two
+retained module interfaces per profile match the fresh actual package. Both
+new rejection families reach their intended missing/shape/nonfinite callback
+errors. Independent reconstruction distinguishes LIBSVM voting from OVR
+confidence/tie conventions and verifies dual balance and SVC box bounds.
+All original package snapshot files remain present. Optimization is limited
+to the two changed classification SVM modules.
+
+Cleanup hash-verifies and removes 75 task-owned temporary executables,
+recovering 630,272,050 bytes. Sources, modules, objects, archives and reports
+are retained; the --after-cleanup audit checks their hashes again. Original
+MIT integration and retained BSD notices remain. Core counts stay 225 types /
+207 estimator-name counterparts. Complete numerical/API parity and broader
+translation remain unfinished. Nothing was pushed.
+
+Post-cleanup audit passes; retained artifact hashes match. Free disk space is
+25,333,248,000 bytes.
