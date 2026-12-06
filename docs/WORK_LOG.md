@@ -19012,3 +19012,24 @@ CSR calibration implementation checkpoint (2026-12-05): added dense/CSR shared f
 Final verification for 458540a (2026-12-05): checked and scoped-O3 each pass 15 native tests, example, five guards, 600 kernel composition cases, 810 calibration fixtures / 13,760 groups and 486 boosting calibration fixtures / 6,966 groups with 36 matched rejections. Expanded CSR suite keeps 1,200 configurations / 1,080 accepted / 120 rejected; all probability and rejection checks agree, including 24 accepted undefined-response cases. Six exact Bernoulli label/score gaps remain (534,535,546,547,864,865), with independent near-tie certificates and maximum associated probability error 1.11e-16; strict parity remains false. Overall finite probability error <=2.132e-9. Legacy validators now measure Source-gradient agreement at their unchanged 2.1e-9 / 3e-9 bounds, retaining probability/loss checks and 1,170 / 307 old ideal-stationarity exceptions; 2,200 / 657 gradient comparisons differ <=2.71e-16. A saved Source counterexample demonstrates why the old absolute-gradient criterion was not the Source stopping contract. Wide CSR peaks 10,133,504 / 10,104,832 bytes without a 4.8 GB dense matrix. Actual fpm consumer passes and all 289 snapshot files, five symbols and compiler interface verify; 285 other tracked native sources match 7b8d563. Original temporary consumer cache originals (288 module/archive files plus its manifest/example and one EXE) disappeared; retained hashes verify, manifest/example copies match their original hashes, and a fresh consumer linked only to the retained actual archive passes. Independent verification records missing originals explicitly. Hash-verified cleanup removes 41 remaining task-owned EXEs / 1,057,682,322 bytes; retained source/object/report/snapshot hashes reverify; 26,671,362,048 bytes free. No credit claimed for previously missing consumer EXE. User files untouched; nothing pushed. Core counts remain 225 types / 207 estimator-name counterparts; full translation and universal numerical/API parity remain unfinished.
 
 Kernel SVM iteration checkpoint (2026-12-05): SVC/NuSVC/SVR/NuSVR/OneClassSVM now default to Source unlimited max_iter=-1, accept zero-update initialization and reject budgets below -1. Added kernel regressor/outlier n_features_in_ and support_original_; dense public support indices and zero-weight precomputed queries now follow unadapted Source compressed positions. Empty CSR SVC dual shape matches Source. Updated legacy diagnostics to use full Source input arrays and keep original-row dual/KKT certificates with unchanged tolerances/bounds; invalid-budget guards detect their own unexpected-acceptance fallback. New comparison passes all 1,056 cases / 924 accepted / 132 rejected, including exact iteration/status metadata and stopping-boundary caps. Full preliminary regression comparisons pass 2,616 SVR / 3,899 NuSVR / 1,316 OneClassSVM fits with 138,501 groups and 7,831 independent certificates, no gaps. Fresh actual-package consumer and immediately retained 289-file dependency snapshot pass. Checked profile passes all 20 native tests and example; optimized/full reference profile work ongoing. Original integration MIT, upstream BSD notices retained; no new types/extensions; no pushes; complete translation unfinished.
+
+Kernel SVM iteration controls final verification (2026-12-05)
+Implementation 30a3178: both checked and scoped-O3 profiles complete. Each
+passes 20 native tests, one facade example, five negative-budget guards,
+1056 new configurations (924 accepted / 132 matched Source rejections),
+12468 broad SVM configurations / 209275 groups / 23537 certificates,
+185 SVC and 524 NuSVC probability configurations, and four guard registries
+with 18/15/15/14 modes. No strict gaps or iteration disagreements in these
+suites. Source expectations for all initial 1056 diagnostic cases unchanged;
+84 initial failures resolved with original comparison bounds. Independent
+verifier checks 282 unchanged tracked sources versus c192393, 289 actual
+package snapshot files, five symbols, and eight retained artifacts per
+profile. Original snapshot files still present at verification. Optimization
+scope is four changed modules. Existing calibration six near-tie label gaps
+remain recorded; universal numerical/API parity is not claimed.
+Cleanup SHA-verifies 68 task-owned temporary EXEs / 521186376 bytes. Final
+--after-cleanup audit passes; source/object/module/archive/report evidence
+retained and verified. Free space 26567303168 bytes. Core counts unchanged:
+225 public types and 207 sklearn 1.6.1 estimator-name counterparts. Original
+MIT and retained third-party notices unchanged. Nothing pushed. Overall
+translation remains unfinished and the goal remains active.

@@ -10525,3 +10525,35 @@ hashes verify and an additional archive-only consumer passes. This missing
 temporary evidence is recorded explicitly. The verifier creates a task-owned
 temporary EXE cleanup plan. Delete only those hash-verified executables, then
 run the verifier with `--after-cleanup` to audit the retained evidence again.
+
+## Kernel SVM iteration controls and support metadata
+
+Implementation 30a3178 is exercised by the svm_iteration_controls package,
+snapshot and profile runners under validation/. Both checked and scoped-O3
+profiles complete successfully: 20 native programs, one facade example and
+five invalid-budget guards per profile. Optimization covers the four changed
+SVM modules; the remaining fresh-package dependency archive is unchanged.
+
+The new reference suite passes 1,056 configurations: 924 accepted fits and
+132 matched invalid-budget rejections. It covers all five kernel SVM types,
+unlimited/zero/positive budgets, stopping-count boundaries, dense/CSR and
+precomputed inputs, weighted rows, shrinking and probability models. The
+initial 84 failures are retained in attempt1/diagnostic.json. Final evidence
+compares the same configurations and Source expectations without changing
+the 3e-6 comparison bounds.
+
+Both profiles also pass seven broader deterministic SVM suites, SVC/NuSVC
+probability suites (185/524 configurations) and four legacy rejection suites.
+The broad regression validators now use the full original Source inputs,
+including zero-weight precomputed rows and columns, rather than filtering
+them before calling Source. Numerical bounds and independent dual/KKT checks
+remain in force. Existing calibration probability-tie gaps are outside this
+increment and remain recorded in the preceding section.
+
+Run python validation/verify_svm_iteration_controls.py to check frozen inputs,
+reports, all native outcomes, independent field comparisons, unchanged Source
+oracles, 282 unchanged source files, 289 retained package artifacts and both
+profiles' retained objects/modules. Its cleanup plan includes only executables
+inside the two specifically named task workspaces. After hash-checked removal,
+run the same command with --after-cleanup to verify retained evidence again.
+These checks establish the recorded fixtures, not universal sklearn parity.

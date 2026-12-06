@@ -1021,7 +1021,7 @@ zero total sum and per-row bounds +/- C*weight. NuSVR also constrains each
 signed dual group's mass to nu*sum(C*weight)/2. Large epsilon can leave an
 SVR with no support vectors; this produces a constant prediction.
 
-`tol=1e-3` and `max_iter=100000` control the optimizer. `n_iter_` counts
+`tol=1e-3` and unlimited `max_iter=-1` control the optimizer. `n_iter_` counts
 pair updates. All three estimators
 use Source cached-
 gradient stopping/cap condition, while kkt_violation_ independently replays the
@@ -2883,8 +2883,8 @@ remain double. The full-matrix solver supports optional LIBSVM active-set
 shrinking (default true), gradient reconstruction and original-index recovery.
 Iteration counts now
 count pair updates; the legacy scalar is their maximum, and the new per-pair
-array identifies the native counters. Default tol=1e-4/max_iter=10000 are
-retained. Gamma scale/auto rules are explicit. Linear, RBF, polynomial and
+array identifies the native counters. Default tol=1e-4 is retained;
+max_iter now defaults to Source's unlimited -1. Gamma scale/auto rules are explicit. Linear, RBF, polynomial and
 sigmoid kernels remain supported.
 
 Sorted class-grouped support layout and public dual/intercept signs match the
@@ -24784,3 +24784,30 @@ metadata. All new comparisons pass. Core counts remain 225 public types and
 207 estimator-name counterparts; existing unrelated API/numerical limits remain.
 Evidence is under `validation/results/svm_iteration_controls`; broader profile
 and cleanup verification follows.
+
+Final verification of implementation 30a3178: checked and scoped-O3 profiles
+each pass 20 native tests, one facade example, five negative-budget guards,
+1,056 new iteration-control configurations and seven broad SVM reference suites.
+Those broad suites contain 12,468 configurations / 209,275 comparison groups /
+23,537 independent certificates per profile, with no strict comparison gaps
+or iteration-count disagreements. SVC/NuSVC probability suites pass 185/524
+configurations, and the four legacy guard registries pass 18/15/15/14 modes.
+
+The independent verifier checks unchanged Source expectations for all 1,056
+initial diagnostic cases, resolving all initial 84 failures without changing
+their oracles or bounds. It audits 282 unchanged tracked source files against
+c192393, the actual fpm consumer, 289 retained dependency files, five archive
+symbols, and four retained objects plus four modules for each profile. All
+original package snapshot files were still available at verification time.
+The optimization claim is limited to the four changed SVM modules.
+
+Cleanup hash-verifies and removes 68 generated executables from the two named
+temporary task workspaces, recovering 521,186,376 bytes. Sources, object/module
+files, archives and reports are retained. The verifier's --after-cleanup audit
+checks these retained hashes again. Existing calibration near-tie label gaps
+remain explicitly recorded; this increment does not establish universal
+numerical or API equivalence. Core counts stay 225 types and 207 estimator-name
+counterparts. Nothing was pushed; broader translation remains unfinished.
+
+Post-cleanup audit passes; retained artifact hashes match. Free disk space is
+26,567,303,168 bytes.
