@@ -4,10 +4,11 @@ module sklearn_gaussian_process
   use sklearn_gp_classification, only: gaussian_process_classifier
   use sklearn_common, only: dp,require,check_x,check_xy,solve_lower,solve_upper,dense_svd
   use sklearn_gp_kernels, only: gp_kernel,rbf_covariance,constant_covariance,white_covariance,operator(*),operator(+)
+  use sklearn_gp_optimizer_interfaces,only:gp_optimizer
   use sklearn_legacy_rng, only: legacy_random_state
   use lbfgsb_module, only: setulb
   use, intrinsic :: iso_fortran_env, only: int64
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf,ieee_quiet_nan
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf,ieee_quiet_nan
   implicit none
   private
   public :: gaussian_process_classifier,gaussian_process_regressor
@@ -17,6 +18,8 @@ module sklearn_gaussian_process
     logical :: normalize_y=.false.
     type(gp_kernel) :: kernel,kernel_
     character(24) :: optimizer='none'
+    procedure(gp_optimizer),pointer,nopass::optimizer_function=>null()
+    logical::optimizer_status_available_=.false.
     integer :: n_restarts_optimizer=0,random_state=0,max_iter=15000,max_fun=15000,n_targets=0
     real(dp) :: tol=1.e-5_dp,ftol=2.220446049250313e-9_dp
     integer :: n_targets_=1,n_features_in_=0,n_optimizer_iter_=0,n_function_evaluations_=0
@@ -162,7 +165,8 @@ contains
   end function
   subroutine validate_controls(self)
     class(gaussian_process_regressor), intent(in) :: self
-    call require(any(self%optimizer==[character(24)::'none','fmin_l_bfgs_b']),'GP unsupported optimizer')
+    call require(any(self%optimizer==[character(24)::'none','fmin_l_bfgs_b','callable']),'GP unsupported optimizer')
+    if(self%optimizer=='callable')call require(associated(self%optimizer_function),'GP optimizer callback is unset')
     call require(self%n_targets>=0,'GP n_targets must be nonnegative (zero means automatic)')
     call require(self%random_state>=0,'GP random_state must be nonnegative')
     call require(self%n_restarts_optimizer>=0,'GP optimizer restart count must be nonnegative')
@@ -172,7 +176,7 @@ contains
     call require(self%ftol<=huge(1._dp)*epsilon(1._dp),'GP optimizer ftol exceeds working range')
   end subroutine
   subroutine optimize_one(self,kernel,variance,point,bounds,value,iterations,evaluations,message)
-    class(gaussian_process_regressor), intent(in) :: self
+    class(gaussian_process_regressor), intent(inout) :: self
     type(gp_kernel), intent(in) :: kernel
     real(dp), intent(in) :: variance(:),bounds(:,:)
     real(dp), intent(inout) :: point(:)
@@ -181,13 +185,20 @@ contains
     character(60), intent(out) :: message
     integer, parameter :: m=10
     type(gp_kernel) :: candidate
-    real(dp), allocatable :: wa(:),g(:),derivative(:)
+    real(dp), allocatable :: wa(:),g(:),derivative(:),returned(:)
     integer, allocatable :: iwa(:),nbd(:)
     real(dp) :: dsave(29),f
     integer :: isave(44),n,i
     logical :: lsave(4)
     character(60) :: task,csave
     n=size(point)
+    if(self%optimizer=='callable')then
+      iterations=0;evaluations=0
+      call self%optimizer_function(objective,point,bounds,returned,value)
+      call require(allocated(returned),'GP optimizer callback did not allocate theta')
+      call require(size(returned)==n,'GP optimizer callback theta length mismatch')
+      point=returned;message='CALLABLE: convergence status unavailable';return
+    end if
     call require(int(n,int64)*(2*m+5)+11*m*m+8*m<=huge(n),'GP optimizer workspace exceeds integer capacity')
     allocate(wa((2*m+5)*n+11*m*m+8*m),iwa(3*n),nbd(n),g(n))
     nbd=0
@@ -217,6 +228,20 @@ contains
       end if
     end do
     value=f;message=task
+  contains
+    subroutine objective(theta,result,gradient)
+      real(dp),intent(in)::theta(:)
+      real(dp),intent(out)::result
+      real(dp),allocatable,optional,intent(out)::gradient(:)
+      type(gp_kernel)::trial
+      trial=kernel%with_theta(theta);self%kernel_=trial
+      if(present(gradient))then
+        result=-likelihood_value(trial,self%x_train_,self%y_train_,variance,gradient);gradient=-gradient
+      else
+        result=-likelihood_value(trial,self%x_train_,self%y_train_,variance)
+      end if
+      evaluations=evaluations+1
+    end subroutine
   end subroutine
   subroutine optimize_kernel(self,variance)
     class(gaussian_process_regressor), intent(inout) :: self
@@ -228,11 +253,13 @@ contains
     integer :: run,d,i,best,iterations,evaluations
     self%n_optimizer_iter_=0;self%n_function_evaluations_=0;self%n_optimization_runs_=0
     self%converged_=.true.;self%optimization_message_='not requested'
+    self%optimizer_status_available_=.false.
     if(allocated(self%optimization_values_)) deallocate(self%optimization_values_,self%optimization_points_)
     if(self%optimizer=='none'.or.self%kernel_%n_dims()==0) then
       allocate(self%optimization_values_(0),self%optimization_points_(0,self%kernel_%n_dims()));return
     end if
     initial=self%kernel_;d=initial%n_dims();bounds=initial%bounds();call rng%seed(self%random_state)
+    self%optimizer_status_available_=self%optimizer/='callable'
     if(self%n_restarts_optimizer>0) call require(all(ieee_is_finite(bounds)), &
       'GP optimizer restarts require finite bounds')
     allocate(self%optimization_values_(self%n_restarts_optimizer+1), &
@@ -247,7 +274,11 @@ contains
       call optimize_one(self,initial,variance,point,bounds,self%optimization_values_(run),iterations,evaluations,message)
       self%optimization_points_(run,:)=point;self%n_optimizer_iter_=self%n_optimizer_iter_+iterations
       self%n_function_evaluations_=self%n_function_evaluations_+evaluations
-      if(self%optimization_values_(run)<self%optimization_values_(best)) best=run
+      if(ieee_is_nan(self%optimization_values_(run)))then
+        if(.not.ieee_is_nan(self%optimization_values_(best)))best=run
+      else if(.not.ieee_is_nan(self%optimization_values_(best)))then
+        if(self%optimization_values_(run)<self%optimization_values_(best))best=run
+      end if
       if(best==run) then
         self%optimization_message_=message;self%converged_=message(:4)=='CONV'
       end if
@@ -288,7 +319,13 @@ contains
     value=likelihood_value(self%kernel_,x,self%y_train_,variance,l_out=self%l_,coef_out=self%alpha_multi_)
     call require(ieee_is_finite(value),'GP kernel matrix is not positive definite')
     self%log_marginal_likelihood_=value
-    if(self%n_optimization_runs_>0) self%log_marginal_likelihood_=-minval(self%optimization_values_)
+    if(self%n_optimization_runs_>0)then
+      if(any(ieee_is_nan(self%optimization_values_)))then
+        self%log_marginal_likelihood_=ieee_value(0._dp,ieee_quiet_nan)
+      else
+        self%log_marginal_likelihood_=-minval(self%optimization_values_)
+      end if
+    end if
     if(allocated(self%alpha_)) deallocate(self%alpha_)
     if(q==1) self%alpha_=self%alpha_multi_(:,1)
   end subroutine

@@ -25051,3 +25051,16 @@ Nothing was pushed.
 
 Post-cleanup audit passes; retained artifact hashes match. Free disk space is
 23,335,223,296 bytes.
+
+## Callable Gaussian-process optimizers
+
+GPR and binary/OVR/OVO GPC add typed custom optimizer/objective callbacks,
+optional gradient evaluation, seeded restarts, mutable likelihood kernel/cache
+state and unknown convergence-status reporting. Return points need not have
+been evaluated. Custom minima preserve Source NaN/Inf selection and cached
+likelihood semantics. The preliminary Source comparison passes 1,536 cases
+covering scalar/ARD/fixed kernels, scalar/matrix regression, classification
+reductions, warm starts, low Laplace iteration limits and eight callback modes.
+Fresh fpm, checked/O3 and previous-reference regression validation are pending.
+Original MIT integration retains sklearn BSD attribution. Core counts remain
+225 public types / 207 estimator-name counterparts; full translation is unfinished.

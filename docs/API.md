@@ -18064,3 +18064,43 @@ of invocation count. Callback procedures must remain valid while a model uses
 them. Arbitrary Python return objects, raw-byte/file decoder integrations and
 regular-expression callback results are outside these typed interfaces.
 See example/text_callbacks.f90 for the facade API.
+
+## Callable Gaussian-process optimizers
+
+GaussianProcessRegressor and GaussianProcessClassifier accept a typed optimizer:
+set `optimizer='callable'` and associate `optimizer_function` with a procedure
+matching `gp_optimizer` in `sklearn_gp_optimizer_interfaces`. The companion
+`gp_objective` interface is used for the optimizer's first dummy argument.
+See `example/gp_callable_optimizer.f90` for bounded gradient descent with
+backtracking; it is an example optimizer, not a replacement for L-BFGS-B.
+
+The optimizer receives `(objective, initial_theta, bounds, theta_opt, minimum)`.
+Theta and bounds are in natural-log hyperparameter coordinates; bounds have
+shape `(n_dims,2)`. The optimizer must allocate the returned theta vector to
+length `n_dims`. Call `objective(theta,value,gradient)` for the negative log
+marginal likelihood and its allocated gradient, or omit gradient for the scalar
+objective. These objective procedures are valid only during the optimizer call.
+Callbacks may make no objective evaluations or return a point other than the
+last evaluated point, matching sklearn 1.6.1. Returned points are not silently
+projected onto bounds. Kernel and final factorization validity checks still apply.
+
+The initial run and seeded restarts each invoke the callback. Fixed kernels
+bypass optimization. GPR uses log-uniform restart points; GPC preserves the
+baseline's exponentiated-log-uniform restart points, even when they fall outside
+the log bounds. This distinction is inherited from sklearn 1.6.1.
+
+The returned minimum selects the winning restart and supplies the cached log
+marginal likelihood, independently of objective evaluations. NaN and infinity
+minima preserve Source selection and IEEE behavior. For classification, objective
+evaluations update the Laplace mode cache, including calls made by a losing
+restart; warm-start behavior follows that evaluation order.
+
+`n_function_evaluations_` counts actual objective calls. Callback iteration counts
+are zero because the typed contract supplies no iteration count. The new
+`optimizer_status_available_` is false for callable/no-optimization routes and
+true for built-in optimization: the callable contract supplies no convergence
+status. Existing convergence flags are false for callable runs and messages say
+`CALLABLE: convergence status unavailable`; this does not assert optimizer failure.
+GPC stores these fields per binary head. Assignment preserves the callback
+association. Existing native real64 storage, error-stop handling and defaults
+(including `optimizer='none'`) continue to apply.

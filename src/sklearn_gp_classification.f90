@@ -4,11 +4,12 @@ module sklearn_gp_classification
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels,sigmoid,cholesky_factor,solve_lower,solve_upper
   use sklearn_metrics, only: accuracy_score
   use sklearn_gp_kernels, only: gp_kernel,rbf_covariance_kernel=>rbf_covariance,constant_covariance,operator(*)
+  use sklearn_gp_optimizer_interfaces,only:gp_optimizer
   use sklearn_legacy_rng, only: legacy_random_state
   use lbfgsb_module, only: setulb
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: iso_c_binding, only: c_double
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf
   implicit none
   private
   public :: gaussian_process_classifier
@@ -32,6 +33,8 @@ module sklearn_gp_classification
     type(gp_kernel) :: kernel
     type(gp_kernel), allocatable :: kernels_(:)
     character(24) :: optimizer='none',multi_class='one_vs_rest'
+    procedure(gp_optimizer),pointer,nopass::optimizer_function=>null()
+    logical,allocatable::optimizer_status_available_(:)
     integer :: n_restarts_optimizer=0,random_state=0,max_iter=15000,max_fun=15000
     real(dp) :: tol=1.e-5_dp,ftol=2.220446049250313e-9_dp
     logical :: warm_start=.false.
@@ -102,7 +105,8 @@ contains
     class(gaussian_process_classifier), intent(in) :: self
     call require(self%max_iter_predict>0,'GPC max_iter_predict must be positive')
     call require(any(self%multi_class==[character(24)::'one_vs_rest','one_vs_one']),'GPC unsupported multi_class mode')
-    call require(any(self%optimizer==[character(24)::'none','fmin_l_bfgs_b']),'GPC unsupported optimizer')
+    call require(any(self%optimizer==[character(24)::'none','fmin_l_bfgs_b','callable']),'GPC unsupported optimizer')
+    if(self%optimizer=='callable')call require(associated(self%optimizer_function),'GPC optimizer callback is unset')
     call require(self%random_state>=0,'GPC random_state must be nonnegative')
     call require(self%n_restarts_optimizer>=0,'GPC optimizer restart count must be nonnegative')
     call require(self%max_iter>0.and.self%max_fun>0,'GPC optimizer iteration and evaluation limits must be positive')
@@ -192,7 +196,7 @@ contains
     real(dp), intent(out) :: evaluation_cache(:)
     integer, parameter :: m=10
     type(gp_kernel) :: candidate
-    real(dp), allocatable :: wa(:),g(:),derivative(:),train_x(:,:)
+    real(dp), allocatable :: wa(:),g(:),derivative(:),train_x(:,:),returned(:)
     real(dp), allocatable :: last_cache(:),accepted_cache(:),last_point(:),accepted_point(:)
     integer, allocatable :: iwa(:),nbd(:)
     real(dp) :: f,dsave(29)
@@ -203,6 +207,13 @@ contains
     character(60) :: task,csave
     n=size(point);ntrain=self%n_training_samples_(channel)
     train_x=self%x_train_(self%training_indices_(:ntrain,channel),:)
+    if(self%optimizer=='callable')then
+      iterations=0;evaluations=0;evaluation_cache=self%mode_cache_(:ntrain,channel)
+      call self%optimizer_function(objective,point,bounds,returned,value)
+      call require(allocated(returned),'GPC optimizer callback did not allocate theta')
+      call require(size(returned)==n,'GPC optimizer callback theta length mismatch')
+      point=returned;message='CALLABLE: convergence status unavailable';return
+    end if
     call require(int(n,int64)*(2*m+5)+11*m*m+8*m<=huge(n),'GPC optimizer workspace exceeds integer capacity')
     allocate(wa((2*m+5)*n+11*m*m+8*m),iwa(3*n),nbd(n),g(n));nbd=0
     do i=1,n
@@ -246,6 +257,23 @@ contains
       call require(.false.,'GPC optimizer performed no objective evaluation')
     end if
     value=f;message=task
+  contains
+    subroutine objective(theta,result,gradient)
+      real(dp),intent(in)::theta(:)
+      real(dp),intent(out)::result
+      real(dp),allocatable,optional,intent(out)::gradient(:)
+      type(gp_kernel)::trial
+      evaluation_cache=self%mode_cache_(:ntrain,channel)
+      trial=initial%with_theta(theta);self%kernels_(channel)=trial
+      if(present(gradient))then
+        result=-laplace_value(trial,train_x,self%targets_(:ntrain,channel),self%max_iter_predict, &
+          self%warm_start,self%mode_cache_(:ntrain,channel),gradient);gradient=-gradient
+      else
+        result=-laplace_value(trial,train_x,self%targets_(:ntrain,channel),self%max_iter_predict, &
+          self%warm_start,self%mode_cache_(:ntrain,channel))
+      end if
+      evaluations=evaluations+1
+    end subroutine
   end subroutine
   subroutine optimize_channel(self,channel,initial)
     class(gaussian_process_classifier), intent(inout) :: self
@@ -262,6 +290,7 @@ contains
         self%targets_(:ntrain,channel),self%max_iter_predict,self%warm_start,self%mode_cache_(:ntrain,channel));return
     end if
     bounds=initial%bounds();call rng%seed(self%random_state);best=1
+    self%optimizer_status_available_(channel)=self%optimizer/='callable'
     if(self%n_restarts_optimizer>0) call require(all(ieee_is_finite(bounds)),'GPC optimizer restarts require finite bounds')
     do run=1,self%n_optimization_runs_
       point=initial%theta()
@@ -280,7 +309,11 @@ contains
       self%optimization_run_converged_(run,channel)=message(:4)=='CONV'
       self%n_optimizer_iter_(channel)=self%n_optimizer_iter_(channel)+iterations
       self%n_function_evaluations_(channel)=self%n_function_evaluations_(channel)+evaluations
-      if(self%optimization_values_(run,channel)<self%optimization_values_(best,channel)) best=run
+      if(ieee_is_nan(self%optimization_values_(run,channel)))then
+        if(.not.ieee_is_nan(self%optimization_values_(best,channel)))best=run
+      else if(.not.ieee_is_nan(self%optimization_values_(best,channel)))then
+        if(self%optimization_values_(run,channel)<self%optimization_values_(best,channel))best=run
+      end if
       if(best==run) then
         self%optimization_messages_(channel)=message;self%optimizer_converged_(channel)=message(:4)=='CONV'
       end if
@@ -347,6 +380,8 @@ contains
     self%pi_=0;self%posterior_mode_=0;self%w_sqrt_=0;self%l_=0;self%alpha_=0;self%targets_=0
     self%mode_cache_=0;self%fit_initial_cache_=0;self%optimization_eval_cache_=0
     self%n_optimizer_iter_=0;self%n_function_evaluations_=0
+    if(allocated(self%optimizer_status_available_))deallocate(self%optimizer_status_available_)
+    self%optimizer_status_available_=spread(.false.,1,channels)
     self%optimizer_converged_=.true.;self%optimization_messages_='not requested'
     do k=1,channels
       ntrain=self%n_training_samples_(k)

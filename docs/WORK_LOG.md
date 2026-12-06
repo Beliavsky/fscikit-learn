@@ -19228,3 +19228,12 @@ The complete --after-cleanup artifact audit was rerun with the corrected
 verifier and passed. All 35 planned EXEs remain absent; retained source /
 module/object/archive/report hashes match. Latest free space 23271161856
 bytes. Whitespace check passes. Broader goal remains active; nothing pushed.
+
+
+## 2026-12-06 Callable GP optimizer implementation in progress
+
+Added typed optimizer/objective interfaces to GPR and GPC. Preliminary direct
+Source comparison passes 1,536 cases. New lifecycle test passes against the
+checked diagnostic modules: callback counts, assignment, no objective calls,
+unevaluated returned points, cached custom minima and fixed-kernel bypass.
+Fresh actual fpm consumer and final checked/O3 regression profiles are pending.
