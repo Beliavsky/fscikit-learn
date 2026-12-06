@@ -17950,5 +17950,38 @@ converted to CSR before calling sparse_kernel_function. CSR queries require
 CSR fitting. Mixed dense/CSR callback argument signatures, Python object
 inputs and sparse callback result matrices are not exposed by this typed API.
 Callbacks may compute asymmetric or indefinite Gram matrices, with the same
-solver caveats as precomputed kernels. Callable classification SVM kernels
-remain outside this increment.
+solver caveats as precomputed kernels. Classifier callbacks are documented in the following section.
+
+## Callable kernels for SVC and NuSVC
+
+SVC and NuSVC now accept kernel='callable' with the same kernel_function and
+sparse_kernel_function interfaces as SVR/NuSVR/OneClassSVM above. Dense
+callbacks receive two real64 matrices; CSR callbacks receive two csr_matrix
+values. Both return an allocated dense matrix. Callbacks see the full original
+training design at fitting and as the second argument at prediction, including
+rows assigned zero weight. CSR stored nodes are retained without sorting or
+feature-width densification by the estimator. Missing procedures, malformed
+matrix shapes and nonfinite callback values terminate with native errors.
+
+The resulting Gram matrix follows the dense LIBSVM/precomputed route, including
+precomputed row orientation, probability-calibration folds and compressed
+support-column query indexing after zero sample weights. gamma_ is zero;
+support_vectors_ has shape (0,0), including CSR callback fits. In particular,
+zero-iteration multiclass SVC callback fits retain a dense (classes-1,0)
+dual_coef_ matrix, rather than the named-CSR kernel's special (1,0) shape.
+
+predict, decision_function, predict_proba, predict_log_proba and weighted score
+all use the callable query matrix. Existing OVO/OVR, break_ties, sample weights,
+SVC class weights, shrinking and iteration controls remain applicable.
+NuSVC reset/cloning preserves both callback associations while dropping fitted
+state. Model assignment preserves callbacks and copies stored training data.
+See example/callable_classifiers.f90 for a public-facade example.
+
+As with the regression callback interfaces, native sparse_fit_ records input
+storage, while sklearn marks callable CSR models as dense LIBSVM models.
+Dense queries to a CSR fit are converted to CSR before invoking the sparse
+callback; CSR queries require CSR fitting. Native n_features_in_ records the
+input feature count, although Source callable models omit that attribute.
+Mixed-storage procedure signatures, Python object inputs, sparse-valued
+callback results and callback assignment through parameter search values are
+not exposed. Caller procedures/state must remain valid during model use.

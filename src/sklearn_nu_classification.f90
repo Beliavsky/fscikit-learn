@@ -1,6 +1,6 @@
 ! NuSVC formulation and scaling: sklearn 1.6.1 and bundled LIBSVM (BSD notices retained).
 module sklearn_nu_classification
-  use sklearn_model_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel
+  use sklearn_model_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel,svm_matrix_kernel,svm_sparse_matrix_kernel
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_svm_probability,only:svm_bounded_random,svm_sigmoid_train,svm_sigmoid_predict,svm_multiclass_probability
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
@@ -15,6 +15,8 @@ module sklearn_nu_classification
   private
   public :: nu_svc,reset_nu_svc_fit
   type :: nu_svc
+    procedure(svm_matrix_kernel),pointer,nopass::kernel_function=>null()
+    procedure(svm_sparse_matrix_kernel),pointer,nopass::sparse_kernel_function=>null()
     real(dp) :: nu=.5_dp,gamma=-1,gamma_=0,coef0=0,tol=1.e-3_dp
     logical::probability=.false.
     integer::random_state=0
@@ -57,6 +59,7 @@ contains
       fresh%degree=model%degree;fresh%max_iter=model%max_iter;fresh%kernel=model%kernel;fresh%gamma_rule=model%gamma_rule
       fresh%decision_function_shape=model%decision_function_shape;fresh%break_ties=model%break_ties;fresh%shrinking=model%shrinking
       fresh%probability=model%probability;fresh%random_state=model%random_state
+      fresh%kernel_function=>model%kernel_function;fresh%sparse_kernel_function=>model%sparse_kernel_function
       model=fresh
     end select
   end subroutine
@@ -70,7 +73,25 @@ contains
     case('poly','polynomial'); gram=polynomial_kernel(x,y,self%fitted_degree,self%gamma_,self%fitted_coef0)
     case('sigmoid'); gram=sigmoid_kernel(x,y,self%gamma_,self%fitted_coef0)
     case('precomputed'); gram=x
+    case('callable')
+      call require(associated(self%kernel_function),'NuSVC dense callback is unset')
+      gram=self%kernel_function(x,y)
+      call check_callback(gram,size(x,1),size(y,1))
     end select
+  end function
+  subroutine check_callback(gram,n,m)
+    real(dp),intent(in)::gram(:,:)
+    integer,intent(in)::n,m
+    call require(size(gram,1)==n.and.size(gram,2)==m,'NuSVC callback matrix shape mismatch')
+    call require(all(ieee_is_finite(gram)),'NuSVC callback matrix must be finite')
+  end subroutine
+  function sparse_callback(self,x,y)result(gram)
+    class(nu_svc),intent(in)::self
+    type(csr_matrix),intent(in)::x,y
+    real(dp),allocatable::gram(:,:)
+    call require(associated(self%sparse_kernel_function),'NuSVC CSR callback is unset')
+    gram=self%sparse_kernel_function(x,y)
+    call check_callback(gram,x%n_rows,y%n_rows)
   end function
   subroutine optimize(gram,labels,c,nu,tol,max_iter,shrinking,alpha_out,dual,bias,r,gap,iterations,converged,probability_fold)
     real(dp),intent(in)::gram(:,:),labels(:),c(:),nu,tol
@@ -401,7 +422,7 @@ contains
     call require(self%nu>0.and.self%nu<=1,'NuSVC nu must be finite and in (0,1]')
     call require(ieee_is_finite(self%tol),'NuSVC tolerance must be finite and positive')
     call require(self%tol>0.and.self%max_iter>=-1,'NuSVC requires positive tolerance and max_iter >= -1')
-    call require(any(self%kernel==[character(16)::'linear','rbf','poly','polynomial','sigmoid','precomputed']), &
+    call require(any(self%kernel==[character(16)::'linear','rbf','poly','polynomial','sigmoid','precomputed','callable']), &
       'unknown NuSVC kernel')
     call require(self%gamma_rule=='scale'.or.self%gamma_rule=='auto','unknown NuSVC gamma rule')
     call require(ieee_is_finite(self%gamma).and.ieee_is_finite(self%coef0),'nonfinite NuSVC kernel parameters')
@@ -440,15 +461,23 @@ contains
     self%fitted_kernel=self%kernel;self%fitted_coef0=self%coef0;self%fitted_degree=self%degree
     if(present(sparse))then
       call require(self%kernel/='precomputed','NuSVC precomputed inputs must be dense')
-      self%x_fit_csr_=svm_sorted(sparse)
+      if(self%kernel=='callable')then
+        self%x_fit_csr_=sparse;self%gamma_=0
+      else
+        self%x_fit_csr_=svm_sorted(sparse)
+      end if
       if(self%gamma_==-1)then
         self%gamma_=1._dp/p
         if(self%gamma_rule=='scale')then
           self%gamma_=libsvm_scale_gamma(sparse,check_parameter=.true.)
         end if
       end if
-      gram=libsvm_sparse_gram(self%x_fit_csr_,self%x_fit_csr_,self%fitted_kernel,self%gamma_, &
-        self%fitted_coef0,self%fitted_degree,.true.)
+      if(self%kernel=='callable')then
+        gram=sparse_callback(self,self%x_fit_csr_,self%x_fit_csr_)
+      else
+        gram=libsvm_sparse_gram(self%x_fit_csr_,self%x_fit_csr_,self%fitted_kernel,self%gamma_, &
+          self%fitted_coef0,self%fitted_degree,.true.)
+      end if
     else
       if(self%kernel=='precomputed')then
         self%gamma_=0
@@ -456,6 +485,7 @@ contains
         gram=dense
       else
         self%x_fit=dense
+        if(self%kernel=='callable')self%gamma_=0
         if(self%gamma_==-1)then
           self%gamma_=1._dp/p
           if(self%gamma_rule=='scale')then
@@ -512,10 +542,10 @@ contains
       end if
     end do
     self%support_=positions(supports)
-    if(present(sparse))then
-      self%support_vectors_csr_=sparse_rows(self%x_fit_csr_,supports)
-    else if(self%kernel=='precomputed') then
+    if(self%kernel=='precomputed'.or.self%kernel=='callable') then
       self%support_vectors_=reshape([real(dp)::],[0,0])
+    else if(present(sparse))then
+      self%support_vectors_csr_=sparse_rows(self%x_fit_csr_,supports)
     else
       self%support_vectors_=dense(supports,:)
     end if
@@ -634,7 +664,18 @@ contains
     call require(allocated(self%dual_full),'NuSVC is not fitted'); call check_x(x)
     call require(size(x,2)==self%n_features_in_,'NuSVC query feature count mismatch')
     if(.not.present(probability_query))call shape_controls(self)
-    if(self%fitted_kernel=='precomputed')then
+    if(self%fitted_kernel=='callable')then
+      if(self%sparse_fit_)then
+        gram=sparse_callback(self,csr_from_dense(x),self%x_fit_csr_)
+      else
+        gram=kernel_matrix(self,x,self%x_fit)
+      end if
+      z=matmul(gram(:,self%support_),self%dual_full(self%support_original_,:))
+      do m=1,size(z,2)
+        z(:,m)=z(:,m)+self%intercept_(m)
+      end do
+      return
+    else if(self%fitted_kernel=='precomputed')then
       ! sklearn LIBSVM queries use support positions in the positive-weight problem.
       z=matmul(x(:,self%support_),self%dual_full(self%support_original_,:))
       do m=1,size(z,2)
@@ -663,7 +704,16 @@ contains
     call require(allocated(self%dual_full),'NuSVC is not fitted');call check_csr(x)
     call require(self%sparse_fit_,'NuSVC CSR query requires a CSR fit')
     call require(x%n_cols==self%n_features_in_,'NuSVC query feature count mismatch')
-    if(.not.present(probability_query))call shape_controls(self);query=svm_sorted(x)
+    if(.not.present(probability_query))call shape_controls(self)
+    if(self%fitted_kernel=='callable')then
+      gram=sparse_callback(self,x,self%x_fit_csr_)
+      z=matmul(gram(:,self%support_),self%dual_full(self%support_original_,:))
+      do m=1,size(z,2)
+        z(:,m)=z(:,m)+self%intercept_(m)
+      end do
+      return
+    end if
+    query=svm_sorted(x)
     gram=libsvm_sparse_gram(query,self%x_fit_csr_,self%fitted_kernel,self%gamma_, &
       self%fitted_coef0,self%fitted_degree,.false.)
     z=matmul(gram,self%dual_full)

@@ -24866,3 +24866,30 @@ SVC/NuSVC callbacks remain future core work. Nothing was pushed.
 
 Post-cleanup audit passes; retained artifact hashes match. Free disk space is
 25,962,098,688 bytes.
+
+## Callable classification SVM kernels
+
+SVC and NuSVC accept typed dense/CSR matrix callbacks, extending the existing
+regression/outlier callback interfaces to all five kernel SVM types. Probability
+training treats callback Gram matrices as dense/precomputed kernels, including
+row orientation for asymmetric matrices. Query callbacks receive all original
+training rows and use compressed public support columns after zero sample
+weights. Dense support-vector metadata stays empty, including zero-update CSR
+multiclass dual coefficients with the dense (classes-1,0) shape. NuSVC resets
+preserve callback associations. Original MIT integration retains BSD notices.
+
+The preliminary Source comparison passes 704 configurations: both classifiers,
+dense/CSR inputs, binary/four-class labels, weighted/zero-weight rows, both
+shrinking settings, OVO/OVR decisions, probability/log-probability outputs,
+weighted scores, fitted sigmoid parameters and iteration/status fields. RBF,
+quadratic and finite-budget asymmetric kernels are included. Numeric kernel
+state uses absolute/relative 3e-6 comparisons; probability fields use 3e-8.
+The existing dense SVC default tolerance remains 1e-4; explicit tolerance in
+these comparisons is 1e-6. This increment does not claim all defaults match.
+
+Native lifecycle tests cover assignment, dense-to-CSR queries, named-kernel
+refits, zero-update tie breaking, SVC class weights, NuSVC reset/cloning,
+multiclass/calibration wrappers and a 36-by-50-million-column CSR design.
+Fresh package/profile/memory/cleanup evidence follows. The core inventory
+stays 225 public types and 207 estimator-name counterparts; complete API and
+numerical equivalence remain unfinished.

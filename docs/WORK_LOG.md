@@ -19073,3 +19073,23 @@ retained source/object/module/archive/report hashes match. Free disk space
 Core 225 types / 207 estimator-name counterparts unchanged. SVC/NuSVC
 callbacks and broader translation remain unfinished. Nothing pushed; goal
 remains active.
+
+Callable SVC/NuSVC checkpoint (2026-12-05)
+Added dense and CSR matrix callbacks to both classification SVMs, extending
+existing callback interfaces to all five kernel SVM types. Source dense/
+precomputed row orientation is used for main and nested probability fits;
+query matrices use compressed public support positions after zero weights.
+CSR callback fits preserve original nodes and dense empty support-vector /
+zero-update dual-coefficient shapes. NuSVC resets preserve both callbacks.
+Preliminary Source suite passes 704 configurations, including finite-budget
+asymmetric kernels. Dual coefficients/intercepts match exactly on these
+fixtures; probability errors <=6.661338147750939e-16. General numeric bounds
+3e-6; probability/log-probability/sigmoid fields 3e-8. No old bounds relaxed.
+Fresh actual fpm consumer passes; 289 snapshot files / four archive symbols
+retained. Both profiles pass 23 native tests and one facade example; checked
+12 callback guards pass, other reference/guard/memory audits are running.
+New native test covers class weights, ties, assignment/refits, Nu reset,
+CSR multiclass/calibration wrappers and 36-by-50000000 CSR storage. Final
+verification and executable cleanup pending. Original MIT integration and
+retained BSD notices unchanged. Core 225 types / 207 estimator names remain;
+complete sklearn APIs/numerical parity remain unfinished. Nothing pushed.

@@ -1,7 +1,7 @@
 ! SVC contracts: sklearn 1.6.1 svm/_base.py, _classes.py and bundled LIBSVM.
 ! Translated LIBSVM weighted SMO with optional shrinking; retained BSD notices in LICENSES/libsvm-COPYRIGHT.
 module sklearn_svm
-  use sklearn_model_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel
+  use sklearn_model_kernels,only:rbf_kernel,polynomial_kernel,sigmoid_kernel,svm_matrix_kernel,svm_sparse_matrix_kernel
   use sklearn_nu_classification, only: nu_svc
   use sklearn_linear_svm, only: linear_svc,linear_svr
   use sklearn_common
@@ -28,6 +28,8 @@ module sklearn_svm
     integer :: n_iter=0
   end type
   type :: svc
+    procedure(svm_matrix_kernel),pointer,nopass::kernel_function=>null()
+    procedure(svm_sparse_matrix_kernel),pointer,nopass::sparse_kernel_function=>null()
     real(dp) :: c=1,gamma=-1,coef0=0,tol=1.e-4_dp
     integer :: random_state=0
     logical :: probability=.false.
@@ -68,8 +70,26 @@ contains
     case('poly','polynomial'); k=polynomial_kernel(x,y,self%degree,self%gamma_,self%coef0)
     case('sigmoid'); k=sigmoid_kernel(x,y,self%gamma_,self%coef0)
     case('precomputed');k=x
+    case('callable')
+      call require(associated(self%kernel_function),'SVC dense callback is unset')
+      k=self%kernel_function(x,y)
+      call check_callback(k,size(x,1),size(y,1))
     case default; call require(.false.,'unknown SVC kernel')
     end select
+  end function
+  subroutine check_callback(gram,n,m)
+    real(dp),intent(in)::gram(:,:)
+    integer,intent(in)::n,m
+    call require(size(gram,1)==n.and.size(gram,2)==m,'SVC callback matrix shape mismatch')
+    call require(all(ieee_is_finite(gram)),'SVC callback matrix must be finite')
+  end subroutine
+  function sparse_callback(self,x,y)result(gram)
+    class(svc),intent(in)::self
+    type(csr_matrix),intent(in)::x,y
+    real(dp),allocatable::gram(:,:)
+    call require(associated(self%sparse_kernel_function),'SVC CSR callback is unset')
+    gram=self%sparse_kernel_function(x,y)
+    call check_callback(gram,x%n_rows,y%n_rows)
   end function
   subroutine binary_fit(model,gram,target,c,tol,max_iter,shrinking,row_kernel)
     type(binary_svm),intent(inout)::model
@@ -378,7 +398,7 @@ contains
     call shape_controls(self)
     call require(all(ieee_is_finite([self%c,self%tol,self%gamma,self%coef0])),'nonfinite SVC controls')
     call require(self%c>0.and.self%tol>0.and.self%max_iter>=-1,'invalid SVC controls')
-    call require(any(self%kernel==[character(16)::'linear','rbf','poly','polynomial','sigmoid','precomputed']),'unknown SVC kernel')
+    call require(any(self%kernel==[character(16)::'linear','rbf','poly','polynomial','sigmoid','precomputed','callable']),'unknown SVC kernel')
     call require(self%gamma>=0.or.self%gamma==-1,'invalid SVC gamma')
     call require(self%gamma_rule=='scale'.or.self%gamma_rule=='auto','invalid SVC gamma rule')
     call require(self%degree>=0,'invalid SVC degree')
@@ -415,14 +435,23 @@ contains
     self%gamma_=self%gamma
     if(present(sparse))then
       call require(self%kernel/='precomputed','SVC precomputed inputs must be dense')
-      p=sparse%n_cols;self%x_fit_csr_=svm_sorted(sparse)
+      p=sparse%n_cols
+      if(self%kernel=='callable')then
+        self%x_fit_csr_=sparse;self%gamma_=0
+      else
+        self%x_fit_csr_=svm_sorted(sparse)
+      end if
       if(self%gamma_==-1)then
         self%gamma_=1._dp/p
         if(self%gamma_rule=='scale')then
           self%gamma_=libsvm_scale_gamma(sparse,check_parameter=.true.)
         end if
       end if
-      gram=libsvm_sparse_gram(self%x_fit_csr_,self%x_fit_csr_,self%kernel,self%gamma_,self%coef0,self%degree,.true.)
+      if(self%kernel=='callable')then
+        gram=sparse_callback(self,self%x_fit_csr_,self%x_fit_csr_)
+      else
+        gram=libsvm_sparse_gram(self%x_fit_csr_,self%x_fit_csr_,self%kernel,self%gamma_,self%coef0,self%degree,.true.)
+      end if
     else
       p=size(dense,2)
       if(self%kernel=='precomputed')then
@@ -430,6 +459,7 @@ contains
         self%gamma_=0;gram=dense
       else
         self%x_fit_=dense
+        if(self%kernel=='callable')self%gamma_=0
         if(self%gamma_==-1)then
           self%gamma_=1._dp/p
           if(self%gamma_rule=='scale')then
@@ -463,7 +493,7 @@ contains
           self%converged_=self%converged_.and.folds_converged
         end if
         call binary_fit(self%models_(m),gram(ids,ids),target,capacity(ids),self%tol,self%max_iter,self%shrinking, &
-          row_kernel=self%kernel=='precomputed')
+          row_kernel=self%kernel=='precomputed'.or.self%kernel=='callable')
         target=self%models_(m)%dual;self%models_(m)%dual=spread(0._dp,1,n);self%models_(m)%dual(ids)=target
         support=support.or.abs(self%models_(m)%dual)>0
         self%converged_=self%converged_.and.self%models_(m)%converged
@@ -483,14 +513,14 @@ contains
       end if
     end do
     self%support_=positions(self%support_original_)
-    if(present(sparse))then
-      self%support_vectors_csr_=sparse_rows(self%x_fit_csr_,self%support_original_)
-    else if(self%kernel=='precomputed')then
+    if(self%kernel=='precomputed'.or.self%kernel=='callable')then
       allocate(self%support_vectors_(0,0))
+    else if(present(sparse))then
+      self%support_vectors_csr_=sparse_rows(self%x_fit_csr_,self%support_original_)
     else
       self%support_vectors_=dense(self%support_original_,:)
     end if
-    if(present(sparse).and.size(self%support_)==0)then
+    if(present(sparse).and.self%kernel/='callable'.and.size(self%support_)==0)then
       ! sklearn's empty CSR coefficient constructor retains a single row.
       self%dual_coef_=reshape([real(dp)::],[1,0])
     else
@@ -556,7 +586,7 @@ contains
         call rng%seed(seed)
         grouped=[pack(train,target(train)>0),pack(train,target(train)<0)]
         call binary_fit(model,gram(grouped,grouped),-target(grouped),capacity(grouped),self%tol,self%max_iter,self%shrinking, &
-          row_kernel=self%kernel=='precomputed')
+          row_kernel=self%kernel=='precomputed'.or.self%kernel=='callable')
         converged=converged.and.model%converged
         do i=1,size(holdout)
           margin=model%intercept
@@ -608,6 +638,18 @@ contains
     integer::m
     call require(allocated(self%models_),'SVC is not fitted');call check_x(x)
     call require(size(x,2)==self%n_features_in_,'SVC feature count mismatch')
+    if(self%kernel=='callable')then
+      if(self%sparse_fit_)then
+        gram=sparse_callback(self,csr_from_dense(x),self%x_fit_csr_)
+      else
+        gram=kernel_matrix(self,x,self%x_fit_)
+      end if
+      allocate(z(size(x,1),size(self%models_)))
+      do m=1,size(self%models_)
+        z(:,m)=matmul(gram(:,self%support_),self%models_(m)%dual(self%support_original_))+self%models_(m)%intercept
+      end do
+      return
+    end if
     if(self%kernel=='precomputed')then
       allocate(z(size(x,1),size(self%models_)))
       do m=1,size(self%models_)
@@ -676,7 +718,16 @@ contains
     integer::m
     call require(allocated(self%models_),'SVC is not fitted');call check_svc_csr(x)
     call require(self%sparse_fit_,'SVC CSR query requires a CSR fit')
-    call require(x%n_cols==self%n_features_in_,'SVC feature count mismatch');query=svm_sorted(x)
+    call require(x%n_cols==self%n_features_in_,'SVC feature count mismatch')
+    if(self%kernel=='callable')then
+      gram=sparse_callback(self,x,self%x_fit_csr_)
+      allocate(z(x%n_rows,size(self%models_)))
+      do m=1,size(self%models_)
+        z(:,m)=matmul(gram(:,self%support_),self%models_(m)%dual(self%support_original_))+self%models_(m)%intercept
+      end do
+      return
+    end if
+    query=svm_sorted(x)
     gram=libsvm_sparse_gram(query,self%x_fit_csr_,self%kernel,self%gamma_,self%coef0,self%degree,.false.)
     allocate(z(x%n_rows,size(self%models_)))
     do m=1,size(self%models_)
