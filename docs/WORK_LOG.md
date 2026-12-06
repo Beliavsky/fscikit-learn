@@ -19218,3 +19218,13 @@ passes; retained source/module/object/archive/report hashes match. Free space
 23335223296 bytes. Original MIT adapters retain BSD notices. Core 225 types /
 207 estimator-name counterparts unchanged; complete numerical/API parity and
 broader translation unfinished. Nothing pushed; goal remains active.
+
+Text verifier formatting follow-up (2026-12-06)
+Removed trailing whitespace from verify_text_callbacks.py after the final
+format check. AST comparison proves unchanged executable structure. The
+original verifier is retained under text_callbacks/initial_verifier.py with
+its original SHA; verification metadata records the format-only adjustment.
+The complete --after-cleanup artifact audit was rerun with the corrected
+verifier and passed. All 35 planned EXEs remain absent; retained source /
+module/object/archive/report hashes match. Latest free space 23271161856
+bytes. Whitespace check passes. Broader goal remains active; nothing pushed.

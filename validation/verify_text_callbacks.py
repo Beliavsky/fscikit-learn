@@ -100,7 +100,7 @@ def main():
     result = subprocess.run([str(nm), symbols['archive']], stdin=subprocess.DEVNULL,
                             capture_output=True, text=True, check=True)
     assert all(s in result.stdout for s in symbols['required_symbols'])
-    
+
     original = report(out/'attempt1/diagnostic.json')
     diagnostic = report(out/'diagnostic.json')
     assert original['configurations'] == 864 and not original['failures']
