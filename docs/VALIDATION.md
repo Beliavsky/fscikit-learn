@@ -10491,3 +10491,37 @@ task-owned temporary EXE cleanup plan. After deleting only the hash-verified
 planned executables, rerun with `--after-cleanup` to verify retained sources,
 objects, reports, snapshots and compiler interfaces. Reports include the
 before-fix diagnostic and pinned isotonic upstream provenance.
+## CSR calibration, Source stopping and retained label gaps
+
+Implementation 458540a is checked by `check_calibration_csr_package.py`,
+`check_calibration_csr_snapshot.py`, `check_calibration_csr_profiles.py` and
+`check_calibration_csr_memory.py` under `validation/`. Checked and scoped-O3
+reports live in `validation/results/calibration_csr`. The optimized scope is
+the calibration module; the remaining actual-package dependency snapshot is
+unchanged. All 15 native tests, the facade example and five rejection guards
+pass in both profiles. Wide CSR fitting/prediction stays near 10 MB for a
+design whose dense equivalent would require 4.8 GB.
+
+`compare_calibration_csr.py` retains 1,200 cases: 1,080 accepted and 120 rejected
+by Source. It still exits nonzero for six exact-label/score failures at
+BernoulliNB probability ties. Independent certificates bound their probability
+errors and both class margins by eight machine epsilons. These certificates
+do not turn strict failures into passes. The profile status is explicitly
+`complete_with_label_gaps`; all probability and rejection checks agree.
+
+Earlier suites pass 600 kernel-classifier composition cases, 13,760 calibration
+groups and 6,966 boosting-calibration groups. Because sigmoid fitting now
+follows Source L-BFGS-B stopping, the two legacy validators compare normalized
+gradients with Source at their original 2.1e-9 / 3e-9 error bounds, while
+retaining probability and loss checks. Their old ideal-stationarity exceptions
+remain in the reports. The saved `source_stationarity_counterexample.json`
+shows that Source itself exceeds the old absolute-stationarity bound.
+
+`python validation/verify_calibration_csr.py` audits frozen inputs, package
+and profile hashes, exact argmax/score identities, retained strict gaps,
+gradient agreement, source baselines, compiler interfaces and memory records.
+The original temporary consumer cache disappeared; all retained snapshot
+hashes verify and an additional archive-only consumer passes. This missing
+temporary evidence is recorded explicitly. The verifier creates a task-owned
+temporary EXE cleanup plan. Delete only those hash-verified executables, then
+run the verifier with `--after-cleanup` to audit the retained evidence again.

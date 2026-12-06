@@ -24720,3 +24720,40 @@ discrepancies; no NuSVC solver change is made in this increment. The package
 keeps 225 core types and 207 estimator-name counterparts. New example:
 `example/calibration_csr.f90`. Evidence is under
 `validation/results/calibration_csr`; final profile and cleanup evidence follows.
+
+Final checked and scoped-O3 profiles both pass 15 native regressions, the
+facade example and five validation guards. Each expanded suite checks all
+1,200 configurations, retaining the same six strict label/score gaps and
+separate machine-precision certificates. All probability comparisons and all
+120 rejection cases agree; 24 accepted undefined-response cases retain NaNs.
+Maximum finite probability error across the suite is about 2.132e-9.
+Both profiles also pass all 600 earlier kernel-classifier composition cases,
+810 calibration fixtures / 13,760 groups and 486 boosting-calibration fixtures /
+6,966 groups with 36 matched rejections.
+
+The legacy calibration validators now compare normalized gradients with the
+Source optimizer at their original 2.1e-9 / 3e-9 error bounds, retaining the
+original probability and loss checks. They explicitly record 1,170 / 307
+exceptions to the old ideal-stationarity bounds, which Source itself does
+not satisfy under its stopping rule. The 2,200 / 657 gradient comparisons
+agree within 2.71e-16. A retained Source counterexample and optimizer callback
+trace distinguish this stopping contract from an exact-optimum claim.
+
+The 12-by-50,000,000 CSR lifecycle peaks at 10,133,504 bytes checked and
+10,104,832 bytes optimized, below 128 MiB without a 4.8 GB dense design.
+A checked actual-package fpm consumer passes; the retained 289-file snapshot,
+five procedure symbols and compiler interface verify. One production module
+changes; all 285 other tracked native sources match baseline 7b8d563.
+The original temporary consumer's 288 module/archive cache originals and
+executable disappeared before final verification. Their retained snapshot
+copies still match the recorded hashes. Manifest/example copies reproduce
+their original hashes, and a fresh direct consumer of the retained actual
+archive passes. Verification records these missing originals explicitly.
+
+Final executable cleanup hash-verifies and removes 41 remaining task-owned
+temporary executables, recovering 1,057,682,322 bytes. Post-cleanup verification
+checks retained source, object, report and snapshot hashes and keeps the six
+strict label gaps explicit. Free space is 26,671,362,048 bytes. No credit is
+claimed for the original consumer executable that was already missing.
+Nothing was pushed; complete scikit-learn API and numerical parity remain
+unfinished.

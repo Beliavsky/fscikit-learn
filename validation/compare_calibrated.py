@@ -60,6 +60,8 @@ def main():
     executable_digest = hashlib.sha256(executable.read_bytes()).hexdigest()
     RESULTS.mkdir(parents=True, exist_ok=True)
     checks = []
+    gradient_agreements = []
+    ideal_stationarity_gaps = []
     cases = 0
     prediction_ties = []
     for seed in args.seed or [0, 7, 42, 2026, 314159]:
@@ -202,8 +204,15 @@ def main():
                                     fitted = expit(-(a * scores[:, c] + b))
                                     residual = (smooth - fitted) * w / max(1., w.sum())
                                     gradient = np.array([residual @ (scores[:, c]/scale), residual.sum()])
-                                    assert max(abs(gradient)) <= 2.1e-9, (context, gradient)
                                     sa, sb = _sigmoid_calibration(scores[:, c], target, w)
+                                    source_residual = (smooth-expit(-(sa*scores[:, c]+sb)))*w/max(1.,w.sum())
+                                    source_gradient = np.array([source_residual@(scores[:, c]/scale),source_residual.sum()])
+                                    error=float(np.max(abs(gradient-source_gradient)))
+                                    assert error<=2.1e-9,(context,gradient,source_gradient)
+                                    gradient_agreements.append(dict(context=context,pair=f,column=c,error=error))
+                                    if max(abs(gradient))>2.1e-9:
+                                        ideal_stationarity_gaps.append(dict(context=context,pair=f,column=c,
+                                            native_gradient=gradient.tolist(),source_gradient=source_gradient.tolist(),old_bound=2.1e-9))
                                     def loss(aa, bb):
                                         raw = -(aa * scores[:, c] + bb)
                                         return np.sum(w * (np.logaddexp(0, raw) - smooth * raw))/max(1., w.sum())
@@ -239,7 +248,9 @@ def main():
     assert hashlib.sha256(executable.read_bytes()).hexdigest() == executable_digest
     (RESULTS / 'calibrated.json').write_text(json.dumps(dict(sklearn=sklearn.__version__, fixtures=cases,
         discrete_only=args.discrete_only, executable_sha256=executable_digest,
-        checks=checks, prediction_ties=prediction_ties), indent=2)+'\n')
+        checks=checks, prediction_ties=prediction_ties,gradient_agreements=gradient_agreements,
+        gradient_agreement_bound=2.1e-9,ideal_stationarity_gaps=ideal_stationarity_gaps,
+        sigmoid_solver='Source-style L-BFGS-B; original ideal-stationarity exceptions retained'), indent=2)+'\n')
     print(f'{len(checks)} calibration groups across {cases} fixtures passed')
 
 

@@ -14,7 +14,7 @@ import numpy as np
 import sklearn
 from scipy.special import expit
 from sklearn.base import clone
-from sklearn.calibration import CalibratedClassifierCV
+from sklearn.calibration import CalibratedClassifierCV, _sigmoid_calibration
 from sklearn.ensemble import HistGradientBoostingClassifier, GradientBoostingClassifier
 from sklearn.frozen import FrozenEstimator
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
@@ -94,8 +94,13 @@ def sigmoid_certificate(scores, target, weights, parameters):
     raw = -(a*scores+b)
     d = normalized*(t-expit(raw))
     gradient = np.array([d @ (scores/scale), d.sum()])
-    assert np.max(abs(gradient)) <= 3e-9, (parameters, gradient)
-    return float(np.max(abs(gradient)))
+    sa,sb=_sigmoid_calibration(scores,target,weights)
+    source_d=normalized*(t-expit(-(sa*scores+sb)))
+    source_gradient=np.array([source_d@(scores/scale),source_d.sum()])
+    error=float(np.max(abs(gradient-source_gradient)))
+    assert error<=3e-9,(parameters,gradient,source_gradient)
+    return dict(native_maximum=float(np.max(abs(gradient))),source_maximum=float(np.max(abs(source_gradient))),
+        agreement_error=error,old_bound=3e-9,old_bound_pass=bool(np.max(abs(gradient))<=3e-9))
 
 
 def main():
@@ -236,7 +241,10 @@ def main():
     args.report.parent.mkdir(parents=True, exist_ok=True)
     report = dict(verification_complete=True, profile=args.profile, fixtures=len(configurations), comparison_groups=len(checks),
                   configurations=configurations, checks=checks, matched_rejections=rejections, prediction_ties=prediction_ties, isotonic_representations=isotonic_representations, max_absolute_errors=max_errors,
-                  max_source_objective_gradient=max(gradients, default=0.), sigmoid_solver='native damped Newton; source objective',
+                  max_source_objective_gradient=max((g['native_maximum'] for g in gradients),default=0.),
+                  gradient_agreement_bound=3e-9,gradient_agreements=gradients,
+                  ideal_stationarity_gaps=[g for g in gradients if not g['old_bound_pass']],
+                  sigmoid_solver='Source-style L-BFGS-B; original ideal-stationarity exceptions retained',
                   sklearn=sklearn.__version__, numpy=np.__version__, executable_sha256=digest, validator_sha256=sha(__file__),
                   source_sha256={p:sha(source/p) for p in ['calibration.py', 'utils/_response.py', 'model_selection/_validation.py',
                     'ensemble/_hist_gradient_boosting/gradient_boosting.py', 'ensemble/_gb.py']},
