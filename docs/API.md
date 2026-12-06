@@ -18026,3 +18026,41 @@ settings, callbacks and class weights; reset_search_clone uses it. NuSVC's
 existing reset likewise preserves the new configuration and clears fitted
 class_weight_. Map arrays are owned copies. See example/svm_class_weight.f90.
 The dense SVC default tol remains 1e-4; it is unchanged by this increment.
+
+## Text preprocessor, tokenizer, analyzer and accent callbacks
+
+CountVectorizer, TfidfVectorizer and HashingVectorizer accept procedure-pointer
+preprocessor and tokenizer settings. For a complete analyzer, set
+analyzer='callable' and associate analyzer_function. For custom accent handling,
+set strip_accents='callable' and associate accent_function. Character-transform
+callbacks accept character(*) and return allocated character(:); token callbacks
+accept character(*) and return an allocated feature_string(:), with every text
+component allocated. Named interfaces vectorizer_preprocessor and
+vectorizer_tokenizer are exported by sklearn_hashing_text. All text is valid UTF-8.
+
+The processing order matches the reference pipeline: built-in lowercasing then
+accent handling, tokenization, stop-word filtering and word n-grams. A custom
+preprocessor replaces lowercasing and accent handling. A custom tokenizer
+replaces the built-in word pattern/minimum length, then stop words and n-grams
+still apply. Character analyzers ignore tokenizer callbacks. A complete analyzer
+receives the decoded original document and replaces preprocessing, tokenization,
+stop words and n-grams. Custom accent handling runs after built-in lowercasing,
+and is bypassed by a custom preprocessor or complete analyzer.
+
+CountVectorizer and TfidfVectorizer now provide analyze(document), analogous
+to build_analyzer()(document); HashingVectorizer's existing analyze uses the
+same pipeline. This does not fit a vocabulary. Dense/CSR fit/transform,
+fixed vocabularies, pruning and TF-IDF inherited methods retain callbacks.
+Assignment copies callback associations and owned vocabulary/storage. Count
+and hashing preserve empty tokens, significant token whitespace, Unicode and
+case returned by callbacks. Fixed-length character document inputs retain the
+existing trimming adapter; feature_string documents preserve trailing bytes.
+Stop-word character arrays use trimmed storage keys; returned token strings
+are compared with exact lengths, preventing trailing spaces from being lost.
+
+Python warning objects and stop-word consistency warning/probe calls are not
+reproduced. Callbacks should therefore return deterministic results independent
+of invocation count. Callback procedures must remain valid while a model uses
+them. Arbitrary Python return objects, raw-byte/file decoder integrations and
+regular-expression callback results are outside these typed interfaces.
+See example/text_callbacks.f90 for the facade API.

@@ -24994,3 +24994,24 @@ module/object/archive/report hashes match. Free space is 23,668,027,392 bytes.
 Original MIT integration and retained BSD notices remain. Core counts stay
 225 public types / 207 estimator names. Complete numerical/API equivalence
 and the broader translation remain unfinished. Nothing was pushed.
+
+## Text vectorizer callback pipelines
+
+CountVectorizer, TfidfVectorizer and HashingVectorizer add typed custom
+preprocessing, tokenization, analyzer and accent callbacks. Source bypass/order
+rules are explicit, callback token storage/UTF-8 is validated, and Count/TF-IDF
+expose analyze helpers without fitting. Stop-word comparisons preserve
+significant trailing spaces in callback tokens instead of Fortran blank-padding
+equality. Existing character document adapters still trim storage padding.
+
+The preliminary reference matrix passes 1,152 configurations across all three
+vectorizers, four analyzers, custom/default preprocessing and tokenization,
+lowercasing, named/callable accents and stop-word choices. Outputs include
+exact UTF-8 tokens, vocabularies and CSR structure, plus count/IDF/TF-IDF data
+at absolute/relative 3e-13. The earlier 864-case matrix is retained under
+attempt1 with unchanged original Source expectations. Native tests cover
+bypass callbacks that must not run, whitespace, empty tokens, fixed vocabulary,
+assignment, TF-IDF inheritance and billion-feature sparse hashing. Fresh fpm,
+checked/O3, previous-reference, memory and cleanup evidence follows. Original
+MIT adapters retain sklearn BSD attribution. Core counts stay 225 types /
+207 estimator-name counterparts; complete translation remains unfinished.

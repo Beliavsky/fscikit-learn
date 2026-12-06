@@ -19172,3 +19172,23 @@ archive/report verification passes. Free space 23668027392 bytes. Original
 MIT integration and retained BSD notices unchanged. Core 225 types / 207
 estimator names unchanged; complete API/numerical parity and wider translation
 unfinished. Nothing pushed. Goal remains active.
+
+Text vectorizer callbacks checkpoint (2026-12-06)
+Added typed preprocessor, tokenizer, analyzer and accent callbacks to Count,
+TF-IDF and Hashing vectorizers. Source pipeline order/bypass rules preserved;
+callback token allocation and UTF-8 checked. Count/TF-IDF analyze helpers do
+not fit vocabularies. Exact-length stop-word tests preserve significant token
+trailing spaces; character stop-word storage keys retain trimming adaptation.
+Python warning/consistency probe callbacks are not reproduced; deterministic
+callback outputs and valid procedure lifetimes are documented requirements.
+Preliminary reference suite passes 1152 configurations / exact tokens, names
+and CSR structures / count-IDF-TFIDF values at 3e-13. Initial 864-case evidence
+retained under attempt1 with unchanged original Source expectations. Actual
+fresh fpm consumer passes; 289 dependency artifacts and three analyzer /
+validation symbols retained. New native facade lifecycle test passes checked
+and scoped-O3, including bypass bombs, empty/whitespace tokens, cloning, fixed
+vocabulary, TF-IDF inheritance and billion-column sparse hashing. Checked
+eight native tests + example pass. Full profiles, old text/CSR/TF-IDF/hash
+comparisons, rejection/memory audits, final verifier and EXE cleanup pending.
+Original MIT adapters retain sklearn BSD notices. Core 225 types / 207 names
+unchanged; broader translation unfinished. Nothing pushed.

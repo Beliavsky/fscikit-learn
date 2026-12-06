@@ -11,11 +11,25 @@ module sklearn_hashing_text
   implicit none
   private
   public :: hashing_vectorizer
+  public :: vectorizer_preprocessor,vectorizer_tokenizer
+  abstract interface
+    function vectorizer_preprocessor(document) result(text)
+      character(*),intent(in)::document
+      character(:),allocatable::text
+    end function
+    function vectorizer_tokenizer(document) result(tokens)
+      import feature_string
+      character(*),intent(in)::document
+      type(feature_string),allocatable::tokens(:)
+    end function
+  end interface
   type :: hashing_vectorizer
     integer :: n_features=1048576,ngram_min=1,ngram_max=1,token_min_length=2
     logical :: lowercase=.true.,alternate_sign=.true.,binary=.false.,english_stop_words=.false.
     character(8) :: analyzer='word',norm='l2',strip_accents='none'
     character(:), allocatable :: stop_words(:)
+    procedure(vectorizer_preprocessor),pointer,nopass::preprocessor=>null(),accent_function=>null()
+    procedure(vectorizer_tokenizer),pointer,nopass::tokenizer=>null(),analyzer_function=>null()
   contains
     procedure, private :: fit_chars,fit_strings
     generic :: fit=>fit_chars,fit_strings
@@ -95,10 +109,13 @@ contains
     integer :: i
     call require(self%n_features>0,'HashingVectorizer n_features must be positive')
     call require(self%ngram_min>=1.and.self%ngram_max>=self%ngram_min,'HashingVectorizer invalid ngram range')
-    call require(self%token_min_length>=1,'HashingVectorizer token_min_length must be positive')
-    call require(any(self%analyzer==[character(8)::'word','char','char_wb']),'HashingVectorizer unknown analyzer')
+    if(self%analyzer=='word'.and..not.associated(self%tokenizer)) &
+      call require(self%token_min_length>=1,'HashingVectorizer token_min_length must be positive')
+    call require(any(self%analyzer==[character(8)::'word','char','char_wb','callable']),'HashingVectorizer unknown analyzer')
+    if(self%analyzer=='callable')call require(associated(self%analyzer_function),'HashingVectorizer analyzer callback is unset')
     call require(any(self%norm==[character(8)::'none','l1','l2']),'HashingVectorizer unknown norm')
-    call require(any(self%strip_accents==[character(8)::'none','ascii','unicode']),'unknown strip_accents mode')
+    call require(any(self%strip_accents==[character(8)::'none','ascii','unicode','callable']),'unknown strip_accents mode')
+    if(self%strip_accents=='callable')call require(associated(self%accent_function),'HashingVectorizer accent callback is unset')
     call require(.not.(self%english_stop_words.and.allocated(self%stop_words)), &
       'HashingVectorizer choose English or custom stop words')
     if(allocated(self%stop_words)) then
@@ -134,22 +151,54 @@ contains
   logical function stopped(self,word) result(yes)
     class(hashing_vectorizer), intent(in) :: self
     character(*), intent(in) :: word
+    integer::i
     yes=.false.
-    if(allocated(self%stop_words)) yes=any(self%stop_words==word)
+    if(allocated(self%stop_words))then
+      do i=1,size(self%stop_words)
+        if(len(word)/=len_trim(self%stop_words(i)))cycle
+        if(word==self%stop_words(i))yes=.true.
+      end do
+    end if
     if(self%english_stop_words) yes=english_word(word)
   end function
+  subroutine check_tokens(tokens)
+    type(feature_string),intent(in)::tokens(:)
+    integer::i
+    do i=1,size(tokens)
+      call require(allocated(tokens(i)%text),'text callback token is unallocated')
+      call valid_text(tokens(i)%text)
+    end do
+  end subroutine
   function analyze_text(self,document) result(tokens)
     class(hashing_vectorizer),intent(in)::self
     character(*),intent(in)::document
     type(feature_string),allocatable::tokens(:),buffer(:),words(:),word_buffer(:)
-    character(:),allocatable::gram
+    character(:),allocatable::gram,prepared
     integer,allocatable::text(:),normalized(:),padded(:)
     integer::i,j,n,start,used,nwords,length,run,last
     call controls(self);text=unicode_decode(document)
-    if(self%lowercase)text=unicode_lower(text)
-    if(self%strip_accents/='none')text=strip_accent_points(text,self%strip_accents=='ascii')
+    if(self%analyzer=='callable')then
+      tokens=self%analyzer_function(document);call check_tokens(tokens);return
+    end if
+    if(associated(self%preprocessor))then
+      prepared=self%preprocessor(document);text=unicode_decode(prepared)
+    else
+      if(self%lowercase)text=unicode_lower(text)
+      if(self%strip_accents=='callable')then
+        prepared=self%accent_function(unicode_encode(text));text=unicode_decode(prepared)
+      else if(self%strip_accents/='none')then
+        text=strip_accent_points(text,self%strip_accents=='ascii')
+      end if
+    end if
     length=size(text);used=0;nwords=0;allocate(buffer(16),word_buffer(16))
     if(self%analyzer=='word')then
+      if(associated(self%tokenizer))then
+        words=self%tokenizer(unicode_encode(text));call check_tokens(words)
+        do i=1,size(words)
+          if(stopped(self,words(i)%text))cycle
+          call append(word_buffer,nwords,words(i)%text)
+        end do
+      else
       i=1
       do while(i<=length)
         if(.not.unicode_word(text(i)))then
@@ -164,6 +213,7 @@ contains
         gram=unicode_encode(text(start:i-1));if(stopped(self,gram))cycle
         call append(word_buffer,nwords,gram)
       end do
+      end if
       words=word_buffer(:nwords)
       do n=self%ngram_min,min(self%ngram_max,nwords)
         do i=1,nwords-n+1
@@ -290,7 +340,7 @@ contains
     lo=1;hi=size(english_words);yes=.false.
     do while(lo<=hi)
       mid=lo+(hi-lo)/2
-      if(english_words(mid)==word) then
+      if(english_words(mid)==word.and.len(word)==len_trim(english_words(mid))) then
         yes=.true.;return
       else if(english_words(mid)<word) then
         lo=mid+1

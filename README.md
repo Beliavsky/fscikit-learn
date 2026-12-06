@@ -20,6 +20,10 @@ SVC class-weight settings persist through cloning and parameter search.
 NuSVC retains the baseline's ignored-weight metadata behavior; see the
 [persistent weight API](docs/API.md#persistent-svc-and-nusvc-class-weights).
 
+Count, TF-IDF and hashing vectorizers accept typed preprocessing, tokenizer,
+analyzer and accent callbacks; see the [text callback API](docs/API.md#text-preprocessor-tokenizer-analyzer-and-accent-callbacks)
+and the `text_callbacks` example.
+
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).
 Trees and forests also support integer, fractional, `sqrt`, `log2`, and all-feature

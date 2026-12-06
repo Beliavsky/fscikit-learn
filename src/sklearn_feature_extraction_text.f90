@@ -2,7 +2,7 @@
 ! Existing HashingVectorizer analyzers/stop words and NumPy ordering are reused.
 ! Native typed input/storage adapters are MIT contributions; see notices.
 module sklearn_feature_extraction_text
-  use sklearn_hashing_text,only:hashing_vectorizer
+  use sklearn_hashing_text,only:hashing_vectorizer,vectorizer_preprocessor,vectorizer_tokenizer
   use sklearn_text_accents,only:strip_accents_unicode,strip_accents_ascii
   use sklearn_feature_extraction,only:feature_string,feature_row
   use sklearn_label_encoding,only:string_label_encoder
@@ -26,6 +26,8 @@ module sklearn_feature_extraction_text
     logical::fixed_vocabulary_=.false.
     type(feature_string),allocatable::lookup_terms_(:)
     integer,allocatable::lookup_ids_(:)
+    procedure(vectorizer_preprocessor),pointer,nopass::preprocessor=>null(),accent_function=>null()
+    procedure(vectorizer_tokenizer),pointer,nopass::tokenizer=>null(),analyzer_function=>null()
   contains
     procedure,private::fit_chars=>count_fit_chars,fit_strings=>count_fit_strings
     procedure,private::transform_chars=>count_transform_chars,transform_strings=>count_transform_strings
@@ -43,6 +45,7 @@ module sklearn_feature_extraction_text
     generic::set_vocabulary=>set_vocab_chars,set_vocab_strings
     generic::inverse_transform=>inverse_dense,inverse_sparse
     procedure::clear_vocabulary
+    procedure::analyze=>count_analyze
   end type
   type::tfidf_transformer
     logical::use_idf=.true.,smooth_idf=.true.,sublinear_tf=.false.
@@ -79,8 +82,18 @@ contains
     analyzer%strip_accents=self%strip_accents
     analyzer%ngram_min=self%ngram_min;analyzer%ngram_max=self%ngram_max
     analyzer%token_min_length=self%token_min_length;analyzer%english_stop_words=self%english_stop_words
+    analyzer%preprocessor=>self%preprocessor;analyzer%tokenizer=>self%tokenizer
+    analyzer%accent_function=>self%accent_function
+    analyzer%analyzer_function=>self%analyzer_function
     if(allocated(self%stop_words))analyzer%stop_words=self%stop_words
     call analyzer%fit()
+  end function
+  function count_analyze(self,document)result(tokens)
+    class(count_vectorizer),intent(in)::self
+    character(*),intent(in)::document
+    type(feature_string),allocatable::tokens(:)
+    type(hashing_vectorizer)::analyzer
+    analyzer=analyzer_for(self);tokens=analyzer%analyze(document)
   end function
   subroutine thresholds(self,n,low,high,check_relation)
     class(count_vectorizer),intent(in)::self
