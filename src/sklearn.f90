@@ -29,6 +29,7 @@ module sklearn
   use sklearn_image
   use sklearn_compose
   use sklearn_pipeline
+  use sklearn_feature_composition,only:composition_matrix
   use sklearn_inspection
   use sklearn_calibration
   use sklearn_linear_model

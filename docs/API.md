@@ -18238,3 +18238,44 @@ Callback output storage and dense allocation costs are controlled by the caller'
 procedure. Column/target constructor clones preserve the new configuration;
 existing composition graph entrypoints remain dense and cannot consume mixed
 outputs automatically. Native owned storage and error-stop conventions apply.
+
+
+## FeatureUnion dense/CSR composition
+
+FeatureUnion provides fit_transform_mixed(x,feature_names) and
+transform_mixed(x) overloads for dense real64 or csr_matrix input. Their owned
+composition_matrix result has exactly one allocated component: dense or sparse.
+Use is_sparse(), n_rows(), n_cols() and to_dense(); the last method explicitly
+allocates a dense copy. The result type is exported by sklearn and
+sklearn_feature_composition. Fit accepts both input storage types.
+See example/union_mixed.f90.
+
+Output storage follows sklearn 1.6.1 FeatureUnion: any sparse branch produces
+CSR; all dense branches produce dense output; no active branches produce a
+dense matrix with zero columns and the input row count. All-CSR stacking keeps
+raw duplicates, explicit zeros and row ordering. Mixed dense/CSR or CSR/CSC
+intermediates follow SciPy's generic stacking path and canonicalize duplicate
+storage. All-CSC intermediates retain duplicates through stable column-order
+conversion to CSR. Source CSC output from QuantileTransformer, SimpleImputer
+and MissingIndicator is tracked internally even though native results use CSR.
+Branch weights apply before stacking, including zero and negative weights.
+
+FunctionTransformer branches use their actual dense/CSR callback routes;
+nested FeatureUnion branches retain storage through fit, fit_transform and
+transform. CSR inputs also dispatch to StandardScaler, MaxAbsScaler,
+RobustScaler, QuantileTransformer, SimpleImputer, MissingIndicator,
+VarianceThreshold, PCA and TruncatedSVD through their documented native
+interfaces and parameter limits. PCA/TruncatedSVD can produce dense branches.
+Other CSR branch types are diagnosed explicitly. Existing dense branch adapters
+keep their documented output choices; numeric OneHotEncoder and spline/bins
+adapters are not given a new output-storage option here.
+
+Existing fit_transform(dense) and transform(dense) return dense arrays and
+request the corresponding mixed method if the actual result is sparse. This
+avoids an implicit dense allocation. Dense-only pipeline/column composition
+entrypoints do not automatically consume sparse union outputs. Caller inputs
+are owned/intent-in, native assignment copies fitted graph state, and existing
+name/validation/error-stop conventions remain. Output widths and stored counts
+are limited by native default-integer capacity; the wide sparse path does not
+allocate a workspace proportional to the feature count. General parallelism,
+metadata routing and CSR column/pipeline graphs remain future work.

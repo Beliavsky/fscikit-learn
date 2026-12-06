@@ -1,6 +1,9 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
+  use sklearn_sparse,only:csr_matrix,csr_from_dense
+  use sklearn_libsvm_sparse,only:svm_sorted
+  use,intrinsic::iso_fortran_env,only:int64
   use sklearn_transformer_protocol, only: dense_transformer
   use sklearn_common, only: dp,require
   use sklearn_feature_extraction, only: feature_string
@@ -10,11 +13,11 @@ module sklearn_feature_composition
     kbins_discretizer,spline_transformer
   use sklearn_decomposition, only: pca,truncated_svd
   use sklearn_feature_selection, only: variance_threshold
-  use sklearn_ieee_math, only: ieee_product
+  use sklearn_ieee_math, only: ieee_product,ieee_difference
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_is_negative
   implicit none
   private
-  public :: column_transformer,feature_union,transformer_branch,column_selector,feature_name_formatter
+  public :: column_transformer,feature_union,transformer_branch,column_selector,feature_name_formatter,composition_matrix
   ! Internal adapters shared with sequential pipelines, not facade algorithms.
   public :: supported,fit_model,fit_transform_model,transform_model,model_names,input_names,integer_text,real_text
   abstract interface
@@ -56,6 +59,18 @@ module sklearn_feature_composition
     procedure :: named_transformer_index=>column_named_index
     procedure :: output_indices=>column_output_indices
   end type
+  ! Owned tagged result: exactly one storage component is allocated.
+  type :: composition_matrix
+    real(dp),allocatable::dense(:,:)
+    type(csr_matrix),allocatable::sparse
+    ! Intermediate Source format for SciPy hstack dispatch; union results are CSR.
+    integer,private::sparse_format_=1
+  contains
+    procedure::is_sparse=>composition_is_sparse
+    procedure::n_rows=>composition_rows
+    procedure::n_cols=>composition_cols
+    procedure::to_dense=>composition_dense
+  end type
   type :: feature_union
     type(transformer_branch), allocatable :: transformer_list(:)
     type(feature_string), allocatable :: feature_names_in_(:)
@@ -63,7 +78,12 @@ module sklearn_feature_composition
     integer :: n_features_in_=0,n_features_out_=0
     logical, private :: fitted_=.false.
   contains
-    procedure :: fit=>union_fit
+    procedure,private::fit_dense=>union_fit,fit_csr=>union_fit_csr
+    generic::fit=>fit_dense,fit_csr
+    procedure,private::mixed_fit_dense=>union_mixed_fit_dense,mixed_fit_csr=>union_mixed_fit_csr
+    generic::fit_transform_mixed=>mixed_fit_dense,mixed_fit_csr
+    procedure,private::mixed_dense=>union_mixed_dense,mixed_csr=>union_mixed_csr
+    generic::transform_mixed=>mixed_dense,mixed_csr
     procedure :: fit_transform=>union_fit_transform
     procedure :: transform=>union_transform
     procedure :: get_feature_names_out=>union_names
@@ -72,6 +92,399 @@ module sklearn_feature_composition
     real(dp), allocatable :: values(:,:)
   end type
 contains
+  subroutine composition_validate(self)
+    class(composition_matrix),intent(in)::self
+    call require(allocated(self%dense).neqv.allocated(self%sparse),'composition result must have exactly one storage type')
+    if(allocated(self%sparse))call self%sparse%validate()
+  end subroutine
+  logical function composition_is_sparse(self)result(value)
+    class(composition_matrix),intent(in)::self
+    call composition_validate(self);value=allocated(self%sparse)
+  end function
+  integer function composition_rows(self)result(value)
+    class(composition_matrix),intent(in)::self
+    call composition_validate(self)
+    if(allocated(self%sparse))then
+      value=self%sparse%n_rows
+    else
+      value=size(self%dense,1)
+    end if
+  end function
+  integer function composition_cols(self)result(value)
+    class(composition_matrix),intent(in)::self
+    call composition_validate(self)
+    if(allocated(self%sparse))then
+      value=self%sparse%n_cols
+    else
+      value=size(self%dense,2)
+    end if
+  end function
+  function composition_dense(self)result(value)
+    class(composition_matrix),intent(in)::self
+    real(dp),allocatable::value(:,:)
+    call composition_validate(self)
+    if(allocated(self%sparse))then
+      value=self%sparse%to_dense()
+    else
+      value=self%dense
+    end if
+  end function
+  subroutine mixed_scale(block,weight)
+    type(composition_matrix),intent(inout)::block
+    real(dp),intent(in)::weight
+    integer::k
+    call composition_validate(block)
+    if(allocated(block%sparse))then
+      do k=1,size(block%sparse%data)
+        block%sparse%data(k)=ieee_product(block%sparse%data(k),weight)
+      end do
+    else
+      call scale_block(block%dense,weight)
+    end if
+  end subroutine
+  function csc_roundtrip(x)result(y)
+    ! CSC -> CSR traverses columns in ascending order and retains duplicate ties.
+    ! Stable row merges avoid a workspace proportional to the feature count.
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::y
+    integer,allocatable::order(:),temp(:)
+    integer::row,first,last,n,width,a,b,ae,be,k,start,i
+    y=x;n=maxval(x%indptr(2:)-x%indptr(:x%n_rows))
+    n=max(0,n);allocate(order(n),temp(n))
+    do row=1,x%n_rows
+      first=x%indptr(row);last=x%indptr(row+1)-1;n=last-first+1
+      order(:n)=[(i,i=first,last)];width=1
+      do while(width<n)
+        start=1
+        do while(start<=n)
+          a=start;ae=int(min(int(start,int64)+width,int(n,int64)+1));b=ae
+          be=int(min(int(start,int64)+2_int64*width,int(n,int64)+1));k=start
+          do while(a<ae.and.b<be)
+            if(x%indices(order(a))<=x%indices(order(b)))then
+              temp(k)=order(a);a=a+1
+            else
+              temp(k)=order(b);b=b+1
+            end if
+            k=k+1
+          end do
+          do while(a<ae)
+            temp(k)=order(a);k=k+1;a=a+1
+          end do
+          do while(b<be)
+            temp(k)=order(b);k=k+1;b=b+1
+          end do
+          start=be
+        end do
+        order(:n)=temp(:n)
+        if(width>n/2)exit
+        width=width*2
+      end do
+      y%indices(first:last)=x%indices(order(:n));y%data(first:last)=x%data(order(:n))
+    end do
+  end function
+  function mixed_stack(blocks,n)result(z)
+    ! sklearn FeatureUnion._hstack / SciPy _construct._block (BSD).
+    ! All-CSR fast path retains raw storage; mixed COO path canonicalizes.
+    type(composition_matrix),intent(in)::blocks(:)
+    integer,intent(in)::n
+    type(composition_matrix)::z
+    type(composition_matrix),allocatable::packed(:)
+    type(csr_matrix)::sorted
+    integer(int64)::columns,stored
+    integer::i,j,k,a,b,width,rows,offset,used,start,finish,col
+    logical::any_sparse,any_dense,all_csr,all_csc
+    any_sparse=.false.;any_dense=.false.;all_csr=.true.;all_csc=.true.;columns=0;rows=-1
+    do i=1,size(blocks)
+      if(.not.allocated(blocks(i)%dense).and..not.allocated(blocks(i)%sparse))cycle
+      call composition_validate(blocks(i))
+      if(rows<0)rows=blocks(i)%n_rows()
+      call require(rows==blocks(i)%n_rows(),'composition branch sample counts differ')
+      columns=columns+blocks(i)%n_cols()
+      any_sparse=any_sparse.or.allocated(blocks(i)%sparse)
+      any_dense=any_dense.or.allocated(blocks(i)%dense)
+      all_csr=all_csr.and.allocated(blocks(i)%sparse).and.blocks(i)%sparse_format_==1
+      all_csc=all_csc.and.allocated(blocks(i)%sparse).and.blocks(i)%sparse_format_==2
+    end do
+    call require(columns<int(huge(1),int64),'composition output width exceeds integer range')
+    if(rows<0)rows=n
+    if(.not.any_sparse)then
+      allocate(z%dense(rows,int(columns)));offset=0
+      do i=1,size(blocks)
+        if(.not.allocated(blocks(i)%dense))cycle
+        width=size(blocks(i)%dense,2);z%dense(:,offset+1:offset+width)=blocks(i)%dense;offset=offset+width
+      end do
+      return
+    end if
+    allocate(packed(size(blocks)));stored=0
+    do i=1,size(blocks)
+      if(allocated(blocks(i)%sparse))then
+        packed(i)%sparse=blocks(i)%sparse
+        if(blocks(i)%sparse_format_==2)packed(i)%sparse=csc_roundtrip(packed(i)%sparse)
+      else if(allocated(blocks(i)%dense))then
+        packed(i)%sparse=csr_from_dense(blocks(i)%dense)
+      else
+        cycle
+      end if
+      stored=stored+packed(i)%sparse%nnz()
+    end do
+    call require(stored<int(huge(1),int64),'composition stored count exceeds integer range')
+    allocate(z%sparse);z%sparse%n_rows=rows;z%sparse%n_cols=int(columns)
+    allocate(z%sparse%indptr(rows+1),z%sparse%indices(int(stored)),z%sparse%data(int(stored)))
+    used=0;z%sparse%indptr(1)=1
+    do j=1,rows
+      offset=0
+      do i=1,size(packed)
+        if(.not.allocated(packed(i)%sparse))cycle
+        associate(block=>packed(i)%sparse)
+          a=block%indptr(j);b=block%indptr(j+1)-1;width=b-a+1
+          z%sparse%indices(used+1:used+width)=block%indices(a:b)+offset
+          z%sparse%data(used+1:used+width)=block%data(a:b)
+          used=used+width;offset=offset+block%n_cols
+        end associate
+      end do
+      z%sparse%indptr(j+1)=used+1
+    end do
+    if(.not.all_csr.and..not.all_csc)then
+      sorted=svm_sorted(z%sparse);used=0
+      do j=1,rows
+        start=sorted%indptr(j);finish=sorted%indptr(j+1)-1;k=start
+        do while(k<=finish)
+          col=sorted%indices(k);used=used+1
+          z%sparse%indices(used)=col;z%sparse%data(used)=sorted%data(k);k=k+1
+          do while(k<=finish)
+            if(sorted%indices(k)/=col)exit
+            z%sparse%data(used)=ieee_difference(z%sparse%data(used),-sorted%data(k));k=k+1
+          end do
+        end do
+        z%sparse%indptr(j+1)=used+1
+      end do
+      z%sparse%indices=z%sparse%indices(:used);z%sparse%data=z%sparse%data(:used)
+    end if
+    call z%sparse%validate()
+  end function
+  recursive subroutine sparse_fit_model(model,x,names)
+    class(*),intent(inout)::model
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::names(:)
+    select type(model)
+    type is(function_transformer)
+      call model%fit(x,names)
+    type is(feature_union)
+      call model%fit(x,names)
+    type is(standard_scaler)
+      call model%fit(x)
+    type is(maxabs_scaler)
+      call model%fit(x)
+    type is(robust_scaler)
+      call model%fit(x)
+    type is(quantile_transformer)
+      call model%fit(x)
+    type is(simple_imputer)
+      call model%fit(x,names)
+    type is(pca)
+      call model%fit(x)
+    type is(truncated_svd)
+      call model%fit(x)
+    type is(variance_threshold)
+      call model%fit(x)
+    type is(missing_indicator)
+      call model%fit(x)
+    class default
+      call require(.false.,'FeatureUnion transformer does not support CSR input')
+    end select
+  end subroutine
+  recursive function sparse_transform_model(model,x)result(z)
+    class(*),intent(in)::model
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::z
+    select type(model)
+    type is(function_transformer)
+      if(associated(model%func_csr_to_dense))then
+        z%dense=model%transform_to_dense(x)
+      else
+        z%sparse=model%transform(x)
+      end if
+    type is(feature_union)
+      z=model%transform_mixed(x)
+    type is(standard_scaler)
+      z%sparse=model%transform(x)
+    type is(maxabs_scaler)
+      z%sparse=model%transform(x)
+    type is(robust_scaler)
+      z%sparse=model%transform(x)
+    type is(quantile_transformer)
+      z%sparse=model%transform(x);z%sparse_format_=2
+    type is(simple_imputer)
+      z%sparse=model%transform(x);z%sparse_format_=2
+    type is(pca)
+      z%dense=model%transform(x)
+    type is(truncated_svd)
+      z%dense=model%transform(x)
+    type is(variance_threshold)
+      z%sparse=model%transform(x)
+    type is(missing_indicator)
+      z%sparse=model%transform(x);z%sparse_format_=2
+    class default
+      call require(.false.,'FeatureUnion transformer does not support CSR input')
+    end select
+  end function
+  recursive function mixed_transform_model(model,x)result(z)
+    class(*),intent(in)::model
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::z
+    select type(model)
+    type is(function_transformer)
+      if(associated(model%func_dense_to_csr))then
+        z%sparse=model%transform_to_csr(x)
+      else
+        z%dense=model%transform(x)
+      end if
+    type is(feature_union)
+      z=model%transform_mixed(x)
+    class default
+      z%dense=transform_model(model,x)
+    end select
+  end function
+  recursive function mixed_fit_model(model,x,names)result(z)
+    class(*),intent(inout)::model
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::names(:)
+    type(composition_matrix)::z
+    select type(model)
+    type is(feature_union)
+      z=model%fit_transform_mixed(x,names)
+    type is(function_transformer)
+      call model%fit(x,names);z=mixed_transform_model(model,x)
+    class default
+      z%dense=fit_transform_model(model,x,names)
+    end select
+  end function
+  recursive function sparse_fit_map(model,x,names)result(z)
+    class(*),intent(inout)::model
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::names(:)
+    type(composition_matrix)::z
+    select type(model)
+    type is(feature_union)
+      z=model%fit_transform_mixed(x,names)
+    type is(pca)
+      z%dense=model%fit_transform(x)
+    type is(truncated_svd)
+      z%dense=model%fit_transform(x)
+    class default
+      call sparse_fit_model(model,x,names);z=sparse_transform_model(model,x)
+    end select
+  end function
+  subroutine union_prepare(self,p,names)
+    class(feature_union),intent(inout)::self
+    integer,intent(in)::p
+    type(feature_string),optional,intent(in)::names(:)
+    type(function_transformer)::identity
+    integer::i
+    self%fitted_=.false.
+    if(.not.allocated(self%transformer_list))allocate(self%transformer_list(0))
+    call validate_branches(self%transformer_list,.false.)
+    call record_names(self%feature_names_in_,p,names);self%n_features_in_=p
+    identity%feature_names_out='one-to-one'
+    do i=1,size(self%transformer_list)
+      associate(branch=>self%transformer_list(i))
+        branch%output_start_=1;branch%output_stop_=0
+        if(branch%action/='passthrough')cycle
+        if(allocated(branch%model))deallocate(branch%model)
+        allocate(branch%model,source=identity);branch%action='transform'
+      end associate
+    end do
+  end subroutine
+  recursive subroutine union_fit_csr(self,x,feature_names)
+    class(feature_union),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    integer::i
+    call x%validate();call union_prepare(self,x%n_cols,feature_names)
+    do i=1,size(self%transformer_list)
+      associate(branch=>self%transformer_list(i))
+        if(branch%action=='drop')cycle
+        call sparse_fit_model(branch%model,x,feature_names)
+      end associate
+    end do
+    self%n_features_out_=-1;self%fitted_=.true.
+  end subroutine
+  recursive function union_mixed_fit_dense(self,x,feature_names)result(z)
+    class(feature_union),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::z
+    type(composition_matrix),allocatable::blocks(:)
+    integer::i,width
+    integer(int64)::start
+    call union_prepare(self,size(x,2),feature_names)
+    allocate(blocks(size(self%transformer_list)));start=1
+    do i=1,size(blocks)
+      associate(branch=>self%transformer_list(i))
+        if(branch%action=='drop')cycle
+        blocks(i)=mixed_fit_model(branch%model,x,feature_names)
+        call mixed_scale(blocks(i),branch%weight)
+        width=blocks(i)%n_cols()
+        call require(start+int(width,int64)<=int(huge(1),int64),'composition output width exceeds integer range')
+        branch%output_start_=int(start);branch%output_stop_=int(start+width-1);start=start+width
+      end associate
+    end do
+    z=mixed_stack(blocks,size(x,1));self%n_features_out_=z%n_cols();self%fitted_=.true.
+  end function
+  recursive function union_mixed_fit_csr(self,x,feature_names)result(z)
+    class(feature_union),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::z
+    type(composition_matrix),allocatable::blocks(:)
+    integer::i,width
+    integer(int64)::start
+    call x%validate();call union_prepare(self,x%n_cols,feature_names)
+    allocate(blocks(size(self%transformer_list)));start=1
+    do i=1,size(blocks)
+      associate(branch=>self%transformer_list(i))
+        if(branch%action=='drop')cycle
+        blocks(i)=sparse_fit_map(branch%model,x,feature_names)
+        call mixed_scale(blocks(i),branch%weight)
+        width=blocks(i)%n_cols()
+        call require(start+int(width,int64)<=int(huge(1),int64),'composition output width exceeds integer range')
+        branch%output_start_=int(start);branch%output_stop_=int(start+width-1);start=start+width
+      end associate
+    end do
+    z=mixed_stack(blocks,x%n_rows);self%n_features_out_=z%n_cols();self%fitted_=.true.
+  end function
+  recursive function union_mixed_dense(self,x)result(z)
+    class(feature_union),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::z
+    type(composition_matrix),allocatable::blocks(:)
+    integer::i
+    call require(self%fitted_,'FeatureUnion is not fitted')
+    allocate(blocks(size(self%transformer_list)))
+    do i=1,size(blocks)
+      associate(branch=>self%transformer_list(i))
+        if(branch%action=='drop')cycle
+        blocks(i)=mixed_transform_model(branch%model,x);call mixed_scale(blocks(i),branch%weight)
+      end associate
+    end do
+    z=mixed_stack(blocks,size(x,1))
+  end function
+  recursive function union_mixed_csr(self,x)result(z)
+    class(feature_union),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::z
+    type(composition_matrix),allocatable::blocks(:)
+    integer::i
+    call require(self%fitted_,'FeatureUnion is not fitted');call x%validate()
+    allocate(blocks(size(self%transformer_list)))
+    do i=1,size(blocks)
+      associate(branch=>self%transformer_list(i))
+        if(branch%action=='drop')cycle
+        blocks(i)=sparse_transform_model(branch%model,x);call mixed_scale(blocks(i),branch%weight)
+      end associate
+    end do
+    z=mixed_stack(blocks,x%n_rows)
+  end function
   function integer_text(i) result(s)
     integer, intent(in) :: i
     character(:), allocatable :: s
@@ -696,51 +1109,23 @@ contains
     self%n_features_out_=-1;self%fitted_=.true.
   end subroutine
   recursive function union_fit_transform(self,x,feature_names) result(z)
-    class(feature_union), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    type(feature_string), optional, intent(in) :: feature_names(:)
-    real(dp), allocatable :: z(:,:)
-    type(matrix_block), allocatable :: blocks(:)
-    integer :: i,start,width
-    type(function_transformer) :: identity
-    self%fitted_=.false.
-    if(.not.allocated(self%transformer_list)) allocate(self%transformer_list(0))
-    call validate_branches(self%transformer_list,.false.)
-    call record_names(self%feature_names_in_,size(x,2),feature_names);self%n_features_in_=size(x,2)
-    allocate(blocks(size(self%transformer_list)));start=1
-    do i=1,size(blocks)
-      associate(branch=>self%transformer_list(i))
-        branch%output_start_=1;branch%output_stop_=0
-        if(branch%action=='drop') cycle
-        if(branch%action=='passthrough') then
-          identity%feature_names_out='one-to-one'
-          if(allocated(branch%model)) deallocate(branch%model)
-          allocate(branch%model,source=identity);branch%action='transform'
-        end if
-        blocks(i)%values=fit_transform_model(branch%model,x,feature_names)
-        call scale_block(blocks(i)%values,branch%weight)
-        width=size(blocks(i)%values,2);branch%output_start_=start;branch%output_stop_=start+width-1
-        start=start+width
-      end associate
-    end do
-    z=concatenate(blocks,size(x,1));self%n_features_out_=size(z,2);self%fitted_=.true.
+    class(feature_union),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::z(:,:)
+    type(composition_matrix)::result
+    result=self%fit_transform_mixed(x,feature_names)
+    call require(allocated(result%dense),'FeatureUnion sparse result requires fit_transform_mixed')
+    call move_alloc(result%dense,z)
   end function
   recursive function union_transform(self,x) result(z)
-    class(feature_union), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: z(:,:)
-    type(matrix_block), allocatable :: blocks(:)
-    integer :: i
-    call require(self%fitted_,'FeatureUnion is not fitted')
-    allocate(blocks(size(self%transformer_list)))
-    do i=1,size(blocks)
-      associate(branch=>self%transformer_list(i))
-        if(branch%action=='drop') cycle
-        blocks(i)%values=transform_model(branch%model,x)
-        call scale_block(blocks(i)%values,branch%weight)
-      end associate
-    end do
-    z=concatenate(blocks,size(x,1))
+    class(feature_union),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    type(composition_matrix)::result
+    result=self%transform_mixed(x)
+    call require(allocated(result%dense),'FeatureUnion sparse result requires transform_mixed')
+    call move_alloc(result%dense,z)
   end function
   recursive function union_names(self,input_features) result(output)
     class(feature_union), intent(in) :: self

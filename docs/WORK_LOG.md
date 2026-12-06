@@ -19500,3 +19500,22 @@ unfinished. The overall translation remains active; nothing was pushed.
 
 Post-cleanup verification passes with retained hashes intact and all 43 recorded
 temporary executables absent. The overall translation remains active. No push.
+
+
+## FeatureUnion mixed storage (preliminary)
+
+FeatureUnion now dispatches dense and CSR inputs through storage-aware callback
+and nested union graphs, returning an owned composition_matrix helper. Native
+CSR preprocessing/decomposition/selection branch routes are added. Stacking
+preserves Source all-CSR raw storage, mixed COO canonicalization and all-CSC
+stable ordering. Weighted and all-drop results follow Source storage choices.
+The Source matrix covers 11,376 configurations: all 11,344 accepted results
+match, and 32 RobustScaler/QuantileTransformer sparse padding errors produce
+the intended native diagnostic. Nine native configuration/storage guards pass.
+The retained first matrix exposed ten missing QuantileTransformer CSC format
+hints; no Source expectations were changed. Two harness issues (Source error
+collection/mapping and recursive test PRINT) are retained separately. Final
+fresh-package, checked/O3, regression and cleanup evidence follows. Core counts
+remain 225 public types / 207 estimator counterparts; composition_matrix is a
+storage helper. Original MIT adapters retain sklearn/SciPy BSD attribution.
+Full sparse pipeline/column graphs and broader API/numerical parity remain open.

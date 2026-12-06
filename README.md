@@ -41,6 +41,9 @@ and the `function_csr` example.
 Dense/CSR conversion callbacks use explicit result-storage methods; see the
 [mixed-storage API](docs/API.md#functiontransformer-mixed-densecsr-storage)
 and the `function_mixed` example.
+FeatureUnion supports dense/CSR branches and nested unions through owned mixed
+results; see the [composition API](docs/API.md#featureunion-densecsr-composition)
+and the `union_mixed` example.
 
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).
