@@ -19884,3 +19884,24 @@ controls and fitted storage. Existing MIT and upstream notices remain intact.
 Core counts stay 225 public types / 207 estimator-name counterparts. Broader
 interfaces and full parity remain unfinished; the overall goal remains active.
 Nothing is pushed.
+
+
+## Joint coordinate estimators in composition (in progress, 2026-12-07)
+
+ElasticNet and Lasso matrix fits now use their existing native dense/CSR
+coordinate solvers through the shared matrix adapters, Pipeline tails and
+TransformedTargetRegressor. Joint target-wrapper fits retain one fitted model;
+target-wrapper cloning clears warm coefficients, whereas Pipeline refits
+preserve configured warm starts. Matrix cross-validation, scoring and parameter
+search dispatch to the same native methods. ElasticNetCV/LassoCV participate for
+one response and reject multiple responses, as in sklearn 1.6.1.
+
+A fresh external fpm consumer passes. Preliminary comparisons pass 2,000
+composition configurations and 64 matrix cross-validation/search configurations.
+The initial 28 comparison failures came from a driver prefit using dense inputs
+where Source used duplicate CSR storage. Correcting the driver preserves every
+original Source result and passes all cases; original evidence is retained.
+Native lifecycle checks pass, and a 1,000-by-100,000 CSR case uses 19,447,808
+peak working-set bytes versus 800,000,000 bytes for a dense design. Final build
+profiles, audit and executable cleanup remain pending. Core counts remain
+225 public types / 207 estimator-name counterparts; full parity is unfinished.

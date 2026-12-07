@@ -20,7 +20,7 @@ module sklearn_matrix_models
  use sklearn_mlp_adapters,only:reset_mlp_fit,set_mlp_params
  use sklearn_metrics,only:accuracy_score
  use sklearn_multiclass,only:one_vs_rest_classifier
- use sklearn_linear_model,only:linear_regression,ridge
+ use sklearn_linear_model,only:linear_regression,ridge,elastic_net
  use sklearn_kernel_ridge,only:kernel_ridge
  use sklearn_gaussian_process,only:gaussian_process_regressor
  use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso,multi_task_elastic_net_cv,multi_task_lasso_cv
@@ -400,6 +400,7 @@ contains
    call model%fit(x,y,weights)
   type is(linear_regression);call model%fit(x,y,weights)
   type is(ridge);call model%fit(x,y,weights)
+  class is(elastic_net);call model%fit(x,y,weights)
   type is(kernel_ridge);call model%fit(x,y,weights)
   type is(gaussian_process_regressor)
    call require(.not.present(weights),'GPR fit does not accept sample_weight')
@@ -450,6 +451,7 @@ contains
   type is(dummy_regressor);values=model%predict_multi(x)
   type is(linear_regression);values=model%predict_matrix(x)
   type is(ridge);values=model%predict_matrix(x)
+  class is(elastic_net);values=model%predict_matrix(x)
   type is(kernel_ridge);values=model%predict_multi(x)
   type is(gaussian_process_regressor);values=model%predict_multi(x)
   class is(multi_task_elastic_net);values=model%predict(x)
@@ -484,6 +486,7 @@ contains
   type is(dummy_regressor);value=model%score(x,y)
   type is(linear_regression);value=model%score(x,y)
   type is(ridge);value=model%score(x,y)
+  class is(elastic_net);value=model%score(x,y)
   type is(kernel_ridge);value=model%score(x,y)
   type is(gaussian_process_regressor);value=model%score(x,y)
   class is(multi_task_elastic_net);value=model%score(x,y)

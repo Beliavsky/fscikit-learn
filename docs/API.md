@@ -18446,3 +18446,23 @@ Ridge's singleton coefficient shape is normalized to Python for comparison;
 Fortran matrix_target_ separately retains input rank for typed prediction APIs.
 Other composition wrappers retain their individually documented adapters.
 See example/composition_linear_controls.f90.
+
+
+## Joint ElasticNet and Lasso composition
+
+Dense/CSR Pipeline matrix fits and TransformedTargetRegressor joint fits accept
+elastic_net and lasso. The target wrapper retains one regressor_ containing
+coef_matrix_, intercepts_, n_iter_per_target_ and dual_gaps_. Pipeline refits
+preserve warm_start state; every target-wrapper fit clones constructor controls
+and clears fitted coefficients. Target transformers fit unweighted targets,
+then the regressor receives optional sample weights. Predictions and scores
+accept dense or CSR queries through the native matrix methods.
+
+Matrix cross_validate, cross_val_predict and grid_search_cv support these
+estimators for dense features. Searches and CV folds use cold constructor
+clones even when the supplied prototype was already fitted with warm_start.
+ElasticNetCV/LassoCV retain their one-response restriction; use MultiTask
+counterparts for multi-task regularization. Independent multioutput ElasticNet
+and Lasso objectives differ from MultiTask's joint feature-group penalty.
+See example/joint_coordinate_composition.f90. Broader storage/routing limits
+of each surrounding wrapper continue to apply.

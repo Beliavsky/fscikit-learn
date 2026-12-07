@@ -3,7 +3,8 @@
 module sklearn_matrix_regression
  use sklearn_common,only:dp,require
  use sklearn_sparse,only:csr_matrix
- use sklearn_linear_model,only:linear_regression,ridge
+ use sklearn_linear_model,only:linear_regression,ridge,elastic_net
+ use sklearn_sgd_clone,only:reset_sgd_fit
  use sklearn_kernel_ridge,only:kernel_ridge
  use sklearn_gaussian_process,only:gaussian_process_regressor
  use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso,multi_task_elastic_net_cv,multi_task_lasso_cv
@@ -50,6 +51,8 @@ contains
   type(multi_task_elastic_net_cv)::enet_cv
   type(multi_task_lasso_cv)::lasso_cv
   select type(model)
+  class is(elastic_net)
+   call reset_sgd_fit(model)
   type is(multi_task_elastic_net)
    call copy_constructor(model,enet);model=enet
   type is(multi_task_lasso)
@@ -66,6 +69,7 @@ contains
   select type(model)
   type is(linear_regression)
   type is(ridge)
+  class is(elastic_net)
   type is(kernel_ridge)
   type is(gaussian_process_regressor)
   class is(multi_task_elastic_net)
@@ -92,6 +96,7 @@ contains
   select type(model)
   type is(linear_regression);call model%fit(x,y,sample_weight)
   type is(ridge);call model%fit(x,y,sample_weight)
+  class is(elastic_net);call model%fit(x,y,sample_weight)
   type is(kernel_ridge);call model%fit(x,y,sample_weight)
   type is(gaussian_process_regressor)
    call require(.not.present(sample_weight),'GPR fit does not accept sample_weight');call model%fit(x,y)
@@ -130,6 +135,7 @@ contains
     vector=model%predict(x);y=reshape(vector,[size(vector),1])
    end if
   type is(kernel_ridge);y=model%predict_multi(x)
+  class is(elastic_net);y=model%predict_matrix(x)
   type is(gaussian_process_regressor);y=model%predict_multi(x)
   class is(multi_task_elastic_net);y=model%predict(x)
   class is(decision_tree_regressor);y=model%predict_multi(x)
@@ -155,6 +161,7 @@ contains
   select type(model)
   type is(linear_regression);call model%fit(x,y,sample_weight)
   type is(ridge);call model%fit(x,y,sample_weight)
+  class is(elastic_net);call model%fit(x,y,sample_weight)
   type is(kernel_ridge);call model%fit(x,y,sample_weight)
   type is(kneighbors_regressor)
    call require(.not.present(sample_weight),'KNeighborsRegressor fit does not accept sample_weight');call model%fit(x,y)
@@ -187,6 +194,7 @@ contains
     vector=model%predict(x);y=reshape(vector,[size(vector),1])
    end if
   type is(kernel_ridge);y=model%predict_multi(x)
+  class is(elastic_net);y=model%predict_matrix(x)
   type is(kneighbors_regressor)
    block
     type(kneighbors_regressor)::copy
