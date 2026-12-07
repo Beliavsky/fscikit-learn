@@ -25909,3 +25909,26 @@ modules, objects, archives and reports remain. Evidence is under
 validation/results/svr_composition. Existing MIT/BSD notices remain intact;
 full API/numerical equivalence and the overall translation remain unfinished.
 Nothing was pushed.
+
+
+## Coordinate/SVM independent outputs and chains (in progress, 2026-12-07)
+
+MultiOutputRegressor and RegressorChain accept ElasticNet/Lasso, their scalar
+CV variants, SVR/NuSVR and LinearSVR through dense/CSR fitting and queries. Each
+head and chain-CV fold resets fitted constructor state; optional weights reach
+full fits, while Source chain cross_val_predict folds remain unweighted. These
+bases reject partial_fit. Existing dense and CSR response dispatch is shared.
+
+Native lifecycle/ownership tests and a 12-by-one-billion CSR independent/chain
+SVM memory case pass. A fresh actual fpm consumer passes with 293 snapshot files.
+Preliminary Source comparisons cover 1,428 configurations: 1,284 accepted and
+144 expected failures, including eight Source CV uninitialized-selection errors
+on duplicate CSR inputs that map to explicit nonfinite-selection rejection.
+Four single-output precomputed-chain rejection-message harness mismatches were
+corrected with Source expectations unchanged. Independent recursive coefficient/
+kernel expansions pass 2,850 heads, dual feasibility passes 682 heads, and
+weighted R2 passes all accepted cases. Precomputed prediction preserves Source's
+positive-weight-problem column aliases; named-kernel support geometry uses the
+physical support rows. No new estimator type or public extension is introduced.
+Final frozen profiles, audit and cleanup remain pending. Counts stay 225 public
+types / 207 estimator names; full translation remains unfinished. No push.

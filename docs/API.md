@@ -18499,3 +18499,27 @@ tol, max_iter and shrinking. LinearSVR adds loss, dual, fit_intercept,
 intercept_scaling and random_state. Cache-size controls and binary persistence
 retain their documented limitations; kernel working matrices remain dense.
 See example/svr_composition.f90.
+
+
+## Coordinate and SVM multioutput bases
+
+multi_output_regressor and regressor_chain accept elastic_net, lasso,
+elastic_net_cv, lasso_cv, svr, nu_svr and linear_svr for dense/CSR features.
+For example, call model%fit(x,targets,base,sample_weight) with a matrix target;
+model%predict(query) returns one column per original target. RegressorChain
+supports explicit/reverse/random target order and optional cross-validation.
+Every output/fold clones constructor controls and clears fitted state, including
+warm coordinate coefficients; repeated wrapper fits remain cold. Owned wrapper
+assignment preserves fitted copies. Sample weights reach each full head, while
+chain CV predictions follow the pinned Source's unweighted inner-fold behavior.
+These bases do not implement partial_fit and reject that wrapper operation.
+
+Kernel-SVM storage restrictions remain: a CSR fit accepts either query storage;
+a dense fit rejects CSR queries, and precomputed kernels require dense inputs.
+A multi-stage precomputed-kernel chain rejects augmented nonsquare kernels;
+a single-output chain can fit a square Gram matrix. Source support_ uses indices
+in the positive-weight problem for dense and CSR models. Physical support rows
+are distinct; precomputed query columns retain Source's local-index aliases.
+Constructor CV failures on raw duplicate CSR may leave no finite alpha candidate;
+Native reports an explicit nonfinite-selection failure rather than Source's
+uninitialized-variable exception. See example/multioutput_bases.f90.

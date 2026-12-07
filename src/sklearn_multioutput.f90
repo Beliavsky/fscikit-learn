@@ -13,6 +13,9 @@ module sklearn_multioutput
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,bernoulli_nb,complement_nb,categorical_nb
   use sklearn_sgd, only: sgd_regressor,sgd_classifier
   use sklearn_sgd_clone, only: reset_sgd_fit
+  use sklearn_linear_model,only:elastic_net
+  use sklearn_svm,only:svr,nu_svr,linear_svr
+  use sklearn_svm_clone,only:reset_svm_regression_clone
   use sklearn_neighbors, only: kneighbors_regressor,kneighbors_classifier
   use sklearn_tree, only: decision_tree_regressor,decision_tree_classifier
   use sklearn_model_selection, only: kfold,index_split
@@ -155,6 +158,15 @@ contains
     class(*), intent(in) :: model
     logical, intent(in) :: weighted,streaming
     select type(model)
+    type is(svr)
+      call require(.not.streaming,'multioutput regressor base has no native partial_fit');return
+    type is(nu_svr)
+      call require(.not.streaming,'multioutput regressor base has no native partial_fit');return
+    type is(linear_svr)
+      call require(.not.streaming,'multioutput regressor base has no native partial_fit');return
+    class is(elastic_net)
+      call require(.not.streaming,'multioutput regressor base has no native partial_fit');return
+
     type is(mlp_regressor)
       call require(.not.weighted,'MLP fit has no sample_weight in sklearn 1.6.1');return
     type is(hist_gradient_boosting_regressor)
@@ -186,6 +198,15 @@ contains
     real(dp), intent(in), optional :: weights(:)
     logical, intent(in) :: streaming
     select type(model)
+    type is(svr)
+      call reset_svm_regression_clone(model);call model%fit(x,y,weights)
+    type is(nu_svr)
+      call reset_svm_regression_clone(model);call model%fit(x,y,weights)
+    type is(linear_svr)
+      call reset_svm_regression_clone(model);call model%fit(x,y,weights)
+    class is(elastic_net)
+      call reset_sgd_fit(model);call model%fit(x,y,weights)
+
     type is(mlp_regressor)
       if(streaming)then
         call model%partial_fit(x,y)
@@ -283,23 +304,7 @@ contains
     call independent_features(x); call require(size(x,2)==self%n_features_in_,'multioutput feature count mismatch')
     allocate(y(size(x,1),self%n_outputs_))
     do j=1,self%n_outputs_
-      select type(model=>self%estimators_(j)%estimator_)
-    type is(mlp_regressor);y(:,j)=model%predict(x)
-    type is(hist_gradient_boosting_regressor)
-      y(:,j)=model%predict(x)
-    type is(gradient_boosting_regressor)
-      y(:,j)=model%predict(x)
-      class is(linear_regression)
-        y(:,j)=model%predict(x)
-      type is(passive_aggressive_regressor)
-        y(:,j)=model%predict(x)
-      type is(sgd_regressor)
-        y(:,j)=model%predict(x)
-      type is(kneighbors_regressor)
-        y(:,j)=model%predict(x)
-      class is(decision_tree_regressor)
-        y(:,j)=model%predict(x)
-      end select
+      y(:,j)=regression_response(self%estimators_(j)%estimator_,x)
     end do
   end function
 
@@ -628,6 +633,11 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
     select type(model)
+    type is(svr);y=model%predict(x)
+    type is(nu_svr);y=model%predict(x)
+    type is(linear_svr);y=model%predict(x)
+    class is(elastic_net);y=model%predict(x)
+
     type is(mlp_regressor);y=model%predict(x)
     type is(hist_gradient_boosting_regressor)
       y=model%predict(x)
@@ -1180,6 +1190,15 @@ contains
     real(dp), intent(in), optional :: weights(:)
     logical, intent(in) :: streaming
     select type(model)
+    type is(svr)
+      call reset_svm_regression_clone(model);call model%fit(x,y,weights)
+    type is(nu_svr)
+      call reset_svm_regression_clone(model);call model%fit(x,y,weights)
+    type is(linear_svr)
+      call reset_svm_regression_clone(model);call model%fit(x,y,weights)
+    class is(elastic_net)
+      call reset_sgd_fit(model);call model%fit(x,y,weights)
+
     type is(mlp_regressor)
       if(streaming)then
         call model%partial_fit(x,y)
@@ -1274,17 +1293,7 @@ contains
     call independent_features_csr(x); call require(x%n_cols==self%n_features_in_,'multioutput feature count mismatch')
     allocate(y(x%n_rows,self%n_outputs_))
     do j=1,self%n_outputs_
-      select type(model=>self%estimators_(j)%estimator_)
-    type is(mlp_regressor);y(:,j)=model%predict(x)
-      class is(linear_regression)
-        y(:,j)=model%predict(x)
-      type is(passive_aggressive_regressor)
-        y(:,j)=model%predict(x)
-      type is(sgd_regressor)
-        y(:,j)=model%predict(x)
-      class default
-      call require(.false.,'multioutput base has no native sparse response')
-    end select
+      y(:,j)=regression_response_csr(self%estimators_(j)%estimator_,x)
     end do
   end function
 
@@ -1511,6 +1520,11 @@ contains
     type(csr_matrix), intent(in) :: x
     real(dp), allocatable :: y(:)
     select type(model)
+    type is(svr);y=model%predict(x)
+    type is(nu_svr);y=model%predict(x)
+    type is(linear_svr);y=model%predict(x)
+    class is(elastic_net);y=model%predict(x)
+
     type is(mlp_regressor);y=model%predict(x)
     class is(linear_regression)
       y=model%predict(x)

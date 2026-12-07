@@ -76,6 +76,11 @@ wrappers, with one-column matrix adapters and precomputed-kernel model
 selection. See the [SVR composition API](docs/API.md#svr-composition-and-precomputed-kernels)
 and [example/svr_composition.f90](example/svr_composition.f90).
 
+Independent multioutput regressors and regressor chains accept weighted
+coordinate-descent and SVM bases with dense/CSR storage. See the
+[multioutput base API](docs/API.md#coordinate-and-svm-multioutput-bases) and
+[example/multioutput_bases.f90](example/multioutput_bases.f90).
+
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).
 Trees and forests also support integer, fractional, `sqrt`, `log2`, and all-feature
