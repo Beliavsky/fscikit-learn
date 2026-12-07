@@ -3,6 +3,7 @@
 module sklearn_feature_composition
   use sklearn_sparse,only:csr_matrix,csr_from_dense
   use sklearn_libsvm_sparse,only:svm_sorted
+  use sklearn_numpy_ordering,only:numpy_argsort
   use,intrinsic::iso_fortran_env,only:int64
   use sklearn_transformer_protocol, only: dense_transformer
   use sklearn_common, only: dp,require
@@ -17,7 +18,7 @@ module sklearn_feature_composition
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_is_negative
   implicit none
   private
-  public :: column_transformer,feature_union,transformer_branch,column_selector,feature_name_formatter,composition_matrix
+  public :: column_transformer,feature_union,transformer_branch,column_selector,sparse_column_selector,feature_name_formatter,composition_matrix
   ! Internal adapters shared with sequential pipelines, not facade algorithms.
   public :: supported,fit_model,fit_transform_model,transform_model,model_names,input_names,integer_text,real_text
   abstract interface
@@ -31,6 +32,12 @@ module sklearn_feature_composition
       type(feature_string), intent(in) :: feature_names(:)
       integer, allocatable, intent(out) :: indices(:)
     end subroutine
+    subroutine sparse_column_selector(x,feature_names,indices)
+      import csr_matrix,feature_string
+      type(csr_matrix),intent(in)::x
+      type(feature_string),intent(in)::feature_names(:)
+      integer,allocatable,intent(out)::indices(:)
+    end subroutine
   end interface
   type :: transformer_branch
     character(:), allocatable :: name
@@ -40,6 +47,7 @@ module sklearn_feature_composition
     logical, allocatable :: mask(:)
     type(feature_string), allocatable :: column_names(:)
     procedure(column_selector), pointer, nopass :: selector=>null()
+    procedure(sparse_column_selector),pointer,nopass::selector_csr=>null()
     real(dp) :: weight=1
     integer :: output_start_=1,output_stop_=0
   end type
@@ -49,10 +57,16 @@ module sklearn_feature_composition
     procedure(feature_name_formatter), pointer, nopass :: name_formatter=>null()
     type(feature_string), allocatable :: feature_names_in_(:)
     logical :: verbose_feature_names_out=.true.,sparse_output_=.false.
+    real(dp)::sparse_threshold=.3_dp
     integer :: n_features_in_=0,n_features_out_=0
     logical, private :: fitted_=.false.
   contains
-    procedure :: fit=>column_fit
+    procedure,private::fit_dense=>column_fit,fit_csr=>column_fit_csr
+    generic::fit=>fit_dense,fit_csr
+    procedure,private::mixed_fit_dense=>column_mixed_fit_dense,mixed_fit_csr=>column_mixed_fit_csr
+    generic::fit_transform_mixed=>mixed_fit_dense,mixed_fit_csr
+    procedure,private::mixed_dense=>column_mixed_dense,mixed_csr=>column_mixed_csr
+    generic::transform_mixed=>mixed_dense,mixed_csr
     procedure :: fit_transform=>column_fit_transform
     procedure :: transform=>column_transform
     procedure :: get_feature_names_out=>column_names
@@ -271,6 +285,8 @@ contains
       call model%fit(x,names)
     type is(feature_union)
       call model%fit(x,names)
+    type is(column_transformer)
+      call model%fit(x,names)
     type is(standard_scaler)
       call model%fit(x)
     type is(maxabs_scaler)
@@ -305,6 +321,8 @@ contains
         z%sparse=model%transform(x)
       end if
     type is(feature_union)
+      z=model%transform_mixed(x)
+    type is(column_transformer)
       z=model%transform_mixed(x)
     type is(standard_scaler)
       z%sparse=model%transform(x)
@@ -341,6 +359,8 @@ contains
       end if
     type is(feature_union)
       z=model%transform_mixed(x)
+    type is(column_transformer)
+      z=model%transform_mixed(x)
     class default
       z%dense=transform_model(model,x)
     end select
@@ -352,6 +372,8 @@ contains
     type(composition_matrix)::z
     select type(model)
     type is(feature_union)
+      z=model%fit_transform_mixed(x,names)
+    type is(column_transformer)
       z=model%fit_transform_mixed(x,names)
     type is(function_transformer)
       call model%fit(x,names);z=mixed_transform_model(model,x)
@@ -366,6 +388,8 @@ contains
     type(composition_matrix)::z
     select type(model)
     type is(feature_union)
+      z=model%fit_transform_mixed(x,names)
+    type is(column_transformer)
       z=model%fit_transform_mixed(x,names)
     type is(pca)
       z%dense=model%fit_transform(x)
@@ -862,7 +886,7 @@ contains
     integer, allocatable :: columns(:)
     integer :: choices,i
     choices=merge(1,0,allocated(branch%columns))+merge(1,0,allocated(branch%mask))+ &
-      merge(1,0,allocated(branch%column_names))+merge(1,0,associated(branch%selector))
+      merge(1,0,allocated(branch%column_names))+merge(1,0,associated(branch%selector).or.associated(branch%selector_csr))
     call require(choices==1,'ColumnTransformer requires exactly one column selector per branch')
     if(allocated(branch%columns)) then
       columns=branch%columns
@@ -877,6 +901,7 @@ contains
         columns(i)=find_name(names,branch%column_names(i)%text)
       end do
     else
+      call require(associated(branch%selector),'ColumnTransformer selector does not accept dense input')
       call branch%selector(x,names,columns)
       call require(allocated(columns),'ColumnTransformer selector returned unallocated indices')
     end if
@@ -886,8 +911,241 @@ contains
     type(transformer_branch), intent(inout) :: branch
     if(allocated(branch%mask)) deallocate(branch%mask)
     if(allocated(branch%column_names)) deallocate(branch%column_names)
-    nullify(branch%selector)
+    nullify(branch%selector,branch%selector_csr)
   end subroutine
+  function selected_columns_csr(branch,x,names,has_names)result(columns)
+    type(transformer_branch),intent(in)::branch
+    type(csr_matrix),intent(in)::x
+    type(feature_string),intent(in)::names(:)
+    logical,intent(in)::has_names
+    integer,allocatable::columns(:)
+    integer::choices,i
+    choices=merge(1,0,allocated(branch%columns))+merge(1,0,allocated(branch%mask))+ &
+      merge(1,0,allocated(branch%column_names))+merge(1,0,associated(branch%selector).or.associated(branch%selector_csr))
+    call require(choices==1,'ColumnTransformer requires exactly one column selector per branch')
+    if(allocated(branch%columns))then
+      columns=branch%columns
+    else if(allocated(branch%mask))then
+      call require(size(branch%mask)==x%n_cols,'ColumnTransformer mask width mismatch')
+      columns=pack([(i,i=1,x%n_cols)],branch%mask)
+    else if(allocated(branch%column_names))then
+      call require(has_names,'ColumnTransformer named selection requires feature names')
+      allocate(columns(size(branch%column_names)))
+      do i=1,size(columns)
+        call require(allocated(branch%column_names(i)%text),'ColumnTransformer selected name is unallocated')
+        columns(i)=find_name(names,branch%column_names(i)%text)
+      end do
+    else
+      call require(associated(branch%selector_csr),'ColumnTransformer selector does not accept CSR input')
+      call branch%selector_csr(x,names,columns)
+      call require(allocated(columns),'ColumnTransformer selector returned unallocated indices')
+    end if
+    call require(all(columns>=1).and.all(columns<=x%n_cols),'ColumnTransformer column index out of bounds')
+  end function
+  integer function column_bound(keys,value,upper)result(a)
+    integer,intent(in)::keys(:),value
+    logical,intent(in)::upper
+    integer::b,m
+    a=1;b=size(keys)+1
+    do while(a<b)
+      m=a+(b-a)/2
+      if(keys(m)<value.or.(upper.and.keys(m)==value))then
+        a=m+1
+      else
+        b=m
+      end if
+    end do
+  end function
+  function column_gather(x,columns)result(z)
+    ! SciPy CSR minor fancy indexing: input-node order, then NumPy argsort ties.
+    ! Default-integer keys are exactly represented by the shared real64 sorter.
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::columns(:)
+    type(csr_matrix)::z
+    integer,allocatable::order(:),keys(:)
+    integer(int64)::stored
+    integer::i,j,k,a,b,used
+    call x%validate()
+    call require(all(columns>=1).and.all(columns<=x%n_cols),'ColumnTransformer column index out of bounds')
+    order=numpy_argsort(real(columns,dp));keys=columns(order);stored=0
+    do k=1,x%nnz()
+      a=column_bound(keys,x%indices(k),.false.)
+      b=column_bound(keys,x%indices(k),.true.)
+      stored=stored+b-a
+    end do
+    call require(stored<int(huge(1),int64),'ColumnTransformer gathered count exceeds integer range')
+    z%n_rows=x%n_rows;z%n_cols=size(columns)
+    allocate(z%indptr(z%n_rows+1),z%indices(int(stored)),z%data(int(stored)))
+    used=0;z%indptr(1)=1
+    do i=1,x%n_rows
+      do k=x%indptr(i),x%indptr(i+1)-1
+        a=column_bound(keys,x%indices(k),.false.)
+        b=column_bound(keys,x%indices(k),.true.)
+        do j=a,b-1
+          used=used+1;z%indices(used)=order(j);z%data(used)=x%data(k)
+        end do
+      end do
+      z%indptr(i+1)=used+1
+    end do
+    call z%validate()
+  end function
+  logical function column_sparse_choice(blocks,threshold)result(sparse)
+    type(composition_matrix),intent(in)::blocks(:)
+    real(dp),intent(in)::threshold
+    integer(int64)::stored,total,entries
+    integer::i
+    sparse=.false.;stored=0;total=0
+    do i=1,size(blocks)
+      if(.not.allocated(blocks(i)%dense).and..not.allocated(blocks(i)%sparse))cycle
+      entries=int(blocks(i)%n_rows(),int64)*blocks(i)%n_cols();total=total+entries
+      if(allocated(blocks(i)%sparse))then
+        stored=stored+blocks(i)%sparse%nnz();sparse=.true.
+      else
+        stored=stored+entries
+      end if
+    end do
+    if(.not.sparse)return
+    call require(total>0,'ColumnTransformer sparse density has zero total size')
+    sparse=real(stored,dp)/real(total,dp)<threshold
+  end function
+  function column_stack(blocks,n,sparse)result(z)
+    type(composition_matrix),intent(in)::blocks(:)
+    integer,intent(in)::n
+    logical,intent(in)::sparse
+    type(composition_matrix)::z
+    type(composition_matrix),allocatable::dense_blocks(:)
+    integer::i
+    logical::all_dense
+    if(sparse)then
+      all_dense=.true.
+      do i=1,size(blocks)
+        if(.not.allocated(blocks(i)%dense).and..not.allocated(blocks(i)%sparse))cycle
+        call require(blocks(i)%n_rows()>0.and.blocks(i)%n_cols()>0,'ColumnTransformer sparse output requires nonempty branches')
+        if(allocated(blocks(i)%sparse))all_dense=.false.
+      end do
+      ! SciPy hstack's object-block conversion rejects an all-ndarray list here.
+      call require(.not.all_dense,'ColumnTransformer sparse stack of dense branches is unsupported')
+      z=mixed_stack(blocks,n)
+    else
+      allocate(dense_blocks(size(blocks)))
+      do i=1,size(blocks)
+        if(.not.allocated(blocks(i)%dense).and..not.allocated(blocks(i)%sparse))cycle
+        dense_blocks(i)%dense=blocks(i)%to_dense()
+      end do
+      z=mixed_stack(dense_blocks,n)
+    end if
+  end function
+  recursive function column_build(self,n_rows,p,feature_names,x_dense,x_csr)result(z)
+    class(column_transformer),intent(inout)::self
+    integer,intent(in)::n_rows,p
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::x_dense(:,:)
+    type(csr_matrix),optional,intent(in)::x_csr
+    type(composition_matrix)::z
+    type(composition_matrix),allocatable::blocks(:)
+    type(transformer_branch),allocatable::fitted(:)
+    type(feature_string),allocatable::names(:),local_names(:)
+    type(csr_matrix)::selected
+    type(function_transformer)::identity
+    class(*),allocatable::cloned
+    integer,allocatable::columns(:),rest(:)
+    logical,allocatable::used(:)
+    integer::n,i,j,width
+    integer(int64)::start
+    self%fitted_=.false.
+    call require(ieee_is_finite(self%sparse_threshold),'ColumnTransformer sparse_threshold must be finite')
+    call require(self%sparse_threshold>=0.and.self%sparse_threshold<=1,'ColumnTransformer sparse_threshold must be in [0,1]')
+    if(.not.allocated(self%transformers))allocate(self%transformers(0))
+    call validate_branches(self%transformers,.true.);call validate_branch(self%remainder)
+    call record_names(self%feature_names_in_,p,feature_names)
+    names=input_names(p,stored=self%feature_names_in_);self%n_features_in_=p
+    allocate(used(p));used=.false.;n=size(self%transformers);allocate(fitted(n+1),blocks(n+1))
+    do i=1,n
+      fitted(i)=self%transformers(i)
+      if(present(x_dense))then
+        columns=selected_columns(self%transformers(i),x_dense,names,present(feature_names))
+      else
+        columns=selected_columns_csr(self%transformers(i),x_csr,names,present(feature_names))
+      end if
+      fitted(i)%columns=columns;call clear_selector(fitted(i));used(columns)=.true.
+    end do
+    rest=pack([(j,j=1,p)],.not.used)
+    fitted(n+1)=self%remainder;fitted(n+1)%name='remainder';fitted(n+1)%columns=rest
+    call clear_selector(fitted(n+1));if(size(rest)>0)n=n+1
+    start=1
+    do i=1,n
+      fitted(i)%output_start_=1;fitted(i)%output_stop_=0
+      if(fitted(i)%action=='drop'.or.size(fitted(i)%columns)==0)cycle
+      columns=fitted(i)%columns;local_names=names(columns)
+      if(fitted(i)%action=='passthrough')then
+        identity%feature_names_out='one-to-one'
+        if(allocated(fitted(i)%model))deallocate(fitted(i)%model)
+        allocate(fitted(i)%model,source=identity);fitted(i)%action='transform'
+      else
+        call clone_model(fitted(i)%model,cloned);call move_alloc(cloned,fitted(i)%model)
+      end if
+      if(present(x_dense))then
+        if(present(feature_names))then
+          blocks(i)=mixed_fit_model(fitted(i)%model,x_dense(:,columns),local_names)
+        else
+          blocks(i)=mixed_fit_model(fitted(i)%model,x_dense(:,columns))
+        end if
+      else
+        selected=column_gather(x_csr,columns)
+        if(present(feature_names))then
+          blocks(i)=sparse_fit_map(fitted(i)%model,selected,local_names)
+        else
+          blocks(i)=sparse_fit_map(fitted(i)%model,selected)
+        end if
+      end if
+      call mixed_scale(blocks(i),fitted(i)%weight);width=blocks(i)%n_cols()
+      call require(start+int(width,int64)<=int(huge(1),int64),'composition output width exceeds integer range')
+      fitted(i)%output_start_=int(start);fitted(i)%output_stop_=int(start+width-1);start=start+width
+    end do
+    self%transformers_=fitted(:n);self%sparse_output_=column_sparse_choice(blocks,self%sparse_threshold)
+    z=column_stack(blocks,n_rows,self%sparse_output_);self%n_features_out_=z%n_cols();self%fitted_=.true.
+  end function
+  recursive function column_query(self,n_rows,p,feature_names,x_dense,x_csr)result(z)
+    class(column_transformer),intent(in)::self
+    integer,intent(in)::n_rows,p
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::x_dense(:,:)
+    type(csr_matrix),optional,intent(in)::x_csr
+    type(composition_matrix)::z
+    type(composition_matrix),allocatable::blocks(:)
+    type(feature_string),allocatable::query_names(:)
+    type(csr_matrix)::selected
+    integer,allocatable::columns(:)
+    integer::i,j
+    real(dp)::weight
+    call require(self%fitted_,'ColumnTransformer is not fitted')
+    if(present(feature_names).and.allocated(self%feature_names_in_))then
+      query_names=input_names(p,feature_names)
+    else
+      call require(p==self%n_features_in_,'ColumnTransformer query feature width mismatch')
+    end if
+    allocate(blocks(size(self%transformers_)))
+    do i=1,size(blocks)
+      associate(branch=>self%transformers_(i))
+        if(branch%action=='drop'.or.size(branch%columns)==0)cycle
+        columns=branch%columns
+        if(allocated(query_names))then
+          do j=1,size(columns)
+            columns(j)=find_name(query_names,self%feature_names_in_(branch%columns(j))%text)
+          end do
+        end if
+        if(present(x_dense))then
+          blocks(i)=mixed_transform_model(branch%model,x_dense(:,columns))
+        else
+          selected=column_gather(x_csr,columns);blocks(i)=sparse_transform_model(branch%model,selected)
+        end if
+        weight=self%remainder%weight
+        if(i<=size(self%transformers))weight=self%transformers(i)%weight
+        call mixed_scale(blocks(i),weight)
+      end associate
+    end do
+    z=column_stack(blocks,n_rows,self%sparse_output_)
+  end function
   subroutine scale_block(block,weight)
     real(dp), intent(inout) :: block(:,:)
     real(dp), intent(in) :: weight
@@ -918,102 +1176,66 @@ contains
     end do
   end function
   recursive subroutine column_fit(self,x,feature_names)
-    class(column_transformer), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    type(feature_string), optional, intent(in) :: feature_names(:)
-    real(dp), allocatable :: discarded(:,:)
-    discarded=self%fit_transform(x,feature_names)
+    class(column_transformer),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::discarded
+    discarded=self%fit_transform_mixed(x,feature_names)
   end subroutine
-  recursive function column_fit_transform(self,x,feature_names) result(z)
-    class(column_transformer), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    type(feature_string), optional, intent(in) :: feature_names(:)
-    real(dp), allocatable :: z(:,:)
-    type(feature_string), allocatable :: names(:),local_names(:)
-    type(matrix_block), allocatable :: blocks(:)
-    type(transformer_branch), allocatable :: fitted(:)
-    integer, allocatable :: columns(:),rest(:)
-    logical :: used(size(x,2))
-    integer :: n,i,j,start,width
-    type(function_transformer) :: identity
-    class(*), allocatable :: cloned
-    self%fitted_=.false.
-    if(.not.allocated(self%transformers)) allocate(self%transformers(0))
-    call validate_branches(self%transformers,.true.)
-    call validate_branch(self%remainder)
-    call record_names(self%feature_names_in_,size(x,2),feature_names)
-    names=input_names(size(x,2),stored=self%feature_names_in_)
-    self%n_features_in_=size(x,2);used=.false.;n=size(self%transformers)
-    allocate(fitted(n+1),blocks(n+1))
-    do i=1,n
-      fitted(i)=self%transformers(i)
-      columns=selected_columns(self%transformers(i),x,names,present(feature_names))
-      fitted(i)%columns=columns;call clear_selector(fitted(i))
-      used(columns)=.true.
-    end do
-    rest=pack([(j,j=1,size(x,2))],.not.used)
-    fitted(n+1)=self%remainder;fitted(n+1)%name='remainder';fitted(n+1)%columns=rest
-    call clear_selector(fitted(n+1))
-    if(size(rest)>0) n=n+1
-    start=1
-    do i=1,n
-      fitted(i)%output_start_=1;fitted(i)%output_stop_=0
-      if(fitted(i)%action=='drop'.or.size(fitted(i)%columns)==0) cycle
-      columns=fitted(i)%columns;local_names=names(columns)
-      if(fitted(i)%action=='passthrough') then
-        identity%feature_names_out='one-to-one'
-        if(allocated(fitted(i)%model)) deallocate(fitted(i)%model)
-        allocate(fitted(i)%model,source=identity);fitted(i)%action='transform'
-      else
-        call clone_model(fitted(i)%model,cloned)
-        call move_alloc(cloned,fitted(i)%model)
-      end if
-      if(present(feature_names)) then
-        blocks(i)%values=fit_transform_model(fitted(i)%model,x(:,columns),local_names)
-      else
-        blocks(i)%values=fit_transform_model(fitted(i)%model,x(:,columns))
-      end if
-      call scale_block(blocks(i)%values,fitted(i)%weight)
-      width=size(blocks(i)%values,2);fitted(i)%output_start_=start;fitted(i)%output_stop_=start+width-1
-      start=start+width
-    end do
-    self%transformers_=fitted(:n)
-    z=concatenate(blocks,size(x,1));self%n_features_out_=size(z,2)
-    self%sparse_output_=.false.;self%fitted_=.true.
+  recursive subroutine column_fit_csr(self,x,feature_names)
+    class(column_transformer),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::discarded
+    discarded=self%fit_transform_mixed(x,feature_names)
+  end subroutine
+  recursive function column_fit_transform(self,x,feature_names)result(z)
+    class(column_transformer),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::z(:,:)
+    type(composition_matrix)::result
+    result=self%fit_transform_mixed(x,feature_names)
+    call require(allocated(result%dense),'ColumnTransformer sparse result requires fit_transform_mixed')
+    call move_alloc(result%dense,z)
   end function
-  recursive function column_transform(self,x,feature_names) result(z)
-    class(column_transformer), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    type(feature_string), optional, intent(in) :: feature_names(:)
-    real(dp), allocatable :: z(:,:)
-    type(matrix_block), allocatable :: blocks(:)
-    type(feature_string), allocatable :: query_names(:)
-    integer, allocatable :: columns(:)
-    integer :: i,j
-    real(dp) :: weight
-    call require(self%fitted_,'ColumnTransformer is not fitted')
-    if(present(feature_names).and.allocated(self%feature_names_in_)) then
-      query_names=input_names(size(x,2),feature_names)
-    else
-      call require(size(x,2)==self%n_features_in_,'ColumnTransformer query feature width mismatch')
-    end if
-    allocate(blocks(size(self%transformers_)))
-    do i=1,size(blocks)
-      associate(branch=>self%transformers_(i))
-        if(branch%action=='drop'.or.size(branch%columns)==0) cycle
-        columns=branch%columns
-        if(allocated(query_names)) then
-          do j=1,size(columns)
-            columns(j)=find_name(query_names,self%feature_names_in_(branch%columns(j))%text)
-          end do
-        end if
-        blocks(i)%values=transform_model(branch%model,x(:,columns))
-        weight=self%remainder%weight
-        if(i<=size(self%transformers)) weight=self%transformers(i)%weight
-        call scale_block(blocks(i)%values,weight)
-      end associate
-    end do
-    z=concatenate(blocks,size(x,1))
+  recursive function column_transform(self,x,feature_names)result(z)
+    class(column_transformer),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::z(:,:)
+    type(composition_matrix)::result
+    result=self%transform_mixed(x,feature_names)
+    call require(allocated(result%dense),'ColumnTransformer sparse result requires transform_mixed')
+    call move_alloc(result%dense,z)
+  end function
+  recursive function column_mixed_fit_dense(self,x,feature_names)result(z)
+    class(column_transformer),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::z
+    z=column_build(self,size(x,1),size(x,2),feature_names,x_dense=x)
+  end function
+  recursive function column_mixed_fit_csr(self,x,feature_names)result(z)
+    class(column_transformer),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::z
+    call x%validate();z=column_build(self,x%n_rows,x%n_cols,feature_names,x_csr=x)
+  end function
+  recursive function column_mixed_dense(self,x,feature_names)result(z)
+    class(column_transformer),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::z
+    z=column_query(self,size(x,1),size(x,2),feature_names,x_dense=x)
+  end function
+  recursive function column_mixed_csr(self,x,feature_names)result(z)
+    class(column_transformer),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::z
+    call x%validate();z=column_query(self,x%n_rows,x%n_cols,feature_names,x_csr=x)
   end function
   integer function column_named_index(self,name) result(found)
     class(column_transformer), intent(in) :: self

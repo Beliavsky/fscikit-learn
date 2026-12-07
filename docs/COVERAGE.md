@@ -25417,3 +25417,21 @@ complete API/numerical parity remain unfinished; no push was made.
 Post-cleanup verification passes. All 45 recorded replacement executables are
 absent and retained hashes match; historical removals stay identified separately.
 The overall translation remains active. Nothing was pushed.
+
+
+## ColumnTransformer mixed storage (preliminary, 2026-12-07)
+
+ColumnTransformer adds owned dense/CSR fit and transform graphs, a fitted
+strict sparse-density threshold, CSR fancy column gathers, typed CSR selector
+callbacks and recursive column/union composition. Names, output slices, weights,
+remainder transforms, repeated selections and input-storage changes are covered.
+The 30,504-case Source matrix passes: 29,682 accepted results plus 822 matching
+rejections. Original Source oracles are retained. The initial reporting harness
+omitted Source's sparse-stack/all-dense-query and no-variance error families;
+the native all-dense sparse-stack path now preserves the baseline rejection
+rather than claiming unsupported Source success. Fifteen native guards pass.
+The 100,000-by-100,000 CSR selection peaks at 31,952,896 bytes preliminarily,
+versus an 80-GB dense real64 input. Fresh package and final checked/O3/reference
+verification and controlled cleanup remain pending. Core counts stay 225 / 207.
+Original MIT integration retains sklearn/SciPy/NumPy ordering attribution.
+Sequential sparse pipelines and broader API/numerical parity remain unfinished.

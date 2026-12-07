@@ -44,6 +44,9 @@ and the `function_mixed` example.
 FeatureUnion supports dense/CSR branches and nested unions through owned mixed
 results; see the [composition API](docs/API.md#featureunion-densecsr-composition)
 and the `union_mixed` example.
+ColumnTransformer supports dense/CSR selection and fitted density thresholds;
+see the [column storage API](docs/API.md#columntransformer-densecsr-composition)
+and the `column_mixed` example.
 
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).

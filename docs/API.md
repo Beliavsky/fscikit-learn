@@ -18279,4 +18279,52 @@ are owned/intent-in, native assignment copies fitted graph state, and existing
 name/validation/error-stop conventions remain. Output widths and stored counts
 are limited by native default-integer capacity; the wide sparse path does not
 allocate a workspace proportional to the feature count. General parallelism,
-metadata routing and CSR column/pipeline graphs remain future work.
+metadata routing and CSR sequential pipeline graphs remain future work.
+
+
+## ColumnTransformer dense/CSR composition
+
+ColumnTransformer adds fit_transform_mixed(x,feature_names) and
+transform_mixed(x,feature_names) for dense real64 or csr_matrix input, returning
+composition_matrix. Fit accepts either storage type and performs the fitted
+transformation before discarding its result, as in sklearn 1.6.1. Existing
+fit_transform(dense) and transform(dense) keep dense array results and diagnose
+a sparse result with the explicit mixed method to use. See
+example/column_mixed.f90.
+
+sparse_threshold defaults to 0.3 and accepts finite values in [0,1]. Fit chooses
+sparse_output_ only if at least one branch is sparse and stored density is
+strictly below the threshold. Dense branches count all elements, including
+zeros; sparse branches count stored entries, including duplicates and explicit
+zeros. Raw sparse density can exceed one. Later transforms reuse the fitted
+choice, even when query storage/density changes; setting a new threshold affects
+the next fit. Sparse results use the SciPy stacking dispatch described for
+FeatureUnion; dense results explicitly expand sparse blocks before stacking.
+
+Integer selections, masks, names, empty selections, overlaps, repeated columns,
+remainder transforms, weights, output indices and feature names retain their
+existing native conventions. CSR selection reproduces SciPy minor-fancy
+indexing with NumPy selector tie order and no rectangular dense input. The
+gather index scales with selected columns; selector/remainder/naming metadata
+can still scale with input feature count. Positions and returned output indices
+remain one-based. transformer_branch adds selector_csr with the
+sparse_column_selector interface (CSR input, feature_string names, allocated
+integer indices). Dense selector and selector_csr may both be associated for
+one callable selection; the matching input route is required. Fitted selections
+are stored and callbacks are not rerun at query time.
+
+Mixed ColumnTransformer and FeatureUnion nodes compose recursively in both
+directions. Supported CSR preprocessing/decomposition/selection children retain
+their individually documented storage limits. Dense encoder/spline/bin adapters
+keep their existing output choices. Native constructor clones preserve callback
+configuration; caller inputs and model assignment use owned storage. General
+sequential sparse pipelines, metadata routing, parallel execution and broader
+branch APIs remain unfinished.
+
+Baseline rejection behavior is explicit: sparse density with zero total size
+fails, sparse stacking requires nonempty branches, and a fitted sparse column
+graph whose query branches all become dense follows the sklearn/SciPy hstack
+rejection (Source object-block dimensionality/broadcasting errors). Use an
+explicit dense-to-CSR callback branch when sparse query output is required.
+Existing feature-name uniqueness checks and native integer-capacity/error-stop
+conventions apply. These are core counterparts, not extension algorithms.
