@@ -30,7 +30,7 @@ program reference_transformed_target_driver
   allocate(x(n,p),y(n,k),q(m,p),w(n));read(*,*) x;read(*,*) y;read(*,*) q;read(*,*) w
   model%check_inverse=check==1
   select case(base)
-  case(1);ridge_model%alpha=alpha;allocate(model%regressor,source=ridge_model)
+  case(1);ridge_model%alpha=alpha;ridge_model%solver='svd';allocate(model%regressor,source=ridge_model)
   case(2);knn%n_neighbors=min(3,n);knn%weights='distance';allocate(model%regressor,source=knn)
   case(3);tree%max_depth=3;tree%random_state=0;allocate(model%regressor,source=tree)
   case(4);dummy%strategy='mean';allocate(model%regressor,source=dummy)

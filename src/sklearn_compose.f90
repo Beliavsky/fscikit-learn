@@ -16,7 +16,6 @@ module sklearn_compose
   use sklearn_kernel_ridge, only: kernel_ridge
   use sklearn_dummy, only: dummy_regressor
   use sklearn_base_dispatch, only: base_supported,train_regressor,regression
-  use sklearn_weighted_linear, only: weighted_linear
   use sklearn_composite_scores, only: regression_score
   use sklearn_ieee_math, only: ieee_mean
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
@@ -186,17 +185,27 @@ contains
     class(*), intent(inout) :: model
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: weights(:)
-    real(dp) :: w(size(y))
-    w=1;if(present(weights)) w=weights
     call reset_sgd_fit(model)
     call reset_mlp_fit(model)
     select type(model)
     type is(linear_regression)
-      call weighted_linear(model,x,y,w,0._dp)
+      if(present(weights))then
+        call model%fit(x,y,weights)
+      else
+        call model%fit(x,y)
+      end if
     type is(ridge)
-      call weighted_linear(model,x,y,w,model%alpha)
+      if(present(weights))then
+        call model%fit(x,y,weights)
+      else
+        call model%fit(x,y)
+      end if
     class is(elastic_net)
-      call model%fit(x,y,weights)
+      if(present(weights))then
+        call model%fit(x,y,weights)
+      else
+        call model%fit(x,y)
+      end if
     type is(radius_neighbors_regressor)
       call require(.not.present(weights),'RadiusNeighborsRegressor fit does not accept sample_weight')
       call model%fit(x,y)
@@ -242,6 +251,12 @@ contains
       call fit_base(self%regressor_,x,transformed(:,1),sample_weight)
     else
       select type(prototype)
+      type is(linear_regression)
+        allocate(self%regressor_,source=prototype)
+        call fit_matrix_regressor(self%regressor_,x,transformed,sample_weight)
+      type is(ridge)
+        allocate(self%regressor_,source=prototype)
+        call fit_matrix_regressor(self%regressor_,x,transformed,sample_weight)
       type is(radius_neighbors_regressor)
         allocate(self%regressor_,source=prototype)
         call fit_matrix_regressor(self%regressor_,x,transformed,sample_weight)

@@ -32,8 +32,7 @@ module sklearn_pipeline
   use sklearn_base_dispatch, only: base_supported,train_classifier,train_regressor,regression,labels,probabilities, &
     decisions,base_classes,base_proba,base_decision
   use sklearn_compose, only: transformed_target_regressor
-  use sklearn_linear_model, only: linear_regression,ridge,tweedie_regressor
-  use sklearn_weighted_linear, only: weighted_linear
+  use sklearn_linear_model, only: linear_regression,ridge,elastic_net,tweedie_regressor
   use sklearn_composite_scores, only: regression_score,score_weights
   use sklearn_ieee_math, only: ieee_mean
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
@@ -1069,7 +1068,6 @@ contains
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: weights(:)
     type(feature_string), optional, intent(in) :: names(:)
-    real(dp) :: w(size(y)),alpha
     if(matrix_regressor_supported(model).and..not.base_supported(model,.false.))then
       call require(.not.matrix_regressor_requires_matrix(model),'Pipeline multi-task regressor requires matrix targets')
       call fit_matrix_regressor(model,x,reshape(y,[size(y),1]),weights);return
@@ -1082,25 +1080,28 @@ contains
     type is(transformed_target_regressor)
       call model%fit(x,y,weights)
     type is(linear_regression)
-      call linear_fit(0._dp)
+      call linear_fit()
     type is(ridge)
-      call linear_fit(model%alpha)
+      call linear_fit()
+    class is(elastic_net)
+      call linear_fit()
     class default
       call train_regressor(model,x,y,weights)
     end select
   contains
-    subroutine linear_fit(penalty)
-      real(dp), intent(in) :: penalty
+    subroutine linear_fit()
       call check_xy(x,size(y));call require(all(ieee_is_finite(y)),'Pipeline regression targets must be finite')
-      w=1
       if(present(weights)) then
         call require(size(weights)==size(y),'Pipeline fit weight length mismatch')
         call require(all(ieee_is_finite(weights)),'Pipeline fit weights must be finite')
-        w=weights
       end if
       select type(model)
       class is(linear_regression)
-        call weighted_linear(model,x,y,w,penalty)
+        if(present(weights))then
+          call model%fit(x,y,weights)
+        else
+          call model%fit(x,y)
+        end if
       end select
     end subroutine
   end subroutine

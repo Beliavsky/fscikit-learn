@@ -128,7 +128,7 @@ contains
     case(1)
       select case(config)
       case(0,3);allocate(tail,source=linear)
-      case(1);ridge_model%alpha=.3_dp;allocate(tail,source=ridge_model)
+      case(1);ridge_model%alpha=.3_dp;ridge_model%solver='svd';allocate(tail,source=ridge_model)
       case(2);knnr%n_neighbors=3;knnr%weights='distance';allocate(tail,source=knnr)
       end select
     case(2)
@@ -138,7 +138,7 @@ contains
       case(2);knnc%n_neighbors=3;knnc%weights='distance';allocate(tail,source=knnc)
       end select
     case(3)
-      ridge_model%alpha=.3_dp;allocate(target%regressor,source=ridge_model);allocate(tail,source=target)
+      ridge_model%alpha=.3_dp;ridge_model%solver='svd';allocate(target%regressor,source=ridge_model);allocate(tail,source=target)
     case(4)
       poisson%alpha=.3_dp;poisson%tol=1.e-10_dp;poisson%max_iter=300;allocate(tail,source=poisson)
     end select

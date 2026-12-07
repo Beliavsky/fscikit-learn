@@ -19796,3 +19796,32 @@ methods and native limits. Existing MIT/upstream notices remain unchanged.
 Core counts stay 225 public types / 207 estimator-name counterparts. Broader
 leaf/wrapper APIs and full parity remain unfinished; the overall goal stays
 active. Nothing is pushed.
+
+
+## Linear constructor controls in composition (in progress, 2026-12-07)
+
+Dense Pipeline OLS/Ridge fitting and TransformedTargetRegressor OLS/Ridge
+fitting now call their native estimator interfaces rather than a forced
+weighted-SVD helper. Solver, positivity, stopping and intercept controls are
+preserved. Dense joint OLS/Ridge target fits retain one fitted estimator,
+including per-target Ridge penalties. Scalar Dense Pipeline ElasticNet/Lasso
+also use native weighted fitting and preserve Pipeline warm-start state.
+Absent weights select the unweighted interface explicitly. Target-wrapper
+constructor resets retain cold clone semantics.
+
+A fresh actual fpm consumer passes, retaining 292 snapshot files. Native
+controls check one-iteration LSQR metadata/predictions, per-target penalties,
+positive OLS and weighted coordinate warm starts. The 4,660-case Source matrix
+passes after correcting a reporting-only coefficient-rank adapter: Python
+Ridge squeezes singleton coefficient rows while Fortran matrix_target_ retains
+input rank for typed prediction methods. All original Source expectations and
+numeric tolerances remain unchanged. The initial 192 metadata-only failures
+and original driver are retained. Source numerical outputs, selected solvers,
+iteration counts and expected rejections already matched on that first run.
+
+Older Native reference fixtures now explicitly request the SVD solver already
+used by their unchanged Python reference constructors; they previously relied
+on the forced-SVD path. Legacy target/Pipeline regressions are running. Final
+checked/optimized profiles, independent audit and controlled executable cleanup
+remain pending. Core counts stay 225 public types / 207 estimator counterparts.
+The overall goal stays active; no push.
