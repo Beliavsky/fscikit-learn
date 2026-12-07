@@ -4,6 +4,9 @@ module sklearn_compose
   use sklearn_sgd_clone,only:reset_sgd_fit
   use sklearn_feature_composition, only: column_transformer,transformer_branch,column_selector,feature_name_formatter
   use sklearn_common, only: dp,require,check_x,check_xy
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_sparse_base_dispatch,only:sparse_train_regressor,sparse_regression
+  use sklearn_matrix_regression,only:matrix_regressor_supported,fit_matrix_regressor,predict_matrix_regressor
   use sklearn_function_transformer, only: function_transformer,matrix_function,matrices_close
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,maxabs_scaler,robust_scaler
   use sklearn_power_transform, only: power_transformer
@@ -36,11 +39,14 @@ module sklearn_compose
     integer :: training_dim_=0,n_outputs_=0,n_transformed_outputs_=0,n_features_in_=0
   contains
     procedure, private :: fit_vector,fit_matrix,score_vector,score_matrix
-    generic :: fit=>fit_vector,fit_matrix
-    generic :: score=>score_vector,score_matrix
-    procedure :: predict=>target_predict
-    procedure :: predict_matrix=>target_predict_matrix
-    procedure :: transformed_predict=>target_transformed_predict
+    procedure,private::fit_csr_vector,fit_csr_matrix,score_csr_vector,score_csr_matrix
+    generic :: fit=>fit_vector,fit_matrix,fit_csr_vector,fit_csr_matrix
+    generic :: score=>score_vector,score_matrix,score_csr_vector,score_csr_matrix
+    procedure,private::target_predict,target_predict_csr,target_predict_matrix,target_predict_matrix_csr
+    procedure,private::target_transformed_predict,target_transformed_predict_csr
+    generic::predict=>target_predict,target_predict_csr
+    generic::predict_matrix=>target_predict_matrix,target_predict_matrix_csr
+    generic::transformed_predict=>target_transformed_predict,target_transformed_predict_csr
   end type
 contains
   subroutine transformer_fit(model,y)
@@ -261,7 +267,11 @@ contains
         values(:,j)=regression(model%estimators_(j)%model_,x)
       end do
     class default
-      values(:,1)=regression(self%regressor_,x)
+      if(self%n_transformed_outputs_>1.and.matrix_regressor_supported(model))then
+        values=predict_matrix_regressor(model,x)
+      else
+        values(:,1)=regression(self%regressor_,x)
+      end if
     end select
   end function
   function target_predict_matrix(self,x) result(values)
@@ -291,6 +301,126 @@ contains
     real(dp), allocatable :: predicted(:,:)
     real(dp) :: scores(size(y,2))
     integer :: j
+    predicted=self%predict_matrix(x)
+    call require(all(shape(predicted)==shape(y)),'TransformedTargetRegressor score output shape mismatch')
+    call require(size(y,2)>0,'TransformedTargetRegressor score needs an output')
+    do j=1,size(y,2)
+      scores(j)=regression_score(y(:,j),predicted(:,j),sample_weight,'TransformedTargetRegressor')
+    end do
+    value=ieee_mean(scores)
+  end function
+  subroutine check_csr_features(x)
+    type(csr_matrix),intent(in)::x
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'TransformedTargetRegressor CSR X must be nonempty')
+    call require(all(ieee_is_finite(x%data)),'TransformedTargetRegressor CSR X contains NaN or infinity')
+  end subroutine
+  subroutine fit_csr_vector(self,x,y,sample_weight)
+    class(transformed_target_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call fit_csr_matrix(self,x,reshape(y,[size(y),1]),sample_weight)
+    self%training_dim_=1
+  end subroutine
+  subroutine fit_csr_matrix(self,x,y,sample_weight)
+    class(transformed_target_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::transformed(:,:)
+    class(*),allocatable::prototype
+    type(linear_regression)::ordinary
+    type(target_regressor_bundle)::bundle
+    integer::j
+    call check_csr_features(x);call check_x(y)
+    call require(x%n_rows==size(y,1),'X and y sample counts differ')
+    if(present(sample_weight))then
+      call require(size(sample_weight)==size(y,1),'TransformedTargetRegressor weight length mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'TransformedTargetRegressor weights must be finite')
+      call require(all(sample_weight>=0),'TransformedTargetRegressor weights must be nonnegative')
+    end if
+    call prepare_transformer(self,y)
+    transformed=target_map(self%transformer_,y,.false.)
+    call check_x(transformed)
+    call require(size(transformed,1)==x%n_rows,'TransformedTargetRegressor transformed sample count mismatch')
+    if(allocated(self%regressor))then
+      allocate(prototype,source=self%regressor)
+    else
+      allocate(prototype,source=ordinary)
+    end if
+    call require(base_supported(prototype,.false.),'unsupported TransformedTargetRegressor regressor')
+    call reset_sgd_fit(prototype);call reset_mlp_fit(prototype)
+    if(allocated(self%regressor_))deallocate(self%regressor_)
+    if(size(transformed,2)==1)then
+      allocate(self%regressor_,source=prototype)
+      call sparse_train_regressor(self%regressor_,x,transformed(:,1),sample_weight)
+    else if(matrix_regressor_supported(prototype))then
+      allocate(self%regressor_,source=prototype)
+      call fit_matrix_regressor(self%regressor_,x,transformed,sample_weight)
+    else
+      call require(independent_targets(prototype),'TransformedTargetRegressor base has no joint multi-target fit')
+      allocate(bundle%estimators_(size(transformed,2)))
+      do j=1,size(transformed,2)
+        allocate(bundle%estimators_(j)%model_,source=prototype)
+        call sparse_train_regressor(bundle%estimators_(j)%model_,x,transformed(:,j),sample_weight)
+      end do
+      allocate(self%regressor_,source=bundle)
+    end if
+    self%training_dim_=2;self%n_outputs_=size(y,2);self%n_transformed_outputs_=size(transformed,2)
+    self%n_features_in_=x%n_cols
+  end subroutine
+  function target_transformed_predict_csr(self,x)result(values)
+    class(transformed_target_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    integer::j
+    call require(allocated(self%regressor_).and.allocated(self%transformer_),'TransformedTargetRegressor is not fitted')
+    call check_csr_features(x)
+    call require(x%n_cols==self%n_features_in_,'TransformedTargetRegressor query feature width mismatch')
+    allocate(values(x%n_rows,self%n_transformed_outputs_))
+    select type(model=>self%regressor_)
+    type is(target_regressor_bundle)
+      do j=1,size(values,2)
+        values(:,j)=sparse_regression(model%estimators_(j)%model_,x)
+      end do
+    class default
+      if(matrix_regressor_supported(model))then
+        values=predict_matrix_regressor(model,x)
+      else
+        values(:,1)=sparse_regression(model,x)
+      end if
+    end select
+  end function
+  function target_predict_matrix_csr(self,x)result(values)
+    class(transformed_target_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:),transformed(:,:)
+    transformed=self%transformed_predict(x);values=target_map(self%transformer_,transformed,.true.)
+  end function
+  function target_predict_csr(self,x)result(values)
+    class(transformed_target_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:),matrix(:,:)
+    matrix=self%predict_matrix(x)
+    call require(size(matrix,2)==1,'TransformedTargetRegressor vector prediction requires one output')
+    values=matrix(:,1)
+  end function
+  real(dp)function score_csr_vector(self,x,y,sample_weight)result(value)
+    class(transformed_target_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=regression_score(y,self%predict(x),sample_weight,'TransformedTargetRegressor')
+  end function
+  real(dp)function score_csr_matrix(self,x,y,sample_weight)result(value)
+    class(transformed_target_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::predicted(:,:)
+    real(dp)::scores(size(y,2))
+    integer::j
     predicted=self%predict_matrix(x)
     call require(all(shape(predicted)==shape(y)),'TransformedTargetRegressor score output shape mismatch')
     call require(size(y,2)>0,'TransformedTargetRegressor score needs an output')

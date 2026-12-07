@@ -292,6 +292,16 @@ contains
       return
     type is(frozen_estimator)
       call require(.false.,'Pipeline frozen estimator has no CSR bridge')
+    type is(transformed_target_regressor)
+      call require(present(ym).or.present(yi).or.present(yr),'Pipeline regressor requires a target')
+      if(present(ym))then
+        call model%fit(x,ym,weights)
+      else if(present(yi))then
+        call model%fit(x,real(yi,dp),weights)
+      else
+        call model%fit(x,yr,weights)
+      end if
+      return
     end select
     select case(estimator_kind(model))
     case(1)
@@ -531,6 +541,13 @@ contains
     select type(model)
     type is(pipeline)
       values=predict_storage_core(model,x);return
+    type is(transformed_target_regressor)
+      if(allocated(x%dense))then
+        values=model%predict(x%dense)
+      else
+        values=model%predict(x%sparse)
+      end if
+      return
     end select
     if(allocated(x%dense))then
       values=regression_values(model,x%dense)
@@ -594,7 +611,11 @@ contains
     type is(frozen_estimator)
       call require(allocated(z%dense),'Pipeline frozen estimator has no CSR response bridge');y=model%predict_matrix(z%dense)
     type is(transformed_target_regressor)
-      call require(allocated(z%dense),'Pipeline target wrapper has no CSR response bridge');y=model%predict_matrix(z%dense)
+      if(allocated(z%dense))then
+        y=model%predict_matrix(z%dense)
+      else
+        y=model%predict_matrix(z%sparse)
+      end if
     class default
       if(estimator_kind(model)==1)then
         response=class_response_storage(model,z,'predict');y=response%values
@@ -673,7 +694,11 @@ contains
     type is(frozen_estimator)
       call require(allocated(z%dense),'Pipeline frozen estimator has no CSR score bridge');value=model%score(z%dense,y,sample_weight)
     type is(transformed_target_regressor)
-      call require(allocated(z%dense),'Pipeline target wrapper has no CSR score bridge');value=model%score(z%dense,y,sample_weight)
+      if(allocated(z%dense))then
+        value=model%score(z%dense,y,sample_weight)
+      else
+        value=model%score(z%sparse,y,sample_weight)
+      end if
     class default
       if(estimator_kind(model)==1)then
         observed=classifier_integer_labels(y);response=class_response_storage(model,z,'predict')

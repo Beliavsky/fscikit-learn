@@ -19712,3 +19712,26 @@ limits. Broader CSR leaf/wrapper combinations, training controls, metadata
 routing and full numerical/API parity remain unfinished. Core counts remain
 225 public types / 207 estimator-name counterparts. Original MIT integration
 retains existing upstream notices. The overall goal remains active; no push.
+
+
+## TransformedTargetRegressor CSR paths (in progress, 2026-12-07)
+
+The target wrapper adds CSR fit, transformed prediction, inverse-mapped vector
+and matrix prediction, and weighted vector/matrix scores. Targets remain dense.
+Supported scalar CSR regressors use native sparse dispatch; supported joint
+regressors use shared matrix bridges, with independent ElasticNet/Lasso target
+bundles retaining their existing native contracts. Constructor reset helpers
+clear prior SGD/MLP/coordinate/Huber/GLM fitted state on copied prototypes.
+Dense queries of CSR-trained joint models use matrix-response bridges.
+Mixed-storage Pipeline tails now fit, predict and score through the wrapper.
+
+A fresh actual fpm consumer passes and retains 292 snapshot files. Native
+lifecycle checks pass for weighted direct CSR Ridge, dense queries, owned
+assignment, vector/matrix refits and Pipeline tails. Nine failure guards pass.
+The 10,000-by-one-billion CSR Dummy/target-scaler memory probe peaks at
+10,498,048 bytes, versus 80 TB dense. The initial comparison harness used len()
+on CSR matrices; that attempt was stopped after inspection and its source
+retained before correcting shape lookups. The 20,736-case Source matrix is
+running; final comparison, checked/optimized profiles, audit and cleanup remain
+pending. Broader leaf APIs and full parity remain unfinished. Core counts stay
+225 / 207. The overall goal remains active; nothing is pushed.
