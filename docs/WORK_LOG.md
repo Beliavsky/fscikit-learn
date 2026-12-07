@@ -19905,3 +19905,52 @@ Native lifecycle checks pass, and a 1,000-by-100,000 CSR case uses 19,447,808
 peak working-set bytes versus 800,000,000 bytes for a dense design. Final build
 profiles, audit and executable cleanup remain pending. Core counts remain
 225 public types / 207 estimator-name counterparts; full parity is unfinished.
+
+
+## Joint coordinate composition final verification (2026-12-07)
+
+ElasticNet/Lasso now use native joint dense/CSR fits through Pipeline and
+TransformedTargetRegressor, and participate in dense matrix scoring,
+cross-validation, out-of-fold prediction and parameter search. Target wrappers
+retain one fitted estimator and cold constructor clones; Pipeline refits retain
+warm coefficients. ElasticNetCV/LassoCV accept one response and reject joint
+responses as in sklearn 1.6.1. No new estimator type or public extension is added.
+
+Both checked and scoped-O3 profiles finish successfully with 31,468 reference
+configurations each: 2,000 new composition cases (1,960 accepted, 40 required
+rejections), 64 new matrix CV/search cases, 4,660 prior linear-control cases,
+20,736 prior CSR target-wrapper cases and 4,008 prior mixed Pipeline cases.
+Each profile also passes six native tests, one example and 11 failure guards.
+The 64 selection cases compare weighted folds, training/held-out scores,
+automatic R2, out-of-fold responses, candidate scores, selected indices and
+refitted predictions with sklearn, using already-fitted warm prototypes.
+
+All original Source expectations remain unchanged, including those for the
+initial 28 driver-prefit storage mismatches. New comparisons retain rtol=atol
+3e-8, with exact discrete metadata. Independent fixtures reconstruct predictions,
+target inversions and weighted R2 for all 1,960 accepted composition cases.
+KKT certificates additionally pass 836 converged cases, excluding the documented
+duplicate-CSR Source storage quirks; maximum residual is 2.1257473975522245e-9.
+Eighty retained duplicate-CSR warm-start cases have large Source trajectories,
+with prediction magnitude up to 3.0191344464033505e282. Their Source comparisons
+and IEEE score patterns are retained, without an optimality claim. Prediction
+reconstruction has maximum scaled error 2.4490613623194446e-14; the corresponding
+large absolute roundoff is recorded separately in the verification certificate.
+
+Source/test/harness inputs stay fixed through both terminal profile runs.
+Optimization is scoped to matrix_regression, compose, pipeline, matrix_models
+and facade modules; numerical leaf dependencies and drivers remain checked.
+All ten profile module interfaces match the fresh actual fpm consumer snapshot.
+The 1,000-by-100,000 CSR design peaks at 19,374,080 checked / 19,226,624 optimized
+working-set bytes, below 128 MiB versus an 800,000,000-byte dense design.
+
+The audit verifies both actual consumer builds, 292 retained snapshot files,
+286 unchanged Native files against 916f758, reference preservation, independent
+identities and frozen artifacts. Evidence is under
+validation/results/joint_coordinate_composition. Controlled cleanup removes 31
+hash/size-verified task-owned temporary executables, recovering 955,575,508
+bytes. NTFS compression of 44 retained JSON files saves another 26,710,719
+stored bytes without changing their logical hashes. Post-cleanup verification
+passes for all audited inputs/evidence and exact executable deletions. Sources,
+modules, objects, archives and reports remain. No push was made; broader API,
+storage, lifecycle and numerical parity and the overall translation remain open.

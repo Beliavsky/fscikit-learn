@@ -64,13 +64,19 @@ positivity and iteration controls, including joint Ridge penalties. See
 [the composition control API](docs/API.md#linear-constructor-controls-in-composition)
 and [example/composition_linear_controls.f90](example/composition_linear_controls.f90).
 
+
+Joint ElasticNet/Lasso matrix fits work through dense/CSR Pipeline tails and
+target wrappers, with dense matrix CV and parameter search. See the
+[joint coordinate API](docs/API.md#joint-elasticnet-and-lasso-composition) and
+[example/joint_coordinate_composition.f90](example/joint_coordinate_composition.f90).
+
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).
 Trees and forests also support integer, fractional, `sqrt`, `log2`, and all-feature
 budgets through `set_max_features`, including typed parameter searches.
 Classic regression boosting supports weighted squared, absolute, quantile and
 Huber losses, staged outputs, and composition through the shared estimator registry.
-Matrix-target cross-validation supports 21 estimator types, with multiple scores,
+Matrix-target cross-validation supports documented native estimator families, with multiple scores,
 out-of-fold predictions and probability lists; see [API details](docs/API.md).
 
 ## Build and test
