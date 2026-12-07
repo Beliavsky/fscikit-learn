@@ -10813,3 +10813,27 @@ Local reports are under validation/results/function_mixed. After hash-checked
 cleanup of 43 temporary executables (594,308,845 bytes), run
 `python validation/verify_function_mixed.py --after-cleanup` to audit retained
 artifacts. Mixed output composition graphs remain future work.
+
+
+## Mixed-storage FeatureUnion (2026-12-07)
+
+Implementation 023ff4d is validated by check_union_mixed_package.py,
+check_union_mixed_snapshot.py, check_union_mixed_profiles.py,
+compare_union_mixed.py, check_union_mixed_memory.py and verify_union_mixed.py.
+Both checked/scoped-O3 profiles pass 11,376 union cases, 19,152 earlier mixed/CSR
+function cases, 1,572 older fixtures / 9,474 groups, 16 native tests/examples
+and nine guards. Union rejections require eight RobustScaler and 24
+QuantileTransformer diagnostic matches. Independent row-list reconstruction
+of 10,800 callback/nesting cases has zero data error without sklearn
+estimators or SciPy hstack/sorting. Actual fpm consumption, 290 snapshot files,
+frozen inputs and 285 unchanged native sources are checked.
+
+The first completed profiles passed, but 51 executables were found absent at
+resumption without a run-owned cleanup manifest. Their reports and object
+snapshots are retained under external_removal, with unverifiable historical
+binary identities explicitly identified. Fresh replacement consumer/profile
+runs passed before controlled cleanup. Only the 45 replacement executables
+are counted in recovered space (1,379,400,376 bytes). Use
+`python validation/verify_union_mixed.py --after-cleanup` to recheck retained
+artifacts. Local evidence is under validation/results/union_mixed. Sparse
+column/pipeline graphs remain future work.

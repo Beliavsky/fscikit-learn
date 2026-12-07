@@ -108,8 +108,8 @@ Fortran identifiers use snake_case rather than CamelCase.
 | --- | --- | --- |
 | frozen | `frozen_estimator`; `frozen_parameters` storage helper | Borrowed live fitted models, no-op fit, explicit identity clone, conditional dense methods, pipeline and prefit calibration integration |
 | pipeline | `pipeline`; `pipeline_step` storage helper | Sequential dense transforms, supervised selectors and cross-fitted target encoding, supported native estimator tails, nested graphs, weighted fitting/scoring, inverse transforms, names and contiguous slices |
-| feature_composition / pipeline | `column_transformer`, `feature_union` | Dense parallel transformer graphs, supported dense child types, recursive composition, positional/mask/name/callback column selection, remainder transforms, branch weights, feature names and output indices |
-| function_transformer / compose | `function_transformer`, `transformed_target_regressor` | Dense matrix callbacks, feature names and inverse diagnostics; cloned target transforms, supported native bases, weighted linear fits and independent multiple targets; joint multi-target trees excluded |
+| feature_composition / pipeline | `column_transformer`, `feature_union` | Dense ColumnTransformer graphs; dense/CSR FeatureUnion graphs with owned mixed results, supported native child types, recursive unions, positional/mask/name/callback column selection, remainder transforms, branch weights, feature names and output indices |
+| function_transformer / compose | `function_transformer`, `transformed_target_regressor` | Dense/CSR matrix callbacks and explicit storage conversions, feature names and inverse diagnostics; cloned target transforms, supported native bases, weighted linear fits and independent multiple targets; joint multi-target trees excluded |
 | neighbor_graph / sparse | `kneighbors_transformer`, `radius_neighbors_transformer`; `csr_matrix` storage helper | Brute dense-feature and dense/CSR precomputed distances; connectivity/distance CSR outputs with explicit zeros |
 | threshold | `fixed_threshold_classifier`, `tuned_threshold_classifier_cv` | Binary probability/margin cutoffs; weighted fold score curves, interpolation and first-best threshold selection; holdout, custom folds and prefit validation |
 | tree_embedding | `random_trees_embedding` (also exported by `ensemble`) | Seeded totally random regression trees, dense one-hot leaf codes, warm starts, weights, leaf assignments and dense decision paths |
@@ -25368,3 +25368,52 @@ fresh-package, checked/O3, regression and cleanup evidence follows. Core counts
 remain 225 public types / 207 estimator counterparts; composition_matrix is a
 storage helper. Original MIT adapters retain sklearn/SciPy BSD attribution.
 Full sparse pipeline/column graphs and broader API/numerical parity remain open.
+
+
+## FeatureUnion dense/CSR final verification (2026-12-07)
+
+Implementation 023ff4d passes checked and scoped-O3 verification. Each profile
+passes 16 native tests/examples, nine native guards, all 11,376 union
+configurations, 6,480 earlier mixed FunctionTransformer configurations, 12,672
+prior CSR function configurations, and 1,572 older fixtures / 9,474 groups.
+The new union matrix has 11,344 accepted cases plus eight RobustScaler and 24
+QuantileTransformer padding rejections, each requiring its intended diagnostic.
+All 11,232 original Source expectations are unchanged; 144 additional cases
+cover all-CSC intermediate stacking. No earlier tolerance or expected output
+is changed. Optimization is scoped to feature_composition/facade objects;
+remaining real-package objects and validation drivers use checked builds.
+
+Independent row-list composition reconstructs 10,800 callback/nesting cases
+with zero data difference in each profile, including 6,192 nested cases. It
+checks callback counts, raw versus canonical CSR storage, explicit zeros,
+weights, dense expansion, output widths and input-storage changes without
+calling sklearn estimators or SciPy hstack/sorting. Earlier mixed and CSR
+independent certificates also pass. The two-billion-column sparse output
+fixture peaks at 10,346,496 bytes checked / 10,285,056 bytes optimized, below
+128 MiB versus 80-TB input / 160-TB output dense real64 matrices.
+
+At resumption, 51 original temporary executables were absent without a
+run-owned cleanup manifest; their original identities could not be rechecked
+then. Original reports/objects and the observed absence are retained under
+external_removal. The consumer was rebuilt, its 290-file package snapshot
+matched, and both profiles were rebuilt/rerun in independent workspaces.
+verify_union_mixed.py verifies the replacement executables, frozen inputs,
+objects/modules, original Source oracles and 285 unchanged native sources
+against 28ce0bc. Historical missing binaries are identified separately and
+are not claimed as verified deletions or recovered space. An audit bookkeeping
+fix excludes the live Python interpreter from historical diagnostic paths.
+
+Hash/size-checked cleanup removes the 45 replacement task executables,
+recovering 1,379,400,376 bytes. Free space immediately after cleanup is
+4,934,647,808 bytes. Sources, modules, objects, archives, reports, reference
+expectations and failure evidence remain. Source formatting/callback-harness
+corrections and the initial ten QuantileTransformer format differences remain
+recorded; no discrepancy is removed by loosening numerical tolerances.
+Original MIT adapters retain sklearn/SciPy BSD attribution. Core counts stay
+225 public types / 207 estimator-name counterparts. composition_matrix is a
+storage helper. Sparse column/sequential graphs, broader branch support and
+complete API/numerical parity remain unfinished; no push was made.
+
+Post-cleanup verification passes. All 45 recorded replacement executables are
+absent and retained hashes match; historical removals stay identified separately.
+The overall translation remains active. Nothing was pushed.

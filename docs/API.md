@@ -18235,9 +18235,10 @@ The final roundtrip must have the original input storage, matching sklearn 1.6.1
 _allclose_dense_sparse; a mixed final type is an error. Dense comparisons retain
 NumPy broadcasting; CSR comparisons retain their structural/column-count rules.
 Callback output storage and dense allocation costs are controlled by the caller's
-procedure. Column/target constructor clones preserve the new configuration;
-existing composition graph entrypoints remain dense and cannot consume mixed
-outputs automatically. Native owned storage and error-stop conventions apply.
+procedure. Column/target constructor clones preserve the new configuration.
+FeatureUnion accepts these outputs through the mixed-result methods below;
+dense-only pipeline/column entrypoints cannot consume sparse outputs
+automatically. Native owned storage and error-stop conventions apply.
 
 
 ## FeatureUnion dense/CSR composition
