@@ -67,7 +67,7 @@ def main():
     for key,script,driver in [('multioutput','compare_multioutput.py',drivers[1]),('sparse_multioutput','compare_sparse_multioutput.py',drivers[2]),('chains','compare_chains.py',drivers[3]),('sparse_chains','compare_sparse_chains.py',drivers[4])]:
         folder=work/key;folder.mkdir(exist_ok=True)
         p=run([sys.executable,root/'validation'/script,'--executable',result['binaries'][driver]['path'],'--results-dir',folder,'--seed','0','--seed','17']);assert p.returncode==0,key
-        original=folder/(key+'.json');report=a.report.with_name(a.report.stem+'_'+key+'.json');shutil.copy2(original,report)
+        original=folder/(('multioutput' if key=='sparse_multioutput' else key)+'.json');report=a.report.with_name(a.report.stem+'_'+key+'.json');shutil.copy2(original,report)
         result['audits'][key]=dict(path=str(report.resolve()),sha256=sha(report));save();compact(report)
     assert frozen == {p: sha(p) for p in frozen}, 'Validation inputs changed'
     result['status'] = 'complete'; save()

@@ -20083,3 +20083,39 @@ positive-weight-problem column aliases; named-kernel support geometry uses the
 physical support rows. No new estimator type or public extension is introduced.
 Final frozen profiles, audit and cleanup remain pending. Counts stay 225 public
 types / 207 estimator names; full translation remains unfinished. No push.
+
+
+## Coordinate/SVM independent outputs and chains: final verification (2026-12-07)
+
+The implementation in 26aaac1 is verified in checked and scoped-O3 profiles.
+Each profile passes 1,428 Source configurations (1,284 accepted and 144 expected
+rejections), nine native tests/examples, one partial_fit rejection guard and
+926 legacy fixtures / 9,901 result groups. Eight expected rejections preserve
+Source CV failures on duplicate CSR inputs with explicit native diagnostics.
+Independent checks reconstruct 2,850 coefficient/kernel head predictions,
+verify 682 kernel-SVM head dual constraints and weighted R2 for every accepted
+case. Maximum absolute expansion error is 3.552713678800501e-15.
+
+The fresh external fpm consumer snapshots 293 files. Four profile module
+interfaces match that snapshot; 289 other native source files are unchanged
+against f5fcbf4. Independent and chained 12-by-one-billion CSR SVM workflows
+peak at 9,564,160 checked / 9,539,584 optimized working-set bytes, below 128 MiB
+versus a 96,000,000,000-byte dense design.
+
+Both initial profile runs stopped at a report handoff after completed native,
+new Source and dense/sparse multioutput comparisons: the sparse comparator
+writes multioutput.json, while the runner expected sparse_multioutput.json.
+The filename correction changes no algorithm or Source expectation. Verified
+continuations preserve original manifests, reports, logs, native results and
+binary/object hashes, reuse the completed sparse report and finish both chain
+suites. Both continuations terminate successfully. Original failed-attempt
+reports and the original runner remain under attempt1 in the evidence folder.
+
+Final audit and post-cleanup verification pass. Cleanup removes 32 hash/size-
+verified task-owned temporary executables: 968,500,390 logical bytes and
+509,672,006 physical stored bytes. Compression of 32 retained JSON reports
+separately saves 16,260,299 physical bytes with logical hashes unchanged.
+Sources, modules, objects, archives and reports remain. Evidence is under
+validation/results/multioutput_bases. Counts stay 225 public types / 207
+estimator names. Existing MIT/BSD notices remain intact; complete API and
+numerical equivalence remain unfinished. Nothing was pushed.

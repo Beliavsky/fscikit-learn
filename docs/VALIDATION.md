@@ -11043,3 +11043,18 @@ NTFS storage measurements separately from logical sizes. Reports are retained
 under validation/results/svr_composition. Fresh reruns should use separate output
 locations rather than overwrite the retained evidence. See COVERAGE.md for scope,
 storage adaptations, counts and the explicitly unavailable first historical binary.
+
+
+## Coordinate/SVM independent outputs and chains
+
+check_multioutput_bases_package.py validates a fresh external fpm consumer;
+check_multioutput_bases_profiles.py runs checked/scoped-O3 native, memory,
+Source and legacy suites. compare_multioutput_bases.py covers independent
+outputs, chain order/CV, cold clones, weights and dense/CSR query combinations.
+verify_multioutput_bases.py checks independent expansions/dual constraints,
+Source preservation, snapshot/profile hashes and unchanged native files. Its
+--after-cleanup mode verifies exact controlled executable deletions and retained
+evidence. Reports under validation/results/multioutput_bases retain initial
+report-handoff failures and hash-verified continuations; COVERAGE.md records
+counts, storage limits and cleanup measurements. Use separate output locations
+for fresh runs to preserve this historical evidence.
