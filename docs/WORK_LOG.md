@@ -20147,3 +20147,54 @@ public types / 207 sklearn 1.6.1 estimator names. This adds methods/composition
 coverage, not new estimator types or public extensions. General sparse matrix
 model selection, transformer parameter reflection and complete sklearn parity
 remain unfinished. Existing MIT and BSD attribution remains intact. No push.
+
+
+## Target-transformer parameters and nested Pipeline selection: final verification (2026-12-07)
+
+TransformedTargetRegressor search routes transformer__ parameters in addition
+to regressor__ parameters, and accepts its own check_inverse control. Scalar
+adapters cover StandardScaler, MinMaxScaler, RobustScaler, PowerTransformer,
+QuantileTransformer and FunctionTransformer controls documented in API.md.
+Matrix model selection accepts Pipeline tails containing target regressors,
+including recursively nested Pipelines. Constructor ownership, target ranks,
+fold-local target transforms and inverse-space predictions remain intact.
+
+Checked and scoped-O3 profiles each pass 576 Source configurations: 557 accepted
+and 19 paired nonfinite-prediction rejections. Each profile verifies 5,041
+numerical groups, seven native tests and four explicit parameter rejection
+guards. Cases cover two seeds, vector/one-column/two-column targets, weights,
+six target-transformer families and direct/single/nested Pipeline graphs.
+Each search evaluates eight candidates over three folds. Maximum absolute
+Source difference across the profiles is 4.2822221768545887e-08. Optimization is scoped
+to the search and matrix dispatch modules; numerical dependencies and all
+validation drivers remain checked.
+
+Both Native and Source use error_score=raise. Twelve PowerTransformer cases
+reject at original-scale CV scoring; seven reject during candidate scoring.
+The first comparison used Source's default NaN error policy and stopped its
+Native batch at the first rejection. That failed attempt is retained. Corrected
+Source oracles were generated with the matching error policy, and comparison
+resumes after individual rejected cases. The 91 earlier completed configurations
+retain exactly their original Source expectations. Twelve subsequent diagnostic
+message mismatches were corrected by distinguishing the two scoring stages;
+all 576 Source records and the Source-generator AST remain exactly unchanged
+through that checker correction, with before/after oracle files and a migration
+certificate retained. The initial driver rank mismatch and failed build log
+are also retained. No library numerical change was needed for these harness fixes.
+
+A fresh external fpm consumer builds the actual package and all vendor libraries
+and passes the new native test. Four profile module interfaces match the actual
+package modules. The audit checks frozen inputs, Source oracles and versions,
+profile/object/binary/report hashes and 288 unchanged native files against
+9ec50c0. Final and post-cleanup audits pass. Controlled cleanup removes
+19 verified task-owned temporary executables, deleting
+605,325,072 logical bytes and freeing
+327,578,829 physical stored bytes. Sources, modules,
+objects, archives and reports remain under the recorded workspaces. Evidence
+is under validation/results/target_parameters.
+
+Core counts stay 225 public types / 207 sklearn 1.6.1 estimator names. No public
+extension or additional dependency is introduced; existing MIT/BSD notices
+remain intact. Tuple/object/callable search values, general error_score=NaN
+recovery and complete sklearn API/numerical equivalence remain unfinished.
+Nothing was pushed.

@@ -333,6 +333,8 @@ contains
   integer::last
   ok=.false.
   select type(model)
+  type is(transformed_target_regressor)
+   ok=.true.
   type is(pipeline)
    if(.not.allocated(model%steps))return
    last=size(model%steps);if(last==0)return

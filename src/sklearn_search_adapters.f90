@@ -18,7 +18,7 @@ module sklearn_search_adapters
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
   use sklearn_ensemble, only: random_forest_classifier,random_forest_regressor, &
     gradient_boosting_classifier,gradient_boosting_regressor,reset_forest_fit
-  use sklearn_preprocessing, only: standard_scaler,minmax_scaler
+  use sklearn_preprocessing, only: standard_scaler,minmax_scaler,robust_scaler
   use sklearn_decomposition, only: pca,truncated_svd
   use sklearn_feature_selection, only: select_k_best,variance_threshold,select_from_model
   use sklearn_pipeline, only: pipeline
@@ -27,6 +27,9 @@ module sklearn_search_adapters
   use sklearn_matrix_regression,only:reset_matrix_regressor_clone
   use sklearn_ridge_classification,only:ridge_classifier,ridge_classifier_cv
   use sklearn_compose, only: transformed_target_regressor
+  use sklearn_power_transform,only:power_transformer
+  use sklearn_quantile_transform,only:quantile_transformer
+  use sklearn_function_transformer,only:function_transformer
   use sklearn_nu_classification,only:reset_nu_svc_fit
   use sklearn_svm, only: svc,linear_svc,nu_svc,reset_svc_fit,svr,nu_svr,linear_svr
   use sklearn_kernel_ridge,only:kernel_ridge
@@ -189,15 +192,28 @@ contains
           'min_weight_fraction_leaf']),'search unsupported AdaBoost tree parameter')
         call set_parameter(model,name(separator+2:),value);return
       type is(transformed_target_regressor)
-        call require(name(:separator-1)=='regressor','search unknown target-regressor child')
-        call require(allocated(model%regressor),'search target regressor is unallocated')
-        call set_parameter(model%regressor,name(separator+2:),value);return
+        select case(name(:separator-1))
+        case('regressor')
+          call require(allocated(model%regressor),'search target regressor is unallocated')
+          call set_parameter(model%regressor,name(separator+2:),value)
+        case('transformer')
+          call require(allocated(model%transformer),'search target transformer is unallocated')
+          call set_parameter(model%transformer,name(separator+2:),value)
+        case default
+          call require(.false.,'search unknown target-regressor child')
+        end select
+        return
       class default
         call require(.false.,'search estimator has no supported nested parameter')
       end select
     end if
     done=.true.
     select type(model)
+    type is(transformed_target_regressor)
+      select case(name)
+      case('check_inverse');model%check_inverse=value%as_logical()
+      case default;done=.false.
+      end select
     type is(hist_gradient_boosting_regressor)
       select case(name)
       case('max_iter');model%max_iter=value%as_integer()
@@ -937,6 +953,48 @@ contains
     type is(minmax_scaler)
       select case(name)
       case('clip');model%clip=value%as_logical()
+      case default;done=.false.
+      end select
+    type is(robust_scaler)
+      select case(name)
+      case('with_centering');model%with_centering=value%as_logical()
+      case('with_scaling');model%with_scaling=value%as_logical()
+      case('unit_variance');model%unit_variance=value%as_logical()
+      case default;done=.false.
+      end select
+    type is(power_transformer)
+      select case(name)
+      case('method');model%method=value%as_text()
+      case('standardize');model%standardize=value%as_logical()
+      case default;done=.false.
+      end select
+    type is(quantile_transformer)
+      select case(name)
+      case('n_quantiles');model%n_quantiles=value%as_integer()
+      case('output_distribution');model%output_distribution=value%as_text()
+      case('ignore_implicit_zeros');model%ignore_implicit_zeros=value%as_logical()
+      case('random_state');model%random_state=value%as_integer()
+      case('subsample')
+        if(value%kind==5)then
+          model%subsample=0
+        else
+          model%subsample=value%as_integer()
+          call require(model%subsample>0,'search QuantileTransformer subsample must be positive or None')
+        end if
+      case default;done=.false.
+      end select
+    type is(function_transformer)
+      select case(name)
+      case('validate');model%validate=value%as_logical()
+      case('accept_sparse');model%accept_sparse=value%as_logical()
+      case('check_inverse');model%check_inverse=value%as_logical()
+      case('feature_names_out')
+        if(value%kind==5)then
+          model%feature_names_out='none'
+        else
+          call require(value%as_text()=='one-to-one','search FunctionTransformer feature_names_out must be one-to-one or None')
+          model%feature_names_out='one-to-one'
+        end if
       case default;done=.false.
       end select
     type is(pca)

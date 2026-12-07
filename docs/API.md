@@ -18542,3 +18542,37 @@ and unweighted fits and three random datasets. Prefitted prototypes exercise
 fold cloning, inverse-space scores, OOF responses, nested grid parameters and
 refitted predictions. Independent native checks reconstruct weighted ridge
 predictions using fold-local target scaling and verify caller-state ownership.
+
+
+## Target-transformer parameters and nested Pipeline model selection
+
+Typed search accepts TransformedTargetRegressor check_inverse and recursively
+routes regressor__... and transformer__... parameters to their constructor
+objects. The same routes work through Pipeline step prefixes, including nested
+Pipelines. Matrix-target CV/search accepts a Pipeline whose final estimator is
+a TransformedTargetRegressor; existing fold-local fitting and inverse prediction
+methods provide its target shape and original-scale scores.
+
+Supported scalar target-transformer parameters:
+
+| Transformer | Search parameters |
+| --- | --- |
+| StandardScaler | with_mean, with_std |
+| MinMaxScaler | clip |
+| RobustScaler | with_centering, with_scaling, unit_variance |
+| PowerTransformer | method, standardize |
+| QuantileTransformer | n_quantiles, output_distribution, ignore_implicit_zeros, random_state, subsample |
+| FunctionTransformer | validate, accept_sparse, check_inverse, feature_names_out |
+
+Quantile subsample=None maps to native subsample=0; integer search values must
+be positive. Quantile random_state uses the existing nonnegative integer seed
+interface. FunctionTransformer feature_names_out accepts None or one-to-one.
+Ranges stored as tuples in Python, replacement estimator objects and callable
+parameter values remain constructor-level choices outside the scalar parameter
+storage. Existing ownership semantics apply; Python copy/view alias controls
+are not exposed by these adapters.
+
+Native model selection retains error_score=raise. A PowerTransformer candidate
+whose inverse produces nonfinite predictions rejects during scoring, as in
+Source with that same error policy. Pipeline fit weights reach the final
+regressor; feature and target transformers are fitted without those weights.
