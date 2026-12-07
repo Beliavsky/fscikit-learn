@@ -19954,3 +19954,32 @@ stored bytes without changing their logical hashes. Post-cleanup verification
 passes for all audited inputs/evidence and exact executable deletions. Sources,
 modules, objects, archives and reports remain. No push was made; broader API,
 storage, lifecycle and numerical parity and the overall translation remain open.
+
+
+## SVR composition and pairwise model selection (in progress, 2026-12-07)
+
+SVR, NuSVR and LinearSVR now participate in dense/CSR Pipeline and target-wrapper
+fits through the shared regressor dispatch. Matrix bridges accept exactly one
+response column; joint-response fitting remains rejected. Constructor-only
+clones preserve kernel callbacks and controls while clearing fitted arrays.
+Weighted dense voting/bagging also use the shared regression methods.
+
+Scalar model selection slices precomputed kernel inputs on training rows and
+training columns, including candidate-specific kernel changes in parameter
+search and validation curves. The input tags follow sklearn 1.6.1: single-step
+kernel pipelines forward pairwise, but TransformedTargetRegressor and a first
+passthrough step do not. Dense matrix model selection supports one-column SVR
+responses. General matrix target-wrapper model selection remains outside this
+increment. LinearSVR now accepts zero iterations for dense/CSR primal and dual
+fits; zero tolerance still rejects, as in Source. LinearSVC controls are unchanged.
+
+An actual fpm consumer passes after incremental rebuilds and retains 293 snapshot
+files. Preliminary Source comparisons pass 2,550 composition cases, 376 model-
+selection cases and 72 voting/bagging cases: 2,078 accepted and 920 required
+rejections. Native lifecycle/clone and one-column matrix tests pass. Initial
+matrix-bridge and zero-iteration gaps, a failed helper extraction, and 60 harness
+rejection-message mismatches remain retained. The original invalid NuSVC C
+cases remain, supplemented by valid nu parameter cases. Final frozen profiles,
+independent audit and executable cleanup remain pending. Core counts stay
+225 public types / 207 estimator-name counterparts; the full translation stays
+unfinished. Existing MIT/BSD notices remain in force. No push.

@@ -18466,3 +18466,36 @@ counterparts for multi-task regularization. Independent multioutput ElasticNet
 and Lasso objectives differ from MultiTask's joint feature-group penalty.
 See example/joint_coordinate_composition.f90. Broader storage/routing limits
 of each surrounding wrapper continue to apply.
+
+
+## SVR composition and precomputed kernels
+
+Pipeline and TransformedTargetRegressor accept svr, nu_svr and linear_svr with
+optional sample weights through their dense/CSR native interfaces. Pipeline
+predict_matrix and matrix CV/search adapters accept a one-column target;
+multiple response columns reject. The target wrapper fits its transformer on
+unweighted targets, clones constructor controls/callbacks, then fits the leaf
+with optional weights. Dense voting and bagging support these regressors too.
+Independent multioutput wrappers retain their existing base restrictions.
+
+Kernel SVR/NuSVR fitted on CSR accept dense/CSR queries. Dense-fitted kernel
+models reject CSR queries, and precomputed kernels require dense input, matching
+Source. LinearSVR accepts either query storage. LinearSVR max_iter=0 yields zero
+coefficients/intercept and n_iter_=0 for primal and dual fitting, retaining full
+input/parameter/weight validation and converged_=false. tol must remain positive.
+
+Dense cross-validation, out-of-fold prediction, learning/validation curves,
+permutation scores and parameter search slice a precomputed training Gram matrix
+on both sample axes, with test columns restricted to the training indices.
+Search/validation-curve parameters determine the candidate input tag before
+slicing. The rule follows Source tags rather than inspecting array squareness:
+a one-step kernel Pipeline forwards pairwise; a first passthrough step and
+TransformedTargetRegressor do not forward it in sklearn 1.6.1. Those wrappers
+therefore reject unsuitable precomputed CV folds, even though full-data fitting
+can succeed. General sparse CV and matrix target-wrapper CV remain incomplete.
+
+SVR/NuSVR search parameters include C, epsilon/nu, kernel, gamma, degree, coef0,
+tol, max_iter and shrinking. LinearSVR adds loss, dual, fit_intercept,
+intercept_scaling and random_state. Cache-size controls and binary persistence
+retain their documented limitations; kernel working matrices remain dense.
+See example/svr_composition.f90.

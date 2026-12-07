@@ -14,7 +14,7 @@ module sklearn_base_dispatch
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,categorical_nb
   use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
-  use sklearn_svm, only: svc,linear_svc,nu_svc
+  use sklearn_svm, only: svc,linear_svc,nu_svc,svr,nu_svr,linear_svr
   use sklearn_dummy, only: dummy_classifier,dummy_regressor
   use sklearn_kernel_ridge, only: kernel_ridge
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
@@ -32,6 +32,9 @@ contains
     class(*), intent(in) :: model
     ok=.false.
     select type(model)
+    type is(svr);ok=allocated(model%support_)
+    type is(nu_svr);ok=allocated(model%support_)
+    type is(linear_svr);ok=allocated(model%coef_)
     type is(mlp_classifier);ok=allocated(model%layers_)
     type is(mlp_regressor);ok=allocated(model%layers_)
     type is(quantile_regressor)
@@ -134,6 +137,9 @@ contains
     real(dp), intent(in) :: y(:)
     real(dp), intent(in), optional :: weights(:)
     select type(model)
+    type is(svr);call model%fit(x,y,weights)
+    type is(nu_svr);call model%fit(x,y,weights)
+    type is(linear_svr);call model%fit(x,y,weights)
     type is(mlp_regressor)
       call require(.not.present(weights),'MLP fit has no sample_weight in sklearn 1.6.1')
       call model%fit(x,y)
@@ -253,6 +259,9 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:)
     select type(model)
+    type is(svr);values=model%predict(x)
+    type is(nu_svr);values=model%predict(x)
+    type is(linear_svr);values=model%predict(x)
     type is(mlp_regressor);values=model%predict(x)
     type is(quantile_regressor)
       values=model%predict(x)
@@ -348,6 +357,9 @@ contains
       end select
     else
       select type(model)
+      type is(svr)
+      type is(nu_svr)
+      type is(linear_svr)
       type is(mlp_regressor)
       type is(quantile_regressor)
       type is(sgd_regressor)
@@ -368,6 +380,9 @@ contains
     class(*), intent(in) :: model
     ok=.true.
     select type(model)
+    type is(svr)
+    type is(nu_svr)
+    type is(linear_svr)
     type is(quantile_regressor)
     class is(logistic_regression)
     type is(categorical_nb)
@@ -523,6 +538,7 @@ contains
     integer :: value
     call rng%seed(seed); value=rng%integer_index(2147483647)-1
     select type(model)
+    type is(linear_svr);model%random_state=value
     type is(nu_svc);model%random_state=value
     type is(svc);model%random_state=value
     type is(mlp_classifier);model%random_state=value

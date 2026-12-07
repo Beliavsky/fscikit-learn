@@ -28,7 +28,9 @@ module sklearn_search_adapters
   use sklearn_ridge_classification,only:ridge_classifier,ridge_classifier_cv
   use sklearn_compose, only: transformed_target_regressor
   use sklearn_nu_classification,only:reset_nu_svc_fit
-  use sklearn_svm, only: svc,linear_svc,nu_svc,reset_svc_fit
+  use sklearn_svm, only: svc,linear_svc,nu_svc,reset_svc_fit,svr,nu_svr,linear_svr
+  use sklearn_kernel_ridge,only:kernel_ridge
+  use sklearn_svm_clone,only:reset_svm_regression_clone
   use sklearn_weighted_linear, only: weighted_linear
   use sklearn_composite_scores, only: regression_score
   use sklearn_metrics, only: accuracy_score,roc_auc_score,average_precision_score,brier_score_loss,log_loss
@@ -38,11 +40,41 @@ module sklearn_search_adapters
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite
   implicit none
   private
+  public :: search_pairwise,slice_search_x
   public :: search_classifier,set_search_params,fit_search_native,search_regression,search_labels
   public :: reset_search_clone,check_meta_x,check_meta_xy
   public :: search_probabilities,search_decisions,search_classes,native_search_score
   public :: native_scorer_score
 contains
+  ! Source input tags drive sample/Gram slicing; TTR does not forward pairwise.
+  recursive logical function search_pairwise(model) result(pairwise)
+    class(*),intent(in)::model
+    pairwise=.false.
+    select type(model)
+    type is(svr);pairwise=model%kernel=='precomputed'
+    type is(nu_svr);pairwise=model%kernel=='precomputed'
+    type is(svc);pairwise=model%kernel=='precomputed'
+    type is(nu_svc);pairwise=model%kernel=='precomputed'
+    type is(kernel_ridge);pairwise=model%kernel=='precomputed'
+    type is(pipeline)
+      if(.not.allocated(model%steps))return
+      if(size(model%steps)==0)return
+      if(model%steps(1)%action/='model')return
+      if(allocated(model%steps(1)%model))pairwise=search_pairwise(model%steps(1)%model)
+    end select
+  end function
+  function slice_search_x(model,x,rows,train) result(features)
+    class(*),intent(in)::model
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::rows(:),train(:)
+    real(dp),allocatable::features(:,:)
+    if(search_pairwise(model))then
+      call require(size(x,1)==size(x,2),'pairwise model selection requires square X')
+      features=x(rows,train)
+    else
+      features=x(rows,:)
+    end if
+  end function
   subroutine check_meta_x(x)
     ! Meta-estimators check indexability; the child owns NaN/Inf validation.
     real(dp), intent(in) :: x(:,:)
@@ -84,7 +116,7 @@ contains
       end if
     class default
       call reset_mlp_fit(model);call reset_matrix_regressor_clone(model)
-      call reset_sgd_fit(model)
+      call reset_sgd_fit(model);call reset_svm_regression_clone(model)
       call reset_boosting_fit(model)
       call reset_forest_fit(model)
     end select
@@ -970,6 +1002,71 @@ contains
         end if
       case('max_features');model%max_features=value%as_integer()
       case('norm_order');model%norm_order=value%as_real()
+      case default;done=.false.
+      end select
+    type is(kernel_ridge)
+      select case(name)
+      case('alpha');model%alpha=value%as_real()
+      case('kernel');model%kernel=value%as_text()
+      case('gamma');model%gamma=value%as_real()
+      case('degree');model%degree=value%as_integer()
+      case('coef0');model%coef0=value%as_real()
+      case default;done=.false.
+      end select
+    type is(svr)
+      select case(name)
+      case('C');model%c=value%as_real()
+      case('tol');model%tol=value%as_real()
+      case('max_iter');model%max_iter=value%as_integer()
+      case('kernel');model%kernel=value%as_text()
+      case('degree');model%degree=value%as_integer()
+      case('coef0');model%coef0=value%as_real()
+      case('shrinking');model%shrinking=value%as_logical()
+      case('epsilon');model%epsilon=value%as_real()
+      case('gamma')
+        if(value%kind==4)then
+          model%gamma_rule=value%as_text();model%gamma=-1
+        else
+          model%gamma=value%as_real()
+        end if
+      case('gamma_rule');model%gamma_rule=value%as_text()
+      case default;done=.false.
+      end select
+    type is(nu_svr)
+      select case(name)
+      case('C');model%c=value%as_real()
+      case('tol');model%tol=value%as_real()
+      case('max_iter');model%max_iter=value%as_integer()
+      case('kernel');model%kernel=value%as_text()
+      case('degree');model%degree=value%as_integer()
+      case('coef0');model%coef0=value%as_real()
+      case('shrinking');model%shrinking=value%as_logical()
+      case('nu');model%nu=value%as_real()
+      case('gamma')
+        if(value%kind==4)then
+          model%gamma_rule=value%as_text();model%gamma=-1
+        else
+          model%gamma=value%as_real()
+        end if
+      case('gamma_rule');model%gamma_rule=value%as_text()
+      case default;done=.false.
+      end select
+    type is(linear_svr)
+      select case(name)
+      case('C');model%c=value%as_real()
+      case('tol');model%tol=value%as_real()
+      case('max_iter');model%max_iter=value%as_integer()
+      case('epsilon');model%epsilon=value%as_real()
+      case('fit_intercept');model%fit_intercept=value%as_logical()
+      case('intercept_scaling');model%intercept_scaling=value%as_real()
+      case('loss');model%loss=value%as_text()
+      case('random_state');model%random_state=value%as_integer()
+      case('dual')
+        if(value%kind==3)then
+          model%dual=merge('true ','false',value%as_logical())
+        else
+          model%dual=value%as_text()
+        end if
       case default;done=.false.
       end select
     type is(linear_svc)

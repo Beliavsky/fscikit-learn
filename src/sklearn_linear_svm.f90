@@ -874,12 +874,15 @@ contains
     call require(x%n_rows>0.and.x%n_cols>0,'linear SVM CSR input must be nonempty')
     call require(all(ieee_is_finite(x%data)),'linear SVM CSR input must be finite')
   end subroutine
-  subroutine sparse_setup(x,c,tol,scaling,max_iter,w,sample_weight)
+  subroutine sparse_setup(x,c,tol,scaling,max_iter,w,sample_weight,allow_zero_iterations)
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::c,tol,scaling
     integer,intent(in)::max_iter
     real(dp),allocatable,intent(out)::w(:)
     real(dp),optional,intent(in)::sample_weight(:)
+    logical,optional,intent(in)::allow_zero_iterations
+    logical::zero_allowed
+    zero_allowed=.false.;if(present(allow_zero_iterations))zero_allowed=allow_zero_iterations
     call check_sparse(x)
     call require(ieee_is_finite(c),'nonfinite linear SVM C')
     call require(c>0,'linear SVM C must be positive')
@@ -887,7 +890,11 @@ contains
     call require(tol>0,'linear SVM tolerance must be positive')
     call require(ieee_is_finite(scaling),'nonfinite linear SVM intercept scaling')
     call require(scaling>0,'linear SVM intercept scaling must be positive')
-    call require(max_iter>0,'linear SVM max_iter must be positive')
+    if(zero_allowed)then
+      call require(max_iter>=0,'LinearSVR max_iter must be nonnegative')
+    else
+      call require(max_iter>0,'linear SVM max_iter must be positive')
+    end if
     allocate(w(x%n_rows));w=1
     if(present(sample_weight))then
       call require(size(sample_weight)==x%n_rows,'linear SVM sample weight count mismatch')
@@ -974,12 +981,12 @@ contains
     call require(self%epsilon>=0,'LinearSVR epsilon must be nonnegative')
     if(use_svr_dual(self,size(y),p))then
       sparse=csr_from_dense(x)
-      call sparse_setup(sparse,self%c,self%tol,self%intercept_scaling,self%max_iter,w,sample_weight)
+      call sparse_setup(sparse,self%c,self%tol,self%intercept_scaling,self%max_iter,w,sample_weight,allow_zero_iterations=.true.)
       call svr_dual_solve(self,sparse,y,w,coef)
     else
       call clear_svr_dual(self)
       sparse=csr_from_dense(x)
-      call sparse_setup(sparse,self%c,self%tol,self%intercept_scaling,self%max_iter,w,sample_weight)
+      call sparse_setup(sparse,self%c,self%tol,self%intercept_scaling,self%max_iter,w,sample_weight,allow_zero_iterations=.true.)
       call svr_tron_solve(sparse,y,self%c*w,self%epsilon,self%fit_intercept,self%intercept_scaling,self%tol, &
         self%max_iter,coef,self%n_iter_,self%converged_,self%objective_,self%gradient_norm_)
     end if
@@ -1097,7 +1104,7 @@ contains
     call check_x(reshape(y,[size(y),1]))
     call require(ieee_is_finite(self%epsilon),'nonfinite LinearSVR epsilon')
     call require(self%epsilon>=0,'LinearSVR epsilon must be nonnegative')
-    call sparse_setup(x,self%c,self%tol,self%intercept_scaling,self%max_iter,w,sample_weight)
+    call sparse_setup(x,self%c,self%tol,self%intercept_scaling,self%max_iter,w,sample_weight,allow_zero_iterations=.true.)
     if(use_svr_dual(self,size(y),x%n_cols))then
       call svr_dual_solve(self,x,y,w,coef)
     else

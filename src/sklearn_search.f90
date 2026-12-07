@@ -521,13 +521,14 @@ contains
       value=native_search_score(model,x,scorer%scoring,yr,yi)
     end if
   end function
-  subroutine train_candidate(self,model,parameters,x,yr,yi,weights)
+  subroutine train_candidate(self,model,parameters,x,yr,yi,weights,train)
     class(grid_search_cv), intent(in) :: self
     class(*), allocatable, intent(out) :: model
     type(parameter_set), intent(in) :: parameters
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: yr(:),weights(:)
-    integer, optional, intent(in) :: yi(:)
+    integer, optional, intent(in) :: yi(:),train(:)
+    real(dp),allocatable::features(:,:)
     allocate(model,source=self%estimator)
     call reset_search_clone(model)
     if(associated(self%set_params_func)) then
@@ -535,10 +536,19 @@ contains
     else
       call set_search_params(model,parameters)
     end if
-    if(associated(self%fit_func)) then
-      call self%fit_func(model,x,yr,yi,weights)
+    if(present(train))then
+      features=slice_search_x(model,x,train,train)
+      if(associated(self%fit_func))then
+        call self%fit_func(model,features,yr,yi,weights)
+      else
+        call fit_search_native(model,features,yr,yi,weights)
+      end if
     else
-      call fit_search_native(model,x,yr,yi,weights)
+      if(associated(self%fit_func))then
+        call self%fit_func(model,x,yr,yi,weights)
+      else
+        call fit_search_native(model,x,yr,yi,weights)
+      end if
     end if
   end subroutine
   real(dp) function elapsed_clock(start) result(value)
@@ -607,16 +617,16 @@ contains
           end if
           if(present(sample_weight)) weights=sample_weight(fold%train)
           call system_clock(start)
-          call train_candidate(self,model,candidates(i),x(fold%train,:),train_y,train_labels,weights)
+          call train_candidate(self,model,candidates(i),x,train_y,train_labels,weights,train=fold%train)
           self%cv_results_%fit_time(i,j)=elapsed_clock(start)
           call system_clock(start)
           do k=1,nm
-            self%cv_results_%split_test_score(i,j,k)=evaluate(self%scorers_(k),model,x(fold%test,:),test_y,test_labels)
+            self%cv_results_%split_test_score(i,j,k)=evaluate(self%scorers_(k),model,slice_search_x(model,x,fold%test,fold%train),test_y,test_labels)
           end do
           self%cv_results_%score_time(i,j)=elapsed_clock(start)
           if(self%return_train_score) then
             do k=1,nm
-              self%cv_results_%split_train_score(i,j,k)=evaluate(self%scorers_(k),model,x(fold%train,:), &
+              self%cv_results_%split_train_score(i,j,k)=evaluate(self%scorers_(k),model,slice_search_x(model,x,fold%train,fold%train), &
                 train_y,train_labels)
             end do
           end if

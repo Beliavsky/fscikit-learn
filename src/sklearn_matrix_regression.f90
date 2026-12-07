@@ -5,6 +5,8 @@ module sklearn_matrix_regression
  use sklearn_sparse,only:csr_matrix
  use sklearn_linear_model,only:linear_regression,ridge,elastic_net
  use sklearn_sgd_clone,only:reset_sgd_fit
+ use sklearn_svm,only:svr,nu_svr,linear_svr
+ use sklearn_svm_clone,only:reset_svm_regression_clone
  use sklearn_kernel_ridge,only:kernel_ridge
  use sklearn_gaussian_process,only:gaussian_process_regressor
  use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso,multi_task_elastic_net_cv,multi_task_lasso_cv
@@ -50,6 +52,7 @@ contains
   type(multi_task_lasso)::lasso
   type(multi_task_elastic_net_cv)::enet_cv
   type(multi_task_lasso_cv)::lasso_cv
+  call reset_svm_regression_clone(model)
   select type(model)
   class is(elastic_net)
    call reset_sgd_fit(model)
@@ -67,6 +70,9 @@ contains
   class(*),intent(in)::model
   ok=.true.
   select type(model)
+  type is(svr)
+  type is(nu_svr)
+  type is(linear_svr)
   type is(linear_regression)
   type is(ridge)
   class is(elastic_net)
@@ -93,7 +99,11 @@ contains
   class(*),intent(inout)::model
   real(dp),intent(in)::x(:,:),y(:,:)
   real(dp),optional,intent(in)::sample_weight(:)
+  call require(size(y,2)>0,'matrix regression needs a response')
   select type(model)
+  type is(svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
+  type is(nu_svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
+  type is(linear_svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
   type is(linear_regression);call model%fit(x,y,sample_weight)
   type is(ridge);call model%fit(x,y,sample_weight)
   class is(elastic_net);call model%fit(x,y,sample_weight)
@@ -122,6 +132,9 @@ contains
   real(dp),intent(in)::x(:,:)
   real(dp),allocatable::y(:,:),vector(:)
   select type(model)
+  type is(svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
+  type is(nu_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
+  type is(linear_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(linear_regression)
    if(model%matrix_target_)then
     y=model%predict_matrix(x)
@@ -158,7 +171,11 @@ contains
   type(csr_matrix),intent(in)::x
   real(dp),intent(in)::y(:,:)
   real(dp),optional,intent(in)::sample_weight(:)
+  call require(size(y,2)>0,'matrix regression needs a response')
   select type(model)
+  type is(svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
+  type is(nu_svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
+  type is(linear_svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
   type is(linear_regression);call model%fit(x,y,sample_weight)
   type is(ridge);call model%fit(x,y,sample_weight)
   class is(elastic_net);call model%fit(x,y,sample_weight)
@@ -181,6 +198,9 @@ contains
   type(csr_matrix),intent(in)::x
   real(dp),allocatable::y(:,:),vector(:)
   select type(model)
+  type is(svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
+  type is(nu_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
+  type is(linear_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(linear_regression)
    if(model%matrix_target_)then
     y=model%predict_matrix(x)

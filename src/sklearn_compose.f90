@@ -2,6 +2,7 @@
 ! See THIRD_PARTY_NOTICES.md. Native clone/storage adapters are original MIT code.
 module sklearn_compose
   use sklearn_sgd_clone,only:reset_sgd_fit
+  use sklearn_svm_clone,only:reset_svm_regression_clone
   use sklearn_feature_composition, only: column_transformer,transformer_branch,column_selector,feature_name_formatter
   use sklearn_common, only: dp,require,check_x,check_xy
   use sklearn_sparse,only:csr_matrix
@@ -185,7 +186,7 @@ contains
     class(*), intent(inout) :: model
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: weights(:)
-    call reset_sgd_fit(model)
+    call reset_sgd_fit(model);call reset_svm_regression_clone(model)
     call reset_mlp_fit(model)
     select type(model)
     type is(linear_regression)
@@ -386,6 +387,7 @@ contains
       allocate(prototype,source=ordinary)
     end if
     call require(target_base_supported(prototype),'unsupported TransformedTargetRegressor regressor')
+    call reset_svm_regression_clone(prototype)
     call reset_sgd_fit(prototype);call reset_mlp_fit(prototype)
     if(allocated(self%regressor_))deallocate(self%regressor_)
     if(size(transformed,2)==1)then

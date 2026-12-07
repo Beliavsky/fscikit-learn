@@ -70,6 +70,12 @@ target wrappers, with dense matrix CV and parameter search. See the
 [joint coordinate API](docs/API.md#joint-elasticnet-and-lasso-composition) and
 [example/joint_coordinate_composition.f90](example/joint_coordinate_composition.f90).
 
+
+SVR, NuSVR and LinearSVR support weighted dense/CSR pipelines and target
+wrappers, with one-column matrix adapters and precomputed-kernel model
+selection. See the [SVR composition API](docs/API.md#svr-composition-and-precomputed-kernels)
+and [example/svr_composition.f90](example/svr_composition.f90).
+
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).
 Trees and forests also support integer, fractional, `sqrt`, `log2`, and all-feature

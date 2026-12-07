@@ -9,7 +9,7 @@ module sklearn_sparse_base_dispatch
  use sklearn_quantile,only:quantile_regressor
  use sklearn_naive_bayes,only:multinomial_nb
  use sklearn_neighbors,only:kneighbors_classifier,radius_neighbors_classifier,kneighbors_regressor,radius_neighbors_regressor
- use sklearn_svm,only:svc,nu_svc,linear_svc
+ use sklearn_svm,only:svc,nu_svc,linear_svc,svr,nu_svr,linear_svr
  use sklearn_dummy,only:dummy_classifier,dummy_regressor
  use sklearn_kernel_ridge,only:kernel_ridge
  use sklearn_neural_network,only:mlp_classifier,mlp_regressor
@@ -60,6 +60,9 @@ contains
   real(dp),intent(in)::y(:)
   real(dp),optional,intent(in)::weights(:)
   select type(model)
+  type is(svr);call model%fit(x,y,weights)
+  type is(nu_svr);call model%fit(x,y,weights)
+  type is(linear_svr);call model%fit(x,y,weights)
   class is(linear_regression)
    call model%fit(x,y,weights)
   class is(elastic_net)
@@ -126,6 +129,9 @@ contains
   type(csr_matrix),intent(in)::x
   real(dp),allocatable::values(:)
   select type(model)
+  type is(svr);values=model%predict(x)
+  type is(nu_svr);values=model%predict(x)
+  type is(linear_svr);values=model%predict(x)
   class is(linear_regression);values=model%predict(x)
   class is(elastic_net);values=model%predict(x)
   type is(sgd_regressor);values=model%predict(x)

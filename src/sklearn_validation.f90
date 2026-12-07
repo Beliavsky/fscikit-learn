@@ -11,7 +11,7 @@ module sklearn_validation
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_ieee_math, only: ieee_mean
   use sklearn_search_adapters, only: reset_search_clone, search_classifier,fit_search_native,search_regression,search_labels, &
-    search_probabilities,search_decisions,search_classes,native_search_score,set_search_params
+    search_probabilities,search_decisions,search_classes,native_search_score,set_search_params,slice_search_x
   use sklearn_feature_composition, only: fit_model
   use sklearn_pipeline, only: pipeline
   use sklearn_linear_model, only: logistic_regression
@@ -416,15 +416,15 @@ contains
         end if
         if(present(sample_weight)) weights=sample_weight(fold%train)
         call system_clock(start)
-        call fit_fold(estimator,model,x(fold%train,:),settings,train_y,train_labels,weights,original_integer)
+        call fit_fold(estimator,model,slice_search_x(estimator,x,fold%train,fold%train),settings,train_y,train_labels,weights,original_integer)
         results%fit_time(i)=clock_elapsed(start);call system_clock(start)
         do j=1,nm
-          results%test_score(i,j)=evaluate(scorers(j),model,x(fold%test,:),test_y,test_labels)
+          results%test_score(i,j)=evaluate(scorers(j),model,slice_search_x(estimator,x,fold%test,fold%train),test_y,test_labels)
         end do
         results%score_time(i)=clock_elapsed(start)
         if(settings%return_train_score) then
           do j=1,nm
-            results%train_score(i,j)=evaluate(scorers(j),model,x(fold%train,:),train_y,train_labels)
+            results%train_score(i,j)=evaluate(scorers(j),model,slice_search_x(estimator,x,fold%train,fold%train),train_y,train_labels)
           end do
         end if
         if(settings%return_estimator) call move_alloc(model,results%estimators(i)%model)
@@ -608,8 +608,8 @@ contains
         end if
         if(allocated(yi)) train_labels=yi(fold%train)
         if(present(sample_weight)) weights=sample_weight(fold%train)
-        call fit_fold(estimator,model,x(fold%train,:),settings,train_y,train_labels,weights,original_integer)
-        part=response(model,x(fold%test,:),settings,classifier)
+        call fit_fold(estimator,model,slice_search_x(estimator,x,fold%train,fold%train),settings,train_y,train_labels,weights,original_integer)
+        part=response(model,slice_search_x(estimator,x,fold%test,fold%train),settings,classifier)
         call require(size(part,1)==size(fold%test),'CV response sample count mismatch')
         if(encode) then
           if(associated(settings%classes_func)) then
@@ -835,12 +835,12 @@ contains
         else
           if(present(sample_weight)) weights=sample_weight(ids)
           call system_clock(start)
-          call fit_fold(estimator,model,x(ids,:),base,train_y,train_labels,weights,original_integer)
+          call fit_fold(estimator,model,slice_search_x(estimator,x,ids,ids),base,train_y,train_labels,weights,original_integer)
         end if
         fit_time=clock_elapsed(start);call system_clock(start)
-        results%test_score(j,i)=evaluate(scorers(1),model,x(folds(i)%test,:),test_y,test_labels)
+        results%test_score(j,i)=evaluate(scorers(1),model,slice_search_x(estimator,x,folds(i)%test,ids),test_y,test_labels)
         score_time=clock_elapsed(start)
-        results%train_score(j,i)=evaluate(scorers(1),model,x(ids,:),train_y,train_labels)
+        results%train_score(j,i)=evaluate(scorers(1),model,slice_search_x(estimator,x,ids,ids),train_y,train_labels)
         if(settings%exploit_incremental_learning) score_time=clock_elapsed(start)
         if(settings%return_times) then
           results%fit_time(j,i)=fit_time;results%score_time(j,i)=score_time
@@ -919,9 +919,9 @@ contains
         else
           call set_search_params(model,parameters)
         end if
-        call fit_existing(model,x(folds(i)%train,:),settings,train_y,train_labels,weights,original_integer)
-        results%test_score(j,i)=evaluate(scorers(1),model,x(folds(i)%test,:),test_y,test_labels)
-        results%train_score(j,i)=evaluate(scorers(1),model,x(folds(i)%train,:),train_y,train_labels)
+        call fit_existing(model,slice_search_x(model,x,folds(i)%train,folds(i)%train),settings,train_y,train_labels,weights,original_integer)
+        results%test_score(j,i)=evaluate(scorers(1),model,slice_search_x(model,x,folds(i)%test,folds(i)%train),test_y,test_labels)
+        results%train_score(j,i)=evaluate(scorers(1),model,slice_search_x(model,x,folds(i)%train,folds(i)%train),train_y,train_labels)
       end do
     end do
   end function
@@ -985,8 +985,8 @@ contains
         train_labels=yi(folds(i)%train);test_labels=yi(folds(i)%test)
       end if
       if(present(sample_weight)) weights=sample_weight(folds(i)%train)
-      call fit_existing(model,x(folds(i)%train,:),settings,train_y,train_labels,weights,original_integer,reset_fit=i==1)
-      scores(i)=evaluate(scorers(1),model,x(folds(i)%test,:),test_y,test_labels)
+      call fit_existing(model,slice_search_x(model,x,folds(i)%train,folds(i)%train),settings,train_y,train_labels,weights,original_integer,reset_fit=i==1)
+      scores(i)=evaluate(scorers(1),model,slice_search_x(model,x,folds(i)%test,folds(i)%train),test_y,test_labels)
     end do
     score=ieee_mean(scores)
   end function

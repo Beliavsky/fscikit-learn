@@ -10,7 +10,7 @@ module sklearn_matrix_models
  use sklearn_base_dispatch,only:base_supported
  use sklearn_ridge_classification,only:ridge_classifier
  use sklearn_matrix_classification,only:fit_matrix_classifier,classifier_matrix_response
- use sklearn_matrix_regression,only:matrix_regressor_supported
+ use sklearn_matrix_regression,only:matrix_regressor_supported,predict_matrix_regressor
  use sklearn_multioutput,only:multi_output_classifier,multi_output_regressor,classifier_chain,regressor_chain, &
   multioutput_probability,label_set
  use sklearn_neighbors,only:kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier, &
@@ -21,6 +21,7 @@ module sklearn_matrix_models
  use sklearn_metrics,only:accuracy_score
  use sklearn_multiclass,only:one_vs_rest_classifier
  use sklearn_linear_model,only:linear_regression,ridge,elastic_net
+ use sklearn_svm,only:svr,nu_svr,linear_svr
  use sklearn_kernel_ridge,only:kernel_ridge
  use sklearn_gaussian_process,only:gaussian_process_regressor
  use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso,multi_task_elastic_net_cv,multi_task_lasso_cv
@@ -316,6 +317,8 @@ contains
     end if
    end if
   type is(kernel_ridge);value=model%kernel=='precomputed'
+  type is(svr);value=model%kernel=='precomputed'
+  type is(nu_svr);value=model%kernel=='precomputed'
   type is(kneighbors_classifier);value=model%metric=='precomputed'
   type is(kneighbors_regressor);value=model%metric=='precomputed'
   type is(radius_neighbors_classifier);value=model%metric=='precomputed'
@@ -399,6 +402,9 @@ contains
     call require(allocated(model%constant_values),'Source multioutput dummy constant requires an output array')
    call model%fit(x,y,weights)
   type is(linear_regression);call model%fit(x,y,weights)
+  type is(svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),weights)
+  type is(nu_svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),weights)
+  type is(linear_svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),weights)
   type is(ridge);call model%fit(x,y,weights)
   class is(elastic_net);call model%fit(x,y,weights)
   type is(kernel_ridge);call model%fit(x,y,weights)
@@ -450,6 +456,9 @@ contains
   type is(dummy_classifier);values=real(model%predict_multi(x),dp)
   type is(dummy_regressor);values=model%predict_multi(x)
   type is(linear_regression);values=model%predict_matrix(x)
+  type is(svr);values=predict_matrix_regressor(model,x)
+  type is(nu_svr);values=predict_matrix_regressor(model,x)
+  type is(linear_svr);values=predict_matrix_regressor(model,x)
   type is(ridge);values=model%predict_matrix(x)
   class is(elastic_net);values=model%predict_matrix(x)
   type is(kernel_ridge);values=model%predict_multi(x)
@@ -485,6 +494,9 @@ contains
   type is(dummy_classifier);value=model%score(x,labels)
   type is(dummy_regressor);value=model%score(x,y)
   type is(linear_regression);value=model%score(x,y)
+  type is(svr);call require(size(y,2)==1,'SVR matrix score requires one response');value=model%score(x,y(:,1))
+  type is(nu_svr);call require(size(y,2)==1,'SVR matrix score requires one response');value=model%score(x,y(:,1))
+  type is(linear_svr);call require(size(y,2)==1,'SVR matrix score requires one response');value=model%score(x,y(:,1))
   type is(ridge);value=model%score(x,y)
   class is(elastic_net);value=model%score(x,y)
   type is(kernel_ridge);value=model%score(x,y)
