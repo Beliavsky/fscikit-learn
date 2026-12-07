@@ -10837,3 +10837,26 @@ are counted in recovered space (1,379,400,376 bytes). Use
 `python validation/verify_union_mixed.py --after-cleanup` to recheck retained
 artifacts. Local evidence is under validation/results/union_mixed. Sparse
 column/pipeline graphs remain future work.
+
+
+## Mixed-storage ColumnTransformer (2026-12-07)
+
+Implementation f3a1116 is validated by check_column_mixed_package.py,
+check_column_mixed_snapshot.py, check_column_mixed_profiles.py,
+compare_column_mixed.py, check_column_mixed_memory.py and
+verify_column_mixed.py. Each checked/scoped-O3 profile passes 30,524 new cases,
+30,528 retained union/function cases, 1,572 older fixtures / 9,474 groups,
+18 native tests/examples and 24 guards. All 822 expected rejections must emit
+the correct native diagnostic. Independent row-list reconstruction covers
+29,228 configurations with zero data error; 20 appended density boundaries and
+48 additional nonfinite/weight cases per profile also pass. The actual fpm
+consumer and 290-file snapshot are verified, along with 286 unchanged native
+sources. Initial Source expectations and harness evidence remain retained.
+
+Local evidence is under validation/results/column_mixed. Cleanup removes
+56 temporary executables (1,614,529,151 bytes); NTFS compression of 54 retained
+JSON files saves 786,806,954 stored bytes without changing logical hashes.
+`python validation/verify_column_mixed.py --after-cleanup` rechecks all audited
+inputs/evidence and the controlled deletions against the retained pre-cleanup
+certificate. It reuses numerical certificates only with byte-identical evidence.
+Sparse sequential pipelines remain future work.

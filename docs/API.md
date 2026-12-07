@@ -18236,9 +18236,9 @@ _allclose_dense_sparse; a mixed final type is an error. Dense comparisons retain
 NumPy broadcasting; CSR comparisons retain their structural/column-count rules.
 Callback output storage and dense allocation costs are controlled by the caller's
 procedure. Column/target constructor clones preserve the new configuration.
-FeatureUnion accepts these outputs through the mixed-result methods below;
-dense-only pipeline/column entrypoints cannot consume sparse outputs
-automatically. Native owned storage and error-stop conventions apply.
+FeatureUnion and ColumnTransformer accept these outputs through their mixed
+methods below. Dense-only sequential pipeline entrypoints cannot consume sparse
+outputs automatically. Native owned storage and error-stop conventions apply.
 
 
 ## FeatureUnion dense/CSR composition

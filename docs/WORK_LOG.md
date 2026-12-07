@@ -19586,3 +19586,57 @@ versus an 80-GB dense real64 input. Fresh package and final checked/O3/reference
 verification and controlled cleanup remain pending. Core counts stay 225 / 207.
 Original MIT integration retains sklearn/SciPy/NumPy ordering attribution.
 Sequential sparse pipelines and broader API/numerical parity remain unfinished.
+
+
+## ColumnTransformer final verification (2026-12-07)
+
+Implementation f3a1116 passes checked and scoped-O3 profiles. Each passes
+30,524 new Source configurations, 11,376 prior union configurations, 6,480
+mixed function configurations, 12,672 CSR function configurations, 1,572 older
+fixtures / 9,474 groups, 18 native tests/examples and 24 native guards. Twenty
+appended cases test exact two-thirds density +/- one ULP and zero versus the
+least positive real64 threshold. All 30,504 original Source expectations remain
+unchanged. The expanded matrix has 29,702 accepted cases and 822 required
+rejections: 126 all-dense sparse-stack cases, 512 zero-total density cases,
+42 feature-name uniqueness cases, 82 nonempty sparse-branch cases, 24 each
+RobustScaler/QuantileTransformer padding cases and 12 variance-threshold cases.
+No numerical tolerance or earlier expected result is relaxed.
+
+Independent row-list reconstruction passes 29,228 callback/nesting
+configurations per profile: 28,466 accepted and 762 rejected, including 720
+nested graph cases and 72 long repeated-column selections. Data error is zero.
+It verifies density state, raw/canonical CSR storage, gathers with NumPy integer
+selector ties, names, output slices and callback/selector traces without sklearn
+estimators or SciPy slicing/hstack. Ancillary numerical estimators remain
+covered by direct Source comparisons. Earlier union/function independent
+certificates also pass. Separate checked and optimized probes each pass 48
+NaN/infinity/zero/negative-weight configurations with floating-point traps active.
+
+The 100,000-by-100,000 CSR selection peaks at 23,650,304 bytes checked /
+23,502,848 bytes optimized, below 128 MiB versus 80 GB dense input. The older
+10,000-row / two-billion-output-column union fixture also passes, at 10,342,400
+and 10,293,248 bytes. Selector/remainder/naming metadata can still scale with
+input feature count; no rectangular sparse input is densified for selection.
+
+verify_column_mixed.py audits the actual fpm consumer, 290 snapshot files,
+archive symbols, frozen inputs, object/module hashes, original/expanded Source
+oracles and 286 unchanged native sources against 617d511 (CRLF normalized).
+Both profiles keep their inputs frozen through terminal completion. Optimization
+is scoped to composition/facade objects; dependencies/drivers use checked builds.
+The initial Source reporting omission and native all-dense stack assumption are
+retained under attempt1; the latter now preserves the baseline rejection.
+
+Controlled cleanup removes 56 hash/size-verified temporary executables,
+recovering 1,614,529,151 bytes. Sources, modules, objects, archives, reports,
+reference expectations and failure evidence remain. NTFS compression of 54
+retained JSON files records another 786,806,954 stored bytes saved with every
+logical SHA256 unchanged. Post-cleanup verification passes by checking all
+previously audited live inputs, source files, retained evidence and exact
+executable hashes/sizes/absence. Numerical certificates are reused only after
+byte-identical evidence is established; no numerical rerun is claimed after
+executable deletion. The pre-cleanup certificate and its hash are retained.
+
+Original MIT integration retains sklearn/SciPy/NumPy ordering notices. Core
+counts remain 225 public types / 207 estimator-name counterparts. Sparse
+sequential pipelines, broader child interfaces and full numerical/API parity
+remain unfinished. The overall translation stays active; nothing was pushed.
