@@ -8052,16 +8052,18 @@ weights where supported. Original targets and transformed training targets
 must be finite and nonempty; transformed sample count must equal X's count.
 Single transformed outputs accept the regression types supported by the native
 base dispatcher: linear_regression and its existing descendants, sgd_regressor,
-kneighbors_regressor, decision_tree_regressor/extra_tree_regressor, kernel_ridge
+kneighbors_regressor, radius_neighbors_regressor, decision_tree_regressor/extra_tree_regressor, kernel_ridge
 and dummy_regressor. Base-specific controls and limitations continue to apply.
 Exact LinearRegression and Ridge additionally use the existing weighted SVD
-helper. Other bases inherit the dispatcher's current weighting restrictions.
+helper. ElasticNet/Lasso call their native weighted fitting interfaces.
+Other bases retain their native weighting restrictions.
 
 Multiple transformed outputs currently support exact linear_regression, ridge,
-elastic_net, lasso, kneighbors_regressor, kernel_ridge and dummy_regressor.
-These models fit outputs independently, preserving the corresponding sklearn
-semantics. regressor_ then contains a target_regressor_bundle with one fitted
-model_ per estimators_ slot. Joint multi-target trees and CV estimators are
+elastic_net, lasso, kneighbors_regressor, radius_neighbors_regressor, kernel_ridge,
+dummy_regressor and mlp_regressor. Dense fits of the original independent-target
+families retain target_regressor_bundle with one fitted model_ per estimators_
+slot. Joint MLP/radius fits retain the fitted model directly. The CSR storage
+choices are described below. Joint multi-target trees and CV estimators remain
 rejected in this path. Storage helper types are not additional algorithms.
 
 predict_matrix always returns a rank-two inverse-transformed result; predict
@@ -18369,8 +18371,44 @@ the final estimator, and unsupported weighted fits are rejected. In the 1.6.1
 baseline, neighbor and MLP fitting do not accept sample weights. Multioutput
 classification scoring retains the source target-shape restrictions.
 
-Dense-only leaves, CSR frozen/target-wrapper tails and unavailable sparse
+Dense-only leaves, CSR frozen tails and unavailable sparse
 inverse methods remain explicit limits. Pipeline does not implicitly densify
 features to make an unsupported estimator work. General metadata routing,
 Python clone/parameter reflection, caching and parallel execution remain gaps.
 See example/pipeline_mixed.f90 for dense-to-CSR preprocessing followed by Ridge.
+
+## TransformedTargetRegressor CSR features
+
+fit, predict, predict_matrix, transformed_predict and score accept csr_matrix
+features alongside their existing dense overloads. fit and score accept real64
+vector or matrix targets; target transformations use dense matrices. Targets
+and transformed training targets must be finite and nonempty, with unchanged
+sample count. CSR features must be valid, finite and nonempty. Native fit
+weights must be finite, nonnegative and match the sample count, and the selected
+regressor must accept them. Feature data remains sparse throughout these
+wrapper operations; target and prediction arrays scale with response width.
+
+Scalar CSR fitting follows native sparse regression dispatch, including
+OLS/Ridge, ElasticNet/Lasso, SGD, passive aggressive, Quantile/Huber/RANSAC,
+Tweedie/Poisson/Gamma, KNN/radius, KernelRidge, Dummy and MLP. Leaf solver,
+metric and other restrictions continue to apply. Unsupported CSR leaves fail
+explicitly. KNN/radius and MLP fits reject sample weights in the 1.6.1 baseline.
+
+Joint CSR OLS/Ridge, KNN/radius, KernelRidge, Dummy and MLP fitting retains a
+single fitted regressor_ through shared matrix-response bridges. ElasticNet/Lasso
+retain independent target_regressor_bundle slots. Dense/CSR query changes
+dispatch to the same fitted parameters. predict_matrix returns inverse-mapped
+matrix targets, predict requires one output column, and transformed_predict
+returns predictions before inversion. score uses original-scale R2, with
+uniform averaging across outputs, including for a Poisson/GLM leaf.
+
+Copied prototypes pass through the existing constructor reset helpers for
+coordinate, SGD, Huber/GLM and MLP warm-start state. Each wrapper fit clones the
+target transformer and refits on all unweighted targets. Supplied weights go
+only to the regressor. Owned model assignment retains the prior fitted state;
+later fits and vector/matrix rank changes do not modify that copy.
+
+Pipeline fits, vector/matrix responses and scores now accept target-wrapper
+tails after dense/CSR prefixes, including nested pipelines and explicit storage
+conversion callbacks. This follows the final leaf's native support and does not
+add general parameter/metadata routing. See example/target_csr.f90.

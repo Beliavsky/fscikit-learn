@@ -19735,3 +19735,64 @@ retained before correcting shape lookups. The 20,736-case Source matrix is
 running; final comparison, checked/optimized profiles, audit and cleanup remain
 pending. Broader leaf APIs and full parity remain unfinished. Core counts stay
 225 / 207. The overall goal remains active; nothing is pushed.
+
+
+## TransformedTargetRegressor CSR final verification (2026-12-07)
+
+The CSR target-wrapper implementation and dispatch corrections pass checked
+and scoped-O3 profiles. Each passes 20,736 new configurations: 18,432 accepted
+results and 2,304 matching weight-related rejections. Two seeds cover dense/CSR
+training and query changes, canonical/unsorted/duplicate CSR, eight target
+transforms including changed output width, vector and joint targets, weighted
+fitting/scoring, copied fitted prototypes and direct/nested Pipeline prefixes.
+Bases include OLS, Ridge, ElasticNet/Lasso, KNN/radius, KernelRidge, Dummy, SGD,
+Huber, Poisson and MLP within their documented native contracts. Rank-specific
+score entrypoints are exercised explicitly. Targets remain dense and original-
+scale scoring is R2, including for GLM leaves.
+
+Each profile also passes the prior 4,008 mixed Pipeline cases, 1,428 older
+reference fixtures / 13,260 groups, nine native tests/examples and nine failure
+guards. A separate 96-case probe per profile verifies fitted ElasticNet/Lasso
+prototype cloning with weighted joint outputs, dense/CSR queries and explicit
+storage-converting prefixes. All source/test/harness inputs remain frozen
+through both profiles' terminal completion. Optimization is scoped to compose,
+pipeline and facade modules; dependencies, helpers and drivers remain checked.
+
+Independent target generation, analytic/percentile inverse maps and weighted
+multioutput R2 reconstruction pass all 18,432 successful cases per profile.
+The maximum inverse-map error is 8.881784197001252e-16 across 71,424 predicted
+values, including 1,872 changed-width cases. These certificates take the native
+raw leaf predictions as inputs and do not independently reproduce leaf fits.
+Separate direct Source comparisons cover those fits and outputs. Numeric
+contracts are 3e-10 relative / 1e-12 absolute normally, 3e-8 / 3e-8 for Huber/GLM,
+and 2e-6 / 2e-8 for MLP. The Huber/GLM contract is tighter than the preliminary
+harness. No earlier expected result or numerical tolerance is relaxed.
+
+All original 20,736 Source expectations remain unchanged. Cached expectations
+are reused only after validating the original harness hash, unchanged Source,
+fixture and configuration ASTs, recorded interpreter/helper/Source module hashes
+and every configuration. The initial 1,728 failures identify missing weighted
+Dense ElasticNet/Lasso dispatch and radius-neighbor wrapper gating/dispatch;
+executed numeric comparisons already matched. Those paths are corrected rather
+than removed from the matrix. Initial reports, harness/source copies and the
+first successful package snapshot remain retained. The earlier len(CSR) harness
+attempt is also retained separately.
+
+Two fresh actual fpm consumers pass; the final package snapshot contains 292
+files. verify_target_csr.py audits their retained artifacts, profile inputs,
+objects/binaries, original Source expectations and 287 unchanged native files
+against cc7abd5. Local evidence is under validation/results/target_csr.
+The 10,000-by-one-billion sparse Dummy/target-scaler case peaks at 10,313,728
+bytes checked / 10,297,344 optimized, below 128 MiB versus 80 TB dense input.
+
+Controlled cleanup removes 34 hash/size-verified temporary executables,
+recovering 1,036,967,498 bytes. NTFS compression of 42 retained JSON files saves
+another 150,510,225 stored bytes with every logical SHA256 unchanged. Sources,
+modules, objects, archives and reports remain. Post-cleanup verification checks
+all retained audited inputs/evidence and exact executable removals against the
+pre-cleanup certificate; numerical certificates are reused only with byte-
+identical evidence. API documentation and example/target_csr.f90 describe the
+methods and native limits. Existing MIT/upstream notices remain unchanged.
+Core counts stay 225 public types / 207 estimator-name counterparts. Broader
+leaf/wrapper APIs and full parity remain unfinished; the overall goal stays
+active. Nothing is pushed.

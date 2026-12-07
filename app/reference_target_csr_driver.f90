@@ -97,20 +97,36 @@ program reference_target_csr_driver
     if(query_storage==0)then
       if(graph==0)then
         raw=model%transformed_predict(qd);pred=model%predict_matrix(qd);train=model%predict_matrix(xd)
-        scores=[model%score(xd,y),model%score(xd,y,weights)]
+        if(rank==1)then
+          scores=[model%score(xd,y(:,1)),model%score(xd,y(:,1),weights)]
+        else
+          scores=[model%score(xd,y),model%score(xd,y,weights)]
+        end if
       else
         prefix=workflow%transform_prefix_mixed(qd);call raw_prediction()
         pred=workflow%predict_matrix(qd);train=workflow%predict_matrix(xd)
-        scores=[workflow%score(xd,y),workflow%score(xd,y,weights)]
+        if(rank==1)then
+          scores=[workflow%score(xd,y(:,1)),workflow%score(xd,y(:,1),weights)]
+        else
+          scores=[workflow%score(xd,y),workflow%score(xd,y,weights)]
+        end if
       end if
     else
       if(graph==0)then
         raw=model%transformed_predict(q);pred=model%predict_matrix(q);train=model%predict_matrix(x)
-        scores=[model%score(x,y),model%score(x,y,weights)]
+        if(rank==1)then
+          scores=[model%score(x,y(:,1)),model%score(x,y(:,1),weights)]
+        else
+          scores=[model%score(x,y),model%score(x,y,weights)]
+        end if
       else
         prefix=workflow%transform_prefix_mixed(q);call raw_prediction()
         pred=workflow%predict_matrix(q);train=workflow%predict_matrix(x)
-        scores=[workflow%score(x,y),workflow%score(x,y,weights)]
+        if(rank==1)then
+          scores=[workflow%score(x,y(:,1)),workflow%score(x,y(:,1),weights)]
+        else
+          scores=[workflow%score(x,y),workflow%score(x,y,weights)]
+        end if
       end if
     end if
     write(*,'(*(i0,1x))')fitted%training_dim_,fitted%n_outputs_,fitted%n_transformed_outputs_,fitted%n_features_in_, &

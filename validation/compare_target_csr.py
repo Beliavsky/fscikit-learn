@@ -1,6 +1,6 @@
 """CSR TransformedTargetRegressor and mixed Pipeline comparisons to sklearn 1.6.1."""
 from pathlib import Path
-import argparse, hashlib, itertools, json, os, subprocess, sys, warnings
+import argparse, ast, concurrent.futures, hashlib, itertools, json, os, subprocess, sys, warnings
 os.environ.update(OPENBLAS_NUM_THREADS='1', OMP_NUM_THREADS='1')
 import numpy as np
 import scipy
@@ -118,7 +118,7 @@ def differences(a, b, c):
     result = []
     if a['metadata'] != b['metadata']: result.append('metadata')
     # Existing leaf solver contracts are kept separate from wrapper arithmetic.
-    rtol, atol = ((2e-6, 2e-8) if c['base'] in (8, 9, 10) else (3e-10, 1e-12))
+    rtol, atol = ((2e-6, 2e-8) if c['base'] == 10 else ((3e-8, 3e-8) if c['base'] in (8, 9) else (3e-10, 1e-12)))
     for i, (v, w) in enumerate(zip(a['matrices'], b['matrices'])):
         if v['shape'] != w['shape']: result.append('shape:'+str(i))
         if len(v['data']) != len(w['data']) or not np.allclose(v['data'], w['data'], rtol=rtol, atol=atol, equal_nan=True):
@@ -129,17 +129,42 @@ def differences(a, b, c):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument('--executable', type=Path, required=True)
-    ap.add_argument('--report', type=Path, required=True); a = ap.parse_args()
+    ap.add_argument('--report', type=Path, required=True)
+    ap.add_argument('--oracles', type=Path); ap.add_argument('--oracle-source', type=Path); a = ap.parse_args()
     root = Path(__file__).resolve().parents[1]
     paths = [Path(__file__), root/'validation/compare_union_mixed.py', root/'app/reference_target_csr_driver.f90', a.executable,
              Path(sys.executable), Path(sklearn.compose._target.__file__), Path(sklearn.pipeline.__file__), *root.glob('src/*.f90')]
+    origin = None
+    if a.oracles:
+        assert a.oracle_source
+        paths += [a.oracles, a.oracle_source]
     frozen = {str(p.resolve()): sha(p) for p in paths}; records = []
-    for c in configurations():
-        try: records.append(dict(config=c, source=source(c)))
-        except (ValueError, TypeError) as e:
-            records.append(dict(config=c, source_error=str(e), source_error_type=type(e).__name__))
+    if a.oracles:
+        cache = json.loads(a.oracles.read_text(encoding='utf8'))
+        assert sha(a.oracle_source) == cache['inputs_sha256'][str(Path(__file__).resolve())]
+        def signature(path):
+            tree = ast.parse(Path(path).read_text(encoding='utf8'))
+            functions = {n.name: ast.dump(n, include_attributes=False) for n in tree.body if isinstance(n, ast.FunctionDef)}
+            return hashlib.sha256(''.join(functions[n] for n in ['source', 'fixture', 'configurations']).encode()).hexdigest()
+        assert signature(__file__) == signature(a.oracle_source)
+        source_inputs = [Path(sys.executable), root/'validation/compare_union_mixed.py',
+                         Path(sklearn.compose._target.__file__), Path(sklearn.pipeline.__file__)]
+        for path in source_inputs: assert sha(path) == cache['inputs_sha256'][str(path.resolve())]
+        records = cache['records']
+        assert [r['config'] for r in records] == list(configurations())
+        assert all(set(r) in ({'config', 'source'}, {'config', 'source_error', 'source_error_type'}) for r in records)
+        origin = dict(path=str(a.oracles.resolve()), sha256=sha(a.oracles), source_copy=str(a.oracle_source.resolve()),
+                      source_copy_sha256=sha(a.oracle_source), source_function_sha256=signature(__file__),
+                      verified_source_inputs={str(p.resolve()): sha(p) for p in source_inputs},
+                      method='Reused original Source expectations after checking original harness hash, unchanged Source/fixture/configuration ASTs, recorded interpreter/helper/Source-file hashes and every configuration')
+    else:
+        assert not a.oracle_source
+        for c in configurations():
+            try: records.append(dict(config=c, source=source(c)))
+            except (ValueError, TypeError) as e:
+                records.append(dict(config=c, source_error=str(e), source_error_type=type(e).__name__))
     a.report.parent.mkdir(parents=True, exist_ok=True)
-    a.report.with_name(a.report.stem+'_oracles.json').write_text(json.dumps(dict(records=records, inputs_sha256=frozen), indent=2)+'\n')
+    a.report.with_name(a.report.stem+'_oracles.json').write_text(json.dumps(dict(records=records, inputs_sha256=frozen, oracle_origin=origin), indent=2)+'\n')
     accepted = [r for r in records if 'source' in r]; failures = []; attempts = []
     for start in range(0, len(accepted), 256):
         batch = accepted[start:start+256]
@@ -158,21 +183,31 @@ def main():
                 attempts.append(failed['native_failure']); batch = batch[complete+1:]
             else:
                 assert not p.returncode and i == len(lines); break
+    def reject(r):
+        p = subprocess.run([str(a.executable.resolve())], input=encode(r['config']), capture_output=True, text=True)
+        return dict(returncode=p.returncode, stdout=p.stdout, stderr=p.stderr)
+    rejections = [r for r in records if 'source_error' in r]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        for r, value in zip(rejections, pool.map(reject, rejections)): r.update(value)
     for i, r in enumerate(records):
         if 'source_error' in r:
-            p = subprocess.run([str(a.executable.resolve())], input=encode(r['config']), capture_output=True, text=True)
-            r.update(returncode=p.returncode, stdout=p.stdout, stderr=p.stderr)
             assert r['config']['weighted'] and r['config']['base'] in (4, 10, 11), r
             assert "unexpected keyword argument 'sample_weight'" in r['source_error'], r
-            r['native_error_observed'] = bool(p.returncode) and ('sample_weight' in p.stdout or 'weighted fit' in p.stdout)
-            if not r['native_error_observed'] or any(s in p.stderr for s in ['SIGFPE', 'SIGSEGV', 'Fortran runtime error']):
+            expected = {4: ['voting base has no native weighted fit', 'kneighbors_regressor CSR fit does not accept sample_weight',
+                            'KNeighborsRegressor fit does not accept sample_weight'],
+                        10: ['MLP fit has no sample_weight in sklearn 1.6.1', 'mlp_regressor CSR fit does not accept sample_weight',
+                             'MLP fit does not accept sample_weight in sklearn 1.6.1'],
+                        11: ['RadiusNeighborsRegressor fit does not accept sample_weight', 'radius_neighbors_regressor CSR fit does not accept sample_weight']}[r['config']['base']]
+            r['native_error_expected'] = expected
+            r['native_error_observed'] = bool(r['returncode']) and any(s in r['stdout'] for s in expected)
+            if not r['native_error_observed'] or any(s in r['stderr'] for s in ['SIGFPE', 'SIGSEGV', 'Fortran runtime error']):
                 failures.append(dict(index=i, rejection=True))
         elif 'native_failure' in r: failures.append(dict(index=i, native_failure=True))
         elif 'differences' in r: failures.append(dict(index=i, differences=r['differences']))
     assert frozen == {p: sha(p) for p in frozen}, 'Comparison inputs changed'
     a.report.write_text(json.dumps(dict(configurations=len(records), accepted=len(accepted), rejected=len(records)-len(accepted),
         failures=failures, records=records, inputs_sha256=frozen, native_attempts=attempts,
-        tolerances=dict(default=[3e-10, 1e-12], iterative=[2e-6, 2e-8]),
+        tolerances=dict(default=[3e-10, 1e-12], huber_glm=[3e-8, 3e-8], mlp=[2e-6, 2e-8]), oracle_origin=origin,
         versions=dict(sklearn=sklearn.__version__, numpy=np.__version__, scipy=scipy.__version__)), indent=2)+'\n')
     print('CSR transformed targets:', len(records), 'configurations;', len(failures), 'failures', failures[:10], flush=True)
     raise SystemExit(bool(failures))

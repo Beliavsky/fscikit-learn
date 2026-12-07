@@ -1,7 +1,8 @@
 program test_target_csr
   use sklearn_common,only:dp,require
   use sklearn_compose,only:transformed_target_regressor
-  use sklearn_linear_model,only:ridge
+  use sklearn_linear_model,only:ridge,elastic_net
+  use sklearn_neighbors,only:radius_neighbors_regressor
   use sklearn_dummy,only:dummy_regressor
   use sklearn_preprocessing,only:standard_scaler
   use sklearn_pipeline,only:pipeline
@@ -10,6 +11,8 @@ program test_target_csr
   implicit none
   type(transformed_target_regressor)::model,copy
   type(ridge)::regressor,direct
+  type(elastic_net)::coordinate
+  type(radius_neighbors_regressor)::radius
   type(dummy_regressor)::dummy
   type(standard_scaler)::scale,direct_scale
   type(function_transformer)::f
@@ -83,6 +86,18 @@ program test_target_csr
   call workflow%fit(x,y(:,1),weights)
   call copy%fit(x,y(:,1),weights)
   call require(maxval(abs(workflow%predict(x)-copy%predict(x)))<1.e-11_dp,'CSR target pipeline scalar response')
+  call direct%fit(x,y(:,1),weights)
+  call require(abs(copy%score(x,y(:,1),weights)-direct%score(x,y(:,1),weights))<1.e-10_dp,'CSR vector wrapper score')
+  deallocate(copy%regressor);coordinate%alpha=.03_dp;coordinate%l1_ratio=.4_dp;coordinate%tol=1.e-10_dp
+  allocate(copy%regressor,source=coordinate);call copy%fit(dense,y,weights)
+  call coordinate%fit(dense,transformed,weights);expected=direct_scale%inverse_transform(coordinate%predict_matrix(x))
+  call require(maxval(abs(copy%predict_matrix(x)-expected))<1.e-10_dp,'weighted dense coordinate wrapper and CSR query')
+  deallocate(copy%regressor);radius%radius=100;radius%weights='distance';allocate(copy%regressor,source=radius)
+  call copy%fit(dense,y);call radius%fit(dense,transformed)
+  expected=direct_scale%inverse_transform(radius%predict_matrix(x))
+  call require(maxval(abs(copy%predict_matrix(x)-expected))<1.e-11_dp,'dense joint radius wrapper and CSR query')
+  call copy%fit(x,y)
+  call require(maxval(abs(copy%predict_matrix(dense)-expected))<1.e-11_dp,'CSR joint radius wrapper and dense query')
   print *,'target CSR lifecycle PASS'
 contains
   function sparsify(a)result(b)

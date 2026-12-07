@@ -12,7 +12,7 @@ module sklearn_compose
   use sklearn_power_transform, only: power_transformer
   use sklearn_quantile_transform, only: quantile_transformer
   use sklearn_linear_model, only: linear_regression,ridge,elastic_net,lasso
-  use sklearn_neighbors, only: kneighbors_regressor
+  use sklearn_neighbors, only: kneighbors_regressor,radius_neighbors_regressor
   use sklearn_kernel_ridge, only: kernel_ridge
   use sklearn_dummy, only: dummy_regressor
   use sklearn_base_dispatch, only: base_supported,train_regressor,regression
@@ -175,6 +175,13 @@ contains
       ok=.false.
     end select
   end function
+  logical function target_base_supported(model)result(ok)
+    class(*),intent(in)::model
+    ok=base_supported(model,.false.)
+    select type(model)
+    type is(radius_neighbors_regressor);ok=.true.
+    end select
+  end function
   subroutine fit_base(model,x,y,weights)
     class(*), intent(inout) :: model
     real(dp), intent(in) :: x(:,:),y(:)
@@ -188,6 +195,11 @@ contains
       call weighted_linear(model,x,y,w,0._dp)
     type is(ridge)
       call weighted_linear(model,x,y,w,model%alpha)
+    class is(elastic_net)
+      call model%fit(x,y,weights)
+    type is(radius_neighbors_regressor)
+      call require(.not.present(weights),'RadiusNeighborsRegressor fit does not accept sample_weight')
+      call model%fit(x,y)
     class default
       call train_regressor(model,x,y,weights)
     end select
@@ -223,13 +235,16 @@ contains
     else
       allocate(prototype,source=ordinary)
     end if
-    call require(base_supported(prototype,.false.),'unsupported TransformedTargetRegressor regressor')
+    call require(target_base_supported(prototype),'unsupported TransformedTargetRegressor regressor')
     if(allocated(self%regressor_)) deallocate(self%regressor_)
     if(size(transformed,2)==1) then
       allocate(self%regressor_,source=prototype)
       call fit_base(self%regressor_,x,transformed(:,1),sample_weight)
     else
       select type(prototype)
+      type is(radius_neighbors_regressor)
+        allocate(self%regressor_,source=prototype)
+        call fit_matrix_regressor(self%regressor_,x,transformed,sample_weight)
       type is(mlp_regressor)
         call require(.not.present(sample_weight),'MLP fit has no sample_weight in sklearn 1.6.1')
         allocate(self%regressor_,source=prototype)
@@ -260,6 +275,8 @@ contains
     call require(size(x,2)==self%n_features_in_,'TransformedTargetRegressor query feature width mismatch')
     allocate(values(size(x,1),self%n_transformed_outputs_))
     select type(model=>self%regressor_)
+    type is(radius_neighbors_regressor)
+      values=predict_matrix_regressor(model,x)
     type is(mlp_regressor)
       values=model%predict_multioutput(x)
     type is(target_regressor_bundle)
@@ -349,7 +366,7 @@ contains
     else
       allocate(prototype,source=ordinary)
     end if
-    call require(base_supported(prototype,.false.),'unsupported TransformedTargetRegressor regressor')
+    call require(target_base_supported(prototype),'unsupported TransformedTargetRegressor regressor')
     call reset_sgd_fit(prototype);call reset_mlp_fit(prototype)
     if(allocated(self%regressor_))deallocate(self%regressor_)
     if(size(transformed,2)==1)then
