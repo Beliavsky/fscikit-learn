@@ -2,6 +2,7 @@
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
   use sklearn_sparse,only:csr_matrix,csr_from_dense
+  use sklearn_feature_storage,only:composition_matrix,composition_validate
   use sklearn_libsvm_sparse,only:svm_sorted
   use sklearn_numpy_ordering,only:numpy_argsort
   use,intrinsic::iso_fortran_env,only:int64
@@ -21,6 +22,7 @@ module sklearn_feature_composition
   public :: column_transformer,feature_union,transformer_branch,column_selector,sparse_column_selector,feature_name_formatter,composition_matrix
   ! Internal adapters shared with sequential pipelines, not facade algorithms.
   public :: supported,fit_model,fit_transform_model,transform_model,model_names,input_names,integer_text,real_text
+  public::mixed_fit_model,mixed_transform_model,sparse_fit_model,sparse_transform_model,sparse_fit_map
   abstract interface
     function feature_name_formatter(transformer_name,feature_name) result(name)
       character(*), intent(in) :: transformer_name,feature_name
@@ -73,18 +75,6 @@ module sklearn_feature_composition
     procedure :: named_transformer_index=>column_named_index
     procedure :: output_indices=>column_output_indices
   end type
-  ! Owned tagged result: exactly one storage component is allocated.
-  type :: composition_matrix
-    real(dp),allocatable::dense(:,:)
-    type(csr_matrix),allocatable::sparse
-    ! Intermediate Source format for SciPy hstack dispatch; union results are CSR.
-    integer,private::sparse_format_=1
-  contains
-    procedure::is_sparse=>composition_is_sparse
-    procedure::n_rows=>composition_rows
-    procedure::n_cols=>composition_cols
-    procedure::to_dense=>composition_dense
-  end type
   type :: feature_union
     type(transformer_branch), allocatable :: transformer_list(:)
     type(feature_string), allocatable :: feature_names_in_(:)
@@ -106,43 +96,6 @@ module sklearn_feature_composition
     real(dp), allocatable :: values(:,:)
   end type
 contains
-  subroutine composition_validate(self)
-    class(composition_matrix),intent(in)::self
-    call require(allocated(self%dense).neqv.allocated(self%sparse),'composition result must have exactly one storage type')
-    if(allocated(self%sparse))call self%sparse%validate()
-  end subroutine
-  logical function composition_is_sparse(self)result(value)
-    class(composition_matrix),intent(in)::self
-    call composition_validate(self);value=allocated(self%sparse)
-  end function
-  integer function composition_rows(self)result(value)
-    class(composition_matrix),intent(in)::self
-    call composition_validate(self)
-    if(allocated(self%sparse))then
-      value=self%sparse%n_rows
-    else
-      value=size(self%dense,1)
-    end if
-  end function
-  integer function composition_cols(self)result(value)
-    class(composition_matrix),intent(in)::self
-    call composition_validate(self)
-    if(allocated(self%sparse))then
-      value=self%sparse%n_cols
-    else
-      value=size(self%dense,2)
-    end if
-  end function
-  function composition_dense(self)result(value)
-    class(composition_matrix),intent(in)::self
-    real(dp),allocatable::value(:,:)
-    call composition_validate(self)
-    if(allocated(self%sparse))then
-      value=self%sparse%to_dense()
-    else
-      value=self%dense
-    end if
-  end function
   subroutine mixed_scale(block,weight)
     type(composition_matrix),intent(inout)::block
     real(dp),intent(in)::weight
@@ -216,8 +169,8 @@ contains
       columns=columns+blocks(i)%n_cols()
       any_sparse=any_sparse.or.allocated(blocks(i)%sparse)
       any_dense=any_dense.or.allocated(blocks(i)%dense)
-      all_csr=all_csr.and.allocated(blocks(i)%sparse).and.blocks(i)%sparse_format_==1
-      all_csc=all_csc.and.allocated(blocks(i)%sparse).and.blocks(i)%sparse_format_==2
+      all_csr=all_csr.and.allocated(blocks(i)%sparse).and.blocks(i)%source_format()==1
+      all_csc=all_csc.and.allocated(blocks(i)%sparse).and.blocks(i)%source_format()==2
     end do
     call require(columns<int(huge(1),int64),'composition output width exceeds integer range')
     if(rows<0)rows=n
@@ -233,7 +186,7 @@ contains
     do i=1,size(blocks)
       if(allocated(blocks(i)%sparse))then
         packed(i)%sparse=blocks(i)%sparse
-        if(blocks(i)%sparse_format_==2)packed(i)%sparse=csc_roundtrip(packed(i)%sparse)
+        if(blocks(i)%source_format()==2)packed(i)%sparse=csc_roundtrip(packed(i)%sparse)
       else if(allocated(blocks(i)%dense))then
         packed(i)%sparse=csr_from_dense(blocks(i)%dense)
       else
@@ -280,6 +233,7 @@ contains
     class(*),intent(inout)::model
     type(csr_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::names(:)
+    type(composition_matrix)::input
     select type(model)
     type is(function_transformer)
       call model%fit(x,names)
@@ -305,6 +259,8 @@ contains
       call model%fit(x)
     type is(missing_indicator)
       call model%fit(x)
+    class is(dense_transformer)
+      input%sparse=x;call model%fit_storage(input,names)
     class default
       call require(.false.,'FeatureUnion transformer does not support CSR input')
     end select
@@ -312,7 +268,7 @@ contains
   recursive function sparse_transform_model(model,x)result(z)
     class(*),intent(in)::model
     type(csr_matrix),intent(in)::x
-    type(composition_matrix)::z
+    type(composition_matrix)::z,input
     select type(model)
     type is(function_transformer)
       if(associated(model%func_csr_to_dense))then
@@ -331,9 +287,9 @@ contains
     type is(robust_scaler)
       z%sparse=model%transform(x)
     type is(quantile_transformer)
-      z%sparse=model%transform(x);z%sparse_format_=2
+      z%sparse=model%transform(x);call z%set_source_format(2)
     type is(simple_imputer)
-      z%sparse=model%transform(x);z%sparse_format_=2
+      z%sparse=model%transform(x);call z%set_source_format(2)
     type is(pca)
       z%dense=model%transform(x)
     type is(truncated_svd)
@@ -341,7 +297,9 @@ contains
     type is(variance_threshold)
       z%sparse=model%transform(x)
     type is(missing_indicator)
-      z%sparse=model%transform(x);z%sparse_format_=2
+      z%sparse=model%transform(x);call z%set_source_format(2)
+    class is(dense_transformer)
+      input%sparse=x;z=model%map_storage(input)
     class default
       call require(.false.,'FeatureUnion transformer does not support CSR input')
     end select
@@ -349,7 +307,7 @@ contains
   recursive function mixed_transform_model(model,x)result(z)
     class(*),intent(in)::model
     real(dp),intent(in)::x(:,:)
-    type(composition_matrix)::z
+    type(composition_matrix)::z,input
     select type(model)
     type is(function_transformer)
       if(associated(model%func_dense_to_csr))then
@@ -361,6 +319,8 @@ contains
       z=model%transform_mixed(x)
     type is(column_transformer)
       z=model%transform_mixed(x)
+    class is(dense_transformer)
+      input%dense=x;z=model%map_storage(input)
     class default
       z%dense=transform_model(model,x)
     end select
@@ -369,7 +329,7 @@ contains
     class(*),intent(inout)::model
     real(dp),intent(in)::x(:,:)
     type(feature_string),optional,intent(in)::names(:)
-    type(composition_matrix)::z
+    type(composition_matrix)::z,input
     select type(model)
     type is(feature_union)
       z=model%fit_transform_mixed(x,names)
@@ -377,6 +337,8 @@ contains
       z=model%fit_transform_mixed(x,names)
     type is(function_transformer)
       call model%fit(x,names);z=mixed_transform_model(model,x)
+    class is(dense_transformer)
+      input%dense=x;z=model%fit_map_storage(input,names)
     class default
       z%dense=fit_transform_model(model,x,names)
     end select
@@ -385,7 +347,7 @@ contains
     class(*),intent(inout)::model
     type(csr_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::names(:)
-    type(composition_matrix)::z
+    type(composition_matrix)::z,input
     select type(model)
     type is(feature_union)
       z=model%fit_transform_mixed(x,names)
@@ -395,6 +357,8 @@ contains
       z%dense=model%fit_transform(x)
     type is(truncated_svd)
       z%dense=model%fit_transform(x)
+    class is(dense_transformer)
+      input%sparse=x;z=model%fit_map_storage(input,names)
     class default
       call sparse_fit_model(model,x,names);z=sparse_transform_model(model,x)
     end select

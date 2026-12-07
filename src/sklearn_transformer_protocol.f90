@@ -2,6 +2,7 @@
 module sklearn_transformer_protocol
   use sklearn_common, only: dp,require
   use sklearn_feature_extraction, only: feature_string
+  use sklearn_feature_storage,only:composition_matrix
   implicit none
   private
   public :: dense_transformer
@@ -11,6 +12,10 @@ module sklearn_transformer_protocol
     procedure(map_interface), deferred :: map_data
     procedure(names_interface), deferred :: feature_names
     procedure :: fit_map_data=>protocol_fit_map
+    procedure::fit_storage=>protocol_fit_storage
+    procedure::fit_map_storage=>protocol_fit_map_storage
+    procedure::map_storage=>protocol_map_storage
+    procedure::inverse_storage=>protocol_inverse_storage
     procedure :: inverse_data=>protocol_inverse
     procedure :: can_inverse=>protocol_no_inverse
     procedure :: can_transform=>protocol_true
@@ -52,6 +57,35 @@ module sklearn_transformer_protocol
     end function
   end interface
 contains
+  recursive subroutine protocol_fit_storage(self,x,feature_names)
+    class(dense_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    call require(allocated(x%dense),'transformer has no CSR fit bridge')
+    call self%fit_data(x%dense,feature_names)
+  end subroutine
+  recursive function protocol_fit_map_storage(self,x,feature_names)result(z)
+    class(dense_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::z
+    call require(allocated(x%dense),'transformer has no CSR fit_transform bridge')
+    z%dense=self%fit_map_data(x%dense,feature_names)
+  end function
+  recursive function protocol_map_storage(self,x)result(z)
+    class(dense_transformer),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    call require(allocated(x%dense),'transformer has no CSR transform bridge')
+    z%dense=self%map_data(x%dense)
+  end function
+  recursive function protocol_inverse_storage(self,x)result(z)
+    class(dense_transformer),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    call require(allocated(x%dense),'transformer has no CSR inverse bridge')
+    z%dense=self%inverse_data(x%dense)
+  end function
   recursive function protocol_fit_map(self,x,feature_names) result(z)
     class(dense_transformer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)

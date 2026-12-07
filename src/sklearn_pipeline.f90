@@ -2,6 +2,10 @@
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
   use sklearn_common, only: dp,require,check_xy
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csr_from_csc
+  use sklearn_feature_storage,only:composition_matrix,move_composition
+  use sklearn_sparse_base_dispatch,only:sparse_train_classifier,sparse_train_regressor,sparse_labels,sparse_regression,sparse_probabilities,sparse_decisions
   use sklearn_matrix_regression,only:matrix_regressor_supported,matrix_regressor_requires_matrix, &
     fit_matrix_regressor,predict_matrix_regressor,score_matrix_regressor
   use sklearn_matrix_classification,only:matrix_classifier_supported,matrix_classifier_method, &
@@ -17,7 +21,8 @@ module sklearn_pipeline
   use sklearn_transformer_protocol, only: dense_transformer
   use sklearn_feature_composition, only: feature_union,transformer_branch,column_transformer, &
     composition_supported=>supported,composition_fit=>fit_model,composition_fit_transform=>fit_transform_model, &
-    composition_transform=>transform_model,composition_names=>model_names,input_names,integer_text,real_text
+    composition_transform=>transform_model,composition_names=>model_names,input_names,integer_text,real_text, &
+    mixed_fit_model,mixed_transform_model,sparse_fit_model,sparse_transform_model,sparse_fit_map
   use sklearn_function_transformer, only: function_transformer
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,maxabs_scaler,robust_scaler,power_transformer, &
     quantile_transformer,kbins_discretizer,ordinal_encoder,simple_imputer
@@ -66,12 +71,25 @@ module sklearn_pipeline
     procedure :: bridge_score_real=>score_real
     procedure :: bridge_score_integer=>score_integer
     procedure :: bridge_score_matrix=>score_matrix
+    procedure::fit_storage=>pipeline_fit_storage
+    procedure::fit_map_storage=>pipeline_fit_map_storage
+    procedure::map_storage=>pipeline_map_storage
+    procedure::inverse_storage=>pipeline_inverse_storage
     procedure :: fit_data=>fit_unsupervised
     procedure, private :: fit_regression,fit_classification,fit_matrix,fit_integer_matrix
-    generic :: fit=>fit_data,fit_regression,fit_classification,fit_matrix,fit_integer_matrix
+    generic :: fit=>fit_data,fit_regression,fit_classification,fit_matrix,fit_integer_matrix, &
+      fit_csr_unsupervised,fit_csr_regression,fit_csr_classification,fit_csr_matrix,fit_csr_integer_matrix
+    procedure,private::fit_csr_unsupervised,fit_csr_regression,fit_csr_classification,fit_csr_matrix,fit_csr_integer_matrix
     procedure :: fit_map_data=>fit_transform_unsupervised
     procedure, private :: fit_transform_regression,fit_transform_classification
     generic :: fit_transform=>fit_map_data,fit_transform_regression,fit_transform_classification
+    procedure,private::mixed_fit_dd,mixed_fit_dr,mixed_fit_di,mixed_fit_dm,mixed_fit_dim
+    procedure,private::mixed_fit_sd,mixed_fit_sr,mixed_fit_si,mixed_fit_sm,mixed_fit_sim
+    generic::fit_transform_mixed=>mixed_fit_dd,mixed_fit_dr,mixed_fit_di,mixed_fit_dm,mixed_fit_dim, &
+      mixed_fit_sd,mixed_fit_sr,mixed_fit_si,mixed_fit_sm,mixed_fit_sim
+    procedure,private::mixed_map_dense,mixed_map_csr,mixed_inverse_dense,mixed_inverse_csr
+    generic::transform_mixed=>mixed_map_dense,mixed_map_csr
+    generic::inverse_transform_mixed=>mixed_inverse_dense,mixed_inverse_csr
     procedure :: map_data=>pipeline_transform
     procedure :: transform=>pipeline_transform
     procedure :: inverse_data=>pipeline_inverse
@@ -79,23 +97,744 @@ module sklearn_pipeline
     procedure :: can_inverse=>pipeline_can_inverse
     procedure :: feature_names=>pipeline_names
     procedure :: get_feature_names_out=>pipeline_names
-    procedure :: predict=>pipeline_predict
-    procedure :: predict_matrix=>pipeline_predict_matrix
-    procedure :: predict_class_matrix=>pipeline_class_matrix
-    procedure :: response_matrix=>pipeline_response_matrix
+    procedure,private::predict_dense=>pipeline_predict,predict_csr=>pipeline_predict_csr
+    generic::predict=>predict_dense,predict_csr
+    procedure,private::predict_matrix_dense=>pipeline_predict_matrix,predict_matrix_csr=>pipeline_predict_matrix_csr
+    generic::predict_matrix=>predict_matrix_dense,predict_matrix_csr
+    procedure,private::predict_class_matrix_dense=>pipeline_class_matrix,predict_class_matrix_csr=>pipeline_class_matrix_csr
+    generic::predict_class_matrix=>predict_class_matrix_dense,predict_class_matrix_csr
+    procedure,private::response_matrix_dense=>pipeline_response_matrix,response_matrix_csr=>pipeline_response_matrix_csr
+    generic::response_matrix=>response_matrix_dense,response_matrix_csr
     procedure :: transform_prefix=>pipeline_prefix
-    procedure :: predict_proba_multioutput=>pipeline_proba_multi
-    procedure :: predict_log_proba_multioutput=>pipeline_log_proba_multi
-    procedure :: predict_class=>pipeline_labels
-    procedure :: predict_proba=>pipeline_proba
-    procedure :: predict_log_proba=>pipeline_log_proba
-    procedure :: decision_function=>pipeline_decisions
+    procedure,private::prefix_mixed_dense,prefix_mixed_csr
+    generic::transform_prefix_mixed=>prefix_mixed_dense,prefix_mixed_csr
+    procedure,private::predict_proba_multioutput_dense=>pipeline_proba_multi,predict_proba_multioutput_csr=>pipeline_proba_multi_csr
+    generic::predict_proba_multioutput=>predict_proba_multioutput_dense,predict_proba_multioutput_csr
+    procedure,private::predict_log_proba_multioutput_dense=>pipeline_log_proba_multi,predict_log_proba_multioutput_csr=>pipeline_log_proba_multi_csr
+    generic::predict_log_proba_multioutput=>predict_log_proba_multioutput_dense,predict_log_proba_multioutput_csr
+    procedure,private::predict_class_dense=>pipeline_labels,predict_class_csr=>pipeline_labels_csr
+    generic::predict_class=>predict_class_dense,predict_class_csr
+    procedure,private::predict_proba_dense=>pipeline_proba,predict_proba_csr=>pipeline_proba_csr
+    generic::predict_proba=>predict_proba_dense,predict_proba_csr
+    procedure,private::predict_log_proba_dense=>pipeline_log_proba,predict_log_proba_csr=>pipeline_log_proba_csr
+    generic::predict_log_proba=>predict_log_proba_dense,predict_log_proba_csr
+    procedure,private::decision_function_dense=>pipeline_decisions,decision_function_csr=>pipeline_decisions_csr
+    generic::decision_function=>decision_function_dense,decision_function_csr
     procedure, private :: score_real,score_integer,score_matrix,score_integer_matrix
-    generic :: score=>score_real,score_integer,score_matrix,score_integer_matrix
+    generic :: score=>score_real,score_integer,score_matrix,score_integer_matrix, &
+      score_csr_real,score_csr_integer,score_csr_matrix,score_csr_integer_matrix
+    procedure,private::score_csr_real,score_csr_integer,score_csr_matrix,score_csr_integer_matrix
     procedure :: named_step_index
     procedure :: slice=>pipeline_slice
   end type
 contains
+  recursive subroutine pipeline_fit_storage(self,x,feature_names)
+    class(pipeline),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,result
+    input=x;call fit_storage_core(self,input,feature_names,.false.,result)
+  end subroutine
+  recursive function pipeline_fit_map_storage(self,x,feature_names)result(z)
+    class(pipeline),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    input=x;call fit_storage_core(self,input,feature_names,.true.,z)
+  end function
+  recursive function pipeline_map_storage(self,x)result(z)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    call require(transform_supported(self),'Pipeline final estimator has no transform')
+    z=through_storage(self,x,.true.)
+  end function
+  recursive function pipeline_inverse_storage(self,x)result(z)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z,next
+    integer::i
+    call require(self%fitted_,'Pipeline is not fitted')
+    call require(self%can_inverse(),'Pipeline step has no inverse_transform')
+    z=x
+    do i=size(self%steps),1,-1
+      if(self%steps(i)%action=='passthrough')cycle
+      next=inverse_step_storage(self%steps(i)%model,z);call move_composition(next,z)
+    end do
+  end function
+  recursive function train_transform_storage(model,x,names,do_transform,yr,yi)result(z)
+    class(*),intent(inout)::model
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::names(:)
+    logical,intent(in)::do_transform
+    real(dp),optional,intent(in)::yr(:)
+    integer,optional,intent(in)::yi(:)
+    type(composition_matrix)::z,input
+    select type(model)
+    type is(pipeline)
+      input=x;call fit_storage_core(model,input,names,do_transform,z,yr,yi)
+    class default
+      if(allocated(x%dense))then
+        select type(model)
+        type is(select_from_model)
+          z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
+        type is(select_k_best)
+          z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
+        class is(generic_univariate_select)
+          z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
+        type is(target_encoder)
+          z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
+        class default
+          if(do_transform)then
+            z=mixed_fit_model(model,x%dense,names)
+          else
+            call composition_fit(model,x%dense,names)
+          end if
+        end select
+      else
+        select type(model)
+        type is(select_from_model)
+          if(present(yi))then
+            call model%fit(x%sparse,yi,feature_names=names)
+          else if(present(yr))then
+            call model%fit(x%sparse,yr,feature_names=names)
+          else
+            call model%fit(x%sparse,feature_names=names)
+          end if
+          if(do_transform)z%sparse=model%transform(x%sparse)
+        type is(select_k_best)
+          call require(present(yr).or.present(yi),'Pipeline supervised transformer requires a vector target')
+          if(present(yi))then
+            call model%fit(x%sparse,yi)
+          else
+            call model%fit(x%sparse,yr)
+          end if
+          if(do_transform)z%sparse=model%transform(x%sparse)
+        class is(generic_univariate_select)
+          call require(present(yr).or.present(yi),'Pipeline supervised transformer requires a vector target')
+          if(present(yi))then
+            call model%fit(x%sparse,yi)
+          else
+            call model%fit(x%sparse,yr)
+          end if
+          if(do_transform)z%sparse=model%transform(x%sparse)
+        class default
+          if(do_transform)then
+            z=sparse_fit_map(model,x%sparse,names)
+          else
+            call sparse_fit_model(model,x%sparse,names)
+          end if
+        end select
+      end if
+    end select
+    if(.not.allocated(z%dense).and..not.allocated(z%sparse))allocate(z%dense(0,0))
+  end function
+  recursive function map_step_storage(model,x)result(z)
+    class(*),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    if(allocated(x%dense))then
+      select type(model)
+      type is(select_from_model)
+        z%dense=model%transform(x%dense)
+      type is(select_k_best)
+        z%dense=model%transform(x%dense)
+      class is(generic_univariate_select)
+        z%dense=model%transform(x%dense)
+      type is(target_encoder)
+        z%dense=model%transform(x%dense)
+      class default
+        z=mixed_transform_model(model,x%dense)
+      end select
+    else
+      select type(model)
+      type is(select_from_model)
+        z%sparse=model%transform(x%sparse)
+      type is(select_k_best)
+        z%sparse=model%transform(x%sparse)
+      class is(generic_univariate_select)
+        z%sparse=model%transform(x%sparse)
+      class default
+        z=sparse_transform_model(model,x%sparse)
+      end select
+    end if
+  end function
+  recursive function through_storage(self,x,include_final)result(z)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    logical,intent(in)::include_final
+    type(composition_matrix)::z,next
+    integer::i,last
+    call require(self%fitted_,'Pipeline is not fitted')
+    call require(allocated(self%steps),'Pipeline steps are unallocated')
+    call require(size(self%steps)>0,'Pipeline requires at least one step')
+    last=size(self%steps);if(.not.include_final)last=last-1
+    z=x
+    do i=1,last
+      if(self%steps(i)%action=='passthrough')cycle
+      next=map_step_storage(self%steps(i)%model,z);call move_composition(next,z)
+    end do
+  end function
+  recursive subroutine fit_sparse_tail(self,model,x,names,yr,yi,ym,weights)
+    class(pipeline),intent(inout)::self
+    class(*),intent(inout)::model
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::names(:)
+    real(dp),optional,intent(in)::yr(:),ym(:,:),weights(:)
+    integer,optional,intent(in)::yi(:)
+    type(composition_matrix)::input,discard
+    integer,allocatable::labels(:)
+    input%sparse=x
+    select type(model)
+    type is(pipeline)
+      call fit_storage_core(model,input,names,.false.,discard,yr,yi,ym,weights)
+      if(model%estimator_kind_==1)call record_classes(self,model)
+      return
+    type is(frozen_estimator)
+      call require(.false.,'Pipeline frozen estimator has no CSR bridge')
+    end select
+    select case(estimator_kind(model))
+    case(1)
+      call require(present(ym).or.present(yi).or.present(yr),'Pipeline classifier requires a target')
+      if(present(ym))then
+        call fit_matrix_classifier(model,x,ym,weights)
+      else
+        if(present(yi))then
+          labels=yi
+        else
+          labels=integer_labels(yr)
+        end if
+        if(matrix_classifier_supported(model))then
+          call fit_matrix_classifier(model,x,reshape(real(labels,dp),[size(labels),1]),weights)
+        else
+          call sparse_train_classifier(model,x,labels,weights)
+        end if
+      end if
+      call record_classes(self,model)
+    case(2)
+      call require(present(ym).or.present(yi).or.present(yr),'Pipeline regressor requires a target')
+      if(present(ym))then
+        call fit_matrix_regressor(model,x,ym,weights)
+      else if(present(yi))then
+        call sparse_train_regressor(model,x,real(yi,dp),weights)
+      else
+        call sparse_train_regressor(model,x,yr,weights)
+      end if
+    case default
+      call require(.not.present(weights),'Pipeline final transformer has no native fit weights')
+      discard=train_transform_storage(model,input,names,.false.,yr,yi)
+    end select
+  end subroutine
+  recursive function inverse_step_storage(model,x)result(z)
+    class(*),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    if(allocated(x%dense))then
+      select type(model)
+      type is(function_transformer)
+        if(associated(model%inverse_func_dense_to_csr))then
+          z%sparse=model%inverse_to_csr(x%dense)
+        else
+          z%dense=model%inverse_transform(x%dense)
+        end if
+      class is(dense_transformer)
+        z=model%inverse_storage(x)
+      class default
+        z%dense=inverse_model(model,x%dense)
+      end select
+    else
+      select type(model)
+      type is(function_transformer)
+        if(associated(model%inverse_func_csr_to_dense))then
+          z%dense=model%inverse_to_dense(x%sparse)
+        else
+          z%sparse=model%inverse_transform(x%sparse)
+        end if
+      type is(standard_scaler);z%sparse=model%inverse_transform(x%sparse)
+      type is(maxabs_scaler);z%sparse=model%inverse_transform(x%sparse)
+      type is(robust_scaler);z%sparse=model%inverse_transform(x%sparse)
+      type is(quantile_transformer);z%sparse=model%inverse_transform(x%sparse)
+      type is(variance_threshold);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
+      type is(select_from_model);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
+      type is(select_k_best);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
+      class is(generic_univariate_select);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
+      type is(pca);z%dense=model%inverse_transform(x%sparse)
+      class is(dense_transformer);z=model%inverse_storage(x)
+      class default;call require(.false.,'Pipeline step has no native CSR inverse bridge')
+      end select
+    end if
+  end function
+  recursive subroutine fit_csr_unsupervised(self,x,feature_names)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,result
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.false.,result)
+  end subroutine
+  recursive subroutine fit_csr_regression(self,x,y,sample_weight,feature_names)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,result
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.false.,result,yr=y,weights=sample_weight)
+  end subroutine
+  recursive subroutine fit_csr_classification(self,x,y,sample_weight,feature_names)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,result
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.false.,result,yi=y,weights=sample_weight)
+  end subroutine
+  recursive subroutine fit_csr_matrix(self,x,y,sample_weight,feature_names)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,result
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.false.,result,ym=y,weights=sample_weight)
+  end subroutine
+  recursive subroutine fit_csr_integer_matrix(self,x,y,sample_weight,feature_names)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,result
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.false.,result,ym=real(y,dp),weights=sample_weight)
+  end subroutine
+  recursive function mixed_fit_dd(self,x,feature_names)result(z)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    input%dense=x
+    call fit_storage_core(self,input,feature_names,.true.,z)
+  end function
+  recursive function mixed_fit_dr(self,x,y,feature_names)result(z)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    input%dense=x
+    call fit_storage_core(self,input,feature_names,.true.,z,yr=y)
+  end function
+  recursive function mixed_fit_di(self,x,y,feature_names)result(z)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    input%dense=x
+    call fit_storage_core(self,input,feature_names,.true.,z,yi=y)
+  end function
+  recursive function mixed_fit_dm(self,x,y,feature_names)result(z)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    input%dense=x
+    call fit_storage_core(self,input,feature_names,.true.,z,ym=y)
+  end function
+  recursive function mixed_fit_dim(self,x,y,feature_names)result(z)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    input%dense=x
+    call fit_storage_core(self,input,feature_names,.true.,z,ym=real(y,dp))
+  end function
+  recursive function mixed_map_dense(self,x)result(z)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::input,z
+    input%dense=x;z=self%map_storage(input)
+  end function
+  recursive function mixed_inverse_dense(self,x)result(z)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::input,z
+    input%dense=x;z=self%inverse_storage(input)
+  end function
+  recursive function mixed_fit_sd(self,x,feature_names)result(z)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.true.,z)
+  end function
+  recursive function mixed_fit_sr(self,x,y,feature_names)result(z)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.true.,z,yr=y)
+  end function
+  recursive function mixed_fit_si(self,x,y,feature_names)result(z)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.true.,z,yi=y)
+  end function
+  recursive function mixed_fit_sm(self,x,y,feature_names)result(z)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.true.,z,ym=y)
+  end function
+  recursive function mixed_fit_sim(self,x,y,feature_names)result(z)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.true.,z,ym=real(y,dp))
+  end function
+  recursive function mixed_map_csr(self,x)result(z)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::input,z
+    input%sparse=x;z=self%map_storage(input)
+  end function
+  recursive function mixed_inverse_csr(self,x)result(z)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::input,z
+    input%sparse=x;z=self%inverse_storage(input)
+  end function
+  recursive function regression_storage(model,x)result(values)
+    class(*),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:),matrix(:,:)
+    select type(model)
+    type is(pipeline)
+      values=predict_storage_core(model,x);return
+    end select
+    if(allocated(x%dense))then
+      values=regression_values(model,x%dense)
+    else if(matrix_regressor_supported(model))then
+      matrix=predict_matrix_regressor(model,x%sparse)
+      call require(size(matrix,2)==1,'Pipeline vector prediction requires one output; use predict_matrix')
+      values=matrix(:,1)
+    else
+      values=sparse_regression(model,x%sparse)
+    end if
+  end function
+  recursive function class_response_storage(model,x,method)result(response)
+    class(*),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    select type(model)
+    type is(pipeline)
+      response=response_storage_core(model,x,method)
+    type is(frozen_estimator)
+      call require(allocated(x%dense),'Pipeline frozen estimator has no CSR response bridge')
+      response%array_classes=model%get_classes()
+      select case(method)
+      case('predict');response%values=reshape(real(model%predict_class(x%dense),dp),[x%n_rows(),1]);response%vector_response=.true.
+      case('predict_proba');response%values=model%predict_proba(x%dense)
+      case('predict_log_proba');response%values=model%predict_log_proba(x%dense)
+      case('decision_function');response%values=model%decision_function(x%dense);response%vector_response=size(response%values,2)==1
+      case default;call require(.false.,'Pipeline unknown classification response')
+      end select
+    class default
+      if(allocated(x%dense))then
+        response=classifier_matrix_response(model,x%dense,method)
+      else
+        response=classifier_matrix_response(model,x%sparse,method)
+      end if
+    end select
+  end function
+  recursive function predict_storage_core(self,x)result(y)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::y(:)
+    type(composition_matrix)::z
+    integer::n
+    z=through_storage(self,x,.false.);n=size(self%steps)
+    call require(self%steps(n)%action=='model','Pipeline final passthrough has no predict')
+    call require(estimator_kind(self%steps(n)%model)==2,'Pipeline vector predict requires a regressor')
+    y=regression_storage(self%steps(n)%model,z)
+  end function
+  recursive function predict_matrix_storage_core(self,x)result(y)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::y(:,:),vector(:)
+    type(composition_matrix)::z
+    type(matrix_prediction)::response
+    integer::n
+    z=through_storage(self,x,.false.);n=size(self%steps)
+    call require(self%steps(n)%action=='model','Pipeline final passthrough has no predict')
+    select type(model=>self%steps(n)%model)
+    type is(pipeline)
+      y=predict_matrix_storage_core(model,z)
+    type is(frozen_estimator)
+      call require(allocated(z%dense),'Pipeline frozen estimator has no CSR response bridge');y=model%predict_matrix(z%dense)
+    type is(transformed_target_regressor)
+      call require(allocated(z%dense),'Pipeline target wrapper has no CSR response bridge');y=model%predict_matrix(z%dense)
+    class default
+      if(estimator_kind(model)==1)then
+        response=class_response_storage(model,z,'predict');y=response%values
+      else if(matrix_regressor_supported(model))then
+        if(allocated(z%dense))then
+          y=predict_matrix_regressor(model,z%dense)
+        else
+          y=predict_matrix_regressor(model,z%sparse)
+        end if
+      else
+        vector=regression_storage(model,z);y=reshape(vector,[size(vector),1])
+      end if
+    end select
+  end function
+  recursive function response_storage_core(self,x,method)result(response)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    type(composition_matrix)::z
+    integer::n
+    z=through_storage(self,x,.false.);n=size(self%steps)
+    call require(self%steps(n)%action=='model','Pipeline final passthrough has no response')
+    call require(estimator_kind(self%steps(n)%model)==1,'Pipeline classification response requires a classifier')
+    response=class_response_storage(self%steps(n)%model,z,method)
+  end function
+  recursive real(dp)function score_storage_core(self,x,y,sample_weight)result(value)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::z
+    type(matrix_prediction)::response
+    integer,allocatable::target(:),predicted(:)
+    integer::n
+    z=through_storage(self,x,.false.);n=size(self%steps)
+    call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
+    select case(estimator_kind(self%steps(n)%model))
+    case(1)
+      target=integer_labels(y);response=class_response_storage(self%steps(n)%model,z,'predict')
+      call require(size(response%values,2)==1,'Pipeline vector labels require one output; use score with matrix targets')
+      predicted=int(response%values(:,1));call require(size(predicted)==size(target),'Pipeline score target length mismatch')
+      call score_weights(sample_weight,size(target),'Pipeline');value=ieee_mean(merge(1._dp,0._dp,predicted==target),sample_weight)
+    case(2)
+      select type(model=>self%steps(n)%model)
+      type is(pipeline);value=score_storage_core(model,z,y,sample_weight)
+      class is(tweedie_regressor)
+        if(allocated(z%dense))then
+          value=model%score(z%dense,y,sample_weight)
+        else
+          value=model%score(z%sparse,y,sample_weight)
+        end if
+      class default
+        if(allocated(z%dense))then
+          value=regression_model_score(model,z%dense,y,sample_weight)
+        else
+          value=regression_score(y,regression_storage(model,z),sample_weight,'Pipeline')
+        end if
+      end select
+    case default;call require(.false.,'Pipeline final transformer has no score')
+    end select
+  end function
+  recursive real(dp)function score_matrix_storage_core(self,x,y,sample_weight)result(value)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::z
+    type(matrix_prediction)::response
+    integer,allocatable::observed(:,:)
+    integer::n
+    z=through_storage(self,x,.false.);n=size(self%steps)
+    call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
+    select type(model=>self%steps(n)%model)
+    type is(pipeline);value=score_matrix_storage_core(model,z,y,sample_weight)
+    type is(frozen_estimator)
+      call require(allocated(z%dense),'Pipeline frozen estimator has no CSR score bridge');value=model%score(z%dense,y,sample_weight)
+    type is(transformed_target_regressor)
+      call require(allocated(z%dense),'Pipeline target wrapper has no CSR score bridge');value=model%score(z%dense,y,sample_weight)
+    class default
+      if(estimator_kind(model)==1)then
+        observed=classifier_integer_labels(y);response=class_response_storage(model,z,'predict')
+        value=accuracy_score(observed,int(response%values),sample_weight=sample_weight)
+      else if(allocated(z%dense))then
+        value=score_matrix_regressor(model,z%dense,y,sample_weight)
+      else
+        value=score_matrix_regressor(model,z%sparse,y,sample_weight)
+      end if
+    end select
+  end function
+  recursive function pipeline_predict_csr(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:)
+    type(composition_matrix)::input
+    input%sparse=x
+    values=predict_storage_core(self,input)
+  end function
+  recursive function pipeline_predict_matrix_csr(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    input%sparse=x
+    values=predict_matrix_storage_core(self,input)
+  end function
+  recursive function pipeline_response_matrix_csr(self,x,method)result(values)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::values
+    type(composition_matrix)::input
+    input%sparse=x
+    values=response_storage_core(self,input,method)
+  end function
+  recursive function pipeline_class_matrix_csr(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    response=response_storage_core(self,input,'predict')
+    values=int(response%values)
+  end function
+  recursive function pipeline_labels_csr(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::values(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    response=response_storage_core(self,input,'predict')
+    call require(size(response%values,2)==1,'Pipeline vector labels require one output; use predict_class_matrix')
+    values=int(response%values(:,1))
+  end function
+  recursive function pipeline_proba_csr(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    call require(self%bridge_supports('predict_proba'),'Pipeline final estimator has no predict_proba')
+    response=response_storage_core(self,input,'predict_proba')
+    call require(allocated(response%values),'Pipeline probability response is a list; use multioutput methods')
+    values=response%values
+  end function
+  recursive function pipeline_log_proba_csr(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    call require(self%bridge_supports('predict_log_proba'),'Pipeline final estimator has no predict_log_proba')
+    response=response_storage_core(self,input,'predict_log_proba')
+    call require(allocated(response%values),'Pipeline probability response is a list; use multioutput methods')
+    values=response%values
+  end function
+  recursive function pipeline_decisions_csr(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    call require(self%bridge_supports('decision_function'),'Pipeline final estimator has no decision_function')
+    response=response_storage_core(self,input,'decision_function')
+    call require(allocated(response%values),'Pipeline probability response is a list; use multioutput methods')
+    values=response%values
+  end function
+  recursive function pipeline_proba_multi_csr(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(multioutput_probability),allocatable::values(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    call require(self%bridge_supports('predict_proba'),'Pipeline final estimator has no predict_proba')
+    response=response_storage_core(self,input,'predict_proba')
+    call require(allocated(response%outputs),'Pipeline probability response is an array')
+    values=response%outputs
+  end function
+  recursive function pipeline_log_proba_multi_csr(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(multioutput_probability),allocatable::values(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    call require(self%bridge_supports('predict_log_proba'),'Pipeline final estimator has no predict_log_proba')
+    response=response_storage_core(self,input,'predict_log_proba')
+    call require(allocated(response%outputs),'Pipeline probability response is an array')
+    values=response%outputs
+  end function
+  recursive real(dp) function score_csr_real(self,x,y,sample_weight)result(value)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x;value=score_storage_core(self,input,y,sample_weight)
+  end function
+  recursive real(dp) function score_csr_integer(self,x,y,sample_weight)result(value)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x;value=score_storage_core(self,input,real(y,dp),sample_weight)
+  end function
+  recursive real(dp) function score_csr_matrix(self,x,y,sample_weight)result(value)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x;value=score_matrix_storage_core(self,input,y,sample_weight)
+  end function
+  recursive real(dp) function score_csr_integer_matrix(self,x,y,sample_weight)result(value)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x;value=score_matrix_storage_core(self,input,real(y,dp),sample_weight)
+  end function
+  recursive function prefix_mixed_dense(self,x)result(z)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::input,z
+    input%dense=x;z=through_storage(self,input,.false.)
+  end function
+  recursive function prefix_mixed_csr(self,x)result(z)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::input,z
+    input%sparse=x;z=through_storage(self,input,.false.)
+  end function
   logical function same_name(a,b) result(equal)
     character(*), intent(in) :: a,b
     equal=len(a)==len(b)
@@ -176,18 +915,25 @@ contains
       end associate
     end do
   end subroutine
-  recursive logical function preserves_names(model) result(preserved)
+  recursive logical function preserves_names(model,sparse_input) result(preserved)
     class(*), intent(in) :: model
+    logical,optional,intent(in)::sparse_input
+    logical::sparse
     integer :: i
+    sparse=.false.;if(present(sparse_input))sparse=sparse_input
     preserved=.false.
     select type(model)
     type is(function_transformer)
-      preserved=.not.model%validate.and..not.associated(model%func)
+      if(sparse)then
+        preserved=.not.model%validate.and..not.associated(model%func_csr).and..not.associated(model%func_csr_to_dense)
+      else
+        preserved=.not.model%validate.and..not.associated(model%func).and..not.associated(model%func_dense_to_csr)
+      end if
     type is(pipeline)
       preserved=.true.
       do i=1,size(model%steps)
         if(model%steps(i)%action=='passthrough') cycle
-        if(.not.preserves_names(model%steps(i)%model)) preserved=.false.
+        if(.not.preserves_names(model%steps(i)%model,sparse)) preserved=.false.
       end do
     end select
   end function
@@ -334,15 +1080,33 @@ contains
     end subroutine
   end subroutine
   recursive subroutine fit_core(self,x,feature_names,transform_final,z,yr,yi,ym,weights)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    logical,intent(in)::transform_final
+    real(dp),allocatable,intent(out)::z(:,:)
+    real(dp),optional,intent(in)::yr(:),ym(:,:),weights(:)
+    integer,optional,intent(in)::yi(:)
+    type(composition_matrix)::input,result
+    input%dense=x
+    call fit_storage_core(self,input,feature_names,transform_final,result,yr,yi,ym,weights)
+    if(transform_final)then
+      call require(allocated(result%dense),'Pipeline sparse result requires fit_transform_mixed')
+      call move_alloc(result%dense,z)
+    else
+      allocate(z(0,0))
+    end if
+  end subroutine
+  recursive subroutine fit_storage_core(self,x,feature_names,transform_final,z,yr,yi,ym,weights)
     class(pipeline), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
+    type(composition_matrix),intent(inout)::x
     type(feature_string), optional, intent(in) :: feature_names(:)
     logical, intent(in) :: transform_final
-    real(dp), allocatable, intent(out) :: z(:,:)
+    type(composition_matrix),intent(out)::z
     real(dp), optional, intent(in) :: yr(:),ym(:,:),weights(:)
     integer, optional, intent(in) :: yi(:)
     type(feature_string), allocatable :: names(:),checked(:)
-    real(dp), allocatable :: work(:,:),discard(:,:)
+    type(composition_matrix)::work,discard
     integer, allocatable :: target(:)
     integer :: i,n,kind
     call validate(self,transform_final);self%fitted_=.false.
@@ -350,31 +1114,35 @@ contains
     if(allocated(self%classes_multi_))deallocate(self%classes_multi_)
     if(allocated(self%feature_names_in_)) deallocate(self%feature_names_in_)
     if(present(feature_names)) then
-      checked=input_names(size(x,2),feature_names);names=checked;self%feature_names_in_=checked
+      checked=input_names(x%n_cols(),feature_names);names=checked;self%feature_names_in_=checked
     end if
-    self%n_features_in_=size(x,2);self%n_features_out_=-1;self%target_rank_=0
+    self%n_features_in_=x%n_cols();self%n_features_out_=-1;self%target_rank_=0
     if(present(yr).or.present(yi)) self%target_rank_=1
     if(present(ym)) self%target_rank_=2
-    work=x;n=size(self%steps)
+    call move_composition(x,work);n=size(self%steps)
     do i=1,n
       associate(step=>self%steps(i))
-        step%input_width_=size(work,2);step%output_width_=-1;step%integer_target_=present(yi)
+        step%input_width_=work%n_cols();step%output_width_=-1;step%integer_target_=present(yi)
         if(allocated(step%input_names_)) deallocate(step%input_names_)
         if(allocated(names)) step%input_names_=names
         if(step%action=='passthrough') then
-          step%output_width_=size(work,2);cycle
+          step%output_width_=work%n_cols();cycle
         end if
         if(i<n.or.transform_final) then
-          discard=train_transform(step%model,work,names,.true.,yr,yi)
-          if(.not.preserves_names(step%model)) then
+          discard=train_transform_storage(step%model,work,names,.true.,yr,yi)
+          if(.not.preserves_names(step%model,allocated(work%sparse))) then
             if(allocated(names)) deallocate(names)
           end if
-          call move_alloc(discard,work);step%output_width_=size(work,2)
+          call move_composition(discard,work);step%output_width_=work%n_cols()
         else
+          if(allocated(work%sparse))then
+            call fit_sparse_tail(self,step%model,work%sparse,names,yr,yi,ym,weights)
+            cycle
+          end if
           kind=estimator_kind(step%model)
           select type(model=>step%model)
           type is(frozen_estimator)
-            call model%fit(work)
+            call model%fit(work%dense)
             if(kind==1) self%classes_=model%get_classes()
             if(i==1) then
               if(model%bridge_features()>0) self%n_features_in_=model%bridge_features()
@@ -386,8 +1154,8 @@ contains
             call require(present(yi).or.present(yr).or.present(ym),'Pipeline classifier requires a target')
             if(present(ym))then
               select type(model=>step%model)
-              type is(pipeline);call model%fit(work,ym,weights,feature_names=names)
-              class default;call fit_matrix_classifier(model,work,ym,weights)
+              type is(pipeline);call model%fit(work%dense,ym,weights,feature_names=names)
+              class default;call fit_matrix_classifier(model,work%dense,ym,weights)
               end select
               call record_classes(self,step%model)
               cycle
@@ -399,15 +1167,15 @@ contains
             select type(model=>step%model)
             type is(pipeline)
               if(present(yi)) then
-                call model%fit(work,yi,weights,feature_names=names)
+                call model%fit(work%dense,yi,weights,feature_names=names)
               else
-                call model%fit(work,yr,weights,feature_names=names)
+                call model%fit(work%dense,yr,weights,feature_names=names)
               end if
             class default
               if(matrix_classifier_supported(model))then
-                call fit_matrix_classifier(model,work,reshape(real(target,dp),[size(target),1]),weights)
+                call fit_matrix_classifier(model,work%dense,reshape(real(target,dp),[size(target),1]),weights)
               else
-                call train_classifier(model,work,target,weights)
+                call train_classifier(model,work%dense,target,weights)
               end if
             end select
             call record_classes(self,step%model)
@@ -415,28 +1183,28 @@ contains
             if(present(ym)) then
               select type(model=>step%model)
               type is(transformed_target_regressor)
-                call model%fit(work,ym,weights)
+                call model%fit(work%dense,ym,weights)
               type is(pipeline)
-                call model%fit(work,ym,weights,feature_names=names)
+                call model%fit(work%dense,ym,weights,feature_names=names)
               class default
-                call fit_matrix_regressor(model,work,ym,weights)
+                call fit_matrix_regressor(model,work%dense,ym,weights)
               end select
             else
               call require(present(yr).or.present(yi),'Pipeline regressor requires a target')
               if(present(yi)) then
                 select type(model=>step%model)
                 type is(pipeline)
-                  call model%fit(work,yi,weights,feature_names=names)
+                  call model%fit(work%dense,yi,weights,feature_names=names)
                 class default
-                  call fit_regressor(model,work,real(yi,dp),weights,names)
+                  call fit_regressor(model,work%dense,real(yi,dp),weights,names)
                 end select
               else
-                call fit_regressor(step%model,work,yr,weights,names)
+                call fit_regressor(step%model,work%dense,yr,weights,names)
               end if
             end if
           case default
             call require(.not.present(weights),'Pipeline final transformer has no native fit weights')
-            discard=train_transform(step%model,work,names,.false.,yr,yi)
+            discard=train_transform_storage(step%model,work,names,.false.,yr,yi)
           end select
         end if
       end associate
@@ -444,9 +1212,9 @@ contains
     self%estimator_kind_=0
     associate(last=>self%steps(n))
       if(last%action=='model') self%estimator_kind_=estimator_kind(last%model)
-      if(transform_final.or.last%action=='passthrough') self%n_features_out_=size(work,2)
+      if(transform_final.or.last%action=='passthrough') self%n_features_out_=work%n_cols()
     end associate
-    z=work;self%fitted_=.true.
+    call move_composition(work,z);self%fitted_=.true.
   end subroutine
   subroutine record_classes(self,model)
     class(pipeline),intent(inout)::self
@@ -527,21 +1295,15 @@ contains
     real(dp), allocatable :: z(:,:)
     call fit_core(self,x,feature_names,.true.,z,yi=y)
   end function
-  recursive function through(self,x,include_final) result(z)
-    class(pipeline), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    logical, intent(in) :: include_final
-    real(dp), allocatable :: z(:,:),next(:,:)
-    integer :: i,last
-    call require(self%fitted_,'Pipeline is not fitted')
-    call require(allocated(self%steps),'Pipeline steps are unallocated')
-    call require(size(self%steps)>0,'Pipeline requires at least one step')
-    last=size(self%steps);if(.not.include_final) last=last-1
-    z=x
-    do i=1,last
-      if(self%steps(i)%action=='passthrough') cycle
-      next=map_step(self%steps(i)%model,z);call move_alloc(next,z)
-    end do
+  recursive function through(self,x,include_final)result(z)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    logical,intent(in)::include_final
+    real(dp),allocatable::z(:,:)
+    type(composition_matrix)::input,result
+    input%dense=x;result=through_storage(self,input,include_final)
+    call require(allocated(result%dense),'Pipeline sparse result requires a mixed storage method')
+    call move_alloc(result%dense,z)
   end function
   recursive function pipeline_transform(self,x) result(z)
     class(pipeline), intent(in) :: self
@@ -570,65 +1332,40 @@ contains
       y=regression(model,x)
     end select
   end function
-  recursive function pipeline_predict(self,x) result(y)
-    class(pipeline), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: y(:),z(:,:)
-    integer :: n
-    z=through(self,x,.false.);n=size(self%steps)
-    call require(self%steps(n)%action=='model','Pipeline final passthrough has no predict')
-    call require(estimator_kind(self%steps(n)%model)==2,'Pipeline vector predict requires a regressor')
-    y=regression_values(self%steps(n)%model,z)
+  recursive function pipeline_predict(self,x)result(values)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:)
+    type(composition_matrix)::input
+    input%dense=x
+    values=predict_storage_core(self,input)
   end function
-  recursive function pipeline_predict_matrix(self,x) result(y)
-    class(pipeline), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: y(:,:),z(:,:),vector(:)
-    integer :: n
-    z=through(self,x,.false.);n=size(self%steps)
-    call require(self%steps(n)%action=='model','Pipeline final passthrough has no predict')
-    select type(model=>self%steps(n)%model)
-    type is(frozen_estimator)
-      y=model%predict_matrix(z)
-    type is(pipeline)
-      y=model%predict_matrix(z)
-    type is(transformed_target_regressor)
-      y=model%predict_matrix(z)
-    class default
-      if(estimator_kind(model)==1)then
-        block
-          type(matrix_prediction)::response
-          response=classifier_matrix_response(model,z,'predict');y=response%values
-        end block
-      else if(matrix_regressor_supported(model))then
-        y=predict_matrix_regressor(model,z)
-      else
-        vector=regression(model,z);y=reshape(vector,[size(vector),1])
-      end if
-    end select
+  recursive function pipeline_predict_matrix(self,x)result(values)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    input%dense=x
+    values=predict_matrix_storage_core(self,input)
   end function
-  recursive function pipeline_response_matrix(self,x,method)result(response)
+  recursive function pipeline_response_matrix(self,x,method)result(values)
     class(pipeline),intent(in)::self
     real(dp),intent(in)::x(:,:)
     character(*),intent(in)::method
-    type(matrix_prediction)::response
-    real(dp),allocatable::z(:,:)
-    integer::n
-    z=through(self,x,.false.);n=size(self%steps)
-    call require(self%steps(n)%action=='model','Pipeline final passthrough has no response')
-    select type(model=>self%steps(n)%model)
-    type is(pipeline);response=model%response_matrix(z,method)
-    class default
-      call require(estimator_kind(model)==1,'Pipeline classification response requires a classifier')
-      response=classifier_matrix_response(model,z,method)
-    end select
+    type(matrix_prediction)::values
+    type(composition_matrix)::input
+    input%dense=x
+    values=response_storage_core(self,input,method)
   end function
   recursive function pipeline_class_matrix(self,x)result(values)
     class(pipeline),intent(in)::self
     real(dp),intent(in)::x(:,:)
     integer,allocatable::values(:,:)
+    type(composition_matrix)::input
     type(matrix_prediction)::response
-    response=self%response_matrix(x,'predict');values=int(response%values)
+    input%dense=x
+    response=response_storage_core(self,input,'predict')
+    values=int(response%values)
   end function
   recursive function pipeline_prefix(self,x)result(z)
     class(pipeline),intent(in)::self
@@ -640,18 +1377,24 @@ contains
     class(pipeline),intent(in)::self
     real(dp),intent(in)::x(:,:)
     type(multioutput_probability),allocatable::values(:)
+    type(composition_matrix)::input
     type(matrix_prediction)::response
-    response=self%response_matrix(x,'predict_proba')
-    call require(allocated(response%outputs),'Pipeline probability response is an array; use predict_proba')
+    input%dense=x
+    call require(self%bridge_supports('predict_proba'),'Pipeline final estimator has no predict_proba')
+    response=response_storage_core(self,input,'predict_proba')
+    call require(allocated(response%outputs),'Pipeline probability response is an array')
     values=response%outputs
   end function
   recursive function pipeline_log_proba_multi(self,x)result(values)
     class(pipeline),intent(in)::self
     real(dp),intent(in)::x(:,:)
     type(multioutput_probability),allocatable::values(:)
+    type(composition_matrix)::input
     type(matrix_prediction)::response
-    response=self%response_matrix(x,'predict_log_proba')
-    call require(allocated(response%outputs),'Pipeline log probability response is an array; use predict_log_proba')
+    input%dense=x
+    call require(self%bridge_supports('predict_log_proba'),'Pipeline final estimator has no predict_log_proba')
+    response=response_storage_core(self,input,'predict_log_proba')
+    call require(allocated(response%outputs),'Pipeline probability response is an array')
     values=response%outputs
   end function
   recursive function classifier_values(model,x) result(y)
@@ -676,55 +1419,40 @@ contains
       end if
     end select
   end function
-  recursive function pipeline_labels(self,x) result(y)
-    class(pipeline), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    integer, allocatable :: y(:)
-    real(dp), allocatable :: z(:,:)
-    integer :: n
-    z=through(self,x,.false.);n=size(self%steps)
-    call require(self%steps(n)%action=='model','Pipeline final passthrough has no predict')
-    call require(estimator_kind(self%steps(n)%model)==1,'Pipeline predict_class requires a classifier')
-    y=classifier_values(self%steps(n)%model,z)
+  recursive function pipeline_labels(self,x)result(values)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer,allocatable::values(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
+    response=response_storage_core(self,input,'predict')
+    call require(size(response%values,2)==1,'Pipeline vector labels require one output; use predict_class_matrix')
+    values=int(response%values(:,1))
   end function
-  recursive function pipeline_proba(self,x) result(y)
-    class(pipeline), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: y(:,:),z(:,:)
-    integer :: n
-    z=through(self,x,.false.);n=size(self%steps)
-    call require(self%steps(n)%action=='model','Pipeline final passthrough has no predict_proba')
+  recursive function pipeline_proba(self,x)result(values)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
     call require(self%bridge_supports('predict_proba'),'Pipeline final estimator has no predict_proba')
-    select type(model=>self%steps(n)%model)
-    type is(frozen_estimator)
-      y=model%predict_proba(z)
-    type is(pipeline)
-      y=model%predict_proba(z)
-    class default
-      block
-        type(matrix_prediction)::response
-        response=classifier_matrix_response(model,z,'predict_proba')
-        call require(allocated(response%values),'Pipeline probability response is a list; use predict_proba_multioutput')
-        y=response%values
-      end block
-    end select
+    response=response_storage_core(self,input,'predict_proba')
+    call require(allocated(response%values),'Pipeline probability response is a list; use multioutput methods')
+    values=response%values
   end function
-  recursive function pipeline_decisions(self,x) result(y)
-    class(pipeline), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: y(:,:),z(:,:)
-    integer :: n
-    z=through(self,x,.false.);n=size(self%steps)
-    call require(self%steps(n)%action=='model','Pipeline final passthrough has no decision_function')
-    select type(model=>self%steps(n)%model)
-    type is(frozen_estimator)
-      y=model%decision_function(z)
-    type is(pipeline)
-      y=model%decision_function(z)
-    class default
-      call require(base_decision(model),'Pipeline final estimator has no decision_function')
-      y=decisions(model,z)
-    end select
+  recursive function pipeline_decisions(self,x)result(values)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
+    call require(self%bridge_supports('decision_function'),'Pipeline final estimator has no decision_function')
+    response=response_storage_core(self,input,'decision_function')
+    call require(allocated(response%values),'Pipeline probability response is a list; use multioutput methods')
+    values=response%values
   end function
   recursive real(dp) function regression_model_score(model,x,y,w) result(value)
     class(*), intent(in) :: model
@@ -747,26 +1475,12 @@ contains
       value=regression_score(y,regression_values(model,x),w,'Pipeline')
     end select
   end function
-  recursive real(dp) function score_real(self,x,y,sample_weight) result(value)
-    class(pipeline), intent(in) :: self
-    real(dp), intent(in) :: x(:,:),y(:)
-    real(dp), optional, intent(in) :: sample_weight(:)
-    real(dp), allocatable :: z(:,:)
-    integer, allocatable :: target(:),predicted(:)
-    integer :: n
-    z=through(self,x,.false.);n=size(self%steps)
-    call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
-    select case(estimator_kind(self%steps(n)%model))
-    case(1)
-      target=integer_labels(y);predicted=classifier_values(self%steps(n)%model,z)
-      call require(size(predicted)==size(target),'Pipeline score target length mismatch')
-      call score_weights(sample_weight,size(target),'Pipeline')
-      value=ieee_mean(merge(1._dp,0._dp,predicted==target),sample_weight)
-    case(2)
-      value=regression_model_score(self%steps(n)%model,z,y,sample_weight)
-    case default
-      call require(.false.,'Pipeline final transformer has no score')
-    end select
+  recursive real(dp) function score_real(self,x,y,sample_weight)result(value)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:),y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x;value=score_storage_core(self,input,y,sample_weight)
   end function
   recursive real(dp) function score_integer(self,x,y,sample_weight) result(value)
     class(pipeline), intent(in) :: self
@@ -775,33 +1489,12 @@ contains
     real(dp), optional, intent(in) :: sample_weight(:)
     value=score_real(self,x,real(y,dp),sample_weight)
   end function
-  recursive real(dp) function score_matrix(self,x,y,sample_weight) result(value)
-    class(pipeline), intent(in) :: self
-    real(dp), intent(in) :: x(:,:),y(:,:)
-    real(dp), optional, intent(in) :: sample_weight(:)
-    real(dp), allocatable :: z(:,:)
-    integer :: n
-    z=through(self,x,.false.);n=size(self%steps)
-    call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
-    select type(model=>self%steps(n)%model)
-    type is(frozen_estimator)
-      value=model%score(z,y,sample_weight)
-    type is(pipeline)
-      value=model%score(z,y,sample_weight)
-    type is(transformed_target_regressor)
-      value=model%score(z,y,sample_weight)
-    class default
-      if(estimator_kind(model)==1)then
-        block
-          type(matrix_prediction)::response
-          integer,allocatable::observed(:,:)
-          observed=classifier_integer_labels(y);response=classifier_matrix_response(model,z,'predict')
-          value=accuracy_score(observed,int(response%values),sample_weight=sample_weight)
-        end block
-      else
-        value=score_matrix_regressor(model,z,y,sample_weight)
-      end if
-    end select
+  recursive real(dp) function score_matrix(self,x,y,sample_weight)result(value)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:),y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x;value=score_matrix_storage_core(self,input,y,sample_weight)
   end function
   recursive real(dp) function score_integer_matrix(self,x,y,sample_weight)result(value)
     class(pipeline),intent(in)::self
@@ -892,18 +1585,14 @@ contains
       call require(.false.,'Pipeline step has no inverse_transform')
     end select
   end function
-  recursive function pipeline_inverse(self,x) result(z)
-    class(pipeline), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: z(:,:),next(:,:)
-    integer :: i
-    call require(self%fitted_,'Pipeline is not fitted')
-    call require(self%can_inverse(),'Pipeline step has no inverse_transform')
-    z=x
-    do i=size(self%steps),1,-1
-      if(self%steps(i)%action=='passthrough') cycle
-      next=inverse_model(self%steps(i)%model,z);call move_alloc(next,z)
-    end do
+  recursive function pipeline_inverse(self,x)result(z)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    type(composition_matrix)::input,result
+    input%dense=x;result=self%inverse_storage(input)
+    call require(allocated(result%dense),'Pipeline sparse inverse result requires inverse_transform_mixed')
+    call move_alloc(result%dense,z)
   end function
   recursive function step_names(step,input) result(names)
     type(pipeline_step), intent(in) :: step
@@ -1036,27 +1725,16 @@ contains
       end select
     end select
   end function
-  recursive function pipeline_log_proba(self,x) result(y)
-    class(pipeline), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: y(:,:),z(:,:)
-    integer :: n
+  recursive function pipeline_log_proba(self,x)result(values)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
     call require(self%bridge_supports('predict_log_proba'),'Pipeline final estimator has no predict_log_proba')
-    z=through(self,x,.false.);n=size(self%steps)
-    call require(self%steps(n)%action=='model','Pipeline final passthrough has no predict_log_proba')
-    select type(model=>self%steps(n)%model)
-    type is(pipeline);y=model%bridge_log_proba(z)
-    type is(frozen_estimator);y=model%predict_log_proba(z)
-    type is(gaussian_nb);y=model%predict_log_proba(z)
-    class is(multinomial_nb);y=model%predict_log_proba(z)
-    type is(sgd_classifier);y=model%predict_log_proba(z)
-    class default
-      block
-        type(matrix_prediction)::response
-        response=classifier_matrix_response(model,z,'predict_log_proba')
-        call require(allocated(response%values),'Pipeline log response is a list; use predict_log_proba_multioutput')
-        y=response%values
-      end block
-    end select
+    response=response_storage_core(self,input,'predict_log_proba')
+    call require(allocated(response%values),'Pipeline probability response is a list; use multioutput methods')
+    values=response%values
   end function
 end module

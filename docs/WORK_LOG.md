@@ -19640,3 +19640,29 @@ Original MIT integration retains sklearn/SciPy/NumPy ordering notices. Core
 counts remain 225 public types / 207 estimator-name counterparts. Sparse
 sequential pipelines, broader child interfaces and full numerical/API parity
 remain unfinished. The overall translation stays active; nothing was pushed.
+
+
+## Pipeline mixed-storage dispatch (in progress, 2026-12-07)
+
+Owned composition_matrix storage is factored into sklearn_feature_storage;
+dense_transformer gains default storage bridges and Pipeline overrides them.
+Sequential fit/transform/inverse and nested column/union paths now carry dense
+or CSR features without automatic densification. CSR leaf and matrix-response
+bridges add regression/classification fitting, prediction, probabilities,
+decisions and scores through supported native estimator interfaces. Dense
+entrypoints preserve existing results and diagnose sparse transform outputs;
+explicit mixed methods return the storage tag. Generic fit/response methods
+accept CSR input, including supported joint targets. Existing dense-only leaf
+and frozen/target-wrapper limitations remain explicit.
+
+A fresh actual fpm consumer passes and retains 292 package snapshot files.
+Native lifecycle covers dense/CSR regression and classification tails,
+forward/inverse conversions, assignment and pipelines nested in parallel graphs.
+The older dense Pipeline comparison passes 756 fixtures / 8,556 groups. Initial
+build evidence records four CSC inverse-result type errors, corrected through
+explicit CSC-to-CSR conversion with format hints. A subsequent symbol audit
+used stale copied symbol names; its fix changes no numerical implementation.
+A native test now selects supported CSR LogisticRegression lbfgs explicitly;
+its prior native-default newton rejection is retained. No Source results are
+relaxed. New Source matrices, final profiles and cleanup remain pending.
+Core counts remain 225 / 207; broader translation stays unfinished. No push.
