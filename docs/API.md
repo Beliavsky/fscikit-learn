@@ -8054,15 +8054,17 @@ Single transformed outputs accept the regression types supported by the native
 base dispatcher: linear_regression and its existing descendants, sgd_regressor,
 kneighbors_regressor, radius_neighbors_regressor, decision_tree_regressor/extra_tree_regressor, kernel_ridge
 and dummy_regressor. Base-specific controls and limitations continue to apply.
-Exact LinearRegression and Ridge additionally use the existing weighted SVD
-helper. ElasticNet/Lasso call their native weighted fitting interfaces.
+Exact LinearRegression and Ridge use their native estimator fitting interfaces,
+preserving solver, positivity, intercept and stopping controls. ElasticNet/Lasso
+call their native weighted fitting interfaces.
 Other bases retain their native weighting restrictions.
 
 Multiple transformed outputs currently support exact linear_regression, ridge,
 elastic_net, lasso, kneighbors_regressor, radius_neighbors_regressor, kernel_ridge,
-dummy_regressor and mlp_regressor. Dense fits of the original independent-target
+dummy_regressor and mlp_regressor. Dense joint OLS/Ridge, MLP and radius fits
+retain one fitted regressor_ directly. The other original independent-target
 families retain target_regressor_bundle with one fitted model_ per estimators_
-slot. Joint MLP/radius fits retain the fitted model directly. The CSR storage
+slot. The CSR storage
 choices are described below. Joint multi-target trees and CV estimators remain
 rejected in this path. Storage helper types are not additional algorithms.
 
@@ -8252,11 +8254,13 @@ logistic_regression and its native descendants, Gaussian/multinomial-family NB,
 SGD, k-neighbors, decision/extra trees, perceptron, passive-aggressive,
 ridge-classifier families, LinearSVC/SVC and DummyClassifier. Regressors include
 linear_regression and its native descendants, SGD, k-neighbors, decision/extra
-trees, kernel_ridge and DummyRegressor. Exact LinearRegression and Ridge use
-the existing weighted SVD helper. Other bases retain the dispatcher's weighting
-limits. Matrix targets currently require a transformed_target_regressor final
-estimator, directly or inside a nested pipeline; other native scalar-target
-bases are not silently replaced with independent multioutput models.
+trees, kernel_ridge and DummyRegressor. Exact LinearRegression/Ridge and
+ElasticNet/Lasso call native fitting methods and retain their exposed controls.
+Other bases retain the dispatcher's weighting
+limits. Matrix targets use supported native joint-response bridges, including
+OLS/Ridge, or supported transformed-target/nested pipeline tails. Unsupported
+scalar-only bases are not automatically expanded into independent multioutput
+models.
 
 fit accepts X alone, a real target vector, an integer target vector, or supported
 real matrix targets. Optional sample_weight goes to the final estimator, with
@@ -9814,16 +9818,18 @@ call regularized%fit(x,y)
 ```
 
 X and y may contain either sign; the intercept remains unrestricted. The
-default is false. Direct fits remain vector-target fits. Supported pipeline,
+default is false. Direct fits support their documented vector/matrix targets. Supported pipeline,
 transformed-target, bagging, independent multioutput and chain adapters retain
 the flag when cloning. Existing weighted OLS/Ridge composition paths apply
 weighted centering and square-root weight rescaling before fitting constraints.
 Other native weight-support limits remain as documented for each wrapper.
 
 Positive OLS uses a dense Lawson-Hanson active set with Householder QR and
-Givens column removal. Positive Ridge solves the same constrained quadratic
-objective using NNLS on `[X_centered; sqrt(alpha)*I]` and `[y_centered; 0]`.
-Ridge therefore requires O(n_features**2) augmentation storage. Positive OLS
+Givens column removal. Native Ridge estimator fitting uses its auto/lbfgs
+positive solver route, including through Pipeline and TransformedTargetRegressor.
+Other weighted composition adapters can retain NNLS on
+`[X_centered; sqrt(alpha)*I]` and `[y_centered; 0]`, requiring
+O(n_features**2) augmentation storage. Positive OLS
 does not allocate that augmentation or the unconstrained SVD's square V matrix.
 `rank_` is zero for positive OLS/Ridge as an unavailable-diagnostic sentinel;
 sklearn does not expose rank on this path. Source-compatible coefficient
@@ -18412,3 +18418,31 @@ Pipeline fits, vector/matrix responses and scores now accept target-wrapper
 tails after dense/CSR prefixes, including nested pipelines and explicit storage
 conversion callbacks. This follows the final leaf's native support and does not
 add general parameter/metadata routing. See example/target_csr.f90.
+
+
+## Linear constructor controls in composition
+
+Pipeline and TransformedTargetRegressor call native OLS/Ridge fitting methods
+for dense and CSR features. The regressor's exposed fit_intercept, positive,
+solver, tol, max_iter and random_state controls apply according to that leaf's
+API. For example, a dense Ridge tail configured with solver='lsqr' and
+max_iter=1 performs one LSQR iteration. Inspect the fitted native model's
+solver_ and n_iter_ using select type. Dense joint OLS/Ridge target-wrapper
+fits retain one fitted regressor_, with coef_matrix_/intercepts_ and optional
+Ridge alpha_per_target. This matches the existing CSR matrix-response path.
+
+Scalar Pipeline ElasticNet/Lasso also call native weighted fitting methods.
+Pipeline refits preserve the final model's configured warm-start behavior;
+TransformedTargetRegressor refits retain constructor-clone semantics. Target
+transformers still fit all unweighted target values before regressor weights
+are applied. Target-scale inversion and original-scale R2 remain unchanged.
+
+Source solver-selection rules and restrictions continue to apply: positive
+Ridge requires auto/lbfgs, lbfgs requires positive=True, and CSR/intercept choices
+have their native restrictions. Stochastic solver convergence is not guaranteed.
+Five retained weighted duplicate-CSR SAG configurations reproduce large finite
+Source iterates; validation reports scaled errors and preserves these cases.
+Ridge's singleton coefficient shape is normalized to Python for comparison;
+Fortran matrix_target_ separately retains input rank for typed prediction APIs.
+Other composition wrappers retain their individually documented adapters.
+See example/composition_linear_controls.f90.

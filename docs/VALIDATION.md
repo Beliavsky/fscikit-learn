@@ -10967,3 +10967,62 @@ methods and native limits. Existing MIT/upstream notices remain unchanged.
 Core counts stay 225 public types / 207 estimator-name counterparts. Broader
 leaf/wrapper APIs and full parity remain unfinished; the overall goal stays
 active. Nothing is pushed.
+
+
+## Linear composition controls final verification (2026-12-07)
+
+Pipeline and TransformedTargetRegressor dense OLS/Ridge fits now use native
+estimator interfaces, preserving exposed solver, positivity, intercept, stopping
+and seed controls. Dense joint OLS/Ridge target fits retain one estimator and
+per-target Ridge penalties. Scalar Pipeline ElasticNet/Lasso support native
+weights and warm refits; target wrappers retain constructor-clone semantics.
+Absent weights choose the unweighted leaf interface explicitly. Older Native
+reference constructors explicitly select their unchanged Source SVD solver.
+
+Checked and scoped-O3 profiles each pass 4,660 new configurations: 4,080
+successful results plus 580 required rejections. Tests cover all eight Ridge
+solver choices, early/stopped fits, tolerance, intercept/positivity controls,
+per-output penalties, scalar/vector-column/joint targets, weights and dense/CSR
+training/query combinations across target wrappers and Pipeline tails. Fitted
+coefficients, intercepts, effective solver, iteration counts, predictions and
+scores compare directly against installed sklearn 1.6.1 at rtol=atol=3e-8.
+All original Source expectations remain unchanged; no tolerance is relaxed.
+The initial 192 failures were reporting metadata only: Python Ridge squeezes
+singleton coefficient rows while Native matrix_target_ retains input rank.
+The driver now reports the Source coefficient-rank adapter explicitly; its
+original version and original report are retained.
+
+Each profile also passes 20,736 prior CSR target-wrapper cases, 4,008 prior
+mixed Pipeline cases, 1,428 older fixtures / 13,260 groups, 11 native tests and
+examples, and 11 failure guards. Both profiles keep source/test/harness inputs
+frozen through terminal completion. Optimization is scoped to compose,
+pipeline and facade modules; dependencies, helpers and drivers remain checked.
+The prior 10,000-by-one-billion CSR target memory case peaks at 10,330,112 bytes
+checked / 10,326,016 optimized, below 128 MiB versus 80 TB dense input.
+
+Independent fixtures, coefficient-based predictions, target inversions and
+weighted R2 identities pass all 4,080 successful cases per profile. Normal
+equations additionally pass 1,290 converged deterministic cases, with maximum
+scaled residual 3.1656152944401203e-13. Maximum scaled prediction-identity error
+is 9.65234271717309e-16. Five weighted duplicate-CSR SAG cases reproduce large
+finite Source iterates (query magnitude up to 2.744858360483854e30); they remain
+in the matrix and are not represented as converged fits. The corresponding
+large absolute roundoff is recorded alongside scaled errors. Truncated and
+stochastic fits retain direct Source comparisons rather than optimality claims.
+
+A fresh actual fpm consumer passes and retains 292 snapshot files.
+verify_composition_linear_controls.py audits package/profile hashes, preserved
+Source expectations, independent equations and 287 unchanged Native files
+against 1a5c7e6. Evidence is under validation/results/composition_linear_controls.
+Controlled cleanup removes 38 hash/size-verified temporary executables,
+recovering 1,161,966,343 bytes. NTFS compression of 36 retained JSON files saves
+52,640,176 stored bytes with every logical SHA256 unchanged. Sources, modules,
+objects, archives and reports remain. Post-cleanup verification checks every
+audited retained input/evidence byte and exact deletions against the pre-cleanup
+certificate, reusing numerical certificates only with byte-identical evidence.
+
+API documentation and example/composition_linear_controls.f90 describe the
+controls and fitted storage. Existing MIT and upstream notices remain intact.
+Core counts stay 225 public types / 207 estimator-name counterparts. Broader
+interfaces and full parity remain unfinished; the overall goal remains active.
+Nothing is pushed.

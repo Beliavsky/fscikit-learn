@@ -59,6 +59,11 @@ including joint targets and mixed-storage Pipeline tails. See the
 [CSR target-wrapper API](docs/API.md#transformedtargetregressor-csr-features) and
 [example/target_csr.f90](example/target_csr.f90).
 
+Pipeline and TransformedTargetRegressor preserve native OLS/Ridge solver,
+positivity and iteration controls, including joint Ridge penalties. See
+[the composition control API](docs/API.md#linear-constructor-controls-in-composition)
+and [example/composition_linear_controls.f90](example/composition_linear_controls.f90).
+
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).
 Trees and forests also support integer, fractional, `sqrt`, `log2`, and all-feature
