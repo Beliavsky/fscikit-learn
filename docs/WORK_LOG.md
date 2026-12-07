@@ -20119,3 +20119,31 @@ Sources, modules, objects, archives and reports remain. Evidence is under
 validation/results/multioutput_bases. Counts stay 225 public types / 207
 estimator names. Existing MIT/BSD notices remain intact; complete API and
 numerical equivalence remain unfinished. Nothing was pushed.
+
+
+## Matrix-target target-regressor model selection: final verification (2026-12-07)
+
+Checked and scoped-O3 profiles each pass 120 Source configurations / 1,080
+comparison groups and six native regression tests. The largest absolute Source
+difference is 3.126388037344441e-13. Tests cover default original-scale R2,
+negative MSE, training scores, out-of-fold predictions, nested regressor grids,
+selected/refitted predictions and preservation of a fitted caller prototype.
+Independent native checks reconstruct fold-local target scaling, weighted ridge
+fits and inverse predictions, including one-column matrix response ownership.
+
+A fresh external fpm consumer builds the actual package and all vendor
+libraries and passes the new native test. Both profile module interfaces match
+the actual package module. Only sklearn_matrix_models changes among native
+library sources; 289 others are unchanged against 465293b. Optimization is
+scoped to that dispatch module; the dependency archive and drivers remain
+checked. The final audit verifies frozen inputs, executable/object/report hashes,
+Source records, actual-package interfaces and unchanged native sources.
+
+Controlled cleanup removes 17 verified task-owned temporary executables:
+542,517,152 logical bytes and 296,941,739 physical stored bytes. Sources, modules,
+objects, archives and reports remain; post-cleanup verification passes. Evidence
+is under validation/results/target_matrix_selection. Core counts remain 225
+public types / 207 sklearn 1.6.1 estimator names. This adds methods/composition
+coverage, not new estimator types or public extensions. General sparse matrix
+model selection, transformer parameter reflection and complete sklearn parity
+remain unfinished. Existing MIT and BSD attribution remains intact. No push.

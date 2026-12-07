@@ -11058,3 +11058,17 @@ evidence. Reports under validation/results/multioutput_bases retain initial
 report-handoff failures and hash-verified continuations; COVERAGE.md records
 counts, storage limits and cleanup measurements. Use separate output locations
 for fresh runs to preserve this historical evidence.
+
+
+## Matrix-target TransformedTargetRegressor model selection
+
+From the repository root, check_target_matrix_selection.py builds frozen
+checked/scoped-O3 profiles plus a fresh external fpm consumer. It runs the new
+fold-transform/ownership test and five existing matrix/target regression tests.
+compare_target_matrix_selection.py checks 120 cases against sklearn 1.6.1,
+including weighted fitting, target-transform choices, matrix ranks, CV, OOF and
+nested grid search. verify_target_matrix_selection.py audits the retained final
+reports under validation/results/target_matrix_selection; --after-cleanup checks
+retained hashes and exact controlled executable deletions. The normal audit
+requires binaries before cleanup; the post-cleanup audit uses the retained
+certificate. Preserve historical evidence when running a new validation cycle.

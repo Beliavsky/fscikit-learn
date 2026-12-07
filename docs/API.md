@@ -18523,3 +18523,22 @@ are distinct; precomputed query columns retain Source's local-index aliases.
 Constructor CV failures on raw duplicate CSR may leave no finite alpha candidate;
 Native reports an explicit nonfinite-selection failure rather than Source's
 uninitialized-variable exception. See example/multioutput_bases.f90.
+
+
+## Matrix-target TransformedTargetRegressor model selection (2026-12-07)
+
+Matrix-target cross_validate/cross_val_score, cross_val_predict and grid/search
+adapters now fit TransformedTargetRegressor, predict through its inverse target
+transform and use its original-scale score. Nested regressor__ parameters use
+the existing typed target-regressor parameter adapter. One-column targets retain
+a matrix response. Source pairwise tags remain false for this wrapper; this
+change does not introduce Gram-column routing or general sparse model selection.
+Target transforms are fitted independently within each fold, without sample
+weights, while the underlying regressor receives fold-sliced fit weights.
+
+Validation covers ridge, ElasticNet, ordinary linear regression and singleton
+SVR, StandardScaler/MinMaxScaler targets, one/two/three output columns, weighted
+and unweighted fits and three random datasets. Prefitted prototypes exercise
+fold cloning, inverse-space scores, OOF responses, nested grid parameters and
+refitted predictions. Independent native checks reconstruct weighted ridge
+predictions using fold-local target scaling and verify caller-state ownership.

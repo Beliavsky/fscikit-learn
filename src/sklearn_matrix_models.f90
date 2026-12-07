@@ -5,6 +5,7 @@ module sklearn_matrix_models
  use sklearn_search_adapters,only:reset_search_clone,set_search_params
  use sklearn_parameter_space,only:parameter_set
  use sklearn_pipeline,only:pipeline
+ use sklearn_compose,only:transformed_target_regressor
  use sklearn_response_storage,only:matrix_prediction
  use sklearn_matrix_classification,only:matrix_classifier_supported
  use sklearn_base_dispatch,only:base_supported
@@ -52,6 +53,8 @@ contains
    return
   end if
   select type(model)
+  type is(transformed_target_regressor)
+   call set_search_params(model,parameters);return
   type is(pipeline)
    do i=1,size(parameters%items)
     separator=index(parameters%items(i)%name,'__')
@@ -358,6 +361,7 @@ contains
   end if
   if(matrix_model_classifier(model)) labels=matrix_integer_labels(y)
   select type(model)
+  type is(transformed_target_regressor);call model%fit(x,y,weights)
   type is(pipeline)
    call require(pipeline_matrix_tail_supported(model),'matrix Pipeline model selection requires a registered estimator tail')
    call model%fit(x,y,weights)
@@ -430,6 +434,7 @@ contains
   real(dp),intent(in)::x(:,:)
   real(dp),allocatable::values(:,:)
   select type(model)
+  type is(transformed_target_regressor);values=model%predict_matrix(x)
   type is(pipeline);values=model%predict_matrix(x)
   class is(ridge_classifier);values=real(model%predict_matrix(x),dp)
   type is(multi_output_regressor);values=model%predict(x)
@@ -478,6 +483,7 @@ contains
   value=0
   if(matrix_model_classifier(model)) labels=matrix_integer_labels(y)
   select type(model)
+  type is(transformed_target_regressor);value=model%score(x,y)
   type is(pipeline);value=model%score(x,y)
   class is(ridge_classifier);value=model%score(x,labels)
   type is(multi_output_regressor);value=model%score(x,y)
