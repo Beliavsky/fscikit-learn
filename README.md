@@ -48,6 +48,12 @@ ColumnTransformer supports dense/CSR selection and fitted density thresholds;
 see the [column storage API](docs/API.md#columntransformer-densecsr-composition)
 and the `column_mixed` example.
 
+Pipeline carries dense/CSR features between steps, including nested pipelines,
+unions and column transformers. Supported estimator tails accept CSR features
+through their native interfaces. See the
+[mixed Pipeline API](docs/API.md#pipeline-densecsr-composition) and
+[example/pipeline_mixed.f90](example/pipeline_mixed.f90).
+
 Random-forest and ExtraTrees models support integer or fractional bootstrap
 draw counts via `set_max_samples`; see the [API recipe](docs/API.md#package-use).
 Trees and forests also support integer, fractional, `sqrt`, `log2`, and all-feature

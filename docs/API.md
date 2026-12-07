@@ -18318,8 +18318,8 @@ directions. Supported CSR preprocessing/decomposition/selection children retain
 their individually documented storage limits. Dense encoder/spline/bin adapters
 keep their existing output choices. Native constructor clones preserve callback
 configuration; caller inputs and model assignment use owned storage. General
-sequential sparse pipelines, metadata routing, parallel execution and broader
-branch APIs remain unfinished.
+pipeline child interfaces, metadata routing, parallel execution and broader
+branch APIs remain unfinished. Sequential mixed storage is described below.
 
 Baseline rejection behavior is explicit: sparse density with zero total size
 fails, sparse stacking requires nonempty branches, and a fitted sparse column
@@ -18328,3 +18328,49 @@ rejection (Source object-block dimensionality/broadcasting errors). Use an
 explicit dense-to-CSR callback branch when sparse query output is required.
 Existing feature-name uniqueness checks and native integer-capacity/error-stop
 conventions apply. These are core counterparts, not extension algorithms.
+
+## Pipeline dense/CSR composition
+
+Pipeline fit accepts dense real64 arrays or csr_matrix input, with optional
+vector or matrix targets and final-estimator sample weights. Intermediate steps
+carry owned composition_matrix results, so callbacks can change storage and
+supported sparse transformers retain CSR features. Pipelines can nest inside
+other pipelines, FeatureUnion and ColumnTransformer through the storage protocol.
+Each child's existing numeric, solver and storage restrictions still apply.
+
+For transformer pipelines, fit_transform_mixed(x[,y,feature_names]),
+transform_mixed(x) and inverse_transform_mixed(x) accept dense or CSR input and
+return composition_matrix. Exactly one of its dense and sparse components is
+allocated. Inspect is_sparse() before accessing the component; to_dense()
+explicitly expands a sparse result. transform_prefix_mixed(x) applies every
+step before the final estimator. Existing dense transform, fit_transform and
+inverse_transform methods retain dense array results and diagnose sparse
+results with guidance to use the mixed methods.
+
+Prediction, probability, decision and score methods accept dense or CSR input
+and route the resulting prefix storage to the fitted final estimator. Integer
+classification remains predict_class/predict_class_matrix; real regression
+uses predict/predict_matrix. Joint classifiers retain the separate
+predict_proba_multioutput/predict_log_proba_multioutput interfaces for lists of
+per-output probability arrays. Unsupported responses are diagnosed explicitly.
+
+CSR scalar classifier dispatch includes LogisticRegression, SGDClassifier,
+Multinomial/Bernoulli/ComplementNB, Perceptron, PassiveAggressiveClassifier,
+KNN/radius classifiers, LinearSVC, SVC/NuSVC, DummyClassifier and MLPClassifier.
+CSR regression dispatch includes OLS/Ridge, ElasticNet/Lasso, SGD and passive
+aggressive regression, Quantile/Huber/RANSAC, Tweedie/Poisson/Gamma, KNN/radius,
+DummyRegressor, KernelRidge and MLPRegressor. This list describes dispatch;
+each leaf still supports only its documented subset. For example, CSR logistic
+fitting needs a supported solver such as lbfgs rather than native-newton.
+
+Joint CSR regression supports OLS/Ridge, KernelRidge, KNN/radius, Dummy and MLP;
+joint CSR classification supports KNN/radius, Dummy and MLP. Weights go only to
+the final estimator, and unsupported weighted fits are rejected. In the 1.6.1
+baseline, neighbor and MLP fitting do not accept sample weights. Multioutput
+classification scoring retains the source target-shape restrictions.
+
+Dense-only leaves, CSR frozen/target-wrapper tails and unavailable sparse
+inverse methods remain explicit limits. Pipeline does not implicitly densify
+features to make an unsupported estimator work. General metadata routing,
+Python clone/parameter reflection, caching and parallel execution remain gaps.
+See example/pipeline_mixed.f90 for dense-to-CSR preprocessing followed by Ridge.

@@ -25515,3 +25515,49 @@ A native test now selects supported CSR LogisticRegression lbfgs explicitly;
 its prior native-default newton rejection is retained. No Source results are
 relaxed. New Source matrices, final profiles and cleanup remain pending.
 Core counts remain 225 / 207; broader translation stays unfinished. No push.
+
+
+## Pipeline mixed-storage final verification (2026-12-07)
+
+Implementation e2def7e passes checked and scoped-O3 profiles. Each passes
+4,008 new Pipeline configurations: 3,336 accepted results and 672 matching
+rejections. The matrix covers dense/CSR training and query storage, canonical,
+unsorted/explicit-zero and duplicate CSR layouts, storage conversion callbacks,
+scalers, variance selection, recursive pipelines, unions and column graphs.
+Ridge, LogisticRegression, Dummy, KNN, KernelRidge and MultinomialNB tails cover
+weighted fits and scores, single/joint targets, labels, probabilities and
+supported decisions. Separate prediction/probability cases retain the source
+rejection of unsupported multiclass-multioutput scoring. Unsupported neighbor
+fit weights are required failures, not silently ignored.
+
+Each profile also passes 30,524 older mixed-column configurations, 11,376
+mixed-union configurations, 2,028 older reference fixtures / 16,620 groups,
+12 native tests/examples and five failure guards. Both profiles keep every
+source/test/harness input frozen through terminal completion. Optimization is
+scoped to eight storage/protocol/dispatch/composition/facade modules; dependency
+archive members, helpers and test drivers retain checked builds. The wide
+10,000-by-one-billion CSR pipeline peaks at 10,096,640 bytes checked and
+10,027,008 bytes optimized, versus 80 TB for a dense real64 design.
+
+Independent fixture generation, CSR row-list expansion and callback/storage
+reconstruction pass 1,080 configurations per profile with zero data error.
+All 3,672 original Source expectations remain unchanged in the 4,008-case
+expanded matrix. The initial 442 failures were rejection-checker diagnostic
+assumptions; all 3,084 accepted original cases already matched. Original reports
+and attempt4 harness copies remain retained, with 584 historical/expanded input
+hash checks. No numerical tolerance or earlier expected result is relaxed.
+
+verify_pipeline_mixed.py validates the actual fpm consumer, its 292-file
+snapshot, archive symbols, profile objects/binaries, input hashes, Source
+expectations and 282 unchanged native files against 58dc52f. Evidence is under
+validation/results/pipeline_mixed. Controlled cleanup removes 44 temporary
+executables after SHA256/size checks, recovering 1,347,742,730 bytes. Sources,
+modules, objects, archives and reports remain. Post-cleanup verification checks
+all retained evidence and exact deletions against the pre-cleanup certificate;
+it reuses numerical certificates only with byte-identical evidence.
+
+The API guide and pipeline_mixed example describe the native methods and leaf
+limits. Broader CSR leaf/wrapper combinations, training controls, metadata
+routing and full numerical/API parity remain unfinished. Core counts remain
+225 public types / 207 estimator-name counterparts. Original MIT integration
+retains existing upstream notices. The overall goal remains active; no push.

@@ -5,6 +5,7 @@ program test_pipeline_mixed
   use sklearn_function_transformer,only:function_transformer
   use sklearn_preprocessing,only:standard_scaler
   use sklearn_linear_model,only:ridge,logistic_regression
+  use sklearn_naive_bayes,only:gaussian_nb
   use sklearn_sparse,only:csr_matrix,csr_from_dense,csr_from_arrays
   implicit none
   type(pipeline)::model,transformer,copy
@@ -12,6 +13,7 @@ program test_pipeline_mixed
   type(standard_scaler)::scale,direct_scale
   type(ridge)::regressor,direct
   type(logistic_regression)::classifier
+  type(gaussian_nb)::unsupported
   type(composition_matrix)::features,restored,query
   type(feature_union)::joined
   type(column_transformer)::columns
@@ -28,6 +30,19 @@ program test_pipeline_mixed
     0._dp,2._dp,0._dp,1._dp,3._dp,0._dp,2._dp,4._dp],[8,3])
   y=2*x(:,1)-x(:,2)+.5_dp*x(:,3)+1;weight=[(real(i,dp),i=1,8)]
   sparse=csr_from_dense(x)
+  if(trim(mode)=='unfitted')then
+    allocate(model%steps(1));model%steps(1)%name='pass';model%steps(1)%action='passthrough'
+    query=model%transform_mixed(sparse);error stop 'unfitted guard did not run'
+  end if
+  if(trim(mode)=='unsupported')then
+    allocate(model%steps(1));model%steps(1)%name='dense_only';allocate(model%steps(1)%model,source=unsupported)
+    target=merge(3,8,y>4);call model%fit(sparse,target);error stop 'unsupported guard did not run'
+  end if
+  if(trim(mode)=='intermediate')then
+    allocate(model%steps(2));model%steps(1)%name='regression';allocate(model%steps(1)%model,source=regressor)
+    model%steps(2)%name='pass';model%steps(2)%action='passthrough'
+    call model%fit(sparse,y);error stop 'intermediate guard did not run'
+  end if
   if(trim(mode)=='memory')then
     allocate(ptr(10001),col(10000),values(10000));ptr=[(i,i=1,10001)];col=1000000000;values=1
     large=csr_from_arrays(10000,1000000000,ptr,col,values)
@@ -43,6 +58,12 @@ program test_pipeline_mixed
   encode%check_inverse=.false.;encode%feature_names_out='one-to-one';scale%with_mean=.false.
   allocate(transformer%steps(2));transformer%steps(1)%name='encode';transformer%steps(2)%name='scale'
   allocate(transformer%steps(1)%model,source=encode);allocate(transformer%steps(2)%model,source=scale)
+  if(trim(mode)=='legacy_fit')then
+    matrix=transformer%fit_transform(x);error stop 'legacy fit guard did not run'
+  end if
+  if(trim(mode)=='legacy_query')then
+    call transformer%fit(x);matrix=transformer%transform(x);error stop 'legacy query guard did not run'
+  end if
   features=transformer%fit_transform_mixed(x);restored=transformer%inverse_transform_mixed(features%sparse)
   call require(features%is_sparse().and..not.restored%is_sparse(),'mixed forward/inverse storage')
   call require(maxval(abs(restored%dense-x))<1.e-12_dp,'mixed inverse values')
