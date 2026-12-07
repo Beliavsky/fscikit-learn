@@ -25832,3 +25832,80 @@ cases remain, supplemented by valid nu parameter cases. Final frozen profiles,
 independent audit and executable cleanup remain pending. Core counts stay
 225 public types / 207 estimator-name counterparts; the full translation stays
 unfinished. Existing MIT/BSD notices remain in force. No push.
+
+
+## SVR composition final verification (2026-12-07)
+
+SVR, NuSVR and LinearSVR support weighted dense/CSR Pipeline and target-wrapper
+fitting, constructor-only SVM clones, one-column matrix adapters and dense
+voting/bagging. LinearSVR dense/CSR primal and dual solvers accept max_iter=0,
+with zero coefficients/intercept, zero iterations and no convergence claim.
+Positive tolerance and other input/parameter/weight checks remain required;
+LinearSVC controls are unchanged. Native parameter search exposes the supported
+SVM regression controls, and scalar KernelRidge parameter adapters are available.
+
+Precomputed scalar CV, out-of-fold prediction, learning/validation curves,
+permutation tests and candidate-specific search slice both Gram axes according
+to Source input tags. Single-step kernel pipelines forward pairwise. A first
+passthrough step and TransformedTargetRegressor do not forward it in sklearn
+1.6.1; inappropriate precomputed folds therefore reject. Dense matrix selection
+supports one-column SVM regression targets. General sparse selection, matrix
+target-wrapper selection and independent multioutput SVM wrappers remain future
+work. Kernel working matrices remain dense with their existing cache limits.
+
+Both terminal checked/scoped-O3 profiles pass 2,998 new reference configurations:
+2,550 composition (1,750 accepted / 800 required rejections), 376 model selection
+(264 / 112), and 72 voting/bagging (64 / 8). Selection checks CV training/test
+scores, default scores, out-of-fold responses, complete candidate scores,
+refitted predictions, parameter curves, learning curves and permutation scores,
+including dynamic kernel tags and prefitted prototypes. Voting/bagging also
+compare member predictions, feature/sample indices and LinearSVR member seeds.
+New numeric bounds stay rtol=atol=3e-6; discrete metadata and sampling indices
+remain exact. Original 2,490 composition and 352 selection Source expectations
+remain unchanged in the expanded matrices, including invalid NuSVC C cases.
+The initial matrix-bridge gap, zero-iteration rejection, failed helper extraction
+and 60 harness-only rejection-message mismatches remain retained explicitly.
+
+Each profile additionally passes 780 older fixtures / 8,622 groups: 288
+cross_validate fixtures / 3,888 groups, 222 cross_val_predict fixtures / 666
+groups and 270 search fixtures / 4,068 groups. Eleven native tests/examples and
+three failure guards pass per profile. The 12-by-one-billion CSR SVR case peaks
+at 9,617,408 checked / 9,560,064 optimized working-set bytes, below 128 MiB
+versus a 96,000,000,000-byte dense design. Weighted custom metric scorers accept
+both vector and one-column responses through the SVM matrix registry.
+
+Independent reconstruction covers target inversions and weighted R2 for all
+1,750 accepted composition cases. Kernel/coefficient expansions pass 1,510
+cases, with maximum error 7.993605777301127e-15. Raw duplicate-CSR storage quirks
+exclude 240 cases from this expansion identity while retaining strict Source
+comparisons and inverse/R2 identities. Dual box/equality constraints pass all
+1,230 kernel SVR/NuSVR cases, with maximum error 1.9984014443252818e-15.
+Truncated fits retain their iteration/status metadata without an optimality claim.
+
+Source/test/harness inputs stay fixed through both terminal profiles. O3 is
+scoped to 13 regression, clone, dispatch, composition, model-selection and
+facade modules; remaining numerical dependencies and all drivers remain checked.
+All 26 profile module interfaces match the actual final fpm consumer snapshot.
+Six older-suite reports independently match the current binaries and official
+Source hashes. The final audit verifies 293 snapshot files and 280 unchanged
+Native files against 5df52a8. Core counts stay 225 types / 207 estimator names.
+
+A fresh external fpm consumer followed by two successful incremental rebuilds
+validates the actual package. The failed helper-extraction build remains logged.
+The first consumer executable was overwritten during incremental rebuilding;
+its original executable bytes are unavailable, and no surviving-binary claim is
+made. Its original input/log/archive/module snapshots remain. The intermediate
+consumer binary before the zero-iteration correction was preserved and audited.
+
+Controlled cleanup removes 44 hash/size-verified task-owned temporary executables:
+1,386,968,230 logical bytes, freeing 681,451,520 physical stored bytes. NTFS
+compression separately saves 302,515,996 bytes in retained current build files,
+200,710,308 bytes in six previously verified retained archives, and 24,233,696
+bytes in 58 JSON reports. Every logical hash remains unchanged. Newly linked
+profile programs are compressed before execution with hash checks. Cleanup
+records distinguish logical removal from measured physical storage. Post-cleanup
+verification passes for all audited inputs/evidence and exact deletions. Sources,
+modules, objects, archives and reports remain. Evidence is under
+validation/results/svr_composition. Existing MIT/BSD notices remain intact;
+full API/numerical equivalence and the overall translation remain unfinished.
+Nothing was pushed.

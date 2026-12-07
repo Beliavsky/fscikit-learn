@@ -11026,3 +11026,20 @@ controls and fitted storage. Existing MIT and upstream notices remain intact.
 Core counts stay 225 public types / 207 estimator-name counterparts. Broader
 interfaces and full parity remain unfinished; the overall goal remains active.
 Nothing is pushed.
+
+
+## SVR composition and pairwise model selection
+
+The frozen checked/scoped-O3 runner is
+validation/check_svr_composition_profiles.py. It builds the SVR lifecycle,
+weighted scorer and wide CSR tests against the actual fpm package snapshot,
+then runs compare_svr_composition.py, compare_svr_selection.py and
+compare_svr_ensembles.py plus legacy CV/prediction/search comparisons.
+verify_svr_composition.py checks historical Source preservation, independent
+kernel/coefficient expansions, dual feasibility, inverse/R2 identities,
+package/profile hashes and unchanged Native files. Its --after-cleanup mode
+verifies exact executable deletions and retained evidence, including physical
+NTFS storage measurements separately from logical sizes. Reports are retained
+under validation/results/svr_composition. Fresh reruns should use separate output
+locations rather than overwrite the retained evidence. See COVERAGE.md for scope,
+storage adaptations, counts and the explicitly unavailable first historical binary.
