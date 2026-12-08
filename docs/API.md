@@ -19398,3 +19398,22 @@ inputs. Existing clip/raise and single-threshold constant behavior remain.
 `get_feature_names_out(input_features)` returns the owned one-name character
 array `['isotonicregression0']` after fitting. Its optional character array
 is ignored, including its length, matching Source's special isotonic API.
+
+
+## Sigmoid calibration batched compact factors
+
+Sigmoid calibration opts into SciPy-style multiple-right-hand-side solving
+for the compact L-BFGS-B factor matrix. Batched diagonal reciprocal scaling
+and fused row updates replace separate column solves at this step. Prediction
+argmax, ties and classifier label ordering are unchanged. The public estimator
+API and base-response calculation are unchanged.
+
+The vendor optimizer's optional `ScipyTriangular` flag selects this internal
+path; it defaults to false. Existing GLM, Huber, logistic and other optimizer
+callers retain their original default arithmetic. This is a numerical backend
+adaptation to SciPy 1.15.3, not a new estimator or extension algorithm.
+
+The change corrects four previously recorded three-class Bernoulli/sigmoid
+label and score discrepancies. Four four-class near-tie discrepancies remain
+in the CSR calibration reference matrix. It does not establish bitwise
+equivalence for arbitrary factors or full L-BFGS-B trajectories.

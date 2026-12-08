@@ -21197,3 +21197,36 @@ removes 31 owned temporary executables (544,682,383 logical /
 files. Sources, modules, objects, archives, logs and reports remain. Evidence:
 validation/results/isotonic_columns. Nothing is pushed; complete translation
 remains unfinished.
+
+
+2026-12-08: Sigmoid calibration batched compact-factor solve.
+Added opt-in ScipyTriangular vendor path, enabled only for sigmoid calibration; retained default arithmetic and BSD attribution.
+
+
+Final verification uses a fresh fpm consumer and a 300-artifact package
+snapshot. Checked and optimized profiles each pass 14 native suites / 15
+executions, including all 71 triangular reference cases. All three changed
+module interfaces match the fresh snapshot. The optimized comparisons apply
+-O3 to those modules; other dependencies and drivers remain checked.
+
+Per profile, full CSR calibration retains exactly four strict failures among
+1,200 configurations (1,080 accepted / 120 rejected), with no new failing
+fields against the previous eight-failure baseline. Cases 534, 535, 546 and
+547 are corrected; cases 864, 865, 876 and 877 retain strict_parity=false and
+nonzero validator exits. Dense calibration passes 810 fixtures / 13,760 groups
+and boosting calibration passes 486 / 6,966 at their existing gates.
+
+Default optimizer validation compares the committed 76a8469 vendor with the
+new vendor at matching checked and optimized settings. For each profile,
+12 configurations produce identical complete trajectories (322 function/
+gradient evaluations per mode) with ScipyTriangular omitted or explicitly
+false. Baseline source copies and artifact hashes are verified. This proves
+the tested default behavior, not universal optimizer equivalence.
+
+Final audit verifies frozen inputs, reference and baseline artifacts, vendor
+patch provenance and 296 unchanged native sources. Hash-preserving compression
+saves 13675640 stored bytes. Cleanup removes 46 owned temporary
+executables (1151628739 logical / 758768411 stored bytes); the post-cleanup audit
+verifies 660 retained files. Sources, modules, objects, archives, logs
+and reports remain. Evidence: validation/results/batch_triangular and
+validation/results/calibration_trace. No push; translation remains unfinished.

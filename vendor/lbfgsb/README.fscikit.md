@@ -16,3 +16,11 @@ Fortran BLAS/LINPACK helpers and requires no binary BLAS library or network.
 
 Newton-CG integration also exposes the existing DCSRCH reverse-communication
 line search. Its numerical body is unchanged; see PROVENANCE.json.
+
+The optional ScipyTriangular flag selects a multiple-right-hand-side upper
+transpose solve in formk, matching SciPy 1.15.3's DTRTRS call structure.
+Batched diagonal reciprocal scaling and fused row updates retain Source
+rounding for small factors. Single-RHS solving and the default optimizer
+path retain their original arithmetic. Sigmoid calibration opts in; existing
+GLM, Huber and logistic callers retain the default. Larger-factor and other
+LAPACK/LINPACK rounding differences remain; this is not bitwise solver parity.

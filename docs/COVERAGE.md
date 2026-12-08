@@ -27566,3 +27566,58 @@ removes 31 owned temporary executables (544,682,383 logical /
 files. Sources, modules, objects, archives, logs and reports remain. Evidence:
 validation/results/isotonic_columns. Nothing is pushed; complete translation
 remains unfinished.
+
+
+## Sigmoid calibration batched triangular solve (2026-12-08)
+
+Tracing the eight retained calibration label gaps verifies bit-identical
+Naive Bayes train/query responses and matching pointwise loss/gradient values
+at native optimizer points. The first optimizer difference comes from
+formk's multi-RHS triangular system: SciPy calls DTRTRS once, whereas the
+vendor used separate DTRSL calls. A captured 2-by-2 system independently
+reproduces the diagonal reciprocal rounding difference.
+
+An opt-in ScipyTriangular path applies batched reciprocal scaling and fused
+row updates. Sigmoid calibration enables it; the default vendor path and
+other callers remain unchanged. No label perturbation or prediction tie-rule
+change is made. A pinned SciPy 1.15.3 oracle covers 71 triangular cases,
+orders 1/2/3/4/7/10/16/20, one/multiple RHS, singular diagnostics, padding and
+input preservation, including exact captured-system rounding. Native smoke
+checks cover quick returns and dimension diagnostics. Default optimizer
+trajectories are compared with the committed 76a8469 vendor at matching
+optimization levels. Source sklearn/NumPy versions remain 1.6.1/2.2.6.
+
+The full 1,200-case CSR calibration experiment reduces strict failures from
+eight to four (864, 865, 876, 877), with no new failing fields. The four
+three-class Bernoulli/sigmoid gaps are corrected; larger-factor/other solver
+rounding remains unfinished. Core counts stay 225 public types / 207
+estimator names. Existing MIT and third-party BSD terms remain.
+
+
+Final verification uses a fresh fpm consumer and a 300-artifact package
+snapshot. Checked and optimized profiles each pass 14 native suites / 15
+executions, including all 71 triangular reference cases. All three changed
+module interfaces match the fresh snapshot. The optimized comparisons apply
+-O3 to those modules; other dependencies and drivers remain checked.
+
+Per profile, full CSR calibration retains exactly four strict failures among
+1,200 configurations (1,080 accepted / 120 rejected), with no new failing
+fields against the previous eight-failure baseline. Cases 534, 535, 546 and
+547 are corrected; cases 864, 865, 876 and 877 retain strict_parity=false and
+nonzero validator exits. Dense calibration passes 810 fixtures / 13,760 groups
+and boosting calibration passes 486 / 6,966 at their existing gates.
+
+Default optimizer validation compares the committed 76a8469 vendor with the
+new vendor at matching checked and optimized settings. For each profile,
+12 configurations produce identical complete trajectories (322 function/
+gradient evaluations per mode) with ScipyTriangular omitted or explicitly
+false. Baseline source copies and artifact hashes are verified. This proves
+the tested default behavior, not universal optimizer equivalence.
+
+Final audit verifies frozen inputs, reference and baseline artifacts, vendor
+patch provenance and 296 unchanged native sources. Hash-preserving compression
+saves 13675640 stored bytes. Cleanup removes 46 owned temporary
+executables (1151628739 logical / 758768411 stored bytes); the post-cleanup audit
+verifies 660 retained files. Sources, modules, objects, archives, logs
+and reports remain. Evidence: validation/results/batch_triangular and
+validation/results/calibration_trace. No push; translation remains unfinished.

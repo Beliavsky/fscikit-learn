@@ -86,11 +86,12 @@
 !    R.H. Byrd, P. Lu-Chen and J. Nocedal.
 
       subroutine setulb(n,m,x,l,u,Nbd,f,g,Factr,Pgtol,Wa,Iwa,Task, &
-                        Iprint,Csave,Lsave,Isave,Dsave,ScipyNorm,MaxLineSearch)
+                        Iprint,Csave,Lsave,Isave,Dsave,ScipyNorm,MaxLineSearch,ScipyTriangular)
       implicit none
       ! Opt-in SciPy 1.15.3 norm-square updates; existing callers retain
-      ! the original L-BFGS-B DDOT updates.
-      logical,optional,intent(in)::ScipyNorm
+      ! the original L-BFGS-B DDOT updates. ScipyTriangular separately
+      ! opts into batched triangular arithmetic and defaults to false.
+      logical,optional,intent(in)::ScipyNorm,ScipyTriangular
       integer,optional,intent(in)::MaxLineSearch
 
 
@@ -284,7 +285,7 @@
       call mainlb(n,m,x,l,u,Nbd,f,g,Factr,Pgtol,Wa(lws),Wa(lwy),Wa(lsy),&
                   Wa(lss),Wa(lwt),Wa(lwn),Wa(lsnd),Wa(lz),Wa(lr),Wa(ld),&
                   Wa(lt),Wa(lxp),Wa(lwa),Iwa(1),Iwa(n+1),Iwa(2*n+1),    &
-                  Task,Iprint,Csave,Lsave,Isave(22),Dsave,ScipyNorm,MaxLineSearch)
+                  Task,Iprint,Csave,Lsave,Isave(22),Dsave,ScipyNorm,MaxLineSearch,ScipyTriangular)
 
       end subroutine setulb
 !*******************************************************************************
@@ -341,12 +342,12 @@
 
       subroutine mainlb(n,m,x,l,u,Nbd,f,g,Factr,Pgtol,Ws,Wy,Sy,Ss,Wt,Wn, &
                         Snd,z,r,d,t,Xp,Wa,Index,Iwhere,Indx2,Task, &
-                        Iprint,Csave,Lsave,Isave,Dsave,ScipyNorm,MaxLineSearch)
+                        Iprint,Csave,Lsave,Isave,Dsave,ScipyNorm,MaxLineSearch,ScipyTriangular)
 
       implicit none
-      logical,optional,intent(in)::ScipyNorm
+      logical,optional,intent(in)::ScipyNorm,ScipyTriangular
       integer,optional,intent(in)::MaxLineSearch
-      logical::source_norm
+      logical::source_norm,source_triangular
 
 
       character(len=60),intent(inout) :: Task !! indicates the current job when
@@ -462,6 +463,8 @@
 
       line_search_limit=20
       if(present(MaxLineSearch))line_search_limit=max(1,MaxLineSearch)
+      source_triangular=.false.
+      if(present(ScipyTriangular))source_triangular=ScipyTriangular
       source_norm=.false.
       if(present(ScipyNorm))source_norm=ScipyNorm
       if ( Task=='START' ) then
@@ -694,7 +697,7 @@
 
                if ( wrk ) call formk(n,nfree,Index,nenter,ileave,Indx2,iupdat, &
                                      updatd,Wn,Snd,m,Ws,Wy,Sy,theta,col,head,  &
-                                     info)
+                                     info,source_triangular)
                if ( info/=0 ) then
                   ! nonpositive definiteness in Cholesky factorization;
                   ! refresh the lbfgs memory and restart the iteration.
@@ -1714,8 +1717,9 @@
 !    in collaboration with R.H. Byrd, P. Lu-Chen and J. Nocedal.
 
       subroutine formk(n,Nsub,Ind,Nenter,Ileave,Indx2,Iupdat,Updatd,Wn, &
-                       Wn1,m,Ws,Wy,Sy,Theta,Col,Head,Info)
+                       Wn1,m,Ws,Wy,Sy,Theta,Col,Head,Info,SourceTriangular)
       implicit none
+      logical,intent(in)::SourceTriangular
 
       integer,intent(in) :: n !! the dimension of the problem.
       integer,intent(in) :: Nsub !! the number of subspace variables in free set.
@@ -1919,9 +1923,13 @@
       endif
       ! then form L^-1(-L_a'+R_z') in the (1,2) block.
       col2 = 2*Col
-      do js = Col + 1 , col2
-         call dtrsl(Wn,m2,Col,Wn(1,js),11,Info)
-      enddo
+      if(SourceTriangular)then
+         call dtrsm_upper_transpose(Col,Col,Wn,m2,Wn(1,Col+1),m2,Info)
+      else
+         do js = Col + 1 , col2
+            call dtrsl(Wn,m2,Col,Wn(1,js),11,Info)
+         enddo
+      end if
 
       ! Form S'AA'S*theta + (L^-1(-L_a'+R_z'))'L^-1(-L_a'+R_z') in the
       ! upper triangle of (2,2) block of wn.

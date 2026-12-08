@@ -4732,3 +4732,15 @@ column input flattening and ignored input_features for get_feature_names_out.
 Weighted scoring follows base.py RegressorMixin and metrics/_regression.py.
 The upstream scikit-learn BSD-3-Clause attribution and terms above remain
 applicable; existing isotonic/PAVA attribution is retained.
+
+
+### Sigmoid calibration compact-factor batch solve
+
+The opt-in batched triangular solve follows the multiple-right-hand-side
+DTRTRS call in SciPy 1.15.3 optimize/__lbfgsb.c, within the retained
+BSD-licensed L-BFGS-B dependency. Scalar reciprocal/fused updates are an
+original native adapter to that computational path; upstream SciPy,
+L-BFGS-B and existing OpenBLAS notices remain applicable. The source
+reference is https://github.com/scipy/scipy/blob/v1.15.3/scipy/optimize/__lbfgsb.c.
+Sigmoid calibration opts in; the default vendor path is preserved. The MIT
+license continues to apply to original project contributions.

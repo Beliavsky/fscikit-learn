@@ -7,6 +7,7 @@
 
 module lbfgsb_linpack_module
 
+   use,intrinsic::ieee_arithmetic,only:ieee_fma
    use lbfgsb_blas_module
    use lbfgsb_kinds_module, only: wp => lbfgsb_wp
 
@@ -14,7 +15,7 @@ module lbfgsb_linpack_module
 
    private
 
-   public :: dpofa,dtrsl
+   public :: dpofa,dtrsl,dtrsm_upper_transpose
 
    contains
 !*******************************************************************************
@@ -163,5 +164,45 @@ integer :: case,j,jj
    end select
 
 end subroutine dtrsl
+
+! Multi-RHS upper-transpose solve, matching SciPy's DTRTRS/DTRSM route.
+! Reciprocal diagonal scaling and fused updates follow the batched backend.
+subroutine dtrsm_upper_transpose(n,nrhs,a,lda,b,ldb,info)
+ integer,intent(in)::n,nrhs,lda,ldb
+ real(wp),intent(in)::a(lda,*)
+ real(wp),intent(inout)::b(ldb,*)
+ integer,intent(out)::info
+ integer::i,j,k
+ real(wp)::inverse
+ info=0
+ if(n<0)then
+  info=-4
+ else if(nrhs<0)then
+  info=-5
+ else if(lda<max(1,n))then
+  info=-7
+ else if(ldb<max(1,n))then
+  info=-9
+ end if
+ if(info/=0)return
+ if(n==0.or.nrhs==0)return
+ do i=1,n
+  if(a(i,i)==0)then
+   info=i;return
+  end if
+ end do
+ if(nrhs==1)then
+  call dtrsl(a,lda,n,b(1,1),11,info);return
+ end if
+ do i=1,n
+  inverse=1.0_wp/a(i,i)
+  do j=1,nrhs
+   b(i,j)=b(i,j)*inverse
+   do k=i+1,n
+    b(k,j)=ieee_fma(-a(i,k),b(i,j),b(k,j))
+   end do
+  end do
+ end do
+end subroutine dtrsm_upper_transpose
 
 end module lbfgsb_linpack_module
