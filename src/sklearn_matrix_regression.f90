@@ -176,6 +176,7 @@ contains
   call require(size(y,2)>0,'matrix regression needs a response')
   select type(model)
   class is(decision_tree_regressor);call model%fit(x,y,sample_weight)
+  class is(random_forest_regressor);call model%fit(x,y,sample_weight)
   type is(svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
   type is(nu_svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
   type is(linear_svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)

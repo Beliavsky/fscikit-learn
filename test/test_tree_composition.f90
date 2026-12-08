@@ -51,7 +51,8 @@ program test_tree_composition
  end if
  if(trim(arg)=='forest_sparse_fit')then
   allocate(wide%steps(1));wide%steps(1)%name='forest';allocate(wide%steps(1)%model,source=random_forest_regressor())
-  s=csr_from_dense(x);call wide%fit(s,yr(:,1));error stop 'sparse tree fit accepted'
+  s=csr_from_dense(x);call wide%fit(s,yr(:,1));pred=wide%predict_matrix(s)
+  call require(all(shape(pred)==[18,1]),'sparse forest Pipeline fit');print *,'sparse forest Pipeline fit passed';stop
  end if
  if(trim(arg)=='forest_nan')then
   fr%n_estimators=3;call fr%fit(x,yr);s=csr_from_dense(q);s%data(1)=ieee_value(0._dp,ieee_quiet_nan)

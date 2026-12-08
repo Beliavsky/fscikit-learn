@@ -26430,3 +26430,58 @@ under validation/results/sparse_tree_fit and the recorded workspaces.
 Counts stay 225 public types / 207 estimator names. Existing sklearn/SciPy BSD
 notices and MIT integration remain in force. No runtime dependency or public
 extension is added. Full sklearn equivalence remains unfinished. No push.
+
+
+## Sparse RandomForest/ExtraTrees fitting: final verification (2026-12-07)
+
+RandomForest and ExtraTrees classifiers/regressors accept CSR/CSC fitting for
+scalar/joint responses. Their controllers normalize owned CSC once and pass it
+to component trees with already expanded bootstrap/class weights. OOB prediction
+uses a CSR copy and compressed unsampled-row gathers. No dense feature design
+or dense OOB feature subset is allocated. ExtraTrees default/explicit bootstrap
+controls, warm-start seed ordering, no-growth OOB behavior and existing target/
+parameter restrictions remain intact. Pipeline and target-wrapper sparse fit
+registries now route forest bases. The old missing-fit guard becomes an
+acceptance test; API text is updated to remove superseded storage exclusions.
+
+Checked and scoped-O3 profiles each pass 1,680 Source forest configurations /
+1,824 fitted snapshots / 41,064 comparison groups, 784 retained sparse tree
+configurations, 288 dense regression configurations, thirteen native test
+programs and twelve rejection guards. The 48 warm histories use 2,5,5,6 trees
+to cover growth and no-growth fits. Cases span four forest counterparts, two
+seeds, scalar/joint outputs, all four regression/three classification criteria,
+CSR/CSC, explicit zeros, unsorted duplicates, default/explicit bootstrap,
+fractional draw counts, sample/class weights, balanced_subsample, OOB, fractional
+sample controls, leaf budgets, pruning and monotonic constraints.
+
+Comparisons retain component seeds, node structures/thresholds/counts/weights/
+impurities/response values, bootstrap draws, forest importances, predictions,
+probabilities, leaves, paths/offsets and OOB counts/responses/scores. Pipeline
+and target-wrapper sparse fits are checked against the fitted native forest;
+actual Source wrapper fits establish the same identity behavior. All compared
+Source fields are finite. Maximum absolute forest error in both profiles is
+1.1102230246251565e-16; rtol/atol 2e-10 are unchanged. All original 1,680 Source
+configurations remain byte-identical after wrapper proof additions. Source
+warnings, including missing OOB coverage with few trees, are counted/retained.
+
+An initial partial build fails with an older dependent tree vtable. Its log
+remains; final validation uses a fresh actual fpm facade consumer rebuilding
+all dependencies and a preserved 293-file archive/module snapshot. All five
+profile interfaces match that package. Optimization is scoped to tree, forest
+and three sparse/matrix dispatch modules; other dependencies/drivers remain
+checked. Code/test/harness inputs stay frozen until both profiles finish. The
+independent audit verifies inputs, pinned official sources, package/profile
+artifacts and 285 unchanged native sources against 20f2132.
+
+A real 10,000-by-100,000 sparse forest trains three trees with bootstrap and
+OOB scoring using 10,000 stored entries. Source and native predictions equal
+the analytic targets. Native peak working sets are 28,573,696 checked /
+27,557,888 optimized bytes, below 128 MiB, avoiding an 8 GB real64 design.
+Cleanup removes 27 hash/size-verified owned temporary executables:
+630,736,195 logical / 309,014,528 stored bytes. Post-cleanup audit
+verifies 623 retained files. Sources, modules, objects, archives, logs
+and reports remain under validation/results/sparse_forest_fit and recorded
+workspaces. Existing MIT integration and upstream BSD notices are preserved.
+
+Core counts stay 225 public types / 207 estimator names. No dependency or public
+extension is added. Complete sklearn equivalence remains unfinished. No push.

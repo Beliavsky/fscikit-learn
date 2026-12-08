@@ -18647,9 +18647,9 @@ Gaussian-process and forest bases also support singleton target fitting.
 Source squeezes a one-column transformed response to a vector. Multi-task bases
 therefore reject singleton transformed outputs, even if the original target was
 a matrix. Multi-task and GP fitting reject sample_weight as in the baseline.
-Existing per-estimator sparse fitting limits remain: the new tree/forest paths
-and GP fitting use dense features. Tree/forest CSR feature queries remain outside
-the native bridge. GP CSR queries reject, matching its standard Source kernel.
+Tree/forest bases support CSR fitting and queries through the native bridges;
+see the sparse training sections below. GP fitting uses dense features and GP
+CSR queries reject, matching its standard Source kernel.
 
 Fitted multi-task models accept CSR queries through the matrix prediction bridge,
 including target wrappers. Stored entries are accumulated directly against joint
@@ -18714,8 +18714,8 @@ query buffers are not allocated by feature width. Each visited split scans its
 sparse row backward, trading repeated row scans for bounded scratch storage.
 
 The shared matrix-regression prediction bridge accepts these fitted regressors
-and their descendants with CSR queries. These overloads do not add sparse
-training or sparse pruning-path inputs. Existing fit/weight restrictions apply.
+and their descendants with CSR queries. Sparse fitting and tree pruning-path
+inputs are described below. Existing fit/weight restrictions apply.
 All dependent Fortran consumers must be rebuilt after this binding change.
 
 
@@ -18735,8 +18735,8 @@ with probabilities or decisions; a regression-only tree is rejected. Independent
 MultiOutputRegressor/Classifier and RegressorChain/ClassifierChain accept CSR
 queries with their existing tree bases. Probability methods remain conditional
 on the fitted base. These routes preserve the existing training, weighting and
-streaming limits; sparse tree fitting is still unsupported. Checked tree query
-conversion follows the preceding tree/forest CSR contract.
+streaming limits; supported sparse tree fitting is described below. Checked tree
+query conversion follows the preceding tree/forest CSR contract.
 
 The native ClassifierChain weight argument corresponds to an enabled/requested
 metadata-routing weight in sklearn 1.6.1; this does not introduce general Python
@@ -18764,7 +18764,31 @@ arrays, sparse storage, tree nodes and per-node sample/value buffers.
 
 Sparse tree fitting is routed through supported Pipeline and target-transformer
 tails, independent-output wrappers, chains and multiclass reductions. Tree
-bases do not gain `partial_fit`. Forest CSR/CSC training is still unsupported;
-their existing sparse query methods are unchanged. CSC-trained trees can query
+bases do not gain `partial_fit`. Forest CSR/CSC training is described in the
+following section. CSC-trained trees can query
 with dense arrays or CSR; use `csr_from_csc` when a CSC query needs conversion.
 Rebuild all dependent Fortran modules after the new fit/pruning bindings.
+
+
+## Sparse RandomForest and ExtraTrees training
+
+RandomForestClassifier/Regressor and ExtraTreesClassifier/Regressor accept
+CSR and CSC features for scalar/joint `fit`. Their existing parameter, weighting,
+bootstrap, warm-start, OOB and monotonic restrictions apply. ExtraTrees retains
+its default no-bootstrap behavior unless `set_bootstrap` explicitly overrides
+it. Supported Pipeline and target-wrapper forest tails accept CSR fitting.
+
+Each forest fit converts features to owned canonical CSC once, using the tree
+float32 conversion/duplicate contract. Component trees reuse that design and
+receive expanded bootstrap/class weights through the shared sparse CART backend.
+OOB evaluation creates a CSR copy of the normalized data and gathers sparse
+unsampled rows; no dense sample-by-feature design or dense OOB feature subset
+is allocated. OOB arrays/counts, tree seeds and `estimators_samples` retain their
+existing indexing and output conventions. Caller compressed storage is preserved.
+
+Warm-start growth retains old component state and seed order. No-growth calls
+keep existing OOB results, following the pinned sklearn controller. Sparse
+training rejects nonfinite converted features. Multioutput classification OOB
+scoring keeps the documented indicator-target/class-width restrictions. CSC
+queries still require explicit `csr_from_csc` conversion. Rebuild all dependent
+Fortran consumers after the new forest fit bindings.

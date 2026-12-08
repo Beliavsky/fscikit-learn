@@ -20,12 +20,12 @@ module sklearn_tree
   implicit none
   private
   public :: fit_isolation_tree
-  public :: fit_forest_tree,check_tree_queries,prepare_tree_queries
+  public :: fit_forest_tree,check_tree_queries,prepare_tree_queries,prepare_tree_training_csc
   interface check_tree_queries
     module procedure check_tree_queries_dense,check_tree_queries_csr
   end interface
   interface fit_forest_tree
-    module procedure fit_forest_classifier,fit_forest_regressor
+    module procedure fit_forest_classifier,fit_forest_regressor,fit_forest_classifier_csc,fit_forest_regressor_csc
   end interface
   public :: tree_pruning_path
   public :: decision_tree_classifier,decision_tree_regressor,extra_tree_classifier,extra_tree_regressor
@@ -2544,5 +2544,30 @@ contains
     allocate(copied,source=self);copied%ccp_alpha=0
     call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
   end function
+
+
+  ! Forests normalize CSC once and pass their already expanded bootstrap weights.
+  subroutine fit_forest_classifier_csc(self,x,y,w)
+    class(decision_tree_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),intent(in)::w(:)
+    integer,allocatable::flat(:)
+    real(dp),allocatable::dummy(:,:)
+    allocate(dummy(0,x%n_cols))
+    call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown tree criterion')
+    call prepare_class_labels(self,y,flat)
+    call build_weighted_tree(self,dummy,real(y(:,1),dp),flat,self%criterion,w, &
+      class_targets=y,class_offsets=self%class_offsets_,forest_input=.true.,check_input=.false.,sparse_design=x)
+  end subroutine
+  subroutine fit_forest_regressor_csc(self,x,y,w)
+    class(decision_tree_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:),w(:)
+    real(dp),allocatable::dummy(:,:)
+    allocate(dummy(0,x%n_cols));call require(size(y,2)>0,'forest tree targets require at least one output')
+    call build_weighted_tree(self,dummy,y(:,1),[integer::],self%criterion,w, &
+      targets=y,forest_input=.true.,check_input=.false.,sparse_design=x)
+  end subroutine
 
 end module

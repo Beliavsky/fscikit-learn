@@ -3,6 +3,8 @@
 module sklearn_ensemble
   use sklearn_classic_gradient_boosting,only:gradient_boosting_regressor,gradient_boosting_classifier
   use sklearn_tree_features,only:feature_count_control,sample_count_control
+  use sklearn_csc,only:csc_matrix,csc_from_csr,csr_from_csc
+  use sklearn_libsvm_sparse,only:sparse_rows
   use sklearn_sparse, only: csr_matrix
   use sklearn_class_weight, only: class_weight_map,compute_sample_weight
   use sklearn_label_binarization,only:label_set
@@ -69,7 +71,11 @@ module sklearn_ensemble
     generic::set_min_samples_leaf=>leaf_integer,leaf_real
     generic::set_min_samples_split=>split_integer,split_real
     procedure,private::fit_single=>forest_classifier_fit,fit_multi=>forest_classifier_fit_multi
-    generic::fit=>fit_single,fit_multi
+    procedure,private :: fit_csr_single=>forest_classifier_fit_csr_single
+    procedure,private :: fit_csr_multi=>forest_classifier_fit_csr_multi
+    procedure,private :: fit_csc_single=>forest_classifier_fit_csc_single
+    procedure,private :: fit_csc_multi=>forest_classifier_fit_csc_multi
+    generic::fit=>fit_single,fit_multi,fit_csr_single,fit_csr_multi,fit_csc_single,fit_csc_multi
     procedure,private :: decision_path_dense=>forest_classifier_path,decision_path_sparse=>forest_classifier_path_csr
     generic :: decision_path=>decision_path_dense,decision_path_sparse
     procedure,private :: apply_dense=>forest_classifier_apply,apply_sparse=>forest_classifier_apply_csr
@@ -128,7 +134,11 @@ module sklearn_ensemble
     generic::set_min_samples_leaf=>leaf_integer,leaf_real
     generic::set_min_samples_split=>split_integer,split_real
     procedure,private::fit_single=>forest_regressor_fit,fit_multi=>forest_regressor_fit_multi
-    generic::fit=>fit_single,fit_multi
+    procedure,private :: fit_csr_single=>forest_regressor_fit_csr_single
+    procedure,private :: fit_csr_multi=>forest_regressor_fit_csr_multi
+    procedure,private :: fit_csc_single=>forest_regressor_fit_csc_single
+    procedure,private :: fit_csc_multi=>forest_regressor_fit_csc_multi
+    generic::fit=>fit_single,fit_multi,fit_csr_single,fit_csr_multi,fit_csc_single,fit_csc_multi
     procedure,private :: decision_path_dense=>forest_regressor_path,decision_path_sparse=>forest_regressor_path_csr
     generic :: decision_path=>decision_path_dense,decision_path_sparse
     procedure,private :: apply_dense=>forest_regressor_apply,apply_sparse=>forest_regressor_apply_csr
@@ -331,11 +341,13 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     call forest_classifier_fit_body(self,x,y,sample_weight)
   end subroutine
-  subroutine forest_classifier_fit_body(self,x,y,sample_weight)
+  subroutine forest_classifier_fit_body(self,x,y,sample_weight,sparse_design)
     class(random_forest_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:,:)
     real(dp), optional, intent(in) :: sample_weight(:)
+    type(csc_matrix),optional,intent(in)::sparse_design
+    type(csr_matrix)::oob_design,sparse_query
     type(decision_tree_classifier),allocatable::grown(:)
     logical::recompute_oob
     integer::old
@@ -346,7 +358,8 @@ contains
     integer, allocatable :: indices(:),unsampled(:),oob_labels(:,:)
     type(tree_probability),allocatable::oob(:),prob(:)
     real(dp),allocatable::query(:,:)
-    call check_forest_training(x,size(y,1),self%criterion);call require(self%n_estimators>0,'forest needs positive n_estimators')
+    if(.not.present(sparse_design))call check_forest_training(x,size(y,1),self%criterion)
+    call require(self%n_estimators>0,'forest needs positive n_estimators')
     features=self%feature_control_%resolve(self%max_features,size(x,2),.true.)
     ns=forest_sample_count(size(y,1),self%max_samples,self%fractional_samples_,self%max_samples_fraction_,self%bootstrap)
     call require(any(self%class_weight==[character(20)::'none','balanced','balanced_subsample']),'invalid forest class weight mode')
@@ -362,8 +375,8 @@ contains
     end if
     recompute_oob=self%oob_score.and.(self%n_estimators>old.or..not.allocated(self%oob_counts_))
     call check_forest_controls(self%max_depth, &
-      self%split_control_%resolve(self%min_samples_split,size(x,1),2,.true.), &
-      self%leaf_control_%resolve(self%min_samples_leaf,size(x,1),1,.false.),self%max_leaf_nodes, &
+      self%split_control_%resolve(self%min_samples_split,size(y,1),2,.true.), &
+      self%leaf_control_%resolve(self%min_samples_leaf,size(y,1),1,.false.),self%max_leaf_nodes, &
       self%max_features,self%random_state,self%min_impurity_decrease,self%ccp_alpha,self%min_weight_fraction_leaf,size(x,2))
     call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown forest classification criterion')
     call require(self%bootstrap.or..not.self%oob_score,'forest OOB scoring requires bootstrap')
@@ -409,6 +422,9 @@ contains
     end if
     n=size(y,1);p=size(x,2);self%n_features_in_=p
     self%n_samples_fit_=n;self%n_samples_bootstrap_=ns
+    if(present(sparse_design).and.recompute_oob)then
+      oob_design=csr_from_csc(sparse_design)
+    end if
     if(recompute_oob)then
       allocate(oob(q),self%oob_counts_(n));self%oob_counts_=0
       do k=1,q;allocate(oob(k)%values(n,self%n_classes_multi_(k)));oob(k)%values=0;end do
@@ -458,7 +474,11 @@ contains
       self%estimators_(i)%random_thresholds=self%random_thresholds
       self%estimators_(i)%random_state=seed
       if(allocated(self%monotonic_cst))self%estimators_(i)%monotonic_cst=self%monotonic_cst
-      call fit_forest_tree(self%estimators_(i),x,encoded,tree_weights)
+      if(present(sparse_design))then
+        call fit_forest_tree(self%estimators_(i),sparse_design,encoded,tree_weights)
+      else
+        call fit_forest_tree(self%estimators_(i),x,encoded,tree_weights)
+      end if
       end if
       if(recompute_oob)then
         if(i<=old)then
@@ -469,7 +489,12 @@ contains
         end if
         unsampled=pack([(j,j=1,n)],counts==0)
         if(size(unsampled)>0)then
+          if(present(sparse_design))then
+            sparse_query=sparse_rows(oob_design,unsampled)
+            prob=self%estimators_(i)%predict_proba_multi(sparse_query,check_input=.false.)
+          else
           query=x(unsampled,:);prob=self%estimators_(i)%predict_proba_multi(query,check_input=.false.)
+          end if
           do j=1,size(unsampled)
             at=unsampled(j);self%oob_counts_(at)=self%oob_counts_(at)+1
             do k=1,q
@@ -783,10 +808,12 @@ contains
     call check_forest_training(x,size(y,1),self%criterion);call require(size(y,2)>0,'forest targets require at least one output')
     call forest_regressor_fit_body(self,x,y(:,1),sample_weight,targets=y)
   end subroutine
-  subroutine forest_regressor_fit_body(self,x,y,sample_weight,targets)
+  subroutine forest_regressor_fit_body(self,x,y,sample_weight,targets,sparse_design)
     class(random_forest_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:)
     real(dp),optional,intent(in)::sample_weight(:),targets(:,:)
+    type(csc_matrix),optional,intent(in)::sparse_design
+    type(csr_matrix)::oob_design,sparse_query
     type(decision_tree_regressor),allocatable::grown(:)
     logical::recompute_oob
     integer::old
@@ -795,7 +822,8 @@ contains
     real(dp),allocatable::oob(:,:),prediction(:,:),query(:,:)
     integer,allocatable::unsampled(:)
     integer :: i,j,k,n,p,seed,ns,nontrivial,at,counts(size(y)),q,features
-    call check_forest_training(x,size(y),self%criterion);call check_x(reshape(y,[size(y),1]))
+    if(.not.present(sparse_design))call check_forest_training(x,size(y),self%criterion)
+    call check_x(reshape(y,[size(y),1]))
     call require(self%n_estimators>0,'forest needs positive n_estimators')
     features=self%feature_control_%resolve(self%max_features,size(x,2),.false.)
     ns=forest_sample_count(size(y),self%max_samples,self%fractional_samples_,self%max_samples_fraction_,self%bootstrap)
@@ -814,8 +842,8 @@ contains
     end if
     recompute_oob=self%oob_score.and.(self%n_estimators>old.or..not.allocated(self%oob_counts_))
     call check_forest_controls(self%max_depth, &
-      self%split_control_%resolve(self%min_samples_split,size(x,1),2,.true.), &
-      self%leaf_control_%resolve(self%min_samples_leaf,size(x,1),1,.false.),self%max_leaf_nodes, &
+      self%split_control_%resolve(self%min_samples_split,size(y),2,.true.), &
+      self%leaf_control_%resolve(self%min_samples_leaf,size(y),1,.false.),self%max_leaf_nodes, &
       self%max_features,self%random_state,self%min_impurity_decrease,self%ccp_alpha,self%min_weight_fraction_leaf,size(x,2))
     call require(any(self%criterion==[character(16)::'squared_error','friedman_mse','absolute_error','poisson']), &
       'unknown forest regression criterion')
@@ -843,6 +871,9 @@ contains
     end if
     n=size(y);p=size(x,2);self%n_features_in_=p
     self%n_samples_fit_=n;self%n_samples_bootstrap_=ns
+    if(present(sparse_design).and.recompute_oob)then
+      oob_design=csr_from_csc(sparse_design)
+    end if
     if(recompute_oob)then
       allocate(oob(n,q),self%oob_counts_(n));oob=0;self%oob_counts_=0
     end if
@@ -884,10 +915,18 @@ contains
       self%estimators_(i)%random_thresholds=self%random_thresholds
       self%estimators_(i)%random_state=seed
       if(allocated(self%monotonic_cst))self%estimators_(i)%monotonic_cst=self%monotonic_cst
+      if(present(sparse_design))then
+        if(present(targets))then
+          call fit_forest_tree(self%estimators_(i),sparse_design,targets,tree_weights)
+        else
+          call fit_forest_tree(self%estimators_(i),sparse_design,reshape(y,[size(y),1]),tree_weights)
+        end if
+      else
       if(present(targets))then
         call fit_forest_tree(self%estimators_(i),x,targets,tree_weights)
       else
         call fit_forest_tree(self%estimators_(i),x,reshape(y,[size(y),1]),tree_weights)
+      end if
       end if
       end if
       if(recompute_oob)then
@@ -899,7 +938,12 @@ contains
         end if
         unsampled=pack([(j,j=1,n)],counts==0)
         if(size(unsampled)>0)then
+          if(present(sparse_design))then
+            sparse_query=sparse_rows(oob_design,unsampled)
+            prediction=self%estimators_(i)%predict_multi(sparse_query,check_input=.false.)
+          else
           query=x(unsampled,:);prediction=self%estimators_(i)%predict_multi(query,check_input=.false.)
+          end if
           do j=1,size(unsampled)
             at=unsampled(j);self%oob_counts_(at)=self%oob_counts_(at)+1
             do k=1,q;oob(at,k)=ieee_difference(oob(at,k),-prediction(j,k));end do
@@ -1357,4 +1401,79 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     value=r2_score(y,self%predict_multi(x),sample_weight=sample_weight)
   end function
+  subroutine forest_classifier_fit_csc_multi(self,x,y,sample_weight)
+    class(random_forest_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csc_matrix)::design
+    real(dp),allocatable::dummy(:,:)
+    call require(size(y,2)>0,'forest targets require at least one output')
+    design=prepare_tree_training_csc(x,size(y,1));allocate(dummy(0,x%n_cols))
+    select type(self)
+    class is(extra_trees_classifier)
+      if(.not.self%bootstrap_set_)self%bootstrap=.false.
+      self%random_thresholds=.true.
+    end select
+    call forest_classifier_fit_body(self,dummy,y,sample_weight,sparse_design=design)
+  end subroutine
+  subroutine forest_classifier_fit_csc_single(self,x,y,sample_weight)
+    class(random_forest_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call forest_classifier_fit_csc_multi(self,x,reshape(y,[size(y),1]),sample_weight)
+  end subroutine
+  subroutine forest_classifier_fit_csr_single(self,x,y,sample_weight)
+    class(random_forest_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call forest_classifier_fit_csc_single(self,csc_from_csr(x),y,sample_weight)
+  end subroutine
+  subroutine forest_classifier_fit_csr_multi(self,x,y,sample_weight)
+    class(random_forest_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call forest_classifier_fit_csc_multi(self,csc_from_csr(x),y,sample_weight)
+  end subroutine
+  subroutine forest_regressor_fit_csc_multi(self,x,y,sample_weight)
+    class(random_forest_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csc_matrix)::design
+    real(dp),allocatable::dummy(:,:)
+    call require(size(y,2)>0,'forest targets require at least one output')
+    design=prepare_tree_training_csc(x,size(y,1));allocate(dummy(0,x%n_cols))
+    select type(self)
+    class is(extra_trees_regressor)
+      if(.not.self%bootstrap_set_)self%bootstrap=.false.
+      self%random_thresholds=.true.
+    end select
+    call forest_regressor_fit_body(self,dummy,y(:,1),sample_weight,targets=y,sparse_design=design)
+  end subroutine
+  subroutine forest_regressor_fit_csc_single(self,x,y,sample_weight)
+    class(random_forest_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call forest_regressor_fit_csc_multi(self,x,reshape(y,[size(y),1]),sample_weight)
+  end subroutine
+  subroutine forest_regressor_fit_csr_single(self,x,y,sample_weight)
+    class(random_forest_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call forest_regressor_fit_csc_single(self,csc_from_csr(x),y,sample_weight)
+  end subroutine
+  subroutine forest_regressor_fit_csr_multi(self,x,y,sample_weight)
+    class(random_forest_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call forest_regressor_fit_csc_multi(self,csc_from_csr(x),y,sample_weight)
+  end subroutine
+
 end module

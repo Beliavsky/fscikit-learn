@@ -289,6 +289,7 @@ contains
   target=classifier_integer_labels(y)
   select type(model)
   class is(decision_tree_classifier);call model%fit(x,target,sample_weight)
+  class is(random_forest_classifier);call model%fit(x,target,sample_weight)
   type is(mlp_classifier)
    call require(.not.present(sample_weight),'MLP fit has no sample_weight in sklearn 1.6.1')
    if(size(y,2)>1)then
