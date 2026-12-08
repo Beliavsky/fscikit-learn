@@ -28394,3 +28394,65 @@ reclaiming 228,654,311 stored bytes. Hash-preserving NTFS compression of 633
 retained artifacts/reports saved another 100,793,253 bytes (329,447,564 bytes
 total, about 314 MiB). Post-cleanup provenance audit passes. Sources, objects,
 modules, archives, logs and reports remain; no user files were removed.
+
+
+## Bayesian mixture source sampling and shared state (2026-12-08)
+
+BayesianGaussianMixture fit, fit_predict and sample accept a caller-owned
+legacy_random_state stream; absent streams retain integer-seed restarts.
+sample defaults to one observation when n_samples is omitted. Its former
+per-observation categorical labels and Cholesky Gaussian draws are replaced
+by sklearn BaseMixture's grouped multinomial counts and covariance-specific
+normal draws. Diagonal/spherical generation scales independent normal values;
+full/tied generation uses a native SVD factor. A shared internal
+sklearn_mixture_sampling kernel serves both mixture estimators and restores
+the caller's IEEE status. Integer-seeded Bayesian sample sequences change
+intentionally; original GaussianMixture numerical behavior is preserved.
+
+Fresh fpm/public-facade integration and a 303-artifact dependency snapshot
+pass. Checked and optimized profiles each pass nine native suites, including
+Bayesian/ordinary mixture state, existing mixture regressions, KMeans helpers,
+Pipeline and search. New native checks include default sample count, cached
+normal state, warm-fit no-draw behavior, reproducible integer samples, global
+Fortran RNG isolation and sampling IEEE flags. The existing Bayesian oracle
+passes 280 configurations and all 5,524 result groups per profile, including
+posterior priors, zero/limited iterations, warm fits and sampling moments.
+
+The new Bayesian grid retains 1,536 configurations, 3,072 fits, 6,144 sample
+calls and 39,936 comparison groups per profile. It crosses both weight priors,
+four covariance kinds and initializers, two seeds, normal-cache priming,
+warm/cold fits, zero/one/four iteration limits and one/three restarts. All
+18,432 random-state comparisons match exactly; each probe checks five normal
+values and 630 raw uint32 values on a copy. Diagonal/spherical samples match.
+Full/tied sampled arrays retain 2,047 strict coordinate differences in each
+profile. Three checked and five optimized fits additionally retain component-
+numbering differences, contributing respectively 12 and 20 fitted-value,
+fit-label and sample-label fields. Totals remain 2,059 / 2,067 strict differing
+fields across 512 configurations, at unchanged 3e-8 absolute/relative gates.
+
+Separate diagnostics reproduce every differently selected native parameter
+set as an alternative Source restart solution at the same gate. Source's top
+two restart bounds are tied or differ by 1.4210854715202004e-14. Component
+reversal verifies the posterior arrays, and NumPy multinomial replay using
+the native weights and correct per-stage RNG state reproduces the native
+sample labels. These diagnostics do not convert strict failures into passes.
+The checker keeps all cases, original labels, sampled coordinates and gates.
+
+GaussianMixture's 1,280-case shared-state grid emits byte-identical output to
+f76b339 in both profiles, including its 1,691 retained sample fields and 43
+sampling rejections. Its full 2,976-case integer grid reproduces the existing
+847 differences, 2,560 successful fits, 464 rejections and 35,744 comparisons.
+Source input and retained failure arrays match the prior reports. The final
+audit verifies numerical-input hashes, matching module interfaces, native and
+reference outcomes, unchanged Bayesian iteration equations and copied sampler
+arithmetic. Optimized flags apply only to the three changed modules; numerical
+dependencies and drivers remain checked. No dependency, public estimator type
+or extension is added. Original MIT code retains existing sklearn/NumPy and
+other upstream notices. Evidence: validation/results/bayesian_state. Complete
+API, storage and numerical parity remains unfinished.
+
+Post-validation cleanup removed 27 exact owned TEMP executables, reclaiming
+258,985,446 stored bytes. Hash-preserving compression of 640 retained
+artifacts/reports saved 98,353,484 more bytes: 357,338,930 total (about
+341 MiB). The post-cleanup audit passes. Sources, modules, objects, archives,
+logs and reference reports remain. User files were not removed.

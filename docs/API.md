@@ -19780,3 +19780,35 @@ existing covariance, query, seed-validation and sampling-rejection contracts
 remain in force. Full/tied sampled coordinates retain the documented native
 SVD-factor differences from NumPy; mutable state does not imply coordinate
 parity. Original MIT implementation and retained upstream notices apply.
+
+
+## BayesianGaussianMixture shared random state and source sampling
+
+BayesianGaussianMixture fit, fit_predict and sample accept an optional final
+random_state_stream of type legacy_random_state, supplied and advanced per
+call as for GaussianMixture. Seed it before use; passing the same stream
+across estimators and sample calls models sklearn RandomState consumption.
+Omitting it keeps the integer-seed restart convention. Warm fits do not draw
+new initial values. The stream is not stored in the estimator or forwarded by
+existing composition/search adapters.
+
+sample now follows BaseMixture's grouped multinomial component counts and
+covariance-specific Gaussian generation. Diagonal and spherical modes scale
+independent normal values; full and tied modes use an SVD covariance factor.
+The implementation is shared with GaussianMixture. Integer-seeded Bayesian
+samples intentionally change from the earlier categorical/Cholesky sequence.
+Sampling remains repeatable, and full/tied sampled coordinates retain the
+native-versus-NumPy SVD-factor limits documented in COVERAGE.md.
+
+The optional n_samples defaults to one; when omitting it use keyword outputs:
+
+```fortran
+call state%seed(17)
+call model%fit(x, random_state_stream=state)
+call model%sample(x=draws, labels=labels, random_state_stream=state)
+```
+
+The shared numerical sampling kernel restores the caller's IEEE status and
+leaves Fortran's intrinsic global random generator untouched. Existing fitted
+state, query-width, covariance-kind and positive sample-count checks apply.
+Original MIT code retains the existing sklearn and NumPy upstream notices.

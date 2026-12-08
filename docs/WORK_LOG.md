@@ -21723,3 +21723,21 @@ reclaiming 228,654,311 stored bytes. Hash-preserving NTFS compression of 633
 retained artifacts/reports saved another 100,793,253 bytes (329,447,564 bytes
 total, about 314 MiB). Post-cleanup provenance audit passes. Sources, objects,
 modules, archives, logs and reports remain; no user files were removed.
+
+
+2026-12-08: BayesianGaussianMixture uses shared Source-style multinomial/
+covariance sampling and accepts mutable RNG in fit, fit_predict and sample;
+default sample count is one. Fresh fpm facade and nine native suites pass.
+Both profiles: 1,536 new fixtures, 18,432 exact RNG checks, 5,524 existing
+Bayesian checks pass. Retain 2,059 checked / 2,067 optimized strict fields,
+including 2,047 full/tied sampled arrays and 3/5 near-tied restart permutations.
+Source alternative-restart and multinomial diagnostics remain separate from
+strict results. Gaussian shared-state output is byte-identical to f76b339;
+its integer reference grid reproduces all previous differences. Evidence:
+validation/results/bayesian_state. Full translation remains active.
+
+Post-validation cleanup removed 27 exact owned TEMP executables, reclaiming
+258,985,446 stored bytes. Hash-preserving compression of 640 retained
+artifacts/reports saved 98,353,484 more bytes: 357,338,930 total (about
+341 MiB). The post-cleanup audit passes. Sources, modules, objects, archives,
+logs and reference reports remain. User files were not removed.

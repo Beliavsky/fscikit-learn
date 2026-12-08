@@ -6,7 +6,7 @@ module sklearn_mixture
   use sklearn_kmeans_core, only: k_means,kmeans_result
   use sklearn_kmeans_seeding, only: kmeans_plusplus_state
   use sklearn_legacy_rng, only: legacy_random_state
-  use sklearn_random_binomial, only: legacy_binomial
+  use sklearn_mixture_sampling, only: sample_gaussian_parameters
   use sklearn_kernel_dispatch, only: kernel_blas_dot
   use,intrinsic::ieee_arithmetic
   use,intrinsic::ieee_exceptions
@@ -400,55 +400,18 @@ contains
     integer,allocatable,intent(out)::labels(:)
     type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(legacy_random_state)::rng
-    real(dp),allocatable::z(:,:),s(:),u(:,:),v(:,:),factor(:,:)
-    real(dp)::remaining_p
-    integer::n,p,k,c,i,j,row,remaining
-    integer,allocatable::counts(:)
-    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    integer::n
     call require(allocated(self%means_),'gaussian mixture is not fitted')
     call query_check(self,self%means_);n=1;if(present(n_samples))n=n_samples
     call require(n>=1,'mixture sample count must be positive')
     call require(self%random_state>=0,'mixture seed must be nonnegative')
-    call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
-    call ieee_set_halting_mode(ieee_all,.false.)
-    p=self%n_features_in_;k=size(self%weights_)
-    call require(all(ieee_is_finite(self%weights_)),'mixture sampling weights must be finite')
-    call require(all(self%weights_>=0).and.all(self%weights_<=1),'mixture sampling weights must lie in [0,1]')
-    call require(numpy_sum(self%weights_(:k-1))<=1+1.e-12_dp,'mixture sampling probabilities exceed one')
-    allocate(counts(k));counts=0
     if(present(random_state_stream))then
       rng=random_state_stream
     else
       call rng%seed(self%random_state)
     end if
-    remaining=n;remaining_p=1
-    do c=1,k-1
-      counts(c)=legacy_binomial(remaining,self%weights_(c)/remaining_p,rng);remaining=remaining-counts(c)
-      if(remaining<=0)exit
-      remaining_p=remaining_p-self%weights_(c)
-    end do
-    if(remaining>0)counts(k)=remaining
-    allocate(x(n,p),labels(n));row=0
-    do c=1,k
-      allocate(z(counts(c),p))
-      do i=1,counts(c)
-        do j=1,p
-          z(i,j)=rng%normal()
-        end do
-      end do
-      if(self%covariance_type=='full'.or.self%covariance_type=='tied')then
-        allocate(s(p),u(p,p),v(p,p));call dense_svd(self%covariances_(:,:,c),s,u,v)
-        factor=spread(sqrt(s),2,p)*transpose(v)
-        x(row+1:row+counts(c),:)=product(z,factor)+spread(self%means_(c,:),1,counts(c))
-        deallocate(s,u,v)
-      else
-        x(row+1:row+counts(c),:)=z*spread(sqrt([(self%covariances_(j,j,c),j=1,p)]),1,counts(c))+ &
-          spread(self%means_(c,:),1,counts(c))
-      end if
-      labels(row+1:row+counts(c))=c-1;row=row+counts(c);deallocate(z)
-    end do
+    call sample_gaussian_parameters(n,self%weights_,self%means_,self%covariances_,self%covariance_type,rng,x,labels)
     if(present(random_state_stream))random_state_stream=rng
-    call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
   end subroutine
   function mixture_samples(self,x) result(scores)
     class(gaussian_mixture), intent(in) :: self

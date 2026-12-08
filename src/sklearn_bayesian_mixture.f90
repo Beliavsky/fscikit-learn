@@ -3,6 +3,7 @@ module sklearn_bayesian_mixture
   use sklearn_common, only: dp,require,check_x,logsumexp,cholesky_factor,solve_lower
   use sklearn_centroid_core, only: fit_centroids,centroid_seeds
   use sklearn_legacy_rng, only: legacy_random_state
+  use sklearn_mixture_sampling, only: sample_gaussian_parameters
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf
   implicit none
@@ -379,9 +380,10 @@ contains
     end if
     value=entropy-wishart-weight_norm-.5_dp*p*sum(log(self%mean_precision_))
   end function
-  subroutine fit(self,x)
+  subroutine fit(self,x,random_state_stream)
     class(bayesian_gaussian_mixture), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(bayesian_gaussian_mixture) :: best_model
     type(legacy_random_state) :: rng
     real(dp), allocatable :: log_resp(:,:),history(:),larger(:)
@@ -400,7 +402,12 @@ contains
     self%fitted_covariance=self%covariance_type; self%fitted_weight_type=self%weight_concentration_prior_type
     runs=self%n_init
     if(.not.do_init) runs=1
-    call rng%seed(self%random_state); best=ieee_value(0._dp,ieee_negative_inf)
+    if(present(random_state_stream))then
+      rng=random_state_stream
+    else
+      call rng%seed(self%random_state)
+    end if
+    best=ieee_value(0._dp,ieee_negative_inf)
     do run=1,runs
       if(do_init) call initialize(self,x,rng)
       previous=starting
@@ -441,12 +448,14 @@ contains
     type is(bayesian_gaussian_mixture)
       self=best_model
     end select
+    if(present(random_state_stream))random_state_stream=rng
   end subroutine
-  function fit_predict(self,x) result(labels)
+  function fit_predict(self,x,random_state_stream) result(labels)
     class(bayesian_gaussian_mixture), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     integer :: labels(size(x,1))
-    call self%fit(x); labels=self%predict(x)
+    call self%fit(x,random_state_stream); labels=self%predict(x)
   end function
   function predict(self,x) result(labels)
     class(bayesian_gaussian_mixture), intent(in) :: self
@@ -481,37 +490,25 @@ contains
     real(dp), intent(in) :: x(:,:)
     value=sum(self%score_samples(x))/size(x,1)
   end function
-  subroutine sample(self,n_samples,x,labels)
-    class(bayesian_gaussian_mixture), intent(in) :: self
-    integer, intent(in) :: n_samples
-    real(dp), allocatable, intent(out) :: x(:,:)
-    integer, allocatable, intent(out) :: labels(:)
-    type(legacy_random_state) :: rng
-    real(dp) :: l(self%n_features_in_,self%n_features_in_),z(self%n_features_in_),u,total
-    integer :: counts(self%n_components),i,j,c,row
+  subroutine sample(self,n_samples,x,labels,random_state_stream)
+    class(bayesian_gaussian_mixture),intent(in)::self
+    integer,optional,intent(in)::n_samples
+    real(dp),allocatable,intent(out)::x(:,:)
+    integer,allocatable,intent(out)::labels(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
+    type(legacy_random_state)::rng
+    integer::n
     call require(allocated(self%weights_),'Bayesian mixture is not fitted')
     call query_check(self,self%means_)
-    call require(n_samples>0,'Bayesian mixture sample count must be positive')
+    n=1;if(present(n_samples))n=n_samples
+    call require(n>0,'Bayesian mixture sample count must be positive')
     call require(self%random_state>=0,'Bayesian mixture seed must be nonnegative')
-    counts=0; call rng%seed(self%random_state)
-    do i=1,n_samples
-      u=rng%uniform(); total=0
-      do c=1,self%n_components
-        total=total+self%weights_(c)
-        if(u<total.or.c==self%n_components) then
-          counts(c)=counts(c)+1; exit
-        end if
-      end do
-    end do
-    allocate(x(n_samples,self%n_features_in_),labels(n_samples)); row=0
-    do c=1,self%n_components
-      l=cholesky_factor(self%covariances_(:,:,c))
-      do i=1,counts(c)
-        do j=1,self%n_features_in_
-          z(j)=rng%normal()
-        end do
-        row=row+1; x(row,:)=self%means_(c,:)+matmul(l,z); labels(row)=c-1
-      end do
-    end do
+    if(present(random_state_stream))then
+      rng=random_state_stream
+    else
+      call rng%seed(self%random_state)
+    end if
+    call sample_gaussian_parameters(n,self%weights_,self%means_,self%covariances_,self%covariance_type,rng,x,labels)
+    if(present(random_state_stream))random_state_stream=rng
   end subroutine
 end module
