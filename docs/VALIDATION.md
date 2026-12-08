@@ -11089,3 +11089,20 @@ controlled executable deletions. Evidence under validation/results/target_parame
 retains original failed attempts and both oracle versions; use separate output
 locations for fresh cycles to preserve this evidence. Run helpers from the
 repository root. COVERAGE.md records counts, supported scalar controls and limits.
+
+
+## Numeric-vector parameters and scaler ranges
+
+Run check_range_parameters_package.py first: it rebuilds a fresh actual fpm
+consumer for the changed parameter_value layout and preserves 293 archive/module
+files. compare_range_parameters.py --write-oracles generates pinned sklearn
+expectations for 480 range-grid/randomized-search cases; --oracles verifies
+cache generator/source hashes and versions. check_range_parameters_profiles.py
+uses only the new package snapshot for checked/scoped-O3 profiles, native
+ownership tests/guards, new Source comparisons and the unchanged legacy scalar
+parameter-space checker. Legacy checker outputs are isolated by profile.
+verify_range_parameters.py audits Source preservation, actual-package interfaces,
+all artifact hashes and unchanged native files; --after-cleanup checks retained
+hashes and exact controlled executable removals. Preserve historical evidence
+under validation/results/range_parameters when running fresh validation cycles.
+Run helpers from the repository root. Existing consumers need recompilation.

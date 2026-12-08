@@ -20198,3 +20198,60 @@ extension or additional dependency is introduced; existing MIT/BSD notices
 remain intact. Tuple/object/callable search values, general error_score=NaN
 recovery and complete sklearn API/numerical equivalence remain unfinished.
 Nothing was pushed.
+
+
+## Numeric-vector parameters and scaler ranges: final verification (2026-12-07)
+
+Typed parameter values now own numeric vectors. Real64 and default-integer
+array constructors feed one atomic value to grids/samplers; integer entries
+promote to real64. as_real_vector returns an owned copy. MinMaxScaler
+feature_range and RobustScaler quantile_range bind two-element vectors through
+feature Pipelines, target transformers and nested graphs. Existing scaler
+bounds/percentile validation remains in the fit methods. No new numerical
+solver or public estimator type is introduced.
+
+Both checked and scoped-O3 profiles pass 480 Source configurations / 4,800
+comparison groups, eight native tests and four explicit malformed-value guards.
+Cases cover two seeds, vector/one-column/two-column targets, fit weights,
+clipping/unit-variance controls, feature/target/joint range selection, nested
+Pipelines, Cartesian grids and seeded finite randomized searches. Complete
+candidate vector payloads and order, CV scores, OOF responses, selected/refitted
+predictions and preservation of fitted caller prototypes match sklearn 1.6.1.
+Maximum absolute Source error across profiles is 2.1316282072803006e-14. Each profile
+also passes 112 legacy scalar parameter-space fixtures /
+1976 result groups, retaining strict scalar/string/boolean
+and distribution RNG comparisons.
+
+Independent native checks cover constructor/accessor/copy ownership, bitwise
+round trips for signed zero, quiet NaN and infinity, integer promotion, empty
+vector storage, scalar reassignment, atomic enumeration, sampling ownership,
+vector-returning distribution callbacks and copied fitted searches. Guards
+reject scalar ranges, unallocated vector payloads and wrong range lengths.
+
+The initial final-profile runs completed all native/new Source checks but the
+legacy checker failed while creating its isolated report directory. A one-line
+runner correction creates the parent directory. Verified continuations reuse
+all byte-identical inputs, objects, binaries and completed numerical reports,
+then rerun only the legacy checker. Original failed reports/logs and the runner
+remain under attempt1; an independent history check verifies this handoff.
+No algorithm, Source oracle or library source changed for that report-path fix.
+
+parameter_value gains an allocatable component, changing its Fortran layout.
+Existing consumers must be recompiled. A fresh external fpm consumer rebuilds
+the whole package and all dependent modules and passes the new test before
+new-ABI comparisons run. Its preserved 293-file archive/module snapshot feeds
+both profiles; no old-ABI archive is linked. Four profile module interfaces
+match this actual package snapshot. Optimization is scoped to parameter storage
+and search dispatch; numerical dependencies and validation drivers remain
+checked. The audit verifies frozen inputs, Source oracles, package/profile
+artifacts and 288 unchanged native source files against 1d3230f.
+
+Final and post-cleanup audits pass. Controlled cleanup removes
+22 hash/size-verified task-owned temporary executables:
+697,064,754 logical bytes and 355,766,935
+physical stored bytes. Sources, modules, objects, archives and reports remain.
+Evidence is under validation/results/range_parameters. Core counts stay
+225 public types / 207 estimator-name counterparts. Other array/object/callable
+parameter bindings and complete sklearn equivalence remain unfinished. Existing
+MIT/BSD notices remain intact; no dependency or public extension is added.
+Nothing was pushed.

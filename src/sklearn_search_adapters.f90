@@ -148,6 +148,7 @@ contains
     integer :: separator,step
     logical :: done
     type(parameter_set)::mlp_parameters
+    real(dp),allocatable::bounds(:)
     select type(model)
     type is(mlp_classifier)
       allocate(mlp_parameters%items(1));mlp_parameters%items(1)%name=name;mlp_parameters%items(1)%value=value
@@ -952,11 +953,19 @@ contains
       end select
     type is(minmax_scaler)
       select case(name)
+      case('feature_range')
+        bounds=value%as_real_vector()
+        call require(size(bounds)==2,'search MinMaxScaler feature_range requires two values')
+        model%feature_min=bounds(1);model%feature_max=bounds(2)
       case('clip');model%clip=value%as_logical()
       case default;done=.false.
       end select
     type is(robust_scaler)
       select case(name)
+      case('quantile_range')
+        bounds=value%as_real_vector()
+        call require(size(bounds)==2,'search RobustScaler quantile_range requires two values')
+        model%quantile_low=bounds(1);model%quantile_high=bounds(2)
       case('with_centering');model%with_centering=value%as_logical()
       case('with_scaling');model%with_scaling=value%as_logical()
       case('unit_variance');model%unit_variance=value%as_logical()

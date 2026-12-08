@@ -18576,3 +18576,30 @@ Native model selection retains error_score=raise. A PowerTransformer candidate
 whose inverse produces nonfinite predictions rejects during scoring, as in
 Source with that same error policy. Pipeline fit weights reach the final
 regressor; feature and target transformers are fitted without those weights.
+
+
+## Numeric-vector search values and scaler ranges
+
+param([0._dp,1._dp]) creates one owned numeric-vector parameter value; it does
+not create two scalar candidates. Default-integer arrays also construct numeric
+vectors, promoting their values to real64. parameter_value%as_real_vector()
+returns an owned array. Enumeration, finite/distribution sampling, parameter
+sets and copied search results preserve vector ownership. Empty vectors and
+IEEE special values can be stored; each estimator validates its own parameter.
+The internal kind tag for a numeric vector is 6.
+
+MinMaxScaler feature_range and RobustScaler quantile_range accept two-element
+numeric vectors in typed search. These names work at Pipeline feature steps,
+TransformedTargetRegressor transformer__ paths and nested Pipeline paths. For
+example, an axis can contain [param([0._dp,1._dp]),param([-1,2])], corresponding
+to Python candidates [(0.0,1.0),(-1,2)]. Both grid and randomized searches treat
+each complete pair as one candidate value. Scaler bounds and percentile rules
+are checked by the existing estimator fit methods; the adapters reject wrong
+vector lengths explicitly. Other array-valued estimator parameters need their
+own adapters and are not enabled solely by numeric-vector storage.
+
+parameter_value has gained an allocatable component. Recompile existing
+Fortran consumers; binaries/modules built with its previous layout must not be
+mixed with the new package. Normal fpm dependency rebuilding handles this.
+The validation snapshots for this increment rebuild the complete package and
+all dependent modules before running any new ABI tests.

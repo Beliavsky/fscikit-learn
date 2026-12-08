@@ -12,8 +12,9 @@ module sklearn_parameter_space
     real(dp) :: real=0
     logical :: logical=.false.
     character(:), allocatable :: text
+    real(dp), allocatable :: vector(:)
   contains
-    procedure :: as_real,as_integer,as_logical,as_text
+    procedure :: as_real,as_integer,as_logical,as_text,as_real_vector
   end type
   abstract interface
     function parameter_distribution(rng) result(value)
@@ -45,9 +46,26 @@ module sklearn_parameter_space
     procedure :: at=>grid_item
   end type
   interface param
-    module procedure real_param,integer_param,logical_param,text_param,none_param
+    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param
   end interface
 contains
+  function real_vector_param(numbers) result(value)
+    real(dp), intent(in) :: numbers(:)
+    type(parameter_value) :: value
+    value%kind=6;value%vector=numbers
+  end function
+  function integer_vector_param(numbers) result(value)
+    integer, intent(in) :: numbers(:)
+    type(parameter_value) :: value
+    value%kind=6;value%vector=real(numbers,dp)
+  end function
+  function as_real_vector(self) result(value)
+    class(parameter_value), intent(in) :: self
+    real(dp), allocatable :: value(:)
+    call require(self%kind==6,'parameter value must be a numeric vector')
+    call require(allocated(self%vector),'parameter vector is unallocated')
+    value=self%vector
+  end function
   function none_param() result(value)
     type(parameter_value) :: value
     value%kind=5
@@ -158,8 +176,9 @@ contains
   end function
   subroutine validate_value(value)
     type(parameter_value), intent(in) :: value
-    call require(value%kind>=1.and.value%kind<=5,'parameter value has invalid kind')
+    call require(value%kind>=1.and.value%kind<=6,'parameter value has invalid kind')
     if(value%kind==4) call require(allocated(value%text),'parameter text is unallocated')
+    if(value%kind==6) call require(allocated(value%vector),'parameter vector is unallocated')
   end subroutine
   integer function grid_length(self) result(total)
     class(parameter_grid), intent(in) :: self
