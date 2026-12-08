@@ -19626,3 +19626,36 @@ mismatches. Standalone 22efbaf replay reproduces these exactly; sign alignment
 is recorded only as a diagnostic. All metadata/names, downstream Ridge
 predictions and inverse comparisons pass. See COVERAGE.md and retained
 validation/results/decomposition_composition evidence for scope and limits.
+## Remaining decomposition transformers in composition (2026-12-08)
+
+Pipeline, FeatureUnion and ColumnTransformer also accept incremental_pca,
+nmf, mini_batch_nmf, latent_dirichlet_allocation, sparse_pca,
+mini_batch_sparse_pca, dictionary_learning, mini_batch_dictionary_learning
+and sparse_coder. These nine existing estimators complete type dispatch for
+the fourteen decomposition counterparts; this does not establish full option
+or numerical parity. Their standalone data-domain and storage contracts apply.
+IncrementalPCA, NMF, MiniBatchNMF and LDA accept CSR inputs and emit dense
+latent features. Dictionary/SparsePCA families retain dense-input interfaces.
+
+Composition invokes actual fit_transform methods, including DictionaryLearning
+training codes and NMF's fitted training factors, rather than replacing them
+with transform after fitting. Inverse Pipeline traversal additionally supports
+IncrementalPCA, NMF, MiniBatchNMF, SparsePCA and MiniBatchSparsePCA. Dictionary
+coding and LDA have no inverse method in this interface. Weighted unions,
+selected/reordered columns, passthrough branches and Ridge tails retain their
+existing behavior. NMF/LDA inputs must satisfy their nonnegative domains;
+centering upstream can make input invalid.
+
+NMF, MiniBatchNMF, LDA and the five dictionary/SparsePCA types expose
+get_feature_names_out(input_features). Prefixes match lowercase sklearn class
+names with zero-based component indices. IncrementalPCA retains its existing
+method. Unfitted learned models and incorrect input-name lengths are rejected.
+SparseCoder names can be obtained before fit when dictionary is allocated,
+matching its stateless sklearn counterpart. With split_sign enabled, sklearn
+1.6.1 still reports one name per dictionary atom although transformed features
+have twice that width; standalone and composed names preserve that behavior.
+This increment adds no general metadata-routing or incremental Pipeline API.
+When those split-sign names feed a subsequent decomposition transformer,
+get_feature_names_out rejects their incorrect input-name length, matching
+sklearn 1.6.1. All fourteen decomposition naming dispatch routes enforce
+the fitted input width; the numerical transform can still be valid.

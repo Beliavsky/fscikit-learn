@@ -28167,3 +28167,53 @@ changed modules; dependencies and drivers retain checked compilation. This
 increment adds composition contracts rather than new algorithms or complete
 estimator API parity. Existing MIT original code and upstream notices remain.
 Evidence is retained in validation/results/decomposition_composition.
+## Remaining decomposition composition and output names (2026-12-08)
+
+IncrementalPCA, NMF, MiniBatchNMF, LatentDirichletAllocation, SparsePCA,
+MiniBatchSparsePCA, DictionaryLearning, MiniBatchDictionaryLearning and
+SparseCoder now participate in Pipeline, FeatureUnion and ColumnTransformer.
+Together with earlier additions, all fourteen decomposition counterparts have
+composition type dispatch. This measures supported types, not full parameter,
+storage, metadata or numerical parity. The four estimators with existing CSR
+interfaces retain those routes and return dense latent coordinates; the
+five dictionary/SparsePCA types retain dense-input contracts.
+
+Training delegates actual fit_transform methods, preserving NMF training
+factors and DictionaryLearning training codes rather than recomputing them
+with transform. Pipeline inverse traversal adds IncrementalPCA, NMF,
+MiniBatchNMF, SparsePCA and MiniBatchSparsePCA. The eight estimators lacking
+standalone output-name methods now expose them; IncrementalPCA keeps its
+existing naming API. Names follow sklearn class prefixes and effective
+component counts. SparseCoder supports names before fit with a dictionary.
+
+A fresh fpm dependency build and public-facade consumer pass. Both checked
+and optimized profiles pass 18 native suites and all 1,560 reference
+configurations with zero strict failures. The grid covers five composition
+layouts, four option combinations, three iteration limits, two component
+counts, dense/CSR storage where available, multi-target weighted Ridge tails,
+weighted/passthrough unions, reordered columns, inverse maps and SparseCoder
+split-sign output. Absolute gates remain 3e-8; NMF uses its existing 3e-7
+relative gate, with 3e-8 relative gates for the other families.
+
+Each profile also passes 41 name/validation checks: 27 standalone cases and
+fourteen chained-name rejections. The latter exposed a missing input-width
+check in composition naming. All fourteen decomposition naming routes now
+validate that width. In sklearn 1.6.1, split-sign SparseCoder still reports
+one name per atom despite emitting twice as many columns. We preserve those
+names and the subsequent reducer's name-length rejection. The final audit
+checks the actual native rejection messages, distinguishing intended name
+validation from an unrelated fit failure.
+
+Initial integration needed an explicit test-helper import. The consumer was
+corrected, then validation rerun. A second full validation followed the
+chained-name correction; no cases were removed or numerical gates weakened.
+Estimator numerical bodies are unchanged from 195c8fb. Only the six changed
+modules receive -O3 in optimized checks; dependencies and drivers remain
+checked. Module interfaces match the fresh 301-artifact snapshot. Existing
+MIT original code and retained upstream notices continue to apply. Evidence
+is retained in validation/results/remaining_decomposition_composition.
+Grid-count detail: the 1,560 executions per profile contain 1,320 distinct
+estimator parameter/data cases and 240 repeated fits. IncrementalPCA and
+SparseCoder ignore the driver's epoch-limit field; their repeated entries
+are checked for identical recorded native and sklearn outputs in the final
+audit. They do not represent additional parameter coverage.

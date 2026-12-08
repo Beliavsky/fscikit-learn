@@ -7,6 +7,7 @@ module sklearn_lda
   use sklearn_legacy_rng, only: legacy_random_state
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_positive_inf,ieee_quiet_nan
+  use sklearn_feature_name_helpers,only:component_feature_names
   implicit none
   private
   public :: latent_dirichlet_allocation
@@ -39,8 +40,16 @@ module sklearn_lda
     procedure, private :: perplexity_dense => perplexity
     procedure, private :: perplexity_sparse
     generic :: perplexity => perplexity_dense, perplexity_sparse
+    procedure :: get_feature_names_out=>lda_names
   end type
 contains
+  function lda_names(self,input_features)result(names)
+    class(latent_dirichlet_allocation),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%components_),'latentdirichletallocation has no fitted components/dictionary')
+    names=component_feature_names('latentdirichletallocation',self%n_features_in_,size(self%components_,1),input_features)
+  end function
   subroutine controls(self)
     class(latent_dirichlet_allocation), intent(in) :: self
     call require(self%n_components>=1,'LDA n_components must be positive')

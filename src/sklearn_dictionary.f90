@@ -9,6 +9,7 @@ module sklearn_dictionary
   use sklearn_linear_model, only: orthogonal_matching_pursuit
   use sklearn_legacy_rng, only: legacy_random_state
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
+  use sklearn_feature_name_helpers,only:component_feature_names
   implicit none
   private
   public :: sparse_pca,dictionary_learning,sparse_coder,sparse_encode
@@ -53,6 +54,7 @@ module sklearn_dictionary
     procedure :: fit=>dictionary_fit
     procedure :: fit_transform=>dictionary_fit_transform
     procedure :: transform=>dictionary_transform
+    procedure :: get_feature_names_out=>dictionary_names
   end type
   type, extends(coding_parameters) :: sparse_coder
     real(dp), allocatable :: dictionary(:,:)
@@ -60,6 +62,7 @@ module sklearn_dictionary
     procedure :: fit=>coder_fit
     procedure :: fit_transform=>coder_fit_transform
     procedure :: transform=>coder_transform
+    procedure :: get_feature_names_out=>coder_names
   end type
   type :: sparse_pca
     integer :: n_components=0,n_components_=0,max_iter=1000,random_state=0,n_iter_=0,n_features_in_=0
@@ -71,6 +74,7 @@ module sklearn_dictionary
     procedure :: fit_transform=>sparse_pca_fit_transform
     procedure :: transform=>sparse_pca_transform
     procedure :: inverse_transform=>sparse_pca_inverse
+    procedure :: get_feature_names_out=>sparsepca_names
   end type
   type, extends(coding_parameters) :: mini_batch_dictionary_learning
     integer :: n_components=0,n_components_=0,batch_size=256,batch_size_=0,random_state=0,n_features_in_=0
@@ -88,6 +92,7 @@ module sklearn_dictionary
     procedure :: partial_fit=>mini_dictionary_partial_fit
     procedure :: fit_transform=>mini_dictionary_fit_transform
     procedure :: transform=>mini_dictionary_transform
+    procedure :: get_feature_names_out=>mini_dictionary_names
   end type
   type :: mini_batch_sparse_pca
     integer :: n_components=0,n_components_=0,batch_size=3,max_iter=1000,max_no_improvement=10,random_state=0,n_features_in_=0
@@ -101,12 +106,48 @@ module sklearn_dictionary
     procedure :: fit_transform=>mini_sparse_pca_fit_transform
     procedure :: transform=>mini_sparse_pca_transform
     procedure :: inverse_transform=>mini_sparse_pca_inverse
+    procedure :: get_feature_names_out=>mini_sparsepca_names
   end type
   type :: learning_result
     real(dp), allocatable :: code(:,:),dictionary(:,:),errors(:)
     integer :: n_iter=0
   end type
 contains
+  function dictionary_names(self,input_features)result(names)
+    class(dictionary_learning),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%components_),'dictionarylearning has no fitted components/dictionary')
+    names=component_feature_names('dictionarylearning',self%n_features_in_,size(self%components_,1),input_features)
+  end function
+  function coder_names(self,input_features)result(names)
+    class(sparse_coder),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%dictionary),'sparsecoder has no fitted components/dictionary')
+    names=component_feature_names('sparsecoder',size(self%dictionary,2),size(self%dictionary,1),input_features)
+  end function
+  function sparsepca_names(self,input_features)result(names)
+    class(sparse_pca),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%components_),'sparsepca has no fitted components/dictionary')
+    names=component_feature_names('sparsepca',self%n_features_in_,size(self%components_,1),input_features)
+  end function
+  function mini_dictionary_names(self,input_features)result(names)
+    class(mini_batch_dictionary_learning),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%components_),'minibatchdictionarylearning has no fitted components/dictionary')
+    names=component_feature_names('minibatchdictionarylearning',self%n_features_in_,size(self%components_,1),input_features)
+  end function
+  function mini_sparsepca_names(self,input_features)result(names)
+    class(mini_batch_sparse_pca),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%components_),'minibatchsparsepca has no fitted components/dictionary')
+    names=component_feature_names('minibatchsparsepca',self%n_features_in_,size(self%components_,1),input_features)
+  end function
   function dict_learning(x,n_components,alpha,max_iter,tol,method,dict_init,code_init, &
       callback,random_state,positive_dict,positive_code,method_max_iter) result(result)
     real(dp), intent(in) :: x(:,:),alpha

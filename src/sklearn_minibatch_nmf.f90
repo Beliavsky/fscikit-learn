@@ -12,6 +12,7 @@ module sklearn_minibatch_nmf
   use,intrinsic::ieee_exceptions
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_positive_inf
+  use sklearn_feature_name_helpers,only:component_feature_names
   implicit none
   private
   public :: mini_batch_nmf,nmf_initialize_factors
@@ -56,8 +57,16 @@ module sklearn_minibatch_nmf
     procedure,private::inverse_csr=>mini_batch_nmf_inverse_csr,inverse_csc=>mini_batch_nmf_inverse_csc
     generic::inverse_transform=>inverse_r1,inverse_r2,inverse_r3,inverse_r4,inverse_r5,inverse_r6, &
       inverse_r7,inverse_r8,inverse_r9,inverse_r10,inverse_r11,inverse_r12,inverse_r13,inverse_r14,inverse_r15,inverse_csr,inverse_csc
+    procedure :: get_feature_names_out=>mini_nmf_names
   end type
 contains
+  function mini_nmf_names(self,input_features)result(names)
+    class(mini_batch_nmf),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%components_),'minibatchnmf has no fitted components/dictionary')
+    names=component_feature_names('minibatchnmf',self%n_features_in_,size(self%components_,1),input_features)
+  end function
   subroutine controls(self)
     class(mini_batch_nmf), intent(in) :: self
     call require(self%n_components>=0.and.self%n_components<=huge(1)-10,'MiniBatchNMF invalid component count')

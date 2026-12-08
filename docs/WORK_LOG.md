@@ -21575,3 +21575,44 @@ audit verifies all 625 retained workspace files. Protected user scratch files
 were untouched. MIT original code and existing upstream attribution retained.
 Overall translation goal remains active; full feature parity is not claimed.
 Correction: the post-cleanup audit verified 643 retained workspace files.
+
+
+## 2026-12-08: remaining decomposition composition and output names
+
+Added Pipeline, FeatureUnion and ColumnTransformer type dispatch for nine
+existing estimators: IncrementalPCA, NMF, MiniBatchNMF, LDA, SparsePCA,
+MiniBatchSparsePCA, DictionaryLearning, MiniBatchDictionaryLearning and
+SparseCoder. All fourteen decomposition counterparts now have type dispatch,
+within their documented storage/domain limits. Four new CSR routes emit
+dense latent coordinates. Actual fit_transform shortcuts are preserved;
+inverse traversal adds the five estimators exposing inverse methods. Eight
+standalone output-name methods complement the existing IncrementalPCA method.
+
+Final validation: fresh fpm dependency build/public sklearn facade consumer,
+301-artifact snapshot, matching module interfaces, 18 native suites per
+checked/optimized profile, 41 output-name/validation checks per profile, and
+1,560 reference executions per profile with zero strict failures. Those
+executions comprise 1,320 distinct estimator parameter/data cases plus 240
+repeatability fits for IncrementalPCA/SparseCoder, whose epoch-limit input is
+ignored. The final audit verifies identical recorded native/sklearn outputs
+for the repeated cases. Gates remain 3e-8 absolute and relative, except NMF's
+existing 3e-7 relative gate. Weighted multi-target Ridge tails, all five
+composition layouts, sparse routes and inverse maps are covered.
+
+A consumer assertion-helper import was corrected after initial integration.
+The first numerical grids passed, then a chained-name edge case prompted a
+second complete validation: sklearn's split-sign SparseCoder returns fewer
+names than output columns, and all fourteen downstream decomposition naming
+routes now reject that incorrect input-name width. Fourteen chained guards
+and 27 standalone checks pass; the audit checks the intended rejection text.
+Estimator numerical bodies are unchanged from 195c8fb. Only six changed
+modules receive -O3; drivers/dependencies remain checked. Existing MIT
+original code and retained upstream attribution remain in effect.
+
+Evidence: validation/results/remaining_decomposition_composition. After
+terminal validation, removed 41 exact owned TEMP executables, reclaiming
+1202390884 stored bytes; hash-preserving compression of
+641 retained artifacts/reports reclaimed a further
+85613986 stored bytes. Post-cleanup audit verified
+641 retained workspace files. Protected user scratch files were untouched.
+The overall translation goal remains active; full sklearn parity is unproven.

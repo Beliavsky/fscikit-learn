@@ -123,8 +123,16 @@ module sklearn_decomposition
     procedure,private::inverse_csr=>nmf_inverse_csr,inverse_csc=>nmf_inverse_csc
     generic::inverse_transform=>inverse_r1,inverse_r2,inverse_r3,inverse_r4,inverse_r5,inverse_r6, &
       inverse_r7,inverse_r8,inverse_r9,inverse_r10,inverse_r11,inverse_r12,inverse_r13,inverse_r14,inverse_r15,inverse_csr,inverse_csc
+    procedure :: get_feature_names_out=>nmf_names
   end type
 contains
+  function nmf_names(self,input_features)result(names)
+    class(nmf),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%components_),'nmf has no fitted components/dictionary')
+    names=component_feature_names('nmf',self%n_features_in_,size(self%components_,1),input_features)
+  end function
   function pca_names(self,input_features)result(names)
     class(pca),intent(in)::self
     character(*),optional,intent(in)::input_features(:)
