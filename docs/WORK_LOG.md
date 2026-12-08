@@ -21483,3 +21483,39 @@ translation remains unfinished.
   retained 630 files with SHA256 verification; hash-preserving
   compression saved 47830253 stored bytes across 649 artifacts.
   Original code remains MIT; existing sklearn/NumPy notices retained. No push.
+
+2026-12-08: FactorAnalysis shared RandomState and zero-factor projection draws.
+- Add optional legacy_random_state to fitted fit/fit_transform. Reuse the
+  caller stream/cache across iterations and fits; preserve constructor seed.
+  Full-SVD fits consume no shared draws. No new algorithm or dependency.
+- Route zero-component randomized fits through randomized SVD. Add internal
+  allow_zero opt-in for FactorAnalysis nested validation; standalone public
+  randomized_svd still requires positive components. Requested width governs
+  projection draw counts, including oversized/thin fitted requests.
+- Both profiles complete 1080 configurations / 2160 fits. Retain 216 strict
+  configurations, chiefly rank-deficient history differences. Three checked
+  and two optimized RNG suffixes differ due to fitting stopping differences.
+  Separate NumPy replay using executed native iteration counts verifies all
+  1080 draw budgets per profile; does not replace strict Source-fit oracle.
+- Each profile passes 14 native suites, 6564 FA fitting/rotation groups across
+  396 fixtures, 6894 public randomized-SVD groups across 902 fixtures and all
+  12 public rejection/adapter guards, including standalone zero rejection.
+- Original 432 count and 144 large-offset cases compared against separately
+  compiled 6b33cec sources with matching optimization scope. Outside the
+  intentional zero-factor randomized change, native results are byte-for-
+  byte identical and strict failing cases/fields unchanged. Checked count
+  stopping failures=12; optimized=24. Checked variance failing cases=10;
+  optimized=16. Extra optimized failures reproduce before this change when
+  both core and estimator are optimized, rather than only the estimator.
+- Dot-product residual-norm experiment did not resolve optimized failures;
+  left out. Shared SVD arithmetic after validation remains unchanged.
+- Fresh fpm facade consumer passes; 301-artifact snapshot matches profile
+  interfaces. Only changed core/FA modules receive -O3; dependencies/drivers
+  remain checked. Other 296 native sources unchanged. Source numerical
+  gates remain 3e-6; Gaussian stream gate 3e-15, raw draws exact.
+- Evidence: validation/results/factor_state, with retained strict numerical
+  and stopping-related stream failures. Final/post-cleanup audits pass.
+  Removed 44 owned TEMP executables (124474841 stored bytes);
+  retained 643 files with SHA256 verification. Hash-preserving
+  compression saved 47486405 stored bytes across 663 artifacts.
+  Original MIT code and existing sklearn/NumPy attribution retained. No push.

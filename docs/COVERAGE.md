@@ -28030,3 +28030,62 @@ the changed FastICA module receives -O3; dependency objects and drivers stay
 checked. All other 297 native source files are unchanged. The validation
 runner's stdin/input conflict was corrected and all checks rerun to terminal
 results. MIT original code and existing sklearn/NumPy attribution remain.
+
+## FactorAnalysis shared RandomState and zero-factor draws (2026-12-08)
+
+Fitted fit/fit_transform accept a mutable legacy_random_state. The state is
+passed to each randomized SVD rather than copied or reseeded. The integer
+constructor seed remains unchanged; omitting the state retains the seeded
+interface. Full-SVD fitting leaves the shared state untouched.
+
+Zero-component randomized fits now execute the same projection/SVD route as
+positive-component fits, returning empty factors while consuming the Source
+projection draws. An internal allow_zero opt-in represents FactorAnalysis's
+nested-validation exemption. Its default is false, retaining the standalone
+public randomized-SVD positive-component guard. The zero-factor likelihood
+uses sum(a*a), matching Source's empty-singular-value unexplained variance.
+
+The new grid includes 1,080 configurations and 2,160 fits: tall, wide and
+one-sample inputs; three seeds including uint32 maximum; zero/one/default/
+thin/oversized counts; both SVD methods; all rotations; both fitted entry
+points; one/four iterations; two power settings; and warmed Gaussian caches.
+The same model and shared state are reused twice per configuration, then
+eight Gaussian values and eight uint32 values are compared with sklearn.
+
+Preflight retains 216 strict failing configurations, mainly rank-deficient
+training histories. Three stream suffixes differ because fitting stops after
+different iteration counts; the strict source oracle is unchanged. A separate
+NumPy replay using each native executed iteration count verifies the draw
+budget in all 1,080 configurations. This diagnostic does not turn a failed
+source comparison into a pass. Numerical tolerances remain 3e-6, Gaussian
+stream tolerance 3e-15, with exact integer-stream comparison.
+
+Final checked and optimized validation passes 14 native suites per profile,
+6,564 FactorAnalysis fitting/rotation groups across 396 fixtures, and all
+6,894 public randomized-SVD groups across 902 fixtures. All 12 public SVD
+rejection/adapter guards pass, including zero-component rejection; fitted
+FactorAnalysis retains its separate nested zero-factor allowance.
+
+Both state grids retain the same 216 configurations with numerical failures.
+The checked stream suffix differs in three cases, the optimized stream in
+two, owing to stopping differences. Per-executed-iteration draw-budget replay
+passes all 1,080 configurations in each profile. These diagnostics remain
+separate from the strict sklearn-fit oracle and its failures.
+
+Each profile also compares the original 432 component-count and 144 large-
+offset cases with separately compiled pre-change 6b33cec sources using the
+same optimization scope. Outside the intentionally changed zero-factor
+randomized path, all native fitted results are byte-for-byte identical.
+Strict failure cases/fields also match the baseline: checked count stopping
+failures remain 12, optimized 24; checked large-offset failures remain 10,
+optimized 16. The extra optimized failures reproduce before this increment
+when both shared core and FactorAnalysis are optimized. Earlier sections
+optimized only the estimator, with a checked shared core.
+
+An attempted dot-product residual-norm change did not resolve the optimized
+failures and was not included. The shared SVD arithmetic after validation is
+unchanged. A fresh fpm consumer passes the public facade state tests, with a
+301-artifact snapshot and matching profile interfaces. Only the two changed
+modules receive -O3; dependencies and drivers remain checked. The other 296
+native sources are unchanged. Evidence is retained in
+validation/results/factor_state with complete_with_retained_failures status.

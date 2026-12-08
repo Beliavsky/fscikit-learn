@@ -33,9 +33,10 @@ module sklearn_factor_analysis
     procedure :: score=>fa_score
   end type
 contains
-  subroutine fa_fit(self,x)
+  subroutine fa_fit(self,x,random_state)
     class(factor_analysis), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp) :: xc(size(x,1),size(x,2)),a(size(x,1),size(x,2))
     real(dp) :: s(size(x,2)),u(size(x,1),size(x,2)),v(size(x,2),size(x,2))
     real(dp) :: variance(size(x,2)),center(size(x,2)),root(size(x,2)),ll,old,constant,unexplained
@@ -52,9 +53,10 @@ contains
     call require(any(self%rotation==[character(16)::'none','varimax','quartimax']),'unsupported FactorAnalysis rotation')
     call require(any(self%svd_method==[character(16)::'lapack','randomized']),'unsupported FactorAnalysis svd_method')
     call require(self%iterated_power>=0,'FactorAnalysis iterated_power must be nonnegative')
-    call require(self%random_state>=0,'FactorAnalysis random_state must be nonnegative')
+    if(.not.present(random_state))call require(self%random_state>=0,'FactorAnalysis random_state must be nonnegative')
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
-    allocate(history(self%max_iter));call rng%seed(self%random_state)
+    allocate(history(self%max_iter))
+    if(.not.present(random_state))call rng%seed(self%random_state)
     self%mean_=sum(x,dim=1)/n; xc=x-spread(self%mean_,1,n)
     ! Source np.var(X) recenters the centered array. Its residual mean can
     ! remain nonzero when the original observations have a large offset.
@@ -74,8 +76,12 @@ contains
     do it=1,self%max_iter
       root=sqrt(self%noise_variance_)+1.e-12_dp
       a=xc/spread(root*sqrt(real(n,dp)),1,n)
-      if(self%svd_method=='randomized'.and.k>0) then
-        call randomized_svd(a,requested,rng,rs,ru,rvt,n_iter=self%iterated_power)
+      if(self%svd_method=='randomized') then
+        if(present(random_state))then
+          call randomized_svd(a,requested,random_state,rs,ru,rvt,n_iter=self%iterated_power,allow_zero=.true.)
+        else
+          call randomized_svd(a,requested,rng,rs,ru,rvt,n_iter=self%iterated_power,allow_zero=.true.)
+        end if
         s=0;s(:k)=rs;v(:,:k)=transpose(rvt)
         unexplained=sum(a*a)-sum(rs*rs)
       else
@@ -212,11 +218,12 @@ contains
       probability_inverse(middle,'FactorAnalysis transform',source_order=.true.))
     call ieee_set_status(status)
   end function
-  function fa_fit_transform(self,x) result(z)
+  function fa_fit_transform(self,x,random_state) result(z)
     class(factor_analysis), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: z(:,:)
-    call self%fit(x); z=self%transform(x)
+    call self%fit(x,random_state); z=self%transform(x)
   end function
   function fa_score_samples(self,x)result(scores)
     class(factor_analysis),intent(in)::self

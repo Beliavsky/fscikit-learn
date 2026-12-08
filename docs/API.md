@@ -19548,3 +19548,29 @@ This is a typed adapter for sklearn's RandomState parameter, not an additional
 ICA algorithm. Fit, fit_transform and functional calls preserve the complete
 caller IEEE status, including preexisting flags. Global Fortran RNG state is
 not used. Existing numerical solver limitations still apply.
+
+## FactorAnalysis mutable random states
+
+`factor_analysis%fit(x,random_state=rng)` and
+`factor_analysis%fit_transform(x,random_state=rng)` accept a seeded
+`sklearn_legacy_rng:legacy_random_state`. Pass the state on each call to
+continue the same NumPy-compatible stream. The model's integer random_state
+field is unchanged and is used when the state argument is absent.
+
+Randomized SVD consumes projection draws on every executed fitting iteration,
+including zero-component fits. The requested component count, rather than
+the thin fitted count, determines the projection width. Automatic transpose
+selection determines the sampled dimension. Full-SVD fits consume no draws.
+Cached Gaussian values are retained across repeated calls.
+
+The internal SVD core has an explicit zero-component opt-in for this nested
+FactorAnalysis use. Standalone public randomized_svd still rejects zero
+components, matching sklearn's public validation. Zero-factor randomized
+likelihoods now use the Source unexplained-variance expression as well.
+
+Numerical stopping differences on rank-deficient data can produce different
+iteration counts and therefore different final random states from sklearn.
+These remain strict validation failures; a separate per-executed-iteration
+replay documents draw accounting without replacing the sklearn-fit oracle.
+Fit and fit_transform preserve caller IEEE status. This is a typed adapter
+for sklearn's existing RandomState parameter, not a new algorithm.

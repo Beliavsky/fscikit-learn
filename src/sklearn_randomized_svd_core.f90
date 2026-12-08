@@ -151,13 +151,13 @@ contains
     end do
   end function
   subroutine randomized_svd_dense(x,k,rng,s,u,vt,n_iter,n_oversamples,power_iteration_normalizer,flip_sign, &
-      transpose_input,source_contract)
+      transpose_input,source_contract,allow_zero)
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: k
     integer, optional, intent(in) :: n_iter,n_oversamples
     character(*), optional, intent(in) :: power_iteration_normalizer
     logical, optional, intent(in) :: flip_sign
-    logical,optional,intent(in)::transpose_input,source_contract
+    logical,optional,intent(in)::transpose_input,source_contract,allow_zero
     type(legacy_random_state), intent(inout) :: rng
     real(dp), allocatable, intent(out) :: s(:),u(:,:),vt(:,:)
     if(present(source_contract))then
@@ -170,16 +170,16 @@ contains
       call check_x(x)
     end if
     call randomized_svd_body(size(x,1),size(x,2),k,rng,s,u,vt,n_iter,n_oversamples, &
-      power_iteration_normalizer,flip_sign,transpose_input,source_contract,x=x)
+      power_iteration_normalizer,flip_sign,transpose_input,source_contract,allow_zero,x=x)
   end subroutine
   subroutine randomized_svd_sparse(x,k,rng,s,u,vt,n_iter,n_oversamples,power_iteration_normalizer,flip_sign, &
-      transpose_input,source_contract)
+      transpose_input,source_contract,allow_zero)
     type(csr_matrix), intent(in) :: x
     integer, intent(in) :: k
     integer, optional, intent(in) :: n_iter,n_oversamples
     character(*), optional, intent(in) :: power_iteration_normalizer
     logical, optional, intent(in) :: flip_sign
-    logical,optional,intent(in)::transpose_input,source_contract
+    logical,optional,intent(in)::transpose_input,source_contract,allow_zero
     type(legacy_random_state), intent(inout) :: rng
     real(dp), allocatable, intent(out) :: s(:),u(:,:),vt(:,:)
     call x%validate()
@@ -190,7 +190,7 @@ contains
     end if
     call require(all(ieee_is_finite(x%data)),'randomized SVD CSR data must be finite')
     call randomized_svd_body(x%n_rows,x%n_cols,k,rng,s,u,vt,n_iter,n_oversamples, &
-      power_iteration_normalizer,flip_sign,transpose_input,source_contract,sparse_x=x)
+      power_iteration_normalizer,flip_sign,transpose_input,source_contract,allow_zero,sparse_x=x)
   end subroutine
   function csr_product(x,right,transposed) result(product)
     type(csr_matrix), intent(in) :: x
@@ -213,7 +213,7 @@ contains
     end if
   end function
   subroutine randomized_svd_body(n_rows,n_cols,k,rng,s,u,vt,n_iter,n_oversamples,power_iteration_normalizer,flip_sign, &
-      transpose_input,source_contract,x,sparse_x)
+      transpose_input,source_contract,allow_zero,x,sparse_x)
     real(dp), optional, intent(in) :: x(:,:)
     type(csr_matrix), optional, intent(in) :: sparse_x
     integer, intent(in) :: n_rows,n_cols
@@ -221,18 +221,24 @@ contains
     integer, optional, intent(in) :: n_iter,n_oversamples
     character(*), optional, intent(in) :: power_iteration_normalizer
     logical, optional, intent(in) :: flip_sign
-    logical,optional,intent(in)::transpose_input,source_contract
+    logical,optional,intent(in)::transpose_input,source_contract,allow_zero
     type(legacy_random_state), intent(inout) :: rng
     real(dp), allocatable, intent(out) :: s(:),u(:,:),vt(:,:)
     real(dp), allocatable :: a(:,:),q(:,:),b(:,:),left(:,:),right(:,:),values(:),work_u(:,:),work_v(:,:),next(:,:)
-    integer :: i,j,iterations,m,p,r,keep,index,extra
+    integer :: i,j,iterations,m,p,r,keep,index,extra,min_components
     character(8) :: normalizer
     logical :: orient
     logical :: transposed,public_contract
     public_contract=.false.;if(present(source_contract))public_contract=source_contract
     extra=10;if(present(n_oversamples)) extra=n_oversamples
     call require(extra>=0,'randomized SVD oversampling must be nonnegative')
-    call require(k>=1.and.k<=huge(k)-extra,'invalid randomized SVD component count')
+    ! FactorAnalysis skips nested public parameter validation for zero factors.
+    ! Standalone/public callers retain the positive-component contract.
+    min_components=1
+    if(present(allow_zero))then
+      if(allow_zero)min_components=0
+    end if
+    call require(k>=min_components.and.k<=huge(k)-extra,'invalid randomized SVD component count')
     if(present(n_iter)) call require(n_iter>=0,'randomized SVD iteration count must be nonnegative')
     normalizer='auto';if(present(power_iteration_normalizer)) normalizer=power_iteration_normalizer
     call require(any(normalizer==[character(8)::'auto','none','LU','QR']),'unsupported randomized SVD normalizer')
