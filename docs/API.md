@@ -18829,3 +18829,44 @@ use their last stored value. Native real64 values retain the documented
 float32 precision adapter. Checked CSR queries still convert/coalesce and
 reject nonfinite feature values. Rebuild dependent Fortran modules after the
 new bindings and optional label-query argument.
+
+
+## Classic gradient boosting sparse features
+
+`gradient_boosting_regressor` and `gradient_boosting_classifier` accept native
+real64 CSR and CSC matrices in `fit`, including optional sample weights.
+Regression retains squared-error, absolute-error, quantile and Huber losses;
+classification retains binary/multiclass log loss and binary exponential loss.
+Tree controls, pruning, subsampling/OOB histories, warm starts and validation
+stopping use the same controller as dense fitting. Features must be finite
+before/after the float32 working conversion; implicit entries are zero.
+The real64 compressed-input adapters cast, sort and coalesce duplicate entries.
+
+Both types accept CSR in `predict`, weighted `score`, `staged_predict` and
+`apply`. Classifiers also accept CSR in `decision_function`, `predict_proba`,
+`predict_log_proba`, `staged_decision_function` and `staged_predict_proba`.
+Return shapes and native one-based leaf indices match the dense methods.
+Convert CSC queries explicitly with `csr_from_csc` from `sklearn_csc`.
+
+```fortran
+use sklearn_common, only: dp
+use sklearn_sparse, only: csr_matrix, csr_from_dense
+use sklearn_ensemble, only: gradient_boosting_regressor
+type(csr_matrix) :: features
+type(gradient_boosting_regressor) :: model
+! x(:,:), target(:), weights(:) and prediction(:) are real(dp).
+features = csr_from_dense(x)
+model%n_estimators = 50
+model%subsample = 0.7_dp
+model%random_state = 17
+call model%fit(features, target, sample_weight=weights)
+prediction = model%predict(features)
+```
+
+Supported CSR Pipeline and scalar TransformedTargetRegressor tails, independent
+multioutput models, regressor/classifier chains, OVR, OVO and output-code
+reductions now dispatch to these native methods. Multiple response columns use
+independent models or chains; the boosting estimator itself has one response.
+No general initializer-estimator object, COO storage or parallel backend is
+introduced. Dense/sparse split ties can differ in sklearn itself; sparse
+references compare against its sparse fitting path rather than dense trees.

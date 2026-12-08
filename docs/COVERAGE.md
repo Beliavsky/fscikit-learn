@@ -26589,3 +26589,62 @@ recorded workspace. Existing MIT integration and sklearn BSD attribution
 remain in force. Counts stay 225 public types / 207 estimator names; no
 dependency or algorithm extension is added. Full sklearn equivalence remains
 unfinished. Nothing was pushed.
+
+
+## Sparse classic gradient boosting: final verification (2026-12-07)
+
+GradientBoostingRegressor and GradientBoostingClassifier accept real64 CSR/CSC
+fitting and CSR query methods without allocating a dense feature design.
+Canonical CSC feeds the shared weighted CART builder with the controller's
+mutable legacy RandomState; CSR feeds terminal-region updates, warm predictions
+and held-out validation stages. The dense controller retains all existing loss,
+sampling, warm-start and stopping arithmetic. Real64 compressed adapters cast
+to float32, sort and coalesce duplicate entries, with explicit finite validation.
+CSC queries use an explicit csr_from_csc conversion.
+
+Regression supports predict, weighted score, staged_predict and apply;
+classification also supports decision_function, predict_proba,
+predict_log_proba, staged_decision_function and staged_predict_proba.
+The existing scalar sparse composition registry, independent multioutput models,
+regression/classification chains and multiclass reductions dispatch to these
+methods. Single boosting models retain scalar targets. No general initializer
+object, COO interface, joblib controls or public algorithm extension is added.
+Sparse/dense split ties may differ in Source itself; the numerical contract is
+checked against its corresponding sparse path.
+
+Both checked and scoped-O3 profiles pass 840 sklearn 1.6.1 configurations /
+1,848 fitted snapshots, plus 26 composition configurations on two seeded datasets.
+The 48,248 comparison groups per profile have maximum finite absolute error
+8.8817841970012523e-16. Fixtures cover all four regression losses, binary log
+loss/exponential loss, multiclass log loss, CSR/CSC, unsorted duplicates and
+explicit zeros, unweighted/weighted/zero-row weights, fractional leaf controls,
+feature/leaf budgets, pruning, subsampling/OOB histories, zero initialization,
+both tree criteria, early stopping and repeated 3/6/6/8 warm-start histories.
+Comparisons include initial values, all component tree structures/values,
+learned metadata, importance, losses, queries, leaf assignments and staged
+responses. Weighted pipelines, target wrappers, independent outputs, regression
+chains, binary classifier chains with all four response methods, OVR/OVO and
+output-code reductions have independent Source references.
+
+Each profile also passes eleven native test programs, seven rejection guards,
+and retained 784 tree / 1,680 forest Source configurations. The actual fpm facade
+consumer rebuilds dependencies for the changed interfaces; a 293-file snapshot
+is retained, and all five profile module interfaces match that snapshot before
+linking. Optimization is scoped to the five changed modules; dependencies and
+validation drivers retain checked compilation. Frozen-input, official Source,
+retained-oracle and artifact hashes are independently audited. Another 285
+native sources match baseline 578e3b6.
+
+An actual 2,000-row / 20,000-feature / 4,000-stored-entry CSR regression fit
+exercises subsampling, validation splitting and prediction with three trees.
+Peak working sets are 10,866,688 checked / 10,686,464 optimized bytes, below
+128 MiB; a dense real64 feature matrix alone would occupy 320,000,000 bytes.
+This is a sparse training/allocation fixture rather than a performance benchmark.
+
+Cleanup removes 24 verified task-owned temporary executables:
+575,670,361 logical / 297,342,093 stored bytes. The post-cleanup
+audit verifies 629 retained files. Sources, modules, objects, archives,
+logs and reports remain under validation/results/sparse_gradient_boosting and
+its recorded workspace. MIT integration and sklearn BSD attribution remain
+unchanged. Counts stay 225 public types / 207 estimator names; full sklearn
+equivalence remains unfinished. Nothing was pushed.

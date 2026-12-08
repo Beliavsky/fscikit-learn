@@ -378,6 +378,12 @@ contains
       call train(model,x%dense,y,weights,streaming);return
     end if
     select type(model)
+    type is(gradient_boosting_classifier)
+      call require(.not.streaming,'boosting base has no native partial_fit')
+      call reset_boosting_fit(model);call model%fit(x%sparse,y,weights)
+    type is(gradient_boosting_regressor)
+      call require(.not.streaming,'boosting base has no native partial_fit')
+      call reset_boosting_fit(model);call model%fit(x%sparse,real(y,dp),weights)
     class is(decision_tree_classifier)
       call require(.not.streaming,'tree base has no native partial_fit');call model%fit(x%sparse,y,weights)
     class is(decision_tree_regressor)
@@ -434,6 +440,8 @@ contains
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::values(:),matrix(:,:)
     select type(model)
+    type is(gradient_boosting_classifier);values=real(model%predict(x),dp)
+    type is(gradient_boosting_regressor);values=model%predict(x)
     class is(decision_tree_classifier);values=real(model%predict(x),dp)
     class is(decision_tree_regressor);values=model%predict(x)
     type is(sgd_classifier)
@@ -464,6 +472,7 @@ contains
     real(dp),allocatable::values(:),matrix(:,:)
     call require(has_decision(model),'multiclass base lacks decision_function')
     select type(model)
+    type is(gradient_boosting_classifier);matrix=model%decision_function(x)
     type is(sgd_classifier)
       matrix=model%decision_function(x)
     type is(perceptron)
@@ -488,6 +497,7 @@ contains
     real(dp),allocatable::values(:),matrix(:,:)
     call require(has_probability(model),'multiclass base lacks predict_proba')
     select type(model)
+    type is(gradient_boosting_classifier);matrix=model%predict_proba(x)
     class is(decision_tree_classifier);matrix=model%predict_proba(x)
     type is(svc);matrix=model%predict_proba(x)
     type is(nu_svc);matrix=model%predict_proba(x)

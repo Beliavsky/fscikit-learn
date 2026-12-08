@@ -1190,6 +1190,9 @@ contains
     real(dp), intent(in), optional :: weights(:)
     logical, intent(in) :: streaming
     select type(model)
+    type is(gradient_boosting_regressor)
+      call require(.not.streaming,'boosting base has no native partial_fit')
+      call reset_boosting_fit(model);call model%fit(x,y,weights)
     class is(decision_tree_regressor)
       call require(.not.streaming,'tree base has no native partial_fit');call model%fit(x,y,weights)
     type is(svr)
@@ -1319,6 +1322,9 @@ contains
     logical, intent(in) :: streaming
     integer, intent(in), optional :: classes(:)
     select type(model)
+    type is(gradient_boosting_classifier)
+      call require(.not.streaming,'boosting base has no native partial_fit')
+      call reset_boosting_fit(model);call model%fit(x,y,weights)
     class is(decision_tree_classifier)
       call require(.not.streaming,'tree base has no native partial_fit');call model%fit(x,y,weights)
     type is(mlp_classifier)
@@ -1432,6 +1438,7 @@ contains
     do j=1,self%n_outputs_
       select type(model=>self%estimators_(j)%estimator_)
       class is(decision_tree_classifier);y(:,j)=model%predict(x)
+      type is(gradient_boosting_classifier);y(:,j)=model%predict(x)
     type is(mlp_classifier);y(:,j)=model%predict(x)
       type is(perceptron);y(:,j)=model%predict(x)
       type is(passive_aggressive_classifier);y(:,j)=model%predict(x)
@@ -1458,6 +1465,7 @@ contains
       prob(j)%classes=clf_classes(self%estimators_(j)%estimator_)
       select type(model=>self%estimators_(j)%estimator_)
       class is(decision_tree_classifier);prob(j)%values=model%predict_proba(x)
+      type is(gradient_boosting_classifier);prob(j)%values=model%predict_proba(x)
       type is(perceptron)
         call require(.false.,'multioutput Perceptron has no predict_proba')
       type is(passive_aggressive_classifier)
@@ -1527,6 +1535,7 @@ contains
     real(dp), allocatable :: y(:)
     select type(model)
     class is(decision_tree_regressor);y=model%predict(x)
+    type is(gradient_boosting_regressor);y=model%predict(x)
     type is(svr);y=model%predict(x)
     type is(nu_svr);y=model%predict(x)
     type is(linear_svr);y=model%predict(x)
@@ -1666,6 +1675,8 @@ contains
     call require(chain_method_available(model,method),'classification chain base lacks requested response method')
     if(method=='decision_function') then
       select type(model)
+      type is(gradient_boosting_classifier)
+        values=model%decision_function(x);return
       type is(perceptron)
         values=model%decision_function(x)
       type is(passive_aggressive_classifier)
@@ -1679,6 +1690,8 @@ contains
     end if
     if(method=='predict_log_proba') then
       select type(model)
+      type is(gradient_boosting_classifier)
+        values=model%predict_log_proba(x);return
       type is(mlp_classifier)
         values=model%predict_log_proba(x);return
       class is(multinomial_nb)
@@ -1689,6 +1702,12 @@ contains
     end if
     if(method=='predict') allocate(values(x%n_rows,1))
     select type(model)
+    type is(gradient_boosting_classifier)
+      if(method=='predict')then
+        values(:,1)=real(model%predict(x),dp)
+      else
+        values=model%predict_proba(x)
+      end if
     class is(decision_tree_classifier)
       if(method=='predict')then
         values(:,1)=real(model%predict(x),dp)

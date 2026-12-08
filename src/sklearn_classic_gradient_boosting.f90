@@ -2,7 +2,10 @@
 ! Native typed interfaces and integration are original MIT contributions.
 module sklearn_classic_gradient_boosting
   use sklearn_common
-  use sklearn_tree,only:decision_tree_regressor
+  use sklearn_tree,only:decision_tree_regressor,fit_boosting_tree,prepare_tree_queries,prepare_tree_training_csc
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csc_from_csr,csr_from_csc
+  use sklearn_libsvm_sparse,only:sparse_rows
   use sklearn_tree_features,only:feature_count_control,sample_count_control
   use sklearn_resampling,only:shuffle_split,stratified_shuffle_split,index_split
   use sklearn_legacy_rng,only:legacy_random_state
@@ -43,16 +46,26 @@ module sklearn_classic_gradient_boosting
     generic::set_min_samples_split=>split_integer,split_real
     procedure,private::features_integer=>gbc_features_integer,features_real=>gbc_features_real,features_name=>gbc_features_name
     generic::set_max_features=>features_integer,features_real,features_name
-    procedure :: fit=>gbc_fit
-    procedure :: decision_function=>gbc_decision
-    procedure :: predict_proba=>gbc_proba
-    procedure :: predict_log_proba=>gbc_log_proba
-    procedure :: predict=>gbc_predict
-    procedure :: score=>gbc_score
-    procedure :: staged_decision_function=>gbc_staged_decision
-    procedure :: staged_predict_proba=>gbc_staged_proba
-    procedure :: staged_predict=>gbc_staged_predict
-    procedure :: apply=>gbc_apply
+    procedure,private::gbc_fit_dense=>gbc_fit,gbc_fit_csr=>gbc_fit_csr,gbc_fit_csc=>gbc_fit_csc
+    generic::fit=>gbc_fit_dense,gbc_fit_csr,gbc_fit_csc
+    procedure,private::gbc_decision_dense=>gbc_decision,gbc_decision_csr=>gbc_decision_csr
+    generic::decision_function=>gbc_decision_dense,gbc_decision_csr
+    procedure,private::gbc_proba_dense=>gbc_proba,gbc_proba_csr=>gbc_proba_csr
+    generic::predict_proba=>gbc_proba_dense,gbc_proba_csr
+    procedure,private::gbc_log_proba_dense=>gbc_log_proba,gbc_log_proba_csr=>gbc_log_proba_csr
+    generic::predict_log_proba=>gbc_log_proba_dense,gbc_log_proba_csr
+    procedure,private::gbc_predict_dense=>gbc_predict,gbc_predict_csr=>gbc_predict_csr
+    generic::predict=>gbc_predict_dense,gbc_predict_csr
+    procedure,private::gbc_score_dense=>gbc_score,gbc_score_csr=>gbc_score_csr
+    generic::score=>gbc_score_dense,gbc_score_csr
+    procedure,private::gbc_staged_decision_dense=>gbc_staged_decision,gbc_staged_decision_csr=>gbc_staged_decision_csr
+    generic::staged_decision_function=>gbc_staged_decision_dense,gbc_staged_decision_csr
+    procedure,private::gbc_staged_proba_dense=>gbc_staged_proba,gbc_staged_proba_csr=>gbc_staged_proba_csr
+    generic::staged_predict_proba=>gbc_staged_proba_dense,gbc_staged_proba_csr
+    procedure,private::gbc_staged_predict_dense=>gbc_staged_predict,gbc_staged_predict_csr=>gbc_staged_predict_csr
+    generic::staged_predict=>gbc_staged_predict_dense,gbc_staged_predict_csr
+    procedure,private::gbc_apply_dense=>gbc_apply,gbc_apply_csr=>gbc_apply_csr
+    generic::apply=>gbc_apply_dense,gbc_apply_csr
   end type
   type :: gradient_boosting_regressor
     integer :: n_estimators=100,max_depth=3,min_samples_leaf=1,min_samples_split=2,random_state=0
@@ -74,10 +87,16 @@ module sklearn_classic_gradient_boosting
     procedure,private::split_integer=>gbr_split_integer,split_real=>gbr_split_real
     generic::set_min_samples_leaf=>leaf_integer,leaf_real
     generic::set_min_samples_split=>split_integer,split_real
-    procedure :: fit=>boost_fit
-    procedure :: predict=>boost_predict
-    procedure :: score=>boost_score
-    procedure::staged_predict=>boost_staged_predict,apply=>boost_apply
+    procedure,private::boost_fit_dense=>boost_fit,boost_fit_csr=>boost_fit_csr,boost_fit_csc=>boost_fit_csc
+    generic::fit=>boost_fit_dense,boost_fit_csr,boost_fit_csc
+    procedure,private::boost_predict_dense=>boost_predict,boost_predict_csr=>boost_predict_csr
+    generic::predict=>boost_predict_dense,boost_predict_csr
+    procedure,private::boost_score_dense=>boost_score,boost_score_csr=>boost_score_csr
+    generic::score=>boost_score_dense,boost_score_csr
+    procedure,private::boost_staged_predict_dense=>boost_staged_predict,boost_staged_predict_csr=>boost_staged_predict_csr
+    generic::staged_predict=>boost_staged_predict_dense,boost_staged_predict_csr
+    procedure,private::boost_apply_dense=>boost_apply,boost_apply_csr=>boost_apply_csr
+    generic::apply=>boost_apply_dense,boost_apply_csr
     procedure,private::features_integer=>gbr_features_integer,features_real=>gbr_features_real,features_name=>gbr_features_name
     generic::set_max_features=>features_integer,features_real,features_name
   end type
@@ -306,11 +325,13 @@ contains
     character(*),intent(in)::value
     self%max_features=0;call self%feature_control_%set(value)
   end subroutine
-  subroutine boost_fit_core(self,x,y,sample_weight,x_val,y_val,weight_val)
+  subroutine boost_fit_core(self,x,y,sample_weight,x_val,y_val,weight_val,sparse_design,sparse_x,sparse_val)
     class(gradient_boosting_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp),optional,intent(in)::x_val(:,:),y_val(:),weight_val(:)
+    type(csc_matrix),optional,intent(in)::sparse_design
+    type(csr_matrix),optional,intent(in)::sparse_x,sparse_val
     real(dp),allocatable::validation_raw(:),history(:),increment(:)
     real(dp)::validation_loss
     integer::fitted,validation_stage
@@ -321,7 +342,8 @@ contains
     logical::sample_mask(size(y)),do_oob,continuing
     integer::i,j,leaf,nontrivial,n_inbag,begin
     integer,allocatable::leaves(:),indices(:)
-    call check_xy(x,size(y));call check_x(reshape(y,[size(y),1]))
+    if(.not.present(sparse_design))call check_xy(x,size(y))
+    call check_x(reshape(y,[size(y),1]))
     call check_boosting_subsample(self%subsample)
     call require(self%n_estimators>0,'GradientBoostingRegressor needs positive n_estimators')
     call require(ieee_is_finite(self%learning_rate),'GradientBoostingRegressor learning_rate must be finite')
@@ -331,8 +353,8 @@ contains
     call require(any(self%loss==[character(16)::'squared_error','absolute_error','quantile','huber']),'unknown boosting regression loss')
     call require(any(self%criterion==[character(16)::'friedman_mse','squared_error']),'invalid boosting tree criterion')
     call check_boosting_controls(self%max_depth, &
-      self%split_control_%resolve(self%min_samples_split,size(x,1),2,.true.), &
-      self%leaf_control_%resolve(self%min_samples_leaf,size(x,1),1,.false.),self%max_leaf_nodes, &
+      self%split_control_%resolve(self%min_samples_split,size(y),2,.true.), &
+      self%leaf_control_%resolve(self%min_samples_leaf,size(y),1,.false.),self%max_leaf_nodes, &
       self%max_features,self%random_state,self%min_impurity_decrease,self%ccp_alpha,self%min_weight_fraction_leaf,size(x,2))
     call require(self%max_depth>0,'gradient boosting max_depth must be positive')
     self%max_features_=self%feature_control_%resolve(self%max_features,size(x,2),.false.)
@@ -347,7 +369,12 @@ contains
     if(continuing)then
       begin=size(self%estimators_)
       call require(self%n_estimators>=begin,'gradient boosting warm start cannot reduce n_estimators')
-      prediction=self%predict(x);rng=self%rng_
+      if(present(sparse_x))then
+        prediction=self%predict(sparse_x)
+      else
+        prediction=self%predict(x)
+      end if
+      rng=self%rng_
       allocate(grown(self%n_estimators));grown(:begin)=self%estimators_
       call move_alloc(grown,self%estimators_)
       call resize_boosting_values(self%train_score_,self%n_estimators)
@@ -417,8 +444,13 @@ contains
       self%estimators_(i)%min_weight_fraction_leaf=self%min_weight_fraction_leaf
       self%estimators_(i)%min_impurity_decrease=self%min_impurity_decrease
       call self%estimators_(i)%set_max_features(self%max_features_)
-      call self%estimators_(i)%fit_with_rng(x,gradient,rng,fit_w)
-      leaves=self%estimators_(i)%apply(x)
+      if(present(sparse_design))then
+        call fit_boosting_tree(self%estimators_(i),sparse_design,gradient,rng,fit_w)
+        leaves=self%estimators_(i)%apply(sparse_x,check_input=.false.)
+      else
+        call self%estimators_(i)%fit_with_rng(x,gradient,rng,fit_w)
+        leaves=self%estimators_(i)%apply(x)
+      end if
       if(self%loss/='squared_error')then
         do leaf=1,self%estimators_(i)%node_count_
           if(self%estimators_(i)%nodes_(leaf)%left/=0)cycle
@@ -439,7 +471,11 @@ contains
           self%estimators_(i)%nodes_(leaf)%value=value;self%estimators_(i)%nodes_(leaf)%values(1)=value
         end do
       end if
-      terms=self%estimators_(i)%predict(x)
+      if(present(sparse_x))then
+        terms=self%estimators_(i)%predict(sparse_x,check_input=.false.)
+      else
+        terms=self%estimators_(i)%predict(x)
+      end if
       do j=1,size(y);prediction(j)=ieee_difference(prediction(j),-ieee_product(self%learning_rate,terms(j)));end do
       if(do_oob)then
         self%train_score_(i)=boosting_regression_loss(self%loss,pack(y,sample_mask), &
@@ -453,7 +489,11 @@ contains
       end if
       if(present(x_val))then
         validation_stage=i-begin
-        increment=self%estimators_(validation_stage)%predict(x_val)
+        if(present(sparse_val))then
+          increment=self%estimators_(validation_stage)%predict(sparse_val,check_input=.false.)
+        else
+          increment=self%estimators_(validation_stage)%predict(x_val)
+        end if
         do j=1,size(y_val)
           validation_raw(j)=ieee_difference(validation_raw(j),-ieee_product(self%learning_rate,increment(j)))
         end do
@@ -570,13 +610,15 @@ contains
     end if
   end function
 
-  subroutine gbc_fit_core(self,x,y,sample_weight,x_val,y_val,weight_val)
+  subroutine gbc_fit_core(self,x,y,sample_weight,x_val,y_val,weight_val,sparse_design,sparse_x,sparse_val)
     class(gradient_boosting_classifier), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp),optional,intent(in)::x_val(:,:),weight_val(:)
     integer,optional,intent(in)::y_val(:)
+    type(csc_matrix),optional,intent(in)::sparse_design
+    type(csr_matrix),optional,intent(in)::sparse_x,sparse_val
     real(dp),allocatable::validation_raw(:,:),history(:),validation_terms(:)
     real(dp)::validation_loss
     integer,allocatable::validation_encoded(:)
@@ -590,14 +632,15 @@ contains
     logical::do_oob,continuing
     real(dp) :: floor_prior,numerator,denominator,factor,v
     integer :: n,p,c,k,t,i,leaf,left,nontrivial,n_inbag,begin
-    call check_xy(x,size(y)); n=size(y); p=size(x,2)
+    if(.not.present(sparse_design))call check_xy(x,size(y))
+    n=size(y); p=size(x,2)
     call check_boosting_subsample(self%subsample)
     call require(self%n_estimators>=1,'GradientBoostingClassifier n_estimators must be positive')
     call require(ieee_is_finite(self%learning_rate),'nonfinite GradientBoostingClassifier learning_rate')
     call require(self%learning_rate>=0,'GradientBoostingClassifier learning_rate must be nonnegative')
     call check_boosting_controls(self%max_depth, &
-      self%split_control_%resolve(self%min_samples_split,size(x,1),2,.true.), &
-      self%leaf_control_%resolve(self%min_samples_leaf,size(x,1),1,.false.),self%max_leaf_nodes, &
+      self%split_control_%resolve(self%min_samples_split,size(y),2,.true.), &
+      self%leaf_control_%resolve(self%min_samples_leaf,size(y),1,.false.),self%max_leaf_nodes, &
       self%max_features,self%random_state,self%min_impurity_decrease,self%ccp_alpha,self%min_weight_fraction_leaf,p)
     self%max_features_=self%feature_control_%resolve(self%max_features,p,.false.)
     call require(any(self%criterion==[character(16)::'friedman_mse','squared_error']),'invalid boosting tree criterion')
@@ -662,7 +705,12 @@ contains
       end if
     end if
     if(continuing)then
-      raw=self%decision_function(x);rng=self%rng_
+      if(present(sparse_x))then
+        raw=self%decision_function(sparse_x)
+      else
+        raw=self%decision_function(x)
+      end if
+      rng=self%rng_
       allocate(grown(self%n_estimators,self%n_trees_per_iteration_));grown(:begin,:)=self%estimators_
       call move_alloc(grown,self%estimators_)
       call resize_boosting_values(self%train_score_,self%n_estimators)
@@ -742,8 +790,13 @@ contains
         self%estimators_(t,k)%criterion=self%criterion
         self%estimators_(t,k)%min_impurity_decrease=self%min_impurity_decrease
         self%estimators_(t,k)%random_state=self%random_state
-        call self%estimators_(t,k)%fit_with_rng(x,gradient(:,k),rng,fit_w)
-        leaves=self%estimators_(t,k)%apply(x)
+        if(present(sparse_design))then
+          call fit_boosting_tree(self%estimators_(t,k),sparse_design,gradient(:,k),rng,fit_w)
+          leaves=self%estimators_(t,k)%apply(sparse_x,check_input=.false.)
+        else
+          call self%estimators_(t,k)%fit_with_rng(x,gradient(:,k),rng,fit_w)
+          leaves=self%estimators_(t,k)%apply(x)
+        end if
         if(c==2) then
           if(self%loss=='exponential') then
             hessian=abs(gradient(:,k))
@@ -773,7 +826,11 @@ contains
           self%estimators_(t,k)%nodes_(leaf)%value=v
           self%estimators_(t,k)%nodes_(leaf)%values(1)=v
         end do
-        raw(:,k)=raw(:,k)+self%learning_rate*self%estimators_(t,k)%predict(x)
+        if(present(sparse_x))then
+          raw(:,k)=raw(:,k)+self%learning_rate*self%estimators_(t,k)%predict(sparse_x,check_input=.false.)
+        else
+          raw(:,k)=raw(:,k)+self%learning_rate*self%estimators_(t,k)%predict(x)
+        end if
       end do
       loss_values=gbc_loss_values(raw,encoded,self%loss)
       if(do_oob)then
@@ -787,7 +844,11 @@ contains
       if(present(x_val))then
         validation_stage=t-begin
         do k=1,self%n_trees_per_iteration_
+          if(present(sparse_val))then
+          validation_raw(:,k)=validation_raw(:,k)+self%learning_rate*self%estimators_(validation_stage,k)%predict(sparse_val,check_input=.false.)
+        else
           validation_raw(:,k)=validation_raw(:,k)+self%learning_rate*self%estimators_(validation_stage,k)%predict(x_val)
+        end if
         end do
         validation_terms=gbc_loss_values(validation_raw,validation_encoded,self%loss)
         validation_loss=boosting_mean(validation_terms,weight_val)
@@ -962,5 +1023,279 @@ contains
         leaves(:,t,k)=self%estimators_(t,k)%apply(x)
       end do
     end do
+  end function
+  subroutine boost_fit_csr(self,x,y,sample_weight)
+    class(gradient_boosting_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(shuffle_split)::splitter
+    type(index_split),allocatable::folds(:)
+    real(dp)::w(size(y))
+    integer,allocatable::train(:),validation(:)
+    type(csr_matrix)::canonical,training,heldout
+    type(csc_matrix)::design
+    real(dp),allocatable::dummy(:,:)
+    canonical=boosting_query_csr(x,x%n_cols)
+    call require(x%n_rows==size(y),'X and y sample counts differ')
+    allocate(dummy(0,x%n_cols))
+    call check_boosting_stopping(self%n_iter_no_change,self%validation_fraction,self%tol)
+    if(self%n_iter_no_change==0)then
+      design=csc_from_csr(canonical)
+      call boost_fit_core(self,dummy,y,sample_weight,sparse_design=design,sparse_x=canonical)
+      return
+    end if
+    call check_x(reshape(y,[size(y),1]))
+    w=1
+    if(present(sample_weight))then
+      call require(size(sample_weight)==size(y),'gradient boosting sample weight length mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'gradient boosting sample weights must be finite')
+      w=sample_weight
+    end if
+    splitter%n_splits=1;splitter%random_state=self%random_state;splitter%test_size=self%validation_fraction
+    folds=splitter%split(size(y));train=folds(1)%train;validation=folds(1)%test
+    training=sparse_rows(canonical,train);heldout=sparse_rows(canonical,validation)
+    design=csc_from_csr(training)
+    if(present(sample_weight))then
+      call boost_fit_core(self,dummy,y(train),w(train),dummy,y(validation),w(validation),design,training,heldout)
+    else
+      call boost_fit_core(self,dummy,y(train),x_val=dummy,y_val=y(validation),weight_val=w(validation), &
+        sparse_design=design,sparse_x=training,sparse_val=heldout)
+    end if
+  end subroutine
+  subroutine boost_fit_csc(self,x,y,sample_weight)
+    class(gradient_boosting_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csc_matrix)::canonical
+    canonical=prepare_tree_training_csc(x,size(y))
+    call boost_fit_csr(self,csr_from_csc(canonical),y,sample_weight)
+  end subroutine
+  subroutine gbc_fit_csr(self,x,y,sample_weight)
+    class(gradient_boosting_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(stratified_shuffle_split)::splitter
+    type(index_split),allocatable::folds(:)
+    real(dp)::w(size(y))
+    real(dp),allocatable::mass(:)
+    integer,allocatable::train(:),validation(:),classes(:),encoded(:)
+    integer::i
+    type(csr_matrix)::canonical,training,heldout
+    type(csc_matrix)::design
+    real(dp),allocatable::dummy(:,:)
+    canonical=boosting_query_csr(x,x%n_cols)
+    call require(x%n_rows==size(y),'X and y sample counts differ')
+    allocate(dummy(0,x%n_cols))
+    call check_boosting_stopping(self%n_iter_no_change,self%validation_fraction,self%tol)
+    if(self%n_iter_no_change==0)then
+      design=csc_from_csr(canonical)
+      call gbc_fit_core(self,dummy,y,sample_weight,sparse_design=design,sparse_x=canonical)
+      return
+    end if
+    classes=unique_labels(y)
+    call require(size(classes)>=2,'GradientBoostingClassifier requires at least two classes')
+    w=1
+    if(present(sample_weight))then
+      call require(size(sample_weight)==size(y),'GradientBoostingClassifier sample weight length mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'GradientBoostingClassifier sample weights must be finite')
+      w=sample_weight
+    end if
+    allocate(mass(size(classes)));mass=0;encoded=[(label_index(classes,y(i)),i=1,size(y))]
+    do i=1,size(y);mass(encoded(i))=ieee_difference(mass(encoded(i)),-w(i));end do
+    call require(count(mass/=0)>=2,'GradientBoostingClassifier weights must retain at least two classes')
+    splitter%n_splits=1;splitter%random_state=self%random_state;splitter%test_size=self%validation_fraction
+    folds=splitter%split(y);train=folds(1)%train;validation=folds(1)%test
+    call require(size(unique_labels(y(train)))==size(classes),'early stopping training split is missing classes')
+    training=sparse_rows(canonical,train);heldout=sparse_rows(canonical,validation)
+    design=csc_from_csr(training)
+    if(present(sample_weight))then
+      call gbc_fit_core(self,dummy,y(train),w(train),dummy,y(validation),w(validation),design,training,heldout)
+    else
+      call gbc_fit_core(self,dummy,y(train),x_val=dummy,y_val=y(validation),weight_val=w(validation), &
+        sparse_design=design,sparse_x=training,sparse_val=heldout)
+    end if
+  end subroutine
+  subroutine gbc_fit_csc(self,x,y,sample_weight)
+    class(gradient_boosting_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csc_matrix)::canonical
+    canonical=prepare_tree_training_csc(x,size(y))
+    call gbc_fit_csr(self,csr_from_csc(canonical),y,sample_weight)
+  end subroutine
+  function gbc_decision_csr(self,x) result(raw)
+    class(gradient_boosting_classifier), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp), allocatable :: raw(:,:)
+    integer :: t,k
+    type(csr_matrix)::query
+    call require(allocated(self%estimators_),'GradientBoostingClassifier is not fitted')
+    query=boosting_query_csr(x,self%n_features_in_)
+    raw=spread(self%init_,1,x%n_rows)
+    do t=1,size(self%estimators_,1)
+      do k=1,self%n_trees_per_iteration_
+        raw(:,k)=raw(:,k)+self%learning_rate*self%estimators_(t,k)%predict(query,check_input=.false.)
+      end do
+    end do
+  end function
+  function gbc_proba_csr(self,x) result(prob)
+    class(gradient_boosting_classifier), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp), allocatable :: prob(:,:)
+    prob=gbc_probabilities(self,self%decision_function(x))
+  end function
+  function gbc_log_proba_csr(self,x) result(prob)
+    class(gradient_boosting_classifier), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp), allocatable :: prob(:,:),raw(:,:)
+    real(dp) :: v
+    integer :: i
+    raw=self%decision_function(x); allocate(prob(x%n_rows,size(self%classes_)))
+    do i=1,x%n_rows
+      if(size(self%classes_)==2) then
+        v=raw(i,1)
+        if(self%fitted_loss=='exponential') v=2*v
+        prob(i,:)=[-gbc_softplus(v),-gbc_softplus(-v)]
+      else
+        prob(i,:)=raw(i,:)-logsumexp(raw(i,:))
+      end if
+    end do
+  end function
+  function gbc_predict_csr(self,x) result(labels)
+    class(gradient_boosting_classifier), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    integer, allocatable :: labels(:)
+    real(dp), allocatable :: raw(:,:)
+    raw=self%decision_function(x)
+    if(size(self%classes_)==2) then
+      labels=self%classes_(merge(2,1,raw(:,1)>=0))
+    else
+      labels=self%classes_(maxloc(raw,dim=2))
+    end if
+  end function
+  real(dp) function gbc_score_csr(self,x,y,sample_weight) result(v)
+    class(gradient_boosting_classifier), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    integer, intent(in) :: y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    v=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+  function gbc_staged_decision_csr(self,x) result(stages)
+    class(gradient_boosting_classifier), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp), allocatable :: stages(:,:,:),raw(:,:)
+    integer :: t,k
+    type(csr_matrix)::query
+    call require(allocated(self%estimators_),'GradientBoostingClassifier is not fitted')
+    query=boosting_query_csr(x,self%n_features_in_)
+    allocate(stages(x%n_rows,self%n_trees_per_iteration_,size(self%estimators_,1)))
+    raw=spread(self%init_,1,x%n_rows)
+    do t=1,size(self%estimators_,1)
+      do k=1,self%n_trees_per_iteration_
+        raw(:,k)=raw(:,k)+self%learning_rate*self%estimators_(t,k)%predict(query,check_input=.false.)
+      end do
+      stages(:,:,t)=raw
+    end do
+  end function
+  function gbc_staged_proba_csr(self,x) result(stages)
+    class(gradient_boosting_classifier), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp), allocatable :: stages(:,:,:),raw(:,:,:)
+    integer :: t
+    raw=self%staged_decision_function(x)
+    allocate(stages(x%n_rows,size(self%classes_),size(self%estimators_,1)))
+    do t=1,size(self%estimators_,1)
+      stages(:,:,t)=gbc_probabilities(self,raw(:,:,t))
+    end do
+  end function
+  function gbc_staged_predict_csr(self,x) result(stages)
+    class(gradient_boosting_classifier), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    integer, allocatable :: stages(:,:)
+    real(dp), allocatable :: raw(:,:,:)
+    integer :: t
+    raw=self%staged_decision_function(x); allocate(stages(x%n_rows,size(self%estimators_,1)))
+    do t=1,size(self%estimators_,1)
+      if(size(self%classes_)==2) then
+        stages(:,t)=self%classes_(merge(2,1,raw(:,1,t)>=0))
+      else
+        stages(:,t)=self%classes_(maxloc(raw(:,:,t),dim=2))
+      end if
+    end do
+  end function
+  function gbc_apply_csr(self,x) result(leaves)
+    class(gradient_boosting_classifier), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    integer, allocatable :: leaves(:,:,:)
+    integer :: t,k
+    type(csr_matrix)::query
+    call require(allocated(self%estimators_),'GradientBoostingClassifier is not fitted')
+    query=boosting_query_csr(x,self%n_features_in_)
+    allocate(leaves(x%n_rows,size(self%estimators_,1),self%n_trees_per_iteration_))
+    do k=1,self%n_trees_per_iteration_
+      do t=1,size(self%estimators_,1)
+        leaves(:,t,k)=self%estimators_(t,k)%apply(query,check_input=.false.)
+      end do
+    end do
+  end function
+  function boost_predict_csr(self,x) result(y)
+    class(gradient_boosting_regressor), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp) :: y(x%n_rows)
+    integer :: i
+    type(csr_matrix)::query
+    call require(allocated(self%estimators_),'gradient boosting is not fitted'); y=self%init_
+    query=boosting_query_csr(x,self%n_features_in_)
+    call require(x%n_cols==self%n_features_in_,'gradient boosting query width mismatch')
+    do i=1,size(self%estimators_)
+      y=y+self%learning_rate*self%estimators_(i)%predict(query,check_input=.false.)
+    end do
+  end function
+  real(dp) function boost_score_csr(self,x,y,sample_weight) result(v)
+    class(gradient_boosting_regressor), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    v=r2_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+  function boost_staged_predict_csr(self,x)result(stages)
+    class(gradient_boosting_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::stages(:,:),prediction(:)
+    integer::i
+    type(csr_matrix)::query
+    call require(allocated(self%estimators_),'gradient boosting is not fitted')
+    query=boosting_query_csr(x,self%n_features_in_)
+    call require(x%n_cols==self%n_features_in_,'gradient boosting query width mismatch')
+    allocate(stages(x%n_rows,size(self%estimators_)),prediction(x%n_rows));prediction=self%init_
+    do i=1,size(self%estimators_)
+      prediction=prediction+self%learning_rate*self%estimators_(i)%predict(query,check_input=.false.);stages(:,i)=prediction
+    end do
+  end function
+  function boost_apply_csr(self,x)result(leaves)
+    class(gradient_boosting_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::leaves(:,:)
+    integer::i
+    type(csr_matrix)::query
+    call require(allocated(self%estimators_),'gradient boosting is not fitted')
+    query=boosting_query_csr(x,self%n_features_in_)
+    call require(x%n_cols==self%n_features_in_,'gradient boosting query width mismatch')
+    allocate(leaves(x%n_rows,size(self%estimators_)))
+    do i=1,size(self%estimators_);leaves(:,i)=self%estimators_(i)%apply(query,check_input=.false.);end do
+  end function
+  function boosting_query_csr(x,nfeatures)result(query)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::nfeatures
+    type(csr_matrix)::query
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'gradient boosting sparse features must be nonempty')
+    call require(x%n_cols==nfeatures,'gradient boosting query width mismatch')
+    query=prepare_tree_queries(x)
+    call require(all(ieee_is_finite(query%data)),'gradient boosting sparse features must be finite after float32 conversion')
   end function
 end module

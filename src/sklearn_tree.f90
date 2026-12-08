@@ -20,6 +20,7 @@ module sklearn_tree
   implicit none
   private
   public :: fit_isolation_tree
+  public :: fit_boosting_tree
   public :: fit_forest_tree,check_tree_queries,prepare_tree_queries,prepare_tree_training_csc
   interface check_tree_queries
     module procedure check_tree_queries_dense,check_tree_queries_csr
@@ -1614,6 +1615,18 @@ contains
     else
       call build_weighted_tree(self,x,y,[integer::],self%criterion,spread(1._dp,1,size(y)),random_stream=random_stream)
     end if
+  end subroutine
+  ! Internal boosting entry: already validated/canonical float32 CSC, with
+  ! the controller's mutable RandomState (ensemble/_gb.py, BSD-3-Clause).
+  subroutine fit_boosting_tree(self,x,y,random_stream,sample_weight)
+    class(decision_tree_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:),sample_weight(:)
+    type(legacy_random_state),intent(inout)::random_stream
+    real(dp),allocatable::dummy(:,:)
+    allocate(dummy(0,x%n_cols))
+    call build_weighted_tree(self,dummy,y,[integer::],self%criterion,sample_weight, &
+      random_stream=random_stream,check_input=.false.,sparse_design=x)
   end subroutine
   subroutine prepare_class_labels(self,y,flat)
     class(decision_tree_classifier),intent(inout)::self

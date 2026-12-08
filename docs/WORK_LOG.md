@@ -20721,3 +20721,18 @@ recorded workspace. Existing MIT integration and sklearn BSD attribution
 remain in force. Counts stay 225 public types / 207 estimator names; no
 dependency or algorithm extension is added. Full sklearn equivalence remains
 unfinished. Nothing was pushed.
+
+
+2026-12-07: Sparse classic GradientBoosting fitting/queries and composition.
+CSR/CSC fit and CSR responses use shared CART with legacy RNG, terminal
+updates, OOB sampling, warm starts and validation stopping; no dense design.
+Checked/scoped-O3: 840 Source configurations / 1848 fit snapshots plus 26
+composition configurations; 48248 comparison groups, max error 8.88e-16.
+Each profile: 11 native programs, 7 guards, retained 784 tree/1680 forest
+Source configurations; fpm consumer, 293 snapshot artifacts, matching modules.
+Wide 2000x20000 CSR fit: peaks 10866688/10686464 bytes. Independent frozen
+input/Source/artifact audit passes; 285 native sources unchanged vs 578e3b6.
+Removed 24 owned executables (575670361 logical/297342093 stored bytes);
+629 retained files pass post-cleanup audit. Evidence: validation/results/
+sparse_gradient_boosting. MIT/BSD attribution retained; counts225/207; no push.
+Overall sklearn translation goal remains active and incomplete.

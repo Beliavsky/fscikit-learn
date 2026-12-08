@@ -87,6 +87,8 @@ Trees and forests also support integer, fractional, `sqrt`, `log2`, and all-feat
 budgets through `set_max_features`, including typed parameter searches.
 Classic regression boosting supports weighted squared, absolute, quantile and
 Huber losses, staged outputs, and composition through the shared estimator registry.
+Classic regression/classification boosting also accepts CSR/CSC fitting and CSR
+queries, including sparse composition; see the [sparse boosting API](docs/API.md#classic-gradient-boosting-sparse-features).
 Matrix-target cross-validation supports documented native estimator families, with multiple scores,
 out-of-fold predictions and probability lists; see [API details](docs/API.md).
 

@@ -1,6 +1,7 @@
 ! CSR leaf dispatch for typed composition; sklearn contracts retain BSD notices.
 ! Storage routing and adapters are original MIT integration.
 module sklearn_sparse_base_dispatch
+ use sklearn_classic_gradient_boosting,only:gradient_boosting_regressor,gradient_boosting_classifier
  use sklearn_tree,only:decision_tree_classifier,decision_tree_regressor
  use sklearn_ensemble,only:random_forest_classifier,random_forest_regressor
  use sklearn_common,only:dp,require
@@ -26,6 +27,7 @@ contains
   real(dp),optional,intent(in)::weights(:)
   select type(model)
   class is(decision_tree_classifier);call model%fit(x,y,weights)
+  type is(gradient_boosting_classifier);call model%fit(x,y,weights)
   class is(random_forest_classifier);call model%fit(x,y,weights)
   class is(logistic_regression)
    call model%fit(x,y,weights)
@@ -65,6 +67,7 @@ contains
   real(dp),optional,intent(in)::weights(:)
   select type(model)
   class is(decision_tree_regressor);call model%fit(x,y,weights)
+  type is(gradient_boosting_regressor);call model%fit(x,y,weights)
   class is(random_forest_regressor);call model%fit(x,y,weights)
   type is(svr);call model%fit(x,y,weights)
   type is(nu_svr);call model%fit(x,y,weights)
@@ -108,6 +111,7 @@ contains
   integer,allocatable::values(:)
   select type(model)
   class is(decision_tree_classifier);values=model%predict(x)
+  type is(gradient_boosting_classifier);values=model%predict(x)
   class is(random_forest_classifier);values=model%predict(x)
   class is(logistic_regression);values=model%predict(x)
   type is(sgd_classifier);values=model%predict(x)
@@ -138,6 +142,7 @@ contains
   real(dp),allocatable::values(:)
   select type(model)
   class is(decision_tree_regressor);values=model%predict(x)
+  type is(gradient_boosting_regressor);values=model%predict(x)
   class is(random_forest_regressor);values=model%predict(x)
   type is(svr);values=model%predict(x)
   type is(nu_svr);values=model%predict(x)
@@ -172,6 +177,7 @@ contains
   real(dp),allocatable::values(:,:)
   select type(model)
   class is(decision_tree_classifier);values=model%predict_proba(x)
+  type is(gradient_boosting_classifier);values=model%predict_proba(x)
   class is(random_forest_classifier);values=model%predict_proba(x)
   class is(logistic_regression);values=model%predict_proba(x)
   type is(sgd_classifier);values=model%predict_proba(x)
@@ -198,6 +204,7 @@ contains
   type(csr_matrix),intent(in)::x
   real(dp),allocatable::values(:,:)
   select type(model)
+  type is(gradient_boosting_classifier);values=model%decision_function(x)
   class is(logistic_regression);values=model%decision_function(x)
   type is(sgd_classifier);values=model%decision_function(x)
   type is(perceptron);values=model%decision_function(x)
