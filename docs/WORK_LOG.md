@@ -20920,3 +20920,31 @@ The full sklearn translation goal remains ongoing.
   validation/results/target_pipeline. Original MIT and sklearn BSD retained.
 - Core remains 225 types / 207 estimator counterparts. General routing,
   arbitrary/nested Bagging bases and broader parity remain unfinished. No push.
+
+
+2026-12-08: Direct nested targets and signed LSQR compatibility
+- Add direct TransformedTargetRegressor nesting with dense/CSR and mixed
+  Pipeline layouts, independent transforms, singleton squeeze, joint responses,
+  recursive constructor clones and fitted metadata at each level.
+- Delegate finite signed fitting weights to the underlying estimator. Remove
+  the wrapper's universal sign restriction while retaining leaf-specific rules.
+- Match Source Ridge LSQR negative-weight fits: NaN coefficients/predictions
+  and iteration counts, followed by controlled nonfinite score rejection.
+  Atomic IEEE status scopes preserve caller modes and pre-existing flags.
+- Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3: 2040 configurations,
+  1612 accepted / 13746 groups; 388 fit and 40 scoring rejects. Check 2240 NaN
+  prediction values before paired score failures. Maximum error 1.1347670657593571e-15.
+- Independent LSQR oracle: 324 configurations / 1296 groups / 4080 NaN values,
+  all eight functional overloads plus estimator/centered CSR paths. IEEE state
+  checks pass, including existing underflow flags. Maximum error 4.4142372005570814e-17.
+- Both profiles pass 19 native suites / 24 executions / 430 guards plus the
+  retained CSR score guard. Actual fpm consumer and retained target/Pipeline
+  (1415/10338) and joint Bagging (378/5346) references pass. Supplemental Ridge
+  function 336/672 and estimator smoke-grid 240/1680 pass with zero gaps.
+- Three matching module interfaces, 298 snapshot artifacts, 292 unchanged
+  native sources relative to fe66aee. Wide CSR peaks 10412032 and 10530816 bytes.
+- Compression saves 4314809 stored bytes; remove 45 exes / 628053881 stored
+  bytes; all 629 retained artifact hashes pass. Evidence: validation/results/nested_target.
+- Update the CSR signed-weight score guard and three profile runners. Original
+  MIT and sklearn/SciPy BSD retained. Core remains 225 types / 207 counterparts;
+  complete parity and the overall translation remain unfinished. No push.

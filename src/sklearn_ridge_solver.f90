@@ -79,6 +79,9 @@ contains
     logical,optional,intent(in)::unweighted_sum
     type(ridge_solution)::fit
     type(ridge_operator)::op
+    type(ieee_status_type)::saved_status
+    call ieee_get_status(saved_status)
+    call ieee_set_halting_mode(ieee_all,.false.)
     call require(.not.stochastic_options(options),'centered CSR operator requires a deterministic ridge solver')
     op=prepare_sparse(x,sample_weight,options)
     if(present(unweighted_sum))op%unweighted_sum=unweighted_sum
@@ -86,6 +89,7 @@ contains
     op%offset=offset;allocate(op%root_weight(op%n));op%root_weight=1
     if(present(sample_weight))op%root_weight=sqrt(sample_weight)
     fit=solve_all(op,y,alpha,options,sample_weight)
+    call ieee_set_status(saved_status)
   end function
   function dense_vs(x,y,alpha,options,sample_weight)result(fit)
     real(dp),intent(in)::x(:,:)
@@ -94,8 +98,12 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     type(ridge_solution)::fit
     type(ridge_operator)::op
+    type(ieee_status_type)::saved_status
+    call ieee_get_status(saved_status)
+    call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_dense(x,sample_weight,options)
     fit=solve_all(op,reshape(y,[size(y),1]),[alpha],options,sample_weight)
+    call ieee_set_status(saved_status)
   end function
   function dense_vv(x,y,alpha,options,sample_weight)result(fit)
     real(dp),intent(in)::x(:,:)
@@ -104,8 +112,12 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     type(ridge_solution)::fit
     type(ridge_operator)::op
+    type(ieee_status_type)::saved_status
+    call ieee_get_status(saved_status)
+    call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_dense(x,sample_weight,options)
     fit=solve_all(op,reshape(y,[size(y),1]),alpha,options,sample_weight)
+    call ieee_set_status(saved_status)
   end function
   function dense_ms(x,y,alpha,options,sample_weight)result(fit)
     real(dp),intent(in)::x(:,:)
@@ -114,8 +126,12 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     type(ridge_solution)::fit
     type(ridge_operator)::op
+    type(ieee_status_type)::saved_status
+    call ieee_get_status(saved_status)
+    call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_dense(x,sample_weight,options)
     fit=solve_all(op,y,[alpha],options,sample_weight)
+    call ieee_set_status(saved_status)
   end function
   function dense_mv(x,y,alpha,options,sample_weight)result(fit)
     real(dp),intent(in)::x(:,:)
@@ -124,8 +140,12 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     type(ridge_solution)::fit
     type(ridge_operator)::op
+    type(ieee_status_type)::saved_status
+    call ieee_get_status(saved_status)
+    call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_dense(x,sample_weight,options)
     fit=solve_all(op,y,alpha,options,sample_weight)
+    call ieee_set_status(saved_status)
   end function
   function sparse_vs(x,y,alpha,options,sample_weight)result(fit)
     type(csr_matrix),intent(in)::x
@@ -134,8 +154,12 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     type(ridge_solution)::fit
     type(ridge_operator)::op
+    type(ieee_status_type)::saved_status
+    call ieee_get_status(saved_status)
+    call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_sparse(x,sample_weight,options)
     fit=solve_all(op,reshape(y,[size(y),1]),[alpha],options,sample_weight)
+    call ieee_set_status(saved_status)
   end function
   function sparse_vv(x,y,alpha,options,sample_weight)result(fit)
     type(csr_matrix),intent(in)::x
@@ -144,8 +168,12 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     type(ridge_solution)::fit
     type(ridge_operator)::op
+    type(ieee_status_type)::saved_status
+    call ieee_get_status(saved_status)
+    call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_sparse(x,sample_weight,options)
     fit=solve_all(op,reshape(y,[size(y),1]),alpha,options,sample_weight)
+    call ieee_set_status(saved_status)
   end function
   function sparse_ms(x,y,alpha,options,sample_weight)result(fit)
     type(csr_matrix),intent(in)::x
@@ -154,8 +182,12 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     type(ridge_solution)::fit
     type(ridge_operator)::op
+    type(ieee_status_type)::saved_status
+    call ieee_get_status(saved_status)
+    call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_sparse(x,sample_weight,options)
     fit=solve_all(op,y,[alpha],options,sample_weight)
+    call ieee_set_status(saved_status)
   end function
   function sparse_mv(x,y,alpha,options,sample_weight)result(fit)
     type(csr_matrix),intent(in)::x
@@ -164,8 +196,12 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     type(ridge_solution)::fit
     type(ridge_operator)::op
+    type(ieee_status_type)::saved_status
+    call ieee_get_status(saved_status)
+    call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_sparse(x,sample_weight,options)
     fit=solve_all(op,y,alpha,options,sample_weight)
+    call ieee_set_status(saved_status)
   end function
   logical function stochastic_options(options)result(stochastic)
     type(ridge_solver_options),optional,intent(in)::options
@@ -174,6 +210,11 @@ contains
     stochastic=control%solver=='sag'.or.control%solver=='saga'
     if(control%solver=='auto'.and.control%return_intercept.and..not.control%positive)stochastic=.true.
   end function
+  logical function signed_weight_options(options)result(allowed)
+    type(ridge_solver_options),optional,intent(in)::options
+    allowed=stochastic_options(options)
+    if(present(options))allowed=allowed.or.options%solver=='lsqr'
+  end function
   function prepare_dense(x,weights,options)result(op)
     real(dp),intent(in)::x(:,:)
     real(dp),optional,intent(in)::weights(:)
@@ -181,7 +222,7 @@ contains
     type(ridge_operator)::op
     call check_x(x);op%n=size(x,1);op%p=size(x,2);op%dense=x
     if(present(weights))then
-      call weight_check(weights,op%n,stochastic_options(options))
+      call weight_check(weights,op%n,signed_weight_options(options))
       if(.not.stochastic_options(options))op%dense=op%dense*spread(sqrt(weights),2,op%p)
     end if
   end function
@@ -196,7 +237,7 @@ contains
     call require(all(ieee_is_finite(x%data)),'ridge sparse data must be finite')
     op%n=x%n_rows;op%p=x%n_cols;op%is_sparse=.true.;op%sparse=x
     if(present(weights))then
-      call weight_check(weights,op%n,stochastic_options(options))
+      call weight_check(weights,op%n,signed_weight_options(options))
       if(stochastic_options(options))return
       op%sparse=rescale_csr(x,weights)
     end if
@@ -584,8 +625,8 @@ contains
     real(dp),allocatable::r(:),p(:),ap(:),tmp(:)
     real(dp)::rho,oldrho,step,denominator,threshold
     integer::it
-    logical::modes(size(ieee_all)),flags(size(ieee_all))
-    call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+    type(ieee_status_type)::saved_status
+    call ieee_get_status(saved_status)
     call ieee_set_halting_mode(ieee_all,.false.)
     allocate(x(size(b)));x=0;r=b;rho=kernel_blas_inner_product(b,b)
     threshold=tol*sqrt(rho);oldrho=0;iterations=0;converged=.false.
@@ -611,7 +652,7 @@ contains
         step=rho/denominator;x=x+step*p;r=r-step*ap;oldrho=rho;iterations=it
       end do
     end if
-    call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
+    call ieee_set_status(saved_status)
   end subroutine
   subroutine rotation(a,b,c,s,r)
     real(dp),intent(in)::a,b

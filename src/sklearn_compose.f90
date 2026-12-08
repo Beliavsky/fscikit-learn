@@ -187,6 +187,7 @@ contains
     ok=base_supported(model,.false.).or.matrix_regressor_supported(model)
     select type(model)
     type is(radius_neighbors_regressor);ok=.true.
+    type is(transformed_target_regressor);ok=.true.
     class is(dense_transformer);ok=model%bridge_supports('fit_regression')
     end select
   end function
@@ -207,7 +208,7 @@ contains
       if(allocated(model%regressor))call reset_target_clone(model%regressor)
     end select
   end subroutine
-  subroutine fit_base(model,x,y,weights)
+  recursive subroutine fit_base(model,x,y,weights)
     class(*), intent(inout) :: model
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: weights(:)
@@ -265,7 +266,6 @@ contains
     if(present(sample_weight)) then
       call require(size(sample_weight)==size(y,1),'TransformedTargetRegressor weight length mismatch')
       call require(all(ieee_is_finite(sample_weight)),'TransformedTargetRegressor weights must be finite')
-      call require(all(sample_weight>=0),'TransformedTargetRegressor weights must be nonnegative')
     end if
     call prepare_transformer(self,y)
     transformed=target_map(self%transformer_,y,.false.)
@@ -280,6 +280,18 @@ contains
     call reset_target_clone(prototype)
     if(allocated(self%regressor_)) deallocate(self%regressor_)
     select type(model=>prototype)
+    type is(transformed_target_regressor)
+      allocate(self%regressor_,source=prototype)
+      select type(fitted=>self%regressor_)
+      type is(transformed_target_regressor)
+        if(size(transformed,2)==1)then
+          call fitted%fit(x,transformed(:,1),sample_weight)
+        else
+          call fitted%fit(x,transformed,sample_weight)
+        end if
+      end select
+      self%training_dim_=2;self%n_outputs_=size(y,2);self%n_transformed_outputs_=size(transformed,2)
+      self%n_features_in_=size(x,2);return
     class is(dense_transformer)
       input%dense=x
       allocate(self%regressor_,source=prototype)
@@ -321,6 +333,8 @@ contains
     call require(size(x,2)==self%n_features_in_,'TransformedTargetRegressor query feature width mismatch')
     allocate(values(size(x,1),self%n_transformed_outputs_))
     select type(model=>self%regressor_)
+    type is(transformed_target_regressor)
+      values=model%predict_matrix(x)
     class is(dense_transformer)
       input%dense=x;values=model%bridge_regression(input)
     type is(radius_neighbors_regressor)
@@ -404,7 +418,6 @@ contains
     if(present(sample_weight))then
       call require(size(sample_weight)==size(y,1),'TransformedTargetRegressor weight length mismatch')
       call require(all(ieee_is_finite(sample_weight)),'TransformedTargetRegressor weights must be finite')
-      call require(all(sample_weight>=0),'TransformedTargetRegressor weights must be nonnegative')
     end if
     call prepare_transformer(self,y)
     transformed=target_map(self%transformer_,y,.false.)
@@ -419,6 +432,18 @@ contains
     call reset_target_clone(prototype)
     if(allocated(self%regressor_))deallocate(self%regressor_)
     select type(model=>prototype)
+    type is(transformed_target_regressor)
+      allocate(self%regressor_,source=prototype)
+      select type(fitted=>self%regressor_)
+      type is(transformed_target_regressor)
+        if(size(transformed,2)==1)then
+          call fitted%fit(x,transformed(:,1),sample_weight)
+        else
+          call fitted%fit(x,transformed,sample_weight)
+        end if
+      end select
+      self%training_dim_=2;self%n_outputs_=size(y,2);self%n_transformed_outputs_=size(transformed,2)
+      self%n_features_in_=x%n_cols;return
     class is(dense_transformer)
       input%sparse=x
       allocate(self%regressor_,source=prototype)
@@ -460,6 +485,8 @@ contains
     call require(x%n_cols==self%n_features_in_,'TransformedTargetRegressor query feature width mismatch')
     allocate(values(x%n_rows,self%n_transformed_outputs_))
     select type(model=>self%regressor_)
+    type is(transformed_target_regressor)
+      values=model%predict_matrix(x)
     class is(dense_transformer)
       input%sparse=x;values=model%bridge_regression(input)
     type is(target_regressor_bundle)

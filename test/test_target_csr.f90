@@ -22,6 +22,7 @@ program test_target_csr
   real(dp),allocatable::predicted(:,:),expected(:,:),transformed(:,:),vector(:),big_y(:,:)
   integer,allocatable::ptr(:),col(:)
   real(dp),allocatable::data(:)
+  real(dp)::guard_score
   integer::i
   character(32)::mode
   call get_command_argument(1,mode)
@@ -57,6 +58,7 @@ program test_target_csr
     call model%fit(x,y,weights(:7))
   case('negative_weights')
     weights(1)=-1;call model%fit(x,y,weights)
+    guard_score=model%score(x,y)
   case('transform_samples')
     deallocate(model%transformer);f%func=>remove_row;f%check_inverse=.false.
     allocate(model%transformer,source=f);model%check_inverse=.false.;call model%fit(x,y)

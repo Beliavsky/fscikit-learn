@@ -51,7 +51,7 @@ def main():
     messages = {'unfitted': 'TransformedTargetRegressor is not fitted', 'invalid_csr': 'CSR column index is out of bounds',
                 'empty': 'TransformedTargetRegressor CSR X must be nonempty', 'samples': 'X and y sample counts differ',
                 'weights': 'TransformedTargetRegressor weight length mismatch',
-                'negative_weights': 'TransformedTargetRegressor weights must be nonnegative',
+                'negative_weights': 'TransformedTargetRegressor score predictions must be finite',
                 'transform_samples': 'TransformedTargetRegressor transformed sample count mismatch',
                 'width': 'TransformedTargetRegressor query feature width mismatch',
                 'vector': 'TransformedTargetRegressor vector prediction requires one output'}

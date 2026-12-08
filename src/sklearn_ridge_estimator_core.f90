@@ -86,9 +86,9 @@ contains
   real(dp),optional,intent(in)::sample_weight(:)
   type(ridge_solution)::fit
   real(dp),allocatable::a(:,:),b(:,:),xm(:),ym(:)
-  logical::modes(size(ieee_all)),flags(size(ieee_all))
+  type(ieee_status_type)::saved_status
   integer::j
-  call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+  call ieee_get_status(saved_status)
   call ieee_set_halting_mode(ieee_all,.false.)
   call controls(options);call check_x(x);call check_x(y)
   call require(size(x,1)==size(y,1),'Ridge target sample count mismatch')
@@ -107,7 +107,7 @@ contains
   else
    fit%intercept=0
   end if
-  call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
+  call ieee_set_status(saved_status)
  end function
  function sparse_fit(x,y,alpha,options,fit_intercept,sample_weight)result(fit)
   type(csr_matrix),intent(in)::x
@@ -119,8 +119,8 @@ contains
   type(ridge_solver_options)::o
   type(standard_scaler)::scaler
   real(dp),allocatable::b(:,:),xm(:),ym(:)
-  logical::modes(size(ieee_all)),flags(size(ieee_all))
-  call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+  type(ieee_status_type)::saved_status
+  call ieee_get_status(saved_status)
   call ieee_set_halting_mode(ieee_all,.false.)
   call controls(options);call x%validate();call check_x(y)
   call require(x%n_rows==size(y,1),'Ridge target sample count mismatch')
@@ -151,6 +151,6 @@ contains
   else
    fit=ridge_regression(x,b,alpha,o,sample_weight)
   end if
-  call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
+  call ieee_set_status(saved_status)
  end function
 end module

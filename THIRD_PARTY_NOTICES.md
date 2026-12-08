@@ -4633,3 +4633,25 @@ preserve joint fits rather than splitting response columns into independent
 estimators. Singleton columns retain Source's vector squeeze. The sklearn
 1.6.1 joint-target OOB accumulator fails with incompatible broadcasting; native
 fits report this failure explicitly. No upstream license is replaced.
+
+
+## Direct nested target regressors and delegated weight validation
+
+Direct target-wrapper composition in `src/sklearn_compose.f90` follows
+scikit-learn 1.6.1 `compose/_target.py`: clone the configured regressor, squeeze
+transformed singleton columns, fit the immediate child, and invert the child's
+predictions at each level. Finite signed weights reach the underlying regressor
+without a target-wrapper nonnegativity restriction, matching Source fit-parameter
+forwarding. Existing sklearn BSD terms remain in
+`LICENSES/scikit-learn-COPYING`. Recursive native rank, dense/CSR, constructor
+clone and owned-storage adapters are original MIT contributions.
+
+
+Signed LSQR weight rescaling in `src/sklearn_ridge_solver.f90` follows sklearn
+1.6.1 `linear_model/_ridge.py` and SciPy 1.15.3
+`sparse/linalg/_isolve/lsqr.py`, retaining negative-weight NaN coefficients and
+iteration counts. Existing sklearn/SciPy BSD terms remain in `LICENSES/`.
+Atomic IEEE environment preservation in that module and
+`src/sklearn_ridge_estimator_core.f90` is original MIT integration; it allows
+these Source-defined nonfinite results under checked native trap settings
+without leaking modes or clearing pre-existing flags.

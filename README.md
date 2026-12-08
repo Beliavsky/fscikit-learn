@@ -55,7 +55,8 @@ through their native interfaces. See the
 [example/pipeline_mixed.f90](example/pipeline_mixed.f90).
 
 TransformedTargetRegressor accepts CSR features with supported native regressors,
-including joint targets and mixed-storage Pipeline tails. See the
+including joint targets, mixed-storage Pipeline tails and directly nested target
+wrappers. Finite signed weights are delegated to the underlying regressor. See the
 [CSR target-wrapper API](docs/API.md#transformedtargetregressor-csr-features) and
 [example/target_csr.f90](example/target_csr.f90).
 

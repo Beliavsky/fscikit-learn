@@ -27164,3 +27164,71 @@ native sources relative to 26747de. Hash-preserving NTFS compression saves
 logical / 950,130,854 stored bytes); post-cleanup verification confirms all
 649 retained files. Sources, modules, objects, archives, logs and reports
 remain. Nothing is pushed; the overall translation remains active.
+
+
+## Direct nested targets and signed LSQR weights (2026-12-08)
+
+TransformedTargetRegressor can directly contain another target wrapper, with
+dense/CSR features and mixed Pipeline/target nesting. Each level independently
+clones constructors, fits transforms, squeezes singleton transformed columns,
+fits joint columns and inverts the immediate child's predictions. Expanding
+and reducing target maps preserve each level's fitted rank/output metadata.
+The wrapper no longer rejects negative weights before reaching a compatible
+leaf; finite length-matched weights are delegated without a universal sign
+restriction. Existing leaf capabilities and restrictions remain.
+
+Reference comparisons exposed a Ridge LSQR gap: sklearn accepts signed weights
+and can produce NaN coefficients and predictions, then reject scoring. Native
+LSQR now preserves these fit results and iteration counts rather than failing
+early on the signs. Atomic IEEE status preservation in the functional solver
+and Ridge preprocessing preserves modes and existing flags. The legacy target
+CSR negative-weight guard now probes the nonfinite scoring rejection, and its
+three profile runners expect the corresponding diagnostic.
+
+Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 references cover 2,040 nested
+target configurations: 1,612 accepted / 13,746 groups, 388 paired fit rejections
+and 40 paired scoring rejections. The latter include 2,240 NaN prediction
+values whose masks are checked before the controlled score error. Nine leaf
+families span direct two/three-level nesting, mixed Pipeline layouts, dense/CSR
+features, vector/singleton/joint responses, expanding/reducing transforms,
+prefitted warm prototypes and positive/signed/all-negative weights. Metadata
+and owned-copy refits are checked at every nested target/Pipeline tail.
+
+An independent LSQR oracle covers 324 configurations / 1,296 groups, including
+4,080 NaN coefficients/intercepts/predictions. It covers all eight dense/CSR
+functional vector/matrix and scalar/vector-penalty overloads, estimator fits,
+centered CSR fits, finite iteration limits and default limits. Native checks
+verify IEEE mode/flag restoration, including pre-existing underflow flags.
+Core counts remain 225 types / 207 estimator-name counterparts. Original MIT
+adapters retain sklearn/SciPy BSD attribution; complete translation is unfinished.
+
+
+Checked and optimized profiles pass the nested-target oracle at maximum scaled
+error 1.1347670657593571e-15 and the independent signed LSQR oracle at
+4.4142372005570814e-17. Each profile passes 19 native suites / 24 executions
+and 430 guards, including all 428 paired Source rejections and two invalid
+Pipeline-regressor guards. A further retained CSR scoring guard passes per
+profile. The actual fpm consumer builds and passes the complete accepted
+nested-target reference. Three changed module interfaces match the fresh
+298-artifact package snapshot; optimization applies to those modules, with
+remaining dependencies and drivers checked.
+
+Retained target/Pipeline references pass (1,415 configurations / 10,338 groups),
+as do joint Bagging references (378 / 5,346). Supplemental Source comparisons
+cover 336 functional Ridge solver configurations / 672 groups and the complete
+smoke-grid Ridge estimator suite (240 configurations / 1,680 groups, all solver
+families, weighted/dense/CSR/joint/intercept routes plus existing zero/signed
+cases). Both profiles have strict parity and zero numeric gaps at the existing
+gates; maximum scaled errors are 1.7711179135913133e-14 and
+3.4412716092030206e-9 respectively. Wide three-level target nesting fits and
+queries a 1,000 by 20,000 CSR design with 2,000 stored entries and three targets.
+Peaks are 10,412,032 checked / 10,530,816 optimized bytes, below 128 MiB and the
+160,000,000-byte dense design. Evidence is in validation/results/nested_target.
+
+
+Final audit verifies all frozen inputs/primary sources and confirms 292 native
+sources unchanged relative to fe66aee. NTFS compression preserves hashes and
+saves 4,314,809 stored bytes. Cleanup removes 45 owned temporary executables
+(1,155,325,333 logical / 628,053,881 stored bytes); post-cleanup verification
+confirms all 629 retained files. Sources, module interfaces, objects, archives,
+logs and reports remain. Nothing is pushed; the overall translation stays active.

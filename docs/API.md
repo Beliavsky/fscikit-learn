@@ -19119,8 +19119,9 @@ pipelines are reset recursively; the original configured prototype is retained.
 This differs from directly refitting a warm Pipeline, which follows its leaf's
 ordinary lifecycle. Native explicit sample weights reach the final compatible
 regressor; reference validation uses sklearn's recursively named final-step
-fit parameters, without enabling general metadata routing. Existing target-wrapper
-validation still requires finite, nonnegative fitting weights.
+fit parameters, without enabling general metadata routing. Target-wrapper
+validation requires finite, length-matched fitting weights; sign restrictions
+are delegated to the underlying regressor.
 
 A transformed singleton column is squeezed to a vector before fitting the
 regressor, even when the original response was a one-column matrix. Multiple
@@ -19160,3 +19161,38 @@ because its accumulator is one-dimensional; native joint fits with `oob_score`
 report incompatible broadcasting after member fitting. Scalar/singleton OOB
 behavior is unchanged. BaggingClassifier in the pinned baseline requires one
 classification target; independent multioutput classification uses the wrapper.
+
+
+## Direct nested target regressors and signed weights
+
+`transformed_target_regressor%regressor` may itself own a configured
+`transformed_target_regressor`. Dense and CSR feature fits and queries recurse
+through each immediate child. This supports direct chains of target wrappers
+and mixed nesting with Pipeline, including dense-to-CSR prefixes. Each level
+cold-clones its constructor, independently fits its target transformer, squeezes
+transformed singleton columns before child fitting and jointly fits multiple
+transformed columns. Predictions invert the immediate child's target transform
+before applying the parent's inverse. `transformed_predict` therefore returns
+the immediate child's fully inverted response in the parent's transformed units.
+
+Each level retains its own `training_dim_`, `n_outputs_`,
+`n_transformed_outputs_` and original input feature count. Expanding and reducing
+target transforms can change dimensions between levels. Owned assignments and
+refits preserve the original prototype and other fitted copies.
+
+The target wrapper validates weight length and finiteness, then delegates
+weight signs to the underlying regressor. It no longer imposes a universal
+nonnegativity restriction. Supported signed Dummy, CART, forest and Bagging
+fits follow the leaf's behavior; unsupported weighted estimators still reject
+weights. Existing leaf-specific restrictions remain. Pipeline weights correspond
+to sklearn's recursively named final-step fit parameters, without introducing
+general metadata routing.
+
+Ridge with `solver='lsqr'` follows sklearn 1.6.1's signed-weight square-root
+rescaling: fitting can succeed with NaN coefficients/intercepts and predictions,
+while scoring rejects nonfinite predictions. This is Source behavior, not a
+successful finite numerical solution. Functional `ridge_regression` overloads
+and the centered CSR Ridge path preserve the same coefficients and iteration
+counts. Other solver-specific restrictions remain. Atomic IEEE status scopes
+preserve the caller's modes and flags, including pre-existing flags, while
+allowing Source-defined NaN results under checked trap settings.
