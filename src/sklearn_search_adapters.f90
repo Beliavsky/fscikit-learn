@@ -10,7 +10,7 @@ module sklearn_search_adapters
   use sklearn_parameter_space, only: parameter_set,parameter_value
   use sklearn_base_dispatch, only: base_supported,train_classifier,train_regressor,labels,regression, &
     probabilities,decisions,base_classes,base_decision
-  use sklearn_linear_model, only: ard_regression,bayesian_ridge,linear_regression,ridge,elastic_net,logistic_regression,tweedie_regressor,huber_regressor,ransac_regressor
+  use sklearn_linear_model, only: ard_regression,bayesian_ridge,linear_regression,ridge,elastic_net,elastic_net_cv,lasso_cv,logistic_regression,tweedie_regressor,huber_regressor,ransac_regressor
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
   use sklearn_sgd_clone, only: reset_sgd_fit
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb
@@ -555,6 +555,43 @@ contains
         if(value%kind/=5)then
           call require(value%as_text()=='balanced','RidgeClassifier class_weight requires balanced or None')
           model%class_weight_balanced=.true.
+        end if
+      case default;done=.false.
+      end select
+    class is(elastic_net_cv)
+      select case(name)
+      case('alphas')
+        if(allocated(model%alphas))deallocate(model%alphas)
+        if(value%kind/=5)model%alphas=value%as_real_vector()
+      case('l1_ratio')
+        select type(model)
+        type is(lasso_cv)
+          call require(.false.,'LassoCV does not expose l1_ratio')
+        class default
+          if(value%kind==6)then
+            model%l1_ratios=value%as_real_vector()
+          else
+            model%l1_ratios=[value%as_real()]
+          end if
+        end select
+      case('cv')
+        model%cv=value%as_integer()
+        if(allocated(model%splits))deallocate(model%splits)
+      case('n_alphas');model%n_alphas=value%as_integer()
+      case('eps');model%eps=value%as_real()
+      case('tol');model%tol=value%as_real()
+      case('max_iter');model%max_iter=value%as_integer()
+      case('fit_intercept');model%fit_intercept=value%as_logical()
+      case('positive');model%positive=value%as_logical()
+      case('random_state');model%random_state=value%as_integer()
+      case('selection');model%selection=value%as_text()
+      case('precompute')
+        if(value%kind==3)then
+          model%precompute='false'
+          if(value%as_logical())model%precompute='true'
+        else
+          call require(value%as_text()=='auto','search coordinate CV precompute requires bool or auto')
+          model%precompute='auto'
         end if
       case default;done=.false.
       end select
@@ -1250,6 +1287,8 @@ contains
       type is(pipeline)
         call model%fit(x,yr,sample_weight)
       type is(transformed_target_regressor)
+        call model%fit(x,yr,sample_weight)
+      class is(elastic_net_cv)
         call model%fit(x,yr,sample_weight)
       type is(linear_regression)
         w=1;if(present(sample_weight)) w=sample_weight

@@ -26123,3 +26123,55 @@ Evidence is under validation/results/range_parameters. Core counts stay
 parameter bindings and complete sklearn equivalence remain unfinished. Existing
 MIT/BSD notices remain intact; no dependency or public extension is added.
 Nothing was pushed.
+
+
+## Coordinate-CV constructor grids and weighted search: final verification (2026-12-07)
+
+Scalar ElasticNetCV/LassoCV and matrix MultiTaskElasticNetCV/MultiTaskLassoCV
+search adapters accept vector alphas or None. Elastic-net CV classes accept
+scalar/vector l1_ratio, replacing earlier constructor lists. Scalar CV dispatch
+now handles its CV-specific controls and rejects non-Source inherited alpha,
+warm_start and LassoCV l1_ratio parameters. Integer cv replaces explicit fold
+constructors. Weighted direct scalar-CV search calls the weighted native method.
+Supported names/shape adaptations are documented in API.md.
+
+Checked and scoped-O3 profiles each pass 144 Source configurations / 2,304
+comparison groups, ten native tests and five parameter rejection guards. Cases
+cover two seeds, four CV counterparts, vector/column/joint targets, weighted
+scalar fitting, cyclic/random selection, positive coefficients, precompute,
+explicit/automatic alpha grids, scalar/vector ratios and nested outer searches.
+Direct, Pipeline, scalar target-transformer and nested multi-task Pipeline paths
+are compared. Selected penalties, coefficients, intercepts, complete alpha/MSE
+grids, candidate vector payloads, fold scores, refits and preserved caller
+predictions match sklearn 1.6.1. Maximum absolute Source error is
+3.1974423109204508e-14. Source expectations are cached only with pinned versions and
+matching generator/official-source hashes.
+
+Initial diagnostics exposed a missing weighted scalar-CV fit route, which is
+fixed, plus shared-alpha and multi-task coefficient ordering differences in the
+new harness. Shape normalization repeats Source's explicit shared alpha vector
+per ratio; coefficient emission uses a canonical order. Original Source values
+remain identical except that alpha-vector repetition; all corrected Source
+expectations remain identical through the coefficient-emission fix. Initial
+failed reports, helpers and logs remain. One historical failed-run executable
+is unavailable; its captured hash and original inputs/logs are retained, without
+a surviving-binary claim. Current successful binaries are audited before cleanup.
+
+A compile attempt failed for lack of disk space. Compression of 40 retained
+archives freed 1,310,455,904 physical bytes, with
+all logical SHA256 hashes unchanged. The failed build log is retained and the
+rebuild succeeds; pipe-based diagnostic/profile compilation avoids intermediate
+assembly files. A fresh actual fpm consumer builds the whole package and passes
+the new unit test. Four profile module interfaces match that package. The audit
+verifies frozen inputs, package/profile artifacts, oracle preservation and
+288 unchanged native sources against 673ee87. Optimization is scoped to search
+and matrix dispatch; numerical dependencies and all drivers remain checked.
+
+Final and post-cleanup audits pass. Cleanup removes 26
+verified task-owned temporary executables: 816,429,208 logical
+bytes / 446,490,227 physical stored bytes. Sources,
+modules, objects, archives and reports remain. Evidence is under
+validation/results/coordinate_cv_parameters. Core counts remain 225 types /
+207 estimator names. Existing MIT/BSD notices remain intact; no dependency or
+public extension is introduced. Full sklearn equivalence remains unfinished.
+Nothing was pushed.

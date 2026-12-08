@@ -11106,3 +11106,19 @@ all artifact hashes and unchanged native files; --after-cleanup checks retained
 hashes and exact controlled executable removals. Preserve historical evidence
 under validation/results/range_parameters when running fresh validation cycles.
 Run helpers from the repository root. Existing consumers need recompilation.
+
+
+## Coordinate-CV constructor grids
+
+compare_coordinate_cv_parameters.py generates Source oracles for 144 nested-CV
+cases using --write-oracles; --oracles verifies generator/source hashes and
+pinned sklearn/NumPy/SciPy versions. check_coordinate_cv_parameters.py runs
+frozen checked/scoped-O3 profiles, ten native regression tests, five rejection
+guards and a fresh actual-fpm consumer. verify_coordinate_cv_parameters.py
+audits Source preservation and shape normalization, package interfaces, current
+artifacts and unchanged native files; --after-cleanup verifies retained hashes
+and exact controlled executable deletions. Original failed diagnostics and the
+disk-full build log are retained under validation/results/coordinate_cv_parameters.
+One historical failed-run executable is explicitly unavailable; current successful
+binaries are audited before removal. Use separate output locations for new
+validation cycles and run helpers from the repository root.

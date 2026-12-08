@@ -185,12 +185,22 @@ contains
    do i=1,size(parameters%items)
     associate(item=>parameters%items(i))
      select case(item%name)
-     case('cv');model%cv=item%value%as_integer()
+     case('cv')
+      model%cv=item%value%as_integer()
+      if(allocated(model%splits))deallocate(model%splits)
+      if(allocated(model%test_fold))deallocate(model%test_fold)
+     case('alphas')
+      if(allocated(model%alphas))deallocate(model%alphas)
+      if(item%value%kind/=5)model%alphas=item%value%as_real_vector()
      case('n_alphas');model%n_alphas=item%value%as_integer()
      case('eps');model%eps=item%value%as_real()
      case('l1_ratio')
       call require(.not.lasso_model,'MultiTaskLassoCV does not expose l1_ratio')
-      model%l1_ratios=[item%value%as_real()]
+      if(item%value%kind==6)then
+       model%l1_ratios=item%value%as_real_vector()
+      else
+       model%l1_ratios=[item%value%as_real()]
+      end if
      case('tol');model%tol=item%value%as_real()
      case('max_iter');model%max_iter=item%value%as_integer()
      case('fit_intercept');model%fit_intercept=item%value%as_logical()

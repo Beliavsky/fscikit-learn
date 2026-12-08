@@ -18603,3 +18603,31 @@ Fortran consumers; binaries/modules built with its previous layout must not be
 mixed with the new package. Normal fpm dependency rebuilding handles this.
 The validation snapshots for this increment rebuild the complete package and
 all dependent modules before running any new ABI tests.
+
+
+## Coordinate-descent CV parameter grids
+
+ElasticNetCV, LassoCV, MultiTaskElasticNetCV and MultiTaskLassoCV accept alphas
+as a numeric-vector search value or None. None removes an earlier explicit
+constructor grid and restores automatic generation using n_alphas/eps. Each
+complete vector is one outer-search candidate. ElasticNetCV and
+MultiTaskElasticNetCV also accept scalar or numeric-vector l1_ratio values;
+setting a scalar replaces an earlier ratio list. Lasso CV classes reject
+l1_ratio because it is not a constructor parameter in sklearn 1.6.1.
+
+The scalar CV adapters expose cv, n_alphas, eps, tol, max_iter, fit_intercept,
+positive, random_state, selection and precompute. precompute accepts booleans
+or auto; matrix-valued Gram parameters are outside this scalar/vector storage.
+CV alpha and warm_start are rejected as ordinary-estimator parameters that
+these Source CV constructors do not expose. Integer cv replaces earlier typed
+explicit split arrays; the multi-task adapter also clears its test_fold alias.
+Seed controls use the existing nonnegative integer interface.
+
+These routes work through Pipeline step prefixes, scalar target-regressor
+regressor__ paths and matrix model-selection adapters. Weighted direct scalar-CV
+search uses the native weighted CV fit method. Multi-task fit retains its Source
+restriction against sample_weight. Native learned alpha grids store one column
+per ratio; Source may expose a single shared vector for an explicit alpha grid.
+Reference comparisons replicate that shared grid for shape normalization while
+checking all values and complete MSE paths. Scalar CV and multi-task coefficient
+arrays use their documented rank/orientation adapters.
