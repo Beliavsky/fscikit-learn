@@ -21519,3 +21519,31 @@ translation remains unfinished.
   retained 643 files with SHA256 verification. Hash-preserving
   compression saved 47486405 stored bytes across 663 artifacts.
   Original MIT code and existing sklearn/NumPy attribution retained. No push.
+
+2026-12-08: KernelPCA shared RandomState across solver and storage routes.
+- Add optional legacy_random_state to dense/CSR fit and fit_transform. The
+  constructor integer seed stays unchanged; state pointer association is
+  private to fitting and not stored. All four entry paths preserve full IEEE
+  status, including preexisting flags. Existing seed calls remain valid.
+- Randomized solving advances Gaussian projection draws at the capped width.
+  ARPACK consumes uniform v0 draws even at full-width dense fallback. Dense
+  solves consume no draws; auto follows Source's 200-sample/10-component
+  boundaries. Uniform draws preserve previously cached Gaussian values.
+- Both checked and optimized new grids pass all 744 configurations / 1488
+  fits, including 98 inverse-enabled configurations. Dense/CSR/precomputed,
+  three seeds (uint32 max included), warmed caches, repeated models, both
+  methods, all solvers, auto boundaries, one-sample/zero spectra, clipping/
+  zero removal and inverse mappings are covered. Strict gate remains 3e-7,
+  Gaussian gate 3e-15 (observed suffix error zero), raw continuation exact.
+- Each profile passes 12 native suites, 274 legacy randomized cases, 216
+  dense/CSR cases, 225 ARPACK/auto cases, 4520 preimage groups / 452 fixtures,
+  452 ridge residual checks, 14 inverse rejections and 12 randomized guards.
+- Fresh fpm consumer validates public facade; 301-artifact snapshot matches
+  profile interfaces. Only changed KernelPCA receives -O3, dependencies and
+  drivers stay checked. Query/inverse arithmetic and other 297 native source
+  files unchanged. Preimage validator gains optional isolated results path.
+- Evidence: validation/results/kernel_state. Final and post-cleanup audits
+  pass. Removed 39 owned TEMP executables (114699490 stored bytes);
+  SHA256 verified 623 retained files. Hash-preserving compression
+  saved 96676613 stored bytes across 634 artifacts.
+  Original MIT and existing sklearn/NumPy attribution retained. No push.

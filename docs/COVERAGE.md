@@ -28089,3 +28089,45 @@ unchanged. A fresh fpm consumer passes the public facade state tests, with a
 modules receive -O3; dependencies and drivers remain checked. The other 296
 native sources are unchanged. Evidence is retained in
 validation/results/factor_state with complete_with_retained_failures status.
+
+## KernelPCA shared RandomState lifecycle (2026-12-08)
+
+Dense/CSR fitting and fit_transform accept an advancing legacy_random_state.
+Dense solves leave the state unchanged. Randomized solving draws its normal
+projection matrix using the effective capped width. ARPACK consumes the
+uniform starting vector even when a full-width request triggers a dense
+fallback, matching Source's _init_arpack_v0 call order. Automatic selection
+uses the same sample/component boundary. Intervening uniform draws preserve
+a previously cached Gaussian. No state pointer is stored in the model.
+
+All four fitted entry paths preserve full caller IEEE status, including
+preexisting flags. The integer seed component remains unchanged, and calls
+without an external state retain their existing private seeded behavior.
+This is a typed adapter for an existing sklearn parameter, not an extension.
+
+Preflight compares 744 configurations / 1,488 fits at the existing 3e-7 gate
+with no strict failures. It covers dense/CSR storage, linear/RBF/precomputed
+kernels, three seeds including uint32 maximum, warmed Gaussian caches, both
+fitted methods, repeated model fitting, capped and automatic counts, all four
+solver settings, automatic boundaries at 200/201 samples and 2/10 components,
+one-sample/zero spectra, component removal, power settings and inverse maps.
+Gaussian continuation uses a 3e-15 gate; uint32 continuation is exact. Positive
+eigenvectors are compared; unconstrained zero-eigenvalue bases are excluded
+as in the existing reference suite. Transforms retain their full comparison.
+
+Final checked and optimized grids each pass all 744 configurations / 1,488
+fits with zero strict failures. Gaussian suffixes match exactly in the
+observed outputs, alongside exact integer continuation. All 98 inverse-enabled
+configurations also pass. Each profile passes 12 native suites, 274 existing
+randomized cases, 216 dense/CSR cases, 225 ARPACK/auto cases, 4,520 preimage
+groups across 452 fixtures with 452 ridge residual checks and 14 inverse
+rejections, plus all 12 randomized control/input guards.
+
+A fresh fpm consumer exercises the new API through the sklearn facade and
+passes the native checks. Its 301-artifact snapshot matches profile module
+interfaces. Only the changed KernelPCA module receives -O3; dependencies and
+drivers remain checked. Query projection and inverse arithmetic, and the
+other 297 native source files, are unchanged from 55b4431. The preimage
+validator gains an optional results directory while retaining its default.
+Evidence is retained under validation/results/kernel_state. These comparisons
+cover the stated fixtures and do not establish full KernelPCA API parity.

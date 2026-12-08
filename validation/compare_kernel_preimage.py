@@ -17,7 +17,7 @@ NAMES=['eigenvalues','fit','train_transform','query','stored_latent','dual','inv
 
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--profile',choices=['checked','release'],default='checked')
- ap.add_argument('--executable',type=Path);args=ap.parse_args()
+ ap.add_argument('--executable',type=Path);ap.add_argument('--results-dir',type=Path,default=ROOT/'validation/results');args=ap.parse_args()
  exe=args.executable.resolve() if args.executable else resolve(args.profile,'reference_kernel_preimage_driver')
  checks=[];certificates=[];fixtures=[]
  for seed in [0,42,2026]:
@@ -69,7 +69,7 @@ def main():
   certificates.append(dict(fixture=index,residual=residual,bound=float(bound),passed=True))
   if (index+1)%36==0:print(index+1,'KernelPCA preimage fixtures passed',flush=True)
  sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
- results=ROOT/'validation/results';results.mkdir(exist_ok=True)
+ results=args.results_dir;results.mkdir(exist_ok=True)
  report=dict(profile=args.profile,sklearn_version=sklearn.__version__,fixtures=len(fixtures),checks=checks,
   ridge_certificates=certificates,native_sha256=sha(exe),validator_sha256=sha(Path(__file__)),
   source_sha256={'decomposition/_kernel_pca.py':sha(Path(sklearn.__file__).parent/'decomposition/_kernel_pca.py')})

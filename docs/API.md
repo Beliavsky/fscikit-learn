@@ -19574,3 +19574,24 @@ These remain strict validation failures; a separate per-executed-iteration
 replay documents draw accounting without replacing the sklearn-fit oracle.
 Fit and fit_transform preserve caller IEEE status. This is a typed adapter
 for sklearn's existing RandomState parameter, not a new algorithm.
+
+## KernelPCA mutable random states
+
+Dense and CSR `kernel_pca%fit` and `fit_transform` accept the optional
+`random_state=rng` argument, where rng is a seeded
+`sklearn_legacy_rng:legacy_random_state`. The integer constructor seed remains
+unchanged and supplies the private reproducible stream when the argument is
+absent. Pass the shared state on each call to continue it across fits.
+
+Randomized solving consumes the Gaussian projection matrix for the effective
+capped component count. ARPACK creates its uniform starting vector before
+the eigensolve, including full-width calls that fall back to a dense solve.
+Dense solving consumes no values. The automatic route follows the same
+sample-count/component-count selection as sklearn, and Gaussian caches
+survive intervening ARPACK uniform draws.
+
+No borrowed state is stored in the model; the private pointer association is
+limited to the fitting call. Fit and fit_transform preserve complete caller
+IEEE status. This adapts sklearn's existing RandomState parameter to native
+call syntax. Existing solver and storage limits remain documented in the
+coverage inventory.

@@ -2,6 +2,7 @@
 module sklearn_kernel_pca
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   use sklearn_common
+  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   use sklearn_arpack,only:symmetric_arpack
   use sklearn_randomized_svd_core,only:randomized_svd
   use sklearn_legacy_rng,only:legacy_random_state
@@ -64,9 +65,10 @@ contains
     call require(x%n_rows>0.and.x%n_cols>0,'kernel PCA sparse input must be nonempty')
     call require(all(ieee_is_finite(x%data)),'kernel PCA sparse input must be finite')
   end subroutine
-  subroutine initialize_fit(self,n,p)
+  subroutine initialize_fit(self,n,p,has_random_state)
     class(kernel_pca),intent(inout)::self
     integer,intent(in)::n,p
+    logical,intent(in)::has_random_state
     select case(trim(self%kernel))
     case('linear','rbf','poly','polynomial','sigmoid','cosine','precomputed')
     case('callable')
@@ -81,7 +83,7 @@ contains
     call require(self%tol>=0,'kernel PCA tol must be nonnegative')
     call require(self%max_iter>=0,'kernel PCA max_iter must be positive or 0 for default')
     call require(self%iterated_power>=-1,'kernel PCA iterated_power must be nonnegative or -1 for auto')
-    call require(self%random_state>=0,'kernel PCA random_state must be nonnegative')
+    if(.not.has_random_state)call require(self%random_state>=0,'kernel PCA random_state must be nonnegative')
     call require(ieee_is_finite(self%alpha),'kernel PCA alpha must be finite and nonnegative')
     call require(self%alpha>=0,'kernel PCA alpha must be finite and nonnegative')
     call require(ieee_is_finite(self%gamma).and.ieee_is_finite(self%coef0),'kernel PCA controls must be finite')
@@ -94,21 +96,28 @@ contains
     if(self%gamma_<0)self%gamma_=1._dp/p
     call require(self%gamma_>=0.and.self%degree>=0,'invalid kernel PCA parameters')
   end subroutine
-  subroutine kpca_fit(self,x)
+  subroutine kpca_fit(self,x,random_state)
     class(kernel_pca),intent(inout)::self
     real(dp),intent(in)::x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
+    type(ieee_status_type)::status
     real(dp),allocatable::k(:,:)
-    call check_x(x);call initialize_fit(self,size(x,1),size(x,2))
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call check_x(x);call initialize_fit(self,size(x,1),size(x,2),present(random_state))
     self%x_fit_=x;self%sparse_fit_=.false.
     if(allocated(self%x_fit_csr_))deallocate(self%x_fit_csr_)
-    k=gram(self,x,x);call fit_kernel(self,k)
+    k=gram(self,x,x);call fit_kernel(self,k,random_state)
     if(self%fit_inverse_transform)call learn_inverse(self,x)
+    call ieee_set_status(status)
   end subroutine
-  subroutine fit_csr(self,x)
+  subroutine fit_csr(self,x,random_state)
     class(kernel_pca),intent(inout)::self
     type(csr_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    type(ieee_status_type)::status
     real(dp),allocatable::k(:,:)
-    call check_sparse(x);call initialize_fit(self,x%n_rows,x%n_cols)
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call check_sparse(x);call initialize_fit(self,x%n_rows,x%n_cols,present(random_state))
     call require(self%kernel/='precomputed','kernel PCA precomputed inputs must be dense')
     call require(.not.self%fit_inverse_transform,'kernel PCA inverse fitting does not support sparse designs')
     self%x_fit_csr_=x;self%sparse_fit_=.true.
@@ -118,14 +127,17 @@ contains
     else
       k=pairwise_kernels(x,x,metric=self%kernel,gamma=self%gamma_,degree=self%degree,coef0=self%coef0,filter_params=.true.)
     end if
-    call fit_kernel(self,k)
+    call fit_kernel(self,k,random_state)
+    call ieee_set_status(status)
   end subroutine
-  subroutine fit_kernel(self,k)
+  subroutine fit_kernel(self,k,random_state)
     class(kernel_pca),intent(inout)::self
     real(dp),intent(inout)::k(:,:)
     real(dp),allocatable::values(:),vectors(:,:),right(:,:),initial(:)
     integer,allocatable::order(:)
-    type(legacy_random_state)::rng
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(legacy_random_state),target::rng
+    type(legacy_random_state),pointer::active
     integer::n,c,j,p,info
     character(16)::solver
     character(96)::message
@@ -143,11 +155,19 @@ contains
       solver='dense'
       if(n>200.and.c<10)solver='arpack'
     end if
-    if(solver=='arpack'.and.c<n)then
-      allocate(initial(n));call rng%seed(self%random_state)
+    if(present(random_state))then
+      active=>random_state
+    else
+      call rng%seed(self%random_state);active=>rng
+    end if
+    if(solver=='arpack')then
+      ! Source creates v0 even when eigsh falls back to dense at full width.
+      allocate(initial(n))
       do j=1,n
-        initial(j)=2*rng%uniform()-1
+        initial(j)=2*active%uniform()-1
       end do
+    end if
+    if(solver=='arpack'.and.c<n)then
       if(self%max_iter==0)then
         call symmetric_arpack(n,c,multiply,initial,values,vectors,self%tol,info,selection='LA')
       else
@@ -156,11 +176,10 @@ contains
       write(message,'(A,I0)')'kernel PCA ARPACK iteration/extraction failed with info=',info
       call require(info==0,trim(message))
     else if(solver=='randomized')then
-      call rng%seed(self%random_state)
       if(self%iterated_power==-1)then
-        call randomized_svd(k,c,rng,values,vectors,right,flip_sign=.false.)
+        call randomized_svd(k,c,active,values,vectors,right,flip_sign=.false.)
       else
-        call randomized_svd(k,c,rng,values,vectors,right,n_iter=self%iterated_power,flip_sign=.false.)
+        call randomized_svd(k,c,active,values,vectors,right,n_iter=self%iterated_power,flip_sign=.false.)
       end if
       ! sklearn.utils.extmath._randomized_eigsh: sign(diag(Vt @ U)).
       do j=1,c
@@ -294,18 +313,26 @@ contains
     end do
     z=matmul(k,scaled)
   end function
-  function fit_transform_csr(self,x)result(z)
+  function fit_transform_csr(self,x,random_state)result(z)
     class(kernel_pca),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::z(:,:)
-    call self%fit(x)
+    type(legacy_random_state),optional,intent(inout)::random_state
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call self%fit(x,random_state)
     z=self%eigenvectors_*spread(sqrt(self%eigenvalues_),1,x%n_rows)
+    call ieee_set_status(status)
   end function
-  function kpca_fit_transform(self,x) result(z)
+  function kpca_fit_transform(self,x,random_state) result(z)
     class(kernel_pca), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
-    call self%fit(x)
+    type(legacy_random_state),optional,intent(inout)::random_state
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    call self%fit(x,random_state)
     z=self%eigenvectors_*spread(sqrt(self%eigenvalues_),1,size(x,1))
+    call ieee_set_status(status)
   end function
 end module
