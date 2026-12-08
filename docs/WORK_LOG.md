@@ -21741,3 +21741,20 @@ Post-validation cleanup removed 27 exact owned TEMP executables, reclaiming
 artifacts/reports saved 98,353,484 more bytes: 357,338,930 total (about
 341 MiB). The post-cleanup audit passes. Sources, modules, objects, archives,
 logs and reference reports remain. User files were not removed.
+
+
+2026-12-08: Add standalone Gaussian/Bayesian mixture parameter search with
+constructor-only clones, target-free likelihood fitting/scoring and selected
+model label/probability/score_samples delegation. Keep mixtures non-classifiers.
+Fresh fpm facade, 304-artifact interfaces and ten native suites pass per profile.
+Each profile passes 768 new Source fixtures, 11,712 candidate-fold/refit calls,
+and 384 trained/untrained prototype pairs. Existing 776-case outputs remain
+identical with all 84 prior strict cases retained. No estimator numerical
+bodies changed. Evidence: validation/results/mixture_search. Overall goal
+remains active; broader composition/storage/parameter parity is unfinished.
+
+Terminal cleanup removed 25 exact owned TEMP executables, reclaiming
+901,616,171 stored bytes. Hash-preserving compression of 639 retained
+artifacts/reports saved 79,790,901 more bytes: 981,407,072 total (about
+936 MiB). Post-cleanup provenance checks pass. Sources, modules, objects,
+archives, logs and reports remain; no user files were removed.

@@ -7,6 +7,7 @@ module sklearn_search
   use sklearn_resampling, only: resample
   use sklearn_numpy_ordering, only: numpy_argsort
   use sklearn_feature_composition,only:unsupervised_score_supported,mixed_transform_model,model_score_samples
+  use sklearn_mixture_search,only:mixture_supported
   use sklearn_frozen,only:frozen_estimator
   use sklearn_feature_storage,only:composition_matrix
   use sklearn_pipeline,only:inverse_model,inverse_supported
@@ -794,7 +795,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
     call require(.not.self%matrix_target_,'matrix search requires predict_class_matrix')
-    call fitted_for_prediction(self);call require(self%classifier_,'search predict_class requires a classifier')
+    call fitted_for_prediction(self);call require(self%classifier_.or.mixture_supported(self%best_estimator_),'search predict_class requires a classifier')
     y=search_labels(self%best_estimator_,x)
   end function
   function predict_proba(self,x) result(y)
@@ -802,7 +803,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:,:)
     call require(.not.self%matrix_target_,'matrix search confidence output requires matrix_response')
-    call fitted_for_prediction(self);call require(self%classifier_,'search predict_proba requires a classifier')
+    call fitted_for_prediction(self);call require(self%classifier_.or.mixture_supported(self%best_estimator_),'search predict_proba requires a classifier')
     y=search_probabilities(self%best_estimator_,x)
   end function
   function decision_function(self,x) result(y)

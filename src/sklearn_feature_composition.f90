@@ -14,6 +14,7 @@ module sklearn_feature_composition
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,maxabs_scaler,robust_scaler,simple_imputer, &
     one_hot_encoder,ordinal_encoder,knn_imputer,missing_indicator,power_transformer,quantile_transformer, &
     kbins_discretizer,spline_transformer
+  use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
   use sklearn_decomposition, only: pca,truncated_svd,fast_ica,factor_analysis,kernel_pca, &
     incremental_pca,nmf,mini_batch_nmf,latent_dirichlet_allocation, &
     sparse_pca,mini_batch_sparse_pca,dictionary_learning,mini_batch_dictionary_learning,sparse_coder
@@ -105,6 +106,8 @@ contains
     class(*),intent(in)::model
     ok=.false.
     select type(model)
+    type is(gaussian_mixture);ok=.true.
+    type is(bayesian_gaussian_mixture);ok=.true.
     type is(pca);ok=.true.
     type is(factor_analysis);ok=.true.
     type is(latent_dirichlet_allocation);ok=.true.
@@ -115,6 +118,8 @@ contains
     class(*),intent(in)::model
     ok=.false.
     select type(model)
+    type is(gaussian_mixture);ok=.true.
+    type is(bayesian_gaussian_mixture);ok=.true.
     type is(pca);ok=.true.
     type is(factor_analysis);ok=.true.
     class is(dense_transformer);ok=model%bridge_supports('score_samples')
@@ -126,6 +131,10 @@ contains
     value=0
     call require(unsupervised_score_supported(model),'estimator has no target-free score')
     select type(model)
+    type is(gaussian_mixture)
+      call require(allocated(x%dense),'mixture score requires dense input');value=model%score(x%dense)
+    type is(bayesian_gaussian_mixture)
+      call require(allocated(x%dense),'mixture score requires dense input');value=model%score(x%dense)
     type is(pca)
       call require(allocated(x%dense),'PCA score requires dense input');value=model%score(x%dense)
     type is(factor_analysis)
@@ -146,6 +155,10 @@ contains
     real(dp),allocatable::values(:)
     call require(score_samples_supported(model),'estimator has no score_samples')
     select type(model)
+    type is(gaussian_mixture)
+      call require(allocated(x%dense),'mixture score_samples requires dense input');values=model%score_samples(x%dense)
+    type is(bayesian_gaussian_mixture)
+      call require(allocated(x%dense),'mixture score_samples requires dense input');values=model%score_samples(x%dense)
     type is(pca)
       call require(allocated(x%dense),'PCA score_samples requires dense input');values=model%score_samples(x%dense)
     type is(factor_analysis)

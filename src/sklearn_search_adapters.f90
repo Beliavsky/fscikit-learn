@@ -1,5 +1,7 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
+  use sklearn_mixture_search,only:reset_mixture_fit,set_mixture_parameter
   use sklearn_decomposition_search,only:set_decomposition_parameter,reset_decomposition_fit
   use sklearn_feature_composition,only:column_transformer,feature_union,reset_composition_fit, &
     composition_supported=>supported,composition_fit=>fit_model,unsupervised_score_supported,model_unsupervised_score
@@ -102,6 +104,7 @@ contains
     type(truncated_svd)::fresh_svd
     integer :: i
     logical::handled
+    call reset_mixture_fit(model,handled);if(handled)return
     call reset_decomposition_fit(model,handled);if(handled)return
     call reset_composition_fit(model,handled)
     select type(model)
@@ -277,6 +280,7 @@ contains
         call require(.false.,'search estimator has no supported nested parameter')
       end select
     end if
+    call set_mixture_parameter(model,name,value,done);if(done)return
     call set_decomposition_parameter(model,name,value,done);if(done)return
     done=.true.
     select type(model)
@@ -1419,6 +1423,12 @@ contains
     integer, optional, intent(in) :: yi(:)
     real(dp) :: w(size(x,1))
     select type(model)
+    type is(gaussian_mixture)
+      call require(.not.present(sample_weight),'mixture fit does not accept sample_weight')
+      call model%fit(x);return
+    type is(bayesian_gaussian_mixture)
+      call require(.not.present(sample_weight),'mixture fit does not accept sample_weight')
+      call model%fit(x);return
     type is(pipeline)
       if(.not.present(yr).and..not.present(yi))then
         call require(.not.present(sample_weight),'target-free native transformer fit does not accept sample_weight')
@@ -1482,6 +1492,8 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
     select type(model)
+    type is(gaussian_mixture);y=real(model%predict(x),dp)
+    type is(bayesian_gaussian_mixture);y=real(model%predict(x),dp)
     type is(bagging_regressor);y=model%predict(x)
     type is(mlp_regressor);y=model%predict(x)
     type is(gaussian_process_regressor);y=model%predict(x)
@@ -1497,6 +1509,8 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
     select type(model)
+    type is(gaussian_mixture);y=model%predict(x)
+    type is(bayesian_gaussian_mixture);y=model%predict(x)
     type is(bagging_classifier);y=model%predict(x)
     type is(mlp_classifier);y=model%predict(x)
     type is(pipeline);y=model%predict_class(x)
@@ -1510,6 +1524,8 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:,:)
     select type(model)
+    type is(gaussian_mixture);y=model%predict_proba(x)
+    type is(bayesian_gaussian_mixture);y=model%predict_proba(x)
     type is(bagging_classifier);y=model%predict_proba(x)
     type is(mlp_classifier);y=model%predict_proba(x)
     type is(pipeline);y=model%predict_proba(x)

@@ -19812,3 +19812,35 @@ The shared numerical sampling kernel restores the caller's IEEE status and
 leaves Fortran's intrinsic global random generator untouched. Existing fitted
 state, query-width, covariance-kind and positive sample-count checks apply.
 Original MIT code retains the existing sklearn and NumPy upstream notices.
+
+
+## Native mixture parameter search
+
+GridSearchCV, RandomizedSearchCV, HalvingGridSearchCV and
+HalvingRandomSearchCV accept standalone GaussianMixture and
+BayesianGaussianMixture prototypes with fit(X). Their default scorer is mean
+log likelihood. Existing vector real/integer targets are ignored by mixture
+fitting and likelihood scoring; search still checks training indexability.
+Sample weights remain unsupported. Mixtures keep non-classifier tags and
+ordinary KFold defaults. predict_class returns integer component labels;
+predict provides the same labels through the existing real-valued adapter.
+predict_proba and score_samples delegate to the selected refitted mixture.
+No classes_ classifier metadata is fabricated.
+
+Native scalar controls include n_components, max_iter, n_init, random_state,
+tol, reg_covar, covariance_type, init_params and warm_start. Bayesian controls
+also include weight_concentration_prior_type, weight_concentration_prior,
+mean_precision_prior and degrees_of_freedom_prior. param() expresses None for
+optional Bayesian scalar priors; explicitly supplied nonpositive weight or
+degrees-of-freedom priors are rejected, rather than treated as native automatic
+sentinels. None mean precision maps to the Source default of one.
+
+Gaussian weights_init and Bayesian mean_prior accept numeric vector values
+or None. means_init, precisions_init and covariance_prior can be cleared with
+None; matrix/tensor replacement is outside the typed parameter container.
+Configure those arrays on the prototype using the documented native layouts.
+Constructor arrays and controls survive candidate cloning; learned arrays,
+iteration/feature metadata and private fitted guards are reset, even for a
+fitted warm_start prototype. Neither mixture becomes a transformer. This
+addition covers standalone search; Pipeline/Frozen mixture integration and
+general sparse or matrix-target search are not established by it.

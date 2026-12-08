@@ -28456,3 +28456,65 @@ Post-validation cleanup removed 27 exact owned TEMP executables, reclaiming
 artifacts/reports saved 98,353,484 more bytes: 357,338,930 total (about
 341 MiB). The post-cleanup audit passes. Sources, modules, objects, archives,
 logs and reference reports remain. User files were not removed.
+
+
+## Gaussian and Bayesian mixture model search (2026-12-08)
+
+Standalone GaussianMixture and BayesianGaussianMixture now participate in
+GridSearchCV, RandomizedSearchCV and both successive-halving searches.
+Constructor-only candidate cloning preserves supported scalar controls and
+initial/prior arrays while clearing all learned state, including private
+fitted guards. A fitted warm_start prototype therefore cannot leak training
+state into folds or refits. Native typed setters cover common scalar mixture
+controls, Bayesian scalar priors/None, Gaussian initial weight vectors,
+Bayesian mean vectors, and clearing configured matrix/tensor arrays with None.
+The typed container does not acquire general matrix/object replacement.
+
+Target-free fitting and default mean log-likelihood scoring accept omitted
+or existing vector real/integer targets. Mixtures remain non-classifiers,
+use ordinary KFold defaults and do not fabricate classifier class metadata.
+Search delegates integer component labels via predict_class, the existing
+real-valued predict adapter, posterior responsibilities via predict_proba,
+and per-sample likelihoods via score_samples. Sample weights are rejected.
+Shared likelihood dispatch recognizes both mixture types without admitting
+them as feature transformers. This increment covers standalone search;
+Pipeline/Frozen integration and general sparse or matrix-target fitting
+remain separate work.
+
+Fresh fpm/public-facade integration and a matching 304-artifact snapshot
+pass. Checked and optimized profiles each pass ten native suites: mixture
+search, target-free search, existing search/halving/matrix/decomposition
+search, FrozenEstimator, Pipeline and both mixture state suites. New native
+checks cover constructor-array retention, learned-state reset, None priors,
+non-classifier identity, all four searches, likelihood delegation and
+agreement between integer labels, real labels and posterior maxima.
+
+The new reference grid passes all 768 configurations per profile with zero
+strict failures at 3e-7 absolute/relative gates. It crosses both mixture
+families, four search strategies, four covariance kinds, four initializers,
+three target modes and fitted/unfitted warm prototypes, with two seeds across
+the grid. Each profile evaluates 3,648 candidate rows and 11,712 candidate-
+fold/refit fits. Another 384 prototype fits support the trained-state cases.
+All 384 fitted/unfitted pairs produce identical native search outputs.
+CV test/train tables, means/stds, exact rankings and selections, selected
+parameters, query scores, component labels, probabilities, per-sample scores
+and halving schedules match Source. Native score-vector rank/first-best
+replay checks also pass, including final-stage selection for halving.
+
+The existing 776-case decomposition/search grid is unchanged in every
+recorded native output and retains its same 84 strict reference cases in
+both profiles. Its FactorAnalysis signs and SparseCoder near-tie selections
+are not reclassified as passes. No tolerances, cases or numerical estimator
+bodies changed. Optimized verification applies -O3 only to the four changed
+adapter/controller modules; estimator dependencies and drivers stay checked.
+Frozen numerical-input hashes, interfaces, outcomes, prototype-pair identity
+and unchanged estimator sources pass the final audit. Original MIT code and
+retained upstream notices remain. No dependency, estimator type or extension
+is added. Evidence: validation/results/mixture_search. Full sklearn parity
+remains unfinished.
+
+Terminal cleanup removed 25 exact owned TEMP executables, reclaiming
+901,616,171 stored bytes. Hash-preserving compression of 639 retained
+artifacts/reports saved 79,790,901 more bytes: 981,407,072 total (about
+936 MiB). Post-cleanup provenance checks pass. Sources, modules, objects,
+archives, logs and reports remain; no user files were removed.
