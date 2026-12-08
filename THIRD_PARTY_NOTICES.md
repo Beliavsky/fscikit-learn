@@ -4722,3 +4722,13 @@ Upstream scikit-learn BSD-3-Clause attribution and terms remain applicable.
 Fortran rank 1--15, owned CSR/CSC storage, batch flattening and IEEE-state
 preservation are native adapters. Sparse accumulation follows compressed
 entry order and ignores unused storage beyond the active pointer prefix.
+
+
+### Isotonic single-column inputs and fitting/scoring weights
+
+The original MIT input-rank and scoring adapters follow scikit-learn 1.6.1
+isotonic.py IsotonicRegression, including dropping nonpositive fitting weights,
+column input flattening and ignored input_features for get_feature_names_out.
+Weighted scoring follows base.py RegressorMixin and metrics/_regression.py.
+The upstream scikit-learn BSD-3-Clause attribution and terms above remain
+applicable; existing isotonic/PAVA attribution is retained.

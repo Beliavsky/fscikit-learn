@@ -21148,3 +21148,52 @@ Compression preserves hashes and saves 12,747,378 stored bytes. Cleanup removes
 stored bytes); the post-cleanup audit verifies 633 retained files. Sources,
 modules, objects, archives, logs and reports remain. Evidence:
 validation/results/nmf_inverse. No push; full translation remains unfinished.
+
+
+## Isotonic column inputs and weight semantics (2026-12-08)
+
+Added vector/one-column X adapters for IsotonicRegression fitting, transforms,
+prediction and score; corrected forwarded column-temporary lower bounds.
+Estimator fitting filters nonpositive weights after automatic direction
+selection, matching Source. Weighted R2 accepts vector/column truth and uses
+signed score weights directly. get_feature_names_out ignores supplied names
+and returns the Source one-name array. Vector outputs and functional
+isotonic_fit's strictly positive weight policy remain. Original MIT adapters
+retain sklearn BSD attribution; core counts stay 225 types / 207 names.
+
+Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3: 2,304 configurations,
+1,296 accepted / 9,072 groups, 1,008 paired stage rejections and six parameter
+guards. Comparisons cover signed/zero/single-positive fitting weights,
+signed/all-negative/zero-total score weights, both X/truth ranks, all bounds
+modes and fit versus fit_transform. Owned copies retain fits across refits.
+
+
+The actual fpm consumer passes the full accepted reference. Checked and
+optimized profiles each pass eight native suites / nine executions and all
+1,014 paired guards. The changed isotonic interface matches the fresh
+300-artifact package snapshot; only this module uses -O3 in the optimized
+comparisons. Source bounds/scoring rejections include their prediction NaN
+masks, with no SIGFPE, SIGSEGV or uncontrolled runtime failures.
+
+Supplemental native SMACOF/MDS suites pass in each profile. Retained references
+pass their existing gates: isotonic/kernel 189 groups, dense calibration
+810 fixtures / 13,760 groups and boosting calibration 486 / 6,966. Existing
+calibration gradient/ideal-stationarity/tie diagnostics remain explicit.
+
+CSR calibration retains eight strict sigmoid label/score failures among 1,200
+configurations (1,080 accepted / 120 rejected): cases 534, 535, 546, 547,
+864, 865, 876 and 877. Both profiles preserve strict_parity=false and nonzero
+validator exits; these differences are not reclassified as Source parity.
+An independent executable linked to the retained e045228 package snapshot
+reproduces the same failures. Every native result dictionary across all 1,200
+configurations matches that baseline exactly, including the failed cases.
+These pre-existing near-tie gaps remain work for the broader translation.
+
+Final audit verifies frozen inputs, official sources, baseline snapshot hashes
+and exact baseline equivalence and confirms 296 native sources unchanged from
+e045228. Hash-preserving compression saves 17,364,699 stored bytes. Cleanup
+removes 31 owned temporary executables (544,682,383 logical /
+370,585,403 stored bytes); the post-cleanup audit verifies 621 retained
+files. Sources, modules, objects, archives, logs and reports remain. Evidence:
+validation/results/isotonic_columns. Nothing is pushed; complete translation
+remains unfinished.

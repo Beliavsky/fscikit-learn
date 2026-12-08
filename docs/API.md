@@ -19371,3 +19371,30 @@ range. Sparse indices retain the native compressed-storage checks.
 The existing NMF `w=` and MiniBatchNMF `codes=` keyword names are preserved.
 Python's deprecated `Xt` alias is not added. These methods change reconstruction
 input support; NMF fitting and forward-transform solvers are unchanged.
+
+
+## Isotonic column inputs and weighted scores
+
+`isotonic_regression` accepts real64 vectors or one-column matrices for X in
+fit, fit_transform, predict, transform and score. Fitting targets remain
+vectors; prediction/transform results are vectors for either X rank. The
+column adapters honor actual array lower bounds, including forwarded
+expression temporaries. Multi-column X remains invalid.
+
+As in sklearn 1.6.1, fit and fit_transform discard rows whose fitting
+sample_weight is zero or negative. All supplied fitting weights must be finite, with at least one
+strictly positive value. Automatic increasing/decreasing selection uses all original X/y
+rows before this filtering. The separate functional isotonic_fit retains
+its existing strictly positive weight policy.
+
+`score(x,y,sample_weight)` accepts vector or one-column truth and optional
+vector score weights, delegating to R2 with Source's default force_finite
+behavior. Score weights are used as supplied, including signed weights;
+they are not filtered by the fitting rule. Invalid zero-total weights or
+nonfinite predictions produce the shared R2 diagnostics. Predictions from
+out_of_bounds='nan' can therefore be valid predict results but invalid score
+inputs. Existing clip/raise and single-threshold constant behavior remain.
+
+`get_feature_names_out(input_features)` returns the owned one-name character
+array `['isotonicregression0']` after fitting. Its optional character array
+is ignored, including its length, matching Source's special isotonic API.

@@ -18,6 +18,7 @@ module sklearn_isotonic
     procedure :: transform=>iso_predict
     procedure :: fit_transform=>iso_fit_transform
     procedure :: score=>iso_score
+    procedure :: get_feature_names_out=>iso_names
   end type
 contains
   subroutine check_vector(x)
@@ -107,6 +108,21 @@ contains
     if(.not.forward) fitted=fitted(n:1:-1)
   end function
   subroutine iso_fit(self,x,y,sample_weight)
+    class(isotonic_regression),intent(inout)::self
+    real(dp),intent(in)::x(..),y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    select rank(x)
+    rank(1)
+      call iso_fit_vector(self,x,y,sample_weight)
+    rank(2)
+      call require(size(x,2)==1,'isotonic X must have one feature')
+      ! Forwarded expression arguments may retain a zero-origin column bound.
+      call iso_fit_vector(self,x(:,lbound(x,2)),y,sample_weight)
+    rank default
+      call require(.false.,'isotonic X must be a vector or one-column matrix')
+    end select
+  end subroutine
+  subroutine iso_fit_vector(self,x,y,sample_weight)
     class(isotonic_regression), intent(inout) :: self
     real(dp), intent(in) :: x(:),y(:)
     real(dp), intent(in), optional :: sample_weight(:)
@@ -122,7 +138,7 @@ contains
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'isotonic weight count mismatch')
       call require(all(ieee_is_finite(sample_weight)),'invalid isotonic weights')
-      call require(all(sample_weight>=0).and.any(sample_weight>0),'invalid isotonic weights')
+      call require(any(sample_weight>0),'invalid isotonic weights')
       weights=sample_weight
     end if
     order=argsort(x); m=0
@@ -140,7 +156,7 @@ contains
     if(self%auto_increasing) self%increasing_=check_increasing(x,y)
     do j=1,n
       i=order(j)
-      if(weights(i)==0) cycle
+      if(weights(i)<=0) cycle
       if(m>0) then
         if(x(i)-ux(m)<1.e-15_dp) then
           uy(m)=uy(m)+y(i)*weights(i); uw(m)=uw(m)+weights(i)
@@ -158,7 +174,21 @@ contains
     self%x_min_=ux(1); self%x_max_=ux(m)
     self%x_thresholds_=pack(ux(:m),keep); self%y_thresholds_=pack(fitted,keep)
   end subroutine
-  function iso_predict(self,x) result(y)
+  function iso_predict(self,x)result(y)
+    class(isotonic_regression),intent(in)::self
+    real(dp),intent(in)::x(..)
+    real(dp),allocatable::y(:)
+    select rank(x)
+    rank(1)
+      y=iso_predict_vector(self,x)
+    rank(2)
+      call require(size(x,2)==1,'isotonic X must have one feature')
+      y=iso_predict_vector(self,x(:,lbound(x,2)))
+    rank default
+      call require(.false.,'isotonic X must be a vector or one-column matrix')
+    end select
+  end function
+  function iso_predict_vector(self,x) result(y)
     class(isotonic_regression), intent(in) :: self
     real(dp), intent(in) :: x(:)
     real(dp), allocatable :: y(:)
@@ -201,14 +231,31 @@ contains
   end function
   function iso_fit_transform(self,x,y,sample_weight) result(z)
     class(isotonic_regression), intent(inout) :: self
-    real(dp), intent(in) :: x(:),y(:)
+    real(dp), intent(in) :: x(..),y(:)
     real(dp), intent(in), optional :: sample_weight(:)
     real(dp), allocatable :: z(:)
     call self%fit(x,y,sample_weight); z=self%predict(x)
   end function
-  real(dp) function iso_score(self,x,y) result(value)
-    class(isotonic_regression), intent(in) :: self
-    real(dp), intent(in) :: x(:),y(:)
-    value=r2_score(y,self%predict(x))
+  real(dp) function iso_score(self,x,y,sample_weight)result(value)
+    class(isotonic_regression),intent(in)::self
+    real(dp),intent(in)::x(..),y(..)
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::prediction(:)
+    prediction=self%predict(x)
+    select rank(y)
+    rank(1)
+      value=r2_score(y,prediction,sample_weight=sample_weight)
+    rank(2)
+      value=r2_score(y,prediction,sample_weight=sample_weight)
+    rank default
+      call require(.false.,'isotonic score y must be a vector or matrix')
+    end select
+  end function
+  function iso_names(self,input_features)result(names)
+    class(isotonic_regression),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%x_thresholds_),'isotonic regression is not fitted')
+    names=[character(len('isotonicregression0'))::'isotonicregression0']
   end function
 end module

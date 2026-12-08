@@ -811,13 +811,15 @@ Numerical scaling and ill-conditioned fixed points can still limit convergence.
 
 ## Isotonic regression and kernel approximations
 
-- `isotonic_regression` takes rank-one `x` and `y` vectors. Its `fit`,
-  `fit_transform`, `predict`, `transform`, and unweighted R2 `score` methods
-  support nonnegative sample weights with positive total mass, increasing or
-  decreasing fits, and optional automatic direction (`auto_increasing`).
+- `isotonic_regression` accepts vector or one-column `x` and vector fitting
+  targets. Its `fit` and `fit_transform` discard nonpositive sample weights,
+  requiring finite weights and at least one positive value. Prediction and
+  transform return vectors; R2 `score` accepts vector/column truth and optional
+  signed score weights. Increasing/decreasing fits and automatic direction
+  (`auto_increasing`) are supported.
   Automatic direction uses average ranks for ties and the Spearman sign; an
   undefined coefficient selects decreasing, matching sklearn, without warnings.
-  Zero-weight samples are removed after direction determination. Sorted inputs
+  Nonpositive-weight samples are removed after direction determination. Sorted inputs
   less than 1e-15 apart are grouped, as in sklearn's float64 implementation.
   Bounds default to finite `+/-huge`; `y_min <= y_max` is required.
   `out_of_bounds` accepts `nan` (default), `clip`, or `raise`. A one-threshold
@@ -825,8 +827,9 @@ Numerical scaling and ill-conditioned fixed points can still limit convergence.
   `x_thresholds_` and `y_thresholds_` omit redundant plateau interiors.
   The standalone Python `isotonic_regression` function is named `isotonic_fit`
   in Fortran to avoid colliding with the estimator type; it requires strictly
-  positive weights. `check_increasing` is also available. No rank-two input
-  overload, weighted score, warning machinery or inverse transform is supplied.
+  positive weights. `check_increasing` is also available. Feature-name output
+  returns `isotonicregression0`, ignoring supplied input names as in Source.
+  Warning objects and inverse transforms are not supplied.
 - `rbf_sampler` supplies `fit`, `transform`, and `fit_transform` with numeric
   nonnegative `gamma` (default 1) or `gamma_scale=.true.`. Scaling uses variance
   across all training entries and falls back to gamma=1 for constant data.
@@ -27508,3 +27511,58 @@ Compression preserves hashes and saves 12,747,378 stored bytes. Cleanup removes
 stored bytes); the post-cleanup audit verifies 633 retained files. Sources,
 modules, objects, archives, logs and reports remain. Evidence:
 validation/results/nmf_inverse. No push; full translation remains unfinished.
+
+
+## Isotonic column inputs and weight semantics (2026-12-08)
+
+IsotonicRegression supports vector/one-column X across fitting, transforms,
+prediction and scoring. Estimator fitting now filters nonpositive weights,
+matching Source, while automatic direction still uses original X/y. Weighted
+R2 supports vector/column truth and signed score weights without applying the
+fitting filter. Feature-name output ignores input_features and returns the
+Source class name. Vector outputs, functional isotonic_fit's weight policy,
+and existing interpolation/constant-threshold behavior remain.
+
+Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 references cover 2,304
+configurations: 1,296 accepted / 9,072 groups and 1,008 paired prediction/score
+rejections. Cases cross both X/truth ranks, fit/fit_transform, increasing/
+decreasing/auto, ordinary/zero/signed/single-positive fitting weights,
+ordinary/signed/all-negative/zero-total score weights and all three bounds
+modes with inside/outside queries. Thresholds, fitted ranges/direction,
+training/query predictions, scores, ignored names and owned-copy refits are
+checked; paired score guards retain 576 Source NaN prediction values. Six
+additional Source guards cover invalid fit weights, feature/target widths
+and unfitted names. Core counts remain 225 public types / 207 estimator
+names. Original MIT adapters retain sklearn BSD attribution; translation
+remains unfinished.
+
+
+The actual fpm consumer passes the full accepted reference. Checked and
+optimized profiles each pass eight native suites / nine executions and all
+1,014 paired guards. The changed isotonic interface matches the fresh
+300-artifact package snapshot; only this module uses -O3 in the optimized
+comparisons. Source bounds/scoring rejections include their prediction NaN
+masks, with no SIGFPE, SIGSEGV or uncontrolled runtime failures.
+
+Supplemental native SMACOF/MDS suites pass in each profile. Retained references
+pass their existing gates: isotonic/kernel 189 groups, dense calibration
+810 fixtures / 13,760 groups and boosting calibration 486 / 6,966. Existing
+calibration gradient/ideal-stationarity/tie diagnostics remain explicit.
+
+CSR calibration retains eight strict sigmoid label/score failures among 1,200
+configurations (1,080 accepted / 120 rejected): cases 534, 535, 546, 547,
+864, 865, 876 and 877. Both profiles preserve strict_parity=false and nonzero
+validator exits; these differences are not reclassified as Source parity.
+An independent executable linked to the retained e045228 package snapshot
+reproduces the same failures. Every native result dictionary across all 1,200
+configurations matches that baseline exactly, including the failed cases.
+These pre-existing near-tie gaps remain work for the broader translation.
+
+Final audit verifies frozen inputs, official sources, baseline snapshot hashes
+and exact baseline equivalence and confirms 296 native sources unchanged from
+e045228. Hash-preserving compression saves 17,364,699 stored bytes. Cleanup
+removes 31 owned temporary executables (544,682,383 logical /
+370,585,403 stored bytes); the post-cleanup audit verifies 621 retained
+files. Sources, modules, objects, archives, logs and reports remain. Evidence:
+validation/results/isotonic_columns. Nothing is pushed; complete translation
+remains unfinished.
