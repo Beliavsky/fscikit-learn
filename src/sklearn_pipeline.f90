@@ -1,6 +1,7 @@
 ! Sequential Pipeline contracts: sklearn 1.6.1 pipeline.py (BSD-3-Clause).
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
+  ! Internal inverse adapters are shared with model-selection delegation.
   use sklearn_common, only: dp,require,check_xy
   use sklearn_sparse,only:csr_matrix
   use sklearn_csc,only:csr_from_csc
@@ -22,7 +23,8 @@ module sklearn_pipeline
   use sklearn_feature_composition, only: feature_union,transformer_branch,column_transformer, &
     composition_supported=>supported,composition_fit=>fit_model,composition_fit_transform=>fit_transform_model, &
     composition_transform=>transform_model,composition_names=>model_names,input_names,integer_text,real_text, &
-    mixed_fit_model,mixed_transform_model,sparse_fit_model,sparse_transform_model,sparse_fit_map
+    mixed_fit_model,mixed_transform_model,sparse_fit_model,sparse_transform_model,sparse_fit_map, &
+    unsupervised_score_supported,score_samples_supported,model_unsupervised_score,model_score_samples
   use sklearn_function_transformer, only: function_transformer
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,maxabs_scaler,robust_scaler,power_transformer, &
     quantile_transformer,kbins_discretizer,ordinal_encoder,simple_imputer
@@ -39,6 +41,7 @@ module sklearn_pipeline
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   implicit none
   private
+  public::inverse_model,inverse_supported
   public :: pipeline,pipeline_step,feature_union,transformer_branch
   type :: pipeline_step
     character(:), allocatable :: name
@@ -71,6 +74,12 @@ module sklearn_pipeline
     procedure :: bridge_proba=>pipeline_proba
     procedure :: bridge_log_proba=>pipeline_log_proba
     procedure :: bridge_decision=>pipeline_decisions
+    procedure :: bridge_score_storage=>score_unsupervised_storage
+    procedure :: bridge_samples_storage=>score_samples_storage
+    procedure :: bridge_score_unsupervised=>score_without_target
+    procedure :: bridge_score_samples=>pipeline_score_samples
+    procedure,private::score_without_target,score_csr_without_target,pipeline_score_samples,pipeline_score_samples_csr
+    generic::score_samples=>pipeline_score_samples,pipeline_score_samples_csr
     procedure :: bridge_score_real=>score_real
     procedure :: bridge_score_integer=>score_integer
     procedure :: bridge_score_matrix=>score_matrix
@@ -124,7 +133,7 @@ module sklearn_pipeline
     procedure,private::decision_function_dense=>pipeline_decisions,decision_function_csr=>pipeline_decisions_csr
     generic::decision_function=>decision_function_dense,decision_function_csr
     procedure, private :: score_real,score_integer,score_matrix,score_integer_matrix
-    generic :: score=>score_real,score_integer,score_matrix,score_integer_matrix, &
+    generic :: score=>score_without_target,score_csr_without_target,score_real,score_integer,score_matrix,score_integer_matrix, &
       score_csr_real,score_csr_integer,score_csr_matrix,score_csr_integer_matrix
     procedure,private::score_csr_real,score_csr_integer,score_csr_matrix,score_csr_integer_matrix
     procedure :: named_step_index
@@ -690,6 +699,10 @@ contains
     type(matrix_prediction)::response
     integer,allocatable::target(:),predicted(:)
     integer::n
+    if(unsupervised_score_supported(self))then
+      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
+      value=score_unsupervised_storage(self,x);return
+    end if
     z=through_storage(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
     select case(estimator_kind(self%steps(n)%model))
@@ -726,6 +739,10 @@ contains
     type(matrix_prediction)::response
     integer,allocatable::observed(:,:)
     integer::n
+    if(unsupervised_score_supported(self))then
+      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
+      value=score_unsupervised_storage(self,x);return
+    end if
     z=through_storage(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
     select type(model=>self%steps(n)%model)
@@ -1541,6 +1558,57 @@ contains
       value=regression_score(y,regression_values(model,x),w,'Pipeline')
     end select
   end function
+  recursive real(dp)function score_unsupervised_storage(self,x)result(value)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    integer::n
+    call require(self%bridge_supports('score_unsupervised'),'Pipeline final estimator has no target-free score')
+    z=through_storage(self,x,.false.);n=size(self%steps)
+    select type(model=>self%steps(n)%model)
+    type is(pipeline);value=score_unsupervised_storage(model,z)
+    class default;value=model_unsupervised_score(model,z)
+    end select
+  end function
+  recursive real(dp)function score_without_target(self,x)result(value)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::input
+    input%dense=x;value=score_unsupervised_storage(self,input)
+  end function
+  recursive real(dp)function score_csr_without_target(self,x)result(value)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::input
+    input%sparse=x;value=score_unsupervised_storage(self,input)
+  end function
+  recursive function score_samples_storage(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    real(dp),allocatable::values(:)
+    integer::n
+    call require(self%bridge_supports('score_samples'),'Pipeline final estimator has no score_samples')
+    z=through_storage(self,x,.false.);n=size(self%steps)
+    select type(model=>self%steps(n)%model)
+    type is(pipeline);values=score_samples_storage(model,z)
+    class default;values=model_score_samples(model,z)
+    end select
+  end function
+  recursive function pipeline_score_samples(self,x)result(values)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:)
+    type(composition_matrix)::input
+    input%dense=x;values=score_samples_storage(self,input)
+  end function
+  recursive function pipeline_score_samples_csr(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:)
+    type(composition_matrix)::input
+    input%sparse=x;values=score_samples_storage(self,input)
+  end function
   recursive real(dp) function score_real(self,x,y,sample_weight)result(value)
     class(pipeline),intent(in)::self
     real(dp),intent(in)::x(:,:),y(:)
@@ -1800,7 +1868,16 @@ contains
     case('get_feature_names_out');ok=.true.
     case('transform','fit_transform');ok=transform_supported(self)
     case('inverse_transform');ok=self%can_inverse()
-    case('predict','score');ok=estimator_kind(self)>0
+    case('predict');ok=estimator_kind(self)>0
+    case('score','score_unsupervised','score_samples')
+      if(name=='score')ok=estimator_kind(self)>0
+      if(self%steps(n)%action/='model')return
+      if(.not.allocated(self%steps(n)%model))return
+      if(name=='score_samples')then
+        ok=score_samples_supported(self%steps(n)%model)
+      else
+        ok=ok.or.unsupervised_score_supported(self%steps(n)%model)
+      end if
     case('predict_proba','predict_log_proba','decision_function')
       if(self%steps(n)%action/='model') return
       if(.not.allocated(self%steps(n)%model)) return

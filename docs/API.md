@@ -19714,3 +19714,39 @@ covers dense predictive searches; it does not add a general Python-style
 get_params reflection API, sparse search inputs or default standalone
 unsupervised-estimator scoring. Candidate score/ranking numerical differences
 remain recorded separately in COVERAGE.md.
+
+## Searches without targets and likelihood delegation (2026-12-08)
+
+GridSearchCV, RandomizedSearchCV, HalvingGridSearchCV and HalvingRandomSearchCV
+accept fit(x) with omitted vector targets, and score(x) after refitting.
+PCA, FactorAnalysis and LatentDirichletAllocation provide default target-free
+scores through the existing estimator implementations. PCA/FA report average
+log likelihood; LDA reports its total variational bound. Other supported
+transformers require an explicit estimator-scorer callback; callback target
+arguments are absent when fit omitted y. Named supervised/metric scorers still
+require targets. Existing native require/error-stop handling applies.
+
+The fourteen decomposition types can be fitted without targets through the
+native composition adapter. Best estimators delegate transform,
+transform_mixed, inverse_transform and score_samples where supported.
+transform_mixed preserves the existing dense/CSR result representation;
+transform requires a dense result. inverse_transform accepts dense latent
+coordinates and checks the estimator's inverse capability. Delegation requires
+refit=true. This increment does not add general sparse-input search fitting.
+
+Pipeline and FrozenEstimator expose target-free likelihoods and per-sample
+scores where their wrapped estimators provide them. Real/integer vector or
+matrix labels are ignored by generative score methods, as in sklearn. Score
+storage bridges preserve CSR through nested and frozen pipelines: LDA accepts
+CSR scoring, whereas PCA/FA reject CSR that reaches their likelihood methods.
+A prefix transformation can still produce dense inputs for a downstream
+PCA/FA scorer. Target-free generative scoring does not accept sample weights.
+FrozenEstimator now recognizes fitted FA/LDA state and input-feature metadata.
+
+The installed sklearn 1.6.1 FrozenEstimator.set_params omits returning self.
+Direct standard search therefore fails when _fit_and_score assigns its result
+back to the estimator. Native standard search rejects that path with an
+explicit diagnostic; place the frozen estimator inside Pipeline for the
+working reference-compatible route. Explicit native setter hooks retain their
+existing custom behavior. Frozen score/transform references remain live and
+are not refitted by search.

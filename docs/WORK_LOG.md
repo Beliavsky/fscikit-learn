@@ -21660,3 +21660,51 @@ stored bytes. Compression preserved hashes of 869 retained artifacts/reports
 and reclaimed another 102417623 stored bytes. Post-cleanup audit verified
 859 retained workspace files. Protected user scratch files were untouched.
 The overall translation goal remains active; full sklearn parity is unproven.
+
+
+## 2026-12-08: target-free searches and likelihood storage bridges
+
+Grid, randomized and both halving searches accept omitted targets and score(X).
+PCA/FA/LDA default scores delegate to existing numerical implementations;
+explicit estimator scorers fit all fourteen decomposition counterparts.
+Best estimators delegate transforms, mixed storage, inverses and sample
+likelihoods with refit/capability guards. Pipeline and Frozen support
+likelihoods, ignored real/integer vector/matrix labels, and nested storage
+bridges; CSR LDA scoring remains sparse, while raw CSR PCA/FA likelihoods
+are rejected. Frozen FA/LDA fitted/input metadata are recognized.
+
+Fresh fpm/public-facade build passed; 302-artifact matching module snapshot.
+Each checked/optimized profile passes 19 native suites, 120 likelihood-bridge
+cases (80 successes and 40 Source-matched CSR rejections), and 25 invalid-
+operation guards. Each runs 776 search fixtures / 7,964 candidate-fold/refit
+calls, spanning four search strategies, density defaults, estimator callbacks,
+nested/union/column layouts, absent/ignored labels and frozen Pipeline models.
+All score tables, query scores, inverse maps, sample likelihoods and halving
+schedules pass unchanged gates. Dense/mixed transform delegation agrees.
+
+Both profiles retain 84 strict failures: 64 FA coordinate sign reversals and
+20 SparseCoder ranking/selection cases under a split-sign-invariant energy
+scorer. All FA cases align by factor signs at 3e-6. Same-parameter Source
+refit witnesses reproduce every selected native SparseCoder transform at
+3e-7. Native score/rank replay and final-halving-stage selection pass; largest
+reversed-order score gap is 1.0658141036401503e-14. Some selected transform
+widths consequently differ. These diagnostics do not turn strict failures
+into passes; no case filtering, weakened gate or tolerant tie rule.
+
+The sklearn 1.6.1 FrozenEstimator.set_params missing return causes direct
+standard search to lose its estimator. Native standard search explicitly
+rejects that path; wrapping Frozen in Pipeline follows the working reference.
+Frozen references remain live and are not refitted. A misplaced initial
+adapter insertion was corrected after compiler rejection. Final complete
+validation followed storage-bridge integration. Estimator numerical sources
+and existing fit/inverse/sampling/aggregation bodies remain unchanged from
+6ec20dc. Only six changed protocol/dispatch/search modules receive -O3;
+estimator dependencies/drivers stay checked. MIT original code and existing
+upstream attribution retained. Evidence: validation/results/target_free_search.
+
+After terminal validation, removed 45 exact owned TEMP executables,
+reclaiming 1566277288 stored bytes. Hash-preserving compression of
+646 retained artifacts/reports reclaimed another 76562569
+stored bytes. Post-cleanup audit verified 643 retained workspace files.
+Protected user scratch files were untouched. Overall translation goal remains
+active; full sklearn parity is not established.

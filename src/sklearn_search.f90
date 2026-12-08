@@ -6,6 +6,10 @@ module sklearn_search
   use sklearn_common, only: dp,require,unique_labels,argsort
   use sklearn_resampling, only: resample
   use sklearn_numpy_ordering, only: numpy_argsort
+  use sklearn_feature_composition,only:unsupervised_score_supported,mixed_transform_model,model_score_samples
+  use sklearn_frozen,only:frozen_estimator
+  use sklearn_feature_storage,only:composition_matrix
+  use sklearn_pipeline,only:inverse_model,inverse_supported
   use sklearn_parameter_space
   use sklearn_search_adapters
   use sklearn_search_adapters,only:check_xy=>check_meta_xy
@@ -111,6 +115,7 @@ module sklearn_search
   contains
     procedure :: fit_real,fit_integer,fit_real_matrix,fit_integer_matrix,fit_logical_matrix
     generic :: fit=>fit_real,fit_integer,fit_real_matrix,fit_integer_matrix,fit_logical_matrix
+    procedure::transform,transform_mixed,inverse_transform,score_samples
     procedure :: predict_matrix,predict_class_matrix,matrix_response
     procedure :: predict,predict_class,predict_proba,decision_function
     procedure :: score_real,score_integer,score_real_matrix,score_integer_matrix,score_logical_matrix
@@ -142,9 +147,15 @@ module sklearn_search
 contains
   subroutine halving_fit_real(self,x,y,sample_weight)
     class(halving_grid_search_cv),intent(inout)::self
-    real(dp),intent(in)::x(:,:),y(:)
+    real(dp),intent(in)::x(:,:)
+    real(dp),optional,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     integer,allocatable::labels(:)
+    if(.not.present(y))then
+      call check_meta_x(x)
+      call require(allocated(self%estimator),'search estimator is unallocated')
+      call halving_fit_core(self,x,sample_weight=sample_weight);return
+    end if
     call check_xy(x,size(y));call require(all(ieee_is_finite(y)),'halving targets must be finite')
     if(classifier_task(self))then
       labels=integral_labels(y);call halving_fit_core(self,x,yi=labels,sample_weight=sample_weight)
@@ -412,9 +423,15 @@ contains
   end function
   subroutine fit_real(self,x,y,sample_weight)
     class(grid_search_cv), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:),y(:)
+    real(dp), intent(in) :: x(:,:)
+    real(dp), optional, intent(in) :: y(:)
     real(dp), optional, intent(in) :: sample_weight(:)
     integer, allocatable :: labels(:)
+    if(.not.present(y))then
+      call check_meta_x(x)
+      call require(allocated(self%estimator),'search estimator is unallocated')
+      call fit_core(self,x,sample_weight=sample_weight);return
+    end if
     call check_xy(x,size(y));call require(all(ieee_is_finite(y)),'search targets must be finite')
     if(classifier_task(self)) then
       labels=integral_labels(y);call fit_core(self,x,yi=labels,sample_weight=sample_weight)
@@ -510,6 +527,7 @@ contains
     real(dp), optional, intent(in) :: yr(:)
     integer, optional, intent(in) :: yi(:)
     if(scorer%metric%configured())then
+      call require(present(yr).or.present(yi),'metric scorer requires targets; use an estimator scorer callback')
       if(present(yr))then
         value=scorer%metric%score(model,x,yr)
       else
@@ -600,6 +618,20 @@ contains
       splitter%n_splits=self%cv;self%folds_=splitter%split(size(x,1))
     end if
     call validate_folds(self%folds_,size(x,1));call configure_scorers(self)
+    if(.not.present(yr).and..not.present(yi))then
+      do k=1,size(self%scorers_)
+        if(associated(self%scorers_(k)%func))cycle
+        call require(.not.self%scorers_(k)%metric%configured(),'target-free search requires an estimator scorer callback')
+        call require(self%scorers_(k)%scoring=='auto','named supervised scorer requires targets')
+        call require(unsupervised_score_supported(self%estimator),'estimator has no default target-free score')
+      end do
+    end if
+    if(.not.associated(self%set_params_func))then
+      select type(prototype=>self%estimator)
+      type is(frozen_estimator)
+        call require(.false.,'sklearn 1.6.1 direct FrozenEstimator search has a set_params return bug; wrap it in Pipeline')
+      end select
+    end if
     nc=size(candidates);nf=size(self%folds_);nm=size(self%scorers_)
     self%n_splits_=nf;self%n_features_in_=size(x,2);self%cv_results_%params=candidates
     allocate(self%cv_results_%metric_names(nm));self%cv_results_%metric_names=self%scorers_%name
@@ -717,6 +749,38 @@ contains
     call require(self%fitted_,'search is not fitted')
     call require(self%refit.and.allocated(self%best_estimator_),'search prediction requires refit')
   end subroutine
+  function transform_mixed(self,x)result(z)
+    class(grid_search_cv),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::z
+    call fitted_for_prediction(self)
+    z=mixed_transform_model(self%best_estimator_,x)
+  end function
+  function transform(self,x)result(z)
+    class(grid_search_cv),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    type(composition_matrix)::output
+    output=self%transform_mixed(x)
+    call require(allocated(output%dense),'search CSR transform result requires transform_mixed')
+    call move_alloc(output%dense,z)
+  end function
+  function inverse_transform(self,x)result(z)
+    class(grid_search_cv),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    call fitted_for_prediction(self)
+    call require(inverse_supported(self%best_estimator_),'best estimator has no inverse_transform')
+    z=inverse_model(self%best_estimator_,x)
+  end function
+  function score_samples(self,x)result(values)
+    class(grid_search_cv),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:)
+    type(composition_matrix)::input
+    call fitted_for_prediction(self);input%dense=x
+    values=model_score_samples(self%best_estimator_,input)
+  end function
   function predict(self,x) result(y)
     class(grid_search_cv), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
@@ -751,11 +815,15 @@ contains
   end function
   real(dp) function score_real(self,x,y) result(value)
     class(grid_search_cv), intent(in) :: self
-    real(dp), intent(in) :: x(:,:),y(:)
+    real(dp), intent(in) :: x(:,:)
+    real(dp),optional,intent(in)::y(:)
     integer, allocatable :: labels(:)
     call require(.not.self%matrix_target_,'matrix search score requires matrix targets')
     call fitted_for_prediction(self)
     call require(self%refit_metric_>0,'search score needs a selected refit metric')
+    if(.not.present(y))then
+      value=evaluate(self%scorers_(self%refit_metric_),self%best_estimator_,x);return
+    end if
     if(self%classifier_) then
       labels=integral_labels(y);value=evaluate(self%scorers_(self%refit_metric_),self%best_estimator_,x,yi=labels)
     else

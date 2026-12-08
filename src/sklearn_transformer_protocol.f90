@@ -33,6 +33,8 @@ module sklearn_transformer_protocol
     procedure :: bridge_proba=>protocol_proba
     procedure :: bridge_log_proba=>protocol_proba
     procedure :: bridge_score_samples=>protocol_predict
+    procedure :: bridge_score_storage=>protocol_score_storage
+    procedure :: bridge_samples_storage=>protocol_samples_storage
     procedure :: bridge_score_unsupervised=>protocol_score_unsupervised
     procedure :: bridge_decision=>protocol_decision
     procedure :: bridge_score_real=>protocol_score_real
@@ -60,6 +62,19 @@ module sklearn_transformer_protocol
     end function
   end interface
 contains
+  recursive real(dp)function protocol_score_storage(self,x)result(value)
+    class(dense_transformer),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    call require(allocated(x%dense),'target-free score bridge requires dense input')
+    value=self%bridge_score_unsupervised(x%dense)
+  end function
+  recursive function protocol_samples_storage(self,x)result(values)
+    class(dense_transformer),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:)
+    call require(allocated(x%dense),'score_samples bridge requires dense input')
+    values=self%bridge_score_samples(x%dense)
+  end function
   subroutine protocol_reset(self)
     class(dense_transformer),intent(inout)::self
   end subroutine

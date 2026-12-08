@@ -4,6 +4,9 @@ module sklearn_frozen
   use sklearn_common, only: dp,require
   use sklearn_transformer_protocol, only: dense_transformer
   use sklearn_feature_extraction, only: feature_string
+  use sklearn_feature_composition,only:unsupervised_score_supported,score_samples_supported,model_unsupervised_score,model_score_samples
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_feature_storage,only:composition_matrix
   use sklearn_feature_composition, only: supported,transform_model,model_names,input_names,column_transformer,feature_union
   use sklearn_base_dispatch, only: base_supported,base_fitted,base_classes,base_proba,base_decision, &
     labels,regression,probabilities,decisions
@@ -11,7 +14,7 @@ module sklearn_frozen
     one_hot_encoder,ordinal_encoder,knn_imputer,missing_indicator,power_transformer,quantile_transformer, &
     kbins_discretizer,spline_transformer
   use sklearn_function_transformer, only: function_transformer
-  use sklearn_decomposition, only: pca,truncated_svd
+  use sklearn_decomposition, only: pca,truncated_svd,factor_analysis,latent_dirichlet_allocation
   use sklearn_feature_selection, only: variance_threshold
   use sklearn_linear_model, only: linear_regression,logistic_regression,perceptron,passive_aggressive_classifier
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
@@ -73,11 +76,15 @@ module sklearn_frozen
     procedure :: bridge_score_real=>frozen_score_real
     procedure :: bridge_score_integer=>frozen_score_integer
     procedure :: bridge_score_matrix=>frozen_score_matrix
+    procedure::bridge_score_storage=>frozen_score_storage,bridge_samples_storage=>frozen_samples_storage
+    procedure,private::score_csr,frozen_samples_csr,score_csr_real,score_csr_integer,score_csr_matrix,score_csr_integer_matrix
     procedure :: bridge_score_unsupervised=>frozen_score_unsupervised
-    procedure :: score_samples=>frozen_score_samples
+    procedure,private::frozen_score_samples
+    generic::score_samples=>frozen_score_samples,frozen_samples_csr
     procedure :: bridge_score_samples=>frozen_score_samples
     procedure, private :: score_indicator=>frozen_score_indicator
-    generic :: score=>bridge_score_real,bridge_score_integer,bridge_score_matrix,score_indicator,bridge_score_unsupervised
+    generic :: score=>bridge_score_real,bridge_score_integer,bridge_score_matrix,score_indicator,bridge_score_unsupervised, &
+      score_csr,score_csr_real,score_csr_integer,score_csr_matrix,score_csr_integer_matrix
   end type
 contains
   subroutine frozen_set(self,estimator)
@@ -141,6 +148,8 @@ contains
     type is(kbins_discretizer);ok=allocated(model%bin_edges_)
     type is(spline_transformer);ok=allocated(model%knots_)
     type is(pca);ok=allocated(model%components_)
+    type is(factor_analysis);ok=allocated(model%components_)
+    type is(latent_dirichlet_allocation);ok=allocated(model%components_)
     type is(truncated_svd);ok=allocated(model%components_)
     type is(variance_threshold);ok=allocated(model%variances_)
     type is(column_transformer);ok=allocated(model%feature_names_in_)
@@ -199,6 +208,8 @@ contains
     type is(kbins_discretizer);if(allocated(model%n_bins_)) n=size(model%n_bins_)
     type is(spline_transformer);n=model%n_features_in_
     type is(pca);if(allocated(model%components_)) n=size(model%components_,2)
+    type is(factor_analysis);if(allocated(model%components_))n=size(model%components_,2)
+    type is(latent_dirichlet_allocation);n=model%n_features_in_
     type is(truncated_svd);if(allocated(model%components_)) n=size(model%components_,2)
     type is(variance_threshold);if(allocated(model%variances_)) n=size(model%variances_)
     type is(column_transformer);n=model%n_features_in_
@@ -248,11 +259,13 @@ contains
     end select
     select case(name)
     case('predict');ok=self%bridge_kind()>0
-    case('score','score_samples')
-      ok=self%bridge_kind()>0.and.name=='score'
-      select type(model=>self%estimator)
-      type is(pca);ok=.true.
-      end select
+    case('score','score_samples','score_unsupervised')
+      if(name=='score_samples')then
+        ok=score_samples_supported(self%estimator)
+      else
+        ok=unsupervised_score_supported(self%estimator)
+        if(name=='score')ok=ok.or.self%bridge_kind()>0
+      end if
     case('transform');ok=self%can_transform()
     case('get_feature_names_out')
       ok=self%can_transform()
@@ -400,6 +413,10 @@ contains
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: sample_weight(:)
     call ready(self,'score')
+    if(unsupervised_score_supported(self%estimator))then
+      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
+      value=self%bridge_score_unsupervised(x);return
+    end if
     select type(model=>self%estimator)
     type is(pca)
       call require(.not.present(sample_weight),'PCA score does not accept sample weights')
@@ -432,6 +449,10 @@ contains
     integer, allocatable :: predicted(:)
     real(dp), optional, intent(in) :: sample_weight(:)
     call ready(self,'score')
+    if(unsupervised_score_supported(self%estimator))then
+      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
+      value=self%bridge_score_unsupervised(x);return
+    end if
     select type(model=>self%estimator)
     type is(pca)
       call require(.not.present(sample_weight),'PCA score does not accept sample weights')
@@ -464,6 +485,10 @@ contains
     real(dp), allocatable :: pred(:,:)
     integer :: j
     call ready(self,'score')
+    if(unsupervised_score_supported(self%estimator))then
+      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
+      value=self%bridge_score_unsupervised(x);return
+    end if
     select type(model=>self%estimator)
     type is(pca)
       call require(.not.present(sample_weight),'PCA score does not accept sample weights')
@@ -491,6 +516,11 @@ contains
     integer, intent(in) :: y(:,:)
     real(dp), optional, intent(in) :: sample_weight(:)
     integer, allocatable :: pred(:,:)
+    call ready(self,'score')
+    if(unsupervised_score_supported(self%estimator))then
+      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
+      value=self%bridge_score_unsupervised(x);return
+    end if
     if(size(y,2)==1) then
       value=frozen_score_integer(self,x,y(:,1),sample_weight);return
     end if
@@ -520,25 +550,75 @@ contains
     type is(variance_threshold);z=model%inverse_transform(x)
     end select
   end function
+  recursive real(dp)function frozen_score_storage(self,x)result(value)
+    class(frozen_estimator),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    call ready(self,'score_unsupervised');value=model_unsupervised_score(self%estimator,x)
+  end function
+  recursive function frozen_samples_storage(self,x)result(values)
+    class(frozen_estimator),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:)
+    call ready(self,'score_samples');values=model_score_samples(self%estimator,x)
+  end function
+  recursive real(dp)function score_csr(self,x)result(value)
+    class(frozen_estimator),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::input
+    input%sparse=x;value=self%bridge_score_storage(input)
+  end function
+  recursive function frozen_samples_csr(self,x)result(values)
+    class(frozen_estimator),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::input
+    real(dp),allocatable::values(:)
+    input%sparse=x;values=self%bridge_samples_storage(input)
+  end function
+  recursive real(dp)function score_csr_real(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
+    value=self%score(x)
+  end function
+  recursive real(dp)function score_csr_integer(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
+    value=self%score(x)
+  end function
+  recursive real(dp)function score_csr_matrix(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
+    value=self%score(x)
+  end function
+  recursive real(dp)function score_csr_integer_matrix(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
+    value=self%score(x)
+  end function
   recursive real(dp) function frozen_score_unsupervised(self,x) result(value)
     class(frozen_estimator), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    call ready(self,'score');value=0
-    select type(model=>self%estimator)
-    class is(dense_transformer);value=model%bridge_score_unsupervised(x)
-    type is(pca);value=model%score(x)
-    class default;call require(.false.,'frozen score requires a target')
-    end select
+    type(composition_matrix)::input
+    call ready(self,'score_unsupervised');input%dense=x
+    value=model_unsupervised_score(self%estimator,input)
   end function
   recursive function frozen_score_samples(self,x) result(values)
     class(frozen_estimator), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:)
-    call ready(self,'score_samples')
-    select type(model=>self%estimator)
-    class is(dense_transformer);values=model%bridge_score_samples(x)
-    type is(pca);values=model%score_samples(x)
-    class default;call require(.false.,'frozen estimator has no score_samples')
-    end select
+    type(composition_matrix)::input
+    call ready(self,'score_samples');input%dense=x
+    values=model_score_samples(self%estimator,input)
   end function
 end module

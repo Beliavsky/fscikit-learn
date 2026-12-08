@@ -25,6 +25,7 @@ module sklearn_feature_composition
   public :: column_transformer,feature_union,transformer_branch,column_selector,sparse_column_selector,feature_name_formatter,composition_matrix
   ! Internal adapters shared with sequential pipelines, not facade algorithms.
   public :: supported,fit_model,fit_transform_model,transform_model,model_names,input_names,integer_text,real_text
+  public::unsupervised_score_supported,score_samples_supported,model_unsupervised_score,model_score_samples
   public::reset_composition_fit
   public::mixed_fit_model,mixed_transform_model,sparse_fit_model,sparse_transform_model,sparse_fit_map
   abstract interface
@@ -100,6 +101,58 @@ module sklearn_feature_composition
     real(dp), allocatable :: values(:,:)
   end type
 contains
+  recursive logical function unsupervised_score_supported(model)result(ok)
+    class(*),intent(in)::model
+    ok=.false.
+    select type(model)
+    type is(pca);ok=.true.
+    type is(factor_analysis);ok=.true.
+    type is(latent_dirichlet_allocation);ok=.true.
+    class is(dense_transformer);ok=model%bridge_supports('score_unsupervised')
+    end select
+  end function
+  recursive logical function score_samples_supported(model)result(ok)
+    class(*),intent(in)::model
+    ok=.false.
+    select type(model)
+    type is(pca);ok=.true.
+    type is(factor_analysis);ok=.true.
+    class is(dense_transformer);ok=model%bridge_supports('score_samples')
+    end select
+  end function
+  recursive real(dp)function model_unsupervised_score(model,x)result(value)
+    class(*),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    value=0
+    call require(unsupervised_score_supported(model),'estimator has no target-free score')
+    select type(model)
+    type is(pca)
+      call require(allocated(x%dense),'PCA score requires dense input');value=model%score(x%dense)
+    type is(factor_analysis)
+      call require(allocated(x%dense),'FactorAnalysis score requires dense input');value=model%score(x%dense)
+    type is(latent_dirichlet_allocation)
+      if(allocated(x%dense))then
+        value=model%score(x%dense)
+      else
+        value=model%score(x%sparse)
+      end if
+    class is(dense_transformer)
+      value=model%bridge_score_storage(x)
+    end select
+  end function
+  recursive function model_score_samples(model,x)result(values)
+    class(*),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:)
+    call require(score_samples_supported(model),'estimator has no score_samples')
+    select type(model)
+    type is(pca)
+      call require(allocated(x%dense),'PCA score_samples requires dense input');values=model%score_samples(x%dense)
+    type is(factor_analysis)
+      call require(allocated(x%dense),'FactorAnalysis score_samples requires dense input');values=model%score_samples(x%dense)
+    class is(dense_transformer);values=model%bridge_samples_storage(x)
+    end select
+  end function
   subroutine reset_composition_fit(model,handled)
     ! Constructor-only copies clear private fitted flags and learned branches.
     class(*),intent(inout)::model

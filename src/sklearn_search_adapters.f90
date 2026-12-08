@@ -1,7 +1,9 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
   use sklearn_decomposition_search,only:set_decomposition_parameter,reset_decomposition_fit
-  use sklearn_feature_composition,only:column_transformer,feature_union,reset_composition_fit
+  use sklearn_feature_composition,only:column_transformer,feature_union,reset_composition_fit, &
+    composition_supported=>supported,composition_fit=>fit_model,unsupervised_score_supported,model_unsupervised_score
+  use sklearn_feature_storage,only:composition_matrix
   use sklearn_bagging,only:bagging_classifier,bagging_regressor,reset_bagging_fit,bagging_has_decision
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_linear_model,only:passive_aggressive_regressor,passive_aggressive_classifier,perceptron
@@ -1416,6 +1418,19 @@ contains
     real(dp), optional, intent(in) :: yr(:),sample_weight(:)
     integer, optional, intent(in) :: yi(:)
     real(dp) :: w(size(x,1))
+    select type(model)
+    type is(pipeline)
+      if(.not.present(yr).and..not.present(yi))then
+        call require(.not.present(sample_weight),'target-free native transformer fit does not accept sample_weight')
+        call model%fit(x);return
+      end if
+    class default
+      if(composition_supported(model))then
+        call require(.not.present(sample_weight),'native transformer fit does not accept sample_weight')
+        call composition_fit(model,x);return
+      end if
+    end select
+    call require(present(yr).or.present(yi),'native estimator fitting requires targets')
     if(present(yi)) then
       select type(model)
       type is(bagging_classifier);call model%fit(x,yi,sample_weight=sample_weight)
@@ -1562,7 +1577,12 @@ contains
     integer,allocatable::observed(:),predicted(:),classes(:)
     integer::positive
     character(8)::method,average
+    type(composition_matrix)::input
     value=0
+    if(scoring=='auto'.and.unsupervised_score_supported(model))then
+      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
+      input%dense=x;value=model_unsupervised_score(model,input);return
+    end if
     call require(present(yr).neqv.present(yi),'search scoring requires exactly one target')
     if(scoring=='auto') then
       call require(.not.present(sample_weight),'auto scoring weights are not bound')

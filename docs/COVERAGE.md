@@ -28277,3 +28277,65 @@ receive -O3; estimator dependencies and drivers remain checked. Existing
 MIT original code and retained upstream attribution continue to apply.
 Evidence: validation/results/decomposition_search. Full sklearn parity is
 not established by this increment.
+## Target-free searches and generative score bridges (2026-12-08)
+
+GridSearchCV, RandomizedSearchCV and both successive-halving search classes
+now accept fit(X) and score(X) without targets. Default likelihood scoring is
+provided by PCA, FactorAnalysis and LDA; explicit estimator-scorer callbacks
+support the fourteen decomposition types and their supported compositions.
+Absent targets remain absent in callbacks. Supervised/metric scorers require
+targets, and unsupported default scores are controlled rejections.
+
+Pipeline and FrozenEstimator delegate target-free scores and score_samples
+where available, ignoring supplied generative-score targets of the existing
+real/integer vector/matrix forms. Storage-aware protocol bridges carry CSR
+through nested/frozen pipelines: LDA accepts it, while PCA/FA reject CSR that
+reaches their likelihood functions. Frozen FA/LDA fitted state and feature
+counts are recognized. Search best estimators delegate dense transforms,
+mixed dense/CSR transforms, inverse transforms and score_samples with refit
+and method-availability guards. This adds no general sparse search fitting.
+
+Fresh fpm/public-facade integration and matching 302-artifact interfaces
+pass. Checked and optimized profiles each pass 19 native suites, including
+existing supervised, joint-target, halving, frozen and composition tests.
+Each also passes 120 independent likelihood-bridge cases: 80 accepted dense/
+CSR cases and 40 matching PCA/FA sparse rejections, crossing ignored target
+ranks/types and direct/nested/frozen wrappers. All 25 invalid-operation,
+missing-method, refit, weight and missing-target checks pass in both profiles.
+
+The main reference grid runs 776 search configurations and 7,964 candidate-
+fold/refit calls per profile: 192 default-likelihood cases, 560 explicit-
+scorer cases and 24 frozen-estimator Pipeline cases. It crosses all four
+search strategies, nested/union/column layouts, target absence/ignored target
+presence, and two default-grid seeds. Every CV score table, query score,
+inverse map, per-sample likelihood and halving schedule matches its retained
+numerical gate. Native dense/mixed transformations agree internally. No
+numerical tolerance or tie-breaking rule was changed.
+
+Each profile retains 84 strict reference failures: 64 FactorAnalysis query
+transforms have factor sign reversals, and 20 SparseCoder cases have rank or
+best-candidate differences under an energy scorer invariant to split_sign.
+Some selected transforms consequently have different widths. Per-factor
+sign alignment verifies all 64 FA cases at the unchanged 3e-6 gate. Same-
+parameter Source refit witnesses reproduce every selected native SparseCoder
+transform at 3e-7. Ranking replay on native mean scores matches every native
+rank, including first-best selection within the final halving stage. The
+largest reversed-order mean-score gap is 1.0658141036401503e-14. Diagnostics
+remain separate from the strict oracle; failures are not converted to passes
+or removed from coverage.
+
+The installed sklearn 1.6.1 FrozenEstimator.set_params lacks a return value,
+so direct standard search loses the estimator in _fit_and_score. Native
+standard search explicitly rejects that Source-bug path; wrapping Frozen in
+Pipeline follows the working reference route. Existing explicit native setter
+hooks retain custom behavior. Frozen references remain live and are not refitted by
+search. A misplaced initial fit-dispatch insertion was caught by the compiler
+and corrected before final validation.
+
+Estimator numerical sources, candidate scoring/aggregation, sampling and
+existing fit/inverse bodies are unchanged from 6ec20dc. New branches delegate
+to them. Only the six changed protocol/dispatch/search modules receive -O3;
+estimator dependencies and drivers stay checked. Existing MIT original code
+and retained upstream attribution remain. Evidence is retained under
+validation/results/target_free_search. These fixtures do not establish full
+search, storage, parameter or numerical parity with sklearn.
