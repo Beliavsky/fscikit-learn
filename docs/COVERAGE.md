@@ -27456,3 +27456,55 @@ Compression preserves hashes and saves 9,720,493 stored bytes. Cleanup removes
 stored bytes); the post-cleanup audit verifies 631 retained files. Sources,
 modules, objects, archives, logs and reports remain. Evidence:
 validation/results/kernel_names. No push; full translation remains unfinished.
+
+
+## NMF reconstruction across ranks and sparse storage (2026-12-08)
+
+NMF and MiniBatchNMF inverse_transform now support dense real64 ranks 1--15,
+CSR and CSC codes, empty batches and inner dimensions, and signed/nonfinite
+code values. A shared reconstruction module implements Source's plain product
+with fitted components and restores IEEE flags/halting modes. Sparse products
+retain duplicate/explicit-zero accumulation and ignore unused compressed
+trailing storage, without densifying codes. Fitting and forward solvers do not
+change; existing keyword names are retained.
+
+The pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 oracle isolates
+reconstruction with fixed component matrices: 140 cases cover both families,
+all native dense ranks, finite/NaN/infinite/overflow/empty inputs, canonical and
+noncanonical CSR/CSC, trailing inactive entries and input preservation. Masks
+match 286 NaN and 1,004 infinite output values. Eight Source guards cover
+unfitted and dense/CSR/CSC component mismatches. Four Source wide-sparse cases
+reconstruct 100,000-by-1,000 codes with two entries and two output features;
+a dense code matrix would require 800,000,000 bytes. Native memory checks and
+retained fitted-model references are recorded below. Core counts remain 225
+public types / 207 estimator names; complete translation remains unfinished.
+
+
+The actual fpm consumer builds and passes the complete reconstruction reference.
+Checked and optimized profiles each pass ten native suites / eleven executions
+and eight paired Source guards. Three changed module interfaces match the fresh
+300-artifact snapshot, with -O3 scoped to those modules and remaining dependencies
+and drivers checked. Additional random floating-point component/code matrices
+cover 34 cases per profile across all dense ranks and noncanonical CSR/CSC,
+including widely scaled output columns; all pass the existing 3e-12 gate.
+
+Retained complete solver references pass per profile: CD 2,022 fixtures / 20,214
+groups / 34 rejections, MU 2,090 / 20,844 / 44, sparse NMF 347 configurations
+with zero strict failures, and MiniBatchNMF 6,500 groups. Existing roundoff and
+stopping certificates remain explicit: CD has 16 checked / 24 optimized, and
+MU has six in each profile. These gates do not establish universal fitted-path
+equality. The MiniBatch validator gains an optional report destination with
+its original default and numerical comparison logic preserved.
+
+All four family/storage wide-sparse reconstructions pass per profile. Maximum
+peak working sets are 12,312,576 checked / 12,308,480 optimized bytes, below
+128 MiB and the 800,000,000-byte dense code matrix. Executable and runner hashes
+are recorded; peak memory is queried after process communication completes.
+
+Final audit verifies frozen inputs, official sources, supplemental source and
+validator hashes and confirms 294 native sources unchanged from 6be67cd.
+Compression preserves hashes and saves 12,747,378 stored bytes. Cleanup removes
+30 owned temporary executables (310,396,053 logical / 178,342,301
+stored bytes); the post-cleanup audit verifies 633 retained files. Sources,
+modules, objects, archives, logs and reports remain. Evidence:
+validation/results/nmf_inverse. No push; full translation remains unfinished.

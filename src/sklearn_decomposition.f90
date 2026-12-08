@@ -1,4 +1,6 @@
 module sklearn_decomposition
+  use sklearn_nmf_reconstruction,only:nmf_reconstruct
+  use sklearn_csc,only:csc_matrix
   use sklearn_minibatch_nmf, only: mini_batch_nmf,nmf_initialize_factors
   use sklearn_nmf_mu, only: nmf_mu_solve,nmf_sparse_error
   use sklearn_nmf_sparse_data,only:nmf_prepare_sparse,nmf_sparse_cross
@@ -100,7 +102,24 @@ module sklearn_decomposition
     generic :: fit_transform=>fit_transform_dense,fit_transform_sparse
     procedure,private :: transform_dense=>nmf_transform,transform_sparse=>nmf_transform_sparse
     generic :: transform=>transform_dense,transform_sparse
-    procedure :: inverse_transform=>nmf_inverse
+    procedure,private::inverse_r1=>nmf_inverse_r1
+    procedure,private::inverse_r2=>nmf_inverse_r2
+    procedure,private::inverse_r3=>nmf_inverse_r3
+    procedure,private::inverse_r4=>nmf_inverse_r4
+    procedure,private::inverse_r5=>nmf_inverse_r5
+    procedure,private::inverse_r6=>nmf_inverse_r6
+    procedure,private::inverse_r7=>nmf_inverse_r7
+    procedure,private::inverse_r8=>nmf_inverse_r8
+    procedure,private::inverse_r9=>nmf_inverse_r9
+    procedure,private::inverse_r10=>nmf_inverse_r10
+    procedure,private::inverse_r11=>nmf_inverse_r11
+    procedure,private::inverse_r12=>nmf_inverse_r12
+    procedure,private::inverse_r13=>nmf_inverse_r13
+    procedure,private::inverse_r14=>nmf_inverse_r14
+    procedure,private::inverse_r15=>nmf_inverse_r15
+    procedure,private::inverse_csr=>nmf_inverse_csr,inverse_csc=>nmf_inverse_csc
+    generic::inverse_transform=>inverse_r1,inverse_r2,inverse_r3,inverse_r4,inverse_r5,inverse_r6, &
+      inverse_r7,inverse_r8,inverse_r9,inverse_r10,inverse_r11,inverse_r12,inverse_r13,inverse_r14,inverse_r15,inverse_csr,inverse_csc
   end type
 contains
   ! sklearn 1.6.1 decomposition._nmf.non_negative_factorization (BSD-3-Clause).
@@ -1112,13 +1131,126 @@ contains
     prepared=nmf_prepare_sparse(x,self%beta_loss,self%solver)
     w=nmf_factor_transform_sparse(self,prepared)
   end function
-  function nmf_inverse(self,w) result(x)
-    class(nmf), intent(in) :: self
-    real(dp), intent(in) :: w(:,:)
-    real(dp), allocatable :: x(:,:)
-    call require(allocated(self%components_),'NMF is not fitted')
-    call check_xy(transpose(w),size(self%components_,1)); x=matmul(w,self%components_)
+  function nmf_inverse_r1(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:)
+    real(dp),allocatable::x(:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
   end function
+  function nmf_inverse_r2(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:)
+    real(dp),allocatable::x(:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r3(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:)
+    real(dp),allocatable::x(:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r4(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r5(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r6(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r7(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r8(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r9(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r10(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r11(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r12(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:,:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r13(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:,:,:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r14(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:,:,:,:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_r15(self,w)result(x)
+    class(nmf),intent(in)::self
+    real(dp),intent(in)::w(:,:,:,:,:,:,:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_csr(self,w)result(x)
+    class(nmf),intent(in)::self
+    type(csr_matrix),intent(in)::w
+    real(dp),allocatable::x(:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+  function nmf_inverse_csc(self,w)result(x)
+    class(nmf),intent(in)::self
+    type(csc_matrix),intent(in)::w
+    real(dp),allocatable::x(:,:)
+    call require(allocated(self%components_),'nmf is not fitted')
+    x=nmf_reconstruct(w,self%components_)
+  end function
+
   subroutine nmf_controls(self)
     class(nmf), intent(in) :: self
     call require(self%solver=='mu'.or.self%solver=='cd','unknown NMF solver')

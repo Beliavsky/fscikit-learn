@@ -1,6 +1,8 @@
 ! Dense sklearn 1.6.1 decomposition/_nmf.py MiniBatchNMF contracts (BSD-3-Clause).
 ! Upstream notices: LICENSES/scikit-learn-COPYING, LICENSES/numpy-* and THIRD_PARTY_NOTICES.md.
 module sklearn_minibatch_nmf
+  use sklearn_nmf_reconstruction,only:nmf_reconstruct
+  use sklearn_csc,only:csc_matrix
   use sklearn_common, only: dp,require,check_x
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_randomized_svd_core, only: randomized_svd
@@ -36,7 +38,24 @@ module sklearn_minibatch_nmf
     generic::partial_fit=>partial_fit_dense,partial_fit_csr
     procedure,private::transform_dense=>transform,transform_csr=>transform_sparse
     generic::transform=>transform_dense,transform_csr
-    procedure :: inverse_transform
+    procedure,private::inverse_r1=>mini_batch_nmf_inverse_r1
+    procedure,private::inverse_r2=>mini_batch_nmf_inverse_r2
+    procedure,private::inverse_r3=>mini_batch_nmf_inverse_r3
+    procedure,private::inverse_r4=>mini_batch_nmf_inverse_r4
+    procedure,private::inverse_r5=>mini_batch_nmf_inverse_r5
+    procedure,private::inverse_r6=>mini_batch_nmf_inverse_r6
+    procedure,private::inverse_r7=>mini_batch_nmf_inverse_r7
+    procedure,private::inverse_r8=>mini_batch_nmf_inverse_r8
+    procedure,private::inverse_r9=>mini_batch_nmf_inverse_r9
+    procedure,private::inverse_r10=>mini_batch_nmf_inverse_r10
+    procedure,private::inverse_r11=>mini_batch_nmf_inverse_r11
+    procedure,private::inverse_r12=>mini_batch_nmf_inverse_r12
+    procedure,private::inverse_r13=>mini_batch_nmf_inverse_r13
+    procedure,private::inverse_r14=>mini_batch_nmf_inverse_r14
+    procedure,private::inverse_r15=>mini_batch_nmf_inverse_r15
+    procedure,private::inverse_csr=>mini_batch_nmf_inverse_csr,inverse_csc=>mini_batch_nmf_inverse_csc
+    generic::inverse_transform=>inverse_r1,inverse_r2,inverse_r3,inverse_r4,inverse_r5,inverse_r6, &
+      inverse_r7,inverse_r8,inverse_r9,inverse_r10,inverse_r11,inverse_r12,inverse_r13,inverse_r14,inverse_r15,inverse_csr,inverse_csc
   end type
 contains
   subroutine controls(self)
@@ -758,14 +777,126 @@ contains
     codes=solve_w_sparse(self,prepared,self%components_,self%transform_max_iter_)
     call nmf_restore_ieee(halting,raised)
   end function
-  function inverse_transform(self,codes) result(x)
-    class(mini_batch_nmf), intent(in) :: self
-    real(dp), intent(in) :: codes(:,:)
-    real(dp), allocatable :: x(:,:)
-    call require(allocated(self%components_),'MiniBatchNMF is not fitted'); call check_x(codes)
-    call require(size(codes,2)==self%n_components_,'MiniBatchNMF inverse component count mismatch')
-    x=matmul(codes,self%components_)
+  function mini_batch_nmf_inverse_r1(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:)
+    real(dp),allocatable::x(:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
   end function
+  function mini_batch_nmf_inverse_r2(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:)
+    real(dp),allocatable::x(:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r3(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:)
+    real(dp),allocatable::x(:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r4(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r5(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r6(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r7(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r8(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r9(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r10(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r11(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r12(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:,:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r13(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:,:,:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r14(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:,:,:,:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_r15(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    real(dp),intent(in)::codes(:,:,:,:,:,:,:,:,:,:,:,:,:,:,:)
+    real(dp),allocatable::x(:,:,:,:,:,:,:,:,:,:,:,:,:,:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_csr(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    type(csr_matrix),intent(in)::codes
+    real(dp),allocatable::x(:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+  function mini_batch_nmf_inverse_csc(self,codes)result(x)
+    class(mini_batch_nmf),intent(in)::self
+    type(csc_matrix),intent(in)::codes
+    real(dp),allocatable::x(:,:)
+    call require(allocated(self%components_),'mini_batch_nmf is not fitted')
+    x=nmf_reconstruct(codes,self%components_)
+  end function
+
   ! Shared internal initialization adapter; not re-exported through sklearn.
   subroutine nmf_initialize_dense(x,k,method,seed,w,h,w0,h0)
     real(dp), intent(in) :: x(:,:)

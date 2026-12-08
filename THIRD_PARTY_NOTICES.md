@@ -4711,3 +4711,14 @@ in base.py and feature-name validation helpers in utils/validation.py.
 Upstream scikit-learn BSD-3-Clause attribution and terms above remain
 applicable. The shared native name helper is an internal storage adapter;
 Fortran character padding is trimmed when building additive-map names.
+
+
+### NMF inverse transforms across dense ranks and sparse storage
+
+The original MIT rank/storage reconstruction adapters for NMF and
+MiniBatchNMF follow scikit-learn 1.6.1 decomposition/_nmf.py
+_BaseNMF.inverse_transform, which multiplies codes by fitted components.
+Upstream scikit-learn BSD-3-Clause attribution and terms remain applicable.
+Fortran rank 1--15, owned CSR/CSC storage, batch flattening and IEEE-state
+preservation are native adapters. Sparse accumulation follows compressed
+entry order and ignores unused storage beyond the active pointer prefix.

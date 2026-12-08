@@ -21099,3 +21099,52 @@ Compression preserves hashes and saves 9,720,493 stored bytes. Cleanup removes
 stored bytes); the post-cleanup audit verifies 631 retained files. Sources,
 modules, objects, archives, logs and reports remain. Evidence:
 validation/results/kernel_names. No push; full translation remains unfinished.
+
+
+## NMF reconstruction across ranks and sparse storage (2026-12-08)
+
+Added NMF/MiniBatchNMF inverse transforms for real64 dense ranks 1--15 and
+owned CSR/CSC codes, using a shared internal reconstruction module. Empty
+batches/inner dimensions, signed codes and Source NaN/infinity propagation
+are supported. Sparse entries are accumulated without densifying or
+canonicalizing codes, including duplicate/zero entries and inactive suffix
+storage. Native compressed-index checks and batch-size limits remain.
+Caller IEEE state and original keyword names are preserved. Fitting and
+forward solvers are unchanged. Original MIT adapters retain sklearn BSD
+attribution; no estimator or public extension is added.
+
+Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3: 140 isolated reconstruction
+cases, eight paired guards, 286 NaN / 1,004 infinite output values. Four wide
+Source sparse cases and independent floating-point reconstruction references
+supplement the primary fixtures. Core counts stay 225 public types / 207
+estimator names.
+
+
+The actual fpm consumer builds and passes the complete reconstruction reference.
+Checked and optimized profiles each pass ten native suites / eleven executions
+and eight paired Source guards. Three changed module interfaces match the fresh
+300-artifact snapshot, with -O3 scoped to those modules and remaining dependencies
+and drivers checked. Additional random floating-point component/code matrices
+cover 34 cases per profile across all dense ranks and noncanonical CSR/CSC,
+including widely scaled output columns; all pass the existing 3e-12 gate.
+
+Retained complete solver references pass per profile: CD 2,022 fixtures / 20,214
+groups / 34 rejections, MU 2,090 / 20,844 / 44, sparse NMF 347 configurations
+with zero strict failures, and MiniBatchNMF 6,500 groups. Existing roundoff and
+stopping certificates remain explicit: CD has 16 checked / 24 optimized, and
+MU has six in each profile. These gates do not establish universal fitted-path
+equality. The MiniBatch validator gains an optional report destination with
+its original default and numerical comparison logic preserved.
+
+All four family/storage wide-sparse reconstructions pass per profile. Maximum
+peak working sets are 12,312,576 checked / 12,308,480 optimized bytes, below
+128 MiB and the 800,000,000-byte dense code matrix. Executable and runner hashes
+are recorded; peak memory is queried after process communication completes.
+
+Final audit verifies frozen inputs, official sources, supplemental source and
+validator hashes and confirms 294 native sources unchanged from 6be67cd.
+Compression preserves hashes and saves 12,747,378 stored bytes. Cleanup removes
+30 owned temporary executables (310,396,053 logical / 178,342,301
+stored bytes); the post-cleanup audit verifies 633 retained files. Sources,
+modules, objects, archives, logs and reports remain. Evidence:
+validation/results/nmf_inverse. No push; full translation remains unfinished.

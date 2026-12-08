@@ -24,7 +24,7 @@ def rows(x):return [' '.join(f'{v:.17g}' for v in row) for row in x]
 
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--executable',type=Path);args=parser.parse_args();RESULTS.mkdir(exist_ok=True)
+    parser=argparse.ArgumentParser();parser.add_argument('--executable',type=Path);parser.add_argument('--report',type=Path);args=parser.parse_args();RESULTS.mkdir(exist_ok=True)
     if args.executable:executable=args.executable.resolve()
     else:
         proc=subprocess.run(['fpm','run','--flag',FLAGS,'--target','reference_minibatch_nmf_driver','--runner'],cwd=ROOT,
@@ -137,7 +137,7 @@ def main():
                                            err_msg=f'seed={seed} case={case} {name}')
                 checks.append(dict(seed=seed,case=case,name=name,passed=True))
         print(f'seed {seed}: 41 configurations passed',flush=True)
-    (RESULTS/'minibatch_nmf.json').write_text(json.dumps(dict(sklearn=sklearn.__version__,checks=checks),indent=2)+'\n')
+    (args.report or RESULTS/'minibatch_nmf.json').write_text(json.dumps(dict(sklearn=sklearn.__version__,checks=checks),indent=2)+'\n')
     print(f'{len(checks)} MiniBatchNMF result groups passed')
 
 

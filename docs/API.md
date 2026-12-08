@@ -19344,3 +19344,30 @@ names = additive%get_feature_names_out(['mass ', 'speed'])
 
 This adds estimator methods, without new feature-map algorithms or changes
 to wrapper registrations. The shared name-generation module is internal.
+
+
+## NMF inverse transforms: vector, batch, CSR and CSC codes
+
+`nmf%inverse_transform(w)` and `mini_batch_nmf%inverse_transform(codes)`
+reconstruct data by multiplying codes by `components_`, following Source's
+shared `_BaseNMF.inverse_transform`. Both accept real64 dense arrays of ranks
+1 through 15 (the Fortran rank limit), owned CSR matrices and owned CSC
+matrices. A vector returns a vector; other dense arrays retain their leading
+batch dimensions, replacing only the last component dimension with the feature
+count. Sparse inputs return dense matrices. Scalar codes remain unsupported.
+
+The component dimension must match `size(components_,1)`. Empty batches and
+empty inner dimensions follow matrix-product rules. Reconstruction does not
+apply the fit/transform nonnegativity or finite-input checks: signed values,
+NaNs and infinities propagate through the product, as in Source. Caller IEEE
+flags and halting modes are restored. Inputs and learned components are retained.
+
+Sparse multiplication uses compressed entries directly, preserving duplicate
+and explicit-zero arithmetic; it neither densifies nor canonicalizes codes.
+Unused trailing storage beyond the pointer prefix is ignored. Dense batched
+inputs use a flattened leading dimension, limited to native default-integer
+range. Sparse indices retain the native compressed-storage checks.
+
+The existing NMF `w=` and MiniBatchNMF `codes=` keyword names are preserved.
+Python's deprecated `Xt` alias is not added. These methods change reconstruction
+input support; NMF fitting and forward-transform solvers are unchanged.
