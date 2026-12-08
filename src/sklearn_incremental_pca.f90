@@ -4,8 +4,10 @@ module sklearn_incremental_pca
   use sklearn_common, only: dp,require,check_x,dense_svd
   use sklearn_sparse, only: csr_matrix
   use sklearn_ieee_math, only: ieee_quotient
-  use sklearn_kernel_dispatch, only: kernel_blas_dot,kernel_blas_transpose_column
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
+  use sklearn_kernel_dispatch, only: kernel_blas_dot,kernel_blas_transpose_column,kernel_blas_self_product
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_fma
+  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status, &
+    ieee_set_halting_mode,ieee_all
   implicit none
   private
   public :: incremental_pca
@@ -25,8 +27,172 @@ module sklearn_incremental_pca
     procedure :: inverse_transform=>ipca_inverse
     procedure :: fit_transform_dense=>ipca_fit_transform,fit_transform_csr
     generic :: fit_transform=>fit_transform_dense,fit_transform_csr
+    procedure :: get_covariance=>ipca_covariance
+    procedure :: get_precision=>ipca_precision
   end type
 contains
+  function probability_product(a,b)result(product)
+    real(dp),intent(in)::a(:,:),b(:,:)
+    real(dp)::product(size(a,1),size(b,2))
+    integer::i,j
+    do j=1,size(b,2)
+      do i=1,size(a,1)
+        product(i,j)=kernel_blas_dot(a(i,:),b(:,j),size(a,1),size(b,2),i,j)
+      end do
+    end do
+  end function
+
+  subroutine check_probability_state(self)
+    class(incremental_pca),intent(in)::self
+    call require(allocated(self%components_).and.allocated(self%explained_variance_), &
+      'IncrementalPCA is not fitted')
+    call require(size(self%components_,1)==size(self%explained_variance_), &
+      'IncrementalPCA variance/component count mismatch')
+  end subroutine
+
+  function ipca_covariance(self)result(covariance)
+    ! sklearn 1.6.1 decomposition/_base.py _BasePCA.get_covariance.
+    class(incremental_pca),intent(in)::self
+    real(dp),allocatable::covariance(:,:),components(:,:),difference(:)
+    type(ieee_status_type)::status
+    integer::p,j
+    call check_probability_state(self)
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    components=self%components_;p=size(components,2)
+    if(self%whiten)components=components*spread(sqrt(self%explained_variance_),2,p)
+    difference=self%explained_variance_-self%noise_variance_
+    where(.not.(self%explained_variance_>self%noise_variance_))difference=0
+    covariance=probability_product(transpose(components)*spread(difference,1,p),components)
+    do j=1,p
+      covariance(j,j)=covariance(j,j)+self%noise_variance_
+    end do
+    call ieee_set_status(status)
+  end function
+
+  function probability_inverse(a)result(inverse)
+    real(dp),intent(in)::a(:,:)
+    real(dp),allocatable::inverse(:,:),lu(:,:),rhs(:)
+    integer,allocatable::pivots(:)
+    integer::n,i,j,k,info
+    real(dp)::temp
+    call require(all(ieee_is_finite(a)),'IncrementalPCA precision inverse requires finite values')
+    call probability_lu(a,lu,pivots,info)
+    call require(info==0,'IncrementalPCA precision covariance is singular')
+    n=size(a,1);allocate(inverse(n,n),rhs(n))
+    do j=1,n
+      rhs=0;rhs(j)=1
+      do k=1,n
+        i=pivots(k);temp=rhs(k);rhs(k)=rhs(i);rhs(i)=temp
+      end do
+      do i=1,n
+        rhs(i)=rhs(i)-dot_product(lu(i,:i-1),rhs(:i-1))
+      end do
+      do i=n,1,-1
+        rhs(i)=(rhs(i)-dot_product(lu(i,i+1:),rhs(i+1:)))/lu(i,i)
+      end do
+      inverse(:,j)=rhs
+    end do
+  end function
+
+  subroutine probability_lu(a,lu,pivots,info)
+    ! SciPy's OpenBLAS 0.3.28 GETF2_K, including strided DDOT and GEMV_N
+    ! reduction order. Copyright 2009/2010 The University of Texas at Austin;
+    ! GEMV/DDOT Copyright (c) 2014 The OpenBLAS Project. BSD notices are
+    ! retained in LICENSES/OpenBLAS-level3-BSD and OpenBLAS-LICENSE.
+    real(dp),intent(in)::a(:,:)
+    real(dp),allocatable,intent(out)::lu(:,:)
+    integer,allocatable,intent(out)::pivots(:)
+    integer,intent(out)::info
+    integer::n,j,i,k,p,whole,first,count,l
+    real(dp)::temp,inverse,part,lane(2)
+    n=size(a,1);lu=a;allocate(pivots(n));info=0
+    do j=1,n
+      do i=1,j-1
+        p=pivots(i);temp=lu(i,j);lu(i,j)=lu(p,j);lu(p,j)=temp
+      end do
+      do i=2,j-1
+        whole=i-1-mod(i-1,4);lane=0
+        do first=1,whole,4
+          do l=0,1
+            part=ieee_fma(lu(i,first+l),lu(first+l,j),lu(i,first+l+2)*lu(first+l+2,j))
+            lane(l+1)=lane(l+1)+part
+          end do
+        end do
+        do k=whole+1,i-1
+          lane(1)=ieee_fma(lu(i,k),lu(k,j),lane(1))
+        end do
+        lu(i,j)=lu(i,j)-(lane(1)+lane(2))
+      end do
+      whole=n-j+1-mod(n-j+1,4)
+      do i=j,n
+        if(i<j+whole)then
+          first=1
+          do while(j-first>=2)
+            count=2;if(j-first>=4)count=4
+            part=ieee_fma(lu(i,first),lu(first,j),lu(i,first+1)*lu(first+1,j))
+            do k=first+2,first+count-1
+              part=ieee_fma(lu(i,k),lu(k,j),part)
+            end do
+            lu(i,j)=lu(i,j)-part;first=first+count
+          end do
+          if(first<j)lu(i,j)=lu(i,j)-lu(i,first)*lu(first,j)
+        else
+          part=0
+          do k=1,j-1
+            part=ieee_fma(lu(i,k),lu(k,j),part)
+          end do
+          lu(i,j)=lu(i,j)-part
+        end if
+      end do
+      p=j-1+maxloc(abs(lu(j:,j)),dim=1);pivots(j)=p
+      if(lu(p,j)==0)then
+        if(info==0)info=j
+      else if(abs(lu(p,j))>=tiny(1._dp))then
+        inverse=1/lu(p,j)
+        do k=1,j
+          temp=lu(j,k);lu(j,k)=lu(p,k);lu(p,k)=temp
+        end do
+        lu(j+1:,j)=lu(j+1:,j)*inverse
+      end if
+    end do
+  end subroutine
+
+  function ipca_precision(self)result(precision)
+    ! Preserve the Source zero-component and zero-noise branches, followed
+    ! by its matrix inversion lemma rather than a pseudoinverse substitute.
+    class(incremental_pca),intent(in)::self
+    real(dp),allocatable::precision(:,:),components(:,:),difference(:),middle(:,:)
+    type(ieee_status_type)::status
+    integer::p,k,j
+    call check_probability_state(self)
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    p=size(self%components_,2);k=size(self%components_,1)
+    if(self%n_components_==0)then
+      allocate(precision(p,p));precision=0
+      do j=1,p
+        precision(j,j)=1
+      end do
+      precision=precision/self%noise_variance_
+    else if(self%noise_variance_==0)then
+      precision=probability_inverse(self%get_covariance())
+    else
+      components=self%components_
+      if(self%whiten)components=components*spread(sqrt(self%explained_variance_),2,p)
+      difference=self%explained_variance_-self%noise_variance_
+      where(.not.(self%explained_variance_>self%noise_variance_))difference=0
+      middle=kernel_blas_self_product(components)/self%noise_variance_
+      do j=1,k
+        middle(j,j)=middle(j,j)+1/difference(j)
+      end do
+      precision=probability_product(probability_product(transpose(components),probability_inverse(middle)),components)
+      precision=precision/(-self%noise_variance_**2)
+      do j=1,p
+        precision(j,j)=precision(j,j)+1/self%noise_variance_
+      end do
+    end if
+    call ieee_set_status(status)
+  end function
+
   subroutine check_csr(x)
     type(csr_matrix),intent(in)::x
     call x%validate()

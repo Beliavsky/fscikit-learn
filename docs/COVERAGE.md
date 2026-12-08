@@ -27688,3 +27688,66 @@ A post-validation staged whitespace check removed one extra trailing blank
 line from the new BSD notice. The audit verifies exact notice-text identity
 and records both hashes in post_validation_formatting.json; numerical inputs
 are unchanged. The post-cleanup audit passes after this formatting correction.
+
+
+## IncrementalPCA generative matrices (2026-12-08)
+
+IncrementalPCA adds get_covariance and get_precision from sklearn 1.6.1's
+_BasePCA. Both return owned real64 feature-square matrices using current
+whitening controls, fitted components, explained variances and residual noise.
+Covariance uses Source comparison-mask clipping, including NaN behavior;
+precision retains the zero-component IEEE branch, zero-noise direct inverse
+and nonzero-noise matrix inversion lemma. Singular/nonfinite inverse errors
+remain controlled rejections, with no pseudoinverse substitution. Fitted
+arrays and caller IEEE flags/halting modes are preserved. Existing fit,
+partial_fit, transform and inverse_transform bodies do not change.
+
+A state-isolated oracle covers 1,136 cases: 786 accepted / 350 rejected,
+including zero/full/truncated components, whitening, ordinary/zero/negative/
+NaN/infinite noise, zero/equal/NaN variances, rotated bases and nearly singular
+zero-noise matrices. It compares finite values at 2e-11 and all NaN and signed
+infinity masks. Two unfitted-method guards are paired with Source rejections.
+Initial reports retain four strict inverse failures; tracing isolates covariance
+product and SciPy LU reduction differences. The final preflight passes all
+1,136 unchanged cases after matching those arithmetic routes. No tolerance or
+acceptance gate is relaxed. Separate fitted-model references pass 144 cases
+across dense/CSR batch fitting and explicit dense partial_fit, both whitening
+modes and partial/full component counts at the retained 3e-8 fitted-model gate.
+
+OpenBLAS GETF2, strided DDOT and GEMV adaptation notices remain under their
+retained BSD terms. Original integration remains MIT. Core counts stay 225
+public types / 207 estimator names. Backend rounding fidelity is specific to
+the pinned reference and does not imply universal bitwise agreement. Final
+package/profile verification and cleanup results follow below; complete
+translation remains unfinished.
+
+
+Final verification builds an actual fpm consumer and captures 300 package
+artifacts. Its public sklearn facade passes the analytic native test and all
+786 accepted state-isolated references. Checked and optimized profiles each
+pass ten native suites, all 1,136 state-isolated cases (786 accepted / 350
+expected rejections), two unfitted-method guards and all 144 fitted-model
+cases. The changed incremental_pca interface matches the fresh snapshot.
+The optimized run applies -O3 only to this changed module; remaining package
+dependencies and drivers are checked.
+
+Retained dense IncrementalPCA references pass 264 result groups per profile;
+CSR fitting/query references pass 324 configurations with zero strict failures,
+and all 12 sparse-input guards pass. The 192-case boundary suite retains 16
+strict train/query differences on whitened large-offset data: cases 164--167,
+172--175, 180--183 and 188--191. Its validator exits remain nonzero; these
+failures are not reclassified as Source parity. Independently linked baseline
+executables using commit a809ab2 reproduce the same failures. Every reported
+native result dictionary across all 192 configurations matches the baseline
+exactly, in both checked and matching -O3 builds. These pre-existing projection
+gaps remain broader translation work.
+
+Final audit verifies frozen numerical inputs, pinned backend/source hashes,
+baseline source copies and snapshot artifacts, and 296 unchanged native
+sources. All existing IncrementalPCA fitting/projection bodies match a809ab2
+exactly. Hash-preserving compression saves 17381230 stored bytes. Cleanup
+removes 35 owned temporary executables (293753633 logical /
+165450685 stored bytes); the post-cleanup audit verifies 625 retained
+files. Sources, modules, objects, archives, logs and reports remain. Evidence:
+validation/results/incremental_probability. Nothing is pushed; complete
+translation remains unfinished.

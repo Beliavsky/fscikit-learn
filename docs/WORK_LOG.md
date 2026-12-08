@@ -21280,3 +21280,38 @@ A post-validation staged whitespace check removed one extra trailing blank
 line from the new BSD notice. The audit verifies exact notice-text identity
 and records both hashes in post_validation_formatting.json; numerical inputs
 are unchanged. The post-cleanup audit passes after this formatting correction.
+
+
+2026-12-08: IncrementalPCA generative covariance and precision.
+Added owned generative matrices, whitening, Source inversion branches and IEEE preservation; retained sklearn/OpenBLAS attribution and MIT integration.
+
+
+Final verification builds an actual fpm consumer and captures 300 package
+artifacts. Its public sklearn facade passes the analytic native test and all
+786 accepted state-isolated references. Checked and optimized profiles each
+pass ten native suites, all 1,136 state-isolated cases (786 accepted / 350
+expected rejections), two unfitted-method guards and all 144 fitted-model
+cases. The changed incremental_pca interface matches the fresh snapshot.
+The optimized run applies -O3 only to this changed module; remaining package
+dependencies and drivers are checked.
+
+Retained dense IncrementalPCA references pass 264 result groups per profile;
+CSR fitting/query references pass 324 configurations with zero strict failures,
+and all 12 sparse-input guards pass. The 192-case boundary suite retains 16
+strict train/query differences on whitened large-offset data: cases 164--167,
+172--175, 180--183 and 188--191. Its validator exits remain nonzero; these
+failures are not reclassified as Source parity. Independently linked baseline
+executables using commit a809ab2 reproduce the same failures. Every reported
+native result dictionary across all 192 configurations matches the baseline
+exactly, in both checked and matching -O3 builds. These pre-existing projection
+gaps remain broader translation work.
+
+Final audit verifies frozen numerical inputs, pinned backend/source hashes,
+baseline source copies and snapshot artifacts, and 296 unchanged native
+sources. All existing IncrementalPCA fitting/projection bodies match a809ab2
+exactly. Hash-preserving compression saves 17381230 stored bytes. Cleanup
+removes 35 owned temporary executables (293753633 logical /
+165450685 stored bytes); the post-cleanup audit verifies 625 retained
+files. Sources, modules, objects, archives, logs and reports remain. Evidence:
+validation/results/incremental_probability. Nothing is pushed; complete
+translation remains unfinished.

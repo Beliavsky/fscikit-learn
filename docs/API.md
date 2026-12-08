@@ -19431,3 +19431,24 @@ The pinned reference matrix now has no strict CSR calibration mismatches.
 This does not establish universal bitwise agreement across BLAS backends,
 arbitrary datasets or compiler settings. Prediction ties, loss/gradient
 formulas, stopping tolerances and label selection are unchanged.
+
+
+## IncrementalPCA generative covariance and precision
+
+Fitted incremental_pca models expose get_covariance() and get_precision(),
+returning owned real64 feature-by-feature matrices. Both methods follow the
+sklearn 1.6.1 _BasePCA generative model and current whiten setting. Covariance
+clips unexplained component contributions using the Source comparison mask;
+precision follows its zero-component, zero-noise and inversion-lemma branches.
+
+    covariance = model%get_covariance()
+    precision = model%get_precision()
+
+The methods preserve fitted state and caller IEEE flags/halting modes. They
+reject unfitted models; precision reports controlled errors for singular or
+nonfinite matrices where the Source inverse rejects them. Covariance can
+propagate nonfinite values, and the zero-component precision branch retains
+Source IEEE results. A pseudoinverse is not substituted for the Source inverse.
+Existing fit, partial_fit, transform and inverse_transform bodies are unchanged.
+Consumers must rebuild after this public type change. Float32/Python array-API
+integration and universal bitwise agreement across BLAS backends are not claimed.

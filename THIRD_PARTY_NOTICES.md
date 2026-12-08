@@ -4757,3 +4757,17 @@ and https://github.com/OpenMathLib/OpenBLAS/blob/v0.3.28/kernel/x86_64/dgemv_t_4
 Retained BSD notices: LICENSES/OpenBLAS-potf2-BSD.txt and
 LICENSES/OpenBLAS-LICENSE. Original adapters remain under the project MIT
 license, subject to these third-party terms. No OpenBLAS runtime is linked.
+
+
+### IncrementalPCA generative covariance and precision
+
+The new methods follow scikit-learn 1.6.1 decomposition/_base.py (_BasePCA)
+under its retained BSD-3-Clause notice. The private LU adapter follows
+OpenBLAS 0.3.28 lapack/getf2/getf2_k.c (Copyright 2009, 2010 The University of
+Texas at Austin) and kernel/x86_64/ddot.c, dgemv_n_4.c and
+ dgemv_n_microk_skylakex-4.c (Copyright (c) 2014 The OpenBLAS Project).
+Sources: https://github.com/OpenMathLib/OpenBLAS/tree/v0.3.28/lapack/getf2
+and https://github.com/OpenMathLib/OpenBLAS/tree/v0.3.28/kernel/x86_64.
+Full BSD notices are retained in LICENSES/OpenBLAS-level3-BSD and
+LICENSES/OpenBLAS-LICENSE. Original adapters remain MIT; no external BLAS
+runtime is linked.
