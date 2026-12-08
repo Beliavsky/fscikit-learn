@@ -19196,3 +19196,31 @@ and the centered CSR Ridge path preserve the same coefficients and iteration
 counts. Other solver-specific restrictions remain. Atomic IEEE status scopes
 preserve the caller's modes and flags, including pre-existing flags, while
 allowing Source-defined NaN results under checked trap settings.
+
+
+## Signed weights across Ridge solver routes
+
+Ridge and the functional `ridge_regression` entry points preserve sklearn
+1.6.1's solver-specific signed-weight behavior. In addition to the existing
+LSQR and stochastic routes, `sparse_cg`, sparse `auto`, and positive `lbfgs`
+(including positive `auto`) accept finite signed weight arrays. The actual
+solver still computes the result; coefficients are not replaced by a synthetic
+fallback. Dense automatic Cholesky and SVD/Cholesky sign failures, unsupported
+sparse/intercept combinations and stochastic overflow remain controlled fit
+rejections where the reference rejects them.
+
+With negative weights, square-root rescaling can produce NaNs. Sparse-CG and
+sparse automatic fits can return NaN coefficients and predictions; positive
+L-BFGS can return zero coefficients and finite intercept-only predictions even
+though sklearn warns about optimization failure. These outcomes match the
+pinned reference and do not establish a valid finite optimization solution.
+Where predictions are nonfinite, scoring retains its existing rejection.
+Inspect returned values before treating such a fit as a usable model.
+
+Dense/CSR fits, vector and matrix responses, scalar/per-target penalties,
+weighted intercept handling and the functional overloads retain their existing
+interfaces. Sparse primal and dual solves preserve coefficient NaN masks even
+for unused feature columns. Functional and estimator calls retain the caller's
+IEEE modes and flags under checked builds. Native convergence metadata reflects
+the native solver's diagnostics; Python warning objects and private SciPy
+optimizer status objects are not exposed.

@@ -4655,3 +4655,16 @@ Atomic IEEE environment preservation in that module and
 `src/sklearn_ridge_estimator_core.f90` is original MIT integration; it allows
 these Source-defined nonfinite results under checked native trap settings
 without leaking modes or clearing pre-existing flags.
+
+
+## Additional signed Ridge solver routes
+
+The signed-weight policy in `src/sklearn_ridge_solver.f90` follows scikit-learn
+1.6.1 `linear_model/_ridge.py` and `_base.py`: sparse-CG, sparse automatic
+selection and positive L-BFGS retain Source weight rescaling and results rather
+than imposing an early universal nonnegativity check. SciPy 1.15.3
+`sparse/linalg/_isolve/iterative.py` and `optimize/_lbfgsb_py.py` provide the
+reference CG and positive-optimizer behavior. Existing sklearn/SciPy BSD notices
+and vendored optimizer attribution remain. Typed native solver-policy dispatch
+is original MIT integration. Existing Source-defined NaN/zero outcomes and
+unsupported solver/input rejections are compared explicitly.

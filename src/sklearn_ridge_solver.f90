@@ -210,10 +210,13 @@ contains
     stochastic=control%solver=='sag'.or.control%solver=='saga'
     if(control%solver=='auto'.and.control%return_intercept.and..not.control%positive)stochastic=.true.
   end function
-  logical function signed_weight_options(options)result(allowed)
+  logical function signed_weight_options(options,sparse_design)result(allowed)
     type(ridge_solver_options),optional,intent(in)::options
-    allowed=stochastic_options(options)
-    if(present(options))allowed=allowed.or.options%solver=='lsqr'
+    logical,intent(in)::sparse_design
+    type(ridge_solver_options)::control
+    if(present(options))control=options
+    allowed=stochastic_options(control).or.any(control%solver==[character(16)::'lsqr','sparse_cg','lbfgs'])
+    if(control%solver=='auto')allowed=allowed.or.sparse_design.or.control%positive
   end function
   function prepare_dense(x,weights,options)result(op)
     real(dp),intent(in)::x(:,:)
@@ -222,7 +225,7 @@ contains
     type(ridge_operator)::op
     call check_x(x);op%n=size(x,1);op%p=size(x,2);op%dense=x
     if(present(weights))then
-      call weight_check(weights,op%n,signed_weight_options(options))
+      call weight_check(weights,op%n,signed_weight_options(options,.false.))
       if(.not.stochastic_options(options))op%dense=op%dense*spread(sqrt(weights),2,op%p)
     end if
   end function
@@ -237,7 +240,7 @@ contains
     call require(all(ieee_is_finite(x%data)),'ridge sparse data must be finite')
     op%n=x%n_rows;op%p=x%n_cols;op%is_sparse=.true.;op%sparse=x
     if(present(weights))then
-      call weight_check(weights,op%n,signed_weight_options(options))
+      call weight_check(weights,op%n,signed_weight_options(options,.true.))
       if(stochastic_options(options))return
       op%sparse=rescale_csr(x,weights)
     end if

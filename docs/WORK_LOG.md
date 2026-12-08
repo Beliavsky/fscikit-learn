@@ -20948,3 +20948,27 @@ The full sklearn translation goal remains ongoing.
 - Update the CSR signed-weight score guard and three profile runners. Original
   MIT and sklearn/SciPy BSD retained. Core remains 225 types / 207 counterparts;
   complete parity and the overall translation remain unfinished. No push.
+
+
+2026-12-08: Signed Ridge CG, automatic and positive optimizer routes
+- Extend the native solver weight policy for sparse-CG, sparse automatic and
+  positive L-BFGS/positive automatic paths. Preserve actual Source NaN/zero
+  results, unsupported solver/input rejections and stochastic overflow guards.
+- Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 oracle: 2976 configurations,
+  2250 accepted / 9000 groups, 726 fit rejects, 12472 matching NaN values.
+  Include all eight solvers, dense/CSR and sparse dual/unused-column cases,
+  vector/matrix responses, scalar/vector penalties, centering, iteration limits,
+  positive/signed/all-negative weights and IEEE mode/flag preservation.
+- Both profiles pass 13 native suites / 18 executions / 726 paired guards.
+  Maximum new scaled error 8.0923856736993977e-15; actual fpm consumer passes.
+  Retained signed LSQR 324/1296, nested targets 1612/13746, target/Pipeline
+  1415/10338 and joint Bagging 378/5346 references pass. Supplemental Ridge
+  function 336/672 and estimator smoke-grid 240/1680 pass with zero numeric gaps.
+- Changed solver interface matches the 298-artifact snapshot. Audit confirms
+  294 unchanged native sources relative to 2761986. Compression saves 4590524
+  stored bytes; cleanup removes 32 exes / 208722444 stored bytes; all
+  617 retained hashes pass. Evidence: validation/results/ridge_signed_solvers.
+- Document Source-defined nonfinite/zero compatibility outcomes and native
+  diagnostics. MIT integration retains sklearn/SciPy/vendor terms. Core stays
+  225 types / 207 estimator counterparts; complete translation is unfinished.
+  Local commit only; nothing pushed.

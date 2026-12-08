@@ -61,7 +61,9 @@ wrappers. Finite signed weights are delegated to the underlying regressor. See t
 [example/target_csr.f90](example/target_csr.f90).
 
 Pipeline and TransformedTargetRegressor preserve native OLS/Ridge solver,
-positivity and iteration controls, including joint Ridge penalties. See
+positivity and iteration controls, including joint Ridge penalties.
+Ridge signed-weight behavior also follows the selected solver, including sparse
+automatic selection, sparse-CG and positive L-BFGS. See
 [the composition control API](docs/API.md#linear-constructor-controls-in-composition)
 and [example/composition_linear_controls.f90](example/composition_linear_controls.f90).
 

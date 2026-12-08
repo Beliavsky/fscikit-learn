@@ -27232,3 +27232,57 @@ saves 4,314,809 stored bytes. Cleanup removes 45 owned temporary executables
 (1,155,325,333 logical / 628,053,881 stored bytes); post-cleanup verification
 confirms all 629 retained files. Sources, module interfaces, objects, archives,
 logs and reports remain. Nothing is pushed; the overall translation stays active.
+
+
+## Additional signed Ridge solver routes (2026-12-08)
+
+The Ridge weight policy now admits Source-compatible signed weights for
+sparse-CG, sparse automatic selection and positive L-BFGS/positive automatic
+selection, alongside the existing LSQR/SAG/SAGA paths. Routing distinguishes
+dense and sparse automatic solving. Actual iterative/optimizer routines retain
+Source-defined NaN or zero coefficient results, without substituting a synthetic
+fit. Existing dense SVD/Cholesky failures, invalid sparse/intercept solver
+combinations and stochastic overflow remain paired fit rejections. Public
+interfaces and all other numerical source files are unchanged.
+
+Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 references cover 2,976
+configurations: 2,250 accepted / 9,000 groups and 726 Source fit rejections.
+All eight solver names are included, with positive and ordinary auto routes,
+dense/CSR data, vector/singleton/joint responses, scalar/vector penalties,
+intercept options, finite/default iteration limits, and positive/mixed/all-
+negative weights. Additional sparse dual cases include unused columns. Native
+coefficient/intercept/prediction masks match 12,472 Source NaN values; accepted
+results contain no infinity. IEEE modes and flags, including pre-existing
+underflow flags, are checked after functional and estimator calls.
+
+These signed-weight nonfinite/zero outcomes are compatibility behavior rather
+than proof of a valid finite optimization solution. Python optimizer warnings
+are recorded by the reference; native diagnostics retain their existing API.
+Core counts remain 225 types / 207 estimator-name counterparts. Original MIT
+dispatch retains sklearn/SciPy BSD and vendored optimizer attribution. Complete
+API/numerical equivalence and the overall translation remain unfinished.
+
+
+Both checked and optimized profiles pass all 9,000 new comparison groups, with
+maximum scaled error 8.0923856736993977e-15 and exact iteration/NaN masks. Each
+profile passes 13 native suites / 18 executions and all 726 paired fit guards.
+The actual fpm consumer builds the package and passes the full accepted oracle.
+The changed solver module's interface matches the fresh 298-artifact package
+snapshot; only this numerical module uses -O3 in the optimized comparison,
+while dependencies and drivers remain checked.
+
+Retained references also pass: signed LSQR 324 configurations / 1,296 groups,
+nested targets 1,612 / 13,746, target/Pipeline composition 1,415 / 10,338 and
+joint Bagging 378 / 5,346. Supplemental functional Ridge comparisons pass
+336 configurations / 672 groups, and the estimator smoke-grid passes
+240 / 1,680 with strict parity and zero numeric gaps. Their existing maximum
+scaled errors remain 1.7711179135913133e-14 and 3.4412716092030206e-9.
+Evidence is retained in validation/results/ridge_signed_solvers.
+
+
+Final audit verifies all frozen inputs/primary sources and confirms 294 native
+sources unchanged relative to 2761986. NTFS compression preserves hashes and
+saves 4,590,524 stored bytes. Cleanup removes 32 owned temporary executables
+(385,483,956 logical / 208,722,444 stored bytes); post-cleanup
+verification confirms all 617 retained files. Sources, modules, objects,
+archives, logs and reports remain. Nothing is pushed; translation stays active.
