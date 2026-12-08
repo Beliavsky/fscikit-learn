@@ -19659,3 +19659,58 @@ When those split-sign names feed a subsequent decomposition transformer,
 get_feature_names_out rejects their incorrect input-name length, matching
 sklearn 1.6.1. All fourteen decomposition naming dispatch routes enforce
 the fitted input width; the numerical transform can still be valid.
+
+
+## Decomposition controls in predictive model search (2026-12-08)
+
+Predictive Pipeline searches accept native constructor controls for all
+fourteen decomposition types. PCA and TruncatedSVD retain their existing
+adapters; twelve additional types have typed parameter setters and fresh
+candidate-state resets. Nested paths traverse FeatureUnion, ColumnTransformer,
+its configured remainder estimator, nested Pipelines and target-regressor
+wrappers. Examples include features__reduce__n_components and
+regressor__reduce__n_components. Branch names refer to configured estimators;
+drop/passthrough branches cannot receive estimator parameters.
+
+Search clones retain constructor values, initializer arrays, dictionaries and
+procedure callbacks while clearing decomposition learned arrays and counters.
+Pipeline/union/column fitted metadata is cleared, including fitted column
+branches. Setting a standard kernel or contrast string replaces its previous
+callback. Matrix-target searches use the same branch parameter routing.
+Precomputed KernelPCA at a Pipeline's first step triggers Gram-matrix row and
+training-column slicing in scalar and matrix-target CV.
+
+The parameter container accepts typed integer/real/logical/text values, None
+as param(), and numeric vectors. Use param() rather than numeric or text
+sentinels for optional Python parameters. NMF accepts n_components='auto',
+alpha_H='same', and the three named beta-loss aliases. FastICA whiten=False
+uses param(.false.); its 'none' native field sentinel is not a sklearn string
+option. Overlong control text is rejected rather than silently truncated.
+
+The additional supported parameter keys are listed below. Existing estimator
+validation and native storage/domain limits still apply.
+
+| Native type | Search keys |
+| --- | --- |
+| `incremental_pca` | `n_components`, `batch_size`, `whiten` |
+| `fast_ica` | `n_components`, `max_iter`, `random_state`, `algorithm`, `whiten`, `fun`, `whiten_solver`, `tol` |
+| `factor_analysis` | `n_components`, `max_iter`, `tol`, `rotation`, `svd_method`, `iterated_power`, `random_state`, `noise_variance_init` |
+| `kernel_pca` | `n_components`, `degree`, `iterated_power`, `random_state`, `max_iter`, `tol`, `gamma`, `coef0`, `alpha`, `remove_zero_eig`, `fit_inverse_transform`, `eigen_solver`, `kernel` |
+| `nmf` | `n_components`, `max_iter`, `random_state`, `tol`, `alpha_W`, `alpha_H`, `l1_ratio`, `beta_loss`, `shuffle`, `solver`, `init` |
+| `mini_batch_nmf` | `n_components`, `batch_size`, `max_iter`, `random_state`, `max_no_improvement`, `fresh_restarts_max_iter`, `transform_max_iter`, `beta_loss`, `tol`, `alpha_W`, `alpha_H`, `l1_ratio`, `forget_factor`, `fresh_restarts`, `init` |
+| `latent_dirichlet_allocation` | `n_components`, `max_iter`, `batch_size`, `evaluate_every`, `max_doc_update_iter`, `random_state`, `doc_topic_prior`, `topic_word_prior`, `learning_decay`, `learning_offset`, `total_samples`, `perp_tol`, `mean_change_tol`, `learning_method` |
+| `sparse_pca` | `n_components`, `max_iter`, `random_state`, `alpha`, `ridge_alpha`, `tol`, `method` |
+| `mini_batch_sparse_pca` | `n_components`, `batch_size`, `max_iter`, `max_no_improvement`, `random_state`, `alpha`, `ridge_alpha`, `tol`, `method`, `shuffle` |
+| `dictionary_learning` | `n_components`, `max_iter`, `random_state`, `alpha`, `tol`, `fit_algorithm`, `positive_dict`, `transform_algorithm`, `transform_n_nonzero_coefs`, `transform_max_iter`, `transform_alpha`, `split_sign`, `positive_code` |
+| `mini_batch_dictionary_learning` | `n_components`, `batch_size`, `random_state`, `max_iter`, `max_no_improvement`, `alpha`, `tol`, `fit_algorithm`, `positive_dict`, `shuffle`, `transform_algorithm`, `transform_n_nonzero_coefs`, `transform_max_iter`, `transform_alpha`, `split_sign`, `positive_code` |
+| `sparse_coder` | `transform_algorithm`, `transform_n_nonzero_coefs`, `transform_max_iter`, `transform_alpha`, `split_sign`, `positive_code` |
+
+Matrix initializers, callable objects, kernel argument dictionaries and
+replacement estimators cannot be encoded in parameter_value; supply them on
+the prototype. Noise-variance initialization is a supported numeric vector.
+Random-state controls use explicit native integer seeds. Parallel/copy
+controls without native constructor fields are not exposed. This increment
+covers dense predictive searches; it does not add a general Python-style
+get_params reflection API, sparse search inputs or default standalone
+unsupervised-estimator scoring. Candidate score/ranking numerical differences
+remain recorded separately in COVERAGE.md.

@@ -1,5 +1,7 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_decomposition_search,only:set_decomposition_parameter,reset_decomposition_fit
+  use sklearn_feature_composition,only:column_transformer,feature_union,reset_composition_fit
   use sklearn_bagging,only:bagging_classifier,bagging_regressor,reset_bagging_fit,bagging_has_decision
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_linear_model,only:passive_aggressive_regressor,passive_aggressive_classifier,perceptron
@@ -20,14 +22,14 @@ module sklearn_search_adapters
   use sklearn_ensemble, only: random_forest_classifier,random_forest_regressor, &
     gradient_boosting_classifier,gradient_boosting_regressor,reset_forest_fit
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,robust_scaler
-  use sklearn_decomposition, only: pca,truncated_svd
+  use sklearn_decomposition, only: pca,truncated_svd,kernel_pca
   use sklearn_feature_selection, only: select_k_best,variance_threshold,select_from_model
   use sklearn_pipeline, only: pipeline
   use sklearn_mlp_adapters,only:reset_mlp_fit,set_mlp_params
   use sklearn_neural_network,only:mlp_classifier,mlp_regressor
   use sklearn_matrix_regression,only:reset_matrix_regressor_clone
   use sklearn_ridge_classification,only:ridge_classifier,ridge_classifier_cv
-  use sklearn_compose, only: transformed_target_regressor
+  use sklearn_compose, only: transformed_target_regressor,reset_target_clone
   use sklearn_power_transform,only:power_transformer
   use sklearn_quantile_transform,only:quantile_transformer
   use sklearn_function_transformer,only:function_transformer
@@ -61,6 +63,7 @@ contains
     type is(svc);pairwise=model%kernel=='precomputed'
     type is(nu_svc);pairwise=model%kernel=='precomputed'
     type is(kernel_ridge);pairwise=model%kernel=='precomputed'
+    type is(kernel_pca);pairwise=model%kernel=='precomputed'
     type is(pipeline)
       if(.not.allocated(model%steps))return
       if(size(model%steps)==0)return
@@ -96,6 +99,9 @@ contains
     type(pca)::fresh_pca
     type(truncated_svd)::fresh_svd
     integer :: i
+    logical::handled
+    call reset_decomposition_fit(model,handled);if(handled)return
+    call reset_composition_fit(model,handled)
     select type(model)
     type is(nu_svc)
       call reset_nu_svc_fit(model)
@@ -113,7 +119,25 @@ contains
       fresh_svd%n_iter=model%n_iter;fresh_svd%n_oversamples=model%n_oversamples
       fresh_svd%power_iteration_normalizer=model%power_iteration_normalizer
       fresh_svd%random_state=model%random_state;fresh_svd%tol=model%tol;model=fresh_svd
+    type is(column_transformer)
+      if(allocated(model%transformers))then
+        do i=1,size(model%transformers)
+          if(allocated(model%transformers(i)%model))call reset_search_clone(model%transformers(i)%model)
+        end do
+      end if
+      if(allocated(model%remainder%model))call reset_search_clone(model%remainder%model)
+    type is(feature_union)
+      if(allocated(model%transformer_list))then
+        do i=1,size(model%transformer_list)
+          if(allocated(model%transformer_list(i)%model))call reset_search_clone(model%transformer_list(i)%model)
+        end do
+      end if
+    type is(transformed_target_regressor)
+      call reset_target_clone(model)
+      if(allocated(model%regressor))call reset_search_clone(model%regressor)
+      if(allocated(model%transformer))call reset_search_clone(model%transformer)
     type is(pipeline)
+      call model%bridge_reset()
       if(allocated(model%steps)) then
         do i=1,size(model%steps)
           if(allocated(model%steps(i)%model)) call reset_search_clone(model%steps(i)%model)
@@ -149,7 +173,7 @@ contains
     class(*), intent(inout) :: model
     character(*), intent(in) :: name
     type(parameter_value), intent(in) :: value
-    integer :: separator,step
+    integer :: separator,step,i
     logical :: done
     type(parameter_set)::mlp_parameters
     real(dp),allocatable::bounds(:)
@@ -178,6 +202,37 @@ contains
         call require(model%steps(step)%action=='model','search cannot set nested parameter on passthrough')
         call require(allocated(model%steps(step)%model),'search Pipeline child is unallocated')
         call set_parameter(model%steps(step)%model,name(separator+2:),value);return
+      type is(feature_union)
+        step=0
+        if(allocated(model%transformer_list))then
+          do i=1,size(model%transformer_list)
+            if(allocated(model%transformer_list(i)%name))then
+              if(model%transformer_list(i)%name==name(:separator-1))step=i
+            end if
+          end do
+        end if
+        call require(step>0,'search unknown FeatureUnion branch')
+        call require(model%transformer_list(step)%action=='transform','search cannot parameterize inactive union branch')
+        call require(allocated(model%transformer_list(step)%model),'search union child is unallocated')
+        call set_parameter(model%transformer_list(step)%model,name(separator+2:),value);return
+      type is(column_transformer)
+        if(name(:separator-1)=='remainder')then
+          call require(model%remainder%action=='transform','search cannot parameterize inactive remainder')
+          call require(allocated(model%remainder%model),'search remainder child is unallocated')
+          call set_parameter(model%remainder%model,name(separator+2:),value);return
+        end if
+        step=0
+        if(allocated(model%transformers))then
+          do i=1,size(model%transformers)
+            if(allocated(model%transformers(i)%name))then
+              if(model%transformers(i)%name==name(:separator-1))step=i
+            end if
+          end do
+        end if
+        call require(step>0,'search unknown ColumnTransformer branch')
+        call require(model%transformers(step)%action=='transform','search cannot parameterize inactive column branch')
+        call require(allocated(model%transformers(step)%model),'search column child is unallocated')
+        call set_parameter(model%transformers(step)%model,name(separator+2:),value);return
       type is(select_from_model)
         call require(name(:separator-1)=='estimator','search unknown SelectFromModel child')
         call require(allocated(model%estimator),'search selector estimator is unallocated')
@@ -220,8 +275,20 @@ contains
         call require(.false.,'search estimator has no supported nested parameter')
       end select
     end if
+    call set_decomposition_parameter(model,name,value,done);if(done)return
     done=.true.
     select type(model)
+    type is(feature_union)
+      select case(name)
+      case('verbose_feature_names_out');model%verbose_feature_names_out=value%as_logical()
+      case default;done=.false.
+      end select
+    type is(column_transformer)
+      select case(name)
+      case('sparse_threshold');model%sparse_threshold=value%as_real()
+      case('verbose_feature_names_out');model%verbose_feature_names_out=value%as_logical()
+      case default;done=.false.
+      end select
     type is(bagging_classifier)
       select case(name)
       case('n_estimators');model%n_estimators=value%as_integer()

@@ -28217,3 +28217,63 @@ estimator parameter/data cases and 240 repeated fits. IncrementalPCA and
 SparseCoder ignore the driver's epoch-limit field; their repeated entries
 are checked for identical recorded native and sklearn outputs in the final
 audit. They do not represent additional parameter coverage.
+
+## Decomposition controls and candidate cloning in model search (2026-12-08)
+
+Twelve additional decomposition types now have typed native search controls
+and constructor-only candidate resets: IncrementalPCA, FastICA,
+FactorAnalysis, KernelPCA, NMF, MiniBatchNMF, LatentDirichletAllocation,
+SparsePCA, MiniBatchSparsePCA, DictionaryLearning, MiniBatchDictionaryLearning
+and SparseCoder. Existing PCA/TruncatedSVD adapters remain in place. This
+completes type-level parameter dispatch for the fourteen decomposition
+counterparts in predictive compositions, not their full Python APIs.
+
+Scalar/matrix-target paths traverse FeatureUnion, ColumnTransformer, named
+remainder estimators, nested Pipelines and target-regressor wrappers.
+Candidate resets preserve supported constructor fields, initializer arrays,
+dictionaries and callbacks while clearing decomposition learned state and
+container fitted metadata. Standard kernel/contrast strings replace previous
+callbacks. Precomputed KernelPCA tags now drive CV Gram slicing for both
+scalar and joint-target searches. Numeric/text None sentinels are rejected as
+literal Python parameter values; typed param() expresses None. Supported
+aliases and parameter keys are documented in API.md. Matrices/callable
+parameter objects, parallel/copy controls and general reflection remain
+outside the typed parameter container.
+
+Final validation passes a fresh fpm consumer through the public sklearn
+facade with a 302-artifact snapshot. Each checked/optimized profile passes
+17 native suites, including existing search, halving, PCA/TruncatedSVD,
+target-wrapper, joint-target and composition regressions. Each also passes
+31 Source-matched parameter/path rejection checks. The new operation grid
+runs 183 cases: every constructor-value snapshot and prototype-isolation
+check matches sklearn 1.6.1. One three-iteration FactorAnalysis case retains
+strict training/query coordinate differences. Separately compiled 136f791
+FactorAnalysis reproduces all native coordinates exactly; the second factor
+has the opposite Source sign, and sign alignment passes the unchanged gate.
+That diagnostic does not convert the strict failure into a pass.
+
+Each profile additionally runs 488 GridSearchCV fixtures, comprising 6,344
+candidate-fold/refit fits. Five composition layouts cross twelve types,
+scalar/joint targets, weighted/unweighted fitting and fitted/unfitted
+prototypes; eight further fixtures exercise precomputed KernelPCA slicing.
+All score, prediction and prototype-isolation comparisons pass at 3e-7.
+Fifty-eight fixtures retain strict rank/best-index differences, including
+12 different best-index selections. Replaying scipy.stats.rankdata on each
+native score vector reproduces every native rank and first-best selection.
+The largest reversed-order score gap is 3.3306690738754696e-16; the largest
+Source mean-score gap between differently selected best candidates is
+2.47198095326695e-17. These remain strict Source discrepancies. No ranking
+tolerance, alternative tie-breaking rule, filtered case or weakened numerical
+gate was introduced. Both profiles retain the same 59 total strict cases.
+
+Initial reference scaffolding needed IPCA boolean canonicalization and an
+explicit matching KernelPCA solver default. The search report writer needed
+a Python integer conversion, and SparseCoder rejection checks needed
+fit_transform because its fit deliberately ignores coding controls. Those
+harness issues were corrected; final validation was rerun to terminal
+results. Estimator numerical sources and existing fit/scoring bodies are
+unchanged from 136f791. Only the four changed controller/dispatch modules
+receive -O3; estimator dependencies and drivers remain checked. Existing
+MIT original code and retained upstream attribution continue to apply.
+Evidence: validation/results/decomposition_search. Full sklearn parity is
+not established by this increment.

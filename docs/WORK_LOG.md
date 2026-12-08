@@ -21616,3 +21616,47 @@ terminal validation, removed 41 exact owned TEMP executables, reclaiming
 85613986 stored bytes. Post-cleanup audit verified
 641 retained workspace files. Protected user scratch files were untouched.
 The overall translation goal remains active; full sklearn parity is unproven.
+
+
+## 2026-12-08: decomposition parameters and fresh search candidates
+
+Added internal setters and constructor-only learned-state resets for twelve
+additional decomposition types, complementing PCA/TruncatedSVD. Source keys,
+None mappings, beta-loss aliases, NMF alpha_H='same' and callback replacement
+are covered. Numeric/native sentinel values are rejected when sklearn rejects
+them. Initializer arrays, dictionaries and callbacks remain prototype inputs.
+Nested scalar/matrix parameter paths now traverse union/column branches and
+configured remainders. Container metadata is reset, and precomputed KernelPCA
+receives automatic CV Gram slicing in both target-rank paths.
+
+Fresh fpm/public-facade consumer passed; 302-artifact snapshot interfaces
+match checked/optimized controllers. Each profile passes 17 native suites,
+31 invalid-parameter/path checks and all 183 constructor-value snapshots and
+prototype-isolation checks. One FA max_iter=3 case retains strict factor
+coordinate differences. A separately compiled 136f791 FA reproduces all native
+coordinates exactly in both profiles; the second factor sign differs from
+sklearn, with sign-alignment diagnostic passing unchanged gates.
+
+Each profile runs 488 GridSearchCV fixtures and 6,344 candidate-fold/refit
+fits. Every score, prediction and prototype-isolation comparison passes.
+Fifty-eight strict ranking cases remain, including 12 best-index differences;
+rankdata replay on native means matches every native rank/selection. Largest
+swapped-order score gap: 3.3306690738754696e-16; largest Source gap between
+differently selected best candidates: 2.47198095326695e-17. Neither replay nor
+sign alignment converts failures into passes. Both profiles retain 59 strict
+cases. No case filtering, tolerance changes or alternative tie rules.
+
+Reference scaffolding corrections included IPCA boolean canonicalization,
+matching the explicit KernelPCA solver default, NumPy index serialization,
+and SparseCoder validation at transform rather than its no-op fit. Final
+full validation was rerun after those fixes. Existing estimator numerical
+sources and fit/scoring bodies remain unchanged. Only four changed dispatch/
+controller modules receive -O3; estimator dependencies/drivers stay checked.
+MIT original code and retained upstream notices remain in effect.
+
+Evidence: validation/results/decomposition_search. After terminal validation,
+removed 43 exact owned TEMP executables, reclaiming 1449078781
+stored bytes. Compression preserved hashes of 869 retained artifacts/reports
+and reclaimed another 102417623 stored bytes. Post-cleanup audit verified
+859 retained workspace files. Protected user scratch files were untouched.
+The overall translation goal remains active; full sklearn parity is unproven.

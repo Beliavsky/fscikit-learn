@@ -6,6 +6,8 @@ module sklearn_matrix_models
  use sklearn_search_adapters,only:reset_search_clone,set_search_params
  use sklearn_parameter_space,only:parameter_set
  use sklearn_pipeline,only:pipeline
+ use sklearn_feature_composition,only:column_transformer,feature_union
+ use sklearn_decomposition,only:kernel_pca
  use sklearn_compose,only:transformed_target_regressor
  use sklearn_response_storage,only:matrix_prediction
  use sklearn_matrix_classification,only:matrix_classifier_supported
@@ -56,6 +58,10 @@ contains
   end if
   call require(allocated(parameters%items(1)%name),'matrix parameter name is unallocated')
   select type(model)
+  type is(column_transformer)
+   call set_search_params(model,parameters);return
+  type is(feature_union)
+   call set_search_params(model,parameters);return
   type is(transformed_target_regressor)
    separator=index(parameters%items(1)%name,'__')
    if(separator>1)then
@@ -317,6 +323,7 @@ contains
     end if
    end if
   type is(kernel_ridge);value=model%kernel=='precomputed'
+  type is(kernel_pca);value=model%kernel=='precomputed'
   type is(svr);value=model%kernel=='precomputed'
   type is(nu_svr);value=model%kernel=='precomputed'
   type is(kneighbors_classifier);value=model%metric=='precomputed'

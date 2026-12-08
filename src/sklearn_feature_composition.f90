@@ -25,6 +25,7 @@ module sklearn_feature_composition
   public :: column_transformer,feature_union,transformer_branch,column_selector,sparse_column_selector,feature_name_formatter,composition_matrix
   ! Internal adapters shared with sequential pipelines, not facade algorithms.
   public :: supported,fit_model,fit_transform_model,transform_model,model_names,input_names,integer_text,real_text
+  public::reset_composition_fit
   public::mixed_fit_model,mixed_transform_model,sparse_fit_model,sparse_transform_model,sparse_fit_map
   abstract interface
     function feature_name_formatter(transformer_name,feature_name) result(name)
@@ -99,6 +100,44 @@ module sklearn_feature_composition
     real(dp), allocatable :: values(:,:)
   end type
 contains
+  subroutine reset_composition_fit(model,handled)
+    ! Constructor-only copies clear private fitted flags and learned branches.
+    class(*),intent(inout)::model
+    logical,intent(out)::handled
+    integer::i
+    handled=.true.
+    select type(model)
+    type is(column_transformer)
+      block
+        type(column_transformer)::fresh
+        if(allocated(model%transformers))fresh%transformers=model%transformers
+        fresh%remainder=model%remainder;fresh%name_formatter=>model%name_formatter
+        fresh%sparse_threshold=model%sparse_threshold
+        fresh%verbose_feature_names_out=model%verbose_feature_names_out
+        if(allocated(fresh%transformers))then
+          do i=1,size(fresh%transformers)
+            fresh%transformers(i)%output_start_=1;fresh%transformers(i)%output_stop_=0
+          end do
+        end if
+        fresh%remainder%output_start_=1;fresh%remainder%output_stop_=0
+        model=fresh
+      end block
+    type is(feature_union)
+      block
+        type(feature_union)::fresh
+        if(allocated(model%transformer_list))fresh%transformer_list=model%transformer_list
+        fresh%verbose_feature_names_out=model%verbose_feature_names_out
+        if(allocated(fresh%transformer_list))then
+          do i=1,size(fresh%transformer_list)
+            fresh%transformer_list(i)%output_start_=1;fresh%transformer_list(i)%output_stop_=0
+          end do
+        end if
+        model=fresh
+      end block
+    class default
+      handled=.false.
+    end select
+  end subroutine
   subroutine mixed_scale(block,weight)
     type(composition_matrix),intent(inout)::block
     real(dp),intent(in)::weight
