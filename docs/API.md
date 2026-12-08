@@ -19287,3 +19287,28 @@ names = model%get_feature_names_out()
 ```
 
 The method does not register new estimator bases in Pipeline or other wrappers.
+
+
+## Johnson-Lindenstrauss array bounds and 64-bit results
+
+`johnson_lindenstrauss_min_dim(n_samples,eps)` accepts default-integer,
+int64 or real64 sample counts and optional real64 epsilon (default 0.1).
+It returns int64 dimensions, truncating toward zero as scikit-learn 1.6.1
+does. The elemental overloads support scalar expansion and conformant arrays
+of any Fortran-supported rank. Unlike NumPy's singleton-axis broadcasting,
+nonconformant array shapes need explicit `spread` or `reshape` adapters.
+
+```fortran
+use, intrinsic :: iso_fortran_env, only: int64
+integer(int64) :: bounds(3)
+bounds = johnson_lindenstrauss_min_dim([100,1000,10000],0.5_dp)
+bounds = johnson_lindenstrauss_min_dim(100,[0.1_dp,0.2_dp,0.5_dp])
+```
+
+Positive fractional real sample counts follow the Source formula, including
+negative bounds for counts below one; these are mathematical helper inputs,
+not fitted dataset sizes. Native calls require finite counts/epsilon, positive
+counts and epsilon strictly between zero and one. Bounds that cannot be
+represented in int64 produce a diagnostic, rather than NumPy's invalid-cast
+sentinel. Gaussian/sparse projection automatic sizing checks the int64 bound
+against the feature count before converting to native component dimensions.

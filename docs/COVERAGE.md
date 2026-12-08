@@ -27379,3 +27379,39 @@ stored bytes. Cleanup removes 20 owned temporary executables
 audit verifies 617 retained files. Sources, modules, objects, archives,
 logs and reports remain. Evidence: validation/results/cross_names. No push;
 complete numerical/API parity and the broader translation remain unfinished.
+
+
+## Johnson-Lindenstrauss array bounds (2026-12-08)
+
+The public dimension helper now accepts default-integer/int64/real64 counts,
+default epsilon 0.1, elemental scalar expansion/conformant arrays and int64
+results. Projection automatic sizing validates the wide bound before narrowing
+to a component count. No projection drawing or sparse algebra is changed.
+The native finite/range diagnostics remain explicit; NumPy invalid-cast
+sentinels and nonconformant singleton-axis broadcasting are not emulated.
+
+A pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 oracle covers 24 grids /
+42 exact comparison groups (1,008 integer results), scalar/default/elementwise
+epsilon, scalar sample expansion, ranks 1/2/3/15, int64 maximum input, bounds
+above int32, positive fractional/tiny/large real counts, and epsilon near one.
+Five paired Source parameter failures plus three native nonfinite/range/auto
+sizing guards are checked. Existing MIT/BSD notices remain; core counts stay
+225 public types / 207 estimator names. Complete translation is unfinished.
+
+
+The fresh fpm consumer passes the complete array reference. Checked and
+optimized profiles each pass six native suites / seven executions / eight
+guards. The changed random-projection interface matches the fresh 298-artifact
+package snapshot; only that module uses -O3 in the optimized comparison.
+The seeded projection oracle passes 808 configurations for each dense/CSR
+component storage mode, and CSR-input projection references pass 800 per
+storage mode. Together these retain 45,424 comparison groups / 174 guards
+per profile, with existing tolerances unchanged.
+
+Final audit verifies frozen inputs, official sources and supplemental reference
+hashes and confirms 294 native sources unchanged from fb69e2c. Hash-preserving
+compression saves 14,192,841 stored bytes. Cleanup removes 18 owned temporary
+executables (97,114,509 logical / 56,648,485 stored bytes); the
+post-cleanup audit verifies 617 retained files. Sources, modules, objects,
+archives, logs and reports remain. Evidence: validation/results/jl_arrays.
+Nothing is pushed; complete translation remains unfinished.

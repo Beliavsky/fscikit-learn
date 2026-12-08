@@ -4690,3 +4690,13 @@ cross-decomposition estimators follows scikit-learn 1.6.1's
 generation helpers in `sklearn/utils/validation.py`. Upstream scikit-learn
 BSD-3-Clause attribution and terms above remain applicable. Fitted-array
 widths replace Python's dynamic `_n_features_out` attribute in the typed API.
+
+
+### Array-valued Johnson-Lindenstrauss dimension bounds
+
+The original MIT elemental interfaces and 64-bit dimension checks follow
+scikit-learn 1.6.1 `johnson_lindenstrauss_min_dim` in
+`sklearn/random_projection.py`. Upstream scikit-learn BSD-3-Clause attribution
+and terms above remain applicable. Fortran scalar expansion/conformant arrays
+replace NumPy broadcasting; diagnostic checks reject nonfinite or unrepresentable
+dimensions instead of NumPy's invalid integer-cast sentinel.

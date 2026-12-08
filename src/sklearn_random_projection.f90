@@ -11,6 +11,9 @@ module sklearn_random_projection
   implicit none
   private
   public :: gaussian_random_projection,sparse_random_projection,johnson_lindenstrauss_min_dim
+  interface johnson_lindenstrauss_min_dim
+    module procedure jl_integer,jl_integer64,jl_real
+  end interface
   ! Keep only sampled columns until the subsequent sign-draw phase.  A rectangular
   ! n_features by n_components workspace defeats low-density sampling.
   type :: sampled_columns
@@ -47,19 +50,36 @@ module sklearn_random_projection
     procedure :: fit_transform_sparse=>projection_fit_sparse_output
   end type
 contains
-  integer function johnson_lindenstrauss_min_dim(n_samples,eps) result(n)
-    integer, intent(in) :: n_samples
-    real(dp), intent(in) :: eps
-    real(dp) :: bound
-    call require(ieee_is_finite(eps),'Johnson-Lindenstrauss eps must be finite')
-    call require(n_samples>0.and.eps>0.and.eps<1,'invalid Johnson-Lindenstrauss parameters')
-    bound=4*log(real(n_samples,dp))/(eps**2/2-eps**3/3)
-    call require(bound<real(huge(n),dp),'Johnson-Lindenstrauss dimension exceeds integer range')
-    n=int(bound)
+  impure elemental integer(int64) function jl_integer(n_samples,eps) result(n)
+    integer,intent(in)::n_samples
+    real(dp),optional,intent(in)::eps
+    n=jl_real(real(n_samples,dp),eps)
+  end function
+  impure elemental integer(int64) function jl_integer64(n_samples,eps) result(n)
+    integer(int64),intent(in)::n_samples
+    real(dp),optional,intent(in)::eps
+    n=jl_real(real(n_samples,dp),eps)
+  end function
+  impure elemental integer(int64) function jl_real(n_samples,eps) result(n)
+    real(dp),intent(in)::n_samples
+    real(dp),optional,intent(in)::eps
+    real(dp)::bound,tolerance,denominator
+    tolerance=.1_dp
+    if(present(eps))tolerance=eps
+    call require(ieee_is_finite(tolerance),'Johnson-Lindenstrauss eps must be finite')
+    call require(ieee_is_finite(n_samples),'Johnson-Lindenstrauss n_samples must be finite')
+    call require(n_samples>0.and.tolerance>0.and.tolerance<1,'invalid Johnson-Lindenstrauss parameters')
+    denominator=tolerance**2/2-tolerance**3/3
+    bound=ieee_quotient(4*log(n_samples),denominator)
+    call require(ieee_is_finite(bound),'Johnson-Lindenstrauss dimension exceeds integer range')
+    call require(bound<real(huge(n),dp).and.bound>=-real(huge(n),dp), &
+      'Johnson-Lindenstrauss dimension exceeds integer range')
+    n=int(bound,int64)
   end function
   subroutine projection_setup(self,n_samples,n_features)
     class(gaussian_random_projection), intent(inout) :: self
     integer, intent(in) :: n_samples,n_features
+    integer(int64)::dimension
     call require(self%n_components>=0,'projection n_components must be nonnegative')
     call require(ieee_is_finite(self%eps),'projection eps must be finite')
     call require(self%eps>0,'projection eps must be positive')
@@ -67,9 +87,10 @@ contains
     self%n_features_in_=n_features
     self%n_components_=self%n_components
     if(self%n_components==0) then
-      self%n_components_=johnson_lindenstrauss_min_dim(n_samples,self%eps)
-      call require(self%n_components_>0.and.self%n_components_<=n_features, &
+      dimension=johnson_lindenstrauss_min_dim(n_samples,self%eps)
+      call require(dimension>0.and.dimension<=int(n_features,int64), &
         'automatic projection dimension must be between 1 and n_features')
+      self%n_components_=int(dimension)
     end if
     if(allocated(self%inverse_components_)) deallocate(self%inverse_components_)
   end subroutine
