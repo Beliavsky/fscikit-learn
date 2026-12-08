@@ -1,6 +1,7 @@
 ! TransformedTargetRegressor: sklearn 1.6.1 compose/_target.py (BSD-3-Clause).
 ! See THIRD_PARTY_NOTICES.md. Native clone/storage adapters are original MIT code.
 module sklearn_compose
+  use sklearn_bagging,only:bagging_regressor
   use sklearn_sgd_clone,only:reset_sgd_fit
   use sklearn_svm_clone,only:reset_svm_regression_clone
   use sklearn_feature_composition, only: column_transformer,transformer_branch,column_selector,feature_name_formatter
@@ -197,6 +198,7 @@ contains
     real(dp), optional, intent(in) :: weights(:)
     call reset_target_clone(model)
     select type(model)
+    type is(bagging_regressor);call model%fit(x,y,sample_weight=weights)
     type is(linear_regression)
       if(present(weights))then
         call model%fit(x,y,weights)

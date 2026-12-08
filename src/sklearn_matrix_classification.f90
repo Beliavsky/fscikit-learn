@@ -1,6 +1,7 @@
 ! sklearn 1.6.1 joint classifier fit/predict contracts (BSD reference).
 ! Cycle-free typed Pipeline bridges and response storage are MIT integration.
 module sklearn_matrix_classification
+ use sklearn_bagging,only:bagging_classifier,bagging_has_decision
  use sklearn_common,only:dp,require,unique_labels
  use sklearn_sparse,only:csr_matrix
  use sklearn_sparse_base_dispatch,only:sparse_train_classifier,sparse_labels,sparse_probabilities,sparse_decisions
@@ -33,6 +34,7 @@ contains
   class(*),intent(in)::model
   ok=.true.
   select type(model)
+  type is(bagging_classifier)
   type is(mlp_classifier)
   type is(kneighbors_classifier)
   type is(radius_neighbors_classifier)
@@ -60,6 +62,8 @@ contains
   call require(size(y,2)>0,'Pipeline classifier matrix has no outputs')
   target=classifier_integer_labels(y)
   select type(model)
+  type is(bagging_classifier)
+   call require(size(y,2)==1,'BaggingClassifier requires one output');call model%fit(x,target(:,1),sample_weight=sample_weight)
   type is(mlp_classifier)
    call require(.not.present(sample_weight),'MLP fit has no sample_weight in sklearn 1.6.1')
    if(size(y,2)>1)then
@@ -87,6 +91,9 @@ contains
   type(matrix_prediction)::response
   integer::j
   select type(model)
+  type is(bagging_classifier)
+   response%vector_response=.true.
+   if(allocated(model%classes_))response%array_classes=model%classes_
   type is(mlp_classifier)
    if(allocated(model%classes_))response%array_classes=model%classes_
    response%vector_response=.not.model%multilabel_
@@ -141,6 +148,12 @@ contains
   class(*),intent(in)::model
   character(*),intent(in)::method
   ok=.false.
+  select type(model)
+  type is(bagging_classifier)
+   ok=any(method==[character(20)::'predict','predict_proba','predict_log_proba'])
+   if(method=='decision_function')ok=bagging_has_decision(model)
+   return
+  end select
   if(method=='predict')then
    ok=matrix_classifier_supported(model).or.base_supported(model,.true.);return
   end if
@@ -185,6 +198,16 @@ contains
   integer::j
   call require(matrix_classifier_method(model,method),'Pipeline classifier lacks requested response method')
   response=classifier_metadata(model)
+  select type(model)
+  type is(bagging_classifier)
+   select case(method)
+   case('predict');response%values=reshape(real(model%predict(x),dp),[size(x,1),1])
+   case('predict_proba');response%values=model%predict_proba(x);response%vector_response=.false.
+   case('predict_log_proba');response%values=model%predict_log_proba(x);response%vector_response=.false.
+   case('decision_function');response%values=model%decision_function(x);response%vector_response=size(response%values,2)==1
+   end select
+   return
+  end select
   if(method=='predict')then
    select type(model)
    type is(mlp_classifier)
@@ -288,6 +311,8 @@ contains
   call require(size(y,2)>0,'Pipeline classifier matrix has no outputs')
   target=classifier_integer_labels(y)
   select type(model)
+  type is(bagging_classifier)
+   call require(size(y,2)==1,'BaggingClassifier requires one output');call model%fit(x,target(:,1),sample_weight=sample_weight)
   class is(decision_tree_classifier);call model%fit(x,target,sample_weight)
   class is(random_forest_classifier);call model%fit(x,target,sample_weight)
   type is(mlp_classifier)
@@ -320,6 +345,16 @@ contains
   integer::j
   call require(matrix_classifier_method(model,method),'Pipeline classifier lacks requested response method')
   response=classifier_metadata(model)
+  select type(model)
+  type is(bagging_classifier)
+   select case(method)
+   case('predict');response%values=reshape(real(model%predict(x),dp),[x%n_rows,1])
+   case('predict_proba');response%values=model%predict_proba(x);response%vector_response=.false.
+   case('predict_log_proba');response%values=model%predict_log_proba(x);response%vector_response=.false.
+   case('decision_function');response%values=model%decision_function(x);response%vector_response=size(response%values,2)==1
+   end select
+   return
+  end select
   if(method=='predict')then
    select type(model)
    type is(mlp_classifier)

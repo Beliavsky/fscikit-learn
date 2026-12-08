@@ -2,6 +2,7 @@
 ! sklearn 1.6.1 multioutput fit/predict contracts; native typed plumbing is MIT.
 module sklearn_matrix_regression
  use sklearn_common,only:dp,require
+ use sklearn_bagging,only:bagging_regressor,reset_bagging_fit
  use sklearn_sparse,only:csr_matrix
  use sklearn_linear_model,only:linear_regression,ridge,elastic_net
  use sklearn_sgd_clone,only:reset_sgd_fit
@@ -54,6 +55,7 @@ contains
   type(multi_task_lasso)::lasso
   type(multi_task_elastic_net_cv)::enet_cv
   type(multi_task_lasso_cv)::lasso_cv
+  call reset_bagging_fit(model)
   call reset_svm_regression_clone(model)
   select type(model)
   class is(elastic_net)
@@ -72,6 +74,7 @@ contains
   class(*),intent(in)::model
   ok=.true.
   select type(model)
+  type is(bagging_regressor)
   type is(svr)
   type is(nu_svr)
   type is(linear_svr)
@@ -103,6 +106,8 @@ contains
   real(dp),optional,intent(in)::sample_weight(:)
   call require(size(y,2)>0,'matrix regression needs a response')
   select type(model)
+  type is(bagging_regressor)
+   call require(size(y,2)==1,'BaggingRegressor matrix adapter requires one response');call model%fit(x,y(:,1),sample_weight=sample_weight)
   type is(svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
   type is(nu_svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
   type is(linear_svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
@@ -134,6 +139,7 @@ contains
   real(dp),intent(in)::x(:,:)
   real(dp),allocatable::y(:,:),vector(:)
   select type(model)
+  type is(bagging_regressor);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(nu_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(linear_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
@@ -175,6 +181,8 @@ contains
   real(dp),optional,intent(in)::sample_weight(:)
   call require(size(y,2)>0,'matrix regression needs a response')
   select type(model)
+  type is(bagging_regressor)
+   call require(size(y,2)==1,'BaggingRegressor matrix adapter requires one response');call model%fit(x,y(:,1),sample_weight=sample_weight)
   class is(decision_tree_regressor);call model%fit(x,y,sample_weight)
   class is(random_forest_regressor);call model%fit(x,y,sample_weight)
   type is(svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
@@ -203,6 +211,7 @@ contains
   real(dp),allocatable::y(:,:),vector(:)
   integer::i,j,k
   select type(model)
+  type is(bagging_regressor);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   class is(decision_tree_regressor);y=model%predict_multi(x)
   class is(random_forest_regressor);y=model%predict_multi(x)
   type is(svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])

@@ -26937,3 +26937,75 @@ confirms the DDOT extraction is verbatim. Hash-preserving NTFS compression
 saves 28,248,164 stored bytes. Cleanup removes 59 owned temporary executables
 for 644,434,378 further stored bytes; post-cleanup hashes verify 649 retained
 files. Sources, module interfaces, objects, archives, logs and reports remain.
+
+
+## Configured Bagging through composition and search (2026-12-08)
+
+Bagging classifiers/regressors have an owned estimator constructor component
+for typed composition. The existing explicit fit estimator remains a per-fit
+override, preserving prior call behavior. Dense/CSR Pipeline tails, nested
+pipelines and dense-to-CSR prefixes train and query scalar Bagging, including
+classifier probabilities, stable logs, conditional decisions and class metadata.
+TransformedTargetRegressor accepts a configured Bagging regressor with dense
+or CSR features, including Pipeline-to-target-wrapper composition. One-column
+matrix targets have scalar adapters; joint Bagging regression/classification
+matrix targets remain unsupported here. Pipeline as a target-wrapper internal
+regressor and arbitrary/nested Bagging base protocols are not introduced.
+
+Cold target/search clones clear member fits, validated templates, seed/sample/
+feature histories, classes and OOB state while retaining constructor parameters.
+Warm coordinate/SGD/boosting/MLP leaf copies use existing reset helpers. Direct
+Pipeline fits retain an already fitted warm Bagging tail as Source does;
+TransformedTargetRegressor and search clone the constructor instead. Fitted
+prototype tests use different feature/target frames to detect state leaks.
+
+Typed search supports n_estimators, random_state, bootstrap, bootstrap_features,
+warm_start, oob_score and integer/fractional max_samples/max_features, with
+estimator__ leaf parameter forwarding and nested Pipeline/target prefixes.
+Changing a count to a fraction clears the previous representation. Scalar
+parameter grids cannot replace arbitrary estimator objects. External search
+inputs remain dense; mixed Pipeline prefixes preserve CSR inside fitting and
+response steps. Six native guards explicitly include the remaining joint-
+regression capability limit, separately from Source-paired fit rejections.
+
+Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 references cover 2,064
+configurations: 1,952 accepted, including 36 four-candidate/three-fold grid
+searches, and 112 paired unsupported-weight rejections. Accepted cases include
+scalar/one-column targets, dense/CSR features, six wrapper layouts, two/three
+classifier classes, absent/nonuniform/zero weights, integer/fractional sampling,
+bootstrap feature duplicates, no-bootstrap sampling, warm prefit templates and
+cold clones. Regressor bases include trees/ExtraTree, AdaBoost/classic boosting,
+KNN, Dummy, OLS, Ridge, ElasticNet and SGD; classifier bases include trees/
+ExtraTree, AdaBoost/classic boosting, KNN, Dummy, Perceptron and MultinomialNB.
+The grid references cover nested tree/count parameters and mixed integer/real
+sampling values. Mean/std/train/test scores, ranks, selected/refitted results,
+weighted queries, fitted labels and exact seed/feature/sample histories are
+compared. The existing native all-warm-history adapter is identified explicitly.
+
+Both profiles and the actual fpm-built facade consumer pass 29,358 groups;
+maximum scaled finite error is 3.014e-15 at the existing 3e-8 gate. There are
+2,720 matching infinite values and no NaN comparisons in this matrix. Sixty-
+eight Source positions retain finite log probabilities after probabilities
+underflow to zero. Eleven native suites, 15 execution checks and 118 controlled
+rejections pass per profile. Seven recompiled module interfaces match the
+296-file fresh package snapshot. Optimization covers these seven modules;
+other dependencies and drivers retain checked builds.
+
+The previous 1,420 Bagging response cases / 9,222 groups and 3,212 sparse
+Bagging cases / 153,036 groups pass unchanged. Existing pipeline, target,
+matrix-search, joint-target search and general-search suites also pass. A wide
+1,000 x 20,000 CSR design with 2,000 stored entries passes MaxAbsScaler-to-
+Bagging Dummy log queries and Perceptron decisions. Peaks are 10,366,976 bytes
+checked and 10,473,472 bytes optimized versus a 160,000,000-byte dense design.
+This is compressed storage/lifecycle validation, not learning accuracy on the
+selected implicit-zero feature columns. Detailed local evidence is retained
+under validation/results/bagging_composition. Original MIT integration and
+retained sklearn/upstream terms continue to apply.
+
+Retained dense references pass in each profile: 527 Bagging fixtures / 32,162
+groups with no tree certificates and 126 boosting-member fixtures / 3,666
+groups. Final audit verifies 286 unchanged native sources against dc0b6a2.
+Hash-preserving compression saves 40,455,103 stored bytes across 854 files.
+After validation, cleanup removes 28 owned temporary executables, recovering
+456,105,148 further stored bytes. Post-cleanup hashes verify 867 retained
+files; sources, interfaces, objects, archives, logs and reports remain.

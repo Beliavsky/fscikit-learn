@@ -19002,3 +19002,44 @@ their existing matrix contracts. Dense BLAS reductions share an extracted
 unchanged native OpenBLAS-compatible reduction helper; no BLAS runtime dependency
 is introduced. The documented native SVC default tolerance remains 1e-4;
 references supply explicit matching tolerance when comparing sklearn defaults.
+
+
+## Bagging constructor configuration and composition
+
+Bagging classifiers/regressors now have an owned polymorphic `estimator`
+constructor component. For example, allocate `bag%estimator` with a configured
+`multinomial_nb` or tree before placing `bag` in a Pipeline step. The existing
+explicit `fit(x,y,estimator=base)` argument remains a per-fit override and
+does not modify this constructor component. `estimator_` remains the native
+validated fit template. The caller's base is retained unchanged. Use named
+`sample_weight=` when forwarding weights: the third fit argument is still the
+base estimator, matching the existing Fortran interface.
+
+Dense/CSR Pipeline tails accept scalar Bagging classifiers and regressors,
+including nested pipelines and dense-to-CSR transformations. Classifier tails
+provide labels, probabilities, stable log probabilities and conditional decision
+scores; the metadata carries the fitted global classes. One-column matrix
+training targets use scalar response adapters. Joint Bagging matrix targets
+remain outside this interface, even though sklearn BaggingRegressor supports
+some joint bases. TransformedTargetRegressor accepts a configured Bagging
+regressor with dense or CSR features, including Pipeline-to-target-wrapper
+composition. This increment does not add a Pipeline as the internal regressor
+of TransformedTargetRegressor or arbitrary/nested Bagging base estimators.
+
+Cold search/target clones clear Bagging members, fit templates, draw histories,
+classes and OOB state while retaining constructor sampling controls and the
+configured base. Existing warm leaf reset helpers discard copied coordinate,
+SGD, boosting and MLP fitted state. A plain Pipeline fit continues an already
+fitted warm Bagging tail as sklearn does; target wrappers and search folds
+clone the constructor before fitting. The original supplied prototypes retain
+their fitted state and parameters.
+
+Typed parameter search recognizes Bagging n_estimators, random_state,
+bootstrap, bootstrap_features, warm_start, oob_score, max_samples and
+max_features. Integer and fractional sampling values retain their distinct
+meanings. `estimator__...` forwards supported leaf parameters to the owned
+configured estimator; an unallocated default estimator rejects nested parameter
+updates, as Source's None constructor does. Pipeline/target wrapper prefixes
+compose with these names. Arbitrary estimator-object replacement through the
+typed scalar parameter grid is not introduced. Dense search can use a mixed
+Pipeline prefix to keep feature matrices CSR inside fitting and query steps.

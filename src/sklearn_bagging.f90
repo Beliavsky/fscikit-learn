@@ -27,7 +27,7 @@ module sklearn_bagging
   use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
   private
-  public :: bagging_classifier,bagging_regressor
+  public :: bagging_classifier,bagging_regressor,reset_bagging_fit,bagging_has_decision
   type :: bagging_member
     class(*), allocatable :: estimator
   end type
@@ -40,7 +40,7 @@ module sklearn_bagging
     logical :: bootstrap=.true.,bootstrap_features=.false.,warm_start=.false.,oob_score=.false.
     integer :: n_features_in_=0,n_estimators_=0,max_samples_=0,max_features_=0
     real(dp) :: oob_score_=0
-    class(*), allocatable :: estimator_
+    class(*), allocatable :: estimator,estimator_
     type(bagging_member), allocatable :: estimators_(:)
     type(index_vector), allocatable :: estimators_features_(:),estimators_samples_(:)
     integer, allocatable :: seeds_(:)
@@ -81,6 +81,38 @@ module sklearn_bagging
     generic::score=>regressor_score_dense,regressor_score_csr
   end type
 contains
+  subroutine copy_bagging_constructor(source,target)
+    class(bagging_storage),intent(in)::source
+    class(bagging_storage),intent(inout)::target
+    target%n_estimators=source%n_estimators;target%max_samples=source%max_samples;target%max_features=source%max_features
+    target%max_samples_fraction=source%max_samples_fraction;target%max_features_fraction=source%max_features_fraction
+    target%random_state=source%random_state;target%bootstrap=source%bootstrap;target%bootstrap_features=source%bootstrap_features
+    target%warm_start=source%warm_start;target%oob_score=source%oob_score
+    if(allocated(source%estimator))then
+      allocate(target%estimator,source=source%estimator)
+      call reset_bagging_base(target%estimator)
+    end if
+  end subroutine
+  subroutine reset_bagging_fit(model)
+    class(*),intent(inout)::model
+    type(bagging_classifier)::classifier
+    type(bagging_regressor)::regressor
+    select type(model)
+    type is(bagging_classifier)
+      call copy_bagging_constructor(model,classifier);model=classifier
+    type is(bagging_regressor)
+      call copy_bagging_constructor(model,regressor);model=regressor
+    end select
+  end subroutine
+  logical function bagging_has_decision(model)result(ok)
+    type(bagging_classifier),intent(in)::model
+    ok=.false.
+    if(allocated(model%estimators_))then
+      if(size(model%estimators_)>0)ok=base_decision(model%estimators_(1)%estimator)
+    else if(allocated(model%estimator))then
+      ok=base_decision(model%estimator)
+    end if
+  end function
   subroutine reset_bagging_base(model)
     class(*),intent(inout)::model
     call reset_sgd_fit(model);call reset_boosting_fit(model);call reset_mlp_fit(model)
@@ -346,14 +378,23 @@ contains
     type(index_vector), allocatable :: features(:),samples(:)
     integer, allocatable :: seeds(:)
     real(dp), allocatable :: w(:),current(:),design(:,:)
+    class(*),allocatable::configured_estimator
     type(legacy_random_state) :: rng,draw_rng
     integer :: n,p,m,nf,old,b,i,seed
     logical :: classifier,weighted
     n=max(size(yr),size(yc));p=size(x,2);classifier=size(yc)>0
     call controls(self,n,p,m,nf,old)
+    if(present(estimator))then
+      ! The legacy explicit base is a per-fit override, not a constructor edit.
+      ! Copy before replacing ESTIMATOR_, which an actual argument may reference.
+      allocate(configured_estimator,source=estimator)
+    end if
     if(allocated(self%estimator_)) deallocate(self%estimator_)
-    if(present(estimator)) then
-      allocate(self%estimator_,source=estimator)
+    if(allocated(configured_estimator))then
+      allocate(self%estimator_,source=configured_estimator)
+      call reset_bagging_base(self%estimator_)
+    else if(allocated(self%estimator)) then
+      allocate(self%estimator_,source=self%estimator)
       call reset_bagging_base(self%estimator_)
     else if(classifier) then
       allocate(self%estimator_,source=default_c)

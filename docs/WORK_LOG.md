@@ -20836,3 +20836,36 @@ unchanged native sources. Reports: validation/results/bagging_responses.
 Compression saves 28248164 stored bytes; cleanup removes 59 owned temporary
 EXEs / 644434378 stored bytes; 649 retained files pass post-cleanup hashes.
 No push. Full translation goal remains ongoing.
+
+
+2026-12-08: Configured Bagging composition and parameter search
+Added owned estimator constructor configuration, cold Bagging clone reset and
+conditional decision metadata. Explicit fit-time estimator remains a per-fit
+override; this preserves prior call behavior. Dense/CSR Pipeline tails,
+nested/mixed pipelines and TTR Bagging regressors now route scalar fit,
+predict, scores and classifier probability/log/decision methods. One-column
+matrix adapters are explicit; joint Bagging targets and TTR-internal Pipeline
+bases remain outside this increment. Cold target/search clones drop fitted
+members/history/OOB state; direct warm Pipeline fits retain prior members.
+Typed search forwards nested estimator parameters and Bagging constructor
+controls, including integer/fractional sampling with representation reset.
+Both profiles and actual fpm consumer pass 1952 configurations / 29358 groups,
+including 36 four-candidate/three-fold searches. Source matrix: 2064 total,
+112 paired unsupported-weight rejections; 68 finite log/zero-probability Source
+positions. Maximum scaled finite error 3.014e-15, 2720 matching infinite values,
+zero NaN pairs in this matrix. Exact class/seed/feature/sample metadata checks
+retain the identified all-warm-history adapter. Eleven native suites / 15
+execution checks / 118 rejection checks pass per profile; seven recompiled
+module interfaces match a 296-file package snapshot. Native-only joint-regression
+capability guard is distinguished from Source-paired rejections.
+Retained Bagging responses 1420/9222 and sparse Bagging 3212/153036 pass.
+Dense Bagging 527/32162 passes without tree certificates; boosting-member
+Bagging 126/3666 passes. Wide 1000x20000 CSR / 2000-entry scaler-to-Bagging
+Dummy logs and Perceptron decisions peak at 10366976/10473472 bytes versus
+160000000 dense bytes. This is lifecycle/storage validation, not learning
+accuracy on sampled implicit-zero columns. Baseline dc0b6a2 retains 286
+unchanged native sources. Reports: validation/results/bagging_composition.
+Compression saves 40455103 stored bytes across 854 files; cleanup removes
+28 owned temporary EXEs / 456105148 stored bytes. 867 retained files pass
+post-cleanup hashes. Original MIT/upstream notices retained. No push.
+The full sklearn translation goal remains ongoing.

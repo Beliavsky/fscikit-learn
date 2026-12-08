@@ -1,6 +1,7 @@
 ! Typed matrix-estimator adapters for sklearn model-selection contracts (BSD reference).
 ! Native storage, explicit base-estimator argument and registry are MIT integration.
 module sklearn_matrix_models
+ use sklearn_bagging,only:bagging_classifier,bagging_regressor
  use sklearn_common,only:dp,require,unique_labels
  use sklearn_search_adapters,only:reset_search_clone,set_search_params
  use sklearn_parameter_space,only:parameter_set
@@ -290,6 +291,7 @@ contains
   class(*),intent(in)::model
   value=.false.
   select type(model)
+  type is(bagging_classifier);value=.true.
   type is(pipeline);value=model%bridge_kind()==1
   type is(mlp_classifier);value=.true.
   type is(kneighbors_classifier);value=.true.
@@ -358,6 +360,9 @@ contains
   end if
   if(matrix_model_classifier(model)) labels=matrix_integer_labels(y)
   select type(model)
+  type is(bagging_classifier);call fit_matrix_classifier(model,x,y,weights)
+  type is(bagging_regressor)
+   call require(size(y,2)==1,'BaggingRegressor matrix adapter requires one response');call model%fit(x,y(:,1),sample_weight=weights)
   type is(transformed_target_regressor);call model%fit(x,y,weights)
   type is(pipeline)
    call require(pipeline_matrix_tail_supported(model),'matrix Pipeline model selection requires a registered estimator tail')
@@ -431,6 +436,8 @@ contains
   real(dp),intent(in)::x(:,:)
   real(dp),allocatable::values(:,:)
   select type(model)
+  type is(bagging_classifier);values=reshape(real(model%predict(x),dp),[size(x,1),1])
+  type is(bagging_regressor);values=predict_matrix_regressor(model,x)
   type is(transformed_target_regressor);values=model%predict_matrix(x)
   type is(pipeline);values=model%predict_matrix(x)
   class is(ridge_classifier);values=real(model%predict_matrix(x),dp)
@@ -480,6 +487,10 @@ contains
   value=0
   if(matrix_model_classifier(model)) labels=matrix_integer_labels(y)
   select type(model)
+  type is(bagging_classifier)
+   call require(size(y,2)==1,'BaggingClassifier requires one output');value=model%score(x,labels(:,1))
+  type is(bagging_regressor)
+   call require(size(y,2)==1,'BaggingRegressor matrix adapter requires one response');value=model%score(x,y(:,1))
   type is(transformed_target_regressor);value=model%score(x,y)
   type is(pipeline);value=model%score(x,y)
   class is(ridge_classifier);value=model%score(x,labels)
@@ -566,6 +577,7 @@ contains
   type(dummy_probability),allocatable::dummy_prob(:)
   integer::j
   select type(model)
+  type is(bagging_classifier);result=classifier_matrix_response(model,x,method);return
   type is(pipeline)
    if(matrix_model_classifier(model))then
     result=model%response_matrix(x,method);return

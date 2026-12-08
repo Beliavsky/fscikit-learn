@@ -1,5 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_bagging,only:bagging_classifier,bagging_regressor,reset_bagging_fit,bagging_has_decision
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_linear_model,only:passive_aggressive_regressor,passive_aggressive_classifier,perceptron
   use sklearn_quantile,only:quantile_regressor
@@ -129,6 +130,8 @@ contains
     class(*), intent(in) :: model
     classifier=base_supported(model,.true.)
     select type(model)
+    type is(bagging_classifier)
+      classifier=.true.
     type is(mlp_classifier)
       classifier=.true.
     type is(pipeline)
@@ -162,6 +165,14 @@ contains
     if(separator>0) then
       call require(separator>1.and.separator+1<len(name),'search invalid nested parameter name')
       select type(model)
+      type is(bagging_classifier)
+        call require(name(:separator-1)=='estimator','search unknown Bagging child')
+        call require(allocated(model%estimator),'search Bagging estimator is unallocated')
+        call set_parameter(model%estimator,name(separator+2:),value);return
+      type is(bagging_regressor)
+        call require(name(:separator-1)=='estimator','search unknown Bagging child')
+        call require(allocated(model%estimator),'search Bagging estimator is unallocated')
+        call set_parameter(model%estimator,name(separator+2:),value);return
       type is(pipeline)
         step=model%named_step_index(name(:separator-1));call require(step>0,'search unknown Pipeline step')
         call require(model%steps(step)%action=='model','search cannot set nested parameter on passthrough')
@@ -211,6 +222,63 @@ contains
     end if
     done=.true.
     select type(model)
+    type is(bagging_classifier)
+      select case(name)
+      case('n_estimators');model%n_estimators=value%as_integer()
+      case('random_state');model%random_state=value%as_integer()
+      case('bootstrap');model%bootstrap=value%as_logical()
+      case('bootstrap_features');model%bootstrap_features=value%as_logical()
+      case('warm_start');model%warm_start=value%as_logical()
+      case('oob_score');model%oob_score=value%as_logical()
+      case('max_samples')
+        model%max_samples=0;model%max_samples_fraction=0
+        if(value%kind==1)then
+          model%max_samples_fraction=value%as_real()
+          call require(model%max_samples_fraction>0,'Bagging max_samples fraction must be positive')
+        else
+          model%max_samples=value%as_integer()
+          call require(model%max_samples>0,'Bagging max_samples count must be positive')
+        end if
+      case('max_features')
+        model%max_features=0;model%max_features_fraction=0
+        if(value%kind==1)then
+          model%max_features_fraction=value%as_real()
+          call require(model%max_features_fraction>0,'Bagging max_features fraction must be positive')
+        else
+          model%max_features=value%as_integer()
+          call require(model%max_features>0,'Bagging max_features count must be positive')
+        end if
+      case default;done=.false.
+      end select
+    type is(bagging_regressor)
+      select case(name)
+      case('n_estimators');model%n_estimators=value%as_integer()
+      case('random_state');model%random_state=value%as_integer()
+      case('bootstrap');model%bootstrap=value%as_logical()
+      case('bootstrap_features');model%bootstrap_features=value%as_logical()
+      case('warm_start');model%warm_start=value%as_logical()
+      case('oob_score');model%oob_score=value%as_logical()
+      case('max_samples')
+        model%max_samples=0;model%max_samples_fraction=0
+        if(value%kind==1)then
+          model%max_samples_fraction=value%as_real()
+          call require(model%max_samples_fraction>0,'Bagging max_samples fraction must be positive')
+        else
+          model%max_samples=value%as_integer()
+          call require(model%max_samples>0,'Bagging max_samples count must be positive')
+        end if
+      case('max_features')
+        model%max_features=0;model%max_features_fraction=0
+        if(value%kind==1)then
+          model%max_features_fraction=value%as_real()
+          call require(model%max_features_fraction>0,'Bagging max_features fraction must be positive')
+        else
+          model%max_features=value%as_integer()
+          call require(model%max_features>0,'Bagging max_features count must be positive')
+        end if
+      case default;done=.false.
+      end select
+
     type is(transformed_target_regressor)
       select case(name)
       case('check_inverse');model%check_inverse=value%as_logical()
@@ -1283,6 +1351,7 @@ contains
     real(dp) :: w(size(x,1))
     if(present(yi)) then
       select type(model)
+      type is(bagging_classifier);call model%fit(x,yi,sample_weight=sample_weight)
       type is(mlp_classifier)
         call require(.not.present(sample_weight),'MLP fit has no sample_weight in sklearn 1.6.1')
         call model%fit(x,yi)
@@ -1298,6 +1367,7 @@ contains
     else
       call require(present(yr),'search fitting requires a target')
       select type(model)
+      type is(bagging_regressor);call model%fit(x,yr,sample_weight=sample_weight)
       type is(mlp_regressor)
         call require(.not.present(sample_weight),'MLP fit has no sample_weight in sklearn 1.6.1')
         call model%fit(x,yr)
@@ -1330,6 +1400,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
     select type(model)
+    type is(bagging_regressor);y=model%predict(x)
     type is(mlp_regressor);y=model%predict(x)
     type is(gaussian_process_regressor);y=model%predict(x)
     type is(pipeline);y=model%predict(x)
@@ -1344,6 +1415,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
     select type(model)
+    type is(bagging_classifier);y=model%predict(x)
     type is(mlp_classifier);y=model%predict(x)
     type is(pipeline);y=model%predict_class(x)
     class is(random_forest_classifier);y=model%predict(x)
@@ -1356,6 +1428,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:,:)
     select type(model)
+    type is(bagging_classifier);y=model%predict_proba(x)
     type is(mlp_classifier);y=model%predict_proba(x)
     type is(pipeline);y=model%predict_proba(x)
     class is(random_forest_classifier);y=model%predict_proba(x)
@@ -1368,6 +1441,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:,:)
     select type(model)
+    type is(bagging_classifier);y=model%decision_function(x)
     type is(pipeline);y=model%decision_function(x)
     type is(gradient_boosting_classifier);y=model%decision_function(x)
     class default;y=decisions(model,x)
@@ -1377,6 +1451,7 @@ contains
     class(*), intent(in) :: model
     integer, allocatable :: classes(:)
     select type(model)
+    type is(bagging_classifier);classes=model%classes_
     type is(mlp_classifier);classes=model%classes_
     type is(pipeline);classes=model%bridge_classes()
     class is(random_forest_classifier);classes=model%classes_
@@ -1387,6 +1462,7 @@ contains
   recursive logical function has_decision(model) result(available)
     class(*), intent(in) :: model
     select type(model)
+    type is(bagging_classifier);available=bagging_has_decision(model)
     type is(pipeline);available=has_decision(model%steps(size(model%steps))%model)
     type is(gradient_boosting_classifier);available=.true.
     class default;available=base_decision(model)
