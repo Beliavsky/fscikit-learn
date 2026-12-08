@@ -44,6 +44,7 @@ contains
   integer::i,separator,step
   logical::lasso_model,wrapper
   if(.not.allocated(parameters%items)) return
+  if(size(parameters%items)==0)return
   if(size(parameters%items)>1) then
    allocate(child%items(1))
    do i=1,size(parameters%items)
@@ -52,8 +53,17 @@ contains
    end do
    return
   end if
+  call require(allocated(parameters%items(1)%name),'matrix parameter name is unallocated')
   select type(model)
   type is(transformed_target_regressor)
+   separator=index(parameters%items(1)%name,'__')
+   if(separator>1)then
+    if(parameters%items(1)%name(:separator-1)=='regressor')then
+     call require(allocated(model%regressor),'matrix target regressor is unallocated')
+     child=parameters;child%items(1)%name=parameters%items(1)%name(separator+2:)
+     call matrix_model_set_params(model%regressor,child);return
+    end if
+   end if
    call set_search_params(model,parameters);return
   type is(pipeline)
    do i=1,size(parameters%items)
@@ -153,34 +163,9 @@ contains
     end associate
    end do
   type is(kernel_ridge)
-   do i=1,size(parameters%items)
-    associate(item=>parameters%items(i))
-     select case(item%name)
-     case('alpha')
-      model%alpha=item%value%as_real()
-      if(allocated(model%alpha_values)) deallocate(model%alpha_values)
-     case('gamma');model%gamma=item%value%as_real()
-     case('coef0');model%coef0=item%value%as_real()
-     case('degree');model%degree=item%value%as_integer()
-     case('kernel');model%kernel=item%value%as_text()
-     case default;call require(.false.,'unsupported matrix KernelRidge parameter')
-     end select
-    end associate
-   end do
+   call set_search_params(model,parameters)
   type is(gaussian_process_regressor)
-   do i=1,size(parameters%items)
-    associate(item=>parameters%items(i))
-     select case(item%name)
-     case('alpha')
-      model%alpha=item%value%as_real()
-      if(allocated(model%alpha_values)) deallocate(model%alpha_values)
-     case('normalize_y');model%normalize_y=item%value%as_logical()
-     case('n_restarts_optimizer');model%n_restarts_optimizer=item%value%as_integer()
-     case('random_state');model%random_state=item%value%as_integer()
-     case default;call require(.false.,'unsupported matrix GPR parameter')
-     end select
-    end associate
-   end do
+   call set_search_params(model,parameters)
   class is(multi_task_elastic_net_cv)
    do i=1,size(parameters%items)
     associate(item=>parameters%items(i))

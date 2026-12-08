@@ -18664,3 +18664,26 @@ which rejects sparse queries. Parameter reflection, arbitrary base estimators,
 and target-wrapper hyperparameter adapters for every new base remain incomplete.
 Rebuild dependent Fortran modules when updating; validation uses a freshly rebuilt
 package and checks module interfaces before linking profile programs.
+
+
+## Nested joint-regressor hyperparameter routing
+
+Matrix model selection recursively routes TransformedTargetRegressor
+regressor__ parameters through the matrix estimator registry. Joint multi-task
+models and their CV variants therefore accept their existing scalar/vector
+constructor controls through target wrappers and nested Pipelines. Wrapper
+check_inverse and transformer__ parameters retain their existing routes. Empty
+parameter dictionaries remain valid; unnamed parameters and missing regressor
+constructors reject explicitly.
+
+GaussianProcessRegressor alpha, normalize_y, n_restarts_optimizer and integer
+random_state share one scalar/matrix setter. Scalar alpha removes a prior
+per-sample noise array. Dense scalar GP fitting/prediction is registered for
+CV and search, including direct models and target wrappers. Kernel/optimizer
+objects and per-sample GP alpha arrays remain constructor-level choices.
+
+KernelRidge alpha accepts a scalar or numeric vector, including nested target
+wrappers. Vector penalties use the existing per-output alpha_values constructor
+storage; scalar assignment clears that vector. The matrix setter shares the
+same implementation. Source shape/storage restrictions of each base remain
+unchanged, including multi-task singleton squeezing and unsupported fit weights.

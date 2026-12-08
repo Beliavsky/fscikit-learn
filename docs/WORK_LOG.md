@@ -20360,3 +20360,43 @@ Evidence is under validation/results/target_joint. Existing MIT/BSD notices
 remain intact. Counts stay 225 public types / 207 estimator names. Complete
 sklearn API/numerical parity remains unfinished; no public extension is added.
 Nothing was pushed.
+
+
+## Joint target-regressor parameter routing: final verification (2026-12-07)
+
+Matrix target-regressor child parameters recurse through the matrix registry,
+including joint multi-task and CV constructor grids. Existing wrapper and target
+transformer controls keep their routes. Empty dictionaries return without
+indexing their storage; unnamed parameters and missing constructors reject.
+GP scalar/matrix controls share a setter, scalar GP fit/predict is registered
+for model selection, and KernelRidge scalar/per-output vector penalties share
+one setter with constructor-array replacement semantics. Numerical kernels,
+dependencies and public estimator types remain unchanged.
+
+Both checked and scoped-O3 profiles pass 88 Source configurations / 704 numerical
+groups, ten native tests and four rejection guards. Cases cover six base types,
+two seeds, joint two/three-output multi-task regression and CV, scalar/matrix GP
+and KernelRidge, direct target wrappers, two Pipeline nesting levels, weighted
+KernelRidge, automatic/explicit alpha grids and scalar/vector ratio/penalty
+candidates. Bare GP scalar/matrix CV/search is also checked. Fold/train scores,
+OOF responses, all grid scores, best/refitted predictions and preserved caller
+prototypes match sklearn 1.6.1. Maximum absolute Source error is
+5.4461990472987054e-13. No Source expectation or tolerance was changed during this cycle.
+
+Independent native checks verify recursive child configuration, empty parameter
+sets, owned penalty vectors, vector-to-scalar replacement, fitted Pipeline
+ownership and direct GP fit/response equivalence. A fresh external actual-fpm
+consumer builds the package and all vendor dependencies and passes the new test.
+Four profile module interfaces match that actual package. Optimization is scoped
+to search and matrix dispatch; numerical dependencies and drivers remain checked.
+The audit verifies frozen inputs, Source versions/oracles, current binaries and
+package/profile hashes plus 288 unchanged native sources against e9716a2.
+
+Final and post-cleanup audits pass. Cleanup removes 25
+verified task-owned temporary executables: 800,723,121 logical
+bytes / 422,328,014 physical stored bytes. Sources,
+modules, objects, archives and reports remain. Evidence is under
+validation/results/target_joint_search. Counts remain 225 public types / 207
+estimator names. Existing MIT/BSD notices remain intact; no dependency or public
+extension is added. Full sklearn API/numerical equivalence remains unfinished.
+Nothing was pushed.

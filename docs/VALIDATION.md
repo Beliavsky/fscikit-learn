@@ -11139,3 +11139,16 @@ native files. Its --after-cleanup mode verifies retained hashes and exact
 controlled executable removals. Original failed diagnostics and fresh evidence
 remain under validation/results/target_joint; use separate output locations for
 new cycles. Run helpers from the repository root.
+
+
+## Joint target-regressor parameter routing
+
+compare_target_joint_search.py --write-oracles generates pinned sklearn
+expectations for 88 joint target/bare-GP cases; --oracles verifies source and
+generator hashes and versions. check_target_joint_search.py runs frozen
+checked/scoped-O3 profiles, ten native tests, four rejection guards and a fresh
+actual-fpm consumer. verify_target_joint_search.py audits Source/profile/package
+hashes, actual module interfaces and unchanged native files; --after-cleanup
+checks retained hashes and exact controlled executable deletions. Preserve
+historical evidence under validation/results/target_joint_search when starting
+a new validation cycle. Run helpers from the repository root.

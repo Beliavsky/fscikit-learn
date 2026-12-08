@@ -33,6 +33,7 @@ module sklearn_search_adapters
   use sklearn_nu_classification,only:reset_nu_svc_fit
   use sklearn_svm, only: svc,linear_svc,nu_svc,reset_svc_fit,svr,nu_svr,linear_svr
   use sklearn_kernel_ridge,only:kernel_ridge
+  use sklearn_gaussian_process,only:gaussian_process_regressor
   use sklearn_svm_clone,only:reset_svm_regression_clone
   use sklearn_weighted_linear, only: weighted_linear
   use sklearn_composite_scores, only: regression_score
@@ -1108,9 +1109,25 @@ contains
       case('norm_order');model%norm_order=value%as_real()
       case default;done=.false.
       end select
+    type is(gaussian_process_regressor)
+      select case(name)
+      case('alpha')
+        model%alpha=value%as_real()
+        if(allocated(model%alpha_values))deallocate(model%alpha_values)
+      case('normalize_y');model%normalize_y=value%as_logical()
+      case('n_restarts_optimizer');model%n_restarts_optimizer=value%as_integer()
+      case('random_state');model%random_state=value%as_integer()
+      case default;done=.false.
+      end select
     type is(kernel_ridge)
       select case(name)
-      case('alpha');model%alpha=value%as_real()
+      case('alpha')
+        if(value%kind==6)then
+          model%alpha_values=value%as_real_vector()
+        else
+          model%alpha=value%as_real()
+          if(allocated(model%alpha_values))deallocate(model%alpha_values)
+        end if
       case('kernel');model%kernel=value%as_text()
       case('gamma');model%gamma=value%as_real()
       case('degree');model%degree=value%as_integer()
@@ -1288,6 +1305,9 @@ contains
         call model%fit(x,yr,sample_weight)
       type is(transformed_target_regressor)
         call model%fit(x,yr,sample_weight)
+      type is(gaussian_process_regressor)
+        call require(.not.present(sample_weight),'GPR fit does not accept sample_weight')
+        call model%fit(x,yr)
       class is(elastic_net_cv)
         call model%fit(x,yr,sample_weight)
       type is(linear_regression)
@@ -1311,6 +1331,7 @@ contains
     real(dp), allocatable :: y(:)
     select type(model)
     type is(mlp_regressor);y=model%predict(x)
+    type is(gaussian_process_regressor);y=model%predict(x)
     type is(pipeline);y=model%predict(x)
     type is(transformed_target_regressor);y=model%predict(x)
     class is(random_forest_regressor);y=model%predict(x)
