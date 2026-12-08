@@ -18870,3 +18870,34 @@ independent models or chains; the boosting estimator itself has one response.
 No general initializer-estimator object, COO storage or parallel backend is
 introduced. Dense/sparse split ties can differ in sklearn itself; sparse
 references compare against its sparse fitting path rather than dense trees.
+
+
+## AdaBoost sparse features
+
+`adaboost_classifier` and `adaboost_regressor` accept native real64 CSR/CSC
+matrices in weighted or unweighted `fit`. Their existing DecisionTree weak
+learner controls apply: criteria/splitters, fractional sample/feature budgets,
+leaf budgets, weighted leaf minima and cost-complexity pruning. Classification
+retains SAMME; regression retains the linear, square and exponential R2 losses.
+Arbitrary estimator objects remain outside these typed interfaces.
+
+AdaBoost.R2 gathers bootstrap rows in compressed storage before tree fitting;
+the original real64 entries survive row selection and the shared tree adapter
+performs float32 conversion and duplicate coalescing. Classification uses a
+canonical CSC training design. No dense feature matrix is allocated by either
+sparse controller. Native real64 sparse inputs must be finite through the tree
+float32 conversion; implicit entries are zero.
+
+Both types accept CSR in `predict`, weighted `score`, `staged_predict` and
+weighted `staged_score`. Classification also accepts CSR in `decision_function`,
+`predict_proba`, `predict_log_proba`, `staged_decision_function` and
+`staged_predict_proba`. Return shapes match the corresponding dense methods.
+Use `csr_from_csc` from `sklearn_csc` for CSC queries. Supported scalar CSR
+Pipeline and TransformedTargetRegressor tails use these native methods.
+
+The existing native one-class classifier correction also applies to sparse
+staged outputs: decisions are zero, probabilities are one, labels are the
+single fitted class, and accuracy is one for that class. Sklearn 1.6.1's staged
+generators instead raise `ZeroDivisionError` for one-class fits. This explicit
+native adaptation is tested separately from Source numerical comparisons.
+Other existing dense boundary adaptations retain their documented scope.

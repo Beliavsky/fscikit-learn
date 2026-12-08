@@ -26648,3 +26648,70 @@ logs and reports remain under validation/results/sparse_gradient_boosting and
 its recorded workspace. MIT integration and sklearn BSD attribution remain
 unchanged. Counts stay 225 public types / 207 estimator names; full sklearn
 equivalence remains unfinished. Nothing was pushed.
+
+
+## Sparse AdaBoost classifiers and R2 regressors: final verification (2026-12-08)
+
+AdaBoostClassifier and AdaBoostRegressor accept real64 CSR/CSC fitting and CSR
+prediction, weighted scoring and staged prediction/scoring. Classifiers also
+provide CSR decisions, probabilities, log probabilities and staged decisions/
+probabilities. The existing SAMME and R2 controllers preserve seed consumption,
+weight clipping/reweighting, stopping, aggregation and all native tree controls.
+Classification fits canonical CSC trees; R2 gathers bootstrap rows from raw
+compressed entries before each tree conversion, retaining original real64
+values through sampling. Query conversions use the existing float32, sorted,
+duplicate-coalescing tree adapters. No sparse feature matrix is densified.
+Scalar sparse Pipeline and TransformedTargetRegressor tails dispatch directly
+to these methods. Arbitrary weak-learner objects and further meta-estimator
+base combinations remain outside this increment.
+
+Both checked and scoped-O3 profiles pass 3,024 sklearn 1.6.1 fitted
+configurations and six composition configurations, with 52,882 comparison
+groups per profile and maximum finite absolute error 8.3266726846886741e-17.
+Coverage includes all three R2 losses, four regression/three classification
+tree criteria, best/random splitters, two seeds, unweighted/weighted/zero-row
+weights, one/two/three classes, CSR/CSC, unsorted duplicates, explicit zeros,
+fractional sample/feature budgets, weighted leaf minima, best-first leaf
+budgets and pruning. References include complete component tree state and
+seeds, estimator weights/errors, importance, final/staged responses and
+weighted scores. The six independent wrapper configurations cover weighted
+regression/classification pipelines and scalar target wrappers on two datasets.
+
+The retained native one-class staged classifier correction is explicitly
+separate: Source raises ZeroDivisionError, while native staged decisions are
+zero, probabilities one, labels the fitted class and matching accuracy one.
+The oracle records 1,296 Source exceptions for three staged methods across
+432 one-class fits; native corrections are checked analytically. Final
+one-class outputs and tree state are compared directly with Source. Existing
+dense boundary adaptations retain their previous documented scope. A separate
+balanced constant-feature fixture verifies paired Source/native rejection of
+a first weak classifier no better than random.
+
+Each profile passes seven native programs, eight invalid-input guards, the
+paired weak-learner rejection, and retained 840 classic-gradient-boosting
+configurations / 48,248 comparison groups. Additional unchanged dense suites
+pass 1,460 SAMME/CART fixtures / 62,417 groups, 216 simpler classification groups
+and 36 R2 inputs / 1,649 groups, with boundary diagnostics preserved in their
+reports. The actual fpm facade consumer rebuilds dependencies and passes its
+native smoke fixture; a 293-file dependency snapshot is retained. All three
+changed module interfaces match that snapshot before profile linking.
+Optimization is scoped to those modules; numerical dependencies and drivers
+remain checked. Frozen-input, pinned Source, old-oracle and artifact hashes
+are independently verified; 287 native sources match baseline e631408.
+
+An actual 1,000-row / 20,000-feature / 2,000-stored-entry CSR R2 fit exercises
+bootstrap row selection and prediction. Three learners are requested; the
+fixture retains one under its stopping rule. Peak working sets are 10,395,648
+checked / 10,436,608 optimized bytes, below 128 MiB; a dense real64 feature
+matrix alone would occupy 160,000,000 bytes. This is an allocation fixture,
+not a performance or universal numerical-parity benchmark.
+
+Cleanup removes 21 verified task-owned temporary executables:
+462,943,549 logical / 226,770,944 stored bytes. Hash-preserving
+compression of 24 retained artifacts saves another
+26,117,897 stored bytes. The post-cleanup audit verifies
+617 retained files. Sources, modules, objects, archives, logs and reports
+remain in validation/results/sparse_adaboost and its recorded workspace.
+MIT integration and retained sklearn BSD attribution remain unchanged. Counts
+stay 225 public types / 207 estimator names; full sklearn equivalence remains
+unfinished. Nothing was pushed.

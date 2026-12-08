@@ -20736,3 +20736,22 @@ Removed 24 owned executables (575670361 logical/297342093 stored bytes);
 629 retained files pass post-cleanup audit. Evidence: validation/results/
 sparse_gradient_boosting. MIT/BSD attribution retained; counts225/207; no push.
 Overall sklearn translation goal remains active and incomplete.
+
+
+2026-12-08: Sparse AdaBoost classifier/R2 fitting, queries and composition.
+CSR/CSC fit, CSR final/staged outputs and weighted scores; compressed R2
+bootstrap rows retain raw values until tree conversion; no dense design.
+Checked/scoped-O3: 3024 Source fits plus 6 wrapper configurations; 52882
+comparison groups, max error 8.33e-17. Native one-class staged correction
+remains explicit: 1296 Source method exceptions recorded, native analytic
+correction tested separately. Paired weak-learner rejection passes.
+Both profiles: 7 native programs, 8 guards, retained 840 gradient-boosting
+Source configurations; dense 1460 SAMME/CART fixtures/62417 groups, 216 simple
+classification groups and 36 R2 inputs/1649 groups pass. Actual fpm consumer,
+293 snapshot artifacts, matching modules; 287 native sources unchanged vs
+e631408. Wide 1000x20000 CSR bootstrap fit peaks 10395648/10436608 bytes.
+Removed 21 owned executables (462943549 logical/226770944 stored bytes);
+hash-preserving artifact compression saves 26117897 more stored bytes.
+Post-cleanup verifies 617 retained files. Evidence: validation/results/
+sparse_adaboost. MIT/BSD attribution retained; counts225/207; nothing pushed.
+Overall sklearn translation goal remains active and incomplete.

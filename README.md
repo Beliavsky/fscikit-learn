@@ -89,6 +89,8 @@ Classic regression boosting supports weighted squared, absolute, quantile and
 Huber losses, staged outputs, and composition through the shared estimator registry.
 Classic regression/classification boosting also accepts CSR/CSC fitting and CSR
 queries, including sparse composition; see the [sparse boosting API](docs/API.md#classic-gradient-boosting-sparse-features).
+AdaBoost classification and R2 regression support CSR/CSC fitting, CSR staged
+queries and scalar sparse pipelines/target wrappers; see the [AdaBoost storage API](docs/API.md#adaboost-sparse-features).
 Matrix-target cross-validation supports documented native estimator families, with multiple scores,
 out-of-fold predictions and probability lists; see [API details](docs/API.md).
 

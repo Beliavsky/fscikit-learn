@@ -1,6 +1,10 @@
 module sklearn_adaboost_regression
   use sklearn_common, only: dp,require,check_x,check_xy,argsort
   use sklearn_tree_features,only:feature_count_control,sample_count_control
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csc_from_csr,csr_from_csc
+  use sklearn_libsvm_sparse,only:sparse_rows
+  use sklearn_tree,only:prepare_tree_queries,prepare_tree_training_csc
   use sklearn_tree, only: decision_tree_regressor
   use sklearn_metrics, only: r2_score
   use sklearn_legacy_rng, only: legacy_random_state
@@ -33,11 +37,16 @@ module sklearn_adaboost_regression
     procedure,private::split_integer=>adar_split_integer,split_real=>adar_split_real
     generic::set_min_samples_leaf=>leaf_integer,leaf_real
     generic::set_min_samples_split=>split_integer,split_real
-    procedure :: fit
-    procedure :: predict
-    procedure :: staged_predict
-    procedure :: score
-    procedure :: staged_score
+    procedure,private::fit_dense=>fit,fit_csr=>fit_csr,fit_csc=>fit_csc
+    generic::fit=>fit_dense,fit_csr,fit_csc
+    procedure,private::predict_dense=>predict,predict_csr=>predict_csr
+    generic::predict=>predict_dense,predict_csr
+    procedure,private::staged_predict_dense=>staged_predict,staged_predict_csr=>staged_predict_csr
+    generic::staged_predict=>staged_predict_dense,staged_predict_csr
+    procedure,private::score_dense=>score,score_csr=>score_csr
+    generic::score=>score_dense,score_csr
+    procedure,private::staged_score_dense=>staged_score,staged_score_csr=>staged_score_csr
+    generic::staged_score=>staged_score_dense,staged_score_csr
   end type
 contains
   subroutine adar_features_integer(self,value)
@@ -97,14 +106,25 @@ contains
     z=real(real(x,real32),dp)
   end function
   subroutine fit(self,x,y,sample_weight)
+    class(adaboost_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call fit_core(self,x,y,sample_weight)
+  end subroutine
+  subroutine fit_core(self,x,y,sample_weight,sparse_design,sparse_query)
     class(adaboost_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: sample_weight(:)
+    type(csc_matrix),optional,intent(in)::sparse_design
+    type(csr_matrix),optional,intent(in)::sparse_query
+    type(csr_matrix)::bootstrap
     type(legacy_random_state) :: rng
     real(dp) :: z(size(x,1),size(x,2)),w(size(y)),cdf(size(y)),err(size(y)),v,e,beta,total,u
     logical :: positive(size(y))
     integer :: i,j,k,n,seed,ids(size(y)),min_leaf,min_split,nf
-    call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
+    if(.not.present(sparse_design))call check_xy(x,size(y))
+     call check_x(reshape(y,[size(y),1]))
     call require(self%n_estimators>=1.and.self%random_state>=0,'invalid AdaBoost estimator count or seed')
     call require(ieee_is_finite(self%learning_rate),'invalid AdaBoost learning rate')
     call require(self%learning_rate>0,'invalid AdaBoost learning rate')
@@ -124,7 +144,8 @@ contains
     call require(self%ccp_alpha>=0,'AdaBoost ccp_alpha must be nonnegative')
     call require(ieee_is_finite(self%min_weight_fraction_leaf),'AdaBoost weighted leaf fraction must be finite')
     call require(self%min_weight_fraction_leaf>=0.and.self%min_weight_fraction_leaf<=.5_dp,'AdaBoost weighted leaf fraction must be in [0,.5]')
-    n=size(y); z=float_features(x); w=1
+    n=size(y);w=1
+    if(.not.present(sparse_design))z=float_features(x)
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'sample weight shape mismatch')
       call require(all(ieee_is_finite(sample_weight)),'invalid sample weights')
@@ -166,8 +187,15 @@ contains
       end do
       self%estimators_(k)=self%estimator_
       self%estimators_(k)%random_state=seed
-      call self%estimators_(k)%fit(z(ids,:),y(ids))
-      err=abs(self%estimators_(k)%predict(z)-y); v=maxval(err,mask=positive)
+      if(present(sparse_design))then
+        bootstrap=sparse_rows(sparse_query,ids)
+        call self%estimators_(k)%fit(bootstrap,y(ids))
+        err=abs(self%estimators_(k)%predict(sparse_query)-y)
+      else
+        call self%estimators_(k)%fit(z(ids,:),y(ids))
+        err=abs(self%estimators_(k)%predict(z)-y)
+      end if
+      v=maxval(err,mask=positive)
       where(.not.positive) err=0
       if(v>0) err=err/v
       select case(trim(self%loss))
@@ -243,6 +271,96 @@ contains
   function staged_score(self,x,y,sample_weight) result(v)
     class(adaboost_regressor), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp), allocatable :: v(:),stages(:,:)
+    integer :: k
+    stages=self%staged_predict(x); allocate(v(self%n_estimators_))
+    do k=1,size(v)
+      v(k)=r2_score(y,stages(:,k),sample_weight=sample_weight)
+    end do
+  end function
+  subroutine fit_csr(self,x,y,sample_weight)
+    class(adaboost_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csr_matrix)::raw,query
+    type(csc_matrix)::design
+    real(dp),allocatable::dummy(:,:)
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'AdaBoost sparse features must be nonempty')
+    call require(x%n_rows==size(y),'X and y sample counts differ')
+    raw=x
+    design=prepare_tree_training_csc(csc_from_csr(x),size(y))
+    query=prepare_tree_queries(raw)
+    call require(all(ieee_is_finite(query%data)),'AdaBoost sparse features must be finite after float32 conversion')
+    allocate(dummy(0,x%n_cols))
+    call fit_core(self,dummy,y,sample_weight,design,raw)
+  end subroutine
+  subroutine fit_csc(self,x,y,sample_weight)
+    class(adaboost_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csr_matrix)::raw,query
+    type(csc_matrix)::design
+    real(dp),allocatable::dummy(:,:)
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'AdaBoost sparse features must be nonempty')
+    call require(x%n_rows==size(y),'X and y sample counts differ')
+    raw=csr_from_csc(x)
+    design=prepare_tree_training_csc(x,size(y))
+    query=prepare_tree_queries(raw)
+    call require(all(ieee_is_finite(query%data)),'AdaBoost sparse features must be finite after float32 conversion')
+    allocate(dummy(0,x%n_cols))
+    call fit_core(self,dummy,y,sample_weight,design,raw)
+  end subroutine
+  function predict_csr(self,x) result(out)
+    class(adaboost_regressor), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp) :: out(x%n_rows)
+    real(dp), allocatable :: stages(:,:)
+    stages=self%staged_predict(x); out=stages(:,self%n_estimators_)
+  end function
+  function staged_predict_csr(self,x) result(out)
+    class(adaboost_regressor), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp), allocatable :: out(:,:),values(:,:)
+    type(csr_matrix)::z
+    real(dp) :: cumulative,total
+    integer, allocatable :: order(:)
+    integer :: i,j,k
+    call require(allocated(self%estimators_),'AdaBoostRegressor is not fitted')
+    call require(x%n_cols==self%n_features_in_,'AdaBoost feature count mismatch')
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'AdaBoost sparse query must be nonempty')
+    z=prepare_tree_queries(x)
+    call require(all(ieee_is_finite(z%data)),'AdaBoost sparse features must be finite after float32 conversion')
+    allocate(values(x%n_rows,self%n_estimators_),out(x%n_rows,self%n_estimators_))
+    do k=1,self%n_estimators_
+      values(:,k)=self%estimators_(k)%predict(z,check_input=.false.)
+      do i=1,x%n_rows
+        order=argsort(values(i,:k)); total=0; cumulative=0
+        do j=1,k;total=total+self%estimator_weights_(order(j));end do
+        do j=1,k
+          cumulative=cumulative+self%estimator_weights_(order(j))
+          if(cumulative>=.5_dp*total) exit
+        end do
+        out(i,k)=values(i,order(j))
+      end do
+    end do
+  end function
+  real(dp) function score_csr(self,x,y,sample_weight) result(v)
+    class(adaboost_regressor), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    v=r2_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+  function staged_score_csr(self,x,y,sample_weight) result(v)
+    class(adaboost_regressor), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp), allocatable :: v(:),stages(:,:)
     integer :: k
