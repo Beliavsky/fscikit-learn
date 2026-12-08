@@ -39,6 +39,8 @@ contains
   end function
   real(dp) function ieee_product(a,b) result(value)
     real(dp), intent(in) :: a,b
+    real(dp)::half
+    integer::power
     value=ieee_value(0._dp,ieee_quiet_nan)
     if(ieee_is_nan(a).or.ieee_is_nan(b)) return
     if(.not.ieee_is_finite(a).or..not.ieee_is_finite(b)) then
@@ -46,12 +48,24 @@ contains
       value=ieee_value(0._dp,ieee_positive_inf)
       if(ieee_is_negative(a).neqv.ieee_is_negative(b)) value=-value
     else
-      if(abs(a)>1) then
-        if(abs(b)>huge(a)/abs(a)) then
+      power=exponent(a)+exponent(b)
+      if(power>maxexponent(a))then
+        if(power>maxexponent(a)+1)then
           value=ieee_value(0._dp,ieee_positive_inf)
           if(ieee_is_negative(a).neqv.ieee_is_negative(b)) value=-value
           return
         end if
+        ! A rounded HUGE/a bound can miss the last half-ulp overflow.
+        ! Multiply normal fractions, then restore half the exponent: this
+        ! stays finite and preserves the product's single rounding step.
+        half=scale(fraction(a)*fraction(b),power-1)
+        if(abs(half)>huge(a)*.5_dp)then
+          value=ieee_value(0._dp,ieee_positive_inf)
+          if(ieee_is_negative(a).neqv.ieee_is_negative(b))value=-value
+        else
+          value=half*2
+        end if
+        return
       end if
       value=a*b
     end if

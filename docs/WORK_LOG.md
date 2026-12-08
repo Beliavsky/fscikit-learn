@@ -20755,3 +20755,24 @@ hash-preserving artifact compression saves 26117897 more stored bytes.
 Post-cleanup verifies 617 retained files. Evidence: validation/results/
 sparse_adaboost. MIT/BSD attribution retained; counts225/207; nothing pushed.
 Overall sklearn translation goal remains active and incomplete.
+
+
+2026-12-08: AdaBoost.R2 IEEE states and weighted-median Source parity.
+Quiet residual/error normalization and estimator weighting; zero-total
+importance now Source NaN rather than native zeros. NumPy ordering and
+quiet cumulative weights cover zero/subnormal/Inf/NaN prediction states.
+Fixed shared IEEE product final-half-ulp overflow using exponent/fraction
+scaling, preserving normal/subnormal rounding and caller halting modes.
+Checked/scoped-O3: 6048 fitted Source cases +364 manual state fixtures;
+67408 groups, max scaled error 8.88e-16; matched 32151 NaNs/78974 signed
+infinities/189847 zeros. Product oracle100289: finite bits exact, guarded
+IEEE flags clear. Strengthened both old R2 validators by removing NaN-to-zero
+substitutions: 36 dense inputs/1649 groups and 768 tree-control cases pass
+per profile, as do 6 native programs and retained3024 sparse AdaBoost cases.
+Actual fpm facade consumer;293 snapshot artifacts;matching profile modules;
+288 native sources unchanged vs b9db781. Earlier adapter-failure diagnostic
+is retained alongside final passing evidence. Removed 21 owned executables
+(281986121 logical/146437841 stored bytes); artifact compression saves
+62633437 further stored bytes; 618 retained files audited.
+Evidence: validation/results/adaboost_r2_states. MIT/upstream notices kept;
+counts225/207; no push. Overall translation goal remains incomplete/active.

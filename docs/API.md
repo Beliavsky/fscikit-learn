@@ -18901,3 +18901,27 @@ single fitted class, and accuracy is one for that class. Sklearn 1.6.1's staged
 generators instead raise `ZeroDivisionError` for one-class fits. This explicit
 native adaptation is tested separately from Source numerical comparisons.
 Other existing dense boundary adaptations retain their documented scope.
+
+
+## AdaBoost.R2 IEEE states and prediction ordering
+
+AdaBoostRegressor retains sklearn 1.6.1's zero, subnormal, infinite and NaN
+estimator-weight states. In particular, a retained first learner with zero
+ensemble weight gives NaN `feature_importances_`, matching the Source property;
+the former native zero-importance substitution has been removed. Infinite/NaN
+weighted importance products and normalization also retain Source value classes.
+Large finite targets can produce nonfinite learned state and predictions as in
+Source. The existing finite-input and parameter checks remain in force.
+
+Dense and CSR predictions/staged predictions use NumPy 2.2.6-compatible sorting
+and sequential cumulative weights. Zero totals, overflowing sums and NaN
+thresholds follow Source's first-true/first-index selection, including signed
+zero and nonfinite prediction values. Fitting preserves component seeds,
+stopping, retained trees and unused weight/error slots.
+
+Quiet arithmetic avoids invalid, zero-divide and overflow traps for the tested
+states. The shared IEEE product primitive also handles the final rounding step
+at the largest finite product using exponent/fraction scaling; normal and
+subnormal products retain their hardware rounding. This does not change caller
+halting modes. The new references separately identify actual fitted models and
+manually configured prediction-state fixtures; they do not add a new estimator.

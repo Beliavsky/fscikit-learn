@@ -174,12 +174,13 @@ AdaBoost.R2 now supports weighted score/staged_score, typed parameter search,
 feature selection and the shared pipeline/voting/bagging/stacking registry.
 Both variants accept supported `estimator__...` tree parameters; nested seed
 ordering follows sklearn's explicit DecisionTree base convention. Arbitrary
-estimator objects and sparse fitting remain outside the interface.
+estimator objects remain outside the interface; sparse fitting is documented
+in the later sparse AdaBoost section.
 
 New references cover 768 regression/576 classification complete boosting
 configurations and 12 composition fixtures for each target kind. The reports
-retain Source weak-learner failures and the existing native zero-importance
-convention when the Source zero-total-weight importance property is undefined.
+retain Source weak-learner failures and identify the former native zero-importance
+adapter. That historical adapter is superseded by the R2 IEEE-state section below.
 Integer fields are exact and new floating checks use rtol 2e-11 / atol 2e-12.
 Parameter validation also covers nonfinite controls and sample weights; the
 initial R2 NaN guard traps and their executable are retained. The former
@@ -2821,8 +2822,8 @@ floating-point tie pattern.
 Initial zero-weight samples remain excluded; positive weights are clipped at
 machine epsilon before each boosting round, matching sklearn. If the first
 learner has error >=0.5, it is retained with zero ensemble weight, matching
-sklearn's prediction behavior; native feature_importances_ is zero in this case
-rather than sklearn's division-by-zero NaNs. Training stops on a nonpositive or
+sklearn's prediction behavior. Feature importances now retain sklearn's
+zero-total-weight NaNs; see the R2 IEEE-state section below. Training stops on a nonpositive or
 nonfinite updated weight sum. Parameters and finite dense inputs are validated.
 
 
@@ -26715,3 +26716,68 @@ remain in validation/results/sparse_adaboost and its recorded workspace.
 MIT integration and retained sklearn BSD attribution remain unchanged. Counts
 stay 225 public types / 207 estimator names; full sklearn equivalence remains
 unfinished. Nothing was pushed.
+
+
+## AdaBoost.R2 IEEE states and weighted medians: final verification (2026-12-08)
+
+The R2 controller preserves Source zero/subnormal/infinite/NaN estimator weights,
+importance products and normalization. Zero total ensemble weight now produces
+NaN feature importances instead of the former native zero convention. Residual
+formation, maximum-error NaN propagation, normalization and estimator weighting
+use quiet arithmetic; Source nonfinite sample-weight stopping, retained trees,
+unused slots and seeds remain intact. Dense/CSR weighted medians now use the
+existing NumPy 2.2.6 ordering adapter and quiet sequential cumulative weights,
+including Source's first-index result for all-false/NaN comparisons.
+
+A critical-rate fixture exposed a shared product-guard defect: a rounded
+HUGE/a comparison could miss a product that rounds to infinity at the final
+half ulp. The internal helper now classifies exponent ranges and restores a
+half-scaled fractional product at the boundary. Normal/subnormal multiplication
+keeps its original single hardware rounding. The helper returns Source value
+classes without changing halting modes or raising invalid/zero-divide/overflow.
+No public estimator, parameter or dependency is added.
+
+Both checked and scoped-O3 profiles pass 6,048 fitted Source cases and 364
+explicitly identified manual ensemble-state fixtures: 67,408 comparison groups,
+maximum scaled finite error 8.8817841970012523e-16, 32,151 matching NaN pairs,
+78,974 signed infinity pairs and 189,847 matching zero pairs. Subnormal values
+are checked exactly. Fitted cases span all three R2 losses, two seeds, dense/
+CSR/CSC training, weighted/unweighted/zero-row weights, one/five requested trees,
+ordinary and huge finite targets, perfect/rejected-first stopping, tiny rates,
+large rates and neighboring representable rates around product overflow.
+Comparisons include component structure/values/seeds, learned weights/errors/
+importance, dense/CSR predictions and every fitted stage.
+
+Manual fixtures assign component leaf values and weights to isolate prediction
+aggregation; they are not claimed as trained models. Counts 1 through 257 cover
+sorting/network boundaries, ties, signed zeros, NaN/infinite predictions,
+zero/subnormal/huge/infinite/NaN weights and every stage. Source methods are
+executed directly for these references. Separately, 100,289 NumPy product pairs
+cover signs, nonfinite operands, normal/subnormal exponents and adjacent
+representable overflow-boundary operands in both argument orders. Each profile
+matches all finite bit patterns, 41 NaN classes, 36,971 signed infinities and
+256 subnormal products, with the three guarded IEEE flags clear.
+
+The two older R2 validators no longer replace Source NaN importances with zeros.
+Each profile passes the strengthened 36 dense inputs / 1,649 groups and 768
+full regression tree-control cases with zero adaptation records and no failed
+configurations. Six native programs and retained 3,024 sparse AdaBoost cases /
+52,882 groups also pass. The actual fpm facade consumer performs a full dependency
+rebuild for the production sources and passes its native fixture; final cached
+consumer runs retain the same source/module contract. A 293-file dependency
+snapshot is preserved, and both changed profile interfaces match it before
+linking. Optimization is scoped to the IEEE-math and R2 modules; numerical
+dependencies and drivers remain checked. The NumPy binary/reference hashes,
+Source files, frozen inputs, retained oracle and artifacts are independently
+audited. Another 288 native sources match baseline b9db781.
+
+Cleanup removes 21 verified task-owned executables:
+281,986,121 logical / 146,437,841 stored bytes. Hash-preserving
+compression of 19 retained artifacts saves another
+62,633,437 stored bytes. The post-cleanup audit verifies
+618 retained files. Sources, objects, modules, archives, reports,
+logs and the earlier adapter-failure diagnostic remain under
+validation/results/adaboost_r2_states and its recorded workspaces. Existing
+MIT integration and retained upstream ordering/sklearn notices remain unchanged.
+Counts stay 225 public types / 207 estimator names. Full sklearn equivalence
+remains unfinished; nothing was pushed.

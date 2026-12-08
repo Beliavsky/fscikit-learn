@@ -1,5 +1,7 @@
 module sklearn_adaboost_regression
-  use sklearn_common, only: dp,require,check_x,check_xy,argsort
+  use sklearn_common, only: dp,require,check_x,check_xy
+  use sklearn_numpy_ordering,only:numpy_argsort
+  use sklearn_ieee_math,only:ieee_difference,ieee_product,ieee_quotient
   use sklearn_tree_features,only:feature_count_control,sample_count_control
   use sklearn_sparse,only:csr_matrix
   use sklearn_csc,only:csc_matrix,csc_from_csr,csr_from_csc
@@ -10,7 +12,7 @@ module sklearn_adaboost_regression
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_boosting_loss,only:boosting_sum
   use iso_fortran_env, only: real32
-  use ieee_arithmetic, only: ieee_is_finite
+  use ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
   implicit none
   private
   public :: adaboost_regressor
@@ -120,7 +122,7 @@ contains
     type(csr_matrix),optional,intent(in)::sparse_query
     type(csr_matrix)::bootstrap
     type(legacy_random_state) :: rng
-    real(dp) :: z(size(x,1),size(x,2)),w(size(y)),cdf(size(y)),err(size(y)),v,e,beta,total,u
+    real(dp) :: z(size(x,1),size(x,2)),w(size(y)),cdf(size(y)),err(size(y)),terms(size(y)),v,e,beta,total,u
     logical :: positive(size(y))
     integer :: i,j,k,n,seed,ids(size(y)),min_leaf,min_split,nf
     if(.not.present(sparse_design))call check_xy(x,size(y))
@@ -190,54 +192,70 @@ contains
       if(present(sparse_design))then
         bootstrap=sparse_rows(sparse_query,ids)
         call self%estimators_(k)%fit(bootstrap,y(ids))
-        err=abs(self%estimators_(k)%predict(sparse_query)-y)
+        err=self%estimators_(k)%predict(sparse_query)
       else
         call self%estimators_(k)%fit(z(ids,:),y(ids))
-        err=abs(self%estimators_(k)%predict(z)-y)
+        err=self%estimators_(k)%predict(z)
       end if
-      v=maxval(err,mask=positive)
+      do i=1,n;err(i)=abs(ieee_difference(err(i),y(i)));end do
+      if(any(ieee_is_nan(pack(err,positive))))then
+        v=ieee_value(0._dp,ieee_quiet_nan)
+      else
+        v=maxval(err,mask=positive)
+      end if
       where(.not.positive) err=0
-      if(v>0) err=err/v
+      if(ieee_is_nan(v))then
+        where(positive)err=ieee_value(0._dp,ieee_quiet_nan)
+      else if(v>0)then
+        do i=1,n;err(i)=ieee_quotient(err(i),v);end do
+      end if
       select case(trim(self%loss))
       case('square'); err=err**2
       case('exponential'); err=1-exp(-err)
       end select
-      e=boosting_sum(pack(w*err,positive))
-      if(e>=.5_dp) then
-        if(k==1) self%n_estimators_=1
-        exit
+      do i=1,n;terms(i)=ieee_product(w(i),err(i));end do
+      e=boosting_sum(pack(terms,positive))
+      if(.not.ieee_is_nan(e))then
+        if(e>=.5_dp) then
+          if(k==1) self%n_estimators_=1
+          exit
+        end if
       end if
       self%n_estimators_=k
       self%estimator_errors_(k)=e
-      if(e<=0) then
-        self%estimator_weights_(k)=1
-        exit
+      if(.not.ieee_is_nan(e))then
+        if(e<=0) then
+          self%estimator_weights_(k)=1
+          exit
+        end if
       end if
-      beta=e/(1-e); self%estimator_weights_(k)=self%learning_rate*log(1/beta)
+      beta=ieee_quotient(e,ieee_difference(1._dp,e))
+      self%estimator_weights_(k)=ieee_product(self%learning_rate,log(ieee_quotient(1._dp,beta)))
       if(k<self%n_estimators) then
         where(positive) w=w*beta**((1-err)*self%learning_rate)
       end if
       total=boosting_sum(w)
-      if(.not.ieee_is_finite(total).or.total<=0) exit
+      if(.not.ieee_is_finite(total))exit
+      if(total<=0) exit
       if(k<self%n_estimators) w=w/total
     end do
     self%estimators_=self%estimators_(:self%n_estimators_)
     total=boosting_sum(self%estimator_weights_)
-    if(total>0) then
-      do k=1,self%n_estimators_
-        self%feature_importances_=self%feature_importances_+ &
-          self%estimator_weights_(k)*self%estimators_(k)%feature_importances_
+    do k=1,self%n_estimators_
+      do i=1,self%n_features_in_
+        self%feature_importances_(i)=ieee_difference(self%feature_importances_(i), &
+          -ieee_product(self%estimator_weights_(k),self%estimators_(k)%feature_importances_(i)))
       end do
-      self%feature_importances_=self%feature_importances_/total
-    end if
+    end do
+    do i=1,self%n_features_in_
+      self%feature_importances_(i)=ieee_quotient(self%feature_importances_(i),total)
+    end do
   end subroutine
   function staged_predict(self,x) result(out)
     class(adaboost_regressor), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: out(:,:),values(:,:),z(:,:)
-    real(dp) :: cumulative,total
-    integer, allocatable :: order(:)
-    integer :: i,j,k
+    integer :: i,k
     call require(allocated(self%estimators_),'AdaBoostRegressor is not fitted')
     call require(size(x,2)==self%n_features_in_,'AdaBoost feature count mismatch')
     z=float_features(x)
@@ -245,13 +263,7 @@ contains
     do k=1,self%n_estimators_
       values(:,k)=self%estimators_(k)%predict(z)
       do i=1,size(x,1)
-        order=argsort(values(i,:k)); total=0; cumulative=0
-        do j=1,k;total=total+self%estimator_weights_(order(j));end do
-        do j=1,k
-          cumulative=cumulative+self%estimator_weights_(order(j))
-          if(cumulative>=.5_dp*total) exit
-        end do
-        out(i,k)=values(i,order(j))
+        out(i,k)=r2_weighted_median(values(i,:k),self%estimator_weights_(:k))
       end do
     end do
   end function
@@ -327,9 +339,7 @@ contains
     type(csr_matrix),intent(in)::x
     real(dp), allocatable :: out(:,:),values(:,:)
     type(csr_matrix)::z
-    real(dp) :: cumulative,total
-    integer, allocatable :: order(:)
-    integer :: i,j,k
+    integer :: i,k
     call require(allocated(self%estimators_),'AdaBoostRegressor is not fitted')
     call require(x%n_cols==self%n_features_in_,'AdaBoost feature count mismatch')
     call x%validate()
@@ -340,13 +350,7 @@ contains
     do k=1,self%n_estimators_
       values(:,k)=self%estimators_(k)%predict(z,check_input=.false.)
       do i=1,x%n_rows
-        order=argsort(values(i,:k)); total=0; cumulative=0
-        do j=1,k;total=total+self%estimator_weights_(order(j));end do
-        do j=1,k
-          cumulative=cumulative+self%estimator_weights_(order(j))
-          if(cumulative>=.5_dp*total) exit
-        end do
-        out(i,k)=values(i,order(j))
+        out(i,k)=r2_weighted_median(values(i,:k),self%estimator_weights_(:k))
       end do
     end do
   end function
@@ -368,5 +372,24 @@ contains
     do k=1,size(v)
       v(k)=r2_score(y,stages(:,k),sample_weight=sample_weight)
     end do
+  end function
+  ! sklearn _get_median_predict: NumPy argsort, sequential stable_cumsum,
+  ! and the first true comparison (all-false/NaN comparisons select index 1).
+  function r2_weighted_median(values,weights)result(value)
+    real(dp),intent(in)::values(:),weights(:)
+    real(dp)::value,cdf(size(values)),threshold
+    integer::order(size(values)),i,selected
+    order=numpy_argsort(values);cdf(1)=weights(order(1))
+    do i=2,size(values);cdf(i)=ieee_difference(cdf(i-1),-weights(order(i)));end do
+    threshold=ieee_product(.5_dp,cdf(size(values)));selected=1
+    if(.not.ieee_is_nan(threshold))then
+      do i=1,size(values)
+        if(ieee_is_nan(cdf(i)))cycle
+        if(cdf(i)>=threshold)then
+          selected=i;exit
+        end if
+      end do
+    end if
+    value=values(order(selected))
   end function
 end module

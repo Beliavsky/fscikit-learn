@@ -68,8 +68,6 @@ def main():
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", RuntimeWarning)
                 importance = model.feature_importances_
-            if not np.all(np.isfinite(importance)):
-                importance = np.zeros(p)  # Native zero-total-importance convention.
             expected = dict(weights=model.estimator_weights_, errors=model.estimator_errors_,
                             importance=importance, shape=[len(model.estimators_), p],
                             train=model.predict(x), query=model.predict(x+.137),

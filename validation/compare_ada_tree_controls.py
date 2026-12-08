@@ -59,9 +59,6 @@ def source_case(c,x,y,w):
             decision=[] if regression else model.decision_function(query).ravel().tolist(),
             probabilities=[] if regression else model.predict_proba(query).ravel().tolist(),prototype=[0,0,model.estimator_.random_state])
     adaptations=[]
-    if regression and not np.all(np.isfinite(importance)):
-        assert np.all(np.isnan(importance)) and np.sum(model.estimator_weights_)==0
-        adaptations.append('existing native zero importance for zero ensemble weight; Source property is undefined')
     return expected,adaptations
 
 
@@ -92,7 +89,6 @@ def main():
         if len(chunk)!=width:r['differences'].append('missing native output');continue
         for (key,want),line in zip(r['source'].items(),chunk):
             got=np.fromstring(line,sep=' ');want=np.asarray(want);r['native'][key]=got.tolist()
-            if key=='importance' and r['adaptations']:want=np.zeros_like(want)
             ok=got.shape==want.shape and (np.array_equal(got,want) if key in integer else np.allclose(got,want,rtol=2.e-11,atol=2.e-12,equal_nan=True))
             if not ok:r['differences'].append(key)
     for r in records:
