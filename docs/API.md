@@ -19503,3 +19503,14 @@ Rank-deficient SVD residuals can cause training likelihoods and stopping to
 differ from sklearn even when returned model quantities agree. These remain
 strict validation failures; see the coverage inventory for the component-
 count comparison and diagnostic evidence.
+
+## FactorAnalysis centered training variance
+
+Fitting computes feature variances after removing the residual mean of the
+already-centered training array. This follows sklearn's second centering in
+np.var and matters when the original observations have large offsets. The
+updated noise variances can therefore differ from earlier native releases
+on such inputs. Input storage and the public method signatures are unchanged.
+Likelihood accumulation follows sklearn's grouping of singular-value and
+noise/unexplained-variance terms. See the coverage inventory for strict
+large-offset comparisons and remaining numerical differences.

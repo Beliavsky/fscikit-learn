@@ -27924,3 +27924,53 @@ uses -O3 for the changed FactorAnalysis module; dependency objects and drivers
 retain checked compilation. The other 297 native sources, the rotation body
 and the generative-method bodies are unchanged from commit 001f82d. Original
 code remains MIT-licensed with the existing sklearn attribution retained.
+
+## FactorAnalysis variance after centering (2026-12-08)
+
+FactorAnalysis computes the variance of its already-centered training array,
+matching sklearn 1.6.1's np.var(X) at that point in fitting. It no longer
+assumes that subtracting a rounded original mean leaves an exactly zero
+residual mean. The likelihood accumulation also follows Source's grouping
+of the singular-value and noise/unexplained-variance terms.
+
+For example, observations 1e16 + [0, 6, 2] have centered values [-2, 4, 0].
+Their mean square is 20/3, but their centered variance is 56/9. In a
+zero-factor fit, the updated noise variance now uses 56/9. An analytical
+native test covers this distinction with both SVD settings.
+
+The new strict comparison covers 144 large-offset fits: two matrix shapes,
+offsets 1e12 and 1e16, zero/one/full component requests, both SVD settings,
+three rotation settings, and one/four iterations. Before the correction,
+78 cases fail: noise in 78, covariance in 72, components in 30, stopping in
+18, transforms in 54 and histories in 36. The corrected preflight has only
+10 failing cases: eight transform differences and six history differences,
+with overlap. Its gate remains 3e-6 and its exit code remains nonzero for
+these failures. Raw baseline and corrected results are retained under
+validation/results/factor_variance.
+
+Independent sklearn transform replays on native fitted arrays reproduce
+the native transform exactly in four sampled failing cases. This identifies
+sensitivity to small differences in fitted arrays in these samples; the
+remaining differences are not reclassified as passes. Rotation and generative
+method implementations are unchanged.
+
+Final checked and optimized validation reproduces the preflight's 10 strict
+large-offset failures in the same cases and fields. Both profiles pass 12
+native suites and all 6,564 rotation/fitting groups across 396 fixtures,
+including 228 rotation comparisons, 15 rejection checks and the oversized-
+count acceptance check. The original 432 component-count cases retain exactly
+the same 120 history failures and 12 stopping failures as commit 90247ce.
+
+A fresh fpm consumer passes the analytical variance test. Its 301-artifact
+snapshot has the same 299 module-interface hashes as the preceding addition.
+Only the changed FactorAnalysis module receives -O3; dependency objects and
+drivers remain checked. All other 297 native source files and FactorAnalysis
+rotation/generative method bodies are unchanged.
+
+A driver-naming error in validation was corrected so the large-offset and
+component-count reports each retain their own executable. The affected
+large-offset comparisons were rerun for both profiles; numerical records are
+byte-for-byte identical under canonical JSON serialization. The artifact
+provenance amendment and superseded reports remain in the evidence folder.
+No LAPACK backend was added by this increment; the isolated backend probe
+remains research evidence rather than a production dependency.

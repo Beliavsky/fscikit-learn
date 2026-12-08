@@ -38,7 +38,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp) :: xc(size(x,1),size(x,2)),a(size(x,1),size(x,2))
     real(dp) :: s(size(x,2)),u(size(x,1),size(x,2)),v(size(x,2),size(x,2))
-    real(dp) :: variance(size(x,2)),root(size(x,2)),ll,old,constant,unexplained
+    real(dp) :: variance(size(x,2)),center(size(x,2)),root(size(x,2)),ll,old,constant,unexplained
     real(dp), allocatable :: history(:),rs(:),ru(:,:),rvt(:,:)
     type(legacy_random_state) :: rng
     type(ieee_status_type)::status
@@ -56,7 +56,10 @@ contains
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     allocate(history(self%max_iter));call rng%seed(self%random_state)
     self%mean_=sum(x,dim=1)/n; xc=x-spread(self%mean_,1,n)
-    variance=sum(xc**2,dim=1)/n
+    ! Source np.var(X) recenters the centered array. Its residual mean can
+    ! remain nonzero when the original observations have a large offset.
+    center=sum(xc,dim=1)/n
+    variance=sum((xc-spread(center,1,n))**2,dim=1)/n
     self%noise_variance_=spread(1._dp,1,p)
     if(allocated(self%noise_variance_init)) then
       call require(size(self%noise_variance_init)==p,'FactorAnalysis noise variance shape mismatch')
@@ -82,8 +85,9 @@ contains
         self%components_(j,:)=sqrt(max(s(j)**2-1,0._dp))*v(:,j)*root
       end do
       ! Source retains log(0) and its resulting nonfinite stopping behavior.
-      ll=-n*0.5_dp*(constant+sum(log(s(:k)**2)) &
-        +unexplained+sum(log(self%noise_variance_)))
+      ll=constant+sum(log(s(:k)**2))
+      ll=ll+(unexplained+sum(log(self%noise_variance_)))
+      ll=ll*(-n/2._dp)
       history(it)=ll; self%n_iter_=it
       if(ll-old<self%tol) then
         self%converged_=.true.; exit

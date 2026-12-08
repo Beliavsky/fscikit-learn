@@ -21416,3 +21416,36 @@ translation remains unfinished.
   retained 629 files with SHA256 verification, and preserved
   hashes while compressing 626 retained files (saved 9795500 stored bytes).
 - MIT original-code license and existing attribution retained. No push.
+
+2026-12-08: FactorAnalysis variance after centering.
+- Match Source np.var on the already-centered array by removing its residual
+  mean. Large original offsets can leave a nonzero residual mean. Also match
+  Source likelihood term grouping. No public API or dependency changes.
+- Analytical regression: 1e16+[0,6,2] centers to [-2,4,0]; update noise with
+  variance 56/9 rather than mean square 20/3. Both SVD settings are tested.
+- In 144 Source cases (two shapes/offsets, zero/one/full factors, both solvers,
+  all rotations and one/four iterations), strict failures decrease from 78
+  to 10. Noise 78->0, covariance 72->0, components 30->0, stopping 18->0,
+  transforms 54->8, histories 36->6. Both profiles retain the same 10 cases
+  and fields at unchanged 3e-6 gates and nonzero comparator exit codes.
+- Source transform on native fitted arrays exactly reproduces native outputs
+  in four sampled failing cases. These remain strict fitted-state numerical
+  differences, not passes or widened tolerances.
+- Fresh fpm consumer and 301-artifact snapshot pass; 299 module interfaces
+  match the preceding addition. Each profile passes 12 native suites and
+  6564 rotation/fitting groups, 396 fixtures, 228 rotation comparisons,
+  15 rejection checks and the oversized-count acceptance check. Original
+  432 count cases retain the same 120 history/12 stopping failures.
+- Only changed FA module receives -O3; dependencies/drivers stay checked.
+  Other 297 native files and FA rotation/generative method bodies unchanged.
+- Fixed the validation orchestrator's shared driver filename. Reran affected
+  144-case comparisons with distinct binaries in each profile; numerical
+  records are identical. Provenance amendment and superseded reports retained.
+- An isolated 81-file namespaced Reference LAPACK DGESDD probe compiled but
+  did not remove eight representative history failures; not integrated into
+  production. Research sources, full license and reports remain local.
+- Evidence: validation/results/factor_variance and results/svd_backend.
+  Final and post-cleanup audits pass. Removed 34 owned TEMP executables
+  (111716275 stored bytes); SHA256 verified 714 retained files.
+  Hash-preserving compression saved 9608066 stored bytes across
+  720 retained artifacts. MIT and existing attribution retained. No push.
