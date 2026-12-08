@@ -9,7 +9,7 @@ module sklearn_factor_analysis
     ieee_set_halting_mode,ieee_all
   use sklearn_randomized_svd_core, only: randomized_svd
   use sklearn_legacy_rng, only: legacy_random_state
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf
   implicit none
   private
   public :: factor_analysis
@@ -41,16 +41,19 @@ contains
     real(dp) :: variance(size(x,2)),root(size(x,2)),ll,old,constant,unexplained
     real(dp), allocatable :: history(:),rs(:),ru(:,:),rvt(:,:)
     type(legacy_random_state) :: rng
-    integer :: n,p,k,it,j
-    call check_x(x); n=size(x,1); p=size(x,2); k=self%n_components
-    if(k==-1) k=p
-    call require(k>=0.and.k<=min(n,p),'invalid FactorAnalysis n_components')
+    type(ieee_status_type)::status
+    integer :: n,p,k,requested,it,j
+    call check_x(x); n=size(x,1); p=size(x,2); requested=self%n_components
+    if(requested==-1) requested=p
+    call require(requested>=0,'invalid FactorAnalysis n_components')
+    k=min(requested,n,p)
     call require(ieee_is_finite(self%tol),'FactorAnalysis tol must be finite')
     call require(self%max_iter>0.and.self%tol>=0,'invalid FactorAnalysis iteration parameters')
     call require(any(self%rotation==[character(16)::'none','varimax','quartimax']),'unsupported FactorAnalysis rotation')
     call require(any(self%svd_method==[character(16)::'lapack','randomized']),'unsupported FactorAnalysis svd_method')
     call require(self%iterated_power>=0,'FactorAnalysis iterated_power must be nonnegative')
     call require(self%random_state>=0,'FactorAnalysis random_state must be nonnegative')
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     allocate(history(self%max_iter));call rng%seed(self%random_state)
     self%mean_=sum(x,dim=1)/n; xc=x-spread(self%mean_,1,n)
     variance=sum(xc**2,dim=1)/n
@@ -61,14 +64,15 @@ contains
       call require(all(self%noise_variance_init>0),'FactorAnalysis noise variance must be positive')
       self%noise_variance_=self%noise_variance_init
     end if
-    constant=p*log(2*acos(-1._dp))+k; old=-huge(1._dp); self%converged_=.false.
+    constant=p*log(2*acos(-1._dp))+requested
+    old=ieee_value(0._dp,ieee_negative_inf);self%converged_=.false.
     if(allocated(self%components_)) deallocate(self%components_)
     allocate(self%components_(k,p))
     do it=1,self%max_iter
       root=sqrt(self%noise_variance_)+1.e-12_dp
       a=xc/spread(root*sqrt(real(n,dp)),1,n)
       if(self%svd_method=='randomized'.and.k>0) then
-        call randomized_svd(a,k,rng,rs,ru,rvt,n_iter=self%iterated_power)
+        call randomized_svd(a,requested,rng,rs,ru,rvt,n_iter=self%iterated_power)
         s=0;s(:k)=rs;v(:,:k)=transpose(rvt)
         unexplained=sum(a*a)-sum(rs*rs)
       else
@@ -77,8 +81,8 @@ contains
       do j=1,k
         self%components_(j,:)=sqrt(max(s(j)**2-1,0._dp))*v(:,j)*root
       end do
-      ! Floor only zero singular values so singular fixtures remain finite.
-      ll=-n*0.5_dp*(constant+sum(log(max(s(:k)**2,tiny(1._dp)))) &
+      ! Source retains log(0) and its resulting nonfinite stopping behavior.
+      ll=-n*0.5_dp*(constant+sum(log(s(:k)**2)) &
         +unexplained+sum(log(self%noise_variance_)))
       history(it)=ll; self%n_iter_=it
       if(ll-old<self%tol) then
@@ -95,6 +99,7 @@ contains
       self%rotation_matrix_(j,j)=1
     end do
     if(self%rotation/='none'.and.k>0) call rotate_components(self)
+    call ieee_set_status(status)
   end subroutine
   subroutine rotate_components(self)
     ! sklearn 1.6.1 _factor_analysis.py _ortho_rotation, fixed 100 / 1e-6 controls.

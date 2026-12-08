@@ -21388,3 +21388,31 @@ objects, archives, logs and reports remain. Evidence:
 validation/results/factor_probability. Original contributions remain MIT with
 retained sklearn, OpenBLAS and LAPACK BSD notices. Nothing is pushed; complete
 translation remains unfinished.
+
+2026-12-08: FactorAnalysis thin and oversized component-count requests.
+- Accept nonnegative requested counts beyond min(n_samples,n_features), keep
+  requested constructor metadata and likelihood constant, and use thin fitted
+  component/rotation shapes. Pass requested count through randomized SVD.
+- Retain Source log-zero singular likelihoods and negative-infinity initial
+  history while restoring IEEE flags/halting modes after successful fit.
+- Add native count/shape/likelihood/IEEE checks and 432 Source comparisons.
+  Both profiles accept all 432 fits and match returned model quantities at
+  the existing 3e-6 gate. Strict histories still fail in 120 configurations,
+  including 12 stopping failures; exact failing cases/fields match profiles.
+  Comparator exit remains 1 and report is complete_with_retained_failures.
+- Independent first-step Source-formula replay on native singular values
+  reproduces native likelihoods. Rank-deficient residual SVD values explain
+  representative differences; no tolerance change or likelihood floor.
+- Fresh fpm consumer and 301-artifact module snapshot checked. Each profile
+  passes 11 native suites, 1820 generative cases (1403 accepted/417 rejected),
+  6564 fitted/rotation groups (396 fixtures/228 rotation comparisons),
+  15 rejection checks and the former oversized-count acceptance check.
+  Only changed FactorAnalysis module receives -O3; dependencies/drivers stay
+  checked. Other 297 native sources and rotation/generative bodies unchanged.
+- Corrected the reference driver's unconditional rejection return for the
+  now-valid oversized-count case and reran validation to terminal results.
+- Evidence: validation/results/factor_counts. Final and post-cleanup audits
+  pass. Removed 29 owned TEMP executables (96963904 stored bytes),
+  retained 629 files with SHA256 verification, and preserved
+  hashes while compressing 626 retained files (saved 9795500 stored bytes).
+- MIT original-code license and existing attribution retained. No push.

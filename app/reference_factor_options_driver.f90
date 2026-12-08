@@ -9,7 +9,9 @@ program reference_factor_options_driver
   real(dp) :: tolerance,bad
   character(80) :: argument
   if(command_argument_count()>0) then
-    call get_command_argument(1,argument);call reject(trim(argument));stop 2
+    call get_command_argument(1,argument);call reject(trim(argument))
+    if(trim(argument)=='components') stop
+    stop 2
   end if
   read(*,*) n,p,m,k,solver,rotation,power,seed,limit,tolerance,init
   allocate(x(n,p),q(m,p));read(*,*) x;read(*,*) q
@@ -57,6 +59,7 @@ contains
     case('noise_shape');model%noise_variance_init=[1._dp]
     case('noise_zero');model%noise_variance_init=[1._dp,0._dp]
     case('components');model%n_components=3
+    case('negative_components');model%n_components=-2
     case('unfitted');z=model%transform(data);return
     case('features')
       call model%fit(data);z=model%transform(reshape([1._dp,2._dp,3._dp],[1,3]));return

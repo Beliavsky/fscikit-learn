@@ -16,7 +16,7 @@ REJECTIONS={'rotation':'unsupported FactorAnalysis rotation','solver':'unsupport
  'iterations':'invalid FactorAnalysis iteration parameters','negative_tol':'invalid FactorAnalysis iteration parameters',
  'nan_tol':'tol must be finite','infinite_tol':'tol must be finite','noise_nan':'noise variance must be finite',
  'noise_infinite':'noise variance must be finite','noise_shape':'noise variance shape mismatch',
- 'noise_zero':'noise variance must be positive','components':'invalid FactorAnalysis n_components',
+ 'noise_zero':'noise variance must be positive','negative_components':'invalid FactorAnalysis n_components',
  'unfitted':'FactorAnalysis is not fitted','features':'X and y sample counts differ'}
 
 
@@ -149,6 +149,11 @@ def main():
   rejected.append(dict(name=case,expected=message,passed=True))
  (results/f'factor_options_invalid_{args.profile}.json').write_text(json.dumps(dict(profile=args.profile,checks=rejected,
     native_sha256=report['native_sha256'],validator_sha256=report['validator_sha256']),indent=2,allow_nan=False)+'\n')
+ data=np.column_stack([np.arange(1.,6.),[1.,0.,2.,1.,3.]])
+ accepted=FactorAnalysis(n_components=3,svd_method='lapack').fit(data)
+ run=subprocess.run([str(exe),'components'],text=True,capture_output=True)
+ assert run.returncode==0,(run.stdout,run.stderr)
+ (results/f'factor_options_acceptance_{args.profile}.json').write_text(json.dumps(dict(source_components_shape=list(accepted.components_.shape),requested=3,native_returncode=run.returncode,passed=True),indent=2)+'\n')
  print(f'{len(checks)} factor options groups / {fixtures} fixtures, {len(rotations)} rotation comparisons, {len(rejected)} rejections passed')
 
 

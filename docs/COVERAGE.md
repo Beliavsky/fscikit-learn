@@ -667,10 +667,12 @@ Cosine similarity and linear, RBF, polynomial and sigmoid kernels are available.
   and orthogonal_mp_gram functions add Gram input, multiple targets and paths;
   their contract is documented below, along with the separate OMP CV type.
 - FactorAnalysis supports full and randomized SVD and varimax/quartimax
-  orthogonal rotations. Native full SVD remains the default. Requested
-  components cannot exceed `min(n_samples,n_features)`. Exact zero singular
-  values are floored only in the training likelihood to avoid log-zero traps;
-  singular-model likelihood history can therefore differ from Python's infinities.
+  orthogonal rotations. Native full SVD remains the default. Nonnegative
+  component requests may exceed the sample count or feature width; actual
+  factor storage is thin. Exact zero singular values retain the Source
+  log-zero likelihood behavior. Rank-deficient SVD residuals can still cause
+  strict training-history and stopping differences; see the component-count
+  validation section below.
 - Random projections use Gaussian or independent three-point entries with
   the sklearn variance scaling and NumPy-compatible scalar seeds. Component
   storage remains dense; CSR inputs and explicit sparse outputs are supported.
@@ -27872,3 +27874,53 @@ objects, archives, logs and reports remain. Evidence:
 validation/results/factor_probability. Original contributions remain MIT with
 retained sklearn, OpenBLAS and LAPACK BSD notices. Nothing is pushed; complete
 translation remains unfinished.
+
+## FactorAnalysis thin and oversized component counts (2026-12-08)
+
+FactorAnalysis accepts every nonnegative component request, including counts
+larger than the input width and wide inputs with the default count. Native -1
+represents Python None. Fitted components have min(requested, n_samples,
+n_features) rows; the requested count remains unchanged and appears in the
+training likelihood constant. Randomized fitting receives that requested
+count, preserving its effect on the random projection dimensions.
+
+Training likelihoods no longer floor exact zero singular values. Successful
+fitting preserves IEEE flags and halting modes, including when log(0) and
+infinity differences arise internally. Zero components and one-sample inputs
+are included in the component-count fixtures. The former oversized-count
+rejection test is now an acceptance check; counts below -1 remain invalid.
+
+The 432-case Source comparison spans thin/wide/one-sample inputs, default,
+zero and oversized counts, both SVD methods, all three rotation settings,
+one/four iterations, and random/constant data. Strict training-history and
+stopping failures are retained in validation/results/factor_counts. The
+validator returns nonzero for these differences and keeps its original
+3e-6 comparison gate. Returned model quantities and training histories are
+reported separately; algorithm-name coverage is unchanged.
+
+An independent first-iteration replay demonstrates that residual singular
+values explain representative failures: native/SciPy smallest singular values
+are about 2.43e-16/1.69e-16 on a centered wide random matrix, and 0/2.87e-49
+on a centered constant matrix. The Source likelihood formula evaluated on
+native singular values reproduces the native likelihood. The underlying
+Jacobi SVD and rotation implementations are unchanged by this addition.
+
+Validation completed in checked and optimized profiles. Each profile passes
+11 native suites, 1,820 generative-state cases (1,403 accepted and 417 expected
+rejections), and 6,564 fitted/rotation groups across 396 fixtures, including
+228 rotation comparisons and 15 rejection checks. The former oversized-count
+rejection now passes as an explicit Source/native acceptance check.
+
+All 432 component-count fits are accepted. Count, means, noise, covariance,
+components and posterior transforms pass the existing comparison gate. There
+are 120 strict training-history failures, including 12 stopping failures;
+the exact failing cases and fields match across profiles. These remain
+nonzero comparator results, and the overall report explicitly records
+complete_with_retained_failures. No tolerance was widened.
+
+A fresh fpm consumer passed the new native unit checks. The 301-artifact
+snapshot supplies identical module interfaces to both profiles. Optimization
+uses -O3 for the changed FactorAnalysis module; dependency objects and drivers
+retain checked compilation. The other 297 native sources, the rotation body
+and the generative-method bodies are unchanged from commit 001f82d. Original
+code remains MIT-licensed with the existing sklearn attribution retained.

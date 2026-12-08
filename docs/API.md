@@ -19482,3 +19482,24 @@ preserved, as do IEEE flags and halting modes on successful returns. Fitting,
 SVD and rotation bodies are unchanged. Internal shared linear algebra keeps
 IncrementalPCA's existing inverse order, while FactorAnalysis selects the
 Source direct-inverse order. No external BLAS runtime is required.
+
+## FactorAnalysis component-count requests
+
+`factor_analysis%n_components` accepts -1 (Python None) or any nonnegative
+integer. The requested value is preserved after fitting. With -1, the
+requested count is the feature width; otherwise it is the explicit value.
+The fitted `components_` array has shape
+`(min(requested,n_samples,n_features),n_features)`, and transforms return that
+many columns. Rotation matrices use the actual fitted factor count.
+
+The likelihood constant uses the requested count even when it exceeds the
+actual count. Randomized SVD also receives the requested count. A zero
+singular value can produce positive infinity in `loglike_`; infinity-minus-
+infinity does not satisfy the convergence test, so such histories may reach
+`max_iter` with `converged_=.false.`. Fitting restores the caller's IEEE
+flags and halting modes on successful return.
+
+Rank-deficient SVD residuals can cause training likelihoods and stopping to
+differ from sklearn even when returned model quantities agree. These remain
+strict validation failures; see the coverage inventory for the component-
+count comparison and diagnostic evidence.
