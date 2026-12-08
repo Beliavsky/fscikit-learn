@@ -19514,3 +19514,37 @@ on such inputs. Input storage and the public method signatures are unchanged.
 Likelihood accumulation follows sklearn's grouping of singular-value and
 noise/unexplained-variance terms. See the coverage inventory for strict
 large-offset comparisons and remaining numerical differences.
+
+## FastICA mutable random states
+
+`fastica(...,random_state=rng)` accepts an existing
+`sklearn_legacy_rng:legacy_random_state` as well as the existing integer seed.
+The fitted methods accept the state as an optional argument:
+
+```fortran
+use sklearn, only: fast_ica, fastica, fastica_result
+use sklearn_legacy_rng, only: legacy_random_state
+type(fast_ica) :: model
+type(fastica_result) :: result
+type(legacy_random_state) :: rng
+! x is the training matrix; z is an allocatable real64 matrix.
+call rng%seed(42)
+call model%fit(x, random_state=rng)
+z = model%fit_transform(x, random_state=rng)
+result = fastica(x, random_state=rng)
+```
+
+Each call advances that state for the row-major Gaussian initial matrix.
+Repeated calls retain cached Gaussian values rather than reseeding. Explicit
+`w_init` consumes no random values. Capped component counts and ignored counts
+with `whiten='none'` use the effective fitted width to determine draw counts.
+The existing uint32 seeding helper also permits the full NumPy seed range.
+
+The fitted model's integer `random_state` field remains unchanged. Supplying
+an external state overrides it for that call; pass the state on each fit to
+continue the stream. Without the state argument, the existing private integer-
+seeded repeatability remains unchanged. No borrowed state pointer is stored.
+This is a typed adapter for sklearn's RandomState parameter, not an additional
+ICA algorithm. Fit, fit_transform and functional calls preserve the complete
+caller IEEE status, including preexisting flags. Global Fortran RNG state is
+not used. Existing numerical solver limitations still apply.

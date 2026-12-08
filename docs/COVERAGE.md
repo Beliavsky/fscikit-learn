@@ -27974,3 +27974,59 @@ byte-for-byte identical under canonical JSON serialization. The artifact
 provenance amendment and superseded reports remain in the evidence folder.
 No LAPACK backend was added by this increment; the isolated backend probe
 remains research evidence rather than a production dependency.
+
+## FastICA mutable RandomState lifecycle (2026-12-08)
+
+FastICA fitted and functional entry points accept a mutable NumPy-compatible
+legacy_random_state. The functional generic keeps existing integer-seed calls
+and adds a state overload. Fit and fit_transform accept an optional state;
+the constructor's integer seed is preserved and used when no state is passed.
+Initialization uses consecutive row-major Gaussian values, retaining cached
+normal values across repeated fits. Explicit w_init does not advance the
+state. This implements an existing sklearn parameter category.
+
+The new grid covers 864 configurations and 2,592 fits: two shapes; seeds 0,
+7 and uint32 maximum; Gaussian prefixes 0/1/5; SVD/eigh whitening; parallel/
+deflation; three whitening settings; all three entry points; explicit and
+random starts; named/callable contrasts; automatic, scalar, full and oversized
+component requests; source-computation controls; and one/25 iterations. Each
+configuration repeats fitting three times before checking eight further
+Gaussian values and eight exact uint32 draws against sklearn. Fitted methods
+reuse the same model and shared state. Oracle provenance includes sklearn
+source and the NumPy RandomState/MT19937 extension binaries.
+
+Preflight passes all state-continuation, mean, whitening, iteration and
+allocation checks, and all one-iteration numerical groups at the unchanged
+3e-8 gate. Seventeen 25-iteration configurations retain 36 unmixing and 38
+source differences. Gaussian suffixes use a 3e-15 scalar RNG
+gate; integer suffixes are exact. These longer-fit numerical differences
+remain strict failures and do not weaken the lifecycle checks.
+
+An incoming inexact flag exposed incomplete restoration through separate
+flag/mode operations. The fit, fit_transform and functional entry paths now save and restore
+the complete IEEE status. Native tests cover both cleared and preexisting
+flags, cached normals, explicit-start nonconsumption, repeated model fits,
+functional/fitted agreement and preservation of the constructor seed.
+
+Final validation passes in checked and optimized profiles. Each profile
+passes six native suites, all 11,520 existing single-step functional groups,
+648 fitted ICA comparisons and 16 Source-matched rejection checks. The new
+state grid completes all 2,592 fits; all 864 Gaussian/uint32 continuation
+checks pass, with observed maximum Gaussian suffix error zero. All 17 strict
+state-grid failures occur at 25 iterations, with identical cases and fields
+in both profiles. No tolerances were changed or cases removed.
+
+The existing full functional grid completes 2,304 fits and retains 156 failed
+groups (94 unmixing and 62 sources) across 101 configurations with this
+compiler/dependency snapshot. These predate this addition: every integer-
+seeded native output is byte-for-byte identical to a separately compiled
+b24764b FastICA baseline in the same profile. Earlier sections record older
+compiler snapshots and their different historical counts.
+
+A fresh fpm consumer exercises the state API through the public sklearn
+facade and passes the native checks. The 301-artifact dependency snapshot
+provides matching module interfaces to checked and optimized builds. Only
+the changed FastICA module receives -O3; dependency objects and drivers stay
+checked. All other 297 native source files are unchanged. The validation
+runner's stdin/input conflict was corrected and all checks rerun to terminal
+results. MIT original code and existing sklearn/NumPy attribution remain.

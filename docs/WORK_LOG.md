@@ -21449,3 +21449,37 @@ translation remains unfinished.
   (111716275 stored bytes); SHA256 verified 714 retained files.
   Hash-preserving compression saved 9608066 stored bytes across
   720 retained artifacts. MIT and existing attribution retained. No push.
+
+2026-12-08: Mutable RandomState streams for FastICA.
+- Preserve the integer-seeded functional API through a generic and add a
+  legacy_random_state overload. Fitted fit/fit_transform accept an optional
+  state. Reuse cached Gaussian values across repeated fits; explicit w_init
+  consumes no draws. The model's integer seed remains unchanged. This is a
+  typed adapter for an existing sklearn parameter, with no extra algorithm.
+- Save/restore complete IEEE status in fit, fit_transform and functional
+  implementation. A preexisting inexact flag was lost with separate mode/
+  flag restoration; both cleared and preexisting flags are now tested.
+- Both checked and optimized new grids complete 864 configurations / 2592
+  fits. All stream-continuation, mean, whitening, iteration and allocation
+  checks pass. All observed Gaussian suffixes match exactly, as do uint32
+  suffixes; gates remain 3e-15 and exact respectively. All single-step
+  numerical checks pass at unchanged 3e-8 tolerance.
+- Seventeen 25-iteration configurations retain 36 unmixing / 38 source
+  differences in identical cases/fields across profiles. Comparator returns
+  nonzero; overall status is complete_with_retained_failures.
+- Each profile also passes six native suites, 11520 established single-step
+  groups, 648 fitted ICA comparisons and 16 Source-matched rejection probes.
+  Existing full grid retains 156 failed groups (94 unmixing / 62 sources)
+  across 101 configurations with this compiler/dependency snapshot.
+- Every integer-seeded output in the 2304-fit full grid is byte-for-byte
+  identical to separately compiled pre-change b24764b code in each profile.
+- Fresh fpm consumer validates public sklearn facade; 301-artifact snapshot
+  matches profile module interfaces. Only changed FastICA module uses -O3;
+  dependencies and drivers stay checked. Other 297 native files unchanged.
+- Corrected validation runner stdin/input conflict and reran to terminal
+  results. Source provenance includes sklearn Python and NumPy RNG binaries.
+- Evidence: validation/results/fastica_state. Final/post-cleanup audits pass.
+  Removed 27 owned TEMP executables (91881763 stored bytes),
+  retained 630 files with SHA256 verification; hash-preserving
+  compression saved 47830253 stored bytes across 649 artifacts.
+  Original code remains MIT; existing sklearn/NumPy notices retained. No push.

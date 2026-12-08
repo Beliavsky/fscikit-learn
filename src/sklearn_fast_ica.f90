@@ -9,6 +9,9 @@ module sklearn_fast_ica
   implicit none
   private
   public :: fast_ica,fastica,fastica_result,fastica_contrast
+  interface fastica
+    module procedure fastica_seeded,fastica_state
+  end interface
   abstract interface
     subroutine fastica_contrast(x,g,gprime)
       import dp
@@ -84,7 +87,7 @@ contains
     if(mod(size(a),2)==1)left=left+a(size(a))*b(size(a))
     value=left+right
   end function
-  function fastica(x,n_components,algorithm,whiten,fun,alpha,max_iter,tol,w_init,whiten_solver, &
+  function fastica_seeded(x,n_components,algorithm,whiten,fun,alpha,max_iter,tol,w_init,whiten_solver, &
       random_state,compute_sources,contrast_proc)result(fit)
     real(dp),intent(in)::x(:,:)
     integer,optional,intent(in)::n_components,max_iter,random_state
@@ -93,10 +96,36 @@ contains
     logical,optional,intent(in)::compute_sources
     procedure(fastica_contrast),optional::contrast_proc
     type(fastica_result)::fit
+    fit=fastica_impl(x,n_components,algorithm,whiten,fun,alpha,max_iter,tol,w_init,whiten_solver, &
+      random_state,compute_sources,contrast_proc)
+  end function
+  function fastica_state(x,n_components,algorithm,whiten,fun,alpha,max_iter,tol,w_init,whiten_solver, &
+      random_state,compute_sources,contrast_proc)result(fit)
+    real(dp),intent(in)::x(:,:)
+    integer,optional,intent(in)::n_components,max_iter
+    type(legacy_random_state),intent(inout)::random_state
+    real(dp),optional,intent(in)::alpha,tol,w_init(:,:)
+    character(*),optional,intent(in)::algorithm,whiten,fun,whiten_solver
+    logical,optional,intent(in)::compute_sources
+    procedure(fastica_contrast),optional::contrast_proc
+    type(fastica_result)::fit
+    fit=fastica_impl(x,n_components,algorithm,whiten,fun,alpha,max_iter,tol,w_init,whiten_solver, &
+      compute_sources=compute_sources,contrast_proc=contrast_proc,state=random_state)
+  end function
+  function fastica_impl(x,n_components,algorithm,whiten,fun,alpha,max_iter,tol,w_init,whiten_solver, &
+      random_state,compute_sources,contrast_proc,state)result(fit)
+    real(dp),intent(in)::x(:,:)
+    integer,optional,intent(in)::n_components,max_iter,random_state
+    type(legacy_random_state),optional,intent(inout)::state
+    real(dp),optional,intent(in)::alpha,tol,w_init(:,:)
+    character(*),optional,intent(in)::algorithm,whiten,fun,whiten_solver
+    logical,optional,intent(in)::compute_sources
+    procedure(fastica_contrast),optional::contrast_proc
+    type(fastica_result)::fit
     type(fast_ica)::model
     logical::compute
-    logical::modes(size(ieee_all)),flags(size(ieee_all))
-    call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+    type(ieee_status_type)::status
+    call ieee_get_status(status)
     call ieee_set_halting_mode(ieee_all,.false.)
     if(present(n_components))model%n_components=n_components
     if(present(max_iter))model%max_iter=max_iter
@@ -110,14 +139,14 @@ contains
     if(present(whiten_solver))model%whiten_solver=whiten_solver
     if(present(contrast_proc))model%contrast_proc=>contrast_proc
     compute=.true.;if(present(compute_sources))compute=compute_sources
-    call model%fit(x)
+    call model%fit(x,random_state=state)
     fit%unmixing=model%unmixing_;fit%n_iter=model%n_iter_;fit%converged=model%converged_
     if(allocated(model%whitening_))then
       fit%whitening=model%whitening_;fit%mean=model%mean_
     end if
     ! sklearn 1.6.1 retains unit-variance sources even when compute_sources=False.
     if(compute.or.model%whiten=='unit-variance')fit%sources=model%transform(x)
-    call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
+    call ieee_set_status(status)
   end function
   function decorrelate(w) result(out)
     real(dp), intent(in) :: w(:,:)
@@ -158,18 +187,20 @@ contains
       end do
     end select
   end subroutine
-  subroutine ica_fit(self,x)
+  subroutine ica_fit(self,x,random_state)
     class(fast_ica),intent(inout)::self
     real(dp),intent(in)::x(:,:)
-    logical::modes(size(ieee_all)),flags(size(ieee_all))
-    call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+    type(legacy_random_state),optional,intent(inout)::random_state
+    type(ieee_status_type)::status
+    call ieee_get_status(status)
     call ieee_set_halting_mode(ieee_all,.false.)
-    call ica_fit_core(self,x)
-    call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
+    call ica_fit_core(self,x,random_state)
+    call ieee_set_status(status)
   end subroutine
-  subroutine ica_fit_core(self,x)
+  subroutine ica_fit_core(self,x,random_state)
     class(fast_ica), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: xc(:,:),s(:),u(:,:),v(:,:),white(:,:),w(:,:),next(:,:),g(:,:),gp(:)
     real(dp), allocatable :: z(:,:),sources(:,:),a(:,:),row(:,:),newrow(:,:)
     real(dp) :: lim,norm,scale
@@ -178,7 +209,7 @@ contains
     type(legacy_random_state)::rng
     call check_x(x); n=size(x,1); p=size(x,2)
     call require(n>=2,'FastICA requires at least two samples')
-    call require(self%random_state>=0,'FastICA random_state must be nonnegative')
+    if(.not.present(random_state))call require(self%random_state>=0,'FastICA random_state must be nonnegative')
     call require(self%whiten_solver=='svd'.or.self%whiten_solver=='eigh','invalid FastICA whiten_solver')
     call require(self%n_components>=0,'invalid FastICA n_components')
     call require(self%max_iter>0,'invalid FastICA max_iter')
@@ -230,10 +261,15 @@ contains
       call require(all(ieee_is_finite(self%w_init)),'FastICA w_init must be finite')
       w=self%w_init
     else
-      call rng%seed(self%random_state);allocate(w(k,k))
+      if(.not.present(random_state))call rng%seed(self%random_state)
+      allocate(w(k,k))
       do i=1,k
         do j=1,k
-          w(i,j)=rng%normal()
+          if(present(random_state))then
+            w(i,j)=random_state%normal()
+          else
+            w(i,j)=rng%normal()
+          end if
         end do
       end do
     end if
@@ -315,10 +351,15 @@ contains
     call check_xy(transpose(z),size(self%components_,1))
     x=matmul(z,transpose(self%mixing_))+spread(self%mean_,1,size(z,1))
   end function
-  function ica_fit_transform(self,x) result(z)
+  function ica_fit_transform(self,x,random_state) result(z)
     class(fast_ica), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: z(:,:)
-    call self%fit(x); z=self%transform(x)
+    type(ieee_status_type)::status
+    call ieee_get_status(status)
+    call ieee_set_halting_mode(ieee_all,.false.)
+    call self%fit(x,random_state); z=self%transform(x)
+    call ieee_set_status(status)
   end function
 end module
