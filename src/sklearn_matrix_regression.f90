@@ -16,6 +16,8 @@ module sklearn_matrix_regression
  use sklearn_dummy,only:dummy_regressor
  use sklearn_neural_network,only:mlp_regressor
  use sklearn_metrics,only:r2_score
+ use sklearn_ieee_math,only:ieee_difference,ieee_product
+ use,intrinsic::ieee_arithmetic,only:ieee_is_finite
  implicit none
  private
  public::matrix_regressor_supported,matrix_regressor_requires_matrix
@@ -197,6 +199,7 @@ contains
   class(*),intent(in)::model
   type(csr_matrix),intent(in)::x
   real(dp),allocatable::y(:,:),vector(:)
+  integer::i,j,k
   select type(model)
   type is(svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(nu_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
@@ -214,6 +217,21 @@ contains
     vector=model%predict(x);y=reshape(vector,[size(vector),1])
    end if
   type is(kernel_ridge);y=model%predict_multi(x)
+  class is(multi_task_elastic_net)
+   call x%validate()
+   call require(x%n_rows>0.and.x%n_cols>0,'multi-task CSR query must be nonempty')
+   call require(allocated(model%coef_).and.allocated(model%intercept_),'multi-task CSR prediction before fit')
+   call require(x%n_cols==size(model%coef_,2),'multi-task CSR query feature width mismatch')
+   call require(all(ieee_is_finite(x%data)),'multi-task CSR query contains NaN or infinity')
+   allocate(y(x%n_rows,size(model%coef_,1)));y=0
+   do j=1,size(y,2)
+    do i=1,x%n_rows
+     do k=x%indptr(i),x%indptr(i+1)-1
+      y(i,j)=ieee_difference(y(i,j),-ieee_product(x%data(k),model%coef_(j,x%indices(k))))
+     end do
+     y(i,j)=ieee_difference(y(i,j),-model%intercept_(j))
+    end do
+   end do
   class is(elastic_net);y=model%predict_matrix(x)
   type is(kneighbors_regressor)
    block

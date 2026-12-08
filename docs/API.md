@@ -18631,3 +18631,36 @@ per ratio; Source may expose a single shared vector for an explicit alpha grid.
 Reference comparisons replicate that shared grid for shape normalization while
 checking all values and complete MSE paths. Scalar CV and multi-task coefficient
 arrays use their documented rank/orientation adapters.
+
+
+## Joint TransformedTargetRegressor models
+
+Dense target wrappers use a single registered matrix regressor for multiple
+transformed outputs. This includes multi-task ElasticNet/Lasso and their CV
+variants, CART/ExtraTree regression, RandomForest/ExtraTrees regression, Gaussian
+process regression, KernelRidge, neighbors, Dummy, MLP and existing joint linear
+models. The fitted regressor_ retains that estimator type rather than separate
+per-output models. Constructor clones discard fitted coordinate/MLP/forest state;
+a prefitted warm-start forest must rebuild its trees on the transformed targets.
+Gaussian-process and forest bases also support singleton target fitting.
+
+Source squeezes a one-column transformed response to a vector. Multi-task bases
+therefore reject singleton transformed outputs, even if the original target was
+a matrix. Multi-task and GP fitting reject sample_weight as in the baseline.
+Existing per-estimator sparse fitting limits remain: the new tree/forest paths
+and GP fitting use dense features. Tree/forest CSR feature queries remain outside
+the native bridge. GP CSR queries reject, matching its standard Source kernel.
+
+Fitted multi-task models accept CSR queries through the matrix prediction bridge,
+including target wrappers. Stored entries are accumulated directly against joint
+coefficients and intercepts; no dense query matrix or transposed coefficient
+matrix is allocated. Ordinary dense-fitted multi-task prediction and its CV
+subclasses use the same bridge. Existing joint CSR routes for KernelRidge,
+neighbors, Dummy and other registered leaves retain their own fit/query limits.
+
+KNN reference comparisons explicitly select Source algorithm=brute, matching the
+native regressor. Source's default auto selection may instead choose a KD-tree,
+which rejects sparse queries. Parameter reflection, arbitrary base estimators,
+and target-wrapper hyperparameter adapters for every new base remain incomplete.
+Rebuild dependent Fortran modules when updating; validation uses a freshly rebuilt
+package and checks module interfaces before linking profile programs.

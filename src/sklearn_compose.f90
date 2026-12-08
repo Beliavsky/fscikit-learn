@@ -7,7 +7,8 @@ module sklearn_compose
   use sklearn_common, only: dp,require,check_x,check_xy
   use sklearn_sparse,only:csr_matrix
   use sklearn_sparse_base_dispatch,only:sparse_train_regressor,sparse_regression
-  use sklearn_matrix_regression,only:matrix_regressor_supported,fit_matrix_regressor,predict_matrix_regressor
+  use sklearn_matrix_regression,only:matrix_regressor_supported,matrix_regressor_requires_matrix, &
+    fit_matrix_regressor,predict_matrix_regressor,reset_matrix_regressor_clone
   use sklearn_function_transformer, only: function_transformer,matrix_function,matrices_close
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,maxabs_scaler,robust_scaler
   use sklearn_power_transform, only: power_transformer
@@ -21,6 +22,8 @@ module sklearn_compose
   use sklearn_ieee_math, only: ieee_mean
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   use sklearn_neural_network,only:mlp_regressor
+  use sklearn_gaussian_process,only:gaussian_process_regressor
+  use sklearn_ensemble,only:random_forest_regressor,reset_forest_fit
   use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
   private
@@ -177,17 +180,22 @@ contains
   end function
   logical function target_base_supported(model)result(ok)
     class(*),intent(in)::model
-    ok=base_supported(model,.false.)
+    ok=base_supported(model,.false.).or.matrix_regressor_supported(model)
     select type(model)
     type is(radius_neighbors_regressor);ok=.true.
     end select
   end function
+  subroutine reset_target_clone(model)
+    class(*),intent(inout)::model
+    call reset_matrix_regressor_clone(model)
+    call reset_sgd_fit(model);call reset_svm_regression_clone(model)
+    call reset_mlp_fit(model);call reset_forest_fit(model)
+  end subroutine
   subroutine fit_base(model,x,y,weights)
     class(*), intent(inout) :: model
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: weights(:)
-    call reset_sgd_fit(model);call reset_svm_regression_clone(model)
-    call reset_mlp_fit(model)
+    call reset_target_clone(model)
     select type(model)
     type is(linear_regression)
       if(present(weights))then
@@ -207,6 +215,11 @@ contains
       else
         call model%fit(x,y)
       end if
+    type is(gaussian_process_regressor)
+      call require(.not.present(weights),'GPR fit does not accept sample_weight')
+      call model%fit(x,y)
+    class is(random_forest_regressor)
+      call model%fit(x,y,weights)
     type is(radius_neighbors_regressor)
       call require(.not.present(weights),'RadiusNeighborsRegressor fit does not accept sample_weight')
       call model%fit(x,y)
@@ -246,33 +259,17 @@ contains
       allocate(prototype,source=ordinary)
     end if
     call require(target_base_supported(prototype),'unsupported TransformedTargetRegressor regressor')
+    call reset_target_clone(prototype)
     if(allocated(self%regressor_)) deallocate(self%regressor_)
     if(size(transformed,2)==1) then
+      call require(.not.matrix_regressor_requires_matrix(prototype), &
+        'TransformedTargetRegressor squeezes a singleton target; multi-task base requires matrix targets')
       allocate(self%regressor_,source=prototype)
       call fit_base(self%regressor_,x,transformed(:,1),sample_weight)
+    else if(matrix_regressor_supported(prototype))then
+      allocate(self%regressor_,source=prototype)
+      call fit_matrix_regressor(self%regressor_,x,transformed,sample_weight)
     else
-      select type(prototype)
-      type is(linear_regression)
-        allocate(self%regressor_,source=prototype)
-        call fit_matrix_regressor(self%regressor_,x,transformed,sample_weight)
-      type is(ridge)
-        allocate(self%regressor_,source=prototype)
-        call fit_matrix_regressor(self%regressor_,x,transformed,sample_weight)
-      class is(elastic_net)
-        allocate(self%regressor_,source=prototype)
-        call reset_sgd_fit(self%regressor_)
-        call fit_matrix_regressor(self%regressor_,x,transformed,sample_weight)
-      type is(radius_neighbors_regressor)
-        allocate(self%regressor_,source=prototype)
-        call fit_matrix_regressor(self%regressor_,x,transformed,sample_weight)
-      type is(mlp_regressor)
-        call require(.not.present(sample_weight),'MLP fit has no sample_weight in sklearn 1.6.1')
-        allocate(self%regressor_,source=prototype)
-        select type(model=>self%regressor_)
-        type is(mlp_regressor)
-          call reset_mlp_fit(model);call model%fit(x,transformed)
-        end select
-      class default
       call require(independent_targets(prototype),'TransformedTargetRegressor base has no joint multi-target fit')
       allocate(bundle%estimators_(size(transformed,2)))
       do j=1,size(transformed,2)
@@ -280,7 +277,6 @@ contains
         call fit_base(bundle%estimators_(j)%model_,x,transformed(:,j),sample_weight)
       end do
       allocate(self%regressor_,source=bundle)
-      end select
     end if
     self%training_dim_=2;self%n_outputs_=size(y,2);self%n_transformed_outputs_=size(transformed,2)
     self%n_features_in_=size(x,2)
@@ -304,7 +300,7 @@ contains
         values(:,j)=regression(model%estimators_(j)%model_,x)
       end do
     class default
-      if(self%n_transformed_outputs_>1.and.matrix_regressor_supported(model))then
+      if(matrix_regressor_supported(model))then
         values=predict_matrix_regressor(model,x)
       else
         values(:,1)=regression(self%regressor_,x)
@@ -387,10 +383,11 @@ contains
       allocate(prototype,source=ordinary)
     end if
     call require(target_base_supported(prototype),'unsupported TransformedTargetRegressor regressor')
-    call reset_svm_regression_clone(prototype)
-    call reset_sgd_fit(prototype);call reset_mlp_fit(prototype)
+    call reset_target_clone(prototype)
     if(allocated(self%regressor_))deallocate(self%regressor_)
     if(size(transformed,2)==1)then
+      call require(.not.matrix_regressor_requires_matrix(prototype), &
+        'TransformedTargetRegressor squeezes a singleton target; multi-task base requires matrix targets')
       allocate(self%regressor_,source=prototype)
       call sparse_train_regressor(self%regressor_,x,transformed(:,1),sample_weight)
     else if(matrix_regressor_supported(prototype))then

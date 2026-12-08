@@ -11122,3 +11122,20 @@ disk-full build log are retained under validation/results/coordinate_cv_paramete
 One historical failed-run executable is explicitly unavailable; current successful
 binaries are audited before removal. Use separate output locations for new
 validation cycles and run helpers from the repository root.
+
+
+## Joint target regressors and CSR multi-task queries
+
+check_target_joint_package.py first rebuilds a complete actual fpm consumer and
+preserves 293 archive/module files. compare_target_joint.py generates 480 Source
+oracles with --write-oracles; --oracles verifies generator/source hashes and
+versions. check_target_joint_profiles.py compiles checked/scoped-O3 modules, checks
+their interfaces against the actual snapshot before linking, and runs ten native
+tests, three guards, new Source comparisons and check_target_joint_memory.py.
+The memory fixture injects analytic fitted coefficients; it certifies query
+storage behavior, not training. verify_target_joint.py audits Source preservation,
+the explicit KNN brute-backend correction, package/profile hashes and unchanged
+native files. Its --after-cleanup mode verifies retained hashes and exact
+controlled executable removals. Original failed diagnostics and fresh evidence
+remain under validation/results/target_joint; use separate output locations for
+new cycles. Run helpers from the repository root.

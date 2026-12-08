@@ -26175,3 +26175,56 @@ validation/results/coordinate_cv_parameters. Core counts remain 225 types /
 207 estimator names. Existing MIT/BSD notices remain intact; no dependency or
 public extension is introduced. Full sklearn equivalence remains unfinished.
 Nothing was pushed.
+
+
+## Joint target-regressor fitting and CSR multi-task queries: final verification (2026-12-07)
+
+Dense TransformedTargetRegressor uses registered joint fits for multi-task
+ElasticNet/Lasso and CV variants, trees, forests, GP, KernelRidge, neighbors,
+Dummy, MLP and existing joint linear models. Fitted model types are preserved;
+constructor clones clear learned warm state. GP and forest scalar fits and
+matrix prediction are registered. Source singleton squeezing and estimator
+weight/storage restrictions remain explicit. Multi-task CSR queries stream
+stored entries against fitted joint coefficients without densifying query data
+or transposing the complete coefficient matrix. No numerical training kernel,
+public estimator type or dependency is added.
+
+Both checked and scoped-O3 profiles pass 480 Source configurations (292 accepted,
+188 matching rejections), 1,752 numerical groups, ten native tests and three
+explicit singleton/weight/storage guards. Cases span twelve estimator families,
+two seeds, one/two/three outputs, two target scalers, fit weights, dense/CSR
+queries, prefitted prototypes, second fits, transformed/original-scale
+predictions, weighted/unweighted R2 and owned fitted copies. Maximum absolute
+Source error is 1.6697754290362354e-13. KNN Source comparisons use algorithm=brute to
+match the native backend. The initial auto/KD-tree mismatch and failed report
+remain; only 48 KNN Source records are recomputed, and all other oracle records
+remain byte-equivalent as JSON values through the backend correction.
+
+The native ownership test independently reconstructs a joint group-penalty fit
+and inverse target transform. A separate fresh forest fit proves that prefitted
+warm trees are discarded. Joint GP/kernel/tree storage and copied wrapper state
+are checked. An analytic memory fixture uses hand-configured fitted joint
+coefficients for 25,000-by-100,000 CSR queries, verifying every output without a
+20,000,000,000-byte dense input. It measures 11,685,888
+checked / 12,058,624 optimized peak working-set
+bytes, below 128 MiB; no training or optimality claim is made for this injected
+coefficient fixture.
+
+An initial partial build against older module files fails with a generated
+vtable mismatch; its log is retained. A fresh external fpm consumer rebuilds the
+complete package and all dependents, passes the new native test and preserves a
+293-file archive/module snapshot. All profile links use that new snapshot. Six
+profile interfaces match the actual package before linking. Optimization is
+scoped to matrix regression, target composition and facade modules; other
+numerical dependencies and all drivers remain checked. The audit checks frozen
+inputs, Source versions/oracles, package/profile artifacts and 288 unchanged
+native sources against 63a795e.
+
+Final and post-cleanup audits pass. Controlled cleanup removes
+24 verified task-owned temporary executables:
+753,992,121 logical bytes / 376,952,957
+physical stored bytes. Sources, modules, objects, archives and reports remain.
+Evidence is under validation/results/target_joint. Existing MIT/BSD notices
+remain intact. Counts stay 225 public types / 207 estimator names. Complete
+sklearn API/numerical parity remains unfinished; no public extension is added.
+Nothing was pushed.
