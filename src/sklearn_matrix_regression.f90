@@ -201,6 +201,8 @@ contains
   real(dp),allocatable::y(:,:),vector(:)
   integer::i,j,k
   select type(model)
+  class is(decision_tree_regressor);y=model%predict_multi(x)
+  class is(random_forest_regressor);y=model%predict_multi(x)
   type is(svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(nu_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(linear_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])

@@ -70,15 +70,25 @@ module sklearn_ensemble
     generic::set_min_samples_split=>split_integer,split_real
     procedure,private::fit_single=>forest_classifier_fit,fit_multi=>forest_classifier_fit_multi
     generic::fit=>fit_single,fit_multi
-    procedure :: decision_path=>forest_classifier_path
-    procedure :: apply=>forest_classifier_apply
-    procedure :: predict_log_proba=>forest_log_proba
-    procedure :: predict_proba=>forest_proba
-    procedure :: predict=>forest_classifier_predict
+    procedure,private :: decision_path_dense=>forest_classifier_path,decision_path_sparse=>forest_classifier_path_csr
+    generic :: decision_path=>decision_path_dense,decision_path_sparse
+    procedure,private :: apply_dense=>forest_classifier_apply,apply_sparse=>forest_classifier_apply_csr
+    generic :: apply=>apply_dense,apply_sparse
+    procedure,private :: predict_log_proba_dense=>forest_log_proba,predict_log_proba_sparse=>forest_log_proba_csr
+    generic :: predict_log_proba=>predict_log_proba_dense,predict_log_proba_sparse
+    procedure,private :: predict_proba_dense=>forest_proba,predict_proba_sparse=>forest_proba_csr
+    generic :: predict_proba=>predict_proba_dense,predict_proba_sparse
+    procedure,private :: predict_dense=>forest_classifier_predict,predict_sparse=>forest_classifier_predict_csr
+    generic :: predict=>predict_dense,predict_sparse
     procedure,private::score_single=>forest_classifier_score,score_multi=>forest_classifier_score_multi
-    generic::score=>score_single,score_multi
-    procedure::predict_multi=>forest_classifier_predict_multi
-    procedure::predict_proba_multi=>forest_proba_multi,predict_log_proba_multi=>forest_log_proba_multi
+    procedure,private :: score_sparse=>forest_classifier_score_csr,score_sparse_multi=>forest_classifier_score_multi_csr
+    generic :: score=>score_single,score_multi,score_sparse,score_sparse_multi
+    procedure,private :: predict_multi_dense=>forest_classifier_predict_multi,predict_multi_sparse=>forest_classifier_predict_multi_csr
+    generic :: predict_multi=>predict_multi_dense,predict_multi_sparse
+    procedure,private :: predict_proba_multi_dense=>forest_proba_multi,predict_proba_multi_sparse=>forest_proba_multi_csr
+    generic :: predict_proba_multi=>predict_proba_multi_dense,predict_proba_multi_sparse
+    procedure,private :: predict_log_proba_multi_dense=>forest_log_proba_multi,predict_log_proba_multi_sparse=>forest_log_proba_multi_csr
+    generic :: predict_log_proba_multi=>predict_log_proba_multi_dense,predict_log_proba_multi_sparse
     procedure::set_bootstrap=>forest_classifier_set_bootstrap,estimators_samples=>forest_classifier_samples
     procedure,private::samples_integer=>classifier_samples_integer,samples_real=>classifier_samples_real
     generic::set_max_samples=>samples_integer,samples_real
@@ -119,12 +129,17 @@ module sklearn_ensemble
     generic::set_min_samples_split=>split_integer,split_real
     procedure,private::fit_single=>forest_regressor_fit,fit_multi=>forest_regressor_fit_multi
     generic::fit=>fit_single,fit_multi
-    procedure :: decision_path=>forest_regressor_path
-    procedure :: apply=>forest_regressor_apply
-    procedure :: predict=>forest_regressor_predict
-    procedure :: predict_multi=>forest_regressor_predict_multi
+    procedure,private :: decision_path_dense=>forest_regressor_path,decision_path_sparse=>forest_regressor_path_csr
+    generic :: decision_path=>decision_path_dense,decision_path_sparse
+    procedure,private :: apply_dense=>forest_regressor_apply,apply_sparse=>forest_regressor_apply_csr
+    generic :: apply=>apply_dense,apply_sparse
+    procedure,private :: predict_dense=>forest_regressor_predict,predict_sparse=>forest_regressor_predict_csr
+    generic :: predict=>predict_dense,predict_sparse
+    procedure,private :: predict_multi_dense=>forest_regressor_predict_multi,predict_multi_sparse=>forest_regressor_predict_multi_csr
+    generic :: predict_multi=>predict_multi_dense,predict_multi_sparse
     procedure,private::score_single=>forest_regressor_score,score_multi=>forest_regressor_score_multi
-    generic::score=>score_single,score_multi
+    procedure,private :: score_sparse=>forest_regressor_score_csr,score_sparse_multi=>forest_regressor_score_multi_csr
+    generic :: score=>score_single,score_multi,score_sparse,score_sparse_multi
     procedure::set_bootstrap=>forest_regressor_set_bootstrap
     procedure::estimators_samples=>forest_regressor_samples
     procedure,private::samples_integer=>regressor_samples_integer,samples_real=>regressor_samples_real
@@ -1047,5 +1062,299 @@ contains
       v=0
       if(den/=0) v=ieee_difference(1._dp,ieee_quotient(num,den))
     end if
+  end function
+
+! CSR queries share fitted tree state and dense reduction order.
+  function forest_classifier_path_csr(self,x,n_nodes_ptr) result(indicator)
+    class(random_forest_classifier), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, allocatable, optional, intent(out) :: n_nodes_ptr(:)
+    type(csr_matrix) :: indicator
+    type(csr_matrix), allocatable :: parts(:)
+    integer :: t
+    type(csr_matrix)::query
+    call require(allocated(self%estimators_),'forest is not fitted')
+    query=prepare_tree_queries(x)
+    call check_tree_queries(self%estimators_(1),query)
+    allocate(parts(size(self%estimators_)))
+    do t=1,size(parts)
+      parts(t)=self%estimators_(t)%decision_path(query,check_input=.false.)
+    end do
+    indicator=stack_decision_paths(parts,n_nodes_ptr)
+  end function
+  function forest_classifier_apply_csr(self,x) result(leaves)
+    class(random_forest_classifier), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, allocatable :: leaves(:,:)
+    integer :: i
+    type(csr_matrix)::query
+    call require(allocated(self%estimators_),'forest is not fitted')
+    query=prepare_tree_queries(x)
+    call check_tree_queries(self%estimators_(1),query)
+    allocate(leaves(x%n_rows,size(self%estimators_)))
+    do i=1,size(self%estimators_)
+      leaves(:,i)=self%estimators_(i)%apply(query,check_input=.false.)
+    end do
+  end function
+  function forest_classifier_predict_csr(self,x) result(y)
+    class(random_forest_classifier), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    integer :: y(x%n_rows),i
+    real(dp), allocatable :: prob(:,:)
+    call require(self%n_outputs_==1,'joint forest prediction requires predict_multi')
+    prob=self%predict_proba(x)
+    do i=1,size(y)
+      y(i)=self%classes_(ieee_argmax(prob(i,:)))
+    end do
+  end function
+  function forest_classifier_predict_multi_csr(self,x)result(y)
+    class(random_forest_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::y(:,:)
+    type(tree_probability),allocatable::prob(:)
+    integer::i,k
+    prob=self%predict_proba_multi(x);allocate(y(x%n_rows,self%n_outputs_))
+    do k=1,self%n_outputs_
+      do i=1,x%n_rows;y(i,k)=self%classes_multi_(k)%values(ieee_argmax(prob(k)%values(i,:)));end do
+    end do
+  end function
+  function forest_proba_csr(self,x) result(prob)
+    class(random_forest_classifier), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    real(dp), allocatable :: prob(:,:),tree_prob(:,:)
+    integer :: i,j,c
+    type(csr_matrix)::query
+    call require(self%n_outputs_==1,'joint forest probabilities require predict_proba_multi')
+    call require(allocated(self%estimators_),'forest is not fitted')
+    query=prepare_tree_queries(x)
+    call check_tree_queries(self%estimators_(1),query)
+    allocate(prob(x%n_rows,self%n_classes_));prob=0
+    do i=1,size(self%estimators_)
+      tree_prob=self%estimators_(i)%predict_proba(query,check_input=.false.)
+      call require(size(tree_prob,2)==1.or.size(tree_prob,2)==self%n_classes_, &
+        'warm-start forest class probabilities cannot broadcast')
+      do c=1,self%n_classes_
+        do j=1,x%n_rows
+          prob(j,c)=ieee_difference(prob(j,c),-tree_prob(j,min(c,size(tree_prob,2))))
+        end do
+      end do
+    end do
+    do c=1,self%n_classes_
+      do j=1,x%n_rows
+        prob(j,c)=ieee_quotient(prob(j,c),real(size(self%estimators_),dp))
+      end do
+    end do
+  end function
+  function forest_log_proba_csr(self,x) result(prob)
+    class(random_forest_classifier), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    real(dp), allocatable :: prob(:,:)
+    integer :: i,j
+    prob=self%predict_proba(x)
+    do j=1,size(prob,2)
+      do i=1,size(prob,1)
+        if(ieee_is_nan(prob(i,j))) cycle
+        if(prob(i,j)==0) then
+          prob(i,j)=ieee_value(0._dp,ieee_negative_inf)
+        else if(prob(i,j)>0) then
+          prob(i,j)=log(prob(i,j))
+        else
+          prob(i,j)=ieee_value(0._dp,ieee_quiet_nan)
+        end if
+      end do
+    end do
+  end function
+  function forest_proba_multi_csr(self,x)result(prob)
+    class(random_forest_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(tree_probability),allocatable::prob(:),part(:)
+    integer::t,k,i,c
+    type(csr_matrix)::query
+    call require(allocated(self%estimators_),'forest is not fitted')
+    query=prepare_tree_queries(x)
+    call check_tree_queries(self%estimators_(1),query)
+    allocate(prob(self%n_outputs_))
+    do k=1,self%n_outputs_
+      allocate(prob(k)%values(x%n_rows,self%n_classes_multi_(k)));prob(k)%values=0
+    end do
+    do t=1,size(self%estimators_)
+      part=self%estimators_(t)%predict_proba_multi(query,check_input=.false.)
+      do k=1,self%n_outputs_
+        call require(size(part(k)%values,2)==1.or.size(part(k)%values,2)==self%n_classes_multi_(k), &
+          'warm-start forest class probabilities cannot broadcast')
+        do c=1,self%n_classes_multi_(k)
+          do i=1,x%n_rows
+            prob(k)%values(i,c)=ieee_difference(prob(k)%values(i,c),-part(k)%values(i,min(c,size(part(k)%values,2))))
+          end do
+        end do
+      end do
+    end do
+    do k=1,self%n_outputs_
+      do c=1,self%n_classes_multi_(k)
+        do i=1,x%n_rows
+          prob(k)%values(i,c)=ieee_quotient(prob(k)%values(i,c),real(size(self%estimators_),dp))
+        end do
+      end do
+    end do
+  end function
+  function forest_log_proba_multi_csr(self,x)result(prob)
+    class(random_forest_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(tree_probability),allocatable::prob(:)
+    integer::k,i,c
+    prob=self%predict_proba_multi(x)
+    do k=1,size(prob)
+      do c=1,size(prob(k)%values,2)
+        do i=1,x%n_rows
+          if(ieee_is_nan(prob(k)%values(i,c)))cycle
+          if(prob(k)%values(i,c)==0)then
+            prob(k)%values(i,c)=ieee_value(0._dp,ieee_negative_inf)
+          else if(prob(k)%values(i,c)>0)then
+            prob(k)%values(i,c)=log(prob(k)%values(i,c))
+          else
+            prob(k)%values(i,c)=ieee_value(0._dp,ieee_quiet_nan)
+          end if
+        end do
+      end do
+    end do
+  end function
+  real(dp) function forest_classifier_score_csr(self,x,y,sample_weight) result(v)
+    class(random_forest_classifier), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, intent(in) :: y(:)
+    real(dp), optional, intent(in) :: sample_weight(:)
+    integer :: predicted(x%n_rows)
+    real(dp) :: mass
+    predicted=self%predict(x)
+    call require(size(y)==size(predicted),'forest score target length mismatch')
+    if(present(sample_weight)) then
+      call require(size(sample_weight)==size(y),'forest score weight length mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'forest score weights must be finite')
+      mass=ieee_total(sample_weight)
+      if(.not.ieee_is_nan(mass)) call require(mass/=0,'forest score weights must have a nonzero sum')
+    end if
+    v=ieee_mean(merge(1._dp,0._dp,y==predicted),sample_weight)
+  end function
+  real(dp)function forest_classifier_score_multi_csr(self,x,y,sample_weight)result(value)
+    class(random_forest_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=accuracy_score(y,self%predict_multi(x),sample_weight=sample_weight)
+  end function
+  function forest_regressor_path_csr(self,x,n_nodes_ptr) result(indicator)
+    class(random_forest_regressor), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, allocatable, optional, intent(out) :: n_nodes_ptr(:)
+    type(csr_matrix) :: indicator
+    type(csr_matrix), allocatable :: parts(:)
+    integer :: t
+    type(csr_matrix)::query
+    call require(allocated(self%estimators_),'forest is not fitted')
+    query=prepare_tree_queries(x)
+    call check_tree_queries(self%estimators_(1),query)
+    allocate(parts(size(self%estimators_)))
+    do t=1,size(parts)
+      parts(t)=self%estimators_(t)%decision_path(query,check_input=.false.)
+    end do
+    indicator=stack_decision_paths(parts,n_nodes_ptr)
+  end function
+  function forest_regressor_apply_csr(self,x) result(leaves)
+    class(random_forest_regressor), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, allocatable :: leaves(:,:)
+    integer :: i
+    type(csr_matrix)::query
+    call require(allocated(self%estimators_),'forest is not fitted')
+    query=prepare_tree_queries(x)
+    call check_tree_queries(self%estimators_(1),query)
+    allocate(leaves(x%n_rows,size(self%estimators_)))
+    do i=1,size(self%estimators_)
+      leaves(:,i)=self%estimators_(i)%apply(query,check_input=.false.)
+    end do
+  end function
+  function forest_regressor_predict_csr(self,x) result(y)
+    class(random_forest_regressor), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    real(dp) :: y(x%n_rows),values(x%n_rows)
+    integer :: i,j
+    type(csr_matrix)::query
+    call require(self%n_outputs_==1,'joint forest prediction requires predict_multi')
+    call require(allocated(self%estimators_),'forest is not fitted');y=0
+    query=prepare_tree_queries(x)
+    call check_tree_queries(self%estimators_(1),query)
+    do i=1,size(self%estimators_)
+      values=self%estimators_(i)%predict(query,check_input=.false.)
+      do j=1,size(y)
+        y(j)=ieee_difference(y(j),-values(j))
+      end do
+    end do
+    do j=1,size(y)
+      y(j)=ieee_quotient(y(j),real(size(self%estimators_),dp))
+    end do
+  end function
+  function forest_regressor_predict_multi_csr(self,x)result(y)
+    class(random_forest_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::y(:,:),values(:,:)
+    integer::i,j,k
+    type(csr_matrix)::query
+    call require(allocated(self%estimators_),'forest is not fitted')
+    query=prepare_tree_queries(x)
+    call check_tree_queries(self%estimators_(1),query)
+    allocate(y(x%n_rows,self%n_outputs_));y=0
+    do i=1,size(self%estimators_)
+      values=self%estimators_(i)%predict_multi(query,check_input=.false.)
+      do k=1,self%n_outputs_
+        do j=1,x%n_rows;y(j,k)=ieee_difference(y(j,k),-values(j,k));end do
+      end do
+    end do
+    do k=1,self%n_outputs_
+      do j=1,x%n_rows;y(j,k)=ieee_quotient(y(j,k),real(size(self%estimators_),dp));end do
+    end do
+  end function
+  real(dp) function forest_regressor_score_csr(self,x,y,sample_weight) result(v)
+    class(random_forest_regressor), intent(in) :: self
+    real(dp), intent(in) :: y(:)
+    type(csr_matrix),intent(in)::x
+    real(dp), optional, intent(in) :: sample_weight(:)
+    real(dp), allocatable :: predicted(:),numerators(:),denominators(:)
+    real(dp) :: center,num,den,mass
+    integer :: i
+    predicted=self%predict(x)
+    call require(size(y)==size(predicted),'forest score target length mismatch')
+    call require(all(ieee_is_finite(y)),'forest regression score targets must be finite')
+    call require(all(ieee_is_finite(predicted)),'forest regression score predictions must be finite')
+    if(present(sample_weight)) then
+      call require(size(sample_weight)==size(y),'forest score weight length mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'forest score weights must be finite')
+    end if
+    if(size(y)<2) then
+      v=ieee_value(0._dp,ieee_quiet_nan); return
+    end if
+    if(present(sample_weight)) then
+      mass=ieee_total(sample_weight)
+      if(.not.ieee_is_nan(mass)) call require(mass/=0,'forest score weights must have a nonzero sum')
+    end if
+    center=ieee_mean(y,sample_weight); allocate(numerators(size(y)),denominators(size(y)))
+    do i=1,size(y)
+      num=ieee_difference(y(i),predicted(i)); numerators(i)=ieee_product(num,num)
+      den=ieee_difference(y(i),center); denominators(i)=ieee_product(den,den)
+    end do
+    num=ieee_mean(numerators,sample_weight); den=ieee_mean(denominators,sample_weight)
+    v=ieee_value(0._dp,ieee_quiet_nan)
+    if(ieee_is_nan(num).or.ieee_is_nan(den)) return
+    v=1
+    if(num/=0) then
+      v=0
+      if(den/=0) v=ieee_difference(1._dp,ieee_quotient(num,den))
+    end if
+  end function
+  real(dp)function forest_regressor_score_multi_csr(self,x,y,sample_weight)result(value)
+    class(random_forest_regressor),intent(in)::self
+    real(dp),intent(in)::y(:,:)
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict_multi(x),sample_weight=sample_weight)
   end function
 end module

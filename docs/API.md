@@ -18687,3 +18687,33 @@ wrappers. Vector penalties use the existing per-output alpha_values constructor
 storage; scalar assignment clears that vector. The matrix setter shares the
 same implementation. Source shape/storage restrictions of each base remain
 unchanged, including multi-task singleton squeezing and unsupported fit weights.
+
+
+## Tree and forest CSR queries
+
+DecisionTreeClassifier/Regressor, ExtraTreeClassifier/Regressor,
+RandomForestClassifier/Regressor and ExtraTreesClassifier/Regressor accept
+`csr_matrix` query inputs after dense fitting. The overloads cover `apply`,
+`decision_path`, `predict`, `predict_multi`, scalar/matrix `score`, classifier
+`predict_proba`/`predict_proba_multi`, and forest classifier
+`predict_log_proba`/`predict_log_proba_multi`. Forest decision paths retain the
+optional `n_nodes_ptr` output. Leaves and CSR column indices use native one-based
+indexing; forest node offsets retain zero-based cumulative counts.
+
+Checked sparse queries must be nonempty, have the fitted feature width and
+contain values finite after float32 conversion. Unlike supported dense queries,
+checked sparse queries reject NaNs. Tree methods with `check_input=.false.`
+retain structural/width checks and send stored NaNs right, matching the pinned
+sklearn sparse traversal independently of the learned missing-value direction.
+Implicit entries are zero. Checked native real64 CSR inputs follow SciPy's
+real64-to-float32 conversion: cast stored values, sort columns and sum duplicate
+entries with float32 rounding. Unchecked tree queries instead retain stored
+order and use the last duplicate, adapting the source float32 low-level route.
+Caller storage is preserved. Conversion copies use O(nnz + n_rows) storage;
+query buffers are not allocated by feature width. Each visited split scans its
+sparse row backward, trading repeated row scans for bounded scratch storage.
+
+The shared matrix-regression prediction bridge accepts these fitted regressors
+and their descendants with CSR queries. These overloads do not add sparse
+training or sparse pruning-path inputs. Existing fit/weight restrictions apply.
+All dependent Fortran consumers must be rebuilt after this binding change.

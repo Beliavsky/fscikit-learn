@@ -20400,3 +20400,53 @@ validation/results/target_joint_search. Counts remain 225 public types / 207
 estimator names. Existing MIT/BSD notices remain intact; no dependency or public
 extension is added. Full sklearn API/numerical equivalence remains unfinished.
 Nothing was pushed.
+
+
+## Tree/forest CSR queries: final verification (2026-12-07)
+
+DecisionTree, ExtraTree, RandomForest and ExtraTrees classifiers/regressors
+accept CSR queries for scalar/joint prediction, probabilities, scores, leaves
+and decision paths. Forest classifiers also expose sparse log probabilities.
+The matrix-regression prediction bridge routes fitted tree/forest descendants.
+Dense fitting and existing training/weight restrictions are retained; this
+addition does not implement sparse tree/forest training.
+
+Checked native real64 CSR conversion follows SciPy: cast stored values to
+float32, sort sparse columns and coalesce duplicates with float32 additions.
+Unchecked tree methods adapt the low-level float32 traversal: last stored
+duplicate wins and NaNs go right independently of missing_go_left. Checked
+queries reject nonfinite converted data, including duplicate-sum overflow.
+Copies use sparse-sized storage; backward scans avoid feature-width buffers.
+See API.md, Tree and forest CSR queries, for storage/index adaptations.
+
+A fresh fpm consumer imports the public facade and passes the native suite;
+its 293-file dependency/module snapshot supplies both final profiles. Checked
+and scoped-O3 profiles each pass 288 sklearn 1.6.1 reference cases, nine native
+test programs and seven rejection guards. Cases cover eight counterparts, two
+seeds, scalar/joint outputs, three criteria, weighted fits/scores, implicit and
+explicit zeros, unsorted rows, duplicate conversion, leaf/path structures and
+forest offsets. Numeric checks retain rtol/atol 2e-10; leaves/paths are exact.
+All 288 original Source responses are preserved; 96 duplicate fixtures correct
+only the effective dense comparison matrix after discovering SciPy conversion.
+The initial score-fixture rejection, source mismatch, declaration-order build
+failure and missing-facade harness failure remain recorded in attempt folders.
+Initial raw Git comparisons also exposed CRLF/LF differences; the independent
+audit normalizes line endings only for Git-blob comparisons, while every frozen
+validation input is checked by its exact SHA256.
+
+An analytic injected three-node stump evaluates a 3-by-1,000,000,000 CSR query
+with two stored values and no 24,000,000,000-byte dense design. Peak working
+sets are 9,232,384 checked / 9,216,000 optimized bytes, below 128 MiB. This
+fixture verifies traversal/memory, not training or learned-tree optimality.
+Independent audits verify frozen inputs, official Source hashes, package/profile
+artifacts and 287 unchanged native sources against 6d8804e. Optimization is
+scoped to tree, forest and matrix prediction modules; other dependencies and
+all test drivers remain checked. Cleanup removes 23 verified task-owned
+temporary executables: 434,988,191 logical / 231,974,184 stored bytes.
+Sources, modules, objects, archives and reports remain; the post-cleanup audit
+passes. Evidence is under validation/results/sparse_tree_queries.
+
+Core counts stay 225 public types / 207 estimator names. Existing sklearn/SciPy
+BSD attribution and original MIT code remain in force; no public extension or
+runtime dependency is added. Complete sklearn equivalence remains unfinished.
+Nothing was pushed.

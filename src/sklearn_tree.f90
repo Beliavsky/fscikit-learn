@@ -4,6 +4,7 @@
 module sklearn_tree
   use sklearn_tree_features,only:feature_count_control,sample_count_control
   use sklearn_class_weight,only:class_weight_map,compute_sample_weight
+  use sklearn_libsvm_sparse,only:svm_sorted
   use sklearn_sparse, only: csr_matrix
   use sklearn_tree_pruning, only: tree_pruning_path,weakest_link_pruning
   use sklearn_tree_median, only: tree_median_queue
@@ -18,7 +19,10 @@ module sklearn_tree
   implicit none
   private
   public :: fit_isolation_tree
-  public :: fit_forest_tree,check_tree_queries
+  public :: fit_forest_tree,check_tree_queries,prepare_tree_queries
+  interface check_tree_queries
+    module procedure check_tree_queries_dense,check_tree_queries_csr
+  end interface
   interface fit_forest_tree
     module procedure fit_forest_classifier,fit_forest_regressor
   end interface
@@ -54,8 +58,10 @@ module sklearn_tree
     procedure,private::features_integer=>tree_features_integer,features_real=>tree_features_real
     procedure,private::features_name=>tree_features_name
     generic::set_max_features=>features_integer,features_real,features_name
-    procedure :: decision_path=>tree_decision_path
-    procedure :: apply=>tree_apply
+    procedure,private :: decision_path_dense=>tree_decision_path,decision_path_sparse=>tree_decision_path_csr
+    generic :: decision_path=>decision_path_dense,decision_path_sparse
+    procedure,private :: apply_dense=>tree_apply,apply_sparse=>tree_apply_csr
+    generic :: apply=>apply_dense,apply_sparse
     procedure :: get_depth=>tree_depth
     procedure :: get_n_leaves=>tree_leaves
   end type
@@ -72,12 +78,17 @@ module sklearn_tree
     generic::cost_complexity_pruning_path=>pruning_single,pruning_multi
     procedure,private::fit_single=>classifier_fit,fit_multi=>classifier_fit_multi
     generic::fit=>fit_single,fit_multi
-    procedure :: predict_proba=>classifier_proba
-    procedure :: predict_proba_multi=>classifier_proba_multi
-    procedure :: predict=>classifier_predict
-    procedure :: predict_multi=>classifier_predict_multi
+    procedure,private :: predict_proba_dense=>classifier_proba,predict_proba_sparse=>classifier_proba_csr
+    generic :: predict_proba=>predict_proba_dense,predict_proba_sparse
+    procedure,private :: predict_proba_multi_dense=>classifier_proba_multi,predict_proba_multi_sparse=>classifier_proba_multi_csr
+    generic :: predict_proba_multi=>predict_proba_multi_dense,predict_proba_multi_sparse
+    procedure,private :: predict_dense=>classifier_predict,predict_sparse=>classifier_predict_csr
+    generic :: predict=>predict_dense,predict_sparse
+    procedure,private :: predict_multi_dense=>classifier_predict_multi,predict_multi_sparse=>classifier_predict_multi_csr
+    generic :: predict_multi=>predict_multi_dense,predict_multi_sparse
     procedure,private::score_single=>classifier_score,score_multi=>classifier_score_multi
-    generic::score=>score_single,score_multi
+    procedure,private :: score_sparse=>classifier_score_csr,score_sparse_multi=>classifier_score_multi_csr
+    generic :: score=>score_single,score_multi,score_sparse,score_sparse_multi
   end type
   type, extends(tree_storage) :: decision_tree_regressor
     character(16) :: criterion='squared_error'
@@ -87,10 +98,13 @@ module sklearn_tree
     generic :: cost_complexity_pruning_path=>pruning_single,pruning_multi
     procedure,private :: fit_single=>regressor_fit,fit_multi=>regressor_fit_multi
     generic :: fit=>fit_single,fit_multi
-    procedure :: predict=>regressor_predict
-    procedure :: predict_multi=>regressor_predict_multi
+    procedure,private :: predict_dense=>regressor_predict,predict_sparse=>regressor_predict_csr
+    generic :: predict=>predict_dense,predict_sparse
+    procedure,private :: predict_multi_dense=>regressor_predict_multi,predict_multi_sparse=>regressor_predict_multi_csr
+    generic :: predict_multi=>predict_multi_dense,predict_multi_sparse
     procedure,private :: score_single=>regressor_score,score_multi=>regressor_score_multi
-    generic :: score=>score_single,score_multi
+    procedure,private :: score_sparse=>regressor_score_csr,score_sparse_multi=>regressor_score_multi_csr
+    generic :: score=>score_single,score_multi,score_sparse,score_sparse_multi
   end type
   type, extends(decision_tree_classifier) :: extra_tree_classifier
   contains
@@ -1624,7 +1638,7 @@ contains
     allocate(copied,source=self);copied%ccp_alpha=0
     call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
   end function
-  subroutine check_tree_queries(self,x)
+  subroutine check_tree_queries_dense(self,x)
     class(tree_storage), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer :: i,j
@@ -1907,4 +1921,309 @@ contains
     call require(size(weights)==n,'tree score weight length mismatch')
     call require(all(ieee_is_finite(weights)),'tree score weights must be finite')
   end subroutine
+
+  ! Sparse traversal follows sklearn 1.6.1 tree/_tree.pyx (BSD-3-Clause).
+  ! Backward row scans preserve last-stored duplicates without feature buffers.
+  real(dp) function csr_tree_value(value)result(cast)
+    real(dp),intent(in)::value
+    real(dp)::limit
+    cast=value
+    if(.not.ieee_is_finite(value))return
+    limit=real(huge(0._real32),dp)
+    if(abs(value)>=limit+real(spacing(huge(0._real32)),dp)/2)then
+      cast=sign(ieee_value(0._dp,ieee_positive_inf),value)
+    else if(abs(value)>limit)then
+      cast=sign(limit,value)
+    else
+      cast=real(real(value,real32),dp)
+    end if
+  end function
+  function prepare_tree_queries(x)result(z)
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::z
+    integer::i,k,first,last,dest,start
+    ! SciPy real64->float32 CSR astype coalesces duplicates after casting.
+    ! Reuse the SciPy-compatible stored-column sort, with float32 additions.
+    call x%validate();z=x
+    do k=1,size(z%data)
+      z%data(k)=csr_tree_value(z%data(k))
+    end do
+    z=svm_sorted(z);dest=1
+    do i=1,x%n_rows
+      first=z%indptr(i);last=z%indptr(i+1)-1;z%indptr(i)=dest;start=dest
+      do k=first,last
+        if(dest>start)then
+          if(z%indices(dest-1)==z%indices(k))then
+            z%data(dest-1)=csr_tree_value(ieee_difference(z%data(dest-1),-z%data(k)));cycle
+          end if
+        end if
+        z%indices(dest)=z%indices(k);z%data(dest)=z%data(k);dest=dest+1
+      end do
+    end do
+    z%indptr(x%n_rows+1)=dest;z%indices=z%indices(:dest-1);z%data=z%data(:dest-1)
+  end function
+  subroutine check_tree_queries_csr(self,x)
+    class(tree_storage),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer::k
+    call require(allocated(self%nodes_),'decision tree is not fitted')
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols==self%n_features_in_,'tree query feature shape mismatch')
+    do k=1,size(x%data)
+      call require(ieee_is_finite(csr_tree_value(x%data(k))),'sparse tree queries must be finite after float32 conversion')
+    end do
+  end subroutine
+  subroutine check_tree_prediction_csr(self,x,check_input)
+    class(tree_storage),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    logical,optional,intent(in)::check_input
+    logical::validate
+    validate=.true.;if(present(check_input))validate=check_input
+    if(validate)then
+      call check_tree_queries_csr(self,x)
+    else
+      call require(allocated(self%nodes_),'decision tree is not fitted')
+      call x%validate()
+      call require(x%n_cols==self%n_features_in_,'tree query feature shape mismatch')
+    end if
+  end subroutine
+  integer function csr_tree_child(self,node,x,row)result(child)
+    class(tree_storage),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::node,row
+    integer::k
+    real(dp)::value
+    value=0
+    do k=x%indptr(row+1)-1,x%indptr(row),-1
+      if(x%indices(k)/=self%nodes_(node)%feature)cycle
+      value=csr_tree_value(x%data(k));exit
+    end do
+    child=self%nodes_(node)%right
+    ! Unchecked sparse NaNs go right, independently of missing_go_left.
+    if(tree_less_equal(value,self%nodes_(node)%threshold))child=self%nodes_(node)%left
+  end function
+
+  function tree_apply_csr(self,x,check_input) result(leaves)
+    class(tree_storage), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    logical,optional,intent(in)::check_input
+    integer :: leaves(x%n_rows),i,node,f,j
+    real(dp) :: value
+    type(csr_matrix)::query
+    logical::validate
+    call check_tree_prediction_csr(self,x,check_input)
+    validate=.true.;if(present(check_input))validate=check_input
+    if(validate)then
+      query=prepare_tree_queries(x);call check_tree_queries_csr(self,query)
+    end if
+    do i=1,x%n_rows
+      node=1
+      do while(self%nodes_(node)%left>0)
+        if(validate)then
+          node=csr_tree_child(self,node,query,i)
+        else
+          node=csr_tree_child(self,node,x,i)
+        end if
+      end do
+      leaves(i)=node
+    end do
+  end function
+  function tree_decision_path_csr(self,x,check_input) result(indicator)
+    class(tree_storage), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    logical,optional,intent(in)::check_input
+    type(csr_matrix) :: indicator
+    integer :: i,node,k
+    integer(int64) :: stored
+    type(csr_matrix)::query
+    logical::validate
+    call check_tree_prediction_csr(self,x,check_input)
+    validate=.true.;if(present(check_input))validate=check_input
+    if(validate)then
+      query=prepare_tree_queries(x);call check_tree_queries_csr(self,query)
+    end if
+    call require(x%n_rows<huge(1),'tree decision-path row count exceeds integer range')
+    indicator%n_rows=x%n_rows;indicator%n_cols=self%node_count_
+    allocate(indicator%indptr(x%n_rows+1));indicator%indptr(1)=1;stored=1
+    do i=1,x%n_rows
+      node=1
+      do
+        stored=stored+1
+        call require(stored<=int(huge(1),int64),'tree decision-path stored count exceeds integer range')
+        if(self%nodes_(node)%left==0) exit
+        if(validate)then
+          node=csr_tree_child(self,node,query,i)
+        else
+          node=csr_tree_child(self,node,x,i)
+        end if
+      end do
+      indicator%indptr(i+1)=int(stored)
+    end do
+    allocate(indicator%indices(int(stored)-1),indicator%data(int(stored)-1));indicator%data=1
+    do i=1,x%n_rows
+      node=1;k=indicator%indptr(i)
+      do
+        indicator%indices(k)=node;k=k+1
+        if(self%nodes_(node)%left==0) exit
+        if(validate)then
+          node=csr_tree_child(self,node,query,i)
+        else
+          node=csr_tree_child(self,node,x,i)
+        end if
+      end do
+    end do
+    call indicator%validate()
+  end function
+  function classifier_proba_csr(self,x,check_input) result(prob)
+    class(decision_tree_classifier), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    logical,optional,intent(in)::check_input
+    real(dp), allocatable :: prob(:,:)
+    integer :: leaves(x%n_rows),i
+    call require(self%n_outputs_==1,'joint classification probabilities require predict_proba_multi')
+    leaves=self%apply(x,check_input); allocate(prob(x%n_rows,size(self%classes_)))
+    do i=1,x%n_rows
+      prob(i,:)=self%nodes_(leaves(i))%probability
+    end do
+  end function
+  function classifier_predict_csr(self,x) result(y)
+    class(decision_tree_classifier), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    integer :: y(x%n_rows),i
+    real(dp), allocatable :: prob(:,:)
+    call require(self%n_outputs_==1,'joint classification prediction requires predict_multi')
+    prob=self%predict_proba(x)
+    do i=1,size(y)
+      if(self%weighted_fit_) then
+        y(i)=self%classes_(ieee_argmax(prob(i,:)))
+      else
+        y(i)=self%classes_(maxloc(prob(i,:),dim=1))
+      end if
+    end do
+  end function
+  function classifier_proba_multi_csr(self,x,check_input)result(prob)
+    class(decision_tree_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    logical,optional,intent(in)::check_input
+    type(tree_probability),allocatable::prob(:)
+    integer::leaves(x%n_rows),i,k,first,last
+    leaves=self%apply(x,check_input);allocate(prob(self%n_outputs_))
+    do k=1,self%n_outputs_
+      allocate(prob(k)%values(x%n_rows,self%n_classes_(k)))
+      first=self%class_offsets_(k);last=self%class_offsets_(k+1)-1
+      do i=1,x%n_rows
+        if(self%n_outputs_==1)then
+          prob(k)%values(i,:)=self%nodes_(leaves(i))%probability
+        else
+          prob(k)%values(i,:)=self%nodes_(leaves(i))%values(first:last)
+        end if
+      end do
+    end do
+  end function
+  function classifier_predict_multi_csr(self,x)result(y)
+    class(decision_tree_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::y(:,:)
+    type(tree_probability),allocatable::prob(:)
+    integer::i,k
+    prob=self%predict_proba_multi(x);allocate(y(x%n_rows,self%n_outputs_))
+    do k=1,self%n_outputs_
+      do i=1,x%n_rows
+        y(i,k)=self%classes_multi_(k)%values(ieee_argmax(prob(k)%values(i,:)))
+      end do
+    end do
+  end function
+  function regressor_predict_csr(self,x,check_input) result(y)
+    class(decision_tree_regressor), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    logical,optional,intent(in)::check_input
+    real(dp) :: y(x%n_rows)
+    integer :: leaves(x%n_rows),i
+    call require(self%n_outputs_==1,'joint tree prediction requires predict_multi')
+    leaves=self%apply(x,check_input)
+    do i=1,size(y)
+      y(i)=self%nodes_(leaves(i))%value
+    end do
+  end function
+  function regressor_predict_multi_csr(self,x,check_input)result(y)
+    class(decision_tree_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    logical,optional,intent(in)::check_input
+    real(dp),allocatable::y(:,:)
+    integer::leaves(x%n_rows),i
+    leaves=self%apply(x,check_input);allocate(y(x%n_rows,self%n_outputs_))
+    do i=1,x%n_rows
+      if(self%n_outputs_==1)then
+        y(i,1)=self%nodes_(leaves(i))%value
+      else
+        y(i,:)=self%nodes_(leaves(i))%values
+      end if
+    end do
+  end function
+  real(dp) function classifier_score_csr(self,x,y,sample_weight) result(v)
+    class(decision_tree_classifier), intent(in) :: self
+    type(csr_matrix), intent(in) :: x
+    integer, intent(in) :: y(:)
+    real(dp), intent(in), optional :: sample_weight(:)
+    integer, allocatable :: predicted(:)
+    real(dp) :: mass
+    predicted=self%predict(x)
+    call require(size(y)==size(predicted),'tree score target length mismatch')
+    call check_score_weights(sample_weight,size(y))
+    if(present(sample_weight)) then
+      mass=ieee_total(sample_weight)
+      if(.not.ieee_is_nan(mass)) call require(mass/=0,'tree score weights must have a nonzero sum')
+      v=ieee_mean(merge(1._dp,0._dp,y==predicted),sample_weight)
+    else
+      v=accuracy_score(y,predicted)
+    end if
+  end function
+  real(dp)function classifier_score_multi_csr(self,x,y,sample_weight)result(value)
+    class(decision_tree_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=accuracy_score(y,self%predict_multi(x),sample_weight=sample_weight)
+  end function
+  real(dp) function regressor_score_csr(self,x,y,sample_weight) result(v)
+    class(decision_tree_regressor), intent(in) :: self
+    real(dp), intent(in) :: y(:)
+    type(csr_matrix),intent(in)::x
+    real(dp), intent(in), optional :: sample_weight(:)
+    real(dp), allocatable :: predicted(:),numerators(:),denominators(:)
+    real(dp) :: center,num,den,mass
+    integer :: i
+    predicted=self%predict(x)
+    call require(size(y)==size(predicted),'tree score target length mismatch')
+    call require(all(ieee_is_finite(y)),'tree regression score targets must be finite')
+    call require(all(ieee_is_finite(predicted)),'tree regression score predictions must be finite')
+    call check_score_weights(sample_weight,size(y))
+    if(size(y)<2) then
+      v=ieee_value(0._dp,ieee_quiet_nan); return
+    end if
+    if(present(sample_weight)) then
+      mass=ieee_total(sample_weight)
+      if(.not.ieee_is_nan(mass)) call require(mass/=0,'tree score weights must have a nonzero sum')
+    end if
+    center=ieee_mean(y,sample_weight); allocate(numerators(size(y)),denominators(size(y)))
+    do i=1,size(y)
+      num=ieee_difference(y(i),predicted(i)); numerators(i)=ieee_product(num,num)
+      den=ieee_difference(y(i),center); denominators(i)=ieee_product(den,den)
+    end do
+    num=ieee_mean(numerators,sample_weight); den=ieee_mean(denominators,sample_weight)
+    v=ieee_value(0._dp,ieee_quiet_nan)
+    if(ieee_is_nan(num).or.ieee_is_nan(den)) return
+    v=1
+    if(num/=0) then
+      v=0
+      if(den/=0) v=ieee_difference(1._dp,ieee_quotient(num,den))
+    end if
+  end function
+  real(dp)function regressor_score_multi_csr(self,x,y,sample_weight)result(value)
+    class(decision_tree_regressor),intent(in)::self
+    real(dp),intent(in)::y(:,:)
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict_multi(x),sample_weight=sample_weight)
+  end function
 end module
