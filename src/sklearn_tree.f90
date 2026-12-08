@@ -91,6 +91,10 @@ module sklearn_tree
     generic :: predict_proba=>predict_proba_dense,predict_proba_sparse
     procedure,private :: predict_proba_multi_dense=>classifier_proba_multi,predict_proba_multi_sparse=>classifier_proba_multi_csr
     generic :: predict_proba_multi=>predict_proba_multi_dense,predict_proba_multi_sparse
+    procedure,private :: log_proba_dense=>classifier_log_proba,log_proba_sparse=>classifier_log_proba_csr
+    generic :: predict_log_proba=>log_proba_dense,log_proba_sparse
+    procedure,private :: log_proba_multi_dense=>classifier_log_proba_multi,log_proba_multi_sparse=>classifier_log_proba_multi_csr
+    generic :: predict_log_proba_multi=>log_proba_multi_dense,log_proba_multi_sparse
     procedure,private :: predict_dense=>classifier_predict,predict_sparse=>classifier_predict_csr
     generic :: predict=>predict_dense,predict_sparse
     procedure,private :: predict_multi_dense=>classifier_predict_multi,predict_multi_sparse=>classifier_predict_multi_csr
@@ -1928,13 +1932,14 @@ contains
       prob(i,:)=self%nodes_(leaves(i))%probability
     end do
   end function
-  function classifier_predict(self,x) result(y)
+  function classifier_predict(self,x,check_input) result(y)
     class(decision_tree_classifier), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
+    logical,optional,intent(in)::check_input
     integer :: y(size(x,1)),i
     real(dp), allocatable :: prob(:,:)
     call require(self%n_outputs_==1,'joint classification prediction requires predict_multi')
-    prob=self%predict_proba(x)
+    prob=self%predict_proba(x,check_input)
     do i=1,size(y)
       if(self%weighted_fit_) then
         y(i)=self%classes_(ieee_argmax(prob(i,:)))
@@ -1992,13 +1997,14 @@ contains
       end do
     end do
   end function
-  function classifier_predict_multi(self,x)result(y)
+  function classifier_predict_multi(self,x,check_input)result(y)
     class(decision_tree_classifier),intent(in)::self
     real(dp),intent(in)::x(:,:)
+    logical,optional,intent(in)::check_input
     integer,allocatable::y(:,:)
     type(tree_probability),allocatable::prob(:)
     integer::i,k
-    prob=self%predict_proba_multi(x);allocate(y(size(x,1),self%n_outputs_))
+    prob=self%predict_proba_multi(x,check_input);allocate(y(size(x,1),self%n_outputs_))
     do k=1,self%n_outputs_
       do i=1,size(x,1)
         y(i,k)=self%classes_multi_(k)%values(ieee_argmax(prob(k)%values(i,:)))
@@ -2238,13 +2244,14 @@ contains
       prob(i,:)=self%nodes_(leaves(i))%probability
     end do
   end function
-  function classifier_predict_csr(self,x) result(y)
+  function classifier_predict_csr(self,x,check_input) result(y)
     class(decision_tree_classifier), intent(in) :: self
     type(csr_matrix), intent(in) :: x
+    logical,optional,intent(in)::check_input
     integer :: y(x%n_rows),i
     real(dp), allocatable :: prob(:,:)
     call require(self%n_outputs_==1,'joint classification prediction requires predict_multi')
-    prob=self%predict_proba(x)
+    prob=self%predict_proba(x,check_input)
     do i=1,size(y)
       if(self%weighted_fit_) then
         y(i)=self%classes_(ieee_argmax(prob(i,:)))
@@ -2272,13 +2279,14 @@ contains
       end do
     end do
   end function
-  function classifier_predict_multi_csr(self,x)result(y)
+  function classifier_predict_multi_csr(self,x,check_input)result(y)
     class(decision_tree_classifier),intent(in)::self
     type(csr_matrix),intent(in)::x
+    logical,optional,intent(in)::check_input
     integer,allocatable::y(:,:)
     type(tree_probability),allocatable::prob(:)
     integer::i,k
-    prob=self%predict_proba_multi(x);allocate(y(x%n_rows,self%n_outputs_))
+    prob=self%predict_proba_multi(x,check_input);allocate(y(x%n_rows,self%n_outputs_))
     do k=1,self%n_outputs_
       do i=1,x%n_rows
         y(i,k)=self%classes_multi_(k)%values(ieee_argmax(prob(k)%values(i,:)))
@@ -2597,5 +2605,60 @@ contains
       self%nodes_(i)=previous(i)
     end do
   end subroutine
+
+
+  ! sklearn 1.6.1 tree/_classes.py predict_log_proba (BSD-3-Clause).
+  ! Quiet domain handling keeps the native checked/trapping build usable.
+  subroutine tree_log_probabilities(values)
+    real(dp),intent(inout)::values(:,:)
+    integer::i,j
+    do j=1,size(values,2)
+      do i=1,size(values,1)
+        if(ieee_is_nan(values(i,j)))then
+          values(i,j)=ieee_value(0._dp,ieee_quiet_nan)
+        else if(values(i,j)==0)then
+          values(i,j)=ieee_value(0._dp,ieee_negative_inf)
+        else if(values(i,j)>0)then
+          values(i,j)=log(values(i,j))
+        else
+          values(i,j)=ieee_value(0._dp,ieee_quiet_nan)
+        end if
+      end do
+    end do
+  end subroutine
+  function classifier_log_proba(self,x)result(prob)
+    class(decision_tree_classifier),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::prob(:,:)
+    prob=self%predict_proba(x)
+    call tree_log_probabilities(prob)
+  end function
+  function classifier_log_proba_multi(self,x)result(prob)
+    class(decision_tree_classifier),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(tree_probability),allocatable::prob(:)
+    integer::k
+    prob=self%predict_proba_multi(x)
+    do k=1,size(prob)
+      call tree_log_probabilities(prob(k)%values)
+    end do
+  end function
+  function classifier_log_proba_csr(self,x)result(prob)
+    class(decision_tree_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::prob(:,:)
+    prob=self%predict_proba(x)
+    call tree_log_probabilities(prob)
+  end function
+  function classifier_log_proba_multi_csr(self,x)result(prob)
+    class(decision_tree_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(tree_probability),allocatable::prob(:)
+    integer::k
+    prob=self%predict_proba_multi(x)
+    do k=1,size(prob)
+      call tree_log_probabilities(prob(k)%values)
+    end do
+  end function
 
 end module

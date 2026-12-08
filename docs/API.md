@@ -18806,3 +18806,26 @@ Resizing preserves all node fields and independently owned probability/joint-
 response arrays. Pruning, refits, copied models and warm-start forest components
 retain the same fitted state. This follows sklearn's builder-finalization
 resize; no constructor control or prediction method is added.
+
+
+## Tree classifier log probabilities and query validation
+
+DecisionTreeClassifier and ExtraTreeClassifier expose `predict_log_proba` for
+scalar targets and `predict_log_proba_multi` for joint targets, with dense and
+CSR inputs. Joint results use `tree_probability` entries with the existing
+per-output class-column order. These methods validate inputs through the
+corresponding probability methods, as sklearn 1.6.1 does; they do not accept
+`check_input`. Zero probabilities produce negative infinity, negative values
+produce quiet NaNs, and positive infinity/NaNs retain their IEEE value class.
+Domain cases are handled without invalid or divide-by-zero traps; unlike
+NumPy, the native method does not emit floating-domain warnings.
+
+Tree classifier `predict` and `predict_multi` now accept optional logical
+`check_input`, defaulting to true, for dense and CSR queries. False forwards to
+the existing unchecked probability/traversal route. Structural and feature-
+width checks remain; empty queries are allowed. Dense NaNs follow the stored
+missing direction, while unchecked CSR NaNs go right and duplicate columns
+use their last stored value. Native real64 values retain the documented
+float32 precision adapter. Checked CSR queries still convert/coalesce and
+reject nonfinite feature values. Rebuild dependent Fortran modules after the
+new bindings and optional label-query argument.

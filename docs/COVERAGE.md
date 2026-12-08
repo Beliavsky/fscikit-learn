@@ -26536,3 +26536,56 @@ logs and reports remain under validation/results/tree_storage and its recorded
 workspace. Existing MIT/BSD notices remain intact. Counts stay 225 public types
 / 207 estimator names; no dependency or extension is added. Full sklearn
 equivalence remains unfinished. Nothing was pushed.
+
+
+## Tree classifier log probabilities and check_input: final verification (2026-12-07)
+
+DecisionTreeClassifier and ExtraTreeClassifier expose direct dense/CSR
+predict_log_proba and typed predict_log_proba_multi methods. They retain
+checked probability-method validation, matching sklearn's no-check_input
+log-probability signature. Both scalar/matrix label methods gain optional
+check_input, default true, forwarded to existing probability/traversal methods.
+Unchecked dense NaNs use learned missing directions; unchecked CSR NaNs go
+right and duplicates retain their last stored value. Empty unchecked queries
+are accepted. Structural/feature-width checks and documented precision/storage
+adapters remain explicit. No forest query interface is changed.
+
+Quiet log conversion matches Source IEEE value classes: zeros give negative
+infinity, negative values give NaN, and positive infinity/NaN retain their
+value class. Native domain handling avoids invalid/divide-by-zero traps instead
+of emitting NumPy warnings. The smoke test verifies those two flags remain
+clear for zero-probability logs.
+
+Both checked and scoped-O3 profiles pass 468 fitted Source configurations /
+3,276 query scenarios / 14,196 comparison groups, with maximum finite absolute
+error zero. Each profile also matches 49,680 NaN pairs and 28,775 signed infinity
+pairs. Cases cover both tree counterparts, two seeds, one/two/three outputs
+with ragged class counts, all three classification criteria, dense/CSR/CSC
+fitting, positive/zero/signed/zero-total weights, missing training features,
+checked dense/CSR queries, unchecked NaN/infinity/duplicate queries and empty
+dense/CSR queries. Source domain warnings are counted and retained; no accepted
+pathological output is filtered. Label, scalar-log, typed per-output probability
+and log-probability responses all follow the pinned Source.
+
+The same profiles pass 1,680 retained forest, 784 sparse tree and 288 dense
+reference configurations, twelve native test programs and sixteen rejection
+guards. Official Source versions/hashes and recorded reference-file hashes
+are independently verified. A fresh actual fpm facade consumer rebuilds all
+dependencies and preserves a 293-file archive/module snapshot. Its tree
+interface matches each profile before linking. Optimization is scoped to
+sklearn_tree; other dependencies/drivers remain checked. Frozen input and
+artifact audits also verify 289 unchanged native sources against 78bfcd8.
+
+An analytic query fixture moves a fitted stump's split/feature metadata to
+column 1,000,000,000 and evaluates 10,000 CSR rows without a dense design. Every
+label and zero/negative-infinity log result is checked. Peak working sets are
+9,879,552 checked / 9,728,000 optimized bytes, below 128 MiB. This verifies
+query allocation/response behavior; it is not a billion-feature training claim.
+Cleanup removes 25 verified task-owned temporary executables:
+323,400,355 logical / 160,669,696 stored bytes. The post-cleanup
+audit verifies 605 retained files. Sources, modules, objects, archives,
+logs and reports remain under validation/results/tree_class_queries and its
+recorded workspace. Existing MIT integration and sklearn BSD attribution
+remain in force. Counts stay 225 public types / 207 estimator names; no
+dependency or algorithm extension is added. Full sklearn equivalence remains
+unfinished. Nothing was pushed.
