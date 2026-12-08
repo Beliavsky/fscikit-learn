@@ -17,7 +17,7 @@ program reference_lbfgsb_default_driver
  do
   if(mode=='false')then
    call setulb(n,m,point,lo,hi,nbd,f,g,64._dp,1e-7_dp,wa,iwa,task,-1,csave,lsave,isave,dsave, &
-     ScipyNorm=norm==1,ScipyTriangular=.false.)
+     ScipyNorm=norm==1,ScipyTriangular=.false.,ScipyCholesky=.false.)
   else
    call setulb(n,m,point,lo,hi,nbd,f,g,64._dp,1e-7_dp,wa,iwa,task,-1,csave,lsave,isave,dsave,ScipyNorm=norm==1)
   end if

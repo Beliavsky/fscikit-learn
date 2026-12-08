@@ -24,3 +24,11 @@ rounding for small factors. Single-RHS solving and the default optimizer
 path retain their original arithmetic. Sigmoid calibration opts in; existing
 GLM, Huber and logistic callers retain the default. Larger-factor and other
 LAPACK/LINPACK rounding differences remain; this is not bitwise solver parity.
+
+
+ScipyCholesky independently opts into row-oriented upper compact Cholesky
+factors and defaults to false. Sigmoid calibration enables it together with
+ScipyTriangular. The latter now observes the backend's 16/8/4/2/1 row blocks,
+computing cross-block products before each within-block solve. These are
+arithmetic adaptations, with no label tie or convergence tolerance changes.
+OpenBLAS POTF2/TRSM and GEMV attribution is recorded in THIRD_PARTY_NOTICES.md.

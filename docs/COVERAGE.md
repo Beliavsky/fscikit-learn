@@ -27621,3 +27621,70 @@ executables (1151628739 logical / 758768411 stored bytes); the post-cleanup audi
 verifies 660 retained files. Sources, modules, objects, archives, logs
 and reports remain. Evidence: validation/results/batch_triangular and
 validation/results/calibration_trace. No push; translation remains unfinished.
+
+
+## Calibration upper factors and blocked triangular updates (2026-12-08)
+
+A diagnostic row-oriented Cholesky path matches SciPy on all 96 captured
+factorization calls. Used alone with the previous triangular path, it removes
+the four previous strict label failures but produces four new ones; that
+experiment is retained and was not accepted as the final change. Captured
+triangular inputs show that the backend performs cross-block matrix products
+before each 16/8/4/2/1 row block, rather than updating every remaining row after
+every scalar solve. The combined diagnostic passes all 1,200 configurations,
+with 1,080 accepted cases, 120 expected rejections and no strict failures.
+
+The production change adds a separate opt-in ScipyCholesky flag and corrects
+the existing ScipyTriangular block order. Only sigmoid calibration enables
+the new factor path; default factors and other callers retain their prior
+behavior. Source objective/gradient formulas, tolerances, argmax and label tie
+rules are unchanged. OpenBLAS 0.3.28 POTF2, generic TRSM and GEMV reduction
+attribution and BSD notices are retained. Original adapters remain MIT.
+Core breadth stays 225 public types / 207 estimator names. Final validation
+and cleanup evidence follows below; complete translation remains unfinished.
+
+
+Final verification rebuilds the isolated fpm consumer and snapshots 300 package
+artifacts. Checked and optimized profiles each pass 15 native suites / 17
+executions, including 133 upper-factor and 72 triangular reference cases.
+The factors span orders 1--32, scales 1e-4/1/1e4, indefinite leading minors,
+padding, preserved lower triangles and a captured exact-rounding regression.
+The triangular oracle adds an exact 3-by-3 cross-block regression to its prior
+71 cases. All three changed module interfaces match the rebuilt package.
+Only those modules use -O3 in optimized comparisons; other dependencies and
+drivers remain checked.
+
+An initial primitive gate exposed a NaN diagnostic mismatch: this pinned
+backend returns info=0 and propagates NaN factors. The helper now follows
+that behavior. The original failed report/log remain in nan_failure_report.json
+and nan_failure_checked.log; a checked preflight and both final profiles pass
+the unchanged 133-case oracle. This is a backend-specific contract, not a
+claim that all LAPACK implementations share its NaN policy.
+
+Both profiles pass all 1,200 full CSR calibration configurations (1,080
+accepted / 120 expected rejections), with strict_parity=true and zero validator
+exits. The four previously retained failures 864, 865, 876 and 877 are resolved,
+with no new failing fields. Dense calibration passes 810 fixtures / 13,760
+groups and boosting calibration passes 486 / 6,966 per profile, retaining all
+existing numerical gates and diagnostic certificates.
+
+Against vendor sources from commit 02c3d17 at matching optimization levels,
+all 12 default optimizer configurations have identical complete trajectories
+with the new flag omitted or explicitly false: 322 function/gradient
+evaluations per mode, per profile. Baseline copies and package artifacts are
+hash-verified. The actual fpm consumer also passes the 72-case triangular
+reference. These checks do not establish universal numerical equivalence.
+
+Final audit verifies frozen native/validation inputs, official backend and
+reference files, vendor patch provenance, baseline artifacts and 296 unchanged
+native sources. Hash-preserving compression saves 13980789 stored bytes.
+Cleanup removes 45 owned temporary executables (1102735053 logical /
+683754837 stored bytes); the post-cleanup audit verifies 657 retained
+files. Sources, modules, objects, archives, logs and reports remain. Evidence:
+validation/results/calibration_factor_final and validation/results/calibration_factor.
+Nothing is pushed; complete translation remains unfinished.
+
+A post-validation staged whitespace check removed one extra trailing blank
+line from the new BSD notice. The audit verifies exact notice-text identity
+and records both hashes in post_validation_formatting.json; numerical inputs
+are unchanged. The post-cleanup audit passes after this formatting correction.

@@ -19417,3 +19417,17 @@ The change corrects four previously recorded three-class Bernoulli/sigmoid
 label and score discrepancies. Four four-class near-tie discrepancies remain
 in the CSR calibration reference matrix. It does not establish bitwise
 equivalence for arbitrary factors or full L-BFGS-B trajectories.
+
+
+### Sigmoid calibration upper factors and block updates
+
+Sigmoid calibration also enables the vendor ScipyCholesky option, which
+selects row-oriented upper Cholesky factors. ScipyTriangular follows the
+backend's 16/8/4/2/1 row-block updates, using accumulated cross-block products
+before solving each block. Both options default to false for other callers.
+All consumers of the changed vendor module must be recompiled.
+
+The pinned reference matrix now has no strict CSR calibration mismatches.
+This does not establish universal bitwise agreement across BLAS backends,
+arbitrary datasets or compiler settings. Prediction ties, loss/gradient
+formulas, stopping tolerances and label selection are unchanged.

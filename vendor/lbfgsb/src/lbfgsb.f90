@@ -86,12 +86,13 @@
 !    R.H. Byrd, P. Lu-Chen and J. Nocedal.
 
       subroutine setulb(n,m,x,l,u,Nbd,f,g,Factr,Pgtol,Wa,Iwa,Task, &
-                        Iprint,Csave,Lsave,Isave,Dsave,ScipyNorm,MaxLineSearch,ScipyTriangular)
+                        Iprint,Csave,Lsave,Isave,Dsave,ScipyNorm,MaxLineSearch,ScipyTriangular,ScipyCholesky)
       implicit none
       ! Opt-in SciPy 1.15.3 norm-square updates; existing callers retain
       ! the original L-BFGS-B DDOT updates. ScipyTriangular separately
-      ! opts into batched triangular arithmetic and defaults to false.
-      logical,optional,intent(in)::ScipyNorm,ScipyTriangular
+      ! opts into batched triangular arithmetic. ScipyCholesky selects
+      ! row-oriented compact Cholesky factors. Both default to false.
+      logical,optional,intent(in)::ScipyNorm,ScipyTriangular,ScipyCholesky
       integer,optional,intent(in)::MaxLineSearch
 
 
@@ -285,7 +286,7 @@
       call mainlb(n,m,x,l,u,Nbd,f,g,Factr,Pgtol,Wa(lws),Wa(lwy),Wa(lsy),&
                   Wa(lss),Wa(lwt),Wa(lwn),Wa(lsnd),Wa(lz),Wa(lr),Wa(ld),&
                   Wa(lt),Wa(lxp),Wa(lwa),Iwa(1),Iwa(n+1),Iwa(2*n+1),    &
-                  Task,Iprint,Csave,Lsave,Isave(22),Dsave,ScipyNorm,MaxLineSearch,ScipyTriangular)
+                  Task,Iprint,Csave,Lsave,Isave(22),Dsave,ScipyNorm,MaxLineSearch,ScipyTriangular,ScipyCholesky)
 
       end subroutine setulb
 !*******************************************************************************
@@ -342,12 +343,12 @@
 
       subroutine mainlb(n,m,x,l,u,Nbd,f,g,Factr,Pgtol,Ws,Wy,Sy,Ss,Wt,Wn, &
                         Snd,z,r,d,t,Xp,Wa,Index,Iwhere,Indx2,Task, &
-                        Iprint,Csave,Lsave,Isave,Dsave,ScipyNorm,MaxLineSearch,ScipyTriangular)
+                        Iprint,Csave,Lsave,Isave,Dsave,ScipyNorm,MaxLineSearch,ScipyTriangular,ScipyCholesky)
 
       implicit none
-      logical,optional,intent(in)::ScipyNorm,ScipyTriangular
+      logical,optional,intent(in)::ScipyNorm,ScipyTriangular,ScipyCholesky
       integer,optional,intent(in)::MaxLineSearch
-      logical::source_norm,source_triangular
+      logical::source_norm,source_triangular,source_cholesky
 
 
       character(len=60),intent(inout) :: Task !! indicates the current job when
@@ -463,6 +464,8 @@
 
       line_search_limit=20
       if(present(MaxLineSearch))line_search_limit=max(1,MaxLineSearch)
+      source_cholesky=.false.
+      if(present(ScipyCholesky))source_cholesky=ScipyCholesky
       source_triangular=.false.
       if(present(ScipyTriangular))source_triangular=ScipyTriangular
       source_norm=.false.
@@ -697,7 +700,7 @@
 
                if ( wrk ) call formk(n,nfree,Index,nenter,ileave,Indx2,iupdat, &
                                      updatd,Wn,Snd,m,Ws,Wy,Sy,theta,col,head,  &
-                                     info,source_triangular)
+                                     info,source_triangular,source_cholesky)
                if ( info/=0 ) then
                   ! nonpositive definiteness in Cholesky factorization;
                   ! refresh the lbfgs memory and restart the iteration.
@@ -885,7 +888,7 @@
          !    Store T in the upper triangular of the array wt;
          !    Cholesky factorize T to J*J' with
          !       J' stored in the upper triangular of wt.
-         call formt(m,Wt,Sy,Ss,col,theta,info)
+         call formt(m,Wt,Sy,Ss,col,theta,info,source_cholesky)
 
          if ( info/=0 ) then
             ! nonpositive definiteness in Cholesky factorization;
@@ -1717,9 +1720,9 @@
 !    in collaboration with R.H. Byrd, P. Lu-Chen and J. Nocedal.
 
       subroutine formk(n,Nsub,Ind,Nenter,Ileave,Indx2,Iupdat,Updatd,Wn, &
-                       Wn1,m,Ws,Wy,Sy,Theta,Col,Head,Info,SourceTriangular)
+                       Wn1,m,Ws,Wy,Sy,Theta,Col,Head,Info,SourceTriangular,SourceCholesky)
       implicit none
-      logical,intent(in)::SourceTriangular
+      logical,intent(in)::SourceTriangular,SourceCholesky
 
       integer,intent(in) :: n !! the dimension of the problem.
       integer,intent(in) :: Nsub !! the number of subspace variables in free set.
@@ -1916,7 +1919,11 @@
 
       ! first Cholesky factor (1,1) block of wn to get LL'
       ! with L' stored in the upper triangle of wn.
-      call dpofa(Wn,m2,Col,Info)
+      if(SourceCholesky)then
+         call dpotrf_upper(Wn,m2,Col,Info)
+      else
+         call dpofa(Wn,m2,Col,Info)
+      end if
       if ( Info/=0 ) then
          Info = -1
          return
@@ -1942,7 +1949,11 @@
 
       ! Cholesky factorization of (2,2) block of wn.
 
-      call dpofa(Wn(Col+1,Col+1),m2,Col,Info)
+      if(SourceCholesky)then
+         call dpotrf_upper(Wn(Col+1,Col+1),m2,Col,Info)
+      else
+         call dpofa(Wn(Col+1,Col+1),m2,Col,Info)
+      end if
       if ( Info/=0 ) then
          Info = -2
          return
@@ -1966,8 +1977,9 @@
 !    Written by Ciyou Zhu
 !    in collaboration with R.H. Byrd, P. Lu-Chen and J. Nocedal.
 
-      subroutine formt(m,Wt,Sy,Ss,Col,Theta,Info)
+      subroutine formt(m,Wt,Sy,Ss,Col,Theta,Info,SourceCholesky)
       implicit none
+      logical,intent(in)::SourceCholesky
 
       integer,intent(in) :: m
       integer :: Col
@@ -2000,7 +2012,11 @@
       ! Cholesky factorize T to J*J' with
       ! J' stored in the upper triangle of wt.
 
-      call dpofa(Wt,m,Col,Info)
+      if(SourceCholesky)then
+         call dpotrf_upper(Wt,m,Col,Info)
+      else
+         call dpofa(Wt,m,Col,Info)
+      end if
       if ( Info/=0 ) Info = -3
 
       end subroutine formt

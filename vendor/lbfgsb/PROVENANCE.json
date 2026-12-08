@@ -38,6 +38,18 @@
       "description": "Opt-in SciPy multi-RHS triangular arithmetic for compact L-BFGS-B factors; default single-column solve path remains unchanged.",
       "before_normalized_sha256": "97e1e3b1becd293f9d11cdc40b121b589f0afb6efffecc1b0c559799ebfd651f",
       "normalized_sha256": "045ab87f61f67b272be1952222e18660783929ea5a7ef5afc9cfee63636a28e4"
+    },
+    {
+      "file": "src/lbfgsb.f90",
+      "description": "Opt-in row-oriented OpenBLAS POTF2 compact factors and blocked multi-RHS TRSM updates for sigmoid calibration; original default factors retained.",
+      "before_normalized_sha256": "bec5a5322ba70ce2f444dda13081bdc8754446968ed47b670f319b5d37f9b2ec",
+      "normalized_sha256": "9dc137ac6d0e575df8fa19365eabc0b2138dd36f265009ad950245501e055aa9"
+    },
+    {
+      "file": "src/lbfgsb_linpack_module.f90",
+      "description": "Opt-in row-oriented OpenBLAS POTF2 compact factors and blocked multi-RHS TRSM updates for sigmoid calibration; original default factors retained.",
+      "before_normalized_sha256": "045ab87f61f67b272be1952222e18660783929ea5a7ef5afc9cfee63636a28e4",
+      "normalized_sha256": "9f3805059c4804fb0dbc4f92c7d8a5db0d43ea026224b819618da77961d8f158"
     }
   ]
 }

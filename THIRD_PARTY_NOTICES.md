@@ -4744,3 +4744,16 @@ L-BFGS-B and existing OpenBLAS notices remain applicable. The source
 reference is https://github.com/scipy/scipy/blob/v1.15.3/scipy/optimize/__lbfgsb.c.
 Sigmoid calibration opts in; the default vendor path is preserved. The MIT
 license continues to apply to original project contributions.
+
+
+### Sigmoid calibration compact Cholesky and blocked triangular updates
+
+The vendor adapters follow OpenBLAS 0.3.28 POTF2_U and generic TRSM_LT
+(Copyright 2009, 2010 The University of Texas at Austin), with GEMV_T
+reduction order from Copyright (c) 2014, The OpenBLAS Project.
+Sources: https://github.com/OpenMathLib/OpenBLAS/blob/v0.3.28/lapack/potf2/potf2_U.c,
+https://github.com/OpenMathLib/OpenBLAS/blob/v0.3.28/kernel/generic/trsm_kernel_LT.c,
+and https://github.com/OpenMathLib/OpenBLAS/blob/v0.3.28/kernel/x86_64/dgemv_t_4.c.
+Retained BSD notices: LICENSES/OpenBLAS-potf2-BSD.txt and
+LICENSES/OpenBLAS-LICENSE. Original adapters remain under the project MIT
+license, subject to these third-party terms. No OpenBLAS runtime is linked.

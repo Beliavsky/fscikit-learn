@@ -15,7 +15,7 @@ module lbfgsb_linpack_module
 
    private
 
-   public :: dpofa,dtrsl,dtrsm_upper_transpose
+   public :: dpotrf_upper,dpofa,dtrsl,dtrsm_upper_transpose
 
    contains
 !*******************************************************************************
@@ -166,14 +166,16 @@ integer :: case,j,jj
 end subroutine dtrsl
 
 ! Multi-RHS upper-transpose solve, matching SciPy's DTRTRS/DTRSM route.
-! Reciprocal diagonal scaling and fused updates follow the batched backend.
+! Reciprocal scaling, 16/8/4/2/1 row blocks and fused updates follow
+! OpenBLAS 0.3.28 generic TRSM_LT (Texas at Austin, 2009/2010, BSD).
+! Retained notice: LICENSES/OpenBLAS-potf2-BSD.txt.
 subroutine dtrsm_upper_transpose(n,nrhs,a,lda,b,ldb,info)
  integer,intent(in)::n,nrhs,lda,ldb
  real(wp),intent(in)::a(lda,*)
  real(wp),intent(inout)::b(ldb,*)
  integer,intent(out)::info
- integer::i,j,k
- real(wp)::inverse
+ integer::i,j,k,first,width
+ real(wp)::inverse,total
  info=0
  if(n<0)then
   info=-4
@@ -194,15 +196,82 @@ subroutine dtrsm_upper_transpose(n,nrhs,a,lda,b,ldb,info)
  if(nrhs==1)then
   call dtrsl(a,lda,n,b(1,1),11,info);return
  end if
- do i=1,n
-  inverse=1.0_wp/a(i,i)
-  do j=1,nrhs
-   b(i,j)=b(i,j)*inverse
-   do k=i+1,n
-    b(k,j)=ieee_fma(-a(i,k),b(i,j),b(k,j))
+ first=1;width=16
+ do while(width>0)
+  do while(n-first+1>=width)
+   if(first>1)then
+    do i=first,first+width-1
+     do j=1,nrhs
+      total=0
+      do k=1,first-1
+       total=ieee_fma(a(k,i),b(k,j),total)
+      end do
+      b(i,j)=b(i,j)-total
+     end do
+    end do
+   end if
+   do i=first,first+width-1
+    inverse=1.0_wp/a(i,i)
+    do j=1,nrhs
+     b(i,j)=b(i,j)*inverse
+     do k=i+1,first+width-1
+      b(k,j)=ieee_fma(-a(i,k),b(i,j),b(k,j))
+     end do
+    end do
    end do
+   first=first+width
   end do
+  width=width/2
  end do
 end subroutine dtrsm_upper_transpose
+
+
+! OpenBLAS 0.3.28 small-matrix POTF2_U row update order (BSD).
+! Copyright 2009, 2010 The University of Texas at Austin.
+! GEMV reductions: Copyright (c) 2014, The OpenBLAS Project.
+! Retained notices: LICENSES/OpenBLAS-potf2-BSD.txt and OpenBLAS-LICENSE.
+subroutine dpotrf_upper(a,lda,n,info)
+ integer,intent(in)::lda,n
+ real(wp),intent(inout)::a(lda,*)
+ integer,intent(out)::info
+ real(wp)::diagonal,inverse,lane(4),part
+ integer::j,k,i,l,whole,outputs
+ info=0
+ if(n<0)then
+  info=-2;return
+ else if(lda<max(1,n))then
+  info=-4;return
+ end if
+ do j=1,n
+  diagonal=a(j,j)-ddot(j-1,a(1,j),1,a(1,j),1)
+  if(diagonal<=0)then
+   a(j,j)=diagonal;info=j;return
+  end if
+  a(j,j)=sqrt(diagonal);inverse=1._wp/a(j,j)
+  whole=j-1-mod(j-1,4);outputs=n-j
+  do k=j+1,n
+   lane=0
+   do i=1,whole
+    if(k-j<=outputs-mod(outputs,4))then
+     l=mod(i-1,4)+1;lane(l)=ieee_fma(a(i,j),a(i,k),lane(l))
+    else if(mod(outputs,2)==1.and.k==n)then
+     l=mod(i-1,4)+1;lane(l)=lane(l)+a(i,j)*a(i,k)
+    else
+     l=mod(i-1,2)+1;lane(l)=lane(l)+a(i,j)*a(i,k)
+    end if
+   end do
+   if(whole>0)a(j,k)=a(j,k)-((lane(1)+lane(3))+(lane(2)+lane(4)))
+   select case(j-1-whole)
+   case(1)
+    a(j,k)=ieee_fma(-a(whole+1,j),a(whole+1,k),a(j,k))
+   case(2,3)
+    part=ieee_fma(-a(whole+1,j),a(whole+1,k),-a(whole+2,j)*a(whole+2,k))
+    if(j-1-whole==3)part=ieee_fma(-a(whole+3,j),a(whole+3,k),part)
+    a(j,k)=a(j,k)+part
+   end select
+   a(j,k)=a(j,k)*inverse
+  end do
+ end do
+end subroutine dpotrf_upper
 
 end module lbfgsb_linpack_module

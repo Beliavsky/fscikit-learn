@@ -373,7 +373,7 @@ contains
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     do
       call setulb(n,memory,point,lower,upper,nbd,loss,gradient,64._dp,1.e-6_dp,wa,iwa,task,-1, &
-        csave,lsave,isave,dsave,ScipyNorm=.true.,MaxLineSearch=20,ScipyTriangular=.true.)
+        csave,lsave,isave,dsave,ScipyNorm=.true.,MaxLineSearch=20,ScipyTriangular=.true.,ScipyCholesky=.true.)
       if(task(:2)=='FG')then
         call evaluate();evaluations=evaluations+1
       else if(task(:5)=='NEW_X')then
