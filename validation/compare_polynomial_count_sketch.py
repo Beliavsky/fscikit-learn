@@ -13,7 +13,7 @@ FLAGS='-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow'
 
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--executable',type=Path);args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--executable',type=Path);parser.add_argument('--report',type=Path);args=parser.parse_args()
     RESULTS.mkdir(exist_ok=True)
     if args.executable: executable=args.executable.resolve()
     else:
@@ -82,7 +82,7 @@ def main():
                                            err_msg=f'{seed} {case} {name}')
                 checks.append(dict(seed=seed,case=case,name=name,passed=True,oracle='sklearn'))
         print(f'seed {seed}: 28 scenarios passed',flush=True)
-    (RESULTS/'polynomial_count_sketch.json').write_text(json.dumps(dict(sklearn=sklearn.__version__,checks=checks),indent=2)+'\n')
+    (args.report or RESULTS/'polynomial_count_sketch.json').write_text(json.dumps(dict(sklearn=sklearn.__version__,checks=checks),indent=2)+'\n')
     print(f'{len(checks)} PolynomialCountSketch result groups passed')
 
 

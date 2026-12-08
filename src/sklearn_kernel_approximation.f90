@@ -1,6 +1,8 @@
 ! Dense kernel feature maps following sklearn/kernel_approximation.py.
 ! See THIRD_PARTY_NOTICES.md for upstream BSD-3-Clause attribution.
 module sklearn_kernel_approximation
+  use,intrinsic::iso_fortran_env,only:int64
+  use sklearn_feature_name_helpers,only:component_feature_names,input_feature_names
   use sklearn_nystroem_svd,only:kernel_svd
   use sklearn_polynomial_count_sketch, only: polynomial_count_sketch
   use sklearn_sparse, only: csr_matrix
@@ -19,6 +21,7 @@ module sklearn_kernel_approximation
     integer :: sample_steps=2,n_features_in_=0
     real(dp) :: sample_interval=-1
   contains
+    procedure::get_feature_names_out=>additive_names
     procedure,private::fit_dense=>additive_fit
     procedure,private::fit_csr=>additive_fit_csr
     generic::fit=>fit_dense,fit_csr
@@ -34,6 +37,7 @@ module sklearn_kernel_approximation
     real(dp) :: skewedness=1
     real(dp), allocatable :: random_weights_(:,:),random_offset_(:)
   contains
+    procedure::get_feature_names_out=>skewed_names
     procedure :: fit=>skewed_fit
     procedure :: transform=>skewed_transform
     procedure :: fit_transform=>skewed_fit_transform
@@ -44,6 +48,7 @@ module sklearn_kernel_approximation
     logical :: gamma_scale=.false.
     real(dp), allocatable :: random_weights_(:,:),random_offset_(:)
   contains
+    procedure::get_feature_names_out=>rbfs_names
     procedure, private :: fit_dense=>rbfs_fit
     procedure, private :: fit_csr=>rbfs_fit_csr
     generic :: fit=>fit_dense,fit_csr
@@ -71,6 +76,7 @@ module sklearn_kernel_approximation
     type(csr_matrix),allocatable::components_csr_
     procedure(nystroem_kernel),pointer,nopass::kernel_callback=>null()
   contains
+    procedure::get_feature_names_out=>ny_names
     procedure,private::fit_dense=>ny_fit
     procedure,private::fit_csr=>ny_fit_csr
     generic::fit=>fit_dense,fit_csr
@@ -82,6 +88,55 @@ module sklearn_kernel_approximation
     generic::fit_transform=>fit_transform_dense,fit_transform_csr
   end type
 contains
+  function skewed_names(self,input_features)result(names)
+    class(skewed_chi2_sampler),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%random_weights_),'skewed_chi2_sampler is not fitted')
+    names=component_feature_names('skewedchi2sampler',self%n_features_in_,size(self%random_weights_,2),input_features)
+  end function
+  function rbfs_names(self,input_features)result(names)
+    class(rbf_sampler),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%random_weights_),'rbf_sampler is not fitted')
+    names=component_feature_names('rbfsampler',self%n_features_in_,size(self%random_weights_,2),input_features)
+  end function
+  function ny_names(self,input_features)result(names)
+    class(nystroem),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%normalization_),'nystroem is not fitted')
+    names=component_feature_names('nystroem',self%n_features_in_,size(self%normalization_,1),input_features)
+  end function
+  function additive_names(self,input_features)result(names)
+    class(additive_chi2_sampler),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:),inputs(:)
+    character(32)::index
+    integer::i,j,offset,n,width
+    integer(int64)::count
+    call require(self%n_features_in_>0,'additive_chi2_sampler is not fitted')
+    inputs=input_feature_names(self%n_features_in_,input_features);n=size(inputs)
+    count=int(n,int64)*(1_int64+2_int64*max(0_int64,int(self%sample_steps,int64)-1_int64))
+    call require(count<=huge(n),'AdditiveChi2Sampler feature name count overflow')
+    write(index,'(i0)')max(1_int64,int(self%sample_steps,int64)-1_int64)
+    width=len('additivechi2sampler_')+len(inputs)+1+max(4,3+len_trim(index))
+    allocate(character(width)::names(int(count)))
+    do i=1,n
+      names(i)='additivechi2sampler_'//trim(inputs(i))//'_sqrt'
+    end do
+    offset=n
+    if(self%sample_steps<=1)return
+    do j=1,self%sample_steps-1
+      write(index,'(i0)')j
+      do i=1,n
+        names(offset+i)='additivechi2sampler_'//trim(inputs(i))//'_cos'//trim(index)
+        names(offset+n+i)='additivechi2sampler_'//trim(inputs(i))//'_sin'//trim(index)
+      end do
+      offset=offset+2*n
+    end do
+  end function
   recursive real(dp) function rbf_numpy_sum(a) result(total)
     real(dp), intent(in) :: a(:)
     real(dp) :: partial(8),left,right

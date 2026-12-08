@@ -21060,3 +21060,42 @@ executables (97,114,509 logical / 56,648,485 stored bytes); the
 post-cleanup audit verifies 617 retained files. Sources, modules, objects,
 archives, logs and reports remain. Evidence: validation/results/jl_arrays.
 Nothing is pushed; complete translation remains unfinished.
+
+
+## Kernel-map output feature names (2026-12-08)
+
+Added get_feature_names_out for RBFSampler, SkewedChi2Sampler,
+AdditiveChi2Sampler, Nystroem and PolynomialCountSketch, with a shared internal
+name helper. Component names follow fitted output widths; additive names follow
+input names and current sample_steps, including post-fit mutation. Optional
+input names validate fitted width; no DataFrame name tracking is added.
+Native character padding is trimmed for additive names. No numerical routines,
+algorithm types or wrapper registrations are added or replaced.
+
+Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3: 27 lifecycles / 162 exact
+naming comparisons; dense/CSR fits, 1/3/12 components/steps, Nystroem capping,
+empty/spaced names, constructor mutations, copies and refits. Ten Source
+unfitted/wrong-width failures are paired. MIT methods retain sklearn BSD
+attribution. Core counts remain 225 public types / 207 estimator names.
+
+
+The actual fpm consumer builds the public facade and passes the full naming
+reference. Checked and optimized profiles each pass ten native suites / eleven
+executions and all ten paired naming guards. Three changed interfaces match
+the fresh 299-artifact snapshot; -O3 applies to those modules only, with other
+dependencies and drivers checked. Retained numerical references pass per
+profile: RBF 1,064 configurations / 8,512 groups / 33 guards (522 Source
+nonfinite values), chi2 204 groups, dense Nystroem 408 / 5,760 / 30 guards,
+CSR Nystroem 870 / 15,018 / 29 guards, and PolynomialCountSketch 2,950 groups.
+All 32,444 groups / 92 retained guards pass at their existing tolerances and
+invariant gates. The sketch validator gains an optional report destination,
+preserving the original default and numerical comparison logic.
+
+Final audit verifies frozen inputs, official sources and supplemental source
+hashes, and confirms 293 native sources unchanged relative to 3412199. Only
+two existing numerical modules change, plus the new internal name helper.
+Compression preserves hashes and saves 9,720,493 stored bytes. Cleanup removes
+32 owned temporary executables (182,053,775 logical / 111,732,082
+stored bytes); the post-cleanup audit verifies 631 retained files. Sources,
+modules, objects, archives, logs and reports remain. Evidence:
+validation/results/kernel_names. No push; full translation remains unfinished.

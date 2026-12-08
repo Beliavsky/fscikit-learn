@@ -19312,3 +19312,35 @@ counts and epsilon strictly between zero and one. Bounds that cannot be
 represented in int64 produce a diagnostic, rather than NumPy's invalid-cast
 sentinel. Gaussian/sparse projection automatic sizing checks the int64 bound
 against the feature count before converting to native component dimensions.
+
+
+## Kernel-map output feature names
+
+RBFSampler, SkewedChi2Sampler, AdditiveChi2Sampler, Nystroem and
+PolynomialCountSketch implement `get_feature_names_out(input_features)`;
+the optional input is a character array. All methods require a fitted model
+and validate the input feature count when names are supplied. No DataFrame
+name tracking is added. Returned names are owned allocatable character arrays.
+
+RBF/skewed/Nystroem/PolynomialCountSketch use the lowercase Source class prefix
+and zero-based output indices (for example `rbfsampler0`). The output count
+is taken from fitted state, including Nyström's sample-count cap; changing
+`n_components` after fitting does not change these names until refitting.
+Caller-supplied input names validate width but do not change these prefixes.
+
+AdditiveChi2Sampler uses `additivechi2sampler_<input>_sqrt` for the first block,
+then complete cosine and sine blocks (`_cos1`, `_sin1`, and so on). Default
+inputs are `x0`, `x1`, etc.; explicit names, including interior spaces or empty
+names, are incorporated into each output. Fortran trailing character padding
+is trimmed. Like Source, this method uses the current `sample_steps`, including
+when it changes after fitting; it does not revalidate transform controls.
+
+```fortran
+character(:), allocatable :: names(:)
+names = model%get_feature_names_out()
+! For an additive map fitted on two features:
+names = additive%get_feature_names_out(['mass ', 'speed'])
+```
+
+This adds estimator methods, without new feature-map algorithms or changes
+to wrapper registrations. The shared name-generation module is internal.

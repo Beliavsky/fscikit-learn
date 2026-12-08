@@ -4700,3 +4700,14 @@ scikit-learn 1.6.1 `johnson_lindenstrauss_min_dim` in
 and terms above remain applicable. Fortran scalar expansion/conformant arrays
 replace NumPy broadcasting; diagnostic checks reject nonfinite or unrepresentable
 dimensions instead of NumPy's invalid integer-cast sentinel.
+
+
+### Kernel-map output feature names
+
+The original MIT get_feature_names_out methods for RBFSampler,
+SkewedChi2Sampler, AdditiveChi2Sampler, Nystroem and PolynomialCountSketch
+follow scikit-learn 1.6.1 kernel_approximation.py, ClassNamePrefixFeaturesOutMixin
+in base.py and feature-name validation helpers in utils/validation.py.
+Upstream scikit-learn BSD-3-Clause attribution and terms above remain
+applicable. The shared native name helper is an internal storage adapter;
+Fortran character padding is trimmed when building additive-map names.

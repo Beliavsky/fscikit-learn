@@ -1,6 +1,7 @@
 ! PolynomialCountSketch TensorSketch contracts: sklearn 1.6.1
 ! kernel_approximation.py, BSD-3-Clause. Retained notices in LICENSES/.
 module sklearn_polynomial_count_sketch
+  use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_common, only: dp,require,check_x
   use sklearn_sparse, only: csr_matrix
   use sklearn_stateless_preprocessing, only: sorted_sparse
@@ -19,6 +20,7 @@ module sklearn_polynomial_count_sketch
     integer :: degree=2,n_components=100,random_state=0,n_features_in_=0,n_features_out_=0
     integer, allocatable :: index_hash_(:,:),bit_hash_(:,:)
   contains
+    procedure::get_feature_names_out=>sketch_names
     procedure,private :: fit_dense=>sketch_fit
     procedure,private :: fit_csr=>sketch_fit_csr
     generic :: fit=>fit_dense,fit_csr
@@ -30,6 +32,13 @@ module sklearn_polynomial_count_sketch
     generic :: fit_transform=>fit_transform_dense,fit_transform_csr
   end type
 contains
+  function sketch_names(self,input_features)result(names)
+    class(polynomial_count_sketch),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%index_hash_),'PolynomialCountSketch is not fitted')
+    names=component_feature_names('polynomialcountsketch',self%n_features_in_,self%n_features_out_,input_features)
+  end function
   subroutine check_parameters(self)
     class(polynomial_count_sketch), intent(in) :: self
     call require(ieee_is_finite(self%gamma),'PolynomialCountSketch gamma must be finite')
