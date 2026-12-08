@@ -13,6 +13,7 @@ module sklearn_cross_decomposition
     real(dp), allocatable :: x_mean_(:),y_mean_(:),x_std_(:),y_std_(:)
     real(dp), allocatable :: x_weights_(:,:),y_weights_(:,:),x_rotations_(:,:),y_rotations_(:,:)
   contains
+    procedure :: get_feature_names_out=>projection_names
     procedure :: transform=>project_x
     procedure,private::transform_y_matrix=>project_y,transform_y_vector=>project_y_vector
     generic::transform_y=>transform_y_matrix,transform_y_vector
@@ -51,6 +52,31 @@ module sklearn_cross_decomposition
     generic::fit_transform=>fit_transform_matrix,fit_transform_vector
   end type
 contains
+  function projection_names(self,input_features)result(names)
+    class(projection_data),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    character(32)::prefix,index
+    integer::i,width,count
+    call require(allocated(self%x_rotations_),'cross-decomposition is not fitted')
+    if(present(input_features))call require(size(input_features)==self%n_features_in_, &
+      'cross-decomposition input_features length mismatch')
+    select type(self)
+    type is(pls_regression);prefix='plsregression'
+    type is(pls_canonical);prefix='plscanonical'
+    type is(cca);prefix='cca'
+    type is(pls_svd);prefix='plssvd'
+    class default;call require(.false.,'unknown cross-decomposition feature prefix')
+    end select
+    count=size(self%x_rotations_,2)
+    write(index,'(i0)')max(0,count-1)
+    width=len_trim(prefix)+len_trim(index)
+    allocate(character(width)::names(count))
+    do i=1,count
+      write(index,'(i0)')i-1
+      names(i)=trim(prefix)//trim(index)
+    end do
+  end function
   subroutine preprocess(self,x,y,xc,yc)
     class(projection_data), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)

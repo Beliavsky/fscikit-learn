@@ -20995,3 +20995,33 @@ Cleanup removes 18 owned temporary executables (221,204,376 logical / 114,339,24
 stored bytes); compression saves 1,579,709 stored bytes with hashes preserved.
 Post-cleanup audit verifies 617 retained files. Core counts remain 225 public
 types / 207 sklearn estimator-name counterparts. No push; broader goal active.
+
+
+## Cross-decomposition output feature names (2026-12-08)
+
+Implemented Source-compatible get_feature_names_out for PLSRegression,
+PLSCanonical, CCA and PLSSVD using fitted component widths, optional input-name
+count validation and concrete class prefixes. Source oracle covers 54 fitted
+lifecycles / 216 exact comparisons, scaling, vector/matrix responses, copies,
+constructor changes, refits and constant-response NIPALS stops. Eight Source
+unfitted/wrong-width failures are paired. Native rank restrictions remain;
+no new estimator, extension or composition registration. MIT implementation
+retains sklearn BSD attribution. Core counts remain 225 types / 207 names.
+
+
+The fresh fpm consumer builds the public facade and passes all 216 Source name
+comparisons. Checked and optimized profiles each pass eight native suites /
+twelve executions / eight paired Source error guards. The changed module
+interface matches the fresh 298-artifact package snapshot. Only this module
+uses -O3 in the optimized comparisons; other dependencies and drivers remain
+checked. Retained vector/score comparisons (200 configurations / 3,168 groups),
+target/Pipeline (1,415 / 10,338) and nested-target (1,612 / 13,746) pass in both
+profiles. The retained matrix oracle passes all 760 comparisons per profile.
+
+Final audit verifies frozen inputs and Source references and confirms 294 native
+sources unchanged from f568a80. Compression preserves hashes and saves 989,254
+stored bytes. Cleanup removes 20 owned temporary executables
+(226,270,881 logical / 117,257,937 stored bytes); the post-cleanup
+audit verifies 617 retained files. Sources, modules, objects, archives,
+logs and reports remain. Evidence: validation/results/cross_names. No push;
+complete numerical/API parity and the broader translation remain unfinished.

@@ -19262,3 +19262,28 @@ returns paired X/Y score arrays, obtain Y scores with `transform_y` after
 fitting. PLSSVD remains a projection estimator without predict or score.
 These are typed rank/tuple adapters; no new algorithm or public extension is
 introduced. This addition does not register PLS/CCA with composition protocols.
+
+
+## Cross-decomposition output feature names
+
+All four cross-decomposition types implement `get_feature_names_out()` with
+scikit-learn's lowercase class prefix and zero-based component indices:
+`plsregression0`, `plscanonical0`, `cca0` or `plssvd0`, and so on. The returned
+value is an owned allocatable character array. Its length follows the fitted
+rotation width, including zero-filled components after NIPALS stops on a
+constant response. Changing `n_components` after fitting does not rename or
+resize the fitted output. Refitting updates the output names.
+
+The optional character array `input_features` validates the fitted input
+feature count; its values do not change the generated names. This matches
+scikit-learn fitted on unnamed numeric arrays. DataFrame feature-name tracking
+is outside this native interface. An unfitted model or an input name array
+with the wrong length produces a diagnostic.
+
+```fortran
+character(:), allocatable :: names(:)
+! After fitting a model:
+names = model%get_feature_names_out()
+```
+
+The method does not register new estimator bases in Pipeline or other wrappers.

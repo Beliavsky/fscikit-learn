@@ -27340,3 +27340,42 @@ NTFS compression saves 1,579,709 stored bytes. Cleanup removes 18 owned temporar
 executables (221,204,376 logical / 114,339,240 stored bytes); the post-cleanup
 audit verifies all 617 retained files. Sources, modules, objects, archives, logs
 and reports remain. Nothing is pushed; complete translation remains unfinished.
+
+
+## Cross-decomposition output feature names (2026-12-08)
+
+PLSRegression, PLSCanonical, CCA and PLSSVD now expose
+get_feature_names_out, with Source class-name prefixes and zero-based component
+indices. Fitted rotation widths determine output names independently of
+subsequent constructor changes. Optional input names validate input width,
+as for Source fits on unnamed arrays. Unfitted and wrong-width calls reject.
+Owned model copies retain names after the original is refitted. DataFrame
+name tracking and new wrapper registrations are not added.
+
+The pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 oracle covers 54
+fit/copy/refit lifecycles and 216 exact name comparisons. Cases cover all four
+families, scaling on/off, one/three/ten components, vector and matrix PLS
+regression, and constant-response NIPALS early stops. The retained native
+PLSSVD rank restriction is unchanged. Eight Source naming failures cover
+unfitted/wrong-width calls for every public family. Original MIT code follows
+sklearn's BSD-attributed mixin and validation helpers. Core counts remain
+225 public types / 207 estimator-name counterparts. Complete translation
+remains unfinished; final package/profile and cleanup evidence follows.
+
+
+The fresh fpm consumer builds the public facade and passes all 216 Source name
+comparisons. Checked and optimized profiles each pass eight native suites /
+twelve executions / eight paired Source error guards. The changed module
+interface matches the fresh 298-artifact package snapshot. Only this module
+uses -O3 in the optimized comparisons; other dependencies and drivers remain
+checked. Retained vector/score comparisons (200 configurations / 3,168 groups),
+target/Pipeline (1,415 / 10,338) and nested-target (1,612 / 13,746) pass in both
+profiles. The retained matrix oracle passes all 760 comparisons per profile.
+
+Final audit verifies frozen inputs and Source references and confirms 294 native
+sources unchanged from f568a80. Compression preserves hashes and saves 989,254
+stored bytes. Cleanup removes 20 owned temporary executables
+(226,270,881 logical / 117,257,937 stored bytes); the post-cleanup
+audit verifies 617 retained files. Sources, modules, objects, archives,
+logs and reports remain. Evidence: validation/results/cross_names. No push;
+complete numerical/API parity and the broader translation remain unfinished.

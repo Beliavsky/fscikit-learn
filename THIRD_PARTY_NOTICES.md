@@ -4680,3 +4680,13 @@ R2. Existing sklearn BSD terms remain in `LICENSES/scikit-learn-COPYING`.
 Typed vector/matrix overloads and the explicit one-output predict_vector
 adapter are original MIT integration. The established matrix-returning predict
 and X-score-only fit_transform interfaces remain documented Fortran adapters.
+
+
+### Cross-decomposition output feature names
+
+The original MIT implementation of `get_feature_names_out` for the four
+cross-decomposition estimators follows scikit-learn 1.6.1's
+`ClassNamePrefixFeaturesOutMixin` in `sklearn/base.py` and the validation/name
+generation helpers in `sklearn/utils/validation.py`. Upstream scikit-learn
+BSD-3-Clause attribution and terms above remain applicable. Fitted-array
+widths replace Python's dynamic `_n_features_out` attribute in the typed API.
