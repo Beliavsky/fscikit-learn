@@ -21351,3 +21351,40 @@ bytes); the post-cleanup audit verifies 627 retained files. Sources,
 modules, objects, archives, logs and reports remain. Evidence:
 validation/results/decomposition_names. Nothing is pushed; complete
 translation remains unfinished.
+
+
+2026-12-08: FactorAnalysis generative precision, posterior means and likelihoods.
+Translated Source precision branches and general inverse/logdet paths; shared IPCA linear algebra preserves its default behavior.
+
+
+Final verification builds the public-facade fpm consumer and snapshots 301
+package artifacts, including the new internal probability_linalg module.
+The consumer passes all 1,403 accepted FactorAnalysis state references.
+Checked and optimized profiles each pass ten native suites, all 1,820 factor
+cases (1,403 accepted / 417 expected rejections), five paired unfitted-method
+guards, and all 1,136 IncrementalPCA probability cases (786 accepted / 350
+rejected). Three changed module interfaces match the fresh snapshot. The
+optimized profiles apply -O3 only to those modules, with remaining dependencies
+and drivers checked. Every reported accepted IPCA state result matches its
+committed 771eb13 baseline exactly in each profile.
+
+Retained FactorAnalysis fitting/rotation references pass 6,564 groups across
+396 fixtures, 228 rotation comparisons and all 15 rejection checks per profile.
+Existing roundoff-stop and trivial-rotation diagnostics remain explicit.
+The validator gains an optional results directory, preserving its original
+default destination, fixtures and numerical gates. Dense IncrementalPCA passes
+264 groups per profile. Its 192-case boundary reference retains the same 16
+strict large-offset projection failures with nonzero validator exits; every
+reported native result dictionary matches the baseline exactly. These failures
+remain broader translation work and are not relabeled as Source parity.
+
+Final audit verifies frozen inputs, official sources/backend hashes, 295
+unchanged native sources, unchanged FactorAnalysis fitting/rotation bodies,
+and unchanged default shared product/LU/inverse arithmetic. Hash-preserving
+compression saves 14193726 stored bytes. Cleanup removes 28
+owned temporary executables (177542475 logical / 103362057 stored bytes);
+the post-cleanup audit verifies 633 retained files. Sources, modules,
+objects, archives, logs and reports remain. Evidence:
+validation/results/factor_probability. Original contributions remain MIT with
+retained sklearn, OpenBLAS and LAPACK BSD notices. Nothing is pushed; complete
+translation remains unfinished.

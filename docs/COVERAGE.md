@@ -27811,3 +27811,64 @@ bytes); the post-cleanup audit verifies 627 retained files. Sources,
 modules, objects, archives, logs and reports remain. Evidence:
 validation/results/decomposition_names. Nothing is pushed; complete
 translation remains unfinished.
+
+
+## FactorAnalysis generative precision and likelihoods (2026-12-08)
+
+FactorAnalysis replaces its unconditional Cholesky paths with sklearn 1.6.1's
+constructor-dependent precision branches, general latent inverse for posterior
+transforms, and precision-quadratic / fast_logdet likelihoods. This preserves
+Source behavior for zero components, constructor changes, signed/zero/nonfinite
+noise and nonsingular indefinite states. No pseudoinverse, regularization or
+new covariance constraint is substituted. Successful calls preserve fitted
+arrays and caller IEEE state. Fitting, SVD and rotation bodies are unchanged.
+
+A pinned state-isolated oracle covers 1,820 cases: 1,403 accepted / 417 Source
+rejections. Cases span one/three/six features, empty/partial/full component
+arrays, canonical/dense loadings, None/zero/count/full constructor settings,
+ordinary/signed/zero/single-zero/NaN/infinite noise, covariance, precision,
+posterior means, per-sample likelihood and mean score. All nonfinite masks are
+compared exactly; finite values use the unchanged 2e-10 gate. The initial
+three strict failures are retained and trace to one nearly singular direct
+inverse: Source inversion order changes tiny entries and determinant sign.
+The DGETRI/TRTI2/GEMV adaptation resolves them at the same gates.
+
+Shared generative linear algebra is extracted from IncrementalPCA. Its default
+inverse arithmetic remains unchanged; only FactorAnalysis opts into direct
+Source inverse order. LAPACK/OpenBLAS full BSD notices and attribution are
+retained; original integration remains MIT. Core counts stay 225 public types /
+207 estimator names. Final package/profile, fitted-model and cleanup evidence
+follows below; complete translation remains unfinished.
+
+
+Final verification builds the public-facade fpm consumer and snapshots 301
+package artifacts, including the new internal probability_linalg module.
+The consumer passes all 1,403 accepted FactorAnalysis state references.
+Checked and optimized profiles each pass ten native suites, all 1,820 factor
+cases (1,403 accepted / 417 expected rejections), five paired unfitted-method
+guards, and all 1,136 IncrementalPCA probability cases (786 accepted / 350
+rejected). Three changed module interfaces match the fresh snapshot. The
+optimized profiles apply -O3 only to those modules, with remaining dependencies
+and drivers checked. Every reported accepted IPCA state result matches its
+committed 771eb13 baseline exactly in each profile.
+
+Retained FactorAnalysis fitting/rotation references pass 6,564 groups across
+396 fixtures, 228 rotation comparisons and all 15 rejection checks per profile.
+Existing roundoff-stop and trivial-rotation diagnostics remain explicit.
+The validator gains an optional results directory, preserving its original
+default destination, fixtures and numerical gates. Dense IncrementalPCA passes
+264 groups per profile. Its 192-case boundary reference retains the same 16
+strict large-offset projection failures with nonzero validator exits; every
+reported native result dictionary matches the baseline exactly. These failures
+remain broader translation work and are not relabeled as Source parity.
+
+Final audit verifies frozen inputs, official sources/backend hashes, 295
+unchanged native sources, unchanged FactorAnalysis fitting/rotation bodies,
+and unchanged default shared product/LU/inverse arithmetic. Hash-preserving
+compression saves 14193726 stored bytes. Cleanup removes 28
+owned temporary executables (177542475 logical / 103362057 stored bytes);
+the post-cleanup audit verifies 633 retained files. Sources, modules,
+objects, archives, logs and reports remain. Evidence:
+validation/results/factor_probability. Original contributions remain MIT with
+retained sklearn, OpenBLAS and LAPACK BSD notices. Nothing is pushed; complete
+translation remains unfinished.

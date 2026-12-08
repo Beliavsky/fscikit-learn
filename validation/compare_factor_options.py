@@ -46,7 +46,8 @@ def replay_rotation(raw,rotation):
 
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('--profile',choices=['checked','release'],default='checked')
- parser.add_argument('--executable',type=Path);args=parser.parse_args()
+ parser.add_argument('--executable',type=Path)
+ parser.add_argument('--results-dir',type=Path,default=ROOT/'validation/results');args=parser.parse_args()
  exe=args.executable.resolve() if args.executable else resolve(args.profile,'reference_factor_options_driver')
  shapes=[(48,7,0),(48,7,1),(50,9,3),(52,22,3),(12,18,3),(24,4,4),(20,1,-1)]
  modes=[('lapack',3)]+[('randomized',p) for p in [0,1,2,3,7]]
@@ -135,7 +136,7 @@ def main():
    compare('rotation_matrix',np.eye(count),0,0);compare('rotation_metadata',[0,1],0,0)
   fixtures+=1
   if fixtures%36==0:print(f'{fixtures} factor options fixtures passed',flush=True)
- results=ROOT/'validation/results';results.mkdir(exist_ok=True);source=Path(sklearn.__file__).parent
+ results=args.results_dir;results.mkdir(exist_ok=True);source=Path(sklearn.__file__).parent
  digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
  report=dict(profile=args.profile,fixtures=fixtures,checks=checks,rotations=rotations,max_absolute_errors=errors,
     source_warnings=warnings_seen,roundoff_stop_certificates=stop_certificates,trivial_rotation_certificates=trivial_rotation_certificates,sklearn=sklearn.__version__,numpy=np.__version__,native_sha256=digest(exe),

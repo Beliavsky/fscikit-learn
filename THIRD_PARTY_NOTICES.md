@@ -4771,3 +4771,17 @@ and https://github.com/OpenMathLib/OpenBLAS/tree/v0.3.28/kernel/x86_64.
 Full BSD notices are retained in LICENSES/OpenBLAS-level3-BSD and
 LICENSES/OpenBLAS-LICENSE. Original adapters remain MIT; no external BLAS
 runtime is linked.
+
+
+### FactorAnalysis generative-model linear algebra
+
+The covariance, precision, posterior-mean and likelihood paths follow sklearn
+1.6.1 decomposition/_factor_analysis.py under its retained BSD-3-Clause terms.
+The internal shared LU adapter retains the OpenBLAS 0.3.28 GETF2/DDOT/GEMV
+attribution described above. Its opt-in direct inverse follows LAPACK DGETRI
+and OpenBLAS TRTI2/TRMV order; original adapters remain MIT.
+Sources: https://github.com/OpenMathLib/OpenBLAS/blob/v0.3.28/lapack-netlib/SRC/dgetri.f,
+https://github.com/OpenMathLib/OpenBLAS/blob/v0.3.28/lapack/trti2/trti2_U.c,
+and https://github.com/OpenMathLib/OpenBLAS/blob/v0.3.28/driver/level2/trmv_U.c.
+Full notices: LICENSES/LAPACK-LICENSE.txt, LICENSES/OpenBLAS-level3-BSD and
+LICENSES/OpenBLAS-LICENSE. No BLAS runtime dependency is introduced.

@@ -4,9 +4,10 @@ module sklearn_incremental_pca
   use sklearn_common, only: dp,require,check_x,dense_svd
   use sklearn_sparse, only: csr_matrix
   use sklearn_ieee_math, only: ieee_quotient
+  use sklearn_probability_linalg,only:probability_product,probability_inverse
   use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_kernel_dispatch, only: kernel_blas_dot,kernel_blas_transpose_column,kernel_blas_self_product
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_fma
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status, &
     ieee_set_halting_mode,ieee_all
   implicit none
@@ -41,16 +42,6 @@ contains
     names=component_feature_names('incrementalpca',self%n_features_in_,size(self%components_,1),input_features)
   end function
 
-  function probability_product(a,b)result(product)
-    real(dp),intent(in)::a(:,:),b(:,:)
-    real(dp)::product(size(a,1),size(b,2))
-    integer::i,j
-    do j=1,size(b,2)
-      do i=1,size(a,1)
-        product(i,j)=kernel_blas_dot(a(i,:),b(:,j),size(a,1),size(b,2),i,j)
-      end do
-    end do
-  end function
 
   subroutine check_probability_state(self)
     class(incremental_pca),intent(in)::self
@@ -79,93 +70,7 @@ contains
     call ieee_set_status(status)
   end function
 
-  function probability_inverse(a)result(inverse)
-    real(dp),intent(in)::a(:,:)
-    real(dp),allocatable::inverse(:,:),lu(:,:),rhs(:)
-    integer,allocatable::pivots(:)
-    integer::n,i,j,k,info
-    real(dp)::temp
-    call require(all(ieee_is_finite(a)),'IncrementalPCA precision inverse requires finite values')
-    call probability_lu(a,lu,pivots,info)
-    call require(info==0,'IncrementalPCA precision covariance is singular')
-    n=size(a,1);allocate(inverse(n,n),rhs(n))
-    do j=1,n
-      rhs=0;rhs(j)=1
-      do k=1,n
-        i=pivots(k);temp=rhs(k);rhs(k)=rhs(i);rhs(i)=temp
-      end do
-      do i=1,n
-        rhs(i)=rhs(i)-dot_product(lu(i,:i-1),rhs(:i-1))
-      end do
-      do i=n,1,-1
-        rhs(i)=(rhs(i)-dot_product(lu(i,i+1:),rhs(i+1:)))/lu(i,i)
-      end do
-      inverse(:,j)=rhs
-    end do
-  end function
 
-  subroutine probability_lu(a,lu,pivots,info)
-    ! SciPy's OpenBLAS 0.3.28 GETF2_K, including strided DDOT and GEMV_N
-    ! reduction order. Copyright 2009/2010 The University of Texas at Austin;
-    ! GEMV/DDOT Copyright (c) 2014 The OpenBLAS Project. BSD notices are
-    ! retained in LICENSES/OpenBLAS-level3-BSD and OpenBLAS-LICENSE.
-    real(dp),intent(in)::a(:,:)
-    real(dp),allocatable,intent(out)::lu(:,:)
-    integer,allocatable,intent(out)::pivots(:)
-    integer,intent(out)::info
-    integer::n,j,i,k,p,whole,first,count,l
-    real(dp)::temp,inverse,part,lane(2)
-    n=size(a,1);lu=a;allocate(pivots(n));info=0
-    do j=1,n
-      do i=1,j-1
-        p=pivots(i);temp=lu(i,j);lu(i,j)=lu(p,j);lu(p,j)=temp
-      end do
-      do i=2,j-1
-        whole=i-1-mod(i-1,4);lane=0
-        do first=1,whole,4
-          do l=0,1
-            part=ieee_fma(lu(i,first+l),lu(first+l,j),lu(i,first+l+2)*lu(first+l+2,j))
-            lane(l+1)=lane(l+1)+part
-          end do
-        end do
-        do k=whole+1,i-1
-          lane(1)=ieee_fma(lu(i,k),lu(k,j),lane(1))
-        end do
-        lu(i,j)=lu(i,j)-(lane(1)+lane(2))
-      end do
-      whole=n-j+1-mod(n-j+1,4)
-      do i=j,n
-        if(i<j+whole)then
-          first=1
-          do while(j-first>=2)
-            count=2;if(j-first>=4)count=4
-            part=ieee_fma(lu(i,first),lu(first,j),lu(i,first+1)*lu(first+1,j))
-            do k=first+2,first+count-1
-              part=ieee_fma(lu(i,k),lu(k,j),part)
-            end do
-            lu(i,j)=lu(i,j)-part;first=first+count
-          end do
-          if(first<j)lu(i,j)=lu(i,j)-lu(i,first)*lu(first,j)
-        else
-          part=0
-          do k=1,j-1
-            part=ieee_fma(lu(i,k),lu(k,j),part)
-          end do
-          lu(i,j)=lu(i,j)-part
-        end if
-      end do
-      p=j-1+maxloc(abs(lu(j:,j)),dim=1);pivots(j)=p
-      if(lu(p,j)==0)then
-        if(info==0)info=j
-      else if(abs(lu(p,j))>=tiny(1._dp))then
-        inverse=1/lu(p,j)
-        do k=1,j
-          temp=lu(j,k);lu(j,k)=lu(p,k);lu(p,k)=temp
-        end do
-        lu(j+1:,j)=lu(j+1:,j)*inverse
-      end if
-    end do
-  end subroutine
 
   function ipca_precision(self)result(precision)
     ! Preserve the Source zero-component and zero-noise branches, followed

@@ -74,6 +74,10 @@ dense, CSR or streamed fitting; see the
 PCA, IncrementalPCA and TruncatedSVD provide output feature names based on
 their fitted components; see the [naming API](docs/API.md#pca-family-output-feature-names).
 
+FactorAnalysis supports generative precision, posterior transforms and
+likelihoods with sklearn's constructor-dependent branches; see the
+[generative-model API](docs/API.md#factoranalysis-generative-model-branches).
+
 PLSRegression, PLSCanonical, CCA and PLSSVD accept vector or matrix responses.
 The predictive families provide `predict_vector` for one output and weighted
 R2 scores; see [the cross-decomposition API](docs/API.md#cross-decomposition-vector-responses-and-weighted-scores).

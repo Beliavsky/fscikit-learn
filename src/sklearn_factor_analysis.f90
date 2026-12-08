@@ -2,6 +2,11 @@
 ! See THIRD_PARTY_NOTICES.md for upstream attribution.
 module sklearn_factor_analysis
   use sklearn_common
+  use sklearn_probability_linalg,only:probability_product,probability_inverse
+  use sklearn_kernel_dispatch,only:kernel_blas_self_product
+  use sklearn_determinant,only:fast_logdet
+  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status, &
+    ieee_set_halting_mode,ieee_all
   use sklearn_randomized_svd_core, only: randomized_svd
   use sklearn_legacy_rng, only: legacy_random_state
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
@@ -132,43 +137,71 @@ contains
     end do
     self%components_=transpose(matmul(loadings,self%rotation_matrix_))
   end subroutine
+  subroutine check_model(self)
+    class(factor_analysis),intent(in)::self
+    call require(allocated(self%components_).and.allocated(self%noise_variance_), 'FactorAnalysis is not fitted')
+    call require(size(self%components_,2)==size(self%noise_variance_),'FactorAnalysis noise/component width mismatch')
+  end subroutine
   function fa_covariance(self) result(cov)
-    class(factor_analysis), intent(in) :: self
-    real(dp), allocatable :: cov(:,:)
-    integer :: j
-    call require(allocated(self%components_),'FactorAnalysis is not fitted')
-    cov=matmul(transpose(self%components_),self%components_)
+    class(factor_analysis),intent(in)::self
+    real(dp),allocatable::cov(:,:)
+    type(ieee_status_type)::status
+    integer::j
+    call check_model(self);call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    cov=kernel_blas_self_product(transpose(self%components_))
     do j=1,size(cov,1)
       cov(j,j)=cov(j,j)+self%noise_variance_(j)
     end do
+    call ieee_set_status(status)
   end function
-  function inverse(a) result(inv)
-    real(dp), intent(in) :: a(:,:)
-    real(dp) :: inv(size(a,1),size(a,2)),l(size(a,1),size(a,2)),e(size(a,1))
-    integer :: j
-    l=cholesky_factor(a)
-    do j=1,size(a,1)
-      e=0; e(j)=1; inv(:,j)=solve_upper(transpose(l),solve_lower(l,e))
-    end do
+  function fa_precision(self)result(precision)
+    class(factor_analysis),intent(in)::self
+    real(dp),allocatable::precision(:,:),middle(:,:),weighted(:,:)
+    type(ieee_status_type)::status
+    integer::p,k,j
+    call check_model(self);call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    p=size(self%components_,2);k=size(self%components_,1)
+    if(self%n_components==0)then
+      allocate(precision(p,p));precision=0
+      do j=1,p
+        precision(j,j)=1/self%noise_variance_(j)
+      end do
+    else if(self%n_components==p)then
+      precision=probability_inverse(self%get_covariance(),'FactorAnalysis precision',source_order=.true.)
+    else
+      weighted=self%components_/spread(self%noise_variance_,1,k)
+      middle=probability_product(weighted,transpose(self%components_))
+      do j=1,k
+        middle(j,j)=middle(j,j)+1
+      end do
+      precision=probability_product(transpose(self%components_), &
+        probability_product(probability_inverse(middle,'FactorAnalysis precision',source_order=.true.),self%components_))
+      precision=precision/spread(self%noise_variance_,2,p)
+      precision=precision/(-spread(self%noise_variance_,1,p))
+      do j=1,p
+        precision(j,j)=precision(j,j)+1/self%noise_variance_(j)
+      end do
+    end if
+    call ieee_set_status(status)
   end function
-  function fa_precision(self) result(precision)
-    class(factor_analysis), intent(in) :: self
-    real(dp), allocatable :: precision(:,:)
-    precision=inverse(self%get_covariance())
-  end function
-  function fa_transform(self,x) result(z)
-    class(factor_analysis), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: z(:,:),w(:,:),c(:,:)
-    integer :: k,j
-    call require(allocated(self%components_),'FactorAnalysis is not fitted')
-    call check_xy(transpose(x),size(self%mean_)); k=size(self%components_,1)
-    w=self%components_/spread(self%noise_variance_,1,k)
-    c=matmul(w,transpose(self%components_))
+  function fa_transform(self,x)result(z)
+    class(factor_analysis),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:),weighted(:,:),middle(:,:),centered(:,:)
+    type(ieee_status_type)::status
+    integer::k,j
+    call check_model(self);call require(allocated(self%mean_),'FactorAnalysis is not fitted')
+    call check_xy(transpose(x),size(self%mean_));k=size(self%components_,1)
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    weighted=self%components_/spread(self%noise_variance_,1,k)
+    middle=probability_product(weighted,transpose(self%components_))
     do j=1,k
-      c(j,j)=c(j,j)+1
+      middle(j,j)=middle(j,j)+1
     end do
-    z=matmul(matmul(x-spread(self%mean_,1,size(x,1)),transpose(w)),inverse(c))
+    centered=x-spread(self%mean_,1,size(x,1))
+    z=probability_product(probability_product(centered,transpose(weighted)), &
+      probability_inverse(middle,'FactorAnalysis transform',source_order=.true.))
+    call ieee_set_status(status)
   end function
   function fa_fit_transform(self,x) result(z)
     class(factor_analysis), intent(inout) :: self
@@ -176,25 +209,27 @@ contains
     real(dp), allocatable :: z(:,:)
     call self%fit(x); z=self%transform(x)
   end function
-  function fa_score_samples(self,x) result(scores)
-    class(factor_analysis), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    real(dp) :: scores(size(x,1))
-    real(dp), allocatable :: xc(:,:),l(:,:)
-    integer :: i
-    call require(allocated(self%components_),'FactorAnalysis is not fitted')
+  function fa_score_samples(self,x)result(scores)
+    class(factor_analysis),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp)::scores(size(x,1))
+    real(dp),allocatable::centered(:,:),precision(:,:),projected(:,:)
+    type(ieee_status_type)::status
+    call check_model(self);call require(allocated(self%mean_),'FactorAnalysis is not fitted')
     call check_xy(transpose(x),size(self%mean_))
-    l=cholesky_factor(self%get_covariance()); xc=x-spread(self%mean_,1,size(x,1))
-    do i=1,size(x,1)
-      scores(i)=-0.5_dp*(sum(solve_lower(l,xc(i,:))**2)+size(x,2)*log(2*acos(-1._dp)))
-    end do
-    do i=1,size(l,1)
-      scores=scores-log(l(i,i))
-    end do
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    centered=x-spread(self%mean_,1,size(x,1));precision=self%get_precision()
+    projected=probability_product(centered,precision)
+    scores=-.5_dp*sum(centered*projected,dim=2)
+    scores=scores-.5_dp*(size(x,2)*log(2*acos(-1._dp))-fast_logdet(precision))
+    call ieee_set_status(status)
   end function
   real(dp) function fa_score(self,x) result(score)
     class(factor_analysis), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     score=sum(self%score_samples(x))/size(x,1)
+    call ieee_set_status(status)
   end function
 end module

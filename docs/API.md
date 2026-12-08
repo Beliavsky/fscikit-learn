@@ -19464,3 +19464,21 @@ PCA and thin randomized TruncatedSVD fits. Changing the constructor component
 count after fitting preserves the fitted output names; refitting updates them.
 Copied models retain their own names after the original model is refitted.
 Unfitted and wrong-width calls report controlled errors.
+
+
+## FactorAnalysis generative-model branches
+
+FactorAnalysis covariance, precision, transform, score_samples and score follow
+the sklearn 1.6.1 generative formulas. Precision selects its zero-component,
+full-component direct inverse or matrix inversion lemma using the current
+n_components setting. Native -1 represents Python None. Posterior transforms
+use a general inverse of the latent covariance, and likelihoods use the
+precision quadratic form and fast_logdet convention.
+
+Nonsingular indefinite matrices follow Source arithmetic. Covariance and
+accepted IEEE branches may return NaN or infinity; inverse inputs rejected by
+Source produce controlled errors. Query validation and fitted arrays remain
+preserved, as do IEEE flags and halting modes on successful returns. Fitting,
+SVD and rotation bodies are unchanged. Internal shared linear algebra keeps
+IncrementalPCA's existing inverse order, while FactorAnalysis selects the
+Source direct-inverse order. No external BLAS runtime is required.
