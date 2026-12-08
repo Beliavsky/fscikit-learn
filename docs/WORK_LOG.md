@@ -20776,3 +20776,28 @@ is retained alongside final passing evidence. Removed 21 owned executables
 62633437 further stored bytes; 618 retained files audited.
 Evidence: validation/results/adaboost_r2_states. MIT/upstream notices kept;
 counts225/207; no push. Overall translation goal remains incomplete/active.
+
+
+2026-12-08: Sparse Bagging fitting, queries, sampling and OOB
+Added native CSR/CSC Bagging fitting and CSR prediction/probability/weighted
+score paths; CSC fits use an owned CSR adapter. Shared sparse leaf dispatch
+avoids the ensemble dependency cycle. Shared raw CSR column gathers retain
+SciPy ordering/duplicates and ColumnTransformer diagnostics. Bagging now uses
+existing weighted Perceptron/ElasticNet APIs; shared seeding covers Perceptron,
+Ridge and coordinate estimators. Existing warm clone reset/history adaptations
+remain explicit. Sparse Pipeline Bagging tails, matrix targets, decision and
+log-probability aggregation are not added.
+Checked and optimized profiles pass real fpm facade consumer and 295-artifact
+snapshot, six matching recompiled module interfaces, 3212 accepted configurations,
+5156 fitted snapshots / 153036 groups, 268 paired Source rejections and seven
+native guards. Exact SciPy raw gather references: 126 cases. Retained dense
+Bagging: 527 fixtures / 32162 groups without tree certificates; boosting-child
+Bagging: 126 fixtures / 3666 groups; sparse AdaBoost: 3024 fits / 52882 groups.
+Finite tolerance is 3e-8 absolute-plus-relative; 2000 NaN matches retained.
+Wide 1000x20000 CSR / 2000-entry Dummy-member lifecycle peaks at 9650176 and
+9543680 bytes versus 160000000 dense bytes. This is a storage test, not a
+feature-dependent learning benchmark. Baseline a3fa6d2 retains 286 unchanged
+native sources. Reports: validation/results/sparse_bagging. Hash-preserving
+compression saves 33314976 bytes; cleanup removes 22 owned temporary EXEs for
+264606865 further stored bytes; 637 retained files pass post-cleanup hash audit.
+Original MIT and existing upstream BSD terms retained. No push. Goal ongoing.

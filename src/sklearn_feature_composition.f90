@@ -1,6 +1,7 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
+  use sklearn_sparse_indexing,only:csr_columns
   use sklearn_sparse,only:csr_matrix,csr_from_dense
   use sklearn_feature_storage,only:composition_matrix,composition_validate
   use sklearn_libsvm_sparse,only:svm_sorted
@@ -906,52 +907,11 @@ contains
     end if
     call require(all(columns>=1).and.all(columns<=x%n_cols),'ColumnTransformer column index out of bounds')
   end function
-  integer function column_bound(keys,value,upper)result(a)
-    integer,intent(in)::keys(:),value
-    logical,intent(in)::upper
-    integer::b,m
-    a=1;b=size(keys)+1
-    do while(a<b)
-      m=a+(b-a)/2
-      if(keys(m)<value.or.(upper.and.keys(m)==value))then
-        a=m+1
-      else
-        b=m
-      end if
-    end do
-  end function
   function column_gather(x,columns)result(z)
-    ! SciPy CSR minor fancy indexing: input-node order, then NumPy argsort ties.
-    ! Default-integer keys are exactly represented by the shared real64 sorter.
     type(csr_matrix),intent(in)::x
     integer,intent(in)::columns(:)
     type(csr_matrix)::z
-    integer,allocatable::order(:),keys(:)
-    integer(int64)::stored
-    integer::i,j,k,a,b,used
-    call x%validate()
-    call require(all(columns>=1).and.all(columns<=x%n_cols),'ColumnTransformer column index out of bounds')
-    order=numpy_argsort(real(columns,dp));keys=columns(order);stored=0
-    do k=1,x%nnz()
-      a=column_bound(keys,x%indices(k),.false.)
-      b=column_bound(keys,x%indices(k),.true.)
-      stored=stored+b-a
-    end do
-    call require(stored<int(huge(1),int64),'ColumnTransformer gathered count exceeds integer range')
-    z%n_rows=x%n_rows;z%n_cols=size(columns)
-    allocate(z%indptr(z%n_rows+1),z%indices(int(stored)),z%data(int(stored)))
-    used=0;z%indptr(1)=1
-    do i=1,x%n_rows
-      do k=x%indptr(i),x%indptr(i+1)-1
-        a=column_bound(keys,x%indices(k),.false.)
-        b=column_bound(keys,x%indices(k),.true.)
-        do j=a,b-1
-          used=used+1;z%indices(used)=order(j);z%data(used)=x%data(k)
-        end do
-      end do
-      z%indptr(i+1)=used+1
-    end do
-    call z%validate()
+    z=csr_columns(x,columns,'ColumnTransformer')
   end function
   logical function column_sparse_choice(blocks,threshold)result(sparse)
     type(composition_matrix),intent(in)::blocks(:)

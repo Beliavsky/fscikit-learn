@@ -26781,3 +26781,71 @@ validation/results/adaboost_r2_states and its recorded workspaces. Existing
 MIT integration and retained upstream ordering/sklearn notices remain unchanged.
 Counts stay 225 public types / 207 estimator names. Full sklearn equivalence
 remains unfinished; nothing was pushed.
+
+
+## Sparse Bagging fitting and queries: final verification (2026-12-08)
+
+BaggingClassifier and BaggingRegressor now accept CSR/CSC fitting, CSR
+prediction and weighted scoring, and classifier CSR probabilities. CSC fitting
+uses an owned CSR adapter. This supersedes earlier dense-only Bagging storage
+limits. Supported native leaf bases retain their own parameter/storage limits;
+forest, nested-Bagging and arbitrary estimator protocols are not introduced.
+Sparse Bagging as a Pipeline tail is not added by this increment.
+
+The shared controller retains Source sampling seeds, weighted bootstrap counts,
+unweighted row gathers, feature subsets/repeated draws, warm growth and OOB
+aggregation. Sparse designs remain compressed. The existing ColumnTransformer
+CSR minor indexing moves to a shared utility without changing its diagnostics
+or raw node order. Leaf dispatch is separated from forest dispatch to avoid
+an ensemble module dependency cycle. Existing weighted Perceptron and
+ElasticNet/Lasso fits are now recognized by Bagging for dense and sparse input.
+The shared seed dispatcher also propagates random_state to Perceptron, Ridge
+and ElasticNet/Lasso, as Source does. Existing clone resets retain constructor
+controls while discarding warm fitted coordinate state.
+
+Against sklearn 1.6.1, NumPy 2.2.6 and SciPy 1.15.3, the new reference matrix
+covers 3,480 configurations: 3,212 accepted configurations, 5,156 accepted
+fitted snapshots and 268 paired Source/native rejections. Checked and optimized
+profiles each pass 153,036 response/state groups, including 2,000 NaN value
+matches. Finite comparisons use absolute-plus-relative tolerance 3e-8; integer
+metadata comparisons are exact. Ill-conditioned finite Source scores can have
+huge magnitudes, so the raw maximum absolute difference is not a useful
+standalone accuracy claim. Parent/member predictions, probabilities/classes,
+weighted scores, OOB results, sample/feature draws, seeds and tree states are
+compared with Source. Dense/CSR/CSC and unsorted duplicate CSR inputs, absent,
+positive and zero weights, bootstrap settings, repeated feature draws,
+subsampling and warm counts [2,4,4,5] are covered. Bases include default/limited
+trees, ExtraTree, AdaBoost, classic boosting, KNN, Dummy, OLS, Ridge, ElasticNet,
+SGD regression, Perceptron and MultinomialNB, as applicable to each task.
+
+The existing native warm-history adaptation is explicit: native metadata
+retains all historical member draws; Source exposes only the latest warm
+batch through estimators_samples_. Reference histories are reconstructed
+using Source's own index generator. Source OOB single-class broadcasting and
+incompatible class-shape rejection remain explicit. Decision-function and
+log-probability aggregation are still absent; scalar target scope remains.
+
+Independent SciPy CSR column selection passes 126 cases with exact raw index,
+row-pointer and data-bit comparisons, including signed zero, NaN, infinities
+and repeated selections of up to 257 columns. Both profiles retain 527 dense
+Bagging fixtures / 32,162 groups with no tree certificates, 126 boosting-child
+Bagging fixtures / 3,666 groups and the prior 3,024 sparse AdaBoost fits /
+52,882 groups. Eight native suites and seven explicit guards pass per profile;
+the 268 paired rejections are also checked for intended diagnostics without
+floating-point, segmentation or bounds failures. A real fpm facade consumer
+passes and supplies the 295-file dependency snapshot; six recompiled module
+interfaces match that snapshot in each profile.
+
+A 1,000 x 20,000 CSR design with 2,000 stored entries, four Dummy members,
+500 sample draws and OOB aggregation peaks at 9,650,176 bytes checked and
+9,543,680 bytes optimized, below the 160,000,000-byte dense design alone.
+This verifies sparse storage/sampling lifecycle, not learning performance of
+feature-dependent bases on that wide design. Original MIT integration and
+retained sklearn/SciPy BSD notices continue to apply. Detailed local evidence
+is retained under validation/results/sparse_bagging.
+
+Final artifact audit preserves 286 unchanged native sources relative to a3fa6d2.
+Hash-preserving NTFS compression recovers 33,314,976 stored bytes. After all
+checks finish, 22 task-owned temporary executables are removed, recovering
+264,606,865 further stored bytes. Post-cleanup hashes verify 637 retained
+files; sources, module interfaces, objects, archives, logs and reports remain.

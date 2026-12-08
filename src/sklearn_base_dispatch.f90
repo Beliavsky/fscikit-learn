@@ -7,7 +7,7 @@ module sklearn_base_dispatch
   use sklearn_model_selection, only: ridge_cv
   use sklearn_weighted_linear, only: weighted_ridge_loo
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels,label_index
-  use sklearn_linear_model, only: linear_regression,elastic_net,logistic_regression,perceptron, &
+  use sklearn_linear_model, only: linear_regression,ridge,elastic_net,logistic_regression,perceptron, &
     passive_aggressive_classifier,passive_aggressive_regressor,ransac_regressor,theil_sen_regressor,huber_regressor,tweedie_regressor,bayesian_ridge
   use sklearn_ridge_classification, only: ridge_classifier
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
@@ -560,6 +560,12 @@ contains
       model%tree_random_state=value
       model%random_state=rng%integer_index(2147483647)-1
     type is(sgd_classifier)
+      model%random_state=value
+    type is(perceptron)
+      model%random_state=value
+    type is(ridge)
+      model%random_state=value
+    class is(elastic_net)
       model%random_state=value
     type is(linear_svc)
       model%random_state=value

@@ -93,6 +93,9 @@ AdaBoost classification and R2 regression support CSR/CSC fitting, CSR staged
 queries and scalar sparse pipelines/target wrappers; see the [AdaBoost storage API](docs/API.md#adaboost-sparse-features).
 R2 also retains Source IEEE weight/importance states and NumPy-compatible
 weighted medians; see the [R2 numerical contract](docs/API.md#adaboostr2-ieee-states-and-prediction-ordering).
+Bagging classifiers and regressors accept CSR/CSC fitting and CSR prediction,
+including sparse feature/sample draws, warm growth and OOB aggregation; see
+[the sparse Bagging API](docs/API.md#bagging-sparse-features).
 Matrix-target cross-validation supports documented native estimator families, with multiple scores,
 out-of-fold predictions and probability lists; see [API details](docs/API.md).
 

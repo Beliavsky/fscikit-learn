@@ -1,12 +1,18 @@
 ! Bagging: sklearn 1.6.1 ensemble/_bagging.py and _base.py (BSD-3-Clause).
-! Dense native adaptation; see THIRD_PARTY_NOTICES.md and LICENSES.
+! Native dense/CSR adaptation; see THIRD_PARTY_NOTICES.md and LICENSES.
 module sklearn_bagging
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc
+  use sklearn_libsvm_sparse,only:sparse_rows
+  use sklearn_sparse_indexing,only:csr_columns
+  use sklearn_sparse_leaf_dispatch,only:sparse_train_classifier,sparse_train_regressor, &
+    sparse_labels,sparse_regression,sparse_probabilities,sparse_leaf_supported
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit
   use sklearn_sgd_clone, only: reset_sgd_fit
   use sklearn_composite_scores, only: score_weights,regression_score
   use sklearn_weighted_linear, only: weighted_linear
   use sklearn_common, only: dp,require,finite_x=>check_x,unique_labels,label_index,dense_svd
-  use sklearn_linear_model, only: linear_regression,ridge,huber_regressor,fit_huber_column_subset
+  use sklearn_linear_model, only: linear_regression,ridge,elastic_net,perceptron,huber_regressor,fit_huber_column_subset
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
   use sklearn_base_dispatch, only: train_classifier,train_regressor,labels,regression,probabilities, &
     base_weighted,base_supported,base_proba,base_classes,seed_base
@@ -40,19 +46,30 @@ module sklearn_bagging
     integer :: n_classes_=0
     real(dp), allocatable :: oob_decision_function_(:,:)
   contains
-    procedure :: fit=>classifier_fit
-    procedure :: predict=>classifier_predict
-    procedure :: predict_proba=>classifier_probability
-    procedure :: score=>classifier_score
+    procedure,private::classifier_fit_dense=>classifier_fit,classifier_fit_csr=>classifier_fit_csr,classifier_fit_csc=>classifier_fit_csc
+    generic::fit=>classifier_fit_dense,classifier_fit_csr,classifier_fit_csc
+    procedure,private::classifier_predict_dense=>classifier_predict,classifier_predict_csr=>classifier_predict_csr
+    generic::predict=>classifier_predict_dense,classifier_predict_csr
+    procedure,private::classifier_probability_dense=>classifier_probability,classifier_probability_csr=>classifier_probability_csr
+    generic::predict_proba=>classifier_probability_dense,classifier_probability_csr
+    procedure,private::classifier_score_dense=>classifier_score,classifier_score_csr=>classifier_score_csr
+    generic::score=>classifier_score_dense,classifier_score_csr
   end type
   type, extends(bagging_storage) :: bagging_regressor
     real(dp), allocatable :: oob_prediction_(:)
   contains
-    procedure :: fit=>regressor_fit
-    procedure :: predict=>regressor_predict
-    procedure :: score=>regressor_score
+    procedure,private::regressor_fit_dense=>regressor_fit,regressor_fit_csr=>regressor_fit_csr,regressor_fit_csc=>regressor_fit_csc
+    generic::fit=>regressor_fit_dense,regressor_fit_csr,regressor_fit_csc
+    procedure,private::regressor_predict_dense=>regressor_predict,regressor_predict_csr=>regressor_predict_csr
+    generic::predict=>regressor_predict_dense,regressor_predict_csr
+    procedure,private::regressor_score_dense=>regressor_score,regressor_score_csr=>regressor_score_csr
+    generic::score=>regressor_score_dense,regressor_score_csr
   end type
 contains
+  subroutine reset_bagging_base(model)
+    class(*),intent(inout)::model
+    call reset_sgd_fit(model);call reset_boosting_fit(model);call reset_mlp_fit(model)
+  end subroutine
   ! Source's parent validate_data uses ensure_all_finite=False for X.
   subroutine check_xy(x,n)
     real(dp), intent(in) :: x(:,:)
@@ -64,6 +81,10 @@ contains
     class(*), intent(in) :: model
     value=base_weighted(model)
     select type(model)
+    class is(elastic_net)
+      value=.true.
+    type is(perceptron)
+      value=.true.
     type is(linear_regression)
       value=.true.
     type is(ridge)
@@ -81,6 +102,8 @@ contains
       call weighted_linear(model,x,y,w,0._dp)
     type is(ridge)
       call weighted_linear(model,x,y,w,model%alpha)
+    class is(elastic_net)
+      call model%fit(x,y,w)
     class default
       call train_regressor(model,x,y,w)
     end select
@@ -115,12 +138,14 @@ contains
     end if
   end subroutine
 
-  subroutine fit_members(self,x,yr,yc,estimator,sample_weight)
+  subroutine fit_members(self,x,yr,yc,estimator,sample_weight,sparse_design)
     class(bagging_storage), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),yr(:)
     integer, intent(in) :: yc(:)
     class(*), intent(in), optional :: estimator
     real(dp), intent(in), optional :: sample_weight(:)
+    type(csr_matrix),optional,intent(in)::sparse_design
+    type(csr_matrix)::csr_design
     type(decision_tree_classifier) :: default_c
     type(decision_tree_regressor) :: default_r
     type(bagging_member), allocatable :: members(:)
@@ -130,20 +155,19 @@ contains
     type(legacy_random_state) :: rng,draw_rng
     integer :: n,p,m,nf,old,b,i,seed
     logical :: classifier,weighted
-    n=size(x,1); p=size(x,2); classifier=size(yc)>0
+    n=max(size(yr),size(yc));p=size(x,2);classifier=size(yc)>0
     call controls(self,n,p,m,nf,old)
     if(allocated(self%estimator_)) deallocate(self%estimator_)
     if(present(estimator)) then
       allocate(self%estimator_,source=estimator)
-      call reset_sgd_fit(self%estimator_)
-      call reset_boosting_fit(self%estimator_)
-      call reset_mlp_fit(self%estimator_)
+      call reset_bagging_base(self%estimator_)
     else if(classifier) then
       allocate(self%estimator_,source=default_c)
     else
       allocate(self%estimator_,source=default_r)
     end if
     call require(base_supported(self%estimator_,classifier),'unsupported native bagging base')
+    if(present(sparse_design))call require(sparse_leaf_supported(self%estimator_,classifier),'bagging base has no native CSR fit bridge')
     weighted=consumes_weights(self%estimator_)
     allocate(w(n),current(n)); w=1
     if(present(sample_weight)) then
@@ -163,9 +187,7 @@ contains
     do b=old+1,self%n_estimators
       seed=rng%integer_index(2147483647)-1; seeds(b)=seed
       allocate(members(b)%estimator,source=self%estimator_)
-      call reset_sgd_fit(members(b)%estimator)
-      call reset_boosting_fit(members(b)%estimator)
-      call reset_mlp_fit(members(b)%estimator)
+      call reset_bagging_base(members(b)%estimator)
       call seed_base(members(b)%estimator,seed)
       call draw_rng%seed(seed)
       features(b)%values=sample_indices(draw_rng,p,nf,self%bootstrap_features)
@@ -183,18 +205,41 @@ contains
           current(samples(b)%values)=w(samples(b)%values)
         end if
         call require(all(ieee_is_finite(current)),'bagging bootstrap weight overflow')
-        design=x(:,features(b)%values)
-        if(classifier) then
-          call train_classifier(members(b)%estimator,design,yc,current)
+        if(present(sparse_design))then
+          if(nf==p.and..not.self%bootstrap_features)then
+            csr_design=sparse_design
+          else
+            csr_design=csr_columns(sparse_design,features(b)%values)
+          end if
+          if(classifier)then
+            call sparse_train_classifier(members(b)%estimator,csr_design,yc,current)
+          else
+            call sparse_train_regressor(members(b)%estimator,csr_design,yr,current)
+          end if
         else
-          call fit_weighted_regression(members(b)%estimator,design,yr,current)
+          design=x(:,features(b)%values)
+          if(classifier)then
+            call train_classifier(members(b)%estimator,design,yc,current)
+          else
+            call fit_weighted_regression(members(b)%estimator,design,yr,current)
+          end if
         end if
       else
-        design=x(samples(b)%values,features(b)%values)
-        if(classifier) then
-          call train_classifier(members(b)%estimator,design,yc(samples(b)%values))
+        if(present(sparse_design))then
+          csr_design=sparse_rows(sparse_design,samples(b)%values)
+          if(nf/=p.or.self%bootstrap_features)csr_design=csr_columns(csr_design,features(b)%values)
+          if(classifier)then
+            call sparse_train_classifier(members(b)%estimator,csr_design,yc(samples(b)%values))
+          else
+            call sparse_train_regressor(members(b)%estimator,csr_design,yr(samples(b)%values))
+          end if
         else
-          call train_regressor(members(b)%estimator,design,yr(samples(b)%values))
+          design=x(samples(b)%values,features(b)%values)
+          if(classifier)then
+            call train_classifier(members(b)%estimator,design,yc(samples(b)%values))
+          else
+            call train_regressor(members(b)%estimator,design,yr(samples(b)%values))
+          end if
         end if
       end if
     end do
@@ -396,4 +441,217 @@ contains
     real(dp), allocatable :: predicted(:)
     predicted=self%predict(x); value=regression_score(y,predicted,sample_weight)
   end function
+  subroutine classifier_fit_csr(self,x,y,estimator,sample_weight)
+    class(bagging_classifier), intent(inout) :: self
+    type(csr_matrix),intent(in)::x
+    integer, intent(in) :: y(:)
+    class(*), intent(in), optional :: estimator
+    real(dp), intent(in), optional :: sample_weight(:)
+    integer, allocatable :: encoded(:),classes(:)
+    integer :: i
+    real(dp),allocatable::dummy(:,:)
+    call check_csr(x,size(y));allocate(dummy(0,x%n_cols)); classes=unique_labels(y)
+    if(self%warm_start.and.allocated(self%classes_)) then
+      call require(size(classes)==size(self%classes_),'bagging warm_start class count mismatch')
+      call require(all(classes==self%classes_),'bagging warm_start classes changed')
+    end if
+    self%classes_=classes; self%n_classes_=size(classes)
+    encoded=[(label_index(classes,y(i))-1,i=1,size(y))]
+    call fit_members(self,dummy,[real(dp)::],encoded,estimator,sample_weight,x)
+    if(allocated(self%oob_decision_function_)) deallocate(self%oob_decision_function_)
+    if(self%oob_score) call classifier_oob_csr(self,x,encoded)
+  end subroutine
+  subroutine classifier_fit_csc(self,x,y,estimator,sample_weight)
+    class(bagging_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    class(*),optional,intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call x%validate()
+    call classifier_fit_csr(self,csr_from_csc(x),y,estimator,sample_weight)
+  end subroutine
+  subroutine regressor_fit_csr(self,x,y,estimator,sample_weight)
+    class(bagging_regressor), intent(inout) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    class(*), intent(in), optional :: estimator
+    real(dp), intent(in), optional :: sample_weight(:)
+    real(dp),allocatable::dummy(:,:)
+    call check_csr(x,size(y));allocate(dummy(0,x%n_cols)); call finite_x(reshape(y,[size(y),1]))
+    call fit_members(self,dummy,y,[integer::],estimator,sample_weight,x)
+    if(allocated(self%oob_prediction_)) deallocate(self%oob_prediction_)
+    if(self%oob_score) call regressor_oob_csr(self,x,y)
+  end subroutine
+  subroutine regressor_fit_csc(self,x,y,estimator,sample_weight)
+    class(bagging_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    class(*),optional,intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call x%validate()
+    call regressor_fit_csr(self,csr_from_csc(x),y,estimator,sample_weight)
+  end subroutine
+  subroutine query_csr(self,x)
+    class(bagging_storage), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    call x%validate()
+    call require(allocated(self%estimators_),'bagging estimator is not fitted')
+    call require(x%n_rows>0.and.x%n_cols>0,'bagging queries must be nonempty')
+    call require(x%n_cols==self%n_features_in_,'bagging query feature count mismatch')
+  end subroutine
+  function member_probability_csr(model,x,k,oob) result(value)
+    class(*), intent(in) :: model
+    type(csr_matrix),intent(in)::x
+    integer, intent(in) :: k
+    logical, intent(in), optional :: oob
+    real(dp), allocatable :: value(:,:),raw(:,:)
+    integer, allocatable :: classes(:),predicted(:)
+    integer :: j,i
+    allocate(value(x%n_rows,k)); value=0
+    if(base_proba(model)) then
+      raw=sparse_probabilities(model,x); classes=base_classes(model)
+      call require(size(raw,2)==size(classes),'bagging base probability shape mismatch')
+      if(present(oob)) then
+        if(oob) then
+          ! Literal sklearn 1.6.1 OOB addition uses NumPy broadcasting.
+          call require(size(raw,2)==k.or.size(raw,2)==1,'bagging OOB probability class shape mismatch')
+          do j=1,k
+            value(:,j)=raw(:,min(j,size(raw,2)))
+          end do
+          return
+        end if
+      end if
+      call require(all(classes>=0).and.all(classes<k),'bagging base returned an invalid encoded class')
+      do j=1,size(classes)
+        value(:,classes(j)+1)=raw(:,j)
+      end do
+    else
+      predicted=sparse_labels(model,x)
+      call require(all(predicted>=0).and.all(predicted<k),'bagging base returned an invalid encoded class')
+      do i=1,size(predicted)
+        value(i,predicted(i)+1)=1
+      end do
+    end if
+  end function
+  function classifier_probability_csr(self,x) result(value)
+    class(bagging_classifier), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp), allocatable :: value(:,:),raw(:,:)
+    integer :: b,i,j
+    call query_csr(self,x); allocate(value(x%n_rows,self%n_classes_)); value=0
+    do b=1,size(self%estimators_)
+      raw=member_probability_csr(self%estimators_(b)%estimator,csr_columns(x,self%estimators_features_(b)%values),self%n_classes_)
+      do j=1,size(value,2)
+        do i=1,size(value,1)
+          value(i,j)=ieee_difference(value(i,j),-raw(i,j))
+        end do
+      end do
+    end do
+    value=value/size(self%estimators_)
+  end function
+  function classifier_predict_csr(self,x) result(value)
+    class(bagging_classifier), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    integer, allocatable :: value(:)
+    real(dp), allocatable :: response(:,:)
+    integer :: i
+    response=self%predict_proba(x); allocate(value(x%n_rows))
+    do i=1,size(value)
+      value(i)=self%classes_(ieee_argmax(response(i,:)))
+    end do
+  end function
+  function regressor_predict_csr(self,x) result(value)
+    class(bagging_regressor), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp), allocatable :: value(:),raw(:)
+    integer :: b,i
+    call query_csr(self,x); allocate(value(x%n_rows)); value=0
+    do b=1,size(self%estimators_)
+      raw=sparse_regression(self%estimators_(b)%estimator,csr_columns(x,self%estimators_features_(b)%values))
+      do i=1,size(value)
+        value(i)=ieee_difference(value(i),-raw(i))
+      end do
+    end do
+    value=value/size(self%estimators_)
+  end function
+  subroutine classifier_oob_csr(self,x,y)
+    class(bagging_classifier), intent(inout) :: self
+    type(csr_matrix),intent(in)::x
+    integer, intent(in) :: y(:)
+    logical :: mask(size(y))
+    integer, allocatable :: ids(:)
+    real(dp), allocatable :: raw(:,:),totals(:,:)
+    real(dp) :: mass
+    integer :: b,i,j,correct
+    allocate(totals(size(y),self%n_classes_)); totals=0
+    do b=1,size(self%estimators_)
+      mask=.true.; mask(self%estimators_samples_(b)%values)=.false.
+      ids=pack([(i,i=1,size(y))],mask)
+      if(size(ids)==0) cycle
+      raw=member_probability_csr(self%estimators_(b)%estimator,csr_columns(sparse_rows(x,ids),self%estimators_features_(b)%values), &
+        self%n_classes_,.true.)
+      do j=1,self%n_classes_
+        do i=1,size(ids)
+          totals(ids(i),j)=ieee_difference(totals(ids(i),j),-raw(i,j))
+        end do
+      end do
+    end do
+    allocate(self%oob_decision_function_(size(y),self%n_classes_)); correct=0
+    do i=1,size(y)
+      if(ieee_argmax(totals(i,:))-1==y(i)) correct=correct+1
+      mass=ieee_total(totals(i,:))
+      do j=1,self%n_classes_
+        self%oob_decision_function_(i,j)=ieee_quotient(totals(i,j),mass)
+      end do
+    end do
+    self%oob_score_=real(correct,dp)/size(y)
+  end subroutine
+  subroutine regressor_oob_csr(self,x,y)
+    class(bagging_regressor), intent(inout) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    logical :: mask(size(y))
+    integer, allocatable :: ids(:)
+    integer :: counts(size(y)),b,i
+    real(dp), allocatable :: raw(:)
+    allocate(self%oob_prediction_(size(y))); self%oob_prediction_=0; counts=0
+    do b=1,size(self%estimators_)
+      mask=.true.; mask(self%estimators_samples_(b)%values)=.false.
+      ids=pack([(i,i=1,size(y))],mask)
+      if(size(ids)==0) cycle
+      raw=sparse_regression(self%estimators_(b)%estimator,csr_columns(sparse_rows(x,ids),self%estimators_features_(b)%values))
+      do i=1,size(ids)
+        self%oob_prediction_(ids(i))=ieee_difference(self%oob_prediction_(ids(i)),-raw(i))
+        counts(ids(i))=counts(ids(i))+1
+      end do
+    end do
+    self%oob_prediction_=self%oob_prediction_/max(counts,1)
+    self%oob_score_=regression_score(y,self%oob_prediction_)
+  end subroutine
+  real(dp) function classifier_score_csr(self,x,y,sample_weight) result(value)
+    class(bagging_classifier), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    integer, intent(in) :: y(:)
+    real(dp), intent(in), optional :: sample_weight(:)
+    integer, allocatable :: predicted(:)
+    predicted=self%predict(x)
+    call require(size(y)==size(predicted),'bagging score target length mismatch')
+    call score_weights(sample_weight,size(y))
+    value=ieee_mean(merge(1._dp,0._dp,predicted==y),sample_weight)
+  end function
+  real(dp) function regressor_score_csr(self,x,y,sample_weight) result(value)
+    class(bagging_regressor), intent(in) :: self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp), intent(in), optional :: sample_weight(:)
+    real(dp), allocatable :: predicted(:)
+    predicted=self%predict(x); value=regression_score(y,predicted,sample_weight)
+  end function
+  subroutine check_csr(x,n)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::n
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'X must be nonempty')
+    call require(x%n_rows==n,'X and y sample counts differ')
+  end subroutine
 end module

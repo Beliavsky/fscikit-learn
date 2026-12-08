@@ -18925,3 +18925,37 @@ at the largest finite product using exponent/fraction scaling; normal and
 subnormal products retain their hardware rounding. This does not change caller
 halting modes. The new references separately identify actual fitted models and
 manually configured prediction-state fixtures; they do not add a new estimator.
+
+
+## Bagging sparse features
+
+`bagging_classifier` and `bagging_regressor` accept real64 CSR/CSC matrices in
+`fit` and CSR matrices in `predict` and weighted `score`; classifiers also
+accept CSR in `predict_proba`. CSC fitting uses the owned CSR adapter; convert
+CSC query matrices explicitly with `csr_from_csc` from `sklearn_csc`.
+
+The existing controller retains sampling seeds, feature/sample draws, bootstrap
+multiplicity weights, row sampling for unweighted bases, warm starts and OOB
+aggregation. Feature selection preserves repeated draws and raw CSR nodes,
+including unsorted/duplicate entries, without a feature-width-sized mapping.
+Sparse fitting and querying do not allocate the full dense feature matrix.
+
+CSR bases use the shared native leaf interfaces: supported tree/ExtraTree,
+classic boosting/AdaBoost, linear/coordinate/SGD, SVM, neighbor, discrete NB,
+MLP, KernelRidge and Dummy routes. Each retains its native parameter/storage
+limits, and the existing Bagging base-family registry still applies. Dense-only
+bases fail with a controlled CSR-bridge diagnostic. This does not add arbitrary
+estimator protocols, forest/nested-Bagging bases or general metadata routing.
+
+Bagging now recognizes the existing weighted Perceptron and ElasticNet/Lasso
+interfaces for both dense and sparse designs, using full-row bootstrap counts
+as in sklearn. Coordinate templates discard copied warm coefficients before
+member fitting; the caller's template is retained. Dense OLS/Ridge retain their
+weighted least-squares adapter; CSR OLS/Ridge use their native sparse solvers.
+
+The existing native sample-history adaptation is unchanged: one-based
+`estimators_samples_` and `seeds_` retain every member's draws across warm fits;
+sklearn 1.6.1 exposes sample draws only for the latest warm batch. Component
+features, fitted predictions and OOB behavior are compared with Source. Existing
+Source OOB probability broadcasting/class-shape behavior remains explicit.
+Decision-function and log-probability aggregation remain outside this interface.
