@@ -19224,3 +19224,41 @@ for unused feature columns. Functional and estimator calls retain the caller's
 IEEE modes and flags under checked builds. Native convergence metadata reflects
 the native solver's diagnostics; Python warning objects and private SciPy
 optimizer status objects are not exposed.
+
+
+## Cross-decomposition vector responses and weighted scores
+
+`pls_regression`, `pls_canonical`, `cca` and `pls_svd` accept a real64 response
+vector or a (samples,targets) response matrix in `fit` and `fit_transform`.
+Vector responses use the same numerical algorithm after reshaping to one
+internal response column. Canonical/CCA/SVD component bounds still depend on
+the response count, so a vector response requires `n_components=1` for those
+families. PLSRegression retains its predictor/sample component bound.
+
+All four expose fitted `n_features_in_`, `n_targets_` and `training_dim_`
+(1 for a response vector, 2 for a matrix), and `transform_y` accepts a vector
+for a single response. Refit and owned assignment update or retain these
+fields with the corresponding learned arrays.
+
+For the three predictive families, existing `predict(x)` continues to return
+a (samples,targets) matrix. Use `predict_vector(x)` for a single output;
+requesting it from a joint-output fit reports a clear error. `score(x,y,
+sample_weight)` accepts vector or matrix truth and optional vector weights,
+using sklearn's uniform-average R2 and its weight semantics. Fit itself does
+not acquire a sample_weight parameter. Dense feature inputs, component/solver
+limits and existing numerical rank restrictions remain.
+
+```fortran
+type(pls_regression) :: model
+real(dp), allocatable :: prediction(:)
+model%n_components=2
+call model%fit(x_train,y_vector)
+prediction=model%predict_vector(x_query)
+value=model%score(x_query,y_query,sample_weight=weights)
+```
+
+`fit_transform` retains the established X-score matrix return. Where sklearn
+returns paired X/Y score arrays, obtain Y scores with `transform_y` after
+fitting. PLSSVD remains a projection estimator without predict or score.
+These are typed rank/tuple adapters; no new algorithm or public extension is
+introduced. This addition does not register PLS/CCA with composition protocols.

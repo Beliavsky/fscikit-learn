@@ -1,5 +1,6 @@
 """Cross-decomposition numerical contracts against the installed sklearn baseline."""
 from pathlib import Path
+import argparse
 import json
 import os
 import subprocess
@@ -48,6 +49,10 @@ def reference(x, y):
 
 
 def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--executable',type=Path)
+    parser.add_argument('--report',type=Path)
+    args=parser.parse_args()
     RESULTS.mkdir(exist_ok=True)
     checks = []
     for seed, n, p, q in ((7, 80, 6, 3), (42, 72, 4, 1), (2026, 65, 3, 5), (123, 60, 5, 3)):
@@ -63,8 +68,11 @@ def main():
         with data.open("w") as stream:
             stream.write(f"{n} {p} {q}\n")
             np.savetxt(stream, np.column_stack([x, y]), fmt="%.17g")
-        subprocess.run(["fpm", "run", "--target", "reference_cross_decomposition_driver", "--", str(data), str(output)],
-                       cwd=ROOT, check=True)
+        if args.executable:
+            subprocess.run([str(args.executable.resolve()),str(data),str(output)],cwd=ROOT,check=True)
+        else:
+            subprocess.run(["fpm", "run", "--target", "reference_cross_decomposition_driver", "--", str(data), str(output)],
+                           cwd=ROOT, check=True)
         actual = {}
         for line in output.read_text().splitlines():
             name, *values = line.split()
@@ -76,7 +84,7 @@ def main():
                                        err_msg=f"{seed} {name}")
             checks.append(dict(seed=seed, api=name, passed=True))
         print(f"PASS cross-decomposition seed={seed}", flush=True)
-    (RESULTS/"cross_decomposition_report.json").write_text(json.dumps(dict(sklearn_version=sklearn.__version__,
+    (args.report or RESULTS/"cross_decomposition_report.json").write_text(json.dumps(dict(sklearn_version=sklearn.__version__,
                                                                         checks=checks), indent=2)+"\n")
     print(f"{len(checks)} cross-decomposition comparisons passed against sklearn {sklearn.__version__}")
 

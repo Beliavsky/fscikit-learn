@@ -20972,3 +20972,26 @@ The full sklearn translation goal remains ongoing.
   diagnostics. MIT integration retains sklearn/SciPy/vendor terms. Core stays
   225 types / 207 estimator counterparts; complete translation is unfinished.
   Local commit only; nothing pushed.
+
+
+## Cross-decomposition vector responses and weighted scores (2026-12-08)
+
+Added vector fit/fit_transform/response projection overloads for PLSRegression,
+PLSCanonical, CCA and PLSSVD, explicit single-output predict_vector and weighted
+R2 scoring for predictive families. Preserved matrix predictions, X-only
+fit_transform and existing numerical restrictions. Added fitted rank/count
+metadata and retained sklearn BSD attribution for original MIT adapters.
+
+Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3: 360 configurations,
+200 accepted / 3,168 groups and 160 paired component rejections. Checked and
+optimized profiles each pass seven native suites / ten executions / 161 guards;
+maximum scaled error 9.118525786543891e-13. Existing matrix references pass
+760 comparisons per profile. Target/Pipeline and nested-target references pass.
+Actual fpm consumer passes the full accepted reference; changed interface matches
+the fresh 298-artifact snapshot. Audit confirms 294 native sources unchanged
+from e4f1929. Evidence: validation/results/cross_vector.
+
+Cleanup removes 18 owned temporary executables (221,204,376 logical / 114,339,240
+stored bytes); compression saves 1,579,709 stored bytes with hashes preserved.
+Post-cleanup audit verifies 617 retained files. Core counts remain 225 public
+types / 207 sklearn estimator-name counterparts. No push; broader goal active.

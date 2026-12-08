@@ -4668,3 +4668,15 @@ reference CG and positive-optimizer behavior. Existing sklearn/SciPy BSD notices
 and vendored optimizer attribution remain. Typed native solver-policy dispatch
 is original MIT integration. Existing Source-defined NaN/zero outcomes and
 unsupported solver/input rejections are compared explicitly.
+
+
+## Cross-decomposition vector responses and weighted scores
+
+Vector-response fit/fit_transform, response projection and fitted-shape
+metadata in `src/sklearn_cross_decomposition.f90` follow scikit-learn 1.6.1
+`cross_decomposition/_pls.py`. Weighted PLSRegression/PLSCanonical/CCA scores
+follow `base.RegressorMixin.score` and `metrics/_regression.py` uniform-average
+R2. Existing sklearn BSD terms remain in `LICENSES/scikit-learn-COPYING`.
+Typed vector/matrix overloads and the explicit one-output predict_vector
+adapter are original MIT integration. The established matrix-returning predict
+and X-score-only fit_transform interfaces remain documented Fortran adapters.

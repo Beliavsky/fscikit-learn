@@ -27286,3 +27286,57 @@ saves 4,590,524 stored bytes. Cleanup removes 32 owned temporary executables
 (385,483,956 logical / 208,722,444 stored bytes); post-cleanup
 verification confirms all 617 retained files. Sources, modules, objects,
 archives, logs and reports remain. Nothing is pushed; translation stays active.
+
+
+## Cross-decomposition vector targets and weighted scores (2026-12-08)
+
+PLSRegression, PLSCanonical, CCA and PLSSVD have vector/matrix overloads for fit,
+fit_transform and response projection. The existing matrix prediction API is
+preserved, with an explicit one-output predict_vector adapter for the three
+predictive families. Their scores accept vector or matrix truth and optional
+vector sample weights, using uniform-average R2. Native fitted feature/target
+counts and original response rank are recorded. Copies retain their fits when
+the original is refitted to a vector response. Existing dense-only, component,
+algorithm and numerical rank limits remain; sample-weighted fitting and new
+composition registrations are not added.
+
+The pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 oracle covers 360
+configurations: 200 accepted / 3,168 groups and 160 component-bound rejections.
+All four families cover vector, singleton-matrix and three-column responses,
+scaling off/on, components 1/2/4, fit versus fit_transform, two seeded datasets,
+and ordinary/nonuniform/signed/all-negative score weights. Canonical NIPALS
+and SVD algorithms are included. Scores, X/Y training/query projections,
+weights/rotations, predictive coefficients/intercepts/iterations, inverses,
+response-rank adapters, fitted metadata and owned refits are checked. No NaN
+accepted outputs occur. The existing X-score-only fit_transform return and
+matrix predict remain documented typed adapters to Source's tuple/rank APIs.
+
+Core stays 225 types / 207 estimator counterparts. Original MIT overloads and
+storage adapters retain sklearn BSD attribution. Complete translation remains
+unfinished.
+
+
+Across checked and optimized profiles, all new groups pass with maximum
+scaled error 9.118525786543891e-13, with exact fitted-rank and iteration checks.
+Each profile passes seven native suites / ten executions and 161 guards
+(160 paired component-bound rejections and one joint-output vector-prediction
+guard). An actual fpm consumer builds the package and passes the complete
+accepted reference. The changed cross-decomposition interface matches the
+fresh 298-artifact snapshot, including the rebuilt public facade. Optimization
+covers this module; remaining dependencies and drivers retain checked builds.
+
+The original matrix-reference suite also passes all 760 comparisons in each
+profile, across four seeded datasets including rank-deficient/constant-column
+data. Its validator now accepts an explicit executable and report destination,
+preserving its existing fpm-driven default. Retained target/Pipeline references
+(1,415 configurations / 10,338 groups) and nested-target references
+(1,612 / 13,746) pass after the public-type changes. Evidence is retained in
+validation/results/cross_vector.
+
+
+Final audit verifies frozen inputs, Source references and retained artifacts,
+and confirms 294 native sources unchanged relative to e4f1929. Hash-preserving
+NTFS compression saves 1,579,709 stored bytes. Cleanup removes 18 owned temporary
+executables (221,204,376 logical / 114,339,240 stored bytes); the post-cleanup
+audit verifies all 617 retained files. Sources, modules, objects, archives, logs
+and reports remain. Nothing is pushed; complete translation remains unfinished.

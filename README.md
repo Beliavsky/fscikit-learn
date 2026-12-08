@@ -67,6 +67,10 @@ automatic selection, sparse-CG and positive L-BFGS. See
 [the composition control API](docs/API.md#linear-constructor-controls-in-composition)
 and [example/composition_linear_controls.f90](example/composition_linear_controls.f90).
 
+PLSRegression, PLSCanonical, CCA and PLSSVD accept vector or matrix responses.
+The predictive families provide `predict_vector` for one output and weighted
+R2 scores; see [the cross-decomposition API](docs/API.md#cross-decomposition-vector-responses-and-weighted-scores).
+
 
 Joint ElasticNet/Lasso matrix fits work through dense/CSR Pipeline tails and
 target wrappers, with dense matrix CV and parameter search. See the

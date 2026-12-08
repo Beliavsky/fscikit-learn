@@ -8,13 +8,14 @@ module sklearn_cross_decomposition
   private
   public :: pls_regression,pls_canonical,cca,pls_svd
   type :: projection_data
-    integer :: n_components=2
+    integer :: n_components=2,n_features_in_=0,n_targets_=0,training_dim_=0
     logical :: scale=.true.
     real(dp), allocatable :: x_mean_(:),y_mean_(:),x_std_(:),y_std_(:)
     real(dp), allocatable :: x_weights_(:,:),y_weights_(:,:),x_rotations_(:,:),y_rotations_(:,:)
   contains
     procedure :: transform=>project_x
-    procedure :: transform_y=>project_y
+    procedure,private::transform_y_matrix=>project_y,transform_y_vector=>project_y_vector
+    generic::transform_y=>transform_y_matrix,transform_y_vector
   end type
   type, extends(projection_data) :: pls_model
     integer :: max_iter=500,n_components_fitted_=0
@@ -25,12 +26,16 @@ module sklearn_cross_decomposition
     real(dp), allocatable :: x_loadings_(:,:),y_loadings_(:,:),x_scores_(:,:),y_scores_(:,:)
     real(dp), allocatable :: coef_(:,:),intercept_(:)
   contains
-    procedure :: fit=>pls_fit
-    procedure :: fit_transform=>pls_fit_transform
+    procedure,private::fit_matrix=>pls_fit,fit_vector=>pls_fit_vector
+    generic::fit=>fit_matrix,fit_vector
+    procedure,private::fit_transform_matrix=>pls_fit_transform,fit_transform_vector=>pls_fit_transform_vector
+    generic::fit_transform=>fit_transform_matrix,fit_transform_vector
     procedure :: inverse_transform=>restore_x
     procedure :: inverse_transform_y=>restore_y
     procedure :: predict=>pls_predict
-    procedure :: score=>pls_score
+    procedure :: predict_vector=>pls_predict_vector
+    procedure,private::score_matrix=>pls_score,score_vector=>pls_score_vector
+    generic::score=>score_matrix,score_vector
   end type
   type, extends(pls_model) :: pls_regression
   end type
@@ -40,8 +45,10 @@ module sklearn_cross_decomposition
   end type
   type, extends(projection_data) :: pls_svd
   contains
-    procedure :: fit=>svd_fit
-    procedure :: fit_transform=>svd_fit_transform
+    procedure,private::fit_matrix=>svd_fit,fit_vector=>svd_fit_vector
+    generic::fit=>fit_matrix,fit_vector
+    procedure,private::fit_transform_matrix=>svd_fit_transform,fit_transform_vector=>svd_fit_transform_vector
+    generic::fit_transform=>fit_transform_matrix,fit_transform_vector
   end type
 contains
   subroutine preprocess(self,x,y,xc,yc)
@@ -51,6 +58,7 @@ contains
     integer :: n
     call check_x(x); call check_xy(y,size(x,1)); n=size(x,1)
     call require(n>=2,'cross-decomposition requires at least two samples')
+    self%n_features_in_=size(x,2);self%n_targets_=size(y,2);self%training_dim_=2
     self%x_mean_=sum(x,dim=1)/n; self%y_mean_=sum(y,dim=1)/n
     xc=x-spread(self%x_mean_,1,n); yc=y-spread(self%y_mean_,1,n)
     self%x_std_=spread(1._dp,1,size(x,2)); self%y_std_=spread(1._dp,1,size(y,2))
@@ -241,18 +249,55 @@ contains
     call check_xy(transpose(x),size(self%coef_,2))
     y=matmul(x-spread(self%x_mean_,1,size(x,1)),transpose(self%coef_))+spread(self%intercept_,1,size(x,1))
   end function
-  real(dp) function pls_score(self,x,y) result(value)
+  real(dp) function pls_score(self,x,y,sample_weight) result(value)
     class(pls_model), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
+    real(dp), optional, intent(in) :: sample_weight(:)
     real(dp), allocatable :: prediction(:,:)
-    integer :: j
-    prediction=self%predict(x); call check_xy(y,size(x,1))
-    call require(size(y,2)==size(prediction,2),'cross-decomposition target width mismatch')
-    value=0
-    do j=1,size(y,2)
-      value=value+r2_score(y(:,j),prediction(:,j))
-    end do
-    value=value/size(y,2)
+    prediction=self%predict(x)
+    value=r2_score(y,prediction,sample_weight=sample_weight)
+  end function
+  real(dp) function pls_score_vector(self,x,y,sample_weight) result(value)
+    class(pls_model),intent(in)::self
+    real(dp),intent(in)::x(:,:),y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict_vector(x),sample_weight=sample_weight)
+  end function
+  function pls_predict_vector(self,x)result(y)
+    class(pls_model),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::y(:),matrix(:,:)
+    matrix=self%predict(x)
+    call require(size(matrix,2)==1,'cross-decomposition vector prediction requires one output')
+    y=matrix(:,1)
+  end function
+  subroutine pls_fit_vector(self,x,y)
+    class(pls_model),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:)
+    call pls_fit(self,x,reshape(y,[size(y),1]));self%training_dim_=1
+  end subroutine
+  subroutine svd_fit_vector(self,x,y)
+    class(pls_svd),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:)
+    call svd_fit(self,x,reshape(y,[size(y),1]));self%training_dim_=1
+  end subroutine
+  function project_y_vector(self,y)result(z)
+    class(projection_data),intent(in)::self
+    real(dp),intent(in)::y(:)
+    real(dp),allocatable::z(:,:)
+    z=project_y(self,reshape(y,[size(y),1]))
+  end function
+  function pls_fit_transform_vector(self,x,y)result(z)
+    class(pls_model),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:)
+    real(dp),allocatable::z(:,:)
+    call self%fit(x,y);z=self%transform(x)
+  end function
+  function svd_fit_transform_vector(self,x,y)result(z)
+    class(pls_svd),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:)
+    real(dp),allocatable::z(:,:)
+    call self%fit(x,y);z=self%transform(x)
   end function
   function pls_fit_transform(self,x,y) result(z)
     class(pls_model), intent(inout) :: self
