@@ -1190,6 +1190,8 @@ contains
     real(dp), intent(in), optional :: weights(:)
     logical, intent(in) :: streaming
     select type(model)
+    class is(decision_tree_regressor)
+      call require(.not.streaming,'tree base has no native partial_fit');call model%fit(x,y,weights)
     type is(svr)
       call reset_svm_regression_clone(model);call model%fit(x,y,weights)
     type is(nu_svr)
@@ -1317,6 +1319,8 @@ contains
     logical, intent(in) :: streaming
     integer, intent(in), optional :: classes(:)
     select type(model)
+    class is(decision_tree_classifier)
+      call require(.not.streaming,'tree base has no native partial_fit');call model%fit(x,y,weights)
     type is(mlp_classifier)
       if(streaming)then
         call model%partial_fit(x,y,classes)

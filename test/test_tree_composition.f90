@@ -49,8 +49,8 @@ program test_tree_composition
   call require(all(wide%predict(s)==[7._dp,-2._dp,-2._dp]),'wide sparse pipeline prediction')
   print *,'wide sparse tree query passed';stop
  end if
- if(trim(arg)=='sparse_fit')then
-  allocate(wide%steps(1));wide%steps(1)%name='tree';allocate(wide%steps(1)%model,source=tr)
+ if(trim(arg)=='forest_sparse_fit')then
+  allocate(wide%steps(1));wide%steps(1)%name='forest';allocate(wide%steps(1)%model,source=random_forest_regressor())
   s=csr_from_dense(x);call wide%fit(s,yr(:,1));error stop 'sparse tree fit accepted'
  end if
  if(trim(arg)=='forest_nan')then

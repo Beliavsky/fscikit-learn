@@ -20500,3 +20500,65 @@ validation/results/tree_composition.
 Counts remain 225 public types / 207 estimator names. MIT integration and
 existing upstream BSD attribution remain unchanged; no dependency or public
 extension is added. Complete sklearn equivalence remains unfinished. No push.
+
+
+## Sparse CART/ExtraTree fitting: final verification (2026-12-07)
+
+DecisionTreeClassifier/Regressor and ExtraTreeClassifier/Regressor fit scalar
+and joint targets from CSR or CSC inputs. Sparse cost-complexity pruning paths
+clone/refit the same storage. Owned CSC normalization casts to float32, sorts
+indices and coalesces duplicates with float32 rounding. Training rejects
+nonfinite converted data. The shared CART criteria, class weights, feature and
+sample controls, best-first growth, monotonic constraints and pruning remain
+active; no dense sample-by-feature matrix is created.
+
+SparsePartitioner extraction follows sklearn 1.6.1 tree/_partitioner.pyx:
+negative and positive entries are separated around implicit zeros; source
+sign-specific sorting/partition order is retained. Native extraction uses the
+index-to-samples method; canonical sorted CSC makes its nonzero visitation order
+equivalent to Source's binary-search alternative. Elemental feature access
+shares the existing criterion/controller implementation with dense fitting.
+Dense code retains its previous feature matrix; sparse fitting uses owned
+compressed data, sample/feature-sized buffers and per-node workspaces.
+
+Sparse fit dispatch is registered for supported Pipeline/target wrappers,
+independent outputs, both chains and multiclass reductions. Forest sparse
+training is still unsupported; the earlier capability guard now explicitly
+uses a forest tail. No tree partial_fit is added. Existing dense/CSR queries
+remain available; CSC queries need explicit CSR conversion.
+
+Both checked and scoped-O3 profiles pass 784 sparse fit configurations / 6,896
+comparison groups, eight additional sparse wrapper configurations / 152 groups,
+288 retained dense regression configurations, twelve native test programs and
+eight guards. Sparse fits cover two seeds, four estimator counterparts, one
+to three outputs, all four regression/three classification criteria, implicit/
+explicit zeros, unsorted duplicates, CSR/CSC, balanced class weights, weighted
+fitting, fractional sample controls, leaf budgets, pruning and monotonic
+constraints. Comparisons check node structures, thresholds, counts, weights,
+impurities, response values, importances, predictions/probabilities, leaves,
+decision paths and complete pruning paths. Integer node fields are exact.
+Maximum absolute sparse-fit Source difference is 5.5511151231257827e-17; existing
+rtol/atol 2e-10 are unchanged. All original 784 Source configurations remain
+byte-identical after adding actual Source Pipeline/target-wrapper equivalence
+checks. An initial standalone tree-only diagnostic passes before integration.
+
+A fresh actual fpm facade consumer builds the complete package and preserves
+a 293-file archive/module snapshot. Six final profile interfaces match that
+package. Optimization is scoped to tree and the five updated dispatch/wrapper
+modules; other dependencies and drivers remain checked. All code/test/harness
+inputs stay frozen through both profiles. Independent audits verify inputs,
+official Source files, package/profile artifacts and 284 unchanged native
+sources against 87e59e5. No Source expectation or tolerance is weakened.
+
+A real 10,000-by-100,000 sparse training problem fits a three-node zero-error
+stump in both Source and native code, with 10,000 stored entries. Native peak
+working sets are 16,990,208 checked / 16,809,984 optimized bytes, below 128 MiB,
+avoiding an 8,000,000,000-byte real64 design. This fixture performs actual fitting.
+Cleanup removes 26 verified task-owned temporary executables: 606,414,491
+logical / 299,326,029 stored bytes. A post-cleanup audit verifies
+627 retained files. Sources, modules, objects, archives and reports remain
+under validation/results/sparse_tree_fit and the recorded workspaces.
+
+Counts stay 225 public types / 207 estimator names. Existing sklearn/SciPy BSD
+notices and MIT integration remain in force. No runtime dependency or public
+extension is added. Full sklearn equivalence remains unfinished. No push.

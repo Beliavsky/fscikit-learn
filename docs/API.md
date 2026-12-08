@@ -18741,3 +18741,30 @@ conversion follows the preceding tree/forest CSR contract.
 The native ClassifierChain weight argument corresponds to an enabled/requested
 metadata-routing weight in sklearn 1.6.1; this does not introduce general Python
 metadata routing to the Fortran API.
+
+
+## Sparse DecisionTree and ExtraTree training
+
+DecisionTreeClassifier/Regressor and ExtraTreeClassifier/Regressor accept
+`csr_matrix` and `csc_matrix` inputs for scalar and joint `fit` and
+`cost_complexity_pruning_path`. CSR is converted to owned CSC storage; stored
+values are cast to float32, sorted and duplicate coordinates coalesced with
+float32 rounding. Checked training rejects nonfinite converted data. Caller
+compressed storage is preserved. Targets and sample weights retain their
+existing dense typed representation and validation.
+
+The shared CART criteria, class weights, feature/sample controls, depth/leaf
+budgets, monotonic constraints and pruning operate on sparse column extraction.
+Negative and positive values are partitioned separately around implicit zeros,
+preserving the source split order. Sparse extraction uses the source
+index-to-samples method; on canonical sorted CSC columns its nonzero visit
+order agrees with the source binary-search alternative. No dense sample-by-
+feature design is allocated. Workspaces include sample- and feature-sized
+arrays, sparse storage, tree nodes and per-node sample/value buffers.
+
+Sparse tree fitting is routed through supported Pipeline and target-transformer
+tails, independent-output wrappers, chains and multiclass reductions. Tree
+bases do not gain `partial_fit`. Forest CSR/CSC training is still unsupported;
+their existing sparse query methods are unchanged. CSC-trained trees can query
+with dense arrays or CSR; use `csr_from_csc` when a CSC query needs conversion.
+Rebuild all dependent Fortran modules after the new fit/pruning bindings.

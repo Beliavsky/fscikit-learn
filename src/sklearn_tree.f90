@@ -5,6 +5,7 @@ module sklearn_tree
   use sklearn_tree_features,only:feature_count_control,sample_count_control
   use sklearn_class_weight,only:class_weight_map,compute_sample_weight
   use sklearn_libsvm_sparse,only:svm_sorted
+  use sklearn_csc,only:csc_matrix,csc_from_csr
   use sklearn_sparse, only: csr_matrix
   use sklearn_tree_pruning, only: tree_pruning_path,weakest_link_pruning
   use sklearn_tree_median, only: tree_median_queue
@@ -75,9 +76,17 @@ module sklearn_tree
     integer,allocatable,private::class_offsets_(:)
   contains
     procedure,private::pruning_single=>classifier_pruning_path,pruning_multi=>classifier_pruning_multi
-    generic::cost_complexity_pruning_path=>pruning_single,pruning_multi
+    procedure,private :: pruning_csr_single=>classifier_pruning_csr_single
+    procedure,private :: pruning_csr_multi=>classifier_pruning_csr_multi
+    procedure,private :: pruning_csc_single=>classifier_pruning_csc_single
+    procedure,private :: pruning_csc_multi=>classifier_pruning_csc_multi
+    generic::cost_complexity_pruning_path=>pruning_single,pruning_multi,pruning_csr_single,pruning_csr_multi,pruning_csc_single,pruning_csc_multi
     procedure,private::fit_single=>classifier_fit,fit_multi=>classifier_fit_multi
-    generic::fit=>fit_single,fit_multi
+    procedure,private :: fit_csr_single=>classifier_fit_csr_single
+    procedure,private :: fit_csr_multi=>classifier_fit_csr_multi
+    procedure,private :: fit_csc_single=>classifier_fit_csc_single
+    procedure,private :: fit_csc_multi=>classifier_fit_csc_multi
+    generic::fit=>fit_single,fit_multi,fit_csr_single,fit_csr_multi,fit_csc_single,fit_csc_multi
     procedure,private :: predict_proba_dense=>classifier_proba,predict_proba_sparse=>classifier_proba_csr
     generic :: predict_proba=>predict_proba_dense,predict_proba_sparse
     procedure,private :: predict_proba_multi_dense=>classifier_proba_multi,predict_proba_multi_sparse=>classifier_proba_multi_csr
@@ -95,9 +104,17 @@ module sklearn_tree
   contains
     procedure::fit_with_rng=>regressor_fit_with_rng
     procedure,private :: pruning_single=>regressor_pruning_path,pruning_multi=>regressor_pruning_multi
-    generic :: cost_complexity_pruning_path=>pruning_single,pruning_multi
+    procedure,private :: pruning_csr_single=>regressor_pruning_csr_single
+    procedure,private :: pruning_csr_multi=>regressor_pruning_csr_multi
+    procedure,private :: pruning_csc_single=>regressor_pruning_csc_single
+    procedure,private :: pruning_csc_multi=>regressor_pruning_csc_multi
+    generic :: cost_complexity_pruning_path=>pruning_single,pruning_multi,pruning_csr_single,pruning_csr_multi,pruning_csc_single,pruning_csc_multi
     procedure,private :: fit_single=>regressor_fit,fit_multi=>regressor_fit_multi
-    generic :: fit=>fit_single,fit_multi
+    procedure,private :: fit_csr_single=>regressor_fit_csr_single
+    procedure,private :: fit_csr_multi=>regressor_fit_csr_multi
+    procedure,private :: fit_csc_single=>regressor_fit_csc_single
+    procedure,private :: fit_csc_multi=>regressor_fit_csc_multi
+    generic :: fit=>fit_single,fit_multi,fit_csr_single,fit_csr_multi,fit_csc_single,fit_csc_multi
     procedure,private :: predict_dense=>regressor_predict,predict_sparse=>regressor_predict_csr
     generic :: predict=>predict_dense,predict_sparse
     procedure,private :: predict_multi_dense=>regressor_predict_multi,predict_multi_sparse=>regressor_predict_multi_csr
@@ -208,7 +225,7 @@ contains
     end if
   end function
   ! Weighted/randomized splitter follows sklearn 1.6.1 tree/_splitter.pyx and _criterion.pyx.
-  subroutine build_weighted_tree(self,x,y,classes,criterion,w,max_features,targets,class_targets,class_offsets,random_stream,check_input,forest_input,expanded_class_weight)
+  subroutine build_weighted_tree(self,x,y,classes,criterion,w,max_features,targets,class_targets,class_offsets,random_stream,check_input,forest_input,expanded_class_weight,sparse_design)
     type :: frontier_record
       integer :: node=0,first=0,last=0,pos=0,depth=0
       logical :: is_leaf=.true.
@@ -226,6 +243,8 @@ contains
     logical,optional,intent(in)::check_input
     logical,optional,intent(in)::forest_input
     logical,optional,intent(in)::expanded_class_weight
+    type(csc_matrix),optional,intent(in)::sparse_design
+    integer,allocatable::sparse_index(:)
     logical::validate_features
     type(legacy_random_state) :: rng
     real(dp), allocatable :: z(:,:)
@@ -240,7 +259,7 @@ contains
     logical :: constrained
     logical :: validate_weights
     validate_features=.true.;if(present(check_input))validate_features=check_input
-    if(validate_features)call check_tree_training(self,x,size(y),criterion,forest_input)
+    if(validate_features.and..not.present(sparse_design))call check_tree_training(self,x,size(y),criterion,forest_input)
     ! Boosting uses sklearn Tree.fit(check_input=False), including gradients
     ! made non-finite by degenerate signed weights in preceding stages.
     if(.not.present(random_stream))then
@@ -307,15 +326,20 @@ contains
     self%max_features_=nf; self%weighted_fit_=.true.; self%n_features_in_=size(x,2); self%node_count_=0
     if(allocated(self%nodes_)) deallocate(self%nodes_)
     allocate(self%nodes_(2*size(y))); self%feature_importances_=spread(0._dp,1,size(x,2))
-    z=real(real(x,real32),dp); active=pack([(i,i=1,size(y))],tree_weight_active(w))
+    if(present(sparse_design))then
+      allocate(sparse_index(size(y)));sparse_index=0
+    else
+      z=real(real(x,real32),dp)
+    end if
+    active=pack([(i,i=1,size(y))],tree_weight_active(w))
     ! sklearn 1.6.1 _any_isnan_axis0 stops at the first newly marked
     ! missing feature in each row. Preserve this version-specific mask.
     missing_features=.false.
-    if(validate_features)then
+    if(validate_features.and..not.present(sparse_design))then
     do i=1,size(z,1)
       do mask_column=1,size(z,2)
         if(missing_features(mask_column))cycle
-        if(ieee_is_nan(z(i,mask_column)))then
+        if(ieee_is_nan(training_value(i,mask_column)))then
           missing_features(mask_column)=.true.;exit
         end if
       end do
@@ -401,6 +425,93 @@ contains
       end if
     end if
 contains
+
+    elemental real(dp) function training_value(row,feature)result(value)
+      integer,intent(in)::row,feature
+      integer::first,last,middle
+      if(.not.present(sparse_design))then
+        value=z(row,feature);return
+      end if
+      value=0;first=sparse_design%indptr(feature);last=sparse_design%indptr(feature+1)-1
+      do while(first<=last)
+        middle=first+(last-first)/2
+        if(sparse_design%indices(middle)==row)then
+          value=sparse_design%data(middle);return
+        else if(sparse_design%indices(middle)<row)then
+          first=middle+1
+        else
+          last=middle-1
+        end if
+      end do
+    end function
+    subroutine sparse_swap(ids,values,a,b)
+      integer,intent(inout)::ids(:)
+      real(dp),intent(inout)::values(:)
+      integer,intent(in)::a,b
+      real(dp)::value
+      call swap(ids(a),ids(b));value=values(a);values(a)=values(b);values(b)=value
+      sparse_index(ids(a))=a;sparse_index(ids(b))=b
+    end subroutine
+    subroutine sparse_extract(ids,values,feature,sort_values,negative_end,positive_start)
+      integer,intent(inout)::ids(:)
+      real(dp),intent(out)::values(:)
+      integer,intent(in)::feature
+      logical,intent(in)::sort_values
+      integer,intent(out)::negative_end,positive_start
+      integer::k,row,at,dummy
+      real(dp)::value
+      ! Source SparsePartitioner index-to-samples extraction; CSC is canonical.
+      ! Its sorted-row binary-search extraction visits the same nonzero rows.
+      negative_end=1;positive_start=size(ids)+1
+      do k=sparse_design%indptr(feature),sparse_design%indptr(feature+1)-1
+        row=sparse_design%indices(k);at=sparse_index(row)
+        if(at<1.or.at>size(ids))cycle
+        if(ids(at)/=row)cycle
+        value=sparse_design%data(k)
+        if(value>0)then
+          positive_start=positive_start-1;values(positive_start)=value
+          dummy=ids(positive_start);ids(positive_start)=row;ids(at)=dummy
+          sparse_index(row)=positive_start;sparse_index(dummy)=at
+        else if(value<0)then
+          values(negative_end)=value
+          dummy=ids(negative_end);ids(negative_end)=row;ids(at)=dummy
+          sparse_index(row)=negative_end;sparse_index(dummy)=at
+          negative_end=negative_end+1
+        end if
+      end do
+      ! Interior zeros need not be sorted, preserving their source row order.
+      if(negative_end<positive_start)then
+        values(negative_end)=0;values(positive_start-1)=0
+      end if
+      if(sort_values)then
+        call sample_sort(values(:negative_end-1),ids(:negative_end-1))
+        call sample_sort(values(positive_start:),ids(positive_start:))
+        do at=1,negative_end-1;sparse_index(ids(at))=at;end do
+        do at=positive_start,size(ids);sparse_index(ids(at))=at;end do
+      end if
+    end subroutine
+    integer function sparse_partition(ids,values,threshold,negative_end,positive_start)result(cut)
+      integer,intent(inout)::ids(:)
+      real(dp),intent(inout)::values(:)
+      real(dp),intent(in)::threshold
+      integer,intent(in)::negative_end,positive_start
+      integer::at,last
+      cut=positive_start-1
+      if(threshold==0)return
+      if(threshold<0)then
+        at=1;last=negative_end
+      else
+        at=positive_start;last=size(ids)+1
+      end if
+      do while(at<last)
+        if(values(at)<=threshold)then
+          at=at+1
+        else
+          last=last-1;call sparse_swap(ids,values,at,last)
+        end if
+      end do
+      cut=last-1
+    end function
   elemental logical function tree_weight_active(w)result(active)
     real(dp),intent(in)::w
     active=.true.
@@ -757,13 +868,13 @@ contains
       low=ieee_value(0._dp,ieee_positive_inf);high=ieee_value(0._dp,ieee_negative_inf)
       at=1;last=size(ids);n_missing=0
       do while(at<=last)
-        if(ieee_is_nan(z(ids(last),feature)))then
+        if(ieee_is_nan(training_value(ids(last),feature)))then
           n_missing=n_missing+1;last=last-1;cycle
         end if
-        if(ieee_is_nan(z(ids(at),feature)))then
+        if(ieee_is_nan(training_value(ids(at),feature)))then
           call swap(ids(at),ids(last));n_missing=n_missing+1;last=last-1
         end if
-        values(at)=z(ids(at),feature)
+        values(at)=training_value(ids(at),feature)
         if(less(values(at),low))then
           low=values(at)
         else if(less(high,values(at)))then
@@ -781,12 +892,12 @@ contains
       real(dp)::value
       at=1;last=size(ids);partition_end=last-n_missing
       do while(at<partition_end)
-        if(ieee_is_nan(z(ids(last),feature)))then
+        if(ieee_is_nan(training_value(ids(last),feature)))then
           last=last-1;cycle
         end if
-        value=z(ids(at),feature)
+        value=training_value(ids(at),feature)
         if(ieee_is_nan(value))then
-          call swap(ids(at),ids(last));last=last-1;value=z(ids(at),feature)
+          call swap(ids(at),ids(last));last=last-1;value=training_value(ids(at),feature)
         end if
         if(tree_less_equal(value,threshold))then
           at=at+1
@@ -897,10 +1008,16 @@ contains
       integer, intent(inout) :: ids(:)
       integer, intent(in) :: feature
       real(dp), intent(in) :: threshold
-      integer :: at,last
+      integer :: at,last,negative_end,positive_start,cut
+      real(dp),allocatable::values(:)
+      if(present(sparse_design))then
+        allocate(values(size(ids)))
+        call sparse_extract(ids,values,feature,.false.,negative_end,positive_start)
+        cut=sparse_partition(ids,values,threshold,negative_end,positive_start);return
+      end if
       at=1;last=size(ids)
       do while(at<last)
-        if(tree_less_equal(z(ids(at),feature),threshold)) then
+        if(tree_less_equal(training_value(ids(at),feature),threshold)) then
           at=at+1
         else
           call swap(ids(at),ids(last));last=last-1
@@ -1020,7 +1137,7 @@ contains
       integer::n_missing,non_missing,search,best_missing,nleft
       logical::go_left,best_go_left,random_go_left
       integer :: n,fi,fj,drawn,found,visited,nconstant,f,cut,j,c,best_feature,left_node,right_node,first,last
-      integer :: pos,best_pos,at,partition_end
+      integer :: pos,best_pos,at,partition_end,sparse_negative,sparse_positive
       real(dp)::lower,upper,middle,value_left,value_right,left_low,left_high,right_low,right_high
       lower=ieee_value(0._dp,ieee_negative_inf);upper=ieee_value(0._dp,ieee_positive_inf)
       if(present(lower_bound))lower=lower_bound
@@ -1038,6 +1155,9 @@ contains
       end if
       if(work_splitter) then
         work=ids;allocate(feature_values(n))
+        if(present(sparse_design))then
+          do j=1,n;sparse_index(work(j))=j;end do
+        end if
       end if
       self%node_count_=self%node_count_+1; node=self%node_count_
       if(present(record)) then
@@ -1107,10 +1227,26 @@ contains
         fj=fj+found; f=all_features(fj+1)
         if(work_splitter) then
           n_missing=0
-          if(missing_features(f))then
+          if(present(sparse_design))then
+            call sparse_extract(work,feature_values,f,.not.self%random_thresholds,sparse_negative,sparse_positive)
+            low=feature_values(1);high=low
+            if(self%random_thresholds)then
+              if(sparse_negative<sparse_positive)then
+                low=0;high=0
+              end if
+              do j=1,sparse_negative-1
+                low=min(low,feature_values(j));high=max(high,feature_values(j))
+              end do
+              do j=sparse_positive,n
+                low=min(low,feature_values(j));high=max(high,feature_values(j))
+              end do
+            else
+              high=feature_values(n)
+            end if
+          else if(missing_features(f))then
             call sort_missing_feature(work,feature_values,f,n_missing,.not.self%random_thresholds,low,high)
           else
-            feature_values=z(work,f)
+            feature_values=training_value(work,f)
             if(self%random_thresholds)then
               low=feature_values(1);high=low
               do j=2,n
@@ -1132,7 +1268,7 @@ contains
             low=feature_values(1);high=feature_values(non_missing)
           end if
         else
-          ordered=ids(argsort(z(ids,f)));low=z(ordered(1),f);high=z(ordered(n),f)
+          ordered=ids(argsort(training_value(ids,f)));low=training_value(ordered(1),f);high=training_value(ordered(n),f)
         end if
         ! The tested sklearn 1.6.1 binary exports FEATURE_THRESHOLD=0.0,
         ! despite the 1e-7 initializer in its .pxd source. Keep distinct
@@ -1149,6 +1285,9 @@ contains
             if(threshold==high)threshold=low
           end if
           if(work_splitter) then
+            if(present(sparse_design))then
+              cut=sparse_partition(work,feature_values,threshold,sparse_negative,sparse_positive)
+            else
             at=1;partition_end=non_missing+1
             do while(at<partition_end)
               if(tree_less_equal(feature_values(at),threshold)) then
@@ -1157,9 +1296,11 @@ contains
                 partition_end=partition_end-1;call sort_swap(feature_values,work,at,partition_end)
               end if
             end do
-            cut=partition_end-1;ordered=work
+            cut=partition_end-1
+            end if
+            ordered=work
           else
-            cut=count(z(ordered,f)<=threshold)
+            cut=count(training_value(ordered,f)<=threshold)
           end if
           first=cut;last=cut
         end if
@@ -1185,10 +1326,10 @@ contains
           if(search==2)then
             threshold=ieee_value(0._dp,ieee_positive_inf)
           else if(.not.self%random_thresholds) then
-            if(tree_less_equal(z(ordered(cut+1),f),z(ordered(cut),f))) cycle
-            threshold=z(ordered(cut),f)/2+z(ordered(cut+1),f)/2
+            if(tree_less_equal(training_value(ordered(cut+1),f),training_value(ordered(cut),f))) cycle
+            threshold=training_value(ordered(cut),f)/2+training_value(ordered(cut+1),f)/2
             if(.not.ieee_is_nan(threshold))then
-              if(threshold==z(ordered(cut+1),f))threshold=z(ordered(cut),f)
+              if(threshold==training_value(ordered(cut+1),f))threshold=training_value(ordered(cut),f)
             end if
           end if
           if(n_missing>0)then
@@ -1342,7 +1483,7 @@ contains
       if(work_splitter) then
         left=work(:best_pos);right=work(best_pos+1:)
       else
-        left=pack(ids,z(ids,best_feature)<=best_threshold);right=pack(ids,z(ids,best_feature)>best_threshold)
+        left=pack(ids,training_value(ids,best_feature)<=best_threshold);right=pack(ids,training_value(ids,best_feature)>best_threshold)
       end if
       call child_bounds(best_feature,lower,upper,middle,left_low,left_high,right_low,right_high)
       left_node=grow(left,depth+1,nconstant,best_left,lower_bound=left_low,upper_bound=left_high)
@@ -2226,4 +2367,182 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     value=r2_score(y,self%predict_multi(x),sample_weight=sample_weight)
   end function
+
+  function prepare_tree_training_csc(x,n)result(design)
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::n
+    type(csc_matrix)::design
+    type(csr_matrix)::view,canonical
+    integer::active
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'sparse tree training must be nonempty')
+    call require(x%n_rows==n,'X and y sample counts differ')
+    active=x%nnz();view%n_rows=x%n_cols;view%n_cols=x%n_rows
+    view%indptr=x%indptr;view%indices=x%indices(:active);view%data=x%data(:active)
+    canonical=prepare_tree_queries(view)
+    call require(all(ieee_is_finite(canonical%data)),'sparse tree training must be finite after float32 conversion')
+    design%n_rows=x%n_rows;design%n_cols=x%n_cols
+    call move_alloc(canonical%indptr,design%indptr);call move_alloc(canonical%indices,design%indices)
+    call move_alloc(canonical%data,design%data)
+  end function
+  subroutine classifier_fit_csc_multi(self,x,y,sample_weight)
+    class(decision_tree_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csc_matrix)::design
+    real(dp),allocatable::dummy(:,:),weights(:)
+    integer,allocatable::flat(:)
+    integer::nf
+    call require(size(y,2)>0,'classification targets require at least one output')
+    design=prepare_tree_training_csc(x,size(y,1));allocate(dummy(0,x%n_cols))
+    call require(any(self%criterion==['gini    ','entropy ','log_loss']),'unknown tree criterion')
+    call prepare_class_labels(self,y,flat);weights=classification_weights(self,y,sample_weight)
+    nf=self%feature_control_%resolve(self%max_features,x%n_cols,.false.)
+    select type(self)
+    class is(extra_tree_classifier)
+      self%random_thresholds=.true.;nf=self%feature_control_%resolve(self%max_features,x%n_cols,.true.)
+    end select
+    call build_weighted_tree(self,dummy,real(y(:,1),dp),flat,self%criterion,weights,nf, &
+      class_targets=y,class_offsets=self%class_offsets_,expanded_class_weight=.true.,check_input=.false.,sparse_design=design)
+  end subroutine
+  subroutine regressor_fit_csc_multi(self,x,y,sample_weight)
+    class(decision_tree_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csc_matrix)::design
+    real(dp),allocatable::dummy(:,:),weights(:)
+    call require(size(y,2)>0,'regression targets require at least one output')
+    design=prepare_tree_training_csc(x,size(y,1));allocate(dummy(0,x%n_cols))
+    weights=spread(1._dp,1,size(y,1));if(present(sample_weight))weights=sample_weight
+    select type(self)
+    class is(extra_tree_regressor);self%random_thresholds=.true.
+    end select
+    call build_weighted_tree(self,dummy,y(:,1),[integer::],self%criterion,weights, &
+      targets=y,check_input=.false.,sparse_design=design)
+  end subroutine
+  subroutine classifier_fit_csc_single(self,x,y,sample_weight)
+    class(decision_tree_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call classifier_fit_csc_multi(self,x,reshape(y,[size(y),1]),sample_weight)
+  end subroutine
+  subroutine classifier_fit_csr_single(self,x,y,sample_weight)
+    class(decision_tree_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call classifier_fit_csc_single(self,csc_from_csr(x),y,sample_weight)
+  end subroutine
+  subroutine classifier_fit_csr_multi(self,x,y,sample_weight)
+    class(decision_tree_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call classifier_fit_csc_multi(self,csc_from_csr(x),y,sample_weight)
+  end subroutine
+  function classifier_pruning_csr_single(self,x,y,sample_weight)result(path)
+    class(decision_tree_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(tree_pruning_path)::path
+    class(decision_tree_classifier),allocatable::copied
+    allocate(copied,source=self);copied%ccp_alpha=0
+    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+  end function
+  function classifier_pruning_csr_multi(self,x,y,sample_weight)result(path)
+    class(decision_tree_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(tree_pruning_path)::path
+    class(decision_tree_classifier),allocatable::copied
+    allocate(copied,source=self);copied%ccp_alpha=0
+    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+  end function
+  function classifier_pruning_csc_single(self,x,y,sample_weight)result(path)
+    class(decision_tree_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(tree_pruning_path)::path
+    class(decision_tree_classifier),allocatable::copied
+    allocate(copied,source=self);copied%ccp_alpha=0
+    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+  end function
+  function classifier_pruning_csc_multi(self,x,y,sample_weight)result(path)
+    class(decision_tree_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(tree_pruning_path)::path
+    class(decision_tree_classifier),allocatable::copied
+    allocate(copied,source=self);copied%ccp_alpha=0
+    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+  end function
+  subroutine regressor_fit_csc_single(self,x,y,sample_weight)
+    class(decision_tree_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call regressor_fit_csc_multi(self,x,reshape(y,[size(y),1]),sample_weight)
+  end subroutine
+  subroutine regressor_fit_csr_single(self,x,y,sample_weight)
+    class(decision_tree_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call regressor_fit_csc_single(self,csc_from_csr(x),y,sample_weight)
+  end subroutine
+  subroutine regressor_fit_csr_multi(self,x,y,sample_weight)
+    class(decision_tree_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call regressor_fit_csc_multi(self,csc_from_csr(x),y,sample_weight)
+  end subroutine
+  function regressor_pruning_csr_single(self,x,y,sample_weight)result(path)
+    class(decision_tree_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(tree_pruning_path)::path
+    class(decision_tree_regressor),allocatable::copied
+    allocate(copied,source=self);copied%ccp_alpha=0
+    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+  end function
+  function regressor_pruning_csr_multi(self,x,y,sample_weight)result(path)
+    class(decision_tree_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(tree_pruning_path)::path
+    class(decision_tree_regressor),allocatable::copied
+    allocate(copied,source=self);copied%ccp_alpha=0
+    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+  end function
+  function regressor_pruning_csc_single(self,x,y,sample_weight)result(path)
+    class(decision_tree_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(tree_pruning_path)::path
+    class(decision_tree_regressor),allocatable::copied
+    allocate(copied,source=self);copied%ccp_alpha=0
+    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+  end function
+  function regressor_pruning_csc_multi(self,x,y,sample_weight)result(path)
+    class(decision_tree_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(tree_pruning_path)::path
+    class(decision_tree_regressor),allocatable::copied
+    allocate(copied,source=self);copied%ccp_alpha=0
+    call copied%fit(x,y,sample_weight);path=fitted_pruning_path(copied)
+  end function
+
 end module

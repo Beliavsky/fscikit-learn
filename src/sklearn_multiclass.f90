@@ -378,6 +378,10 @@ contains
       call train(model,x%dense,y,weights,streaming);return
     end if
     select type(model)
+    class is(decision_tree_classifier)
+      call require(.not.streaming,'tree base has no native partial_fit');call model%fit(x%sparse,y,weights)
+    class is(decision_tree_regressor)
+      call require(.not.streaming,'tree base has no native partial_fit');call model%fit(x%sparse,real(y,dp),weights)
     type is(sgd_classifier)
       if(streaming)then
         call model%partial_fit(x%sparse,y,[0,1],weights)

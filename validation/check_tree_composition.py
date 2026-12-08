@@ -108,7 +108,7 @@ def main():
      r['guards'].append(dict(mode='output_code_regressor',returncode=p.returncode,stdout=p.stdout,stderr=p.stderr));save()
      assert p.returncode and 'output-code base requires' in p.stdout
     if test=='test_tree_composition':
-     for mode,message in [('sparse_fit','no native CSR fit bridge'),('forest_nan','finite after float32'),('duplicate_overflow','finite after float32'),('nan','finite after float32'),('infinity','finite after float32'),('overflow','finite after float32'),('width','feature shape mismatch'),('empty','feature shape mismatch')]:
+     for mode,message in [('forest_sparse_fit','no native CSR fit bridge'),('forest_nan','finite after float32'),('duplicate_overflow','finite after float32'),('nan','finite after float32'),('infinity','finite after float32'),('overflow','finite after float32'),('width','feature shape mismatch'),('empty','feature shape mismatch')]:
       p=run([exe,mode],capture_output=True,text=True);r['guards'].append(dict(mode=mode,returncode=p.returncode,stdout=p.stdout,stderr=p.stderr));save()
       assert p.returncode and message in p.stdout and not any(v in p.stderr for v in ['SIGFPE','SIGSEGV','Fortran runtime error'])
    r['status']='complete';save()
