@@ -26485,3 +26485,54 @@ workspaces. Existing MIT integration and upstream BSD notices are preserved.
 
 Core counts stay 225 public types / 207 estimator names. No dependency or public
 extension is added. Complete sklearn equivalence remains unfinished. No push.
+
+
+## CART node-buffer lifecycle: final verification (2026-12-07)
+
+The shared CART builder starts with bounded node storage, doubles when needed
+and compacts to node_count_ before returning. Best-first initial capacity is
+bounded by its leaf budget and the maximum reachable binary-tree node count.
+The special streaming nonfinite-gradient return also compacts its buffer.
+Resizing preserves all scalar node state and independently owned probability/
+joint-response arrays through intrinsic assignment. Fitted node-array length
+now matches node_count_, following sklearn tree/_tree.pyx builder finalization.
+No constructor control or estimator type is added.
+
+Both checked and scoped-O3 profiles pass 1,680 retained sparse forest
+configurations, 784 sparse tree configurations and 288 dense configurations
+(2,752 total), eighteen native test programs and twelve rejection guards.
+Lifecycle tests cover dense/CSR/CSC fits, depth-first/best-first growth, scalar/
+joint outputs, all four tree counterparts, pruning, ownership, refits, warm
+forests and early nonfinite streaming gradients. A fully grown tree reaches
+8,191 nodes through repeated growth, retains exactly that capacity and predicts
+all 4,096 targets exactly. Consumer regressions include AdaBoost, classic
+gradient boosting, isolation forests and tree embeddings. Pinned Python probes
+confirm fitted capacity==node_count, the 8,191-node tree, the single-node
+nonfinite-gradient result and compact constant forests.
+
+Numerical reference files are reused only after checking their recorded hashes,
+pinned Source versions and official-source hashes; unchanged forest/tree oracle
+generator hashes are also checked. No expected value or tolerance changes.
+A fresh actual fpm facade consumer rebuilds all dependencies and preserves its
+293-file archive/module snapshot. The checked/optimized tree interface matches
+that package before linking. Optimization is scoped to sklearn_tree; other
+dependencies and drivers remain checked. Independent audits verify frozen
+inputs, cache provenance, official files, artifacts and 289 unchanged native
+sources against ab0239e.
+
+A real 64-tree forest on 100,000 constant-target rows retains 64 node records
+and predicts every target exactly. Checked/optimized peak working sets are
+15,077,376 / 14,950,400 bytes, below 128 MiB. The prior allocation rule would
+reserve 12,800,000 records; measured storage_size is 184 bytes per native node
+record, giving a calculated 2,355,200,000-byte former header reservation. That
+former reservation is calculated from the verified old rule, not a measured
+baseline peak. Current fitted headers total 11,776 bytes, plus value arrays
+and other model/workspace storage.
+
+Cleanup removes 37 verified task-owned temporary executables:
+426,517,988 logical / 212,926,464 stored bytes. The post-cleanup
+audit verifies 605 retained files. Sources, modules, objects, archives,
+logs and reports remain under validation/results/tree_storage and its recorded
+workspace. Existing MIT/BSD notices remain intact. Counts stay 225 public types
+/ 207 estimator names; no dependency or extension is added. Full sklearn
+equivalence remains unfinished. Nothing was pushed.

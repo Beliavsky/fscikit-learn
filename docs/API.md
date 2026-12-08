@@ -18792,3 +18792,17 @@ training rejects nonfinite converted features. Multioutput classification OOB
 scoring keeps the documented indicator-target/class-width restrictions. CSC
 queries still require explicit `csr_from_csc` conversion. Rebuild all dependent
 Fortran consumers after the new forest fit bindings.
+
+
+## Fitted CART node storage
+
+Fitted DecisionTree/ExtraTree node arrays have exactly `node_count_` entries,
+including component trees in forests, boosting, isolation and tree embeddings.
+Training starts with a bounded buffer, grows it when needed and releases unused
+capacity before returning. Best-first initial storage is bounded by both its
+leaf budget and the binary-tree node count reachable from the training rows.
+
+Resizing preserves all node fields and independently owned probability/joint-
+response arrays. Pruning, refits, copied models and warm-start forest components
+retain the same fitted state. This follows sklearn's builder-finalization
+resize; no constructor control or prediction method is added.

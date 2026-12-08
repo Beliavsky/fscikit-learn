@@ -249,7 +249,7 @@ contains
     type(legacy_random_state) :: rng
     real(dp), allocatable :: z(:,:)
     integer, allocatable :: active(:),frontier_samples(:)
-    integer :: all_features(size(x,2)),constants(size(x,2)),i,root,nf,nout,min_leaf,min_split,mask_column
+    integer :: all_features(size(x,2)),constants(size(x,2)),i,root,nf,nout,min_leaf,min_split,mask_column,capacity
     integer(int64) :: state
     real(dp) :: root_weight,min_weight,normalizer,contribution
     type(tree_median_queue),allocatable :: median_left(:),median_right(:)
@@ -325,7 +325,11 @@ contains
     if(present(max_features)) nf=max_features
     self%max_features_=nf; self%weighted_fit_=.true.; self%n_features_in_=size(x,2); self%node_count_=0
     if(allocated(self%nodes_)) deallocate(self%nodes_)
-    allocate(self%nodes_(2*size(y))); self%feature_importances_=spread(0._dp,1,size(x,2))
+    ! Source builders grow their node buffers and shrink to node_count on exit.
+    ! Bound best-first's initial leaf budget by reachable binary-tree nodes.
+    capacity=1
+    if(self%max_leaf_nodes>0)capacity=int(min(2_int64*self%max_leaf_nodes-1,2_int64*size(y)-1))
+    allocate(self%nodes_(capacity)); self%feature_importances_=spread(0._dp,1,size(x,2))
     if(present(sparse_design))then
       allocate(sparse_index(size(y)));sparse_index=0
     else
@@ -386,6 +390,7 @@ contains
           end if
         end if
         self%nodes_(1)%values=[self%nodes_(1)%value]
+        call resize_tree_nodes(self,self%node_count_)
         return
       end if
     end if
@@ -424,6 +429,7 @@ contains
         end do
       end if
     end if
+    call resize_tree_nodes(self,self%node_count_)
 contains
 
     elemental real(dp) function training_value(row,feature)result(value)
@@ -1158,6 +1164,11 @@ contains
         if(present(sparse_design))then
           do j=1,n;sparse_index(work(j))=j;end do
         end if
+      end if
+      if(self%node_count_==size(self%nodes_))then
+        capacity=int(min(2_int64*size(self%nodes_),2_int64*size(y)-1))
+        call require(capacity>self%node_count_,'tree node growth exceeds binary-tree capacity')
+        call resize_tree_nodes(self,capacity)
       end if
       self%node_count_=self%node_count_+1; node=self%node_count_
       if(present(record)) then
@@ -2568,6 +2579,23 @@ contains
     allocate(dummy(0,x%n_cols));call require(size(y,2)>0,'forest tree targets require at least one output')
     call build_weighted_tree(self,dummy,y(:,1),[integer::],self%criterion,w, &
       targets=y,forest_input=.true.,check_input=.false.,sparse_design=x)
+  end subroutine
+
+
+  ! Buffer lifecycle follows sklearn 1.6.1 tree/_tree.pyx (BSD-3-Clause).
+  subroutine resize_tree_nodes(self,capacity)
+    class(tree_storage),intent(inout)::self
+    integer,intent(in)::capacity
+    type(tree_node),allocatable::previous(:)
+    integer::i
+    call require(capacity>=self%node_count_.and.capacity>0,'invalid tree node storage capacity')
+    if(size(self%nodes_)==capacity)return
+    call move_alloc(self%nodes_,previous);allocate(self%nodes_(capacity))
+    ! Intrinsic assignment retains all scalar state and independently owned
+    ! probability/multioutput arrays, including pruning and missing directions.
+    do i=1,self%node_count_
+      self%nodes_(i)=previous(i)
+    end do
   end subroutine
 
 end module
