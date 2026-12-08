@@ -19750,3 +19750,33 @@ explicit diagnostic; place the frozen estimator inside Pipeline for the
 working reference-compatible route. Explicit native setter hooks retain their
 existing custom behavior. Frozen score/transform references remain live and
 are not refitted by search.
+
+## GaussianMixture mutable random state
+
+GaussianMixture fit, fit_predict and sample accept an optional final
+random_state_stream argument of type legacy_random_state (intent(inout)).
+Seed the stream before its first use. Passing the same stream to successive
+calls models sklearn 1.6.1 RandomState object consumption, including the
+cached normal variate; omitting it retains integer-seed restart behavior.
+
+```fortran
+use sklearn, only: gaussian_mixture
+use sklearn_legacy_rng, only: legacy_random_state
+type(gaussian_mixture) :: model
+type(legacy_random_state) :: state
+! x, draws and labels have the usual documented mixture array types.
+call state%seed(17)
+call model%fit(x, random_state_stream=state)
+call model%sample(100, draws, labels, random_state_stream=state)
+labels = model%fit_predict(x, random_state_stream=state)
+```
+
+The stream is supplied per call and is not stored in the estimator. Callers
+can share it across estimators and sampling calls explicitly; composition and
+search adapters retain their existing integer-seed routes. All restarts share
+the supplied stream. Warm continuation consumes no initialization draws, and
+fully specified weights/means/precisions skip random initialization. The
+existing covariance, query, seed-validation and sampling-rejection contracts
+remain in force. Full/tied sampled coordinates retain the documented native
+SVD-factor differences from NumPy; mutable state does not imply coordinate
+parity. Original MIT implementation and retained upstream notices apply.

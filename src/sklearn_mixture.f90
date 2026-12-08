@@ -309,9 +309,10 @@ contains
       z(:,c)=logweight-.5_dp*(p*log(2*acos(-1._dp))+quadratic+self%logdet_(c))
     end do
   end function
-  subroutine mixture_fit(self,x)
+  subroutine mixture_fit(self,x,random_state_stream)
     class(gaussian_mixture),intent(inout)::self
     real(dp),intent(in)::x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(gaussian_mixture)::best_model
     type(legacy_random_state)::rng
     real(dp),allocatable::resp(:,:),z(:,:)
@@ -334,7 +335,12 @@ contains
     end if
     self%n_features_in_=size(x,2);self%fitted_covariance=self%covariance_type
     runs=1;if(fresh)runs=self%n_init
-    call rng%seed(self%random_state);best=ieee_value(0._dp,ieee_negative_inf)
+    if(present(random_state_stream))then
+      rng=random_state_stream
+    else
+      call rng%seed(self%random_state)
+    end if
+    best=ieee_value(0._dp,ieee_negative_inf)
     allocate(resp(size(x,1),self%n_components));self%converged_=.false.
     do run=1,runs
       if(fresh)call initialize(self,x,rng)
@@ -373,23 +379,26 @@ contains
       self=best_model
     end select
     call finish_precision(self)
+    if(present(random_state_stream))random_state_stream=rng
     call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
   end subroutine
-  function mixture_fit_predict(self,x)result(labels)
+  function mixture_fit_predict(self,x,random_state_stream)result(labels)
     class(gaussian_mixture),intent(inout)::self
     real(dp),intent(in)::x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     integer::labels(size(x,1))
     logical::modes(size(ieee_all)),flags(size(ieee_all))
     call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
     call ieee_set_halting_mode(ieee_all,.false.)
-    call self%fit(x);labels=self%predict(x)
+    call self%fit(x,random_state_stream);labels=self%predict(x)
     call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
   end function
-  subroutine mixture_sample(self,n_samples,x,labels)
+  subroutine mixture_sample(self,n_samples,x,labels,random_state_stream)
     class(gaussian_mixture),intent(in)::self
     integer,optional,intent(in)::n_samples
     real(dp),allocatable,intent(out)::x(:,:)
     integer,allocatable,intent(out)::labels(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(legacy_random_state)::rng
     real(dp),allocatable::z(:,:),s(:),u(:,:),v(:,:),factor(:,:)
     real(dp)::remaining_p
@@ -407,7 +416,12 @@ contains
     call require(all(self%weights_>=0).and.all(self%weights_<=1),'mixture sampling weights must lie in [0,1]')
     call require(numpy_sum(self%weights_(:k-1))<=1+1.e-12_dp,'mixture sampling probabilities exceed one')
     allocate(counts(k));counts=0
-    call rng%seed(self%random_state);remaining=n;remaining_p=1
+    if(present(random_state_stream))then
+      rng=random_state_stream
+    else
+      call rng%seed(self%random_state)
+    end if
+    remaining=n;remaining_p=1
     do c=1,k-1
       counts(c)=legacy_binomial(remaining,self%weights_(c)/remaining_p,rng);remaining=remaining-counts(c)
       if(remaining<=0)exit
@@ -433,6 +447,7 @@ contains
       end if
       labels(row+1:row+counts(c))=c-1;row=row+counts(c);deallocate(z)
     end do
+    if(present(random_state_stream))random_state_stream=rng
     call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
   end subroutine
   function mixture_samples(self,x) result(scores)

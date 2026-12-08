@@ -21708,3 +21708,18 @@ reclaiming 1566277288 stored bytes. Hash-preserving compression of
 stored bytes. Post-cleanup audit verified 643 retained workspace files.
 Protected user scratch files were untouched. Overall translation goal remains
 active; full sklearn parity is not established.
+
+
+2026-12-08: GaussianMixture fit/fit_predict/sample accept mutable legacy RNG
+streams. Fresh fpm facade and eight native suites pass in both profiles.
+Each profile: 1,280 shared-state fixtures, 14,930 exact state comparisons,
+43 matching sampling rejections; retained 1,691 full/tied sample-array
+differences. Existing 2,976-case integer grid reproduces 847 differences;
+all native stdout byte-identical to independently compiled 819f702.
+Evidence: validation/results/mixture_state. Overall translation remains active.
+
+Cleanup after terminal validation removed 22 exact owned TEMP executables,
+reclaiming 228,654,311 stored bytes. Hash-preserving NTFS compression of 633
+retained artifacts/reports saved another 100,793,253 bytes (329,447,564 bytes
+total, about 314 MiB). Post-cleanup provenance audit passes. Sources, objects,
+modules, archives, logs and reports remain; no user files were removed.

@@ -28339,3 +28339,58 @@ estimator dependencies and drivers stay checked. Existing MIT original code
 and retained upstream attribution remain. Evidence is retained under
 validation/results/target_free_search. These fixtures do not establish full
 search, storage, parameter or numerical parity with sklearn.
+
+## GaussianMixture mutable RandomState (2026-12-08)
+
+GaussianMixture fit, fit_predict and sample now accept a caller-owned
+legacy_random_state stream. Successive calls advance the same MT19937 and
+cached-normal state, matching sklearn 1.6.1 RandomState object consumption.
+All restarts share the stream; warm continuation and fully explicit initial
+parameters consume no initialization draws. The optional per-call argument
+keeps existing integer-seed calls and composition/search routes unchanged.
+No estimator type, extension or runtime dependency was added.
+
+A fresh fpm/public-facade consumer and matching 302-artifact dependency
+snapshot pass. Checked and optimized builds each pass eight native suites:
+mutable mixture state, existing mixture and extended mixture, Bayesian
+mixture, KMeans seeding/weights, Pipeline and search. The new reference grid
+has 1,280 configurations crossing four covariance kinds, four initializers,
+two seeds, cached-normal priming, warm/cold fits, explicit/default initial
+parameters, zero/one/four iteration limits and one/three restarts. Fully
+explicit zero-iteration precision cases are excluded because Source has no
+covariance for sampling in that path; the explicit cases use one/four steps.
+
+Each profile compares 2,517 completed fits and 4,991 attempted sample calls,
+including 43 matching Source sampling rejections. Those cases retain their
+fitted arrays and pre-rejection RNG probes. All 14,930 state comparisons
+match exactly, checking five normals and 630 raw uint32 values on independent
+copies at each probe. All fitted numerical values, probabilities, likelihoods,
+metadata, fit labels and sample labels pass their unchanged gates. Diagonal
+and spherical samples pass. Both profiles retain 1,691 strict sampled-array
+failures across 425 configurations: 851 full and 840 tied covariance sample
+fields. These remain failures at 3e-8 absolute/relative tolerances; no SVD sign
+alignment, oracle change or relaxed gate was applied. Both profiles emit
+byte-identical output on the shared-state grid.
+
+The full existing integer-seed grid retains all 2,976 configurations, 2,560
+successful fits, 464 Source rejections and 35,744 comparison groups per
+profile. Its 847 strict differing fields are unchanged. An independently
+compiled pre-change 819f702 module produces byte-identical native stdout
+against both current profiles for every request, including all retained
+sampling differences and rejection diagnostics. Thus the new stream plumbing
+introduces no recorded integer-seed numerical regression. Existing full/tied
+sampling factor and thin-design numerical limits remain unresolved.
+
+Initial driver compilation exposed an incorrect int64 import; it was fixed
+before final validation. The final audit verifies frozen numerical inputs,
+module interfaces, native outcomes, Source rejection messages, reference
+counts and independent baseline output. Optimized verification applies -O3
+only to sklearn_mixture; dependency objects and drivers remain checked.
+Original code remains MIT with retained sklearn/NumPy/upstream notices.
+Evidence: validation/results/mixture_state. Full sklearn parity is unfinished.
+
+Cleanup after terminal validation removed 22 exact owned TEMP executables,
+reclaiming 228,654,311 stored bytes. Hash-preserving NTFS compression of 633
+retained artifacts/reports saved another 100,793,253 bytes (329,447,564 bytes
+total, about 314 MiB). Post-cleanup provenance audit passes. Sources, objects,
+modules, archives, logs and reports remain; no user files were removed.
