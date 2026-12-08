@@ -6,9 +6,11 @@ module sklearn_libsvm_sparse
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   use,intrinsic::iso_fortran_env,only:int64
   use,intrinsic::iso_c_binding,only:c_double
+  use sklearn_blas_reduction,only:kernel_blas_inner_product=>ddot_lanes
   use sklearn_sparse,only:csr_matrix
   implicit none
   private
+  public::libsvm_dense_gram
   public::sparse_inner,svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma,libsvm_dense_scale_gamma
   interface
     function svm_c_pow(x,y)bind(C,name='pow')result(value)
@@ -275,6 +277,48 @@ contains
       a=x%indptr(rows(i));b=x%indptr(rows(i)+1)-1;offset=y%indptr(i)
       y%indices(offset:offset+b-a)=x%indices(a:b);y%data(offset:offset+b-a)=x%data(a:b)
     end do
+  end function
+  function libsvm_dense_gram(x,y,kernel,gamma,coef0,degree,training)result(k)
+    ! LIBSVM Kernel::kernel_rbf uses norm/dot training geometry; k_function
+    ! uses a BLAS dot of coordinate differences for prediction, including CV.
+    real(dp),intent(in)::x(:,:),y(:,:),gamma,coef0
+    character(*),intent(in)::kernel
+    integer,intent(in)::degree
+    logical,intent(in)::training
+    real(dp),allocatable::k(:,:)
+    real(dp)::dot,distance,difference(size(x,2)),xx(size(x,1)),yy(size(y,1)),base,value
+    integer::i,j,power
+    type(ieee_status_type)::status
+    call require(size(x,2)==size(y,2),'LIBSVM dense kernel feature mismatch')
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    allocate(k(size(x,1),size(y,1)))
+    if(kernel=='rbf'.and.training)then
+      do i=1,size(x,1);xx(i)=kernel_blas_inner_product(x(i,:),x(i,:));end do
+      do j=1,size(y,1);yy(j)=kernel_blas_inner_product(y(j,:),y(j,:));end do
+    end if
+    do j=1,size(y,1)
+      do i=1,size(x,1)
+        select case(kernel)
+        case('linear');k(i,j)=kernel_blas_inner_product(x(i,:),y(j,:))
+        case('poly','polynomial')
+          base=gamma*kernel_blas_inner_product(x(i,:),y(j,:))+coef0;value=1;power=degree
+          do while(power>0)
+            if(mod(power,2)==1)value=value*base
+            base=base*base;power=power/2
+          end do
+          k(i,j)=value
+        case('sigmoid');k(i,j)=tanh(gamma*kernel_blas_inner_product(x(i,:),y(j,:))+coef0)
+        case('rbf')
+          if(training)then
+            dot=kernel_blas_inner_product(x(i,:),y(j,:));distance=xx(i)+yy(j)-2*dot
+          else
+            difference=x(i,:)-y(j,:);distance=kernel_blas_inner_product(difference,difference)
+          end if
+          k(i,j)=exp(-gamma*distance)
+        end select
+      end do
+    end do
+    call ieee_set_status(status)
   end function
   function libsvm_sparse_gram(x,y,kernel,gamma,coef0,degree,training)result(k)
     type(csr_matrix),intent(in)::x,y

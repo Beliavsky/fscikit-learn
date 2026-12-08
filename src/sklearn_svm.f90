@@ -11,7 +11,7 @@ module sklearn_svm
   use sklearn_kernel_svm, only: svr,nu_svr,one_class_svm
   use sklearn_metrics, only: linear_kernel,accuracy_score
   use sklearn_sparse,only:csr_matrix,csr_from_dense
-  use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma,libsvm_dense_scale_gamma
+  use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma,libsvm_dense_scale_gamma,libsvm_dense_gram
   use sklearn_stateless_preprocessing,only:sorted_sparse
   use,intrinsic::iso_fortran_env,only:real32
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
@@ -93,21 +93,21 @@ contains
     type(class_weight_map),intent(in)::mapping
     self%class_weight_mode='custom';self%class_weight_balanced=.false.;self%class_weights=mapping
   end subroutine
-  function kernel_matrix(self,x,y) result(k)
+  function kernel_matrix(self,x,y,training) result(k)
     class(svc), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
+    logical,optional,intent(in)::training
+    logical::fit_geometry
     real(dp), allocatable :: k(:,:)
+    fit_geometry=.false.;if(present(training))fit_geometry=training
     select case(trim(self%kernel))
-    case('linear'); k=linear_kernel(x,y)
-    case('rbf'); k=rbf_kernel(x,y,self%gamma_)
-    case('poly','polynomial'); k=polynomial_kernel(x,y,self%degree,self%gamma_,self%coef0)
-    case('sigmoid'); k=sigmoid_kernel(x,y,self%gamma_,self%coef0)
     case('precomputed');k=x
     case('callable')
-      call require(associated(self%kernel_function),'SVC dense callback is unset')
+      call require(associated(self%kernel_function),'svc dense callback is unset')
       k=self%kernel_function(x,y)
       call check_callback(k,size(x,1),size(y,1))
-    case default; call require(.false.,'unknown SVC kernel')
+    case default
+      k=libsvm_dense_gram(x,y,self%kernel,self%gamma_,self%coef0,self%degree,fit_geometry)
     end select
   end function
   subroutine check_callback(gram,n,m)
@@ -523,7 +523,7 @@ contains
             self%gamma_=libsvm_dense_scale_gamma(dense)
           end if
         end if
-        gram=kernel_matrix(self,dense,dense)
+        gram=kernel_matrix(self,dense,dense,.true.)
       end if
     end if
     call require(all(ieee_is_finite(gram)),'nonfinite SVC Gram matrix')
@@ -546,7 +546,13 @@ contains
         target=merge(-1._dp,1._dp,encoded(ids)==a)
         self%models_(m)%first=a;self%models_(m)%second=b
         if(self%probability)then
-          call binary_probability(self,gram(ids,ids),target,capacity(ids),calibration_rng,calibration_seed,self%probA_(m),self%probB_(m),folds_converged)
+          if(self%kernel=='precomputed'.or.self%kernel=='callable')then
+            call binary_probability(self,gram(ids,ids),target,capacity(ids),calibration_rng,calibration_seed,self%probA_(m),self%probB_(m),folds_converged)
+          else if(present(sparse))then
+            call binary_probability(self,gram(ids,ids),target,capacity(ids),calibration_rng,calibration_seed,self%probA_(m),self%probB_(m),folds_converged,sparse_features=sparse_rows(self%x_fit_csr_,ids))
+          else
+            call binary_probability(self,gram(ids,ids),target,capacity(ids),calibration_rng,calibration_seed,self%probA_(m),self%probB_(m),folds_converged,dense_features=dense(ids,:))
+          end if
           self%converged_=self%converged_.and.folds_converged
         end if
         call binary_fit(self%models_(m),gram(ids,ids),target,capacity(ids),self%tol,self%max_iter,self%shrinking, &
@@ -615,8 +621,11 @@ contains
     self%n_features_in_=p;self%fit_status_=merge(0,1,self%converged_)
     call ieee_set_status(status)
   end subroutine
-  subroutine binary_probability(self,gram,target,capacity,rng,seed,a,b,converged)
+  subroutine binary_probability(self,gram,target,capacity,rng,seed,a,b,converged,dense_features,sparse_features)
     class(svc),intent(in)::self
+    real(dp),optional,intent(in)::dense_features(:,:)
+    type(csr_matrix),optional,intent(in)::sparse_features
+    real(dp),allocatable::query_kernel(:,:)
     real(dp),intent(in)::gram(:,:),target(:),capacity(:)
     type(legacy_random_state),intent(inout)::rng
     real(dp),intent(out)::a,b
@@ -647,12 +656,21 @@ contains
         call binary_fit(model,gram(grouped,grouped),-target(grouped),capacity(grouped),self%tol,self%max_iter,self%shrinking, &
           row_kernel=self%kernel=='precomputed'.or.self%kernel=='callable')
         converged=converged.and.model%converged
+        if(present(dense_features))then
+          query_kernel=kernel_matrix(self,dense_features(holdout,:),dense_features(grouped,:))
+        else if(present(sparse_features))then
+          query_kernel=libsvm_sparse_gram(sparse_rows(sparse_features,holdout),sparse_rows(sparse_features,grouped), &
+            self%kernel,self%gamma_,self%coef0,self%degree,.false.)
+        else
+          query_kernel=gram(holdout,grouped)
+        end if
         do i=1,size(holdout)
-          margin=model%intercept
+          margin=0
           do j=1,size(grouped)
-            margin=margin+gram(holdout(i),grouped(j))*model%dual(j)
+            margin=margin+query_kernel(i,j)*model%dual(j)
           end do
-          decisions(holdout(i))=margin
+          ! LIBSVM predict_values sums support terms before subtracting rho.
+          decisions(holdout(i))=(margin+model%intercept)
         end do
       end if
     end do

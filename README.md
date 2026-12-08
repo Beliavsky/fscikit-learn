@@ -96,6 +96,8 @@ weighted medians; see the [R2 numerical contract](docs/API.md#adaboostr2-ieee-st
 Bagging classifiers and regressors accept CSR/CSC fitting and CSR prediction,
 including sparse feature/sample draws, warm growth and OOB aggregation; see
 [the sparse Bagging API](docs/API.md#bagging-sparse-features).
+Bagging classifiers also provide dense/CSR decision scores and stable class log
+probabilities; see [the response API](docs/API.md#bagging-classifier-decision-scores-and-log-probabilities).
 Matrix-target cross-validation supports documented native estimator families, with multiple scores,
 out-of-fold predictions and probability lists; see [API details](docs/API.md).
 

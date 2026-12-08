@@ -18958,4 +18958,47 @@ The existing native sample-history adaptation is unchanged: one-based
 sklearn 1.6.1 exposes sample draws only for the latest warm batch. Component
 features, fitted predictions and OOB behavior are compared with Source. Existing
 Source OOB probability broadcasting/class-shape behavior remains explicit.
-Decision-function and log-probability aggregation remain outside this interface.
+Decision-function and log-probability aggregation are described below.
+
+
+## Bagging classifier decision scores and log probabilities
+
+`bagging_classifier%decision_function(x)` and `%predict_log_proba(x)` accept
+dense real64 or CSR features, subject to the fitted base's query interface.
+CSC queries still require an explicit `csr_from_csc` conversion. Binary Source
+decision vectors use the existing native matrix convention: n_samples x 1.
+Multiclass decisions preserve the member output columns, including SVM OVO
+layouts; scores are summed without class realignment, as in Source. Bases
+without a decision function produce a controlled diagnostic. Fortran exposes
+the binding statically rather than using Python's dynamic available_if.
+
+Log probabilities follow both sklearn 1.6.1 aggregation branches. When the
+base exposes log probabilities, member responses combine with logaddexp,
+missing encoded classes begin at negative infinity and the final response
+subtracts log(n_estimators). Gaussian, categorical and discrete Naive Bayes
+use their stable native log methods; finite log values are retained even if
+the corresponding probability underflows to zero. Other supported log bases
+use log of their native probabilities, matching their Source contracts.
+KNN, histogram boosting and classifiers with only labels use Source's fallback:
+log of the averaged class probabilities/votes. Zero probabilities give
+negative infinity and NaNs remain NaNs, without enabling floating-point traps.
+
+Query-time member selection and normalization follow the configured public
+n_estimators, including a count changed after fitting: smaller positive values
+select the leading members; larger values retain available members and divide
+by the requested count. This also corrects the existing classifier probability
+and regression prediction paths. Zero or negative query counts reject.
+Source binary-vector/matrix broadcasting is retained for explicitly altered
+fitted member states; incompatible shapes reject rather than realigning scores.
+Normal fits retain the usual binary/multiclass response shapes.
+
+SVC/NuSVC dense named kernels distinguish LIBSVM training geometry from query
+geometry. RBF training uses norm/dot distances; queries use a dot of coordinate
+differences. Probability-calibration holdouts use query geometry, with only
+per-fold heldout/training kernel blocks allocated. Fold prediction adds the
+intercept after the support-vector sum, following LIBSVM predict_values. Sparse calibration uses the
+corresponding stored-node query kernels. Precomputed and callable kernels retain
+their existing matrix contracts. Dense BLAS reductions share an extracted
+unchanged native OpenBLAS-compatible reduction helper; no BLAS runtime dependency
+is introduced. The documented native SVC default tolerance remains 1e-4;
+references supply explicit matching tolerance when comparing sklearn defaults.

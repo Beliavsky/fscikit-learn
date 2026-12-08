@@ -9,6 +9,34 @@ program test_nusvc_probability
  type(csr_matrix)::wide
  real(dp)::x(9,2),w(9),query(4,2),small_wide(12,2)
  real(dp),allocatable::p(:,:),q(:,:),gram(:,:),query_gram(:,:),lp(:,:)
+ real(dp),parameter::source_wide(12,3)=reshape([ &
+  0.35895320209296039_dp, 0.36038098440248578_dp, 0.46332215590238973_dp, &
+  0.42165348629675958_dp, 0.4509060967800268_dp, 0.44056370481935736_dp, &
+  0.40367992677185544_dp, 0.43956126230630194_dp, 0.40885138274938182_dp, &
+  0.42105636262600499_dp, 0.54226355589016628_dp, 0.36901108552608375_dp, &
+  0.35784040190788768_dp, 0.32019479112776877_dp, 0.30220990082775834_dp, &
+  0.31756988793890223_dp, 0.29958052228292253_dp, 0.32349736647645827_dp, &
+  0.32968777570245833_dp, 0.31297464006725312_dp, 0.35617174597953005_dp, &
+  0.31314402576534223_dp, 0.30676656736749575_dp, 0.39581997527381269_dp, &
+  0.28320639599915204_dp, 0.31942422446974539_dp, 0.23446794326985201_dp, &
+  0.26077662576433802_dp, 0.24951338093705069_dp, 0.2359389287041844_dp, &
+  0.26663229752568607_dp, 0.24746409762644481_dp, 0.23497687127108816_dp, &
+  0.26579961160865279_dp, 0.15096987674233803_dp, 0.23516893920010357_dp &
+ ],[12,3])
+ real(dp),parameter::source_dense(12,3)=reshape([ &
+  0.35895320209296055_dp, 0.36038098440248612_dp, 0.46332215590239001_dp, &
+  0.42165348629675997_dp, 0.45090609678002713_dp, 0.44056370481935769_dp, &
+  0.40367992677258469_dp, 0.43956126230330406_dp, 0.40885138274938204_dp, &
+  0.42105636262600521_dp, 0.54226355589016662_dp, 0.36901108552608392_dp, &
+  0.35784040190788718_dp, 0.3201947911277685_dp, 0.30220990082775795_dp, &
+  0.31756988793890201_dp, 0.29958052228292209_dp, 0.32349736647645794_dp, &
+  0.32968777570168811_dp, 0.31297464007041259_dp, 0.35617174597952972_dp, &
+  0.31314402576534189_dp, 0.3067665673674953_dp, 0.39581997527381246_dp, &
+  0.28320639599915198_dp, 0.3194242244697455_dp, 0.23446794326985199_dp, &
+  0.26077662576433813_dp, 0.24951338093705072_dp, 0.23593892870418443_dp, &
+  0.26663229752572687_dp, 0.24746409762628319_dp, 0.23497687127108813_dp, &
+  0.26579961160865279_dp, 0.15096987674233794_dp, 0.23516893920010354_dp &
+ ],[12,3])
  integer::y(9),i
  integer,allocatable::r0(:),r1(:)
  logical::f0(size(ieee_all)),f1(size(ieee_all)),h0(size(ieee_all)),h1(size(ieee_all))
@@ -59,6 +87,11 @@ program test_nusvc_probability
   small_wide(i,1+mod(i,2))=wide%data(i)
  end do
  sparse=model;call sparse%fit(small_wide,[2,5,9,2,5,9,2,5,9,2,5,9]);q=sparse%predict_proba(small_wide)
- call require(maxval(abs(p-q))<1.e-12_dp,'wide sparse probability equals two-feature representation')
+ ! sklearn itself differs between these storage routes by more than 1e-12.
+ ! Frozen Source witness: validation/fixtures/nusvc_wide_compact_rounding.json.
+ call require(maxval(abs(p-source_wide))<1.e-11_dp,'wide CSR probability matches sklearn CSR')
+ call require(maxval(abs(q-source_dense))<1.e-11_dp,'compact dense probability matches sklearn dense')
+ call sparse%fit(csr_from_dense(small_wide),[2,5,9,2,5,9,2,5,9,2,5,9]);q=sparse%predict_proba(csr_from_dense(small_wide))
+ call require(maxval(abs(p-q))<1.e-12_dp,'wide sparse probability equals compact CSR representation')
  print *,'NuSVC probability calibration: dense, CSR, precomputed, refit, IEEE and RNG: PASS'
 end program

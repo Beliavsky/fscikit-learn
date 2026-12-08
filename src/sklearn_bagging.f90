@@ -6,20 +6,24 @@ module sklearn_bagging
   use sklearn_libsvm_sparse,only:sparse_rows
   use sklearn_sparse_indexing,only:csr_columns
   use sklearn_sparse_leaf_dispatch,only:sparse_train_classifier,sparse_train_regressor, &
-    sparse_labels,sparse_regression,sparse_probabilities,sparse_leaf_supported
+    sparse_labels,sparse_regression,sparse_probabilities,sparse_leaf_supported,sparse_decisions
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit
   use sklearn_sgd_clone, only: reset_sgd_fit
   use sklearn_composite_scores, only: score_weights,regression_score
   use sklearn_weighted_linear, only: weighted_linear
   use sklearn_common, only: dp,require,finite_x=>check_x,unique_labels,label_index,dense_svd
   use sklearn_linear_model, only: linear_regression,ridge,elastic_net,perceptron,huber_regressor,fit_huber_column_subset
+  use sklearn_naive_bayes,only:gaussian_nb,multinomial_nb,categorical_nb
+  use sklearn_neighbors,only:kneighbors_classifier
+  use sklearn_adaboost,only:adaboost_classifier
+  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_classifier
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
   use sklearn_base_dispatch, only: train_classifier,train_regressor,labels,regression,probabilities, &
-    base_weighted,base_supported,base_proba,base_classes,seed_base
+    base_weighted,base_supported,base_proba,base_classes,seed_base,base_decision,decisions
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_bagging_sampling, only: sample_indices
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient,ieee_total,ieee_mean,ieee_argmax
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_negative_inf
   use sklearn_mlp_adapters,only:reset_mlp_fit
   implicit none
   private
@@ -41,6 +45,13 @@ module sklearn_bagging
     type(index_vector), allocatable :: estimators_features_(:),estimators_samples_(:)
     integer, allocatable :: seeds_(:)
   end type
+  interface
+    function bagging_log1p(x)bind(C,name="log1p")result(value)
+      use,intrinsic::iso_c_binding,only:c_double
+      real(c_double),value::x
+      real(c_double)::value
+    end function
+  end interface
   type, extends(bagging_storage) :: bagging_classifier
     integer, allocatable :: classes_(:)
     integer :: n_classes_=0
@@ -52,6 +63,10 @@ module sklearn_bagging
     generic::predict=>classifier_predict_dense,classifier_predict_csr
     procedure,private::classifier_probability_dense=>classifier_probability,classifier_probability_csr=>classifier_probability_csr
     generic::predict_proba=>classifier_probability_dense,classifier_probability_csr
+    procedure,private::classifier_log_dense=>classifier_log_proba,classifier_log_csr=>classifier_log_proba_csr
+    generic::predict_log_proba=>classifier_log_dense,classifier_log_csr
+    procedure,private::classifier_decision_dense=>classifier_decision,classifier_decision_sparse=>classifier_decision_csr
+    generic::decision_function=>classifier_decision_dense,classifier_decision_sparse
     procedure,private::classifier_score_dense=>classifier_score,classifier_score_csr=>classifier_score_csr
     generic::score=>classifier_score_dense,classifier_score_csr
   end type
@@ -77,6 +92,185 @@ contains
     call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
     call require(size(x,1)==n,'X and y sample counts differ')
   end subroutine
+  logical function member_has_log(model)result(ok)
+    class(*),intent(in)::model
+    ok=base_proba(model)
+    select type(model)
+    type is(kneighbors_classifier);ok=.false.
+    type is(hist_gradient_boosting_classifier);ok=.false.
+    end select
+  end function
+  subroutine probability_log(value)
+    real(dp),intent(inout)::value(:,:)
+    integer::i,j
+    do j=1,size(value,2)
+      do i=1,size(value,1)
+        if(ieee_is_nan(value(i,j)))cycle
+        if(value(i,j)==0)then
+          value(i,j)=ieee_value(0._dp,ieee_negative_inf)
+        else if(value(i,j)<0)then
+          value(i,j)=ieee_value(0._dp,ieee_quiet_nan)
+        else
+          value(i,j)=log(value(i,j))
+        end if
+      end do
+    end do
+  end subroutine
+  real(dp) function log_add(a,b)result(value)
+    ! NumPy logaddexp scalar contract, including equal infinities and NaNs.
+    real(dp),intent(in)::a,b
+    real(dp)::difference
+    value=ieee_value(0._dp,ieee_quiet_nan)
+    if(ieee_is_nan(a).or.ieee_is_nan(b))return
+    if(a==b)then
+      value=ieee_difference(a,-log(2._dp));return
+    end if
+    difference=ieee_difference(a,b)
+    if(difference>0)then
+      value=ieee_difference(a,-bagging_log1p(exp(-difference)))
+    else
+      value=ieee_difference(b,-bagging_log1p(exp(difference)))
+    end if
+  end function
+  subroutine combine_logs(value,raw,model)
+    real(dp),intent(inout)::value(:,:)
+    real(dp),intent(in)::raw(:,:)
+    class(*),intent(in)::model
+    integer,allocatable::classes(:)
+    integer::i,j,k
+    classes=base_classes(model)
+    call require(size(raw,1)==size(value,1).and.size(raw,2)==size(classes),'bagging base log probability shape mismatch')
+    call require(all(classes>=0).and.all(classes<size(value,2)),'bagging base returned an invalid encoded class')
+    do j=1,size(classes)
+      k=j
+      if(size(classes)/=size(value,2))k=classes(j)+1
+      do i=1,size(value,1)
+        value(i,k)=log_add(value(i,k),raw(i,j))
+      end do
+    end do
+  end subroutine
+  function classifier_log_proba(self,x)result(value)
+    class(bagging_classifier),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::value(:,:),raw(:,:)
+    integer::b
+    call query(self,x)
+    if(.not.member_has_log(self%estimator_))then
+      value=self%predict_proba(x);call probability_log(value);return
+    end if
+    allocate(value(size(x,1),self%n_classes_));value=ieee_value(0._dp,ieee_negative_inf)
+    do b=1,min(self%n_estimators,size(self%estimators_))
+      select type(model=>self%estimators_(b)%estimator)
+      type is(gaussian_nb);raw=model%predict_log_proba(x(:,self%estimators_features_(b)%values))
+      type is(categorical_nb);raw=model%predict_log_proba(x(:,self%estimators_features_(b)%values))
+      class is(multinomial_nb);raw=model%predict_log_proba(x(:,self%estimators_features_(b)%values))
+      class default
+        raw=probabilities(model,x(:,self%estimators_features_(b)%values));call probability_log(raw)
+      end select
+      call combine_logs(value,raw,self%estimators_(b)%estimator)
+    end do
+    value=value-log(real(self%n_estimators,dp))
+  end function
+  function classifier_log_proba_csr(self,x)result(value)
+    class(bagging_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::value(:,:),raw(:,:)
+    type(csr_matrix)::design
+    integer::b
+    call query_csr(self,x)
+    if(.not.member_has_log(self%estimator_))then
+      value=self%predict_proba(x);call probability_log(value);return
+    end if
+    allocate(value(x%n_rows,self%n_classes_));value=ieee_value(0._dp,ieee_negative_inf)
+    do b=1,min(self%n_estimators,size(self%estimators_))
+      design=csr_columns(x,self%estimators_features_(b)%values)
+      select type(model=>self%estimators_(b)%estimator)
+      class is(multinomial_nb);raw=model%predict_log_proba(design)
+      class default;raw=sparse_probabilities(model,design);call probability_log(raw)
+      end select
+      call combine_logs(value,raw,self%estimators_(b)%estimator)
+    end do
+    value=value-log(real(self%n_estimators,dp))
+  end function
+  subroutine combine_decisions(value,vector,raw,model)
+    real(dp),allocatable,intent(inout)::value(:,:)
+    logical,intent(inout)::vector
+    real(dp),intent(in)::raw(:,:)
+    class(*),intent(in)::model
+    real(dp),allocatable::combined(:,:)
+    real(dp)::left,right
+    logical::raw_vector
+    integer::i,j,vr,vc,rr,rc,nr,nc
+    raw_vector=size(raw,2)==1
+    select type(model)
+    type is(adaboost_classifier)
+      raw_vector=size(model%classes_)==2
+    end select
+    if(.not.allocated(value))then
+      ! The first Python sum adds scalar zero, including signed-zero behavior.
+      allocate(value(size(raw,1),size(raw,2)));value=0;vector=raw_vector
+    end if
+    if(vector.and.raw_vector)then
+      call require(all(shape(value)==shape(raw)),'bagging member decision shape mismatch')
+      do i=1,size(value,1)
+        value(i,1)=ieee_difference(value(i,1),-raw(i,1))
+      end do
+      return
+    end if
+    vr=size(value,1);vc=size(value,2);rr=size(raw,1);rc=size(raw,2)
+    if(vector)then
+      vr=1;vc=size(value,1)
+    end if
+    if(raw_vector)then
+      rr=1;rc=size(raw,1)
+    end if
+    call require((vr==rr.or.vr==1.or.rr==1).and.(vc==rc.or.vc==1.or.rc==1),'bagging member decision shape mismatch')
+    nr=max(vr,rr);nc=max(vc,rc);allocate(combined(nr,nc))
+    do j=1,nc
+      do i=1,nr
+        if(vector)then
+          left=value(min(j,vc),1)
+        else
+          left=value(min(i,vr),min(j,vc))
+        end if
+        if(raw_vector)then
+          right=raw(min(j,rc),1)
+        else
+          right=raw(min(i,rr),min(j,rc))
+        end if
+        combined(i,j)=ieee_difference(left,-right)
+      end do
+    end do
+    call move_alloc(combined,value);vector=.false.
+  end subroutine
+  function classifier_decision(self,x)result(value)
+    class(bagging_classifier),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::value(:,:),raw(:,:)
+    logical::vector
+    integer::b
+    call query(self,x)
+    call require(base_decision(self%estimators_(1)%estimator),'bagging base has no decision_function')
+    do b=1,min(self%n_estimators,size(self%estimators_))
+      raw=decisions(self%estimators_(b)%estimator,x(:,self%estimators_features_(b)%values))
+      call combine_decisions(value,vector,raw,self%estimators_(b)%estimator)
+    end do
+    value=value/self%n_estimators
+  end function
+  function classifier_decision_csr(self,x)result(value)
+    class(bagging_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::value(:,:),raw(:,:)
+    logical::vector
+    integer::b
+    call query_csr(self,x)
+    call require(base_decision(self%estimators_(1)%estimator),'bagging base has no decision_function')
+    do b=1,min(self%n_estimators,size(self%estimators_))
+      raw=sparse_decisions(self%estimators_(b)%estimator,csr_columns(x,self%estimators_features_(b)%values))
+      call combine_decisions(value,vector,raw,self%estimators_(b)%estimator)
+    end do
+    value=value/self%n_estimators
+  end function
   logical function consumes_weights(model) result(value)
     class(*), intent(in) :: model
     value=base_weighted(model)
@@ -284,6 +478,7 @@ contains
     class(bagging_storage), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     call require(allocated(self%estimators_),'bagging estimator is not fitted')
+    call require(self%n_estimators>0,'bagging n_estimators must be positive')
     call require(size(x,1)>0.and.size(x,2)>0,'bagging queries must be nonempty')
     call require(size(x,2)==self%n_features_in_,'bagging query feature count mismatch')
   end subroutine
@@ -329,7 +524,7 @@ contains
     real(dp), allocatable :: value(:,:),raw(:,:)
     integer :: b,i,j
     call query(self,x); allocate(value(size(x,1),self%n_classes_)); value=0
-    do b=1,size(self%estimators_)
+    do b=1,min(self%n_estimators,size(self%estimators_))
       raw=member_probability(self%estimators_(b)%estimator,x(:,self%estimators_features_(b)%values),self%n_classes_)
       do j=1,size(value,2)
         do i=1,size(value,1)
@@ -337,7 +532,7 @@ contains
         end do
       end do
     end do
-    value=value/size(self%estimators_)
+    value=value/self%n_estimators
   end function
 
   function classifier_predict(self,x) result(value)
@@ -358,13 +553,13 @@ contains
     real(dp), allocatable :: value(:),raw(:)
     integer :: b,i
     call query(self,x); allocate(value(size(x,1))); value=0
-    do b=1,size(self%estimators_)
+    do b=1,min(self%n_estimators,size(self%estimators_))
       raw=regression(self%estimators_(b)%estimator,x(:,self%estimators_features_(b)%values))
       do i=1,size(value)
         value(i)=ieee_difference(value(i),-raw(i))
       end do
     end do
-    value=value/size(self%estimators_)
+    value=value/self%n_estimators
   end function
 
   subroutine classifier_oob(self,x,y)
@@ -496,6 +691,7 @@ contains
     type(csr_matrix),intent(in)::x
     call x%validate()
     call require(allocated(self%estimators_),'bagging estimator is not fitted')
+    call require(self%n_estimators>0,'bagging n_estimators must be positive')
     call require(x%n_rows>0.and.x%n_cols>0,'bagging queries must be nonempty')
     call require(x%n_cols==self%n_features_in_,'bagging query feature count mismatch')
   end subroutine
@@ -539,7 +735,7 @@ contains
     real(dp), allocatable :: value(:,:),raw(:,:)
     integer :: b,i,j
     call query_csr(self,x); allocate(value(x%n_rows,self%n_classes_)); value=0
-    do b=1,size(self%estimators_)
+    do b=1,min(self%n_estimators,size(self%estimators_))
       raw=member_probability_csr(self%estimators_(b)%estimator,csr_columns(x,self%estimators_features_(b)%values),self%n_classes_)
       do j=1,size(value,2)
         do i=1,size(value,1)
@@ -547,7 +743,7 @@ contains
         end do
       end do
     end do
-    value=value/size(self%estimators_)
+    value=value/self%n_estimators
   end function
   function classifier_predict_csr(self,x) result(value)
     class(bagging_classifier), intent(in) :: self
@@ -566,13 +762,13 @@ contains
     real(dp), allocatable :: value(:),raw(:)
     integer :: b,i
     call query_csr(self,x); allocate(value(x%n_rows)); value=0
-    do b=1,size(self%estimators_)
+    do b=1,min(self%n_estimators,size(self%estimators_))
       raw=sparse_regression(self%estimators_(b)%estimator,csr_columns(x,self%estimators_features_(b)%values))
       do i=1,size(value)
         value(i)=ieee_difference(value(i),-raw(i))
       end do
     end do
-    value=value/size(self%estimators_)
+    value=value/self%n_estimators
   end function
   subroutine classifier_oob_csr(self,x,y)
     class(bagging_classifier), intent(inout) :: self

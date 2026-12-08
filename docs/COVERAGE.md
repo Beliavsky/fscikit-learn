@@ -26849,3 +26849,91 @@ Hash-preserving NTFS compression recovers 33,314,976 stored bytes. After all
 checks finish, 22 task-owned temporary executables are removed, recovering
 264,606,865 further stored bytes. Post-cleanup hashes verify 637 retained
 files; sources, module interfaces, objects, archives, logs and reports remain.
+
+
+## Bagging classifier responses and LIBSVM calibration order (2026-12-08)
+
+BaggingClassifier now exposes dense/CSR decision_function and predict_log_proba.
+Binary Source vectors use the existing native n_samples x 1 matrix adapter;
+multiclass/OVO response columns are retained. Decisions sum member responses
+without class realignment. Log aggregation follows both Source branches:
+logaddexp of member log probabilities where the base exposes them, otherwise
+log of the averaged probabilities/votes. Gaussian/categorical/discrete Naive
+Bayes use stable log responses, preserving finite logs after probability
+underflow. Missing encoded classes begin at negative infinity; NaNs and zero
+probabilities retain Source value classes without invalid/zero-divide traps.
+
+Query partitioning and normalization now use configured n_estimators, including
+counts changed after fitting. Smaller positive values select leading fitted
+members; larger values divide available-member sums by the configured count.
+This also corrects existing classifier probabilities and regression prediction.
+Static Fortran bindings reject decision-less bases explicitly. CSC queries,
+matrix targets, arbitrary estimators and sparse Pipeline Bagging tails are not
+added. Existing base storage/solver limits and warm-history adapters remain.
+
+Against pinned sklearn 1.6.1, NumPy 2.2.6 and SciPy 1.15.3, the reference matrix
+contains 1,530 configurations: 1,420 accepted response configurations / 1,772
+snapshots, 106 paired fit rejections and four paired decision-shape rejections.
+Twelve configurations explicitly alter fitted member states; eight succeed and
+four reproduce Source's incompatible vector/matrix decision broadcasts. These
+are labeled state fixtures, not ordinary fitted-model outcomes. Single-class
+AdaBoost, missing local classes, warm growth, weighted/bootstrap/feature draws,
+CSR/CSC/duplicate storage, two/three global classes and changed query counts
+are covered. Twenty-four classifier base configurations cover trees/ExtraTree,
+AdaBoost/classic/histogram boosting, KNN, Dummy, Perceptron/PA, Gaussian and
+three discrete NB variants plus CategoricalNB, logistic/SGD/Ridge classifiers,
+linear/kernel/nu SVMs and MLP. Dummy regression checks query-count partitioning.
+
+Both profiles and the actual fpm-built facade consumer pass 9,222 response
+groups. Maximum scaled finite error is 3.024e-13 under a 3e-8 comparison gate;
+140 NaN, 6,882 infinity and 620 finite-log-below-minus-745 value pairs match per
+profile. The Source matrix contains 310 finite-log positions with zero
+probability. Dense-only native bases use explicit dense query adapters; dense-
+fitted SVC/NuSVC queries also retain the matching Source dense query route.
+Those adapters are recorded separately and do not claim new CSR bridges.
+
+The expanded references exposed a NuSVC probability calibration mismatch.
+LIBSVM fold predictions accumulate support terms from zero and add the
+intercept afterward; the former native intercept-first sum is corrected in
+both SVC and NuSVC. Dense named kernels now use Source BLAS-style scalar dot
+reductions, RBF norm/dot training geometry and coordinate-difference query
+geometry. Dense/CSR calibration holdouts use query geometry with per-fold
+blocks, preserving callable/precomputed matrix contracts. The shared DDOT body
+moves unchanged into a lower dependency module to avoid a sparse-dispatch
+cycle. Existing OpenBLAS/LIBSVM notices remain; no BLAS runtime is added.
+Native SVC's documented default tol=1e-4 remains; references explicitly set
+native tol=1e-3 when using sklearn's default constructor settings.
+
+The old wide-CSR/compact-dense NuSVC unit assumed equality within 1e-12.
+Sklearn itself differs by 3.1595e-12 on that witness. A permanent Source fixture
+now checks each matching storage route within 1e-11 (observed native/Source
+maximum 3.5095e-12), and a separate compact-CSR comparison retains the 1e-12
+storage identity gate. The reference witness records primary Source hashes.
+
+Twenty-two native suites, 26 execution checks and 114 controlled rejection
+checks pass per profile. The dependency snapshot has 296 files; eight rebuilt
+module interfaces match it in checked and optimized profiles. The retained
+3,212 sparse Bagging configurations / 153,036 groups and 3,024 sparse AdaBoost
+configurations / 52,882 groups also pass. A real 1,000 x 20,000 CSR design with
+2,000 stored entries exercises four-member Dummy log probabilities followed
+by four-member Perceptron decisions. Peak working sets are 10,067,968 bytes
+checked and 10,002,432 bytes optimized versus a 160,000,000-byte dense design.
+This verifies compressed response/training lifecycle, not feature-dependent
+learning quality on selected implicit-zero columns. Detailed local reports
+are retained under validation/results/bagging_responses.
+
+Retained standalone checks pass per profile: 527 dense Bagging fixtures /
+32,162 groups without tree certificates; 126 boosting-member fixtures / 3,666
+groups; SVC 185 cases each with fixed and scale gamma; NuSVC 524 cases each
+with fixed and scale gamma (449 accepted, 75 paired rejections per setting).
+All standalone SVM reports have zero failed cases at their existing 3e-8
+gates. The pairwise kernel-dispatch suite also passes after the verbatim DDOT
+extraction. Optimization covers the eight identified modules; other dependency
+objects and drivers retain checked compilation. Original MIT integration and
+retained sklearn/LIBSVM/OpenBLAS terms continue to apply.
+
+Final audit retains 287 unchanged native sources relative to ffeb583 and
+confirms the DDOT extraction is verbatim. Hash-preserving NTFS compression
+saves 28,248,164 stored bytes. Cleanup removes 59 owned temporary executables
+for 644,434,378 further stored bytes; post-cleanup hashes verify 649 retained
+files. Sources, module interfaces, objects, archives, logs and reports remain.

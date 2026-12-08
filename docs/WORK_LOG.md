@@ -20801,3 +20801,38 @@ native sources. Reports: validation/results/sparse_bagging. Hash-preserving
 compression saves 33314976 bytes; cleanup removes 22 owned temporary EXEs for
 264606865 further stored bytes; 637 retained files pass post-cleanup hash audit.
 Original MIT and existing upstream BSD terms retained. No push. Goal ongoing.
+
+
+2026-12-08: Bagging decision/log responses and LIBSVM calibration sums
+Added dense/CSR BaggingClassifier decision_function and predict_log_proba,
+including Source logaddexp/stable NB branches, vote/probability fallback,
+missing classes, binary matrix adapter and Source vector/matrix broadcasts.
+Queries use configured n_estimators for partitioning and normalization;
+classifier probabilities and regression predictions receive the same fix.
+Expanded references caught NuSVC CV intercept-first rounding: SVC/NuSVC now
+sum support terms from zero before adding the intercept. Named dense kernels
+use Source BLAS reductions and training/query RBF geometry; dense/CSR CV
+holdouts use query blocks. Shared DDOT body is extracted verbatim below the
+sparse dependency cycle. Native SVC tol default remains 1e-4; explicit tests
+match sklearn's 1e-3 default. Wide NuSVC Source witness replaces an incorrect
+cross-storage identity assumption with matching Source checks and compact CSR
+identity. Existing upstream BSD terms and original MIT integration retained.
+Both profiles and actual fpm consumer pass 1420 response configurations /
+1772 snapshots / 9222 groups, max scaled error 3.024e-13, 140 NaN, 6882 Inf,
+620 finite log-below-minus-745 pairs; Source has 310 finite-log/zero-probability
+positions. 1530 specs include 106 paired fit and four paired shape rejections;
+12 explicitly altered fitted-state fixtures are identified. 22 native suites,
+26 execution checks and 114 guards pass per profile; 296 snapshot artifacts
+and eight matching interfaces retained. Existing sparse Bagging 3212/153036
+and sparse AdaBoost 3024/52882 pass. Dense Bagging 527/32162 without tree
+certificates and boosting-child Bagging 126/3666 pass. SVC 185 and NuSVC 524
+cases each pass fixed and scale gamma in each profile; NuSVC includes 449
+accepted/75 paired rejections per setting, with zero failed cases. Pairwise
+kernel dispatch passes after extraction. Wide 1000x20000 / 2000-entry Dummy
+log and Perceptron decision lifecycles peak at 10067968/10002432 bytes versus
+160000000 dense bytes. This is storage/lifecycle validation, not a learning
+benchmark on selected implicit-zero columns. Baseline ffeb583 retains 287
+unchanged native sources. Reports: validation/results/bagging_responses.
+Compression saves 28248164 stored bytes; cleanup removes 59 owned temporary
+EXEs / 644434378 stored bytes; 649 retained files pass post-cleanup hashes.
+No push. Full translation goal remains ongoing.

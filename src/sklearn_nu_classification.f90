@@ -8,7 +8,7 @@ module sklearn_nu_classification
   use sklearn_class_weight,only:class_weight_map,compute_class_weight
   use sklearn_metrics, only: linear_kernel,accuracy_score
   use sklearn_sparse,only:csr_matrix,csr_from_dense
-  use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma,libsvm_dense_scale_gamma
+  use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows,libsvm_sparse_gram,libsvm_scale_gamma,libsvm_dense_scale_gamma,libsvm_dense_gram
   use sklearn_stateless_preprocessing,only:sorted_sparse
   use,intrinsic::iso_fortran_env,only:real32
   use ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_positive_inf,ieee_negative_inf
@@ -81,20 +81,21 @@ contains
       model=fresh
     end select
   end subroutine
-  function kernel_matrix(self,x,y) result(gram)
+  function kernel_matrix(self,x,y,training) result(gram)
     class(nu_svc), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
+    logical,optional,intent(in)::training
+    logical::fit_geometry
     real(dp), allocatable :: gram(:,:)
+    fit_geometry=.false.;if(present(training))fit_geometry=training
     select case(trim(self%fitted_kernel))
-    case('linear'); gram=linear_kernel(x,y)
-    case('rbf'); gram=rbf_kernel(x,y,self%gamma_)
-    case('poly','polynomial'); gram=polynomial_kernel(x,y,self%fitted_degree,self%gamma_,self%fitted_coef0)
-    case('sigmoid'); gram=sigmoid_kernel(x,y,self%gamma_,self%fitted_coef0)
-    case('precomputed'); gram=x
+    case('precomputed');gram=x
     case('callable')
-      call require(associated(self%kernel_function),'NuSVC dense callback is unset')
+      call require(associated(self%kernel_function),'nu_svc dense callback is unset')
       gram=self%kernel_function(x,y)
       call check_callback(gram,size(x,1),size(y,1))
+    case default
+      gram=libsvm_dense_gram(x,y,self%fitted_kernel,self%gamma_,self%fitted_coef0,self%fitted_degree,fit_geometry)
     end select
   end function
   subroutine check_callback(gram,n,m)
@@ -519,7 +520,7 @@ contains
             self%gamma_=libsvm_dense_scale_gamma(dense)
           end if
         end if
-        gram=kernel_matrix(self,dense,dense)
+        gram=kernel_matrix(self,dense,dense,.true.)
       end if
     end if
     self%n_features_in_=p
@@ -548,7 +549,13 @@ contains
         labels=merge(1._dp,-1._dp,y(ids)==self%classes_(a)); t=size(ids)
         allocate(alpha(t),dual(t))
         if(self%probability)then
-          call nu_binary_probability(self,gram(ids,ids),labels,weights(ids),calibration_rng,calibration_seed,self%probA_(m),self%probB_(m),folds_converged)
+          if(self%fitted_kernel=='precomputed'.or.self%fitted_kernel=='callable')then
+            call nu_binary_probability(self,gram(ids,ids),labels,weights(ids),calibration_rng,calibration_seed,self%probA_(m),self%probB_(m),folds_converged)
+          else if(present(sparse))then
+            call nu_binary_probability(self,gram(ids,ids),labels,weights(ids),calibration_rng,calibration_seed,self%probA_(m),self%probB_(m),folds_converged,sparse_features=sparse_rows(self%x_fit_csr_,ids))
+          else
+            call nu_binary_probability(self,gram(ids,ids),labels,weights(ids),calibration_rng,calibration_seed,self%probA_(m),self%probB_(m),folds_converged,dense_features=dense(ids,:))
+          end if
           self%converged_=self%converged_.and.folds_converged
         end if
         call optimize(gram(ids,ids),labels,weights(ids),self%nu,self%tol,self%max_iter,self%shrinking,alpha,dual,bias,r,gap,iterations,pair_converged)
@@ -599,8 +606,11 @@ contains
     self%fit_status_=merge(0,1,self%converged_)
     call ieee_set_status(status)
   end subroutine
-  subroutine nu_binary_probability(self,gram,labels,weights,rng,seed,a,b,converged)
+  subroutine nu_binary_probability(self,gram,labels,weights,rng,seed,a,b,converged,dense_features,sparse_features)
     class(nu_svc),intent(in)::self
+    real(dp),optional,intent(in)::dense_features(:,:)
+    type(csr_matrix),optional,intent(in)::sparse_features
+    real(dp),allocatable::query_kernel(:,:)
     real(dp),intent(in)::gram(:,:),labels(:),weights(:)
     type(legacy_random_state),intent(inout)::rng
     integer,intent(in)::seed
@@ -632,12 +642,21 @@ contains
         call optimize(gram(grouped,grouped),-labels(grouped),weights(grouped),self%nu,self%tol,self%max_iter,self%shrinking, &
           alpha,dual,bias,r,gap,iterations,fold_converged,probability_fold=.true.)
         converged=converged.and.fold_converged
+        if(present(dense_features))then
+          query_kernel=kernel_matrix(self,dense_features(holdout,:),dense_features(grouped,:))
+        else if(present(sparse_features))then
+          query_kernel=libsvm_sparse_gram(sparse_rows(sparse_features,holdout),sparse_rows(sparse_features,grouped), &
+            self%fitted_kernel,self%gamma_,self%fitted_coef0,self%fitted_degree,.false.)
+        else
+          query_kernel=gram(holdout,grouped)
+        end if
         do i=1,size(holdout)
-          margin=bias
+          margin=0
           do j=1,size(grouped)
-            margin=margin+gram(holdout(i),grouped(j))*dual(j)
+            margin=margin+query_kernel(i,j)*dual(j)
           end do
-          decisions(holdout(i))=-margin
+          ! LIBSVM predict_values sums support terms before subtracting rho.
+          decisions(holdout(i))=-(margin+bias)
         end do
         deallocate(alpha,dual)
       end if

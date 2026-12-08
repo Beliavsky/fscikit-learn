@@ -2,6 +2,7 @@
 ! Native row views, typed adapters and quiet IEEE composition are MIT.
 module sklearn_kernel_dispatch
  use sklearn_common,only:dp,require
+ use sklearn_blas_reduction,only:ddot_lanes,kernel_blas_inner_product=>ddot_lanes
  use sklearn_sparse,only:csr_matrix
  use sklearn_manhattan,only:manhattan_distances
  use sklearn_gp_kernels,only:gp_kernel
@@ -20,9 +21,6 @@ module sklearn_kernel_dispatch
  end interface
  interface kernel_blas_dot
   module procedure dense_dot
- end interface
- interface kernel_blas_inner_product
-  module procedure ddot_lanes
  end interface
  public::pairwise_kernels,kernel_sparse_product
  type::row_view
@@ -825,44 +823,7 @@ contains
       end do
     end if
   end function
- real(dp) function ddot_lanes(x,y) result(value)
-  real(dp),intent(in)::x(:),y(:)
-  real(dp)::wide(8,4),narrow(4,4),v(4)
-  integer::n,n16,n32,i,j,k,index
-  n=size(x);value=0
-  if(n==1) then
-   value=x(1)*y(1);return
-  end if
-  n16=n-mod(n,16);n32=n16-mod(n16,32);wide=0;narrow=0
-  do i=1,n32,32
-   do j=1,4
-    do k=1,8
-     index=i+(j-1)*8+k-1;wide(k,j)=ieee_fma(x(index),y(index),wide(k,j))
-    end do
-   end do
-  end do
-  do j=1,4
-   do k=1,4
-    narrow(k,j)=wide(k,j)+wide(k+4,j)
-   end do
-  end do
-  if(n16>n32) then
-   do j=1,4
-    do k=1,4
-     index=n32+(j-1)*4+k;narrow(k,j)=ieee_fma(x(index),y(index),narrow(k,j))
-    end do
-   end do
-  end if
-  if(n16>0) then
-   do k=1,4
-    v(k)=((narrow(k,1)+narrow(k,2))+narrow(k,3))+narrow(k,4)
-   end do
-   value=(v(1)+v(3))+(v(2)+v(4))
-  end if
-  do i=n16+1,n
-   value=ieee_fma(x(i),y(i),value)
-  end do
- end function
+
  ! NumPy 2.2.6 matmul self-transpose dispatch and OpenBLAS 0.3.29
  ! SkylakeX SYRK P/Q blocking and generic 16x2 reduction lanes.
  ! Retained BSD notices: OpenBLAS-LICENSE and OpenBLAS-level3-BSD.
