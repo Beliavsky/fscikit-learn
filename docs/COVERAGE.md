@@ -27751,3 +27751,63 @@ removes 35 owned temporary executables (293753633 logical /
 files. Sources, modules, objects, archives, logs and reports remain. Evidence:
 validation/results/incremental_probability. Nothing is pushed; complete
 translation remains unfinished.
+
+
+## PCA-family output feature names (2026-12-08)
+
+PCA, IncrementalPCA and TruncatedSVD gain get_feature_names_out using the
+existing internal sklearn name helper. Prefixes, zero-based indices, optional
+input-width validation and component-based output widths follow sklearn 1.6.1
+base.py and decomposition/_base.py / _truncated_svd.py. No fitted numerical
+method is changed. A pinned oracle covers 166 accepted fitting lifecycles /
+996 exact naming groups: dense/CSR storage, full/randomized/ARPACK/covariance
+PCA, zero-component PCA, batch/streamed IncrementalPCA, randomized/ARPACK
+TruncatedSVD, thin fits, multi-digit names, constructor changes, owned copies
+and refits. Six unfitted/wrong-width Source guards are retained.
+
+Investigation of the 16 pre-existing large-offset IPCA projection failures
+finds Source arithmetic agrees exactly on the captured native fitted state
+(case 164). Its component gap from Source is 1.67e-15; late centering amplifies
+that into a 1.32e-6 whitened projection gap. A diagnostic centered-first replay
+has basis sensitivity below 4.5e-15, but production preserves Source's late
+centering contract. The failures remain strict failures; no tolerance, solver,
+projection contract or label convention is changed to hide them. Evidence:
+validation/results/decomposition_names/offset_replay.json. They remain broader
+translation work requiring further SVD/backend investigation.
+
+Core breadth remains 225 public types / 207 estimator names. Original adapters
+remain MIT with existing sklearn BSD attribution. Final package/profile,
+retained numerical and cleanup evidence follows below; translation remains
+unfinished.
+
+
+The actual fresh fpm consumer passes all 166 lifecycles / 996 exact naming
+groups. Checked and optimized profiles each pass 14 native suites / 15
+executions and all six paired Source naming guards. Both changed interfaces
+match the 300-artifact package snapshot. Only incremental_pca and decomposition
+use -O3 in optimized comparisons; other dependencies and drivers remain checked.
+
+Per profile, retained PCA solver checks pass 11,578 groups / 686 PCA and 380
+shared SVD fixtures, with all 13 rejections. The validator gains an optional
+results directory while retaining its default destination, fixtures and gates.
+TruncatedSVD ARPACK checks cover 259 configurations (244 accepted / 15 paired
+rejections), with zero gate failures; existing ratio diagnostics for cases 240
+and 242 retain their numerical certificates. Dense IncrementalPCA passes 264
+groups, and its probability reference passes all 1,136 configurations (786
+accepted / 350 rejected) at unchanged gates.
+
+The 192-case IncrementalPCA boundary reference retains exactly the 16 strict
+large-offset projection failures recorded previously. Both validators retain
+nonzero exits, and every reported native result dictionary matches the
+committed 8b17024 baseline exactly in each profile. These remain strict
+failures, not Source parity claims.
+
+Final audit verifies frozen native/validation inputs, official sources and
+backend hashes, plus 295 unchanged native sources. Removing only the new
+naming wrappers, bindings and imports reproduces the prior numerical code.
+Hash-preserving compression saves 10216211 stored bytes. Cleanup removes
+38 owned temporary executables (272483397 logical / 164675514 stored
+bytes); the post-cleanup audit verifies 627 retained files. Sources,
+modules, objects, archives, logs and reports remain. Evidence:
+validation/results/decomposition_names. Nothing is pushed; complete
+translation remains unfinished.

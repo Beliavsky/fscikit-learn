@@ -21,7 +21,8 @@ NORMS=['auto','none','LU','QR'];SOLVERS=['full','randomized','covariance_eigh','
 
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('--profile',choices=['checked','release'],default='checked')
- parser.add_argument('--executable',type=Path);args=parser.parse_args()
+ parser.add_argument('--executable',type=Path)
+ parser.add_argument('--results-dir',type=Path,default=ROOT/'validation/results');args=parser.parse_args()
  exe=args.executable.resolve() if args.executable else resolve(args.profile,'reference_pca_solvers_driver')
  checks=[];fixtures=0;core_fixtures=0;basis_certificates=[];undefined_ratios=[];source_warnings={};errors={}
  options=[('full',-1,10,'auto'),('covariance_eigh',-1,10,'auto')]+[
@@ -138,7 +139,7 @@ def main():
   if flip:
    pivots=np.argmax(abs(got_u),axis=0);assert np.all(got_u[pivots,np.arange(len(s))]>=0)
   checks.append(dict(**context,name='core_sign_contract',passed=True));core_fixtures+=1
- results=ROOT/'validation/results';results.mkdir(exist_ok=True);source=Path(sklearn.__file__).parent;digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+ results=args.results_dir;results.mkdir(exist_ok=True);source=Path(sklearn.__file__).parent;digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
  report=dict(profile=args.profile,fixtures=fixtures,core_fixtures=core_fixtures,checks=checks,basis_certificates=basis_certificates,
   undefined_ratio_certificates=undefined_ratios,source_warnings=source_warnings,max_absolute_errors=errors,
   native_sha256=digest(exe),validator_sha256=digest(Path(__file__)),sklearn=sklearn.__version__,numpy=np.__version__,

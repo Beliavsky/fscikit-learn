@@ -4,6 +4,7 @@ module sklearn_incremental_pca
   use sklearn_common, only: dp,require,check_x,dense_svd
   use sklearn_sparse, only: csr_matrix
   use sklearn_ieee_math, only: ieee_quotient
+  use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_kernel_dispatch, only: kernel_blas_dot,kernel_blas_transpose_column,kernel_blas_self_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_fma
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status, &
@@ -29,8 +30,17 @@ module sklearn_incremental_pca
     generic :: fit_transform=>fit_transform_dense,fit_transform_csr
     procedure :: get_covariance=>ipca_covariance
     procedure :: get_precision=>ipca_precision
+    procedure :: get_feature_names_out=>ipca_names
   end type
 contains
+  function ipca_names(self,input_features)result(names)
+    class(incremental_pca),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%components_),'IncrementalPCA is not fitted')
+    names=component_feature_names('incrementalpca',self%n_features_in_,size(self%components_,1),input_features)
+  end function
+
   function probability_product(a,b)result(product)
     real(dp),intent(in)::a(:,:),b(:,:)
     real(dp)::product(size(a,1),size(b,2))

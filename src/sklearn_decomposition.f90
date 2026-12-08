@@ -12,6 +12,7 @@ module sklearn_decomposition
   use sklearn_incremental_pca, only: incremental_pca
   use sklearn_fast_ica, only: fast_ica,fastica,fastica_result,fastica_contrast
   use sklearn_common
+  use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_sparse, only: csr_matrix
   use sklearn_randomized_svd_core, only: randomized_svd,qr_basis
@@ -70,6 +71,7 @@ module sklearn_decomposition
     procedure :: get_precision=>pca_precision
     procedure :: score_samples=>pca_score_samples
     procedure :: score=>pca_score
+    procedure :: get_feature_names_out=>pca_names
   end type
   type :: truncated_svd
     integer :: n_components=2,n_components_=0,n_features_in_=0,n_iter=5,n_oversamples=10,random_state=0
@@ -86,6 +88,7 @@ module sklearn_decomposition
     procedure :: inverse_transform=>svd_inverse
     procedure, private :: fit_transform_dense=>svd_fit_transform,fit_transform_sparse=>svd_fit_transform_sparse
     generic :: fit_transform=>fit_transform_dense,fit_transform_sparse
+    procedure :: get_feature_names_out=>svd_names
   end type
   type :: nmf
     integer :: n_components=2,max_iter=1000,n_iter_=0,random_state=0,n_components_=0,n_features_in_=0
@@ -122,6 +125,22 @@ module sklearn_decomposition
       inverse_r7,inverse_r8,inverse_r9,inverse_r10,inverse_r11,inverse_r12,inverse_r13,inverse_r14,inverse_r15,inverse_csr,inverse_csc
   end type
 contains
+  function pca_names(self,input_features)result(names)
+    class(pca),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%components_),'PCA is not fitted')
+    names=component_feature_names('pca',self%n_features_in_,size(self%components_,1),input_features)
+  end function
+
+  function svd_names(self,input_features)result(names)
+    class(truncated_svd),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%components_),'TruncatedSVD is not fitted')
+    names=component_feature_names('truncatedsvd',self%n_features_in_,size(self%components_,1),input_features)
+  end function
+
   ! sklearn 1.6.1 decomposition._nmf.non_negative_factorization (BSD-3-Clause).
   ! See THIRD_PARTY_NOTICES.md. Inputs are preserved; outputs own their storage.
   subroutine non_negative_factorization_dense(x,w,h,n_iter,n_components,w0,h0,init,update_h,solver, &

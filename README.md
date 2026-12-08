@@ -71,6 +71,9 @@ IncrementalPCA exposes generative covariance and precision matrices after
 dense, CSR or streamed fitting; see the
 [probabilistic model API](docs/API.md#incrementalpca-generative-covariance-and-precision).
 
+PCA, IncrementalPCA and TruncatedSVD provide output feature names based on
+their fitted components; see the [naming API](docs/API.md#pca-family-output-feature-names).
+
 PLSRegression, PLSCanonical, CCA and PLSSVD accept vector or matrix responses.
 The predictive families provide `predict_vector` for one output and weighted
 R2 scores; see [the cross-decomposition API](docs/API.md#cross-decomposition-vector-responses-and-weighted-scores).

@@ -19452,3 +19452,15 @@ Source IEEE results. A pseudoinverse is not substituted for the Source inverse.
 Existing fit, partial_fit, transform and inverse_transform bodies are unchanged.
 Consumers must rebuild after this public type change. Float32/Python array-API
 integration and universal bitwise agreement across BLAS backends are not claimed.
+
+
+## PCA-family output feature names
+
+PCA, IncrementalPCA and TruncatedSVD expose get_feature_names_out(), returning
+owned character arrays with pca0, incrementalpca0 or truncatedsvd0 prefixes
+and zero-based component indices. Optional input_features validates the fitted
+input width. Output count follows the stored components, including zero-output
+PCA and thin randomized TruncatedSVD fits. Changing the constructor component
+count after fitting preserves the fitted output names; refitting updates them.
+Copied models retain their own names after the original model is refitted.
+Unfitted and wrong-width calls report controlled errors.

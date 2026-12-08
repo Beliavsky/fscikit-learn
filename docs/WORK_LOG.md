@@ -21315,3 +21315,39 @@ removes 35 owned temporary executables (293753633 logical /
 files. Sources, modules, objects, archives, logs and reports remain. Evidence:
 validation/results/incremental_probability. Nothing is pushed; complete
 translation remains unfinished.
+
+
+2026-12-08: PCA, IncrementalPCA and TruncatedSVD output feature names.
+Added Source component-prefix naming with fitted widths and owned-copy/refit lifecycles. Investigated existing IPCA offset gaps without changing projection semantics.
+
+
+The actual fresh fpm consumer passes all 166 lifecycles / 996 exact naming
+groups. Checked and optimized profiles each pass 14 native suites / 15
+executions and all six paired Source naming guards. Both changed interfaces
+match the 300-artifact package snapshot. Only incremental_pca and decomposition
+use -O3 in optimized comparisons; other dependencies and drivers remain checked.
+
+Per profile, retained PCA solver checks pass 11,578 groups / 686 PCA and 380
+shared SVD fixtures, with all 13 rejections. The validator gains an optional
+results directory while retaining its default destination, fixtures and gates.
+TruncatedSVD ARPACK checks cover 259 configurations (244 accepted / 15 paired
+rejections), with zero gate failures; existing ratio diagnostics for cases 240
+and 242 retain their numerical certificates. Dense IncrementalPCA passes 264
+groups, and its probability reference passes all 1,136 configurations (786
+accepted / 350 rejected) at unchanged gates.
+
+The 192-case IncrementalPCA boundary reference retains exactly the 16 strict
+large-offset projection failures recorded previously. Both validators retain
+nonzero exits, and every reported native result dictionary matches the
+committed 8b17024 baseline exactly in each profile. These remain strict
+failures, not Source parity claims.
+
+Final audit verifies frozen native/validation inputs, official sources and
+backend hashes, plus 295 unchanged native sources. Removing only the new
+naming wrappers, bindings and imports reproduces the prior numerical code.
+Hash-preserving compression saves 10216211 stored bytes. Cleanup removes
+38 owned temporary executables (272483397 logical / 164675514 stored
+bytes); the post-cleanup audit verifies 627 retained files. Sources,
+modules, objects, archives, logs and reports remain. Evidence:
+validation/results/decomposition_names. Nothing is pushed; complete
+translation remains unfinished.
