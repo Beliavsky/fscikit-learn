@@ -19595,3 +19595,34 @@ limited to the fitting call. Fit and fit_transform preserve complete caller
 IEEE status. This adapts sklearn's existing RandomState parameter to native
 call syntax. Existing solver and storage limits remain documented in the
 coverage inventory.
+
+## ICA, FactorAnalysis and KernelPCA in composition (2026-12-08)
+
+Pipeline, FeatureUnion and ColumnTransformer accept fast_ica, factor_analysis
+and kernel_pca transformers. Dense fitting uses each estimator's actual
+fit_transform method, preserving its training-coordinate shortcut. Later
+queries use transform. KernelPCA also accepts CSR inputs through these
+composition routes and returns dense latent coordinates. FastICA and
+FactorAnalysis retain their dense-input contracts.
+
+All three estimators expose get_feature_names_out(input_features). The
+optional character-array input must have the fitted input width; the output
+is factoranalysis0, fastica0 or kernelpca0 and subsequent zero-based indices.
+Unfitted calls and incorrect input-name lengths are controlled rejections.
+Composition adds the usual branch prefixes and passthrough names.
+
+Pipeline inverse_transform delegates FastICA reconstruction and KernelPCA
+preimages in reverse step order. KernelPCA still requires fitting with
+fit_inverse_transform enabled. can_inverse reports method availability, as
+in sklearn; it does not waive the underlying fitted/preimage requirements.
+FactorAnalysis has no inverse_transform. Ridge tails accept the existing
+multi-target response and sample-weight forwarding contracts. This addition
+does not introduce general metadata routing, new dtypes, or additional
+standalone estimator solvers.
+Validation for decomposition composition: checked and optimized profiles
+pass 14 native suites and nine output-name/guard checks each. The 420-case
+reference grid per profile retains 30 FactorAnalysis coordinate sign
+mismatches. Standalone 22efbaf replay reproduces these exactly; sign alignment
+is recorded only as a diagnostic. All metadata/names, downstream Ridge
+predictions and inverse comparisons pass. See COVERAGE.md and retained
+validation/results/decomposition_composition evidence for scope and limits.

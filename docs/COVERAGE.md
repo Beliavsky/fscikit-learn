@@ -28131,3 +28131,39 @@ other 297 native source files, are unchanged from 55b4431. The preimage
 validator gains an optional results directory while retaining its default.
 Evidence is retained under validation/results/kernel_state. These comparisons
 cover the stated fixtures and do not establish full KernelPCA API parity.
+
+## ICA, FactorAnalysis and KernelPCA composition (2026-12-08)
+
+Pipeline, weighted FeatureUnion and ColumnTransformer now dispatch dense
+fast_ica, factor_analysis and kernel_pca fitting and query transforms.
+KernelPCA additionally supports CSR input in these routes, with dense latent
+outputs. Training uses the actual estimator fit_transform shortcut. Selected
+column order, passthrough branches, nested Ridge tails and multi-target
+sample-weight forwarding are covered. Output feature names are exposed on
+all three standalone estimators and through composition. Pipeline inverses
+support FastICA and fitted KernelPCA preimages; FactorAnalysis has no inverse.
+KernelPCA method availability does not waive fit_inverse_transform's guard.
+
+A fresh fpm dependency build and a consumer using the public sklearn facade
+pass. Both checked and optimized profiles pass 14 native suites and nine
+standalone name/validation checks. The 420-configuration reference grid per
+profile contains 180 FactorAnalysis, 180 FastICA and 60 KernelPCA cases,
+including 30 CSR cases. It covers all five composition layouts, six FA/ICA
+option combinations, three iteration limits, two component counts, all three
+KernelPCA solvers, weighted/unweighted multi-target tails and inverse maps.
+
+Each profile retains 30 strict reference failures, all FactorAnalysis latent
+coordinates in unscaled union/column configurations. All metadata, names,
+predictions and inverse comparisons pass. A separately compiled 22efbaf
+standalone FactorAnalysis reproduces every failing native coordinate exactly;
+per-factor sign alignment matches sklearn at the unchanged 3e-6 gate. This
+is diagnostic evidence of preexisting SVD sign differences, not a replacement
+oracle or a conversion of strict failures into passes. KernelPCA comparisons
+retain their 3e-7 gate. No cases were removed or tolerances changed.
+
+The three estimators' fitting, transform and inverse numerical bodies are
+unchanged from 22efbaf. Optimized verification applies -O3 only to the five
+changed modules; dependencies and drivers retain checked compilation. This
+increment adds composition contracts rather than new algorithms or complete
+estimator API parity. Existing MIT original code and upstream notices remain.
+Evidence is retained in validation/results/decomposition_composition.

@@ -2,6 +2,7 @@
 ! See THIRD_PARTY_NOTICES.md for upstream attribution.
 module sklearn_factor_analysis
   use sklearn_common
+  use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_probability_linalg,only:probability_product,probability_inverse
   use sklearn_kernel_dispatch,only:kernel_blas_self_product
   use sklearn_determinant,only:fast_logdet
@@ -31,8 +32,16 @@ module sklearn_factor_analysis
     procedure :: get_precision=>fa_precision
     procedure :: score_samples=>fa_score_samples
     procedure :: score=>fa_score
+    procedure :: get_feature_names_out=>factoranalysis_names
   end type
 contains
+  function factoranalysis_names(self,input_features)result(names)
+    class(factor_analysis),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%components_),'factoranalysis is not fitted')
+    names=component_feature_names('factoranalysis',size(self%components_,2),size(self%components_,1),input_features)
+  end function
   subroutine fa_fit(self,x,random_state)
     class(factor_analysis), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)

@@ -26,7 +26,7 @@ module sklearn_pipeline
   use sklearn_function_transformer, only: function_transformer
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,maxabs_scaler,robust_scaler,power_transformer, &
     quantile_transformer,kbins_discretizer,ordinal_encoder,simple_imputer
-  use sklearn_decomposition, only: pca,truncated_svd
+  use sklearn_decomposition, only: pca,truncated_svd,fast_ica,kernel_pca
   use sklearn_feature_selection, only: select_k_best,variance_threshold,generic_univariate_select,select_from_model
   use sklearn_target_encoding, only: target_encoder
   use sklearn_base_dispatch, only: base_supported,train_classifier,train_regressor,regression,labels,probabilities, &
@@ -1584,6 +1584,8 @@ contains
     type is(ordinal_encoder)
     type is(pca)
     type is(truncated_svd)
+    type is(fast_ica)
+    type is(kernel_pca)
     type is(variance_threshold)
     type is(select_from_model)
     type is(select_k_best)
@@ -1635,6 +1637,10 @@ contains
     type is(pca)
       z=model%inverse_transform(x)
     type is(truncated_svd)
+      z=model%inverse_transform(x)
+    type is(fast_ica)
+      z=model%inverse_transform(x)
+    type is(kernel_pca)
       z=model%inverse_transform(x)
     type is(variance_threshold)
       z=model%inverse_transform(x)

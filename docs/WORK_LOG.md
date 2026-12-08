@@ -21547,3 +21547,31 @@ translation remains unfinished.
   SHA256 verified 623 retained files. Hash-preserving compression
   saved 96676613 stored bytes across 634 artifacts.
   Original MIT and existing sklearn/NumPy attribution retained. No push.
+
+## 2026-12-08: ICA, factor-analysis and kernel-PCA composition
+
+Added dense Pipeline/FeatureUnion/ColumnTransformer dispatch for fast_ica,
+factor_analysis and kernel_pca, including actual fit_transform shortcuts,
+standalone/composed output names, FastICA reconstruction and KernelPCA
+preimage inversion. KernelPCA additionally accepts CSR composition inputs;
+FA/ICA retain dense contracts. Existing multi-target Ridge tails and weight
+forwarding are exercised with selected columns and nested composition.
+
+Validation: fresh fpm build/public sklearn facade consumer passed; matching
+301-artifact snapshot. Each checked/optimized profile passed 14 native suites
+and nine output-name/validation checks. Each 420-configuration sklearn 1.6.1
+grid retained 30 strict FA coordinate mismatches, with all metadata, names,
+predictions and inverses passing. Independently compiled standalone 22efbaf
+FA reproduced all 30 failing native coordinate sets exactly in both profiles;
+per-factor sign alignment passes unchanged gates, recorded as a diagnostic
+only. Estimator numerical bodies are unchanged. Only the five changed
+modules are optimized; drivers and dependencies remain checked. No tolerance
+changes or removed configurations. Evidence: validation/results/decomposition_composition.
+
+After terminal validation, removed 35 exact owned TEMP executables, reclaiming
+962350420 stored bytes; compressed 644 retained artifacts/reports without
+changing hashes, reclaiming a further 76812493 stored bytes. Post-cleanup
+audit verifies all 625 retained workspace files. Protected user scratch files
+were untouched. MIT original code and existing upstream attribution retained.
+Overall translation goal remains active; full feature parity is not claimed.
+Correction: the post-cleanup audit verified 643 retained workspace files.

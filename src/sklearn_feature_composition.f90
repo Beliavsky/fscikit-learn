@@ -14,7 +14,7 @@ module sklearn_feature_composition
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,maxabs_scaler,robust_scaler,simple_imputer, &
     one_hot_encoder,ordinal_encoder,knn_imputer,missing_indicator,power_transformer,quantile_transformer, &
     kbins_discretizer,spline_transformer
-  use sklearn_decomposition, only: pca,truncated_svd
+  use sklearn_decomposition, only: pca,truncated_svd,fast_ica,factor_analysis,kernel_pca
   use sklearn_feature_selection, only: variance_threshold
   use sklearn_ieee_math, only: ieee_product,ieee_difference
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_is_negative
@@ -256,6 +256,8 @@ contains
       call model%fit(x)
     type is(truncated_svd)
       call model%fit(x)
+    type is(kernel_pca)
+      call model%fit(x)
     type is(variance_threshold)
       call model%fit(x)
     type is(missing_indicator)
@@ -294,6 +296,8 @@ contains
     type is(pca)
       z%dense=model%transform(x)
     type is(truncated_svd)
+      z%dense=model%transform(x)
+    type is(kernel_pca)
       z%dense=model%transform(x)
     type is(variance_threshold)
       z%sparse=model%transform(x)
@@ -357,6 +361,8 @@ contains
     type is(pca)
       z%dense=model%fit_transform(x)
     type is(truncated_svd)
+      z%dense=model%fit_transform(x)
+    type is(kernel_pca)
       z%dense=model%fit_transform(x)
     class is(dense_transformer)
       input%sparse=x;z=model%fit_map_storage(input,names)
@@ -641,6 +647,9 @@ contains
     type is(spline_transformer)
     type is(pca)
     type is(truncated_svd)
+    type is(fast_ica)
+    type is(factor_analysis)
+    type is(kernel_pca)
     type is(variance_threshold)
     class is(dense_transformer)
       ok=model%can_transform()
@@ -703,6 +712,12 @@ contains
       call model%fit(x)
     type is(truncated_svd)
       call model%fit(x)
+    type is(fast_ica)
+      call model%fit(x)
+    type is(factor_analysis)
+      call model%fit(x)
+    type is(kernel_pca)
+      call model%fit(x)
     type is(variance_threshold)
       call model%fit(x)
     class is(dense_transformer)
@@ -717,6 +732,12 @@ contains
     type(feature_string), optional, intent(in) :: names(:)
     real(dp), allocatable :: z(:,:)
     select type(model)
+    type is(fast_ica)
+      z=model%fit_transform(x)
+    type is(factor_analysis)
+      z=model%fit_transform(x)
+    type is(kernel_pca)
+      z=model%fit_transform(x)
     type is(column_transformer)
       z=model%fit_transform(x,names)
     type is(feature_union)
@@ -766,6 +787,12 @@ contains
       z=model%transform(x)
     type is(truncated_svd)
       z=model%transform(x)
+    type is(fast_ica)
+      z=model%transform(x)
+    type is(factor_analysis)
+      z=model%transform(x)
+    type is(kernel_pca)
+      z=model%transform(x)
     type is(variance_threshold)
       z=model%transform(x)
     type is(missing_indicator)
@@ -776,6 +803,15 @@ contains
       call require(.false.,'composition unsupported transformer')
     end select
   end function
+  function wrap_names(text)result(names)
+    character(*),intent(in)::text(:)
+    type(feature_string),allocatable::names(:)
+    integer::i
+    allocate(names(size(text)))
+    do i=1,size(text)
+      names(i)%text=text(i)
+    end do
+  end function
   recursive function model_names(model,input) result(names)
     class(*), intent(in) :: model
     type(feature_string), intent(in) :: input(:)
@@ -783,6 +819,12 @@ contains
     integer :: i,j,k,n
     character(:), allocatable :: prefix
     select type(model)
+    type is(fast_ica)
+      names=wrap_names(model%get_feature_names_out())
+    type is(factor_analysis)
+      names=wrap_names(model%get_feature_names_out())
+    type is(kernel_pca)
+      names=wrap_names(model%get_feature_names_out())
     type is(function_transformer)
       names=model%get_feature_names_out(input)
     type is(column_transformer)

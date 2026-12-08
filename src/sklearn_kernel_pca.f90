@@ -2,6 +2,7 @@
 module sklearn_kernel_pca
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   use sklearn_common
+  use sklearn_feature_name_helpers,only:component_feature_names
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   use sklearn_arpack,only:symmetric_arpack
   use sklearn_randomized_svd_core,only:randomized_svd
@@ -42,8 +43,16 @@ module sklearn_kernel_pca
     procedure :: fit_transform_dense=>kpca_fit_transform,fit_transform_csr
     generic :: fit_transform=>fit_transform_dense,fit_transform_csr
     procedure :: inverse_transform=>kpca_inverse_transform
+    procedure :: get_feature_names_out=>kernelpca_names
   end type
 contains
+  function kernelpca_names(self,input_features)result(names)
+    class(kernel_pca),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%eigenvalues_),'kernelpca is not fitted')
+    names=component_feature_names('kernelpca',self%n_features_in_,size(self%eigenvalues_),input_features)
+  end function
   function gram(self,x,y) result(k)
     class(kernel_pca), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)

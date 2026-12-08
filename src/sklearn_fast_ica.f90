@@ -2,6 +2,7 @@
 ! See THIRD_PARTY_NOTICES.md for the retained BSD-3-Clause attribution.
 module sklearn_fast_ica
   use sklearn_common
+  use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_kernel_dispatch,only:kernel_blas_dot
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
@@ -38,8 +39,16 @@ module sklearn_fast_ica
     procedure :: fit_transform=>ica_fit_transform
     procedure :: transform=>ica_transform
     procedure :: inverse_transform=>ica_inverse
+    procedure :: get_feature_names_out=>fastica_names
   end type
 contains
+  function fastica_names(self,input_features)result(names)
+    class(fast_ica),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    call require(allocated(self%components_),'fastica is not fitted')
+    names=component_feature_names('fastica',size(self%components_,2),size(self%components_,1),input_features)
+  end function
   recursive real(dp)function numpy_sum(a)result(v)
     ! NumPy 2.2.6 pairwise reduction, retained NumPy BSD notice.
     real(dp),intent(in)::a(:)
