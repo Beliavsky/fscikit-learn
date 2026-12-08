@@ -20892,3 +20892,31 @@ The full sklearn translation goal remains ongoing.
 - Keep 225 types / 207 estimator counterparts. General routing, joint Bagging
   targets and arbitrary/nested bases remain open. Original MIT and upstream
   sklearn/SciPy BSD terms retained; local commit only, no push.
+
+
+2026-12-08: Pipeline target regressors and joint-target Bagging
+- Add storage-aware regression/clone bridges for Pipeline inside target
+  wrappers, including nested dense/CSR composition, expanding/reducing target
+  transforms and cold resets of fitted warm leaves. Preserve singleton squeeze.
+- Add dense/CSR/CSC joint BaggingRegressor fits, matrix prediction and scoring,
+  with shared member sampling, weights and warm histories. Extend matrix and
+  search dispatch. Retain Source 1.6.1 joint OOB broadcasting rejection.
+- Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3: 1800 target/Pipeline cases,
+  1415 accepted / 10338 groups / 385 rejects; 450 direct Bagging cases,
+  378 accepted / 5346 groups / 72 rejects. Maximum scaled errors are
+  1.7896663284384100e-15 and 5.3731815196754461e-15 in both profiles.
+- Both profiles pass 21 native suites / 26 executions / 465 controlled guards,
+  retained Bagging composition 1952 configurations / 29358 groups, and Bagging
+  multioutput 965 configurations / 37205 groups. Actual fpm consumer passes.
+- Four independent four-candidate/three-fold joint search workflows match
+  exactly in both profiles: 28 groups each, including refits and fold scores.
+- Supplemental target 672 fixtures / 4704 groups and Pipeline 756 fixtures /
+  8556 groups pass existing gates. Nested wide CSR peaks are 10657792 and
+  10539008 bytes; joint-Bagging variant peaks 11608064 and 11329536 bytes with
+  predicted vectors checked against sklearn. Seven matching module interfaces,
+  298 snapshot artifacts, 288 unchanged native sources relative to 26747de.
+- Compression saves 11001351 stored bytes; cleanup removes 52 exes /
+  950130854 stored bytes. All 649 retained hashes pass after cleanup. Evidence:
+  validation/results/target_pipeline. Original MIT and sklearn BSD retained.
+- Core remains 225 types / 207 estimator counterparts. General routing,
+  arbitrary/nested Bagging bases and broader parity remain unfinished. No push.

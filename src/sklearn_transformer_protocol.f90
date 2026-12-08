@@ -20,6 +20,9 @@ module sklearn_transformer_protocol
     procedure :: can_inverse=>protocol_no_inverse
     procedure :: can_transform=>protocol_true
     procedure :: is_fitted=>protocol_false
+    procedure :: bridge_reset=>protocol_reset
+    procedure :: bridge_fit_regression=>protocol_fit_regression
+    procedure :: bridge_regression=>protocol_regression
     procedure :: bridge_kind=>protocol_zero
     procedure :: bridge_features=>protocol_zero
     procedure :: bridge_supports=>protocol_supports
@@ -57,6 +60,23 @@ module sklearn_transformer_protocol
     end function
   end interface
 contains
+  subroutine protocol_reset(self)
+    class(dense_transformer),intent(inout)::self
+  end subroutine
+  subroutine protocol_fit_regression(self,x,y,vector_target,sample_weight)
+    class(dense_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    logical,intent(in)::vector_target
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(.false.,'native transformer has no regression fit bridge')
+  end subroutine
+  function protocol_regression(self,x)result(values)
+    class(dense_transformer),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    allocate(values(0,0));call require(.false.,'native transformer has no regression prediction bridge')
+  end function
   recursive subroutine protocol_fit_storage(self,x,feature_names)
     class(dense_transformer),intent(inout)::self
     type(composition_matrix),intent(in)::x

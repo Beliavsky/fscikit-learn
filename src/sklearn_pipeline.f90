@@ -31,7 +31,7 @@ module sklearn_pipeline
   use sklearn_target_encoding, only: target_encoder
   use sklearn_base_dispatch, only: base_supported,train_classifier,train_regressor,regression,labels,probabilities, &
     decisions,base_classes,base_proba,base_decision
-  use sklearn_compose, only: transformed_target_regressor
+  use sklearn_compose, only: transformed_target_regressor,reset_target_clone
   use sklearn_linear_model, only: linear_regression,ridge,elastic_net,tweedie_regressor
   use sklearn_composite_scores, only: regression_score,score_weights
   use sklearn_ieee_math, only: ieee_mean
@@ -55,6 +55,9 @@ module sklearn_pipeline
     type(feature_string), allocatable :: feature_names_in_(:)
     logical, private :: fitted_=.false.
   contains
+    procedure :: bridge_reset=>pipeline_reset_clone
+    procedure :: bridge_fit_regression=>pipeline_bridge_fit
+    procedure :: bridge_regression=>pipeline_bridge_regression
     procedure :: is_fitted=>pipeline_is_fitted
     procedure :: can_transform=>pipeline_can_transform
     procedure :: bridge_kind=>pipeline_kind
@@ -127,6 +130,42 @@ module sklearn_pipeline
     procedure :: slice=>pipeline_slice
   end type
 contains
+  recursive subroutine pipeline_reset_clone(self)
+    class(pipeline),intent(inout)::self
+    integer::i
+    self%n_features_in_=0;self%n_features_out_=-1;self%estimator_kind_=0;self%target_rank_=0;self%fitted_=.false.
+    if(allocated(self%classes_))deallocate(self%classes_)
+    if(allocated(self%classes_multi_))deallocate(self%classes_multi_)
+    if(allocated(self%feature_names_in_))deallocate(self%feature_names_in_)
+    if(.not.allocated(self%steps))return
+    do i=1,size(self%steps)
+      self%steps(i)%input_width_=0;self%steps(i)%output_width_=-1;self%steps(i)%integer_target_=.false.
+      if(allocated(self%steps(i)%input_names_))deallocate(self%steps(i)%input_names_)
+      if(allocated(self%steps(i)%model))call reset_target_clone(self%steps(i)%model)
+    end do
+  end subroutine
+  recursive subroutine pipeline_bridge_fit(self,x,y,vector_target,sample_weight)
+    class(pipeline),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    logical,intent(in)::vector_target
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::result,input
+    input=x
+    call require(self%bridge_kind()==2,'Pipeline target regressor requires a regression tail')
+    if(vector_target)then
+      call require(size(y,2)==1,'Pipeline vector bridge requires one target')
+      call fit_storage_core(self,input,transform_final=.false.,z=result,yr=y(:,1),weights=sample_weight)
+    else
+      call fit_storage_core(self,input,transform_final=.false.,z=result,ym=y,weights=sample_weight)
+    end if
+  end subroutine
+  recursive function pipeline_bridge_regression(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    values=predict_matrix_storage_core(self,x)
+  end function
   recursive subroutine pipeline_fit_storage(self,x,feature_names)
     class(pipeline),intent(inout)::self
     type(composition_matrix),intent(in)::x
@@ -1735,6 +1774,7 @@ contains
     n=size(self%steps);if(n==0) return
     select case(name)
     case('fit');ok=.true.
+    case('fit_regression');ok=estimator_kind(self)==2
     case('get_feature_names_out');ok=.true.
     case('transform','fit_transform');ok=transform_supported(self)
     case('inverse_transform');ok=self%can_inverse()

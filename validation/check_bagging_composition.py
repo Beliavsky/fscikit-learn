@@ -161,7 +161,7 @@ def profiles(summary):
     for cmd in commands:
      p=run(cmd,capture_output=True,text=True);r['tests'].append(dict(command=list(map(str,cmd)),returncode=p.returncode,stdout=p.stdout,stderr=p.stderr));save();assert p.returncode==0,r['tests'][-1]
     if test=='test_bagging_composition':
-     for mode,message in [('nested_unallocated','Bagging estimator is unallocated'),('invalid_samples','max_samples count must be positive'),('matrix_targets','requires one output'),('reg_matrix','requires one response'),('no_decision','has no decision_function'),('unsupported_sparse','no native CSR fit bridge')]:
+     for mode,message in [('nested_unallocated','Bagging estimator is unallocated'),('invalid_samples','max_samples count must be positive'),('matrix_targets','requires one output'),('reg_matrix','no joint multi-target fit'),('no_decision','has no decision_function'),('unsupported_sparse','no native CSR fit bridge')]:
       p=run([exe,mode],capture_output=True,text=True);r['guards'].append(dict(mode=mode,returncode=p.returncode,stdout=p.stdout,stderr=p.stderr));save();assert p.returncode and message in p.stdout and not any(v in p.stderr for v in ['SIGFPE','SIGSEGV','Fortran runtime error'])
    exe=folder/'test_bagging_composition.exe'
    for rejected in summary['rejected']:

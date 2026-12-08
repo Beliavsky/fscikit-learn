@@ -19083,3 +19083,80 @@ This affects Gaussian, discrete and categorical class logs/probabilities and
 prevents changed pooled Bagging labels at rounding-sensitive probability ties.
 Existing NaN and infinite-maximum branches remain explicit. SciPy's BSD
 attribution is retained alongside the project's original MIT contributions.
+
+
+## Pipeline inside TransformedTargetRegressor
+
+A configured `pipeline` can be allocated into
+`transformed_target_regressor%regressor`. Dense and CSR feature inputs and
+queries keep their storage through the existing Pipeline prefixes, including
+dense-to-CSR transformations, nested pipelines and a target-wrapper tail.
+Target transformers still receive dense real64 response matrices.
+
+For example, with regression features `x` and responses `y`:
+
+```fortran
+type(pipeline) :: features
+type(transformed_target_regressor) :: target
+type(maxabs_scaler) :: feature_scale
+type(standard_scaler) :: target_scale
+type(ridge) :: regressor
+
+allocate(features%steps(2))
+features%steps(1)%name='scale'
+features%steps(2)%name='regressor'
+allocate(features%steps(1)%model,source=feature_scale)
+allocate(features%steps(2)%model,source=regressor)
+allocate(target%regressor,source=features)
+allocate(target%transformer,source=target_scale)
+call target%fit(x,y)
+```
+
+The target wrapper cold-clones the Pipeline constructor before fitting.
+Prefitted warm coordinate, multi-task, boosting, Bagging, forest and MLP leaves
+lose their learned fit state while retaining constructor controls. Nested
+pipelines are reset recursively; the original configured prototype is retained.
+This differs from directly refitting a warm Pipeline, which follows its leaf's
+ordinary lifecycle. Native explicit sample weights reach the final compatible
+regressor; reference validation uses sklearn's recursively named final-step
+fit parameters, without enabling general metadata routing. Existing target-wrapper
+validation still requires finite, nonnegative fitting weights.
+
+A transformed singleton column is squeezed to a vector before fitting the
+regressor, even when the original response was a one-column matrix. Multiple
+transformed columns are fitted jointly. Target transforms may expand or reduce
+the number of columns, provided their inverse produces the requested responses.
+`training_dim_`, `n_outputs_` and `n_transformed_outputs_` describe the original
+and transformed targets. Use `predict_matrix` for matrix responses and
+`transformed_predict` for the fitted Pipeline's response before inversion.
+A transformer-only or classifier Pipeline is not a supported regressor.
+
+## Joint-target Bagging regression
+
+`bagging_regressor%fit(x,y,estimator,sample_weight)` accepts real64 matrix
+responses, using dense, CSR or CSC feature inputs. Configure the owned
+`estimator` component or supply the existing per-fit estimator override.
+Supported joint leaves are the existing linear-regression, Ridge,
+ElasticNet/Lasso, CART/ExtraTree regression, KNN regression, Dummy regression,
+KernelRidge and MLP regression families. Each member fits all target columns
+jointly with the same selected rows/features; this is not an independent
+multioutput wrapper. Existing sparse and weight capabilities still apply.
+
+Call `predict_matrix` with dense or CSR features and `score` with matrix
+responses. `n_outputs_` records the fitted response count. Singleton response
+columns use sklearn's scalar squeeze and retain the vector `predict` adapter.
+Vector prediction after a joint fit reports that `predict_matrix` is required.
+Bootstrap/fractional sampling, feature bootstrapping, cold/warm fits and owned
+assignment use the same member histories as scalar Bagging. Changing the
+configured estimator count before querying preserves Source partitioning and
+normalization. Native full member histories retain the previously documented
+warm-history adapter; sklearn exposes only newly generated seeds after a warm
+fit.
+
+Pipeline, target-wrapper and typed matrix-search adapters now preserve joint
+Bagging responses. Arbitrary/nested Bagging bases remain outside the existing
+typed leaf protocol. Scikit-learn 1.6.1's multi-target Bagging OOB path fails
+because its accumulator is one-dimensional; native joint fits with `oob_score`
+report incompatible broadcasting after member fitting. Scalar/singleton OOB
+behavior is unchanged. BaggingClassifier in the pinned baseline requires one
+classification target; independent multioutput classification uses the wrapper.

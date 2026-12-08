@@ -362,7 +362,7 @@ contains
   select type(model)
   type is(bagging_classifier);call fit_matrix_classifier(model,x,y,weights)
   type is(bagging_regressor)
-   call require(size(y,2)==1,'BaggingRegressor matrix adapter requires one response');call model%fit(x,y(:,1),sample_weight=weights)
+   call model%fit(x,y,sample_weight=weights)
   type is(transformed_target_regressor);call model%fit(x,y,weights)
   type is(pipeline)
    call require(pipeline_matrix_tail_supported(model),'matrix Pipeline model selection requires a registered estimator tail')

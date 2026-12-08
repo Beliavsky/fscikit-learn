@@ -4612,3 +4612,24 @@ reuses the existing attributed reduction in `sklearn_boosting_loss`; explicit
 native IEEE and typed adapters are original MIT integration. Gaussian,
 discrete and categorical Naive Bayes call this helper. Primary-source hashes
 and pinned versions are recorded by `validation/check_bagging_multioutput.py`.
+
+
+## Pipeline regressors inside target transforms and joint-target Bagging
+
+`src/sklearn_compose.f90` and the regression bridge in
+`src/sklearn_pipeline.f90` follow scikit-learn 1.6.1 `compose/_target.py` and
+`pipeline.py`: constructor cloning before fitting, singleton-target squeezing,
+joint transformed targets and inversion of predictions. The internal typed
+storage/clone bridge in `src/sklearn_transformer_protocol.f90` and recursive
+owned-state adapters are original MIT contributions. Existing sklearn BSD
+terms remain in `LICENSES/scikit-learn-COPYING`.
+
+Joint-target member training, bootstrap weights and prediction averaging in
+`src/sklearn_bagging.f90` follow scikit-learn 1.6.1 `ensemble/_bagging.py`.
+`src/sklearn_bagging_joint.f90` provides original MIT dense/CSR adapters to the
+existing attributed linear, tree, neighbor, dummy, kernel and MLP estimators.
+Matrix adapters in `sklearn_matrix_regression` and `sklearn_matrix_models`
+preserve joint fits rather than splitting response columns into independent
+estimators. Singleton columns retain Source's vector squeeze. The sklearn
+1.6.1 joint-target OOB accumulator fails with incompatible broadcasting; native
+fits report this failure explicitly. No upstream license is replaced.

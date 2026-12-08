@@ -1,6 +1,9 @@
 ! TransformedTargetRegressor: sklearn 1.6.1 compose/_target.py (BSD-3-Clause).
 ! See THIRD_PARTY_NOTICES.md. Native clone/storage adapters are original MIT code.
 module sklearn_compose
+  use sklearn_transformer_protocol,only:dense_transformer
+  use sklearn_feature_storage,only:composition_matrix
+  use sklearn_classic_gradient_boosting,only:reset_boosting_fit
   use sklearn_bagging,only:bagging_regressor
   use sklearn_sgd_clone,only:reset_sgd_fit
   use sklearn_svm_clone,only:reset_svm_regression_clone
@@ -29,7 +32,7 @@ module sklearn_compose
   implicit none
   private
   public :: column_transformer,transformer_branch,column_selector,feature_name_formatter
-  public :: transformed_target_regressor,target_regressor_slot,target_regressor_bundle
+  public :: transformed_target_regressor,target_regressor_slot,target_regressor_bundle,reset_target_clone
   type :: target_regressor_slot
     class(*), allocatable :: model_
   end type
@@ -184,13 +187,25 @@ contains
     ok=base_supported(model,.false.).or.matrix_regressor_supported(model)
     select type(model)
     type is(radius_neighbors_regressor);ok=.true.
+    class is(dense_transformer);ok=model%bridge_supports('fit_regression')
     end select
   end function
-  subroutine reset_target_clone(model)
+  recursive subroutine reset_target_clone(model)
     class(*),intent(inout)::model
     call reset_matrix_regressor_clone(model)
     call reset_sgd_fit(model);call reset_svm_regression_clone(model)
     call reset_mlp_fit(model);call reset_forest_fit(model)
+    call reset_boosting_fit(model)
+    select type(model)
+    class is(dense_transformer)
+      call model%bridge_reset()
+    type is(transformed_target_regressor)
+      if(allocated(model%regressor_))deallocate(model%regressor_)
+      if(allocated(model%transformer_))deallocate(model%transformer_)
+      model%training_dim_=0;model%n_outputs_=0;model%n_transformed_outputs_=0;model%n_features_in_=0
+      model%inverse_checked_=.false.;model%inverse_consistent_=.true.
+      if(allocated(model%regressor))call reset_target_clone(model%regressor)
+    end select
   end subroutine
   subroutine fit_base(model,x,y,weights)
     class(*), intent(inout) :: model
@@ -229,14 +244,14 @@ contains
       call train_regressor(model,x,y,weights)
     end select
   end subroutine
-  subroutine fit_vector(self,x,y,sample_weight)
+  recursive subroutine fit_vector(self,x,y,sample_weight)
     class(transformed_target_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: sample_weight(:)
     call fit_matrix(self,x,reshape(y,[size(y),1]),sample_weight)
     self%training_dim_=1
   end subroutine
-  subroutine fit_matrix(self,x,y,sample_weight)
+  recursive subroutine fit_matrix(self,x,y,sample_weight)
     class(transformed_target_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
     real(dp), optional, intent(in) :: sample_weight(:)
@@ -245,6 +260,7 @@ contains
     type(linear_regression) :: ordinary
     type(target_regressor_bundle) :: bundle
     integer :: j
+    type(composition_matrix)::input
     call check_xy(x,size(y,1));call check_x(y)
     if(present(sample_weight)) then
       call require(size(sample_weight)==size(y,1),'TransformedTargetRegressor weight length mismatch')
@@ -263,6 +279,17 @@ contains
     call require(target_base_supported(prototype),'unsupported TransformedTargetRegressor regressor')
     call reset_target_clone(prototype)
     if(allocated(self%regressor_)) deallocate(self%regressor_)
+    select type(model=>prototype)
+    class is(dense_transformer)
+      input%dense=x
+      allocate(self%regressor_,source=prototype)
+      select type(fitted=>self%regressor_)
+      class is(dense_transformer)
+        call fitted%bridge_fit_regression(input,transformed,size(transformed,2)==1,sample_weight)
+      end select
+      self%training_dim_=2;self%n_outputs_=size(y,2);self%n_transformed_outputs_=size(transformed,2)
+      self%n_features_in_=size(x,2);return
+    end select
     if(size(transformed,2)==1) then
       call require(.not.matrix_regressor_requires_matrix(prototype), &
         'TransformedTargetRegressor squeezes a singleton target; multi-task base requires matrix targets')
@@ -283,16 +310,19 @@ contains
     self%training_dim_=2;self%n_outputs_=size(y,2);self%n_transformed_outputs_=size(transformed,2)
     self%n_features_in_=size(x,2)
   end subroutine
-  function target_transformed_predict(self,x) result(values)
+  recursive function target_transformed_predict(self,x) result(values)
     class(transformed_target_regressor), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:,:)
+    type(composition_matrix)::input
     integer :: j
     call require(allocated(self%regressor_).and.allocated(self%transformer_),'TransformedTargetRegressor is not fitted')
     call check_x(x)
     call require(size(x,2)==self%n_features_in_,'TransformedTargetRegressor query feature width mismatch')
     allocate(values(size(x,1),self%n_transformed_outputs_))
     select type(model=>self%regressor_)
+    class is(dense_transformer)
+      input%dense=x;values=model%bridge_regression(input)
     type is(radius_neighbors_regressor)
       values=predict_matrix_regressor(model,x)
     type is(mlp_regressor)
@@ -309,13 +339,13 @@ contains
       end if
     end select
   end function
-  function target_predict_matrix(self,x) result(values)
+  recursive function target_predict_matrix(self,x) result(values)
     class(transformed_target_regressor), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:,:),transformed(:,:)
     transformed=self%transformed_predict(x);values=target_map(self%transformer_,transformed,.true.)
   end function
-  function target_predict(self,x) result(values)
+  recursive function target_predict(self,x) result(values)
     class(transformed_target_regressor), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:),matrix(:,:)
@@ -350,7 +380,7 @@ contains
     call require(x%n_rows>0.and.x%n_cols>0,'TransformedTargetRegressor CSR X must be nonempty')
     call require(all(ieee_is_finite(x%data)),'TransformedTargetRegressor CSR X contains NaN or infinity')
   end subroutine
-  subroutine fit_csr_vector(self,x,y,sample_weight)
+  recursive subroutine fit_csr_vector(self,x,y,sample_weight)
     class(transformed_target_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -358,7 +388,7 @@ contains
     call fit_csr_matrix(self,x,reshape(y,[size(y),1]),sample_weight)
     self%training_dim_=1
   end subroutine
-  subroutine fit_csr_matrix(self,x,y,sample_weight)
+  recursive subroutine fit_csr_matrix(self,x,y,sample_weight)
     class(transformed_target_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -368,6 +398,7 @@ contains
     type(linear_regression)::ordinary
     type(target_regressor_bundle)::bundle
     integer::j
+    type(composition_matrix)::input
     call check_csr_features(x);call check_x(y)
     call require(x%n_rows==size(y,1),'X and y sample counts differ')
     if(present(sample_weight))then
@@ -387,6 +418,17 @@ contains
     call require(target_base_supported(prototype),'unsupported TransformedTargetRegressor regressor')
     call reset_target_clone(prototype)
     if(allocated(self%regressor_))deallocate(self%regressor_)
+    select type(model=>prototype)
+    class is(dense_transformer)
+      input%sparse=x
+      allocate(self%regressor_,source=prototype)
+      select type(fitted=>self%regressor_)
+      class is(dense_transformer)
+        call fitted%bridge_fit_regression(input,transformed,size(transformed,2)==1,sample_weight)
+      end select
+      self%training_dim_=2;self%n_outputs_=size(y,2);self%n_transformed_outputs_=size(transformed,2)
+      self%n_features_in_=x%n_cols;return
+    end select
     if(size(transformed,2)==1)then
       call require(.not.matrix_regressor_requires_matrix(prototype), &
         'TransformedTargetRegressor squeezes a singleton target; multi-task base requires matrix targets')
@@ -407,16 +449,19 @@ contains
     self%training_dim_=2;self%n_outputs_=size(y,2);self%n_transformed_outputs_=size(transformed,2)
     self%n_features_in_=x%n_cols
   end subroutine
-  function target_transformed_predict_csr(self,x)result(values)
+  recursive function target_transformed_predict_csr(self,x)result(values)
     class(transformed_target_regressor),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
     integer::j
     call require(allocated(self%regressor_).and.allocated(self%transformer_),'TransformedTargetRegressor is not fitted')
     call check_csr_features(x)
     call require(x%n_cols==self%n_features_in_,'TransformedTargetRegressor query feature width mismatch')
     allocate(values(x%n_rows,self%n_transformed_outputs_))
     select type(model=>self%regressor_)
+    class is(dense_transformer)
+      input%sparse=x;values=model%bridge_regression(input)
     type is(target_regressor_bundle)
       do j=1,size(values,2)
         values(:,j)=sparse_regression(model%estimators_(j)%model_,x)
@@ -429,13 +474,13 @@ contains
       end if
     end select
   end function
-  function target_predict_matrix_csr(self,x)result(values)
+  recursive function target_predict_matrix_csr(self,x)result(values)
     class(transformed_target_regressor),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::values(:,:),transformed(:,:)
     transformed=self%transformed_predict(x);values=target_map(self%transformer_,transformed,.true.)
   end function
-  function target_predict_csr(self,x)result(values)
+  recursive function target_predict_csr(self,x)result(values)
     class(transformed_target_regressor),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::values(:),matrix(:,:)

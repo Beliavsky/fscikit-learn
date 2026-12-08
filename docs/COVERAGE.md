@@ -27081,3 +27081,86 @@ Hash-preserving NTFS compression saves 48,204,011 stored bytes. Cleanup removes
 bytes); post-cleanup verification confirms all 637 retained files. Sources,
 module interfaces, objects, archives, logs and reports remain. Nothing is
 pushed; the overall translation remains active.
+
+
+## Pipeline target regressors and joint Bagging regression (2026-12-08)
+
+TransformedTargetRegressor accepts a Pipeline as its internal regressor, with
+dense/CSR fitting and queries, mixed-storage prefixes, nested pipelines and
+alternating Pipeline/target-wrapper nesting. An internal storage-aware bridge
+avoids module cycles. Target transforms preserve singleton squeezing and joint
+multiple-column fitting, including expanded and reduced response dimensions.
+Cold recursive clones reset warm coordinate, multi-task, boosting, Bagging,
+forest and MLP leaves while retaining configured controls. The explicit native
+weight interface is compared with sklearn's named final-step fit parameters;
+general metadata routing is not added. Transformer-only and classifier
+pipelines are rejected as regressors.
+
+The reference exposed the previously missing joint-target BaggingRegressor
+path. Dense/CSR/CSC matrix fits now train each supported member jointly on all
+response columns, preserving shared bootstrap weights, selected features,
+seeds and row histories. predict_matrix and matrix score retain multiple
+responses; singleton columns use the existing scalar squeeze. Supported joint
+leaves are the existing linear/Ridge/ElasticNet, CART/ExtraTree, KNN, Dummy,
+KernelRidge and MLP regression families. Matrix composition and search dispatch
+preserve the new responses. Existing restrictions on arbitrary/nested bases
+remain. Source 1.6.1 multi-target OOB fits fail from a one-dimensional
+accumulator; native diagnostics preserve that rejection rather than inventing
+new OOB semantics. The older reg_matrix capability guard now uses a configured
+scalar-only boosting leaf, since joint CART Bagging is supported.
+
+The pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 oracle covers 1,800 target
+Pipeline configurations: 1,415 accepted / 10,338 groups and 385 paired fit
+rejections. Nine leaf families span explicit weights, dense/CSR storage,
+singleton/vector/three-column targets, expanding/reducing transforms, nested
+prefixes/tails and prefitted warm prototypes. An independent direct Bagging
+oracle covers 450 configurations: 378 accepted / 5,346 groups and 72 paired
+rejections, including the 30 Source joint OOB failures. Ten leaf configurations
+cover dense/CSR/CSC storage, singleton/joint targets, weighted/unweighted fits,
+three sampling modes, warm growth, configured query-count changes, exact
+seed/feature/sample histories and owned-copy refits. Native full warm histories
+are compared with all member seeds; sklearn's warm API exposes only new seeds.
+
+Core counts remain 225 public types / 207 estimator-name counterparts. Original
+MIT bridges retain sklearn BSD attribution. Complete API/numerical equivalence
+and the overall translation remain unfinished.
+
+
+Both checked and optimized profiles pass all new accepted references with
+maximum scaled errors 1.7896663284384100e-15 for target/Pipeline composition and
+5.3731815196754461e-15 for direct Bagging. Each profile passes 21 native suites /
+26 executions and 465 controlled guards: the 457 paired Source rejections,
+two invalid Pipeline-regressor guards and six retained Bagging capability
+guards. Retained composition references pass unchanged (1,952 Bagging
+configurations / 29,358 groups and 965 Bagging multioutput/chain configurations /
+37,205 groups). An actual fpm consumer builds the package and passes the complete
+target/Pipeline reference. Seven changed/new module interfaces match the fresh
+298-artifact package snapshot. Optimization applies to these seven modules;
+remaining dependencies and drivers retain checked compilation.
+
+Four independent grid-search workflows cover joint Bagging directly, in a
+Pipeline, in a target wrapper and inside that wrapper's Pipeline regressor.
+Each evaluates four candidates over three folds and refits the best model.
+All 28 comparison groups per profile match sklearn exactly, including fold
+scores, means/deviations, train scores, ranks, selected candidates and refitted
+predictions. Search parameters are routed through the existing typed registry.
+
+
+Supplemental references pass in both profiles under their existing gates:
+672 target-wrapper fixtures / 4,704 groups and 756 Pipeline fixtures / 8,556
+groups. Wide CSR fits and queries use 1,000 rows, 20,000 columns, 2,000 stored
+entries and three targets through two nested target wrappers. Dummy-only
+Pipeline peaks are 10,657,792 checked / 10,539,008 optimized bytes. Replacing
+the inner leaf with four joint Dummy Bagging members (500 bootstrap rows and
+two selected features each) peaks at 11,608,064 / 11,329,536 bytes; actual
+predicted response vectors also match the corresponding sklearn sparse fit.
+Both stay below 128 MiB and the 160,000,000-byte dense design. Evidence is in
+validation/results/target_pipeline.
+
+Final audit verifies all frozen inputs and primary-source hashes, seven
+matching interfaces and 298 snapshot artifacts, and confirms 288 unchanged
+native sources relative to 26747de. Hash-preserving NTFS compression saves
+11,001,351 stored bytes. Cleanup removes 52 owned executables (1,657,661,609
+logical / 950,130,854 stored bytes); post-cleanup verification confirms all
+649 retained files. Sources, modules, objects, archives, logs and reports
+remain. Nothing is pushed; the overall translation remains active.

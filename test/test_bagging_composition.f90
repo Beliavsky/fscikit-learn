@@ -358,6 +358,10 @@ contains
    end if
    allocate(model%steps(1));model%steps(1)%name='bag'
    if(mode=='reg_matrix')then
+     block
+       type(gradient_boosting_regressor)::scalar_base
+       allocate(reg%estimator,source=scalar_base)
+     end block
      allocate(model%steps(1)%model,source=reg)
      call model%fit(data,reshape([(real(i,dp),i=1,16)],[8,2]));return
    end if

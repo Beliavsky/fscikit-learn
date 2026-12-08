@@ -1,6 +1,8 @@
 ! Bagging: sklearn 1.6.1 ensemble/_bagging.py and _base.py (BSD-3-Clause).
 ! Native dense/CSR adaptation; see THIRD_PARTY_NOTICES.md and LICENSES.
 module sklearn_bagging
+  use sklearn_bagging_joint,only:bagging_joint_supported,bagging_joint_fit,bagging_joint_predict
+  use sklearn_metrics,only:r2_score
   use sklearn_sparse,only:csr_matrix
   use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_libsvm_sparse,only:sparse_rows
@@ -71,14 +73,18 @@ module sklearn_bagging
     generic::score=>classifier_score_dense,classifier_score_csr
   end type
   type, extends(bagging_storage) :: bagging_regressor
+    integer::n_outputs_=1
     real(dp), allocatable :: oob_prediction_(:)
   contains
     procedure,private::regressor_fit_dense=>regressor_fit,regressor_fit_csr=>regressor_fit_csr,regressor_fit_csc=>regressor_fit_csc
-    generic::fit=>regressor_fit_dense,regressor_fit_csr,regressor_fit_csc
+    generic::fit=>regressor_fit_dense,regressor_fit_csr,regressor_fit_csc,regressor_matrix_fit,regressor_matrix_fit_csr,regressor_matrix_fit_csc
+    procedure,private::regressor_matrix_fit,regressor_matrix_fit_csr,regressor_matrix_fit_csc
+    procedure,private::regressor_matrix_predict,regressor_matrix_predict_csr,regressor_matrix_score,regressor_matrix_score_csr
+    generic::predict_matrix=>regressor_matrix_predict,regressor_matrix_predict_csr
     procedure,private::regressor_predict_dense=>regressor_predict,regressor_predict_csr=>regressor_predict_csr
     generic::predict=>regressor_predict_dense,regressor_predict_csr
     procedure,private::regressor_score_dense=>regressor_score,regressor_score_csr=>regressor_score_csr
-    generic::score=>regressor_score_dense,regressor_score_csr
+    generic::score=>regressor_score_dense,regressor_score_csr,regressor_matrix_score,regressor_matrix_score_csr
   end type
 contains
   subroutine copy_bagging_constructor(source,target)
@@ -364,13 +370,14 @@ contains
     end if
   end subroutine
 
-  subroutine fit_members(self,x,yr,yc,estimator,sample_weight,sparse_design)
+  subroutine fit_members(self,x,yr,yc,estimator,sample_weight,sparse_design,yr_matrix)
     class(bagging_storage), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),yr(:)
     integer, intent(in) :: yc(:)
     class(*), intent(in), optional :: estimator
     real(dp), intent(in), optional :: sample_weight(:)
     type(csr_matrix),optional,intent(in)::sparse_design
+    real(dp),optional,intent(in)::yr_matrix(:,:)
     type(csr_matrix)::csr_design
     type(decision_tree_classifier) :: default_c
     type(decision_tree_regressor) :: default_r
@@ -402,6 +409,7 @@ contains
       allocate(self%estimator_,source=default_r)
     end if
     call require(base_supported(self%estimator_,classifier),'unsupported native bagging base')
+    if(present(yr_matrix))call require(bagging_joint_supported(self%estimator_),'Bagging base has no joint multi-target fit')
     if(present(sparse_design))call require(sparse_leaf_supported(self%estimator_,classifier),'bagging base has no native CSR fit bridge')
     weighted=consumes_weights(self%estimator_)
     allocate(w(n),current(n)); w=1
@@ -448,6 +456,8 @@ contains
           end if
           if(classifier)then
             call sparse_train_classifier(members(b)%estimator,csr_design,yc,current)
+          else if(present(yr_matrix))then
+            call bagging_joint_fit(members(b)%estimator,csr_design,yr_matrix,current)
           else
             call sparse_train_regressor(members(b)%estimator,csr_design,yr,current)
           end if
@@ -455,6 +465,8 @@ contains
           design=x(:,features(b)%values)
           if(classifier)then
             call train_classifier(members(b)%estimator,design,yc,current)
+          else if(present(yr_matrix))then
+            call bagging_joint_fit(members(b)%estimator,design,yr_matrix,current)
           else
             call fit_weighted_regression(members(b)%estimator,design,yr,current)
           end if
@@ -465,6 +477,8 @@ contains
           if(nf/=p.or.self%bootstrap_features)csr_design=csr_columns(csr_design,features(b)%values)
           if(classifier)then
             call sparse_train_classifier(members(b)%estimator,csr_design,yc(samples(b)%values))
+          else if(present(yr_matrix))then
+            call bagging_joint_fit(members(b)%estimator,csr_design,yr_matrix(samples(b)%values,:))
           else
             call sparse_train_regressor(members(b)%estimator,csr_design,yr(samples(b)%values))
           end if
@@ -472,6 +486,8 @@ contains
           design=x(samples(b)%values,features(b)%values)
           if(classifier)then
             call train_classifier(members(b)%estimator,design,yc(samples(b)%values))
+          else if(present(yr_matrix))then
+            call bagging_joint_fit(members(b)%estimator,design,yr_matrix(samples(b)%values,:))
           else
             call train_regressor(members(b)%estimator,design,yr(samples(b)%values))
           end if
@@ -511,6 +527,7 @@ contains
     real(dp), intent(in), optional :: sample_weight(:)
     call check_xy(x,size(y)); call finite_x(reshape(y,[size(y),1]))
     call fit_members(self,x,y,[integer::],estimator,sample_weight)
+    self%n_outputs_=1
     if(allocated(self%oob_prediction_)) deallocate(self%oob_prediction_)
     if(self%oob_score) call regressor_oob(self,x,y)
   end subroutine
@@ -593,6 +610,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: value(:),raw(:)
     integer :: b,i
+    call require(self%n_outputs_==1,'joint Bagging prediction requires predict_matrix')
     call query(self,x); allocate(value(size(x,1))); value=0
     do b=1,min(self%n_estimators,size(self%estimators_))
       raw=regression(self%estimators_(b)%estimator,x(:,self%estimators_features_(b)%values))
@@ -715,6 +733,7 @@ contains
     real(dp),allocatable::dummy(:,:)
     call check_csr(x,size(y));allocate(dummy(0,x%n_cols)); call finite_x(reshape(y,[size(y),1]))
     call fit_members(self,dummy,y,[integer::],estimator,sample_weight,x)
+    self%n_outputs_=1
     if(allocated(self%oob_prediction_)) deallocate(self%oob_prediction_)
     if(self%oob_score) call regressor_oob_csr(self,x,y)
   end subroutine
@@ -802,6 +821,7 @@ contains
     type(csr_matrix),intent(in)::x
     real(dp), allocatable :: value(:),raw(:)
     integer :: b,i
+    call require(self%n_outputs_==1,'joint Bagging prediction requires predict_matrix')
     call query_csr(self,x); allocate(value(x%n_rows)); value=0
     do b=1,min(self%n_estimators,size(self%estimators_))
       raw=sparse_regression(self%estimators_(b)%estimator,csr_columns(x,self%estimators_features_(b)%values))
@@ -891,4 +911,85 @@ contains
     call require(x%n_rows>0.and.x%n_cols>0,'X must be nonempty')
     call require(x%n_rows==n,'X and y sample counts differ')
   end subroutine
+  subroutine regressor_matrix_fit(self,x,y,estimator,sample_weight)
+    class(bagging_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:,:)
+    class(*),optional,intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call check_xy(x,size(y,1));call finite_x(y)
+    call require(size(y,2)>0,'Bagging matrix fit needs a target')
+    if(size(y,2)==1)then
+      call regressor_fit(self,x,y(:,1),estimator,sample_weight);return
+    end if
+    call fit_members(self,x,y(:,1),[integer::],estimator,sample_weight,yr_matrix=y)
+    self%n_outputs_=size(y,2)
+    if(allocated(self%oob_prediction_))deallocate(self%oob_prediction_)
+    call require(.not.self%oob_score,'sklearn 1.6.1 joint Bagging OOB prediction has incompatible broadcasting')
+  end subroutine
+  subroutine regressor_matrix_fit_csr(self,x,y,estimator,sample_weight)
+    class(bagging_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::dummy(:,:)
+    call check_csr(x,size(y,1));call finite_x(y)
+    call require(size(y,2)>0,'Bagging matrix fit needs a target')
+    if(size(y,2)==1)then
+      call regressor_fit_csr(self,x,y(:,1),estimator,sample_weight);return
+    end if
+    allocate(dummy(0,x%n_cols))
+    call fit_members(self,dummy,y(:,1),[integer::],estimator,sample_weight,x,y)
+    self%n_outputs_=size(y,2)
+    if(allocated(self%oob_prediction_))deallocate(self%oob_prediction_)
+    call require(.not.self%oob_score,'sklearn 1.6.1 joint Bagging OOB prediction has incompatible broadcasting')
+  end subroutine
+  subroutine regressor_matrix_fit_csc(self,x,y,estimator,sample_weight)
+    class(bagging_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    real(dp),optional,intent(in)::sample_weight(:)
+    call x%validate();call regressor_matrix_fit_csr(self,csr_from_csc(x),y,estimator,sample_weight)
+  end subroutine
+  function regressor_matrix_predict(self,x)result(value)
+    class(bagging_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::value(:,:),raw(:,:)
+    logical::vector
+    integer::b
+    call query(self,x)
+    do b=1,min(self%n_estimators,size(self%estimators_))
+      raw=bagging_joint_predict(self%estimators_(b)%estimator,x(:,self%estimators_features_(b)%values))
+      call combine_decisions(value,vector,raw,self%estimators_(b)%estimator)
+    end do
+    value=value/self%n_estimators
+  end function
+  function regressor_matrix_predict_csr(self,x)result(value)
+    class(bagging_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::value(:,:),raw(:,:)
+    logical::vector
+    integer::b
+    call query_csr(self,x)
+    do b=1,min(self%n_estimators,size(self%estimators_))
+      raw=bagging_joint_predict(self%estimators_(b)%estimator,csr_columns(x,self%estimators_features_(b)%values))
+      call combine_decisions(value,vector,raw,self%estimators_(b)%estimator)
+    end do
+    value=value/self%n_estimators
+  end function
+  real(dp)function regressor_matrix_score(self,x,y,sample_weight)result(value)
+    class(bagging_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:),y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+  real(dp)function regressor_matrix_score_csr(self,x,y,sample_weight)result(value)
+    class(bagging_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=r2_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+
 end module
