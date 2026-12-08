@@ -4593,3 +4593,22 @@ The `max_iter=-1` default/unlimited sentinel and zero-update initialization
 follow LIBSVM's loop ordering. Existing sklearn and LIBSVM BSD notices remain
 in `LICENSES/scikit-learn-COPYING` and `LICENSES/libsvm-COPYRIGHT`. Native typed
 control dispatch and tests are MIT integration. No public extension is added.
+
+
+## Bagging multioutput composition and Naive Bayes normalization
+
+Dense/CSR independent-output and chain dispatch in `src/sklearn_multioutput.f90`
+follows scikit-learn 1.6.1 `multioutput.py` and `ensemble/_bagging.py`, retaining
+BSD terms in `LICENSES/scikit-learn-COPYING`. Owned cold-clone and explicit
+weight/response adapters are original MIT contributions. The weighted
+ClassifierChain reference adapter enables sklearn's requested-fit metadata
+routing; it does not expose a general native routing protocol.
+
+`src/sklearn_nb_normalization.f90` adapts the real, unweighted, finite-maximum
+branch of SciPy 1.15.3 `special/_logsumexp.py`, including maximum multiplicity,
+the remaining exponential sum and `log1p` reconstruction. SciPy developers'
+BSD terms are retained in `LICENSES/scipy-COPYING`. NumPy-compatible summation
+reuses the existing attributed reduction in `sklearn_boosting_loss`; explicit
+native IEEE and typed adapters are original MIT integration. Gaussian,
+discrete and categorical Naive Bayes call this helper. Primary-source hashes
+and pinned versions are recorded by `validation/check_bagging_multioutput.py`.

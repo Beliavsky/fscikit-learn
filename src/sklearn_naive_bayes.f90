@@ -1,6 +1,7 @@
 ! Gaussian streaming/weighted updates follow sklearn 1.6.1 naive_bayes.py.
 ! BSD attribution: THIRD_PARTY_NOTICES.md and LICENSES/scikit-learn-COPYING.
 module sklearn_naive_bayes
+  use sklearn_nb_normalization,only:nb_logsumexp
   use sklearn_categorical_nb, only: categorical_nb,categorical_table
   use sklearn_common
   use sklearn_sparse, only: csr_matrix
@@ -280,7 +281,7 @@ contains
       else if(maxval(logp(i,:))==ieee_value(0._dp,ieee_negative_inf)) then
         logp(i,:)=ieee_value(0._dp,ieee_quiet_nan)
       else
-        logp(i,:)=logp(i,:)-logsumexp(logp(i,:))
+        logp(i,:)=logp(i,:)-nb_logsumexp(logp(i,:))
       end if
     end do
   end function
@@ -804,7 +805,7 @@ contains
       else if(all(logp(i,:)==ieee_value(0._dp,ieee_negative_inf))) then
         logp(i,:)=ieee_value(0._dp,ieee_quiet_nan)
       else
-        logp(i,:)=logp(i,:)-logsumexp(logp(i,:))
+        logp(i,:)=logp(i,:)-nb_logsumexp(logp(i,:))
       end if
     end do
   end subroutine

@@ -1,7 +1,8 @@
 ! CategoricalNB contracts: sklearn 1.6.1 naive_bayes.py.
 ! BSD-3-Clause attribution retained in LICENSES/scikit-learn-COPYING.
 module sklearn_categorical_nb
-  use sklearn_common, only: dp,require,check_x,check_xy,unique_labels,label_index,logsumexp
+  use sklearn_nb_normalization,only:nb_logsumexp
+  use sklearn_common, only: dp,require,check_x,check_xy,unique_labels,label_index
   use sklearn_metrics, only: accuracy_score
   use sklearn_ieee_math,only:ieee_difference
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf,ieee_positive_inf,ieee_quiet_nan
@@ -279,7 +280,7 @@ contains
       else if(maxval(scores(i,:))==ieee_value(0._dp,ieee_negative_inf)) then
         scores(i,:)=ieee_value(0._dp,ieee_quiet_nan)
       else
-        scores(i,:)=scores(i,:)-logsumexp(scores(i,:))
+        scores(i,:)=scores(i,:)-nb_logsumexp(scores(i,:))
       end if
     end do
   end function

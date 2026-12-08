@@ -20869,3 +20869,26 @@ Compression saves 40455103 stored bytes across 854 files; cleanup removes
 28 owned temporary EXEs / 456105148 stored bytes. 867 retained files pass
 post-cleanup hashes. Original MIT/upstream notices retained. No push.
 The full sklearn translation goal remains ongoing.
+
+
+2026-12-08: Bagging multioutput and chain composition
+- Add configured Bagging bases to dense/CSR independent-output and chain
+  wrappers, preserving cold clones, weights, class metadata and response methods.
+- Match SciPy 1.15.3 finite-maximum Naive Bayes logsumexp reduction; all 125
+  independent values exactly match both final profiles, including tied priors.
+- Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3: 1224 configurations,
+  965 accepted / 2895 heads / 37205 groups; 241 fit and 18 query rejections.
+  Maximum scaled error 4.9563787306606056e-14; exact discrete metadata.
+- Both profiles pass 20 suites / 23 executions / 262 guards and retained
+  composition 1952 configurations / 29358 groups. Actual fpm consumer passes.
+- Supplemental both profiles: Bagging responses 1420 fixtures / 9222 groups;
+  signed GaussianNB 1731 sequences / 6915 states / 89895 groups / zero gaps;
+  categorical NB 480 groups at existing gates. Wide CSR peaks 9867264 and
+  9904128 bytes for independent and chained three-output fits and queries.
+- Audit: 297 dependency artifacts, four matching module interfaces, 290
+  unchanged native sources relative to 9a56b3c. Compression saves 48204011
+  stored bytes; cleanup removes 51 exes / 628111857 stored bytes; all 637
+  retained artifact hashes pass. Evidence: validation/results/bagging_multioutput.
+- Keep 225 types / 207 estimator counterparts. General routing, joint Bagging
+  targets and arbitrary/nested bases remain open. Original MIT and upstream
+  sklearn/SciPy BSD terms retained; local commit only, no push.

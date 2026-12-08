@@ -1,6 +1,7 @@
 ! Independent-output wrappers adapted from sklearn 1.6.1 multioutput.py.
 ! BSD attribution: THIRD_PARTY_NOTICES.md and LICENSES/scikit-learn-COPYING.
 module sklearn_multioutput
+  use sklearn_bagging,only:bagging_classifier,bagging_regressor,reset_bagging_fit,bagging_has_decision
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit,gradient_boosting_regressor,gradient_boosting_classifier
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels
@@ -122,6 +123,7 @@ contains
     type(multinomial_nb)::multinomial
     type(bernoulli_nb)::bernoulli
     type(complement_nb)::complement
+    call reset_bagging_fit(model)
     call reset_sgd_fit(model)
     call reset_mlp_fit(model)
     select type(model)
@@ -158,6 +160,8 @@ contains
     class(*), intent(in) :: model
     logical, intent(in) :: weighted,streaming
     select type(model)
+    type is(bagging_regressor)
+      call require(.not.streaming,'Bagging base has no partial_fit');return
     type is(svr)
       call require(.not.streaming,'multioutput regressor base has no native partial_fit');return
     type is(nu_svr)
@@ -198,6 +202,9 @@ contains
     real(dp), intent(in), optional :: weights(:)
     logical, intent(in) :: streaming
     select type(model)
+    type is(bagging_regressor)
+      call require(.not.streaming,'Bagging base has no partial_fit')
+      call reset_bagging_fit(model);call model%fit(x,y,sample_weight=weights)
     type is(svr)
       call reset_svm_regression_clone(model);call model%fit(x,y,weights)
     type is(nu_svr)
@@ -359,6 +366,8 @@ contains
     class(*), intent(in) :: model
     logical, intent(in) :: weighted,streaming
     select type(model)
+    type is(bagging_classifier)
+      call require(.not.streaming,'Bagging base has no partial_fit');return
     type is(mlp_classifier)
       call require(.not.weighted,'MLP fit has no sample_weight in sklearn 1.6.1')
       if(streaming) call require(model%solver/='lbfgs','L-BFGS classifier has no partial_fit');return
@@ -398,6 +407,9 @@ contains
     logical, intent(in) :: streaming
     integer, intent(in), optional :: classes(:)
     select type(model)
+    type is(bagging_classifier)
+      call require(.not.streaming,'Bagging base has no partial_fit')
+      call reset_bagging_fit(model);call model%fit(x,y,sample_weight=weights)
     type is(mlp_classifier)
       if(streaming)then
         call model%partial_fit(x,y,classes)
@@ -462,6 +474,7 @@ contains
     class(*), intent(in) :: model
     integer, allocatable :: labels(:)
     select type(model)
+    type is(bagging_classifier);labels=model%classes_
     type is(mlp_classifier);labels=model%classes_
     type is(hist_gradient_boosting_classifier)
       labels=model%classes_
@@ -556,6 +569,7 @@ contains
     allocate(y(size(x,1),self%n_outputs_))
     do j=1,self%n_outputs_
       select type(model=>self%estimators_(j)%estimator_)
+      type is(bagging_classifier);y(:,j)=model%predict(x)
     type is(mlp_classifier);y(:,j)=model%predict(x)
     type is(hist_gradient_boosting_classifier)
       y(:,j)=model%predict(x)
@@ -592,6 +606,7 @@ contains
     do j=1,self%n_outputs_
       prob(j)%classes=clf_classes(self%estimators_(j)%estimator_)
       select type(model=>self%estimators_(j)%estimator_)
+      type is(bagging_classifier);prob(j)%values=model%predict_proba(x)
       type is(perceptron)
         call require(.false.,'multioutput Perceptron has no predict_proba')
       type is(passive_aggressive_classifier)
@@ -633,6 +648,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
     select type(model)
+    type is(bagging_regressor);y=model%predict(x)
     type is(svr);y=model%predict(x)
     type is(nu_svr);y=model%predict(x)
     type is(linear_svr);y=model%predict(x)
@@ -764,6 +780,12 @@ contains
     class(*), intent(in) :: model
     character(*), intent(in) :: method
     available=.false.
+    select type(model)
+    type is(bagging_classifier)
+      available=any(method==[character(20)::'predict','predict_proba','predict_log_proba'])
+      if(method=='decision_function')available=bagging_has_decision(model)
+      return
+    end select
     select case(method)
     case('predict')
       available=.true.
@@ -806,6 +828,16 @@ contains
     real(dp), allocatable :: values(:,:),prob(:,:)
     integer :: i,j
     call require(chain_method_available(model,method),'classification chain base lacks requested response method')
+    select type(model)
+    type is(bagging_classifier)
+      select case(method)
+      case('predict');values=reshape(real(model%predict(x),dp),[size(x,1),1])
+      case('predict_proba');values=model%predict_proba(x)
+      case('predict_log_proba');values=model%predict_log_proba(x)
+      case('decision_function');values=model%decision_function(x)
+      end select
+      return
+    end select
     if(method=='decision_function') then
       select type(model)
       type is(hist_gradient_boosting_classifier)
@@ -1190,6 +1222,9 @@ contains
     real(dp), intent(in), optional :: weights(:)
     logical, intent(in) :: streaming
     select type(model)
+    type is(bagging_regressor)
+      call require(.not.streaming,'Bagging base has no partial_fit')
+      call reset_bagging_fit(model);call model%fit(x,y,sample_weight=weights)
     type is(gradient_boosting_regressor)
       call require(.not.streaming,'boosting base has no native partial_fit')
       call reset_boosting_fit(model);call model%fit(x,y,weights)
@@ -1322,6 +1357,9 @@ contains
     logical, intent(in) :: streaming
     integer, intent(in), optional :: classes(:)
     select type(model)
+    type is(bagging_classifier)
+      call require(.not.streaming,'Bagging base has no partial_fit')
+      call reset_bagging_fit(model);call model%fit(x,y,sample_weight=weights)
     type is(gradient_boosting_classifier)
       call require(.not.streaming,'boosting base has no native partial_fit')
       call reset_boosting_fit(model);call model%fit(x,y,weights)
@@ -1437,6 +1475,7 @@ contains
     allocate(y(x%n_rows,self%n_outputs_))
     do j=1,self%n_outputs_
       select type(model=>self%estimators_(j)%estimator_)
+      type is(bagging_classifier);y(:,j)=model%predict(x)
       class is(decision_tree_classifier);y(:,j)=model%predict(x)
       type is(gradient_boosting_classifier);y(:,j)=model%predict(x)
     type is(mlp_classifier);y(:,j)=model%predict(x)
@@ -1464,6 +1503,7 @@ contains
     do j=1,self%n_outputs_
       prob(j)%classes=clf_classes(self%estimators_(j)%estimator_)
       select type(model=>self%estimators_(j)%estimator_)
+      type is(bagging_classifier);prob(j)%values=model%predict_proba(x)
       class is(decision_tree_classifier);prob(j)%values=model%predict_proba(x)
       type is(gradient_boosting_classifier);prob(j)%values=model%predict_proba(x)
       type is(perceptron)
@@ -1534,6 +1574,7 @@ contains
     type(csr_matrix), intent(in) :: x
     real(dp), allocatable :: y(:)
     select type(model)
+    type is(bagging_regressor);y=model%predict(x)
     class is(decision_tree_regressor);y=model%predict(x)
     type is(gradient_boosting_regressor);y=model%predict(x)
     type is(svr);y=model%predict(x)
@@ -1673,6 +1714,16 @@ contains
     real(dp), allocatable :: values(:,:),prob(:,:)
     integer :: i,j
     call require(chain_method_available(model,method),'classification chain base lacks requested response method')
+    select type(model)
+    type is(bagging_classifier)
+      select case(method)
+      case('predict');values=reshape(real(model%predict(x),dp),[x%n_rows,1])
+      case('predict_proba');values=model%predict_proba(x)
+      case('predict_log_proba');values=model%predict_log_proba(x)
+      case('decision_function');values=model%decision_function(x)
+      end select
+      return
+    end select
     if(method=='decision_function') then
       select type(model)
       type is(gradient_boosting_classifier)

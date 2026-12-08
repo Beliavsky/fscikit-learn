@@ -19043,3 +19043,43 @@ updates, as Source's None constructor does. Pipeline/target wrapper prefixes
 compose with these names. Arbitrary estimator-object replacement through the
 typed scalar parameter grid is not introduced. Dense search can use a mixed
 Pipeline prefix to keep feature matrices CSR inside fitting and query steps.
+
+
+## Bagging as a multioutput or chain base
+
+`multi_output_regressor`, `multi_output_classifier`, `regressor_chain` and
+`classifier_chain` accept configured `bagging_regressor` or
+`bagging_classifier` bases. Configure the Bagging constructor's owned
+`estimator` component before passing it to the wrapper. Dense and CSR fitting
+and queries use the existing Bagging leaf capabilities. Each output or chain
+head owns a cold constructor clone: fitted members, validated templates, OOB
+state and warm-start history from a prefitted prototype are cleared, while
+constructor controls and configured leaf parameters are retained.
+
+Independent classifiers return one probability array and class vector per
+output, allowing different class counts and constant outputs. Classifier
+chains accept `predict`, `predict_proba`, `predict_log_proba`, conditional
+`decision_function`, or the existing ordered method preference list. Direct
+Bagging log responses preserve finite log probabilities when exponentiation
+underflows. Chain feature augmentation, explicit/random order, and optional
+cross-validation use the existing dense/CSR chain paths. Cross-validation
+folds retain sklearn's omission of full-fit sample weights; the final heads
+receive the requested weights.
+
+Weights are forwarded through Bagging to compatible leaves. The native
+explicit-weight ClassifierChain interface is compared with sklearn 1.6.1
+metadata routing enabled and fit-weight requests set at Bagging and leaf
+levels; this does not introduce general metadata routing. Independent
+MultiOutputClassifier scoring remains unweighted, as in sklearn. Bagging has
+no `partial_fit`; independent incremental wrappers reject it diagnostically.
+A chain requesting decision scores rejects a Bagging base whose configured
+leaf lacks that response. Existing Bagging restrictions on joint targets and
+arbitrary nested bases remain; separate scalar Bagging heads implement the
+multioutput wrappers.
+
+Naive Bayes finite-maximum log normalization follows SciPy 1.15.3's real
+unweighted `logsumexp` reduction, including maximum multiplicity and `log1p`.
+This affects Gaussian, discrete and categorical class logs/probabilities and
+prevents changed pooled Bagging labels at rounding-sensitive probability ties.
+Existing NaN and infinite-maximum branches remain explicit. SciPy's BSD
+attribution is retained alongside the project's original MIT contributions.

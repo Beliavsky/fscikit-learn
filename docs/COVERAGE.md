@@ -27009,3 +27009,75 @@ Hash-preserving compression saves 40,455,103 stored bytes across 854 files.
 After validation, cleanup removes 28 owned temporary executables, recovering
 456,105,148 further stored bytes. Post-cleanup hashes verify 867 retained
 files; sources, interfaces, objects, archives, logs and reports remain.
+
+
+## Bagging multioutput and chain bases (2026-12-08)
+
+Configured Bagging now participates in independent multioutput regression and
+classification and in regressor/classifier chains, with dense or CSR features.
+Each head cold-clones constructor settings rather than preserving a prefitted
+warm prototype. Classification covers heterogeneous/constant output classes,
+probability lists, direct stable logs and conditional decision responses;
+chains retain explicit/random ordering, response preferences and CV feature
+augmentation. Weights reach compatible Bagging leaves; unsupported weighted
+leaves and incremental Bagging calls fail diagnostically. Weighted native
+ClassifierChain fits use an explicit argument adapter, compared with sklearn's
+requested-fit metadata routing at both Bagging and leaf levels. General
+metadata routing is not added. CV fold fits preserve Source's omission of the
+full-fit weights; MultiOutputClassifier scoring remains unweighted.
+
+A rounding-sensitive Naive Bayes probability tie exposed a different logsumexp
+reduction. The new internal sklearn_nb_normalization helper follows SciPy
+1.15.3 special/_logsumexp.py's real unweighted finite-maximum branch, preserving
+maximum multiplicity, NumPy-style summation and log1p. Gaussian, discrete and
+categorical normalizers share it; explicit nonfinite branches remain. An
+independent 125-case SciPy comparison includes tied maxima, class priors,
+lengths through 129, finite maxima with negative infinity, subnormal values
+and extreme finite magnitudes. All 125 results match exactly.
+
+Joint-target Bagging, arbitrary/nested Bagging bases and general routing remain
+outside this addition. Core counts stay 225 public types / 207 estimator-name
+counterparts. Original MIT adapters retain sklearn/SciPy BSD attribution.
+
+
+Pinned sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 references cover 1,224
+configurations: 965 accepted fits and queries / 2,895 independent or chain
+heads, 241 paired fit rejections and 18 paired query rejections. Each profile
+passes 37,205 new comparison groups, with maximum scaled error
+4.9563787306606056e-14 and zero NaN/infinite accepted outputs. Cases include
+six regression/classification leaf families, heterogeneous and constant output
+classes, nonuniform/zero sample weights, two seeds, count/fraction sampling,
+feature bootstrapping, prefitted warm prototypes, chain ordering, CV and all
+four classifier response methods. Successful labels, classes, seed/sample/
+feature histories and selected methods match exactly.
+
+A real fpm consumer builds the full package and runs the native smoke and
+complete accepted reference. Twenty native suites produce 23 successful
+executions per profile, including the retained configured-Bagging composition
+reference (1,952 configurations / 29,358 groups). Each profile also passes 262
+controlled rejection guards (the 259 paired Source rejections and three native
+capability guards). The four changed/new modules use checked compilation and
+-O3 respectively; remaining numerical dependencies and drivers remain checked.
+All four module interfaces match the fresh package snapshot of 297 artifacts.
+
+
+Supplemental references pass in both profiles: the retained 1,420 Bagging
+response fixtures / 9,222 groups; 1,731 signed Gaussian Naive Bayes sequences /
+6,915 states / 89,895 groups with zero gaps; and 480 categorical Naive Bayes
+groups under their existing documented gates. The 125-value SciPy normalization
+probe matches exactly when linked against either final profile. Wide CSR
+training and queries cover 1,000 rows, 20,000 columns, 2,000 stored entries,
+three output heads and four Bagging members per head, using independent
+regression and a regressor chain. Peak working sets are 9,867,264 checked and
+9,904,128 optimized bytes, below 128 MiB and the 160,000,000-byte dense design.
+Evidence is retained under validation/results/bagging_multioutput. Complete
+scikit-learn numerical/API equivalence remains unfinished.
+
+
+Final audit confirms every frozen package input, primary-source hash and
+module snapshot, plus 290 unchanged native sources relative to 9a56b3c.
+Hash-preserving NTFS compression saves 48,204,011 stored bytes. Cleanup removes
+51 owned temporary executables (1,083,256,364 logical / 628,111,857 stored
+bytes); post-cleanup verification confirms all 637 retained files. Sources,
+module interfaces, objects, archives, logs and reports remain. Nothing is
+pushed; the overall translation remains active.

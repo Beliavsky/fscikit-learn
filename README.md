@@ -100,6 +100,8 @@ Bagging classifiers also provide dense/CSR decision scores and stable class log
 probabilities; see [the response API](docs/API.md#bagging-classifier-decision-scores-and-log-probabilities).
 Configured Bagging estimators work in dense/CSR pipelines, target wrappers and
 typed parameter searches; see [the composition API](docs/API.md#bagging-constructor-configuration-and-composition).
+Configured Bagging also serves as a dense/CSR base for independent multioutput
+estimators and regressor/classifier chains; see [the wrapper API](docs/API.md#bagging-as-a-multioutput-or-chain-base).
 Matrix-target cross-validation supports documented native estimator families, with multiple scores,
 out-of-fold predictions and probability lists; see [API details](docs/API.md).
 
