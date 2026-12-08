@@ -18717,3 +18717,27 @@ The shared matrix-regression prediction bridge accepts these fitted regressors
 and their descendants with CSR queries. These overloads do not add sparse
 training or sparse pruning-path inputs. Existing fit/weight restrictions apply.
 All dependent Fortran consumers must be rebuilt after this binding change.
+
+
+## CSR tree responses in composition
+
+Dense-fitted Pipeline classifiers with DecisionTree, ExtraTree, RandomForest
+or ExtraTrees tails accept CSR queries for labels, scalar/joint probabilities
+and log probabilities, including nested pipelines. Joint response storage
+preserves each output's class labels and probability-column counts. Regression
+tails retain their CSR matrix bridge. The internal scalar sparse dispatch also
+routes fitted tree/forest labels, probabilities and regression predictions.
+
+Dense-fitted OneVsRest, OneVsOne and OutputCode reductions accept CSR queries
+with supported DecisionTree/ExtraTree classifier bases. OneVsRest and OneVsOne
+also retain their documented regression-base routes. OutputCode requires a base
+with probabilities or decisions; a regression-only tree is rejected. Independent
+MultiOutputRegressor/Classifier and RegressorChain/ClassifierChain accept CSR
+queries with their existing tree bases. Probability methods remain conditional
+on the fitted base. These routes preserve the existing training, weighting and
+streaming limits; sparse tree fitting is still unsupported. Checked tree query
+conversion follows the preceding tree/forest CSR contract.
+
+The native ClassifierChain weight argument corresponds to an enabled/requested
+metadata-routing weight in sklearn 1.6.1; this does not introduce general Python
+metadata routing to the Fortran API.

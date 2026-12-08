@@ -430,6 +430,8 @@ contains
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::values(:),matrix(:,:)
     select type(model)
+    class is(decision_tree_classifier);values=real(model%predict(x),dp)
+    class is(decision_tree_regressor);values=model%predict(x)
     type is(sgd_classifier)
       values=real(model%predict(x),dp)
     type is(perceptron)
@@ -482,6 +484,7 @@ contains
     real(dp),allocatable::values(:),matrix(:,:)
     call require(has_probability(model),'multiclass base lacks predict_proba')
     select type(model)
+    class is(decision_tree_classifier);matrix=model%predict_proba(x)
     type is(svc);matrix=model%predict_proba(x)
     type is(nu_svc);matrix=model%predict_proba(x)
     type is(sgd_classifier)

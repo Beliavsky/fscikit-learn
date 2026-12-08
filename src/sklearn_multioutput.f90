@@ -1427,6 +1427,7 @@ contains
     allocate(y(x%n_rows,self%n_outputs_))
     do j=1,self%n_outputs_
       select type(model=>self%estimators_(j)%estimator_)
+      class is(decision_tree_classifier);y(:,j)=model%predict(x)
     type is(mlp_classifier);y(:,j)=model%predict(x)
       type is(perceptron);y(:,j)=model%predict(x)
       type is(passive_aggressive_classifier);y(:,j)=model%predict(x)
@@ -1452,6 +1453,7 @@ contains
     do j=1,self%n_outputs_
       prob(j)%classes=clf_classes(self%estimators_(j)%estimator_)
       select type(model=>self%estimators_(j)%estimator_)
+      class is(decision_tree_classifier);prob(j)%values=model%predict_proba(x)
       type is(perceptron)
         call require(.false.,'multioutput Perceptron has no predict_proba')
       type is(passive_aggressive_classifier)
@@ -1520,6 +1522,7 @@ contains
     type(csr_matrix), intent(in) :: x
     real(dp), allocatable :: y(:)
     select type(model)
+    class is(decision_tree_regressor);y=model%predict(x)
     type is(svr);y=model%predict(x)
     type is(nu_svr);y=model%predict(x)
     type is(linear_svr);y=model%predict(x)
@@ -1682,6 +1685,12 @@ contains
     end if
     if(method=='predict') allocate(values(x%n_rows,1))
     select type(model)
+    class is(decision_tree_classifier)
+      if(method=='predict')then
+        values(:,1)=real(model%predict(x),dp)
+      else
+        values=model%predict_proba(x)
+      end if
     type is(perceptron)
       values(:,1)=real(model%predict(x),dp)
     type is(passive_aggressive_classifier)

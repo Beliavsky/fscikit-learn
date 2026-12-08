@@ -20450,3 +20450,53 @@ Core counts stay 225 public types / 207 estimator names. Existing sklearn/SciPy
 BSD attribution and original MIT code remain in force; no public extension or
 runtime dependency is added. Complete sklearn equivalence remains unfinished.
 Nothing was pushed.
+
+
+## CSR tree responses through composition: final verification (2026-12-07)
+
+The classification matrix bridge routes DecisionTree/ExtraTree and
+RandomForest/ExtraTrees scalar/joint CSR labels and probabilities, including
+log-probability conversion and per-output class metadata. Scalar sparse
+dispatch routes fitted tree/forest classifiers and regressors. Existing dense-
+fitted tree bases gain CSR query routes in OneVsRest, OneVsOne, OutputCode,
+independent MultiOutput wrappers and both chains. OVR/OVO retain their supported
+regression bases. Sparse fitting, streaming and estimator registries retain
+their previous limits; no tree/forest sparse training is added.
+
+Both checked and scoped-O3 profiles pass 288 Source-backed identity/nested/owned
+pipeline configurations, eight additional wrapper configurations, ten native
+test programs and nine rejection guards. The pipeline fixtures span all eight
+tree/forest counterparts, scalar/joint responses, weighted fits, three criteria,
+explicit zeros, unsorted storage and duplicates. Extra native ragged-output
+checks retain differing per-output class counts. The earlier 288 Source
+fixtures remain byte-identical. A separate actual sklearn Pipeline check proves
+identity/nested prediction and classifier-probability equivalence in all 288
+configurations. The eight wrapper configurations compare 152 response groups
+from independent outputs, regressor/classifier chains with and without CV,
+OVR/OVO decisions/probabilities, OutputCode classifiers and OVR/OVO tree
+regression bases. Source ClassifierChain weights use enabled/requested metadata
+routing; the native typed weight argument does not add general metadata routing.
+
+OutputCode regression-only bases remain rejected in both Source and native
+interfaces. Guards also retain unsupported sparse fitting and invalid sparse
+query checks. Existing numeric tolerances remain unchanged. Failed diagnostic
+artifacts retain the initial polymorphic-assignment test build failure and
+success-marker mismatch; the corrected fpm consumer imports the public facade,
+passes and preserves a 293-file archive/module snapshot. All four final profile
+module interfaces match that actual package. Optimization is scoped to the
+four dispatch/wrapper modules; numerical dependencies and drivers remain checked.
+
+An analytic injected stump now also runs through Pipeline with a
+3-by-1,000,000,000 CSR query and two stored values, avoiding a 24 GB dense
+design. Peak working sets are 9,814,016 checked / 9,748,480 optimized bytes,
+below 128 MiB. This is a traversal/storage test, not a training/optimality claim.
+Independent audits verify frozen inputs, pinned official sources, package/profile
+artifacts and 286 unchanged native sources against 3cc8ae8. Cleanup removes
+21 hash/size-verified owned temporary executables: 504,569,124 logical /
+246,788,096 stored bytes. The post-cleanup audit verifies 617 retained files.
+Sources, modules, objects, archives and reports remain. Evidence is under
+validation/results/tree_composition.
+
+Counts remain 225 public types / 207 estimator names. MIT integration and
+existing upstream BSD attribution remain unchanged; no dependency or public
+extension is added. Complete sklearn equivalence remains unfinished. No push.

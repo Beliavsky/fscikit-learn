@@ -1,6 +1,8 @@
 ! CSR leaf dispatch for typed composition; sklearn contracts retain BSD notices.
 ! Storage routing and adapters are original MIT integration.
 module sklearn_sparse_base_dispatch
+ use sklearn_tree,only:decision_tree_classifier,decision_tree_regressor
+ use sklearn_ensemble,only:random_forest_classifier,random_forest_regressor
  use sklearn_common,only:dp,require
  use sklearn_sparse,only:csr_matrix
  use sklearn_linear_model,only:linear_regression,elastic_net,logistic_regression,perceptron, &
@@ -101,6 +103,8 @@ contains
   type(csr_matrix),intent(in)::x
   integer,allocatable::values(:)
   select type(model)
+  class is(decision_tree_classifier);values=model%predict(x)
+  class is(random_forest_classifier);values=model%predict(x)
   class is(logistic_regression);values=model%predict(x)
   type is(sgd_classifier);values=model%predict(x)
   class is(multinomial_nb);values=model%predict(x)
@@ -129,6 +133,8 @@ contains
   type(csr_matrix),intent(in)::x
   real(dp),allocatable::values(:)
   select type(model)
+  class is(decision_tree_regressor);values=model%predict(x)
+  class is(random_forest_regressor);values=model%predict(x)
   type is(svr);values=model%predict(x)
   type is(nu_svr);values=model%predict(x)
   type is(linear_svr);values=model%predict(x)
@@ -161,6 +167,8 @@ contains
   type(csr_matrix),intent(in)::x
   real(dp),allocatable::values(:,:)
   select type(model)
+  class is(decision_tree_classifier);values=model%predict_proba(x)
+  class is(random_forest_classifier);values=model%predict_proba(x)
   class is(logistic_regression);values=model%predict_proba(x)
   type is(sgd_classifier);values=model%predict_proba(x)
   class is(multinomial_nb);values=model%predict_proba(x)

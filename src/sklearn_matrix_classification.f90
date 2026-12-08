@@ -337,6 +337,8 @@ contains
     copy=model;response%values=real(copy%predict_matrix(x),dp)
    end block
    type is(dummy_classifier);response%values=real(model%predict_multi(x),dp)
+   class is(decision_tree_classifier);response%values=real(model%predict_multi(x),dp)
+   class is(random_forest_classifier);response%values=real(model%predict_multi(x),dp)
    class default;response%values=reshape(real(sparse_labels(model,x),dp),[x%n_rows,1])
    end select
    return
@@ -381,6 +383,18 @@ contains
     do j=1,size(dummy_prob)
      response%outputs(j)%values=dummy_prob(j)%values;response%outputs(j)%classes=model%distributions_(j)%classes
     end do
+   end if
+  class is(decision_tree_classifier)
+   if(model%n_outputs_==1)then
+    response%values=model%predict_proba(x)
+   else
+    tree_prob=model%predict_proba_multi(x)
+   end if
+  class is(random_forest_classifier)
+   if(model%n_outputs_==1)then
+    response%values=model%predict_proba(x)
+   else
+    tree_prob=model%predict_proba_multi(x)
    end if
   class default
    if(method=='predict_log_proba')then
