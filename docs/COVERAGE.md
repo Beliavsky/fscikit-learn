@@ -29198,3 +29198,73 @@ of 669 retained artifacts/reports saved
 110,591,889 more bytes: 1,802,868,758 total (about
 1719 MiB). Post-cleanup provenance checks pass. Sources, modules,
 objects, archives, logs, preflight results and reports remain.
+
+
+## HDBSCAN CSR features and dense-MST ordering (2026-12-09)
+
+HDBSCAN supports CSR feature fit/fit_predict with Euclidean/l2,
+Manhattan/cityblock/l1 and cosine metrics, preserving sparse feature storage.
+The shared public sparse distance dispatch produces the dense n_samples-squared
+graph required by sklearn's brute backend. CSR precomputed graphs retain the
+existing sparse traversal and memory contract. Unsupported sparse SciPy metrics
+are controlled rejections. Dense aliases l1/l2 are also accepted.
+
+Finite-row selection works on owned CSR storage. Nonfinite inputs trigger owned
+canonicalization as Source's LIL scan does; missing/mixed-infinity rows become
+-3/NaN and infinite rows -2/zero. Learned feature counts, original-row indices,
+hierarchies, labels and probabilities are remapped. Default fitting allocates
+no dense sample-by-feature matrix. Requested centers have their documented
+dense output size. Caller indices, pointers and exact data bits remain intact.
+
+Centroid/medoid/both CSR storage corrects upstream behavior explicitly: the
+unmodified sklearn 1.6.1 center helper fails on clustered CSR rows (including
+nonfinite-filtering shape failures). Probability-weighted centroid formulas and
+sparse pairwise weighted medoid costs independently verify native results;
+medoids are original observations. Each corrected fixture retains the original
+Source exception and separate mathematical oracle. Source-successful empty
+center outputs remain tested. No correction is counted as an unmodified Source
+center-helper pass, and no public extension or external dependency is added.
+
+An initial 408-case grid exposed 90 label/probability differences. A retained
+diagnostic proves the first differing fixture has byte-equal MST edge endpoints
+and weights but different equal-weight ordering: native used stable argsort,
+whereas sklearn _process_mst uses NumPy's default argsort. The dense-graph path
+now uses the existing NumPy-compatible ordering helper, as the sparse graph path
+already did. This resolves all 90 sparse-grid failures and improves direct dense
+fit agreement from 114/120 to 120/120, without changing reference tolerances.
+Dense graph finishing/remapping is shared with CSR features instead of duplicated.
+
+Fresh fpm facade integration and matching 308-artifact dependency/interfaces
+pass. Checked and HDBSCAN-module O3 profiles each pass twelve native suites and
+two CSR-feature rejection guards. The complete new grid has 418 cases: 408
+accepted feature fits and ten paired invalid-input rejections, zero strict
+failures, and 96 explicitly identified Source center corrections. It crosses
+three seeded shapes, canonical/reversed/duplicate/explicit-zero storage, fit
+and fit_predict, supported aliases/metrics, selection/alpha/epsilon controls,
+nonfinite rows and all center modes. Original CSR bits, raw labels, probabilities,
+core distances, hierarchy heights and cophenetic distances are checked. Center
+formulas are also checked independently against each native partition.
+
+Both profiles retain all 2,604 dense reference groups with 120/120 direct fits,
+and pass the existing CSR-precomputed reference and rejection/memory suites.
+The native 200-million-column feature test stays below 128 MiB peak working set,
+versus 9.6 GB for dense features. The existing 12,000-row precomputed graph stays
+below 128 MiB versus 1.152 GB for dense distances. O3 applies only to HDBSCAN;
+dependencies and test/reference drivers remain checked.
+
+The unchanged 2,400-case Pipeline oracle now has 1,200 jointly accepted cases,
+all equal to direct native fits, and 1,200 paired rejections. All 126 formerly
+recorded HDBSCAN differences are resolved: 96 CSR-feature acceptance/error-stage
+limits and 30 membership differences. Source outputs and request hashes remain
+unchanged. The only 144 strict failures are the previously recorded
+AgglomerativeClustering label-number permutations; their partitions agree.
+They remain in reports, not promoted to passes. Evidence:
+validation/results/hdbscan_csr_features. Broad sklearn API/storage/numerical
+parity and other estimator gaps remain unfinished.
+
+Terminal cleanup removed 37 exact owned TEMP executables,
+reclaiming 721,403,302 stored bytes. Hash-preserving compression
+of 658 retained artifacts/reports saved
+113,595,737 more bytes: 834,999,039 total (about
+796 MiB). Post-cleanup provenance checks pass. Sources, modules,
+objects, archives, original failure evidence, diagnostics and reports remain.

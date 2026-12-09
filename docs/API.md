@@ -20201,3 +20201,31 @@ query responses remain unavailable. Borrowed fitted labels remain unchanged.
 Constructor-state copies clear learned arrays and preserve scalar/array controls,
 including agglomerative connectivity and distance thresholds. General parameter
 reflection and search adapters for this cohort remain unfinished.
+
+
+## HDBSCAN CSR feature fitting and center storage
+
+HDBSCAN fit/fit_predict now accept CSR features with Euclidean/l2,
+Manhattan/cityblock/l1 and cosine distances. Other SciPy-only metrics remain
+dense-only, matching the sparse pairwise contract. Feature storage stays sparse;
+brute fitting still requires an n_samples-squared dense distance graph. CSR
+precomputed-distance fitting retains its separate sparse graph backend. Caller
+CSR arrays remain unchanged, including unsorted/duplicate/explicit-zero data.
+Nonfinite rows are filtered/remapped to the existing -2/-3 labels and zero/NaN
+probabilities. Dense fitting also accepts the l1/l2 aliases.
+
+CSR feature fitting uses the existing hierarchy/remapping/extraction stages.
+Dense-graph MST edges now use NumPy-compatible default argsort tie ordering,
+matching sklearn _process_mst rather than a stable sort. This changes some
+border memberships/probabilities at tied merge heights to the pinned Source
+result. Dense and CSR fitting, Pipeline tails and FrozenEstimator metadata share
+the same learned-state contracts; no out-of-sample prediction is added.
+
+CSR centroid/medoid/both storage is an explicit Source-bug correction. sklearn
+1.6.1's CSR helper raises AxisError or ValueError on clustered CSR data and can
+fail after nonfinite-row filtering. Native centroids use probability-weighted
+sparse rows; medoids minimize probability-weighted sparse pairwise distances and
+return an original observation. Requested centers are dense outputs and can
+require n_clusters*n_features storage. The original Source failure and a
+separate mathematical center oracle are recorded per affected fixture. These
+are corrections to existing HDBSCAN options, not new public algorithms.

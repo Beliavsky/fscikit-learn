@@ -1,11 +1,13 @@
 ! Dense and CSR-precomputed sklearn 1.6.1 HDBSCAN brute-backend contracts.
 ! Leland McInnes et al. BSD notices retained in LICENSES/hdbscan-BSD.md and THIRD_PARTY_NOTICES.md.
 module sklearn_hdbscan
-  use sklearn_common, only: dp,require,argsort
+  use sklearn_common, only: dp,require
   use sklearn_sparse, only: csr_matrix
+  use sklearn_pairwise_distances,only:public_distances=>pairwise_distances
+  use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
   use sklearn_stateless_preprocessing, only: sorted_sparse
   use sklearn_numpy_ordering, only: numpy_argsort
-  use sklearn_ieee_math, only: ieee_quotient,ieee_product
+  use sklearn_ieee_math, only: ieee_quotient,ieee_product,ieee_difference
   use sklearn_model_distances, only: pairwise_distances
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_positive_inf,ieee_quiet_nan
@@ -125,7 +127,7 @@ contains
     call require(self%cluster_selection_method=='eom'.or.self%cluster_selection_method=='leaf', &
       'unknown HDBSCAN cluster selection method')
     call require(any(self%metric==[character(16)::'euclidean','sqeuclidean','manhattan','cityblock','chebyshev', &
-      'minkowski','cosine','precomputed']),'unknown HDBSCAN metric')
+      'minkowski','cosine','precomputed','l1','l2']),'unknown HDBSCAN metric')
     call require(any(self%store_centers==[character(16)::'none','centroid','medoid','both']),'unknown HDBSCAN center storage')
     if(self%metric=='precomputed') call require(self%store_centers=='none','HDBSCAN cannot store precomputed centers')
   end subroutine
@@ -167,7 +169,8 @@ contains
     end do
     self%mst_edges_=reshape(self%finite_indices_(reshape(edges,[size(edges)])),[n-1,2])
     self%has_infinite_edges_=any(.not.ieee_is_finite(self%mst_distances_))
-    order=argsort(self%mst_distances_); allocate(children(n-1,2),heights(n-1),sizes(n-1))
+    ! sklearn _process_mst uses NumPy default argsort, including equal-key ordering.
+    order=numpy_argsort(self%mst_distances_); allocate(children(n-1,2),heights(n-1),sizes(n-1))
     parent=[(i,i=1,2*n-1)]; node_sizes=1
     do i=1,n-1
       left=find_root(parent,edges(order(i),1)); right=find_root(parent,edges(order(i),2)); new_node=n+i
@@ -417,18 +420,29 @@ contains
     if(k==0) k=self%min_cluster_size
     call require(k<=nf,'HDBSCAN min_samples exceeds finite sample count')
     if(self%metric/='precomputed') then
-      data=x(self%finite_indices_,:); distances=pairwise_distances(data,data,self%metric,self%p)
+      data=x(self%finite_indices_,:); distances=pairwise_distances(data,data,feature_metric(self%metric),self%p)
       do i=1,nf
         distances(i,i)=0
       end do
     end if
+    if(allocated(data)) deallocate(data)
+    call finish_dense_graph(self,markers,distances)
+    if(self%store_centers/='none') call centers(self,x)
+  end subroutine
+  subroutine finish_dense_graph(self,markers,distances)
+    class(hdbscan),intent(inout)::self
+    integer,intent(in)::markers(:)
+    real(dp),allocatable,intent(inout)::distances(:,:)
+    integer,allocatable::children(:,:),sizes(:),labels(:)
+    real(dp),allocatable::heights(:),probabilities(:)
+    integer::n,nf,i,j,next,row
+    n=size(markers);nf=size(self%finite_indices_)
     call require(.not.any(ieee_is_nan(distances)),'HDBSCAN distance calculation produced NaN')
     if(self%alpha<1) call require(maxval(distances,mask=ieee_is_finite(distances))<=huge(1._dp)*self%alpha, &
       'HDBSCAN distance scaling overflow')
     distances=distances/self%alpha
     call make_hierarchy(self,distances,children,heights,sizes)
     deallocate(distances)
-    if(allocated(data)) deallocate(data)
     call condense(self,children,heights,sizes,nf)
     call select_clusters(self,nf,labels,probabilities)
     self%labels_=markers; self%probabilities_=spread(0._dp,1,n)
@@ -456,8 +470,14 @@ contains
     end do
     if(allocated(self%centroids_)) deallocate(self%centroids_)
     if(allocated(self%medoids_)) deallocate(self%medoids_)
-    if(self%store_centers/='none') call centers(self,x)
   end subroutine
+  function feature_metric(metric)result(name)
+    character(*),intent(in)::metric
+    character(16)::name
+    name=metric
+    if(metric=='l1')name='manhattan'
+    if(metric=='l2')name='euclidean'
+  end function
   function stable_edge_order(values) result(order)
     real(dp), intent(in) :: values(:)
     integer, allocatable :: order(:),work(:)
@@ -600,7 +620,9 @@ contains
     real(dp) :: reciprocal
     integer :: n,k,i
     call x%validate(); call controls(self,x%n_rows,x%n_cols)
-    call require(self%metric=='precomputed','CSR HDBSCAN currently requires precomputed distances')
+    if(self%metric/='precomputed')then
+      call fit_csr_features(self,x);return
+    endif
     call require(x%n_rows==x%n_cols,'HDBSCAN precomputed distances must be square')
     call require(all(ieee_is_finite(x%data)),'HDBSCAN sparse distances must be finite')
     n=x%n_rows; call require(n>=2,'HDBSCAN requires at least two finite samples')
@@ -622,6 +644,121 @@ contains
     if(allocated(self%centroids_)) deallocate(self%centroids_)
     if(allocated(self%medoids_)) deallocate(self%medoids_)
   end subroutine
+  function feature_rows(x,ids)result(z)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::ids(:)
+    type(csr_matrix)::z
+    integer(int64)::capacity
+    integer::i,lo,hi,nz,used
+    capacity=0
+    do i=1,size(ids)
+      capacity=capacity+int(x%indptr(ids(i)+1)-x%indptr(ids(i)),int64)
+    enddo
+    call require(capacity<int(huge(1),int64),'HDBSCAN CSR selected row storage exceeds integer range')
+    z%n_rows=size(ids);z%n_cols=x%n_cols
+    allocate(z%indptr(z%n_rows+1),z%data(int(capacity)),z%indices(int(capacity)))
+    used=0;z%indptr(1)=1
+    do i=1,z%n_rows
+      lo=x%indptr(ids(i));hi=x%indptr(ids(i)+1)-1;nz=hi-lo+1
+      z%data(used+1:used+nz)=x%data(lo:hi);z%indices(used+1:used+nz)=x%indices(lo:hi)
+      used=used+nz;z%indptr(i+1)=used+1
+    enddo
+  end function
+  subroutine fit_csr_features(self,x)
+    class(hdbscan),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix),target::owned,data
+    integer,allocatable::markers(:)
+    real(dp),allocatable::distances(:,:)
+    real(dp)::total
+    integer::i,e,n,nf,k
+    character(16)::metric
+    metric=feature_metric(self%metric)
+    call require(any(metric==[character(16)::'euclidean','manhattan','cityblock','cosine']), &
+      'HDBSCAN CSR features require a sparse-supported pairwise metric')
+    n=x%n_rows;self%n_features_in_=x%n_cols;allocate(markers(n));markers=0
+    owned=x
+    if(.not.all(ieee_is_finite(x%data)))then
+      ! Source's finite-row scan uses a canonicalized LIL conversion. Keep it owned.
+      owned=sorted_sparse(x,.true.)
+      do i=1,n
+        if(all(ieee_is_finite(owned%data(owned%indptr(i):owned%indptr(i+1)-1))))cycle
+        total=0
+        do e=x%indptr(i),x%indptr(i+1)-1
+          total=ieee_difference(total,-x%data(e))
+        enddo
+        markers(i)=-2
+        if(ieee_is_nan(total))markers(i)=-3
+      enddo
+    endif
+    self%finite_indices_=pack([(i,i=1,n)],markers==0);nf=size(self%finite_indices_)
+    call require(nf>=2,'HDBSCAN requires at least two finite samples')
+    k=self%min_samples;if(k==0)k=self%min_cluster_size
+    call require(k<=nf,'HDBSCAN min_samples exceeds finite sample count')
+    data=feature_rows(owned,self%finite_indices_)
+    distances=public_distances(data,metric=metric)
+    do i=1,nf
+      distances(i,i)=0
+    enddo
+    call finish_dense_graph(self,markers,distances)
+    if(self%store_centers/='none')call centers_csr(self,x)
+  end subroutine
+  subroutine centers_csr(self,x)
+    ! Mathematical CSR adaptation: sklearn 1.6.1's center helper fails on CSR rows.
+    class(hdbscan),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix),target::group
+    integer,allocatable::ids(:)
+    real(dp),allocatable::strength(:),distances(:,:),cost(:),terms(:)
+    real(dp)::mass
+    integer::c,i,j,e,best,row,column
+    logical::best_nan
+    if(self%store_centers=='centroid'.or.self%store_centers=='both') &
+      allocate(self%centroids_(self%n_clusters_,x%n_cols),source=0._dp)
+    if(self%store_centers=='medoid'.or.self%store_centers=='both') &
+      allocate(self%medoids_(self%n_clusters_,x%n_cols),source=0._dp)
+    do c=0,self%n_clusters_-1
+      ids=pack([(i,i=1,x%n_rows)],self%labels_==c);strength=self%probabilities_(ids)
+      mass=numpy_sum(strength);call require(mass>0,'HDBSCAN cluster center has zero membership strength')
+      if(allocated(self%centroids_))then
+        do i=1,size(ids)
+          row=ids(i)
+          do e=x%indptr(row),x%indptr(row+1)-1
+            column=x%indices(e)
+            self%centroids_(c+1,column)=ieee_difference(self%centroids_(c+1,column),-ieee_product(strength(i),x%data(e)))
+          enddo
+        enddo
+        do j=1,x%n_cols
+          self%centroids_(c+1,j)=ieee_quotient(self%centroids_(c+1,j),mass)
+        enddo
+      endif
+      if(allocated(self%medoids_))then
+        group=feature_rows(x,ids);distances=public_distances(group,metric=feature_metric(self%metric))
+        if(allocated(cost))deallocate(cost,terms)
+        allocate(cost(size(ids)),terms(size(ids)))
+        do i=1,size(ids)
+          do j=1,size(ids)
+            terms(j)=ieee_product(distances(i,j),strength(j))
+          enddo
+          cost(i)=numpy_sum(terms)
+        enddo
+        best=1;best_nan=ieee_is_nan(cost(1))
+        do i=2,size(ids)
+          if(best_nan)exit
+          if(ieee_is_nan(cost(i)))then
+            best=i;best_nan=.true.
+          else if(cost(i)<cost(best))then
+            best=i
+          endif
+        enddo
+        row=ids(best)
+        do e=x%indptr(row),x%indptr(row+1)-1
+          column=x%indices(e)
+          self%medoids_(c+1,column)=ieee_difference(self%medoids_(c+1,column),-x%data(e))
+        enddo
+      endif
+    enddo
+  end subroutine
   function fit_predict_csr(self,x) result(labels)
     class(hdbscan), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
@@ -642,7 +779,7 @@ contains
       if(allocated(self%centroids_)) self%centroids_(c+1,:)= &
         matmul(strength,x(indices,:))/sum(strength)
       if(allocated(self%medoids_)) then
-        distances=pairwise_distances(x(indices,:),x(indices,:),self%metric,self%p)
+        distances=pairwise_distances(x(indices,:),x(indices,:),feature_metric(self%metric),self%p)
         do i=1,size(indices)
           distances(i,i)=0
         end do

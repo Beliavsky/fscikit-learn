@@ -86,9 +86,6 @@ def source(c):
 def request(c):
  return ' '.join(str(c[k])for k in ['kind','mode','storage','target','operation','weighted','seed','precomputed'])+'\n'+''.join(' '.join(format(v,'.17g')for v in a.ravel(order='F'))+'\n'for a in arrays(c))
 
-def known_gap(c):
- return not c['precomputed'] and c['kind']==3 and c['storage']==1 and c['mode']in[0,1,2,4,5,6]
-
 def main():
  ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True);ap.add_argument('--report',type=Path,required=True);args=ap.parse_args();assert sklearn.__version__=='1.6.1'
  cases=list(fixtures());expected=[];requests=[request(c)for c in cases]
@@ -96,7 +93,7 @@ def main():
   expected.append(source(c))
   if(i+1)%400==0:print('Source transductive Pipeline',i+1,flush=True)
  results={};output_hash=hashlib.sha256()
- batched=[i for i,c in enumerate(cases)if 'error'not in expected[i]and not known_gap(c)]
+ batched=[i for i,c in enumerate(cases)if 'error'not in expected[i]]
  batch_set=set(batched);singles=[i for i in range(len(cases))if i not in batch_set]
  for start in range(0,len(batched),16):
   batch=batched[start:start+16]
@@ -126,7 +123,6 @@ def main():
     for key in ['metadata','labels','response']:
      if actual[key]!=want[key]:diff.append(key)
   row=dict(case=c,native=actual,source=want,differences=diff)
-  if known_gap(c):row['existing_native_limit']='HDBSCAN CSR feature fitting requires precomputed distances'
   if code==0 and 'error'not in want:row['partition_equal']=adjusted_rand_score(actual['labels'],want['labels'])==1 and np.array_equal(np.asarray(actual['labels'])<0,np.asarray(want['labels'])<0)
   records.append(row)
  failures=[i for i,row in enumerate(records)if row['differences']]

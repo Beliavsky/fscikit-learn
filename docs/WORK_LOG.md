@@ -21906,3 +21906,17 @@ Corrected frozen CSR no-op fitting before final freeze. Completed exact owned
 executable cleanup, hash-preserving compression and post-cleanup audits.
 Evidence: validation/results/transductive_pipeline. Full sklearn parity remains
 unfinished, including HDBSCAN CSR features and recorded numerical differences.
+
+
+2026-12-09: Added HDBSCAN CSR feature fitting, aliases, nonfinite-row remapping,
+immutable storage and explicitly corrected CSR center storage. Shared the dense
+graph finishing stage and replaced stable MST edge ordering with the existing
+NumPy-compatible argsort. The diagnosis retains exact MST weights/endpoints and
+the divergent equal-key orders. Checked/O3 each pass the 418-case sparse grid
+(ten paired rejections, 96 documented center corrections), all 2,604 dense groups
+with 120/120 direct fits, old CSR-precomputed references/guards, twelve native
+suites and both memory bounds. Resolved all 90 preliminary sparse failures and
+all 126 HDBSCAN differences in the unchanged 2,400-case Pipeline oracle. Retain
+144 agglomerative label permutations explicitly. Completed exact executable
+cleanup, hash-preserving compression and post-cleanup audits. Evidence:
+validation/results/hdbscan_csr_features. Full project parity remains unfinished.
