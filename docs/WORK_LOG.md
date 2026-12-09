@@ -22273,3 +22273,34 @@ Validation records source/dependency/compiler hashes under
 validation/results/batches. All six generated executables are removed after
 validation; sources, objects, modules and reports remain. Existing sklearn BSD
 attribution is retained and original Fortran integration remains MIT.
+
+
+## Dense and sparse symmetry validation (2026-12-09)
+
+Added public check_symmetric through sklearn_symmetry and the sklearn facade.
+The real64 dense, CSR and CSC routes follow sklearn 1.6.1, including NumPy's
+dense relative-plus-absolute criterion, sparse strict absolute differences,
+optional repair warnings and exception requests. Source-compatible NaN,
+infinity, negative/nonfinite tolerance and empty-square cases are retained.
+Sparse repairs reproduce canonical merge or general accumulator arithmetic
+and output index ordering, without a dense matrix image. Unchanged sparse
+inputs preserve raw duplicates, explicit zeros, index ordering and unused
+capacity. Owned outputs, a was_symmetric flag, error-stop failures and
+error_unit warnings are documented native adaptations. Complex values and
+other sparse formats remain outside the typed interface.
+
+Checked and optimized module builds each pass 4,467 exact source comparisons
+and 12 matching rejections. Comparisons cover symmetry decisions, shape,
+sparse pointers/indices, numerical values, signed zeros and warning counts.
+Both reference output streams are byte-identical. Native tests additionally
+check IEEE flag/halting-mode preservation, unused compressed capacity and a
+100,000-square one-entry sparse repair. The current facade and its consumer
+compile and pass against the audited 316-artifact dependency snapshot; the
+batching native regression test also passes. This is targeted module/facade
+validation, not a new full-package build or universal estimator parity claim.
+Source hashes, dependency hashes and terminal evidence are retained under
+validation/results/symmetry; provenance is in validation/symmetry_sources.json.
+Existing sklearn/NumPy/SciPy BSD attribution is retained; original integration
+is MIT. The eight validation executables are deleted after successful checks,
+while sources, objects, modules and reports remain. Estimator counts are
+unchanged and the broader translation remains unfinished.

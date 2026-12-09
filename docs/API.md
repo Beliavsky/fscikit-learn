@@ -20527,3 +20527,36 @@ subsequent empty sections are retained, matching sklearn. For example,
 last denotes an empty array section. n_samples does not change pack widths.
 Invalid arguments use the existing error-stop convention. Default-integer
 limits apply; boundary arithmetic avoids intermediate integer overflow.
+
+
+## Symmetry validation
+
+`check_symmetric(array,tol,raise_warning,raise_exception,was_symmetric)` is
+available from `sklearn_symmetry` and the `sklearn` facade. It returns an owned
+real64 rank-two array, CSR matrix or CSC matrix matching the input type. Input
+storage is preserved and never modified. Python object identity is represented
+by the optional logical output was_symmetric; it is true when the source would
+return its input without averaging. Empty square matrices are valid.
+
+Defaults are tol=1e-10, raise_warning=.true. and raise_exception=.false.
+Nonsquare inputs are rejected. If symmetry fails and raise_exception is true,
+the existing error-stop convention is used. Otherwise the result is
+0.5*(array+transpose(array)); an enabled warning writes to error_unit. Native
+warnings are emitted per call, without Python warning filters or objects.
+
+Dense symmetry uses NumPy isclose semantics, including its default relative
+tolerance 1e-5, equal signed infinities and unequal NaNs. Sparse symmetry tests
+abs((A-A.T).data) < tol, with a strict absolute comparison and empty differences
+accepted. Thus dense and sparse checks can intentionally differ. Tolerance is
+not constrained to positive finite values, matching the source utility.
+
+A symmetric sparse input keeps raw duplicates, index order, explicit zeros and
+allocated capacity in its owned output. A repaired sparse result follows SciPy
+canonical merge or general accumulator ordering, combines duplicates, and
+removes exact zeros before scaling by one half. Scaling may itself create
+stored zeros through underflow. CSC stays CSC and CSR stays CSR. Repair uses
+O(n + nnz) storage and never builds a dense sparse-matrix image. Native indices
+are one-based. Caller IEEE exception flags and halting modes are preserved,
+including when arithmetic produces infinity or NaN. Supported values are
+real64; complex, arbitrary Python objects and other sparse formats are outside
+this typed interface.

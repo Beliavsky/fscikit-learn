@@ -1,3 +1,13 @@
+## Symmetry validation
+
+`src/sklearn_symmetry.f90` follows scikit-learn 1.6.1
+`utils/validation.py::check_symmetric`, NumPy 2.2.6 `isclose` and SciPy
+1.15.3 `sparse/sparsetools/csr.h` canonical/general binary operations.
+Retained terms are `LICENSES/scikit-learn-COPYING`, `LICENSES/numpy-COPYING`
+and `LICENSES/scipy-sparsetools-BSD`. Source paths, revisions and hashes are
+recorded in `validation/symmetry_sources.json`. Typed owned outputs, one-based
+compressed storage and IEEE-state isolation are original MIT integration.
+
 ## Batch slice utilities
 
 `src/sklearn_batches.f90` translates `gen_batches` and `gen_even_slices`

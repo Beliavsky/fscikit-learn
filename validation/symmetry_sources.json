@@ -1,0 +1,28 @@
+{
+  "sklearn": "1.6.1",
+  "numpy": "2.2.6",
+  "scipy": "1.15.3",
+  "sources": {
+    "sklearn.utils.validation.check_symmetric": {
+      "path": "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\validation.py",
+      "sha256": "ce83f87d98d22c85b70ea5733d61874816db8e7e3790f9b30ad15905e94f2612"
+    },
+    "numpy.isclose": {
+      "path": "C:\\Programs\\Python313\\Lib\\site-packages\\numpy\\_core\\numeric.py",
+      "sha256": "f35621650d8ba44be3e549efe445256d75a4b6690647d74dd82bce5848d8ba41"
+    },
+    "scipy.sparse._compressed._binopt": {
+      "path": "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\sparse\\_compressed.py",
+      "sha256": "c4fe3647a21a2ffa411577f2166834a8cf85d8516128903c7e7df6c9f33832bc"
+    }
+  },
+  "csr.h": {
+    "url": "https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/sparse/sparsetools/csr.h",
+    "sha256": "2064bcb579658d0a94ce04e8f4955f307f985a63ec15db293f2cd6018a2b0e7a"
+  },
+  "licenses": [
+    "LICENSES/scikit-learn-COPYING",
+    "LICENSES/numpy-COPYING",
+    "LICENSES/scipy-sparsetools-BSD"
+  ]
+}
