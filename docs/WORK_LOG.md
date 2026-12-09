@@ -22345,3 +22345,68 @@ diagnostic runs, preserving sources, objects, modules, logs and reports.
 Estimator counts are unchanged. Global Python configuration and external
 array backends remain outside this typed interface; broader translation work
 continues.
+
+
+## Public weighted RidgeCV and source LOO default (2026-12-09)
+
+ridge_cv now defaults to cv=0 (source cv=None LOO/GCV), superseding earlier
+standalone cv=5 statements. Historical explicit-fold fixtures now set cv=5.
+Public dense vector fits accept scalar/vector sample weights; shared ensemble
+regressor dispatch uses those same bindings for LOO and explicit KFold modes.
+Explicit folds retain the documented native negative-MSE scorer, weighted
+training and unweighted validation. This matches source with explicit
+scoring='neg_mean_squared_error'; source's default R2 for explicit folds and
+arbitrary scorers remain outside this native interface.
+
+LOO uses the existing weighted SVD/influence helper and refreshes feature and
+single-target metadata, coefficient-matrix storage and intercept storage.
+Changing CV mode or feature width on refit replaces inherited fitted state.
+Zero-mass centered training folds retain NaN candidate scores and allow the
+full-data refit, matching GridSearchCV's partial-fit-failure handling. The
+one-sample fitted-intercept LOO route now preserves source's undefined NaN
+score instead of allowing projector rounding to produce zero. Matrix-target
+and sparse fitting, full scoring/gcv controls, per-target alpha selection and
+stored per-observation results remain open work.
+
+Fresh fpm/public-facade integration passes with 319 dependency artifacts and
+3,836 frozen inputs. Checked and optimized profiles each pass nine native
+suites and 3,579 stacking/LOO groups across 193 fixtures. The 480-configuration
+weighted/default/refit grid has 3,840 groups and ten matching rejections per
+profile. Twelve initial strict differences fall to ten after the singleton
+fix. The remaining ten fields belong to two four-row, three-feature LOO fits
+with an intercept and two positive-weight observations. Nearly tied candidate
+scores select different alphas from source, changing coefficients/intercepts
+and predictions. These are retained failures at the unchanged 3e-8 gate,
+not parity passes. Full differing arrays are equal between profiles; complete
+output streams retain some low-bit differences.
+
+An independent pre-change dependency/archive probe covers 176 LOO fits and
+1,056 numerical groups. Only the singleton's best/candidate score groups
+change; both remaining alpha-selection failures are bit-identical to the old
+helper. All 192 original baseline groups retain unchanged old/new numerical
+outputs. Three strict Euclidean-distance source differences (one per seed)
+remain recorded, without relaxing the original baseline tolerances. A separate
+auditor completes the full inventory instead of stopping at the first known
+failure. Optimized checks apply -O3 only to the three changed modules; drivers
+and dependencies remain checked.
+
+Source/input/output hashes, complete source fixtures, legacy comparisons and
+reference/failure audits are retained under validation/results/ridge_cv_weights.
+Existing sklearn BSD attribution and original MIT integration remain. Native
+vector/matrix prediction consistency uses a tight rounding tolerance; exact
+metadata and scalar/vector weight checks remain. Initial unit/reference setup
+and baseline failures are preserved in diagnostic logs. Validation rebuilds
+its historical comparison executable from revision b8e3d6d and the retained
+pre-change dependency snapshot, so executable cleanup does not prevent reruns.
+The broader sklearn translation and recorded numerical gaps remain unfinished.
+
+
+Terminal audits pass after executable-removal/rebuild validation. The final
+cleanup removed 26 verified owned TEMP executables, recovering
+613,276,010 stored bytes. Hash-preserving compression of
+669 retained files saved 502,579 additional bytes.
+An earlier audited cleanup removed 28 diagnostic/validation executables and
+saved 72,995,818 bytes by compression. No owned executables remain; sources,
+objects, modules, archives, logs and reports are retained. Protected user
+files are unchanged. The validation controller recreates its baseline binary
+rather than relying on a deleted executable.

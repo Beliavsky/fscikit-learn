@@ -20594,3 +20594,38 @@ would overflow does not cause a false rejection. Ranks 0-14 use constant
 auxiliary storage; rank 15 uses an O(n) typed flattening workaround for the
 compiler's unlimited-polymorphic rank-15 access bug. Python's process-global
 assume_finite and array-API configuration are outside this native interface.
+
+
+## RidgeCV public sample weights and default CV
+
+ridge_cv now defaults to cv=0, representing sklearn RidgeCV's cv=None
+leave-one-out/generalized-CV selection. Earlier standalone releases defaulted
+to five folds; set cv=5 explicitly to retain that split choice. Default alphas
+remain [0.1,1,10]. LOO candidates must be positive and finite; explicit folds
+allow zero. An empty candidate list is rejected with a native diagnostic
+instead of the installed source's AttributeError.
+
+Dense vector-target calls support fit(x,y), fit(x,y,sample_weight=weights)
+and scalar sample_weight. Scalar weights are expanded uniformly. Weights must
+be finite, nonnegative and sample-aligned. LOO selection includes weights in
+its stored mean squared errors. Explicit cv>=2 uses unshuffled KFold, weighted
+training and unweighted negative-MSE validation, matching source with
+scoring='neg_mean_squared_error'. The explicit-fold native interface still
+uses this fixed scorer; sklearn's scoring=None R2 default for explicit folds
+and arbitrary scorers are not implemented here.
+
+The shared voting/bagging/stacking regressor dispatch uses the same public
+fit routes and supports weights for explicit folds as well as LOO. A centered
+training fold with zero total weight is treated as a failed fold with a NaN
+score, matching GridSearchCV's default failure handling; full-data refitting
+still runs. A full-data fit with no positive total weight remains invalid
+when an intercept is requested. Other general recoverable fold errors remain
+outside this typed path.
+
+alpha_, best_score_ and cv_scores_ are refreshed on each fit. LOO also populates
+n_features_in_, single-target metadata, coef_matrix_ and intercepts_, so
+predict_matrix is consistent with vector predict. Changing feature count or
+CV mode on refit replaces parent fitted state. Sparse and matrix-target
+RidgeCV fits, gcv_mode controls, stored per-observation CV results and per-target
+alpha selection remain outside this standalone interface. The internal LOO
+numerics and their documented working-range limits remain in use.

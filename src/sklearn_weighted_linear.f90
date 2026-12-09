@@ -5,7 +5,7 @@ module sklearn_weighted_linear
   use sklearn_linear_model, only: linear_regression,ridge
   use sklearn_nnls, only: positive_least_squares
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient,ieee_total,ieee_mean
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
   implicit none
   private
   public :: weighted_linear,weighted_ridge_loo
@@ -158,6 +158,10 @@ contains
         if(w(i)==0) cycle
         r=ieee_quotient(dual(i),diagonal(i)); errors(i)=ieee_product(r,r)
       end do
+      ! Source's one-row eigen/intercept route cancels its sole inverse
+      ! component exactly, leaving the undefined LOO ratio 0/0. A rounded
+      ! residual projector must not turn that undefined score into zero.
+      if(size(y)==1.and.model%fit_intercept)errors=ieee_value(0._dp,ieee_quiet_nan)
       score=-ieee_mean(errors); scores(j)=score
       if(j==1) then
         best=1

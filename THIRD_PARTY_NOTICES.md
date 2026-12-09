@@ -1,3 +1,12 @@
+## Public weighted RidgeCV
+
+The public weighted RidgeCV routes follow scikit-learn 1.6.1
+`linear_model/_ridge.py` and `model_selection/_search.py`, retaining existing
+terms in `LICENSES/scikit-learn-COPYING`. They reuse the previously attributed
+native weighted LOO/SVD helper. Typed fit bindings, fitted-state transfer and
+zero-mass fold bookkeeping are original MIT integration. Source hashes are
+recorded in `validation/ridge_cv_weights_sources.json`.
+
 ## Finiteness validation
 
 `src/sklearn_finiteness.f90` follows scikit-learn 1.6.1

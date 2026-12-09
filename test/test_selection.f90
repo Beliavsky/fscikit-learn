@@ -38,7 +38,7 @@ program test_selection
     call require(maxval(folds(i)%train)+2<minval(folds(i)%test),'time gap')
   end do
   scores=cross_val_score(ols,x,y,cv=5); call require(minval(scores)>0.999999_dp,'regression CV')
-  rc%alphas=[0._dp,1._dp,100._dp]; call rc%fit(x,y)
+  rc%cv=5;rc%alphas=[0._dp,1._dp,100._dp]; call rc%fit(x,y)
   call require(rc%alpha_==0,'ridge CV selects unregularized exact model')
   call vt%fit(x); z=vt%transform(x); call require(size(z,2)==2,'variance threshold')
   sk%k=1; call sk%fit(x,y); z=sk%transform(x)

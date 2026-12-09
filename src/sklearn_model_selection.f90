@@ -1,6 +1,6 @@
 module sklearn_model_selection
   use,intrinsic::iso_fortran_env,only:int64
-  use,intrinsic::ieee_arithmetic,only:ieee_is_finite
+  use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_numpy_ordering,only:numpy_argsort
   use sklearn_group_stratification,only:stratified_group_kfold
@@ -59,10 +59,11 @@ module sklearn_model_selection
   end type
   type, extends(ridge) :: ridge_cv
     real(dp), allocatable :: alphas(:),cv_scores_(:)
-    integer :: cv=5
+    integer :: cv=0
     real(dp) :: alpha_=0,best_score_=0
   contains
     procedure :: fit_dense=>ridge_cv_fit
+    procedure :: fit_dense_weighted=>ridge_cv_weighted,fit_scalar_dw=>ridge_cv_scalar_weight
   end type
   interface cross_val_score
     module procedure cross_val_quantile,cross_val_quantile_scalar
@@ -420,31 +421,90 @@ contains
   subroutine ridge_cv_fit(self,x,y)
     class(ridge_cv), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
+    call ridge_cv_train(self,x,y)
+  end subroutine
+  subroutine ridge_cv_weighted(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:),sample_weight(:)
+    call ridge_cv_train(self,x,y,sample_weight)
+  end subroutine
+  subroutine ridge_cv_scalar_weight(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:),sample_weight
+    real(dp)::weights(size(y))
+    weights=sample_weight
+    call ridge_cv_train(self,x,y,weights)
+  end subroutine
+  subroutine ridge_cv_train(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:)
+    real(dp),intent(in),optional::sample_weight(:)
     type(ridge) :: model
+    type(linear_regression)::loo_model
     type(kfold) :: splitter
     type(index_split), allocatable :: folds(:)
     real(dp) :: score
     integer :: i,j,best
     call require(.not.self%positive,'RidgeCV does not support positive coefficients')
     call check_xy(x,size(y))
+    call check_x(reshape(y,[size(y),1]))
+    if(present(sample_weight))then
+      call require(size(sample_weight)==size(y),'RidgeCV sample weight length mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'RidgeCV sample weights must be finite')
+      call require(all(sample_weight>=0),'RidgeCV sample weights must be nonnegative')
+    endif
     if(.not.allocated(self%alphas)) self%alphas=[0.1_dp,1._dp,10._dp]
+    model%fit_intercept=self%fit_intercept
     if(self%cv==0) then
-      call weighted_ridge_loo(self,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_)
+      loo_model%fit_intercept=self%fit_intercept
+      call weighted_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_,sample_weight)
+      model%coef_=loo_model%coef_;model%intercept_=loo_model%intercept_;model%rank_=loo_model%rank_
+      model%coef_matrix_=reshape(model%coef_,[1,size(x,2)]);model%intercepts_=[model%intercept_]
+      model%n_features_in_=size(x,2);model%n_targets_=1;model%matrix_target_=.false.
+      model%solver_='svd';model%converged_=.true.
+      self%ridge=model
       self%alpha=self%alpha_; return
     end if
+    call require(self%cv>=2,'RidgeCV cv must be zero (LOO) or at least two')
+    call require(all(ieee_is_finite(self%alphas)),'RidgeCV alphas must be finite')
     call require(size(self%alphas)>0.and.all(self%alphas>=0),'invalid ridge CV alphas')
-    splitter%n_splits=self%cv; folds=splitter%split(size(y)); model%fit_intercept=self%fit_intercept
+    splitter%n_splits=self%cv; folds=splitter%split(size(y))
     self%cv_scores_=self%alphas*0
     do i=1,size(self%alphas)
       model%alpha=self%alphas(i); score=0
       do j=1,size(folds)
-        call model%fit(x(folds(j)%train,:),y(folds(j)%train))
+        if(present(sample_weight))then
+          ! GridSearchCV records a failed zero-mass centered training fold as
+          ! NaN, then still refits the selected candidate on the full data.
+          if(model%fit_intercept.and.all(sample_weight(folds(j)%train)==0))then
+            score=ieee_value(0._dp,ieee_quiet_nan)
+            cycle
+          endif
+          call model%fit(x(folds(j)%train,:),y(folds(j)%train),sample_weight(folds(j)%train))
+        else
+          call model%fit(x(folds(j)%train,:),y(folds(j)%train))
+        endif
         score=score-mean_squared_error(y(folds(j)%test),model%predict(x(folds(j)%test,:)))
       end do
       self%cv_scores_(i)=score/size(folds)
     end do
-    best=maxloc(self%cv_scores_,dim=1); self%alpha_=self%alphas(best)
+    best=1
+    do i=2,size(self%alphas)
+      if(ieee_is_nan(self%cv_scores_(i)))cycle
+      if(ieee_is_nan(self%cv_scores_(best)))then
+        best=i
+      else if(self%cv_scores_(i)>self%cv_scores_(best))then
+        best=i
+      endif
+    enddo
+    self%alpha_=self%alphas(best)
     self%best_score_=self%cv_scores_(best); self%alpha=self%alpha_
-    call self%ridge%fit(x,y)
+    model%alpha=self%alpha_
+    if(present(sample_weight))then
+      call model%fit(x,y,sample_weight)
+    else
+      call model%fit(x,y)
+    endif
+    self%ridge=model
   end subroutine
 end module

@@ -5,7 +5,6 @@ module sklearn_base_dispatch
   use sklearn_quantile,only:quantile_regressor
   use sklearn_classic_gradient_boosting,only:gradient_boosting_regressor,gradient_boosting_classifier
   use sklearn_model_selection, only: ridge_cv
-  use sklearn_weighted_linear, only: weighted_ridge_loo
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels,label_index
   use sklearn_linear_model, only: linear_regression,ridge,elastic_net,logistic_regression,perceptron, &
     passive_aggressive_classifier,passive_aggressive_regressor,ransac_regressor,theil_sen_regressor,huber_regressor,tweedie_regressor,bayesian_ridge
@@ -148,14 +147,11 @@ contains
     type is(sgd_regressor)
       call model%fit(x,y,weights)
     type is(ridge_cv)
-      if(model%cv==0) then
-        if(.not.allocated(model%alphas)) model%alphas=[.1_dp,1._dp,10._dp]
-        call weighted_ridge_loo(model,x,y,model%alphas,model%alpha_,model%best_score_,model%cv_scores_,weights)
-        model%alpha=model%alpha_
+      if(present(weights))then
+        call model%fit(x,y,weights)
       else
-        call require(.not.present(weights),'voting base has no native weighted fit')
         call model%fit(x,y)
-      end if
+      endif
     type is(ransac_regressor)
       if(present(weights))then
         call model%fit(x,y,weights)
@@ -398,7 +394,6 @@ contains
     type is(dummy_classifier)
     type is(dummy_regressor)
     type is(ridge_cv)
-      ok=model%cv==0
     type is(hist_gradient_boosting_classifier)
     type is(gradient_boosting_classifier)
     class is(decision_tree_classifier)
