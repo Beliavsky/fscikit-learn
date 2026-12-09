@@ -4899,3 +4899,17 @@ vector-matrix shifts and spherical row norms reuse the existing attributed
 NumPy/OpenBLAS scalar helpers, with terms retained in LICENSES/numpy-COPYING,
 OpenBLAS-LICENSE and OpenBLAS-small-kernel-BSD. Original native integration
 remains MIT; no new external runtime is introduced.
+
+
+### Mixture Cholesky and precision-factor backend
+
+src/sklearn_mixture_precision.f90 adapts OpenBLAS 0.3.28 POTRF/POTF2,
+strided DDOT and generic triangular-solve structure. POTRF/triangular code is
+Copyright 2009, 2010 The University of Texas at Austin; retained BSD terms are
+in LICENSES/OpenBLAS-level3-BSD. DDOT/GEMV code is Copyright 2014 The OpenBLAS
+Project under LICENSES/OpenBLAS-LICENSE. Exact source URLs/hashes and native
+scalar adaptations are in LICENSES/OpenBLAS-mixture-precision-PROVENANCE.json.
+Existing internal GEMV and NumPy precision self-product adapters retain their
+original attribution. Large panels use scalar updates and retain recorded
+source differences; no installed BLAS/LAPACK runtime is linked. Original native
+integration remains MIT.

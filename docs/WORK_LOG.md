@@ -22218,3 +22218,19 @@ in 395/419, with all 18,432 RNG checks exact. Separate fitted reversal residual
 73 exact owned executables and compressed 669 retained files hash-preservingly;
 recovered 874,915,709 stored bytes. Protected user files not modified/staged.
 Overall translation goal active. Local commit only; no push.
+
+
+2026-12-09: Bayesian precision factors and source BLAS arithmetic.
+Added OpenBLAS-derived column Cholesky/recursive panels, strided DDOT/GEMV
+conventions, reciprocal diagonals, triangular inversion and precision products.
+Retained source/license provenance and MIT integration. Fresh fpm/public facade
+and 21 native suites/profile pass. Direct grid81 retains eight larger ill-
+conditioned source differences; all 54 cases through dimension32 are bit-exact,
+and all independent backward errors <3.5e-16. Three rejections match. Prior
+primitive input/output hashes unchanged. Pipeline/search and 5,524 regression
+groups pass/profile. Bayesian shared-state differences 24->0 in both profiles,
+with all 18,432 RNG checks exact and byte-identical profile outputs. No alignment
+used to hide failures. Audits pass. Removed 73 exact owned executables and
+compressed 669 retained files hash-preservingly; recovered 870,744,615 stored
+bytes. Protected user files not modified/staged. Overall translation goal active;
+local commit only, no push. Large packed-kernel fidelity remains unfinished.

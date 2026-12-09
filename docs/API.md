@@ -20455,3 +20455,29 @@ Near-tied restart/component-order differences in complete fitting remain raw
 failures even when Gaussian primitives agree. Attribution and BSD terms are in
 THIRD_PARTY_NOTICES.md and the existing sklearn/NumPy/OpenBLAS license files;
 original native integration remains MIT.
+
+
+## Bayesian mixture precision factors (2026-12-09)
+
+Bayesian full/tied covariance precision factors now use the internal
+OpenBLAS-derived column Cholesky and triangular-inversion path. Small panels
+retain strided DDOT pairing, original GEMV leading dimensions/vector strides,
+and reciprocal diagonal scaling. Larger matrices use recursive 384/quarter
+panels with scalar trailing updates. Triangular inversion follows 16-row
+blocks, and precision self-products use the existing NumPy-compatible adapter.
+Diagonal/spherical precision paths retain their established scalar convention.
+
+The factor helper returns the first failing leading minor for non-positive-
+definite matrices. Public fitting still checks finite covariance and reports
+its controlled positive-definiteness failure. Helpers are internal and are
+not exported by the sklearn facade. Large panels retain dense owned scratch
+and do not reproduce every packed upstream kernel reduction. Direct source
+comparisons keep ill-conditioned differences at the original tolerance,
+while independent factor/solve/inverse backward errors are checked separately.
+
+The backend is validated against the pinned SciPy 1.15.3/OpenBLAS 0.3.28 and
+NumPy 2.2.6 environment. Bit parity on other BLAS/compiler configurations is
+not established. Retained source URLs/hashes and adaptation details are in
+LICENSES/OpenBLAS-mixture-precision-PROVENANCE.json; existing OpenBLAS BSD
+notices remain applicable. Original integration remains MIT and requires no
+installed BLAS/LAPACK runtime.

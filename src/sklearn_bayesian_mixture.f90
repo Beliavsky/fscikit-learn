@@ -1,10 +1,11 @@
 ! sklearn 1.6.1 variational Bayesian Gaussian mixtures; BSD provenance in THIRD_PARTY_NOTICES.md.
 module sklearn_bayesian_mixture
-  use sklearn_common, only: dp,require,check_x,cholesky_factor,solve_lower
+  use sklearn_common, only: dp,require,check_x,cholesky_factor
   use sklearn_mixture_logprob,only:logsumexp=>mixture_logsumexp,mixture_numpy_sum,mixture_entropy
   use sklearn_mixture_special,only:log_gamma=>mixture_gammaln,mixture_betaln,mixture_digamma
   use sklearn_bayesian_moments,only:bayesian_gaussian_statistics,bayesian_wishart_covariances,bayesian_data_priors
   use sklearn_bayesian_moments,only:bayesian_precision_logdet,bayesian_gaussian_log_prob
+  use sklearn_mixture_precision,only:mixture_precision_factor
   use sklearn_centroid_core, only: fit_centroids,centroid_seeds
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_mixture_sampling, only: sample_gaussian_parameters
@@ -133,9 +134,8 @@ contains
   end subroutine
   subroutine finish_parameters(self)
     class(bayesian_gaussian_mixture), intent(inout) :: self
-    real(dp) :: l(self%n_features_in_,self%n_features_in_),inverse(self%n_features_in_,self%n_features_in_)
-    real(dp) :: unit(self%n_features_in_),stick,total
-    integer :: p,k,c,j
+    real(dp) :: stick,total
+    integer :: p,k,c,j,info
     p=self%n_features_in_; k=self%n_components
     call require(all(ieee_is_finite(self%covariances_)),'Bayesian mixture covariance overflow')
     self%precisions_cholesky_=spread(spread(spread(0._dp,1,p),2,p),3,k)
@@ -153,12 +153,9 @@ contains
           self%precisions_(j,j,c)=self%precisions_cholesky_(j,j,c)**2
         end do
       else
-        l=cholesky_factor(self%covariances_(:,:,c))
-        do j=1,p
-          unit=0; unit(j)=1; inverse(:,j)=solve_lower(l,unit)
-        end do
-        self%precisions_cholesky_(:,:,c)=transpose(inverse)
-        self%precisions_(:,:,c)=matmul(transpose(inverse),inverse)
+        call mixture_precision_factor(self%covariances_(:,:,c),self%precisions_cholesky_(:,:,c), &
+          self%precisions_(:,:,c),info)
+        call require(info==0,'matrix is not positive definite')
       end if
     end do
     call bayesian_precision_logdet(self%precisions_cholesky_,self%covariance_type,self%log_det_precision_)

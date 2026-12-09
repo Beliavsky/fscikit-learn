@@ -1,0 +1,66 @@
+{
+  "version": "0.3.28",
+  "sources": [
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/lapack/potrf/potrf_L_single.c",
+      "sha256": "62757de060016bf33696e70c09ab9913987ea6ca561d658d6e957a8c57eef078",
+      "file": "lapack__potrf__potrf_L_single.c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/lapack-netlib/SRC/dtrtrs.f",
+      "sha256": "93210510808d3c999bd10b76f13863893f0bedd35f3cf66cc3bb7d9775a52cb4",
+      "file": "lapack-netlib__SRC__dtrtrs.f"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/lapack/potf2/potf2_L.c",
+      "sha256": "7b153e6c2b775d782ad79be03f4a2b6423d16b8dac51afbb4f2f3a6d200b2d21",
+      "file": "lapack__potf2__potf2_L.c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/param.h",
+      "sha256": "c43b06d15890354e985b6974cc502587039b53109b7798ecee2b8d22431b61a5",
+      "file": "param.h"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/kernel/x86_64/ddot.c",
+      "sha256": "b51f4e012e2793bcb983f9599462ebc4c663d6210d12a44c6fa6f9dcc1e7c243",
+      "file": "kernel__x86_64__ddot.c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/kernel/x86_64/dgemv_n_4.c",
+      "sha256": "b7e2ac5874cec36cf030f90ec72f169303d36a0de69222d84757a162d5777bf9",
+      "file": "kernel__x86_64__dgemv_n_4.c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/kernel/x86_64/dgemv_n_microk_skylakex-4.c",
+      "sha256": "775a0dffe1c72c95520f0ba50afc5d09e1cdfe660af02c149bad8fb2030afc04",
+      "file": "kernel__x86_64__dgemv_n_microk_skylakex-4.c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/driver/level3/trsm_L.c",
+      "sha256": "9ce5f1b689d15c778f0b1dc222fed9025c7cefaca621d31ff9c5bc6fdebe10f4",
+      "file": "driver__level3__trsm_L.c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/kernel/generic/trsm_kernel_LT.c",
+      "sha256": "ec862bc237b43b05ff01a6f645ae8c375426d60a54aaa7d32a41d3e4e412520b",
+      "file": "kernel__generic__trsm_kernel_LT.c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/getarch.c",
+      "sha256": "a92cc2bfe4d14978db82395a225466ec3cb94ec81ad49bad5b1bc0b744bc9294",
+      "file": "getarch.c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.28/kernel/generic/trsm_ltcopy_16.c",
+      "sha256": "0e6a0221327250f12c8920ade13df434d141ed056679c36e61931c63cd21682d",
+      "file": "kernel__generic__trsm_ltcopy_16.c"
+    }
+  ],
+  "adaptations": [
+    "Native real64 column Cholesky and 384/quarter recursive panels; scalar trailing updates rather than packed large-matrix kernels.",
+    "Retain original logical leading dimensions and vector strides using owned GEMV buffers; reuse the attributed internal scalar BLAS adapter.",
+    "DDOT paired FMA order matches the pinned SciPy binary; 16-row triangular inversion with reciprocal diagonals and scalar update blocks.",
+    "Precision self-products reuse the pinned NumPy/OpenBLAS self-product adapter. Larger ill-conditioned source differences remain explicit."
+  ]
+}

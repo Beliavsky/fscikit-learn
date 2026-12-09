@@ -29799,3 +29799,63 @@ preserving compression of 669 retained files saved 73,338,157 more bytes:
 874,915,709 total (about 834 MiB). Post-cleanup source/dependency hashes pass.
 Sources, objects, modules, archives, reports and diagnostics remain. Protected
 user files were not modified or staged.
+
+
+## Bayesian full/tied precision factors (2026-12-09)
+
+Bayesian full/tied covariance now uses an internal OpenBLAS-derived column
+Cholesky and triangular-inversion backend. Small panels retain strided DDOT
+paired-FMA order, original GEMV leading dimensions/vector strides and reciprocal
+diagonal scaling. Larger matrices follow 384/quarter recursive panels with
+native scalar trailing updates. Inversion uses 16-row blocks; precision self-
+products use the existing NumPy-compatible adapter. Diagonal/spherical precision
+paths keep their scalar convention. No estimator signature, facade method,
+public extension or installed BLAS/LAPACK dependency is added. OpenBLAS BSD
+terms, source URLs/hashes and native adaptations are retained in
+LICENSES/OpenBLAS-mixture-precision-PROVENANCE.json and existing license files;
+original integration remains MIT.
+
+Fresh fpm/public-facade integration passes with 316 dependency artifacts and
+3,816 frozen inputs. Checked and optimized profiles each pass 21 native suites.
+The 81-case direct precision grid covers dimensions 1-129, regular and
+condition-1e10 matrices, ignored upper-triangle contents and three matching
+non-positive-definite rejections. All 54 numerical cases through dimension 32
+are bit-exact for the Cholesky factor, inverse factor and precision matrix.
+Larger matrices retain 24 bit-different cases and eight strict differences at
+the unchanged 3e-12 comparison gate, all in ill-conditioned dimensions
+33/64/65/129. Every regular case passes. Independent factor/triangular/inverse
+backward errors pass 3e-12, with respective maxima about 3.41e-16, 2.07e-16 and
+1.64e-16. These certificates do not convert the eight source differences into
+parity passes. Direct factor outputs are byte-identical between profiles.
+
+Earlier compacted-panel and DDOT preflights are retained. Preserving the
+original leading dimension/stride fixes kernel selection. A 1,000-case strided
+DDOT diagnostic identifies the fused paired-product order of the pinned SciPy
+binary. The source scalar adapter retains that convention. Large native panels
+do not reproduce every packed upstream kernel reduction; their remaining
+ill-conditioned differences remain open work.
+
+Both profiles pass 1,600 Pipeline cases (560 expected rejections), 576 nested
+searches, 768 standalone searches and all 280 Bayesian regression configurations/
+5,524 result groups. All six earlier primitive input inventories, validators,
+source hashes and native-output hashes are unchanged. This preserves the 496
+probability cases (15 low-bit differences), 192 bit-exact determinants, 776
+bit-exact priors, 340 bit-exact covariance updates, 216 bit-exact tied updates
+and 776 statistics cases with their recorded 448 low-bit differences.
+
+The unchanged 1,536-configuration Bayesian shared-state grid retains 3,072 fits,
+6,144 sample calls and 39,936 comparison groups. All 18,432 RNG checks are exact
+per profile. Strict fitted/sample/label differences decrease from 24 to zero
+in both profiles, resolving every previous failure without new failures.
+Checked and optimized native shared-state output is byte-identical. No label,
+sign, sampled-coordinate or subspace normalization is used. Optimized builds
+apply -O3 only to the two changed modules; drivers and dependencies remain
+checked. Evidence and complete source/provenance/failure audits are retained
+under validation/results/bayesian_precision. Broader sklearn API/storage and
+numerical parity remain unfinished.
+
+Terminal audits pass. Cleanup removed 73 verified owned TEMP executables,
+recovering 797,933,784 stored bytes. Hash-preserving compression of 669 retained
+files saved 72,810,831 more bytes: 870,744,615 total (about 830 MiB). Post-cleanup
+source/dependency hashes pass. Sources, objects, modules, archives, reports and
+diagnostics remain. Protected user files were not modified or staged.
