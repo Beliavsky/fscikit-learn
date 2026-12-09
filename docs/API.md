@@ -20273,3 +20273,27 @@ nearly repeated singular subspaces, including regularized rank-deficient fits.
 Passing covariance reconstruction does not establish exact Source sample parity.
 Strict factor and sampling differences remain separately recorded in validation;
 no sign, rotation or subspace alignment is applied to reference outputs.
+
+
+## Mixture SVD BLAS update ordering (2026-12-09)
+
+The internal covariance SVD routes DGEMV and DGER through scalar translations
+of the pinned NumPy/OpenBLAS 0.3.29 SkylakeX update order. Transpose/conjugate-
+transpose aliases, padded leading dimensions, positive/negative vector strides,
+alpha/beta controls and zero-size operations retain their BLAS contracts. The
+GEMV buffer has 2,048 entries; neither adapter makes a dense matrix copy.
+Explicit IEEE fused operations also preserve the deliberately unfused products.
+Invalid BLAS parameters retain reference XERBLA diagnostics and STOP behavior.
+
+These are internal, namespaced numerical dependencies. No new estimator or
+facade method is added. Fitting kernels, public sampling signatures, component
+counts and RNG consumption are unchanged. Full/tied sample coordinates can
+change to improve agreement with the reference; diagonal/spherical sampling is
+unchanged. The existing covariance helper still preserves inputs and IEEE state.
+
+Exact seed-coordinate parity is not established for every fit. Tiny differences
+in fitted covariances can rotate nearly repeated singular subspaces even when
+the same-covariance SVD agrees with NumPy. Larger degenerate SVD cases retain
+strict differences separately. Raw samples and factors are compared without
+sign, rotation or subspace alignment; covariance reconstruction is an independent
+mathematical check, not a replacement for those comparisons.

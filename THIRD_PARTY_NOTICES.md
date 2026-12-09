@@ -4801,3 +4801,15 @@ retained; routine/module/interface symbols are namespaced and fixed source form
 is converted to free form. This internal numerical dependency does not change
 the MIT license of original fscikit-learn contributions.
 Upstream: https://github.com/Reference-LAPACK/lapack/releases/tag/v3.12.0
+
+### Mixture SVD BLAS accumulation
+
+The internal DGEMV/DGER adapters translate OpenBLAS 0.3.29 SkylakeX arithmetic
+order into scalar IEEE FMA operations. GEMV and AXPY kernel copyrights are
+retained for The OpenBLAS Project (2014); the DGER dispatch retains credit to
+The University of Texas at Austin (2009, 2010). Full terms and immutable source
+URLs/hashes are in vendor/lapack-svd/OPENBLAS-LICENSE,
+OPENBLAS-GER-LICENSE and OPENBLAS-PROVENANCE.json. Native integration remains MIT.
+Reference LAPACK/BLAS mathematical bodies are retained with mechanically routed
+call sites and their original BSD conditions. These adapters affect only the
+namespaced mixture SVD backend and require no installed OpenBLAS runtime.

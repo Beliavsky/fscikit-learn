@@ -183,7 +183,7 @@
    INTEGER            I, J, PREVLASTV, LASTV
 !     ..
 !     .. External Subroutines ..
-   EXTERNAL           fsk_svd_dgemv, fsk_svd_dtrmv
+   EXTERNAL           fsk_svd_numpy_dgemv, fsk_svd_dtrmv
 !     ..
 !     .. External Functions ..
    LOGICAL            fsk_svd_lsame
@@ -223,7 +223,7 @@
 !
 !                 T(1:i-1,i) := - tau(i) * V(i:j,1:i-1)**T * V(i:j,i)
 !
-   CALL fsk_svd_dgemv( 'Transpose', J-I, I-1, -TAU( I ), &
+   CALL fsk_svd_numpy_dgemv( 'Transpose', J-I, I-1, -TAU( I ), &
   & V( I+1, 1 ), LDV, V( I+1, I ), 1, ONE, &
   & T( 1, I ), 1 )
    ELSE
@@ -238,7 +238,7 @@
 !
 !                 T(1:i-1,i) := - tau(i) * V(1:i-1,i:j) * V(i,i:j)**T
 !
-   CALL fsk_svd_dgemv( 'No transpose', I-1, J-I, -TAU( I ), &
+   CALL fsk_svd_numpy_dgemv( 'No transpose', I-1, J-I, -TAU( I ), &
   & V( 1, I+1 ), LDV, V( I, I+1 ), LDV, ONE, &
   & T( 1, I ), 1 )
    END IF
@@ -282,7 +282,7 @@
 !
 !                    T(i+1:k,i) = -tau(i) * V(j:n-k+i,i+1:k)**T * V(j:n-k+i,i)
 !
-   CALL fsk_svd_dgemv( 'Transpose', N-K+I-J, K-I, -TAU( I ), &
+   CALL fsk_svd_numpy_dgemv( 'Transpose', N-K+I-J, K-I, -TAU( I ), &
   & V( J, I+1 ), LDV, V( J, I ), 1, ONE, &
   & T( I+1, I ), 1 )
    ELSE
@@ -297,7 +297,7 @@
 !
 !                    T(i+1:k,i) = -tau(i) * V(i+1:k,j:n-k+i) * V(i,j:n-k+i)**T
 !
-   CALL fsk_svd_dgemv( 'No transpose', K-I, N-K+I-J, &
+   CALL fsk_svd_numpy_dgemv( 'No transpose', K-I, N-K+I-J, &
   & -TAU( I ), V( I+1, J ), LDV, V( I, J ), LDV, &
   & ONE, T( I+1, I ), 1 )
    END IF

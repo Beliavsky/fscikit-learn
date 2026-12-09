@@ -13,3 +13,11 @@ Original integration code remains MIT; these sources retain the BSD conditions
 in LICENSE. PROVENANCE.json records the source archive hash, original/adapted
 file hashes and symbol map. Reproduce the import with
 `validation/import_svd_lapack.py` from the main repository.
+
+DGEMV and DGER call sites use internal scalar translations of the OpenBLAS
+0.3.29 SkylakeX update order, including explicit fused and unfused operations.
+The complete reference BLAS bodies remain available for invalid-parameter
+diagnostics. The adapters allocate no dense matrix copies and use a fixed
+2048-element GEMV buffer. OPENBLAS-PROVENANCE.json records source URLs/hashes;
+OPENBLAS-LICENSE and OPENBLAS-GER-LICENSE retain upstream conditions. The
+reference importer records the call-site routing and reference definitions.

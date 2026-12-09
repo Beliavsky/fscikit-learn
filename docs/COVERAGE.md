@@ -29403,3 +29403,73 @@ frozen inputs. The post-format public fpm consumer passes. Its regenerated
 executable was removed as well, bringing total reclaimed space to
 594,886,626 bytes (about 567 MiB) across
 39 executable removal events plus retained-artifact compression.
+
+
+## Scalar BLAS updates inside mixture covariance SVD (2026-12-09)
+
+The namespaced DGESDD dependency now routes DGEMV/DGER calls through scalar
+translations of OpenBLAS 0.3.29 SkylakeX arithmetic order. The implementation
+preserves four-/two-lane reductions, 2,048-row blocking, strided output buffering,
+small contiguous tails, alpha/beta placement and deliberately unfused operations.
+DGER scales each component then applies IEEE FMA updates. Invalid parameters
+retain the complete reference BLAS routines and original XERBLA/STOP behavior.
+The adapters are internal, allocate no dense matrix copies and introduce no
+estimator type, facade method, external runtime or non-sklearn extension.
+Existing fitting bodies, sampling signatures and diagonal/spherical routes are
+unchanged. MIT native integration and complete upstream BSD attribution remain.
+
+The importer reproduces both call-site routes and retained reference definitions.
+A reverse-namespace audit verifies the original numerical token streams of all
+81 LAPACK sources; only identifiers, source form and whitespace are adapted.
+OpenBLAS source URLs/hashes and both retained license notices are packaged beside
+the adapters. Fresh fpm/public-facade integration passes with a matching
+312-artifact dependency/interface snapshot and 3,771 frozen numerical inputs.
+
+Checked and optimized profiles each pass 13 native suites and 14 diagnostics:
+three controlled covariance-factor errors and eleven reference BLAS parameter
+checks. The optimized profile applies -O3 -march=native only to the new update
+module and entry adapters; fitting, SVD and other dependencies remain checked.
+Both profiles compare the production BLAS entry points against the pinned NumPy
+DLL and independently check the mathematical BLAS identities. All 30,888 GEMV
+and 11,448 GER cases are bit-exact, including transpose/conjugate aliases,
+positive/negative strides, padded leading dimensions, alpha/beta controls and
+zero sizes. Shapes cross the 2,048-row block boundary. Original 20,592/7,632-case
+preflight inputs/results are preserved as exact prefix hashes, with extra stride
+cases appended. Mathematical tolerances and raw comparison gates are unchanged.
+
+Both existing shared-state inventories, requests, Source hashes and rejection
+records are unchanged. GaussianMixture retains 1,280 configurations, 2,517 fits,
+4,991 sample attempts, 43 paired sampling rejections and 32,377 comparisons.
+Strict sample-array differences decrease from 261 to 53. Bayesian mixtures retain
+all 1,536 configurations, 3,072 fits, 6,144 sample calls and 39,936 comparisons;
+the same 18 differing fields remain in three pre-existing restart/component-
+numbering cases. All 33,362 combined RNG comparisons are exact in each profile.
+Gaussian integer seeds retain 2,976 configurations, 2,560 successful fits, 464
+Source rejections and 35,744 groups: differing fields decrease from 345 to 100,
+comprising 96 sample arrays and the unchanged three lower_bound/one precision
+fields. No new failing case/field pairs appear in these three existing grids.
+All 280 existing Bayesian regression configurations/5,524 result groups pass.
+
+The unchanged 147-case raw factor grid improves from 15 strict differences to
+eight, confined to 16-/32-dimensional rank-one or repeated-spectrum inputs.
+All covariance reconstructions pass at 3e-12; the eight raw differences remain
+failures at 3e-8. Checked and optimized shared-state/factor outputs are byte-
+identical. No sign, rotation or subspace normalization is used to hide failures.
+
+A retained diagnostic of the first remaining Gaussian case finds stage-zero
+fitted covariance differences of 1.11e-16. Native and NumPy factors agree for the
+same native covariance to 3.47e-18 on the repeated-small-value component, but
+factors for the separately fitted Source covariance differ by 0.0064. Sample
+coordinates differ by about 0.016. The next fit has bit-identical covariances and
+matching samples. Thus this case requires fitting-reduction fidelity; it is not
+a Source-parity pass. Larger degenerate factor cases remain separate work.
+Full sklearn API/storage/numerical parity remains unfinished. Evidence is retained
+under validation/results/mixture_svd_blas.
+
+Terminal source/reference/failure-inventory audits pass. Cleanup removed 39
+exact owned TEMP executables, reclaiming 499,389,930 stored bytes.
+Hash-preserving compression of 950 retained files saved
+85,313,178 more bytes: 584,703,108 total (about 558 MiB).
+Post-cleanup numerical-input and dependency hashes pass. Sources, objects,
+modules, archives, primitive DLLs, logs, reports and diagnostics remain. User
+files were not removed.

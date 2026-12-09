@@ -49,6 +49,8 @@ def main():
                 pending.append(match.group(1).upper())
     root=Path(__file__).resolve().parents[1];target=root/'vendor/lapack-svd';(target/'src').mkdir(parents=True,exist_ok=True)
     names={name:'fsk_svd_'+name.lower() for name in symbols}
+    reference_definitions={name:'fsk_svd_'+name.lower() for name in ['DGEMV','DGER']}
+    for name in reference_definitions:names[name]='fsk_svd_numpy_'+name.lower()
     def rename(code):
         return re.sub(r"'(?:''|[^'])*'|\"(?:\"\"|[^\"])*\"|\b[A-Za-z]\w*\b",
                       lambda m:names.get(m.group().upper(),m.group()) if m.group()[0] not in "'\"" else m.group(),code)
@@ -72,6 +74,8 @@ def main():
             last_code=len(result)-1
         result=[line.rstrip() for line in result]
         converted='\n'.join(result).rstrip()+'\n'
+        if name in reference_definitions:
+            converted=converted.replace(names[name],reference_definitions[name])
         assert all(len(line)<=132 or line.lstrip().startswith(('!','#')) for line in result),path
         local=target/'src'/('fsk_svd_'+name.lower()+('.F90' if Path(path).suffix in ['.F','.F90'] else '.f90'))
         if not local.exists() or local.read_text()!=converted:local.write_text(converted)
@@ -83,8 +87,9 @@ def main():
                      'All defined routine identifiers prefixed fsk_svd_; character literals and documented upstream names retained.',
                      'Fixed source form converted to free form; native free-form sources and CPP directives retained.',
                      'Trailing whitespace and terminal blank lines removed without changing numerical tokens.',
+                     'DGEMV/DGER call sites use fsk_svd_numpy_ adapters; reference BLAS definitions retain fsk_svd_ names.',
                      'Referenced helper modules and their generic interfaces are namespaced with the same prefix.'],
-        definitions=names,files=manifest,license_sha256=hashlib.sha256(license).hexdigest())
+        definitions=names,reference_definitions=reference_definitions,files=manifest,license_sha256=hashlib.sha256(license).hexdigest())
     (target/'PROVENANCE.json').write_text(json.dumps(provenance,indent=2)+'\n')
     print('Imported LAPACK SVD closure:',len(manifest),'files;',len(names),'namespaced definitions',flush=True)
 

@@ -1,0 +1,46 @@
+{
+  "version": "0.3.29",
+  "target": "SkylakeX",
+  "sources": [
+    {
+      "file": "dgemv_t_4.c",
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/dgemv_t_4.c",
+      "sha256": "39b822a467de9c4233265dd4a9ec5c1e9e51bdc8a790ced52e5094dcc5d505b9"
+    },
+    {
+      "file": "dgemv_t_microk_haswell-4.c",
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/dgemv_t_microk_haswell-4.c",
+      "sha256": "4df957df017ecd927aa375c09346ceb6cb2016f946fa8ea6ce8990a2b177a097"
+    },
+    {
+      "file": "dgemv_n_4.c",
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/dgemv_n_4.c",
+      "sha256": "b7e2ac5874cec36cf030f90ec72f169303d36a0de69222d84757a162d5777bf9"
+    },
+    {
+      "file": "dgemv_n_microk_skylakex-4.c",
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/dgemv_n_microk_skylakex-4.c",
+      "sha256": "775a0dffe1c72c95520f0ba50afc5d09e1cdfe660af02c149bad8fb2030afc04"
+    },
+    {
+      "file": "daxpy.c",
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/daxpy.c",
+      "sha256": "fc1f1b2686e20dcec3020a1ddcf808c2d2dfcec0edce588118e6ff56c63a0b85"
+    },
+    {
+      "file": "daxpy_microk_skylakex-2.c",
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/daxpy_microk_skylakex-2.c",
+      "sha256": "6eae16a118f192968d707219ee1799a2f35158e90924c0813988eec186d7b373"
+    },
+    {
+      "file": "dger.c",
+      "url": "https://raw.githubusercontent.com/OpenMathLib/OpenBLAS/v0.3.29/kernel/x86_64/dger.c",
+      "sha256": "9143902cc05d393883dc39800719d83096a168e4165f79174a22a888ac31fac9"
+    }
+  ],
+  "adaptations": [
+    "DGEMV transpose/nontranspose reduction lanes and 2048-row blocking translated to scalar IEEE FMA operations.",
+    "DGER column scaling and contiguous AXPY FMA updates translated to scalar Fortran.",
+    "DGEMV/DGER reference routines retained for invalid-parameter diagnostics."
+  ]
+}

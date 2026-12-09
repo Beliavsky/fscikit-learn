@@ -146,7 +146,7 @@
    INTEGER            I, LASTV, LASTC
 !     ..
 !     .. External Subroutines ..
-   EXTERNAL           fsk_svd_dgemv, fsk_svd_dger
+   EXTERNAL           fsk_svd_numpy_dgemv, fsk_svd_numpy_dger
 !     ..
 !     .. External Functions ..
    LOGICAL            fsk_svd_lsame
@@ -194,12 +194,12 @@
 !
 !           w(1:lastc,1) := C(1:lastv,1:lastc)**T * v(1:lastv,1)
 !
-   CALL fsk_svd_dgemv( 'Transpose', LASTV, LASTC, ONE, C, LDC, V, INCV, &
+   CALL fsk_svd_numpy_dgemv( 'Transpose', LASTV, LASTC, ONE, C, LDC, V, INCV, &
   & ZERO, WORK, 1 )
 !
 !           C(1:lastv,1:lastc) := C(...) - v(1:lastv,1) * w(1:lastc,1)**T
 !
-   CALL fsk_svd_dger( LASTV, LASTC, -TAU, V, INCV, WORK, 1, C, LDC )
+   CALL fsk_svd_numpy_dger( LASTV, LASTC, -TAU, V, INCV, WORK, 1, C, LDC )
    END IF
    ELSE
 !
@@ -209,12 +209,12 @@
 !
 !           w(1:lastc,1) := C(1:lastc,1:lastv) * v(1:lastv,1)
 !
-   CALL fsk_svd_dgemv( 'No transpose', LASTC, LASTV, ONE, C, LDC, &
+   CALL fsk_svd_numpy_dgemv( 'No transpose', LASTC, LASTV, ONE, C, LDC, &
   & V, INCV, ZERO, WORK, 1 )
 !
 !           C(1:lastc,1:lastv) := C(...) - w(1:lastc,1) * v(1:lastv,1)**T
 !
-   CALL fsk_svd_dger( LASTC, LASTV, -TAU, WORK, 1, V, INCV, C, LDC )
+   CALL fsk_svd_numpy_dger( LASTC, LASTV, -TAU, WORK, 1, V, INCV, C, LDC )
    END IF
    END IF
    RETURN
