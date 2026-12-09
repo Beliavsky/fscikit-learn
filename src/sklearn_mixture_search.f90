@@ -1,5 +1,6 @@
 ! Typed sklearn 1.6.1 mixture constructor cloning/search (BSD contracts, MIT adapters).
 module sklearn_mixture_search
+ use sklearn_mixture_protocol,only:mixture_supported
  use sklearn_common,only:require
  use sklearn_parameter_space,only:parameter_value
  use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
@@ -7,14 +8,6 @@ module sklearn_mixture_search
  private
  public::mixture_supported,reset_mixture_fit,set_mixture_parameter
 contains
- logical function mixture_supported(model)result(ok)
-  class(*),intent(in)::model
-  ok=.false.
-  select type(model)
-  type is(gaussian_mixture);ok=.true.
-  type is(bayesian_gaussian_mixture);ok=.true.
-  end select
- end function
  subroutine reset_mixture_fit(model,handled)
   class(*),intent(inout)::model
   logical,intent(out)::handled

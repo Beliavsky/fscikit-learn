@@ -28518,3 +28518,69 @@ Terminal cleanup removed 25 exact owned TEMP executables, reclaiming
 artifacts/reports saved 79,790,901 more bytes: 981,407,072 total (about
 936 MiB). Post-cleanup provenance checks pass. Sources, modules, objects,
 archives, logs and reports remain; no user files were removed.
+
+
+## Mixture Pipeline, frozen storage and nested search (2026-12-08)
+
+GaussianMixture and BayesianGaussianMixture are supported as Pipeline tails,
+including nested Pipeline tails, feature unions/column preprocessing and
+NMF prefixes. Mixtures keep non-classifier tags and no class metadata.
+Prediction exposes integer/real component labels and posterior matrices;
+likelihood scoring ignores supported targets. Sparse features must be made
+dense by preprocessing before reaching a mixture. Storage-aware component
+bridges support frozen densifying Pipelines without enabling CSR numerical
+mixture kernels. Frozen bare mixtures accept no-op CSR fits as Pipeline tails
+but reject CSR queries. Frozen fit_predict remains unavailable.
+
+Pipeline fit_predict has dense/CSR overloads for omitted and real/integer
+vector/matrix targets. Its training labels are produced from the actual
+prefix fit_transform features, propagated through nested tails. A later
+transform(X) is deliberately not substituted for NMF's training codes.
+The new reference grid includes 160 witnesses where those two label arrays
+differ. Shared mixture constructor/search controls and numerical estimator
+bodies are unchanged. Dense model search now traverses these graphs and
+frozen tails while retaining non-classifier CV and component responses.
+
+Fresh fpm/public-facade integration and matching 305-artifact dependency
+interfaces pass. Checked and optimized profiles each pass 18 native suites,
+covering the new mixture paths, existing search, Pipeline dense/CSR/matrix,
+FrozenEstimator, feature composition, decomposition and neighbor/frozen
+responses. The native NMF smoke test retains MU; reference drivers explicitly
+select CD to match sklearn's constructor default. A preflight rank declaration
+was corrected before final validation. An initial reference run with mismatched
+NMF solver defaults was stopped; its reports, logs and driver sources remain
+under preliminary_mu_mismatch. No failed cases were removed or gates relaxed.
+
+The 1,600-case graph grid per profile passes all 1,040 accepted cases and
+560 matching rejections: 480 fit/method rejections and 80 CSR query rejections
+following successful no-op frozen fits. It crosses both mixtures, ten graph
+layouts, four covariance kinds, dense/CSR storage, five target modes and
+fit/fit_predict. Fitted metadata, capabilities, training/query labels,
+probabilities, per-sample likelihoods and mean scores match Source at unchanged
+3e-7 absolute/relative gates; discrete labels and capabilities compare exactly.
+Borrowed frozen reference scores remain exactly unchanged after fitting.
+
+The nested-search grid passes 576 fixtures and 6,624 candidate-fold/refit
+calls per profile, covering all four searches, scaler/NMF/frozen-densifier
+layouts, four covariance kinds, three target modes and two seeds. CV tables,
+means/stds, exact rankings/selections, responses and resource schedules match
+Source; native rank/first-best replay also passes. The existing 768-case
+standalone mixture grid remains byte-identical to 41b2b2e. All 776 existing
+decomposition-search native records remain identical, with the same 84 strict
+FA-sign/SparseCoder near-tie cases retained separately from new passing cases.
+
+Final provenance checks verify frozen inputs, module interfaces, binaries,
+reference counts, old-output identity and unchanged numerical estimator and
+mixture constructor-control source. Optimized flags apply only to the six
+changed bridge/controller modules; dependencies and drivers remain checked.
+No dependency, public estimator type or algorithm extension is added. Original
+MIT code retains existing upstream notices. Evidence: validation/results/
+mixture_pipeline. General sparse/matrix-target search and complete sklearn
+API, storage and numerical parity remain unfinished.
+
+Terminal cleanup removed 45 exact owned TEMP executables, reclaiming
+1,622,885,792 stored bytes. Hash-preserving compression of 668 retained
+artifacts/reports saved 103,652,664 more bytes: 1,726,538,456 total (about
+1.61 GiB). Post-cleanup provenance checks pass. Sources, modules, objects,
+archives, logs, preliminary evidence and reports remain; user files were
+not removed.

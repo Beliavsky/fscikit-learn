@@ -19844,3 +19844,44 @@ iteration/feature metadata and private fitted guards are reset, even for a
 fitted warm_start prototype. Neither mixture becomes a transformer. This
 addition covers standalone search; Pipeline/Frozen mixture integration and
 general sparse or matrix-target search are not established by it.
+
+
+## Mixture Pipeline tails and frozen component responses
+
+Pipeline accepts GaussianMixture and BayesianGaussianMixture as final
+estimators, including nested Pipeline tails. They retain kind zero and no
+classifier classes. fit accepts existing dense/CSR inputs and vector/matrix
+real or integer targets; mixture tails ignore targets and reject fit weights.
+CSR is accepted only when preprocessing produces dense features before the
+mixture. A sparse matrix reaching the mixture fit or query is rejected.
+
+fit_predict is available for direct/nested mixture tails, with optional real
+vector targets or required integer/vector/matrix overloads. It uses the
+prefix's actual training fit_transform result, including NMF training codes;
+it does not refit and then transform the original data to obtain labels.
+Predict/query paths continue to use normal fitted-prefix transformations.
+The native NMF type retains its documented MU default; select solver='cd'
+explicitly to match sklearn's NMF constructor default.
+
+predict_class returns integer component labels, while the existing predict
+adapter returns the same labels as reals. predict_proba delegates posterior
+responsibilities. score/score_samples delegate mean/per-sample likelihoods
+and ignore supported target arguments. Mixtures expose no transform, inverse,
+decision_function or predict_log_proba capability. Prefix slicing remains
+available for preprocessing-only transformations.
+
+FrozenEstimator recognizes fitted mixture state and feature counts, keeps a
+live reference, and delegates labels, probabilities and likelihoods. Its
+storage bridges allow CSR queries through a frozen Pipeline that densifies
+its input. A frozen bare mixture still rejects CSR queries. A fitted frozen
+mixture/Pipeline used as a Pipeline tail accepts a no-op CSR fit, as Source
+does; fit_predict stays unavailable for frozen tails. Neither a frozen model
+nor its borrowed estimator is retrained by this no-op fit.
+
+All four native model searches support dense mixture Pipeline graphs, nested
+parameter paths and frozen-Pipeline tails. Search keeps non-classifier tags
+while delegating component labels/probabilities and score_samples. General
+sparse search fitting, matrix-target search and direct standard FrozenEstimator
+search remain subject to their existing limits, including the pinned Source
+set_params return-value bug. New component storage bridges are internal
+adapters, not additional algorithms or public extensions.

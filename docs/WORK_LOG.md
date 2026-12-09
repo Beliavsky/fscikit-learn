@@ -21758,3 +21758,24 @@ Terminal cleanup removed 25 exact owned TEMP executables, reclaiming
 artifacts/reports saved 79,790,901 more bytes: 981,407,072 total (about
 936 MiB). Post-cleanup provenance checks pass. Sources, modules, objects,
 archives, logs and reports remain; no user files were removed.
+
+
+2026-12-08: Add Gaussian/Bayesian mixture Pipeline tails, nested fit_predict
+using actual prefix training codes, frozen component/CSR storage bridges,
+and dense nested/frozen model search without classifier tags. Fresh fpm
+facade and 305-artifact interfaces pass. Per profile: 18 native suites,
+1,600 graph cases (560 matching rejections, 160 training-code witnesses),
+576 search cases / 6,624 candidate-fold/refit calls, zero new strict failures.
+Standalone 768-case native output and all 776 old decomposition-search records
+remain identical; retain the same 84 prior strict cases. Explicit CD resolves
+a reference-fixture mismatch with the native NMF MU default; the preliminary
+run was stopped and retained. A preflight rank declaration was corrected.
+No estimator numerical bodies or constructor controls changed. Evidence:
+validation/results/mixture_pipeline. Complete translation remains active.
+
+Terminal cleanup removed 45 exact owned TEMP executables, reclaiming
+1,622,885,792 stored bytes. Hash-preserving compression of 668 retained
+artifacts/reports saved 103,652,664 more bytes: 1,726,538,456 total (about
+1.61 GiB). Post-cleanup provenance checks pass. Sources, modules, objects,
+archives, logs, preliminary evidence and reports remain; user files were
+not removed.

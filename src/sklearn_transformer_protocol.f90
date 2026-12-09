@@ -28,6 +28,8 @@ module sklearn_transformer_protocol
     procedure :: bridge_supports=>protocol_supports
     procedure :: bridge_classes=>protocol_classes
     procedure :: bridge_predict=>protocol_predict
+    procedure :: bridge_component_labels=>protocol_component_labels
+    procedure :: bridge_component_proba=>protocol_component_proba
     procedure :: bridge_labels=>protocol_labels
     procedure :: bridge_matrix=>protocol_matrix
     procedure :: bridge_proba=>protocol_proba
@@ -62,6 +64,20 @@ module sklearn_transformer_protocol
     end function
   end interface
 contains
+  recursive function protocol_component_labels(self,x)result(values)
+    class(dense_transformer),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    integer,allocatable::values(:)
+    call require(allocated(x%dense),'component prediction bridge requires dense input')
+    values=self%bridge_labels(x%dense)
+  end function
+  recursive function protocol_component_proba(self,x)result(values)
+    class(dense_transformer),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    call require(allocated(x%dense),'component probability bridge requires dense input')
+    values=self%bridge_proba(x%dense)
+  end function
   recursive real(dp)function protocol_score_storage(self,x)result(value)
     class(dense_transformer),intent(in)::self
     type(composition_matrix),intent(in)::x

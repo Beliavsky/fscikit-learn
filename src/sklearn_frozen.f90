@@ -1,6 +1,8 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
+  use sklearn_mixture_protocol,only:component_predictor_supported
   use sklearn_common, only: dp,require
   use sklearn_transformer_protocol, only: dense_transformer
   use sklearn_feature_extraction, only: feature_string
@@ -60,6 +62,8 @@ module sklearn_frozen
     procedure :: predict=>frozen_predict
     procedure :: bridge_predict=>frozen_predict
     procedure :: predict_class=>frozen_labels
+    procedure :: bridge_component_labels=>frozen_component_labels
+    procedure :: bridge_component_proba=>frozen_component_proba
     procedure :: bridge_labels=>frozen_labels
     procedure :: predict_matrix=>frozen_matrix
     procedure :: predict_multioutput=>frozen_matrix
@@ -147,6 +151,8 @@ contains
     type is(quantile_transformer);ok=allocated(model%quantiles_)
     type is(kbins_discretizer);ok=allocated(model%bin_edges_)
     type is(spline_transformer);ok=allocated(model%knots_)
+    type is(gaussian_mixture);ok=allocated(model%weights_)
+    type is(bayesian_gaussian_mixture);ok=allocated(model%weights_)
     type is(pca);ok=allocated(model%components_)
     type is(factor_analysis);ok=allocated(model%components_)
     type is(latent_dirichlet_allocation);ok=allocated(model%components_)
@@ -207,6 +213,8 @@ contains
     type is(quantile_transformer);n=model%n_features_in_
     type is(kbins_discretizer);if(allocated(model%n_bins_)) n=size(model%n_bins_)
     type is(spline_transformer);n=model%n_features_in_
+    type is(gaussian_mixture);if(allocated(model%means_))n=size(model%means_,2)
+    type is(bayesian_gaussian_mixture);if(allocated(model%means_))n=size(model%means_,2)
     type is(pca);if(allocated(model%components_)) n=size(model%components_,2)
     type is(factor_analysis);if(allocated(model%components_))n=size(model%components_,2)
     type is(latent_dirichlet_allocation);n=model%n_features_in_
@@ -258,7 +266,8 @@ contains
       ok=model%bridge_supports(name);return
     end select
     select case(name)
-    case('predict');ok=self%bridge_kind()>0
+    case('component_predict');ok=component_predictor_supported(self%estimator)
+    case('predict');ok=self%bridge_kind()>0.or.component_predictor_supported(self%estimator)
     case('score','score_samples','score_unsupervised')
       if(name=='score_samples')then
         ok=score_samples_supported(self%estimator)
@@ -275,6 +284,8 @@ contains
     case('inverse_transform');ok=self%can_inverse()
     case('predict_proba','predict_log_proba')
       select type(model=>self%estimator)
+      type is(gaussian_mixture);ok=name=='predict_proba'
+      type is(bayesian_gaussian_mixture);ok=name=='predict_proba'
       type is(mlp_classifier);ok=.true.
       type is(kneighbors_classifier);ok=name=='predict_proba'
       class default;ok=base_proba(model)
@@ -307,11 +318,43 @@ contains
     end if
     input=input_names(p,input_features);names=model_names(self%estimator,input)
   end function
+  recursive function frozen_component_labels(self,x)result(values)
+    class(frozen_estimator),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    integer,allocatable::values(:)
+    call ready(self,'predict')
+    call require(component_predictor_supported(self%estimator),'frozen estimator has no component response')
+    select type(model=>self%estimator)
+    type is(gaussian_mixture)
+      call require(allocated(x%dense),'mixture response requires dense input');values=model%predict(x%dense)
+    type is(bayesian_gaussian_mixture)
+      call require(allocated(x%dense),'mixture response requires dense input');values=model%predict(x%dense)
+    class is(dense_transformer);values=model%bridge_component_labels(x)
+    end select
+  end function
+  recursive function frozen_component_proba(self,x)result(values)
+    class(frozen_estimator),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    call ready(self,'predict_proba')
+    call require(component_predictor_supported(self%estimator),'frozen estimator has no component response')
+    select type(model=>self%estimator)
+    type is(gaussian_mixture)
+      call require(allocated(x%dense),'mixture response requires dense input');values=model%predict_proba(x%dense)
+    type is(bayesian_gaussian_mixture)
+      call require(allocated(x%dense),'mixture response requires dense input');values=model%predict_proba(x%dense)
+    class is(dense_transformer);values=model%bridge_component_proba(x)
+    end select
+  end function
   recursive function frozen_predict(self,x) result(y)
     class(frozen_estimator), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
-    call ready(self,'predict');call require(self%bridge_kind()==2,'use predict_class for a frozen classifier')
+    call ready(self,'predict')
+    if(component_predictor_supported(self%estimator))then
+      y=real(self%predict_class(x),dp);return
+    end if
+    call require(self%bridge_kind()==2,'use predict_class for a frozen classifier')
     select type(model=>self%estimator)
     class is(dense_transformer);y=model%bridge_predict(x)
     type is(mlp_regressor);y=model%predict(x)
@@ -322,8 +365,10 @@ contains
     class(frozen_estimator), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
-    call ready(self,'predict');call require(self%bridge_kind()==1,'use predict for a frozen regressor')
+    call ready(self,'predict');call require(self%bridge_kind()==1.or.component_predictor_supported(self%estimator),'use predict for a frozen regressor')
     select type(model=>self%estimator)
+    type is(gaussian_mixture);y=model%predict(x)
+    type is(bayesian_gaussian_mixture);y=model%predict(x)
     class is(dense_transformer);y=model%bridge_labels(x)
     type is(mlp_classifier);y=model%predict(x)
     class default;y=labels(model,x)
@@ -333,7 +378,11 @@ contains
     class(frozen_estimator), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:,:),v(:)
-    call ready(self,'predict');call require(self%bridge_kind()==2,'frozen matrix prediction requires a regressor')
+    call ready(self,'predict')
+    if(component_predictor_supported(self%estimator))then
+      v=self%predict(x);y=reshape(v,[size(v),1]);return
+    end if
+    call require(self%bridge_kind()==2,'frozen matrix prediction requires a regressor')
     select type(model=>self%estimator)
     class is(dense_transformer);y=model%bridge_matrix(x)
     type is(mlp_regressor);y=model%predict_multioutput(x)
@@ -358,6 +407,8 @@ contains
     real(dp), allocatable :: y(:,:)
     call ready(self,'predict_proba')
     select type(model=>self%estimator)
+    type is(gaussian_mixture);y=model%predict_proba(x)
+    type is(bayesian_gaussian_mixture);y=model%predict_proba(x)
     class is(dense_transformer);y=model%bridge_proba(x)
     type is(mlp_classifier);y=model%predict_proba(x)
     class default;y=probabilities(model,x)

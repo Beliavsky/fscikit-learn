@@ -2,6 +2,8 @@
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
   ! Internal inverse adapters are shared with model-selection delegation.
+  use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
+  use sklearn_mixture_protocol,only:mixture_supported,component_predictor_supported
   use sklearn_common, only: dp,require,check_xy
   use sklearn_sparse,only:csr_matrix
   use sklearn_csc,only:csr_from_csc
@@ -69,6 +71,8 @@ module sklearn_pipeline
     procedure :: bridge_supports=>pipeline_supports
     procedure :: bridge_classes=>pipeline_classes
     procedure :: bridge_predict=>pipeline_predict
+    procedure :: bridge_component_labels=>pipeline_component_labels
+    procedure :: bridge_component_proba=>pipeline_component_proba
     procedure :: bridge_labels=>pipeline_labels
     procedure :: bridge_matrix=>pipeline_predict_matrix
     procedure :: bridge_proba=>pipeline_proba
@@ -94,6 +98,22 @@ module sklearn_pipeline
     procedure,private::fit_csr_unsupervised,fit_csr_regression,fit_csr_classification,fit_csr_matrix,fit_csr_integer_matrix
     procedure :: fit_map_data=>fit_transform_unsupervised
     procedure, private :: fit_transform_regression,fit_transform_classification
+    procedure,private::mixture_fit_predict_dense_real
+    procedure,private::mixture_fit_predict_dense_integer
+    procedure,private::mixture_fit_predict_dense_matrix
+    procedure,private::mixture_fit_predict_dense_integer_matrix
+    procedure,private::mixture_fit_predict_csr_real
+    procedure,private::mixture_fit_predict_csr_integer
+    procedure,private::mixture_fit_predict_csr_matrix
+    procedure,private::mixture_fit_predict_csr_integer_matrix
+    generic::fit_predict=>mixture_fit_predict_dense_real, &
+      mixture_fit_predict_dense_integer, &
+      mixture_fit_predict_dense_matrix, &
+      mixture_fit_predict_dense_integer_matrix, &
+      mixture_fit_predict_csr_real, &
+      mixture_fit_predict_csr_integer, &
+      mixture_fit_predict_csr_matrix, &
+      mixture_fit_predict_csr_integer_matrix
     generic :: fit_transform=>fit_map_data,fit_transform_regression,fit_transform_classification
     procedure,private::mixed_fit_dd,mixed_fit_dr,mixed_fit_di,mixed_fit_dm,mixed_fit_dim
     procedure,private::mixed_fit_sd,mixed_fit_sr,mixed_fit_si,mixed_fit_sm,mixed_fit_sim
@@ -339,6 +359,9 @@ contains
       if(model%estimator_kind_==1)call record_classes(self,model)
       return
     type is(frozen_estimator)
+      if(component_predictor_supported(model))then
+        call require(model%is_fitted(),'FrozenEstimator wrapped estimator is not fitted');return
+      end if
       call require(.false.,'Pipeline frozen estimator has no CSR bridge')
     type is(transformed_target_regressor)
       call require(present(ym).or.present(yi).or.present(yr),'Pipeline regressor requires a target')
@@ -587,6 +610,14 @@ contains
     type(composition_matrix),intent(in)::x
     real(dp),allocatable::values(:),matrix(:,:)
     select type(model)
+    type is(gaussian_mixture)
+      call require(allocated(x%dense),'mixture prediction requires dense input');values=real(model%predict(x%dense),dp);return
+    type is(bayesian_gaussian_mixture)
+      call require(allocated(x%dense),'mixture prediction requires dense input');values=real(model%predict(x%dense),dp);return
+    type is(frozen_estimator)
+      if(component_predictor_supported(model))then
+        values=real(model%bridge_component_labels(x),dp);return
+      end if
     type is(pipeline)
       values=predict_storage_core(model,x);return
     type is(transformed_target_regressor)
@@ -613,11 +644,33 @@ contains
     character(*),intent(in)::method
     type(matrix_prediction)::response
     select type(model)
+    type is(gaussian_mixture)
+      call require(allocated(x%dense),'mixture response requires dense input')
+      select case(method)
+      case('predict');response%values=reshape(real(model%predict(x%dense),dp),[x%n_rows(),1]);response%vector_response=.true.
+      case('predict_proba');response%values=model%predict_proba(x%dense)
+      case default;call require(.false.,'mixture has no requested response')
+      end select
+    type is(bayesian_gaussian_mixture)
+      call require(allocated(x%dense),'mixture response requires dense input')
+      select case(method)
+      case('predict');response%values=reshape(real(model%predict(x%dense),dp),[x%n_rows(),1]);response%vector_response=.true.
+      case('predict_proba');response%values=model%predict_proba(x%dense)
+      case default;call require(.false.,'mixture has no requested response')
+      end select
     type is(pipeline)
       response=response_storage_core(model,x,method)
     type is(frozen_estimator)
+      if(component_predictor_supported(model))then
+        select case(method)
+        case('predict');response%values=reshape(real(model%bridge_component_labels(x),dp),[x%n_rows(),1]);response%vector_response=.true.
+        case('predict_proba');response%values=model%bridge_component_proba(x)
+        case default;call require(.false.,'mixture has no requested response')
+        end select
+        return
+      end if
       call require(allocated(x%dense),'Pipeline frozen estimator has no CSR response bridge')
-      response%array_classes=model%get_classes()
+      if(.not.component_predictor_supported(model))response%array_classes=model%get_classes()
       select case(method)
       case('predict');response%values=reshape(real(model%predict_class(x%dense),dp),[x%n_rows(),1]);response%vector_response=.true.
       case('predict_proba');response%values=model%predict_proba(x%dense)
@@ -641,7 +694,7 @@ contains
     integer::n
     z=through_storage(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no predict')
-    call require(estimator_kind(self%steps(n)%model)==2,'Pipeline vector predict requires a regressor')
+    call require(estimator_kind(self%steps(n)%model)==2.or.component_predictor_supported(self%steps(n)%model),'Pipeline vector predict requires a regressor')
     y=regression_storage(self%steps(n)%model,z)
   end function
   recursive function predict_matrix_storage_core(self,x)result(y)
@@ -657,6 +710,9 @@ contains
     type is(pipeline)
       y=predict_matrix_storage_core(model,z)
     type is(frozen_estimator)
+      if(component_predictor_supported(model))then
+        vector=real(model%bridge_component_labels(z),dp);y=reshape(vector,[size(vector),1]);return
+      end if
       call require(allocated(z%dense),'Pipeline frozen estimator has no CSR response bridge');y=model%predict_matrix(z%dense)
     type is(transformed_target_regressor)
       if(allocated(z%dense))then
@@ -687,7 +743,7 @@ contains
     integer::n
     z=through_storage(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no response')
-    call require(estimator_kind(self%steps(n)%model)==1,'Pipeline classification response requires a classifier')
+    call require(estimator_kind(self%steps(n)%model)==1.or.component_predictor_supported(self%steps(n)%model),'Pipeline classification response requires a classifier')
     response=class_response_storage(self%steps(n)%model,z,method)
   end function
   recursive real(dp)function score_storage_core(self,x,y,sample_weight)result(value)
@@ -991,7 +1047,7 @@ contains
         if(i<n.or.transform_final) then
           call require(transform_supported(step%model),'Pipeline step must support transform')
         else
-          call require(transform_supported(step%model).or.estimator_kind(step%model)>0,'Pipeline unsupported final model')
+          call require(transform_supported(step%model).or.estimator_kind(step%model)>0.or.component_predictor_supported(step%model),'Pipeline unsupported final model')
         end if
       end associate
     end do
@@ -1180,7 +1236,7 @@ contains
       allocate(z(0,0))
     end if
   end subroutine
-  recursive subroutine fit_storage_core(self,x,feature_names,transform_final,z,yr,yi,ym,weights)
+  recursive subroutine fit_storage_core(self,x,feature_names,transform_final,z,yr,yi,ym,weights,training_labels)
     class(pipeline), intent(inout) :: self
     type(composition_matrix),intent(inout)::x
     type(feature_string), optional, intent(in) :: feature_names(:)
@@ -1188,6 +1244,7 @@ contains
     type(composition_matrix),intent(out)::z
     real(dp), optional, intent(in) :: yr(:),ym(:,:),weights(:)
     integer, optional, intent(in) :: yi(:)
+    integer,allocatable,optional,intent(out)::training_labels(:)
     type(feature_string), allocatable :: names(:),checked(:)
     type(composition_matrix)::work,discard
     integer, allocatable :: target(:)
@@ -1218,8 +1275,43 @@ contains
           end if
           call move_composition(discard,work);step%output_width_=work%n_cols()
         else
+          select type(model=>step%model)
+          type is(gaussian_mixture)
+            call require(.not.present(weights),'mixture fit does not accept sample_weight')
+            call require(allocated(work%dense),'mixture fitting requires dense input')
+            if(present(training_labels))then
+              training_labels=model%fit_predict(work%dense)
+            else
+              call model%fit(work%dense)
+            end if
+            cycle
+          type is(bayesian_gaussian_mixture)
+            call require(.not.present(weights),'mixture fit does not accept sample_weight')
+            call require(allocated(work%dense),'mixture fitting requires dense input')
+            if(present(training_labels))then
+              training_labels=model%fit_predict(work%dense)
+            else
+              call model%fit(work%dense)
+            end if
+            cycle
+          type is(pipeline)
+            if(present(training_labels))then
+              block
+                type(composition_matrix)::inner_input,inner_result
+                inner_input=work
+                call fit_storage_core(model,inner_input,names,.false.,inner_result,yr,yi,ym,weights,training_labels)
+              end block
+              cycle
+            end if
+          end select
           if(allocated(work%sparse))then
             call fit_sparse_tail(self,step%model,work%sparse,names,yr,yi,ym,weights)
+            select type(model=>step%model)
+            type is(frozen_estimator)
+              if(i==1.and.component_predictor_supported(model))then
+                if(model%bridge_features()>0)self%n_features_in_=model%bridge_features()
+              end if
+            end select
             cycle
           end if
           kind=estimator_kind(step%model)
@@ -1313,6 +1405,102 @@ contains
       if(allocated(metadata%classes))self%classes_multi_=metadata%classes
     end select
   end subroutine
+  recursive function mixture_fit_predict_dense_real(self,x,y,sample_weight,feature_names)result(labels)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),optional,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    integer,allocatable::labels(:)
+    type(composition_matrix)::input,result
+    call require(self%bridge_supports('fit_predict'),'Pipeline final estimator has no fit_predict')
+    input%dense=x
+    call fit_storage_core(self,input,feature_names,.false.,result,yr=y,weights=sample_weight,training_labels=labels)
+  end function
+  recursive function mixture_fit_predict_dense_integer(self,x,y,sample_weight,feature_names)result(labels)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    integer,allocatable::labels(:)
+    type(composition_matrix)::input,result
+    call require(self%bridge_supports('fit_predict'),'Pipeline final estimator has no fit_predict')
+    input%dense=x
+    call fit_storage_core(self,input,feature_names,.false.,result,yi=y,weights=sample_weight,training_labels=labels)
+  end function
+  recursive function mixture_fit_predict_dense_matrix(self,x,y,sample_weight,feature_names)result(labels)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    integer,allocatable::labels(:)
+    type(composition_matrix)::input,result
+    call require(self%bridge_supports('fit_predict'),'Pipeline final estimator has no fit_predict')
+    input%dense=x
+    call fit_storage_core(self,input,feature_names,.false.,result,ym=y,weights=sample_weight,training_labels=labels)
+  end function
+  recursive function mixture_fit_predict_dense_integer_matrix(self,x,y,sample_weight,feature_names)result(labels)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    integer,allocatable::labels(:)
+    type(composition_matrix)::input,result
+    call require(self%bridge_supports('fit_predict'),'Pipeline final estimator has no fit_predict')
+    input%dense=x
+    call fit_storage_core(self,input,feature_names,.false.,result,ym=real(y,dp),weights=sample_weight,training_labels=labels)
+  end function
+  recursive function mixture_fit_predict_csr_real(self,x,y,sample_weight,feature_names)result(labels)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    integer,allocatable::labels(:)
+    type(composition_matrix)::input,result
+    call require(self%bridge_supports('fit_predict'),'Pipeline final estimator has no fit_predict')
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.false.,result,yr=y,weights=sample_weight,training_labels=labels)
+  end function
+  recursive function mixture_fit_predict_csr_integer(self,x,y,sample_weight,feature_names)result(labels)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    integer,allocatable::labels(:)
+    type(composition_matrix)::input,result
+    call require(self%bridge_supports('fit_predict'),'Pipeline final estimator has no fit_predict')
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.false.,result,yi=y,weights=sample_weight,training_labels=labels)
+  end function
+  recursive function mixture_fit_predict_csr_matrix(self,x,y,sample_weight,feature_names)result(labels)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    integer,allocatable::labels(:)
+    type(composition_matrix)::input,result
+    call require(self%bridge_supports('fit_predict'),'Pipeline final estimator has no fit_predict')
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.false.,result,ym=y,weights=sample_weight,training_labels=labels)
+  end function
+  recursive function mixture_fit_predict_csr_integer_matrix(self,x,y,sample_weight,feature_names)result(labels)
+    class(pipeline),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    integer,allocatable::labels(:)
+    type(composition_matrix)::input,result
+    call require(self%bridge_supports('fit_predict'),'Pipeline final estimator has no fit_predict')
+    input%sparse=x
+    call fit_storage_core(self,input,feature_names,.false.,result,ym=real(y,dp),weights=sample_weight,training_labels=labels)
+  end function
   recursive subroutine fit_unsupervised(self,x,feature_names)
     class(pipeline), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -1501,6 +1689,22 @@ contains
         y=labels(model,x)
       end if
     end select
+  end function
+  recursive function pipeline_component_labels(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    integer,allocatable::values(:)
+    type(matrix_prediction)::response
+    call require(self%bridge_supports('component_predict'),'Pipeline has no component response')
+    response=response_storage_core(self,x,'predict');values=int(response%values(:,1))
+  end function
+  recursive function pipeline_component_proba(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(matrix_prediction)::response
+    call require(self%bridge_supports('component_predict'),'Pipeline has no component response')
+    response=response_storage_core(self,x,'predict_proba');values=response%values
   end function
   recursive function pipeline_labels(self,x)result(values)
     class(pipeline),intent(in)::self
@@ -1868,7 +2072,18 @@ contains
     case('get_feature_names_out');ok=.true.
     case('transform','fit_transform');ok=transform_supported(self)
     case('inverse_transform');ok=self%can_inverse()
-    case('predict');ok=estimator_kind(self)>0
+    case('component_predict','fit_predict')
+      if(self%steps(n)%action/='model')return
+      if(.not.allocated(self%steps(n)%model))return
+      if(name=='component_predict')then
+        ok=component_predictor_supported(self%steps(n)%model)
+      else
+        select type(model=>self%steps(n)%model)
+        type is(pipeline);ok=model%bridge_supports('fit_predict')
+        class default;ok=mixture_supported(model)
+        end select
+      end if
+    case('predict');ok=estimator_kind(self)>0.or.self%bridge_supports('component_predict')
     case('score','score_unsupervised','score_samples')
       if(name=='score')ok=estimator_kind(self)>0
       if(self%steps(n)%action/='model')return
@@ -1884,6 +2099,8 @@ contains
       select type(model=>self%steps(n)%model)
       type is(pipeline);ok=model%bridge_supports(name)
       type is(frozen_estimator);ok=model%has_method(name)
+      type is(gaussian_mixture);ok=name=='predict_proba'
+      type is(bayesian_gaussian_mixture);ok=name=='predict_proba'
       type is(kneighbors_classifier);ok=name=='predict_proba'
       class default
         ok=matrix_classifier_method(model,name)

@@ -1,0 +1,25 @@
+! Internal component-response capabilities, distinct from classifier tags (MIT).
+module sklearn_mixture_protocol
+ use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
+ use sklearn_transformer_protocol,only:dense_transformer
+ implicit none
+ private
+ public::mixture_supported,component_predictor_supported
+contains
+ logical function mixture_supported(model)result(ok)
+  class(*),intent(in)::model
+  ok=.false.
+  select type(model)
+  type is(gaussian_mixture);ok=.true.
+  type is(bayesian_gaussian_mixture);ok=.true.
+  end select
+ end function
+ recursive logical function component_predictor_supported(model)result(ok)
+  class(*),intent(in)::model
+  ok=mixture_supported(model)
+  select type(model)
+  class is(dense_transformer)
+   ok=model%bridge_kind()==0.and.model%bridge_supports('component_predict')
+  end select
+ end function
+end module
