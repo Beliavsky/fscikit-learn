@@ -28736,3 +28736,60 @@ of 636 retained artifacts/reports saved
 233,865,719 more bytes: 475,782,637 total (about
 454 MiB). Post-cleanup provenance checks pass. Sources, modules,
 objects, archives, logs and reports remain; no user files were removed.
+
+
+## KMeans callable initialization (2026-12-08)
+
+KMeans dense/CSR estimators and functional k_means accept typed callable
+initializers. Public kmeans_initializer/kmeans_csr_initializer contracts take
+read-only features, n_clusters and an advancing legacy_random_state, returning
+a finite dense center matrix. Estimator pointer fields are selected with
+init='callable'; functional callers can pass procedures directly. Dense inputs
+are already centered, CSR inputs remain uncentered sparse objects, and returned
+centers use the received coordinate system. Sample weights are not passed to
+the callback. Each restart invokes it; auto n_init=0 means ten restarts, while
+positive restart counts are honored. Existing built-in/fixed-array behavior is
+unchanged. fit_predict/fit_transform forward callbacks and caller-owned streams.
+Ordinary assignment preserves callback pointers. Input mutation is excluded by
+the typed native interface. Fixed centers and callbacks cannot be selected together.
+
+The fresh fpm/public-facade consumer and matching 305-artifact dependency
+snapshot pass. Checked and optimized profiles each pass ten native suites
+spanning callbacks, weighted Lloyd/Elkan, k-means++ seeding, shared-state,
+MiniBatch/bisecting users, sparse spectral clustering and affinity state.
+Nine native guards reject missing dense/CSR/functional callbacks, malformed
+or nonfinite centers and conflicting fixed centers. Four corresponding bad
+return cases are independently rejected by Source for dense/CSR data.
+
+Each profile passes 1,296 new configurations / 5,184 successive fits / 24,192
+callback invocations / 10,368 exact state-array checks, with no strict failures.
+The grid covers deterministic, integer-index/normal and uniform-index/normal
+callbacks; dense/CSR/alternating features; estimator/functional/mixed calls;
+Lloyd/Elkan; auto/one/three restarts; short/long iteration caps; two seeds
+including uint32 4294967295; cached Gaussian state; and unit/zero-containing
+weights. Per-restart traces expose received column sums, first rows and
+returned centers. Fitted centers/inertia, exact labels and iteration/restart
+metadata, predictions, distances, weighted scores and wrapper outputs match
+Source at unchanged 3e-8 absolute/relative gates. State suffixes include five
+normal and 630 raw uint32 values per fit. Functional outputs are independently
+replayed by Source estimators on copied states, including exact stream checks.
+
+The existing 896-case KMeans/Bisecting shared-state grid passes 3,584 fits and
+7,168 state-array checks. Existing full Lloyd and Elkan grids each pass 9,324
+configurations / 65,268 groups with max_scaled_error=0, in both profiles.
+Removing only callback interfaces, fields, validation, dispatch and auto-run
+selection exactly reproduces the complete pre-change 6118912 core/cluster
+modules. Frozen inputs/interfaces/binaries and terminal outcomes pass the
+audit. Optimized flags apply only to those two changed modules; dependencies
+and drivers remain checked. Original MIT adapters retain existing sklearn
+and NumPy notices. No dependency, core type or public extension is added.
+Evidence: validation/results/kmeans_callback. MiniBatch/Bisecting callback
+initialization, general KMeans composition/search integration and complete
+sklearn parity remain unfinished.
+
+Terminal cleanup removed 29 exact owned TEMP executables,
+reclaiming 254,853,352 stored bytes. Hash-preserving compression
+of 640 retained artifacts/reports saved
+510,261,042 more bytes: 765,114,394 total (about
+730 MiB). Post-cleanup provenance checks pass. Sources, modules,
+objects, archives, logs and reports remain; no user files were removed.

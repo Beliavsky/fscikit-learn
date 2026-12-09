@@ -15,6 +15,23 @@ module sklearn_kmeans_core
   private
   public::k_means,kmeans_result,kmeans_labels,kmeans_distances,kmeans_inertia
   public::kmeans_single_state,kmeans_random_state,kmeans_fixed_inertia
+  public::kmeans_initializer,kmeans_csr_initializer
+  abstract interface
+    function kmeans_initializer(x,n_clusters,random_state)result(centers)
+      import dp,legacy_random_state
+      real(dp),intent(in)::x(:,:)
+      integer,intent(in)::n_clusters
+      type(legacy_random_state),intent(inout)::random_state
+      real(dp),allocatable::centers(:,:)
+    end function
+    function kmeans_csr_initializer(x,n_clusters,random_state)result(centers)
+      import dp,csr_matrix,legacy_random_state
+      type(csr_matrix),intent(in)::x
+      integer,intent(in)::n_clusters
+      type(legacy_random_state),intent(inout)::random_state
+      real(dp),allocatable::centers(:,:)
+    end function
+  end interface
   type::kmeans_result
     real(dp),allocatable::centers(:,:)
     integer,allocatable::labels(:)
@@ -171,7 +188,7 @@ contains
     if(present(tol))tolerance=tol
     if(present(seed))random_seed=seed
     if(present(init))then
-      call require(init=='random'.or.init=='k-means++','unknown KMeans initialization')
+      call require(init=='random'.or.init=='k-means++'.or.init=='callable','unknown KMeans initialization')
       method=init
     end if
     if(present(algorithm))call require(algorithm=='lloyd'.or.algorithm=='elkan','unknown KMeans algorithm')
@@ -180,11 +197,11 @@ contains
     call require(tolerance>=0,'KMeans tolerance must be nonnegative')
     call require(random_seed>=0,'KMeans seed must be nonnegative')
     if(runs==0)then
-      runs=1;if(method=='random')runs=10
+      runs=1;if(method=='random'.or.method=='callable')runs=10
     end if
   end subroutine
   function fit_dense(x,n_clusters,sample_weight,init,n_init,max_iter,tol,random_state,init_centers,algorithm, &
-    random_state_stream)result(result)
+    random_state_stream,init_callback)result(result)
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::n_clusters
     real(dp),optional,intent(in)::sample_weight(:),tol,init_centers(:,:)
@@ -192,6 +209,7 @@ contains
     character(*),optional,intent(in)::init,algorithm
     type(kmeans_result)::result
     type(legacy_random_state),optional,intent(inout)::random_state_stream
+    procedure(kmeans_initializer),optional::init_callback
     real(dp),allocatable::z(:,:),mean(:),var(:),w(:),centers(:,:)
     integer::n,p,runs,limit,seed,i,j,run
     real(dp)::tolerance,scaled
@@ -201,6 +219,10 @@ contains
     logical::modes(size(ieee_all)),flags(size(ieee_all))
     call check_x(x);n=size(x,1);p=size(x,2)
     call controls(n,n_clusters,n_init,max_iter,tol,random_state,init,algorithm,runs,limit,tolerance,seed,method)
+    if(method=='callable')then
+      call require(present(init_callback), 'KMeans initializer callback is not associated for this storage')
+      call require(.not.present(init_centers),'KMeans callback and fixed initial centers are mutually exclusive')
+    end if
     w=weights(n,sample_weight)
     if(present(init_centers))then
       call check_x(init_centers)
@@ -231,6 +253,10 @@ contains
     do run=1,runs
       if(present(init_centers))then
         centers=init_centers-spread(mean,1,n_clusters)
+      else if(method=='callable')then
+        centers=init_callback(z,n_clusters,rng)
+        call check_x(centers)
+        call require(all(shape(centers)==[n_clusters,p]),'KMeans callback center shape mismatch')
       else if(method=='k-means++')then
         call kmeans_plusplus_state(z,n_clusters,rng,centers,w)
       else
@@ -248,13 +274,14 @@ contains
     if(present(random_state_stream))random_state_stream=rng
     call restore(modes,flags)
   end function
-  function fit_sparse(x,n_clusters,sample_weight,init,n_init,max_iter,tol,random_state,init_centers,algorithm,random_state_stream)result(result)
+  function fit_sparse(x,n_clusters,sample_weight,init,n_init,max_iter,tol,random_state,init_centers,algorithm,random_state_stream,init_csr_callback)result(result)
     type(csr_matrix),intent(in)::x
     integer,intent(in)::n_clusters
     real(dp),optional,intent(in)::sample_weight(:),tol,init_centers(:,:)
     integer,optional,intent(in)::n_init,max_iter,random_state
     character(*),optional,intent(in)::init,algorithm
     type(legacy_random_state),optional,intent(inout)::random_state_stream
+    procedure(kmeans_csr_initializer),optional::init_csr_callback
     type(kmeans_result)::result,candidate
     real(dp),allocatable::w(:),centers(:,:)
     integer::runs,limit,seed,run
@@ -265,6 +292,10 @@ contains
     logical::modes(size(ieee_all)),flags(size(ieee_all))
     call sparse_check(x)
     call controls(x%n_rows,n_clusters,n_init,max_iter,tol,random_state,init,algorithm,runs,limit,tolerance,seed,method)
+    if(method=='callable')then
+      call require(present(init_csr_callback), 'KMeans initializer callback is not associated for this storage')
+      call require(.not.present(init_centers),'KMeans callback and fixed initial centers are mutually exclusive')
+    end if
     w=weights(x%n_rows,sample_weight)
     if(present(init_centers))then
       call check_x(init_centers)
@@ -279,6 +310,10 @@ contains
     do run=1,runs
       if(present(init_centers))then
         centers=init_centers
+      else if(method=='callable')then
+        centers=init_csr_callback(x,n_clusters,rng)
+        call check_x(centers)
+        call require(all(shape(centers)==[n_clusters,x%n_cols]),'KMeans callback center shape mismatch')
       else if(method=='k-means++')then
         call kmeans_plusplus_state(x,n_clusters,rng,centers,w)
       else

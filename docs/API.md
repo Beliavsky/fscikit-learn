@@ -19968,3 +19968,46 @@ equal-similarity/equal-preference shortcuts consume no draws. Prediction does
 not consume the stream. Full uint32 seeds can be supplied through the existing
 seed_legacy_uint32 helper. Automatic composition/search stream forwarding is
 not provided. This changes no message-update or integer-seeded arithmetic.
+
+
+## KMeans callable initialization
+
+KMeans supports init='callable' with procedure-pointer components init_callback
+for dense data and init_csr_callback for CSR data. Their public abstract
+interfaces, kmeans_initializer and kmeans_csr_initializer, are exported through
+sklearn_cluster and the sklearn facade. Both callbacks have the contract:
+
+    function initialize(x, n_clusters, random_state) result(centers)
+        ! x: real(dp), intent(in) :: x(:,:) -- or type(csr_matrix), intent(in)
+        ! n_clusters: integer, intent(in)
+        ! random_state: type(legacy_random_state), intent(inout)
+        ! centers: real(dp), allocatable :: centers(:,:)
+    end function
+
+The returned dense matrix must be finite and have shape (n_clusters,n_features).
+Dense callbacks receive centered working features and return centers in that
+same coordinate system; the fitted centers are shifted back by the ordinary
+solver. CSR callbacks receive uncentered sparse features without implicit
+densification by the initializer adapter. The callback may explicitly convert
+its input if desired. Input features are read-only in the typed native contract.
+Sample weights affect the solver but are not passed to the callback, following
+sklearn's callable protocol. Each restart invokes the callback with the same
+advancing stream. n_init=0 (auto) means ten callable restarts; positive values
+are honored. Existing KMeans constructor defaults are unchanged.
+
+    model%init = 'callable'
+    model%init_callback => initialize
+    model%init_csr_callback => initialize_sparse
+    call model%fit(x, sample_weight=w, random_state_stream=stream)
+
+The functional k_means interface accepts a direct procedure using init_callback
+for dense features or init_csr_callback for CSR features, together with
+init='callable'. fit_predict and fit_transform delegate the estimator callbacks.
+Procedure-pointer assignment survives ordinary estimator assignment. Callback
+procedures must remain valid while the estimator uses them. Selecting a
+callback and fixed initial centers together is rejected. Missing callbacks,
+wrong returned shapes and nonfinite centers are diagnosed by native guards.
+Built-in initialization ignores callback components unless init='callable'.
+This adds callable KMeans initialization only; corresponding callback paths
+in MiniBatchKMeans and BisectingKMeans, and automatic composition/search
+support for KMeans, remain unfinished.

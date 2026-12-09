@@ -21818,3 +21818,14 @@ and 570 CSR fixtures. No numerical arithmetic changed. Corrected stale coverage
 introduction. Frozen/provenance audits and post-validation executable cleanup
 pass; retained artifacts compressed without content changes. Evidence:
 validation/results/affinity_state. Full sklearn parity unfinished.
+
+
+2026-12-08: Added typed KMeans dense/CSR callable initialization for estimators,
+functional k_means and fit wrappers, with centered dense inputs, CSR storage,
+ten auto restarts, per-restart stream advancement and shape/finite guards.
+Fresh fpm facade and ten native suites pass in checked/O3 profiles. Each passes
+1,296 callback cases / 24,192 calls, nine native/four Source rejection guards,
+896 retained state cases and both 9,324-case Lloyd/Elkan baselines. Existing
+solver arithmetic is unchanged. Frozen/provenance audits and post-validation
+cleanup pass; retained artifacts compressed without content changes. Evidence:
+validation/results/kmeans_callback. Full sklearn parity unfinished.

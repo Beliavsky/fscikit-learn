@@ -1,6 +1,7 @@
 module sklearn_cluster
   use sklearn_dbscan,only:dbscan,dbscan_result
   use sklearn_kmeans_core,only:k_means,kmeans_result,kmeans_labels,kmeans_distances,kmeans_inertia
+  use sklearn_kmeans_core,only:kmeans_initializer,kmeans_csr_initializer
   use sklearn_hierarchy,only:ward_tree,linkage_tree,hierarchy_result
   use sklearn_sparse,only:csr_matrix
   use sklearn_neighbors,only:nearest_neighbors
@@ -25,7 +26,7 @@ module sklearn_cluster
   use sklearn_optics, only: optics,cluster_optics_dbscan,cluster_optics_xi,compute_optics_graph,optics_graph_result
   implicit none
   private
-  public :: k_means,kmeans_result
+  public :: k_means,kmeans_result,kmeans_initializer,kmeans_csr_initializer
   public :: kmeans_plusplus
   public :: bisecting_kmeans,mini_batch_kmeans
   public :: spectral_coclustering,spectral_biclustering
@@ -85,6 +86,8 @@ module sklearn_cluster
     logical :: converged_=.false.
     real(dp), allocatable :: initial_centers(:,:),cluster_centers_(:,:)
     integer, allocatable :: labels_(:)
+    procedure(kmeans_initializer),pointer,nopass::init_callback=>null()
+    procedure(kmeans_csr_initializer),pointer,nopass::init_csr_callback=>null()
   contains
     procedure,private::fit_dense=>kmeans_fit,fit_sparse=>kmeans_fit_sparse
     generic::fit=>fit_dense,fit_sparse
@@ -942,13 +945,14 @@ contains
     real(dp),optional,intent(in)::init_centers(:,:),sample_weight(:)
     type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(kmeans_result)::result
+    if(self%init=='callable')call require(associated(self%init_callback),'KMeans initializer callback is not associated for this storage')
     if(present(init_centers))then
       result=k_means(x,self%n_clusters,sample_weight=sample_weight,init=self%init,n_init=self%n_init, &
-        max_iter=self%max_iter,tol=self%tol,random_state=self%random_state,init_centers=init_centers,algorithm=self%algorithm,random_state_stream=random_state_stream)
+        max_iter=self%max_iter,tol=self%tol,random_state=self%random_state,init_centers=init_centers,algorithm=self%algorithm,random_state_stream=random_state_stream,init_callback=self%init_callback)
     else
       result=k_means(x,self%n_clusters,sample_weight=sample_weight,init=self%init,n_init=self%n_init, &
         max_iter=self%max_iter,tol=self%tol,random_state=self%random_state,init_centers=self%initial_centers, &
-        algorithm=self%algorithm,random_state_stream=random_state_stream)
+        algorithm=self%algorithm,random_state_stream=random_state_stream,init_callback=self%init_callback)
     end if
     call kmeans_store(self,result)
   end subroutine
@@ -995,13 +999,14 @@ contains
     real(dp),optional,intent(in)::init_centers(:,:),sample_weight(:)
     type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(kmeans_result)::result
+    if(self%init=='callable')call require(associated(self%init_csr_callback),'KMeans initializer callback is not associated for this storage')
     if(present(init_centers))then
       result=k_means(x,self%n_clusters,sample_weight=sample_weight,init=self%init,n_init=self%n_init, &
-        max_iter=self%max_iter,tol=self%tol,random_state=self%random_state,init_centers=init_centers,algorithm=self%algorithm,random_state_stream=random_state_stream)
+        max_iter=self%max_iter,tol=self%tol,random_state=self%random_state,init_centers=init_centers,algorithm=self%algorithm,random_state_stream=random_state_stream,init_csr_callback=self%init_csr_callback)
     else
       result=k_means(x,self%n_clusters,sample_weight=sample_weight,init=self%init,n_init=self%n_init, &
         max_iter=self%max_iter,tol=self%tol,random_state=self%random_state,init_centers=self%initial_centers, &
-        algorithm=self%algorithm,random_state_stream=random_state_stream)
+        algorithm=self%algorithm,random_state_stream=random_state_stream,init_csr_callback=self%init_csr_callback)
     end if
     call kmeans_store(self,result)
   end subroutine
