@@ -22186,3 +22186,19 @@ and unchanged failure inventories. Source/dependency/reference audits pass.
 Removed 59 verified owned executables and compressed 661 retained files without
 hash changes; recovered 834,656,073 stored bytes. Protected user files untouched.
 Overall translation goal remains active; local commit only, no push.
+
+
+2026-12-09: Bayesian empirical priors and precision-Cholesky log determinants.
+Translated NumPy mean/sample covariance/variance conventions and sklearn's
+precision determinant reduction; explicit mean priors skip unused data means.
+Fresh fpm/public facade and 19 native suites/profile pass. All 776 prior and
+192 determinant cases are bit-exact in both profiles. Existing covariance,
+tied and statistics input/output hashes unchanged. Pipeline/search and 5,524
+regression groups pass/profile. Raw shared-state parity is mixed: checked
+0->18 newly failing fields (59,71,395); optimized 18->6 (395), resolving 12
+without new case/field occurrences. All 18,432 RNG checks exact/profile.
+Fitted groups agree below 2.9e-14 after a separate component reversal diagnostic;
+raw labels/samples/parameters remain failures. Audits pass. Removed 73 exact
+owned executables and compressed 669 retained files hash-preservingly;
+recovered 872,504,127 stored bytes. Protected user files not modified/staged.
+Overall translation goal remains active. Local commit only; no push.

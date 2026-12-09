@@ -4865,3 +4865,25 @@ LICENSES/scikit-learn-COPYING; original native integration remains MIT.
 validation/compare_bayesian_covariance.py calls the actual four upstream
 methods and records the source-file SHA-256 alongside each reference inventory.
 No new external runtime or public extension is introduced.
+
+
+### Bayesian default data priors
+
+The internal data-derived mean and covariance priors follow scikit-learn 1.6.1
+mixture/_bayesian_mixture.py (_check_means_parameters and
+_checkcovariance_prior_parameter), NumPy 2.2.6 lib/_function_base_impl.py cov,
+and _core/_methods.py mean/variance reductions. Original BSD notices remain in
+LICENSES/scikit-learn-COPYING and LICENSES/numpy-COPYING. Original native
+integration remains MIT. The existing attributed self-product dispatch retains
+its scalar BLAS convention; no new binary dependency is introduced. Actual
+reference-method calls and sklearn/NumPy file hashes are recorded by
+validation/compare_bayesian_priors.py.
+
+
+### Bayesian precision-Cholesky log determinants
+
+The internal precision determinant reduction follows scikit-learn 1.6.1
+mixture/_gaussian_mixture.py _compute_log_det_cholesky, using sums of logarithms
+of the precision-Cholesky diagonal and spherical scalar scaling. Original BSD
+terms remain in LICENSES/scikit-learn-COPYING. Native integration remains MIT;
+reference source hashes are recorded by validation/compare_bayesian_logdet.py.

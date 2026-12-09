@@ -20402,3 +20402,29 @@ reference tests invoke all four actual sklearn 1.6.1 Wishart methods; raw
 component-label and sampled-coordinate failures remain recorded separately.
 Source BSD attribution remains in THIRD_PARTY_NOTICES.md and
 LICENSES/scikit-learn-COPYING; original native integration remains MIT.
+
+
+## Bayesian default data priors and precision determinants (2026-12-09)
+
+Default mean priors now use NumPy's C-order axis reduction, including pairwise
+summation for a single feature. Full/tied covariance priors use the centered
+self-product and reciprocal sample normalization from np.cov(X.T). Diagonal
+priors use axis-wise sample variance; spherical priors use the pairwise mean
+of those variances. Explicit mean priors skip the unused default mean
+calculation. Default covariance is still computed around the empirical data
+mean when a separate explicit component-mean prior is supplied.
+
+Precision log determinants now use the pairwise sum of logarithms of the
+precision-Cholesky diagonal, including for full and tied covariance. They no
+longer use the algebraically equivalent negative sum of covariance-Cholesky
+logs. Spherical covariance uses the feature count times one precision log,
+matching the source convention. The helper is internal and is not exported
+by the sklearn facade. Cholesky factorization and triangular solve backends
+retain their existing implementations.
+
+These exact primitive conventions can change which near-equal restart wins.
+Raw fitted labels, sampled arrays and fitted parameter comparisons remain
+unaligned and are retained as failures where different. Primitive parity does
+not establish complete estimator parity. Source sklearn/NumPy BSD terms and
+file hashes are recorded in THIRD_PARTY_NOTICES.md, retained licenses and the
+reference reports; original native integration remains MIT.

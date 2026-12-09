@@ -29683,3 +29683,60 @@ bytes. Hash-preserving compression of 661 retained files saved 72,694,894 more
 bytes: 834,656,073 total (about 796 MiB). Post-cleanup source/dependency hashes
 pass. Sources, objects, modules, archives, reports and diagnostics remain.
 Protected user files were not read or changed.
+
+
+## Bayesian default priors and precision determinants (2026-12-09)
+
+Bayesian default means now follow NumPy's C-order reductions, including the
+single-feature pairwise case. Full/tied data covariance priors use the centered
+self-product and reciprocal sample normalization of np.cov(X.T); diagonal and
+spherical priors follow NumPy sample-variance reductions. Explicit mean priors
+skip the unused empirical-mean calculation, while default covariance remains
+centered on the data mean. Precision log determinants now sum logarithms of
+the inverse-Cholesky diagonal; spherical determinants scale one logarithm by
+the feature count. The previous negative covariance-Cholesky logarithms are
+no longer substituted for this source expression. Native estimator signatures
+and learned-array layouts remain stable. Helpers are internal, with existing
+sklearn/NumPy BSD terms and MIT native integration retained.
+
+Fresh fpm/public-facade integration passes with 315 dependency artifacts and
+3,806 frozen inputs. Checked and optimized profiles each pass 19 native suites.
+All 776 direct prior cases and 192 precision-determinant cases match actual
+sklearn/NumPy reference calculations bit-for-bit. Prior inputs span normal,
+constant and heavily offset data, 1-129 features and sample counts across
+pairwise/BLAS block boundaries. Actual sklearn and NumPy source-file hashes
+are retained. Primitive outputs are byte-identical between profiles. The earlier
+340 covariance-update and 216 tied-update cases remain bit-exact; all 776
+Gaussian-statistics cases pass with their existing 448 low-bit cases. Their
+inputs, validators and native-output hashes are unchanged from the preceding
+revision. Optimized builds apply -O3 only to the two changed modules; drivers
+and other dependencies remain checked.
+
+Each profile passes 1,600 Pipeline cases (560 expected rejections), 576 nested
+searches, 768 standalone searches and all 280 Bayesian regression configurations/
+5,524 groups. The shared-state inventory retains all 1,536 configurations,
+3,072 fits, 6,144 sample calls and 39,936 groups. All 18,432 RNG checks are exact
+per profile. Raw fitted parity has a mixed outcome: checked differences increase
+from zero to 18 newly failing field occurrences in cases 59, 71 and 395.
+These comprise three fitted numerical groups, three fitted label vectors,
+six sample arrays and six sample-label vectors. Optimized differences decrease
+from 18 to six fields in case 395, resolving 12 occurrences with no newly
+failing case/field occurrences. Source hashes, input inventories, validators
+and tolerances are unchanged. These are retained regressions/failures, not
+Source-parity passes.
+
+Separate diagnostics reverse the two components in each affected fitted
+numerical group and find maximum residual below 2.9e-14. Raw parameter, label
+and sampled-coordinate checks remain unaligned. Exact primitive priors and
+determinants do not establish complete fitting/restart parity. Earlier
+priors-only and determinant preflights, full failure inventories and final
+audits remain under validation/results/bayesian_priors. Near-tied restart
+selection, remaining matrix/precision reductions and broader API/storage/
+numerical translation remain unfinished.
+
+Terminal source/dependency/binary/reference audits pass. Cleanup removed 73
+verified owned TEMP executables, recovering 799,339,703 stored bytes. Hash-
+preserving compression of 669 retained files saved 73,164,424 more bytes:
+872,504,127 total (about 832 MiB). Post-cleanup source/dependency hashes pass.
+Sources, objects, modules, archives, reports and diagnostics remain. Protected
+user files were not modified or staged.

@@ -3,7 +3,8 @@ module sklearn_bayesian_mixture
   use sklearn_common, only: dp,require,check_x,cholesky_factor,solve_lower
   use sklearn_mixture_logprob,only:logsumexp=>mixture_logsumexp,mixture_numpy_sum,mixture_entropy
   use sklearn_mixture_special,only:log_gamma=>mixture_gammaln,mixture_betaln,mixture_digamma
-  use sklearn_bayesian_moments,only:bayesian_gaussian_statistics,bayesian_wishart_covariances
+  use sklearn_bayesian_moments,only:bayesian_gaussian_statistics,bayesian_wishart_covariances,bayesian_data_priors
+  use sklearn_bayesian_moments,only:bayesian_precision_logdet
   use sklearn_centroid_core, only: fit_centroids,centroid_seeds
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_mixture_sampling, only: sample_gaussian_parameters
@@ -45,7 +46,7 @@ contains
   subroutine parameters(self,x)
     class(bayesian_gaussian_mixture), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp) :: centered(size(x,1),size(x,2)),mean(size(x,2)),factor(size(x,2),size(x,2)),v
+    real(dp) :: mean(size(x,2)),factor(size(x,2),size(x,2))
     integer :: n,p,j,l
     call check_x(x); n=size(x,1); p=size(x,2)
     call require(n>=2.and.self%n_components>=1.and.self%n_components<=n,'invalid Bayesian mixture component/sample count')
@@ -69,11 +70,13 @@ contains
     self%degrees_of_freedom_prior_=self%degrees_of_freedom_prior
     if(self%degrees_of_freedom_prior==0) self%degrees_of_freedom_prior_=real(p,dp)
     call require(self%degrees_of_freedom_prior_>p-1,'Bayesian mixture degrees-of-freedom prior must exceed p-1')
-    mean=sum(x,dim=1)/n; self%mean_prior_=mean
     if(allocated(self%mean_prior)) then
       call require(size(self%mean_prior)==p,'Bayesian mixture mean prior shape mismatch')
       call require(all(ieee_is_finite(self%mean_prior)),'Bayesian mixture mean prior must be finite')
       self%mean_prior_=self%mean_prior
+    else
+      call bayesian_data_priors(x,self%covariance_type,mean)
+      self%mean_prior_=mean
     end if
     self%covariance_prior_=spread(spread(0._dp,1,p),2,p)
     if(allocated(self%covariance_prior)) then
@@ -96,20 +99,7 @@ contains
         factor=cholesky_factor(self%covariance_prior)
       end if
     else
-      centered=x-spread(mean,1,n)
-      if(self%covariance_type=='full'.or.self%covariance_type=='tied') then
-        self%covariance_prior_=matmul(transpose(centered),centered)/(n-1)
-      else
-        do j=1,p
-          self%covariance_prior_(j,j)=sum(centered(:,j)**2)/(n-1)
-        end do
-        if(self%covariance_type=='spherical') then
-          v=sum([(self%covariance_prior_(j,j),j=1,p)])/p
-          do j=1,p
-            self%covariance_prior_(j,j)=v
-          end do
-        end if
-      end if
+      call bayesian_data_priors(x,self%covariance_type,mean,self%covariance_prior_)
     end if
     call require(all(ieee_is_finite(self%covariance_prior_)),'Bayesian mixture covariance prior overflow')
     self%n_features_in_=p
@@ -162,7 +152,6 @@ contains
           self%precisions_cholesky_(j,j,c)=1/sqrt(self%covariances_(j,j,c))
           self%precisions_(j,j,c)=self%precisions_cholesky_(j,j,c)**2
         end do
-        self%log_det_precision_(c)=sum(log([(self%precisions_cholesky_(j,j,c),j=1,p)]))
       else
         l=cholesky_factor(self%covariances_(:,:,c))
         do j=1,p
@@ -170,9 +159,9 @@ contains
         end do
         self%precisions_cholesky_(:,:,c)=transpose(inverse)
         self%precisions_(:,:,c)=matmul(transpose(inverse),inverse)
-        self%log_det_precision_(c)=-sum(log([(l(j,j),j=1,p)]))
       end if
     end do
+    call bayesian_precision_logdet(self%precisions_cholesky_,self%covariance_type,self%log_det_precision_)
     self%weights_=spread(0._dp,1,k)
     if(self%weight_concentration_prior_type=='dirichlet_process') then
       stick=1

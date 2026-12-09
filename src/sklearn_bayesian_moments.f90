@@ -3,11 +3,73 @@
 module sklearn_bayesian_moments
   use sklearn_common,only:dp,require
   use sklearn_mixture_logprob,only:mixture_numpy_sum
-  use sklearn_kernel_dispatch,only:kernel_blas_dot
+  use sklearn_kernel_dispatch,only:kernel_blas_dot,kernel_blas_self_product
   implicit none
   private
-  public::bayesian_tied_covariance,bayesian_gaussian_statistics,bayesian_wishart_covariances
+  public::bayesian_precision_logdet
+  public::bayesian_tied_covariance,bayesian_gaussian_statistics,bayesian_wishart_covariances,bayesian_data_priors
 contains
+  subroutine bayesian_precision_logdet(precision_cholesky,covariance_type,logdet)
+    real(dp),intent(in)::precision_cholesky(:,:,:)
+    character(*),intent(in)::covariance_type
+    real(dp),intent(out)::logdet(:)
+    real(dp)::diagonal(size(precision_cholesky,1))
+    integer::p,k,c,j
+    p=size(precision_cholesky,1);k=size(precision_cholesky,3)
+    call require(p>=1.and.k>=1.and.size(precision_cholesky,2)==p.and.size(logdet)==k, &
+      'Bayesian precision determinant shape mismatch')
+    do c=1,k
+      select case(covariance_type)
+      case('full','tied','diag')
+        diagonal=[(precision_cholesky(j,j,c),j=1,p)]
+        logdet(c)=mixture_numpy_sum(log(diagonal))
+      case('spherical')
+        logdet(c)=p*log(precision_cholesky(1,1,c))
+      case default
+        call require(.false.,'unknown Bayesian precision determinant covariance type')
+      end select
+    enddo
+  end subroutine
+  subroutine bayesian_data_priors(x,covariance_type,mean,covariance)
+    real(dp),intent(in)::x(:,:)
+    character(*),intent(in)::covariance_type
+    real(dp),intent(out)::mean(:)
+    real(dp),optional,intent(out)::covariance(:,:)
+    real(dp),allocatable::centered(:,:),gram(:,:)
+    real(dp)::variance(size(x,2)),average
+    integer::n,p,i,j
+    n=size(x,1);p=size(x,2)
+    call require(n>=2.and.p>=1.and.size(mean)==p,'Bayesian data prior shape mismatch')
+    mean=0
+    do i=1,n
+      mean=mean+x(i,:)
+    enddo
+    if(p==1)mean(1)=mixture_numpy_sum(x(:,1))
+    mean=mean/n
+    if(.not.present(covariance))return
+    call require(all(shape(covariance)==[p,p]),'Bayesian data covariance prior shape mismatch')
+    centered=x-spread(mean,1,n);covariance=0
+    select case(covariance_type)
+    case('full','tied')
+      gram=kernel_blas_self_product(transpose(centered))
+      covariance=gram*(1._dp/(n-1))
+    case('diag','spherical')
+      variance=0
+      do i=1,n
+        variance=variance+centered(i,:)**2
+      enddo
+      if(p==1)variance(1)=mixture_numpy_sum(centered(:,1)**2)
+      variance=variance/(n-1)
+      if(covariance_type=='spherical')then
+        average=mixture_numpy_sum(variance)/p;variance=average
+      endif
+      do j=1,p
+        covariance(j,j)=variance(j)
+      enddo
+    case default
+      call require(.false.,'unknown Bayesian data prior covariance type')
+    end select
+  end subroutine
   function product(a,b)result(c)
     real(dp),intent(in)::a(:,:),b(:,:)
     real(dp)::c(size(a,1),size(b,2))
