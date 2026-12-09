@@ -1,19 +1,10 @@
-"""FeatureAgglomeration pooling/callback/inverse reference with canonical IDs."""
+"""FeatureAgglomeration pooling/callback/inverse reference with raw Source IDs."""
 from pathlib import Path
 import argparse,concurrent.futures,copy,hashlib,itertools,json,os,subprocess,sys,warnings
 os.environ.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1')
 import numpy as np
 import scipy,sklearn
 from sklearn.cluster import FeatureAgglomeration
-
-
-class CanonicalFeatures(FeatureAgglomeration):
-    def fit(self,x,y=None):
-        super().fit(x,y)
-        order=sorted(np.unique(self.labels_),key=lambda k:np.flatnonzero(self.labels_==k)[0])
-        original=self.labels_.copy()
-        for code,label in enumerate(order):self.labels_[original==label]=code
-        return self
 
 
 def cases():
@@ -61,7 +52,7 @@ def reference(c,x,q):
         if pool==5:return group[:,0]+float(call)*.001+float(group.shape[1])
         return np.full(len(group),{1:np.nan,2:np.inf,0:-np.inf}[call%3])
     function=[np.mean,np.median,np.max][pool] if pool<3 else callback
-    model=CanonicalFeatures(n_clusters=c['k'],linkage=['ward','single','complete','average'][c['link']],
+    model=FeatureAgglomeration(n_clusters=c['k'],linkage=['ward','single','complete','average'][c['link']],
                             pooling_func=np.mean if mode==4 else function).fit(x)
     assert not history
     if mode==2:model=copy.copy(model)
@@ -128,7 +119,7 @@ def main():
     result=dict(configurations=len(records),records=records,failures=[r['index'] for r in records if r['differences']],
         accepted=sum(r['source_error'] is None for r in records),paired_rejections=sum(r['source_error'] is not None and r['returncode']==1 and not r['differences'] for r in records),
         sklearn=sklearn.__version__,numpy=np.__version__,scipy=scipy.__version__,numerical_certificates=0,
-        binding_adaptation='Source labels are canonicalized to first-feature order, preserving existing native cluster IDs.',
+        label_order='Raw Source cluster IDs, pooled columns and callback invocation order.',
         executable=str(a.executable.resolve()),executable_sha256=digest,source_sha256={str(p):sha(p) for p in files})
     a.report.write_text(json.dumps(result,indent=2)+'\n');print('Feature pooling:',len(records),result['failures'],flush=True)
     raise SystemExit(bool(result['failures']))

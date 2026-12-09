@@ -12,6 +12,11 @@ separate `fsklearn_extra_*` modules and are listed in the
 [extension inventory](docs/EXTENSIONS.md); none are currently implemented.
 See the [scope policy](docs/SCOPE.md) for admission and attribution rules.
 
+Agglomerative cluster labels and FeatureAgglomeration pooled columns follow
+scikit-learn's full-tree heap or partial-tree root order. See the
+[ordering contract](docs/API.md#agglomerative-raw-label-and-pooled-column-order-2026-12-09)
+when mapping pooled columns back to original features.
+
 Kernel SVMs support typed dense and CSR callable kernels, including classifier
 probability predictions. See the [callback interfaces](docs/API.md#callable-kernels-for-svc-and-nusvc)
 and the `callable_svm` and `callable_classifiers` examples.

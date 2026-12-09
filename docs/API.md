@@ -20229,3 +20229,23 @@ return an original observation. Requested centers are dense outputs and can
 require n_clusters*n_features storage. The original Source failure and a
 separate mathematical center oracle are recorded per affected fixture. These
 are corrections to existing HDBSCAN options, not new public algorithms.
+
+
+## Agglomerative raw label and pooled-column order (2026-12-09)
+
+AgglomerativeClustering and FeatureAgglomeration follow the pinned sklearn
+1.6.1 integer label ordering. Full-tree cuts enumerate the internal heap
+frontier used by sklearn._hc_cut; partial cuts enumerate sorted parent roots.
+Labels are zero-based. FeatureAgglomeration output columns and callable pooling
+invocations follow ascending cluster labels; original feature order is retained
+inside each callback group. inverse_transform restores the original feature
+positions. Code that assumed first-feature cluster numbering must use labels_
+to map pooled columns. The change also affects consumers such as BIRCH global
+clustering, while leaving the partition and merge construction unchanged.
+
+For structured complete/average trees with n_clusters equal to the number of
+samples, the native implementation returns children of shape (0,2), empty
+distances and identity parents. This is an explicitly identified correction to
+sklearn 1.6.1's empty-child-array IndexError. Connectivity component metadata is
+retained. Single linkage retains its Source full hierarchy and partial parent
+forest convention. These corrections are not unmodified Source parity passes.

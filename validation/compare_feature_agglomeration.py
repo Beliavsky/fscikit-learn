@@ -38,13 +38,9 @@ def main():
                                pooling_func=(np.mean, np.median, np.max)[(j-1)%3])
             else: options["n_clusters"] = 1 if j == 13 else p
             model = FeatureAgglomeration(**options).fit(x)
-            # Native cluster IDs follow first-feature order; sklearn's IDs are arbitrary.
-            order = sorted(range(model.n_clusters_), key=lambda k: np.flatnonzero(model.labels_ == k)[0])
-            labels = np.empty_like(model.labels_)
-            for canonical, original in enumerate(order): labels[model.labels_ == original] = canonical
             z = model.transform(x)
-            values = dict(labels=labels, children=np.sort(model.children_, axis=1), distances=model.distances_,
-                          train=z[:, order], query=model.transform(x+.137)[:, order],
+            values = dict(labels=model.labels_, children=np.sort(model.children_, axis=1), distances=model.distances_,
+                          train=z, query=model.transform(x+.137),
                           inverse=model.inverse_transform(z),
                           shape=[model.n_features_in_, model.n_clusters_, model.n_leaves_, model.n_connected_components_])
             expected.update({f"case{j}_{name}": value for name, value in values.items()})

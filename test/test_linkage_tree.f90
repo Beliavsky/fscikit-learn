@@ -30,6 +30,17 @@ program test_linkage_tree
   other=linkage_tree(x,g/=0,return_distance=.true.)
   call require(all(other%children==tree%children).and.all(other%distances==tree%distances),'logical vector wrapper')
   sparse=csr_from_dense(g)
+  ! Explicit correction to sklearn 1.6.1's empty child-array shape failure.
+  do i=1,2
+    if(i==1)then
+      other=linkage_tree(x,sparse,n_clusters=4,return_distance=.true.,linkage='complete')
+    else
+      other=linkage_tree(x,sparse,n_clusters=4,return_distance=.true.,linkage='average')
+    end if
+    call require(size(other%children,1)==0.and.size(other%children,2)==2,'empty forest child shape')
+    call require(size(other%distances)==0.and.all(other%parents==[1,2,3,4]),'empty forest parents')
+    call require(other%n_connected_components==1.and..not.other%connectivity_completed,'empty forest metadata')
+  end do
   other=linkage_tree(x,sparse,n_clusters=2,return_distance=.true.)
   call require(size(other%children,1)==2.and.all(other%parents==[5,5,6,4,6,6]),'partial CSR vector parent forest')
   other=linkage_tree(reshape(x,[4,1]),g,return_distance=.true.)
@@ -48,11 +59,11 @@ program test_linkage_tree
   call require(all(other%distances==[2._dp,4._dp,9._dp]),'unstructured precomputed consumes only upper triangle')
   model%linkage='complete';model%connectivity_csr=sparse;model%compute_full_tree='false'
   call model%fit(reshape(x,[4,1]))
-  call require(size(model%children_,1)==2.and.all(model%labels_==[0,0,0,1]),'fitted partial complete linkage')
+  call require(size(model%children_,1)==2.and.all(model%labels_==[1,1,1,0]),'fitted partial complete linkage')
   features%linkage='average';features%connectivity_csr=sparse;features%n_clusters=0;features%distance_threshold=3
   z=features%fit_transform(reshape(x,[1,4]))
-  call require(features%n_clusters_==3.and.all(features%labels_==[0,0,1,2]),'feature average threshold cut')
-  call require(all(z(1,:)==[1._dp,5._dp,9._dp]),'average-linkage feature pooling')
+  call require(features%n_clusters_==3.and.all(features%labels_==[0,0,2,1]),'feature average threshold cut')
+  call require(all(z(1,:)==[1._dp,9._dp,5._dp]),'average-linkage feature pooling')
   ! Source paired Euclidean uses NumPy einsum, not a scalar left fold. A one-
   ! ulp difference here changes the cluster count exactly at this threshold.
   boundary(1,:)=[-.59440035219873522_dp,-1.4805365125650163_dp,-.88813385373365239_dp]

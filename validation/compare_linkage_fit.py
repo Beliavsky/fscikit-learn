@@ -1,7 +1,7 @@
 """Fitted complete/average trees, threshold cuts, sparse forests and feature pooling.
 
-Cluster labels/pooled columns are canonicalized by first sample/feature, the
-native package convention. Tree children and metadata are compared directly.
+Raw cluster labels and pooled columns follow sklearn heap/full-cut or sorted
+partial-root order. Tree children and metadata are compared directly.
 """
 from pathlib import Path
 import argparse,hashlib,json,os,subprocess,warnings,heapq,sys
@@ -22,7 +22,7 @@ def main():
  parser.add_argument('--report')
  parser.add_argument('--reference-cache',type=Path)
  args=parser.parse_args();root=Path(__file__).resolve().parents[1]
- provenance=dict(python=sys.version,heapq_sha256=hashlib.sha256(Path(heapq.__file__).read_bytes()).hexdigest(),sklearn=sklearn.__version__,scipy=scipy.__version__,numpy=np.__version__,
+ provenance=dict(label_order="sklearn-heap-or-sorted-heads",python=sys.version,heapq_sha256=hashlib.sha256(Path(heapq.__file__).read_bytes()).hexdigest(),sklearn=sklearn.__version__,scipy=scipy.__version__,numpy=np.__version__,
    files={m.__file__:hashlib.sha256(Path(m.__file__).read_bytes()).hexdigest()
           for m in [source_ward,source_fast,source_hierarchy]})
  cache={};cases=[];lines=[];source_calls=cache_hits=warning_count=0
@@ -64,16 +64,13 @@ def main():
    with warnings.catch_warnings(record=True)as caught:
     warnings.simplefilter('always')
     model=estimator(**options).fit(x if feature==0 else x.T)
-   order=sorted(range(model.n_clusters_),key=lambda c:np.flatnonzero(model.labels_==c)[0])
-   labels=np.empty(n,int)
-   for canonical,original in enumerate(order):labels[model.labels_==original]=canonical
-   expected=dict(labels=labels.tolist(),children=model.children_.tolist(),
+   expected=dict(labels=model.labels_.tolist(),children=model.children_.tolist(),
      distances=model.distances_.tolist()if distances or threshold>=0 else [],
      clusters=int(model.n_clusters_),leaves=int(model.n_leaves_),features=int(model.n_features_in_),
      components=int(model.n_connected_components_),warnings=len(caught))
    if feature:
     z=model.transform(x.T)
-    expected.update(pooled=z[:,order].ravel(order='F').tolist(),inverse=model.inverse_transform(z).ravel(order='F').tolist())
+    expected.update(pooled=z.ravel(order='F').tolist(),inverse=model.inverse_transform(z).ravel(order='F').tolist())
    cache[key]=expected;source_calls+=1
   else:cache_hits+=1
   expected=cache[key];warning_count+=expected['warnings']

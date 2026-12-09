@@ -21920,3 +21920,56 @@ all 126 HDBSCAN differences in the unchanged 2,400-case Pipeline oracle. Retain
 144 agglomerative label permutations explicitly. Completed exact executable
 cleanup, hash-preserving compression and post-cleanup audits. Evidence:
 validation/results/hdbscan_csr_features. Full project parity remains unfinished.
+
+
+## Agglomerative raw labels and pooled-column order (2026-12-09)
+
+AgglomerativeClustering full cuts now enumerate sklearn _hc_cut's heap frontier;
+partial cuts enumerate sorted root IDs. FeatureAgglomeration consequently emits
+pooled columns and invokes stateful callbacks in raw Source cluster-label order,
+retaining original feature order inside each group. Inverse reconstruction still
+restores original feature positions. This supersedes earlier first-sample or
+first-feature numbering adaptations, including the callable-pooling description.
+No merge-building algorithm or partition calculation is changed.
+
+Structured complete/average zero-merge trees now return children of shape (0,2),
+empty distances and identity parents with connectivity metadata. This explicitly
+corrects sklearn 1.6.1's empty-child-array IndexError; the new grid records all
+76 corrected fixtures separately, with original exceptions and independent
+identity-forest expectations. Single linkage preserves its full children array
+and partial parent-forest convention. Two former rejection cases now assert
+valid forests; the other 23 input guards still reject invalid requests.
+
+Fresh public-facade fpm integration and a matching 308-artifact dependency
+snapshot pass. Checked and optimized profiles each pass 17 native suites, the
+2,016-case raw cut grid (1,536 full and 480 partial), 294 FeatureAgglomeration
+result groups, and 940 pooling cases (852 accepted and 88 paired rejections).
+Pooling references no longer rewrite Source labels, so stateful callback order,
+raw labels, pooled outputs and inverse results are all compared directly.
+Complete/average fitted references retain 11,826 configurations and 64,392
+groups, now without label or column canonicalization; cache provenance rejects
+older normalized references. Existing functional linkage references pass 9,904
+configurations/39,616 groups, Ward passes 8,592/34,368 with zero recorded error,
+and BIRCH retains all 237 reference groups. Numeric tolerances are unchanged.
+
+The unchanged 2,400-case transductive Pipeline grid passes in both profiles:
+1,200 jointly accepted fits and 1,200 matched rejections, zero strict failures.
+This resolves all 144 previously recorded agglomerative label-number differences.
+Requests and every Source record are identical to the preceding HDBSCAN addition.
+Independent Source heap/root replay also verifies every new native cut against
+its own hierarchy, including partial single-linkage parent prefixes.
+
+Optimization applies only to sklearn_hierarchy and sklearn_cluster; dependency
+objects and drivers remain checked. All 3,671 frozen numerical inputs, dependency
+interfaces, reference hashes and Source preservation are audited. Original MIT
+code and existing upstream attribution remain. No public estimator type, external
+dependency or non-sklearn extension is added. Full project method, parameter,
+storage and numerical parity is still unfinished. Evidence is retained under
+validation/results/agglomerative_label_order.
+
+Terminal cleanup removed 57 exact owned TEMP executables, reclaiming
+802,662,240 stored bytes. Hash-preserving compression of
+702 retained files saved 141,864,669 more bytes:
+944,526,909 total (about 901 MiB). Post-cleanup source and dependency
+hashes pass. Sources, objects, modules, archives, reports and preliminary failure
+evidence remain; no user files were removed.

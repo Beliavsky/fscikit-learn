@@ -1060,8 +1060,8 @@ contains
     call agg_tree_fit(self,x)
   end subroutine
   ! sklearn 1.6.1 AgglomerativeClustering._fit: auto full-tree heuristic,
-  ! threshold cluster counts and structured partial trees. Native labels retain
-  ! first-sample order; estimator children retain their historical zero base.
+  ! threshold cluster counts and structured partial trees. Full cuts retain
+  ! Python heap storage order; partial cuts enumerate sorted root IDs.
   subroutine agg_tree_fit(self,x)
     class(agglomerative_clustering),intent(inout)::self
     real(dp),intent(in)::x(:,:)
@@ -1128,6 +1128,7 @@ contains
     do k=1,n-clusters
       parent(tree%children(k,:))=n+k
     end do
+    if(full)call agg_heap_roots(tree%children,n,clusters,root_labels)
     if(allocated(self%labels_))deallocate(self%labels_)
     allocate(self%labels_(n));total=0
     do i=1,n
@@ -1139,17 +1140,67 @@ contains
       do while(parent(node)/=node)
         next=parent(node);parent(node)=root;node=next
       end do
-      if(root_labels(root)<0)then
-        root_labels(root)=total;total=total+1
-      end if
-      self%labels_(i)=root_labels(root)
+      if(full)then
+        call require(root_labels(root)>=0,'agglomerative heap cut has an inconsistent root')
+        self%labels_(i)=root_labels(root)
+      else
+        root_labels(root)=0;self%labels_(i)=root
+      endif
     end do
+    if(full)then
+      total=count(root_labels>=0)
+    else
+      ! sklearn np.searchsorted(np.unique(heads), heads).
+      do i=1,size(root_labels)
+        if(root_labels(i)<0)cycle
+        root_labels(i)=total;total=total+1
+      enddo
+      self%labels_=root_labels(self%labels_)
+    endif
     call require(total==clusters,'agglomerative tree cut produced an inconsistent forest')
     self%children_=tree%children-1;self%distances_=tree%distances
     self%n_clusters_=clusters;self%n_leaves_=tree%n_leaves;self%n_features_in_=size(x,2)
     self%n_connected_components_=tree%n_connected_components
     self%compute_full_tree_=full;self%connectivity_completed_=tree%connectivity_completed
     call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
+  end subroutine
+  subroutine agg_heap_roots(children,n,clusters,root_labels)
+    ! sklearn _hc_cut: heappush(child0), heappushpop(child1), then enumerate
+    ! heap storage, not a sorted frontier. Positive IDs implement the negated
+    ! Python min-heap as a max-heap with the same push/sift traversal.
+    integer,intent(in)::children(:,:),n,clusters
+    integer,intent(inout)::root_labels(:)
+    integer::heap(clusters),used,i,node,value,pos,parent,child,start
+    used=1;heap(1)=maxval(children(size(children,1),:))+1
+    do i=1,clusters-1
+      node=heap(1);value=children(node-n,1);used=used+1;pos=used
+      do while(pos>1)
+        parent=pos/2
+        if(heap(parent)>=value)exit
+        heap(pos)=heap(parent);pos=parent
+      enddo
+      heap(pos)=value
+      value=children(node-n,2)
+      if(heap(1)>value)then
+        pos=1;start=1;child=2
+        do while(child<=used)
+          if(child<used)then
+            if(heap(child)<heap(child+1))child=child+1
+          endif
+          heap(pos)=heap(child);pos=child;child=2*pos
+        enddo
+        heap(pos)=value
+        do while(pos>start)
+          parent=pos/2
+          if(heap(parent)>=value)exit
+          heap(pos)=heap(parent);pos=parent
+        enddo
+        heap(pos)=value
+      endif
+    enddo
+    do i=1,used
+      root_labels(heap(i))=i-1
+    enddo
   end subroutine
   function agg_fit_predict(self,x) result(labels)
     class(agglomerative_clustering), intent(inout) :: self

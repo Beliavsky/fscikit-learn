@@ -24,7 +24,7 @@ program test_structured_ward
   call model%fit(x)
   call require(model%n_clusters_==4.and.size(model%distances_)==3,'equal-height threshold retains separate leaves')
   model%distance_threshold=1.01_dp;call model%fit(x)
-  call require(model%n_clusters_==2.and.all(model%labels_==[0,0,1,1]),'threshold cuts below final merge')
+  call require(model%n_clusters_==2.and.all(model%labels_==[1,1,0,0]),'threshold cuts below final merge')
   model%distance_threshold=10._dp;call model%fit(x)
   call require(model%n_clusters_==1.and.all(model%labels_==0),'threshold merges all leaves')
   deallocate(model%connectivity,model%distance_threshold);model%n_clusters=2
@@ -42,8 +42,8 @@ program test_structured_ward
   features%connectivity_csr=csr_from_dense(g);features%n_clusters=0;features%distance_threshold=1.01_dp
   z=features%fit_transform(transpose(x));back=features%inverse_transform(z)
   call require(features%n_clusters_==2.and.features%n_connected_components_==4,'feature Ward threshold metadata')
-  call require(all(features%labels_==[0,0,1,1]),'feature Ward canonical labels')
-  call require(maxval(abs(z(1,:)-[.5_dp,4.5_dp]))<1.e-14_dp,'feature Ward pooled means')
+  call require(all(features%labels_==[1,1,0,0]),'feature Ward Source heap labels')
+  call require(maxval(abs(z(1,:)-[4.5_dp,.5_dp]))<1.e-14_dp,'feature Ward pooled means')
   call require(all(back(1,:)==[.5_dp,.5_dp,4.5_dp,4.5_dp]),'feature Ward inverse')
   ! Above the 2% heuristic boundary, auto builds a partial sparse forest.
   n=32768;allocate(large(n,1),ptr(n+1),cols(2*n-2),values(2*n-2))

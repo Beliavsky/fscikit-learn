@@ -506,13 +506,7 @@ contains
     if(present(n_clusters))then
       if(n_clusters/=0)clusters=n_clusters
     end if
-    ! Source's empty structured tree fails while forming paired distances or
-    ! slicing an empty child array. Return a controlled diagnostic instead.
-    if(method=='single')then
-      call require(clusters>=1.and.clusters<=n,'single cluster count must be between one and sample count')
-    else
-      call require(clusters>=1.and.clusters<n,'structured complete/average needs fewer clusters than samples')
-    end if
+    call require(clusters>=1.and.clusters<=n,'linkage cluster count must be between one and sample count')
     nodes=n+(n-clusters);distances=.false.;if(present(return_distance))distances=return_distance
     tree%n_leaves=n;tree%structured=.true.
     allocate(labels(n));call components(adjacency,labels,tree%n_connected_components)
@@ -550,6 +544,14 @@ contains
         call append_node(adjacency(best_a),best_b);call append_node(adjacency(best_b),best_a)
       end do
     end do
+    ! An empty forest is well defined. sklearn 1.6.1 complete/average instead
+    ! indexes an incorrectly shaped empty child array; retain an explicit native
+    ! correction, including the original connectivity component metadata.
+    if(clusters==n.and.method/='single')then
+      allocate(tree%parents(n),tree%children(0,2),tree%distances(0))
+      tree%parents=[(i,i=1,n)]
+      return
+    end if
     if(method=='single')then
       tree=single_sparse_tree(x,adjacency,clusters,distances,metric,tree%n_connected_components)
       return
