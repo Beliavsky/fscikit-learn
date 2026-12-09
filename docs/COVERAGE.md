@@ -29473,3 +29473,64 @@ Hash-preserving compression of 950 retained files saved
 Post-cleanup numerical-input and dependency hashes pass. Sources, objects,
 modules, archives, primitive DLLs, logs, reports and diagnostics remain. User
 files were not removed.
+
+
+## Mixture likelihood normalization and Bayesian objectives (2026-12-09)
+
+Gaussian and Bayesian mixture likelihoods now preserve sklearn 1.6.1 operation
+order and use the SciPy 1.15.3 real/unweighted logsumexp convention. Tied maxima
+retain their multiplicity and log1p preserves small tails. Gaussian aggregate
+scores/AIC/BIC use NumPy pairwise reductions. Bayesian likelihoods, cumulative
+stick-breaking offsets and variational objectives preserve source grouping,
+including positive Cephes gamma/reciprocal-gamma/log-beta paths. Entropy uses
+streaming sample/component-order pairwise reduction rather than a second dense
+matrix. Negative-infinite responsibilities contribute zero mass as an explicit
+native adaptation; literal Source exp(-inf)*(-inf) can instead return NaN.
+IEEE status is preserved. No public estimator or extension is added. Original
+integration remains MIT with retained SciPy/Cephes BSD terms and pinned source
+hashes in LICENSES/scipy-mixture-PROVENANCE.json.
+
+Fresh fpm/public-facade integration passes with 314 dependency artifacts and
+3,783 frozen numerical inputs. Checked and optimized profiles each pass 14
+native suites. Only the four changed mixture modules receive -O3 in the
+optimized profile; drivers and other dependencies retain runtime checking.
+Each profile passes 588 normalizer cases (bit-exact), 216 entropy cases (two
+bit differences within 3e-13) and 1,125 positive special-function pairs (gamma
+bit-exact; 159 log-beta bit differences within 3e-13). Primitive outputs are
+byte-identical between profiles. Pipeline composition passes 1,600 cases,
+including 560 expected rejections, plus 576 nested and 768 standalone searches.
+All 280 Bayesian regression configurations/5,524 result groups pass per profile.
+
+The unchanged Gaussian shared-state inventory retains 1,280 configurations,
+2,517 fits, 4,991 sampling attempts and 32,377 groups. Strict differing fields
+fall from 53 sample arrays to six fields in one new tied-covariance case (365):
+one fitted numerical group, one fitted label vector, two sampled arrays and
+two sampled label vectors. These are new failure pairs, not a subset of the
+old failures. Both profiles produce byte-identical Gaussian shared-state output.
+The 1,536-case Bayesian inventory retains 3,072 fits, 6,144 sample calls and
+39,936 groups. Checked differences decrease from 18 to 12 fields in cases 443
+and 455. Optimized differences increase from 18 to 30 fields in four cases
+(395, 419, 443, 455), with five fitted snapshots affected. The optimized audit
+records 18 newly failing field occurrences; it is not a strict-parity pass.
+All 33,362 combined RNG comparisons remain exact in each profile.
+
+A diagnostic reverses the two components in the affected fitted numerical
+vectors and finds maximum residuals below 7e-14, including lower bounds.
+Raw validation still retains every label/sample/parameter failure without
+relabeling, sign normalization or subspace alignment. Near-tied restart choices
+and compiler-sensitive Bayesian arithmetic remain unfinished work.
+
+The unchanged integer-seed Gaussian grid retains 2,976 configurations, 2,560
+successful fits, 464 Source rejections and 35,744 groups. Both profiles retain
+99 differing fields (95 sample arrays, three lower bounds and one precision),
+down from 100, with no newly failing fields. Reference inputs, inventories,
+Source hashes, validators and comparison tolerances are unchanged. Evidence,
+failure-inventory audits and permutation diagnostics remain under
+validation/results/mixture_moments. General API/storage/numerical parity is
+still incomplete; this addition does not change estimator-name coverage.
+
+Terminal cleanup removed 58 verified owned TEMP executables, recovering
+776,929,228 stored bytes. Hash-preserving compression of 669 retained files
+saved 73,223,164 more bytes, for 850,152,392 total (about 811 MiB). Post-cleanup
+source/dependency hashes pass. Sources, objects, modules, archives, reports and
+diagnostics remain. Protected user files were not read or changed.

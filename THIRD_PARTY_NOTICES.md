@@ -4813,3 +4813,17 @@ OPENBLAS-GER-LICENSE and OPENBLAS-PROVENANCE.json. Native integration remains MI
 Reference LAPACK/BLAS mathematical bodies are retained with mechanically routed
 call sites and their original BSD conditions. These adapters affect only the
 namespaced mixture SVD backend and require no installed OpenBLAS runtime.
+
+
+### Mixture likelihood normalization and Bayesian objective
+
+Internal mixture normalization follows SciPy 1.15.3 special/_logsumexp.py.
+Positive gamma, reciprocal-gamma and log-beta paths translate its Cephes
+headers gamma.h, rgamma.h and beta.h, credited to Stephen L. Moshier and the
+SciPy developers. Full terms remain in LICENSES/scipy-COPYING and
+LICENSES/scipy-cephes-gamma-BSD. Pinned source URLs and SHA-256 hashes are in
+LICENSES/scipy-mixture-PROVENANCE.json. NumPy pairwise reduction conventions
+retain the existing NumPy attribution. Bayesian likelihood/objective ordering
+follows scikit-learn 1.6.1 mixture/_bayesian_mixture.py under the existing
+scikit-learn BSD terms. Original native integration remains MIT. These helpers
+add no public non-scikit-learn algorithm or external binary dependency.

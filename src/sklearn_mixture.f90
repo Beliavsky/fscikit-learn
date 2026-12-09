@@ -7,6 +7,7 @@ module sklearn_mixture
   use sklearn_kmeans_seeding, only: kmeans_plusplus_state
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_mixture_sampling, only: sample_gaussian_parameters
+  use sklearn_mixture_logprob,only:mixture_logsumexp
   use sklearn_kernel_dispatch, only: kernel_blas_dot
   use,intrinsic::ieee_arithmetic
   use,intrinsic::ieee_exceptions
@@ -306,7 +307,9 @@ contains
       end if
       logweight=ieee_value(0._dp,ieee_negative_inf)
       if(self%weights_(c)>0)logweight=log(self%weights_(c))
-      z(:,c)=logweight-.5_dp*(p*log(2*acos(-1._dp))+quadratic+self%logdet_(c))
+      ! Source first forms the Gaussian log density, then adds log weights.
+      z(:,c)=-.5_dp*(p*log(2*acos(-1._dp))+quadratic)-.5_dp*self%logdet_(c)
+      z(:,c)=z(:,c)+logweight
     end do
   end function
   subroutine mixture_fit(self,x,random_state_stream)
@@ -357,7 +360,7 @@ contains
         do it=1,self%max_iter
           previous=lower;z=joint_log_probability(self,x)
           do i=1,size(x,1)
-            scores(i)=logsumexp(z(i,:));resp(i,:)=exp(z(i,:)-scores(i))
+            scores(i)=mixture_logsumexp(z(i,:));resp(i,:)=exp(z(i,:)-scores(i))
           end do
           lower=numpy_sum(scores)/size(x,1);call update_parameters(self,x,resp)
           if(abs(lower-previous)<self%tol)then
@@ -421,13 +424,13 @@ contains
     integer :: i
     z=joint_log_probability(self,x)
     do i=1,size(x,1)
-      scores(i)=logsumexp(z(i,:))
+      scores(i)=mixture_logsumexp(z(i,:))
     end do
   end function
   real(dp) function mixture_score(self,x) result(v)
     class(gaussian_mixture), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    v=sum(self%score_samples(x))/size(x,1)
+    v=numpy_sum(self%score_samples(x))/size(x,1)
   end function
   function mixture_proba(self,x) result(prob)
     class(gaussian_mixture), intent(in) :: self
@@ -436,7 +439,7 @@ contains
     integer :: i
     prob=joint_log_probability(self,x)
     do i=1,size(x,1)
-      prob(i,:)=exp(prob(i,:)-logsumexp(prob(i,:)))
+      prob(i,:)=exp(prob(i,:)-mixture_logsumexp(prob(i,:)))
     end do
   end function
   function mixture_predict(self,x) result(labels)
@@ -461,11 +464,11 @@ contains
   real(dp) function mixture_bic(self,x) result(v)
     class(gaussian_mixture), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    v=-2*sum(self%score_samples(x))+parameter_count(self)*log(real(size(x,1),dp))
+    v=-2*numpy_sum(self%score_samples(x))+parameter_count(self)*log(real(size(x,1),dp))
   end function
   real(dp) function mixture_aic(self,x) result(v)
     class(gaussian_mixture), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    v=-2*sum(self%score_samples(x))+2*parameter_count(self)
+    v=-2*numpy_sum(self%score_samples(x))+2*parameter_count(self)
   end function
 end module

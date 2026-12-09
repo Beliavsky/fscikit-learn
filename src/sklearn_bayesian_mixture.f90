@@ -1,6 +1,8 @@
 ! sklearn 1.6.1 variational Bayesian Gaussian mixtures; BSD provenance in THIRD_PARTY_NOTICES.md.
 module sklearn_bayesian_mixture
-  use sklearn_common, only: dp,require,check_x,logsumexp,cholesky_factor,solve_lower
+  use sklearn_common, only: dp,require,check_x,cholesky_factor,solve_lower
+  use sklearn_mixture_logprob,only:logsumexp=>mixture_logsumexp,mixture_numpy_sum,mixture_entropy
+  use sklearn_mixture_special,only:log_gamma=>mixture_gammaln,mixture_betaln
   use sklearn_centroid_core, only: fit_centroids,centroid_seeds
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_mixture_sampling, only: sample_gaussian_parameters
@@ -316,7 +318,8 @@ contains
     class(bayesian_gaussian_mixture), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:,:)
-    real(dp) :: log_weights(self%n_components),offset,total,correction,quadratic
+    real(dp) :: log_weights(self%n_components),offset,total,correction,quadratic,log_gauss
+    real(dp) :: psi_values(size(x,2))
     real(dp) :: transformed(size(x,2)),precision(size(x,2))
     integer :: p,k,c,i,j
     call query_check(self,x); p=size(x,2); k=self%n_components; offset=0
@@ -324,10 +327,10 @@ contains
       do c=1,k
         total=psi(sum(self%weight_concentration_(c,:)))
         log_weights(c)=psi(self%weight_concentration_(c,1))-total+offset
-        offset=offset+psi(self%weight_concentration_(c,2))-total
+        offset=offset+(psi(self%weight_concentration_(c,2))-total)
       end do
     else
-      total=psi(sum(self%weight_concentration_(:,1)))
+      total=psi(mixture_numpy_sum(self%weight_concentration_(:,1)))
       do c=1,k
         log_weights(c)=psi(self%weight_concentration_(c,1))-total
       end do
@@ -336,9 +339,11 @@ contains
     do c=1,k
       correction=0
       do j=0,p-1
-        correction=correction+psi(.5_dp*(self%degrees_of_freedom_(c)-j))
+        psi_values(j+1)=psi(.5_dp*(self%degrees_of_freedom_(c)-j))
+        correction=correction+psi_values(j+1)
       end do
-      correction=.5_dp*(p*log(2._dp)+correction-p/self%mean_precision_(c)-p*log(self%degrees_of_freedom_(c)))
+      if(k==1.or.self%covariance_type=='tied')correction=mixture_numpy_sum(psi_values)
+      correction=.5_dp*((p*log(2._dp)+correction)-p/self%mean_precision_(c))
       precision=[(self%precisions_cholesky_(j,j,c)**2,j=1,p)]
       do i=1,size(x,1)
         if(self%covariance_type=='full'.or.self%covariance_type=='tied') then
@@ -349,36 +354,46 @@ contains
           quadratic=sum(self%means_(c,:)**2*precision)-2*dot_product(x(i,:),self%means_(c,:)*precision)+ &
             dot_product(x(i,:)**2,precision)
         end if
-        values(i,c)=log_weights(c)-.5_dp*(p*log(2*acos(-1._dp))+quadratic)+self%log_det_precision_(c)+correction
+        log_gauss=-.5_dp*(p*log(2*acos(-1._dp))+quadratic)+self%log_det_precision_(c)
+        log_gauss=log_gauss-(.5_dp*p)*log(self%degrees_of_freedom_(c))
+        values(i,c)=(log_gauss+correction)+log_weights(c)
       end do
     end do
   end function
   real(dp) function bound(self,log_resp) result(value)
     class(bayesian_gaussian_mixture), intent(in) :: self
     real(dp), intent(in) :: log_resp(:,:)
-    real(dp) :: wishart,weight_norm,ld,a,b,entropy
+    real(dp) :: wishart,weight_norm,ld,a,b,entropy,gamma_total
+    real(dp) :: gamma_values(self%n_features_in_),wishart_values(self%n_components),weight_values(self%n_components)
     integer :: p,c,i,j
-    p=self%n_features_in_; entropy=0; wishart=0
+    p=self%n_features_in_;entropy=mixture_entropy(log_resp)
     do c=1,self%n_components
-      do i=1,size(log_resp,1)
-        if(ieee_is_finite(log_resp(i,c))) entropy=entropy-exp(log_resp(i,c))*log_resp(i,c)
-      end do
       ld=self%log_det_precision_(c)-.5_dp*p*log(self%degrees_of_freedom_(c))
-      wishart=wishart-self%degrees_of_freedom_(c)*ld-self%degrees_of_freedom_(c)*p*.5_dp*log(2._dp)
       do j=0,p-1
-        wishart=wishart-log_gamma(.5_dp*(self%degrees_of_freedom_(c)-j))
+        gamma_values(j+1)=log_gamma(.5_dp*(self%degrees_of_freedom_(c)-j))
       end do
+      gamma_total=0
+      do j=1,p
+        gamma_total=gamma_total+gamma_values(j)
+      enddo
+      if(self%n_components==1.or.self%covariance_type=='tied')gamma_total=mixture_numpy_sum(gamma_values)
+      wishart_values(c)=-((self%degrees_of_freedom_(c)*ld+ &
+        ((self%degrees_of_freedom_(c)*p)*.5_dp)*log(2._dp))+gamma_total)
     end do
+    wishart=mixture_numpy_sum(wishart_values)
+    if(self%covariance_type=='tied')wishart=self%n_components*wishart_values(1)
     weight_norm=0
     if(self%weight_concentration_prior_type=='dirichlet_process') then
       do c=1,self%n_components
         a=self%weight_concentration_(c,1); b=self%weight_concentration_(c,2)
-        weight_norm=weight_norm-(log_gamma(a)+log_gamma(b)-log_gamma(a+b))
+        weight_values(c)=mixture_betaln(a,b)
       end do
+      weight_norm=-mixture_numpy_sum(weight_values)
     else
-      weight_norm=log_gamma(sum(self%weight_concentration_(:,1)))-sum(log_gamma(self%weight_concentration_(:,1)))
+      weight_norm=log_gamma(mixture_numpy_sum(self%weight_concentration_(:,1)))- &
+        mixture_numpy_sum(log_gamma(self%weight_concentration_(:,1)))
     end if
-    value=entropy-wishart-weight_norm-.5_dp*p*sum(log(self%mean_precision_))
+    value=((entropy-wishart)-weight_norm)-(.5_dp*p)*mixture_numpy_sum(log(self%mean_precision_))
   end function
   subroutine fit(self,x,random_state_stream)
     class(bayesian_gaussian_mixture), intent(inout) :: self
@@ -488,7 +503,7 @@ contains
   real(dp) function score(self,x) result(value)
     class(bayesian_gaussian_mixture), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    value=sum(self%score_samples(x))/size(x,1)
+    value=mixture_numpy_sum(self%score_samples(x))/size(x,1)
   end function
   subroutine sample(self,n_samples,x,labels,random_state_stream)
     class(bayesian_gaussian_mixture),intent(in)::self

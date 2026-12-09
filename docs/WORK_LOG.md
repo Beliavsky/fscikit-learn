@@ -22125,3 +22125,19 @@ Hash-preserving compression of 950 retained files saved
 Post-cleanup numerical-input and dependency hashes pass. Sources, objects,
 modules, archives, primitive DLLs, logs, reports and diagnostics remain. User
 files were not removed.
+
+
+2026-12-09: Mixture likelihood normalization and variational objective fidelity.
+Added internal SciPy-style stable real logsumexp, streaming pairwise entropy and
+positive Cephes gamma/log-beta helpers; corrected Gaussian/Bayesian source
+operation order and pairwise score reductions. Retained BSD attribution and
+source hashes; native integration MIT. Fresh fpm, 14 native suites per profile,
+primitive references, 1,600 Pipeline/576 nested/768 standalone search cases and
+5,524 Bayesian regression groups pass. Shared-state Gaussian differences 53->6;
+Bayesian checked 18->12, optimized 18->30, with raw component-order failures
+retained. All 33,362 RNG checks exact/profile. Integer Gaussian differences
+100->99. Coverage/API record the new Gaussian case and optimized Bayesian
+regressions explicitly. Frozen-input/dependency/reference audits pass. Removed
+58 exact owned executables and compressed 669 retained files without hash
+changes; recovered 850,152,392 stored bytes. Overall translation goal remains
+active; no push. Protected user files untouched.

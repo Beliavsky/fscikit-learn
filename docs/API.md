@@ -20297,3 +20297,36 @@ the same-covariance SVD agrees with NumPy. Larger degenerate SVD cases retain
 strict differences separately. Raw samples and factors are compared without
 sign, rotation or subspace alignment; covariance reconstruction is an independent
 mathematical check, not a replacement for those comparisons.
+
+
+## Mixture likelihood normalization and Bayesian objective (2026-12-09)
+
+GaussianMixture and BayesianGaussianMixture use the SciPy 1.15.3 real,
+unweighted logsumexp convention internally: exclude every tied maximum from
+the exponential sum, retain its multiplicity, and combine with log1p. Tiny
+finite tails are retained. Empty reductions return negative infinity; NaN and
+infinite inputs follow the pinned real-valued reference. IEEE exception flags
+and halting modes are restored. This helper is not a general weighted or
+complex logsumexp API and is not exported by the sklearn facade.
+
+Gaussian mixture likelihoods form the Gaussian density before adding log
+weights. Aggregate scores, AIC and BIC use NumPy-style pairwise reductions.
+Bayesian likelihoods, stick-breaking offsets and variational bounds preserve
+source grouping, including positive gamma/log-beta normalization. These
+special-function helpers cover the positive concentration and degree domain
+used by mixtures; they are not general replacements for scipy.special.
+
+Entropy traverses responsibilities in sample/component order with streaming
+pairwise reduction, avoiding a second dense responsibility matrix. Negative-
+infinite log responsibility contributes zero mass as an explicit native
+adapter; SciPy's literal exp(-inf)*(-inf) expression can return NaN. Empty
+entropy returns negative zero. Other nonfinite results remain visible.
+
+Near-tied restart choices can still reverse component numbering. Raw fitted
+labels and sampled coordinates are compared without relabeling, sign changes
+or subspace alignment. Numerical differences remain failures in the retained
+reference reports; exact RNG advancement does not imply exact sampled arrays.
+See validation/results/mixture_moments and the coverage record for both build
+profiles. SciPy/Cephes source URLs, hashes and retained BSD terms are identified
+in LICENSES/scipy-mixture-PROVENANCE.json and THIRD_PARTY_NOTICES.md. Original
+native integration remains MIT.
