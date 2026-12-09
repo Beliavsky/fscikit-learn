@@ -4840,3 +4840,16 @@ LICENSES/Boost-1.0. Source URLs/hashes, including the positive-path wrapper
 selection, are in LICENSES/scipy-mixture-PROVENANCE.json. Negative and complex
 reflection/zero-series routes are not imported. Original Fortran integration
 remains MIT; no external runtime is added.
+
+
+### Bayesian Gaussian statistics and tied Wishart covariance
+
+src/sklearn_bayesian_moments.f90 follows scikit-learn 1.6.1
+mixture/_gaussian_mixture.py (_estimate_gaussian_parameters and the four
+covariance helpers) and mixture/_bayesian_mixture.py (_estimate_wishart_tied).
+The original scikit-learn copyright and BSD conditions remain in
+LICENSES/scikit-learn-COPYING. Native integration remains MIT. Source file
+hashes and actual-helper reference results are recorded by
+validation/compare_bayesian_statistics.py and compare_bayesian_tied_moments.py.
+The scalar matrix products reuse the existing attributed kernel-dispatch
+implementation; no additional external BLAS runtime is introduced.

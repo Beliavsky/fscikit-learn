@@ -22155,3 +22155,19 @@ remains unfinished. Frozen-input/dependency/reference audits pass. Removed 50
 verified owned executables and compressed 659 retained files hash-preservingly;
 recovered 809,266,263 stored bytes. Protected user files untouched. Overall
 translation goal remains active; local commit only, no push.
+
+
+2026-12-09: Bayesian Gaussian sufficient statistics and tied Wishart ordering.
+Added internal Gaussian statistics for all four covariance types and grouped
+tied-Wishart covariance correction following actual sklearn 1.6.1 helpers.
+Retained BSD/kernel attribution; native integration MIT, no new runtime.
+Fresh fpm/public facade, 16 native suites/profile, 216 bit-exact direct tied
+updates and 776 Gaussian-statistics cases pass. Stats retain 448 low-bit cases
+(maximum scaled error <8.1e-16), with exact counts and identical profile outputs.
+Pipeline/search and 5,524 Bayesian regression groups pass per profile. Shared-
+state checked differences 12->0; optimized 30->18, with all 18,432 RNG checks
+exact/profile and no new failures. Remaining optimized component permutations
+stay raw failures. Source/dependency/reference audits pass. Removed 61 verified
+owned executables and compressed 669 retained files without hash changes;
+recovered 839,880,440 stored bytes. Protected user files untouched. Overall
+translation goal remains active; local commit only, no push.

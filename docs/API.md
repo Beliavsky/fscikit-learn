@@ -20349,3 +20349,29 @@ Source URLs/hashes are in LICENSES/scipy-mixture-PROVENANCE.json. Native
 integration remains MIT. Exact positive digamma does not by itself establish
 mixture parity: near-tied restart/component-order differences remain recorded
 in validation/results/mixture_digamma and the coverage inventory.
+
+
+## Bayesian Gaussian statistics and tied covariance (2026-12-09)
+
+BayesianGaussianMixture initialization and subsequent updates use shared native
+Gaussian sufficient statistics following sklearn 1.6.1's actual covariance
+helpers. Counts use the C-order responsibility reduction convention, including
+the single-component pairwise case and ten-epsilon floor. Means and full,
+tied, diagonal and spherical covariances preserve Source matrix-product and
+arithmetic grouping; regularization remains on covariance diagonals.
+
+The tied Wishart correction forms diff = component means - prior mean, then
+the weighted matrix product, then applies mean_precision_prior/n_components,
+adds the pooled prior covariance expression and divides by the updated degrees
+of freedom. This replaces adding individual scaled outer products to the
+covariance. Existing public estimator arguments and learned-array layouts are
+unchanged. The helpers are internal and not exported by the sklearn facade.
+
+Products use the package's scalar BLAS-order dispatch without a new external
+BLAS runtime. The implementation retains dense scratch arrays and expanded
+covariance storage, including diagonal/spherical outputs; it does not add sparse
+fitting or promise large-array performance. Direct reference checks preserve
+raw bit differences as well as tolerance failures. Near-tied optimized restart
+choices remain subject to the documented raw-label and sampling comparisons.
+Source BSD attribution is retained in THIRD_PARTY_NOTICES.md and
+LICENSES/scikit-learn-COPYING; original integration remains MIT.

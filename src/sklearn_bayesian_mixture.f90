@@ -3,6 +3,7 @@ module sklearn_bayesian_mixture
   use sklearn_common, only: dp,require,check_x,cholesky_factor,solve_lower
   use sklearn_mixture_logprob,only:logsumexp=>mixture_logsumexp,mixture_numpy_sum,mixture_entropy
   use sklearn_mixture_special,only:log_gamma=>mixture_gammaln,mixture_betaln,mixture_digamma
+  use sklearn_bayesian_moments,only:bayesian_tied_covariance,bayesian_gaussian_statistics
   use sklearn_centroid_core, only: fit_centroids,centroid_seeds
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_mixture_sampling, only: sample_gaussian_parameters
@@ -116,11 +117,11 @@ contains
   subroutine update(self,x,resp)
     class(bayesian_gaussian_mixture), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),resp(:,:)
-    real(dp) :: nk(size(resp,2)),xsum(size(resp,2),size(x,2)),xk(size(resp,2),size(x,2))
+    real(dp) :: nk(size(resp,2)),xk(size(resp,2),size(x,2))
     real(dp) :: sk(size(x,2),size(x,2),size(resp,2)),delta(size(x,2)),average,remaining
     integer :: n,p,k,c,i,j,l
     n=size(x,1); p=size(x,2); k=size(resp,2)
-    nk=sum(resp,dim=1)+10*epsilon(1._dp); xsum=matmul(transpose(resp),x); xk=xsum/spread(nk,2,p)
+    call bayesian_gaussian_statistics(x,resp,self%reg_covar,self%covariance_type,nk,xk,sk)
     if(self%weight_concentration_prior_type=='dirichlet_process') then
       self%weight_concentration_=spread(spread(0._dp,1,k),2,2); remaining=0
       do c=k,1,-1
@@ -133,52 +134,13 @@ contains
     self%mean_precision_=self%mean_precision_prior_+nk
     self%means_=(spread(self%mean_prior_*self%mean_precision_prior_,1,k)+spread(nk,2,p)*xk)/ &
       spread(self%mean_precision_,2,p)
-    sk=0
-    select case(self%covariance_type)
-    case('full')
-      do c=1,k
-        do i=1,n
-          delta=x(i,:)-xk(c,:)
-          do j=1,p
-            sk(:,j,c)=sk(:,j,c)+resp(i,c)*delta*delta(j)
-          end do
-        end do
-        sk(:,:,c)=sk(:,:,c)/nk(c)
-      end do
-    case('tied')
-      sk(:,:,1)=(matmul(transpose(x),x)-matmul(transpose(xk)*spread(nk,1,p),xk))/sum(nk)
-    case default
-      do c=1,k
-        do j=1,p
-          sk(j,j,c)=sum(resp(:,c)*x(:,j)**2)/nk(c)-2*xk(c,j)*xsum(c,j)/nk(c)+xk(c,j)**2
-        end do
-      end do
-    end select
-    do c=1,k
-      if(self%covariance_type=='tied'.and.c>1) cycle
-      do j=1,p
-        sk(j,j,c)=sk(j,j,c)+self%reg_covar
-      end do
-      if(self%covariance_type=='spherical') then
-        average=sum([(sk(j,j,c),j=1,p)])/p; sk(:,:,c)=0
-        do j=1,p
-          sk(j,j,c)=average
-        end do
-      end if
-    end do
     self%degrees_of_freedom_=self%degrees_of_freedom_prior_+nk
     self%covariances_=spread(spread(spread(0._dp,1,p),2,p),3,k)
     if(self%covariance_type=='tied') then
-      self%degrees_of_freedom_=self%degrees_of_freedom_prior_+sum(nk)/k
-      self%covariances_(:,:,1)=self%covariance_prior_+sk(:,:,1)*sum(nk)/k
-      do c=1,k
-        delta=xk(c,:)-self%mean_prior_
-        do j=1,p
-          self%covariances_(:,j,1)=self%covariances_(:,j,1)+self%mean_precision_prior_/k* &
-            nk(c)/self%mean_precision_(c)*delta*delta(j)
-        end do
-      end do
-      self%covariances_(:,:,1)=self%covariances_(:,:,1)/self%degrees_of_freedom_(1)
+      call bayesian_tied_covariance(self%covariance_prior_,sk(:,:,1),nk,self%mean_precision_, &
+        self%mean_precision_prior_,self%degrees_of_freedom_prior_,xk,self%mean_prior_, &
+        self%covariances_(:,:,1),average)
+      self%degrees_of_freedom_=average
       do c=2,k
         self%covariances_(:,:,c)=self%covariances_(:,:,1)
       end do

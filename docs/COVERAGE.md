@@ -29579,3 +29579,56 @@ preserving compression of 659 retained files saved 72,598,311 additional bytes:
 809,266,263 total (about 772 MiB). Post-cleanup source/dependency hashes pass.
 Sources, objects, modules, archives, reports and diagnostics remain; protected
 user files were not read or changed.
+
+
+## Bayesian Gaussian statistics and tied Wishart updates (2026-12-09)
+
+BayesianGaussianMixture now uses an internal translation of sklearn 1.6.1's
+Gaussian parameter helpers for full, tied, diagonal and spherical covariance.
+C-order component-count reductions, the ten-epsilon floor, weighted means,
+covariance matrix products, regularization and spherical pairwise means follow
+Source grouping. The tied Wishart correction forms its weighted matrix product
+before scaling and adding it to the pooled prior expression, replacing a
+component-by-component covariance accumulation. Public estimator signatures and
+learned-array layouts remain unchanged. The internal module is not exported
+by the sklearn facade. Existing scikit-learn BSD and kernel-dispatch attribution
+are retained; original integration remains MIT with no external BLAS runtime.
+Dense scratch and expanded covariance storage remain; large-array performance
+and sparse fitting are not established by these changes.
+
+Fresh fpm/public-facade integration passes with 315 dependency artifacts and
+3,795 frozen inputs. Checked and optimized profiles each pass 16 native suites.
+Each passes 216 direct tied-Wishart cases bit-for-bit against the actual Source
+method, covering 1-32 features and 1-31 components. Another 776 Gaussian-
+statistics cases pass at 3e-12 across all four covariance types, one/multiple
+components, empty components, regularization and sample counts across pairwise
+reduction boundaries. Counts are bit-exact; 448 cases retain low-bit mean or
+covariance differences, with maximum scaled error below 8.1e-16. Both primitive
+outputs are byte-identical between profiles. The optimized profile applies -O3
+only to the two changed modules; drivers and dependencies remain checked.
+
+Each profile passes 1,600 Pipeline cases (including 560 expected rejections),
+576 nested and 768 standalone searches, plus all 280 Bayesian regression
+configurations/5,524 groups. The shared-state grid retains its unchanged 1,536
+configurations, 3,072 fits, 6,144 sample calls and 39,936 comparison groups.
+All 18,432 RNG checks are exact per profile. Checked strict differences decrease
+from 12 to zero. Optimized differences decrease from 30 to 18, confined to
+cases 395 and 419: three fitted numerical groups, three fitted label vectors,
+six sampled arrays and six sampled label vectors. There are no newly failing
+case/field occurrences in either profile. Reference inputs, inventories,
+Source hashes, validators and comparison tolerances are unchanged.
+
+The remaining optimized fitted groups agree within 3.2e-14 after reversing
+component order in a separate diagnostic. Raw comparison failures remain;
+labels, samples and covariance factors are not aligned to claim parity.
+Near-tied optimized restarts, low-bit matrix products and the broader sklearn
+API/storage/numerical translation remain unfinished. Evidence and complete
+failure-inventory audits are retained under
+validation/results/bayesian_tied_moments.
+
+Terminal source/dependency/binary/reference audits pass. Cleanup removed 61
+verified owned TEMP executables, recovering 766,903,696 stored bytes. Hash-
+preserving compression of 669 retained files saved 72,976,744 additional bytes:
+839,880,440 total (about 801 MiB). Post-cleanup source/dependency hashes pass.
+Sources, objects, modules, archives, reports and diagnostics remain. Protected
+user files were not read or changed.
