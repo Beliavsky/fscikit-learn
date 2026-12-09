@@ -1,0 +1,10 @@
+{
+  "sklearn": "1.6.1",
+  "source_hashes": {
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\validation.py": "ce83f87d98d22c85b70ea5733d61874816db8e7e3790f9b30ad15905e94f2612",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\_array_api.py": "f6fbbbe4e5a31c4577fc6f46f1972ed26780de1d035bafdde0a6c709c6fbfa29",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\_isfinite.cp313-win_amd64.pyd": "fc1d3b7755e8b8dcf323d618833a0efacbf1361a4492b228bd3f4f9d41a51a3a",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\_isfinite.pyx": "758bcdf7a447346d33eace849f9edc7362366ead67c7ce0ff69306c203c31df1"
+  },
+  "license": "LICENSES/scikit-learn-COPYING"
+}

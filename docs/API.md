@@ -20560,3 +20560,37 @@ are one-based. Caller IEEE exception flags and halting modes are preserved,
 including when arithmetic produces infinity or NaN. Supported values are
 real64; complex, arbitrary Python objects and other sparse formats are outside
 this typed interface.
+
+
+## Finiteness validation
+
+`call assert_all_finite(array,allow_nan,estimator_name,input_name)` is available
+from sklearn_finiteness and the sklearn facade. It checks real32/real64 and
+complex(real32)/complex(real64) scalars and arrays of ranks 1 through 15.
+Integer kinds int8/int16/int32/int64, default logical and character inputs are
+accepted without scanning, matching the source non-floating dtype shortcut.
+Empty arrays and noncontiguous sections are supported. Other real/complex
+kinds, Python object arrays and external array backends are not exposed by
+this typed interface. Floating assumed-size arguments with unknown extents
+are rejected because their data cannot be bounded safely.
+
+allow_nan defaults to false. Infinity is always rejected; NaNs are rejected
+unless allow_nan is true. A complex value is infinite if either component is
+infinite, even if its other component is NaN. On the installed sklearn 1.6.1
+public NumPy-wrapper path, a disallowed NaN anywhere takes error-message
+priority over infinity, regardless of contiguity. The private Cython helper's
+first-bad-element convention is not the public path reproduced here.
+
+CSR and CSC inputs check their entire allocated data array, including unused
+compressed capacity, as the source X.data wrapper does. Shape, pointers and
+indices are not validated by this utility. Data must be allocated. No input
+is modified. Matrix-format validation remains a separate operation.
+
+Failures follow the package error-stop convention. Optional input_name and
+estimator_name reproduce the source error text and NaN/imputation explanation
+for a named estimator with input_name='X'. Caller IEEE flags and halting modes
+are preserved. The native checker scans values directly, so a finite sum that
+would overflow does not cause a false rejection. Ranks 0-14 use constant
+auxiliary storage; rank 15 uses an O(n) typed flattening workaround for the
+compiler's unlimited-polymorphic rank-15 access bug. Python's process-global
+assume_finite and array-API configuration are outside this native interface.

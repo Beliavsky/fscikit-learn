@@ -1,3 +1,14 @@
+## Finiteness validation
+
+`src/sklearn_finiteness.f90` follows scikit-learn 1.6.1
+`utils/validation.py` and `utils/_array_api.py`. The investigated internal
+`utils/_isfinite.pyx` credits John Kirkham, Meekail Zain and Thomas Fan;
+the public NumPy-wrapper path uses the global elementwise checks instead.
+Existing scikit-learn BSD terms are retained
+in `LICENSES/scikit-learn-COPYING`. Source and binary hashes are recorded
+in `validation/finiteness_sources.json`. Typed rank dispatch, Fortran error
+reporting and IEEE-state isolation are original MIT integration.
+
 ## Symmetry validation
 
 `src/sklearn_symmetry.f90` follows scikit-learn 1.6.1

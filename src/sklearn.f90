@@ -1,5 +1,6 @@
 ! Convenience facade; individual sklearn_* modules may also be imported.
 module sklearn
+  use sklearn_finiteness,only:assert_all_finite
   use sklearn_symmetry,only:check_symmetric
   use sklearn_batches,only:index_slice,gen_batches,gen_even_slices
   use sklearn_sparse_medians,only:csc_median_axis_0

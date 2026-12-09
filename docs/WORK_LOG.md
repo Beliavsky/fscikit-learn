@@ -22304,3 +22304,44 @@ Existing sklearn/NumPy/SciPy BSD attribution is retained; original integration
 is MIT. The eight validation executables are deleted after successful checks,
 while sources, objects, modules and reports remain. Estimator counts are
 unchanged and the broader translation remains unfinished.
+
+
+## Full-rank finiteness validation (2026-12-09)
+
+Added public assert_all_finite for real32/real64 and both corresponding complex
+kinds, scalar through rank 15, with strided/empty arrays and CSR/CSC data checks.
+Native signed integer kinds, logical and character inputs use the source
+non-floating shortcut. The sparse wrapper scans the complete allocated data
+array, including inactive capacity; it does not validate compressed structure.
+Optional allow_nan, input_name and estimator_name reproduce source acceptance,
+dtype-specific errors and the named-estimator imputation explanation. Input
+storage and caller IEEE flags/halting modes are preserved. Typed rank-15
+flattening works around a compiler unlimited-polymorphic indexing bug.
+
+The source investigation initially followed the internal Cython scan's first
+bad element, but runtime inspection established that the public sklearn 1.6.1
+NumPy wrapper selects global elementwise checks. The implementation was
+corrected to preserve that observed NaN-over-infinity priority on every layout.
+Earlier diagnostics also exposed temporary-array lower-bound behavior in a
+polymorphic rank scan; elemental traversal removes the indexing assumption.
+Both diagnostic logs/inputs remain in their owned TEMP workspaces.
+
+Checked and optimized builds each pass 896 cases: 320 accepted frames and
+576 matching error-stop rejections, including exact source error messages.
+The grid covers every rank from 0 through 15, four floating/complex dtypes,
+noncontiguous layouts, NaN/infinity combinations, empty arrays, non-floating
+shortcuts and unused sparse capacity. Native tests cover finite values whose
+sum would overflow and complete IEEE-state preservation. The current facade
+consumer and the batching/symmetry native regressions pass against the audited
+316-artifact dependency snapshot. Output and rejection records are identical
+between profiles. This targeted validation is not a new full-package build or
+a claim of complete sklearn parity. Evidence and provenance are under
+validation/results/finiteness and validation/finiteness_sources.json.
+Existing sklearn BSD terms remain; original native integration is MIT.
+
+Terminal source/dependency/reference hashes pass. Cleanup removed all ten
+terminal-validation executables and ten executables from the two failed
+diagnostic runs, preserving sources, objects, modules, logs and reports.
+Estimator counts are unchanged. Global Python configuration and external
+array backends remain outside this typed interface; broader translation work
+continues.
