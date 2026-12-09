@@ -3,7 +3,7 @@ module sklearn_bayesian_mixture
   use sklearn_common, only: dp,require,check_x,cholesky_factor,solve_lower
   use sklearn_mixture_logprob,only:logsumexp=>mixture_logsumexp,mixture_numpy_sum,mixture_entropy
   use sklearn_mixture_special,only:log_gamma=>mixture_gammaln,mixture_betaln,mixture_digamma
-  use sklearn_bayesian_moments,only:bayesian_tied_covariance,bayesian_gaussian_statistics
+  use sklearn_bayesian_moments,only:bayesian_gaussian_statistics,bayesian_wishart_covariances
   use sklearn_centroid_core, only: fit_centroids,centroid_seeds
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_mixture_sampling, only: sample_gaussian_parameters
@@ -118,9 +118,9 @@ contains
     class(bayesian_gaussian_mixture), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),resp(:,:)
     real(dp) :: nk(size(resp,2)),xk(size(resp,2),size(x,2))
-    real(dp) :: sk(size(x,2),size(x,2),size(resp,2)),delta(size(x,2)),average,remaining
-    integer :: n,p,k,c,i,j,l
-    n=size(x,1); p=size(x,2); k=size(resp,2)
+    real(dp) :: sk(size(x,2),size(x,2),size(resp,2)),remaining
+    integer :: p,k,c
+    p=size(x,2); k=size(resp,2)
     call bayesian_gaussian_statistics(x,resp,self%reg_covar,self%covariance_type,nk,xk,sk)
     if(self%weight_concentration_prior_type=='dirichlet_process') then
       self%weight_concentration_=spread(spread(0._dp,1,k),2,2); remaining=0
@@ -136,39 +136,9 @@ contains
       spread(self%mean_precision_,2,p)
     self%degrees_of_freedom_=self%degrees_of_freedom_prior_+nk
     self%covariances_=spread(spread(spread(0._dp,1,p),2,p),3,k)
-    if(self%covariance_type=='tied') then
-      call bayesian_tied_covariance(self%covariance_prior_,sk(:,:,1),nk,self%mean_precision_, &
-        self%mean_precision_prior_,self%degrees_of_freedom_prior_,xk,self%mean_prior_, &
-        self%covariances_(:,:,1),average)
-      self%degrees_of_freedom_=average
-      do c=2,k
-        self%covariances_(:,:,c)=self%covariances_(:,:,1)
-      end do
-    else
-      do c=1,k
-        delta=xk(c,:)-self%mean_prior_
-        select case(self%covariance_type)
-        case('full')
-          self%covariances_(:,:,c)=self%covariance_prior_+nk(c)*sk(:,:,c)
-          do j=1,p
-            self%covariances_(:,j,c)=self%covariances_(:,j,c)+ &
-              nk(c)*self%mean_precision_prior_/self%mean_precision_(c)*delta*delta(j)
-          end do
-        case('diag')
-          do j=1,p
-            self%covariances_(j,j,c)=self%covariance_prior_(j,j)+nk(c)*(sk(j,j,c)+ &
-              self%mean_precision_prior_/self%mean_precision_(c)*delta(j)**2)
-          end do
-        case('spherical')
-          average=self%covariance_prior_(1,1)+nk(c)*(sk(1,1,c)+ &
-            self%mean_precision_prior_/self%mean_precision_(c)*sum(delta**2)/p)
-          do j=1,p
-            self%covariances_(j,j,c)=average
-          end do
-        end select
-        self%covariances_(:,:,c)=self%covariances_(:,:,c)/self%degrees_of_freedom_(c)
-      end do
-    end if
+    call bayesian_wishart_covariances(self%covariance_prior_,sk,nk,self%mean_precision_, &
+      self%mean_precision_prior_,self%degrees_of_freedom_prior_,xk,self%mean_prior_, &
+      self%covariance_type,self%covariances_,self%degrees_of_freedom_)
     call finish_parameters(self)
   end subroutine
   subroutine finish_parameters(self)

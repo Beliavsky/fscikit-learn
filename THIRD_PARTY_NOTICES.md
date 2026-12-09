@@ -4853,3 +4853,15 @@ hashes and actual-helper reference results are recorded by
 validation/compare_bayesian_statistics.py and compare_bayesian_tied_moments.py.
 The scalar matrix products reuse the existing attributed kernel-dispatch
 implementation; no additional external BLAS runtime is introduced.
+
+
+### Bayesian full, diagonal and spherical Wishart covariance
+
+The shared internal covariance update additionally translates the full,
+diagonal and spherical _estimate_wishart_* methods from scikit-learn 1.6.1
+mixture/_bayesian_mixture.py, retaining outer-product, squared-displacement
+mean and scalar-normalization grouping. The original BSD terms remain in
+LICENSES/scikit-learn-COPYING; original native integration remains MIT.
+validation/compare_bayesian_covariance.py calls the actual four upstream
+methods and records the source-file SHA-256 alongside each reference inventory.
+No new external runtime or public extension is introduced.

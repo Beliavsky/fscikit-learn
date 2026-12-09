@@ -20375,3 +20375,30 @@ raw bit differences as well as tolerance failures. Near-tied optimized restart
 choices remain subject to the documented raw-label and sampling comparisons.
 Source BSD attribution is retained in THIRD_PARTY_NOTICES.md and
 LICENSES/scikit-learn-COPYING; original integration remains MIT.
+
+
+## All Bayesian Wishart covariance updates (2026-12-09)
+
+BayesianGaussianMixture uses one internal dispatcher for the full, tied,
+diagonal and spherical Wishart covariance updates. Full covariance forms the
+outer product of component-mean displacement before applying its scalar
+coefficient. Spherical covariance computes the NumPy-style pairwise mean of
+squared displacement before multiplying by the prior/mean-precision ratio.
+Diagonal updates retain Source's squared-displacement grouping; tied updates
+use the previously documented weighted matrix-product convention. Each path
+normalizes by the corresponding updated degrees of freedom.
+
+Internal Gaussian-statistics scratch matrices are allocated only in paths
+that use them: full covariance uses the observation/feature displacement
+matrix, tied covariance uses a pooled matrix, and diagonal/spherical covariance
+use diagonal statistics. The full-prior outer-product matrix is likewise
+allocated only for full covariance. Dense input, required expression temporaries
+and the established expanded covariance outputs still consume memory; these
+changes do not establish sparse support or a large-array performance guarantee.
+
+Estimator arguments and learned-state shapes retain their existing native
+contract. The dispatcher is not exported by the sklearn facade. Direct
+reference tests invoke all four actual sklearn 1.6.1 Wishart methods; raw
+component-label and sampled-coordinate failures remain recorded separately.
+Source BSD attribution remains in THIRD_PARTY_NOTICES.md and
+LICENSES/scikit-learn-COPYING; original native integration remains MIT.

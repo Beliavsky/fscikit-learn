@@ -1,4 +1,4 @@
-! sklearn 1.6.1 mixture/_bayesian_mixture.py _estimate_wishart_tied.
+! sklearn 1.6.1 Gaussian sufficient statistics and Bayesian Wishart updates.
 ! BSD attribution retained in THIRD_PARTY_NOTICES.md; native integration MIT.
 module sklearn_bayesian_moments
   use sklearn_common,only:dp,require
@@ -6,7 +6,7 @@ module sklearn_bayesian_moments
   use sklearn_kernel_dispatch,only:kernel_blas_dot
   implicit none
   private
-  public::bayesian_tied_covariance,bayesian_gaussian_statistics
+  public::bayesian_tied_covariance,bayesian_gaussian_statistics,bayesian_wishart_covariances
 contains
   function product(a,b)result(c)
     real(dp),intent(in)::a(:,:),b(:,:)
@@ -23,8 +23,7 @@ contains
     real(dp),intent(in)::x(:,:),resp(:,:),reg
     character(*),intent(in)::covariance_type
     real(dp),intent(out)::nk(:),means(:,:),covariances(:,:,:)
-    real(dp)::cross(size(resp,2),size(x,2)),pooled(size(x,2),size(x,2))
-    real(dp)::delta(size(x,1),size(x,2)),diagonal(size(resp,2),size(x,2))
+    real(dp),allocatable::cross(:,:),pooled(:,:),delta(:,:),diagonal(:,:)
     real(dp)::average
     integer::n,p,k,i,j,c
     n=size(x,1);p=size(x,2);k=size(resp,2)
@@ -70,6 +69,56 @@ contains
         enddo
       enddo
     endif
+  end subroutine
+  subroutine bayesian_wishart_covariances(prior,sk,nk,mean_precision,mean_precision_prior, &
+      degrees_prior,xk,mean_prior,covariance_type,covariances,degrees)
+    real(dp),intent(in)::prior(:,:),sk(:,:,:),nk(:),mean_precision(:),mean_precision_prior,degrees_prior
+    real(dp),intent(in)::xk(:,:),mean_prior(:)
+    character(*),intent(in)::covariance_type
+    real(dp),intent(out)::covariances(:,:,:),degrees(:)
+    real(dp)::diff(size(mean_prior)),factor,average
+    real(dp),allocatable::outer(:,:)
+    integer::k,p,c,j
+    k=size(nk);p=size(mean_prior)
+    call require(k>=1.and.p>=1,'Bayesian Wishart moments require components and features')
+    call require(all(shape(xk)==[k,p]).and.size(mean_precision)==k.and.size(degrees)==k, &
+      'Bayesian Wishart component shape mismatch')
+    call require(all(shape(prior)==[p,p]).and.all(shape(sk)==[p,p,k]).and. &
+      all(shape(covariances)==[p,p,k]),'Bayesian Wishart covariance shape mismatch')
+    covariances=0
+    if(covariance_type=='tied')then
+      call bayesian_tied_covariance(prior,sk(:,:,1),nk,mean_precision,mean_precision_prior, &
+        degrees_prior,xk,mean_prior,covariances(:,:,1),average)
+      degrees=average
+      do c=2,k
+        covariances(:,:,c)=covariances(:,:,1)
+      enddo
+      return
+    endif
+    degrees=degrees_prior+nk
+    do c=1,k
+      diff=xk(c,:)-mean_prior
+      select case(covariance_type)
+      case('full')
+        outer=spread(diff,2,p)*spread(diff,1,p)
+        factor=(nk(c)*mean_precision_prior)/mean_precision(c)
+        covariances(:,:,c)=(prior+nk(c)*sk(:,:,c))+factor*outer
+      case('diag')
+        factor=mean_precision_prior/mean_precision(c)
+        do j=1,p
+          covariances(j,j,c)=prior(j,j)+nk(c)*(sk(j,j,c)+factor*(diff(j)**2))
+        enddo
+      case('spherical')
+        average=mixture_numpy_sum(diff**2)/p
+        average=prior(1,1)+nk(c)*(sk(1,1,c)+(mean_precision_prior/mean_precision(c))*average)
+        do j=1,p
+          covariances(j,j,c)=average
+        enddo
+      case default
+        call require(.false.,'unknown Bayesian Wishart covariance type')
+      end select
+      covariances(:,:,c)=covariances(:,:,c)/degrees(c)
+    enddo
   end subroutine
   subroutine bayesian_tied_covariance(prior,sk,nk,mean_precision,mean_precision_prior, &
       degrees_prior,xk,mean_prior,covariance,degrees)

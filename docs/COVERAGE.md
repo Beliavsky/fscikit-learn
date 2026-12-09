@@ -29632,3 +29632,54 @@ preserving compression of 669 retained files saved 72,976,744 additional bytes:
 839,880,440 total (about 801 MiB). Post-cleanup source/dependency hashes pass.
 Sources, objects, modules, archives, reports and diagnostics remain. Protected
 user files were not read or changed.
+
+
+## All Bayesian Wishart covariance paths and scratch allocation (2026-12-09)
+
+The internal Bayesian covariance dispatcher now follows all four sklearn 1.6.1
+Wishart methods. Full covariance forms the displacement outer product before
+scalar weighting; spherical covariance takes the pairwise mean of squared
+displacement before applying the prior/mean-precision ratio. Diagonal grouping
+and the existing tied matrix-product convention are retained. The production
+estimator uses the dispatcher during initialization and later updates. Native
+signatures and learned-state layouts remain stable; no facade method, public
+extension or external runtime is added. Existing sklearn BSD attribution and
+MIT native integration remain.
+
+Gaussian-statistics scratch matrices are now allocatable and created only in
+paths that use them. Full covariance uses the observation/feature displacement
+matrix; tied uses a pooled matrix; diagonal/spherical use diagonal statistics.
+The full-prior outer product is likewise allocated only for full covariance.
+Required expression temporaries, dense input and expanded covariance outputs
+remain. These changes do not establish sparse support or large-array speed.
+
+Fresh fpm/public-facade integration passes with 315 dependency artifacts and
+3,799 frozen inputs. Checked and optimized profiles each pass 17 native suites
+and all 340 direct covariance-update cases bit-for-bit against the actual four
+Source methods. Cases cover 1-129 features, 1-9 components, positive and empty
+component counts, varied priors and pairwise reduction boundaries. Primitive
+outputs are byte-identical between profiles. The earlier 216 direct tied cases
+remain bit-exact; all 776 Gaussian-statistics cases pass at their original
+3e-12 gate, retaining the same 448 low-bit cases. Their input and native-output
+hashes are unchanged from the preceding revision. Only the two changed modules
+receive -O3 in the optimized profile; drivers and other dependencies stay checked.
+
+Both profiles pass 1,600 Pipeline cases (560 expected rejections), 576 nested
+searches, 768 standalone searches and all 280 Bayesian regression configurations/
+5,524 groups. The shared-state inventory remains 1,536 configurations, 3,072
+fits, 6,144 sample calls and 39,936 groups, with all 18,432 RNG checks exact per
+profile. Checked strict differences remain zero. Optimized differences retain
+the same 18 field occurrences in cases 395 and 419, with no newly failing or
+resolved fields. Source hashes, reference inputs/inventories, validators and
+tolerances are unchanged. A separate component-reversal diagnostic gives
+fitted residuals below 3.2e-14, but every raw label, sampled-coordinate and
+parameter failure remains a failure. Near-tied optimized restarts and broader
+API/storage/numerical parity are unfinished. Evidence is retained under
+validation/results/bayesian_covariance.
+
+Terminal source/dependency/binary/reference and failure-inventory audits pass.
+Cleanup removed 59 verified owned TEMP executables, recovering 761,961,179 stored
+bytes. Hash-preserving compression of 661 retained files saved 72,694,894 more
+bytes: 834,656,073 total (about 796 MiB). Post-cleanup source/dependency hashes
+pass. Sources, objects, modules, archives, reports and diagnostics remain.
+Protected user files were not read or changed.

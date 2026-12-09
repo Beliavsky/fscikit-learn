@@ -22171,3 +22171,18 @@ stay raw failures. Source/dependency/reference audits pass. Removed 61 verified
 owned executables and compressed 669 retained files without hash changes;
 recovered 839,880,440 stored bytes. Protected user files untouched. Overall
 translation goal remains active; local commit only, no push.
+
+
+2026-12-09: All Bayesian covariance-prior update paths and scratch allocation.
+Unified full/tied/diagonal/spherical Wishart updates following actual sklearn
+methods; corrected full outer-product and spherical displacement-mean grouping.
+Scratch matrices now allocate only on paths that use them. Retained BSD terms
+and MIT integration. Fresh fpm/public facade and 17 native suites/profile pass.
+All 340 covariance-update and 216 tied-update cases bit-exact; existing 776
+statistics inputs/outputs unchanged, with their 448 recorded low-bit cases.
+Pipeline/search and 5,524 regression groups pass per profile. Shared-state
+failures remain 0 checked/18 optimized, with all 18,432 RNG checks exact/profile
+and unchanged failure inventories. Source/dependency/reference audits pass.
+Removed 59 verified owned executables and compressed 661 retained files without
+hash changes; recovered 834,656,073 stored bytes. Protected user files untouched.
+Overall translation goal remains active; local commit only, no push.
