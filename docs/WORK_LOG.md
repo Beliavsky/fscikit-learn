@@ -21892,3 +21892,17 @@ failures now match the unchanged Source oracle. Numerical changes are confined
 to shared seeding. No tolerance or API contract was relaxed. Completed exact
 owned-executable cleanup, hash-preserving compression and post-cleanup audits.
 Evidence: validation/results/seeding_rounding. Full sklearn parity unfinished.
+
+
+2026-12-09: Added Pipeline fit/fit_predict, nested training labels, constructor
+reset and frozen fit-only metadata for DBSCAN, OPTICS, HDBSCAN, Agglomerative and
+Spectral clustering. Added Spectral n_features_in_ metadata only; numerical
+clustering sources remain unchanged. Fresh fpm / 18 native suites / four guards
+pass checked/O3. Each reference grid keeps all 2,400 cases: 1,128 Pipeline/direct
+native matches, 1,176 paired rejections, and 270 explicitly retained Source
+storage/label/membership differences. Original 1,920 feature-case Source outputs
+are preserved. Existing KMeans/mixture composition and search regressions pass.
+Corrected frozen CSR no-op fitting before final freeze. Completed exact owned
+executable cleanup, hash-preserving compression and post-cleanup audits.
+Evidence: validation/results/transductive_pipeline. Full sklearn parity remains
+unfinished, including HDBSCAN CSR features and recorded numerical differences.

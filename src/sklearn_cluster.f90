@@ -175,7 +175,7 @@ module sklearn_cluster
     module procedure affinity_function_scalar,affinity_function_vector
   end interface
   type :: spectral_clustering
-    integer :: n_clusters=8,n_neighbors=10,n_init=10,random_state=0,n_connected_components_=0,n_components=0
+    integer :: n_clusters=8,n_neighbors=10,n_init=10,random_state=0,n_connected_components_=0,n_components=0,n_features_in_=0
     real(dp) :: gamma=1,degree=3,coef0=1
     character(32) :: affinity='rbf'
     character(20) :: assign_labels='kmeans'
@@ -801,6 +801,7 @@ contains
     call spectral_controls(self)
     call check_x(x)
     call require(size(x,1)>=2,'spectral clustering requires at least two samples')
+    self%n_features_in_=size(x,2)
     self%affinity_matrix_=spectral_affinity_matrix(x,self%affinity,self%gamma,self%n_neighbors,self%degree,self%coef0)
     call spectral_finish(self,any(self%affinity==[character(32)::'nearest_neighbors','precomputed_nearest_neighbors']))
   end subroutine
@@ -808,6 +809,7 @@ contains
     class(spectral_clustering),intent(inout)::self
     type(csr_matrix),intent(in)::x
     call spectral_controls(self)
+    self%n_features_in_=x%n_cols
     self%affinity_matrix_=spectral_affinity_matrix(x,self%affinity,self%gamma,self%n_neighbors,self%degree,self%coef0)
     call spectral_finish(self,any(self%affinity==[character(32)::'nearest_neighbors','precomputed_nearest_neighbors','precomputed']))
   end subroutine

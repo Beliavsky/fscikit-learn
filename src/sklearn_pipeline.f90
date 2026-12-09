@@ -3,6 +3,7 @@
 module sklearn_pipeline
   ! Internal inverse adapters are shared with model-selection delegation.
   use sklearn_kmeans_composition
+  use sklearn_transductive_composition,only:transductive_supported,fit_transductive_storage
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
   use sklearn_mixture_protocol,only:mixture_supported,component_predictor_supported
   use sklearn_common, only: dp,require,check_xy
@@ -365,7 +366,7 @@ contains
       if(model%estimator_kind_==1)call record_classes(self,model)
       return
     type is(frozen_estimator)
-      if(component_predictor_supported(model))then
+      if(component_predictor_supported(model).or.transductive_tail(model))then
         call require(model%is_fitted(),'FrozenEstimator wrapped estimator is not fitted');return
       end if
       call require(.false.,'Pipeline frozen estimator has no CSR bridge')
@@ -1046,6 +1047,28 @@ contains
       if(base_supported(model,.true.).or.matrix_classifier_supported(model)) kind=1
     end select
   end function
+  recursive logical function transductive_tail(model)result(ok)
+    class(*),intent(in)::model
+    integer::n
+    ok=transductive_supported(model)
+    select type(model)
+    type is(pipeline)
+      if(.not.allocated(model%steps))return
+      n=size(model%steps);if(n==0)return
+      if(model%steps(n)%action/='model'.or..not.allocated(model%steps(n)%model))return
+      ok=transductive_tail(model%steps(n)%model)
+    type is(frozen_estimator)
+      if(associated(model%estimator))ok=transductive_tail(model%estimator)
+    end select
+  end function
+  recursive logical function final_fit_supported(model)result(ok)
+    class(*),intent(in)::model
+    ok=transform_supported(model).or.estimator_kind(model)>0.or.component_predictor_supported(model).or.transductive_supported(model)
+    select type(model)
+    type is(pipeline);ok=model%bridge_supports('fit')
+    type is(frozen_estimator);ok=model%has_method('fit')
+    end select
+  end function
   subroutine validate(self,transform_final)
     class(pipeline), intent(in) :: self
     logical, intent(in) :: transform_final
@@ -1069,7 +1092,7 @@ contains
         if(i<n.or.transform_final) then
           call require(transform_supported(step%model),'Pipeline step must support transform')
         else
-          call require(transform_supported(step%model).or.estimator_kind(step%model)>0.or.component_predictor_supported(step%model),'Pipeline unsupported final model')
+          call require(final_fit_supported(step%model),'Pipeline unsupported final model')
         end if
       end associate
     end do
@@ -1293,7 +1316,7 @@ contains
         if(i==n)then
           select type(child=>step%model)
           type is(pipeline)
-            if(child%bridge_supports('component_predict'))then
+            if(child%bridge_supports('fit_predict'))then
               block
                 type(composition_matrix)::inner_input
                 inner_input=work
@@ -1305,6 +1328,10 @@ contains
               cycle
             end if
           end select
+        end if
+        if(i==n.and.transductive_supported(step%model))then
+          call fit_transductive_storage(step%model,work,weights,training_labels)
+          cycle
         end if
         if(i==n.and.kmeans_supported(step%model))then
           if(transform_final)then
@@ -1363,7 +1390,7 @@ contains
             call fit_sparse_tail(self,step%model,work%sparse,names,yr,yi,ym,weights)
             select type(model=>step%model)
             type is(frozen_estimator)
-              if(i==1.and.component_predictor_supported(model))then
+              if(i==1.and.(component_predictor_supported(model).or.transductive_tail(model)))then
                 if(model%bridge_features()>0)self%n_features_in_=model%bridge_features()
               end if
             end select
@@ -2175,7 +2202,7 @@ contains
       else
         select type(model=>self%steps(n)%model)
         type is(pipeline);ok=model%bridge_supports('fit_predict')
-        class default;ok=mixture_supported(model).or.kmeans_supported(model)
+        class default;ok=mixture_supported(model).or.kmeans_supported(model).or.transductive_supported(model)
         end select
       end if
     case('predict');ok=estimator_kind(self)>0.or.self%bridge_supports('component_predict')

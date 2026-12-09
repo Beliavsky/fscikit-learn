@@ -1,6 +1,7 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
+  use sklearn_transductive_composition,only:reset_transductive_fit
   use sklearn_kmeans_composition
   use sklearn_sparse_indexing,only:csr_columns
   use sklearn_sparse,only:csr_matrix,csr_from_dense
@@ -185,6 +186,7 @@ contains
     logical,intent(out)::handled
     integer::i
     call reset_kmeans_fit(model,handled);if(handled)return
+    call reset_transductive_fit(model,handled);if(handled)return
     handled=.true.
     select type(model)
     type is(column_transformer)

@@ -20179,3 +20179,25 @@ refit differences in the pinned grid and the eight prior public-seeding tie
 certificates: all now match Source seed choices. It does not establish
 bitwise agreement for every input, platform or BLAS implementation. No random
 seed contract, public signature or tolerance is changed.
+
+
+## Pipeline fitting for transductive clustering
+
+DBSCAN, OPTICS, HDBSCAN, AgglomerativeClustering and SpectralClustering can be
+final Pipeline estimators, including nested Pipelines. Public fit and fit_predict
+accept ignored real/integer vector or matrix targets. Prefixes use their actual
+fit_transform training features. DBSCAN receives optional sample_weight at the
+final tail; the other four reject fit weights. Tail weights do not enter prefix
+transformers. These clusterers expose training labels through fit_predict and
+the fitted final object, with no classifier classes or out-of-sample predict,
+transform, score, probabilities or inverse-transform capability.
+
+Existing estimator storage limits apply: AgglomerativeClustering requires dense
+input; HDBSCAN supports dense features and dense/CSR precomputed distances but
+still rejects CSR feature fitting. SpectralClustering now records n_features_in_
+after dense/CSR fitting. FrozenEstimator recognizes fitted instances and their
+feature counts; fitting is a no-op for dense/CSR inputs, while fit_predict and
+query responses remain unavailable. Borrowed fitted labels remain unchanged.
+Constructor-state copies clear learned arrays and preserve scalar/array controls,
+including agglomerative connectivity and distance thresholds. General parameter
+reflection and search adapters for this cohort remain unfinished.

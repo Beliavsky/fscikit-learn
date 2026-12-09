@@ -29127,3 +29127,74 @@ of 692 retained artifacts/reports saved
 503,005,166 more bytes: 1,106,732,353 total (about
 1055 MiB). Post-cleanup provenance checks pass. Sources, modules,
 objects, archives, preliminary experiments, logs and reports remain.
+
+
+## Pipeline fit/fit_predict for transductive clustering (2026-12-09)
+
+DBSCAN, OPTICS, HDBSCAN, AgglomerativeClustering and SpectralClustering now work
+as final Pipeline estimators, with nested training-label delegation. Fitting
+capability is separate from query prediction: these five gain no out-of-sample
+predict, score, transform, probability or inverse methods. Ignored vector/matrix
+targets and DBSCAN fit weights are supported; weights for the other four are
+rejected. Actual prefix training codes flow to the final estimator. Tested
+prefixes include scaling, NMF CD training, feature unions and column selection.
+
+FrozenEstimator recognizes fitted raw models and their feature counts. Dense
+and CSR fitting remain no-ops, preserving borrowed labels; frozen fit_predict
+stays unavailable. An initial reference batch exposed a CSR frozen-fit routing
+error; it was corrected and added to the native regression before final input
+freeze. Constructor reset clears learned state while retaining constructor
+controls/connectivity. SpectralClustering gains only n_features_in_ storage and
+dense/CSR fit assignments: removing those metadata additions reproduces the
+previous clustering source exactly. No clustering numerical body was changed.
+
+Fresh fpm public-facade integration, the 308-artifact dependency snapshot and
+matching adapter interfaces pass. A separate checked/Source probe verifies
+frozen fitting ignores changed feature width and mismatched target/weight
+lengths while preserving original feature metadata and borrowed labels.
+Checked and optimized profiles each pass
+18 native suites plus four rejection guards. O3 applies only to five changed
+composition/frozen/Pipeline adapters. Numerical dependencies, including the
+metadata-updated cluster module, and all drivers remain checked. No dependency,
+estimator type or public extension is added; upstream notices remain intact.
+
+The full 2,400-case reference grid contains the original 1,920 feature cases
+and 480 added precomputed cases. It crosses five families, bare/scaled/nested,
+NMF/union/column/frozen layouts, dense/CSR storage, ignored target ranks, fit and
+fit_predict, weights and seeds 0/7. Variant controls cover Euclidean/Manhattan
+DBSCAN, OPTICS xi/dbscan, HDBSCAN eom/leaf, agglomerative Ward/average and all
+three spectral label-assignment methods. The original feature-case Source
+outputs are unchanged; no case or oracle was removed or relaxed.
+
+Each profile has 1,128 jointly accepted cases, with all method metadata exact
+and every Pipeline result identical to an independently fitted native tail.
+The direct witness separately fits public prefix-only Pipelines to obtain
+training features, then calls the raw clustering estimator rather than the new
+dispatcher. Frozen witnesses retain the previously fitted labels. There are
+1,176 matched controlled rejections and 954 exactly matching accepted cases.
+
+270 strict differences per profile are retained, not reported as passes:
+
+- 96 reflect the pre-existing HDBSCAN CSR-feature restriction: 72 Source-accepted
+  native rejections and 24 earlier native setup rejections than Source's later
+  frozen fit_predict rejection. CSR precomputed fitting is exercised separately.
+- 144 are agglomerative label-number permutations; all partitions and negative
+  label masks agree. Raw label differences remain in the strict reports.
+- 30 are HDBSCAN membership differences, including differences in partitions.
+  Their Pipeline labels equal direct native labels; the underlying numerical
+  implementation is unchanged and these remain core parity work.
+
+DBSCAN, OPTICS and SpectralClustering have no strict differences in this grid.
+Existing KMeans composition (1,728) and nested search (720) remain byte-identical
+to their recorded post-seeding-fix native outputs. Existing mixture composition
+(1,600) and nested search (576) also pass in both profiles. Evidence:
+validation/results/transductive_pipeline. Full HDBSCAN sparse-feature fitting,
+raw cluster-label/numerical parity and broader parameter/search contracts remain
+unfinished; successful integration is not full estimator or project parity.
+
+Terminal cleanup removed 52 exact owned TEMP executables,
+reclaiming 1,692,276,869 stored bytes. Hash-preserving compression
+of 669 retained artifacts/reports saved
+110,591,889 more bytes: 1,802,868,758 total (about
+1719 MiB). Post-cleanup provenance checks pass. Sources, modules,
+objects, archives, logs, preflight results and reports remain.

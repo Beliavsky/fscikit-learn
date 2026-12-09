@@ -2,6 +2,7 @@
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
   use sklearn_kmeans_composition
+  use sklearn_transductive_composition,only:transductive_supported,transductive_fitted,transductive_features
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
   use sklearn_mixture_protocol,only:component_predictor_supported
   use sklearn_common, only: dp,require
@@ -132,6 +133,9 @@ contains
   recursive logical function frozen_model_fitted(model) result(ok)
     class(*), intent(in) :: model
     ok=.false.
+    if(transductive_supported(model))then
+      ok=transductive_fitted(model);return
+    end if
     if(kmeans_supported(model))then
       ok=kmeans_fitted(model);return
     end if
@@ -191,6 +195,9 @@ contains
   recursive integer function frozen_model_features(model) result(n)
     class(*), intent(in) :: model
     n=0
+    if(transductive_supported(model))then
+      n=transductive_features(model);return
+    end if
     if(kmeans_supported(model))then
       n=kmeans_features(model);return
     end if

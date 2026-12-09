@@ -1,6 +1,7 @@
 ! TransformedTargetRegressor: sklearn 1.6.1 compose/_target.py (BSD-3-Clause).
 ! See THIRD_PARTY_NOTICES.md. Native clone/storage adapters are original MIT code.
 module sklearn_compose
+  use sklearn_transductive_composition,only:reset_transductive_fit
   use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_feature_storage,only:composition_matrix
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit
@@ -200,6 +201,7 @@ contains
     call reset_mlp_fit(model);call reset_forest_fit(model)
     call reset_boosting_fit(model)
     call reset_kmeans_fit(model,kmeans_handled);if(kmeans_handled)return
+    call reset_transductive_fit(model,kmeans_handled);if(kmeans_handled)return
     select type(model)
     class is(dense_transformer)
       call model%bridge_reset()
