@@ -8,6 +8,7 @@ module sklearn_compose
   use sklearn_sgd_clone,only:reset_sgd_fit
   use sklearn_svm_clone,only:reset_svm_regression_clone
   use sklearn_feature_composition, only: column_transformer,transformer_branch,column_selector,feature_name_formatter
+  use sklearn_kmeans_search,only:reset_kmeans_fit
   use sklearn_common, only: dp,require,check_x,check_xy
   use sklearn_sparse,only:csr_matrix
   use sklearn_sparse_base_dispatch,only:sparse_train_regressor,sparse_regression
@@ -193,10 +194,12 @@ contains
   end function
   recursive subroutine reset_target_clone(model)
     class(*),intent(inout)::model
+    logical::kmeans_handled
     call reset_matrix_regressor_clone(model)
     call reset_sgd_fit(model);call reset_svm_regression_clone(model)
     call reset_mlp_fit(model);call reset_forest_fit(model)
     call reset_boosting_fit(model)
+    call reset_kmeans_fit(model,kmeans_handled);if(kmeans_handled)return
     select type(model)
     class is(dense_transformer)
       call model%bridge_reset()

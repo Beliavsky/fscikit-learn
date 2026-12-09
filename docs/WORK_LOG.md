@@ -21864,3 +21864,18 @@ mixture cases retain byte-identical outputs. Numerical estimators are unchanged.
 Final audits and post-validation cleanup pass; retained evidence compressed
 without content changes. Evidence: validation/results/kmeans_search.
 Full sklearn parity and clustering composition integration remain unfinished.
+
+
+2026-12-08: Integrated KMeans-family dense/CSR Pipeline and feature composition,
+weighted/nested tail contexts, names, training labels, Frozen storage and scores.
+Fresh fpm facade and twelve native suites pass checked/O3. Each passes 1,728
+graphs (144 paired Frozen rejections, 72 NMF witnesses), 720 nested searches /
+12,060 fit calls and 360 prototype pairs. Twelve strict nested-search refit
+failures per profile are retained and traced to a pre-existing KMeans++
+candidate-cost rounding tie; CV scores/ranks match. Original tolerances and
+all cases remain. Old clustering/mixture outputs remain
+byte-identical. Nested-weight routing and unsupported-transformer weight guards
+were corrected before final validation; preliminary logs remain. Numerical
+estimators are unchanged. Final audits and post-validation cleanup pass;
+retained evidence compressed without content changes. Evidence:
+validation/results/kmeans_pipeline. Full sklearn parity remains unfinished.

@@ -28984,3 +28984,84 @@ of 640 retained artifacts/reports saved
 81,476,284 more bytes: 1,036,339,137 total (about
 988 MiB). Post-cleanup provenance checks pass. Sources, modules,
 objects, archives, logs and reports remain; no user files were removed.
+
+
+## KMeans-family Pipeline, Frozen and feature composition (2026-12-08)
+
+KMeans/MiniBatch/Bisecting distance transforms work in dense/CSR Pipeline,
+FeatureUnion and ColumnTransformer graphs. Final and nested clustering tails
+support weighted fit, fit_predict and fit_transform, ignored vector/matrix
+targets, component predictions and scores, without classifier metadata.
+Distance names use source class stems. Training-label delegation uses actual
+prefix fit_transform data, including NMF's training codes. Final tail weights
+are not routed into preprocessing. Unsupported transformer fit weights are
+diagnosed instead of silently discarded. A new optional-weight storage score
+bridge and typed score_weighted API handle dense/CSR and frozen/nested scoring.
+
+FrozenEstimator recognizes fitted raw clustering objects, delegates mixed
+storage transforms/labels/names and scores, retains no-op fitting, and preserves
+the wrapped model. Frozen fit_predict remains unavailable. Probability,
+decision, score_samples and inverse capabilities stay separate from component
+labels. Supported nested parameter search uses the prior constructor adapters.
+No numerical clustering, scaling, NMF or mixture estimator body changed.
+
+Fresh fpm/public-facade integration and matching 307-artifact interfaces pass.
+Checked and optimized profiles each pass twelve native suites spanning the
+new paths, mixed/matrix pipelines, feature unions, frozen and target wrappers,
+decomposition and existing searches. Four guards reject unavailable outputs
+and unsupported PCA fit_transform weights. A Source probe independently rejects
+the PCA weights. An initial smoke-test keyword/storage assertion was corrected.
+A first graph run exposed missing nested-tail weight forwarding, which was
+fixed without removing cases. A preliminary run was stopped to add the explicit
+unsupported-weight guard; its verified owned processes are terminal. Earlier
+reports/logs remain under preliminary_nested_weight_failure and
+preliminary_weight_validation.
+
+Each profile passes 1,728 graph cases: 1,584 accepted graphs and 144 matching
+Frozen fit_predict rejections. The grid crosses all three families, eight
+layouts, dense/CSR inputs, three fit methods, omitted/vector/matrix targets,
+weighted/unweighted training and two seeds. Layouts include scaler/nested,
+distance-feature union/columns, bare clustering, NMF and frozen raw/Pipeline
+objects. Metadata/capabilities, labels, training labels, names and shape/storage
+contracts compare exactly. Scores and training/query distances use unchanged
+3e-7 absolute/relative gates. All 72 NMF training-code witnesses distinguish
+fit_predict from predict(X), and borrowed frozen scores remain exactly unchanged.
+
+The nested-search grid exercises 720 configurations / 12,060 candidate-fold
+and refit calls per profile, spanning all four searches and five graph layouts.
+708 configurations pass; 12 strict failures remain in both profiles, all
+unweighted seed-zero MiniBatchKMeans final refits in scaler/nested layouts with
+GridSearchCV or RandomizedSearchCV. CV scores, ranks/selections and resource
+schedules agree, but final query labels, distances and scores differ. No case
+was removed and the 3e-7 numeric gates were not relaxed. All 360 trained/untrained
+prototype pairs are identical.
+
+A direct estimator diagnostic links both the previous committed dependency
+snapshot and the current fresh snapshot: their output is byte-identical. Scaled
+training/query arrays also match Source exactly. A seeding replay identifies
+the first initialization's candidate rows 3 and 5: Source potentials differ by
+1.7763568394002505e-15, while native costs both equal 11.790333376827029.
+Source chooses row 5; native tie handling chooses row 3. Native initialization
+validation inertia is then 13.037186395535020 versus Source 24.324838818919535;
+Source instead selects its second initialization. The final query scores are
+-10.044549719768714 (native) and -10.108515069806671 (Source). This is a retained
+pre-existing KMeans++ floating-point trajectory discrepancy, not proof of
+universal parity. The supplementary replay uses Source on native scaled inputs
+only as a diagnostic, without replacing the original oracle. Existing standalone clustering search (864),
+mixture graphs (1,600) and mixture nested search (576) retain byte-identical
+native outputs against their recorded baselines in both profiles.
+
+Frozen input/interface/binary and terminal audits pass. Optimized flags apply
+only to the nine changed bridge/controller modules; dependencies/drivers stay
+checked. Original MIT adapters retain upstream notices. No dependency, estimator
+type or public extension is added. Evidence: validation/results/kmeans_pipeline.
+General sparse/matrix-target search, automatic shared-stream forwarding and
+complete sklearn method/storage/numerical parity remain unfinished.
+
+Terminal cleanup removed 39 exact owned TEMP executables,
+reclaiming 1,335,261,171 stored bytes. Hash-preserving compression
+of 689 retained artifacts/reports saved
+105,816,684 more bytes: 1,441,077,855 total (about
+1374 MiB). Post-cleanup provenance checks pass. Sources, modules,
+objects, archives, logs, preliminary evidence and reports remain; no user files
+were removed.

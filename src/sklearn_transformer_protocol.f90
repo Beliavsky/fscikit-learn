@@ -35,6 +35,7 @@ module sklearn_transformer_protocol
     procedure :: bridge_proba=>protocol_proba
     procedure :: bridge_log_proba=>protocol_proba
     procedure :: bridge_score_samples=>protocol_predict
+    procedure :: bridge_weighted_score_storage=>protocol_weighted_score_storage
     procedure :: bridge_score_storage=>protocol_score_storage
     procedure :: bridge_samples_storage=>protocol_samples_storage
     procedure :: bridge_score_unsupervised=>protocol_score_unsupervised
@@ -77,6 +78,13 @@ contains
     real(dp),allocatable::values(:,:)
     call require(allocated(x%dense),'component probability bridge requires dense input')
     values=self%bridge_proba(x%dense)
+  end function
+  recursive real(dp)function protocol_weighted_score_storage(self,x,sample_weight)result(value)
+    class(dense_transformer),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
+    value=self%bridge_score_storage(x)
   end function
   recursive real(dp)function protocol_score_storage(self,x)result(value)
     class(dense_transformer),intent(in)::self

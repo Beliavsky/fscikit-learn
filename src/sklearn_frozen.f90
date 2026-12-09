@@ -1,6 +1,7 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_kmeans_composition
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
   use sklearn_mixture_protocol,only:component_predictor_supported
   use sklearn_common, only: dp,require
@@ -9,7 +10,8 @@ module sklearn_frozen
   use sklearn_feature_composition,only:unsupervised_score_supported,score_samples_supported,model_unsupervised_score,model_score_samples
   use sklearn_sparse,only:csr_matrix
   use sklearn_feature_storage,only:composition_matrix
-  use sklearn_feature_composition, only: supported,transform_model,model_names,input_names,column_transformer,feature_union
+  use sklearn_feature_composition, only: supported,transform_model,model_names,input_names,column_transformer,feature_union, &
+    mixed_transform_model,sparse_transform_model
   use sklearn_base_dispatch, only: base_supported,base_fitted,base_classes,base_proba,base_decision, &
     labels,regression,probabilities,decisions
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,maxabs_scaler,robust_scaler,simple_imputer, &
@@ -46,6 +48,10 @@ module sklearn_frozen
     procedure :: clone=>frozen_clone
     procedure :: fit=>frozen_fit
     procedure :: fit_data=>frozen_fit_data
+    procedure::fit_storage=>frozen_fit_storage,fit_map_storage=>frozen_fit_map_storage,map_storage=>frozen_map_storage
+    procedure::bridge_weighted_score_storage=>frozen_weighted_score_storage
+    procedure,private::frozen_weighted_score_dense,frozen_weighted_score_csr
+    generic::score_weighted=>frozen_weighted_score_dense,frozen_weighted_score_csr
     procedure :: is_fitted=>frozen_fitted
     procedure :: has_method=>frozen_supports
     procedure :: bridge_supports=>frozen_supports
@@ -126,6 +132,9 @@ contains
   recursive logical function frozen_model_fitted(model) result(ok)
     class(*), intent(in) :: model
     ok=.false.
+    if(kmeans_supported(model))then
+      ok=kmeans_fitted(model);return
+    end if
     select type(model)
     class is(dense_transformer);ok=model%is_fitted()
     type is(function_transformer);ok=.true.
@@ -182,6 +191,9 @@ contains
   recursive integer function frozen_model_features(model) result(n)
     class(*), intent(in) :: model
     n=0
+    if(kmeans_supported(model))then
+      n=kmeans_features(model);return
+    end if
     select type(model)
     class is(dense_transformer);n=model%bridge_features()
     type is(mlp_classifier);n=model%n_features_in_
@@ -324,6 +336,9 @@ contains
     integer,allocatable::values(:)
     call ready(self,'predict')
     call require(component_predictor_supported(self%estimator),'frozen estimator has no component response')
+    if(kmeans_supported(self%estimator))then
+      values=labels_kmeans_storage(self%estimator,x);return
+    end if
     select type(model=>self%estimator)
     type is(gaussian_mixture)
       call require(allocated(x%dense),'mixture response requires dense input');values=model%predict(x%dense)
@@ -366,6 +381,13 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
     call ready(self,'predict');call require(self%bridge_kind()==1.or.component_predictor_supported(self%estimator),'use predict for a frozen regressor')
+    if(kmeans_supported(self%estimator))then
+      block
+        type(composition_matrix)::input
+        input%dense=x;y=labels_kmeans_storage(self%estimator,input)
+      end block
+      return
+    end if
     select type(model=>self%estimator)
     type is(gaussian_mixture);y=model%predict(x)
     type is(bayesian_gaussian_mixture);y=model%predict(x)
@@ -465,8 +487,11 @@ contains
     real(dp), optional, intent(in) :: sample_weight(:)
     call ready(self,'score')
     if(unsupervised_score_supported(self%estimator))then
-      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
-      value=self%bridge_score_unsupervised(x);return
+      block
+        type(composition_matrix)::input
+        input%dense=x;value=self%bridge_weighted_score_storage(input,sample_weight)
+      end block
+      return
     end if
     select type(model=>self%estimator)
     type is(pca)
@@ -501,8 +526,11 @@ contains
     real(dp), optional, intent(in) :: sample_weight(:)
     call ready(self,'score')
     if(unsupervised_score_supported(self%estimator))then
-      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
-      value=self%bridge_score_unsupervised(x);return
+      block
+        type(composition_matrix)::input
+        input%dense=x;value=self%bridge_weighted_score_storage(input,sample_weight)
+      end block
+      return
     end if
     select type(model=>self%estimator)
     type is(pca)
@@ -537,8 +565,11 @@ contains
     integer :: j
     call ready(self,'score')
     if(unsupervised_score_supported(self%estimator))then
-      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
-      value=self%bridge_score_unsupervised(x);return
+      block
+        type(composition_matrix)::input
+        input%dense=x;value=self%bridge_weighted_score_storage(input,sample_weight)
+      end block
+      return
     end if
     select type(model=>self%estimator)
     type is(pca)
@@ -601,6 +632,49 @@ contains
     type is(variance_threshold);z=model%inverse_transform(x)
     end select
   end function
+  recursive subroutine frozen_fit_storage(self,x,feature_names)
+    class(frozen_estimator),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    call require(self%is_fitted(),'FrozenEstimator wrapped estimator is not fitted')
+  end subroutine
+  recursive function frozen_fit_map_storage(self,x,feature_names)result(z)
+    class(frozen_estimator),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::z
+    call self%fit_storage(x,feature_names);z=self%map_storage(x)
+  end function
+  recursive function frozen_map_storage(self,x)result(z)
+    class(frozen_estimator),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    call ready(self,'transform')
+    if(allocated(x%dense))then
+      z=mixed_transform_model(self%estimator,x%dense)
+    else
+      z=sparse_transform_model(self%estimator,x%sparse)
+    end if
+  end function
+  recursive real(dp)function frozen_weighted_score_storage(self,x,sample_weight)result(value)
+    class(frozen_estimator),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    call ready(self,'score_unsupervised');value=model_unsupervised_score(self%estimator,x,sample_weight)
+  end function
+  recursive real(dp)function frozen_weighted_score_dense(self,x,sample_weight)result(value)
+    class(frozen_estimator),intent(in)::self
+    real(dp),intent(in)::x(:,:),sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x;value=self%bridge_weighted_score_storage(input,sample_weight)
+  end function
+  recursive real(dp)function frozen_weighted_score_csr(self,x,sample_weight)result(value)
+    class(frozen_estimator),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x;value=self%bridge_weighted_score_storage(input,sample_weight)
+  end function
   recursive real(dp)function frozen_score_storage(self,x)result(value)
     class(frozen_estimator),intent(in)::self
     type(composition_matrix),intent(in)::x
@@ -630,32 +704,32 @@ contains
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
-    value=self%score(x)
+    type(composition_matrix)::input
+    input%sparse=x;value=self%bridge_weighted_score_storage(input,sample_weight)
   end function
   recursive real(dp)function score_csr_integer(self,x,y,sample_weight)result(value)
     class(frozen_estimator),intent(in)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
-    value=self%score(x)
+    type(composition_matrix)::input
+    input%sparse=x;value=self%bridge_weighted_score_storage(input,sample_weight)
   end function
   recursive real(dp)function score_csr_matrix(self,x,y,sample_weight)result(value)
     class(frozen_estimator),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
-    value=self%score(x)
+    type(composition_matrix)::input
+    input%sparse=x;value=self%bridge_weighted_score_storage(input,sample_weight)
   end function
   recursive real(dp)function score_csr_integer_matrix(self,x,y,sample_weight)result(value)
     class(frozen_estimator),intent(in)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
-    value=self%score(x)
+    type(composition_matrix)::input
+    input%sparse=x;value=self%bridge_weighted_score_storage(input,sample_weight)
   end function
   recursive real(dp) function frozen_score_unsupervised(self,x) result(value)
     class(frozen_estimator), intent(in) :: self

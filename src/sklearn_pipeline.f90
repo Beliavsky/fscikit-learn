@@ -2,6 +2,7 @@
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
   ! Internal inverse adapters are shared with model-selection delegation.
+  use sklearn_kmeans_composition
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
   use sklearn_mixture_protocol,only:mixture_supported,component_predictor_supported
   use sklearn_common, only: dp,require,check_xy
@@ -78,11 +79,14 @@ module sklearn_pipeline
     procedure :: bridge_proba=>pipeline_proba
     procedure :: bridge_log_proba=>pipeline_log_proba
     procedure :: bridge_decision=>pipeline_decisions
+    procedure :: bridge_weighted_score_storage=>pipeline_weighted_score_storage
     procedure :: bridge_score_storage=>score_unsupervised_storage
     procedure :: bridge_samples_storage=>score_samples_storage
     procedure :: bridge_score_unsupervised=>score_without_target
     procedure :: bridge_score_samples=>pipeline_score_samples
     procedure,private::score_without_target,score_csr_without_target,pipeline_score_samples,pipeline_score_samples_csr
+    procedure,private::pipeline_weighted_score_dense,pipeline_weighted_score_csr
+    generic::score_weighted=>pipeline_weighted_score_dense,pipeline_weighted_score_csr
     generic::score_samples=>pipeline_score_samples,pipeline_score_samples_csr
     procedure :: bridge_score_real=>score_real
     procedure :: bridge_score_integer=>score_integer
@@ -91,12 +95,14 @@ module sklearn_pipeline
     procedure::fit_map_storage=>pipeline_fit_map_storage
     procedure::map_storage=>pipeline_map_storage
     procedure::inverse_storage=>pipeline_inverse_storage
-    procedure :: fit_data=>fit_unsupervised
+    procedure :: fit_data=>pipeline_fit_data_bridge
+    procedure,private::fit_unsupervised
     procedure, private :: fit_regression,fit_classification,fit_matrix,fit_integer_matrix
-    generic :: fit=>fit_data,fit_regression,fit_classification,fit_matrix,fit_integer_matrix, &
+    generic :: fit=>fit_unsupervised,fit_regression,fit_classification,fit_matrix,fit_integer_matrix, &
       fit_csr_unsupervised,fit_csr_regression,fit_csr_classification,fit_csr_matrix,fit_csr_integer_matrix
     procedure,private::fit_csr_unsupervised,fit_csr_regression,fit_csr_classification,fit_csr_matrix,fit_csr_integer_matrix
-    procedure :: fit_map_data=>fit_transform_unsupervised
+    procedure :: fit_map_data=>pipeline_fit_map_data_bridge
+    procedure,private::fit_transform_unsupervised
     procedure, private :: fit_transform_regression,fit_transform_classification
     procedure,private::mixture_fit_predict_dense_real
     procedure,private::mixture_fit_predict_dense_integer
@@ -114,7 +120,7 @@ module sklearn_pipeline
       mixture_fit_predict_csr_integer, &
       mixture_fit_predict_csr_matrix, &
       mixture_fit_predict_csr_integer_matrix
-    generic :: fit_transform=>fit_map_data,fit_transform_regression,fit_transform_classification
+    generic :: fit_transform=>fit_transform_unsupervised,fit_transform_regression,fit_transform_classification
     procedure,private::mixed_fit_dd,mixed_fit_dr,mixed_fit_di,mixed_fit_dm,mixed_fit_dim
     procedure,private::mixed_fit_sd,mixed_fit_sr,mixed_fit_si,mixed_fit_sm,mixed_fit_sim
     generic::fit_transform_mixed=>mixed_fit_dd,mixed_fit_dr,mixed_fit_di,mixed_fit_dm,mixed_fit_dim, &
@@ -445,13 +451,14 @@ contains
       end select
     end if
   end function
-  recursive subroutine fit_csr_unsupervised(self,x,feature_names)
+  recursive subroutine fit_csr_unsupervised(self,x,feature_names,sample_weight)
     class(pipeline),intent(inout)::self
     type(csr_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input,result
     input%sparse=x
-    call fit_storage_core(self,input,feature_names,.false.,result)
+    call fit_storage_core(self,input,feature_names,.false.,result,weights=sample_weight)
   end subroutine
   recursive subroutine fit_csr_regression(self,x,y,sample_weight,feature_names)
     class(pipeline),intent(inout)::self
@@ -493,49 +500,54 @@ contains
     input%sparse=x
     call fit_storage_core(self,input,feature_names,.false.,result,ym=real(y,dp),weights=sample_weight)
   end subroutine
-  recursive function mixed_fit_dd(self,x,feature_names)result(z)
+  recursive function mixed_fit_dd(self,x,feature_names,sample_weight)result(z)
     class(pipeline),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input,z
     input%dense=x
-    call fit_storage_core(self,input,feature_names,.true.,z)
+    call fit_storage_core(self,input,feature_names,.true.,z,weights=sample_weight)
   end function
-  recursive function mixed_fit_dr(self,x,y,feature_names)result(z)
+  recursive function mixed_fit_dr(self,x,y,feature_names,sample_weight)result(z)
     class(pipeline),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:)
     type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input,z
     input%dense=x
-    call fit_storage_core(self,input,feature_names,.true.,z,yr=y)
+    call fit_storage_core(self,input,feature_names,.true.,z,yr=y,weights=sample_weight)
   end function
-  recursive function mixed_fit_di(self,x,y,feature_names)result(z)
+  recursive function mixed_fit_di(self,x,y,feature_names,sample_weight)result(z)
     class(pipeline),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:)
     type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input,z
     input%dense=x
-    call fit_storage_core(self,input,feature_names,.true.,z,yi=y)
+    call fit_storage_core(self,input,feature_names,.true.,z,yi=y,weights=sample_weight)
   end function
-  recursive function mixed_fit_dm(self,x,y,feature_names)result(z)
+  recursive function mixed_fit_dm(self,x,y,feature_names,sample_weight)result(z)
     class(pipeline),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:,:)
     type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input,z
     input%dense=x
-    call fit_storage_core(self,input,feature_names,.true.,z,ym=y)
+    call fit_storage_core(self,input,feature_names,.true.,z,ym=y,weights=sample_weight)
   end function
-  recursive function mixed_fit_dim(self,x,y,feature_names)result(z)
+  recursive function mixed_fit_dim(self,x,y,feature_names,sample_weight)result(z)
     class(pipeline),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)
     type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input,z
     input%dense=x
-    call fit_storage_core(self,input,feature_names,.true.,z,ym=real(y,dp))
+    call fit_storage_core(self,input,feature_names,.true.,z,ym=real(y,dp),weights=sample_weight)
   end function
   recursive function mixed_map_dense(self,x)result(z)
     class(pipeline),intent(in)::self
@@ -549,49 +561,54 @@ contains
     type(composition_matrix)::input,z
     input%dense=x;z=self%inverse_storage(input)
   end function
-  recursive function mixed_fit_sd(self,x,feature_names)result(z)
+  recursive function mixed_fit_sd(self,x,feature_names,sample_weight)result(z)
     class(pipeline),intent(inout)::self
     type(csr_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input,z
     input%sparse=x
-    call fit_storage_core(self,input,feature_names,.true.,z)
+    call fit_storage_core(self,input,feature_names,.true.,z,weights=sample_weight)
   end function
-  recursive function mixed_fit_sr(self,x,y,feature_names)result(z)
+  recursive function mixed_fit_sr(self,x,y,feature_names,sample_weight)result(z)
     class(pipeline),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input,z
     input%sparse=x
-    call fit_storage_core(self,input,feature_names,.true.,z,yr=y)
+    call fit_storage_core(self,input,feature_names,.true.,z,yr=y,weights=sample_weight)
   end function
-  recursive function mixed_fit_si(self,x,y,feature_names)result(z)
+  recursive function mixed_fit_si(self,x,y,feature_names,sample_weight)result(z)
     class(pipeline),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
     type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input,z
     input%sparse=x
-    call fit_storage_core(self,input,feature_names,.true.,z,yi=y)
+    call fit_storage_core(self,input,feature_names,.true.,z,yi=y,weights=sample_weight)
   end function
-  recursive function mixed_fit_sm(self,x,y,feature_names)result(z)
+  recursive function mixed_fit_sm(self,x,y,feature_names,sample_weight)result(z)
     class(pipeline),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input,z
     input%sparse=x
-    call fit_storage_core(self,input,feature_names,.true.,z,ym=y)
+    call fit_storage_core(self,input,feature_names,.true.,z,ym=y,weights=sample_weight)
   end function
-  recursive function mixed_fit_sim(self,x,y,feature_names)result(z)
+  recursive function mixed_fit_sim(self,x,y,feature_names,sample_weight)result(z)
     class(pipeline),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
     type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input,z
     input%sparse=x
-    call fit_storage_core(self,input,feature_names,.true.,z,ym=real(y,dp))
+    call fit_storage_core(self,input,feature_names,.true.,z,ym=real(y,dp),weights=sample_weight)
   end function
   recursive function mixed_map_csr(self,x)result(z)
     class(pipeline),intent(in)::self
@@ -609,6 +626,9 @@ contains
     class(*),intent(in)::model
     type(composition_matrix),intent(in)::x
     real(dp),allocatable::values(:),matrix(:,:)
+    if(kmeans_supported(model))then
+      values=real(labels_kmeans_storage(model,x),dp);return
+    end if
     select type(model)
     type is(gaussian_mixture)
       call require(allocated(x%dense),'mixture prediction requires dense input');values=real(model%predict(x%dense),dp);return
@@ -643,6 +663,10 @@ contains
     type(composition_matrix),intent(in)::x
     character(*),intent(in)::method
     type(matrix_prediction)::response
+    if(kmeans_supported(model))then
+      call require(method=='predict','clustering estimator has no requested response')
+      response%values=reshape(real(labels_kmeans_storage(model,x),dp),[x%n_rows(),1]);response%vector_response=.true.;return
+    end if
     select type(model)
     type is(gaussian_mixture)
       call require(allocated(x%dense),'mixture response requires dense input')
@@ -756,8 +780,7 @@ contains
     integer,allocatable::target(:),predicted(:)
     integer::n
     if(unsupervised_score_supported(self))then
-      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
-      value=score_unsupervised_storage(self,x);return
+      value=self%bridge_weighted_score_storage(x,sample_weight);return
     end if
     z=through_storage(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
@@ -796,8 +819,7 @@ contains
     integer,allocatable::observed(:,:)
     integer::n
     if(unsupervised_score_supported(self))then
-      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
-      value=score_unsupervised_storage(self,x);return
+      value=self%bridge_weighted_score_storage(x,sample_weight);return
     end if
     z=through_storage(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
@@ -1268,7 +1290,40 @@ contains
         if(step%action=='passthrough') then
           step%output_width_=work%n_cols();cycle
         end if
+        if(i==n)then
+          select type(child=>step%model)
+          type is(pipeline)
+            if(child%bridge_supports('component_predict'))then
+              block
+                type(composition_matrix)::inner_input
+                inner_input=work
+                call fit_storage_core(child,inner_input,names,transform_final,discard,yr,yi,ym,weights,training_labels)
+              end block
+              if(transform_final)then
+                call move_composition(discard,work);step%output_width_=work%n_cols()
+              end if
+              cycle
+            end if
+          end select
+        end if
+        if(i==n.and.kmeans_supported(step%model))then
+          if(transform_final)then
+            discard%dense=fit_map_kmeans_storage(step%model,work,weights)
+            call move_composition(discard,work);step%output_width_=work%n_cols()
+          else
+            call fit_kmeans_storage(step%model,work,weights,training_labels)
+          end if
+          cycle
+        end if
         if(i<n.or.transform_final) then
+          if(i==n.and.present(weights))then
+            select type(tail=>step%model)
+            type is(frozen_estimator)
+              ! Frozen fitting is a no-op and accepts ignored fit parameters.
+            class default
+              call require(.false.,'Pipeline final transformer has no native fit weights')
+            end select
+          end if
           discard=train_transform_storage(step%model,work,names,.true.,yr,yi)
           if(.not.preserves_names(step%model,allocated(work%sparse))) then
             if(allocated(names)) deallocate(names)
@@ -1501,12 +1556,26 @@ contains
     input%sparse=x
     call fit_storage_core(self,input,feature_names,.false.,result,ym=real(y,dp),weights=sample_weight,training_labels=labels)
   end function
-  recursive subroutine fit_unsupervised(self,x,feature_names)
+  recursive subroutine pipeline_fit_data_bridge(self,x,feature_names)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    call fit_unsupervised(self,x,feature_names)
+  end subroutine
+  recursive function pipeline_fit_map_data_bridge(self,x,feature_names)result(z)
+    class(pipeline),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::z(:,:)
+    z=fit_transform_unsupervised(self,x,feature_names)
+  end function
+  recursive subroutine fit_unsupervised(self,x,feature_names,sample_weight)
     class(pipeline), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     type(feature_string), optional, intent(in) :: feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     real(dp), allocatable :: discarded(:,:)
-    call fit_core(self,x,feature_names,.false.,discarded)
+    call fit_core(self,x,feature_names,.false.,discarded,weights=sample_weight)
   end subroutine
   recursive subroutine fit_regression(self,x,y,sample_weight,feature_names)
     class(pipeline), intent(inout) :: self
@@ -1543,28 +1612,31 @@ contains
     type(feature_string),optional,intent(in)::feature_names(:)
     call self%fit(x,real(y,dp),sample_weight,feature_names)
   end subroutine
-  recursive function fit_transform_unsupervised(self,x,feature_names) result(z)
+  recursive function fit_transform_unsupervised(self,x,feature_names,sample_weight) result(z)
     class(pipeline), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     type(feature_string), optional, intent(in) :: feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     real(dp), allocatable :: z(:,:)
-    call fit_core(self,x,feature_names,.true.,z)
+    call fit_core(self,x,feature_names,.true.,z,weights=sample_weight)
   end function
-  recursive function fit_transform_regression(self,x,y,feature_names) result(z)
+  recursive function fit_transform_regression(self,x,y,feature_names,sample_weight) result(z)
     class(pipeline), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), intent(in) :: y(:)
     type(feature_string), optional, intent(in) :: feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     real(dp), allocatable :: z(:,:)
-    call fit_core(self,x,feature_names,.true.,z,yr=y)
+    call fit_core(self,x,feature_names,.true.,z,yr=y,weights=sample_weight)
   end function
-  recursive function fit_transform_classification(self,x,y,feature_names) result(z)
+  recursive function fit_transform_classification(self,x,y,feature_names,sample_weight) result(z)
     class(pipeline), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     type(feature_string), optional, intent(in) :: feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     real(dp), allocatable :: z(:,:)
-    call fit_core(self,x,feature_names,.true.,z,yi=y)
+    call fit_core(self,x,feature_names,.true.,z,yi=y,weights=sample_weight)
   end function
   recursive function through(self,x,include_final)result(z)
     class(pipeline),intent(in)::self
@@ -1761,6 +1833,29 @@ contains
     class default
       value=regression_score(y,regression_values(model,x),w,'Pipeline')
     end select
+  end function
+  recursive real(dp)function pipeline_weighted_score_storage(self,x,sample_weight)result(value)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::z
+    integer::n
+    call require(self%bridge_supports('score_unsupervised'),'Pipeline final estimator has no target-free score')
+    z=through_storage(self,x,.false.);n=size(self%steps)
+    value=model_unsupervised_score(self%steps(n)%model,z,sample_weight)
+  end function
+  recursive real(dp)function pipeline_weighted_score_dense(self,x,sample_weight)result(value)
+    class(pipeline),intent(in)::self
+    real(dp),intent(in)::x(:,:),sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x;value=self%bridge_weighted_score_storage(input,sample_weight)
+  end function
+  recursive real(dp)function pipeline_weighted_score_csr(self,x,sample_weight)result(value)
+    class(pipeline),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x;value=self%bridge_weighted_score_storage(input,sample_weight)
   end function
   recursive real(dp)function score_unsupervised_storage(self,x)result(value)
     class(pipeline),intent(in)::self
@@ -2080,7 +2175,7 @@ contains
       else
         select type(model=>self%steps(n)%model)
         type is(pipeline);ok=model%bridge_supports('fit_predict')
-        class default;ok=mixture_supported(model)
+        class default;ok=mixture_supported(model).or.kmeans_supported(model)
         end select
       end if
     case('predict');ok=estimator_kind(self)>0.or.self%bridge_supports('component_predict')

@@ -1,6 +1,7 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
+  use sklearn_kmeans_composition
   use sklearn_sparse_indexing,only:csr_columns
   use sklearn_sparse,only:csr_matrix,csr_from_dense
   use sklearn_feature_storage,only:composition_matrix,composition_validate
@@ -105,6 +106,9 @@ contains
   recursive logical function unsupervised_score_supported(model)result(ok)
     class(*),intent(in)::model
     ok=.false.
+    if(kmeans_supported(model))then
+      ok=.true.;return
+    end if
     select type(model)
     type is(gaussian_mixture);ok=.true.
     type is(bayesian_gaussian_mixture);ok=.true.
@@ -125,11 +129,20 @@ contains
     class is(dense_transformer);ok=model%bridge_supports('score_samples')
     end select
   end function
-  recursive real(dp)function model_unsupervised_score(model,x)result(value)
+  recursive real(dp)function model_unsupervised_score(model,x,sample_weight)result(value)
     class(*),intent(in)::model
     type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
     value=0
     call require(unsupervised_score_supported(model),'estimator has no target-free score')
+    if(kmeans_supported(model))then
+      value=score_kmeans_storage(model,x,sample_weight);return
+    end if
+    select type(model)
+    class is(dense_transformer)
+      value=model%bridge_weighted_score_storage(x,sample_weight);return
+    end select
+    call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
     select type(model)
     type is(gaussian_mixture)
       call require(allocated(x%dense),'mixture score requires dense input');value=model%score(x%dense)
@@ -171,6 +184,7 @@ contains
     class(*),intent(inout)::model
     logical,intent(out)::handled
     integer::i
+    call reset_kmeans_fit(model,handled);if(handled)return
     handled=.true.
     select type(model)
     type is(column_transformer)
@@ -342,6 +356,9 @@ contains
     type(csr_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::names(:)
     type(composition_matrix)::input
+    if(kmeans_supported(model))then
+      input%sparse=x;call fit_kmeans_storage(model,input);return
+    end if
     select type(model)
     type is(function_transformer)
       call model%fit(x,names)
@@ -387,6 +404,9 @@ contains
     class(*),intent(in)::model
     type(csr_matrix),intent(in)::x
     type(composition_matrix)::z,input
+    if(kmeans_supported(model))then
+      input%sparse=x;z%dense=map_kmeans_storage(model,input);return
+    end if
     select type(model)
     type is(function_transformer)
       if(associated(model%func_csr_to_dense))then
@@ -476,6 +496,9 @@ contains
     type(csr_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::names(:)
     type(composition_matrix)::z,input
+    if(kmeans_supported(model))then
+      input%sparse=x;z%dense=fit_map_kmeans_storage(model,input);return
+    end if
     select type(model)
     type is(feature_union)
       z=model%fit_transform_mixed(x,names)
@@ -759,6 +782,9 @@ contains
   recursive logical function supported(model) result(ok)
     class(*), intent(in) :: model
     ok=.true.
+    if(kmeans_supported(model))then
+      ok=.true.;return
+    end if
     select type(model)
     type is(function_transformer)
     type is(column_transformer)
@@ -815,6 +841,10 @@ contains
     class(*), intent(inout) :: model
     real(dp), intent(in) :: x(:,:)
     type(feature_string), optional, intent(in) :: names(:)
+    type(composition_matrix)::input
+    if(kmeans_supported(model))then
+      input%dense=x;call fit_kmeans_storage(model,input);return
+    end if
     select type(model)
     type is(function_transformer)
       call model%fit(x,names)
@@ -889,6 +919,10 @@ contains
     real(dp), intent(in) :: x(:,:)
     type(feature_string), optional, intent(in) :: names(:)
     real(dp), allocatable :: z(:,:)
+    type(composition_matrix)::input
+    if(kmeans_supported(model))then
+      input%dense=x;z=fit_map_kmeans_storage(model,input);return
+    end if
     select type(model)
     type is(fast_ica)
       z=model%fit_transform(x)
@@ -928,6 +962,10 @@ contains
     class(*), intent(in) :: model
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
+    type(composition_matrix)::input
+    if(kmeans_supported(model))then
+      input%dense=x;z=map_kmeans_storage(model,input);return
+    end if
     select type(model)
     type is(function_transformer)
       z=model%transform(x)
@@ -1012,6 +1050,9 @@ contains
     type(feature_string), allocatable :: names(:)
     integer :: i,j,k,n
     character(:), allocatable :: prefix
+    if(kmeans_supported(model))then
+      names=kmeans_names(model,input);return
+    end if
     select type(model)
     type is(fast_ica)
       names=wrap_names(model%get_feature_names_out())

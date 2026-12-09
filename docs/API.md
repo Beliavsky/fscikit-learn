@@ -20121,3 +20121,42 @@ unavailable for these estimators. Prediction requires refit=true.
 Search feature inputs remain dense; general sparse/matrix-target search,
 KMeans-family pipelines, frozen wrappers and feature-name integration remain
 unfinished. This addition introduces no clustering numerical-kernel changes.
+
+
+## KMeans-family Pipeline and mixed-storage composition
+
+KMeans, MiniBatchKMeans and BisectingKMeans can be Pipeline transformers or
+final estimators, including nested Pipelines, FeatureUnion and ColumnTransformer
+branches. Dense and CSR input routes use the estimators' native methods;
+cluster-distance output is dense, while containing unions/columns apply their
+ordinary mixed-storage rules. Output names use the source class prefixes
+kmeans, minibatchkmeans and bisectingkmeans with zero-based cluster indices.
+
+Final clustering tails accept sample_weight for fit, fit_predict and
+fit_transform/fit_transform_mixed. Public target-free fit and transform-fit
+overloads accept it by keyword. Weights apply to the final estimator; prefix
+estimators fit without these tail weights. Optional real/integer vector or
+matrix targets are ignored by clustering. Nested tails receive the complete
+fit context. fit_predict uses the actual prefix fit_transform features,
+including NMF training codes that can differ from a later transform(X).
+
+predict_class returns integer component labels; predict/predict_matrix use
+real storage without classifier tags or class metadata. Distance transforms,+names and negative-inertia scores are delegated. For a weighted score without
+a target, use the typed score_weighted(x,sample_weight) method (dense or CSR).
+Existing score(x,ignored_target,sample_weight) overloads also delegate correctly.
+The explicit weighted name avoids ambiguity with Fortran's vector-target score
+overloads. Probability, decision, likelihood-sample and inverse methods remain
+unavailable. Unsupported non-clustering transformer fit weights are rejected.
+
+FrozenEstimator recognizes fitted KMeans-family objects and exposes their
+names, transforms, labels and weighted scores through dense/CSR storage bridges.
+Frozen fitting remains a no-op, and borrowed models are unchanged. Frozen
+fit_predict stays unavailable. A shared weighted-score bridge also supports
+nested frozen Pipelines while leaving other estimators' weight rules intact.
+
+All four dense searches traverse supported KMeans-family Pipeline graphs and
+nested parameter names, including distance-feature unions/columns. Constructor
+cloning clears fitted clustering state while retaining arrays/callbacks.
+General sparse/matrix-target search, automatic caller-owned stream forwarding,
+and full sklearn compatibility remain unfinished. The existing documented
+BisectingKMeans binary-shape correction continues to apply to callable splits.

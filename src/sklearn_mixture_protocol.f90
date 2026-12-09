@@ -1,10 +1,11 @@
 ! Internal component-response capabilities, distinct from classifier tags (MIT).
 module sklearn_mixture_protocol
+ use sklearn_kmeans_search,only:kmeans_supported
  use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
  use sklearn_transformer_protocol,only:dense_transformer
  implicit none
  private
- public::mixture_supported,component_predictor_supported
+ public::mixture_supported,component_predictor_supported,component_probability_supported
 contains
  logical function mixture_supported(model)result(ok)
   class(*),intent(in)::model
@@ -14,9 +15,17 @@ contains
   type is(bayesian_gaussian_mixture);ok=.true.
   end select
  end function
- recursive logical function component_predictor_supported(model)result(ok)
+ recursive logical function component_probability_supported(model)result(ok)
   class(*),intent(in)::model
   ok=mixture_supported(model)
+  select type(model)
+  class is(dense_transformer)
+   ok=model%bridge_kind()==0.and.model%bridge_supports('predict_proba')
+  end select
+ end function
+ recursive logical function component_predictor_supported(model)result(ok)
+  class(*),intent(in)::model
+  ok=mixture_supported(model).or.kmeans_supported(model)
   select type(model)
   class is(dense_transformer)
    ok=model%bridge_kind()==0.and.model%bridge_supports('component_predict')

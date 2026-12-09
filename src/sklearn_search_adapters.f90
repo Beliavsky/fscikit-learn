@@ -1438,8 +1438,7 @@ contains
       call model%fit(x);return
     type is(pipeline)
       if(.not.present(yr).and..not.present(yi))then
-        call require(.not.present(sample_weight),'target-free native transformer fit does not accept sample_weight')
-        call model%fit(x);return
+        call model%fit(x,sample_weight=sample_weight);return
       end if
     class default
       if(composition_supported(model))then
@@ -1612,8 +1611,7 @@ contains
       value=score_kmeans_model(model,x,sample_weight);return
     end if
     if(scoring=='auto'.and.unsupervised_score_supported(model))then
-      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
-      input%dense=x;value=model_unsupervised_score(model,input);return
+      input%dense=x;value=model_unsupervised_score(model,input,sample_weight);return
     end if
     call require(present(yr).neqv.present(yi),'search scoring requires exactly one target')
     if(scoring=='auto') then
