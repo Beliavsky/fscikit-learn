@@ -20047,3 +20047,38 @@ all-zero weights are supported within the existing update/scoring contract.
 Other initialization methods retain their existing weight requirements.
 BisectingKMeans callable initialization and broader composition/search support
 for these clustering estimators remain unfinished.
+
+
+## BisectingKMeans callable initialization and binary-shape correction
+
+bisecting_kmeans supports init='callable' with init_callback for dense input
+and init_csr_callback for CSR input. These reuse the public kmeans_initializer
+and kmeans_csr_initializer procedure interfaces. The callback receives read-only
+features for the selected tree node, the integer 2, and an advancing
+legacy_random_state. It returns an allocatable dense real(dp) matrix with
+shape (2,n_features), containing finite values. Sample weights are not passed
+to the callback. Each node's n_init trials advance the same stream.
+
+    model%init = 'callable'
+    model%init_callback => initialize
+    model%init_csr_callback => initialize_sparse
+    call model%fit(x, sample_weight=w, random_state_stream=stream)
+
+Dense features are centered once over the full training set. Child subsets
+retain that coordinate system and are not centered separately. CSR callbacks
+receive uncentered sparse row subsets; the adapter does not densify features.
+fit_predict and fit_transform delegate the callbacks. Ordinary assignment
+preserves procedure pointers; the procedures must remain valid while used.
+One-cluster fits make no callback calls and consume no stream draws. Positive
+n_init values are honored; this estimator does not offer the auto sentinel.
+
+**Intentional correction to scikit-learn 1.6.1:** its inherited center-shape
+validator checks the final n_clusters even though the callback is asked for
+two centers per split. Returning the requested two rows is rejected when
+n_clusters>2. Native validation checks two rows for every split, enabling
+the intended callable binary tree. This is a documented correction within
+the existing core algorithm. For one/two clusters, reference comparisons use
+unmodified sklearn. For larger trees, validation separately records the
+original rejection and compares numerical behavior with a test-only subclass
+that changes only the binary center-shape check. The installed sklearn files
+are unchanged, and the differing original acceptance outcome is retained.

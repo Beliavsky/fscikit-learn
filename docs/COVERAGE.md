@@ -28852,3 +28852,72 @@ of 642 retained artifacts/reports saved
 696,585,602 more bytes: 853,496,021 total (about
 814 MiB). Post-cleanup provenance checks pass. Sources, modules,
 objects, archives, logs and reports remain; no user files were removed.
+
+
+## BisectingKMeans callable initialization and baseline shape defect (2026-12-08)
+
+Dense/CSR BisectingKMeans supports typed callable initialization, reusing
+KMeans initializer procedure contracts and selecting init='callable'. Each
+split/restart receives the chosen subset, n_clusters=2 and the same advancing
+legacy_random_state. Dense subsets retain full-data centering, while CSR
+subsets retain uncentered stored rows. Finite dense center results must have
+two rows and the original feature count. Weights remain solver inputs and
+are not passed to callbacks. Fit wrappers forward callbacks/streams and
+estimator assignment preserves pointers. One-cluster fits invoke no callback
+and consume no draws. Existing built-in seeding/splitting arithmetic is unchanged.
+
+This includes an explicitly identified correction to sklearn 1.6.1: the
+inherited _validate_center_shape checks the final cluster count even though
+_bisect requests two centers. Unmodified Source rejects valid two-center
+callbacks for final counts above two. Native validation enforces the binary
+shape instead. This core adaptation implements the documented binary callable
+contract; it adds no distinct algorithm or public extension.
+
+The fresh fpm/public-facade consumer and matching 305-artifact snapshot pass.
+Checked and optimized profiles each pass ten native suites spanning callbacks,
+dense/CSR bisection, shared KMeans state, weighted Lloyd/Elkan, KMeans/MiniBatch
+callbacks, sparse spectral clustering and affinity state. Eight native guards
+reject missing callbacks, wrong row/column counts and nonfinite outputs. Six
+malformed-return cases are independently rejected by unmodified Source at
+final n_clusters=2, where the inherited shape check is valid.
+
+The 1,152-case grid covers three deterministic/stochastic callbacks, four
+dense/CSR layouts, Lloyd/Elkan, both node-selection strategies, one/three
+restarts, two seeds including uint32 4294967295, cached Gaussian state, weights
+with zeros, final cluster counts one/two/five, and four successive fits or
+fit wrappers. Each profile checks 4,608 fits, 15,360 callback invocations and
+9,216 exact random-state arrays. Traces contain node row counts, column sums,
+first rows and returned centers. Labels, predictions, node topology/counts,
+and callback counts compare exactly. Centers, inertias, distances,
+weighted scores, tree scores/centers and callback values use unchanged
+3e-8 absolute/relative gates. Five normals and 630 uint32 values are checked
+on a copied stream after every fit.
+
+There are 768 configurations matching unmodified Source and 384 configurations
+requiring the identified shape correction, in each profile. The latter retain
+384 differing acceptance outcomes against unmodified sklearn, with 1,536
+original ValueError replays (one per fit) recorded separately. Those original
+differences remain visible and are not counted as Source-parity passes.
+Numerical validation for these cases uses a clearly named test-only subclass
+overriding only _validate_center_shape; it requires two matching-feature rows.
+The original failing and corrected first callback traces also compare exactly.
+There are zero differing fields against the respective identified references
+in both profiles. Installed Source files and numerical kernels are unchanged.
+
+Existing shared-state verification passes 896 configurations / 3,584 fits /
+7,168 state arrays. Existing dense bisection passes 1,152 groups, and CSR
+bisection passes 760 fixtures / 10,730 groups plus 20 matching rejections.
+Removing only callback fields/imports, validation and dispatch reproduces the
+complete pre-change bea667a bisection module exactly. Frozen input/interface/
+binary and terminal audits pass. Optimized flags apply only to that module;
+dependencies/drivers remain checked. Original MIT adapters retain sklearn and
+SciPy/NumPy notices. No dependency, core type or public extension is added.
+Evidence: validation/results/bisecting_callback. Complete unmodified sklearn
+API/storage/numerical parity and clustering composition/search remain unfinished.
+
+Terminal cleanup removed 29 exact owned TEMP executables,
+reclaiming 188,954,631 stored bytes. Hash-preserving compression
+of 642 retained artifacts/reports saved
+476,930,049 more bytes: 665,884,680 total (about
+635 MiB). Post-cleanup provenance checks pass. Sources, modules,
+objects, archives, logs and reports remain; no user files were removed.

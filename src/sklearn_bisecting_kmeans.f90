@@ -4,6 +4,7 @@ module sklearn_bisecting_kmeans
   use sklearn_common,only:dp,require,check_x
   use sklearn_sparse,only:csr_matrix
   use sklearn_legacy_rng,only:legacy_random_state
+  use sklearn_kmeans_core,only:kmeans_initializer,kmeans_csr_initializer
   use sklearn_kmeans_seeding,only:kmeans_plusplus_state
   use sklearn_kmeans_core,only:kmeans_result,kmeans_labels,kmeans_distances,kmeans_inertia
   use sklearn_kmeans_core,only:kmeans_single_state,kmeans_random_state,kmeans_fixed_inertia
@@ -26,6 +27,8 @@ module sklearn_bisecting_kmeans
     integer :: n_clusters=8,n_init=1,max_iter=300,random_state=0,n_features_in_=0,node_count_=0
     character(24) :: init='random',bisecting_strategy='biggest_inertia',algorithm='lloyd'
     real(dp) :: tol=1.e-4_dp,inertia_=0
+    procedure(kmeans_initializer),pointer,nopass::init_callback=>null()
+    procedure(kmeans_csr_initializer),pointer,nopass::init_csr_callback=>null()
     logical :: converged_=.false.
     logical,private::sparse_fit_=.false.
     real(dp),allocatable,private::dense_mean_(:)
@@ -174,7 +177,14 @@ contains
     call require(ieee_is_finite(self%tol),'BisectingKMeans tolerance must be finite and nonnegative')
     call require(self%tol>=0,'BisectingKMeans tolerance must be finite and nonnegative')
     call require(self%random_state>=0,'BisectingKMeans seed must be nonnegative')
-    call require(self%init=='random'.or.self%init=='k-means++','unknown BisectingKMeans initialization')
+    call require(self%init=='random'.or.self%init=='k-means++'.or.self%init=='callable','unknown BisectingKMeans initialization')
+    if(self%init=='callable')then
+      if(allocated(z%dense))then
+        call require(associated(self%init_callback),'BisectingKMeans dense initializer callback is not associated')
+      else
+        call require(associated(self%init_csr_callback),'BisectingKMeans CSR initializer callback is not associated')
+      end if
+    end if
     call require(self%algorithm=='lloyd'.or.self%algorithm=='elkan','unknown BisectingKMeans algorithm')
     call require(self%bisecting_strategy=='biggest_inertia'.or.self%bisecting_strategy=='largest_cluster', &
       'unknown BisectingKMeans strategy')
@@ -199,7 +209,19 @@ contains
       end do
       indices=nodes(selected)%indices;part=subset(z,indices);best_inertia=huge(1._dp)
       do trial=1,self%n_init
+        if(self%init=='callable')then
+          if(allocated(part%dense))then
+            centers=self%init_callback(part%dense,2,rng)
+          else
+            centers=self%init_csr_callback(part%sparse,2,rng)
+          end if
+          call check_x(centers)
+          ! Source 1.6.1 incorrectly checks the final cluster count here.
+          ! Each bisection requires two centers, including when n_clusters>2.
+          call require(all(shape(centers)==[2,p]),'BisectingKMeans callback must return two centers with matching features')
+        else
         centers=seed_centers(part,weights(indices),rng,self%init)
+        end if
         result=run_split(part,weights(indices),centers,self%tol,self%max_iter,self%algorithm)
         if(trial==1.or.result%inertia<best_inertia*(1-1.e-6_dp))then
           best_inertia=result%inertia;best_labels=result%labels;best_centers=result%centers

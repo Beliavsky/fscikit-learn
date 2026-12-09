@@ -21840,3 +21840,15 @@ Twelve all-zero-weight cases pass. Existing arithmetic is unchanged. Final
 audits and post-validation executable cleanup pass; retained evidence compressed
 without content changes. Evidence: validation/results/minibatch_callback.
 Full sklearn parity unfinished.
+
+
+2026-12-08: Added BisectingKMeans dense/CSR callable binary initialization.
+Explicitly corrected sklearn 1.6.1's final-count versus binary center-shape
+validation defect. Fresh fpm facade and ten native suites pass checked/O3.
+Each profile verifies 1,152 cases / 15,360 callback calls / 9,216 state arrays:
+768 unmodified-Source cases and 384 corrected-reference cases. All 384 original
+acceptance differences remain recorded via 1,536 ValueError replays. No numeric
+reference-field differences; eight native/six Source guards and existing dense,
+CSR and shared-state regressions pass. Existing arithmetic is unchanged.
+Final audits and post-validation cleanup pass; evidence compressed without
+content changes. Evidence: validation/results/bisecting_callback. Full parity unfinished.
