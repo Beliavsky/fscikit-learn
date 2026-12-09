@@ -20011,3 +20011,39 @@ Built-in initialization ignores callback components unless init='callable'.
 This adds callable KMeans initialization only; corresponding callback paths
 in MiniBatchKMeans and BisectingKMeans, and automatic composition/search
 support for KMeans, remain unfinished.
+
+
+## MiniBatchKMeans callable initialization
+
+mini_batch_kmeans accepts init='callable', with init_callback for dense data
+and init_csr_callback for CSR data. Both use the existing public KMeans
+initializer interfaces: read-only features, integer n_clusters, an inout
+legacy_random_state, and an allocatable dense real(dp) center matrix result.
+Both interfaces are available from sklearn_cluster and the sklearn facade.
+
+    model%init = 'callable'
+    model%init_callback => initialize
+    model%init_csr_callback => initialize_sparse
+    call model%fit(x, sample_weight=w, random_state_stream=stream)
+    call model%partial_fit(next_batch, random_state_stream=stream)
+
+MiniBatch callbacks receive uncentered features after init_size subsampling,
+including repeated selected rows. CSR inputs retain sparse row storage; the
+adapter does not densify them. The callback receives no sample weights. Its
+returned matrix must be finite and shaped (n_clusters,n_features). Callback
+procedures must remain valid while the estimator needs them. Ordinary estimator
+assignment preserves procedure pointers. Fixed centers and callable selection
+together, missing callbacks, bad shapes and nonfinite outputs are rejected.
+
+fit draws the validation subset first, then invokes the callback once per
+initialization trial. Auto n_init=0 means three callable trials; positive
+counts are honored. The first partial_fit invokes the callback once, regardless
+of n_init. Later partial_fit calls retain learned centers and do not consult
+initializer components. A later full fit initializes again. fit_predict and
+fit_transform delegate this same behavior. Supplied streams and the private
+partial-fit cache retain the previously documented value-copy lifecycle.
+Callable initialization does not require positive weights in its input subset;
+all-zero weights are supported within the existing update/scoring contract.
+Other initialization methods retain their existing weight requirements.
+BisectingKMeans callable initialization and broader composition/search support
+for these clustering estimators remain unfinished.

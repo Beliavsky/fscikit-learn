@@ -28793,3 +28793,62 @@ of 640 retained artifacts/reports saved
 510,261,042 more bytes: 765,114,394 total (about
 730 MiB). Post-cleanup provenance checks pass. Sources, modules,
 objects, archives, logs and reports remain; no user files were removed.
+
+
+## MiniBatchKMeans callable initialization (2026-12-08)
+
+MiniBatchKMeans dense/CSR fit, partial_fit and fit wrappers support typed
+callable initializers through init='callable' and init_callback or
+init_csr_callback. They reuse the existing KMeans public procedure contracts.
+Callbacks receive uncentered, optionally subsampled features and the advancing
+legacy_random_state; sparse rows retain their storage. Dense center results
+must be finite and shaped (n_clusters,n_features). The callback receives no
+weights and can initialize from all-zero-weight subsets. Built-in and fixed
+initialization retain their previous validation and arithmetic.
+
+fit draws its validation set before all initializer trials; callable auto
+n_init=0 means three trials. First partial_fit initializes once regardless of
+restart count; later partial_fit calls reuse centers without consulting the
+initializer. Full refits reinitialize. fit_predict/fit_transform forward
+callbacks and streams, and estimator assignment preserves callback pointers.
+The private partial-fit random-state cache keeps its existing lifecycle.
+Input mutation is excluded by the typed native callback interface.
+
+The fresh fpm/public-facade consumer and matching 305-artifact snapshot pass.
+Checked and optimized profiles each pass ten native suites spanning callbacks,
+dense/CSR minibatch and state, KMeans callbacks/state, weighted Lloyd/Elkan and
+bisecting users. Ten native guards reject missing callbacks, conflicting fixed
+centers and malformed/nonfinite returns during fit or first partial_fit. Six
+corresponding returned-shape/finite cases are independently rejected by Source.
+
+Each profile passes 1,740 configurations / 8,700 successive operations / 7,932
+callback invocations / 17,400 exact random-state arrays, with zero strict
+failures. The grid crosses three deterministic/stochastic callbacks, three
+fit/partial/wrapper sequences, four dense/CSR layouts, compute_labels on/off,
+auto/one/three restart counts, automatic/seven-row initialization subsets, two
+seeds including uint32 4294967295, and cached Gaussian state. It includes
+zero-containing weights and twelve dedicated all-zero-weight configurations.
+Per-call traces record subset row counts, column sums, first rows and returned
+centers; later partial updates produce empty traces. Centers, counts, inertia,
+scores, distances and callback traces match unchanged 3e-8 absolute/relative
+gates. Labels, feature/step/iteration metadata, wrapper labels and five-normal /
+630-uint32 suffixes compare exactly after each operation.
+
+The existing shared-state grid passes 1,152 configurations / 5,760 operations /
+11,520 state arrays; existing dense and CSR suites pass respectively 2,440
+groups and 1,110 fixtures / 20,832 groups in both profiles. Removing only new
+callback imports/fields, validation, dispatch and auto-trial selection exactly
+reproduces the complete pre-change ae90fdc MiniBatch module. Frozen inputs,
+interfaces, binaries and terminal outcomes pass the audit. Optimized flags
+apply only to the changed module; dependencies and drivers remain checked.
+Original MIT adapters retain sklearn/NumPy notices. No dependency, estimator
+type or public extension is added. Evidence: validation/results/minibatch_callback.
+BisectingKMeans callbacks, broader clustering composition/search and complete
+sklearn method, storage and numerical parity remain unfinished.
+
+Terminal cleanup removed 29 exact owned TEMP executables,
+reclaiming 156,910,419 stored bytes. Hash-preserving compression
+of 642 retained artifacts/reports saved
+696,585,602 more bytes: 853,496,021 total (about
+814 MiB). Post-cleanup provenance checks pass. Sources, modules,
+objects, archives, logs and reports remain; no user files were removed.

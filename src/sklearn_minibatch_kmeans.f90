@@ -2,6 +2,7 @@
 module sklearn_minibatch_kmeans
   use sklearn_sparse,only:csr_matrix
   use sklearn_kmeans_core,only:kmeans_labels,kmeans_distances,kmeans_inertia
+  use sklearn_kmeans_core,only:kmeans_initializer,kmeans_csr_initializer
   use sklearn_kmeans_seeding,only:kmeans_plusplus_state
   use sklearn_standard_scaling,only:standard_scaler
   use sklearn_boosting_loss,only:boosting_sum
@@ -22,6 +23,8 @@ module sklearn_minibatch_kmeans
     logical :: compute_labels=.true.,converged_=.false.,has_inertia_=.false.
     real(dp), allocatable :: initial_centers(:,:),cluster_centers_(:,:),counts_(:)
     integer, allocatable :: labels_(:)
+    procedure(kmeans_initializer),pointer,nopass::init_callback=>null()
+    procedure(kmeans_csr_initializer),pointer,nopass::init_csr_callback=>null()
     type(legacy_random_state), private :: rng
     logical, private :: rng_ready=.false.
     integer, private :: effective_batch=0,effective_init=0,effective_n_init=0
@@ -73,11 +76,15 @@ contains
     call require(self%tol>=0,'MiniBatchKMeans tolerance must be finite and nonnegative')
     call require(ieee_is_finite(self%reassignment_ratio),'MiniBatchKMeans reassignment ratio must be finite and nonnegative')
     call require(self%reassignment_ratio>=0,'MiniBatchKMeans reassignment ratio must be finite and nonnegative')
-    call require(self%init=='random'.or.self%init=='k-means++','unknown MiniBatchKMeans initialization')
+    call require(self%init=='random'.or.self%init=='k-means++'.or.self%init=='callable','unknown MiniBatchKMeans initialization')
+    if(self%init=='callable')then
+      call require(associated(self%init_callback),'MiniBatchKMeans initializer callback is not associated for this storage')
+      call require(.not.allocated(self%initial_centers),'MiniBatchKMeans callback and fixed centers are mutually exclusive')
+    end if
     self%effective_n_init=self%n_init
     if(self%n_init==0) then
       self%effective_n_init=1
-      if(self%init=='random') self%effective_n_init=3
+      if(self%init=='random'.or.self%init=='callable') self%effective_n_init=3
     end if
     if(allocated(self%initial_centers)) then
       call require(all(shape(self%initial_centers)==[self%n_clusters,size(x,2)]), &
@@ -165,6 +172,12 @@ contains
     ! Source subsampling consumes RNG even when explicit centers were supplied.
     if(allocated(self%initial_centers)) then
       centers=self%initial_centers; return
+    end if
+    if(self%init=='callable')then
+      seeded=self%init_callback(z,self%n_clusters,rng)
+      call check_x(seeded)
+      call require(all(shape(seeded)==[self%n_clusters,size(x,2)]),'MiniBatchKMeans callback center shape mismatch')
+      centers=seeded;return
     end if
     call require(sum(v)>0,'MiniBatchKMeans initialization subset needs positive total weight')
     if(self%init=='random') then
@@ -425,6 +438,12 @@ contains
     if(allocated(self%initial_centers))then
       centers=self%initial_centers;return
     end if
+    if(self%init=='callable')then
+      seeded=self%init_csr_callback(z,self%n_clusters,rng)
+      call check_x(seeded)
+      call require(all(shape(seeded)==[self%n_clusters,x%n_cols]),'MiniBatchKMeans callback center shape mismatch')
+      centers=seeded;return
+    end if
     if(self%init=='random')then
       ids=weighted_draw_sparse(rng,v,self%n_clusters)
       do j=1,self%n_clusters;centers(j,:)=csr_row(z,ids(j),.true.);end do
@@ -483,11 +502,15 @@ contains
     call require(self%tol>=0,'MiniBatchKMeans tolerance must be finite and nonnegative')
     call require(ieee_is_finite(self%reassignment_ratio),'MiniBatchKMeans reassignment ratio must be finite and nonnegative')
     call require(self%reassignment_ratio>=0,'MiniBatchKMeans reassignment ratio must be finite and nonnegative')
-    call require(self%init=='random'.or.self%init=='k-means++','unknown MiniBatchKMeans initialization')
+    call require(self%init=='random'.or.self%init=='k-means++'.or.self%init=='callable','unknown MiniBatchKMeans initialization')
+    if(self%init=='callable')then
+      call require(associated(self%init_csr_callback),'MiniBatchKMeans initializer callback is not associated for this storage')
+      call require(.not.allocated(self%initial_centers),'MiniBatchKMeans callback and fixed centers are mutually exclusive')
+    end if
     self%effective_n_init=self%n_init
     if(self%n_init==0) then
       self%effective_n_init=1
-      if(self%init=='random') self%effective_n_init=3
+      if(self%init=='random'.or.self%init=='callable') self%effective_n_init=3
     end if
     if(allocated(self%initial_centers)) then
       call require(all(shape(self%initial_centers)==[self%n_clusters,x%n_cols]), &

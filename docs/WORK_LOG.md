@@ -21829,3 +21829,14 @@ Fresh fpm facade and ten native suites pass in checked/O3 profiles. Each passes
 solver arithmetic is unchanged. Frozen/provenance audits and post-validation
 cleanup pass; retained artifacts compressed without content changes. Evidence:
 validation/results/kmeans_callback. Full sklearn parity unfinished.
+
+
+2026-12-08: Added MiniBatchKMeans dense/CSR callable initialization with Source
+subsampling/trial order, three auto trials and first-only partial_fit behavior.
+Fresh fpm facade and ten native suites pass in checked/O3 profiles. Each passes
+1,740 cases / 8,700 operations / 7,932 callback calls / 17,400 state arrays,
+ten native/six Source guards, old 1,152 state cases and dense/CSR regressions.
+Twelve all-zero-weight cases pass. Existing arithmetic is unchanged. Final
+audits and post-validation executable cleanup pass; retained evidence compressed
+without content changes. Evidence: validation/results/minibatch_callback.
+Full sklearn parity unfinished.
