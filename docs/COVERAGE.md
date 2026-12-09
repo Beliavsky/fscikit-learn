@@ -28921,3 +28921,66 @@ of 642 retained artifacts/reports saved
 476,930,049 more bytes: 665,884,680 total (about
 635 MiB). Post-cleanup provenance checks pass. Sources, modules,
 objects, archives, logs and reports remain; no user files were removed.
+
+
+## KMeans-family constructor cloning and standalone search (2026-12-08)
+
+KMeans, MiniBatchKMeans and BisectingKMeans work as standalone estimators in
+all four native grid/randomized/successive-halving searches. The internal
+sklearn_kmeans_search adapter copies constructor fields/arrays and initializer
+procedure pointers into fresh objects, clearing learned centers/counts/trees
+and private MiniBatch cached state. Fitting accepts optional real/integer
+vector targets and weights; clustering ignores the target. Default scoring
+delegates negative inertia, retaining non-classifier tags and KFold behavior.
+Refitted estimators expose integer/real component labels and distance transforms.
+Scorer/probability/decision/sample-likelihood/inverse capabilities remain distinct.
+
+All native constructor scalar controls have typed setters. KMeans/MiniBatch
+auto restart text maps to zero, while integer restart values must be positive.
+MiniBatch None values map to existing initialization-size/no-improvement
+sentinels; invalid explicit integers are rejected consistently with Source.
+Initial matrices/callbacks are configured on prototypes and retained by clones;
+replacing init text clears fixed matrices. General procedure/matrix parameter
+replacement and automatic caller-owned stream forwarding are outside this adapter.
+
+Fresh fpm/public-facade integration and a matching 306-artifact dependency
+snapshot pass. Checked and optimized profiles each pass ten native programs
+covering new family search, existing mixture/target-free/decomposition/matrix/
+PCA/search controllers, and all three callable clustering interfaces. Nine
+native guards cover invalid restart/None-sentinel parameter encodings, missing
+refit and unavailable responses. Four invalid parameter values are independently
+rejected by Source. A direct MiniBatch clone test verifies private generator
+reset through identical subsequent partial updates; fixed-array clone ownership
+and hierarchy reset are also checked.
+
+Each profile passes 864 reference configurations / 14,472 candidate-fold and
+refit calls, with zero strict failures. The grid crosses all three families,
+four searches, built-in/fixed-or-alternate/callable initialization, three target
+modes, weighted/unweighted training, pre-trained/untrained prototypes and two
+seeds. It covers Lloyd/Elkan, both bisection strategies, MiniBatch label modes,
+fixed constructor arrays and callback preservation. All 432 trained/untrained
+prototype pairs produce identical native results, while prototypes retain their
+original fitted arrays. Callable bisection search uses two final clusters,
+where unmodified sklearn 1.6.1 has a valid center-shape check; its separately
+documented larger-tree defect/correction is not used as a replacement oracle here.
+
+CV split/train scores, means/stds, refit/query scores, best centers and distance
+features match unchanged 3e-8 absolute/relative gates. Candidate counts, rankings,
+best indices/parameters, labels and halving resource schedules compare exactly.
+Independent native rank/first-best replay passes. Existing 768-case mixture
+search remains byte-identical to its recorded native baseline in each profile.
+Removing only the new bridge hooks reproduces the complete pre-change 5209e83
+search adapter/controller source exactly. No numerical estimator body changed.
+Frozen input/interface/binary audits pass. Optimized flags apply only to the
+new adapter and two changed search modules; estimator dependencies/drivers
+remain checked. Original MIT adapters retain upstream notices. No dependency,
+estimator type or public extension is added. Evidence: validation/results/kmeans_search.
+KMeans-family Pipeline/Frozen integration, sparse/matrix-target search and
+complete sklearn API/storage/numerical parity remain unfinished.
+
+Terminal cleanup removed 25 exact owned TEMP executables,
+reclaiming 954,862,853 stored bytes. Hash-preserving compression
+of 640 retained artifacts/reports saved
+81,476,284 more bytes: 1,036,339,137 total (about
+988 MiB). Post-cleanup provenance checks pass. Sources, modules,
+objects, archives, logs and reports remain; no user files were removed.

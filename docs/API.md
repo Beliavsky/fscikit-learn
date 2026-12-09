@@ -20082,3 +20082,42 @@ unmodified sklearn. For larger trees, validation separately records the
 original rejection and compares numerical behavior with a test-only subclass
 that changes only the binary center-shape check. The installed sklearn files
 are unchanged, and the differing original acceptance outcome is retained.
+
+
+## KMeans-family standalone model search
+
+grid_search_cv, randomized_search_cv, halving_grid_search_cv and
+halving_random_search_cv accept kmeans, mini_batch_kmeans and bisecting_kmeans
+as standalone estimators. Dense feature fits accept omitted targets, real or
+integer vector targets (ignored by clustering), and optional sample_weight.
+Default scoring delegates the fitted model's negative-inertia score. All three
+families retain non-classifier tags and ordinary KFold selection.
+
+Each candidate/refit uses a constructor-only copy. Learned centers, labels,
+counts, tree arrays and private MiniBatch continuation state are cleared.
+Constructor initial-center arrays and initializer procedure pointers survive.
+The user prototype, including a fitted prototype, remains unchanged.
+
+Supported parameter keys mirror native constructor fields: n_clusters,
+max_iter, n_init, random_state, init and tol; algorithm for KMeans/Bisecting;
+bisecting_strategy for Bisecting; batch_size, init_size, max_no_improvement,
+reassignment_ratio and compute_labels for MiniBatch. Integer n_init values
+must be positive; param('auto') maps to the native zero sentinel for KMeans
+and MiniBatch. Bisecting requires positive integer restarts. MiniBatch
+param() (None) maps init_size to zero and max_no_improvement to minus one;
+explicit integer zero init_size and negative no-improvement values are rejected.
+
+Set initial-center matrices or callback pointers on the prototype. The scalar
+parameter grid can select built-in init text or the native 'callable' selector;
+changing init text clears configured fixed arrays. Procedure/matrix replacement
+values are outside the current parameter_value storage. Integer seeds are
+copied; caller-owned per-fit mutable streams are not forwarded by search.
+
+After refit, predict_class returns integer component labels, predict returns
+the same labels in real storage, and transform/transform_mixed expose dense
+cluster-distance features. score accepts omitted/ignored vector targets.
+Probability, decision, score_samples and inverse-transform methods remain
+unavailable for these estimators. Prediction requires refit=true.
+Search feature inputs remain dense; general sparse/matrix-target search,
+KMeans-family pipelines, frozen wrappers and feature-name integration remain
+unfinished. This addition introduces no clustering numerical-kernel changes.

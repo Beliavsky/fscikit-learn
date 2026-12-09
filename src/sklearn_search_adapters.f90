@@ -1,5 +1,7 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_kmeans_search,only:kmeans_supported,reset_kmeans_fit,set_kmeans_parameter, &
+    fit_kmeans_model,predict_kmeans_model,score_kmeans_model
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
   use sklearn_mixture_search,only:reset_mixture_fit,set_mixture_parameter
   use sklearn_decomposition_search,only:set_decomposition_parameter,reset_decomposition_fit
@@ -104,6 +106,7 @@ contains
     type(truncated_svd)::fresh_svd
     integer :: i
     logical::handled
+    call reset_kmeans_fit(model,handled);if(handled)return
     call reset_mixture_fit(model,handled);if(handled)return
     call reset_decomposition_fit(model,handled);if(handled)return
     call reset_composition_fit(model,handled)
@@ -280,6 +283,7 @@ contains
         call require(.false.,'search estimator has no supported nested parameter')
       end select
     end if
+    call set_kmeans_parameter(model,name,value,done);if(done)return
     call set_mixture_parameter(model,name,value,done);if(done)return
     call set_decomposition_parameter(model,name,value,done);if(done)return
     done=.true.
@@ -1422,6 +1426,9 @@ contains
     real(dp), optional, intent(in) :: yr(:),sample_weight(:)
     integer, optional, intent(in) :: yi(:)
     real(dp) :: w(size(x,1))
+    if(kmeans_supported(model))then
+      call fit_kmeans_model(model,x,sample_weight);return
+    end if
     select type(model)
     type is(gaussian_mixture)
       call require(.not.present(sample_weight),'mixture fit does not accept sample_weight')
@@ -1491,6 +1498,9 @@ contains
     class(*), intent(in) :: model
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
+    if(kmeans_supported(model))then
+      y=real(predict_kmeans_model(model,x),dp);return
+    end if
     select type(model)
     type is(gaussian_mixture);y=real(model%predict(x),dp)
     type is(bayesian_gaussian_mixture);y=real(model%predict(x),dp)
@@ -1508,6 +1518,9 @@ contains
     class(*), intent(in) :: model
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
+    if(kmeans_supported(model))then
+      y=predict_kmeans_model(model,x);return
+    end if
     select type(model)
     type is(gaussian_mixture);y=model%predict(x)
     type is(bayesian_gaussian_mixture);y=model%predict(x)
@@ -1595,6 +1608,9 @@ contains
     character(8)::method,average
     type(composition_matrix)::input
     value=0
+    if(scoring=='auto'.and.kmeans_supported(model))then
+      value=score_kmeans_model(model,x,sample_weight);return
+    end if
     if(scoring=='auto'.and.unsupervised_score_supported(model))then
       call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
       input%dense=x;value=model_unsupervised_score(model,input);return

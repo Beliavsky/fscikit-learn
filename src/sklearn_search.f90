@@ -7,6 +7,7 @@ module sklearn_search
   use sklearn_resampling, only: resample
   use sklearn_numpy_ordering, only: numpy_argsort
   use sklearn_feature_composition,only:unsupervised_score_supported,mixed_transform_model,model_score_samples
+  use sklearn_kmeans_search,only:kmeans_supported,transform_kmeans_model
   use sklearn_mixture_protocol,only:component_predictor_supported
   use sklearn_frozen,only:frozen_estimator
   use sklearn_feature_storage,only:composition_matrix
@@ -624,7 +625,7 @@ contains
         if(associated(self%scorers_(k)%func))cycle
         call require(.not.self%scorers_(k)%metric%configured(),'target-free search requires an estimator scorer callback')
         call require(self%scorers_(k)%scoring=='auto','named supervised scorer requires targets')
-        call require(unsupervised_score_supported(self%estimator),'estimator has no default target-free score')
+        call require(unsupervised_score_supported(self%estimator).or.kmeans_supported(self%estimator),'estimator has no default target-free score')
       end do
     end if
     if(.not.associated(self%set_params_func))then
@@ -755,7 +756,11 @@ contains
     real(dp),intent(in)::x(:,:)
     type(composition_matrix)::z
     call fitted_for_prediction(self)
-    z=mixed_transform_model(self%best_estimator_,x)
+    if(kmeans_supported(self%best_estimator_))then
+      z%dense=transform_kmeans_model(self%best_estimator_,x)
+    else
+      z=mixed_transform_model(self%best_estimator_,x)
+    end if
   end function
   function transform(self,x)result(z)
     class(grid_search_cv),intent(in)::self
@@ -795,7 +800,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
     call require(.not.self%matrix_target_,'matrix search requires predict_class_matrix')
-    call fitted_for_prediction(self);call require(self%classifier_.or.component_predictor_supported(self%best_estimator_),'search predict_class requires a classifier')
+    call fitted_for_prediction(self);call require(self%classifier_.or.component_predictor_supported(self%best_estimator_).or.kmeans_supported(self%best_estimator_),'search predict_class requires a classifier')
     y=search_labels(self%best_estimator_,x)
   end function
   function predict_proba(self,x) result(y)

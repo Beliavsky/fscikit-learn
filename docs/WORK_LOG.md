@@ -21852,3 +21852,15 @@ reference-field differences; eight native/six Source guards and existing dense,
 CSR and shared-state regressions pass. Existing arithmetic is unchanged.
 Final audits and post-validation cleanup pass; evidence compressed without
 content changes. Evidence: validation/results/bisecting_callback. Full parity unfinished.
+
+
+2026-12-08: Added constructor-only cloning and all-four standalone searches for
+KMeans/MiniBatch/Bisecting, preserving constructor arrays/callbacks and clearing
+private MiniBatch state. Dense optional-target/weighted fits, negative-inertia
+scores, labels and distance transforms pass. Fresh fpm facade, ten native suites,
+nine native/four Source guards and 864 reference cases / 14,472 candidate-fold
+and refit calls pass checked/O3. All 432 trained/untrained pairs match; old 768
+mixture cases retain byte-identical outputs. Numerical estimators are unchanged.
+Final audits and post-validation cleanup pass; retained evidence compressed
+without content changes. Evidence: validation/results/kmeans_search.
+Full sklearn parity and clustering composition integration remain unfinished.
