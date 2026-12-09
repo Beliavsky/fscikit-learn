@@ -4,7 +4,7 @@ module sklearn_bayesian_mixture
   use sklearn_mixture_logprob,only:logsumexp=>mixture_logsumexp,mixture_numpy_sum,mixture_entropy
   use sklearn_mixture_special,only:log_gamma=>mixture_gammaln,mixture_betaln,mixture_digamma
   use sklearn_bayesian_moments,only:bayesian_gaussian_statistics,bayesian_wishart_covariances,bayesian_data_priors
-  use sklearn_bayesian_moments,only:bayesian_precision_logdet
+  use sklearn_bayesian_moments,only:bayesian_precision_logdet,bayesian_gaussian_log_prob
   use sklearn_centroid_core, only: fit_centroids,centroid_seeds
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_mixture_sampling, only: sample_gaussian_parameters
@@ -232,10 +232,9 @@ contains
     class(bayesian_gaussian_mixture), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:,:)
-    real(dp) :: log_weights(self%n_components),offset,total,correction,quadratic,log_gauss
+    real(dp) :: log_weights(self%n_components),offset,total,correction
     real(dp) :: psi_values(size(x,2))
-    real(dp) :: transformed(size(x,2)),precision(size(x,2))
-    integer :: p,k,c,i,j
+    integer :: p,k,c,j
     call query_check(self,x); p=size(x,2); k=self%n_components; offset=0
     if(self%weight_concentration_prior_type=='dirichlet_process') then
       do c=1,k
@@ -249,7 +248,7 @@ contains
         log_weights(c)=psi(self%weight_concentration_(c,1))-total
       end do
     end if
-    allocate(values(size(x,1),k))
+    values=bayesian_gaussian_log_prob(x,self%means_,self%precisions_cholesky_,self%covariance_type)
     do c=1,k
       correction=0
       do j=0,p-1
@@ -258,20 +257,8 @@ contains
       end do
       if(k==1.or.self%covariance_type=='tied')correction=mixture_numpy_sum(psi_values)
       correction=.5_dp*((p*log(2._dp)+correction)-p/self%mean_precision_(c))
-      precision=[(self%precisions_cholesky_(j,j,c)**2,j=1,p)]
-      do i=1,size(x,1)
-        if(self%covariance_type=='full'.or.self%covariance_type=='tied') then
-          transformed=matmul(x(i,:),self%precisions_cholesky_(:,:,c))- &
-            matmul(self%means_(c,:),self%precisions_cholesky_(:,:,c))
-          quadratic=sum(transformed**2)
-        else
-          quadratic=sum(self%means_(c,:)**2*precision)-2*dot_product(x(i,:),self%means_(c,:)*precision)+ &
-            dot_product(x(i,:)**2,precision)
-        end if
-        log_gauss=-.5_dp*(p*log(2*acos(-1._dp))+quadratic)+self%log_det_precision_(c)
-        log_gauss=log_gauss-(.5_dp*p)*log(self%degrees_of_freedom_(c))
-        values(i,c)=(log_gauss+correction)+log_weights(c)
-      end do
+      values(:,c)=values(:,c)-(.5_dp*p)*log(self%degrees_of_freedom_(c))
+      values(:,c)=(values(:,c)+correction)+log_weights(c)
     end do
   end function
   real(dp) function bound(self,log_resp) result(value)

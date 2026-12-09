@@ -20428,3 +20428,30 @@ unaligned and are retained as failures where different. Primitive parity does
 not establish complete estimator parity. Source sklearn/NumPy BSD terms and
 file hashes are recorded in THIRD_PARTY_NOTICES.md, retained licenses and the
 reference reports; original native integration remains MIT.
+
+
+## Bayesian mixture Gaussian probability dispatch (2026-12-09)
+
+BayesianGaussianMixture uses an internal translation of sklearn's Gaussian
+log-probability helper. Full/tied covariance computes the query matrix product
+and the component-mean vector product separately, then uses a pairwise sum of
+squared transformed rows. Mean-vector shifts use the existing transposed-column
+BLAS adapter. Diagonal and spherical paths use shared component matrix products;
+spherical squared row norms use the NumPy einsum accumulation convention.
+Precision determinants follow the existing source-diagonal log reduction.
+Bayesian degrees-of-freedom corrections and log weights are applied afterward
+in their established order.
+
+The internal helper accepts zero query rows, as the underlying source helper
+does; public estimator query validation retains its existing contract. It is
+not exported through the sklearn facade. Dense scratch and expanded native
+precision storage remain; no sparse fitting or external BLAS runtime is added.
+
+Direct reference cases include empty and single-row queries, multiple component
+counts, all covariance types, up to 129 features, and common offsets of 1e4 and
+1e8. The unchanged 3e-12 gate retains raw failures and bit differences. Earlier
+vector-product failures and their source snapshot are retained with the evidence.
+Near-tied restart/component-order differences in complete fitting remain raw
+failures even when Gaussian primitives agree. Attribution and BSD terms are in
+THIRD_PARTY_NOTICES.md and the existing sklearn/NumPy/OpenBLAS license files;
+original native integration remains MIT.

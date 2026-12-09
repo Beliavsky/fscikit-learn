@@ -29740,3 +29740,62 @@ preserving compression of 669 retained files saved 73,164,424 more bytes:
 872,504,127 total (about 832 MiB). Post-cleanup source/dependency hashes pass.
 Sources, objects, modules, archives, reports and diagnostics remain. Protected
 user files were not modified or staged.
+
+
+## Bayesian Gaussian probability dispatch (2026-12-09)
+
+BayesianGaussianMixture now uses an internal translation of sklearn 1.6.1's
+Gaussian log-probability helper. Full/tied covariance uses matrix products for
+query transforms, the existing vector-matrix BLAS adapter for mean shifts,
+and pairwise row-square sums. Diagonal/spherical forms use shared component
+products; spherical row norms follow the existing NumPy einsum convention.
+Precision determinants, degrees-of-freedom corrections and log weights retain
+the source operation order. No public estimator signature, facade method,
+public extension or external binary dependency is added. Existing sklearn,
+NumPy and OpenBLAS BSD attribution remains; native integration is MIT.
+
+Fresh fpm/public-facade integration passes with 315 dependency artifacts and
+3,810 frozen inputs. Checked and optimized profiles each pass 20 native suites
+and all 496 direct probability cases at the unchanged 3e-12 gate. Cases include
+all four covariance types, 1-4 components, zero/single/multiple query rows,
+1-129 features and common offsets of 1e4 and 1e8. Fifteen cases retain low-bit
+differences; maximum scaled error is below 2.6e-16. Native probability outputs
+are byte-identical between profiles. An earlier matrix-shaped mean shift
+failed two full/tied 1e8-offset cases with scaled error about 2.8e-9; switching
+to the source vector-matrix accumulation removes those failures without
+changing inputs, source hashes, validators or tolerances. Both earlier reports
+and their source snapshot remain alongside final evidence.
+
+The prior 192 determinant, 776 empirical-prior, 340 covariance-update and 216
+tied-update cases remain bit-exact. All 776 Gaussian-statistics cases pass,
+retaining their recorded 448 low-bit cases. Each existing primitive inventory,
+validator and native-output hash is unchanged from the preceding revision.
+The optimized profile applies -O3 only to the two changed modules; drivers and
+other dependencies retain runtime checking.
+
+Both profiles pass 1,600 Pipeline cases (560 expected rejections), 576 nested
+searches, 768 standalone searches and all 280 Bayesian regression configurations/
+5,524 result groups. The unchanged shared-state grid retains 1,536 configurations,
+3,072 fits, 6,144 sample calls and 39,936 groups. All 18,432 RNG checks remain
+exact per profile. Raw fitted parity regresses: checked differing fields rise
+from 18 to 24, with 18 newly failing occurrences and 12 resolved occurrences.
+Optimized fields rise from six to 24, with 18 newly failing occurrences and
+none resolved. Both profiles retain four fitted numerical groups, four fitted
+label vectors, eight sample arrays and eight sample-label vectors in cases
+395 and 419. These raw differences remain failures, not parity passes.
+
+A separate diagnostic reverses the two components in each affected fitted
+numerical group and finds residuals below 3.6e-14; fitted labels reverse exactly.
+Sampled coordinates/labels and original parameter comparisons are not aligned
+or normalized to hide failures. Source hashes, input inventories, validators
+and gates are unchanged. Near-tied restart selection, remaining precision/
+matrix reductions and broader API/storage/numerical translation remain open.
+Evidence and complete failure inventories are retained under
+validation/results/bayesian_logprob.
+
+Terminal source/dependency/binary/reference audits pass. Cleanup removed 73
+verified owned TEMP executables, recovering 801,577,552 stored bytes. Hash-
+preserving compression of 669 retained files saved 73,338,157 more bytes:
+874,915,709 total (about 834 MiB). Post-cleanup source/dependency hashes pass.
+Sources, objects, modules, archives, reports and diagnostics remain. Protected
+user files were not modified or staged.

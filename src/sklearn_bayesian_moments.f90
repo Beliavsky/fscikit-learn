@@ -3,12 +3,61 @@
 module sklearn_bayesian_moments
   use sklearn_common,only:dp,require
   use sklearn_mixture_logprob,only:mixture_numpy_sum
-  use sklearn_kernel_dispatch,only:kernel_blas_dot,kernel_blas_self_product
+  use sklearn_kernel_dispatch,only:kernel_blas_dot,kernel_blas_self_product,kernel_dense_norm_squared,kernel_blas_transpose_column
   implicit none
   private
+  public::bayesian_gaussian_log_prob
   public::bayesian_precision_logdet
   public::bayesian_tied_covariance,bayesian_gaussian_statistics,bayesian_wishart_covariances,bayesian_data_priors
 contains
+  function bayesian_gaussian_log_prob(x,means,precision_cholesky,covariance_type)result(values)
+    real(dp),intent(in)::x(:,:),means(:,:),precision_cholesky(:,:,:)
+    character(*),intent(in)::covariance_type
+    real(dp)::values(size(x,1),size(means,1)),logdet(size(means,1)),base(size(means,1))
+    real(dp)::norms(size(x,1)),spherical(size(means,1))
+    real(dp),allocatable::work(:,:),shift(:,:),precision(:,:)
+    integer::n,p,k,c,i,j
+    n=size(x,1);p=size(x,2);k=size(means,1)
+    call require(p>=1.and.k>=1.and.size(means,2)==p.and.all(shape(precision_cholesky)==[p,p,k]), &
+      'Bayesian Gaussian probability shape mismatch')
+    call bayesian_precision_logdet(precision_cholesky,covariance_type,logdet)
+    select case(covariance_type)
+    case('full','tied')
+      allocate(shift(1,p))
+      do c=1,k
+        do j=1,p
+          shift(1,j)=kernel_blas_transpose_column(precision_cholesky(:,j,c),means(c,:),j,p)
+        enddo
+        work=product(x,precision_cholesky(:,:,c))-spread(reshape(shift,[p]),1,n)
+        do i=1,n
+          values(i,c)=mixture_numpy_sum(work(i,:)**2)
+        enddo
+      enddo
+    case('diag')
+      allocate(precision(k,p))
+      do c=1,k
+        precision(c,:)=[(precision_cholesky(j,j,c)**2,j=1,p)]
+        base(c)=mixture_numpy_sum(means(c,:)**2*precision(c,:))
+      enddo
+      work=product(x,transpose(means*precision));values=spread(base,1,n)-2*work
+      work=product(x*x,transpose(precision));values=values+work
+    case('spherical')
+      do c=1,k
+        spherical(c)=precision_cholesky(1,1,c)**2
+        base(c)=mixture_numpy_sum(means(c,:)**2)*spherical(c)
+      enddo
+      work=product(x,transpose(means)*spread(spherical,1,p));values=spread(base,1,n)-2*work
+      do i=1,n
+        norms(i)=kernel_dense_norm_squared(x(i,:))
+      enddo
+      values=values+spread(norms,2,k)*spread(spherical,1,n)
+    case default
+      call require(.false.,'unknown Bayesian Gaussian probability covariance type')
+    end select
+    do c=1,k
+      values(:,c)=-.5_dp*(p*log(2*acos(-1._dp))+values(:,c))+logdet(c)
+    enddo
+  end function
   subroutine bayesian_precision_logdet(precision_cholesky,covariance_type,logdet)
     real(dp),intent(in)::precision_cholesky(:,:,:)
     character(*),intent(in)::covariance_type

@@ -4887,3 +4887,15 @@ mixture/_gaussian_mixture.py _compute_log_det_cholesky, using sums of logarithms
 of the precision-Cholesky diagonal and spherical scalar scaling. Original BSD
 terms remain in LICENSES/scikit-learn-COPYING. Native integration remains MIT;
 reference source hashes are recorded by validation/compare_bayesian_logdet.py.
+
+
+### Bayesian mixture Gaussian probability paths
+
+The internal Gaussian probability helper follows scikit-learn 1.6.1
+mixture/_gaussian_mixture.py _estimate_log_gaussian_prob and utils/extmath.py
+row_norms. Source hashes are retained by validation/compare_bayesian_logprob.py;
+original BSD terms remain in LICENSES/scikit-learn-COPYING. Matrix products,
+vector-matrix shifts and spherical row norms reuse the existing attributed
+NumPy/OpenBLAS scalar helpers, with terms retained in LICENSES/numpy-COPYING,
+OpenBLAS-LICENSE and OpenBLAS-small-kernel-BSD. Original native integration
+remains MIT; no new external runtime is introduced.

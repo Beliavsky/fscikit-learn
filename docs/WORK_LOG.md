@@ -22202,3 +22202,19 @@ raw labels/samples/parameters remain failures. Audits pass. Removed 73 exact
 owned executables and compressed 669 retained files hash-preservingly;
 recovered 872,504,127 stored bytes. Protected user files not modified/staged.
 Overall translation goal remains active. Local commit only; no push.
+
+
+2026-12-09: Bayesian Gaussian probability matrix/vector dispatch.
+Translated all covariance log-probability paths with source matrix products,
+vector-matrix mean shifts, pairwise rows and spherical einsum norms. Fresh fpm
+and 20 native suites/profile pass. All 496 direct cases pass at unchanged
+3e-12, with 15 low-bit cases and scaled error <2.6e-16; corrected two retained
+1e8-offset preflight failures by using the source vector adapter. Earlier
+primitive input/output hashes unchanged. Pipeline/search and 5,524 regression
+groups pass/profile. Raw shared-state checked fields 18->24 (18 new/12 resolved);
+optimized 6->24 (18 new/0 resolved). Both profiles retain component-order failures
+in 395/419, with all 18,432 RNG checks exact. Separate fitted reversal residual
+<3.6e-14; raw samples/labels/parameters remain failures. Audits pass. Removed
+73 exact owned executables and compressed 669 retained files hash-preservingly;
+recovered 874,915,709 stored bytes. Protected user files not modified/staged.
+Overall translation goal active. Local commit only; no push.
