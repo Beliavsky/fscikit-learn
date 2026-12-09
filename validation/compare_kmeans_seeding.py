@@ -123,6 +123,19 @@ def main():
     for rep in [0,1]:add(f'long_{rep}',x,5,42,rep=rep,weights=rng.uniform(.1,2,len(x)))
     x=np.zeros((5,100000));x[0,0]=1;x[1,100]=2;x[2,9999]=3;x[3,-1]=4
     for rep in [0,1]:add(f'wide_{rep}',x,3,7,rep=rep)
+    # Floating rows exercise einsum lane and BLAS shape/reduction boundaries.
+    # Keep the original 2,407 fixtures first, including all old tie certificates.
+    for seed in [0,7]:
+        rng=np.random.RandomState(991+seed)
+        for n in [7,17,33,129]:
+            for p in [3,7,8,9,31,32,33,129]:
+                x=rng.normal(size=(n,p));x[rng.random_sample(x.shape)<.25]=0
+                weights=rng.uniform(.1,2,n);weights[::7]=0
+                for weighted in [0,1]:
+                    for rep in [0,1]:
+                        for trials in [-1,1,7]:
+                            add(f'rounding_{seed}_{n}_{p}_{weighted}_{rep}_{trials}',x,3,seed,
+                                trials=trials,rep=rep,weights=weights if weighted else None)
     assert cases,args.case
     assert len({c['name'] for c,_,_ in cases})==len(cases)
     process=subprocess.run([str(exe)],input=str(len(cases))+'\n'+''.join(payload(c) for c,_,_ in cases),text=True,capture_output=True)

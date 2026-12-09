@@ -29065,3 +29065,65 @@ of 689 retained artifacts/reports saved
 1374 MiB). Post-cleanup provenance checks pass. Sources, modules,
 objects, archives, logs, preliminary evidence and reports remain; no user files
 were removed.
+
+
+## Shared KMeans++ floating-point reductions (2026-12-08)
+
+The shared seeding implementation now uses NumPy's two-lane baseline dense
+einsum norm order (including eight-element groups) and existing shape-aware
+BLAS scalar adapters for dense distance products and weighted potentials.
+First-center products use a one-row matrix shape; later products preserve
+the full local-trial batch shape and trial row. Sparse stored-row norm and
+product traversal remains separate, while a densified first CSR center uses
+the dense norm convention. Private scalar BLAS wrappers preserve IEEE flags
+and halting modes. Upstream NumPy/OpenBLAS attribution remains applicable;
+no external BLAS dependency or public API is added.
+
+Preliminary experiments separated norm-only and product-only changes; neither
+alone corrected the competing-initialization regression. Together they match
+the pinned source trajectory. A native regression checks the actual first
+subsample, selected seed rows, pending underflow and halting modes, then fits
+MiniBatchKMeans and verifies Source labels, counts and query score. An initial
+IEEE restoration-order failure was corrected before the frozen final run.
+
+Fresh fpm public-facade integration, the 307-artifact dependency snapshot and
+matching seeding module interfaces pass. Checked and optimized profiles each
+pass seventeen native suites and twelve reference suites. Supplementary
+mixture consumer checks pass two more native state suites and all 768 mixture
+search configurations per profile. Only the shared
+seeding module is compiled with O3 in the optimized profile; dependencies and
+drivers remain checked. Link-time debug stripping reduces generated executable
+storage while retaining runtime bounds checks and floating-point traps.
+
+Each profile matches all 3,175 public-seeding fixtures exactly: 12,700 result
+groups, 40 paired invalid-input rejections, and no tie certificates. The
+original 2,407 configurations are preserved, and all eight old identical-vector
+tie certificates now produce exact Source indices. The 768 added dense/CSR
+floating fixtures cross row counts 7/17/33/129, feature counts 3/7/8/9/31/32/33/129,
+weighted/unweighted data, seeds 0/7 and automatic/one/seven local trials.
+The public wrapper preserves feature storage and the global Fortran RNG.
+
+Each profile also passes shared-state KMeans/Bisecting (896 cases), shared-state
+MiniBatch (1,152 cases), Lloyd and Elkan (9,324 configurations / 65,268 groups
+each), dense Bisecting (1,152 groups), sparse Bisecting (760 fixtures / 10,730
+groups / 20 paired rejections), dense MiniBatch (2,440 groups) and sparse
+MiniBatch (1,110 fixtures / 20,832 groups). Spectral and callable-initializer
+native consumer suites pass alongside the clustering suites.
+
+All 1,728 composition graph cases pass (1,584 accepted, 144 paired Frozen
+fit_predict rejections, 72 NMF training-code witnesses). All 720 nested searches
+/ 12,060 fold/refit calls now pass: the twelve strict MiniBatch refit failures
+recorded by the previous addition are resolved, with unchanged case/input
+inventories and Source outputs. All 864 standalone clustering searches pass.
+No cases were removed, no numeric tolerance was increased, and the original
+oracle remains in use. This improves the recorded pinned-baseline fidelity;
+universal numerical equivalence, broad API/storage gaps and other previously
+recorded estimator discrepancies remain unfinished. Evidence:
+validation/results/seeding_rounding.
+
+Terminal cleanup removed 73 exact owned TEMP executables,
+reclaiming 603,727,187 stored bytes. Hash-preserving compression
+of 692 retained artifacts/reports saved
+503,005,166 more bytes: 1,106,732,353 total (about
+1055 MiB). Post-cleanup provenance checks pass. Sources, modules,
+objects, archives, preliminary experiments, logs and reports remain.

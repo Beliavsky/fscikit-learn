@@ -21879,3 +21879,16 @@ were corrected before final validation; preliminary logs remain. Numerical
 estimators are unchanged. Final audits and post-validation cleanup pass;
 retained evidence compressed without content changes. Evidence:
 validation/results/kmeans_pipeline. Full sklearn parity remains unfinished.
+
+
+2026-12-08: Corrected shared KMeans++ dense einsum norm and batched BLAS
+reduction order while retaining sparse stored-entry traversal and IEEE state.
+Fresh fpm facade / seventeen native suites pass checked and O3. Each profile
+passes 3,175 exact seeding sequences / 12,700 groups / 40 diagnostics, resolving
+all eight old tie certificates. Preserved all old cases and added 768 floating
+fixtures. Full Lloyd/Elkan, dense/CSR Bisecting/MiniBatch, state, composition and
+search regressions pass. All twelve prior MiniBatch nested-search refit
+failures now match the unchanged Source oracle. Numerical changes are confined
+to shared seeding. No tolerance or API contract was relaxed. Completed exact
+owned-executable cleanup, hash-preserving compression and post-cleanup audits.
+Evidence: validation/results/seeding_rounding. Full sklearn parity unfinished.

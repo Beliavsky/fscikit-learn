@@ -20160,3 +20160,22 @@ cloning clears fitted clustering state while retaining arrays/callbacks.
 General sparse/matrix-target search, automatic caller-owned stream forwarding,
 and full sklearn compatibility remain unfinished. The existing documented
 BisectingKMeans binary-shape correction continues to apply to callable splits.
+
+
+## KMeans++ floating-point reduction order
+
+Shared public/internal KMeans++ seeding reconstructs the pinned NumPy 2.2.6
+dense einsum row-norm order and uses the existing shape-aware scalar BLAS
+adapters for dense candidate products and weighted candidate potentials.
+First-center and candidate batches retain their distinct matrix dimensions;
+all candidate trials participate in the same source-order greedy selection.
+CSR stored-entry row norms and sparse products keep their storage traversal.
+The first CSR center is densified and receives the dense norm order, as in
+Source. Caller-supplied squared norms remain supported. The scalar BLAS calls
+save and restore IEEE flags and halting modes around quiet arithmetic.
+
+This corrects the twelve previously recorded MiniBatchKMeans Pipeline/search
+refit differences in the pinned grid and the eight prior public-seeding tie
+certificates: all now match Source seed choices. It does not establish
+bitwise agreement for every input, platform or BLAS implementation. No random
+seed contract, public signature or tolerance is changed.

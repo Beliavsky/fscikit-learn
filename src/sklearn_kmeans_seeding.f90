@@ -1,10 +1,13 @@
 ! sklearn 1.6.1 cluster/_kmeans.py kmeans_plusplus (retained BSD attribution).
-! NumPy 2.2.6 pairwise sums and batched search conventions (retained BSD terms).
+! NumPy 2.2.6 einsum norms and batched search conventions (retained BSD terms).
+! Shape-aware BLAS reduction adapters retain the OpenBLAS notices in kernel_dispatch.
 module sklearn_kmeans_seeding
   use sklearn_common, only: dp,require,check_x
+  use sklearn_kernel_dispatch,only:kernel_blas_dot
   use sklearn_sparse, only: csr_matrix
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient
+  use, intrinsic :: ieee_exceptions
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
   implicit none
   private
@@ -184,8 +187,8 @@ contains
     centers(1,:)=row;indices(1)=chosen
     ! The first sparse center is densified by the source; subsequent candidates remain CSR.
     current_norm=squared_norm(row)
-    call distances(row,current_norm,closest)
-    potential=weighted_potential(closest)
+    call distances(row,current_norm,closest,1,1)
+    potential=weighted_potential(closest,1,1)
     do c=2,k
       do j=1,trials
         keys(j)=ieee_product(rng%uniform(),potential)
@@ -199,7 +202,7 @@ contains
         if(present(sparse))then
           call sparse_candidate_distances(ids(j),trial)
         else
-          call get_row(ids(j),row);call distances(row,actual_norms(ids(j)),trial)
+          call get_row(ids(j),row);call distances(row,actual_norms(ids(j)),trial,trials,j)
         end if
         do i=1,n
           if(ieee_is_nan(closest(i))) then
@@ -208,7 +211,7 @@ contains
             trial(i)=min(closest(i),trial(i))
           end if
         end do
-        cost=weighted_potential(trial)
+        cost=weighted_potential(trial,trials,j)
         if(j==1) then
           best_cost=cost;best_id=ids(j);best_dist=trial
         else if(.not.ieee_is_nan(best_cost)) then
@@ -224,21 +227,56 @@ contains
     end do
     if(present(rng_state))rng_state=rng
   contains
+    real(dp)function quiet_blas_dot(a,b,rows,columns,row,column)result(value)
+      real(dp),intent(in)::a(:),b(:)
+      integer,intent(in)::rows,columns,row,column
+      logical::halting(size(ieee_all)),raised(size(ieee_all))
+      integer::i
+      call ieee_get_flag(ieee_all,raised)
+      do i=1,size(ieee_all)
+        call ieee_get_halting_mode(ieee_all(i),halting(i))
+        call ieee_set_halting_mode(ieee_all(i),.false.)
+      enddo
+      value=kernel_blas_dot(a,b,rows,columns,row,column)
+      do i=1,size(ieee_all)
+        call ieee_set_halting_mode(ieee_all(i),halting(i))
+      enddo
+      call ieee_set_flag(ieee_all,raised)
+    end function
+    ! NumPy baseline einsum: even/odd lanes, eight-value reversed groups.
+    ! Mark Wiebe / NumPy BSD attribution applies, as in kmeans_core.
     real(dp) function squared_norm(a) result(norm)
       real(dp), intent(in) :: a(:)
-      integer :: f
-      norm=0
-      do f=1,size(a)
-        norm=ieee_difference(norm,-ieee_product(a(f),a(f)))
-      end do
+      real(dp)::left,right
+      integer :: f,whole
+      whole=size(a)-mod(size(a),8);left=0;right=0
+      do f=1,whole,8
+        left=ieee_difference(ieee_product(a(f),a(f)),-ieee_difference(ieee_product(a(f+2),a(f+2)), &
+          -ieee_difference(ieee_product(a(f+4),a(f+4)),-ieee_difference(ieee_product(a(f+6),a(f+6)),-left))))
+        right=ieee_difference(ieee_product(a(f+1),a(f+1)),-ieee_difference(ieee_product(a(f+3),a(f+3)), &
+          -ieee_difference(ieee_product(a(f+5),a(f+5)),-ieee_difference(ieee_product(a(f+7),a(f+7)),-right))))
+      enddo
+      do f=whole+1,size(a),2
+        left=ieee_difference(left,-ieee_product(a(f),a(f)))
+        if(f+1<=size(a))right=ieee_difference(right,-ieee_product(a(f+1),a(f+1)))
+      enddo
+      norm=ieee_difference(left,-right)
     end function
     real(dp) function row_norm(id) result(norm)
       integer, intent(in) :: id
       if(present(dense)) then
         norm=squared_norm(dense(id,:))
       else
-        norm=squared_norm(sparse%data(sparse%indptr(id):sparse%indptr(id+1)-1))
+        norm=sparse_row_norm(id)
       end if
+    end function
+    real(dp)function sparse_row_norm(id)result(norm)
+      integer,intent(in)::id
+      integer::e
+      norm=0
+      do e=sparse%indptr(id),sparse%indptr(id+1)-1
+        norm=ieee_difference(norm,-ieee_product(sparse%data(e),sparse%data(e)))
+      enddo
     end function
     subroutine get_row(id,a)
       integer, intent(in) :: id
@@ -253,17 +291,16 @@ contains
         end do
       end if
     end subroutine
-    subroutine distances(a,a_norm,d)
+    subroutine distances(a,a_norm,d,batch,index)
       real(dp), intent(in) :: a(:),a_norm
       real(dp), intent(out) :: d(:)
       real(dp) :: product
-      integer :: r,f,z
+      integer :: r,z
+      integer,intent(in)::batch,index
       do r=1,n
         product=0
         if(present(dense)) then
-          do f=1,p
-            product=ieee_difference(product,-ieee_product(a(f),dense(r,f)))
-          end do
+          product=quiet_blas_dot(a,dense(r,:),batch,n,index,r)
         else
           do z=sparse%indptr(r),sparse%indptr(r+1)-1
             product=ieee_difference(product,-ieee_product(a(sparse%indices(z)),sparse%data(z)))
@@ -292,13 +329,10 @@ contains
         if(.not.ieee_is_nan(d(r)))d(r)=max(d(r),0._dp)
       end do
     end subroutine
-    real(dp) function weighted_potential(d) result(v)
+    real(dp) function weighted_potential(d,batch,index) result(v)
       real(dp), intent(in) :: d(:)
-      integer :: r
-      v=0
-      do r=1,n
-        v=ieee_difference(v,-ieee_product(d(r),weights(r)))
-      end do
+      integer,intent(in)::batch,index
+      v=quiet_blas_dot(d,weights,batch,1,index,1)
     end function
   end subroutine
 end module
