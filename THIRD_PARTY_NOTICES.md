@@ -1,3 +1,11 @@
+## Batch slice utilities
+
+`src/sklearn_batches.f90` translates `gen_batches` and `gen_even_slices`
+from scikit-learn 1.6.1 `sklearn/utils/_chunking.py`. Existing retained
+scikit-learn BSD terms apply. Owned slice arrays, one-based inclusive bounds
+and overflow-safe batch counting are original MIT integration. The validation
+report records the installed reference source hash.
+
 ## CSC safe sparse dot
 
 CSC routes in `src/sklearn_sparse_dot.f90` follow sklearn 1.6.1

@@ -20504,3 +20504,26 @@ facade. No external BLAS/LAPACK runtime or public extension is introduced.
 Remaining raw sampled-coordinate differences are retained without sign,
 component-label or subspace alignment. Attribution and retained BSD terms are
 identified in THIRD_PARTY_NOTICES.md; original native integration remains MIT.
+
+
+## Batch slice utilities
+
+`use sklearn, only: index_slice, gen_batches, gen_even_slices` exposes the
+scikit-learn 1.6.1 batching utilities. Each function returns an owned allocatable
+array of `index_slice` values with default-integer `first` and `last` bounds.
+Bounds are one-based and inclusive: use `x(s(i)%first:s(i)%last,:)`.
+This materializes the Python generator; memory is proportional to slice count.
+
+`gen_batches(n,batch_size,min_batch_size)` requires positive n/batch_size and
+optional nonnegative min_batch_size (default zero). It merges a short final
+batch into its predecessor. If the minimum exceeds n, one whole-data batch is
+returned. `gen_batches(7,3,2)` returns sections 1:3 and 4:7.
+
+`gen_even_slices(n,n_packs,n_samples)` requires positive integer arguments.
+Without n_samples it partitions n items into min(n,n_packs) sections, assigning
+extra items to the first sections. Optional n_samples clips each end bound;
+subsequent empty sections are retained, matching sklearn. For example,
+`gen_even_slices(10,3,2)` returns 1:2, 3:2, 3:2. A first bound greater than the
+last denotes an empty array section. n_samples does not change pack widths.
+Invalid arguments use the existing error-stop convention. Default-integer
+limits apply; boundary arithmetic avoids intermediate integer overflow.

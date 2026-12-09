@@ -1,5 +1,6 @@
 ! Convenience facade; individual sklearn_* modules may also be imported.
 module sklearn
+  use sklearn_batches,only:index_slice,gen_batches,gen_even_slices
   use sklearn_sparse_medians,only:csc_median_axis_0
   use sklearn_csc,only:csc_matrix,csc_from_arrays,csc_from_dense,csc_from_csr,csr_from_csc,csr_active_prefix
   use sklearn_sparse_permutations,only:inplace_swap_row,inplace_swap_column,inplace_swap_row_csr,inplace_swap_row_csc

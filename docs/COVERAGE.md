@@ -29918,3 +29918,26 @@ preserving compression of 663 retained files saved 72,764,020 more bytes:
 941,697,124 total (about 898 MiB). Post-cleanup source/dependency hashes pass.
 Sources, objects, modules, archives, reports and diagnostics remain. Protected
 user files were not modified or staged.
+
+
+## Batch slicing utilities (2026-12-09)
+
+Added sklearn 1.6.1 utils.gen_batches and utils.gen_even_slices, exported
+through the sklearn facade. The native index_slice helper stores one-based
+inclusive first/last bounds in an owned array rather than a Python generator.
+All batch merging, unequal pack widths, oversized pack counts and optional
+n_samples clipping rules are preserved, including repeated empty clipped
+slices. Default-integer range and eager slice storage are explicit native
+adaptations. Overflow-safe counting handles boundary-sized n without adding
+end and minimum. These utilities do not change estimator-type coverage.
+
+Checked and optimized module builds each pass 16,404 exact reference cases
+and 11 matching invalid-input rejections. Native tests include default-integer
+boundaries. The current public facade compiles and its consumer test passes
+against the previously validated 316-artifact dependency snapshot. Checked
+and optimized reference output is byte-identical. No full-package rebuild or
+broader estimator regression run is claimed for this utility-only addition.
+Validation records source/dependency/compiler hashes under
+validation/results/batches. All six generated executables are removed after
+validation; sources, objects, modules and reports remain. Existing sklearn BSD
+attribution is retained and original Fortran integration remains MIT.
