@@ -21798,3 +21798,13 @@ Terminal cleanup removed 37 exact owned TEMP executables, reclaiming
 artifacts/reports saved 257,863,456 more bytes: 587,865,251 total (about
 561 MiB). Post-cleanup provenance checks pass. Sources, modules, objects,
 archives, logs and reports remain; no user files were removed.
+
+
+2026-12-08: Completed MiniBatchKMeans caller-owned random-state interfaces for
+dense/CSR fit, partial_fit and wrappers. Fresh fpm facade, nine native suites,
+1,152 shared-state cases / 5,760 operations / 11,520 exact state arrays, plus
+2,440 dense and 20,832 CSR regression groups pass in each checked/O3 profile.
+Private-cache and value-copy distinctions documented. No numerical arithmetic
+changed; frozen/provenance audit passes. Generated executables removed after
+terminal validation; retained artifacts compressed with unchanged hashes.
+Evidence: validation/results/minibatch_state. Full sklearn parity unfinished.

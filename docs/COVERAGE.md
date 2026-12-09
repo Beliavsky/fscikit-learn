@@ -28637,3 +28637,50 @@ Terminal cleanup removed 37 exact owned TEMP executables, reclaiming
 artifacts/reports saved 257,863,456 more bytes: 587,865,251 total (about
 561 MiB). Post-cleanup provenance checks pass. Sources, modules, objects,
 archives, logs and reports remain; no user files were removed.
+
+
+## MiniBatchKMeans shared RandomState lifecycle (2026-12-08)
+
+MiniBatchKMeans dense/CSR fit, partial_fit, fit_predict and fit_transform accept
+an optional caller-owned legacy_random_state. Consistently supplying one value
+models Source's mutable constructor RandomState across successive operations.
+The value is copied in/out, never retained by pointer. partial_fit also updates
+its private continuation cache; omitted updates use that cache without advancing
+the external caller value. fit leaves any existing partial-fit cache unchanged.
+Integer-seeded calls retain their previous behavior. Query methods consume no
+draws. No initialization, minibatch, reassignment or convergence arithmetic changed.
+
+The fresh fpm/public-facade consumer and matching 305-artifact snapshot pass.
+Checked and optimized profiles each pass nine native suites spanning the new
+stream interface, existing dense/CSR minibatch fits and weighted Lloyd/Elkan,
+seeding and bisecting users. Native checks cover integer-seed equivalence,
+cached Gaussian state, wrappers, private-cache continuation after an omitted
+argument, preserving the partial cache across fit, and global RNG isolation.
+
+Each profile passes 1,152 shared-state configurations / 5,760 successive
+operations / 11,520 exact state-array comparisons, with no strict failures.
+The grid covers k-means++/random/explicit initialization, three operation
+sequences, four dense/CSR layouts, compute_labels true/false, one/three restarts,
+two batch sizes and two seeds including uint32 4294967295, with/without a cached
+normal. Five normal values and 630 raw uint32 values are checked on a copy after
+every operation. Centers, counts, labels, inertia, step/iteration metadata,
+query predictions, distances, weighted scores and wrapper outputs match Source
+at unchanged 3e-8 absolute/relative gates; discrete and state arrays are exact.
+
+The existing dense suite passes 2,440 groups and the CSR suite passes 1,110
+fixtures / 20,832 groups in each profile. Removing only optional arguments,
+copying, forwarding and private-cache plumbing reproduces the complete
+pre-change c2573ff module exactly. Optimized flags apply only to the changed
+MiniBatchKMeans module; dependencies and drivers remain checked. Frozen inputs,
+interfaces, binaries and terminal outcomes pass the final audit. Original MIT
+adapters retain existing upstream notices. No dependency, estimator type or
+public extension is added. Evidence: validation/results/minibatch_state.
+Callable initialization, automatic composition/search stream forwarding and
+full sklearn method, storage and numerical parity remain unfinished.
+
+Terminal cleanup removed 25 exact owned TEMP executables,
+reclaiming 141,051,631 stored bytes. Hash-preserving compression
+of 640 retained artifacts/reports saved
+316,980,703 more bytes: 458,032,334 total (about
+437 MiB). Post-cleanup provenance checks pass. Sources, modules,
+objects, archives, logs and reports remain; no user files were removed.

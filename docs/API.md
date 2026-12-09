@@ -19917,3 +19917,30 @@ existing seed/parameter validation retain their prior contracts. This adds
 no callable initializer, global NumPy generator, automatic composition/search
 stream forwarding or MiniBatchKMeans state interface. Existing native initial
 array layouts and integer/automatic restart-count conventions still apply.
+
+
+## MiniBatchKMeans caller-owned random state
+
+Dense and CSR fit, partial_fit, fit_predict and fit_transform accept a final
+optional random_state_stream argument of type legacy_random_state from
+sklearn_legacy_rng. The supplied value is copied in, advanced by initialization,
+subsampling, minibatch selection and reassignment, then copied back. Cached
+Gaussian state is retained. Existing integer-seed calls keep their behavior.
+
+    use sklearn_cluster, only: mini_batch_kmeans
+    use sklearn_legacy_rng, only: legacy_random_state
+    type(mini_batch_kmeans) :: model
+    type(legacy_random_state) :: stream
+    ! Declare and populate dense real(dp) arrays x and next_batch first.
+    call stream%seed(7)
+    call model%fit(x, random_state_stream=stream)
+    call model%partial_fit(next_batch, random_state_stream=stream)
+
+Supply the same stream on every operation to model a Python estimator holding
+one mutable RandomState. Fortran retains no pointer to the caller's value.
+partial_fit also saves the resulting state in the estimator's private cache;
+a later partial_fit with the argument omitted continues that cache without
+advancing the external value. fit uses a local generator and leaves any
+existing partial-fit cache alone. Query methods consume no random draws.
+Automatic stream forwarding through composition/search is not provided.
+fit_predict continues to require compute_labels=true.

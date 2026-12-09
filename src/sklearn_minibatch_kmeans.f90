@@ -223,10 +223,11 @@ contains
     end if
     shift=sum((old-self%cluster_centers_)**2)
   end subroutine
-  subroutine fit(self,x,sample_weight)
+  subroutine fit(self,x,sample_weight,random_state_stream)
     class(mini_batch_kmeans), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(legacy_random_state) :: rng
     real(dp) :: w(size(x,1)),best,value,batch_inertia,shift,ewa,minimum,alpha
     real(dp), allocatable :: centers(:,:)
@@ -235,7 +236,9 @@ contains
     integer(int64) :: step,steps
     logical :: have_minimum,have_ewa
     call parameters(self,x); n=size(x,1); w=weights_for(n,sample_weight)
-    call rng%seed(self%random_state); valid=draw_indices(rng,n,self%effective_init); best=huge(1._dp)
+    call rng%seed(self%random_state)
+    if(present(random_state_stream))rng=random_state_stream
+    valid=draw_indices(rng,n,self%effective_init);best=huge(1._dp)
     do trial=1,self%effective_n_init
       centers=initialize(self,x,w,rng); value=inertia(x(valid,:),w(valid),centers)
       if(trial==1.or.value<best) then
@@ -276,20 +279,26 @@ contains
       if(allocated(self%labels_)) deallocate(self%labels_)
       self%inertia_=ewa*n
     end if
+    if(present(random_state_stream))random_state_stream=rng
   end subroutine
-  subroutine partial_fit(self,x,sample_weight)
+  subroutine partial_fit(self,x,sample_weight,random_state_stream)
     class(mini_batch_kmeans), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     real(dp) :: w(size(x,1)),value,shift
     ! Use a local RNG copy to avoid aliasing self and its RNG component in update.
     type(legacy_random_state) :: rng
     call check_x(x); w=weights_for(size(x,1),sample_weight)
     if(.not.allocated(self%cluster_centers_)) call parameters(self,x)
-    if(.not.self%rng_ready) then
-      call self%rng%seed(self%random_state); self%rng_ready=.true.
+    if(present(random_state_stream))then
+      rng=random_state_stream
+    else
+      if(.not.self%rng_ready)then
+        call self%rng%seed(self%random_state);self%rng_ready=.true.
+      end if
+      rng=self%rng
     end if
-    rng=self%rng
     if(.not.allocated(self%cluster_centers_)) then
       self%cluster_centers_=initialize(self,x,w,rng)
       self%counts_=spread(0._dp,1,self%n_clusters); self%since_reassign=0; self%n_steps_=0
@@ -303,6 +312,8 @@ contains
       self%has_inertia_=.true.
     end if
     self%n_steps_=self%n_steps_+1
+    self%rng_ready=.true.
+    if(present(random_state_stream))random_state_stream=rng
   end subroutine
   subroutine query_check(self,x)
     class(mini_batch_kmeans), intent(in) :: self
@@ -328,20 +339,22 @@ contains
     real(dp), optional, intent(in) :: sample_weight(:)
     call query_check(self,x); value=-inertia(x,weights_for(size(x,1),sample_weight),self%cluster_centers_)
   end function
-  function fit_predict(self,x,sample_weight) result(labels)
+  function fit_predict(self,x,sample_weight,random_state_stream) result(labels)
     class(mini_batch_kmeans), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     integer :: labels(size(x,1))
     call require(self%compute_labels,'MiniBatchKMeans fit_predict requires compute_labels')
-    call self%fit(x,sample_weight); labels=self%labels_
+    call self%fit(x,sample_weight,random_state_stream); labels=self%labels_
   end function
-  function fit_transform(self,x,sample_weight) result(values)
+  function fit_transform(self,x,sample_weight,random_state_stream) result(values)
     class(mini_batch_kmeans), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     real(dp), allocatable :: values(:,:)
-    call self%fit(x,sample_weight); values=self%transform(x)
+    call self%fit(x,sample_weight,random_state_stream); values=self%transform(x)
   end function
 
   subroutine sparse_check(x)
@@ -543,10 +556,11 @@ contains
     end if
     shift=sum((old-self%cluster_centers_)**2)
   end subroutine
-  subroutine fit_sparse(self,x,sample_weight)
+  subroutine fit_sparse(self,x,sample_weight,random_state_stream)
     class(mini_batch_kmeans), intent(inout) :: self
     type(csr_matrix),intent(in)::x
     real(dp), optional, intent(in) :: sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(legacy_random_state) :: rng
     real(dp) :: w(x%n_rows),best,value,batch_inertia,shift,ewa,minimum,alpha
     real(dp), allocatable :: centers(:,:)
@@ -555,7 +569,9 @@ contains
     integer(int64) :: step,steps
     logical :: have_minimum,have_ewa
     call parameters_sparse(self,x); n=x%n_rows; w=sparse_weights(n,sample_weight)
-    call rng%seed(self%random_state); valid=draw_indices(rng,n,self%effective_init); best=huge(1._dp)
+    call rng%seed(self%random_state)
+    if(present(random_state_stream))rng=random_state_stream
+    valid=draw_indices(rng,n,self%effective_init);best=huge(1._dp)
     do trial=1,self%effective_n_init
       centers=initialize_sparse(self,x,w,rng); value=kmeans_inertia(csr_rows(x,valid),centers,w(valid))
       if(trial==1.or.value<best) then
@@ -596,20 +612,26 @@ contains
       if(allocated(self%labels_)) deallocate(self%labels_)
       self%inertia_=ewa*n
     end if
+    if(present(random_state_stream))random_state_stream=rng
   end subroutine
-  subroutine partial_fit_sparse(self,x,sample_weight)
+  subroutine partial_fit_sparse(self,x,sample_weight,random_state_stream)
     class(mini_batch_kmeans), intent(inout) :: self
     type(csr_matrix),intent(in)::x
     real(dp), optional, intent(in) :: sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     real(dp) :: w(x%n_rows),value,shift
     ! Use a local RNG copy to avoid aliasing self and its RNG component in update.
     type(legacy_random_state) :: rng
     call sparse_check(x); w=sparse_weights(x%n_rows,sample_weight)
     if(.not.allocated(self%cluster_centers_)) call parameters_sparse(self,x)
-    if(.not.self%rng_ready) then
-      call self%rng%seed(self%random_state); self%rng_ready=.true.
+    if(present(random_state_stream))then
+      rng=random_state_stream
+    else
+      if(.not.self%rng_ready)then
+        call self%rng%seed(self%random_state);self%rng_ready=.true.
+      end if
+      rng=self%rng
     end if
-    rng=self%rng
     if(.not.allocated(self%cluster_centers_)) then
       self%cluster_centers_=initialize_sparse(self,x,w,rng)
       self%counts_=spread(0._dp,1,self%n_clusters); self%since_reassign=0; self%n_steps_=0
@@ -623,6 +645,8 @@ contains
       self%has_inertia_=.true.
     end if
     self%n_steps_=self%n_steps_+1
+    self%rng_ready=.true.
+    if(present(random_state_stream))random_state_stream=rng
   end subroutine
 
   subroutine query_check_sparse(self,x)
@@ -651,19 +675,21 @@ contains
     call query_check_sparse(self,x)
     value=-kmeans_inertia(x,self%cluster_centers_,sparse_weights(x%n_rows,sample_weight))
   end function
-  function fit_predict_sparse(self,x,sample_weight)result(labels)
+  function fit_predict_sparse(self,x,sample_weight,random_state_stream)result(labels)
     class(mini_batch_kmeans),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     integer::labels(x%n_rows)
     call require(self%compute_labels,'MiniBatchKMeans fit_predict requires compute_labels')
-    call self%fit(x,sample_weight);labels=self%labels_
+    call self%fit(x,sample_weight,random_state_stream);labels=self%labels_
   end function
-  function fit_transform_sparse(self,x,sample_weight)result(values)
+  function fit_transform_sparse(self,x,sample_weight,random_state_stream)result(values)
     class(mini_batch_kmeans),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     real(dp),allocatable::values(:,:)
-    call self%fit(x,sample_weight);values=self%transform(x)
+    call self%fit(x,sample_weight,random_state_stream);values=self%transform(x)
   end function
 end module
