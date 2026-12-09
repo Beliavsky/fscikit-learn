@@ -19885,3 +19885,35 @@ sparse search fitting, matrix-target search and direct standard FrozenEstimator
 search remain subject to their existing limits, including the pinned Source
 set_params return-value bug. New component storage bridges are internal
 adapters, not additional algorithms or public extensions.
+
+
+## Shared random state for KMeans and BisectingKMeans
+
+KMeans and BisectingKMeans fit, fit_predict and fit_transform accept a final
+optional random_state_stream argument of type legacy_random_state. Dense and
+CSR overloads share this contract. The functional k_means entry point now
+accepts the same argument for CSR as well as dense input. Existing argument
+positions and integer-seed behavior are preserved.
+
+```fortran
+call state%seed(7)
+call model%fit(x, sample_weight=weights, random_state_stream=state)
+labels = model%fit_predict(sparse_x, sample_weight=weights, random_state_stream=state)
+distances = model%fit_transform(x, sample_weight=weights, random_state_stream=state)
+```
+
+Seed the stream before use. It is supplied per call and not stored in the
+estimator. Reusing it across calls/storage layouts models sklearn RandomState
+object advancement; omitting it restarts from the estimator's integer seed.
+All restarts share the caller's stream. BisectingKMeans also shares it across
+splits. Explicit KMeans initial centers consume no initialization draws, as
+does a one-cluster BisectingKMeans fit. Cached normal variates are preserved
+even though these initialization paths draw uniforms. Intrinsic Fortran RNG
+state is not used or changed. seed_legacy_uint32 supports the complete uint32
+seed range, including values outside the default integer seed field.
+
+Prediction, distances, scoring, weighted/dense/CSR numerical behavior and
+existing seed/parameter validation retain their prior contracts. This adds
+no callable initializer, global NumPy generator, automatic composition/search
+stream forwarding or MiniBatchKMeans state interface. Existing native initial
+array layouts and integer/automatic restart-count conventions still apply.

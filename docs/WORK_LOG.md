@@ -21779,3 +21779,22 @@ artifacts/reports saved 103,652,664 more bytes: 1,726,538,456 total (about
 1.61 GiB). Post-cleanup provenance checks pass. Sources, modules, objects,
 archives, logs, preliminary evidence and reports remain; user files were
 not removed.
+
+
+2026-12-08: Expose caller-owned RNG streams across dense/CSR KMeans and
+BisectingKMeans fit/fit_predict/fit_transform, plus functional CSR k_means.
+Fresh fpm facade and 305-artifact interfaces pass; 13 native suites pass
+per profile. New 896-case / 3,584-fit grid passes all numerical fields and
+7,168 exact state arrays, including cached normals, mixed storage, full
+uint32 seed range and no-draw initialization paths. Full existing Lloyd
+and Elkan suites each pass 65,268 groups; dense bisecting passes 1,152 groups;
+CSR bisecting passes 760 fixtures / 10,730 groups plus 20 rejections. Removing
+only RNG plumbing reproduces the complete 561137f source files exactly.
+Evidence: validation/results/kmeans_state. Original MIT/BSD notices remain;
+no added dependency or extension. Full translation remains active.
+
+Terminal cleanup removed 37 exact owned TEMP executables, reclaiming
+330,001,795 stored bytes. Hash-preserving compression of 655 retained
+artifacts/reports saved 257,863,456 more bytes: 587,865,251 total (about
+561 MiB). Post-cleanup provenance checks pass. Sources, modules, objects,
+archives, logs and reports remain; no user files were removed.

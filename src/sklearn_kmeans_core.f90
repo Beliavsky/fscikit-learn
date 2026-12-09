@@ -248,12 +248,13 @@ contains
     if(present(random_state_stream))random_state_stream=rng
     call restore(modes,flags)
   end function
-  function fit_sparse(x,n_clusters,sample_weight,init,n_init,max_iter,tol,random_state,init_centers,algorithm)result(result)
+  function fit_sparse(x,n_clusters,sample_weight,init,n_init,max_iter,tol,random_state,init_centers,algorithm,random_state_stream)result(result)
     type(csr_matrix),intent(in)::x
     integer,intent(in)::n_clusters
     real(dp),optional,intent(in)::sample_weight(:),tol,init_centers(:,:)
     integer,optional,intent(in)::n_init,max_iter,random_state
     character(*),optional,intent(in)::init,algorithm
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(kmeans_result)::result,candidate
     real(dp),allocatable::w(:),centers(:,:)
     integer::runs,limit,seed,run
@@ -274,6 +275,7 @@ contains
       scaler%with_mean=.false.;call scaler%fit(x);scaled=numpy_sum(scaler%var_)/x%n_cols*tolerance
     end if
     call require(ieee_is_finite(scaled),'KMeans variance exceeds finite working range');call rng%seed(seed)
+    if(present(random_state_stream))rng=random_state_stream
     do run=1,runs
       if(present(init_centers))then
         centers=init_centers
@@ -291,6 +293,7 @@ contains
     end do
     result%n_init=runs
     call require(all(ieee_is_finite(result%centers)).and.ieee_is_finite(result%inertia),'KMeans result exceeds finite range')
+    if(present(random_state_stream))random_state_stream=rng
     call restore(modes,flags)
   end function
   subroutine sparse_check(x)

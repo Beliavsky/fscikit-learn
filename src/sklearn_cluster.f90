@@ -927,18 +927,19 @@ contains
     self%inertia_=result%inertia;self%n_iter_=result%n_iter;self%converged_=result%converged
     self%n_features_in_=size(result%centers,2);self%n_init_effective_=result%n_init
   end subroutine
-  subroutine kmeans_fit(self,x,init_centers,sample_weight)
+  subroutine kmeans_fit(self,x,init_centers,sample_weight,random_state_stream)
     class(kmeans),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),optional,intent(in)::init_centers(:,:),sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(kmeans_result)::result
     if(present(init_centers))then
       result=k_means(x,self%n_clusters,sample_weight=sample_weight,init=self%init,n_init=self%n_init, &
-        max_iter=self%max_iter,tol=self%tol,random_state=self%random_state,init_centers=init_centers,algorithm=self%algorithm)
+        max_iter=self%max_iter,tol=self%tol,random_state=self%random_state,init_centers=init_centers,algorithm=self%algorithm,random_state_stream=random_state_stream)
     else
       result=k_means(x,self%n_clusters,sample_weight=sample_weight,init=self%init,n_init=self%n_init, &
         max_iter=self%max_iter,tol=self%tol,random_state=self%random_state,init_centers=self%initial_centers, &
-        algorithm=self%algorithm)
+        algorithm=self%algorithm,random_state_stream=random_state_stream)
     end if
     call kmeans_store(self,result)
   end subroutine
@@ -956,19 +957,21 @@ contains
     call require(allocated(self%cluster_centers_),'kmeans is not fitted')
     labels=kmeans_labels(x,self%cluster_centers_)
   end function
-  function kmeans_fit_predict(self,x,sample_weight)result(labels)
+  function kmeans_fit_predict(self,x,sample_weight,random_state_stream)result(labels)
     class(kmeans),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     integer::labels(size(x,1))
-    call self%fit(x,sample_weight=sample_weight);labels=self%labels_
+    call self%fit(x,sample_weight=sample_weight,random_state_stream=random_state_stream);labels=self%labels_
   end function
-  function kmeans_fit_transform(self,x,sample_weight)result(d)
+  function kmeans_fit_transform(self,x,sample_weight,random_state_stream)result(d)
     class(kmeans),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     real(dp),allocatable::d(:,:)
-    call self%fit(x,sample_weight=sample_weight);d=self%transform(x)
+    call self%fit(x,sample_weight=sample_weight,random_state_stream=random_state_stream);d=self%transform(x)
   end function
   real(dp)function kmeans_score(self,x,sample_weight)result(value)
     class(kmeans),intent(in)::self
@@ -977,18 +980,19 @@ contains
     call require(allocated(self%cluster_centers_),'kmeans is not fitted')
     value=-kmeans_inertia(x,self%cluster_centers_,sample_weight)
   end function
-  subroutine kmeans_fit_sparse(self,x,init_centers,sample_weight)
+  subroutine kmeans_fit_sparse(self,x,init_centers,sample_weight,random_state_stream)
     class(kmeans),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::init_centers(:,:),sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(kmeans_result)::result
     if(present(init_centers))then
       result=k_means(x,self%n_clusters,sample_weight=sample_weight,init=self%init,n_init=self%n_init, &
-        max_iter=self%max_iter,tol=self%tol,random_state=self%random_state,init_centers=init_centers,algorithm=self%algorithm)
+        max_iter=self%max_iter,tol=self%tol,random_state=self%random_state,init_centers=init_centers,algorithm=self%algorithm,random_state_stream=random_state_stream)
     else
       result=k_means(x,self%n_clusters,sample_weight=sample_weight,init=self%init,n_init=self%n_init, &
         max_iter=self%max_iter,tol=self%tol,random_state=self%random_state,init_centers=self%initial_centers, &
-        algorithm=self%algorithm)
+        algorithm=self%algorithm,random_state_stream=random_state_stream)
     end if
     call kmeans_store(self,result)
   end subroutine
@@ -1006,19 +1010,21 @@ contains
     call require(allocated(self%cluster_centers_),'kmeans is not fitted')
     labels=kmeans_labels(x,self%cluster_centers_)
   end function
-  function kmeans_fit_predict_sparse(self,x,sample_weight)result(labels)
+  function kmeans_fit_predict_sparse(self,x,sample_weight,random_state_stream)result(labels)
     class(kmeans),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     integer::labels(x%n_rows)
-    call self%fit(x,sample_weight=sample_weight);labels=self%labels_
+    call self%fit(x,sample_weight=sample_weight,random_state_stream=random_state_stream);labels=self%labels_
   end function
-  function kmeans_fit_transform_sparse(self,x,sample_weight)result(d)
+  function kmeans_fit_transform_sparse(self,x,sample_weight,random_state_stream)result(d)
     class(kmeans),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     real(dp),allocatable::d(:,:)
-    call self%fit(x,sample_weight=sample_weight);d=self%transform(x)
+    call self%fit(x,sample_weight=sample_weight,random_state_stream=random_state_stream);d=self%transform(x)
   end function
   real(dp)function kmeans_score_sparse(self,x,sample_weight)result(value)
     class(kmeans),intent(in)::self

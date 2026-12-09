@@ -132,30 +132,33 @@ contains
       value=kmeans_fixed_inertia(x%sparse,centers,labels,w,single_label)
     end if
   end function
-  subroutine fit(self,x,sample_weight)
+  subroutine fit(self,x,sample_weight,random_state_stream)
     class(bisecting_kmeans),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(cluster_data)::z
     real(dp)::mean(size(x,2))
     call check_x(x)
     z%n=size(x,1);z%p=size(x,2);mean=sum(x,dim=1)/z%n;z%dense=x-spread(mean,1,z%n)
     self%dense_mean_=mean;self%sparse_fit_=.false.
-    call fit_common(self,z,mean,sample_weight)
+    call fit_common(self,z,mean,sample_weight,random_state_stream)
   end subroutine
-  subroutine fit_sparse(self,x,sample_weight)
+  subroutine fit_sparse(self,x,sample_weight,random_state_stream)
     class(bisecting_kmeans),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(cluster_data)::z
     call check_sparse(x);z%n=x%n_rows;z%p=x%n_cols;z%sparse=x;self%sparse_fit_=.true.
-    call fit_common(self,z,spread(0._dp,1,z%p),sample_weight)
+    call fit_common(self,z,spread(0._dp,1,z%p),sample_weight,random_state_stream)
   end subroutine
-  subroutine fit_common(self,z,mean,sample_weight)
+  subroutine fit_common(self,z,mean,sample_weight,random_state_stream)
     class(bisecting_kmeans),intent(inout)::self
     type(cluster_data),intent(in)::z
     real(dp),intent(in)::mean(:)
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(legacy_random_state)::rng
     type(cluster_node),allocatable::nodes(:)
     type(cluster_data)::part
@@ -186,6 +189,7 @@ contains
     end if
     nodes(1)%indices=[(i,i=1,n)]
     call rng%seed(self%random_state)
+    if(present(random_state_stream))rng=random_state_stream
     self%n_iter_per_split_=spread(0,1,self%n_clusters-1);self%split_inertia_=spread(0._dp,1,self%n_clusters-1)
     self%converged_per_split_=spread(.false.,1,self%n_clusters-1);next=1
     do split=1,self%n_clusters-1
@@ -243,6 +247,7 @@ contains
       self%inertia_=fixed_inertia(z,self%cluster_centers_,self%labels_,weights)
     end if
     self%converged_=all(self%converged_per_split_)
+    if(present(random_state_stream))random_state_stream=rng
   contains
     recursive function leaf_order(node) result(order)
       integer, intent(in) :: node
@@ -333,32 +338,36 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     call check_query_sparse(self,x);value=-kmeans_inertia(x,self%cluster_centers_,checked_weights(x%n_rows,sample_weight))
   end function
-  function fit_predict(self,x,sample_weight)result(labels)
+  function fit_predict(self,x,sample_weight,random_state_stream)result(labels)
     class(bisecting_kmeans),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     integer::labels(size(x,1))
-    call self%fit(x,sample_weight);labels=self%labels_
+    call self%fit(x,sample_weight,random_state_stream);labels=self%labels_
   end function
-  function fit_predict_sparse(self,x,sample_weight)result(labels)
+  function fit_predict_sparse(self,x,sample_weight,random_state_stream)result(labels)
     class(bisecting_kmeans),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     integer::labels(x%n_rows)
-    call self%fit(x,sample_weight);labels=self%labels_
+    call self%fit(x,sample_weight,random_state_stream);labels=self%labels_
   end function
-  function fit_transform(self,x,sample_weight)result(values)
+  function fit_transform(self,x,sample_weight,random_state_stream)result(values)
     class(bisecting_kmeans),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     real(dp),allocatable::values(:,:)
-    call self%fit(x,sample_weight);values=self%transform(x)
+    call self%fit(x,sample_weight,random_state_stream);values=self%transform(x)
   end function
-  function fit_transform_sparse(self,x,sample_weight)result(values)
+  function fit_transform_sparse(self,x,sample_weight,random_state_stream)result(values)
     class(bisecting_kmeans),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     real(dp),allocatable::values(:,:)
-    call self%fit(x,sample_weight);values=self%transform(x)
+    call self%fit(x,sample_weight,random_state_stream);values=self%transform(x)
   end function
 end module

@@ -28584,3 +28584,56 @@ artifacts/reports saved 103,652,664 more bytes: 1,726,538,456 total (about
 1.61 GiB). Post-cleanup provenance checks pass. Sources, modules, objects,
 archives, logs, preliminary evidence and reports remain; user files were
 not removed.
+
+
+## KMeans/BisectingKMeans shared RandomState (2026-12-08)
+
+KMeans and BisectingKMeans fit, fit_predict and fit_transform now accept an
+optional caller-owned legacy_random_state for dense and CSR input. The
+functional k_means CSR route gains the same stream argument as its existing
+dense route. All restarts/splits advance one stream; wrappers retain cached
+normal state. Explicit KMeans initial arrays and one-cluster bisecting fits
+consume no initialization draws. Ordinary integer-seed calls keep their old
+argument positions and behavior. No generator is stored in either estimator.
+
+The fresh fpm/public-facade consumer and matching 305-artifact snapshot pass.
+Checked and optimized profiles each pass 13 native suites spanning weighted
+Lloyd/Elkan, dense/CSR bisecting, seeding, MiniBatchKMeans, mixture state and
+spectral users. New native checks cover public/functional CSR equivalence,
+fit_predict/fit_transform forwarding, integer versus first-stream fits,
+cached Gaussian values, no-draw paths and global Fortran RNG isolation.
+
+The new reference grid passes 896 configurations, 3,584 successive fits and
+7,168 exact state-array comparisons per profile with zero strict failures.
+The grid has 384 KMeans and 512 BisectingKMeans configurations. Each sequence
+uses fit, fit_predict, fit_transform and a fourth refit/functional call. It
+covers Lloyd/Elkan, random/k-means++/explicit initial centers as applicable,
+both bisecting strategies, dense/CSR/mixed refits and mixed query storage,
+unit/zero-containing weights, one/three restarts, capped/longer iterations,
+one/three/five clusters and two seeded streams, including uint32 4294967295.
+Five normal values and 630 raw uint32 values are checked on a copy after each
+fit. Query methods do not advance the supplied stream. Functional Source
+outputs also agree with an independently replayed KMeans object on a copied
+RandomState. All fitted arrays, labels, iteration/restart metadata, weighted
+inertias/scores, distances and bisecting tree fields match unchanged gates:
+3e-8 absolute/relative for numerical arrays and exact discrete/state arrays.
+
+Each profile also passes the existing full 9,324-case / 65,268-group Lloyd
+and Elkan suites, 1,152 dense bisecting groups, and 760 CSR bisecting fixtures
+with 10,730 groups plus 20 matching rejections. Removing only stream argument,
+copy-in/copy-out and forwarding text reproduces the complete pre-change
+561137f source files exactly. No initialization, splitting, convergence,
+reduction, scoring or validation arithmetic changed. Optimized flags apply
+to the three changed clustering modules; dependencies and drivers remain
+checked. Frozen input/interface/binary hashes and terminal outcomes pass the
+final audit. Original MIT adapters retain existing sklearn/NumPy/upstream
+notices. No dependency, core type or public extension is added. Evidence:
+validation/results/kmeans_state. Broader callable initialization, automatic
+composition/search stream forwarding, MiniBatchKMeans state interfaces and
+complete sklearn parity remain unfinished.
+
+Terminal cleanup removed 37 exact owned TEMP executables, reclaiming
+330,001,795 stored bytes. Hash-preserving compression of 655 retained
+artifacts/reports saved 257,863,456 more bytes: 587,865,251 total (about
+561 MiB). Post-cleanup provenance checks pass. Sources, modules, objects,
+archives, logs and reports remain; no user files were removed.
