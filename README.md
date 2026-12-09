@@ -12,6 +12,10 @@ separate `fsklearn_extra_*` modules and are listed in the
 [extension inventory](docs/EXTENSIONS.md); none are currently implemented.
 See the [scope policy](docs/SCOPE.md) for admission and attribution rules.
 
+Full/tied mixture sampling uses an internal divide-and-conquer SVD. See the
+[sampling convention](docs/API.md#mixture-covariance-sampling-factor-convention-2026-12-09)
+for seeded behavior and remaining numerical differences.
+
 Agglomerative cluster labels and FeatureAgglomeration pooled columns follow
 scikit-learn's full-tree heap or partial-tree root order. See the
 [ordering contract](docs/API.md#agglomerative-raw-label-and-pooled-column-order-2026-12-09)

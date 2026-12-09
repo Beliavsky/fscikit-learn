@@ -1,0 +1,12 @@
+name = "fsklearn-lapack-svd"
+version = "0.1.0"
+license = "BSD-3-Clause"
+description = "Namespaced LAPACK 3.12 divide-and-conquer SVD dependency subset"
+[build]
+auto-executables = false
+auto-examples = false
+auto-tests = false
+[fortran]
+implicit-typing = true
+implicit-external = true
+source-form = "free"

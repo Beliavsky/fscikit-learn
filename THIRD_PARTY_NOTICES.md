@@ -4785,3 +4785,19 @@ https://github.com/OpenMathLib/OpenBLAS/blob/v0.3.28/lapack/trti2/trti2_U.c,
 and https://github.com/OpenMathLib/OpenBLAS/blob/v0.3.28/driver/level2/trmv_U.c.
 Full notices: LICENSES/LAPACK-LICENSE.txt, LICENSES/OpenBLAS-level3-BSD and
 LICENSES/OpenBLAS-LICENSE. No BLAS runtime dependency is introduced.
+
+
+### Mixture covariance sampling SVD
+
+Full and tied Gaussian/Bayesian mixture sampling use NumPy RandomState's raw
+SVD factor convention. The original MIT adapter is src/sklearn_mixture_svd.f90;
+NumPy/scikit-learn references retain their existing notices. A namespaced internal
+DGESDD dependency closure is vendored from Reference LAPACK 3.12.0, including
+reference BLAS and helper modules. LAPACK authors and BSD conditions are retained
+in vendor/lapack-svd/LICENSE. Upstream archive SHA-256, original/adapted file
+hashes, namespaces and conversion details are in vendor/lapack-svd/PROVENANCE.json.
+Reproduce with validation/import_svd_lapack.py. Original mathematical bodies are
+retained; routine/module/interface symbols are namespaced and fixed source form
+is converted to free form. This internal numerical dependency does not change
+the MIT license of original fscikit-learn contributions.
+Upstream: https://github.com/Reference-LAPACK/lapack/releases/tag/v3.12.0

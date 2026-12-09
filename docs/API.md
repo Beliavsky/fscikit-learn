@@ -20249,3 +20249,27 @@ distances and identity parents. This is an explicitly identified correction to
 sklearn 1.6.1's empty-child-array IndexError. Connectivity component metadata is
 retained. Single linkage retains its Source full hierarchy and partial parent
 forest convention. These corrections are not unmodified Source parity passes.
+
+
+## Mixture covariance sampling factor convention (2026-12-09)
+
+GaussianMixture and BayesianGaussianMixture full/tied sample methods use an
+internal LAPACK DGESDD factor, sqrt(s)[:,None] * Vt, following NumPy RandomState
+multivariate_normal. Right singular vectors are not sign-normalized. This changes
+seeded full/tied sample coordinates from earlier native versions. Mixture fitting,
+diagonal/spherical sampling, multinomial component grouping, label order and RNG
+consumption are unchanged. The shared general-purpose Jacobi SVD is unchanged.
+
+The factor is a real64 square internal helper, not a new estimator or extension.
+It owns its workspaces, preserves covariance inputs and restores IEEE state.
+The scalar path evaluates sqrt(abs(covariance(1,1))), equivalent to NumPy's +1
+scalar right singular vector, avoiding LAPACK's unused zero-size A(2,1) address
+under bounds checking. The package vendors a namespaced LAPACK 3.12.0 dependency
+closure, so users need no external BLAS/LAPACK installation. Original adapters
+remain MIT; retained LAPACK sources use their upstream BSD conditions.
+
+Seeded coordinates are still sensitive to backend rounding within repeated or
+nearly repeated singular subspaces, including regularized rank-deficient fits.
+Passing covariance reconstruction does not establish exact Source sample parity.
+Strict factor and sampling differences remain separately recorded in validation;
+no sign, rotation or subspace alignment is applied to reference outputs.

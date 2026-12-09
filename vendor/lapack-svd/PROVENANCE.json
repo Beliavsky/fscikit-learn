@@ -1,0 +1,590 @@
+{
+  "upstream": {
+    "url": "https://codeload.github.com/Reference-LAPACK/lapack/tar.gz/refs/tags/v3.12.0",
+    "sha256": "eac9570f8e0ad6f30ce4b963f4f033f0f643e7c3912fc9ee6cd99120675ad48b",
+    "version": "3.12.0"
+  },
+  "adaptations": [
+    "Selected complete transitive EXTERNAL closure for DGESDD.",
+    "All defined routine identifiers prefixed fsk_svd_; character literals and documented upstream names retained.",
+    "Fixed source form converted to free form; native free-form sources and CPP directives retained.",
+    "Trailing whitespace and terminal blank lines removed without changing numerical tokens.",
+    "Referenced helper modules and their generic interfaces are namespaced with the same prefix."
+  ],
+  "definitions": {
+    "DLASD2": "fsk_svd_dlasd2",
+    "DLASD8": "fsk_svd_dlasd8",
+    "XERBLA": "fsk_svd_xerbla",
+    "DISNAN": "fsk_svd_disnan",
+    "DLASDT": "fsk_svd_dlasdt",
+    "DLACPY": "fsk_svd_dlacpy",
+    "LSAME": "fsk_svd_lsame",
+    "DGER": "fsk_svd_dger",
+    "DLASQ6": "fsk_svd_dlasq6",
+    "DLASQ2": "fsk_svd_dlasq2",
+    "DLASET": "fsk_svd_dlaset",
+    "DLANGE": "fsk_svd_dlange",
+    "DLARTG": "fsk_svd_dlartg",
+    "DORGLQ": "fsk_svd_dorglq",
+    "DLASDQ": "fsk_svd_dlasdq",
+    "DLAMCH": "fsk_svd_dlamch",
+    "DTRMM": "fsk_svd_dtrmm",
+    "DLASQ3": "fsk_svd_dlasq3",
+    "SISNAN": "fsk_svd_sisnan",
+    "DORMBR": "fsk_svd_dormbr",
+    "DTRMV": "fsk_svd_dtrmv",
+    "DROUNDUP_LWORK": "fsk_svd_droundup_lwork",
+    "DLASD4": "fsk_svd_dlasd4",
+    "LA_CONSTANTS": "fsk_svd_la_constants",
+    "DLAISNAN": "fsk_svd_dlaisnan",
+    "DGESDD": "fsk_svd_dgesdd",
+    "DGELQF": "fsk_svd_dgelqf",
+    "DLASD6": "fsk_svd_dlasd6",
+    "DNRM2": "fsk_svd_dnrm2",
+    "DLASD5": "fsk_svd_dlasd5",
+    "DLASD7": "fsk_svd_dlasd7",
+    "DORGL2": "fsk_svd_dorgl2",
+    "DLASD0": "fsk_svd_dlasd0",
+    "DLARF": "fsk_svd_dlarf",
+    "IPARMQ": "fsk_svd_iparmq",
+    "DCOPY": "fsk_svd_dcopy",
+    "DBDSQR": "fsk_svd_dbdsqr",
+    "DLAMRG": "fsk_svd_dlamrg",
+    "DLANST": "fsk_svd_dlanst",
+    "DLASSQ": "fsk_svd_dlassq",
+    "ILADLC": "fsk_svd_iladlc",
+    "DGELQ2": "fsk_svd_dgelq2",
+    "LA_ISNAN": "fsk_svd_la_isnan",
+    "DLASCL": "fsk_svd_dlascl",
+    "ILAENV": "fsk_svd_ilaenv",
+    "DORM2R": "fsk_svd_dorm2r",
+    "DLASV2": "fsk_svd_dlasv2",
+    "DLAS2": "fsk_svd_dlas2",
+    "DGEBD2": "fsk_svd_dgebd2",
+    "IPARAM2STAGE": "fsk_svd_iparam2stage",
+    "DORGBR": "fsk_svd_dorgbr",
+    "DROT": "fsk_svd_drot",
+    "DLASDA": "fsk_svd_dlasda",
+    "DGEMM": "fsk_svd_dgemm",
+    "DLASR": "fsk_svd_dlasr",
+    "DGEQR2": "fsk_svd_dgeqr2",
+    "DLASQ1": "fsk_svd_dlasq1",
+    "DLASD1": "fsk_svd_dlasd1",
+    "LA_XISNAN": "fsk_svd_la_xisnan",
+    "DLAMC3": "fsk_svd_dlamc3",
+    "DORG2R": "fsk_svd_dorg2r",
+    "SLAISNAN": "fsk_svd_slaisnan",
+    "DORMQR": "fsk_svd_dormqr",
+    "DLARFB": "fsk_svd_dlarfb",
+    "IEEECK": "fsk_svd_ieeeck",
+    "DORGQR": "fsk_svd_dorgqr",
+    "DLAED6": "fsk_svd_dlaed6",
+    "ILADLR": "fsk_svd_iladlr",
+    "DLARFG": "fsk_svd_dlarfg",
+    "DSWAP": "fsk_svd_dswap",
+    "DBDSDC": "fsk_svd_dbdsdc",
+    "DLABRD": "fsk_svd_dlabrd",
+    "DLASQ5": "fsk_svd_dlasq5",
+    "DSCAL": "fsk_svd_dscal",
+    "DLASD3": "fsk_svd_dlasd3",
+    "DORMLQ": "fsk_svd_dormlq",
+    "DDOT": "fsk_svd_ddot",
+    "DGEBRD": "fsk_svd_dgebrd",
+    "DGEQRF": "fsk_svd_dgeqrf",
+    "DLARFT": "fsk_svd_dlarft",
+    "DGEMV": "fsk_svd_dgemv",
+    "DLASRT": "fsk_svd_dlasrt",
+    "DLAPY2": "fsk_svd_dlapy2",
+    "DORML2": "fsk_svd_dorml2",
+    "DLASQ4": "fsk_svd_dlasq4"
+  },
+  "files": [
+    {
+      "upstream": "lapack-3.12.0/SRC/dbdsdc.f",
+      "original_sha256": "d6954e35f770d833d59b8bc0eea62b5acb870e29fa08e1146ee0d504f7fb3d4e",
+      "local": "vendor/lapack-svd/src/fsk_svd_dbdsdc.f90",
+      "adapted_sha256_normalized_lf": "b9d6ffea62d082ac4eeed02a05dec4c9e3a9475d28ad8d21f78e0c88056fc3ac"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dbdsqr.f",
+      "original_sha256": "21abe127b5cfd086ec78a6e624f2b047ead180b75f50a4c17e3f6398fd081403",
+      "local": "vendor/lapack-svd/src/fsk_svd_dbdsqr.f90",
+      "adapted_sha256_normalized_lf": "3c4feaea96c53f7c237103949fc8615247c34e8ef235f5321be56306a01070df"
+    },
+    {
+      "upstream": "lapack-3.12.0/BLAS/SRC/dcopy.f",
+      "original_sha256": "fc821bf4413f81d371f6678eb9888622008ed44819576cbc6d13fa66df3e1672",
+      "local": "vendor/lapack-svd/src/fsk_svd_dcopy.f90",
+      "adapted_sha256_normalized_lf": "09d2815c62cf996d7d5cad055cdcf27a3b74e967f0d0c7346fb099945eefb5ce"
+    },
+    {
+      "upstream": "lapack-3.12.0/BLAS/SRC/ddot.f",
+      "original_sha256": "8983346c864ecb34ef9da011a5d141c68a7329d9bc71fceb5acf2c1949b5bb4f",
+      "local": "vendor/lapack-svd/src/fsk_svd_ddot.f90",
+      "adapted_sha256_normalized_lf": "cdb9b2273acb17c43cce0ff77176f90ce9c063b8be27682d83e11189ef428c86"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dgebd2.f",
+      "original_sha256": "f6a0d3bbe3641a9bd4827f503d96e288342b957e1b36b74980f8f658bdf44a5e",
+      "local": "vendor/lapack-svd/src/fsk_svd_dgebd2.f90",
+      "adapted_sha256_normalized_lf": "9df8876b6596687d8d47651addb6264ca45aa655cfa9b95f3bca3e054b645b34"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dgebrd.f",
+      "original_sha256": "8cce3716a534e71857000bdb2a555cf9f138b589f11954d44d308c761b7fa7c8",
+      "local": "vendor/lapack-svd/src/fsk_svd_dgebrd.f90",
+      "adapted_sha256_normalized_lf": "fc59708039d91567aa1936bae29d94ff1dd680a9ac838399063bc1728880e3f8"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dgelq2.f",
+      "original_sha256": "3e03184ad5a1cf785fb5c2aea05af487ef9ecf6596ec87209caf7d151a5ad5f7",
+      "local": "vendor/lapack-svd/src/fsk_svd_dgelq2.f90",
+      "adapted_sha256_normalized_lf": "0914a3fd400e0724b811f89ce40ef80f661f5bce01b2b7c9dddded328f4a7221"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dgelqf.f",
+      "original_sha256": "0d42c9d3c9b93986c2c3611f16b1e9d1f2ca3a1ed1b5bcac266b78fa0738faff",
+      "local": "vendor/lapack-svd/src/fsk_svd_dgelqf.f90",
+      "adapted_sha256_normalized_lf": "d46711b454cdf67a27a20729acd5823f6de5af3819588b8df733d5be6c915bf2"
+    },
+    {
+      "upstream": "lapack-3.12.0/BLAS/SRC/dgemm.f",
+      "original_sha256": "aa22f67c2c3ef9b0b0cf42fcd6c4080076948d5f4b8b4d982a78eb6e33f9e191",
+      "local": "vendor/lapack-svd/src/fsk_svd_dgemm.f90",
+      "adapted_sha256_normalized_lf": "88cb79d362c805d812a08f5f2d0957dbe06b553faefc14a4e3734a87c78d0ea8"
+    },
+    {
+      "upstream": "lapack-3.12.0/BLAS/SRC/dgemv.f",
+      "original_sha256": "2320b9024e296f2a78882dd84c1b96be0af985dc177f2f373cb122f86f5d925d",
+      "local": "vendor/lapack-svd/src/fsk_svd_dgemv.f90",
+      "adapted_sha256_normalized_lf": "b85c4f2adfc77696ec8a1383d9df319681a3fdfd1518ff39f9db49eb426fceeb"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dgeqr2.f",
+      "original_sha256": "af43736c5c5cd7609d48d686b068ab7c38700aa01c626ad14643cfc10a1debf2",
+      "local": "vendor/lapack-svd/src/fsk_svd_dgeqr2.f90",
+      "adapted_sha256_normalized_lf": "503ebdaeb97eefee3b88b28508ba3a4c6ab72e4d9902f596f7f2c50a48fe499e"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dgeqrf.f",
+      "original_sha256": "8745948a18f9793b5c1c87f14727630bd8791a7a770e45fbc2a62be2cfad9a66",
+      "local": "vendor/lapack-svd/src/fsk_svd_dgeqrf.f90",
+      "adapted_sha256_normalized_lf": "87da1d6bc3a4364ec630a3d78ce0de0c9b1c14d9cd8649ef358bae128039b414"
+    },
+    {
+      "upstream": "lapack-3.12.0/BLAS/SRC/dger.f",
+      "original_sha256": "6da9a924d4eed5fca0ea42d34237c2ff8b75296ce17bcacfd2b9a829a9e47f4f",
+      "local": "vendor/lapack-svd/src/fsk_svd_dger.f90",
+      "adapted_sha256_normalized_lf": "d24de4072b2b1adc8bc37cc39138abd1be471b91bb7c40a0ef46f15bbb776801"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dgesdd.f",
+      "original_sha256": "5f7f4c28cb15d250e25820c75e50cfe36258b851f0204178fd2e3ef8de2fa36c",
+      "local": "vendor/lapack-svd/src/fsk_svd_dgesdd.f90",
+      "adapted_sha256_normalized_lf": "8f6017a4616958d01de97b8f54c7fa41b0cbaaaa7e044c1769e45783bf461e8a"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/disnan.f",
+      "original_sha256": "781881a6f42e246bcf4d4fd588cf46a784c476e697659ae9019458097d15c897",
+      "local": "vendor/lapack-svd/src/fsk_svd_disnan.f90",
+      "adapted_sha256_normalized_lf": "79c23f4605ee16e220021fbce66760bc37cc568091f02089458c520f7756d274"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlabrd.f",
+      "original_sha256": "81b81a8183df540e06ed74afc4f3d637269b78341a5ba26e6258642d60a87c57",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlabrd.f90",
+      "adapted_sha256_normalized_lf": "17ea7db40581104c65f97c057bfb25d8bb3f955e1b7e96dbee886d3ad1bcbec0"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlacpy.f",
+      "original_sha256": "00a07a6244d34435e247cb4b037dcf512d10c27177c8f96410d325e9554c7c18",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlacpy.f90",
+      "adapted_sha256_normalized_lf": "659731435c83a2ff46240f05d8ba0b9fad23aa170254e1f300fd6510ce0852d8"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlaed6.f",
+      "original_sha256": "f4ddc9001060f93204c2776d3186a43c2e8fff6e61e8ef0d8cf67464b3b55a37",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlaed6.f90",
+      "adapted_sha256_normalized_lf": "f8e98787abf105904af2f1720c78d20c608bc079a1dc62383e50b0c4b1bab215"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlaisnan.f",
+      "original_sha256": "2d704d97de2f31446e8615602e5e4d1d5fd7a688695b4c1775ffd9cedd0f230c",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlaisnan.f90",
+      "adapted_sha256_normalized_lf": "13a93a6a13ecb20c85c2b7fa34b1115565bd7b2a9ddccca64e00b848802d4847"
+    },
+    {
+      "upstream": "lapack-3.12.0/INSTALL/dlamch.f",
+      "original_sha256": "d532bb8ee8e3b9ffe29bf91eba98f4a304dfb599009dc105279ba1e028b96db0",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlamch.f90",
+      "adapted_sha256_normalized_lf": "2d4eecbcdeb0bde6b878ec6e09f6994321d88783aeb91a129881dff0db87c76a"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlamrg.f",
+      "original_sha256": "fc52b8674cc7010ebf1f84d948ce69491285baaf41de08601f5d68e662561d14",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlamrg.f90",
+      "adapted_sha256_normalized_lf": "dcefc0e88ab1474fbe400ebe649cb97fb605118ec451ecd7d04c40c7e1f1d3d7"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlange.f",
+      "original_sha256": "0a25f1b7d0705989871f055b67b481437f4715cbfd9f8afe999b8180f560c097",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlange.f90",
+      "adapted_sha256_normalized_lf": "3fe816fb999191d71b8a20c67e23707c8a0332afb2c06ffff01dd97c9919688d"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlanst.f",
+      "original_sha256": "3197b2e4a3e0c2f07b6d9814e66854ce3869aed3284c376b554a0bbb3efa1f83",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlanst.f90",
+      "adapted_sha256_normalized_lf": "b1bee0c2525fe962547fe1e3da3a5bfe6d10ef2efc539985c0cdbef9138bfc79"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlapy2.f",
+      "original_sha256": "274638b08ffe1c6f7bde140f6c9bf8bfab9087731c761f35a0b668f6d5251565",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlapy2.f90",
+      "adapted_sha256_normalized_lf": "953b4bd87749e1cb7148a61c450614cea600a60fc445af035b0b53e081fb8a8d"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlarf.f",
+      "original_sha256": "8e5d454b3cb15cd195a65e391afc47cda550bd8d46821b0eeb8ae6a3aa8b9d29",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlarf.f90",
+      "adapted_sha256_normalized_lf": "12dbb1f24770cdf4cc197a10052cc36c85fdc1c92fee04101dab63bd136090a8"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlarfb.f",
+      "original_sha256": "6bbcfb3feaebd4a5babf569fe8296957759aaa4738fb7b9cfb135aa076a63887",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlarfb.f90",
+      "adapted_sha256_normalized_lf": "38f23cef8f2c905ae3479f8081934e71c050df06ea6e4fdf17e71e7d98eac590"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlarfg.f",
+      "original_sha256": "2e6f99fe4c695860699362b5206f205952d598ffcb0e6ef62eb0f31954e311cb",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlarfg.f90",
+      "adapted_sha256_normalized_lf": "bedb10c571a765682823d52c7d2e20c3d8f85148e232d49e3c0e0b9f833983a6"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlarft.f",
+      "original_sha256": "778008788b54d3e5276d2f2a16edc520c89463e480f9b495b61464407bb12443",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlarft.f90",
+      "adapted_sha256_normalized_lf": "8273f571920e4e88f1d94343e7dad360905b5b8a92848ce252f39ef6ec974379"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlartg.f90",
+      "original_sha256": "c5fbb9c2035f0314933b47e4247dfd8f1944f671d7764be2cc8fb15439e4be0c",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlartg.f90",
+      "adapted_sha256_normalized_lf": "80f36d80b7347af6c25feb802f65a3e682010dc9bee47e997f38a100e0f10ff7"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlas2.f",
+      "original_sha256": "6cbac114acc442892e40b0662cf40f1e67103b8a13604ef6bfdd5e5a16dbdab2",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlas2.f90",
+      "adapted_sha256_normalized_lf": "13a32d56590f84bba5cae5b3ccf0750298cedd196ceb31b21511fe5653eab766"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlascl.f",
+      "original_sha256": "9fd7a4609a779fda153ae44f5f388f19fef2b49d913a4d83c5aba50ab41a7662",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlascl.f90",
+      "adapted_sha256_normalized_lf": "af261b2b28abd5379b3ff1167a06ea34952fe85e87aeafa64d5917d79cc85af2"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasd0.f",
+      "original_sha256": "54b513ac330c43737b425ec35547ff2e210f8e2705334373d3e45b4126d10224",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasd0.f90",
+      "adapted_sha256_normalized_lf": "e39876fe3404dd952004ba568f1eb5968febf78c24eecc6e860f189a8ee92b66"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasd1.f",
+      "original_sha256": "8d34446238fa875c2c8de1e76c1a99d56236302401286f7808cdf1359d93bef6",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasd1.f90",
+      "adapted_sha256_normalized_lf": "e2c89cb6ee5766d3cbb3cbca373c312a48f50f4ef156a26ac04be237a407b13d"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasd2.f",
+      "original_sha256": "b0f178a949e50a8295bcddd791db0b6a66a9d4c8b83a3672e604449a61437629",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasd2.f90",
+      "adapted_sha256_normalized_lf": "40d8e152a344461c1bbe2301a6fce00095c6aaf960d9486447396133702e2c2d"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasd3.f",
+      "original_sha256": "03976f4e5ea53ecaa94655ab1f9cd5fde649478aa2f12f13220979c8c180d11c",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasd3.f90",
+      "adapted_sha256_normalized_lf": "58046ef9f382fde1e2aca502bff964fbf730aed09c6594d664031f471f0a7af6"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasd4.f",
+      "original_sha256": "7182208c675977f4894ea741f1bf183241536a79e4b14ffb18a2005fbf937c92",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasd4.f90",
+      "adapted_sha256_normalized_lf": "c2a95286c1be73aedd6981f22f029a54f090cf61df5f6092061e743aa3185e6a"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasd5.f",
+      "original_sha256": "ee1d9ae367fa304446aeff6649f979ea262b916b2cbf7d7a79c45a5c51518868",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasd5.f90",
+      "adapted_sha256_normalized_lf": "a2e1752fbe741da8e932d89c470d7cf54a6853755e4b8801cb851925cbf0a57d"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasd6.f",
+      "original_sha256": "bb8be97855a4272c6c3de40ab2f35d3ad5f07dbd0eefee78609cb8624cdd2190",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasd6.f90",
+      "adapted_sha256_normalized_lf": "65b07e14bb5a24713df874b9de1c9a117e18975e23c1dbb774615e66569ab5a8"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasd7.f",
+      "original_sha256": "87a058d37556bc916e89ac35c01c174eb785208b051563bb5d46005fd734f1a4",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasd7.f90",
+      "adapted_sha256_normalized_lf": "b64759c063ee6100996ec229f277841fc89d132e671450b3c1fb2349d998ddd3"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasd8.f",
+      "original_sha256": "fc908d209e55eb2721171493d0b400b33a39f01d9369295257075eefcdace37e",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasd8.f90",
+      "adapted_sha256_normalized_lf": "5607e5e6ae94ce7eb99cf63a811d8e04d3ba5803460c1dac8a206a8cc6776451"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasda.f",
+      "original_sha256": "ddf7cb898b090b33d65bd1a820167c0f5034ea5272cbbb81be069b99802ad419",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasda.f90",
+      "adapted_sha256_normalized_lf": "80d81b8496718d6968c57fe2730612b919314b09b3c85ec6ccfedc143a631539"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasdq.f",
+      "original_sha256": "4f52d111df78a54ea3c8b89303e4a47de1c44c893d158a0cd00aa38960f95aa5",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasdq.f90",
+      "adapted_sha256_normalized_lf": "93f91ea311c737473a507d633338cb6a116fb722d0b221e91d13ec401ef29be9"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasdt.f",
+      "original_sha256": "166dfe2458dfb7a8c28ae56ad4a7b9a892cfd362879b73808c492c5814a27cb5",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasdt.f90",
+      "adapted_sha256_normalized_lf": "778f4c01a0ceb3e6b25a1626b05cfb4f22f293e0598b497d20025d773960782b"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlaset.f",
+      "original_sha256": "85d603b4ace0f14d757548eb1f2eff8d51b4111b81a2a629c31606d4a8b7db73",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlaset.f90",
+      "adapted_sha256_normalized_lf": "a6ae3947499357408d37f4e307654002bc061c9b483951d782297e1e5b43f0bb"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasq1.f",
+      "original_sha256": "d45699328957c595f022d8883e797032fd57b67244f9869c211e002c4e38c2d9",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasq1.f90",
+      "adapted_sha256_normalized_lf": "e9bd8cea979e18832c75c78675b9d0e30a3ed1126ab8c4e34947629819382c05"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasq2.f",
+      "original_sha256": "8e31411a3e4667f1637aa33ccc81f7662d33fde05ccb4b8f0ddf36b90789084d",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasq2.f90",
+      "adapted_sha256_normalized_lf": "5f1a8a93ac83275ce2bd1cb0dae383808c998420caab447867ae669f81278e72"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasq3.f",
+      "original_sha256": "99c31797c6eea26cce01d86858852947aef3404bd5e6c84020614360413223aa",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasq3.f90",
+      "adapted_sha256_normalized_lf": "49bd94c482d755c8ea3e9e994323c01ba34031a388216be7db47262aaa8adc48"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasq4.f",
+      "original_sha256": "a762c944bf358e63a4a79701346b4ba1dda9c44eeccaa3ac532879349674f87c",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasq4.f90",
+      "adapted_sha256_normalized_lf": "36e580c93fa2f90d93a310c663bdd587b610f89829041bd63a6104debcdd2c08"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasq5.f",
+      "original_sha256": "69cba59eaeddf7f91187f6938ea1a02bdab25ca0b0aeb93af4a95a26b236cbb0",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasq5.f90",
+      "adapted_sha256_normalized_lf": "984395e548942ff51fe478425b91bd5133431632f831f2ac4075ce1dfdda6fea"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasq6.f",
+      "original_sha256": "0413d5d7478ffa114f3e09a5dc564c8956d3f3e71e4c6ac45ec9c19eae7e2e80",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasq6.f90",
+      "adapted_sha256_normalized_lf": "2783566ad35f95d5eb9ff44851dab876683ad8367848aa59dc42900350fb7502"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasr.f",
+      "original_sha256": "741eb7d2f9c3d66ba300c62e4d8b56e81a59e665b887b4d4e9b605c90e8f68fc",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasr.f90",
+      "adapted_sha256_normalized_lf": "6b1095db82de48fe349f20cce093ec94dde4b76c648b0365f9a2c3aaf1033398"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasrt.f",
+      "original_sha256": "8dca73c61cd8b606822883e9aaf147485c01a77bafc0ffb72c38dbd5d6c3b4c8",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasrt.f90",
+      "adapted_sha256_normalized_lf": "ee4ebe8ef3c3408222bd175f3be1470510b4ff8e7e74bd73984b7473065c9f48"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlassq.f90",
+      "original_sha256": "84cd1d0035b3b82374f8a591fce1a2a4a7ef7a11e57cae15a84a22de5738a3d5",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlassq.f90",
+      "adapted_sha256_normalized_lf": "65adee25b33d0a8c3f34e31787fbeafbc3bec4ec3061babea8d937ab2523ad36"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dlasv2.f",
+      "original_sha256": "a388627977f9c7d79eddb235ffa33e69b407ed48080c5d388c84ceba93507dd3",
+      "local": "vendor/lapack-svd/src/fsk_svd_dlasv2.f90",
+      "adapted_sha256_normalized_lf": "4412211013a2d8dd93f09e06cea2f854ce3972229a10d9e2221062e5fc0ac096"
+    },
+    {
+      "upstream": "lapack-3.12.0/BLAS/SRC/dnrm2.f90",
+      "original_sha256": "2a5bc5ec9ab8077da1f81e2169a3868df1629e39f36ba969ada1f491a3b94979",
+      "local": "vendor/lapack-svd/src/fsk_svd_dnrm2.f90",
+      "adapted_sha256_normalized_lf": "c033915a8c138c781327b726bc0690aae9cb3adecdcaa30373cfbd5e15e2834d"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dorg2r.f",
+      "original_sha256": "6a643906ce887c199edf0c64341fac6b5460126aa7f9b712f66ef1acf67b11a7",
+      "local": "vendor/lapack-svd/src/fsk_svd_dorg2r.f90",
+      "adapted_sha256_normalized_lf": "50df09f6b17f7f9c2a90d12d3972294a17c617830fe719e55486e8af073af8d2"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dorgbr.f",
+      "original_sha256": "96ac11cbd7cb6df8a12f6ec9914756b30fda162369f693562ad8268c76c723bf",
+      "local": "vendor/lapack-svd/src/fsk_svd_dorgbr.f90",
+      "adapted_sha256_normalized_lf": "578f8ddfe28531ac4c5182182a0b0420644a5a5a69b30f31e12294839e087b69"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dorgl2.f",
+      "original_sha256": "9a6365cf2e76686487119ba2dd638e6f2e3fcddaacd197fc3d45757f4032ab8a",
+      "local": "vendor/lapack-svd/src/fsk_svd_dorgl2.f90",
+      "adapted_sha256_normalized_lf": "80f43a55dc90c39a3785ea61be4035108a1f5ed4a75860d3edca471e9e15b88a"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dorglq.f",
+      "original_sha256": "2183d8bc4978bed69e23a0a802b06665e4ed1ba33b9bd6cae14f26375a4d82f7",
+      "local": "vendor/lapack-svd/src/fsk_svd_dorglq.f90",
+      "adapted_sha256_normalized_lf": "8b51282b396048d91057da71d05d936bb32d444890f7ae2d565657d2bdec0486"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dorgqr.f",
+      "original_sha256": "4ab5a36a139d685ccb055c2c9efaead04297673a628a30c0aa823cac5bc6c536",
+      "local": "vendor/lapack-svd/src/fsk_svd_dorgqr.f90",
+      "adapted_sha256_normalized_lf": "ab68422889a54edb935adb1f84a79e12b5a2f0e076084e7e8c464c87aaf184e8"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dorm2r.f",
+      "original_sha256": "acac53537d4bcaf8164f1b7a3e0fadf9e06979838c65e400489ae9e7bbe58956",
+      "local": "vendor/lapack-svd/src/fsk_svd_dorm2r.f90",
+      "adapted_sha256_normalized_lf": "08bc466c293ef274c8b80dc8d302a0f5b255dbcca3b2a328fc9908dc76016a5b"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dormbr.f",
+      "original_sha256": "0466fa4e30f2563890aa93f4e2f5334e657404745bbd67b71b7cc51b33ab041d",
+      "local": "vendor/lapack-svd/src/fsk_svd_dormbr.f90",
+      "adapted_sha256_normalized_lf": "a19338ff10a08f135b67e916fec4ac27223ec68a8e8e3c5e12059e27fd0f550a"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dorml2.f",
+      "original_sha256": "74d1efacdb8fd547e36c640053b5e33788ea238beeaf98f034da141c9851bfc5",
+      "local": "vendor/lapack-svd/src/fsk_svd_dorml2.f90",
+      "adapted_sha256_normalized_lf": "9db0400a2977e0c9523eeea2fcedc9b1090fcfbdd8df2670e97208e051f6069a"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dormlq.f",
+      "original_sha256": "d91203fc2cbd4bd34f422ac5d9ccac680fc0e2ce2e7772a717c64919cf028db0",
+      "local": "vendor/lapack-svd/src/fsk_svd_dormlq.f90",
+      "adapted_sha256_normalized_lf": "9ea211fb9e8316b4e05400145ed358d64dfaf78d1e71a404e8beb4921fecb10d"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/dormqr.f",
+      "original_sha256": "e1a16e9482130223dc56c71faa34fd7ddf258615aed7e5e5b319f554df8d93e6",
+      "local": "vendor/lapack-svd/src/fsk_svd_dormqr.f90",
+      "adapted_sha256_normalized_lf": "aa961cfd72d581829bd7b5b38f991d1671024e00392e3ed516a86b87b9e3e4ba"
+    },
+    {
+      "upstream": "lapack-3.12.0/BLAS/SRC/drot.f",
+      "original_sha256": "973468ddcb08bd3ec04aed00fafae46915a7cce71ad17925516e29a9ea281fd9",
+      "local": "vendor/lapack-svd/src/fsk_svd_drot.f90",
+      "adapted_sha256_normalized_lf": "321017c9dc45f6f8c506fd98f9c1be4bbb1b08b95cec859ba3188c71bb55aa94"
+    },
+    {
+      "upstream": "lapack-3.12.0/INSTALL/droundup_lwork.f",
+      "original_sha256": "7592629e43ab58a80042c763b79846534ae5741e4f9ec795b567e7bfe956423e",
+      "local": "vendor/lapack-svd/src/fsk_svd_droundup_lwork.f90",
+      "adapted_sha256_normalized_lf": "8dcd434b4f88a0e1630d2ea318993ddd55ac6fe22bbe26c59ba089807c20d8a9"
+    },
+    {
+      "upstream": "lapack-3.12.0/BLAS/SRC/dscal.f",
+      "original_sha256": "ea3794ad26c4f1dc852a52c0aee10edb25b0e7f0d12a61c91656144f139c221c",
+      "local": "vendor/lapack-svd/src/fsk_svd_dscal.f90",
+      "adapted_sha256_normalized_lf": "f74276f3eef196312e593e31e5fb35d11ae77ad3f96d261d9c66e24e524bef90"
+    },
+    {
+      "upstream": "lapack-3.12.0/BLAS/SRC/dswap.f",
+      "original_sha256": "cb29b27f67c436340bfc6be497de96aa9ccfaf4a8ae4d7e63d7a7603fdc100ed",
+      "local": "vendor/lapack-svd/src/fsk_svd_dswap.f90",
+      "adapted_sha256_normalized_lf": "2fd86b9b7dffffccb00720545dc3b198af2c9626dcc094acb55416fa66fa6404"
+    },
+    {
+      "upstream": "lapack-3.12.0/BLAS/SRC/dtrmm.f",
+      "original_sha256": "513df446fa739ebbf328f133b31f4b575ffc61143c770e8badfb71007e9296a1",
+      "local": "vendor/lapack-svd/src/fsk_svd_dtrmm.f90",
+      "adapted_sha256_normalized_lf": "61928530dc3e606db952e2425c36c3260482d7ea4a00f547b721776817cae7d1"
+    },
+    {
+      "upstream": "lapack-3.12.0/BLAS/SRC/dtrmv.f",
+      "original_sha256": "955674eec5d83b1e26eadddcd8c5cf61280b39e136a10245d203b5117fad0d19",
+      "local": "vendor/lapack-svd/src/fsk_svd_dtrmv.f90",
+      "adapted_sha256_normalized_lf": "c5b4b4fe461517b3422e50643dbf7f1e59e1317589d466b178391ffde50b36d8"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/ieeeck.f",
+      "original_sha256": "5680e4847bb6bfaaf6ccba18a240f8b64be2d9cebf0bad8ffad6fcf867dcc3c2",
+      "local": "vendor/lapack-svd/src/fsk_svd_ieeeck.f90",
+      "adapted_sha256_normalized_lf": "eb2adafd642dbe9c559dec3eb114b9f96ba9ed04f85d660de19e346462dd553c"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/iladlc.f",
+      "original_sha256": "48d06e17c656c37a50e223634d188ecab415fac39f3f3e21cecf929b1fc10fab",
+      "local": "vendor/lapack-svd/src/fsk_svd_iladlc.f90",
+      "adapted_sha256_normalized_lf": "3a53edb8a78809e11f9f78be16dce375214fe2ff1731b6643295cdf643c9378d"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/iladlr.f",
+      "original_sha256": "0f3f0ed30ba918673589cdb963f23719903b91b6e1ac0e1e4535fd978502d003",
+      "local": "vendor/lapack-svd/src/fsk_svd_iladlr.f90",
+      "adapted_sha256_normalized_lf": "3ce06942f704e1336d3e700c47c6ccc51ae6a88f997f2a40413b6efb59e61287"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/ilaenv.f",
+      "original_sha256": "39638f3650b9b342a47e8dfc2bc67b606f51fff6bcbe2d5eb7f8205fee4582ba",
+      "local": "vendor/lapack-svd/src/fsk_svd_ilaenv.f90",
+      "adapted_sha256_normalized_lf": "4b1f7a3842929028877f3b3d6638518db254405d7d4bca4b6cee4df4157a5d14"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/iparam2stage.F",
+      "original_sha256": "efbe249b9941469e95d37355efc4dc493f310fd5e047c0f6af7223048f04c5a5",
+      "local": "vendor/lapack-svd/src/fsk_svd_iparam2stage.F90",
+      "adapted_sha256_normalized_lf": "ea9f6bc253208273b1e50340ab2b120b96ddc616464142e22cfa09753a2f253e"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/iparmq.f",
+      "original_sha256": "573776c479537c36b277c8a80e254d8e7c8fc7351dc3c5a5c12af8f7afb5c3d2",
+      "local": "vendor/lapack-svd/src/fsk_svd_iparmq.f90",
+      "adapted_sha256_normalized_lf": "1123cd18c3b6b077faf74df388b22e3fe7049597e93f7004fd6e30b82b13d39c"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/la_constants.f90",
+      "original_sha256": "1d9bdd0fad20e76f6c418b0d5405aa7a256d89cfe57eba2a36a9c301c5ce7d1b",
+      "local": "vendor/lapack-svd/src/fsk_svd_la_constants.f90",
+      "adapted_sha256_normalized_lf": "fd701dbad67e16da028fb3803102b8d73c4ea28fa42d57589466da4d2dc17a66"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/la_xisnan.F90",
+      "original_sha256": "99708155c08c456f1622b0892acca71bbc925e10ca1f71e9e343e343b9c01657",
+      "local": "vendor/lapack-svd/src/fsk_svd_la_xisnan.F90",
+      "adapted_sha256_normalized_lf": "dfcb4b438a7eaf1b11c207b324ad8ed182ff4cbd54cb9ca529746da69b4a161e"
+    },
+    {
+      "upstream": "lapack-3.12.0/BLAS/SRC/lsame.f",
+      "original_sha256": "c876ce7fb72a52c3875fb5de55348140bfc8ce5bb42c86a95d36f66d36ae2ed7",
+      "local": "vendor/lapack-svd/src/fsk_svd_lsame.f90",
+      "adapted_sha256_normalized_lf": "83992083cdba42738853475ded2e9e0765658220961b2a3099f66ff88c8c3e8a"
+    },
+    {
+      "upstream": "lapack-3.12.0/SRC/xerbla.f",
+      "original_sha256": "079bf0f9aa0b47a52d93fa784a630400e23d14bf0784a50a878b8b2503f70c3e",
+      "local": "vendor/lapack-svd/src/fsk_svd_xerbla.f90",
+      "adapted_sha256_normalized_lf": "c631b0db242dd4c8df965bb01a92609436abd462e4fd12f13872a836437398a8"
+    }
+  ],
+  "license_sha256": "978539245c405775bf347b1256c36df4daf8b69a64b099e94b1d53742201621e"
+}

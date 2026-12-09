@@ -21973,3 +21973,85 @@ Terminal cleanup removed 57 exact owned TEMP executables, reclaiming
 944,526,909 total (about 901 MiB). Post-cleanup source and dependency
 hashes pass. Sources, objects, modules, archives, reports and preliminary failure
 evidence remain; no user files were removed.
+
+
+## Full/tied mixture sampling through LAPACK SVD (2026-12-09)
+
+GaussianMixture and BayesianGaussianMixture now share NumPy RandomState's raw
+sqrt(s) * Vt covariance factor convention, using a namespaced LAPACK 3.12.0
+DGESDD dependency closure. The former Jacobi helper normalized vector signs,
+changing seeded sample coordinates. The general Jacobi SVD and mixture fitting
+bodies are unchanged. Diagonal/spherical sampling, component counts, labels,
+mutable-stream consumption and constructor behavior are unchanged. Full/tied
+seeded coordinates intentionally change. The scalar adapter matches NumPy's
++1 right vector while avoiding an unused out-of-bounds LAPACK actual argument
+under checking. Covariance inputs and IEEE state are preserved.
+
+The vendored subset has 81 source files and 85 namespaced definitions, including
+helper modules and reference BLAS. The pinned archive SHA-256, source/adapted
+hashes and reproducible importer are retained. An independent inverse-namespace
+comparison verifies all 81 numerical token streams against the original archive.
+Only names, source form and trailing whitespace are mechanically adapted.
+Original adapters remain MIT; the upstream BSD license and attribution remain
+in vendor/lapack-svd and THIRD_PARTY_NOTICES.md. No external numerical library
+installation is required, and no estimator type or public extension is added.
+
+Fresh fpm/public-facade integration passes with a matching 311-artifact dependency
+snapshot. Checked and optimized profiles each pass 12 native suites and three
+controlled factor guards. Optimization is limited to sklearn_mixture_svd and
+sklearn_mixture_sampling; fitting dependencies and vendor routines remain checked.
+The complete existing Bayesian regression suite retains all 280 configurations
+and 5,524 passing result groups in each profile. All 3,762 numerical inputs,
+dependency interfaces, binaries and reference hashes are audited.
+
+The original reference inventories, inputs, numerical gates and Source hashes
+are retained. Strict differences are reduced, not converted to parity passes:
+
+- Gaussian shared state: 1,280 configurations, 2,517 fits, 4,991 sample attempts,
+  43 matched sampling rejections and 32,377 comparisons remain. Sample-array
+  differences decrease from 1,691 to 261. All 14,930 RNG comparisons are exact;
+  all fitted values, probabilities, metadata and labels retain their gates.
+- Bayesian shared state: 1,536 configurations, 3,072 fits, 6,144 sample calls and
+  39,936 comparisons remain. Differing fields decrease from 2,059 to 18: three
+  fit_numerical, three fit_labels, six sample_labels and six samples fields, all
+  in the same three previously diagnosed restart/component-numbering cases.
+  All 18,432 RNG comparisons are exact. Pure sampling-factor discrepancies are
+  resolved in this grid. Earlier fully optimized fitting/restart differences
+  remain separately recorded; these new profiles optimize only sampling code.
+- Gaussian integer seeds: all 2,976 configurations, 2,560 successful fits, 464
+  Source rejections and 35,744 groups remain. Differing fields decrease from
+  847 to 345: 341 sample arrays, three lower_bound and one precision field.
+  Every retained non-sampling discrepancy is exactly unchanged.
+
+Checked and sampling-optimized outputs are byte-identical on both shared-state
+grids and the direct factor grid. The latter retains 147 seeded matrices across
+seven dimensions, including zero, rank-one, ill-conditioned and repeated spectra.
+All covariance reconstructions pass at 3e-12; 15 raw factors still differ at the
+unchanged 3e-8 gate. No signs, rotations or subspaces are aligned to hide failures.
+
+A retained first-failure diagnostic finds exactly equal five-dimensional fitted
+covariances but two nearly equal 1e-4 singular values. Native and NumPy factors
+differ in that subspace. The first Householder reflector agrees exactly; its
+following BLAS matrix-vector update differs by one ulp in three entries. A
+separate NumPy normal-draw/native-factor replay reconstructs native samples
+exactly. These diagnostics identify a remaining backend-reduction issue, not a
+Source-parity pass. Further repeated-subspace fidelity and the broader sklearn
+API, storage and numerical translation remain unfinished. Evidence is retained
+under validation/results/mixture_sampling_svd.
+
+The final failure-inventory audit finds no newly failing case/field pairs in
+the three existing mixture grids. Terminal cleanup removed 38 exact owned TEMP
+executables, reclaiming 501,996,998 stored bytes. Hash-preserving
+compression of 934 retained files saved 89,479,450 more bytes:
+591,476,448 total (about 564 MiB). Source and dependency hashes pass
+after cleanup. Sources, objects, modules, archives, reports, diagnostics and
+preliminary failure evidence remain; no user files were removed.
+
+The staging format gate subsequently removed one terminal blank line from
+fsk_svd_dlasd8.f90; the importer and adapted-hash manifest now reproduce that
+normalization. A separate audit verifies the exact EOF-only Fortran change,
+unchanged upstream hashes/symbol map, and byte equality of the other 3,759
+frozen inputs. The post-format public fpm consumer passes. Its regenerated
+executable was removed as well, bringing total reclaimed space to
+594,886,626 bytes (about 567 MiB) across
+39 executable removal events plus retained-artifact compression.

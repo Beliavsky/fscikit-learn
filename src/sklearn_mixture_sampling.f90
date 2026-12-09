@@ -1,6 +1,7 @@
 ! Shared sklearn 1.6.1 BaseMixture.sample contract (BSD), native arrays (MIT).
 module sklearn_mixture_sampling
-  use sklearn_common,only:dp,require,dense_svd
+  use sklearn_common,only:dp,require
+  use sklearn_mixture_svd,only:covariance_sample_factor
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_random_binomial,only:legacy_binomial
   use sklearn_kernel_dispatch,only:kernel_blas_dot
@@ -50,7 +51,7 @@ contains
     type(legacy_random_state),intent(inout)::rng
     real(dp),allocatable,intent(out)::x(:,:)
     integer,allocatable,intent(out)::labels(:)
-    real(dp),allocatable::z(:,:),s(:),u(:,:),v(:,:),factor(:,:)
+    real(dp),allocatable::z(:,:),factor(:,:)
     real(dp)::remaining_p
     integer::p,k,c,i,j,row,remaining
     integer,allocatable::counts(:)
@@ -71,6 +72,7 @@ contains
     end do
     if(remaining>0)counts(k)=remaining
     allocate(x(n,p),labels(n));row=0
+    if(covariance_type=='full'.or.covariance_type=='tied')allocate(factor(p,p))
     do c=1,k
       allocate(z(counts(c),p))
       do i=1,counts(c)
@@ -79,10 +81,8 @@ contains
         end do
       end do
       if(covariance_type=='full'.or.covariance_type=='tied')then
-        allocate(s(p),u(p,p),v(p,p));call dense_svd(covariances(:,:,c),s,u,v)
-        factor=spread(sqrt(s),2,p)*transpose(v)
+        call covariance_sample_factor(covariances(:,:,c),factor)
         x(row+1:row+counts(c),:)=product(z,factor)+spread(means(c,:),1,counts(c))
-        deallocate(s,u,v)
       else
         x(row+1:row+counts(c),:)=z*spread(sqrt([(covariances(j,j,c),j=1,p)]),1,counts(c))+ &
           spread(means(c,:),1,counts(c))
