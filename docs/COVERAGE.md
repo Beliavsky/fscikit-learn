@@ -578,12 +578,14 @@ Cosine similarity and linear, RBF, polynomial and sigmoid kernels are available.
   `cluster_all=false` gives orphan training labels -1; `predict` still returns
   the nearest center for every query, matching sklearn. Exact seed endpoints
   are deduplicated with the last seed's intensity before mode suppression.
-- AffinityPropagation supports Euclidean negative squared distance or a square
-  precomputed similarity matrix and a scalar preference. `preference=huge(1._dp)`
-  selects the median similarity. It uses tiny Fortran-RNG perturbations rather
-  than NumPy's stream, so degenerate exemplars/iterations can differ. Inspect
-  `converged_`, `n_iter_` and `cluster_centers_indices_`; without exemplars the
-  labels/predictions are -1. Precomputed fitting has no prediction method.
+- AffinityPropagation supports dense/CSR Euclidean features or dense square
+  precomputed similarities, scalar/vector preferences and NumPy-compatible
+  perturbations. The default preference sentinel selects the median similarity;
+  preference_values can represent an explicit huge preference. Integer seeds
+  and caller-owned mutable streams are supported. Inspect converged_, n_iter_
+  and cluster_centers_indices_; without exemplars labels/predictions are -1.
+  A fresh precomputed model cannot predict; precomputed refits retain earlier
+  feature centers, following the reference baseline.
 - SpectralEmbedding retains its native dense default and adds explicit shift-invert
   ARPACK and standard LOBPCG routes with seeded starts and eigen_tol. See the
   latest spectral section for Source-specific fallback and validation behavior.
@@ -28683,4 +28685,54 @@ reclaiming 141,051,631 stored bytes. Hash-preserving compression
 of 640 retained artifacts/reports saved
 316,980,703 more bytes: 458,032,334 total (about
 437 MiB). Post-cleanup provenance checks pass. Sources, modules,
+objects, archives, logs and reports remain; no user files were removed.
+
+
+## AffinityPropagation shared RandomState lifecycle (2026-12-08)
+
+Dense/CSR fit and fit_predict, plus both scalar/omitted and vector-preference
+functional interfaces, now accept an optional caller-owned legacy_random_state.
+One value can be advanced through repeated dense/CSR/precomputed/functional
+fits. Row-major normal draws, cached Gaussian values and no-draw singleton or
+equal-similarity shortcuts follow sklearn 1.6.1. Integer-seeded calls retain
+their previous behavior. The generator is copied in/out, never retained in the
+estimator. Prediction consumes no draws. The stale introductory claim about
+Fortran-global perturbations is corrected: seeded NumPy-compatible noise was
+already implemented before this addition. No similarity/message arithmetic changed.
+
+The fresh fpm/public-facade consumer and matching 305-artifact snapshot pass.
+Checked and optimized profiles each pass ten native suites spanning affinity,
+CSR exemplars, modes/mean-shift, KMeans/MiniBatch state and spectral assignment.
+New checks cover integer-seed equivalence, dense/CSR fit_predict forwarding,
+both functional preference overloads, cached normals, shortcut draw budgets
+and global Fortran RNG isolation.
+
+Each profile passes 960 shared-state configurations / 3,840 successive fits /
+7,680 exact state-array comparisons, with zero strict failures. The grid crosses
+normal, tied, constant, singleton and zero-similarity data; six dense/CSR/mixed,
+precomputed, functional and alternating object/functional routes; omitted,
+negative, positive and vector preferences; short/long iteration controls; two
+seeds including uint32 4294967295; and unprimed/cached-normal streams. Exemplar
+indices, labels, predictions, feature centers and metadata compare exactly.
+Affinity matrices retain 5e-13 absolute/relative gates. Five normal and 630 raw
+uint32 values compare exactly after each fit. An additional 11,520 off-diagonal
+zero/subnormal entries, including 2,880 nonzero perturbations, use 3e-15 relative
+and zero absolute tolerance.
+
+Existing integer-seeded dense/precomputed/functional comparisons pass 832 cases /
+137,483 values; the 30-case noise corpus passes 27,370 off-diagonal values; CSR
+comparisons pass 570 fixtures / 5,460 groups, in both profiles. Removing only
+stream declarations, forwarding and copy-in/out exactly reproduces the complete
+pre-change 2c211bc cluster module. Frozen inputs/interfaces/binaries and terminal
+outcomes pass the audit. Optimized flags apply only to sklearn_cluster;
+dependencies and drivers remain checked. Original MIT adapters retain upstream
+notices. No dependency, estimator type or public extension is added. Evidence:
+validation/results/affinity_state. General composition/search stream forwarding
+and complete sklearn method, storage and numerical parity remain unfinished.
+
+Terminal cleanup removed 27 exact owned TEMP executables,
+reclaiming 241,916,918 stored bytes. Hash-preserving compression
+of 636 retained artifacts/reports saved
+233,865,719 more bytes: 475,782,637 total (about
+454 MiB). Post-cleanup provenance checks pass. Sources, modules,
 objects, archives, logs and reports remain; no user files were removed.

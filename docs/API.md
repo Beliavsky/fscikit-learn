@@ -19944,3 +19944,27 @@ advancing the external value. fit uses a local generator and leaves any
 existing partial-fit cache alone. Query methods consume no random draws.
 Automatic stream forwarding through composition/search is not provided.
 fit_predict continues to require compute_labels=true.
+
+
+## AffinityPropagation caller-owned random state
+
+Dense/CSR fit and fit_predict accept a final optional random_state_stream of
+type legacy_random_state from sklearn_legacy_rng. Both scalar/omitted-preference
+and vector-preference functional affinity_propagation interfaces accept the
+same final argument. Supply the same caller-owned value on every operation to
+model sklearn's mutable constructor RandomState. The estimator retains no
+pointer or private generator; each supplied value is copied in and back out.
+Omitting the argument retains independently seeded integer-call behavior.
+
+    call stream%seed(7)
+    call model%fit(x, random_state_stream=stream)
+    labels = model%fit_predict(sparse_x, random_state_stream=stream)
+    result = affinity_propagation(similarities, preferences, &
+        random_state_stream=stream)
+
+Non-shortcut fits consume one row-major n_samples-by-n_samples normal array,
+including cached Gaussian values, before message updates. Singleton and
+equal-similarity/equal-preference shortcuts consume no draws. Prediction does
+not consume the stream. Full uint32 seeds can be supplied through the existing
+seed_legacy_uint32 helper. Automatic composition/search stream forwarding is
+not provided. This changes no message-update or integer-seeded arithmetic.

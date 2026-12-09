@@ -21808,3 +21808,13 @@ Private-cache and value-copy distinctions documented. No numerical arithmetic
 changed; frozen/provenance audit passes. Generated executables removed after
 terminal validation; retained artifacts compressed with unchanged hashes.
 Evidence: validation/results/minibatch_state. Full sklearn parity unfinished.
+
+
+2026-12-08: Added AffinityPropagation shared legacy RandomState for dense/CSR
+fit/fit_predict and scalar/vector functional interfaces. Fresh fpm facade and
+ten native suites pass in checked/O3 profiles. Each passes 960 state cases /
+3,840 successive fits / 7,680 exact state arrays and retained 832 dense, 30 noise
+and 570 CSR fixtures. No numerical arithmetic changed. Corrected stale coverage
+introduction. Frozen/provenance audits and post-validation executable cleanup
+pass; retained artifacts compressed without content changes. Evidence:
+validation/results/affinity_state. Full sklearn parity unfinished.

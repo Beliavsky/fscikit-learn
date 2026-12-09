@@ -460,10 +460,11 @@ contains
     integer :: labels(size(x,1))
     call self%fit(x,seeds); labels=self%labels_
   end function
-  function affinity_function_scalar(s,preference,damping,max_iter,convergence_iter,random_state) result(value)
+  function affinity_function_scalar(s,preference,damping,max_iter,convergence_iter,random_state,random_state_stream) result(value)
     real(dp),intent(in)::s(:,:)
     real(dp),optional,intent(in)::preference,damping
     integer,optional,intent(in)::max_iter,convergence_iter,random_state
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(affinity_propagation_result)::value
     type(affinity_propagation)::model
     model%affinity='precomputed'
@@ -472,14 +473,15 @@ contains
     if(present(max_iter))model%max_iter=max_iter
     if(present(convergence_iter))model%convergence_iter=convergence_iter
     if(present(random_state))model%random_state=random_state
-    call model%fit(s)
+    call model%fit(s,random_state_stream)
     value%cluster_centers_indices=model%cluster_centers_indices_
     value%labels=model%labels_;value%n_iter=model%n_iter_
   end function
-  function affinity_function_vector(s,preference,damping,max_iter,convergence_iter,random_state) result(value)
+  function affinity_function_vector(s,preference,damping,max_iter,convergence_iter,random_state,random_state_stream) result(value)
     real(dp),intent(in)::s(:,:),preference(:)
     real(dp),optional,intent(in)::damping
     integer,optional,intent(in)::max_iter,convergence_iter,random_state
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(affinity_propagation_result)::value
     type(affinity_propagation)::model
     model%affinity='precomputed';model%preference_values=preference
@@ -487,7 +489,7 @@ contains
     if(present(max_iter))model%max_iter=max_iter
     if(present(convergence_iter))model%convergence_iter=convergence_iter
     if(present(random_state))model%random_state=random_state
-    call model%fit(s)
+    call model%fit(s,random_state_stream)
     value%cluster_centers_indices=model%cluster_centers_indices_
     value%labels=model%labels_;value%n_iter=model%n_iter_
   end function
@@ -505,8 +507,9 @@ contains
       'invalid AffinityPropagation controls')
   end subroutine
 
-  subroutine affinity_fit(self,x)
+  subroutine affinity_fit(self,x,random_state_stream)
     class(affinity_propagation),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::norms(:)
     integer::n,i
@@ -528,7 +531,7 @@ contains
       call require(size(x,2)==n,'affinity similarities must be square'); self%affinity_matrix_=x
     case default; call require(.false.,'unknown AffinityPropagation affinity')
     end select
-    call affinity_cluster(self)
+    call affinity_cluster(self,random_state_stream)
     if(self%affinity=='euclidean')then
       self%cluster_centers_=x(self%cluster_centers_indices_,:)
       if(allocated(self%cluster_centers_csr_))deallocate(self%cluster_centers_csr_)
@@ -536,8 +539,9 @@ contains
     call ieee_set_status(status)
   end subroutine
 
-  subroutine affinity_cluster(self)
+  subroutine affinity_cluster(self,random_state_stream)
     class(affinity_propagation),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     real(dp), allocatable :: s(:,:),a(:,:),r(:,:),tmp(:,:),col(:),flat(:),preferences(:)
     integer, allocatable :: exemplars(:),assignment(:),members(:),sorted(:)
     logical, allocatable :: history(:,:),chosen(:)
@@ -579,6 +583,7 @@ contains
         s(i,i)=preferences(i)
       end do
       call rng%seed(self%random_state)
+      if(present(random_state_stream))rng=random_state_stream
       ! NumPy fills standard_normal matrices in row-major order.
       do i=1,n
         do j=1,n
@@ -634,6 +639,7 @@ contains
       else
         self%cluster_centers_indices_=pack([(i,i=1,n)],chosen); self%labels_=spread(-1,1,n)
       end if
+      if(present(random_state_stream))random_state_stream=rng
     end if
     self%affinity_matrix_=s
   end subroutine
@@ -660,8 +666,9 @@ contains
     end do
   end function
 
-  subroutine affinity_fit_sparse(self,x)
+  subroutine affinity_fit_sparse(self,x,random_state_stream)
     class(affinity_propagation),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::norms(:),transposed_data(:),products(:)
     integer,allocatable::column_ptr(:),transposed_rows(:)
@@ -706,24 +713,26 @@ contains
       end do
       self%affinity_matrix_(i,i)=-0._dp
     end do
-    call affinity_cluster(self)
+    call affinity_cluster(self,random_state_stream)
     self%cluster_centers_csr_=affinity_center_rows(x,self%cluster_centers_indices_)
     if(allocated(self%cluster_centers_))deallocate(self%cluster_centers_)
     call ieee_set_status(status)
   end subroutine
 
-  function affinity_map_sparse(self,x)result(labels)
+  function affinity_map_sparse(self,x,random_state_stream)result(labels)
     class(affinity_propagation),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     type(csr_matrix),intent(in)::x
     integer::labels(x%n_rows)
-    call self%fit(x);labels=self%labels_
+    call self%fit(x,random_state_stream);labels=self%labels_
   end function
 
-  function affinity_fit_predict(self,x) result(labels)
+  function affinity_fit_predict(self,x,random_state_stream) result(labels)
     class(affinity_propagation), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state_stream
     real(dp), intent(in) :: x(:,:)
     integer :: labels(size(x,1))
-    call self%fit(x); labels=self%labels_
+    call self%fit(x,random_state_stream); labels=self%labels_
   end function
   function affinity_predict(self,x) result(labels)
     class(affinity_propagation), intent(in) :: self
