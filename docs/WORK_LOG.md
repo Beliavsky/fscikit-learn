@@ -22141,3 +22141,17 @@ regressions explicitly. Frozen-input/dependency/reference audits pass. Removed
 58 exact owned executables and compressed 669 retained files without hash
 changes; recovered 850,152,392 stored bytes. Overall translation goal remains
 active; no push. Protected user files untouched.
+
+
+2026-12-09: Bayesian mixture positive digamma source fidelity.
+Translated SciPy/Cephes positive integer, Boost rational and asymptotic paths;
+retained existing estimator guards, IEEE state and BSD/Boost attribution.
+Fresh fpm/public facade and 15 native suites/profile pass. All 4,036 direct
+positive digamma cases are bit-exact in checked and optimized builds. Existing
+gamma/beta outputs unchanged; Pipeline/search/regression references pass.
+Shared-state failure multisets remain 12 checked/30 optimized, with all 18,432
+RNG checks exact/profile and no new failures. Near-tied component ordering
+remains unfinished. Frozen-input/dependency/reference audits pass. Removed 50
+verified owned executables and compressed 659 retained files hash-preservingly;
+recovered 809,266,263 stored bytes. Protected user files untouched. Overall
+translation goal remains active; local commit only, no push.

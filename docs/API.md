@@ -20330,3 +20330,22 @@ See validation/results/mixture_moments and the coverage record for both build
 profiles. SciPy/Cephes source URLs, hashes and retained BSD terms are identified
 in LICENSES/scipy-mixture-PROVENANCE.json and THIRD_PARTY_NOTICES.md. Original
 native integration remains MIT.
+
+
+## Bayesian mixture positive digamma (2026-12-09)
+
+BayesianGaussianMixture uses the pinned SciPy 1.15.3 positive real digamma
+paths: harmonic sums at integer arguments through ten, a Boost rational
+approximation after recurrence into [1,2], and the Cephes asymptotic branch for
+larger arguments. This replaces the former recurrence-to-sixteen approximation.
+The estimator retains its existing positive-argument lower bound check. Internal
+helper calls preserve IEEE flags/halting modes and support elemental arrays.
+Negative/complex reflection and root-series routes are outside this helper's
+domain; it is not exported by the sklearn facade as a general special function.
+
+The [1,2] approximation retains John Maddock's 2006 attribution and Boost 1.0
+license; Cephes/SciPy terms are retained in LICENSES/scipy-cephes-psi-BSD.
+Source URLs/hashes are in LICENSES/scipy-mixture-PROVENANCE.json. Native
+integration remains MIT. Exact positive digamma does not by itself establish
+mixture parity: near-tied restart/component-order differences remain recorded
+in validation/results/mixture_digamma and the coverage inventory.

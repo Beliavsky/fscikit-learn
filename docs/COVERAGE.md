@@ -29534,3 +29534,48 @@ Terminal cleanup removed 58 verified owned TEMP executables, recovering
 saved 73,223,164 more bytes, for 850,152,392 total (about 811 MiB). Post-cleanup
 source/dependency hashes pass. Sources, objects, modules, archives, reports and
 diagnostics remain. Protected user files were not read or changed.
+
+
+## Bayesian mixture source-positive digamma (2026-12-09)
+
+The internal Bayesian mixture digamma now follows SciPy 1.15.3 Cephes psi.h:
+positive integer harmonic sums through ten, recurrence into [1,2] with the
+Boost rational approximation, and the original positive asymptotic branch.
+It replaces the former recurrence-to-sixteen/Bernoulli approximation. Existing
+estimator argument guards remain. IEEE flags and halting modes are restored;
+elemental array calls are supported. Negative/complex reflection and zero-
+series routes are not imported. No estimator type, facade method, external
+runtime or public non-sklearn extension is added. Cephes/SciPy BSD and John
+Maddock's Boost 1.0 attribution are retained, with pinned URLs/source hashes.
+Original native integration remains MIT.
+
+Fresh fpm/public-facade integration passes with 314 dependency artifacts and
+3,788 frozen inputs. Checked and optimized profiles each pass 15 native
+suites and all 4,036 direct positive-digamma reference cases bit-for-bit against
+SciPy 1.15.3. Cases include integer/rational/asymptotic branch boundaries,
+neighbors of the positive root, tiny and very large arguments, logarithmic
+grids and seeded random inputs. Digamma outputs are byte-identical between
+profiles. Existing 1,125 gamma/log-beta reference pairs pass with byte-identical
+native output to the preceding revision. Optimized builds apply -O3 only to
+the two changed modules; drivers and dependencies retain runtime checking.
+
+Each profile passes 1,600 Pipeline cases (including 560 expected rejections),
+576 nested searches, 768 standalone searches, and all 280 Bayesian regression
+configurations/5,524 groups. The unchanged 1,536-case shared-state inventory
+retains 3,072 fits, 6,144 sample calls and 39,936 comparisons. All 18,432 RNG
+checks remain exact. The same strict fields still differ: 12 in the checked
+profile and 30 in the optimized profile. Failure multisets, reference inputs,
+Source hashes and validators are unchanged; no newly failing fields appear.
+A component-reversal diagnostic confirms the affected fitted parameters agree
+within the existing gate after reversal, but raw labels, sample coordinates
+and fitted parameter differences remain failures. This addition establishes
+primitive digamma fidelity and does not resolve near-tied restart ordering or
+claim full Bayesian mixture numerical parity. Broader translation is unfinished.
+Evidence is retained under validation/results/mixture_digamma.
+
+Terminal source/dependency/binary/reference audits pass. Cleanup removed 50
+verified owned TEMP executables, recovering 736,667,952 stored bytes. Hash-
+preserving compression of 659 retained files saved 72,598,311 additional bytes:
+809,266,263 total (about 772 MiB). Post-cleanup source/dependency hashes pass.
+Sources, objects, modules, archives, reports and diagnostics remain; protected
+user files were not read or changed.

@@ -1,6 +1,7 @@
-! SciPy 1.15.3 xsf/cephes gamma.h, beta.h and rgamma.h positive-argument paths.
+! SciPy 1.15.3 xsf/cephes gamma.h, beta.h, rgamma.h and psi.h positive paths.
 ! Copyright 1984, 1987, 1989, 1992 Stephen L. Moshier; SciPy translation 2024.
-! Retained BSD terms: LICENSES/scipy-cephes-gamma-BSD. Native adapter MIT.
+! BSD terms: LICENSES/scipy-cephes-gamma-BSD and scipy-cephes-psi-BSD; Boost-1.0.
+! psi.h Copyright 1984, 1987, 1992, 2000 Stephen L. Moshier. Native adapter MIT.
 module sklearn_mixture_special
   use sklearn_common,only:dp
   use,intrinsic::iso_c_binding,only:c_double
@@ -8,7 +9,7 @@ module sklearn_mixture_special
   use,intrinsic::ieee_exceptions
   implicit none
   private
-  public::mixture_gammaln,mixture_betaln
+  public::mixture_gammaln,mixture_betaln,mixture_digamma
   interface
     function source_log(x)bind(C,name='fsklearn_emi_log')result(y)
       import c_double
@@ -56,6 +57,16 @@ module sklearn_mixture_special
     -8.04814124978471142852E-5_dp, 4.16609138709688864714E-4_dp, &
     5.06579864028608725080E-3_dp, -6.41925436109158228810E-2_dp, &
     -4.98558728684003594785E-3_dp, 1.27546015610523951063E-1_dp]
+  ! Cephes psi.h; [1,2] rational approximation Copyright John Maddock 2006.
+  ! Boost-1.0 terms in LICENSES/Boost-1.0; Cephes/SciPy BSD notices retained.
+  real(dp),parameter::psi_a(7)=[ &
+    8.33333333333333333333e-2_dp,-2.10927960927960927961e-2_dp,7.57575757575757575758e-3_dp, &
+    -4.16666666666666666667e-3_dp,3.96825396825396825397e-3_dp,-8.33333333333333333333e-3_dp, &
+    8.33333333333333333333e-2_dp]
+  real(dp),parameter::psi_p(6)=[-.0020713321167745952_dp,-.045251321448739056_dp, &
+    -.28919126444774784_dp,-.65031853770896507_dp,-.32555031186804491_dp,.25479851061131551_dp]
+  real(dp),parameter::psi_q(7)=[-.55789841321675513e-6_dp,.0021284987017821144_dp, &
+    .054151797245674225_dp,.43593529692665969_dp,1.4606242909763515_dp,2.0767117023730469_dp,1._dp]
 contains
   real(dp)function poly(x,c)result(y)
     real(dp),intent(in)::x,c(:)
@@ -72,6 +83,52 @@ contains
     do i=2,size(c)
       y=y*x+c(i)
     enddo
+  end function
+  impure elemental real(dp)function mixture_digamma(input)result(y)
+    real(dp),intent(in)::input
+    real(dp)::x,g,r,z,tail
+    integer::i
+    type(ieee_status_type)::status
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    x=input;y=0
+    if(ieee_is_nan(x).or.x<0)then
+      y=ieee_value(0._dp,ieee_quiet_nan)
+    else if(.not.ieee_is_finite(x))then
+      y=x
+    else if(x==0)then
+      y=ieee_value(0._dp,ieee_negative_inf)
+    else
+      if(x<=10)then
+        if(x==real(int(x),dp))then
+          do i=1,int(x)-1
+            y=y+1._dp/i
+          enddo
+          y=y-.577215664901532860606512090082402431_dp
+          call ieee_set_status(status);return
+        endif
+      endif
+      if(x<1)then
+        y=y-1/x;x=x+1
+      else if(x<10)then
+        do while(x>2)
+          x=x-1;y=y+1/x
+        enddo
+      endif
+      if(x>=1.and.x<=2)then
+        g=x-1569415565._dp/1073741824._dp
+        g=g-(381566830._dp/1073741824._dp)/1073741824._dp
+        g=g-.9016312093258695918615325266959189453125e-19_dp
+        r=poly(x-1,psi_p)/poly(x-1,psi_q)
+        y=y+(g*.99558162689208984_dp+g*r)
+      else
+        tail=0
+        if(x<1.e17_dp)then
+          z=1/(x*x);tail=z*poly(z,psi_a)
+        endif
+        y=y+((source_log(x)-.5_dp/x)-tail)
+      endif
+    endif
+    call ieee_set_status(status)
   end function
   impure elemental real(dp)function mixture_gammaln(x)result(y)
     real(dp),intent(in)::x

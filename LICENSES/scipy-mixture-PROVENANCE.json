@@ -20,11 +20,22 @@
       "url": "https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/special/_logsumexp.py",
       "sha256": "12caa4980b6e540b71648d64a073c686fc4284ff5aafba589705598c34e3239b",
       "file": "_logsumexp.py"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/special/xsf/cephes/psi.h",
+      "sha256": "d864023410385076be63c6e8f421362e6eaaec79ce94eb31bb504fb7dc5f15d6",
+      "file": "psi.h"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/special/xsf/digamma.h",
+      "sha256": "76de09700f183b048bbc910cc209501c38ee9f9c47e1c459dcd53a450536a4a9",
+      "file": "digamma.h"
     }
   ],
   "adaptations": [
     "Positive real gamma, reciprocal gamma and log-beta paths only; internal Bayesian mixture helpers.",
     "Real unweighted logsumexp with NumPy-style pairwise summation; internal mixture helper.",
-    "Native entropy treats negative-infinite log responsibility as zero mass; IEEE status preserved."
+    "Native entropy treats negative-infinite log responsibility as zero mass; IEEE status preserved.",
+    "Positive real digamma uses Cephes psi.h including its Boost [1,2] rational approximation; negative/complex reflection routes are not imported."
   ]
 }

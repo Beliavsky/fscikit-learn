@@ -4827,3 +4827,16 @@ retain the existing NumPy attribution. Bayesian likelihood/objective ordering
 follows scikit-learn 1.6.1 mixture/_bayesian_mixture.py under the existing
 scikit-learn BSD terms. Original native integration remains MIT. These helpers
 add no public non-scikit-learn algorithm or external binary dependency.
+
+
+### Bayesian mixture positive digamma
+
+The internal positive real digamma path translates SciPy 1.15.3
+special/xsf/cephes/psi.h (Copyright 1984, 1987, 1992, 2000 Stephen L. Moshier;
+SciPy C++ translation 2024). Full BSD terms are retained in
+LICENSES/scipy-cephes-psi-BSD. Its [1,2] rational approximation is Copyright
+John Maddock 2006 under the Boost Software License 1.0, retained in
+LICENSES/Boost-1.0. Source URLs/hashes, including the positive-path wrapper
+selection, are in LICENSES/scipy-mixture-PROVENANCE.json. Negative and complex
+reflection/zero-series routes are not imported. Original Fortran integration
+remains MIT; no external runtime is added.

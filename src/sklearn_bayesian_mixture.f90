@@ -2,7 +2,7 @@
 module sklearn_bayesian_mixture
   use sklearn_common, only: dp,require,check_x,cholesky_factor,solve_lower
   use sklearn_mixture_logprob,only:logsumexp=>mixture_logsumexp,mixture_numpy_sum,mixture_entropy
-  use sklearn_mixture_special,only:log_gamma=>mixture_gammaln,mixture_betaln
+  use sklearn_mixture_special,only:log_gamma=>mixture_gammaln,mixture_betaln,mixture_digamma
   use sklearn_centroid_core, only: fit_centroids,centroid_seeds
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_mixture_sampling, only: sample_gaussian_parameters
@@ -38,15 +38,8 @@ module sklearn_bayesian_mixture
 contains
   real(dp) function psi(value) result(result)
     real(dp), intent(in) :: value
-    real(dp) :: x,r,r2
     call require(value>=1/huge(1._dp),'Bayesian mixture digamma argument is too small')
-    x=value; result=0
-    do while(x<16)
-      result=result-1/x; x=x+1
-    end do
-    r=1/x; r2=r*r
-    result=result+log(x)-.5_dp*r-r2*(1._dp/12-r2*(1._dp/120-r2*(1._dp/252- &
-      r2*(1._dp/240-r2*(1._dp/132-r2*691._dp/32760)))))
+    result=mixture_digamma(value)
   end function
   subroutine parameters(self,x)
     class(bayesian_gaussian_mixture), intent(inout) :: self
