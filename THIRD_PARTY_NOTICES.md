@@ -4913,3 +4913,14 @@ Existing internal GEMV and NumPy precision self-product adapters retain their
 original attribution. Large panels use scalar updates and retain recorded
 source differences; no installed BLAS/LAPACK runtime is linked. Original native
 integration remains MIT.
+
+
+### GaussianMixture shared precision and probability paths
+
+GaussianMixture now reuses the internal Gaussian log-probability, determinant,
+precision-product and Cholesky adapters already attributed above. Explicit
+precision initialization follows sklearn 1.6.1 mixture/_gaussian_mixture.py
+_compute_precision_cholesky_from_precisions, including reversed lower Cholesky
+for full/tied matrices. The shared factor-only entry point avoids calculating
+an unused precision matrix. Original sklearn/OpenBLAS/NumPy BSD notices remain;
+original native integration remains MIT, with no new external runtime.

@@ -22234,3 +22234,19 @@ used to hide failures. Audits pass. Removed 73 exact owned executables and
 compressed 669 retained files hash-preservingly; recovered 870,744,615 stored
 bytes. Protected user files not modified/staged. Overall translation goal active;
 local commit only, no push. Large packed-kernel fidelity remains unfinished.
+
+
+2026-12-09: Shared GaussianMixture probability/precision numerics.
+Reused validated Gaussian probability, Cholesky/inverse, precision-product and
+determinant paths; added factor-only helper without changing the prior full
+factor interface. Explicit precision initialization uses reversed lower Cholesky.
+New analytic density test matches Source's existing covariance-state lifecycle;
+initial invalid test setup log retained, production guard unchanged. Fresh fpm
+and 22 native suites/profile pass. Gaussian shared-state differences 6->0;
+integer-seed groups 99->61, resolving 34 samples/3 bounds/1 precision with no
+new failures. Bayesian shared-state output and seven primitive outputs unchanged.
+Both profiles pass Pipeline/search and 5,524 Bayesian regression groups; all
+33,362 combined RNG checks exact. Retained sample differences remain failures.
+Audits pass. Removed 79 verified executables and compressed 663 retained files
+hash-preservingly; recovered 941,697,124 stored bytes. Protected user files not
+modified/staged. Overall translation goal active; local commit only, no push.

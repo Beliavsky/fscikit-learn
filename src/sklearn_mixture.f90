@@ -8,7 +8,9 @@ module sklearn_mixture
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_mixture_sampling, only: sample_gaussian_parameters
   use sklearn_mixture_logprob,only:mixture_logsumexp
-  use sklearn_kernel_dispatch, only: kernel_blas_dot
+  use sklearn_kernel_dispatch, only: kernel_blas_dot,kernel_blas_self_product
+  use sklearn_mixture_precision,only:mixture_precision_cholesky,mixture_cholesky_factor
+  use sklearn_bayesian_moments,only:bayesian_gaussian_log_prob,bayesian_precision_logdet
   use,intrinsic::ieee_arithmetic
   use,intrinsic::ieee_exceptions
   implicit none
@@ -119,9 +121,7 @@ contains
   end subroutine
   subroutine finish_parameters(self)
     class(gaussian_mixture),intent(inout)::self
-    real(dp)::l(self%n_features_in_,self%n_features_in_),inverse(self%n_features_in_,self%n_features_in_)
-    real(dp)::unit(self%n_features_in_)
-    integer::p,k,c,j
+    integer::p,k,c,j,info
     p=self%n_features_in_;k=self%n_components
     call require(all(ieee_is_finite(self%covariances_)),'mixture covariance exceeds finite range')
     self%precisions_cholesky_=spread(spread(spread(0._dp,1,p),2,p),3,k)
@@ -135,24 +135,23 @@ contains
           self%precisions_cholesky_(j,j,c)=1/sqrt(self%covariances_(j,j,c))
         end do
       else
-        l=cholesky_factor(self%covariances_(:,:,c))
-        do j=1,p
-          unit=0;unit(j)=1;inverse(:,j)=solve_lower(l,unit)
-        end do
-        self%precisions_cholesky_(:,:,c)=transpose(inverse)
+        call mixture_precision_cholesky(self%covariances_(:,:,c),self%precisions_cholesky_(:,:,c),info)
+        call require(info==0,'matrix is not positive definite')
       end if
     end do
     call finish_precision(self)
   end subroutine
   subroutine finish_precision(self)
     class(gaussian_mixture),intent(inout)::self
-    integer::p,k,c,j
+    integer::p,k,c
+    real(dp)::logdet(self%n_components)
     p=self%n_features_in_;k=self%n_components
     self%precisions_=self%precisions_cholesky_;self%logdet_=spread(0._dp,1,k)
     do c=1,k
-      self%precisions_(:,:,c)=product(self%precisions_cholesky_(:,:,c),transpose(self%precisions_cholesky_(:,:,c)))
-      self%logdet_(c)=-2*numpy_sum(log([(self%precisions_cholesky_(j,j,c),j=1,p)]))
+      self%precisions_(:,:,c)=kernel_blas_self_product(self%precisions_cholesky_(:,:,c))
     end do
+    call bayesian_precision_logdet(self%precisions_cholesky_,self%covariance_type,logdet)
+    self%logdet_=-2*logdet
   end subroutine
   subroutine update_parameters(self,x,resp,initial)
     class(gaussian_mixture),intent(inout)::self
@@ -215,7 +214,7 @@ contains
     real(dp)::resp(size(x,1),self%n_components),l(size(x,2),size(x,2))
     real(dp),allocatable::centers(:,:),old_cov(:,:,:)
     integer,allocatable::ids(:),pool(:)
-    integer::n,p,k,i,c,j,t,q
+    integer::n,p,k,i,c,j,t,q,info
     n=size(x,1);p=size(x,2);k=self%n_components;resp=0
     if(allocated(self%precisions_init).and.allocated(self%covariances_))old_cov=self%covariances_
     if(.not.(allocated(self%weights_init).and.allocated(self%means_init).and.allocated(self%precisions_init)))then
@@ -258,7 +257,8 @@ contains
       do c=1,k
         q=c;if(self%covariance_type=='tied')q=1
         if(self%covariance_type=='full'.or.self%covariance_type=='tied')then
-          l=cholesky_factor(self%precisions_init(p:1:-1,p:1:-1,q))
+          call mixture_cholesky_factor(self%precisions_init(p:1:-1,p:1:-1,q),l,info)
+          call require(info==0,'matrix is not positive definite')
           self%precisions_cholesky_(:,:,c)=l(p:1:-1,p:1:-1)
         else
           do j=1,p
@@ -280,35 +280,14 @@ contains
   function joint_log_probability(self,x)result(z)
     class(gaussian_mixture),intent(in)::self
     real(dp),intent(in)::x(:,:)
-    real(dp),allocatable::z(:,:),work(:,:),mu(:,:),prec(:,:)
-    real(dp)::quadratic(size(x,1)),logweight
-    integer::i,c,j,p,n
-    call query_check(self,x);n=size(x,1);p=size(x,2);allocate(z(n,size(self%weights_)),mu(1,p))
+    real(dp),allocatable::z(:,:)
+    real(dp)::logweight
+    integer::c
+    call query_check(self,x)
+    z=bayesian_gaussian_log_prob(x,self%means_,self%precisions_cholesky_,self%covariance_type)
     do c=1,size(self%weights_)
-      mu(1,:)=self%means_(c,:)
-      if(self%covariance_type=='full'.or.self%covariance_type=='tied')then
-        work=product(x,self%precisions_cholesky_(:,:,c))-spread( &
-          reshape(product(mu,self%precisions_cholesky_(:,:,c)),[p]),1,n)
-        do i=1,n
-          quadratic(i)=numpy_sum(work(i,:)**2)
-        end do
-      else
-        allocate(prec(1,p));prec(1,:)=[(self%precisions_cholesky_(j,j,c)**2,j=1,p)]
-        if(self%covariance_type=='diag')then
-          work=product(x,transpose(mu*prec));quadratic=numpy_sum(mu(1,:)**2*prec(1,:))-2*work(:,1)
-          work=product(x*x,transpose(prec));quadratic=quadratic+work(:,1)
-        else
-          work=product(x,transpose(mu*prec));quadratic=numpy_sum(mu(1,:)**2)*prec(1,1)-2*work(:,1)
-          do i=1,n
-            quadratic(i)=quadratic(i)+numpy_sum(x(i,:)**2)*prec(1,1)
-          end do
-        end if
-        deallocate(prec)
-      end if
       logweight=ieee_value(0._dp,ieee_negative_inf)
       if(self%weights_(c)>0)logweight=log(self%weights_(c))
-      ! Source first forms the Gaussian log density, then adds log weights.
-      z(:,c)=-.5_dp*(p*log(2*acos(-1._dp))+quadratic)-.5_dp*self%logdet_(c)
       z(:,c)=z(:,c)+logweight
     end do
   end function

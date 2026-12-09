@@ -20481,3 +20481,26 @@ not established. Retained source URLs/hashes and adaptation details are in
 LICENSES/OpenBLAS-mixture-precision-PROVENANCE.json; existing OpenBLAS BSD
 notices remain applicable. Original integration remains MIT and requires no
 installed BLAS/LAPACK runtime.
+
+
+## GaussianMixture shared probability and precision paths (2026-12-09)
+
+GaussianMixture now uses the same internal Gaussian probability and precision
+factor calculations as BayesianGaussianMixture. Full/tied covariance factors
+use the column Cholesky/triangular-inversion backend. Explicit precision
+initialization uses its reversed lower-Cholesky convention. Precision self-
+products and determinant reductions follow the existing NumPy-compatible
+adapters; probability calculations use the shared matrix/vector paths.
+
+A factor-only entry point computes inverse Cholesky without an unused precision
+self-product. The existing precision-factor interface retains its arguments and
+results. Public GaussianMixture signatures, initialization controls and stored
+array layouts retain their established contract. In particular, a fresh
+zero-iteration explicit-precision fit still has the source missing-covariance
+rejection; a fit with existing covariance state can retain it, as in sklearn.
+
+All helpers remain internal to the package and are not added to the sklearn
+facade. No external BLAS/LAPACK runtime or public extension is introduced.
+Remaining raw sampled-coordinate differences are retained without sign,
+component-label or subspace alignment. Attribution and retained BSD terms are
+identified in THIRD_PARTY_NOTICES.md; original native integration remains MIT.

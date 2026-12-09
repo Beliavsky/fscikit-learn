@@ -29859,3 +29859,62 @@ recovering 797,933,784 stored bytes. Hash-preserving compression of 669 retained
 files saved 72,810,831 more bytes: 870,744,615 total (about 830 MiB). Post-cleanup
 source/dependency hashes pass. Sources, objects, modules, archives, reports and
 diagnostics remain. Protected user files were not modified or staged.
+
+
+## GaussianMixture shared probability and precision numerics (2026-12-09)
+
+GaussianMixture now reuses the internal Gaussian probability, precision-factor,
+precision self-product and determinant calculations validated for Bayesian
+mixtures. Full/tied covariance uses column Cholesky and triangular inversion;
+explicit full/tied precision initialization uses reversed lower Cholesky. A
+factor-only entry point avoids an unused precision product while preserving
+the existing full-factor interface. Duplicate probability arithmetic is removed.
+Native estimator signatures, initialization controls and stored shapes remain
+stable. Existing sklearn/NumPy/OpenBLAS BSD attribution and MIT native
+integration are retained, without a new external runtime or public extension.
+
+A new native test validates a non-diagonal explicit precision and an independent
+weighted Gaussian density. It first establishes covariance state, then applies
+zero-iteration precision initialization, matching Source's existing lifecycle.
+The initial fresh-zero-iteration test setup hit the existing missing-covariance
+rejection; its log is retained, and the production guard remains unchanged.
+
+Fresh fpm/public-facade integration passes with 316 dependency artifacts and
+3,818 frozen inputs. Checked and optimized profiles each pass 22 native suites
+and 1,600 Pipeline cases (560 expected rejections), 576 nested searches,
+768 standalone searches and all 280 Bayesian regression configurations/
+5,524 result groups. The 81-case precision inventory and all six earlier
+Gaussian/Bayesian primitive input, source, validator and native-output hashes
+are unchanged. This retains eight larger ill-conditioned precision differences
+and the already recorded probability/statistics low-bit cases at their gates.
+Optimized profiles apply -O3 only to the two changed modules; drivers and other
+dependencies remain checked.
+
+The unchanged Gaussian shared-state grid retains 1,280 configurations,
+2,517 fits, 4,991 sample attempts, 43 matching sampling rejections and 32,377
+comparison groups. All 14,930 RNG checks are exact. Strict differing fields
+fall from six to zero in both profiles. The Bayesian 1,536-configuration grid
+retains 3,072 fits, 6,144 sample calls and 39,936 groups with zero differences
+and all 18,432 RNG checks exact. Bayesian native output is byte-identical to
+the preceding revision. Combined 33,362 RNG checks are exact per profile, and
+both mixture shared-state outputs are byte-identical between profiles.
+
+The unchanged integer-seed Gaussian inventory retains 2,976 configurations,
+2,560 successful fits, 464 Source rejections and 35,744 result groups. Strict
+differences decrease from 99 to 61 in both profiles: 34 sample arrays, three
+lower bounds and one precision group are resolved, with no newly failing
+case/field occurrences. The 61 remaining failures are sample arrays (29 full,
+32 tied); they are not promoted to passes. Complete discrepancy arrays are
+identical between profiles. Source hashes, inputs, validators and tolerances
+are unchanged. No label, sign or subspace alignment is applied to hide failures.
+Evidence and failure-inventory audits are retained under
+validation/results/gaussian_shared_numerics. Larger ill-conditioned precision
+and remaining sampled-coordinate parity, plus broader API/storage translation,
+remain unfinished.
+
+Terminal source/dependency/binary/reference audits pass. Cleanup removed 79
+verified owned TEMP executables, recovering 868,933,104 stored bytes. Hash-
+preserving compression of 663 retained files saved 72,764,020 more bytes:
+941,697,124 total (about 898 MiB). Post-cleanup source/dependency hashes pass.
+Sources, objects, modules, archives, reports and diagnostics remain. Protected
+user files were not modified or staged.

@@ -9,7 +9,7 @@ module sklearn_mixture_precision
   use,intrinsic::ieee_arithmetic,only:ieee_fma,ieee_is_finite
   implicit none
   private
-  public::mixture_precision_factor,mixture_cholesky_factor
+  public::mixture_precision_factor,mixture_cholesky_factor,mixture_precision_cholesky
 contains
   real(dp)function strided_dot(x,y)result(value)
     real(dp),intent(in)::x(:),y(:)
@@ -136,20 +136,30 @@ contains
       start=last+1
     enddo
   end subroutine
-  subroutine mixture_precision_factor(covariance,precision_cholesky,precision,info)
+  subroutine mixture_precision_cholesky(covariance,precision_cholesky,info)
     real(dp),intent(in)::covariance(:,:)
-    real(dp),intent(out)::precision_cholesky(:,:),precision(:,:)
+    real(dp),intent(out)::precision_cholesky(:,:)
     integer,intent(out)::info
     real(dp)::lower(size(covariance,1),size(covariance,1)),inverse(size(covariance,1),size(covariance,1))
     integer::n
     n=size(covariance,1)
-    call require(all(shape(precision_cholesky)==[n,n]).and.all(shape(precision)==[n,n]), &
-      'mixture precision shape mismatch')
-    precision_cholesky=0;precision=0
+    call require(all(shape(precision_cholesky)==[n,n]),'mixture precision Cholesky shape mismatch')
+    precision_cholesky=0
     call mixture_cholesky_factor(covariance,lower,info)
     if(info/=0)return
     call invert_lower(lower,inverse)
     precision_cholesky=transpose(inverse)
+  end subroutine
+  subroutine mixture_precision_factor(covariance,precision_cholesky,precision,info)
+    real(dp),intent(in)::covariance(:,:)
+    real(dp),intent(out)::precision_cholesky(:,:),precision(:,:)
+    integer,intent(out)::info
+    integer::n
+    n=size(covariance,1)
+    call require(all(shape(precision)==[n,n]),'mixture precision shape mismatch')
+    precision=0
+    call mixture_precision_cholesky(covariance,precision_cholesky,info)
+    if(info/=0)return
     precision=kernel_blas_self_product(precision_cholesky)
   end subroutine
 end module
