@@ -2,7 +2,7 @@
 ! LSQR follows SciPy 1.15.3 sparse/linalg/_isolve/lsqr.py.
 ! BSD attribution is retained in THIRD_PARTY_NOTICES.md and LICENSES/.
 module sklearn_ridge_solver
-  use sklearn_common,only:dp,require,check_x,check_xy,dense_svd,solve_lower,solve_upper
+  use sklearn_common,only:dp,require,check_x,check_xy,solve_lower,solve_upper
   use sklearn_sparse,only:csr_matrix
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_kernel_dispatch,only:kernel_blas_inner_product,kernel_blas_dot,kernel_blas_transpose_column
@@ -39,6 +39,14 @@ module sklearn_ridge_solver
     module procedure dense_vs,dense_vv,dense_ms,dense_mv,sparse_vs,sparse_vv,sparse_ms,sparse_mv
   end interface
   interface
+    subroutine fsk_svd_dgesdd(jobz,m,n,a,lda,s,u,ldu,vt,ldvt,work,lwork,iwork,info)
+      import dp
+      character,intent(in)::jobz
+      integer,intent(in)::m,n,lda,ldu,ldvt,lwork
+      real(dp),intent(inout)::a(lda,*)
+      real(dp),intent(out)::s(*),u(ldu,*),vt(ldvt,*),work(*)
+      integer,intent(out)::iwork(*),info
+    end subroutine
     function ridge_fma(a,b,c)bind(C,name='fma')result(v)
       import c_double
       real(c_double),value::a,b,c
@@ -579,14 +587,40 @@ contains
       cumulative(sample_itr)=0;wscale=1
     end subroutine
   end subroutine
+  subroutine ridge_thin_svd(a,s,u,v)
+    ! Source _solve_svd uses economy-size factors and an absolute cutoff.
+    ! Namespaced LAPACK retains its vendor BSD attribution.
+    real(dp),intent(in)::a(:,:)
+    real(dp),allocatable,intent(out)::s(:),u(:,:),v(:,:)
+    real(dp),allocatable::copy(:,:),left(:,:),vt(:,:),work(:)
+    real(dp)::query(1)
+    integer,allocatable::iwork(:)
+    integer::n,p,r,leading,vt_leading,info,lwork
+    type(ieee_status_type)::status
+    n=size(a,1);p=size(a,2);r=min(n,p)
+    leading=max(2,n);vt_leading=max(2,r)
+    allocate(s(r),u(n,r),v(p,r),copy(leading,max(2,p)))
+    ! LAPACK can form A(2,1) or A(1,2) for zero-size scalar submatrices.
+    ! Padding preserves those valid addresses without changing logical sizes.
+    allocate(left(leading,max(2,r)),vt(vt_leading,max(2,p)),iwork(8*r))
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    copy=0;copy(1:n,1:p)=a
+    call fsk_svd_dgesdd('S',n,p,copy,leading,s,left,leading,vt,vt_leading,query,-1,iwork,info)
+    call require(info==0.and.ieee_is_finite(query(1)),'ridge SVD workspace query failed')
+    call require(query(1)>=1.and.query(1)<real(huge(lwork),dp),'ridge SVD workspace exceeds integer range')
+    lwork=int(query(1));allocate(work(lwork));copy=0;copy(1:n,1:p)=a
+    call fsk_svd_dgesdd('S',n,p,copy,leading,s,left,leading,vt,vt_leading,work,lwork,iwork,info)
+    call require(info==0,'ridge SVD did not converge')
+    u=left(1:n,1:r);v=transpose(vt(1:r,1:p))
+    call ieee_set_status(status)
+  end subroutine
   subroutine svd_ridge(a,y,alpha,coef)
     real(dp),intent(in)::a(:,:),y(:),alpha
     real(dp),allocatable,intent(out)::coef(:)
     real(dp),allocatable::u(:,:),v(:,:),s(:)
-    integer::n,p,j
-    n=size(a,1);p=size(a,2);allocate(u(n,p),v(p,p),s(p),coef(p))
-    call dense_svd(a,s,u,v);coef=0
-    do j=1,p
+    integer::j
+    call ridge_thin_svd(a,s,u,v);allocate(coef(size(a,2)));coef=0
+    do j=1,size(s)
       if(s(j)>1.e-15_dp)coef=coef+v(:,j)*(s(j)/(s(j)**2+alpha))*dot_product(u(:,j),y)
     end do
   end subroutine
@@ -594,9 +628,9 @@ contains
     real(dp),intent(in)::a(:,:),y(:)
     real(dp),allocatable,intent(out)::coef(:)
     real(dp),allocatable::u(:,:),v(:,:),s(:)
-    integer::p,j
-    p=size(a,2);allocate(u(size(a,1),p),v(p,p),s(p),coef(p));call dense_svd(a,s,u,v);coef=0
-    do j=1,p
+    integer::j
+    call ridge_thin_svd(a,s,u,v);allocate(coef(size(a,2)));coef=0
+    do j=1,size(s)
       if(s(j)>epsilon(1._dp)*maxval(s))coef=coef+v(:,j)*dot_product(u(:,j),y)/s(j)
     end do
   end subroutine

@@ -30979,3 +30979,62 @@ frozen-input/dependency checks pass, with no owned validation executables left.
 Evidence is retained under validation/results/ridge_classifier_explicit_refit.
 Original integration remains MIT with retained third-party terms. No push is
 performed. The broader translation and numerical/API parity remain unfinished.
+
+
+## Economy-size Ridge SVD factors (2026-12-10)
+
+The raw and fitted dense Ridge SVD routes now use the existing internal LAPACK
+DGESDD with economy-size factors, including RidgeClassifier and supported
+wrappers. Wide designs avoid a feature-square V allocation. Source's absolute
+1e-15 cutoff replaces inadvertent relative truncation by the former common
+SVD. The Cholesky least-squares fallback shares these factors while keeping
+its original relative cutoff. Scalar submatrix padding preserves valid LAPACK
+addresses under bounds checking. No new external runtime or public type is
+introduced; original integration is MIT with retained vendor attribution.
+
+Isolated checked/optimized 4,608-configuration estimator grids accept 4,554
+fits and compare 31,731 groups. Both retain exactly the same 25 differing
+fields as the unchanged baseline (24 L-BFGS, one SAGA iteration); none is
+normalized into a pass. Separate source preflights pass 1,104 classifier fits,
+6,624 groups and 192 matching rejections, plus 336 raw solver cases / 672 groups.
+The public spectral grid passes 154 cases / 308 groups, including rectangular,
+rank-deficient, scalar/cutoff/extreme-scale, weighted multi-target and an
+8-by-100000 analytic case. Native public-facade tests also exercise centered
+per-target Ridge, weighted classification, absolute cutoff and IEEE-state
+restoration. Source manifests are in validation/ridge_thin_svd_sources.json;
+preflight evidence is retained under validation/results/ridge_thin_svd.
+Formal package validation is recorded under validation/results/ridge_thin_svd_formal.
+
+
+Terminal economy Ridge SVD validation (2026-12-10):
+Fresh fpm/public-facade integration passes with 3,921 frozen inputs and 323
+matching dependency artifacts. Both checked and optimized profiles pass 32
+native suites and seven focused reference grids. The public spectral grid
+passes 154 cases / 308 groups; the raw solver grid passes 336 / 672; classifier
+solvers pass 1,104 fits / 6,624 groups and 192 matching rejections; explicit
+classifier folds pass 945 / 10,395 with six matching rejections. All 3,579
+stacking/LOO groups across 193 fixtures and 192 unchanged baseline groups pass.
+
+The full Ridge estimator corpus covers 4,608 configurations, 4,554 successful
+fits, 31,731 groups, 54 matching fit rejections and 147 matching score
+rejections per profile. Its 25 strict differences (24 L-BFGS groups, one SAGA
+iteration group) remain exactly identical to the independently compiled
+unchanged baseline. These differences and the three old Euclidean baseline
+differences remain unresolved: retained strict totals are 28 per profile.
+No failure is normalized into a numerical parity pass.
+
+An initial controller run completed all 32 native suites and five reference
+grids before an argparse error in its stacking invocation. Both stacking and
+baseline CLI spellings were corrected. The failed run, frozen inputs and
+binary hashes were preserved, with no numerical input changes. Its 40 owned
+executables were removed before reusing the fpm compilation cache. The full
+corrected controller then passed both profiles; retained reports are under
+validation/results/ridge_thin_svd_formal and ridge_thin_svd_retry.
+
+Terminal source/dependency/reference/binary audits and post-cleanup hashes
+pass. Removed 80 corrected-run, 40 failed-run and 14 completed prototype
+executables. Sources, objects, modules, archives, source oracles and diagnostics
+remain. Executable removal and hash-preserving compression recover 4,476,704,075
+stored bytes across this addition. No owned formal/prototype executables
+remain. Original integration is MIT with retained LAPACK/sklearn/NumPy/OpenBLAS
+terms. No push is performed. Full numerical/API parity remains unfinished.

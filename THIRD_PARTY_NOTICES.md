@@ -5099,3 +5099,15 @@ GridSearchCV final-estimator semantics from model_selection/_search.py.
 Original typed integration is MIT. Retain the sklearn BSD-3-Clause license
 in LICENSES/scikit-learn-COPYING; source hashes and scope are recorded in
 validation/ridge_classifier_explicit_refit_sources.json.
+
+
+### Ridge economy-size LAPACK SVD
+
+The Ridge SVD and Cholesky least-squares fallback reuse the existing bundled,
+namespaced LAPACK 3.12.0 DGESDD dependency closure under vendor/lapack-svd/LICENSE.
+Original archive/file hashes and adaptations are retained in its PROVENANCE.json
+and OpenBLAS provenance files. Ridge factor/filter semantics follow sklearn
+1.6.1 linear_model/_ridge.py and SciPy 1.15.3 linalg/_decomp_svd.py, retaining
+LICENSES/scikit-learn-COPYING and the existing SciPy/LAPACK/OpenBLAS notices.
+Original typed integration, workspace handling and scalar address padding are
+MIT. Source hashes and scope are in validation/ridge_thin_svd_sources.json.

@@ -21061,3 +21061,32 @@ plans with vector/column targets and scalar/vector weights. Its held-out score
 and weighted coefficients match independent orthogonal-feature identities and
 sklearn. Singular solves that fall back to SVD retain the shared backend's
 storage limits; this change does not replace that fallback.
+
+
+## Economy Ridge SVD and absolute cutoff (2026-12-10)
+
+The shared dense Ridge solver uses the bundled LAPACK divide-and-conquer SVD
+with economy-size factors. This applies to explicit solver='svd' in the raw
+ridge_regression function, Ridge and RidgeClassifier, including their supported
+composition routes. With r=min(n_samples,n_features), factor storage is
+O(n_samples*n_features+(n_samples+n_features)*r), replacing the previous
+feature-square right factor for wide designs. No external LAPACK runtime is
+required. Existing Cholesky least-squares fallback also uses these factors,
+retaining its own relative cutoff.
+
+The SVD Ridge path retains sklearn's absolute singular-value cutoff of 1e-15;
+small directions are no longer lost through the old common SVD's relative
+truncation. Padding provides valid addresses for LAPACK zero-size scalar
+submatrices while preserving logical matrix dimensions. Caller IEEE state is
+preserved. Public native tests cover 100000 features, sample/output weights,
+per-target penalties, centering, classifiers and cutoff/scalar boundaries.
+
+Preflight source grids retain 25 existing differing groups in the broader
+Ridge estimator corpus: 24 L-BFGS groups and one SAGA iteration group. Their
+raw failure arrays are exactly identical before and after this change in
+checked and optimized builds. They remain unresolved differences, rather
+than numerical parity passes. Other decompositions retain their documented
+backends and storage limits. Original integration remains MIT with retained
+LAPACK/sklearn/NumPy/OpenBLAS third-party terms.
+
+The weighted checks above use sample weights shared across response columns and independent per-target penalties.

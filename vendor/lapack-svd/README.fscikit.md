@@ -7,7 +7,8 @@ to free form; numerical bodies, upstream comments and character literals are
 retained. Native free-form helper sources retain their source form.
 
 The implementation supports scikit-learn mixture sampling through NumPy's
-divide-and-conquer SVD convention, without sign normalization. It requires no
+divide-and-conquer SVD convention, without sign normalization. Ridge also uses
+economy-size factors for its SVD solver and least-squares fallback. It requires no
 external BLAS or LAPACK installation. This is an internal numerical dependency.
 Original integration code remains MIT; these sources retain the BSD conditions
 in LICENSE. PROVENANCE.json records the source archive hash, original/adapted
