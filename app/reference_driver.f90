@@ -130,7 +130,7 @@ program reference_driver
   qda%reg_param=0.1_dp; call qda%fit(x,labels); call matrix('qda',qda%predict_proba(x+0.013_dp))
   kr%kernel='rbf'; kr%alpha=0.3_dp; call kr%fit(x,y)
   call vector('kernel_ridge',kr%predict(x+0.013_dp))
-  rc%cv=5;rc%alphas=[0.1_dp,1._dp,10._dp]; call rc%fit(x,y)
+  rc%cv=5;rc%scoring='neg_mean_squared_error';rc%alphas=[0.1_dp,1._dp,10._dp]; call rc%fit(x,y)
   call vector('ridge_cv',[rc%alpha_,rc%best_score_])
   svm%tol=1.e-7_dp; call svm%fit(x,labels)
   call vector('svc',real(svm%predict(x+0.013_dp),dp))

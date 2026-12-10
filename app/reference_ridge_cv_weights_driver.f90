@@ -16,6 +16,7 @@ program reference_ridge_cv_weights_driver
     read(*,*)w
     if(count>0)read(*,*)alphas
     model%cv=cv;model%fit_intercept=intercept/=0;model%alphas=alphas
+    model%scoring='auto';if(cv/=0)model%scoring='neg_mean_squared_error'
     select case(mode)
     case(0)
       call model%fit(x,y)

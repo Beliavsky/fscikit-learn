@@ -16,6 +16,7 @@ program reference_ridge_cv_results_driver
     read(*,*)w
     if(count>0)read(*,*)alphas
     model%cv=cv;model%fit_intercept=intercept/=0;model%alphas=alphas;model%store_cv_results=store/=0
+    model%scoring='auto';if(cv/=0)model%scoring='neg_mean_squared_error'
     select case(mode)
     case(0)
       call model%fit(x,y)

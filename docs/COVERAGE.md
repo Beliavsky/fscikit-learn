@@ -30123,3 +30123,50 @@ compression of 666 retained files saved 73,202,701 more bytes.
 Post-cleanup source/dependency hashes pass. Sources, objects, modules, archives,
 reports and diagnostics remain; no owned executables remain. Protected user
 files were not modified or staged.
+
+
+## RidgeCV scoring and source explicit-fold default (2026-12-09)
+
+Added scoring='auto', 'neg_mean_squared_error' and 'r2' to RidgeCV. Auto maps
+to source scoring=None: mean LOO errors for cv=0 and R2 for explicit folds.
+This supersedes earlier fixed-negative-MSE explicit-fold notes. Historical
+MSE fixtures now request that scorer explicitly. Estimator score() remains
+R2. Other scorer names/callbacks and general metadata routing remain open.
+
+Explicit LOO scorers use reconstructed predictions on the original target
+scale and metric sample-weight normalization. Stored cv_results_ then contains
+predictions instead of squared errors; auto LOO retains squared, weight-scaled
+errors. The existing disabled-storage retention lifecycle is preserved. The
+installed source rejects scalar weights with explicit LOO scorers and rejects
+nonfinite predictions from zero-weight rows or fitted-intercept singletons;
+the native interface preserves these rejections. Explicit-fold fitting uses
+weights and validation remains unweighted. The standalone scalar binding
+keeps its existing support for auto LOO and all explicit-fold criteria.
+
+Fresh fpm/facade integration passes with 319 dependency artifacts and 3,846
+frozen inputs. Both checked and optimized profiles pass eleven native suites.
+The new scoring grid matches all 300 configurations and 1,800 groups, including
+six matching rejection cases. All 137 storage/lifecycle fixtures and 374 groups
+also pass. Direct weighted leave-one-out fits independently verify stored
+predictions and metric normalization in native tests. Both profiles preserve
+the complete previous 480-case weighted-MSE output byte-for-byte, including
+the ten retained differing fields in two previously documented configurations.
+No tolerance is relaxed and those fields remain failures. Both profiles pass
+3,579 stacking groups across 193 fixtures; all 192 original baseline groups
+retain unchanged old/new numerical output, including the three existing
+Euclidean-distance source differences. Updated modules and the interface
+consumer use -O3 in the optimized checks; drivers/dependencies remain checked.
+
+Evidence and full source/native fixtures are retained under
+validation/results/ridge_cv_scoring; source hashes are recorded in
+validation/ridge_cv_scoring_sources.json. Existing sklearn BSD terms remain,
+with original native integration under MIT. Estimator-name counts are unchanged
+and broader API/storage/scoring and numerical translation remain unfinished.
+
+
+Terminal cleanup removed 34 individually verified owned TEMP
+executables, recovering 748,357,280 stored bytes. Hash-preserving
+compression of 666 retained files saved 73,132,147 more bytes.
+Post-cleanup frozen source/dependency hashes pass. Sources, objects, modules,
+archives, reports and diagnostics remain; no owned executables remain.
+Protected user files were not modified or staged.

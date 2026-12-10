@@ -1,3 +1,10 @@
+## RidgeCV scoring
+
+Named RidgeCV scoring, default explicit-fold R2 and prediction-valued stored
+results follow scikit-learn 1.6.1 `linear_model/_ridge.py`. Existing sklearn BSD
+terms remain. Typed scorer selection and metric integration are original MIT
+contributions. Source hashes are in `validation/ridge_cv_scoring_sources.json`.
+
 ## RidgeCV stored leave-one-out results
 
 The optional per-observation RidgeCV error matrix follows scikit-learn 1.6.1

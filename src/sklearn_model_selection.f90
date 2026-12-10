@@ -9,7 +9,7 @@ module sklearn_model_selection
   use sklearn_common
   use sklearn_resampling
   use sklearn_linear_model
-  use sklearn_metrics, only: mean_squared_error
+  use sklearn_metrics, only: mean_squared_error,r2_score
   implicit none
   private
   public :: train_test_split,shuffle_indices,kfold,stratified_kfold,time_series_split,index_split
@@ -60,6 +60,7 @@ module sklearn_model_selection
   type, extends(ridge) :: ridge_cv
     real(dp), allocatable :: alphas(:),cv_scores_(:),cv_results_(:,:)
     logical :: store_cv_results=.false.
+    character(32)::scoring='auto'
     integer :: cv=0
     real(dp) :: alpha_=0,best_score_=0
   contains
@@ -433,6 +434,8 @@ contains
     class(ridge_cv),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:),sample_weight
     real(dp)::weights(size(y))
+    call require(self%cv/=0.or.self%scoring=='auto', &
+      'explicit RidgeCV LOO scoring requires array sample weights, as in sklearn 1.6.1')
     weights=sample_weight
     call ridge_cv_train(self,x,y,weights)
   end subroutine
@@ -447,6 +450,8 @@ contains
     real(dp) :: score
     integer :: i,j,best
     call require(.not.self%positive,'RidgeCV does not support positive coefficients')
+    call require(self%scoring=='auto'.or.self%scoring=='r2'.or.self%scoring=='neg_mean_squared_error', &
+      'RidgeCV supports auto, r2 or neg_mean_squared_error scoring')
     call require(.not.(self%store_cv_results.and.self%cv/=0), &
       'cv!=None and store_cv_results=True are incompatible')
     call check_xy(x,size(y))
@@ -462,9 +467,10 @@ contains
       loo_model%fit_intercept=self%fit_intercept
       if(self%store_cv_results)then
         call weighted_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
-          sample_weight,self%cv_results_)
+          sample_weight,self%cv_results_,self%scoring)
       else
-        call weighted_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_,sample_weight)
+        call weighted_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
+          sample_weight,scoring=self%scoring)
       endif
       model%coef_=loo_model%coef_;model%intercept_=loo_model%intercept_;model%rank_=loo_model%rank_
       model%coef_matrix_=reshape(model%coef_,[1,size(x,2)]);model%intercepts_=[model%intercept_]
@@ -492,7 +498,11 @@ contains
         else
           call model%fit(x(folds(j)%train,:),y(folds(j)%train))
         endif
-        score=score-mean_squared_error(y(folds(j)%test),model%predict(x(folds(j)%test,:)))
+        if(self%scoring=='r2'.or.self%scoring=='auto')then
+          score=score+r2_score(y(folds(j)%test),model%predict(x(folds(j)%test,:)))
+        else
+          score=score-mean_squared_error(y(folds(j)%test),model%predict(x(folds(j)%test,:)))
+        endif
       end do
       self%cv_scores_(i)=score/size(folds)
     end do

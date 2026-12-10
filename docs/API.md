@@ -20648,3 +20648,29 @@ cv_results_ unchanged, even when new sample counts, alphas or CV strategies
 are used. Those retained values describe the earlier enabled fit. Source's
 legacy store_cv_values alias is not exposed. Matrix-target error tensors and
 non-default LOO scoring remain outside this single-target interface.
+
+
+## RidgeCV scoring selection
+
+ridge_cv%scoring accepts 'auto' (default, source scoring=None),
+'neg_mean_squared_error' and 'r2'. Auto uses mean squared LOO errors for cv=0
+and R2 for explicit cv>=2, matching sklearn 1.6.1. Earlier native explicit-fold
+fits always used negative MSE; set scoring='neg_mean_squared_error' to retain
+that criterion. Estimator score() remains R2 regardless of this CV setting.
+Other named metrics and arbitrary scorer callbacks remain outside this binding.
+
+Explicit LOO scoring reconstructs predictions on the original target scale and
+passes sample weights to the selected metric. Negative MSE therefore divides
+weighted squared errors by total weight, unlike auto's division by sample
+count. With store_cv_results enabled and explicit LOO scoring, cv_results_
+contains predictions; with auto LOO it contains squared, weight-scaled errors.
+The existing disabled-storage retention lifecycle applies to both meanings.
+
+The installed source rejects scalar sample weights for explicit LOO scoring;
+the native scalar binding reproduces that restriction. Use a positive vector
+instead. Zero-weight rows and fitted-intercept singletons can create nonfinite
+LOO predictions; explicit scorers reject those predictions, as does source.
+Auto LOO retains its existing zero-weight and undefined-score behavior.
+Explicit folds use weights for fitting and unweighted validation for all three
+supported settings. R2's singleton/constant-target behavior follows the native
+source-compatible metric. Existing solver and numerical tie limits remain.
