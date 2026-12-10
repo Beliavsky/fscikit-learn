@@ -1,3 +1,11 @@
+## CSC RidgeCV typed storage adapters
+
+CSC RidgeCV fitting, prediction and scoring use the existing attributed sklearn
+RidgeCV/Ridge and R2 implementations through the native CSR backend. Original
+CSC overloads and active-prefix conversion integration are MIT. sklearn 1.6.1
+source hashes are in `validation/ridge_cv_csc_sources.json`; upstream terms
+remain in `LICENSES/scikit-learn-COPYING` and the earlier notices below.
+
 ## CSR RidgeCV
 
 Sparse LOO Gram/covariance decomposition, unpenalized intercept handling and

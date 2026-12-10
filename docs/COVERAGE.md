@@ -30455,3 +30455,64 @@ Combined recovery is 1,310,962,840 bytes (about 1.22 GiB). Frozen
 source/dependency hashes pass after cleanup. Sources, objects, modules,
 archives, reports and diagnostics remain; no owned validation/preflight
 executables remain. Protected user files were not modified or staged.
+
+
+## CSC RidgeCV fits and responses (2026-12-09)
+
+Added typed CSC vector/matrix target fitting with optional array/scalar sample
+weights, CSC vector/matrix predictions and unweighted/weighted R2 scoring.
+The overloads reuse CSR fitting and response methods through an owned active-
+prefix conversion. They preserve caller storage, including unsorted duplicate
+entries, explicit zeros and unused capacity. No full dense design is created.
+Existing LOO/explicit-CV selection, independent target penalties, stored-result
+lifecycle, scorer restrictions and numerical limits apply.
+
+Native tests compare CSC and CSR fits, predictions, scores and stored tensors;
+cover scalar/vector weights, rank/refit transitions, explicit folds and an
+unsorted duplicate CSC with a NaN in unused storage capacity. Source reference
+fixtures additionally compare fitted R2 scores. Original typed adapters remain
+MIT and existing sklearn/SciPy terms are retained. Source hashes are recorded
+in validation/ridge_cv_csc_sources.json. The estimator-name count is unchanged;
+explicit gcv_mode, COO and broader composition/API/numerical parity remain
+unfinished.
+
+
+The CSC source inventory covers 1,004 configurations and 11,044 comparison
+groups, including fitted R2 scores, with six matching rejections. Five strict
+fields differ in the existing near-tied sparse case 1002: alpha, intercepts,
+coefficients, predictions and fitted_score. The additional score field exposes
+the same native-alpha-1/source-alpha-10 selection difference, rather than
+hiding it. These remain failures at unchanged tolerances. Complete source/
+native fixtures and failure arrays are retained under validation/results/
+ridge_cv_csc. The earlier CSR source grid remains a separate regression gate.
+
+
+Fresh fpm/public-facade integration passes with 320 dependency artifacts and
+3,877 frozen inputs. Both checked and optimized profiles pass seventeen native
+suites. Each CSC grid retains all 1,004 configurations/11,044 result groups,
+six matching rejections and exactly the five fields in case 1002 described
+above. Complete CSC failure arrays and source fixtures are identical between
+profiles. No tolerance is relaxed or failure converted to a pass.
+
+The complete previous CSR output/source fixtures are byte-identical in each
+profile, including all four retained differences in its 10,040-group grid.
+Both profiles pass 2,420 per-target groups, 3,549 shared-matrix groups, 2,160
+explicit-plan groups, 2,280 registry groups, 1,800 scoring groups, 374 storage
+groups and 3,579 stacking groups across 193 fixtures. Complete previous scalar
+output is byte-identical per profile, including ten retained differing fields
+in two known cases. All 192 original baseline groups preserve old/new output
+and three existing Euclidean-distance source differences. Updated modules/
+interface consumers use -O3 only in optimized checks; drivers/dependencies
+remain checked. Evidence is retained under validation/results/ridge_cv_csc.
+The broader sklearn API/storage/numerical translation remains unfinished.
+
+
+Terminal source/dependency/binary/reference audits pass. Cleanup removed
+58 verified owned validation TEMP executables, recovering 1,291,356,674
+stored bytes. Hash-preserving compression of 672 retained files saved
+73,879,913 additional bytes. Earlier preflight cleanup removed
+2 verified owned executables and recovered 26,410,801 stored bytes.
+Combined recovery is 1,391,647,388 bytes (about 1.30 GiB). Frozen
+source/dependency hashes pass after cleanup. Sources, objects, modules, archives,
+reports and diagnostics remain; no owned validation/preflight executables
+remain. Protected user files were not modified or staged.

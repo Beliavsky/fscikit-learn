@@ -20804,3 +20804,18 @@ remain unchanged, including duplicates, unsorted columns and explicit zeros.
 Existing learned-vector and stored-result lifecycle conventions apply across
 dense/CSR refits. Sparse support here does not imply arbitrary Pipeline/search
 base dispatch or other sparse formats.
+
+
+## CSC RidgeCV fitting, prediction and scoring
+
+RidgeCV accepts csc_matrix designs for vector/matrix target fitting, optional
+sample-weight arrays and scalar fit weights. predict(), predict_matrix() and
+score() also accept CSC queries; score uses inherited R2 behavior with optional
+vector sample weights. CSC calls copy the active compressed prefix into CSR
+and use the existing native sparse backend. Conversion costs O(nnz+n+p)
+storage; the full sparse design is never densified. Input pointers, unsorted
+indices, duplicates, explicit zeros and unused capacity remain caller-owned
+and unchanged. Unused capacity values are excluded from finite-data checks.
+LOO, explicit folds/plans, target penalties, scorer restrictions and retained
+stored-result state follow the CSR interface. Explicit gcv_mode, COO storage
+and broader composition dispatch remain open work.

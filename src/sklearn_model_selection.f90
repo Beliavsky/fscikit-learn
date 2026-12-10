@@ -7,6 +7,7 @@ module sklearn_model_selection
   use sklearn_sgd_clone,only:clone_quantile_parameters,reset_sgd_fit
   use sklearn_weighted_linear, only: weighted_ridge_loo
   use sklearn_common
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_sparse,only:csr_matrix
   use sklearn_sparse_ridge_cv,only:sparse_ridge_loo
   use sklearn_resampling
@@ -76,6 +77,14 @@ module sklearn_model_selection
     procedure::fit_matrix=>ridge_cv_matrix_fit,fit_scalar_dm=>ridge_cv_matrix_scalar_weight
     procedure::fit_sparse=>ridge_cv_sparse_fit,fit_scalar_sv=>ridge_cv_sparse_scalar
     procedure::fit_sparse_matrix=>ridge_cv_sparse_matrix,fit_scalar_sm=>ridge_cv_sparse_matrix_scalar
+    procedure::fit_csc=>ridge_cv_csc_fit,fit_csc_scalar=>ridge_cv_csc_scalar
+    procedure::fit_csc_matrix=>ridge_cv_csc_matrix,fit_csc_matrix_scalar=>ridge_cv_csc_matrix_scalar
+    generic::fit=>fit_csc,fit_csc_scalar,fit_csc_matrix,fit_csc_matrix_scalar
+    procedure::predict_csc=>ridge_cv_predict_csc,predict_matrix_csc=>ridge_cv_predict_matrix_csc
+    generic::predict=>predict_csc
+    generic::predict_matrix=>predict_matrix_csc
+    procedure::score_csc=>ridge_cv_score_csc,score_matrix_csc=>ridge_cv_score_matrix_csc
+    generic::score=>score_csc,score_matrix_csc
   end type
   interface cross_val_score
     module procedure cross_val_quantile,cross_val_quantile_scalar
@@ -924,5 +933,59 @@ contains
       a=x%indptr(rows(i));b=x%indptr(rows(i)+1)-1;offset=z%indptr(i)
       z%indices(offset:offset+b-a)=x%indices(a:b);z%data(offset:offset+b-a)=x%data(a:b)
     enddo
+  end function
+  ! CSC conversion copies only the active compressed prefix. Caller-owned
+  ! values, pointers, duplicate entries and unused capacity stay unchanged.
+  subroutine ridge_cv_csc_fit(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call self%fit(csr_from_csc(x),y,sample_weight)
+  end subroutine
+  subroutine ridge_cv_csc_scalar(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:),sample_weight
+    call self%fit(csr_from_csc(x),y,sample_weight)
+  end subroutine
+  subroutine ridge_cv_csc_matrix(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call self%fit(csr_from_csc(x),y,sample_weight)
+  end subroutine
+  subroutine ridge_cv_csc_matrix_scalar(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:),sample_weight
+    call self%fit(csr_from_csc(x),y,sample_weight)
+  end subroutine
+  function ridge_cv_predict_csc(self,x)result(y)
+    class(ridge_cv),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp)::y(x%n_rows)
+    y=self%predict(csr_from_csc(x))
+  end function
+  function ridge_cv_predict_matrix_csc(self,x)result(y)
+    class(ridge_cv),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::y(:,:)
+    y=self%predict_matrix(csr_from_csc(x))
+  end function
+  real(dp)function ridge_cv_score_csc(self,x,y,sample_weight)result(value)
+    class(ridge_cv),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=self%score(csr_from_csc(x),y,sample_weight)
+  end function
+  real(dp)function ridge_cv_score_matrix_csc(self,x,y,sample_weight)result(value)
+    class(ridge_cv),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=self%score(csr_from_csc(x),y,sample_weight)
   end function
 end module
