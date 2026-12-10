@@ -23533,3 +23533,33 @@ Evidence: validation/results/self_training_sparse_formal and
 validation/results/self_training_sparse. Original integration remains MIT,
 with retained sklearn/SciPy attribution. Core type counts are unchanged.
 No push is performed. Broader translation/API/numerical gaps remain unfinished.
+
+
+Terminal generalized SequentialFeatureSelector validation (2026-12-10):
+Fresh fpm public-consumer integration passes, rebuilding the complete dependency
+chain after the selector layout change. Checked and scoped optimized profiles
+each pass eight native suites, 30 rejection guards, and two reference grids.
+The new grid replays 954 hash-frozen raw Source configurations: 822 accepted
+selections and 132 matching rejections, with zero differences. All 225 retained
+regression result groups pass. Three independent Source fixtures and the native
+consumer check Ridge LSQR selection in supported sparse storage. One-row R2
+folds, no-fit branch acceptance, fractional counts, explicit plans, callbacks,
+feature names, sparse transforms and inverses have native coverage.
+
+Eight initial no-fit/storage mismatches and their unchanged Source acceptance
+records remain retained. The cache-input negative control is rejected before
+native execution. Source generator, source files, cache, input, output,
+dependency and binary hashes pass terminal and post-cleanup audits. Optimized
+rebuilding covers sequential_selection, feature_selection and the sklearn
+facade; this is not a full optimized dependency rebuild. Corpus parity is not
+universal sklearn numerical or Python API equivalence. Native per-fold fatal
+errors still differ from Source's recoverable exception-to-NaN handling.
+
+Removed 34 owned formal/prototype executables. Retained source, objects,
+modules, archives and raw reference evidence preserve their hashes. Cleanup
+and hash-preserving compression recover 1,227,386,698 stored bytes. No owned
+executables remain in these workspaces. Evidence is retained under
+validation/results/sequential_general and sequential_general_formal.
+Original integration is MIT with retained sklearn/NumPy/SciPy terms. No public
+type or extension algorithm is added. No push is performed. Broader translation
+and numerical/API gaps remain unfinished.

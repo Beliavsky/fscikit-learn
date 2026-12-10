@@ -21161,3 +21161,69 @@ mandatory final refit. Existing stable input-order selection at tied k-best
 cutoffs is retained; sklearn argpartition can select another tied subset.
 Raw reference histories and source-based tie certificates are recorded
 separately, without changing reference labels or probabilities.
+
+
+## SequentialFeatureSelector bases, CV, scoring and sparse inputs
+
+`sequential_feature_selector%fit` and `%fit_transform` accept dense real64,
+CSR and CSC designs, real regression targets, and integer classification
+labels. Integer regression targets are converted to real64. Dense bases use
+the existing native leaf registry; sparse fitting uses its intersection with
+the sparse leaf registry, plus a RidgeClassifier bridge. This includes native
+linear models, neighbors, Naive Bayes, trees, SGD, MLP and supported boosting
+bases within their own storage/solver limits. Arbitrary Python estimators,
+Pipeline/forest/bagging bases and matrix targets are not bound here.
+
+Integer `cv` defaults to unshuffled KFold for regressors and StratifiedKFold
+for classifiers. `cv_splits(:)` accepts owned one-based `index_split` train/test
+plans and overrides the integer field. Nonempty plans/folds and in-range
+indices are checked when selection needs fits. Plans can contain overlapping
+or repeated indices, as in a source iterable CV plan. One-row test folds are
+allowed; undefined R2 scores retain NaNs and Python max's first-candidate
+ordering. A no-iteration selection constructs no folds and performs no fits,
+matching Source's full-fraction backward and zero-fraction forward behavior.
+
+`scoring='auto'` uses classification accuracy or the native regressor's default
+score (R2, with the Tweedie-family D2 special case). Registered named prediction
+and probability/margin scorers are available within the base's capabilities
+and metric target domain. `score_function` overrides named scoring with a
+scalar callback having this signature:
+
+```fortran
+real(dp) function custom_score(model,x,stored,yr,yi) result(value)
+  class(*), intent(in) :: model
+  real(dp), optional, intent(in) :: x(:,:),yr(:)
+  type(csr_matrix), optional, intent(in) :: stored
+  integer, optional, intent(in) :: yi(:)
+end function
+```
+
+The callback receives the fitted fold clone, selected held-out columns and
+exactly one target argument. Dense calls provide `x`; sparse calls provide
+`stored`. Fits clone the caller's constructor state independently per fold,
+including native warm-state reset helpers, and leave the caller unchanged.
+The selector retains a mask rather than a final fitted base estimator.
+
+Use `set_n_features_to_select(integer)` for a count (legacy zero means auto),
+or `set_n_features_to_select(real(dp))` for a fraction in (0,1]. Fractions use
+floor(p*fraction); real 1 includes all columns. The integer setter resets
+fraction mode. Auto selection keeps the existing direction/tolerance controls:
+`use_tol`, `tol`, `direction`. Stable candidate order resolves equal scores.
+
+Sparse column and row selection preserve compressed storage. CSC inputs route
+through owned CSR conversion. Sparse `transform` and `fit_transform` return
+CSR; sparse `inverse_transform` returns CSC with zero columns inserted. When
+a fraction selects no columns, the native sparse transform returns a zero-width
+CSR adapter; Source switches to a dense empty array. No dense feature design
+is created by the wrapper. The base estimator retains its own allocation limits.
+
+`get_support` returns a mask, `get_support_indices` returns one-based indices,
+and `get_feature_names_out` filters caller names or generates Source's x0,
+x1, ... names. Fixed-length caller names have trailing Fortran padding removed.
+Dense transforms preserve NaNs for bases whose native tags allow them.
+
+Source's warnings, parallel execution, metadata-routed fit/score weights and
+recoverable per-fold exception-to-NaN behavior are not implemented here. Native
+base or metric failures still use the package's fatal diagnostics; mathematical
+NaN scores such as one-row R2 are propagated. Target and solver limits remain
+those of the native leaves; this is not full Python estimator compatibility.

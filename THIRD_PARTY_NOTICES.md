@@ -5142,3 +5142,12 @@ CSC conversion and sparse learner dispatch reuse existing attributed helpers.
 Source revisions/hashes are recorded in validation/self_training_sparse_sources.json.
 Original integration is MIT; retained scikit-learn BSD-3-Clause and existing
 SciPy sparse attribution continue to apply. No additional dependency is added.
+
+
+SequentialFeatureSelector generalized bases, CV and compressed storage (2026-12-10)
+follow scikit-learn 1.6.1 feature_selection/_sequential.py and _base.py,
+model_selection/_validation.py and _split.py, metrics/_scorer.py and
+utils/_response.py. Original typed storage/callback integration is MIT. Existing
+NumPy reduction and SciPy sparse-indexing helpers retain their prior notices.
+Source hashes: validation/sequential_general_sources.json. Existing sklearn
+BSD-3-Clause terms remain in force; no dependency or extension is added.

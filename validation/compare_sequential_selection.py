@@ -1,5 +1,6 @@
 """SequentialFeatureSelector masks and transforms against scikit-learn 1.6.1."""
 from pathlib import Path
+import argparse
 import json
 import subprocess
 import numpy as np
@@ -11,7 +12,13 @@ RESULTS = ROOT / "validation/results"
 
 
 def main():
-    RESULTS.mkdir(exist_ok=True)
+    global RESULTS
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--executable',type=Path)
+    parser.add_argument('--results-dir',type=Path,default=RESULTS)
+    args=parser.parse_args()
+    RESULTS=args.results_dir.resolve()
+    RESULTS.mkdir(parents=True,exist_ok=True)
     checks = []
     for seed, n, p in ((7, 48, 7), (42, 37, 6), (2026, 29, 5)):
         rng = np.random.default_rng(seed)
@@ -21,9 +28,10 @@ def main():
         data = RESULTS / f"sequential_{seed}.txt"
         output = RESULTS / f"sequential_actual_{seed}.txt"
         np.savetxt(data, np.column_stack((x, y)), header=f"{n} {p}", comments="", fmt="%.17g")
-        subprocess.run(["fpm", "run", "--flag", "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow",
-                        "--target", "reference_sequential_selection_driver", "--", str(data), str(output)],
-                       cwd=ROOT, check=True)
+        command=([str(args.executable.resolve()),str(data),str(output)] if args.executable else
+                 ["fpm", "run", "--flag", "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow",
+                  "--target", "reference_sequential_selection_driver", "--", str(data), str(output)])
+        subprocess.run(command,cwd=ROOT,check=True)
         actual, expected = {}, {}
         for line in output.read_text().splitlines():
             name, *values = line.split()

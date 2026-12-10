@@ -31222,3 +31222,62 @@ Evidence: validation/results/self_training_sparse_formal and
 validation/results/self_training_sparse. Original integration remains MIT,
 with retained sklearn/SciPy attribution. Core type counts are unchanged.
 No push is performed. Broader translation/API/numerical gaps remain unfinished.
+
+
+## Generalized SequentialFeatureSelector (2026-12-10)
+
+Sequential selection now accepts classifier and broader regressor leaves,
+dense/CSR/CSC features, default stratified classification folds, explicit fold
+plans, named or callback scoring, fractional feature counts, selected indices
+and feature names. Native score NaNs retain Source's candidate ordering. Sparse
+transforms/inverses use CSR/CSC adapters without densifying feature designs.
+The selector's public type count is unchanged; no extension algorithm is added.
+
+A preflight raw sklearn 1.6.1 grid covers 954 configurations: 822 accepted
+selections and 132 matching rejections, with zero comparison differences.
+It retains dense-only GaussianNB/Ridge-SVD sparse rejections and accepts
+no-fit branches without checking unused storage or materializing folds.
+The first eight no-fit mismatches and their Source acceptance evidence remain
+under validation/results/sequential_general. Source results are not rewritten.
+An input-hash negative control rejects altered cache fixtures before execution.
+Three independent analytic Source fixtures check supported Ridge LSQR selection
+in dense/CSR/CSC storage. Fresh fpm and checked/scoped optimized integration
+evidence is recorded under validation/results/sequential_general_formal.
+
+The former rejection of one-row test folds is removed. The retained too-many-
+folds negative fixture now actually requests more folds than samples. Native
+exceptions still stop execution rather than Source's partial fold-failure
+conversion to NaNs. General metadata routing, parallel evaluation, arbitrary
+wrapper bases and matrix targets remain outside this interface. See API.md
+for callback, fraction and sparse-result adaptations. Original integration is
+MIT with retained sklearn, NumPy and SciPy attribution.
+
+
+Terminal generalized SequentialFeatureSelector validation (2026-12-10):
+Fresh fpm public-consumer integration passes, rebuilding the complete dependency
+chain after the selector layout change. Checked and scoped optimized profiles
+each pass eight native suites, 30 rejection guards, and two reference grids.
+The new grid replays 954 hash-frozen raw Source configurations: 822 accepted
+selections and 132 matching rejections, with zero differences. All 225 retained
+regression result groups pass. Three independent Source fixtures and the native
+consumer check Ridge LSQR selection in supported sparse storage. One-row R2
+folds, no-fit branch acceptance, fractional counts, explicit plans, callbacks,
+feature names, sparse transforms and inverses have native coverage.
+
+Eight initial no-fit/storage mismatches and their unchanged Source acceptance
+records remain retained. The cache-input negative control is rejected before
+native execution. Source generator, source files, cache, input, output,
+dependency and binary hashes pass terminal and post-cleanup audits. Optimized
+rebuilding covers sequential_selection, feature_selection and the sklearn
+facade; this is not a full optimized dependency rebuild. Corpus parity is not
+universal sklearn numerical or Python API equivalence. Native per-fold fatal
+errors still differ from Source's recoverable exception-to-NaN handling.
+
+Removed 34 owned formal/prototype executables. Retained source, objects,
+modules, archives and raw reference evidence preserve their hashes. Cleanup
+and hash-preserving compression recover 1,227,386,698 stored bytes. No owned
+executables remain in these workspaces. Evidence is retained under
+validation/results/sequential_general and sequential_general_formal.
+Original integration is MIT with retained sklearn/NumPy/SciPy terms. No public
+type or extension algorithm is added. No push is performed. Broader translation
+and numerical/API gaps remain unfinished.
