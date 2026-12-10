@@ -9,7 +9,7 @@ module sklearn_model_selection
   use sklearn_common
   use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_sparse,only:csr_matrix
-  use sklearn_sparse_ridge_cv,only:sparse_ridge_loo
+  use sklearn_sparse_ridge_cv,only:sparse_ridge_loo,dense_ridge_eigen_loo
   use sklearn_resampling
   use sklearn_linear_model
   use sklearn_metrics, only: r2_score
@@ -68,6 +68,7 @@ module sklearn_model_selection
     real(dp),allocatable::alphas_selected_(:),best_scores_(:),cv_scores_per_target_(:,:)
     logical :: store_cv_results=.false.
     character(64)::scoring='auto'
+    character(8)::gcv_mode='auto'
     type(index_split),allocatable::splits(:)
     integer :: cv=0
     real(dp) :: alpha_=0,best_score_=0
@@ -471,6 +472,7 @@ contains
     logical::valid_score,fit_possible
     integer :: i,j,best
     call require(.not.self%positive,'RidgeCV does not support positive coefficients')
+    call require(self%gcv_mode=='auto'.or.self%gcv_mode=='svd'.or.self%gcv_mode=='eigen','invalid RidgeCV gcv_mode')
     call require(.not.(self%select_alpha_per_target.and.self%scoring/='auto'), &
       'sklearn 1.6.1 per-target scoring requires a matrix target')
     call require(.not.(self%select_alpha_per_target.and.(self%cv/=0.or.allocated(self%splits))), &
@@ -492,6 +494,16 @@ contains
     model%fit_intercept=self%fit_intercept
     if(self%cv==0.and..not.allocated(self%splits)) then
       loo_model%fit_intercept=self%fit_intercept
+      if(self%gcv_mode=='eigen'.or.(self%gcv_mode=='auto'.and.size(x,1)<=size(x,2)))then
+        if(self%store_cv_results)then
+          if(allocated(self%cv_results_multi_))deallocate(self%cv_results_multi_)
+          call dense_ridge_eigen_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
+            sample_weight,self%cv_results_,self%scoring)
+        else
+          call dense_ridge_eigen_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
+            sample_weight,scoring=self%scoring)
+        endif
+      else
       if(self%store_cv_results)then
         if(allocated(self%cv_results_multi_))deallocate(self%cv_results_multi_)
         call weighted_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
@@ -500,10 +512,12 @@ contains
         call weighted_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
           sample_weight,scoring=self%scoring)
       endif
+      endif
       model%coef_=loo_model%coef_;model%intercept_=loo_model%intercept_;model%rank_=loo_model%rank_
       model%coef_matrix_=reshape(model%coef_,[1,size(x,2)]);model%intercepts_=[model%intercept_]
       model%n_features_in_=size(x,2);model%n_targets_=1;model%matrix_target_=.false.
       model%solver_='svd';model%converged_=.true.
+      if(self%gcv_mode=='eigen'.or.(self%gcv_mode=='auto'.and.size(x,1)<=size(x,2)))model%solver_='eigen'
       self%ridge=model
       if(self%select_alpha_per_target)then
         self%alphas_selected_=[self%alpha_];self%best_scores_=[self%best_score_]
@@ -613,6 +627,7 @@ contains
     logical::loo,unsupported_matrix_metric
     integer::k,j,best
     call require(.not.self%positive,'RidgeCV does not support positive coefficients')
+    call require(self%gcv_mode=='auto'.or.self%gcv_mode=='svd'.or.self%gcv_mode=='eigen','invalid RidgeCV gcv_mode')
     call require(.not.(self%select_alpha_per_target.and.(self%cv/=0.or.allocated(self%splits))), &
       'cv!=None and alpha_per_target=True are incompatible')
     if(allocated(self%alphas_selected_))deallocate(self%alphas_selected_)
@@ -624,7 +639,7 @@ contains
     unsupported_matrix_metric=.not.self%select_alpha_per_target.and.size(y,2)>1.and.(self%scoring=='neg_max_error'.or. &
       self%scoring=='neg_mean_gamma_deviance'.or.self%scoring=='neg_mean_poisson_deviance')
     call require(.not.(loo.and.unsupported_matrix_metric),'RidgeCV scorer does not support multiple outputs')
-    column%cv=self%cv;column%fit_intercept=self%fit_intercept;column%scoring=self%scoring
+    column%cv=self%cv;column%fit_intercept=self%fit_intercept;column%scoring=self%scoring;column%gcv_mode=self%gcv_mode
     column%store_cv_results=self%store_cv_results
     if(allocated(self%alphas))column%alphas=self%alphas
     if(allocated(self%splits))column%splits=self%splits
@@ -688,6 +703,7 @@ contains
     logical::valid_score,fit_possible
     integer :: i,j,best
     call require(.not.self%positive,'RidgeCV does not support positive coefficients')
+    call require(self%gcv_mode=='auto'.or.self%gcv_mode=='svd'.or.self%gcv_mode=='eigen','invalid RidgeCV gcv_mode')
     call require(.not.(self%select_alpha_per_target.and.self%scoring/='auto'), &
       'sklearn 1.6.1 per-target scoring requires a matrix target')
     call require(.not.(self%select_alpha_per_target.and.(self%cv/=0.or.allocated(self%splits))), &
@@ -714,10 +730,10 @@ contains
       if(self%store_cv_results)then
         if(allocated(self%cv_results_multi_))deallocate(self%cv_results_multi_)
         call sparse_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
-          sample_weight,self%cv_results_,self%scoring)
+          sample_weight,self%cv_results_,self%scoring,self%gcv_mode)
       else
         call sparse_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
-          sample_weight,scoring=self%scoring)
+          sample_weight,scoring=self%scoring,gcv_mode=self%gcv_mode)
       endif
       model%coef_=loo_model%coef_;model%intercept_=loo_model%intercept_;model%rank_=loo_model%rank_
       model%coef_matrix_=reshape(model%coef_,[1,x%n_cols]);model%intercepts_=[model%intercept_]
@@ -827,6 +843,7 @@ contains
     logical::loo,unsupported_matrix_metric
     integer::k,j,best
     call require(.not.self%positive,'RidgeCV does not support positive coefficients')
+    call require(self%gcv_mode=='auto'.or.self%gcv_mode=='svd'.or.self%gcv_mode=='eigen','invalid RidgeCV gcv_mode')
     call require(.not.(self%select_alpha_per_target.and.(self%cv/=0.or.allocated(self%splits))), &
       'cv!=None and alpha_per_target=True are incompatible')
     if(allocated(self%alphas_selected_))deallocate(self%alphas_selected_)
@@ -839,7 +856,7 @@ contains
     unsupported_matrix_metric=.not.self%select_alpha_per_target.and.size(y,2)>1.and.(self%scoring=='neg_max_error'.or. &
       self%scoring=='neg_mean_gamma_deviance'.or.self%scoring=='neg_mean_poisson_deviance')
     call require(.not.(loo.and.unsupported_matrix_metric),'RidgeCV scorer does not support multiple outputs')
-    column%cv=self%cv;column%fit_intercept=self%fit_intercept;column%scoring=self%scoring
+    column%cv=self%cv;column%fit_intercept=self%fit_intercept;column%scoring=self%scoring;column%gcv_mode=self%gcv_mode
     column%store_cv_results=self%store_cv_results
     if(allocated(self%alphas))column%alphas=self%alphas
     if(allocated(self%splits))column%splits=self%splits
@@ -885,7 +902,7 @@ contains
       do k=1,size(y,2)
         selected=self%alpha_
         if(self%select_alpha_per_target)selected=self%alphas_selected_(k)
-        call sparse_ridge_loo(loo_model,x,y(:,k),[selected],model%alpha,selected_score,single_scores,sample_weight)
+        call sparse_ridge_loo(loo_model,x,y(:,k),[selected],model%alpha,selected_score,single_scores,sample_weight,gcv_mode=self%gcv_mode)
         model%coef_matrix_(k,:)=loo_model%coef_;model%intercepts_(k)=loo_model%intercept_
       enddo
       model%n_features_in_=x%n_cols;model%n_targets_=size(y,2);model%matrix_target_=.true.

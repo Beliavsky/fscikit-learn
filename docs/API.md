@@ -20819,3 +20819,26 @@ and unchanged. Unused capacity values are excluded from finite-data checks.
 LOO, explicit folds/plans, target penalties, scorer restrictions and retained
 stored-result state follow the CSR interface. Explicit gcv_mode, COO storage
 and broader composition dispatch remain open work.
+
+
+## RidgeCV decomposition modes
+
+The gcv_mode character option accepts auto (default), svd and eigen; invalid
+values are rejected even for explicit CV. Auto uses a row-Gram eigensolve when
+n_samples<=n_features; otherwise it uses dense design SVD or sparse feature-
+covariance eigendecomposition. Explicit eigen forces the row-Gram route; svd
+forces dense SVD or sparse covariance decomposition. Valid modes are ignored
+by explicit integer/supplied-split CV, as in source. Matrix targets propagate
+the setting to every target and final selected-alpha reconstruction. CSC calls
+reuse the CSR mode setting.
+
+Dense Gram fitting centers and sqrt-weight-scales the design before its Gram
+product, then adds the unpenalized intercept direction. This uses a dense
+centered design workspace plus the n_samples-square Gram matrix. Sparse Gram
+fitting retains implicit centering; sparse forced-svd uses n_features-square
+covariance storage, which can be large on wide input. The source p-n covariance
+null-space truncation is retained for forced wide covariance fits. Native Jacobi
+eigen and existing SVD backends retain their documented rounding limits.
+The new adaptive dense wide route can change low bits from the former always-
+SVD implementation; source comparisons and explicit old/new audits record
+those changes without relaxing tolerances.

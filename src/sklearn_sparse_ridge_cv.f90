@@ -10,28 +10,57 @@ module sklearn_sparse_ridge_cv
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   implicit none
   private
-  public::sparse_ridge_loo
+  public::sparse_ridge_loo,dense_ridge_eigen_loo
 contains
-  subroutine sparse_ridge_loo(model,x,y,alphas,alpha_best,best_score,scores,sample_weight,cv_results,scoring)
+  subroutine sparse_ridge_loo(model,x,y,alphas,alpha_best,best_score,scores,sample_weight,cv_results,scoring,gcv_mode)
     class(linear_regression),intent(inout)::model
-    type(csr_matrix),intent(in)::x
+    type(csr_matrix),target,intent(in)::x
     real(dp),intent(in)::y(:),alphas(:)
     real(dp),intent(out)::alpha_best,best_score
     real(dp),allocatable,intent(out)::scores(:)
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp),optional,allocatable,intent(out)::cv_results(:,:)
+    character(*),optional,intent(in)::scoring,gcv_mode
+    call ridge_spectral_loo(model,y,alphas,alpha_best,best_score,scores,sample_weight,cv_results,scoring,gcv_mode,sparse=x)
+  end subroutine
+  subroutine dense_ridge_eigen_loo(model,x,y,alphas,alpha_best,best_score,scores,sample_weight,cv_results,scoring)
+    class(linear_regression),intent(inout)::model
+    real(dp),intent(in)::x(:,:),y(:),alphas(:)
+    real(dp),intent(out)::alpha_best,best_score
+    real(dp),allocatable,intent(out)::scores(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),optional,allocatable,intent(out)::cv_results(:,:)
     character(*),optional,intent(in)::scoring
+    call ridge_spectral_loo(model,y,alphas,alpha_best,best_score,scores,sample_weight,cv_results,scoring,'eigen',dense=x)
+  end subroutine
+  subroutine ridge_spectral_loo(model,y,alphas,alpha_best,best_score,scores,sample_weight,cv_results,scoring,gcv_mode,sparse,dense)
+    class(linear_regression),intent(inout)::model
+    type(csr_matrix),optional,target,intent(in)::sparse
+    real(dp),optional,intent(in)::dense(:,:)
+    type(csr_matrix),pointer::x
+    real(dp),intent(in)::y(:),alphas(:)
+    real(dp),intent(out)::alpha_best,best_score
+    real(dp),allocatable,intent(out)::scores(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),optional,allocatable,intent(out)::cv_results(:,:)
+    character(*),optional,intent(in)::scoring,gcv_mode
     real(dp),allocatable::w(:),sw(:),xm(:),b(:),g(:,:),q(:,:),eig(:),inverse(:),rhs(:),beta(:),row(:)
+    real(dp),allocatable::centered(:,:)
     real(dp),allocatable::dual(:),diagonal(:),errors(:),pred(:),best_coef(:),projected(:),a(:,:),means_dot(:)
     real(dp)::mass,ym,score,ratio,center,dot_value
-    integer::n,p,d,i,j,k,l,h,best,intercept_dim
+    integer::n,p,d,i,j,k,l,h,best,intercept_dim,nullspace_dim
     logical::gram
     character(64)::criterion
     type(ieee_status_type)::saved_status
     call ieee_get_status(saved_status);call ieee_set_halting_mode(ieee_all,.false.)
-    call x%validate();n=x%n_rows;p=x%n_cols
-    call require(n>0.and.p>0.and.size(y)==n,'RidgeCV sparse dimensions mismatch')
-    call require(all(ieee_is_finite(x%data)),'RidgeCV sparse data must be finite')
+    if(present(dense))then
+      call check_x(dense);n=size(dense,1);p=size(dense,2)
+    else
+      call require(present(sparse),'RidgeCV spectral design missing')
+      x=>sparse;call x%validate();n=x%n_rows;p=x%n_cols
+      call require(all(ieee_is_finite(x%data)),'RidgeCV sparse data must be finite')
+    endif
+    call require(n>0.and.p>0.and.size(y)==n,'RidgeCV spectral dimensions mismatch')
     call check_x(reshape(y,[n,1]))
     call require(size(alphas)>0,'RidgeCV needs candidate alphas')
     call require(all(ieee_is_finite(alphas)).and.all(alphas>0),'RidgeCV LOO alphas must be positive and finite')
@@ -48,20 +77,40 @@ contains
     call require(ieee_is_finite(mass),'RidgeCV weight sum must be finite')
     if(model%fit_intercept)then
       call require(mass>0,'RidgeCV needs positive total weight')
-      do i=1,n
-        do k=x%indptr(i),x%indptr(i+1)-1
-          xm(x%indices(k))=xm(x%indices(k))+w(i)*x%data(k)
+      if(present(dense))then
+        do j=1,p
+          xm(j)=ieee_mean(dense(:,j),w)
         enddo
-      enddo
-      xm=xm/mass;ym=ieee_mean(y,w)
+      else
+        do i=1,n
+          do k=x%indptr(i),x%indptr(i+1)-1
+            xm(x%indices(k))=xm(x%indices(k))+w(i)*x%data(k)
+          enddo
+        enddo
+        xm=xm/mass
+      endif
+      ym=ieee_mean(y,w)
     endif
     b=(y-ym)*sw
     call require(all(ieee_is_finite(b)).and.all(ieee_is_finite(xm)),'RidgeCV weighted data overflow')
-    gram=n<=p;d=n
+    gram=n<=p
+    if(present(gcv_mode))then
+      call require(gcv_mode=='auto'.or.gcv_mode=='eigen'.or.gcv_mode=='svd','invalid RidgeCV gcv_mode')
+      if(gcv_mode=='eigen')gram=.true.
+      if(gcv_mode=='svd')gram=.false.
+    endif
+    nullspace_dim=0
+    if(.not.gram)nullspace_dim=max(0,p-n)
+    d=n
     if(.not.gram)d=p+merge(1,0,model%fit_intercept)
     allocate(g(d,d),q(d,d),eig(d),inverse(d),rhs(d),beta(d),projected(d),row(p))
     g=0;rhs=0
-    if(gram)then
+    if(present(dense))then
+      call require(gram,'dense spectral fitting requires the eigen Gram route')
+      centered=(dense-spread(xm,1,n))*spread(sw,2,p)
+      g=matmul(centered,transpose(centered))
+      if(model%fit_intercept)g=g+spread(sw,2,n)*spread(sw,1,n)
+    else if(gram)then
       ! Pairwise sparse row products need only one dense row buffer. Duplicate
       ! entries are summed before taking products, and the input stays unchanged.
       allocate(means_dot(n));means_dot=0
@@ -122,6 +171,7 @@ contains
     best=1
     do l=1,size(alphas)
       inverse=1/(eig+alphas(l))
+      if(nullspace_dim>0)inverse(d-nullspace_dim+1:)=0
       if(model%fit_intercept)then
         if(gram)then
           inverse(intercept_dim)=0
@@ -164,7 +214,9 @@ contains
         if(score<=scores(best))cycle
       endif
       best=l
-      if(gram)then
+      if(present(dense))then
+        best_coef=matmul(transpose(centered),dual)
+      else if(gram)then
         best_coef=0
         do i=1,n
           do k=x%indptr(i),x%indptr(i+1)-1

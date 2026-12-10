@@ -22848,3 +22848,59 @@ Combined recovery is 1,391,647,388 bytes (about 1.30 GiB). Frozen
 source/dependency hashes pass after cleanup. Sources, objects, modules, archives,
 reports and diagnostics remain; no owned validation/preflight executables
 remain. Protected user files were not modified or staged.
+
+
+## RidgeCV auto/svd/eigen controls (2026-12-09)
+
+Added gcv_mode with auto, svd and eigen choices across dense/CSR/CSC fitting,
+including matrix targets and independent penalties. Auto now follows source's
+shape dispatch for dense inputs: row Gram for wide/square designs and SVD for
+tall designs. Sparse auto retains row-Gram/covariance shape dispatch; explicit
+choices force the corresponding route. Forced wide covariance follows source
+p-n null-space truncation. Valid choices do not alter explicit integer/plan CV;
+invalid values are rejected for all CV modes.
+
+Dense eigen fitting forms a centered, sqrt-weight-scaled design before the
+Gram product and reconstructs coefficients from its selected dual solution.
+It does not use implicit sparse centering. An initial preflight using sparse
+product ordering exposed four extra fields in one scalar-weighted one-row
+case; dedicated dense Gram construction restores all ten original scalar
+differences with no additional failure. That input and its source coefficients
+are retained as a native regression test. Earlier diagnostic fixtures remain
+under validation/results/ridge_cv_gcv_mode. Original typed integration remains
+MIT with existing sklearn BSD terms and source hashes recorded in
+validation/ridge_cv_gcv_mode_sources.json. Broader translation and numerical
+parity remain unfinished.
+
+
+Fresh fpm/public-facade integration passes with 320 dependency artifacts and
+3,883 frozen inputs. Both checked and optimized profiles pass eighteen native
+suites, all 792 new mode configurations/8,712 comparison groups and six invalid-
+mode rejection cases. Existing CSC (11,044 groups/five differences) and CSR
+(10,040 groups/four differences) full outputs, source fixtures and failure
+arrays are byte-identical to the prior milestone in each profile.
+
+Both profiles pass 2,420 per-target groups, 3,549 shared-matrix groups, 2,160
+explicit-plan groups, 2,280 registry groups, 1,800 scoring groups, 374 storage
+groups and 3,579 stacking groups across 193 fixtures. The 480-case scalar grid
+retains its ten previous differing fields and ten matching rejections. The
+3,840-group old/new compatibility audit records 185 checked and 193 optimized
+rounding changes, all restricted to wide LOO designs at unchanged tolerances;
+alpha, metadata, source fixtures and complete source failure arrays are
+unchanged. No failure is promoted to a pass. Both profiles preserve all 192
+original baseline old/new outputs and three existing Euclidean-distance source
+differences. Updated modules/interface consumers use -O3 only in optimized
+checks; drivers/dependencies remain checked. Full source/native/audit fixtures
+and hashes are retained under validation/results/ridge_cv_gcv_mode. Broader
+API/storage, performance and numerical parity remain unfinished.
+
+
+Terminal source/dependency/binary/reference audits pass. Cleanup removed
+62 verified owned validation TEMP executables, recovering 1,372,719,360
+stored bytes. Hash-preserving compression of 672 retained files saved
+73,913,525 additional bytes. Earlier preflight cleanup removed
+7 verified owned executables and recovered 135,013,128 stored bytes.
+Combined recovery is 1,581,646,013 bytes (about 1.47 GiB). Frozen
+source/dependency hashes pass after cleanup. Sources, objects, modules, archives,
+reports and diagnostics remain; no owned validation/preflight executables
+remain. Protected user files were not modified or staged.

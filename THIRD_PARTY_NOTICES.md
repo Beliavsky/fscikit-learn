@@ -1,3 +1,11 @@
+## RidgeCV decomposition mode controls
+
+RidgeCV auto/svd/eigen routing, sparse covariance null-space truncation and
+unpenalized intercept handling follow sklearn 1.6.1 `linear_model/_ridge.py`
+under its existing BSD terms. Original typed controls, centered dense Gram
+construction and native eigensolver integration remain MIT. Source
+hashes are recorded in `validation/ridge_cv_gcv_mode_sources.json`.
+
 ## CSC RidgeCV typed storage adapters
 
 CSC RidgeCV fitting, prediction and scoring use the existing attributed sklearn
