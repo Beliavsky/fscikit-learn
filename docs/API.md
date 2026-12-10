@@ -21112,3 +21112,20 @@ groups from 4,554 fits. No difference is normalized into a pass. These Source
 arithmetic controls already exist in the vendored optimizer; its defaults and
 other callers are unchanged. Original integration remains MIT with existing
 BSD attribution and validation/ridge_lbfgs_arithmetic_sources.json provenance.
+
+
+## Dense Ridge SAG/SAGA row-norm arithmetic (2026-12-10)
+
+Dense Ridge SAG/SAGA step-size calculation now reuses the existing NumPy
+row-norm adapter, matching sklearn.utils.extmath.row_norms' einsum reduction.
+Sparse row-norm arithmetic remains unchanged. The update equations and public
+stopping criteria are unchanged; the correct Lipschitz bound prevents rounding
+in the step size from changing exact zero-tolerance convergence epochs.
+
+The retained one-sample fixture converges in 23 dense epochs and 25 CSR epochs
+in Source. Both storage-specific counts and fitted coefficients are tested.
+The isolated full estimator corpus now has zero differing groups across
+4,554 successful fits and 31,731 result groups, with all 54 fit and 147 score
+rejections preserved. This covers the recorded corpus rather than complete
+sklearn equivalence. Existing NumPy BSD attribution is retained; original
+integration remains MIT. See validation/ridge_sag_norm_sources.json.

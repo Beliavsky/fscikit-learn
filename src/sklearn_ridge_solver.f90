@@ -5,7 +5,7 @@ module sklearn_ridge_solver
   use sklearn_common,only:dp,require,check_x,check_xy,solve_lower,solve_upper
   use sklearn_sparse,only:csr_matrix
   use sklearn_legacy_rng,only:legacy_random_state
-  use sklearn_kernel_dispatch,only:kernel_blas_inner_product,kernel_blas_dot,kernel_blas_transpose_column
+  use sklearn_kernel_dispatch,only:kernel_blas_inner_product,kernel_blas_dot,kernel_blas_transpose_column,kernel_dense_norm_squared
   use,intrinsic::iso_fortran_env,only:int64
   use,intrinsic::iso_c_binding,only:c_double
   use lbfgsb_module,only:setulb
@@ -484,7 +484,7 @@ contains
       if(op%is_sparse)then
         norm=sum(op%sparse%data(op%sparse%indptr(row):op%sparse%indptr(row+1)-1)**2)
       else
-        norm=sum(op%dense(row,:)**2)
+        norm=kernel_dense_norm_squared(op%dense(row,:))
       end if
       maxnorm=max(maxnorm,norm)
     end do

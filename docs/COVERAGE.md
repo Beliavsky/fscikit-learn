@@ -31091,3 +31091,53 @@ bytes. No owned formal/prototype executables remain. Evidence is retained
 under validation/results/ridge_lbfgs_arithmetic and ridge_lbfgs_trace.
 Original integration remains MIT with retained SciPy/L-BFGS-B/OpenBLAS BSD
 terms. No push is performed. Broader numerical/API parity remains unfinished.
+
+
+## Dense Ridge stochastic row-norm reduction (2026-12-10)
+
+Dense Ridge SAG/SAGA now computes its maximum squared row norm with the existing
+NumPy einsum-compatible adapter. The former sequential sum could change the
+step size by rounding and produce a different exact zero-tolerance stopping
+epoch. Sparse norms and convergence criteria are unchanged. A native
+single-sample regression records Source's distinct 23 dense / 25 CSR epochs
+and the associated fitted coefficients.
+
+The isolated 4,608-configuration corpus accepts 4,554 fits and compares 31,731
+groups with zero strict differences, removing its last SAGA iteration-count
+difference. All 54 Source fit rejections and 147 score rejections remain
+matched. This is parity for the recorded corpus, not universal sklearn parity.
+Preflight evidence is retained under validation/results/ridge_sag_norm;
+formal checked/optimized integration is recorded under
+validation/results/ridge_sag_norm_formal. Source hashes are in
+validation/ridge_sag_norm_sources.json. Original integration is MIT with
+retained NumPy/sklearn BSD terms; core public type counts remain unchanged.
+
+
+Terminal dense Ridge row-norm validation (2026-12-10):
+Fresh fpm/public-facade integration passes with 3,929 frozen inputs and 323
+matching dependency artifacts. Both checked and optimized profiles pass 34
+native suites and seven focused reference grids. Native regression preserves
+Source's distinct dense 23 / CSR 25 convergence epochs and coefficients for
+the recorded single-sample fixture, without changing the stopping criterion.
+
+The complete recorded estimator corpus now has strict parity: 4,608
+configurations, 4,554 successful fits and 31,731 result groups per profile,
+with zero numerical or metadata differences. All 54 Source fit and 147 score
+rejections remain matched, with unchanged inputs and Source oracles. The last
+SAGA iteration-count difference is removed. Spectral comparison passes 154
+cases / 308 groups, raw solvers pass 336 / 672, classifier solvers pass 1,104
+fits / 6,624 groups and 192 matching rejections, and explicit classifier
+folds pass 945 / 10,395 with six matching rejections. All 3,579 stacking/LOO
+groups across 193 fixtures and 192 unchanged historical baseline groups pass.
+Only three historical Euclidean baseline differences remain in this focused
+validator. Corpus parity is not universal sklearn equivalence.
+
+Terminal source/dependency/reference/binary audits and post-cleanup hashes
+pass. Removed 84 formal and two completed preflight executables. Sources,
+objects, modules, archives, Source oracles and diagnostics retain their hashes.
+Executable removal and hash-preserving compression recover 3,100,461,346 stored
+bytes. No owned formal/preflight executables remain. Evidence is retained
+under validation/results/ridge_sag_norm_formal and ridge_sag_norm.
+Original integration remains MIT with retained NumPy/sklearn BSD terms.
+No push is performed. The broader translation and numerical/API gaps remain
+unfinished.

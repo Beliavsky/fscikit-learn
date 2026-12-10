@@ -1,0 +1,49 @@
+{
+  "sklearn": "1.6.1",
+  "source_hashes": {
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\linear_model\\_ridge.py": "6eaae57cd5d1eae8e7b15c67a76caac797b4dcd27bb0ac51bac21050ca18a4fe",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\linear_model\\_base.py": "d9a38e2aea003351917b744f85fcb7d0a5f849b55b3d12480fbae560ebc38bd0",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\model_selection\\_search.py": "457db8894daf6a891cb3c91cf2d4593df0e260f9365fb3dfa4ebeff8ab63cc92",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\model_selection\\_validation.py": "51944bfda719d1d5602a83ae7bba4fbbc51e169de1520a1f0bb0c954e7d1f046",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\metrics\\_scorer.py": "4cea32cdfeaa287f0dd09f651ff8dc2016707cd0a2feebab585b6ef6bbc0e42a",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\metrics\\_regression.py": "60453695ff142bd8242274f894ad141fbc025814996f51b4507660bf6688dfd1",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\sparse\\_csc.py": "82b38f453c45b45e8ea01bb5107c3ced2bebce9ca954ce3ae1a9b780187357fe",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\model_selection\\_split.py": "1dc467b09b1b4903c15db0329ee5431e66a7d67c8e44f61ebe70885f33e5ff1b",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\class_weight.py": "be7858eed67ede59937b2f32a2e10ccee8b038cad4f0e5124f6fa7c81d2fb0fe",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\preprocessing\\_label.py": "c9940d5ffd1a2374363a790420ef5e9b50c2e7149903b32f3edb9d2c8f0a46cd",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\metrics\\_classification.py": "569fff857c6a27025ad6f4fb61a6ebc30cca07b35c786c8ce026af1fc0b7f7dd",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\validation.py": "ce83f87d98d22c85b70ea5733d61874816db8e7e3790f9b30ad15905e94f2612",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\_response.py": "ba600bd75b63c3c0e787965b082ba36147524db824c6d809a270b20a92d6a2a6",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\metrics\\_ranking.py": "1857a13da466d965db1ac18c9c383bc06eeb56aec146f4dcf3f0abe6bb9cdc21",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\multiclass.py": "55589d96c1ac5f6544630f53b68cbfb10c9b49446eef23f646c7e282af9e71ab",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\sparse\\_csr.py": "1f9054801ab5b3917e4d79b65acbf384e8fe02aa8729dfacd453bec533b76eb2",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\sparse\\_compressed.py": "c4fe3647a21a2ffa411577f2166834a8cf85d8516128903c7e7df6c9f33832bc",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\sparse\\linalg\\_isolve\\iterative.py": "5c6f02a6a8670996eaffd9f279776b04cb9ca8f551381ea62481a0fdd28165ae",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\linear_model\\_sag.py": "4955c990b8a0b7b53654b921029638300a329af4e9d97c6c4d16a8f0fda84fa5",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\ensemble\\_base.py": "a1d7f71030dd358bbae7b7a782e9a4410e9785976c16a82d12b16a319b705790",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\linalg\\_decomp.py": "ee08e2643d14a5c50835022b3db42900b4b81f009b5476c1cf4f238c54de0fe8",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\linalg\\_decomp_svd.py": "b65ecedcd76e71fa2e8b65b48673ade5715bbc21e58f09e665465d2302fecf06",
+    "C:\\fortran\\fscikit-learn\\vendor\\lapack-svd\\PROVENANCE.json": "8ed73c5f4762265df4850960272d0475caff69c2e6b28cb37d8b4ff5c16bfcbb",
+    "C:\\fortran\\fscikit-learn\\vendor\\lapack-svd\\LICENSE": "978539245c405775bf347b1256c36df4daf8b69a64b099e94b1d53742201621e",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\optimize\\_lbfgsb_py.py": "4891dbac82596fea16bfe5e4fa27671bd2a5aaf77b589a92d626423b7a4f7784",
+    "C:\\fortran\\fscikit-learn\\validation\\results\\ridge_lbfgs_trace\\__lbfgsb.c": "4b2ca77f4ce0e59af589986716e5a42bbc6f8321ecf4cf76436c210f7c1b4617",
+    "C:\\fortran\\fscikit-learn\\validation\\results\\ridge_lbfgs_trace\\__lbfgsb.h": "0280f8a5907a3eeec38859c1acd44deeef810da0589cce50ad57654f25f4d90f",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\linear_model\\_sag_fast.pyx.tp": "3fa2ae15d4dc3d0f614c3272d74478a21d7f70858823276a90df15ada1290fda",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\extmath.py": "8b608e1ba07b779dcb9cc063131494c36c64f602e4bbd8ba0dc26a9cad573720"
+  },
+  "license": "LICENSES/scikit-learn-COPYING",
+  "scope": "Dense Ridge SAG/SAGA maximum row norm follows NumPy einsum reduction via existing kernel adapter; sparse reduction and stopping criteria preserved",
+  "vendor_license": "vendor/lapack-svd/LICENSE",
+  "scipy_optimizer_source": [
+    {
+      "url": "https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/optimize/__lbfgsb.c",
+      "sha256": "4b2ca77f4ce0e59af589986716e5a42bbc6f8321ecf4cf76436c210f7c1b4617",
+      "file": "__lbfgsb.c"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/optimize/__lbfgsb.h",
+      "sha256": "0280f8a5907a3eeec38859c1acd44deeef810da0589cce50ad57654f25f4d90f",
+      "file": "__lbfgsb.h"
+    }
+  ]
+}

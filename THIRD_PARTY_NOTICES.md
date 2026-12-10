@@ -5123,3 +5123,13 @@ URLs and hashes, inspected for arithmetic/line-search parity, are recorded in
 validation/ridge_lbfgs_arithmetic_sources.json. No C optimizer runtime is linked
 or added; the existing native Fortran optimizer remains in use. Original typed
 integration is MIT with retained SciPy/L-BFGS-B/OpenBLAS BSD conditions.
+
+
+### Ridge SAG/SAGA dense row norms
+
+Dense Ridge stochastic step-size calculation reuses the NumPy 2.2.6 einsum
+row-norm reduction already implemented and attributed in sklearn_kernel_dispatch.
+Its Mark Wiebe / NumPy BSD attribution is retained. Dispatch and step-size
+semantics follow sklearn 1.6.1 utils/extmath.py and linear_model/_sag.py,
+with source hashes in validation/ridge_sag_norm_sources.json. Original typed
+integration is MIT; vendor sources and other callers are unchanged.
