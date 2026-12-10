@@ -781,7 +781,7 @@ contains
     task='START';csave='';iterations=0;evaluations=0
     do
       call setulb(p,memory,x,lower,upper,nbd,f,g,tol/epsilon(1._dp),tol, &
-        wa,iwa,task,-1,csave,lsave,isave,dsave)
+        wa,iwa,task,-1,csave,lsave,isave,dsave,ScipyNorm=.true.,MaxLineSearch=20,ScipyTriangular=.true.,ScipyCholesky=.true.)
       if(task(:2)=='FG')then
         residual=multiply(raw,x,.false.)-y
         if(allocated(op%offset))residual=residual-op%root_weight*kernel_blas_inner_product(x,op%offset)

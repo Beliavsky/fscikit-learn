@@ -5111,3 +5111,15 @@ and OpenBLAS provenance files. Ridge factor/filter semantics follow sklearn
 LICENSES/scikit-learn-COPYING and the existing SciPy/LAPACK/OpenBLAS notices.
 Original typed integration, workspace handling and scalar address padding are
 MIT. Source hashes and scope are in validation/ridge_thin_svd_sources.json.
+
+
+### Positive Ridge SciPy optimizer arithmetic
+
+The shared Ridge L-BFGS call opts into existing ScipyNorm, ScipyTriangular and
+ScipyCholesky adapters in vendor/lbfgsb. Their original attribution remains
+unchanged. Call semantics follow sklearn 1.6.1 linear_model/_ridge.py and
+SciPy 1.15.3 optimize/_lbfgsb_py.py plus __lbfgsb.c. The official pinned C/header
+URLs and hashes, inspected for arithmetic/line-search parity, are recorded in
+validation/ridge_lbfgs_arithmetic_sources.json. No C optimizer runtime is linked
+or added; the existing native Fortran optimizer remains in use. Original typed
+integration is MIT with retained SciPy/L-BFGS-B/OpenBLAS BSD conditions.

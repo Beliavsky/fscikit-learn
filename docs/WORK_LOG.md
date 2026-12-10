@@ -23370,3 +23370,56 @@ remain. Executable removal and hash-preserving compression recover 4,476,704,075
 stored bytes across this addition. No owned formal/prototype executables
 remain. Original integration is MIT with retained LAPACK/sklearn/NumPy/OpenBLAS
 terms. No push is performed. Full numerical/API parity remains unfinished.
+
+
+## Positive Ridge Source optimizer arithmetic (2026-12-10)
+
+The shared Ridge L-BFGS call now selects the existing SciPy norm-square,
+batched triangular and compact Cholesky arithmetic, with 20 line-search steps.
+This removes false floating-point plateaus without altering public stopping
+criteria or accepting additional numerical differences. One formerly failing
+zero-tolerance fixture now matches Source's full 62-event trace exactly and
+reaches the intended 25-iteration cap. Native dense/CSR tests retain Source
+finite-cap coefficient/active-set references.
+
+An isolated 4,608-configuration preflight accepts 4,554 fits and compares
+31,731 groups: all 24 former L-BFGS differing fields are removed. The one
+pre-existing SAGA iteration-count difference remains, with largest scaled
+numerical error about 4.9e-12. Source/rejection fixtures and tolerances are
+unchanged. Trace evidence is retained under validation/results/ridge_lbfgs_trace;
+formal checked/optimized integration is recorded under
+validation/results/ridge_lbfgs_arithmetic. Original integration is MIT with
+retained SciPy/L-BFGS-B/OpenBLAS BSD terms and source hashes in
+validation/ridge_lbfgs_arithmetic_sources.json. Core public type counts remain
+unchanged; broader numerical/API parity remains unfinished.
+
+
+Terminal positive Ridge arithmetic validation (2026-12-10):
+Fresh fpm/public-facade integration passes with 3,926 frozen inputs and 323
+matching dependency artifacts. Both checked and optimized profiles pass 33
+native suites and seven focused reference grids. The dense/CSR finite-cap
+regression matches independent sklearn coefficients and preserves Source
+iteration metadata. The formerly failing trace matches all 62 events exactly,
+including 37 objective/gradient evaluations and 25 accepted iterates.
+
+The full estimator corpus covers 4,608 configurations, 4,554 successful fits,
+31,731 groups, 54 matching fit rejections and 147 matching score rejections per
+profile. All 24 former L-BFGS differing groups are removed. Its sole retained
+difference is the unchanged SAGA iteration-count group. No failure is
+normalized into a pass; the independently compiled baseline arrays and Source
+oracles remain preserved. Spectral tests pass 154 cases / 308 groups, raw
+solvers pass 336 / 672, classifier solvers pass 1,104 fits / 6,624 groups and
+192 matching rejections, and explicit classifier folds pass 945 / 10,395 with
+six matching rejections. All 3,579 stacking/LOO groups across 193 fixtures and
+192 unchanged historical baseline groups pass. The three old Euclidean
+baseline differences remain, giving four retained strict groups per profile
+in this focused validator, reduced from 28 before this change.
+
+Terminal source/dependency/reference/binary audits and post-cleanup hashes
+pass. Removed 82 formal and four completed trace/prototype executables.
+Sources, objects, modules, archives, Source oracles and diagnostics remain.
+Executable removal and hash-preserving compression recover 3,045,763,019 stored
+bytes. No owned formal/prototype executables remain. Evidence is retained
+under validation/results/ridge_lbfgs_arithmetic and ridge_lbfgs_trace.
+Original integration remains MIT with retained SciPy/L-BFGS-B/OpenBLAS BSD
+terms. No push is performed. Broader numerical/API parity remains unfinished.

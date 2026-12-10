@@ -21090,3 +21090,25 @@ backends and storage limits. Original integration remains MIT with retained
 LAPACK/sklearn/NumPy/OpenBLAS third-party terms.
 
 The weighted checks above use sample weights shared across response columns and independent per-target penalties.
+
+
+## Positive Ridge SciPy optimizer arithmetic (2026-12-10)
+
+Ridge's L-BFGS path now opts into the existing internal SciPy-style norm-square,
+batched triangular and compact Cholesky updates, with the Source default of
+20 line-search steps. These controls affect the shared positive Ridge and
+RidgeClassifier solver, including their supported wrappers. The stopping
+criteria and public tolerances remain unchanged; no plateau is overridden.
+
+The former zero-tolerance finite-cap mismatch stopped one recorded fit after
+nine iterations instead of Source's 25. With these arithmetic controls all
+62 traced events match exactly: parameter vectors, 37 objective/gradient
+evaluations and 25 accepted iterates. Dense and CSR regression tests retain
+independent Source coefficients for the finite-cap active sets.
+
+The preflight full estimator corpus removes all 24 L-BFGS differing groups.
+Only the unchanged SAGA iteration-count group remains among 31,731 compared
+groups from 4,554 fits. No difference is normalized into a pass. These Source
+arithmetic controls already exist in the vendored optimizer; its defaults and
+other callers are unchanged. Original integration remains MIT with existing
+BSD attribution and validation/ridge_lbfgs_arithmetic_sources.json provenance.
