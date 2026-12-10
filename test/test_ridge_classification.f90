@@ -48,9 +48,10 @@ program test_ridge_classification
     wide(i,i)=1
   end do
   wide(:,5)=2; wide(:,6)=-wide(:,1)
-  model%alpha=0; call model%fit(wide,[-3,-3,9,9]); score=model%decision_function(wide)
-  call require(model%rank_==3.and.maxval(abs(score(:,1)-[-1._dp,-1._dp,1._dp,1._dp]))<1.e-12_dp, &
-    'rank-deficient wide minimum-norm solution')
+  model%solver='svd';model%alpha=0; call model%fit(wide,[-3,-3,9,9]); score=model%decision_function(wide)
+  call require(model%solver_=='svd'.and.maxval(abs(score(:,1)-[-1._dp,-1._dp,1._dp,1._dp]))<1.e-12_dp.and. &
+    maxval(abs(model%coef_(1,:)-[-4._dp,-8._dp,6._dp,6._dp,0._dp,4._dp]/7))<1.e-12_dp.and. &
+    abs(model%intercept_(1)-1._dp/7)<1.e-12_dp,'rank-deficient wide minimum-norm solution')
   cv%alphas=[1.e-5_dp,.1_dp,10._dp]; call cv%fit(wide,[-3,-3,9,9])
   call require(cv%rank_==3.and.all(ieee_is_finite(cv%cv_results_)),'stable full-row-span LOO calculation')
   stored=cv%cv_results_

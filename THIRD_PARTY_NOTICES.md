@@ -1,3 +1,12 @@
+## RidgeClassifier solver controls and scalar weights
+
+RidgeClassifier constructor controls, solver selection and fitted iteration
+metadata follow sklearn 1.6.1 linear_model/_ridge.py. Ensemble seed propagation
+follows ensemble/_base.py. Native preprocessing and solvers reuse the already
+attributed Ridge estimator backend. Original classifier bindings, scalar-weight
+generics, constructor clones and typed search integration are MIT. Existing
+sklearn/SciPy terms remain; hashes are in validation/ridge_classifier_solvers_sources.json.
+
 ## Sparse classifier GCV spectral ordering
 
 The classifier GCV kernel locally orders its eigendecomposition in ascending

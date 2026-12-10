@@ -20980,3 +20980,38 @@ separate evidence, and --source-reference for hash-verified source oracles.
 Native code is freshly compiled and executed; source fingerprints, fixtures
 and rejection checks remain verified. Original integration is MIT with
 retained third-party terms. Broader API/numerical translation is unfinished.
+
+
+## RidgeClassifier solver controls and scalar weights
+
+Direct ridge_classifier fitting exposes solver (auto, svd, cholesky, sparse_cg,
+lsqr, sag, saga, lbfgs), tol, max_iter, random_state and positive through the
+existing Ridge estimator backend. Dense auto selects Cholesky; sparse auto
+selects sparse CG, and positive auto selects L-BFGS-B. Storage/intercept/solver
+restrictions and stopping conventions follow the backend's documented Ridge
+contract. Scalar or vector weights work with dense, CSR and CSC vector/matrix
+targets, retaining classifier label coding and class weighting.
+
+solver_ records the selected fitting backend. n_iter_ is a per-head integer
+array: -1 represents Source None for solvers without reported iterations.
+Constructor clones preserve controls and clear coefficients, classes, iteration
+metadata and solver_. Typed parameter search accepts solver, tol, max_iter,
+random_state, positive and copy_X. Typed None restores max_iter=-1 or the
+native random_state=0 convention. Ensemble seeding forwards to direct base
+RidgeClassifier models; CV models do not expose that constructor parameter.
+
+copy_x is retained for construction/cloning/search compatibility. Feature
+inputs remain owned/read-only under the native interface, so copy_x=false does
+not enable Python-style in-place centering of the caller's array. Direct
+classifier rank_ now reports zero, as in the native Ridge fitting backend;
+Python RidgeClassifier has no rank_ attribute. The CV SVD decomposition retains
+its internal rank estimate. The earlier wide minimum-norm native regression
+now explicitly selects svd and checks its independently derived coefficient
+and intercept identity, rather than requiring direct-fit rank metadata.
+
+RidgeClassifierCV inherits the base storage type but has its own constructor
+contract. Base-only solver/iteration/positivity/copy controls must retain their
+defaults for CV fitting; unsupported changes reject. CV's existing alpha,
+scoring, class-weight, split-plan and stored-result contracts remain. Source
+signed-weight behavior, broader dtype support and remaining numerical/API
+translation remain unfinished.

@@ -558,6 +558,8 @@ contains
       model%random_state=value
     type is(perceptron)
       model%random_state=value
+    type is(ridge_classifier)
+      model%random_state=value
     type is(ridge)
       model%random_state=value
     class is(elastic_net)

@@ -30819,3 +30819,63 @@ Hash-preserving compression and executable removal recover 3,466,573,512 stored 
 the formal or isolated experiment workspaces. Original integration remains MIT
 with retained third-party terms. No push is made. Full numerical/API parity
 and the overall translation remain unfinished.
+
+
+## RidgeClassifier solver, scalar-weight and clone interfaces (2026-12-10)
+
+Added the existing Ridge backend's constructor controls to direct classifiers:
+auto/svd/cholesky/sparse_cg/lsqr/sag/saga/lbfgs, tolerance, iteration cap, seed
+and positive coefficients, with fitted solver_/n_iter_ metadata. Dense direct
+auto now follows Source Cholesky selection instead of the prior always-SVD
+route; sparse fitting retains Source sparse dispatch. Scalar-weight generics
+cover dense/CSR/CSC vector and matrix targets. Inherited CV scalar bindings
+retain their overrides; CV rejects unsupported base-only controls. Constructor
+clones and typed search preserve controls and reset learned state. Ensemble
+seeding includes direct RidgeClassifier while excluding its CV subclass.
+
+An isolated direct-source grid passes 1,104 accepted fits, 6,624 groups and
+192 matching rejections with zero strict differences at existing tolerances.
+Twelve base/CV scalar-weight routes match vector-weight fitting exactly.
+Fresh-package clone/search integration passes after rebuilding all interfaces;
+initial incremental checks correctly exposed stale Fortran module metadata.
+The isolated package uses short owned Windows paths to avoid build-object path
+limits. Sources, generated code and test evidence are retained under
+validation/results/ridge_class_cv_sparse_eigen_order and its recorded owned
+prototype workspaces.
+
+Direct rank_ metadata adopts the native Ridge zero sentinel; Source has no
+classifier rank_ attribute. The wide minimum-norm regression retains actual
+coefficient, intercept and decision checks with an explicit SVD solver. copy_x
+is preserved metadata while native feature arrays remain owned/read-only.
+Original integration is MIT with retained third-party attribution and source
+hashes in validation/ridge_classifier_solvers_sources.json. Core type counts
+remain 225 / 207 estimator-name counterparts; full translation is unfinished.
+
+
+Fresh fpm/public-facade integration and terminal audits pass with 3,908 frozen
+inputs and 323 matching dependency artifacts. Both checked and optimized
+profiles pass twenty-nine native suites and complete eighteen reference grids.
+The new direct solver grid passes 1,104 fits, 6,624 groups and 192 matching
+rejections with zero strict differences in each profile. Twelve scalar-weight
+routes, constructor clones, typed parameter/None handling, ensemble seeds and
+the independent wide coefficient identity pass. The wide dense auto test uses
+100,000 features through the dual solve rather than a feature-square SVD.
+
+The classifier CV source grids retain their original tolerances and explicit
+numerical-boundary diagnostics; sparse differing fields are 45 checked and
+43 optimized. Full retained strict totals are 146 checked and 144
+optimized. No existing difference is converted into a pass. Source inputs and
+oracles remain frozen. Unrelated RidgeCV mode, CSR/CSC, per-target, matrix,
+split-plan, registry, scoring and storage input/oracle/native-output fixtures
+remain byte-identical. The 3,840 scalar old/new groups and all 192 original
+baseline outputs remain unchanged. Direct dense classifier fitting now uses
+the selected shared Ridge backend; older dense classifier/fold outputs are
+validated against Source, without claiming byte identity to prior SVD output.
+
+Terminal source/dependency/reference/binary audits pass. Cleanup removes 96
+owned formal-validation and 3 earlier owned prototype executables. Sources,
+objects, modules, archives, reports and diagnostics remain. Executable removal
+and hash-preserving compression recover 3,746,209,526 stored bytes (about 3.49 GiB).
+Post-cleanup frozen hashes pass. No owned formal/prototype executables remain.
+Original integration remains MIT with retained third-party terms; nothing is
+pushed. Full numerical/API parity and the broader translation remain unfinished.

@@ -121,7 +121,11 @@ contains
       model=fresh_ridge_cv
     type is(ridge_classifier)
       fresh_ridge_classifier%alpha=model%alpha;fresh_ridge_classifier%fit_intercept=model%fit_intercept
-      fresh_ridge_classifier%class_weight_balanced=model%class_weight_balanced;model=fresh_ridge_classifier
+      fresh_ridge_classifier%class_weight_balanced=model%class_weight_balanced
+      fresh_ridge_classifier%solver=model%solver;fresh_ridge_classifier%tol=model%tol
+      fresh_ridge_classifier%max_iter=model%max_iter;fresh_ridge_classifier%random_state=model%random_state
+      fresh_ridge_classifier%positive=model%positive;fresh_ridge_classifier%copy_x=model%copy_x
+      model=fresh_ridge_classifier
     type is(nu_svc)
       call reset_nu_svc_fit(model)
     type is(svc)
@@ -710,6 +714,16 @@ contains
     type is(ridge_classifier)
       select case(name)
       case('alpha');model%alpha=value%as_real()
+      case('solver');model%solver=value%as_text()
+      case('tol');model%tol=value%as_real()
+      case('positive');model%positive=value%as_logical()
+      case('copy_X');model%copy_x=value%as_logical()
+      case('max_iter')
+        model%max_iter=-1
+        if(value%kind/=5)model%max_iter=value%as_integer()
+      case('random_state')
+        model%random_state=0
+        if(value%kind/=5)model%random_state=value%as_integer()
       case('fit_intercept');model%fit_intercept=value%as_logical()
       case('class_weight')
         model%class_weight_balanced=.false.
