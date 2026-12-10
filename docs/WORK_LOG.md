@@ -23473,3 +23473,40 @@ under validation/results/ridge_sag_norm_formal and ridge_sag_norm.
 Original integration remains MIT with retained NumPy/sklearn BSD terms.
 No push is performed. The broader translation and numerical/API gaps remain
 unfinished.
+
+
+## Raw Euclidean baseline oracle correction (2026-12-10)
+
+The historical integration helper called sklearn.euclidean_distances on
+separate overlapping slices, then unconditionally zeroed its diagonal. That
+post-call normalization described an early direct-difference implementation
+and no longer represented the raw sklearn contract. It is removed. The native
+Euclidean implementation is unchanged: all three historical datasets match
+untouched sklearn output bit-for-bit, including cancellation-sized diagonal
+values for distinct input views. Explicit self-input handling remains governed
+by sklearn's own identity semantics.
+
+The baseline audit now independently compares its reference helper against
+raw sklearn output and rejects post-call oracle changes. An intentional
+zero-diagonal negative control is rejected. Optional historical-report replay
+records the former normalized arrays, raw Source values and unchanged native
+outputs, preserving provenance rather than silently discarding discrepancies.
+The current Ridge controller requires raw-oracle baseline parity.
+
+Checked and optimized executable replays pass all 384 baseline groups with
+zero Source differences and no old/new native output changes. Six explicit
+historical oracle-correction records are retained (three per profile). All
+compiled numerical sources and prior dependency artifacts are hash-unchanged;
+only the Python reference/audit/controller files changed. Earlier reports
+with three Euclidean differences are retained as historical normalized-oracle
+comparisons, not evidence of three mismatches against raw sklearn. Existing
+native and estimator-corpus validation is preserved. This correction does not
+establish universal sklearn parity. Evidence is retained under
+validation/results/euclidean_raw_oracle; original project licensing is unchanged.
+
+
+Raw-oracle replay cleanup passes: three owned replay executables were removed
+with recorded hashes and sizes, recovering 102,957,137 stored bytes. Numerical
+input/dependency hashes and retained replay evidence remain verified. The
+intentional normalized-oracle negative control is preserved alongside the
+384 passing raw-source groups and six historical correction records.

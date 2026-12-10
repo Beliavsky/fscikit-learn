@@ -228,8 +228,8 @@ def main():
                 if label=='stacking':assert all(x['passed'] for x in data['checks'])
                 if label=='baseline':
                     assert len(data['checks'])==192 and all(x['unchanged'] for x in data['checks'])
-                    assert len(data['strict_source_differences'])==3
-                    current['strict_failures']+=3
+                    assert len(data['strict_source_differences'])==0
+                    assert data['oracle_policy']=='raw_sklearn' and all(x['exact_raw_source'] for x in data['oracle_checks'])
                 save()
         current['status']='complete_with_retained_failures' if current['strict_failures'] else 'complete'
         save()

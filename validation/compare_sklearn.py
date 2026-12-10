@@ -57,9 +57,8 @@ def reference(x, y, labels):
     expected["pca_transform"] = pca.transform(x)
     expected["svd_values"] = np.linalg.svd(x, compute_uv=False)[:min(3, x.shape[1])]
     expected["euclidean"] = mt.pairwise.euclidean_distances(x[:7], x[:9])
-    # sklearn's norm expansion can leave ~1e-7 cancellation on identical rows;
-    # the Fortran direct-difference implementation returns their exact distance.
-    np.fill_diagonal(expected["euclidean"], 0)
+    # Preserve raw norm-expansion output for distinct overlapping views.
+    # Only sklearn's own self-input route should enforce a zero diagonal.
     expected["cosine"] = mt.pairwise.cosine_similarity(x[:7], x[:9])
     expected["rbf"] = mt.pairwise.rbf_kernel(x[:7], x[:9])
     km = cl.KMeans(n_clusters=3, init=x[:3].copy(), n_init=1, tol=0, algorithm="lloyd").fit(x)

@@ -9,7 +9,9 @@ import hashlib
 import json
 import subprocess
 import numpy as np
+import sklearn
 from sklearn.metrics import adjusted_rand_score
+from sklearn.metrics.pairwise import euclidean_distances
 from compare_sklearn import reference
 
 
@@ -22,10 +24,18 @@ def main():
     parser.add_argument('--executable', required=True, type=Path)
     parser.add_argument('--legacy', required=True, type=Path)
     parser.add_argument('--report', required=True, type=Path)
+    parser.add_argument('--historical-report', type=Path,
+                        help='Preserve an explicit comparison with the former normalized oracle.')
     args = parser.parse_args()
     folder = args.report.parent/(args.report.stem+'_data')
     folder.mkdir(exist_ok=True)
     checks, differences, regressions, artifacts = [], [], [], {}
+    oracle_checks, corrections = [], []
+    historical = None
+    if args.historical_report:
+        historical = json.loads(args.historical_report.read_text())
+        for path, value in historical['artifacts'].items():
+            assert sha(path) == value, path
     for seed, classes in [(7, 2), (42, 3), (2026, 4)]:
         rng = np.random.default_rng(seed)
         x = rng.normal(size=(80, 5)) @ rng.normal(size=(5, 5))
@@ -47,6 +57,23 @@ def main():
             native[name] = values
             artifacts[str(output.resolve())] = sha(output)
         expected = reference(x, y, labels)
+        raw_euclidean = euclidean_distances(x[:7], x[:9])
+        assert np.array_equal(expected['euclidean'], raw_euclidean, equal_nan=True), 'Euclidean oracle was modified after sklearn returned it'
+        raw_flat = raw_euclidean.ravel(order='F')
+        oracle_checks.append(dict(seed=seed, exact_raw_source=True,
+                                  raw_diagonal=np.diag(raw_euclidean).tolist(),
+                                  native_exact_raw_source=bool(np.array_equal(native['new']['euclidean'], raw_flat, equal_nan=True))))
+        if historical is not None:
+            prior = [x for x in historical['strict_source_differences'] if x['seed'] == seed and x['api'] == 'euclidean']
+            assert len(prior) == 1
+            prior = prior[0]
+            assert np.array_equal(native['new']['euclidean'], prior['actual'], equal_nan=True)
+            assert np.array_equal(native['old']['euclidean'], prior['old'], equal_nan=True)
+            assert not np.array_equal(prior['expected'], raw_flat, equal_nan=True)
+            assert np.array_equal(native['new']['euclidean'], raw_flat, equal_nan=True)
+            corrections.append(dict(seed=seed, api='euclidean', reason='Removed historical post-call diagonal normalization',
+                                    historical_expected=prior['expected'], raw_source=raw_flat.tolist(),
+                                    native=prior['actual'], native_unchanged=True, raw_source_exact=True))
         assert native['new'].keys() == native['old'].keys() == expected.keys()
         source_file = folder/f'source_{seed}.json'
         source_file.write_text(json.dumps({k:np.asarray(v).tolist() for k,v in expected.items()}, indent=2)+'\n')
@@ -73,7 +100,12 @@ def main():
         artifacts[str(data.resolve())] = sha(data)
         artifacts[str(source_file.resolve())] = sha(source_file)
     report = dict(checks=checks, strict_source_differences=differences, old_new_differences=regressions,
-                  legacy_sha256=sha(args.legacy), new_sha256=sha(args.executable), artifacts=artifacts)
+                  legacy_sha256=sha(args.legacy), new_sha256=sha(args.executable), artifacts=artifacts,
+                  oracle_policy='raw_sklearn', sklearn=sklearn.__version__, oracle_checks=oracle_checks,
+                  oracle_corrections=corrections,
+                  historical_report_sha256=sha(args.historical_report) if args.historical_report else None,
+                  validator_sha256=sha(__file__),
+                  reference_sha256=sha(Path(__file__).with_name('compare_sklearn.py')))
     args.report.write_text(json.dumps(report, indent=2)+'\n')
     print(len(checks), 'baseline groups,', len(differences), 'strict source differences,',
           len(regressions), 'changed old/new outputs')
