@@ -21042,3 +21042,22 @@ strictly recorded. With two positive-weight rows and a fitted intercept, each
 LOO fit sees one effective row, so its prediction equals that row's coded target.
 This yields an independent weighted error formula for diagnosing alpha ties;
 the diagnostic does not remove any comparison failure.
+
+
+## Dense RidgeClassifierCV explicit-fold final refits (2026-12-10)
+
+Dense integer/supplied-fold CV prepares labels and full-data effective weights
+before evaluating folds, then refits the selected alpha through the shared
+RidgeClassifier automatic solver, following sklearn 1.6.1 GridSearchCV refit.
+It no longer performs an unused full-data SVD before evaluating folds. Class
+weights are applied once; fold training and final fitting receive the same
+prepared effective weights. Full-data class/indicator metadata is retained.
+Explicit fits use the native Ridge zero rank_ sentinel. Disabled result storage
+retains any previous LOO results as before.
+
+For positive-alpha wide Cholesky fits this avoids a feature-square allocation.
+The native 8-by-100000 regression covers stratified integer folds and supplied
+plans with vector/column targets and scalar/vector weights. Its held-out score
+and weighted coefficients match independent orthogonal-feature identities and
+sklearn. Singular solves that fall back to SVD retain the shared backend's
+storage limits; this change does not replace that fallback.

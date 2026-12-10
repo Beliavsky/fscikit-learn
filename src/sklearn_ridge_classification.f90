@@ -271,6 +271,17 @@ contains
       call require(all(self%alphas>=0),'RidgeClassifierCV alphas must be nonnegative')
       call require(.not.self%store_cv_results,'cv!=None and store_cv_results=True are incompatible')
     endif
+    if(self%cv/=0.or.allocated(self%splits))then
+      if(present(matrix_y))then
+        call check_xy(x,size(matrix_y,1))
+        call ridge_class_matrix_targets(self,size(x,1),matrix_y,w,targets,sample_weight,matrix_class_weight)
+      else
+        call check_xy(x,size(vector_y))
+        call ridge_class_targets(self,size(x,1),vector_y,w,targets,sample_weight,vector_class_weight)
+      endif
+      call ridge_class_explicit_cv(self,x,w,targets,vector_y,matrix_y)
+      return
+    endif
     if(self%cv==0.and..not.allocated(self%splits).and.size(x,1)<=size(x,2))then
       if(present(matrix_y))then
         call check_xy(x,size(matrix_y,1))
@@ -294,10 +305,6 @@ contains
     else
       call ridge_class_setup(self,x,vector_y,w,xm,ym,b,s,u,v,sample_weight,vector_class_weight)
     end if
-    if(self%cv/=0.or.allocated(self%splits))then
-      call ridge_class_explicit_cv(self,x,w,s,u,v,b,xm,ym,vector_y,matrix_y)
-      return
-    endif
     n=size(x,1); p=size(x,2); k=size(b,2); positive=count(w>0)
     call require(positive>=2,'RidgeClassifierCV needs at least two positive-weight samples')
     total=sum(w); projection=matmul(transpose(u),b)
@@ -373,9 +380,9 @@ contains
     call ridge_class_coefficients(self,self%alpha_,s,u,v,b,xm,ym)
   end subroutine
 
-  subroutine ridge_class_explicit_cv(self,x,w,s,u,v,b,xm,ym,vector_y,matrix_y)
+  subroutine ridge_class_explicit_cv(self,x,w,targets,vector_y,matrix_y)
     class(ridge_classifier_cv),intent(inout)::self
-    real(dp),intent(in)::x(:,:),w(:),s(:),u(:,:),v(:,:),b(:,:),xm(:),ym(:)
+    real(dp),intent(in)::x(:,:),w(:),targets(:,:)
     integer,optional,intent(in)::vector_y(:),matrix_y(:,:)
     type(index_split),allocatable::folds(:)
     type(kfold)::plain
@@ -486,7 +493,7 @@ contains
       endif
     enddo
     self%alpha_=self%alphas(best);self%best_score_=self%cv_scores_(best);self%alpha=self%alpha_
-    call ridge_class_coefficients(self,self%alpha_,s,u,v,b,xm,ym)
+    call ridge_class_dense_refit(self,x,targets,w)
   end subroutine
 
   function argmax_rows(values)result(indices)

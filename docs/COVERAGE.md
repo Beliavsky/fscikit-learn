@@ -30934,3 +30934,48 @@ removal and hash-preserving compression recover 3,821,400,696 stored bytes.
 Evidence is retained under validation/results/ridge_classifier_dense_gram.
 Original integration is MIT with retained third-party terms. The broader
 translation and numerical/API parity remain unfinished.
+
+
+## Dense classifier explicit-fold solver refits (2026-12-10)
+
+Dense RidgeClassifierCV explicit folds now prepare full-data labels/weights
+without an initial SVD, and refit the selected alpha using the same automatic
+Ridge backend as Source. Full-data class weights are applied once. Existing
+fold selection/scoring is retained; final coefficients follow the selected
+base-estimator solver rather than the former always-SVD route. Native rank_
+uses the zero non-SVD sentinel. Positive-alpha wide Cholesky fitting avoids
+feature-square storage; singular SVD fallback limits remain documented.
+
+Isolated source comparison passes 945 configurations, 10,395 groups and six
+matching rejections without strict differences. Both native and sklearn
+8-by-100000 integer/supplied-fold cases match independent held-out accuracy
+and weighted coefficient identities. Formal checked/optimized validation is
+recorded under validation/results/ridge_classifier_explicit_refit.
+Original integration remains MIT with retained third-party attribution and
+source hashes in validation/ridge_classifier_explicit_refit_sources.json.
+
+
+Terminal explicit-fold solver-refit validation (2026-12-10):
+Fresh fpm/public-facade integration passes with 3,915 frozen inputs and 323
+matching dependency artifacts. Both checked and optimized profiles pass 31
+native suites and complete 19 reference grids. Explicit-fold comparison passes
+945 fits, 10,395 groups and six matching rejections with no differences in
+each profile. Direct solver comparison still passes 1,104 fits, 6,624 groups
+and 192 matching rejections with no differences. Independent 8-by-100000
+integer/supplied-fold weighted refits pass through the public facade.
+
+The original tolerances and raw numerical-boundary differences are retained:
+dense square/wide grids have 117 checked / 115 optimized fields; sparse grids
+have 45 / 43; named scoring retains its 79 zero-weight stored-result fields.
+Full strict totals remain 263 checked / 259 optimized. No difference is
+normalized or converted into a pass. Nine unrelated RidgeCV input/oracle/output
+fixtures remain byte-identical, with all 3,840 scalar old/new groups and 192
+baseline outputs unchanged. Source/dependency/reference/binary audits pass.
+
+Removed 102 formal and three completed prototype executables. Sources,
+objects, modules, archives and reports retain their hashes. Executable removal
+and hash-preserving compression recover 3,946,189,253 stored bytes. Post-cleanup
+frozen-input/dependency checks pass, with no owned validation executables left.
+Evidence is retained under validation/results/ridge_classifier_explicit_refit.
+Original integration remains MIT with retained third-party terms. No push is
+performed. The broader translation and numerical/API parity remain unfinished.

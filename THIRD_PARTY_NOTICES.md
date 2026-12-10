@@ -5089,3 +5089,13 @@ _compute_precision_cholesky_from_precisions, including reversed lower Cholesky
 for full/tied matrices. The shared factor-only entry point avoids calculating
 an unused precision matrix. Original sklearn/OpenBLAS/NumPy BSD notices remain;
 original native integration remains MIT, with no new external runtime.
+
+
+### RidgeClassifierCV dense explicit-fold final refit
+
+The dense CV preparation/refit dispatch follows sklearn 1.6.1
+linear_model/_ridge.py (_BaseRidgeCV.fit and RidgeClassifierCV.fit), with
+GridSearchCV final-estimator semantics from model_selection/_search.py.
+Original typed integration is MIT. Retain the sklearn BSD-3-Clause license
+in LICENSES/scikit-learn-COPYING; source hashes and scope are recorded in
+validation/ridge_classifier_explicit_refit_sources.json.
