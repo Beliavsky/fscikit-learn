@@ -1,6 +1,12 @@
 ! Ridge classification contracts: sklearn 1.6.1 linear_model/_ridge.py.
 ! BSD-3-Clause attribution retained in LICENSES/scikit-learn-COPYING.
 module sklearn_ridge_classification
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc,csr_active_prefix
+  use sklearn_ridge_estimator_core,only:fit_ridge_estimator
+  use sklearn_ridge_solver,only:ridge_solver_options,ridge_solution
+  use sklearn_sparse_classifier_cv,only:sparse_classifier_loo
+  use,intrinsic::iso_fortran_env,only:int64
   use sklearn_common, only: dp,require,check_xy,unique_labels,label_index,dense_svd
   use sklearn_metrics, only: accuracy_score
   use sklearn_fold_splitters,only:kfold,stratified_kfold
@@ -21,12 +27,22 @@ module sklearn_ridge_classification
     real(dp), allocatable :: coef_(:,:),intercept_(:)
   contains
     procedure,private::fit_vector=>ridge_class_fit,fit_matrix=>ridge_class_matrix_fit
-    generic::fit=>fit_vector,fit_matrix
-    procedure :: decision_function=>ridge_class_decision
-    procedure :: predict=>ridge_class_predict
-    procedure :: predict_matrix=>ridge_class_predict_matrix
+    procedure,private::fit_sparse_vector=>ridge_class_sparse_fit,fit_sparse_matrix=>ridge_class_sparse_matrix_fit
+    procedure,private::fit_csc_vector=>ridge_class_csc_fit,fit_csc_matrix=>ridge_class_csc_matrix_fit
+    generic::fit=>fit_vector,fit_matrix,fit_sparse_vector,fit_sparse_matrix,fit_csc_vector,fit_csc_matrix
+    procedure,private::decision_dense=>ridge_class_decision,decision_sparse=>ridge_class_sparse_decision
+    procedure,private::decision_csc=>ridge_class_csc_decision
+    generic::decision_function=>decision_dense,decision_sparse,decision_csc
+    procedure,private::predict_dense=>ridge_class_predict,predict_sparse=>ridge_class_sparse_predict
+    procedure,private::predict_csc=>ridge_class_csc_predict
+    generic::predict=>predict_dense,predict_sparse,predict_csc
+    procedure,private::predict_matrix_dense=>ridge_class_predict_matrix,predict_matrix_sparse=>ridge_class_sparse_predict_matrix
+    procedure,private::predict_matrix_csc=>ridge_class_csc_predict_matrix
+    generic::predict_matrix=>predict_matrix_dense,predict_matrix_sparse,predict_matrix_csc
     procedure,private::score_vector=>ridge_class_score,score_matrix=>ridge_class_matrix_score
-    generic::score=>score_vector,score_matrix
+    procedure,private::score_sparse_vector=>ridge_class_sparse_score,score_sparse_matrix=>ridge_class_sparse_matrix_score
+    procedure,private::score_csc_vector=>ridge_class_csc_score,score_csc_matrix=>ridge_class_csc_matrix_score
+    generic::score=>score_vector,score_matrix,score_sparse_vector,score_sparse_matrix,score_csc_vector,score_csc_matrix
   end type
   type, extends(ridge_classifier) :: ridge_classifier_cv
     real(dp), allocatable :: alphas(:),cv_scores_(:),cv_results_(:,:,:)
@@ -38,7 +54,11 @@ module sklearn_ridge_classification
   contains
     procedure,private::fit_vector=>ridge_class_cv_fit,fit_matrix=>ridge_class_cv_matrix_fit
     procedure,private::fit_scalar_vector=>ridge_class_cv_scalar_vector,fit_scalar_matrix=>ridge_class_cv_scalar_matrix
-    generic::fit=>fit_scalar_vector,fit_scalar_matrix
+    procedure,private::fit_sparse_vector=>ridge_class_cv_sparse_fit,fit_sparse_matrix=>ridge_class_cv_sparse_matrix_fit
+    procedure,private::fit_sparse_scalar_vector=>ridge_class_cv_sparse_scalar_vector,fit_sparse_scalar_matrix=>ridge_class_cv_sparse_scalar_matrix
+    procedure,private::fit_csc_vector=>ridge_class_cv_csc_fit,fit_csc_matrix=>ridge_class_cv_csc_matrix_fit
+    procedure,private::fit_csc_scalar_vector=>ridge_class_cv_csc_scalar_vector,fit_csc_scalar_matrix=>ridge_class_cv_csc_scalar_matrix
+    generic::fit=>fit_scalar_vector,fit_scalar_matrix,fit_sparse_scalar_vector,fit_sparse_scalar_matrix,fit_csc_scalar_vector,fit_csc_scalar_matrix
   end type
 contains
   recursive real(dp) function numpy_sum(values) result(total)
@@ -68,16 +88,26 @@ contains
     end if
   end function
   subroutine ridge_class_setup(self,x,y,w,xmean,ymean,b,s,u,v,sample_weight,class_weight)
-    class(ridge_classifier), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: y(:)
-    real(dp), allocatable, intent(out) :: w(:),xmean(:),ymean(:),b(:,:),s(:),u(:,:),v(:,:)
-    real(dp), intent(in), optional :: sample_weight(:),class_weight(:)
-    real(dp), allocatable :: targets(:,:),a(:,:),cw(:)
-    real(dp) :: total,cutoff
-    integer, allocatable :: encoded(:)
-    integer :: n,p,c,k,i
-    call check_xy(x,size(y)); n=size(y); p=size(x,2)
+    class(ridge_classifier),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),allocatable,intent(out)::w(:),xmean(:),ymean(:),b(:,:),s(:),u(:,:),v(:,:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    real(dp),allocatable::targets(:,:)
+    call check_xy(x,size(y))
+    call ridge_class_targets(self,size(x,1),y,w,targets,sample_weight,class_weight)
+    call ridge_class_decompose(self,x,targets,w,xmean,ymean,b,s,u,v)
+  end subroutine
+  subroutine ridge_class_targets(self,n,y,w,targets,sample_weight,class_weight)
+    class(ridge_classifier),intent(inout)::self
+    integer,intent(in)::n,y(:)
+    real(dp),allocatable,intent(out)::w(:),targets(:,:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    real(dp),allocatable::cw(:)
+    real(dp)::total
+    integer,allocatable::encoded(:)
+    integer::c,k,i
+    call require(n>0.and.size(y)==n,'RidgeClassifier target sample count mismatch')
     self%classes_=unique_labels(y); c=size(self%classes_)
     call require(c>=1,'RidgeClassifier requires a nonempty target')
     self%multilabel_=.false.;self%n_outputs_=1
@@ -113,7 +143,6 @@ contains
         targets(i,encoded(i))=1
       end if
     end do
-    call ridge_class_decompose(self,x,targets,w,xmean,ymean,b,s,u,v)
   end subroutine
 
   subroutine ridge_class_decompose(self,x,targets,w,xmean,ymean,b,s,u,v)
@@ -489,20 +518,27 @@ contains
     integer,intent(in)::y(:,:)
     real(dp),allocatable,intent(out)::w(:),xmean(:),ymean(:),b(:,:),s(:),u(:,:),v(:,:)
     real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
-    real(dp),allocatable::targets(:,:),local_weight(:),class_product(:)
+    real(dp),allocatable::targets(:,:)
+    call check_xy(x,size(y,1))
+    call ridge_class_matrix_targets(self,size(x,1),y,w,targets,sample_weight,class_weight)
+    call ridge_class_decompose(self,x,targets,w,xmean,ymean,b,s,u,v)
+  end subroutine
+  subroutine ridge_class_matrix_targets(self,n,y,w,targets,sample_weight,class_weight)
+    class(ridge_classifier),intent(inout)::self
+    integer,intent(in)::n,y(:,:)
+    real(dp),allocatable,intent(out)::w(:),targets(:,:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    real(dp),allocatable::local_weight(:),class_product(:)
     real(dp)::total_weight
     integer,allocatable::all_classes(:),local_classes(:)
-    integer::n,q,j,i,c
+    integer::q,j,i,c
+    call require(n>0.and.size(y,1)==n,'RidgeClassifier target sample count mismatch')
     call require(size(y,2)>0,'RidgeClassifier target has no outputs')
     if(size(y,2)==1)then
-      if(present(class_weight))then
-        call ridge_class_setup(self,x,y(:,1),w,xmean,ymean,b,s,u,v,sample_weight,class_weight)
-      else
-        call ridge_class_setup(self,x,y(:,1),w,xmean,ymean,b,s,u,v,sample_weight)
-      end if
+      call ridge_class_targets(self,n,y(:,1),w,targets,sample_weight,class_weight)
       return
-    end if
-    call check_xy(x,size(y,1));n=size(y,1);q=size(y,2)
+    endif
+    q=size(y,2)
     all_classes=unique_labels(reshape(y,[size(y)]))
     call require(size(all_classes)<=2,'RidgeClassifier requires multilabel indicators for multiple outputs')
     self%multilabel_=.true.;self%n_outputs_=q;self%classes_=[(j-1,j=1,q)]
@@ -532,8 +568,8 @@ contains
     ! LabelBinarizer(pos_label=1,neg_label=-1) preserves nonzero indicator
     ! values when pos_label is 1, including noncanonical two-label inputs.
     targets=real(y,dp);where(y==0)targets=-1
-    call ridge_class_decompose(self,x,targets,w,xmean,ymean,b,s,u,v)
   end subroutine
+
   subroutine ridge_class_matrix_fit(self,x,y,sample_weight,class_weight)
     class(ridge_classifier),intent(inout)::self
     real(dp),intent(in)::x(:,:)
@@ -561,5 +597,387 @@ contains
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     score=accuracy_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+
+  subroutine ridge_class_sparse_refit(self,x,targets,w)
+    class(ridge_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::targets(:,:),w(:)
+    type(ridge_solver_options)::options
+    type(ridge_solution)::fit
+    fit=fit_ridge_estimator(x,targets,[self%alpha],options,self%fit_intercept,w)
+    self%coef_=fit%coefficients;self%intercept_=fit%intercept
+    self%n_features_in_=x%n_cols;self%rank_=0
+  end subroutine
+  subroutine ridge_class_sparse_fit_core(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    real(dp),allocatable::w(:),targets(:,:)
+    call x%validate()
+    call require(x%n_cols>0.and.all(ieee_is_finite(x%data)),'invalid RidgeClassifier sparse features')
+    call require(ieee_is_finite(self%alpha),'nonfinite RidgeClassifier alpha')
+    call require(self%alpha>=0,'RidgeClassifier alpha must be nonnegative')
+    call ridge_class_targets(self,x%n_rows,y,w,targets,sample_weight,class_weight)
+    call ridge_class_sparse_refit(self,x,targets,w)
+  end subroutine
+  subroutine ridge_class_sparse_matrix_fit_core(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    real(dp),allocatable::w(:),targets(:,:)
+    call x%validate()
+    call require(x%n_cols>0.and.all(ieee_is_finite(x%data)),'invalid RidgeClassifier sparse features')
+    call require(ieee_is_finite(self%alpha),'nonfinite RidgeClassifier alpha')
+    call require(self%alpha>=0,'RidgeClassifier alpha must be nonnegative')
+    call ridge_class_matrix_targets(self,x%n_rows,y,w,targets,sample_weight,class_weight)
+    call ridge_class_sparse_refit(self,x,targets,w)
+  end subroutine
+  subroutine ridge_class_cv_sparse_fit(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    call ridge_class_cv_sparse_core(self,csr_active_prefix(x),sample_weight,vector_y=y,vector_class_weight=class_weight)
+  end subroutine
+  subroutine ridge_class_cv_sparse_matrix_fit(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    call ridge_class_cv_sparse_core(self,csr_active_prefix(x),sample_weight,matrix_y=y,matrix_class_weight=class_weight)
+  end subroutine
+  subroutine ridge_class_cv_sparse_scalar_vector(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),intent(in)::sample_weight
+    real(dp),optional,intent(in)::class_weight(:)
+    call ridge_class_cv_sparse_fit(self,x,y,spread(sample_weight,1,x%n_rows),class_weight)
+  end subroutine
+  subroutine ridge_class_cv_sparse_scalar_matrix(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),intent(in)::sample_weight
+    real(dp),optional,intent(in)::class_weight(:)
+    call ridge_class_cv_sparse_matrix_fit(self,x,y,spread(sample_weight,1,x%n_rows),class_weight)
+  end subroutine
+  subroutine ridge_class_cv_sparse_core(self,x,sample_weight,vector_y,matrix_y,vector_class_weight,matrix_class_weight)
+    class(ridge_classifier_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:),vector_class_weight(:),matrix_class_weight(:)
+    integer,optional,intent(in)::vector_y(:),matrix_y(:,:)
+    real(dp),allocatable::w(:),targets(:,:)
+    call x%validate()
+    call require(x%n_cols>0.and.all(ieee_is_finite(x%data)),'invalid RidgeClassifierCV sparse features')
+    call require(self%scoring=='auto'.or.known_scorer(self%scoring),'unknown RidgeClassifierCV scorer')
+    if(.not.allocated(self%alphas))self%alphas=[.1_dp,1._dp,10._dp]
+    call require(size(self%alphas)>0,'RidgeClassifierCV needs candidate alphas')
+    call require(all(ieee_is_finite(self%alphas)),'nonfinite RidgeClassifierCV alphas')
+    if(self%cv==0.and..not.allocated(self%splits))then
+      call require(all(self%alphas>0),'RidgeClassifierCV LOO alphas must be positive')
+    else
+      call require(all(self%alphas>=0),'RidgeClassifierCV alphas must be nonnegative')
+      call require(.not.self%store_cv_results,'cv!=None and store_cv_results=True are incompatible')
+    endif
+    if(present(vector_y))then
+      call ridge_class_targets(self,x%n_rows,vector_y,w,targets,sample_weight,vector_class_weight)
+    else
+      call ridge_class_matrix_targets(self,x%n_rows,matrix_y,w,targets,sample_weight,matrix_class_weight)
+    endif
+    if(self%cv/=0.or.allocated(self%splits))then
+      call ridge_class_sparse_explicit_cv(self,x,w,targets,vector_y,matrix_y)
+    else
+      if(self%store_cv_results)then
+        call sparse_classifier_loo(x,targets,w,self%alphas,self%fit_intercept,self%scoring,self%coef_,self%intercept_, &
+          self%alpha_,self%best_score_,self%cv_scores_,self%cv_results_)
+      else
+        call sparse_classifier_loo(x,targets,w,self%alphas,self%fit_intercept,self%scoring,self%coef_,self%intercept_, &
+          self%alpha_,self%best_score_,self%cv_scores_)
+      endif
+      self%alpha=self%alpha_
+    endif
+    self%n_features_in_=x%n_cols;self%rank_=0
+  end subroutine
+  function ridge_class_sparse_decision(self,x)result(scores)
+    class(ridge_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::scores(:,:)
+    type(csr_matrix)::active
+    call require(allocated(self%coef_),'RidgeClassifier is not fitted')
+    active=csr_active_prefix(x)
+    call require(active%n_cols==self%n_features_in_.and.all(ieee_is_finite(active%data)),'invalid RidgeClassifier sparse query')
+    scores=active%matmul(transpose(self%coef_))+spread(self%intercept_,1,x%n_rows)
+  end function
+  function ridge_class_sparse_predict(self,x)result(labels)
+    class(ridge_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::labels(:)
+    real(dp),allocatable::scores(:,:)
+    call require(.not.self%multilabel_,'multilabel RidgeClassifier requires predict_matrix')
+    scores=self%decision_function(x)
+    if(size(self%classes_)==1)then
+      call require(all(scores(:,1)<=0),'single-class RidgeClassifier prediction index exceeds fitted classes')
+      labels=spread(self%classes_(1),1,x%n_rows)
+    else if(size(self%classes_)==2)then
+      labels=self%classes_(merge(2,1,scores(:,1)>0))
+    else
+      labels=self%classes_(maxloc(scores,dim=2))
+    endif
+  end function
+  function ridge_class_sparse_predict_matrix(self,x)result(labels)
+    class(ridge_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::labels(:,:)
+    if(self%multilabel_)then
+      labels=merge(1,0,self%decision_function(x)>0)
+    else
+      labels=reshape(self%predict(x),[x%n_rows,1])
+    endif
+  end function
+  real(dp)function ridge_class_sparse_score(self,x,y,sample_weight)result(score)
+    class(ridge_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    score=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+  real(dp)function ridge_class_sparse_matrix_score(self,x,y,sample_weight)result(score)
+    class(ridge_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    score=accuracy_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+  function ridge_class_rows(x,rows)result(subset)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::rows(:)
+    type(csr_matrix)::subset
+    integer(int64)::total
+    integer::i,k,first,last
+    call require(all(rows>=1).and.all(rows<=x%n_rows),'RidgeClassifierCV CSR row index out of range')
+    call require(size(rows,kind=int64)<int(huge(1),int64),'RidgeClassifierCV CSR row count exceeds integer capacity')
+    subset%n_rows=size(rows);subset%n_cols=x%n_cols
+    allocate(subset%indptr(size(rows)+1));subset%indptr(1)=1;total=0
+    do i=1,size(rows)
+      total=total+int(x%indptr(rows(i)+1),int64)-x%indptr(rows(i))
+      call require(total<int(huge(1),int64),'RidgeClassifierCV CSR fold exceeds integer capacity')
+      subset%indptr(i+1)=int(total)+1
+    enddo
+    allocate(subset%indices(int(total)),subset%data(int(total)));k=1
+    do i=1,size(rows)
+      first=x%indptr(rows(i));last=x%indptr(rows(i)+1)-1
+      subset%indices(k:k+last-first)=x%indices(first:last);subset%data(k:k+last-first)=x%data(first:last)
+      k=k+last-first+1
+    enddo
+  end function
+  subroutine ridge_class_sparse_explicit_cv(self,x,w,targets,vector_y,matrix_y)
+    class(ridge_classifier_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::w(:),targets(:,:)
+    integer,optional,intent(in)::vector_y(:),matrix_y(:,:)
+    type(index_split),allocatable::folds(:)
+    type(kfold)::plain
+    type(stratified_kfold)::stratified
+    type(ridge_classifier)::model
+    real(dp),allocatable::decision(:,:)
+    real(dp)::score,fold_score
+    integer,allocatable::fold_true(:,:),fold_prediction(:,:)
+    logical::possible,zero_mass,valid_score
+    integer::i,j,best,n
+    n=x%n_rows
+    if(allocated(self%splits))then
+      call require(size(self%splits)>0,'RidgeClassifierCV needs at least one split')
+      folds=self%splits
+      do j=1,size(folds)
+        call require(allocated(folds(j)%train).and.allocated(folds(j)%test),'RidgeClassifierCV split indices must be allocated')
+        call require(all(folds(j)%train>=1).and.all(folds(j)%train<=n),'RidgeClassifierCV train index out of bounds')
+        call require(all(folds(j)%test>=1).and.all(folds(j)%test<=n),'RidgeClassifierCV test index out of bounds')
+      enddo
+    else
+      call require(self%cv>=2,'RidgeClassifierCV cv must be zero (LOO) or at least two')
+      if(present(vector_y))then
+        stratified%n_splits=self%cv;folds=stratified%split(vector_y)
+      else if(size(matrix_y,2)==1)then
+        stratified%n_splits=self%cv;folds=stratified%split(matrix_y(:,1))
+      else
+        plain%n_splits=self%cv;folds=plain%split(n)
+      endif
+    endif
+    possible=.false.
+    do j=1,size(folds)
+      if(size(folds(j)%train)==0)cycle
+      if(self%fit_intercept.and.all(w(folds(j)%train)==0))cycle
+      possible=.true.
+    enddo
+    call require(possible,'all RidgeClassifierCV training folds failed')
+    self%cv_scores_=spread(0._dp,1,size(self%alphas));best=1
+    model%fit_intercept=self%fit_intercept
+    do i=1,size(self%alphas)
+      model%alpha=self%alphas(i);score=0
+      do j=1,size(folds)
+        if(size(folds(j)%train)==0.or.size(folds(j)%test)==0)then
+          score=ieee_value(0._dp,ieee_quiet_nan);cycle
+        endif
+        zero_mass=all(w(folds(j)%train)==0)
+        if(zero_mass.and.self%fit_intercept)then
+          score=ieee_value(0._dp,ieee_quiet_nan);cycle
+        endif
+        ! Effective class/sample weights are computed on the full target once,
+        ! exactly as RidgeClassifierCV._prepare_data before GridSearchCV.
+        if(present(vector_y))then
+          if(zero_mass)then
+            call model%fit(ridge_class_rows(x,folds(j)%train),vector_y(folds(j)%train))
+          else
+            call model%fit(ridge_class_rows(x,folds(j)%train),vector_y(folds(j)%train),w(folds(j)%train))
+          endif
+        else
+          if(zero_mass)then
+            call model%fit(ridge_class_rows(x,folds(j)%train),matrix_y(folds(j)%train,:))
+          else
+            call model%fit(ridge_class_rows(x,folds(j)%train),matrix_y(folds(j)%train,:),w(folds(j)%train))
+          endif
+        endif
+        if(zero_mass)then
+          model%coef_=0;model%intercept_=0
+        endif
+        if(.not.classifier_uses_decisions(self%scoring).and..not.model%multilabel_.and.size(model%classes_)==1)then
+          decision=model%decision_function(ridge_class_rows(x,folds(j)%test))
+          if(any(decision(:,1)>0))then
+            score=ieee_value(0._dp,ieee_quiet_nan);cycle
+          endif
+        endif
+        ! Source explicit-CV validation is unweighted, even for weighted fits.
+        if(self%scoring=='auto')then
+          if(present(vector_y))then
+            score=score+model%score(ridge_class_rows(x,folds(j)%test),vector_y(folds(j)%test))
+          else
+            score=score+model%score(ridge_class_rows(x,folds(j)%test),matrix_y(folds(j)%test,:))
+          endif
+        else
+          if(present(vector_y))then
+            fold_true=reshape(vector_y(folds(j)%test),[size(folds(j)%test),1])
+          else
+            fold_true=matrix_y(folds(j)%test,:)
+          endif
+          if(classifier_uses_decisions(self%scoring))then
+            fold_prediction=spread(spread(0,1,size(folds(j)%test)),2,size(fold_true,2))
+          else
+            fold_prediction=model%predict_matrix(ridge_class_rows(x,folds(j)%test))
+          endif
+          decision=model%decision_function(ridge_class_rows(x,folds(j)%test))
+          fold_score=classifier_named_score(self%scoring,fold_true,fold_prediction,decision,model%classes_,valid_score)
+          if(valid_score)then
+            score=score+fold_score
+          else
+            score=ieee_value(0._dp,ieee_quiet_nan)
+          endif
+        endif
+      enddo
+      self%cv_scores_(i)=score/size(folds)
+      if(i>1)then
+        if(ieee_is_nan(self%cv_scores_(i)))cycle
+        if(ieee_is_nan(self%cv_scores_(best)))then
+          best=i
+        else if(self%cv_scores_(i)>self%cv_scores_(best))then
+          best=i
+        endif
+      endif
+    enddo
+    self%alpha_=self%alphas(best);self%best_score_=self%cv_scores_(best);self%alpha=self%alpha_
+    call ridge_class_sparse_refit(self,x,targets,w)
+  end subroutine
+  subroutine ridge_class_sparse_fit(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    call ridge_class_sparse_fit_core(self,csr_active_prefix(x),y,sample_weight,class_weight)
+  end subroutine
+  subroutine ridge_class_sparse_matrix_fit(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    call ridge_class_sparse_matrix_fit_core(self,csr_active_prefix(x),y,sample_weight,class_weight)
+  end subroutine
+  subroutine ridge_class_csc_fit(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    call ridge_class_sparse_fit(self,csr_from_csc(x),y,sample_weight,class_weight)
+  end subroutine
+  subroutine ridge_class_csc_matrix_fit(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    call ridge_class_sparse_matrix_fit(self,csr_from_csc(x),y,sample_weight,class_weight)
+  end subroutine
+  subroutine ridge_class_cv_csc_fit(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier_cv),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    call ridge_class_cv_sparse_fit(self,csr_from_csc(x),y,sample_weight,class_weight)
+  end subroutine
+  subroutine ridge_class_cv_csc_scalar_vector(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier_cv),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),intent(in)::sample_weight
+    real(dp),optional,intent(in)::class_weight(:)
+    call ridge_class_cv_csc_fit(self,x,y,spread(sample_weight,1,x%n_rows),class_weight)
+  end subroutine
+  subroutine ridge_class_cv_csc_matrix_fit(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier_cv),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
+    call ridge_class_cv_sparse_matrix_fit(self,csr_from_csc(x),y,sample_weight,class_weight)
+  end subroutine
+  subroutine ridge_class_cv_csc_scalar_matrix(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier_cv),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),intent(in)::sample_weight
+    real(dp),optional,intent(in)::class_weight(:)
+    call ridge_class_cv_csc_matrix_fit(self,x,y,spread(sample_weight,1,x%n_rows),class_weight)
+  end subroutine
+  function ridge_class_csc_decision(self,x)result(values)
+    class(ridge_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    values=self%decision_function(csr_from_csc(x))
+  end function
+  function ridge_class_csc_predict(self,x)result(values)
+    class(ridge_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,allocatable::values(:)
+    values=self%predict(csr_from_csc(x))
+  end function
+  function ridge_class_csc_predict_matrix(self,x)result(values)
+    class(ridge_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,allocatable::values(:,:)
+    values=self%predict_matrix(csr_from_csc(x))
+  end function
+  real(dp)function ridge_class_csc_score(self,x,y,sample_weight)result(score)
+    class(ridge_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    score=self%score(csr_from_csc(x),y,sample_weight)
+  end function
+  real(dp)function ridge_class_csc_matrix_score(self,x,y,sample_weight)result(score)
+    class(ridge_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    score=self%score(csr_from_csc(x),y,sample_weight)
   end function
 end module

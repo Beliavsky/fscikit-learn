@@ -20905,3 +20905,55 @@ infinities. Current comparison grids retain these as strict storage failures;
 they are not normalized or hidden. Finite responses, fitted models, predictions
 and score values match in those fixtures. Sparse classifier designs and full
 backend-level numerical equivalence remain unfinished.
+
+
+## CSR/CSC RidgeClassifier and RidgeClassifierCV
+
+Both classifier types overload fit, decision_function, predict, predict_matrix
+and score for owned csr_matrix and csc_matrix inputs. Vector and matrix integer
+targets retain the dense label-binarization and class-weight conventions.
+RidgeClassifierCV also accepts scalar fit weights with either sparse format.
+CSC adapters make owned CSR storage copies; the feature matrix is not converted
+to a dense array. CSR adapters honor the active compressed prefix without
+modifying the caller's allocated capacity. Duplicate entries and unsorted
+indices are handled by the numerical sparse traversals.
+
+Sparse LOO selection uses a sample Gram matrix when n_samples <= n_features
+and a feature covariance matrix otherwise, with an unpenalized intercept
+direction when requested. Storage includes dense Gram/covariance matrices of
+order min(n_samples,n_features+1), response matrices and final coefficients;
+this is not a linear-memory eigensolver. Named scoring uses the existing
+classifier identity-response contract. Enabled storage owns error tensors or
+named-score predictions; disabled storage retains earlier tensors. Sparse
+rank_ is zero rather than an estimated numerical rank.
+
+Integer and supplied-plan CV slice CSR rows, preserving index order and
+repetitions. Class/sample weights are computed before fold slicing; held-out
+scoring is unweighted. Fold fits and the final explicit-CV refit use the
+existing matrix-free sparse Ridge auto/sparse-CG backend with its default
+1e-4 tolerance. Direct sparse RidgeClassifier uses that same fitting backend.
+Dense fits continue to use the existing dense solver. Supported named scoring
+and fold-failure behavior follow the dense classifier CV interface.
+
+These are direct estimator interfaces. Sparse composition/search support
+continues to depend on each wrapper's documented base-estimator list. Full
+RidgeClassifier solver controls, callable CV scoring and broader parity remain
+unfinished. Original typed integration is MIT; sklearn/SciPy terms and source
+hashes are retained in validation/ridge_class_cv_sparse_sources.json.
+
+
+Sparse classifier fitting retains the current native classifier restriction
+to finite nonnegative sample/class weights with positive total effective
+weight. A direct source probe confirms that negative sample weights fail
+Source LOO, while explicit Source CV may return a fitted model with NaN
+coefficients. That signed-weight explicit-CV behavior is not implemented by
+this sparse addition and remains a separate API gap.
+
+
+Sparse LOO class-response ties are numerically sensitive. The initial source
+grid retains 259 strict differing fields across 65 cases: 55 cases have class
+winner gaps below 7.5e-16 and ten have zero-design alpha ties. Candidate stored
+responses match at the existing tolerance, and sklearn scorers applied to the
+native responses reproduce native scores; nevertheless selected penalties and
+final predictions may differ. No response, label or penalty is normalized to
+hide those differences. The coverage log records these limits explicitly.

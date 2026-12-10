@@ -30702,3 +30702,68 @@ reports and diagnostics. Combined executable removal and compression recover
 no owned validation/preflight executables remain. Original integration remains
 MIT with retained third-party terms. Nothing is pushed; wider translation and
 documented numerical/API gaps remain unfinished.
+
+
+## CSR/CSC RidgeClassifier and RidgeClassifierCV (2026-12-10)
+
+Added direct CSR/CSC fit, decision, prediction and score interfaces for vector,
+one-column and multilabel targets. Sparse CV supports LOO, integer folds,
+supplied/repeated index plans, registered scoring, scalar/vector weights and
+stored-result retention. Dense and sparse fitting share unchanged target
+encoding and effective class/sample-weight preparation. CSC adapters own CSR
+copies; active compressed prefixes, duplicates and unsorted entries are kept
+in sparse storage. Explicit CV and base classifier fits reuse matrix-free
+sparse Ridge. LOO uses bounded Gram/covariance storage without a dense feature
+copy. The native 2,000-by-100,000 explicit-CV test would require 1.6 GB as a
+dense design and passes through the sparse fitting/query interface.
+
+The initial source preflight generates 5,844 configurations, accepts 4,383
+fits, compares 48,213 groups and matches 1,463 rejections. It retains 259
+strict differing fields across 65 LOO cases. Ten cases are zero-design alpha
+ties with identical zero coefficients and score ranges below 2.5e-15. The
+other 55 have numerically tied candidate class responses with winner gaps
+no larger than 7.5e-16. All stored candidate responses pass the original
+comparison tolerance. Re-evaluating those native responses with actual sklearn
+scorers reproduces the native candidate scores. Changed argmax labels can
+change selected penalties and final fitted predictions; these are retained
+strict failures, not normalized values or passing certificates. Current
+comparer diagnostics independently identify all 65 cases without changing
+any comparison or tolerance.
+
+Additional weight/class-weight/scalar/one-column/repeated-plan/error controls
+pass 216 accepted fits, 2,376 groups and 32 matching rejections across 246
+configurations. A hash-verified source-oracle replay reproduces that result.
+The formal optimized sparse run reuses frozen source oracles while computing
+fresh native results. Signed classifier weights remain unsupported: Source
+LOO rejects the probed negative weights, whereas explicit Source CV can return
+NaN coefficients. Other documented solver/callback/composition gaps remain.
+Original integration is MIT; retained sklearn/SciPy terms and source hashes
+are recorded in validation/ridge_class_cv_sparse_sources.json. Evidence is
+under validation/results/ridge_class_cv_sparse. Broader translation remains
+unfinished; 225 public types and 207 estimator-name counterparts are unchanged.
+
+
+Fresh fpm/public-facade integration and terminal audits pass with 3,902 frozen
+inputs and 323 matching dependency artifacts. Both checked and optimized
+profiles pass twenty-seven native suites and complete seventeen reference
+grids. The full sparse grid generates 6,090 configurations, accepts 4,599 fits,
+compares 50,589 groups and matches 1,493 source rejections in each profile.
+Source inputs, oracles and generated-rejection fixtures are hash-identical
+across profiles; optimized native results are computed independently.
+Sparse strict differing fields: 259 checked and 45 optimized.
+Every new difference retains a diagnosed LOO response tie or zero-design
+alpha tie; no differing field is converted into a pass. Prior strict fields
+remain visible, for 360 checked and 146 optimized total fields.
+
+The preceding classifier-fold and RidgeCV mode, CSR/CSC, per-target, matrix,
+split-plan, registry, scoring and storage inputs/oracles/native outputs remain
+byte-identical to the prior audited fixtures in both profiles. The original
+192 baseline outputs remain unchanged, as do the 3,840-group old/new scalar
+outputs. Existing matrix-classifier alpha-tie certificates remain explicit.
+No tolerance is relaxed. Sources, modules, objects, archives and reports are
+retained; post-cleanup audits verify their frozen hashes. Cleanup removes
+90 owned formal-validation and 9 owned preflight executables.
+Hash-preserving compression and executable removal recover 3,561,034,232 stored bytes
+(about 3.32 GiB). No owned validation/preflight executables remain. Original
+integration remains MIT with retained third-party terms. Nothing is pushed;
+full numerical/API parity and the overall translation remain unfinished.

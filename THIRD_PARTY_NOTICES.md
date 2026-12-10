@@ -1,3 +1,13 @@
+## Sparse RidgeClassifier and RidgeClassifierCV
+
+CSR/CSC classifier preprocessing, GCV Gram/covariance decomposition, effective
+class/sample weighting and explicit sparse-CG folds follow sklearn 1.6.1
+`linear_model/_ridge.py` and `_base.py` under existing BSD terms. Sparse-CG
+reuses the already attributed Ridge solver; compressed storage uses existing
+SciPy-compatible native adapters. Original matrix-output kernel, typed sparse
+bindings and sparse row selection are MIT. Source hashes are recorded in
+`validation/ridge_class_cv_sparse_sources.json`.
+
 ## RidgeClassifierCV registered scorers
 
 Registered-score response selection, positive-label/domain checks and LOO
