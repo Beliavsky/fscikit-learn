@@ -1,0 +1,120 @@
+"""Validate sparse RFE/RFECV, retaining the raw near-zero OLS ranking difference.
+
+First run results/recursive_sparse/package_preflight.py and Source generators.
+The raw comparer still exits nonzero for any numerical mismatch. This controller
+records the known failure separately from passing native integration checks.
+"""
+from pathlib import Path
+import hashlib,json,os,shutil,subprocess,sys
+ROOT=Path(__file__).resolve().parents[1]
+OUT=ROOT/'validation/results/recursive_sparse_formal'
+PROTOTYPE=ROOT/'validation/results/recursive_sparse'
+MODULES=['sklearn_recursive_selection','sklearn_feature_selection','sklearn']
+TESTS=['test_recursive_sparse','test_recursive_selection','test_selection','test_pipeline_selection',
+       'test_pipeline','test_search','test_sequential_composition','test_sparse_model_selection']
+DRIVERS=['reference_recursive_sparse_driver','reference_recursive_selection_driver','invalid_input_driver']
+GUARDS={'unfitted':'RFE has no fitted regression estimator','bad_shape':'RFE feature count mismatch',
+ 'bad_csr':'compressed sparse first pointer must be one','bad_target':'X and y sample counts differ',
+ 'dense_only':'RFE estimator has no native sparse fit',
+ 'missing_importance':'RFE auto importance requires coef_ or feature_importances_'}
+sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
+read=lambda p:json.loads(Path(p).read_text())
+canonical=lambda v:json.dumps(v,sort_keys=True)
+
+def main():
+ OUT.mkdir(exist_ok=True)
+ package_path=PROTOTYPE/'package_report.json';package=read(package_path)
+ assert package['status']=='passed'and all(sha(p)==h for p,h in package['inputs'].items())
+ assert 'Sparse RFE/RFECV: PASS'in(PROTOTYPE/'package.log').read_text()
+ work=Path(package['workspace']);consumer=work/'consumer'
+ assert sha(consumer/'app/main.f90')==sha(ROOT/'test/test_recursive_sparse.f90')
+ cache=PROTOTYPE/'reference/report.json';source=read(cache);provenance=read(PROTOTYPE/'reference_provenance.json')
+ assert provenance['cache_sha256']==sha(cache)
+ assert provenance['replay_generator_sha256']==sha(ROOT/'validation/compare_recursive_sparse.py')
+ assert provenance['driver_sha256']==sha(ROOT/'app/reference_recursive_sparse_driver.f90')
+ sources=read(ROOT/'validation/recursive_sparse_sources.json')['sources']
+ assert sources==provenance['source_hashes']and all(sha(p)==h for p,h in sources.items())
+ assert len(source['cases'])==300 and source['source_calls']==300
+ assert [(f['case'],f['field'])for f in source['failures']]==[('nan_0','ranking')]
+ tracked=subprocess.check_output(['git','ls-files'],cwd=ROOT,text=True).splitlines()
+ paths=[ROOT/p for p in tracked if p.startswith(('src/','test/','app/','example/','vendor/','LICENSES/'))
+  or p.startswith('validation/')and p.endswith('.py')or p in['fpm.toml','LICENSE','THIRD_PARTY_NOTICES.md']]
+ paths += [ROOT/p for p in['validation/check_recursive_sparse.py','validation/compare_recursive_sparse.py',
+  'validation/recursive_sparse_sources.json','test/test_recursive_sparse.f90','app/reference_recursive_sparse_driver.f90']]
+ paths += [cache,PROTOTYPE/'reference_provenance.json',PROTOTYPE/'ranking_diagnosis.json',PROTOTYPE/'source_edges.json',
+  package_path,PROTOTYPE/'package.log']
+ fc=Path('C:/Programs/Octave-11.1.0/mingw64/bin/gfortran.exe')
+ shim=ROOT/'validation/results/range_parameters/deps_fresh/windows_locale_copy.o';paths += [fc,shim]
+ frozen={str(p):sha(p)for p in paths}
+ r={'status':'running','workspace':str(work),'inputs':frozen,'source_hashes':sources,'artifacts':{},'binaries':{},'profiles':{}}
+ def save():(OUT/'report.json').write_text(json.dumps(r,indent=2)+'\n')
+ env=dict(os.environ,PATH=str(fc.parent)+os.pathsep+os.environ['PATH'],OMP_NUM_THREADS='1',OPENBLAS_NUM_THREADS='1')
+ def run(command,label,expected=0):
+  with(OUT/(label+'.log')).open('w')as log:
+   p=subprocess.run(list(map(str,command)),cwd=work,env=env,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT)
+  if p.returncode!=expected:
+   r.update(status='failed',failure_log=str(OUT/(label+'.log')));save()
+   raise RuntimeError(label+': '+(OUT/(label+'.log')).read_text(errors='replace')[-2500:])
+ def record(exe):r['binaries'][str(exe)]={'sha256':sha(exe),'bytes':exe.stat().st_size};save()
+ deps=work/'formal_deps';deps.mkdir(exist_ok=True)
+ archives=list((consumer/'build').rglob('librecursive-sparse-consumer.a'));assert len(archives)==1
+ for path,name in[(archives[0],'dependency.a'),(shim,'windows_locale_copy.o')]+[(p,p.name)for p in(consumer/'build').rglob('*.mod')]:
+  dst=deps/name;shutil.copyfile(path,dst);r['artifacts'][str(dst)]=sha(dst)
+ for exe in(consumer/'build').rglob('*.exe'):record(exe)
+ sys.path.insert(0,str(ROOT/'validation'));from check_invalid_inputs import CASES
+ checked=['-fcheck=all','-fbacktrace','-ffpe-trap=invalid,zero,overflow']
+ for profile in['checked','optimized']:
+  folder=work/profile;folder.mkdir(exist_ok=True)
+  current={'status':'running','tests':[],'guards':[],'references':[]};r['profiles'][profile]=current;save()
+  flags=['-pipe','-ffree-line-length-none','-fimplicit-none','-Werror=implicit-interface','-I'+str(folder),'-I'+str(deps),'-J'+str(folder)]
+  objects=[]
+  for name in MODULES:
+   obj=folder/(name+'.o');run([fc,*flags,*(['-O3']if profile=='optimized'else checked),'-c',ROOT/'src'/(name+'.f90'),'-o',obj],profile+'_'+name)
+   assert sha(folder/(name+'.mod'))==sha(deps/(name+'.mod')),name
+   objects.append(obj);r['artifacts'][str(obj)]=sha(obj)
+  for name in TESTS+DRIVERS:
+   exe=folder/(name+'.exe');source_file=ROOT/('test'if name in TESTS else'app')/(name+'.f90')
+   run([fc,*flags,*checked,source_file,*objects,deps/'dependency.a',shim,'-static-libgfortran','-Wl,--wrap=setlocale','-Wl,--strip-debug','-o',exe],profile+'_'+name+'_build')
+   record(exe)
+   if name in TESTS:
+    run([exe],profile+'_'+name);current['tests'].append({'name':name,'passed':True});save()
+  def reject(binary,case,message):
+   p=subprocess.run([str(binary),case],env=env,capture_output=True,text=True);output=p.stdout+p.stderr
+   (OUT/(profile+'_guard_'+case+'.log')).write_text(output)
+   assert p.returncode!=0 and'fscikit-learn:'in output and message in output and'Fortran runtime error'not in output and'SIGFPE'not in output,(case,output)
+   current['guards'].append({'case':case,'passed':True});save()
+  for case,message in CASES.items():
+   if case.startswith(('rfe_','rfecv_')):reject(folder/'invalid_input_driver.exe',case,message)
+  for case,message in GUARDS.items():reject(folder/'test_recursive_sparse.exe',case,message)
+  if profile=='checked':
+   altered=read(cache);altered['cases'][0]['input_sha256']='0'*64
+   negative_cache=folder/'altered_cache.json';negative_cache.write_text(json.dumps(altered))
+   negative_dir=folder/'cache_negative_control'
+   run([sys.executable,ROOT/'validation/compare_recursive_sparse.py','--executable',folder/'reference_recursive_sparse_driver.exe',
+    '--results-dir',negative_dir,'--reference-cache',negative_cache],profile+'_cache_negative',expected=1)
+   assert 'cache input mismatch'in(OUT/(profile+'_cache_negative.log')).read_text()
+   assert not list(negative_dir.glob('*_actual.txt'))
+   current['cache_negative_control']='altered input hash rejected before native execution';save()
+  result_dir=folder/'raw';run([sys.executable,ROOT/'validation/compare_recursive_sparse.py','--executable',folder/'reference_recursive_sparse_driver.exe',
+   '--results-dir',result_dir,'--reference-cache',cache],profile+'_raw',expected=1)
+  report_path=result_dir/'report.json';data=read(report_path)
+  assert data['status']=='failed'and data['source_calls']==0 and data['cache_hits']==300
+  assert canonical(data['failures'])==canonical(source['failures'])
+  assert len(data['cases'])==300
+  for a,b in zip(data['cases'],source['cases']):
+   assert a['case']==b['case']and a['input_sha256']==b['input_sha256']==sha(result_dir/(a['case']+'.txt'))
+   assert canonical(a['raw_reference'])==canonical(b['raw_reference'])
+   assert a['actual_sha256']==sha(result_dir/(a['case']+'_actual.txt'))
+  current['references'].append({'name':'raw','report':str(report_path),'sha256':sha(report_path),'status':'one_retained_strict_difference'})
+  legacy=folder/'legacy';run([sys.executable,ROOT/'validation/compare_recursive_selection.py','--executable',folder/'reference_recursive_selection_driver.exe',
+   '--results-dir',legacy],profile+'_legacy')
+  report_path=legacy/'recursive_selection.json';data=read(report_path)
+  assert len(data['checks'])==1132 and all(c['passed']for c in data['checks'])
+  current['references'].append({'name':'legacy','report':str(report_path),'sha256':sha(report_path),'status':'passed'})
+  current['status']='integration_passed_with_retained_numerical_difference';save()
+  print(profile+': eight native suites, rejection guards and 1132 legacy groups PASS; one raw ranking difference retained',flush=True)
+ for key in['inputs','source_hashes','artifacts']:assert all(sha(p)==h for p,h in r[key].items()),key
+ assert all(sha(p)==v['sha256']for p,v in r['binaries'].items())
+ r.update(status='integration_passed_with_retained_numerical_difference',optimized_scope=MODULES);save()
+ print('Frozen Source, fixture, dependency and binary hashes PASS',flush=True)
+if __name__=='__main__':main()

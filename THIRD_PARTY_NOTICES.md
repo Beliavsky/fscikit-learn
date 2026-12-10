@@ -5161,3 +5161,13 @@ Source hashes: validation/sequential_composition_sources.json. Owned native
 estimator storage and typed composition/parameter adapters are original MIT
 integration. Existing sklearn BSD-3-Clause and SciPy notices remain retained.
 No dependency or extension algorithm is added.
+
+
+CSR/CSC RFE and RFECV integration (2026-12-10) follows scikit-learn 1.6.1
+feature_selection/_rfe.py, linear_model/_base.py, model_selection/_split.py
+and utils/extmath.py. Source hashes are recorded in
+validation/recursive_sparse_sources.json. Original native sparse storage,
+dispatch and validation integration is MIT. Existing scikit-learn BSD-3-Clause,
+SciPy sparse-indexing and NumPy-compatible ordering notices remain retained;
+no additional dependency or public extension is introduced. The raw dense
+near-zero OLS ranking difference is retained in the coverage documentation.

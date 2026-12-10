@@ -31339,3 +31339,64 @@ remain in these workspaces. Evidence: validation/results/sequential_composition
 and sequential_composition_formal. Original integration remains MIT with
 retained sklearn/SciPy terms. No new public type, extension or dependency is
 added. No push is performed. Broader translation/API gaps remain unfinished.
+
+
+## Sparse RFE/RFECV and raw importance ordering (2026-12-10)
+
+Recursive feature elimination and its CV variant gain CSR/CSC fitting, sparse
+transforms/inverses, regression/classification responses and sparse fold paths.
+They retain vector targets and the existing per-fit supported native bases.
+Clone resets, NumPy importance ordering, final-fit importance shortcuts and
+one-row/rare-class folds correct corresponding dense behavior as well. No new
+public type or extension is added.
+
+The raw 300-case sklearn 1.6.1 preflight corpus passes 299 complete cases and
+retains one strict dense OLS ranking difference in nan_0. Native Jacobi SVD and
+SciPy GELSD produce different near-zero coefficients (maximum difference
+8.881784197001252e-16), reversing ranks of two discarded features. Selected
+features and other compared responses agree. All 1,132 older result groups
+pass after removing their stable importance-order override; their previously
+declared multinomial common-logit gauge comparison is still retained. The new
+300-case corpus uses raw logits and raw rankings without gauge adjustment.
+Four independent Source fixtures verify sparse dense-only rejection, missing
+auto importance, final-fit no-getter acceptance and unused huge-square handling.
+Evidence is retained in validation/results/recursive_sparse.
+
+This update supersedes the initial Recursive Feature Elimination section's
+blanket sparse exclusion, stable-tie ordering, two-test-row restriction and
+stable importance_getter reference override. Its other documented subset
+limits remain unless explicitly extended above.
+
+
+Terminal sparse RFE/RFECV integration validation (2026-12-10):
+A fresh fpm public consumer passes after rebuilding the complete dependency
+chain. Checked and scoped optimized profiles each pass eight native suites,
+48 rejection guards and all 1,132 retained regression result groups. Both
+profiles replay 300 unchanged raw Source cases: 299 complete cases pass;
+the dense nan_0 OLS ranking discrepancy remains a strict failure. The raw
+comparer still exits nonzero for that failure. The integration controller
+records integration_passed_with_retained_numerical_difference, never blanket
+numerical parity. Native and SciPy near-zero OLS coefficients differ by less
+than 9e-16, reversing two discarded ranks without changing the selected feature.
+
+An altered cache input hash is rejected before native execution. Four
+independent Source edge fixtures pass. The older corpus retains its declared
+multinomial common-logit gauge; the new corpus has no output normalization.
+The original producer-generator hash was not captured; provenance explicitly
+records this limit and freezes the current replay generator, original raw
+cache, Source files, driver and inputs. Source results are not rewritten.
+
+Optimized rebuilding covers recursive_selection, feature_selection and the
+sklearn facade; dependency code retains the checked fpm build. Arbitrary
+estimator objects, tree/custom importance getters, matrix targets, weighted
+selector fits/scores, custom scoring/CV plans and recoverable fit errors remain
+unfinished. Original native integration is MIT with retained sklearn, SciPy
+and NumPy-compatible ordering attribution. No public type, extension algorithm
+or dependency is added.
+
+Terminal and post-cleanup Source/input/output/dependency/binary hash audits
+pass. Removed 27 owned executables. Hash-preserving compression and cleanup
+recover 1,063,626,043 stored bytes. Sources, objects, modules, archives and raw
+reference evidence remain. Evidence: validation/results/recursive_sparse and
+recursive_sparse_formal. No push is performed; the broader translation remains
+unfinished.

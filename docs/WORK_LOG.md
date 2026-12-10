@@ -23597,3 +23597,37 @@ remain in these workspaces. Evidence: validation/results/sequential_composition
 and sequential_composition_formal. Original integration remains MIT with
 retained sklearn/SciPy terms. No new public type, extension or dependency is
 added. No push is performed. Broader translation/API gaps remain unfinished.
+
+
+Terminal sparse RFE/RFECV integration validation (2026-12-10):
+A fresh fpm public consumer passes after rebuilding the complete dependency
+chain. Checked and scoped optimized profiles each pass eight native suites,
+48 rejection guards and all 1,132 retained regression result groups. Both
+profiles replay 300 unchanged raw Source cases: 299 complete cases pass;
+the dense nan_0 OLS ranking discrepancy remains a strict failure. The raw
+comparer still exits nonzero for that failure. The integration controller
+records integration_passed_with_retained_numerical_difference, never blanket
+numerical parity. Native and SciPy near-zero OLS coefficients differ by less
+than 9e-16, reversing two discarded ranks without changing the selected feature.
+
+An altered cache input hash is rejected before native execution. Four
+independent Source edge fixtures pass. The older corpus retains its declared
+multinomial common-logit gauge; the new corpus has no output normalization.
+The original producer-generator hash was not captured; provenance explicitly
+records this limit and freezes the current replay generator, original raw
+cache, Source files, driver and inputs. Source results are not rewritten.
+
+Optimized rebuilding covers recursive_selection, feature_selection and the
+sklearn facade; dependency code retains the checked fpm build. Arbitrary
+estimator objects, tree/custom importance getters, matrix targets, weighted
+selector fits/scores, custom scoring/CV plans and recoverable fit errors remain
+unfinished. Original native integration is MIT with retained sklearn, SciPy
+and NumPy-compatible ordering attribution. No public type, extension algorithm
+or dependency is added.
+
+Terminal and post-cleanup Source/input/output/dependency/binary hash audits
+pass. Removed 27 owned executables. Hash-preserving compression and cleanup
+recover 1,063,626,043 stored bytes. Sources, objects, modules, archives and raw
+reference evidence remain. Evidence: validation/results/recursive_sparse and
+recursive_sparse_formal. No push is performed; the broader translation remains
+unfinished.

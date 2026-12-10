@@ -21281,3 +21281,37 @@ vector targets, serial selection, and package diagnostics for native per-fold
 failures. General Python object cloning and exception-to-NaN recovery are not
 introduced. Supervised ColumnTransformer/FeatureUnion routing and direct
 FrozenEstimator wrapping of a selector are outside this addition.
+
+
+## CSR/CSC recursive feature elimination (2026-12-10)
+
+RFE and RFECV accept dense, CSR and CSC feature designs with the existing
+per-fit regression or logistic-regression estimator argument. Sparse regression
+requires a supported native sparse base/solver; sparse logistic fitting requires
+a sparse-capable solver such as lbfgs. Sparse feature matrices are subset by
+rows/columns without densifying the feature design. Targets remain vectors.
+Sparse fit_transform and transform return CSR; sparse inverse_transform returns
+CSC with zero columns reinserted. get_support_indices returns one-based indices.
+Sparse predict, predict_classes, predict_proba, decision_function and score
+follow the fitted base's native response interface; scores are unweighted.
+
+Every elimination stage resets cloned fitted state, preserving the caller's
+prototype, including fitted warm-start estimators. Importance uses NumPy-compatible
+argsort on squared coefficients. Auto importance is requested only when a feature
+is actually eliminated; the final fit does not square unused coefficients.
+RANSAC lacks Source's automatic coefficient importance and is rejected when
+elimination requires it. Sparse eligibility is checked before inherited OLS
+methods can accidentally accept a dense-only derived estimator.
+
+RFECV permits one-row regression test folds. Undefined R2 scores remain NaN,
+including means/deviations, and Source's first-maximum NaN behavior determines
+the selected count. Classification uses the shared stratified splitter; rare
+classes need not occur in every test fold. Errors inside fits remain fatal.
+Custom importance getters, arbitrary estimator objects, explicit CV plans,
+custom scoring, matrix targets and general metadata routing remain unfinished.
+
+Strict numerical limit: in the retained dense eight-row OLS fixture nan_0,
+near-zero coefficients differ between native Jacobi SVD and SciPy GELSD by
+less than 9e-16. The two discarded features receive reversed ranks ([1,3,2]
+versus [1,2,3]); the selected feature and predictions agree. No Source result
+or ranking is normalized to hide this difference.

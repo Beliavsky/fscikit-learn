@@ -5322,7 +5322,7 @@ program invalid_input_driver
   case('rfecv_reg_cv_one')
     elimination_cv%cv=1; call elimination_cv%fit(x,y,seq_est)
   case('rfecv_reg_cv_many')
-    elimination_cv%cv=3; call elimination_cv%fit(x,y,seq_est)
+    elimination_cv%cv=5; call elimination_cv%fit(x,y,seq_est)
   case('rfecv_class_cv_one')
     elimination_cv%cv=1; call elimination_cv%fit(x,[1,1,2,2],logistic)
   case('rfecv_class_cv_many')

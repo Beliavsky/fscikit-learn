@@ -1,5 +1,6 @@
 """RFE/RFECV elimination, fitted models and complete CV paths against sklearn."""
 from pathlib import Path
+import argparse
 import json
 import subprocess
 import warnings
@@ -11,19 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "validation/results"
 
 
-def stable_coefficient_order(estimator):
-    # RFE squares importance_getter output. Ranks preserve squared-coefficient
-    # ordering and resolve exact ties by input order without changing fitted models.
-    importance = estimator.coef_**2
-    if importance.ndim == 2:
-        importance = importance.sum(axis=0)
-    ranks = np.empty(len(importance), dtype=float)
-    ranks[np.argsort(importance, kind="stable")] = np.arange(1, len(importance)+1)
-    return ranks
-
-
 def main():
-    RESULTS.mkdir(exist_ok=True)
+    global RESULTS
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--executable',type=Path)
+    parser.add_argument('--results-dir',type=Path,default=RESULTS)
+    args=parser.parse_args();RESULTS=args.results_dir.resolve()
+    RESULTS.mkdir(parents=True,exist_ok=True)
     checks = []
     fixtures = ((7, 53, 7), (42, 41, 6), (2026, 31, 5), (91, 35, 6))
     for seed, n, p in fixtures:
@@ -42,9 +37,10 @@ def main():
         data = RESULTS / f"recursive_{seed}.txt"
         output = RESULTS / f"recursive_actual_{seed}.txt"
         np.savetxt(data, np.column_stack((x, y, binary, multi)), header=f"{n} {p}", comments="", fmt="%.17g")
-        subprocess.run(["fpm", "run", "--flag", "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow",
-                        "--target", "reference_recursive_selection_driver", "--", str(data), str(output)],
-                       cwd=ROOT, check=True)
+        command=([str(args.executable.resolve()),str(data),str(output)]if args.executable else
+          ["fpm", "run", "--flag", "-fcheck=all -fbacktrace -ffpe-trap=invalid,zero,overflow",
+           "--target", "reference_recursive_selection_driver", "--", str(data), str(output)])
+        subprocess.run(command,cwd=ROOT,check=True)
         actual, expected = {}, {}
         for line in output.read_text().splitlines():
             name, *values = line.split()
@@ -72,8 +68,6 @@ def main():
                 minimum = {12: 2, 14: 3, 16: 2, 17: p+2}.get(j, 1)
                 step = {12: 2, 13: .35, 16: 2, 17: .3, 18: .4, 19: 100}.get(j, 1)
                 model = RFECV(estimator, min_features_to_select=minimum, step=step, cv=4 if j in (12, 18) else 3)
-            if j in (4, 5, 13, 14):
-                model.set_params(importance_getter=stable_coefficient_order)
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", UserWarning)
                 model.fit(x, response)
@@ -108,10 +102,10 @@ def main():
             want = np.asarray(value).ravel(order="F")
             assert actual[name].shape == want.shape, (seed, name, actual[name].shape, want.shape)
             np.testing.assert_allclose(actual[name], want, atol=3e-8, rtol=3e-8, err_msg=f"{seed} {name}")
-            checks.append(dict(seed=seed, name=name, passed=True,
-                               reference="stable coefficient ties" if int(name.split("_")[0][4:]) in (4, 5, 13, 14)
-                               else "sklearn default"))
-    (RESULTS / "recursive_selection.json").write_text(json.dumps(dict(sklearn=sklearn.__version__, checks=checks), indent=2)+"\n")
+            gauge=int(name.split('_')[0][4:])in(8,10,16,18)and name.endswith(('_intercept','_decision'))
+            checks.append(dict(seed=seed,name=name,passed=True,reference='source_declared_logit_gauge'if gauge else'raw_sklearn'))
+    (RESULTS / "recursive_selection.json").write_text(json.dumps(dict(sklearn=sklearn.__version__, checks=checks,
+      oracle_policy='raw_importance_order_with_declared_multiclass_logit_gauge'),indent=2)+"\n")
     print(f"{len(checks)} RFE/RFECV result groups passed")
 
 
