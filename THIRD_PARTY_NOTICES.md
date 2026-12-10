@@ -5199,3 +5199,14 @@ validation/recursive_configured_sources.json. Owned native constructor storage,
 optional legacy overrides and learned-state reset adapters are original MIT
 integration. Existing sklearn BSD-3-Clause and reused numerical-backend notices
 remain retained. No external dependency or public extension is added.
+
+
+Recursive selector Pipeline/search integration (2026-12-10) follows scikit-learn
+1.6.1 feature_selection/_rfe.py, pipeline.py, model_selection/_search.py, base.py,
+linear_model/_glm/glm.py, metrics/_scorer.py and utils/_metadata_requests.py.
+Source hashes are recorded in validation/recursive_composition_sources.json.
+BSD attribution remains in LICENSES/scikit-learn-COPYING; existing sparse
+backend notices apply. Typed storage/ownership, dispatch, clone adapters and
+the direct optional-weight interface are original MIT contributions. RFE GLM
+default scoring delegates deviance D2; RFECV's default regression scorer remains
+R2. Native typed weights do not implement general Python metadata routing.

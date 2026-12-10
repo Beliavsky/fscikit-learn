@@ -6,7 +6,8 @@ module sklearn_recursive_bases
   use sklearn_sparse_leaf_dispatch,only:sparse_leaf_supported,sparse_train_regressor,sparse_train_classifier, &
     sparse_regression,sparse_labels,sparse_probabilities,sparse_decisions
   use sklearn_sparse,only:csr_matrix
-  use sklearn_linear_model,only:linear_regression,logistic_regression,ransac_regressor,perceptron,passive_aggressive_classifier
+  use sklearn_linear_model,only:linear_regression,logistic_regression,ransac_regressor,perceptron,passive_aggressive_classifier,tweedie_regressor
+  use sklearn_metrics,only:r2_score,accuracy_score
   use sklearn_sgd,only:sgd_regressor,sgd_classifier
   use sklearn_ridge_classification,only:ridge_classifier
   use sklearn_quantile,only:quantile_regressor
@@ -26,6 +27,7 @@ module sklearn_recursive_bases
   private
   public::recursive_supported,recursive_reset,recursive_train,recursive_regression,recursive_labels
   public::recursive_probabilities,recursive_decisions,recursive_importances,recursive_importance_callback,recursive_class_targets
+  public::recursive_score
   abstract interface
     subroutine recursive_importance_callback(model,values)
       import dp
@@ -34,6 +36,26 @@ module sklearn_recursive_bases
     end subroutine
   end interface
 contains
+  real(dp)function recursive_score(model,x,stored,yr,yi,sample_weight)result(value)
+    class(*),intent(in)::model
+    real(dp),optional,intent(in)::x(:,:),yr(:),sample_weight(:)
+    integer,optional,intent(in)::yi(:)
+    type(csr_matrix),optional,intent(in)::stored
+    select type(model)
+    class is(tweedie_regressor)
+      if(present(stored))then
+        value=model%score(stored,yr,sample_weight)
+      else
+        value=model%score(x,yr,sample_weight)
+      endif
+      return
+    end select
+    if(present(yi))then
+      value=accuracy_score(yi,recursive_labels(model,x,stored),sample_weight=sample_weight)
+    else
+      value=r2_score(yr,recursive_regression(model,x,stored),sample_weight=sample_weight)
+    endif
+  end function
   logical function recursive_supported(model,classifier,sparse)result(ok)
     class(*),intent(in)::model
     logical,intent(in)::classifier

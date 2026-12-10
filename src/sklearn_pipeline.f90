@@ -36,6 +36,8 @@ module sklearn_pipeline
     incremental_pca,nmf,mini_batch_nmf,sparse_pca,mini_batch_sparse_pca
   use sklearn_feature_selection, only: select_k_best,variance_threshold,generic_univariate_select,select_from_model
   use sklearn_sequential_selection,only:sequential_feature_selector,reset_sequential_fit
+  use sklearn_recursive_selection,only:rfe,reset_recursive_fit
+  use sklearn_recursive_composition
   use sklearn_target_encoding, only: target_encoder
   use sklearn_base_dispatch, only: base_supported,train_classifier,train_regressor,regression,labels,probabilities, &
     decisions,base_classes,base_proba,base_decision
@@ -182,6 +184,7 @@ contains
       if(allocated(self%steps(i)%model))then
         call reset_target_clone(self%steps(i)%model)
         call reset_sequential_fit(self%steps(i)%model)
+        call reset_recursive_fit(self%steps(i)%model)
       endif
     end do
   end subroutine
@@ -257,6 +260,8 @@ contains
         select type(model)
         type is(select_from_model)
           z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
+        class is(rfe)
+          z=recursive_fit_input(model,x,names,do_transform,yr,yi)
         type is(sequential_feature_selector)
           z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
         type is(select_k_best)
@@ -283,6 +288,8 @@ contains
             call model%fit(x%sparse,feature_names=names)
           end if
           if(do_transform)z%sparse=model%transform(x%sparse)
+        class is(rfe)
+          z=recursive_fit_input(model,x,names,do_transform,yr,yi)
         type is(sequential_feature_selector)
           call require(present(yr).or.present(yi),'Pipeline supervised transformer requires a vector target')
           if(present(yi))then
@@ -326,6 +333,8 @@ contains
       select type(model)
       type is(select_from_model)
         z%dense=model%transform(x%dense)
+      class is(rfe)
+        z=recursive_map_input(model,x)
       type is(sequential_feature_selector)
         z%dense=model%transform(x%dense)
       type is(select_k_best)
@@ -341,6 +350,8 @@ contains
       select type(model)
       type is(select_from_model)
         z%sparse=model%transform(x%sparse)
+      class is(rfe)
+        z=recursive_map_input(model,x)
       type is(sequential_feature_selector)
         z%sparse=model%transform(x%sparse)
       type is(select_k_best)
@@ -379,6 +390,12 @@ contains
     integer,allocatable::labels(:)
     input%sparse=x
     select type(model)
+    class is(rfe)
+      call require(.not.present(weights),'Pipeline recursive selector fit weights require metadata routing')
+      call require(.not.present(ym),'Pipeline recursive selector requires vector targets')
+      discard=recursive_fit_input(model,input,names,.false.,yr,yi)
+      if(recursive_kind(model)==1)call record_classes(self,model)
+      return
     type is(pipeline)
       call fit_storage_core(model,input,names,.false.,discard,yr,yi,ym,weights)
       if(model%estimator_kind_==1)call record_classes(self,model)
@@ -462,6 +479,7 @@ contains
       type is(quantile_transformer);z%sparse=model%inverse_transform(x%sparse)
       type is(variance_threshold);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
       type is(select_from_model);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
+      class is(rfe);z=recursive_inverse_input(model,x)
       type is(sequential_feature_selector);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
       type is(select_k_best);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
       class is(generic_univariate_select);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
@@ -658,6 +676,8 @@ contains
       if(component_predictor_supported(model))then
         values=real(model%bridge_component_labels(x),dp);return
       end if
+    class is(rfe)
+      values=recursive_predict_input(model,x);return
     type is(pipeline)
       values=predict_storage_core(model,x);return
     type is(transformed_target_regressor)
@@ -688,6 +708,8 @@ contains
       response%values=reshape(real(labels_kmeans_storage(model,x),dp),[x%n_rows(),1]);response%vector_response=.true.;return
     end if
     select type(model)
+    class is(rfe)
+      response=recursive_response_input(model,x,method)
     type is(gaussian_mixture)
       call require(allocated(x%dense),'mixture response requires dense input')
       select case(method)
@@ -804,6 +826,10 @@ contains
     end if
     z=through_storage(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
+    select type(model=>self%steps(n)%model)
+    class is(rfe)
+      value=recursive_score_input(model,z,y,sample_weight);return
+    end select
     select case(estimator_kind(self%steps(n)%model))
     case(1)
       target=integer_labels(y);response=class_response_storage(self%steps(n)%model,z,'predict')
@@ -1035,6 +1061,8 @@ contains
       end if
     type is(select_from_model)
       ok=.true.
+    class is(rfe)
+      ok=.true.
     type is(sequential_feature_selector)
       ok=.true.
     type is(select_k_best)
@@ -1059,6 +1087,8 @@ contains
           end associate
         end if
       end if
+    class is(rfe)
+      kind=recursive_kind(model)
     type is(frozen_estimator)
       kind=model%bridge_kind()
     type is(transformed_target_regressor)
@@ -1200,6 +1230,12 @@ contains
         call model%fit(x,feature_names=names)
       end if
       if(do_transform) z=model%transform(x)
+    class is(rfe)
+      block
+        type(composition_matrix)::input,output
+        input%dense=x;output=recursive_fit_input(model,input,names,do_transform,yr,yi)
+        if(do_transform)z=output%dense
+      end block
     type is(sequential_feature_selector)
       call require(present(yr).or.present(yi),'Pipeline supervised transformer requires a vector target')
       if(present(yi)) then
@@ -1239,6 +1275,8 @@ contains
     real(dp), allocatable :: z(:,:)
     select type(model)
     type is(select_from_model)
+      z=model%transform(x)
+    class is(rfe)
       z=model%transform(x)
     type is(sequential_feature_selector)
       z=model%transform(x)
@@ -1427,6 +1465,14 @@ contains
             end select
             cycle
           end if
+          select type(model=>step%model)
+          class is(rfe)
+            call require(.not.present(weights),'Pipeline recursive selector fit weights require metadata routing')
+            call require(.not.present(ym),'Pipeline recursive selector requires vector targets')
+            discard=recursive_fit_input(model,work,names,.false.,yr,yi)
+            if(recursive_kind(model)==1)call record_classes(self,model)
+            cycle
+          end select
           kind=estimator_kind(step%model)
           select type(model=>step%model)
           type is(frozen_estimator)
@@ -1509,6 +1555,8 @@ contains
     class(*),intent(in)::model
     type(matrix_prediction)::metadata
     select type(model)
+    class is(rfe)
+      self%classes_=recursive_classes(model)
     type is(pipeline)
       if(allocated(model%classes_))self%classes_=model%classes_
       if(allocated(model%classes_multi_))self%classes_multi_=model%classes_multi_
@@ -1723,6 +1771,8 @@ contains
       y=matrix(:,1);return
     end if
     select type(model)
+    class is(rfe)
+      y=model%predict(x)
     type is(frozen_estimator)
       y=model%predict(x)
     type is(pipeline)
@@ -1803,6 +1853,8 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
     select type(model)
+    class is(rfe)
+      y=model%predict_classes(x)
     type is(frozen_estimator)
       y=model%predict_class(x)
     type is(pipeline)
@@ -1876,6 +1928,8 @@ contains
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: w(:)
     select type(model)
+    class is(rfe)
+      value=model%score(x,y,w)
     type is(frozen_estimator)
       value=model%score(x,y,w)
     type is(pipeline)
@@ -2019,6 +2073,7 @@ contains
     type is(mini_batch_sparse_pca)
     type is(variance_threshold)
     type is(select_from_model)
+    class is(rfe)
     type is(sequential_feature_selector)
     type is(select_k_best)
     class is(generic_univariate_select)
@@ -2088,6 +2143,8 @@ contains
       z=model%inverse_transform(x)
     type is(select_from_model)
       z=model%inverse_transform(x)
+    class is(rfe)
+      z=model%inverse_transform(x)
     type is(sequential_feature_selector)
       z=model%inverse_transform(x)
     type is(select_k_best)
@@ -2121,6 +2178,8 @@ contains
     select type(model=>step%model)
     type is(select_from_model)
       names=model%get_feature_names_out(input)
+    class is(rfe)
+      names=pack(input,model%get_support())
     type is(sequential_feature_selector)
       names=pack(input,model%get_support())
     type is(select_k_best)
@@ -2210,6 +2269,7 @@ contains
     call require(self%fitted_,'Pipeline is not fitted')
     call require(allocated(self%classes_),'Pipeline is not a classifier')
     select type(model=>self%steps(size(self%steps))%model)
+    class is(rfe);values=recursive_classes(model)
     type is(frozen_estimator);values=model%get_classes()
     type is(pipeline);values=model%bridge_classes()
     class default
@@ -2255,6 +2315,7 @@ contains
       if(self%steps(n)%action/='model') return
       if(.not.allocated(self%steps(n)%model)) return
       select type(model=>self%steps(n)%model)
+      class is(rfe);ok=recursive_method(model,name)
       type is(pipeline);ok=model%bridge_supports(name)
       type is(frozen_estimator);ok=model%has_method(name)
       type is(gaussian_mixture);ok=name=='predict_proba'

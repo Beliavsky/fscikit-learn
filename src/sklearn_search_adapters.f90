@@ -31,6 +31,8 @@ module sklearn_search_adapters
   use sklearn_decomposition, only: pca,truncated_svd,kernel_pca
   use sklearn_feature_selection, only: select_k_best,variance_threshold,select_from_model
   use sklearn_sequential_selection,only:sequential_feature_selector,reset_sequential_fit
+  use sklearn_recursive_selection,only:rfe,rfecv,reset_recursive_fit
+  use sklearn_recursive_composition,only:recursive_kind,recursive_method,recursive_classes
   use sklearn_pipeline, only: pipeline
   use sklearn_mlp_adapters,only:reset_mlp_fit,set_mlp_params
   use sklearn_neural_network,only:mlp_classifier,mlp_regressor
@@ -114,6 +116,9 @@ contains
     call reset_decomposition_fit(model,handled);if(handled)return
     call reset_composition_fit(model,handled)
     select type(model)
+    class is(rfe)
+      call reset_recursive_fit(model)
+      if(allocated(model%estimator))call reset_search_clone(model%estimator)
     type is(sequential_feature_selector)
       call reset_sequential_fit(model)
       if(allocated(model%estimator))call reset_search_clone(model%estimator)
@@ -185,6 +190,8 @@ contains
       classifier=.true.
     type is(mlp_classifier)
       classifier=.true.
+    class is(rfe)
+      classifier=recursive_kind(model)==1
     type is(pipeline)
       call require(allocated(model%steps),'search Pipeline steps are unallocated')
       call require(size(model%steps)>0,'search Pipeline must have steps')
@@ -260,6 +267,10 @@ contains
         call require(model%transformers(step)%action=='transform','search cannot parameterize inactive column branch')
         call require(allocated(model%transformers(step)%model),'search column child is unallocated')
         call set_parameter(model%transformers(step)%model,name(separator+2:),value);return
+      class is(rfe)
+        call require(name(:separator-1)=='estimator','search unknown recursive selector child')
+        call require(allocated(model%estimator),'search recursive selector estimator is unallocated')
+        call set_parameter(model%estimator,name(separator+2:),value);return
       type is(sequential_feature_selector)
         call require(name(:separator-1)=='estimator','search unknown SequentialFeatureSelector child')
         call require(allocated(model%estimator),'search sequential selector estimator is unallocated')
@@ -1269,6 +1280,47 @@ contains
       case('power_iteration_normalizer');model%power_iteration_normalizer=value%as_text()
       case default;done=.false.
       end select
+    class is(rfe)
+      select case(name)
+      case('n_features_to_select')
+        select type(model)
+        class is(rfecv)
+          call require(.false.,'RFECV has no n_features_to_select parameter')
+        end select
+        if(value%kind==5)then
+          call model%set_n_features_to_select(0)
+        else if(value%kind==2)then
+          call require(value%as_integer()>0,'search recursive feature count must be positive')
+          call model%set_n_features_to_select(value%as_integer())
+        else
+          call model%set_n_features_to_select(value%as_real())
+        endif
+      case('step')
+        if(value%kind==2)then
+          call require(value%as_integer()>0,'search recursive step must be positive')
+        else
+          call require(ieee_is_finite(value%as_real()),'search recursive step must be finite')
+          call require(value%as_real()>0.and.value%as_real()<1,'search real recursive step must lie in (0,1)')
+        endif
+        model%step=value%as_real()
+      case('importance_getter')
+        call require(any(value%as_text()==[character(24)::'auto','coef_','feature_importances_']), &
+          'search recursive importance getter is unsupported')
+        model%importance_getter=value%as_text();nullify(model%importance_function)
+      case('min_features_to_select','cv')
+        done=.false.
+        select type(model)
+        class is(rfecv)
+          done=.true.
+          if(name=='cv')then
+            model%cv=5
+            if(value%kind/=5)model%cv=value%as_integer()
+          else
+            model%min_features_to_select=value%as_integer()
+          endif
+        end select
+      case default;done=.false.
+      end select
     type is(sequential_feature_selector)
       select case(name)
       case('n_features_to_select')
@@ -1499,6 +1551,15 @@ contains
       call fit_kmeans_model(model,x,sample_weight);return
     end if
     select type(model)
+    class is(rfe)
+      call require(.not.present(sample_weight),'recursive selector fit weights require metadata routing')
+      call require(present(yr).or.present(yi),'recursive selector requires a vector target')
+      if(present(yi))then
+        call model%fit(x,yi)
+      else
+        call model%fit(x,yr)
+      endif
+      return
     type is(sequential_feature_selector)
       call require(.not.present(sample_weight),'SequentialFeatureSelector fit weights require metadata routing')
       call require(present(yr).or.present(yi),'sequential selection requires a vector target')
@@ -1585,6 +1646,7 @@ contains
     type is(bagging_regressor);y=model%predict(x)
     type is(mlp_regressor);y=model%predict(x)
     type is(gaussian_process_regressor);y=model%predict(x)
+    class is(rfe);y=model%predict(x)
     type is(pipeline);y=model%predict(x)
     type is(transformed_target_regressor);y=model%predict(x)
     class is(random_forest_regressor);y=model%predict(x)
@@ -1604,6 +1666,7 @@ contains
     type is(bayesian_gaussian_mixture);y=model%predict(x)
     type is(bagging_classifier);y=model%predict(x)
     type is(mlp_classifier);y=model%predict(x)
+    class is(rfe);y=model%predict_classes(x)
     type is(pipeline);y=model%predict_class(x)
     class is(random_forest_classifier);y=model%predict(x)
     type is(gradient_boosting_classifier);y=model%predict(x)
@@ -1619,6 +1682,7 @@ contains
     type is(bayesian_gaussian_mixture);y=model%predict_proba(x)
     type is(bagging_classifier);y=model%predict_proba(x)
     type is(mlp_classifier);y=model%predict_proba(x)
+    class is(rfe);y=model%predict_proba(x)
     type is(pipeline);y=model%predict_proba(x)
     class is(random_forest_classifier);y=model%predict_proba(x)
     type is(gradient_boosting_classifier);y=model%predict_proba(x)
@@ -1631,6 +1695,7 @@ contains
     real(dp), allocatable :: y(:,:)
     select type(model)
     type is(bagging_classifier);y=model%decision_function(x)
+    class is(rfe);y=model%decision_function(x)
     type is(pipeline);y=model%decision_function(x)
     type is(gradient_boosting_classifier);y=model%decision_function(x)
     class default;y=decisions(model,x)
@@ -1642,6 +1707,7 @@ contains
     select type(model)
     type is(bagging_classifier);classes=model%classes_
     type is(mlp_classifier);classes=model%classes_
+    class is(rfe);classes=recursive_classes(model)
     type is(pipeline);classes=model%bridge_classes()
     class is(random_forest_classifier);classes=model%classes_
     type is(gradient_boosting_classifier);classes=model%classes_
@@ -1652,6 +1718,7 @@ contains
     class(*), intent(in) :: model
     select type(model)
     type is(bagging_classifier);available=bagging_has_decision(model)
+    class is(rfe);available=recursive_method(model,'decision_function')
     type is(pipeline);available=has_decision(model%steps(size(model%steps))%model)
     type is(gradient_boosting_classifier);available=.true.
     class default;available=base_decision(model)
@@ -1699,6 +1766,7 @@ contains
         predicted=search_labels(model,x);value=accuracy_score(yi,predicted);return
       end if
       select type(model)
+      class is(rfe);value=model%score(x,yr);return
       type is(pipeline);value=model%score(x,yr);return
       type is(transformed_target_regressor);value=model%score(x,yr);return
       class is(tweedie_regressor);value=model%score(x,yr);return

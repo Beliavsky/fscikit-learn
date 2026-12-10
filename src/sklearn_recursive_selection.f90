@@ -270,7 +270,7 @@ contains
           if(present(reg))then
             path(stage)=r2_score(test_yr,recursive_regression(self%estimator_,stored=query))
           else
-            path(stage)=accuracy_score(test_yc,recursive_labels(self%estimator_,stored=query))
+            path(stage)=recursive_score(self%estimator_,stored=query,yi=test_yc)
           endif
         endif
       else
@@ -279,7 +279,7 @@ contains
           if(present(reg))then
             path(stage)=r2_score(test_yr,recursive_regression(self%estimator_,x=test_x(:,features)))
           else
-            path(stage)=accuracy_score(test_yc,recursive_labels(self%estimator_,x=test_x(:,features)))
+            path(stage)=recursive_score(self%estimator_,x=test_x(:,features),yi=test_yc)
           endif
         endif
       endif
@@ -479,26 +479,36 @@ contains
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     z=recursive_decisions(self%estimator_,x=self%transform(x))
   end function
-  real(dp) function rfe_reg_score(self,x,y) result(s)
+  real(dp) function rfe_reg_score(self,x,y,sample_weight) result(s)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
     if(self%is_classifier_)then
-      s=accuracy_score(recursive_class_targets(y),self%predict_classes(x));return
+      s=recursive_score(self%estimator_,x=self%transform(x),yi=recursive_class_targets(y),sample_weight=sample_weight);return
     endif
     call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
-    s=r2_score(y,self%predict(x))
+    select type(self)
+    class is(rfecv)
+      s=r2_score(y,self%predict(x),sample_weight=sample_weight);return
+    end select
+    s=recursive_score(self%estimator_,x=self%transform(x),yr=y,sample_weight=sample_weight)
   end function
-  real(dp) function rfe_class_score(self,x,y) result(s)
+  real(dp) function rfe_class_score(self,x,y,sample_weight) result(s)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     call check_xy(x,size(y))
     if(allocated(self%estimator_).and..not.self%is_classifier_)then
-      s=r2_score(real(y,dp),self%predict(x));return
+      select type(self)
+      class is(rfecv)
+        s=r2_score(real(y,dp),self%predict(x),sample_weight=sample_weight);return
+      end select
+      s=recursive_score(self%estimator_,x=self%transform(x),yr=real(y,dp),sample_weight=sample_weight);return
     endif
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
-    s=accuracy_score(y,self%predict_classes(x))
+    s=recursive_score(self%estimator_,x=self%transform(x),yi=y,sample_weight=sample_weight)
   end function
   function rfe_indices(self)result(ids)
     class(rfe),intent(in)::self
@@ -783,38 +793,50 @@ contains
     real(dp),allocatable::value(:,:)
     value=self%decision_function(csr_from_csc(x))
   end function
-  real(dp)function rfe_csr_reg_score(self,x,y)result(value)
+  real(dp)function rfe_csr_reg_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     call require(x%n_rows==size(y),'X and y sample counts differ')
     if(self%is_classifier_)then
-      value=accuracy_score(recursive_class_targets(y),self%predict_classes(x));return
+      value=recursive_score(self%estimator_,stored=self%transform(x),yi=recursive_class_targets(y),sample_weight=sample_weight);return
     endif
     call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
-    value=r2_score(y,self%predict(x))
+    select type(self)
+    class is(rfecv)
+      value=r2_score(y,self%predict(x),sample_weight=sample_weight);return
+    end select
+    value=recursive_score(self%estimator_,stored=self%transform(x),yr=y,sample_weight=sample_weight)
   end function
-  real(dp)function rfe_csr_class_score(self,x,y)result(value)
+  real(dp)function rfe_csr_class_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     call require(x%n_rows==size(y),'X and y sample counts differ')
     if(allocated(self%estimator_).and..not.self%is_classifier_)then
-      value=r2_score(real(y,dp),self%predict(x));return
+      select type(self)
+      class is(rfecv)
+        value=r2_score(real(y,dp),self%predict(x),sample_weight=sample_weight);return
+      end select
+      value=recursive_score(self%estimator_,stored=self%transform(x),yr=real(y,dp),sample_weight=sample_weight);return
     endif
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
-    value=accuracy_score(y,self%predict_classes(x))
+    value=recursive_score(self%estimator_,stored=self%transform(x),yi=y,sample_weight=sample_weight)
   end function
-  real(dp)function rfe_csc_reg_score(self,x,y)result(value)
+  real(dp)function rfe_csc_reg_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    value=self%score(csr_from_csc(x),y)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=self%score(csr_from_csc(x),y,sample_weight)
   end function
-  real(dp)function rfe_csc_class_score(self,x,y)result(value)
+  real(dp)function rfe_csc_class_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    value=self%score(csr_from_csc(x),y)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=self%score(csr_from_csc(x),y,sample_weight)
   end function
 end module

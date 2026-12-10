@@ -31609,3 +31609,58 @@ Removed 43 owned executables. Cleanup and hash-preserving compression recover
 evidence remain unchanged; no owned executables remain in these workspaces.
 Evidence: validation/results/recursive_configured and recursive_configured_formal.
 No push is performed. The broader translation goal remains active.
+
+
+## RFE/RFECV Pipeline/search and default scoring (2026-12-10)
+
+Configured recursive selectors join the native Pipeline and search registries.
+Supported paths include dense/CSR intermediate transforms, predictive tails,
+nested graphs, slices, names, inverse maps, conditional classifier responses,
+weighted scoring, parameter paths and recursive learned-state reset. Downstream
+tail fit weights remain separate from the unweighted selector fits.
+
+RFE GLM scoring now delegates D2 deviance. RFECV retains Source's different
+default: R2 for regression, both in fold selection and public score. Classifier
+defaults remain accuracy. A 132-case raw sklearn 1.6.1 corpus covers Ridge,
+LogisticRegression and PoissonRegressor, RFE/RFECV, dense/CSR fitting, names,
+scalers, intermediate/predictive/nested layouts, downstream weights and standalone
+or nested searches. The comparator checks masks/ranks, transformed/inverse data,
+responses, ordinary/weighted scores, CV curves and candidate selection directly.
+
+Native scalar parameter adapters expose selector controls and estimator__ child
+paths; search clones reset nested constructor fits. General wrapper bases,
+fit-weight routing into selectors, custom RFECV scorers/fold plans and matrix
+targets remain unfinished. This increment adds no estimator type or public
+extension. Existing dense near-zero OLS ranking differences remain explicit.
+Original integration is MIT with existing sklearn and sparse backend notices.
+
+
+Terminal recursive-selector composition validation (2026-12-10):
+The public fpm facade consumer passes. Checked and scoped optimized profiles
+each pass twelve native suites, 79 controlled rejection guards, all 132 new
+raw recursive-composition cases, all 108 retained sequential-composition cases,
+all 240 configured-selector cases and all 540 parameter/name configurations
+(36 matching rejections). All 1,132 retained dense result groups pass. The old
+300-case corpus retains precisely its documented nan_0 dense OLS ranking
+difference; the raw comparator remains nonzero for that discrepancy. No Source
+reference is normalized or replaced. Altered cached input hashes are rejected
+before native execution.
+
+Independent Source fixtures retain five constructor/capability/parameter
+rejections and explicitly record that selector fit weights are accepted by
+Source but remain a native gap. Initial compile/test diagnostics and the first
+GLM scoring implementation are retained. Source inspection and raw tests
+preserve RFE's delegated D2 and RFECV's default R2 for Poisson bases. Native
+optional score weights are compared against Source's explicitly requested
+RFECV scorer metadata; general metadata routing remains outside this increment.
+
+Optimized scope comprises nineteen affected modules, including recursive bases,
+selectors, composition, Pipeline, search adapters, scorers, validation and the
+public facade. Numerical leaf dependencies retain the checked fpm build.
+Terminal and post-cleanup Source/input/output/dependency/binary hash audits pass.
+Removed 41 owned executables; cleanup and hash-preserving compression recover
+1,731,426,660 stored bytes. Source, objects, modules, archives and raw reference evidence
+are retained. Evidence: validation/results/recursive_composition and
+recursive_composition_formal. No new estimator type or extension is added;
+original integration is MIT with upstream notices retained. No push is performed.
+The broader translation goal remains active.

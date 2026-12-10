@@ -13,6 +13,7 @@ module sklearn_search
   use sklearn_feature_storage,only:composition_matrix
   use sklearn_pipeline,only:inverse_model,inverse_supported
   use sklearn_sequential_selection,only:sequential_feature_selector
+  use sklearn_recursive_selection,only:rfe
   use sklearn_parameter_space
   use sklearn_search_adapters
   use sklearn_search_adapters,only:check_xy=>check_meta_xy
@@ -761,6 +762,8 @@ contains
       z%dense=transform_kmeans_model(self%best_estimator_,x)
     else
       select type(model=>self%best_estimator_)
+      class is(rfe)
+        z%dense=model%transform(x)
       type is(sequential_feature_selector)
         z%dense=model%transform(x)
       class default

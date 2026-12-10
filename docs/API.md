@@ -21425,3 +21425,37 @@ a structure-constructor expression path also produced an invalid-allocation
 failure in the full facade consumer. The failing sources/logs/binary hash are
 retained, and the explicit allocation path passes the public fpm consumer.
 Pipeline/search integration and general wrapper bases remain unfinished.
+
+
+## Recursive selector Pipeline/search adapters (2026-12-10)
+
+Configured rfe/rfecv objects can be supervised intermediate Pipeline transforms
+or predictive tails, including nested pipelines and contiguous slices. Dense
+and CSR graphs retain selected names, inverse zero-fill maps and the existing
+mixed-storage contract. Constructor tags determine classifier capabilities;
+fitted canonical estimators provide class metadata, labels, probabilities,
+log probabilities and decision responses when the underlying base supports them.
+The selector must own a supported native estimator before graph fitting.
+
+Grid/randomized search adapters accept recursive selectors and nested Pipeline
+paths. Scalar selector parameters include integer/fractional n_features_to_select
+(None through param()), integer/fractional step, and supported string importance
+getters. RFECV accepts cv (None maps to five) and min_features_to_select;
+n_features_to_select is not an RFECV constructor parameter. estimator__ paths
+reach supported native base parameters, with the existing case-sensitive Python
+parameter names, for example select__estimator__C. Search clone reset recursively
+clears selector and constructor learned state without changing their controls.
+
+The six dense/CSR/CSC score overloads accept optional sample_weight. RFE delegates
+the base default: Tweedie/Poisson/Gamma regression uses D2 deviance; other supported
+regressors use R2, classifiers use accuracy. RFECV's default regression score and
+fold selection remain R2, including GLM bases, as in sklearn 1.6.1. RFECV weighted
+reference scoring explicitly configures the corresponding Source scorer metadata
+request; native weights use a direct optional argument.
+
+Fit weights can reach a downstream Pipeline tail after an intermediate selector.
+Recursive-selector fit weights, matrix targets, custom RFECV scoring/fold plans,
+general wrapper bases and Python metadata routing remain outside this interface.
+Search fitting retains its existing dense input contract. Passing metadata through
+the typed interface does not provide a pandas runtime. Use explicit allocation
+of the owned estimator component, as documented for the compiler workaround.
