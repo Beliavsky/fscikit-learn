@@ -1,3 +1,11 @@
+## RidgeCV independent target penalties
+
+Per-target LOO penalty selection follows scikit-learn 1.6.1
+`linear_model/_ridge.py`. Existing sklearn BSD terms remain. Rank-specific
+learned vectors and reuse of scalar native scoring/penalty-vector fitting are
+original MIT integration. Source hashes are in
+`validation/ridge_cv_per_target_sources.json`.
+
 ## Matrix-target RidgeCV
 
 Shared-alpha multioutput RidgeCV follows scikit-learn 1.6.1

@@ -20753,3 +20753,29 @@ in source. LOO fitting rejects those combinations; explicit folds retain NaN
 scores and refit, following GridSearchCV failure handling. Existing scorer
 weight/domain limits and explicit-storage incompatibility still apply. Sparse
 matrix-target fitting and per-target alpha selection remain outside this path.
+
+
+## RidgeCV per-target alpha selection
+
+Set select_alpha_per_target=.true. to select independent candidate alphas for
+vector or matrix LOO targets, corresponding to source alpha_per_target=True.
+Explicit integer CV or split plans are incompatible. The flag has a distinct
+native name because the inherited Ridge alpha_per_target component is already
+a numeric penalty vector used for fitting.
+
+For matrix targets, alphas_selected_ and best_scores_ have one entry per target;
+cv_scores_per_target_(target,alpha) exposes candidate scores. Scalar alpha_ and
+best_score_ retain the first target's values as native compatibility aliases.
+cv_scores_ still reports candidate means across targets, but those means do
+not drive independent selection. The inherited Ridge penalty vector contains
+the selected penalties after fitting. Disabling independent selection and
+refitting clears the learned target vectors and restores a shared penalty.
+
+Stored result tensor conventions remain unchanged. Named scorers are applied
+separately to output columns, so matrix-target maximum-error and Poisson/Gamma
+scoring can work in this mode, subject to each metric's weight/domain limits.
+The installed source has an IndexError for vector (rank-one) targets with
+alpha_per_target=True and an explicit scorer; the native binding rejects that
+combination. Use a one-column matrix for that source-supported route. Vector
+auto LOO is supported and exposes one-entry learned vectors. Existing scalar-
+weight LOO scorer restrictions and numerical/working-range limits apply.

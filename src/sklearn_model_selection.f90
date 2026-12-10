@@ -61,6 +61,8 @@ module sklearn_model_selection
   type, extends(ridge) :: ridge_cv
     real(dp), allocatable :: alphas(:),cv_scores_(:),cv_results_(:,:)
     real(dp),allocatable::cv_results_multi_(:,:,:)
+    logical::select_alpha_per_target=.false.
+    real(dp),allocatable::alphas_selected_(:),best_scores_(:),cv_scores_per_target_(:,:)
     logical :: store_cv_results=.false.
     character(64)::scoring='auto'
     type(index_split),allocatable::splits(:)
@@ -456,6 +458,13 @@ contains
     logical::valid_score,fit_possible
     integer :: i,j,best
     call require(.not.self%positive,'RidgeCV does not support positive coefficients')
+    call require(.not.(self%select_alpha_per_target.and.self%scoring/='auto'), &
+      'sklearn 1.6.1 per-target scoring requires a matrix target')
+    call require(.not.(self%select_alpha_per_target.and.(self%cv/=0.or.allocated(self%splits))), &
+      'cv!=None and alpha_per_target=True are incompatible')
+    if(allocated(self%alphas_selected_))deallocate(self%alphas_selected_)
+    if(allocated(self%best_scores_))deallocate(self%best_scores_)
+    if(allocated(self%cv_scores_per_target_))deallocate(self%cv_scores_per_target_)
     call require(self%scoring=='auto'.or.is_regression_scorer(self%scoring),'unknown RidgeCV regression scorer')
     call require(.not.(self%store_cv_results.and.(self%cv/=0.or.allocated(self%splits))), &
       'cv!=None and store_cv_results=True are incompatible')
@@ -483,6 +492,10 @@ contains
       model%n_features_in_=size(x,2);model%n_targets_=1;model%matrix_target_=.false.
       model%solver_='svd';model%converged_=.true.
       self%ridge=model
+      if(self%select_alpha_per_target)then
+        self%alphas_selected_=[self%alpha_];self%best_scores_=[self%best_score_]
+        self%cv_scores_per_target_=reshape(self%cv_scores_,[1,size(self%alphas)])
+      endif
       self%alpha=self%alpha_; return
     end if
     if(allocated(self%splits))then
@@ -587,16 +600,22 @@ contains
     logical::loo,unsupported_matrix_metric
     integer::k,j,best
     call require(.not.self%positive,'RidgeCV does not support positive coefficients')
+    call require(.not.(self%select_alpha_per_target.and.(self%cv/=0.or.allocated(self%splits))), &
+      'cv!=None and alpha_per_target=True are incompatible')
+    if(allocated(self%alphas_selected_))deallocate(self%alphas_selected_)
+    if(allocated(self%best_scores_))deallocate(self%best_scores_)
+    if(allocated(self%cv_scores_per_target_))deallocate(self%cv_scores_per_target_)
     call check_x(x);call check_x(y)
     call require(size(x,1)==size(y,1),'RidgeCV target sample count mismatch')
     loo=self%cv==0.and..not.allocated(self%splits)
-    unsupported_matrix_metric=size(y,2)>1.and.(self%scoring=='neg_max_error'.or. &
+    unsupported_matrix_metric=.not.self%select_alpha_per_target.and.size(y,2)>1.and.(self%scoring=='neg_max_error'.or. &
       self%scoring=='neg_mean_gamma_deviance'.or.self%scoring=='neg_mean_poisson_deviance')
     call require(.not.(loo.and.unsupported_matrix_metric),'RidgeCV scorer does not support multiple outputs')
     column%cv=self%cv;column%fit_intercept=self%fit_intercept;column%scoring=self%scoring
     column%store_cv_results=self%store_cv_results
     if(allocated(self%alphas))column%alphas=self%alphas
     if(allocated(self%splits))column%splits=self%splits
+    if(self%select_alpha_per_target)allocate(self%alphas_selected_(size(y,2)),self%best_scores_(size(y,2)))
     do k=1,size(y,2)
       if(present(sample_weight))then
         call column%fit(x,y(:,k),sample_weight)
@@ -609,6 +628,9 @@ contains
         if(self%store_cv_results)allocate(stored(size(y,1),size(y,2),size(self%alphas)))
       endif
       scores(:,k)=column%cv_scores_
+      if(self%select_alpha_per_target)then
+        self%alphas_selected_(k)=column%alpha_;self%best_scores_(k)=column%best_score_
+      endif
       if(self%store_cv_results)stored(:,k,:)=column%cv_results_
     enddo
     self%cv_scores_=sum(scores,dim=2)/size(y,2)
@@ -623,7 +645,12 @@ contains
       endif
     enddo
     self%alpha_=self%alphas(best);self%best_score_=self%cv_scores_(best)
+    if(self%select_alpha_per_target)then
+      self%cv_scores_per_target_=transpose(scores)
+      self%alpha_=self%alphas_selected_(1);self%best_score_=self%best_scores_(1)
+    endif
     model%alpha=self%alpha_;model%fit_intercept=self%fit_intercept
+    if(self%select_alpha_per_target)model%alpha_per_target=self%alphas_selected_
     call model%fit(x,y,sample_weight)
     self%ridge=model
     if(loo.and.size(y,2)==1)then

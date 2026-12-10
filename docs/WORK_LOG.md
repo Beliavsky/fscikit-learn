@@ -22667,3 +22667,57 @@ of 666 retained files saved 73,413,697 additional bytes.
 Frozen source/dependency hashes pass after cleanup. Sources, objects, modules,
 archives, reports and diagnostics remain; no owned executables remain.
 Protected user files were not modified or staged.
+
+
+## RidgeCV independent per-target penalties (2026-12-09)
+
+Added select_alpha_per_target, corresponding to source alpha_per_target=True,
+with learned alphas_selected_, best_scores_ and cv_scores_per_target_(target,
+alpha). A distinct flag name avoids collision with the inherited Ridge numeric
+penalty vector. LOO selects each output's candidate independently and uses the
+resulting penalty vector in the final multioutput Ridge fit. Scalar alpha_ and
+best_score_ alias the first target; cv_scores_ retains candidate means for
+inspection, not independent selection. Disabling the option and refitting
+clears learned target vectors and restores shared selection.
+
+Matrix named scorers run per target, allowing source-supported maximum-error
+and Poisson/Gamma routes subject to their weight/domain restrictions. Stored
+tensors retain their existing sample/target/alpha axes. Explicit integer CV
+and split plans are rejected. The installed source raises IndexError for
+rank-one y with this flag and an explicit scorer; the native interface rejects
+that combination. Vector auto LOO and one-column matrix scoring remain
+supported. Existing scalar-weight scorer and numerical limits remain.
+
+Fresh fpm/facade integration uses 319 dependency artifacts and 3,866 frozen
+inputs. The new reference grid matches 242 per-target matrix configurations,
+2,420 comparison groups and two explicit-CV rejection cases. It covers one,
+two and three outputs, tall/wide designs, intercept settings, scalar/vector
+weights, per-target scoring and stored results. Independent native tests verify
+distinct target penalties, agreement with scalar target fits, predictions and
+resetting learned vectors across selection modes/ranks. Original typed
+integration remains MIT with existing sklearn BSD attribution. Evidence is
+under validation/results/ridge_cv_per_target; source hashes are recorded in
+validation/ridge_cv_per_target_sources.json. Estimator-name counts are unchanged
+and broader translation and existing numerical gaps remain unfinished.
+
+
+Both checked and optimized profiles pass fifteen native suites, all 2,420 new
+per-target groups/two rejections, 3,549 shared-matrix groups, 2,160 explicit-plan
+groups, 2,280 registry groups, 1,800 scoring groups, 374 vector-storage groups
+and 3,579 stacking groups across 193 fixtures. Complete previous scalar-target
+output is byte-identical in each profile, including ten retained differing
+fields in two known configurations. All 192 original baseline groups preserve
+old/new numerical output and the three existing Euclidean-distance source
+differences. No tolerance is relaxed or existing failure promoted to a pass.
+Updated modules/interface consumer use -O3 only in optimized checks; drivers
+and dependencies remain checked. Full source/dependency and cleanup audits
+are recorded separately under validation/results/ridge_cv_per_target.
+
+
+Terminal source/dependency/binary/reference audits pass. Cleanup removed
+50 verified owned TEMP executables, recovering 1,123,882,188 stored
+bytes. Hash-preserving compression of 666 retained files saved
+73,383,827 additional bytes. Frozen source/dependency hashes pass
+after cleanup. Sources, objects, modules, archives, reports and diagnostics
+remain; no owned executables remain. Protected user files were not modified
+or staged. Full sklearn translation remains unfinished.
