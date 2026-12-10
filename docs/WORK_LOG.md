@@ -23510,3 +23510,26 @@ with recorded hashes and sizes, recovering 102,957,137 stored bytes. Numerical
 input/dependency hashes and retained replay evidence remain verified. The
 intentional normalized-oracle negative control is preserved alongside the
 384 passing raw-source groups and six historical correction records.
+
+
+Terminal sparse SelfTrainingClassifier validation (2026-12-10):
+Fresh fpm public-consumer integration passes. Checked and scoped optimized
+profiles each pass eight native suites, 26 rejection guards and three reference
+grids (new sparse storage, retained dense behavior and retained native bases).
+Each sparse grid covers 648 CSR/CSC fits and dense/CSR/CSC queries. Of these,
+618 match raw Source labeling histories; 30 tied k-best histories use the
+existing source-based tie certificate. Raw Source histories and predictions
+remain recorded separately. No comparison failures remain in these grids.
+Optimized rebuilding covers self_training, semi_supervised and the public
+sklearn facade; this is not a full optimized dependency rebuild. Numerical
+results establish the recorded subset, not universal sklearn equivalence.
+
+Frozen numerical inputs, dependencies, source manifests, reference inputs,
+outputs and binary hashes pass terminal audits. Removed 34 owned formal
+and prototype executables; retained source, objects, modules, archives and
+reference evidence keep their hashes. Cleanup and hash-preserving compression
+recover 1,436,252,264 stored bytes. No owned executables remain in these workspaces.
+Evidence: validation/results/self_training_sparse_formal and
+validation/results/self_training_sparse. Original integration remains MIT,
+with retained sklearn/SciPy attribution. Core type counts are unchanged.
+No push is performed. Broader translation/API/numerical gaps remain unfinished.

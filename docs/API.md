@@ -21129,3 +21129,35 @@ The isolated full estimator corpus now has zero differing groups across
 rejections preserved. This covers the recorded corpus rather than complete
 sklearn equivalence. Existing NumPy BSD attribution is retained; original
 integration remains MIT. See validation/ridge_sag_norm_sources.json.
+
+
+## SelfTrainingClassifier CSR/CSC inputs and weighted scores
+
+`self_training_classifier` accepts dense real64 arrays, `csr_matrix` and
+`csc_matrix` in `fit`, `predict`, `predict_proba`, `predict_log_proba`,
+`decision_function` and `score`. Fit and query storage may differ. CSC input
+is converted to owned CSR storage; labeled/unlabeled row subsets use compressed
+row selection. The wrapper does not expand the feature matrix into dense
+storage. Each base estimator retains its own solver and storage limits.
+
+Sparse bases must belong to both the existing self-training base registry and
+the native sparse learner registry; RidgeClassifier also has a direct sparse
+bridge. GaussianNB, CategoricalNB and histogram gradient boosting remain
+dense-only here. A sparse-capable LogisticRegression solver must be selected
+explicitly, for example `base%solver='lbfgs'`; its legacy native-newton default
+requires dense inputs. Base types without predict_proba can complete fully
+labeled or zero-iteration fits; a labeling iteration still requires that method.
+Query methods retain the fitted base's probability/log-probability/decision
+capabilities, including KNN's lack of predict_log_proba.
+
+All score overloads accept optional `sample_weight(:)` and compute weighted
+classification accuracy. This explicit Fortran argument corresponds to the
+sklearn 1.6.1 metadata-routed score weight, without implementing general
+Python metadata routing. Fit weights are not added to this wrapper.
+
+The dense and sparse fit paths share clone-at-boundary, repeated-fit warm
+state, strict threshold selection, iteration history, termination ordering and
+mandatory final refit. Existing stable input-order selection at tied k-best
+cutoffs is retained; sklearn argpartition can select another tied subset.
+Raw reference histories and source-based tie certificates are recorded
+separately, without changing reference labels or probabilities.

@@ -1,0 +1,17 @@
+{
+  "baseline": "1.6.1",
+  "scipy": "1.15.3",
+  "sources": {
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\semi_supervised\\_self_training.py": "12bdc9c504e27e18c20210736123ecdf07361eb8df48f32e1a639fe50b5de96a",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\base.py": "c40ba37d51ab566d6dbe69835bf6529516eb560633163bc3b35cc023f804db8d",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\_metadata_requests.py": "a082326f6640734ca74ecbbc6fdfa79fc190f7323eaef7dd3318d9fa5486be0c",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\validation.py": "ce83f87d98d22c85b70ea5733d61874816db8e7e3790f9b30ad15905e94f2612",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\naive_bayes.py": "4126fb342ef030d92e95f418d168e3af1ca5e22278435d792512b84d51e0208d",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\neighbors\\_classification.py": "51715ba6f4afc1fe4ef27d3621405676ed1d52e3c08baae981e4c2b6f83e32bf",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\linear_model\\_logistic.py": "14b72d51a007c2c1c2af7ab1824783818c058f3f611584eb7e7432a1b4e0426a",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\linear_model\\_ridge.py": "6eaae57cd5d1eae8e7b15c67a76caac797b4dcd27bb0ac51bac21050ca18a4fe",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\sparse\\_csr.py": "1f9054801ab5b3917e4d79b65acbf384e8fe02aa8729dfacd453bec533b76eb2",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\sparse\\_csc.py": "82b38f453c45b45e8ea01bb5107c3ced2bebce9ca954ce3ae1a9b780187357fe",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\sparse\\_index.py": "b5acb83455502c9e4dabe95f14e4c0253373313a6eafafe581cee58fc1f30029"
+  }
+}

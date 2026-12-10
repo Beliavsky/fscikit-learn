@@ -5133,3 +5133,12 @@ Its Mark Wiebe / NumPy BSD attribution is retained. Dispatch and step-size
 semantics follow sklearn 1.6.1 utils/extmath.py and linear_model/_sag.py,
 with source hashes in validation/ridge_sag_norm_sources.json. Original typed
 integration is MIT; vendor sources and other callers are unchanged.
+
+
+SelfTrainingClassifier CSR/CSC fitting and query support (2026-12-10)
+follows scikit-learn 1.6.1 semi_supervised/_self_training.py and its
+metadata-routed weighted score contract. Native compressed row selection,
+CSC conversion and sparse learner dispatch reuse existing attributed helpers.
+Source revisions/hashes are recorded in validation/self_training_sparse_sources.json.
+Original integration is MIT; retained scikit-learn BSD-3-Clause and existing
+SciPy sparse attribution continue to apply. No additional dependency is added.

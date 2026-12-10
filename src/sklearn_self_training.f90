@@ -3,6 +3,11 @@
 module sklearn_self_training
   use sklearn_common, only: dp,require
   use sklearn_metrics, only: accuracy_score
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc
+  use sklearn_libsvm_sparse,only:sparse_rows
+  use sklearn_sparse_leaf_dispatch,only:sparse_leaf_supported,sparse_train_classifier,sparse_labels,sparse_probabilities,sparse_decisions
+  use sklearn_ridge_classification,only:ridge_classifier
   use sklearn_linear_model, only: logistic_regression
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,categorical_nb
   use sklearn_base_dispatch, only: train_classifier,base_classes,predict_labels=>labels, &
@@ -29,12 +34,18 @@ module sklearn_self_training
     class(*), allocatable :: estimator_
     logical, private :: fitted_=.false.
   contains
-    procedure :: fit=>self_fit
-    procedure :: predict_proba=>self_proba
-    procedure :: predict_log_proba=>self_log_proba
-    procedure :: predict=>self_predict
-    procedure :: decision_function=>self_decision
-    procedure :: score=>self_score
+    procedure,private::fit_dense=>self_fit,fit_csr=>self_fit_csr,fit_csc=>self_fit_csc
+    generic::fit=>fit_dense,fit_csr,fit_csc
+    procedure,private::proba_dense=>self_proba,proba_csr=>self_proba_csr,proba_csc=>self_proba_csc
+    generic::predict_proba=>proba_dense,proba_csr,proba_csc
+    procedure,private::log_dense=>self_log_proba,log_csr=>self_log_proba_csr,log_csc=>self_log_proba_csc
+    generic::predict_log_proba=>log_dense,log_csr,log_csc
+    procedure,private::predict_dense=>self_predict,predict_csr=>self_predict_csr,predict_csc=>self_predict_csc
+    generic::predict=>predict_dense,predict_csr,predict_csc
+    procedure,private::decision_dense=>self_decision,decision_csr=>self_decision_csr,decision_csc=>self_decision_csc
+    generic::decision_function=>decision_dense,decision_csr,decision_csc
+    procedure,private::score_dense=>self_score,score_csr=>self_score_csr,score_csc=>self_score_csc
+    generic::score=>score_dense,score_csr,score_csc
   end type
 contains
   subroutine base_fit(model,x,y)
@@ -95,18 +106,49 @@ contains
   end function
 
   subroutine self_fit(self,x,y,estimator)
+    class(self_training_classifier),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    class(*),intent(in)::estimator
+    call self_fit_core(self,y,estimator,x=x)
+  end subroutine
+  subroutine self_fit_csr(self,x,y,estimator)
+    class(self_training_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    class(*),intent(in)::estimator
+    call self_fit_core(self,y,estimator,stored=x)
+  end subroutine
+  subroutine self_fit_csc(self,x,y,estimator)
+    class(self_training_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    class(*),intent(in)::estimator
+    call self_fit_csr(self,csr_from_csc(x),y,estimator)
+  end subroutine
+  subroutine self_fit_core(self,y,estimator,x,stored)
     class(self_training_classifier), intent(inout) :: self
-    real(dp), intent(in) :: x(:,:)
+    real(dp), optional,intent(in) :: x(:,:)
+    type(csr_matrix),optional,intent(in)::stored
     integer, intent(in) :: y(:)
     class(*), intent(in) :: estimator
     logical :: labeled(size(y)),selected(size(y))
-    integer :: ids(size(y)),i,n,take,column
+    integer :: ids(size(y)),i,n,take,column,features
     integer, allocatable :: train(:),query(:),labels(:),prediction(:),order(:)
     real(dp), allocatable :: prob(:,:),confidence(:)
     self%fitted_=.false.
     n=size(y)
-    call require(n>0.and.size(x,2)>0,'X must be nonempty')
-    call require(size(x,1)==n,'X and y sample counts differ')
+    if(present(stored))then
+      call stored%validate();features=stored%n_cols
+      call require(n>0.and.features>0,'X must be nonempty')
+      call require(stored%n_rows==n,'X and y sample counts differ')
+      call require(sparse_self_supported(estimator),'self-training estimator has no native sparse fit')
+    else
+      call require(present(x),'self-training input is missing')
+      features=size(x,2)
+      call require(n>0.and.features>0,'X must be nonempty')
+      call require(size(x,1)==n,'X and y sample counts differ')
+    endif
     call require(ieee_is_finite(self%threshold),'self-training threshold must be finite')
     call require(self%threshold>=0.and.self%threshold<1,'self-training threshold must lie in [0,1)')
     call require(self%criterion=='threshold'.or.self%criterion=='k_best','unknown self-training criterion')
@@ -119,14 +161,20 @@ contains
     call reset_sgd_fit(self%estimator_)
     call reset_mlp_fit(self%estimator_)
     call reset_boosting_fit(self%estimator_)
-    self%n_features_in_=size(x,2); self%transduction_=y
+    self%n_features_in_=features; self%transduction_=y
     self%labeled_iter_=merge(0,-1,y/=-1); labeled=y/=-1; ids=[(i,i=1,n)]
     self%n_iter_=0; self%termination_condition_=''
     do while(.not.all(labeled))
       if(self%max_iter/=-1.and.self%n_iter_>=self%max_iter) exit
       self%n_iter_=self%n_iter_+1; train=pack(ids,labeled); query=pack(ids,.not.labeled)
-      call base_fit(self%estimator_,x(train,:),self%transduction_(train))
-      labels=base_classes(self%estimator_); prob=base_proba(self%estimator_,x(query,:))
+      if(present(stored))then
+        call fit_sparse_base(self%estimator_,sparse_rows(stored,train),self%transduction_(train))
+        prob=probability_sparse_base(self%estimator_,sparse_rows(stored,query))
+      else
+        call base_fit(self%estimator_,x(train,:),self%transduction_(train))
+        prob=base_proba(self%estimator_,x(query,:))
+      endif
+      labels=base_classes(self%estimator_)
       allocate(confidence(size(query)),prediction(size(query)))
       do i=1,size(query)
         column=ieee_argmax(prob(i,:))
@@ -157,7 +205,11 @@ contains
     if(all(labeled)) self%termination_condition_='all_labeled'
     train=pack(ids,labeled)
     ! The source always refits once more, including no-change/zero-iteration fits.
-    call base_fit(self%estimator_,x(train,:),self%transduction_(train))
+    if(present(stored))then
+      call fit_sparse_base(self%estimator_,sparse_rows(stored,train),self%transduction_(train))
+    else
+      call base_fit(self%estimator_,x(train,:),self%transduction_(train))
+    endif
     self%classes_=base_classes(self%estimator_); self%fitted_=.true.
   end subroutine
 
@@ -233,10 +285,136 @@ contains
     values=decisions(self%estimator_,x)
   end function
 
-  real(dp) function self_score(self,x,y) result(value)
+  real(dp) function self_score(self,x,y,sample_weight) result(value)
     class(self_training_classifier), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
-    value=accuracy_score(y,self%predict(x))
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+
+  logical function sparse_self_supported(model)result(ok)
+    class(*),intent(in)::model
+    ok=sparse_leaf_supported(model,.true.)
+    select type(model)
+    class is(ridge_classifier);ok=.true.
+    end select
+  end function
+  subroutine fit_sparse_base(model,x,y)
+    class(*),intent(inout)::model
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    select type(model)
+    class is(ridge_classifier);call model%fit(x,y)
+    class default;call sparse_train_classifier(model,x,y)
+    end select
+  end subroutine
+  function probability_sparse_base(model,x)result(values)
+    class(*),intent(in)::model
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    call require(supports_probability(model),'self-training estimator has no predict_proba')
+    values=sparse_probabilities(model,x)
+  end function
+  subroutine check_query_csr(self,x)
+    class(self_training_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    call require(self%fitted_,'self-training classifier is not fitted')
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'X must be nonempty')
+    call require(x%n_cols==self%n_features_in_,'self-training feature count mismatch')
+  end subroutine
+  function self_proba_csr(self,x)result(values)
+    class(self_training_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    call check_query_csr(self,x);values=probability_sparse_base(self%estimator_,x)
+  end function
+  function self_log_proba_csr(self,x)result(values)
+    class(self_training_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    integer::i,j
+    call check_query_csr(self,x)
+    call require(supports_probability(self%estimator_),'self-training estimator has no predict_log_proba')
+    select type(model=>self%estimator_)
+    class is(multinomial_nb);values=model%predict_log_proba(x);return
+    type is(mlp_classifier);values=model%predict_log_proba(x);return
+    type is(sgd_classifier);values=model%predict_log_proba(x);return
+    type is(gradient_boosting_classifier);values=model%predict_log_proba(x);return
+    type is(adaboost_classifier);values=model%predict_log_proba(x);return
+    type is(kneighbors_classifier)
+      call require(.false.,'self-training estimator has no predict_log_proba')
+    end select
+    values=probability_sparse_base(self%estimator_,x)
+    do j=1,size(values,2)
+      do i=1,size(values,1)
+        if(ieee_is_nan(values(i,j)))cycle
+        if(values(i,j)>0)then
+          values(i,j)=log(values(i,j))
+        else
+          values(i,j)=ieee_value(0._dp,ieee_negative_inf)
+        endif
+      enddo
+    enddo
+  end function
+  function self_predict_csr(self,x)result(values)
+    class(self_training_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::values(:)
+    call check_query_csr(self,x)
+    select type(model=>self%estimator_)
+    class is(ridge_classifier);values=model%predict(x)
+    class default;values=sparse_labels(model,x)
+    end select
+  end function
+  function self_decision_csr(self,x)result(values)
+    class(self_training_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    call check_query_csr(self,x)
+    call require(base_decision(self%estimator_),'self-training estimator has no decision_function')
+    select type(model=>self%estimator_)
+    class is(ridge_classifier);values=model%decision_function(x)
+    class default;values=sparse_decisions(model,x)
+    end select
+  end function
+  real(dp)function self_score_csr(self,x,y,sample_weight)result(value)
+    class(self_training_classifier),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
+  end function
+  function self_proba_csc(self,x)result(values)
+    class(self_training_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    values=self_proba_csr(self,csr_from_csc(x))
+  end function
+  function self_log_proba_csc(self,x)result(values)
+    class(self_training_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    values=self_log_proba_csr(self,csr_from_csc(x))
+  end function
+  function self_predict_csc(self,x)result(values)
+    class(self_training_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,allocatable::values(:)
+    values=self_predict_csr(self,csr_from_csc(x))
+  end function
+  function self_decision_csc(self,x)result(values)
+    class(self_training_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    values=self_decision_csr(self,csr_from_csc(x))
+  end function
+  real(dp)function self_score_csc(self,x,y,sample_weight)result(value)
+    class(self_training_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=self_score_csr(self,csr_from_csc(x),y,sample_weight)
   end function
 end module
