@@ -3,8 +3,10 @@
 module sklearn_ridge_classification
   use sklearn_common, only: dp,require,check_xy,unique_labels,label_index,dense_svd
   use sklearn_metrics, only: accuracy_score
+  use sklearn_fold_splitters,only:kfold,stratified_kfold
+  use sklearn_resampling,only:index_split
   use sklearn_ieee_math,only:ieee_product,ieee_total
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
   implicit none
   private
   public :: ridge_classifier,ridge_classifier_cv
@@ -27,9 +29,13 @@ module sklearn_ridge_classification
   type, extends(ridge_classifier) :: ridge_classifier_cv
     real(dp), allocatable :: alphas(:),cv_scores_(:),cv_results_(:,:,:)
     real(dp) :: alpha_=0,best_score_=0
+    integer::cv=0
+    type(index_split),allocatable::splits(:)
     logical :: store_cv_results=.false.
   contains
     procedure,private::fit_vector=>ridge_class_cv_fit,fit_matrix=>ridge_class_cv_matrix_fit
+    procedure,private::fit_scalar_vector=>ridge_class_cv_scalar_vector,fit_scalar_matrix=>ridge_class_cv_scalar_matrix
+    generic::fit=>fit_scalar_vector,fit_scalar_matrix
   end type
 contains
   recursive real(dp) function numpy_sum(values) result(total)
@@ -186,6 +192,21 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),class_weight(:)
     call ridge_class_cv_core(self,x,sample_weight,matrix_y=y,matrix_class_weight=class_weight)
   end subroutine
+  subroutine ridge_class_cv_scalar_vector(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:),sample_weight
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::class_weight(:)
+    call ridge_class_cv_fit(self,x,y,spread(sample_weight,1,size(x,1)),class_weight)
+  end subroutine
+  subroutine ridge_class_cv_scalar_matrix(self,x,y,sample_weight,class_weight)
+    class(ridge_classifier_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:),sample_weight
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::class_weight(:)
+    call ridge_class_cv_matrix_fit(self,x,y,spread(sample_weight,1,size(x,1)),class_weight)
+  end subroutine
+
   subroutine ridge_class_cv_core(self,x,sample_weight,vector_y,matrix_y,vector_class_weight,matrix_class_weight)
     class(ridge_classifier_cv),intent(inout)::self
     real(dp),intent(in)::x(:,:)
@@ -199,12 +220,21 @@ contains
     if(.not.allocated(self%alphas)) self%alphas=[.1_dp,1._dp,10._dp]
     call require(size(self%alphas)>0,'RidgeClassifierCV needs candidate alphas')
     call require(all(ieee_is_finite(self%alphas)),'nonfinite RidgeClassifierCV alphas')
-    call require(all(self%alphas>0),'RidgeClassifierCV alphas must be positive')
+    if(self%cv==0.and..not.allocated(self%splits))then
+      call require(all(self%alphas>0),'RidgeClassifierCV LOO alphas must be positive')
+    else
+      call require(all(self%alphas>=0),'RidgeClassifierCV alphas must be nonnegative')
+      call require(.not.self%store_cv_results,'cv!=None and store_cv_results=True are incompatible')
+    endif
     if(present(matrix_y))then
       call ridge_class_setup_matrix(self,x,matrix_y,w,xm,ym,b,s,u,v,sample_weight,matrix_class_weight)
     else
       call ridge_class_setup(self,x,vector_y,w,xm,ym,b,s,u,v,sample_weight,vector_class_weight)
     end if
+    if(self%cv/=0.or.allocated(self%splits))then
+      call ridge_class_explicit_cv(self,x,w,s,u,v,b,xm,ym,vector_y,matrix_y)
+      return
+    endif
     n=size(x,1); p=size(x,2); k=size(b,2); positive=count(w>0)
     call require(positive>=2,'RidgeClassifierCV needs at least two positive-weight samples')
     total=sum(w); projection=matmul(transpose(u),b)
@@ -218,8 +248,10 @@ contains
     remainder=max(0._dp,remainder)
     allocate(inverse(p),dual(n,k),diagonal(n),errors(n,k))
     self%cv_scores_=spread(0._dp,1,size(self%alphas))
-    if(allocated(self%cv_results_)) deallocate(self%cv_results_)
-    if(self%store_cv_results) allocate(self%cv_results_(n,k,size(self%alphas)))
+    if(self%store_cv_results)then
+      if(allocated(self%cv_results_))deallocate(self%cv_results_)
+      allocate(self%cv_results_(n,k,size(self%alphas)))
+    endif
     best=1
     do j=1,size(self%alphas)
       alpha=self%alphas(j); inverse=0
@@ -239,6 +271,101 @@ contains
       if(score>self%cv_scores_(best)) best=j
     end do
     self%alpha_=self%alphas(best); self%best_score_=self%cv_scores_(best); self%alpha=self%alpha_
+    call ridge_class_coefficients(self,self%alpha_,s,u,v,b,xm,ym)
+  end subroutine
+
+  subroutine ridge_class_explicit_cv(self,x,w,s,u,v,b,xm,ym,vector_y,matrix_y)
+    class(ridge_classifier_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:),w(:),s(:),u(:,:),v(:,:),b(:,:),xm(:),ym(:)
+    integer,optional,intent(in)::vector_y(:),matrix_y(:,:)
+    type(index_split),allocatable::folds(:)
+    type(kfold)::plain
+    type(stratified_kfold)::stratified
+    type(ridge_classifier)::model
+    real(dp),allocatable::decision(:,:)
+    real(dp)::score
+    logical::possible,zero_mass
+    integer::i,j,best,n
+    n=size(x,1)
+    if(allocated(self%splits))then
+      call require(size(self%splits)>0,'RidgeClassifierCV needs at least one split')
+      folds=self%splits
+      do j=1,size(folds)
+        call require(allocated(folds(j)%train).and.allocated(folds(j)%test),'RidgeClassifierCV split indices must be allocated')
+        call require(all(folds(j)%train>=1).and.all(folds(j)%train<=n),'RidgeClassifierCV train index out of bounds')
+        call require(all(folds(j)%test>=1).and.all(folds(j)%test<=n),'RidgeClassifierCV test index out of bounds')
+      enddo
+    else
+      call require(self%cv>=2,'RidgeClassifierCV cv must be zero (LOO) or at least two')
+      if(present(vector_y))then
+        stratified%n_splits=self%cv;folds=stratified%split(vector_y)
+      else if(size(matrix_y,2)==1)then
+        stratified%n_splits=self%cv;folds=stratified%split(matrix_y(:,1))
+      else
+        plain%n_splits=self%cv;folds=plain%split(n)
+      endif
+    endif
+    possible=.false.
+    do j=1,size(folds)
+      if(size(folds(j)%train)==0)cycle
+      if(self%fit_intercept.and.all(w(folds(j)%train)==0))cycle
+      possible=.true.
+    enddo
+    call require(possible,'all RidgeClassifierCV training folds failed')
+    self%cv_scores_=spread(0._dp,1,size(self%alphas));best=1
+    model%fit_intercept=self%fit_intercept
+    do i=1,size(self%alphas)
+      model%alpha=self%alphas(i);score=0
+      do j=1,size(folds)
+        if(size(folds(j)%train)==0.or.size(folds(j)%test)==0)then
+          score=ieee_value(0._dp,ieee_quiet_nan);cycle
+        endif
+        zero_mass=all(w(folds(j)%train)==0)
+        if(zero_mass.and.self%fit_intercept)then
+          score=ieee_value(0._dp,ieee_quiet_nan);cycle
+        endif
+        ! Effective class/sample weights are computed on the full target once,
+        ! exactly as RidgeClassifierCV._prepare_data before GridSearchCV.
+        if(present(vector_y))then
+          if(zero_mass)then
+            call model%fit(x(folds(j)%train,:),vector_y(folds(j)%train))
+          else
+            call model%fit(x(folds(j)%train,:),vector_y(folds(j)%train),w(folds(j)%train))
+          endif
+        else
+          if(zero_mass)then
+            call model%fit(x(folds(j)%train,:),matrix_y(folds(j)%train,:))
+          else
+            call model%fit(x(folds(j)%train,:),matrix_y(folds(j)%train,:),w(folds(j)%train))
+          endif
+        endif
+        if(zero_mass)then
+          model%coef_=0;model%intercept_=0
+        endif
+        if(.not.model%multilabel_.and.size(model%classes_)==1)then
+          decision=model%decision_function(x(folds(j)%test,:))
+          if(any(decision(:,1)>0))then
+            score=ieee_value(0._dp,ieee_quiet_nan);cycle
+          endif
+        endif
+        ! Source explicit-CV validation is unweighted, even for weighted fits.
+        if(present(vector_y))then
+          score=score+model%score(x(folds(j)%test,:),vector_y(folds(j)%test))
+        else
+          score=score+model%score(x(folds(j)%test,:),matrix_y(folds(j)%test,:))
+        endif
+      enddo
+      self%cv_scores_(i)=score/size(folds)
+      if(i>1)then
+        if(ieee_is_nan(self%cv_scores_(i)))cycle
+        if(ieee_is_nan(self%cv_scores_(best)))then
+          best=i
+        else if(self%cv_scores_(i)>self%cv_scores_(best))then
+          best=i
+        endif
+      endif
+    enddo
+    self%alpha_=self%alphas(best);self%best_score_=self%cv_scores_(best);self%alpha=self%alpha_
     call ridge_class_coefficients(self,self%alpha_,s,u,v,b,xm,ym)
   end subroutine
 

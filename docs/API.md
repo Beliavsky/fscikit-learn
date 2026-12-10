@@ -20842,3 +20842,34 @@ eigen and existing SVD backends retain their documented rounding limits.
 The new adaptive dense wide route can change low bits from the former always-
 SVD implementation; source comparisons and explicit old/new audits record
 those changes without relaxing tolerances.
+
+
+## RidgeClassifierCV explicit cross-validation
+
+The integer cv field uses 0 for existing analytic LOO and values >=2 for
+explicit folds. Single-label vector/one-column targets use StratifiedKFold;
+multilabel matrix targets use KFold. An allocated splits(:) array of index_split
+values overrides integer cv, including cv=0. Plans use native one-based owned
+indices and preserve supplied order, repetitions, overlap and single folds.
+Empty or invalid plans are diagnosed. Class/sample weights are computed on
+the full target before folding, then sliced with each training index list;
+balanced class weights are not recomputed inside each fold. Optional scalar
+fit weights are expanded to vectors for vector/matrix targets.
+
+Explicit CV averages unweighted subset/label accuracy across folds with equal
+fold weights, chooses the first best candidate and refits all data. Alpha zero
+is accepted for explicit CV; LOO still requires positive alphas. Empty train/
+test folds, centered zero-weight training folds and single-class prediction
+index failures contribute NaN when another training fold is viable. All failed
+training folds reject. Zero-weight uncentered training folds use zero fitted
+coefficients with the fold's actual label metadata. Other general recoverable
+fit errors remain outside this typed path. store_cv_results=True is incompatible
+with explicit CV. Disabling storage retains a prior LOO tensor across LOO or
+explicit refits, matching source; constructor clones clear that learned tensor.
+
+The typed search adapter accepts cv. Classifier/ClassifierCV constructor clones
+preserve fit controls, candidate alphas and owned split plans while clearing
+learned coefficients, classes, scores and stored results. KFold/StratifiedKFold
+now share sklearn_fold_splitters internally and remain exported from
+sklearn_model_selection and the sklearn facade. Named/callback CV scoring,
+sparse classifier designs and metadata-routing objects remain open work.

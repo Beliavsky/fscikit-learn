@@ -30572,3 +30572,68 @@ Combined recovery is 1,581,646,013 bytes (about 1.47 GiB). Frozen
 source/dependency hashes pass after cleanup. Sources, objects, modules, archives,
 reports and diagnostics remain; no owned validation/preflight executables
 remain. Protected user files were not modified or staged.
+
+
+## RidgeClassifierCV explicit folds and split plans (2026-12-09)
+
+Added dense explicit integer CV and owned iterable-style index plans, optional
+scalar fit weights and source default accuracy selection. Single-label vector/
+one-column targets use StratifiedKFold; multilabel targets use KFold. Their
+existing implementations are relocated unchanged into sklearn_fold_splitters
+and re-exported through the existing public module/facade. Class and sample
+weights are computed globally before training-index slicing, including repeated
+indices; held-out scoring remains unweighted. Alpha zero is valid for explicit
+CV, first-best ties are retained and the selected model refits all data.
+
+Partial empty/zero-mass centered folds and single-class prediction failures
+produce NaN fold means; all failed training folds reject. Uncentered zero-mass
+folds retain zero coefficients and fold label metadata. Explicit CV rejects
+enabled stored LOO results. Disabled storage now retains earlier LOO tensors,
+including across CV-mode changes, matching an actual source refit probe and
+the new stateful source fixtures. Earlier native assertions requiring tensor
+deallocation are corrected to the source retention contract. Constructor
+clones clear fitted state and preserve controls/plans; typed search accepts cv.
+
+Native tests cover independent stratified/plain fold refits, full-target class
+weights, repeated plans, matrix targets, zero alpha, stored-result retention
+and clean clone/search state. The expanded source inventory has 945 cases,
+10,395 comparison groups and six rejection checks, including stateful storage
+refits. The prior 943-case preflight and full inputs/oracles/native outputs
+remain under validation/results/ridge_class_cv_folds. Original typed integration
+is MIT; existing sklearn BSD terms and source hashes are retained in
+validation/ridge_class_cv_folds_sources.json. Named/callback scoring, sparse
+classifier input and broader API/numerical parity remain unfinished.
+
+
+Fresh fpm/public-facade integration passes with 321 dependency artifacts and
+3,890 frozen inputs. Both checked and optimized profiles pass twenty-five
+native suites, all 945 new classifier configurations/10,395 comparison groups
+and six matching rejections. The 420 earlier vector-classifier groups pass.
+The unchanged 510-case matrix-classifier inventory retains 388 accepted fits,
+122 matching source rejections and 68,076 checked values per profile at its
+original rtol=3e-8/atol=3e-10. Its four existing zero-design alpha-tie
+certificates remain explicit; coefficient differences in those certificates
+are zero. They are not presented as strict alpha equality.
+
+All previous RidgeCV source/native output fixtures are byte-identical per
+profile, including its retained ten scalar, four CSR and five CSC differing
+fields. Both profiles pass 8,712 mode groups, 2,420 per-target groups, 3,549
+shared-matrix groups, 2,160 explicit-plan groups, 2,280 registry groups, 1,800
+scoring groups, 374 storage groups and 3,579 stacking groups across 193 fixtures.
+The 3,840-group old/new scalar audit has zero changed groups in each profile.
+All 192 original baseline old/new outputs remain unchanged with three existing
+Euclidean-distance source differences. No tolerance is relaxed or existing
+failure promoted to a pass. Updated modules/interface consumers use -O3 only
+in optimized checks; drivers/dependencies remain checked. Full evidence is
+retained under validation/results/ridge_class_cv_folds. Broader translation
+and documented numerical/API gaps remain unfinished.
+
+Terminal source/dependency/binary/reference audits pass. Cleanup removed
+82 verified owned validation TEMP executables, recovering 2,885,568,553
+stored bytes. Hash-preserving compression of 686 retained files saved
+74,679,284 additional bytes. Earlier preflight cleanup removed
+2 verified owned executables and recovered 3,813,088 stored bytes.
+Combined recovery is 2,964,060,925 bytes (about 2.76 GiB). Frozen
+source/dependency hashes pass after cleanup. Sources, objects, modules, archives,
+reports and diagnostics remain; no owned validation/preflight executables
+remain. Protected user files were not modified or staged.

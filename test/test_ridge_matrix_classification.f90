@@ -6,7 +6,7 @@ program test_ridge_matrix_classification
  type(ridge_classifier_cv)::cv
  type(ridge)::regressor
  real(dp)::x(18,3),w(18),target(18,3),error
- real(dp),allocatable::decision(:,:),expected(:,:)
+ real(dp),allocatable::decision(:,:),expected(:,:),stored(:,:,:)
  integer::y(18,3),keep(17),i,j,k,a
  do i=1,18
   x(i,:)=[real(i,dp)/10,sin(real(i,dp)),cos(real(i,dp))]
@@ -43,7 +43,8 @@ program test_ridge_matrix_classification
  call model%fit(x,y(:,1))
  call require(.not.model%multilabel_.and.model%n_outputs_==1,'vector refit clears multilabel state')
  call model%fit(x,spread(7,1,18));call require(all(model%predict(x)==7),'single-class RidgeClassifier target')
+ stored=cv%cv_results_
  cv%store_cv_results=.false.;call cv%fit(x,y)
- call require(.not.allocated(cv%cv_results_),'matrix refit clears optional CV history')
+ call require(allocated(cv%cv_results_).and.all(cv%cv_results_==stored),'disabled matrix storage retains previous CV history')
  print *,'multilabel ridge classification tests passed'
 end program

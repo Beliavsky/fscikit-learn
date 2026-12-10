@@ -104,6 +104,8 @@ contains
     class(*), intent(inout) :: model
     type(pca)::fresh_pca
     type(truncated_svd)::fresh_svd
+    type(ridge_classifier_cv)::fresh_ridge_cv
+    type(ridge_classifier)::fresh_ridge_classifier
     integer :: i
     logical::handled
     call reset_kmeans_fit(model,handled);if(handled)return
@@ -111,6 +113,15 @@ contains
     call reset_decomposition_fit(model,handled);if(handled)return
     call reset_composition_fit(model,handled)
     select type(model)
+    type is(ridge_classifier_cv)
+      fresh_ridge_cv%fit_intercept=model%fit_intercept;fresh_ridge_cv%class_weight_balanced=model%class_weight_balanced
+      fresh_ridge_cv%store_cv_results=model%store_cv_results;fresh_ridge_cv%cv=model%cv
+      if(allocated(model%alphas))fresh_ridge_cv%alphas=model%alphas
+      if(allocated(model%splits))fresh_ridge_cv%splits=model%splits
+      model=fresh_ridge_cv
+    type is(ridge_classifier)
+      fresh_ridge_classifier%alpha=model%alpha;fresh_ridge_classifier%fit_intercept=model%fit_intercept
+      fresh_ridge_classifier%class_weight_balanced=model%class_weight_balanced;model=fresh_ridge_classifier
     type is(nu_svc)
       call reset_nu_svc_fit(model)
     type is(svc)
@@ -682,6 +693,7 @@ contains
       end select
     type is(ridge_classifier_cv)
       select case(name)
+      case('cv');model%cv=value%as_integer()
       case('fit_intercept');model%fit_intercept=value%as_logical()
       case('store_cv_results');model%store_cv_results=value%as_logical()
       case('class_weight')

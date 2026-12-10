@@ -53,8 +53,9 @@ program test_ridge_classification
     'rank-deficient wide minimum-norm solution')
   cv%alphas=[1.e-5_dp,.1_dp,10._dp]; call cv%fit(wide,[-3,-3,9,9])
   call require(cv%rank_==3.and.all(ieee_is_finite(cv%cv_results_)),'stable full-row-span LOO calculation')
+  stored=cv%cv_results_
   cv%store_cv_results=.false.; call cv%fit(data,y)
-  call require(.not.allocated(cv%cv_results_),'refit clears optional CV results')
+  call require(allocated(cv%cv_results_).and.all(cv%cv_results_==stored),'disabled storage retains previous CV results')
   data=0; model%alpha=1; call model%fit(data,y); score=model%decision_function(data)
   call require(all(model%predict(data)==-3).and.all(score==0),'binary zero decisions select lower label')
   print *, 'Ridge classification tests passed'

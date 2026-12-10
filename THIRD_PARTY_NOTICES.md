@@ -1,3 +1,13 @@
+## RidgeClassifierCV explicit folds and shared splitters
+
+RidgeClassifierCV integer/iterable CV, full-target class weighting and
+unweighted accuracy selection follow sklearn 1.6.1 `linear_model/_ridge.py`
+and `model_selection/_search.py` under existing BSD terms. KFold and
+StratifiedKFold are relocated unchanged to `sklearn_fold_splitters` for shared
+classification/regression use, retaining sklearn split attribution. Original
+typed fold plans, scalar-weight overloads and constructor clone/search adapters
+are MIT. Source hashes are in `validation/ridge_class_cv_folds_sources.json`.
+
 ## RidgeCV decomposition mode controls
 
 RidgeCV auto/svd/eigen routing, sparse covariance null-space truncation and
