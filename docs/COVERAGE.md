@@ -31664,3 +31664,82 @@ are retained. Evidence: validation/results/recursive_composition and
 recursive_composition_formal. No new estimator type or extension is added;
 original integration is MIT with upstream notices retained. No push is performed.
 The broader translation goal remains active.
+
+
+## Weighted RFE/RFECV fits and separate fold scoring (2026-12-10)
+
+Recursive selectors now pass fit weights through every elimination stage and
+the final fitted base for dense, CSR and CSC vector-target routes, including
+fit_transform, integer/real target adapters and per-fit estimator overrides.
+RFECV slices fit and optional independent scoring vectors by their respective
+training/test rows. Fitting weights do not implicitly change default CV scoring.
+RFE/GLM default score remains D2; RFECV's regression default remains R2.
+
+Pipeline-tail and parameter-search adapters forward their existing fit weights.
+Direct selector dispatch handles weighted linear/elastic-net and forest bases
+without changing the global voting dispatch. The native corpus also checks
+RidgeClassifier, forest regression/classification, legacy overrides and bases
+that reject sample weights. A 354-case raw Source corpus covers Ridge,
+LogisticRegression and PoissonRegressor, all compressed/dense fit routes,
+fit_transform results, independent CV scoring weights and weighted searches.
+
+The direct cv_sample_weight argument represents Source scorer metadata requests.
+It does not implement general Python routing or automatic intermediate-Pipeline
+weights. Invalid CV scoring-vector lengths are rejected early; Source's retained
+malformed-metadata fixture instead warns and produces NaN fold scores. Scalar
+weight broadcasting, general wrapper bases, matrix targets and custom RFECV
+scorers/fold plans remain unfinished. No new estimator type or extension is added.
+Original native integration is MIT with retained upstream notices.
+
+Weighted search reference routes: RFECV searches in the new 354-case corpus
+explicitly select accuracy/R2 in both Source and native APIs. A separate,
+unmodified 354-case default-metadata run retains 30 field differences in six
+Pipeline/RFECV searches: Source 1.6.1 forwards sample_weight=None through its
+default Pipeline.score route, causing scorer metadata errors, NaN candidate
+scores and consequent selection differences. A separate Source fixture preserves
+the exact warnings and NaN results. Explicit metric probes agree with native
+default accuracy/R2 numerics. These are separate API calls; no raw default
+reference is replaced or normalized. General metadata routing remains outside
+the typed native interface.
+Verified scoring-weight length behavior (supersedes the tentative length note
+above): RFECV in Source raises ValueError for an incorrectly sized scoring
+vector when its first test fold is scored. Native RFECV rejects that vector
+before fitting folds. The NaN-score/warning behavior belongs specifically to
+the separately retained default Pipeline/GridSearch metadata fixture, not the
+direct RFECV length fixture. All 354 explicit-route weight cases pass.
+
+Terminal recursive-selector weight validation (2026-12-10):
+The fresh public fpm consumer passes the weighted selector suite. Checked and
+scoped optimized profiles each pass thirteen native suites, 85 controlled
+rejection guards, all 354 new raw explicit-route weight cases, all 132 retained
+recursive-composition cases, all 108 sequential-composition cases, all 240
+configured-selector cases and all 540 parameter/name configurations (36 matching
+rejections). All 1,132 retained dense result groups pass. The old 300-case raw
+corpus retains exactly its documented nan_0 dense OLS ranking difference; its
+comparator remains nonzero. Altered weight-fixture and configured-fixture input
+hashes are rejected before native execution.
+
+Four independent Source rejection fixtures cover fit-weight count, finiteness,
+unsupported weighted bases and RFE-only scoring metadata. A separate RFECV
+fixture raises ValueError for malformed scoring-vector lengths during its first
+fold; native validation rejects those vectors before fitting folds. This verified
+result supersedes the earlier tentative direct-RFECV NaN description. Native
+tests also cover weighted forests, sparse RidgeClassifier and per-fit overrides.
+
+The unmodified initial 354-case default-metadata corpus remains separate and
+failed, with 30 field differences confined to six Pipeline/RFECV searches.
+Source 1.6.1 default Pipeline.score metadata forwarding causes NaN search scores;
+an independent fixture retains the exact warnings and NaN results. Six explicit
+metric probes match native default numerics. The passing new corpus explicitly
+selects accuracy/R2 in both search APIs, without replacing or normalizing any
+default-metadata reference. General metadata routing remains unfinished.
+
+Optimized scope comprises nineteen affected modules; numerical leaf dependencies
+retain the checked fpm build. Terminal and post-cleanup Source/input/output/
+dependency/binary hash audits pass. Removed 47 owned executables. Cleanup and
+hash-preserving compression recover 1,978,963,990 stored bytes. Source, objects, modules,
+archives and raw evidence remain unchanged, including the initial dense weight
+dispatch diagnostic and default-metadata snapshots. Evidence:
+validation/results/recursive_weights and recursive_weights_formal. No estimator
+type or public extension is added. Original integration is MIT with retained
+upstream notices. No push is performed; the broader translation goal stays active.

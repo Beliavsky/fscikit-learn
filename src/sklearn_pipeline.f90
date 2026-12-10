@@ -391,9 +391,8 @@ contains
     input%sparse=x
     select type(model)
     class is(rfe)
-      call require(.not.present(weights),'Pipeline recursive selector fit weights require metadata routing')
       call require(.not.present(ym),'Pipeline recursive selector requires vector targets')
-      discard=recursive_fit_input(model,input,names,.false.,yr,yi)
+      discard=recursive_fit_input(model,input,names,.false.,yr,yi,weights)
       if(recursive_kind(model)==1)call record_classes(self,model)
       return
     type is(pipeline)
@@ -1467,9 +1466,8 @@ contains
           end if
           select type(model=>step%model)
           class is(rfe)
-            call require(.not.present(weights),'Pipeline recursive selector fit weights require metadata routing')
             call require(.not.present(ym),'Pipeline recursive selector requires vector targets')
-            discard=recursive_fit_input(model,work,names,.false.,yr,yi)
+            discard=recursive_fit_input(model,work,names,.false.,yr,yi,weights)
             if(recursive_kind(model)==1)call record_classes(self,model)
             cycle
           end select

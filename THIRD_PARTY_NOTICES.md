@@ -5210,3 +5210,14 @@ backend notices apply. Typed storage/ownership, dispatch, clone adapters and
 the direct optional-weight interface are original MIT contributions. RFE GLM
 default scoring delegates deviance D2; RFECV's default regression scorer remains
 R2. Native typed weights do not implement general Python metadata routing.
+
+
+Recursive selector fit/scoring weight adapters (2026-12-10) follow scikit-learn
+1.6.1 feature_selection/_rfe.py, pipeline.py, model_selection/_search.py and
+_validation.py, utils/validation.py and _metadata_requests.py, metrics/_scorer.py,
+base.py and linear_model/_glm/glm.py. Source hashes are recorded in
+validation/recursive_weights_sources.json. Existing BSD attribution remains in
+LICENSES/scikit-learn-COPYING and the existing sparse/solver notices. Original
+typed optional-weight interfaces, fold storage/slicing and native dispatch are
+MIT contributions. cv_sample_weight is a typed scorer-metadata adapter and does
+not add a new algorithm or general Python metadata-routing runtime.

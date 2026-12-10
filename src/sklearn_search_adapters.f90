@@ -1552,12 +1552,11 @@ contains
     end if
     select type(model)
     class is(rfe)
-      call require(.not.present(sample_weight),'recursive selector fit weights require metadata routing')
       call require(present(yr).or.present(yi),'recursive selector requires a vector target')
       if(present(yi))then
-        call model%fit(x,yi)
+        call model%fit(x,yi,sample_weight=sample_weight)
       else
-        call model%fit(x,yr)
+        call model%fit(x,yr,sample_weight=sample_weight)
       endif
       return
     type is(sequential_feature_selector)

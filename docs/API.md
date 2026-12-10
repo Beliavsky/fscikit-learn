@@ -21459,3 +21459,51 @@ general wrapper bases and Python metadata routing remain outside this interface.
 Search fitting retains its existing dense input contract. Passing metadata through
 the typed interface does not provide a pandas runtime. Use explicit allocation
 of the owned estimator component, as documented for the compiler workaround.
+
+
+## Recursive selector fit and CV scoring weights (2026-12-10)
+
+The six dense/CSR/CSC fit bindings and six inherited fit_transform routes now
+append optional sample_weight and cv_sample_weight vector arguments after
+feature_names. Existing positional estimator/name arguments are preserved.
+sample_weight reaches each cloned stage estimator and the final full-data fit,
+including per-fit estimator overrides. Weight support and signed/zero-weight
+restrictions follow the selected native base. Unsupported bases still reject
+weights; there is no implicit unweighted fallback. Common fit-weight validation
+checks full sample count and finiteness before slicing or fitting.
+
+RFECV slices sample_weight by training-fold indices. Its independently supplied
+cv_sample_weight is sliced by test-fold indices and weights the default R2 or
+accuracy fold score. Omitting cv_sample_weight leaves CV scoring unweighted,
+even when fitting is weighted; supplying only cv_sample_weight leaves fitting
+unweighted. Final refitting consumes only sample_weight. This is a typed adapter
+for separate Source estimator/scorer metadata requests, not general metadata
+routing. RFE rejects cv_sample_weight because it has no CV stage. RFECV rejects
+incorrect scoring-vector lengths before running folds; Source's malformed
+metadata fixture instead warns and records NaN fold scores.
+
+Configured recursive selector Pipeline tails and standalone/nested search
+estimators accept the existing fit sample_weight path. Search slices those
+weights for outer training folds and refits on full weights. CV scoring inside
+these graphs remains unweighted unless supplied through the direct RFECV API.
+Pipeline's single weight vector still belongs to its final estimator; it does
+not automatically weight intermediate selectors. General per-step metadata,
+scalar weight broadcasting, matrix targets and custom RFECV scoring/fold plans
+remain unfinished. RFE/GLM delegated D2 and RFECV/default R2 remain distinct.
+
+Weighted search reference routes: RFECV searches in the new 354-case corpus
+explicitly select accuracy/R2 in both Source and native APIs. A separate,
+unmodified 354-case default-metadata run retains 30 field differences in six
+Pipeline/RFECV searches: Source 1.6.1 forwards sample_weight=None through its
+default Pipeline.score route, causing scorer metadata errors, NaN candidate
+scores and consequent selection differences. A separate Source fixture preserves
+the exact warnings and NaN results. Explicit metric probes agree with native
+default accuracy/R2 numerics. These are separate API calls; no raw default
+reference is replaced or normalized. General metadata routing remains outside
+the typed native interface.
+Verified scoring-weight length behavior (supersedes the tentative length note
+above): RFECV in Source raises ValueError for an incorrectly sized scoring
+vector when its first test fold is scored. Native RFECV rejects that vector
+before fitting folds. The NaN-score/warning behavior belongs specifically to
+the separately retained default Pipeline/GridSearch metadata fixture, not the
+direct RFECV length fixture. All 354 explicit-route weight cases pass.

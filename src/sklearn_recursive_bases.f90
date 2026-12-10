@@ -6,7 +6,7 @@ module sklearn_recursive_bases
   use sklearn_sparse_leaf_dispatch,only:sparse_leaf_supported,sparse_train_regressor,sparse_train_classifier, &
     sparse_regression,sparse_labels,sparse_probabilities,sparse_decisions
   use sklearn_sparse,only:csr_matrix
-  use sklearn_linear_model,only:linear_regression,logistic_regression,ransac_regressor,perceptron,passive_aggressive_classifier,tweedie_regressor
+  use sklearn_linear_model,only:linear_regression,logistic_regression,ransac_regressor,perceptron,passive_aggressive_classifier,tweedie_regressor,elastic_net
   use sklearn_metrics,only:r2_score,accuracy_score
   use sklearn_sgd,only:sgd_regressor,sgd_classifier
   use sklearn_ridge_classification,only:ridge_classifier
@@ -87,41 +87,53 @@ contains
     type is(nu_svc);call reset_nu_svc_fit(model)
     end select
   end subroutine
-  subroutine recursive_train(model,x,stored,yr,yi)
+  subroutine recursive_train(model,x,stored,yr,yi,sample_weight)
     class(*),intent(inout)::model
-    real(dp),optional,intent(in)::x(:,:),yr(:)
+    real(dp),optional,intent(in)::x(:,:),yr(:),sample_weight(:)
     integer,optional,intent(in)::yi(:)
     type(csr_matrix),optional,intent(in)::stored
     select type(model)
+    class is(linear_regression)
+      if(present(stored))then
+        call model%fit(stored,yr,sample_weight)
+      else
+        call model%fit(x,yr,sample_weight)
+      endif
+    class is(elastic_net)
+      if(present(stored))then
+        call model%fit(stored,yr,sample_weight)
+      else
+        call model%fit(x,yr,sample_weight)
+      endif
     class is(random_forest_regressor)
       if(present(stored))then
-        call model%fit(stored,yr)
+        call model%fit(stored,yr,sample_weight)
       else
-        call model%fit(x,yr)
+        call model%fit(x,yr,sample_weight)
       endif
     class is(random_forest_classifier)
       if(present(stored))then
-        call model%fit(stored,yi)
+        call model%fit(stored,yi,sample_weight)
       else
-        call model%fit(x,yi)
+        call model%fit(x,yi,sample_weight)
       endif
     class is(ridge_classifier)
       if(present(stored))then
-        call model%fit(stored,yi)
+        call model%fit(stored,yi,sample_weight)
       else
-        call model%fit(x,yi)
+        call model%fit(x,yi,sample_weight)
       endif
     class default
       if(present(stored))then
         if(present(yi))then
-          call sparse_train_classifier(model,stored,yi)
+          call sparse_train_classifier(model,stored,yi,sample_weight)
         else
-          call sparse_train_regressor(model,stored,yr)
+          call sparse_train_regressor(model,stored,yr,sample_weight)
         endif
       else if(present(yi))then
-        call train_classifier(model,x,yi)
+        call train_classifier(model,x,yi,sample_weight)
       else
-        call train_regressor(model,x,yr)
+        call train_regressor(model,x,yr,sample_weight)
       endif
     end select
   end subroutine

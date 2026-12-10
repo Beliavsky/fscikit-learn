@@ -11332,3 +11332,40 @@ are retained. Evidence: validation/results/recursive_composition and
 recursive_composition_formal. No new estimator type or extension is added;
 original integration is MIT with upstream notices retained. No push is performed.
 The broader translation goal remains active.
+
+
+Terminal recursive-selector weight validation (2026-12-10):
+The fresh public fpm consumer passes the weighted selector suite. Checked and
+scoped optimized profiles each pass thirteen native suites, 85 controlled
+rejection guards, all 354 new raw explicit-route weight cases, all 132 retained
+recursive-composition cases, all 108 sequential-composition cases, all 240
+configured-selector cases and all 540 parameter/name configurations (36 matching
+rejections). All 1,132 retained dense result groups pass. The old 300-case raw
+corpus retains exactly its documented nan_0 dense OLS ranking difference; its
+comparator remains nonzero. Altered weight-fixture and configured-fixture input
+hashes are rejected before native execution.
+
+Four independent Source rejection fixtures cover fit-weight count, finiteness,
+unsupported weighted bases and RFE-only scoring metadata. A separate RFECV
+fixture raises ValueError for malformed scoring-vector lengths during its first
+fold; native validation rejects those vectors before fitting folds. This verified
+result supersedes the earlier tentative direct-RFECV NaN description. Native
+tests also cover weighted forests, sparse RidgeClassifier and per-fit overrides.
+
+The unmodified initial 354-case default-metadata corpus remains separate and
+failed, with 30 field differences confined to six Pipeline/RFECV searches.
+Source 1.6.1 default Pipeline.score metadata forwarding causes NaN search scores;
+an independent fixture retains the exact warnings and NaN results. Six explicit
+metric probes match native default numerics. The passing new corpus explicitly
+selects accuracy/R2 in both search APIs, without replacing or normalizing any
+default-metadata reference. General metadata routing remains unfinished.
+
+Optimized scope comprises nineteen affected modules; numerical leaf dependencies
+retain the checked fpm build. Terminal and post-cleanup Source/input/output/
+dependency/binary hash audits pass. Removed 47 owned executables. Cleanup and
+hash-preserving compression recover 1,978,963,990 stored bytes. Source, objects, modules,
+archives and raw evidence remain unchanged, including the initial dense weight
+dispatch diagnostic and default-metadata snapshots. Evidence:
+validation/results/recursive_weights and recursive_weights_formal. No estimator
+type or public extension is added. Original integration is MIT with retained
+upstream notices. No push is performed; the broader translation goal stays active.

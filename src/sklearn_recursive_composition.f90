@@ -30,12 +30,13 @@ contains
       if(recursive_kind(model)==1)available=matrix_classifier_method(model%estimator,method)
     end select
   end function
-  function recursive_fit_input(model,x,names,do_transform,yr,yi)result(z)
+  function recursive_fit_input(model,x,names,do_transform,yr,yi,sample_weight)result(z)
     class(rfe),intent(inout)::model
     type(composition_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::names(:)
     logical,intent(in)::do_transform
     real(dp),optional,intent(in)::yr(:)
+    real(dp),optional,intent(in)::sample_weight(:)
     integer,optional,intent(in)::yi(:)
     type(composition_matrix)::z
     character(:),allocatable::text(:)
@@ -52,15 +53,15 @@ contains
     endif
     if(allocated(x%dense))then
       if(present(yi))then
-        call model%fit(x%dense,yi,feature_names=text)
+        call model%fit(x%dense,yi,feature_names=text,sample_weight=sample_weight)
       else
-        call model%fit(x%dense,yr,feature_names=text)
+        call model%fit(x%dense,yr,feature_names=text,sample_weight=sample_weight)
       endif
     else
       if(present(yi))then
-        call model%fit(x%sparse,yi,feature_names=text)
+        call model%fit(x%sparse,yi,feature_names=text,sample_weight=sample_weight)
       else
-        call model%fit(x%sparse,yr,feature_names=text)
+        call model%fit(x%sparse,yr,feature_names=text,sample_weight=sample_weight)
       endif
     endif
     if(do_transform)z=recursive_map_input(model,x)
