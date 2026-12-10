@@ -2,8 +2,11 @@
 
 Pass an existing owned workspace to reuse its fpm compilation cache. Every
 tracked numerical input is frozen, and dependency interfaces are checked.
+Use --results-dir for a separate audit and --source-reference to replay
+hash-verified sklearn source fixtures against freshly compiled native code.
 """
 from pathlib import Path
+import argparse
 import hashlib
 import json
 import os
@@ -25,8 +28,16 @@ def sha(path):
 
 
 def main():
-    OUT.mkdir(exist_ok=True)
-    work = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(tempfile.mkdtemp(prefix='fsklearn-ridge-class-cv-sparse-'))
+    global OUT
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('workspace',nargs='?',type=Path)
+    parser.add_argument('--results-dir',type=Path,default=OUT)
+    parser.add_argument('--source-reference',type=Path)
+    args=parser.parse_args()
+    OUT=args.results_dir.resolve()
+    assert OUT.is_relative_to((ROOT/'validation/results').resolve()) and OUT!=(ROOT/'validation/results').resolve()
+    OUT.mkdir(parents=True,exist_ok=True)
+    work = args.workspace.resolve() if args.workspace else Path(tempfile.mkdtemp(prefix='fsklearn-ridge-class-cv-sparse-'))
     assert work.parent == Path(tempfile.gettempdir()).resolve() and work.name.startswith('fsklearn-ridge-class-cv-sparse-')
     (OUT/'workspace.txt').write_text(str(work)+'\n')
     fc = Path('C:/Programs/Octave-11.1.0/mingw64/bin/gfortran.exe')
@@ -203,8 +214,9 @@ def main():
                     assert all(sha(p)==h for p,h in old['artifacts'].items())
                     command = [sys.executable,ROOT/'validation/audit_ridge_cv_baseline.py',
                         '--executable',exe,'--legacy',legacy_exe,'--report',dest]
-                if label=='class_sparse' and profile=='optimized':
-                    command += ['--source-reference',OUT/'class_sparse_checked.json']
+                if label=='class_sparse':
+                    source_reference=OUT/'class_sparse_checked.json' if profile=='optimized' else args.source_reference
+                    if source_reference is not None:command += ['--source-reference',source_reference]
                 p = run(command,capture_output=True,text=True)
                 current['last_reference_output']=dict(label=label,returncode=p.returncode,stdout=p.stdout,stderr=p.stderr)
                 save()

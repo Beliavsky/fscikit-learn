@@ -92,7 +92,10 @@ contains
       if(fit_intercept)g(d,d)=mass
     endif
     call require(all(ieee_is_finite(g)).and.all(ieee_is_finite(rhs)),'sparse classifier Gram overflow')
-    call symmetric_eigen(g,eig,q);intercept_dim=0
+    call symmetric_eigen(g,eig,q)
+    ! scipy.linalg.eigh returns an ascending spectral basis in _RidgeGCV.
+    eig=eig(d:1:-1);q=q(:,d:1:-1)
+    intercept_dim=0
     if(fit_intercept)then
       if(gram)then
         projected=matmul(transpose(q),sw/sqrt(mass));intercept_dim=maxloc(abs(projected),dim=1)

@@ -20957,3 +20957,26 @@ responses match at the existing tolerance, and sklearn scorers applied to the
 native responses reproduce native scores; nevertheless selected penalties and
 final predictions may differ. No response, label or penalty is normalized to
 hide those differences. The coverage log records these limits explicitly.
+
+
+## Sparse classifier GCV ascending spectral order (2026-12-10)
+
+The classifier-only GCV kernel now reverses the native Jacobi solver's
+spectral basis to scipy.linalg.eigh's ascending order before projections,
+intercept-direction selection and candidate solves. Values and corresponding
+vector columns are reordered together. The shared eigensolver and scalar
+RidgeCV algorithms are unchanged. Scores, labels and alpha comparisons still
+use unmodified native responses.
+
+Isolated checked builds reduce the 6,090-configuration source grid's strict
+differing fields from 259 across 65 cases to 45 across 21 cases. An isolated
+optimized helper/driver gives 43 fields across 19 cases. Stored-response
+maximum error remains about 1.1e-12. These are preflight observations, with
+remaining source differences retained. Full checked/optimized package and
+regression outcomes are recorded separately after validation.
+
+The sparse validator accepts an optional owned workspace, --results-dir for
+separate evidence, and --source-reference for hash-verified source oracles.
+Native code is freshly compiled and executed; source fingerprints, fixtures
+and rejection checks remain verified. Original integration is MIT with
+retained third-party terms. Broader API/numerical translation is unfinished.

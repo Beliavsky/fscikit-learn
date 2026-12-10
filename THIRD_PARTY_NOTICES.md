@@ -1,3 +1,11 @@
+## Sparse classifier GCV spectral ordering
+
+The classifier GCV kernel locally orders its eigendecomposition in ascending
+order, following the scipy.linalg.eigh convention used by sklearn 1.6.1
+linear_model/_ridge.py. The coupled eigenvalue/eigenvector reorder is original
+MIT integration; existing sklearn/SciPy BSD attribution and source hashes in
+validation/ridge_class_cv_sparse_sources.json remain applicable.
+
 ## Sparse RidgeClassifier and RidgeClassifierCV
 
 CSR/CSC classifier preprocessing, GCV Gram/covariance decomposition, effective

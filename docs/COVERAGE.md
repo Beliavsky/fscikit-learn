@@ -30767,3 +30767,55 @@ Hash-preserving compression and executable removal recover 3,561,034,232 stored 
 (about 3.32 GiB). No owned validation/preflight executables remain. Original
 integration remains MIT with retained third-party terms. Nothing is pushed;
 full numerical/API parity and the overall translation remain unfinished.
+
+
+## Sparse classifier GCV ascending spectral order (2026-12-10)
+
+The classifier-only GCV kernel now reverses the native Jacobi solver's
+spectral basis to scipy.linalg.eigh's ascending order before projections,
+intercept-direction selection and candidate solves. Values and corresponding
+vector columns are reordered together. The shared eigensolver and scalar
+RidgeCV algorithms are unchanged. Scores, labels and alpha comparisons still
+use unmodified native responses.
+
+Isolated checked builds reduce the 6,090-configuration source grid's strict
+differing fields from 259 across 65 cases to 45 across 21 cases. An isolated
+optimized helper/driver gives 43 fields across 19 cases. Stored-response
+maximum error remains about 1.1e-12. These are preflight observations, with
+remaining source differences retained. Full checked/optimized package and
+regression outcomes are recorded separately after validation.
+
+The sparse validator accepts an optional owned workspace, --results-dir for
+separate evidence, and --source-reference for hash-verified source oracles.
+Native code is freshly compiled and executed; source fingerprints, fixtures
+and rejection checks remain verified. Original integration is MIT with
+retained third-party terms. Broader API/numerical translation is unfinished.
+
+
+Fresh fpm/public-facade integration and terminal audits pass for the ascending
+spectral order with 3,902 frozen inputs and 323 dependency artifacts. Both
+profiles pass twenty-seven native suites and complete seventeen source grids.
+The sparse grid keeps 6,090 generated configurations, 4,599 accepted fits,
+50,589 groups and 1,493 matching rejections per profile. Inputs, sklearn
+oracles and source rejection fixtures are hash-identical to the preceding
+sparse-support commit. Fresh native strict fields change from 259 to 45
+in checked builds and 45 to 43 in optimized builds. Remaining differing
+fields retain their numerical-boundary diagnostics and remain strict failures.
+Scores, labels, penalties and tolerances are not normalized or changed to
+remove failures. Full-profile retained strict totals are 146 checked and
+144 optimized, including the existing 101 fields outside this sparse grid.
+
+Earlier classifier-fold and RidgeCV mode, CSR/CSC, per-target, shared-matrix,
+split-plan, registry, scoring and stored-result input/oracle/native-output
+fixtures remain byte-identical in both profiles. The 3,840 scalar old/new
+groups and all 192 original baseline outputs remain unchanged. Existing
+zero-design matrix-classifier alpha-tie certificates remain explicit.
+
+Terminal source/dependency/reference/binary audits pass. Cleanup removes 90
+owned formal-validation executables and the 3 earlier isolated-experiment
+executables. Sources, objects, modules, archives, reports and diagnostics remain.
+Hash-preserving compression and executable removal recover 3,466,573,512 stored bytes
+(about 3.23 GiB). Post-cleanup frozen hashes pass, with no owned executables in
+the formal or isolated experiment workspaces. Original integration remains MIT
+with retained third-party terms. No push is made. Full numerical/API parity
+and the overall translation remain unfinished.
