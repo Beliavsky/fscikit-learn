@@ -5,7 +5,9 @@ module sklearn_ridge_classification
   use sklearn_metrics, only: accuracy_score
   use sklearn_fold_splitters,only:kfold,stratified_kfold
   use sklearn_resampling,only:index_split
-  use sklearn_ieee_math,only:ieee_product,ieee_total
+  use sklearn_ieee_math,only:ieee_product,ieee_total,ieee_quotient,ieee_difference
+  use sklearn_named_metrics,only:known_scorer
+  use sklearn_classifier_scorers,only:classifier_named_score,classifier_uses_decisions
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
   implicit none
   private
@@ -30,6 +32,7 @@ module sklearn_ridge_classification
     real(dp), allocatable :: alphas(:),cv_scores_(:),cv_results_(:,:,:)
     real(dp) :: alpha_=0,best_score_=0
     integer::cv=0
+    character(64)::scoring='auto'
     type(index_split),allocatable::splits(:)
     logical :: store_cv_results=.false.
   contains
@@ -213,10 +216,13 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),vector_class_weight(:),matrix_class_weight(:)
     integer,optional,intent(in)::vector_y(:),matrix_y(:,:)
     real(dp), allocatable :: w(:),xm(:),ym(:),b(:,:),s(:),u(:,:),v(:,:),projection(:,:),outside(:,:)
-    real(dp), allocatable :: remainder(:),inverse(:),dual(:,:),diagonal(:),errors(:,:)
+    real(dp), allocatable :: remainder(:),inverse(:),dual(:,:),diagonal(:),errors(:,:),predictions(:,:),raw_targets(:,:)
+    integer,allocatable::truth(:,:),guessed(:,:),identity_classes(:)
     real(dp) :: alpha,score,total
-    integer :: n,p,k,j,i,best,positive
+    integer :: n,p,k,j,i,best,positive,c
+    logical::valid_score
     logical :: full_span
+    call require(self%scoring=='auto'.or.known_scorer(self%scoring),'unknown RidgeClassifierCV scorer')
     if(.not.allocated(self%alphas)) self%alphas=[.1_dp,1._dp,10._dp]
     call require(size(self%alphas)>0,'RidgeClassifierCV needs candidate alphas')
     call require(all(ieee_is_finite(self%alphas)),'nonfinite RidgeClassifierCV alphas')
@@ -252,6 +258,23 @@ contains
       if(allocated(self%cv_results_))deallocate(self%cv_results_)
       allocate(self%cv_results_(n,k,size(self%alphas)))
     endif
+    if(self%scoring/='auto')then
+      allocate(truth(n,1),guessed(n,1),predictions(n,k));identity_classes=[(i-1,i=1,k)]
+      if(self%multilabel_)then
+        raw_targets=real(matrix_y,dp);where(matrix_y==0)raw_targets=-1
+        truth(:,1)=argmax_rows(raw_targets)-1
+      else if(k==1)then
+        truth=0
+      else
+        do i=1,n
+          if(present(vector_y))then
+            truth(i,1)=label_index(self%classes_,vector_y(i))-1
+          else
+            truth(i,1)=label_index(self%classes_,matrix_y(i,1))-1
+          endif
+        enddo
+      endif
+    endif
     best=1
     do j=1,size(self%alphas)
       alpha=self%alphas(j); inverse=0
@@ -266,9 +289,28 @@ contains
         call require(diagonal(i)>0,'RidgeClassifierCV singular LOO denominator')
         errors(i,:)=(dual(i,:)/diagonal(i))**2
       end do
-      score=-sum(errors)/real(n*k,dp); self%cv_scores_(j)=score
-      if(self%store_cv_results) self%cv_results_(:,:,j)=errors
-      if(score>self%cv_scores_(best)) best=j
+      if(self%scoring=='auto')then
+        score=-sum(errors)/real(n*k,dp)
+        if(self%store_cv_results)self%cv_results_(:,:,j)=errors
+      else
+        do c=1,k
+          do i=1,n
+            predictions(i,c)=ieee_difference(b(i,c),ieee_quotient(dual(i,c),diagonal(i)))
+            predictions(i,c)=ieee_quotient(predictions(i,c),sqrt(w(i)))
+            predictions(i,c)=ieee_difference(predictions(i,c),-ym(c))
+          enddo
+        enddo
+        guessed(:,1)=argmax_rows(predictions)-1
+        score=classifier_named_score(self%scoring,truth,guessed,predictions,identity_classes,valid_score,w,identity=.true.)
+        call require(valid_score,'RidgeClassifierCV scorer failed for LOO responses')
+        if(self%store_cv_results)self%cv_results_(:,:,j)=predictions
+      endif
+      self%cv_scores_(j)=score
+      if(j>1)then
+        if(.not.ieee_is_nan(score).and..not.ieee_is_nan(self%cv_scores_(best)))then
+          if(score>self%cv_scores_(best))best=j
+        endif
+      endif
     end do
     self%alpha_=self%alphas(best); self%best_score_=self%cv_scores_(best); self%alpha=self%alpha_
     call ridge_class_coefficients(self,self%alpha_,s,u,v,b,xm,ym)
@@ -283,8 +325,9 @@ contains
     type(stratified_kfold)::stratified
     type(ridge_classifier)::model
     real(dp),allocatable::decision(:,:)
-    real(dp)::score
-    logical::possible,zero_mass
+    real(dp)::score,fold_score
+    integer,allocatable::fold_true(:,:),fold_prediction(:,:)
+    logical::possible,zero_mass,valid_score
     integer::i,j,best,n
     n=size(x,1)
     if(allocated(self%splits))then
@@ -342,17 +385,37 @@ contains
         if(zero_mass)then
           model%coef_=0;model%intercept_=0
         endif
-        if(.not.model%multilabel_.and.size(model%classes_)==1)then
+        if(.not.classifier_uses_decisions(self%scoring).and..not.model%multilabel_.and.size(model%classes_)==1)then
           decision=model%decision_function(x(folds(j)%test,:))
           if(any(decision(:,1)>0))then
             score=ieee_value(0._dp,ieee_quiet_nan);cycle
           endif
         endif
         ! Source explicit-CV validation is unweighted, even for weighted fits.
-        if(present(vector_y))then
-          score=score+model%score(x(folds(j)%test,:),vector_y(folds(j)%test))
+        if(self%scoring=='auto')then
+          if(present(vector_y))then
+            score=score+model%score(x(folds(j)%test,:),vector_y(folds(j)%test))
+          else
+            score=score+model%score(x(folds(j)%test,:),matrix_y(folds(j)%test,:))
+          endif
         else
-          score=score+model%score(x(folds(j)%test,:),matrix_y(folds(j)%test,:))
+          if(present(vector_y))then
+            fold_true=reshape(vector_y(folds(j)%test),[size(folds(j)%test),1])
+          else
+            fold_true=matrix_y(folds(j)%test,:)
+          endif
+          if(classifier_uses_decisions(self%scoring))then
+            fold_prediction=spread(spread(0,1,size(folds(j)%test)),2,size(fold_true,2))
+          else
+            fold_prediction=model%predict_matrix(x(folds(j)%test,:))
+          endif
+          decision=model%decision_function(x(folds(j)%test,:))
+          fold_score=classifier_named_score(self%scoring,fold_true,fold_prediction,decision,model%classes_,valid_score)
+          if(valid_score)then
+            score=score+fold_score
+          else
+            score=ieee_value(0._dp,ieee_quiet_nan)
+          endif
         endif
       enddo
       self%cv_scores_(i)=score/size(folds)
@@ -368,6 +431,23 @@ contains
     self%alpha_=self%alphas(best);self%best_score_=self%cv_scores_(best);self%alpha=self%alpha_
     call ridge_class_coefficients(self,self%alpha_,s,u,v,b,xm,ym)
   end subroutine
+
+  function argmax_rows(values)result(indices)
+    real(dp),intent(in)::values(:,:)
+    integer::indices(size(values,1)),i,j,best
+    do i=1,size(values,1)
+      best=1
+      if(.not.ieee_is_nan(values(i,best)))then
+        do j=2,size(values,2)
+          if(ieee_is_nan(values(i,j)))then
+            best=j;exit
+          endif
+          if(values(i,j)>values(i,best))best=j
+        enddo
+      endif
+      indices(i)=best
+    enddo
+  end function
 
   function ridge_class_decision(self,x) result(scores)
     class(ridge_classifier), intent(in) :: self

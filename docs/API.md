@@ -20873,3 +20873,35 @@ learned coefficients, classes, scores and stored results. KFold/StratifiedKFold
 now share sklearn_fold_splitters internally and remain exported from
 sklearn_model_selection and the sklearn facade. Named/callback CV scoring,
 sparse classifier designs and metadata-routing objects remain open work.
+
+
+## RidgeClassifierCV registered scoring
+
+The scoring character option uses auto for source scoring=None; all 56 named
+scorers registered in the pinned sklearn 1.6.1 baseline are recognized. Auto
+retains negative-MSE LOO selection and explicit-fold accuracy. Named LOO scoring
+uses source's identity-classifier convention: argmax of the signed target
+columns and argmax of the LOO response matrix are scored as zero-based labels.
+A one-channel binary target consequently scores as a single class; named LOO
+accuracy is 1 and selects the first alpha. Multilabel LOO also uses argmax
+coding, rather than subset accuracy. These are source behaviors, not alternate
+native classification rules. Final model labels and ordinary score() retain
+the original target/classification contract.
+
+LOO named scores receive the effective class/sample weights. Enabled storage
+contains original-scale LOO predictions instead of squared errors. Explicit CV
+uses original held-out labels, unweighted named scoring and the appropriate
+predict/decision response. Probability scorers have no response method on
+RidgeClassifier: source LOO rejects while explicit folds contribute NaN.
+Positive-label, target-rank and metric-domain errors follow the same fatal-LOO/
+NaN-fold distinction. Supported regression and clustering scorers use existing
+kernels; margin scorers use decision_function, including single-class folds
+whose predict method would fail. Constructor clones and typed search preserve
+scoring; a typed None resets it to auto. Callable scorers remain unbound.
+
+Zero-weight named-LOO rows have undefined nonfinite stored responses. The native
+SVD backend produces NaNs where the pinned source sometimes produces signed
+infinities. Current comparison grids retain these as strict storage failures;
+they are not normalized or hidden. Finite responses, fitted models, predictions
+and score values match in those fixtures. Sparse classifier designs and full
+backend-level numerical equivalence remain unfinished.

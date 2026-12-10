@@ -30637,3 +30637,68 @@ Combined recovery is 2,964,060,925 bytes (about 2.76 GiB). Frozen
 source/dependency hashes pass after cleanup. Sources, objects, modules, archives,
 reports and diagnostics remain; no owned validation/preflight executables
 remain. Protected user files were not modified or staged.
+
+
+## RidgeClassifierCV registered scoring (2026-12-10)
+
+Added scoring with auto/None semantics and all 56 registered sklearn 1.6.1
+scorer names. Native response/domain dispatch reuses existing label, regression
+and ranking kernels. Source LOO identity coding is retained, including binary
+one-channel all-zero argmax labels, multiclass/multilabel argmax labels and
+weighted named scoring. Named LOO stores predictions. Explicit CV scores
+original labels without validation weights, using decision responses for
+margin scorers; it keeps NaN scores for unavailable probability responses or
+metric/domain failures. LOO rejects those failures. ClassifierCV clones and
+typed search preserve the scorer; typed None restores auto.
+
+A source-wide probe and saved-fixture replay identified and corrected constant-
+truth ROC handling, signed multilabel ROC conversion and sparse-conversion
+target-type rejection for noncanonical multilabel PRF/Jaccard scores. A supplied
+single-class-training fold independently matches all 56 scorer choices,
+including margin scores that remain valid when predict raises an index error.
+Current source grids retain 79 strict stored-result differences at zero-weight
+LOO rows: native NaNs versus source signed infinities. All finite response
+entries and model/score groups match; those nonfinite differences remain
+failures at unchanged tolerances, not a compatibility adapter.
+
+Native tests cover identity coding, independent LOO refits for stored predictions,
+undefined ROC scores, zero-weight responses and missing-probability NaN folds.
+Complete early oracles, accepted/rejected frames and corrected replay evidence
+are retained under validation/results/ridge_class_cv_scoring. Source provenance
+is validation/ridge_class_cv_scoring_sources.json; original typed integration
+is MIT with existing sklearn BSD terms. Callable scoring, sparse classifier
+input and broader numerical/API translation remain unfinished.
+
+
+Fresh fpm/public-facade integration passes with 322 dependency artifacts and
+3,896 frozen inputs. Both checked and optimized profiles pass twenty-six
+native suites. Each new registered-score grid generates 3,650 configurations,
+accepts 2,712 fits, compares 29,832 groups and matches 940 source rejections.
+The only 79 new strict differences per profile are stored_results fields at
+zero-weight LOO rows; every mismatch is nonfinite on both sides. Failure case,
+field and row identities agree across profiles. All 300,406 native output
+values agree across profiles at the existing rtol=3e-8/atol=3e-8; this does not
+remove the separately retained source differences. Inputs and source oracles
+are byte-identical across profiles. No comparison tolerance was relaxed.
+
+
+Both profiles complete all sixteen reference grids. The prior classifier-fold,
+RidgeCV mode, CSR/CSC, per-target, shared-matrix, split-plan, registry, scoring
+and stored-result input/oracle/native-output fixtures are byte-identical to
+the preceding milestone in each profile. The old/new scalar audit reports zero
+changed groups out of 3,840 per profile. All 192 original baseline outputs
+remain unchanged. The prior ten scalar, four CSR, five CSC and three baseline
+strict source differences remain visible alongside the 79 new stored-result
+differences: 101 retained strict differing groups per profile. The earlier
+matrix-classifier zero-design alpha-tie certificates remain explicit, with
+zero coefficient differences. No existing failure is promoted to a pass.
+
+Terminal audits verify both profiles, 3,896 frozen inputs, 322 dependency
+artifacts, source provenance, reference reports and retained fixture hashes.
+Cleanup removes 86 owned validation and two owned preflight executables.
+Hash-preserving compression retains all sources, objects, modules, archives,
+reports and diagnostics. Combined executable removal and compression recover
+3,261,330,203 stored bytes (about 3.04 GiB). Post-cleanup verification passes;
+no owned validation/preflight executables remain. Original integration remains
+MIT with retained third-party terms. Nothing is pushed; wider translation and
+documented numerical/API gaps remain unfinished.

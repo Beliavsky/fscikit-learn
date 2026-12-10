@@ -1,3 +1,12 @@
+## RidgeClassifierCV registered scorers
+
+Registered-score response selection, positive-label/domain checks and LOO
+identity-classifier coding follow sklearn 1.6.1 `metrics/_scorer.py`,
+`utils/_response.py` and `linear_model/_ridge.py`, retaining existing BSD terms.
+Original typed dispatch, domain status handling and native scoring/clone
+integration are MIT. Existing attributed metric kernels are reused. Source
+hashes are recorded in `validation/ridge_class_cv_scoring_sources.json`.
+
 ## RidgeClassifierCV explicit folds and shared splitters
 
 RidgeClassifierCV integer/iterable CV, full-target class weighting and

@@ -115,7 +115,7 @@ contains
     select type(model)
     type is(ridge_classifier_cv)
       fresh_ridge_cv%fit_intercept=model%fit_intercept;fresh_ridge_cv%class_weight_balanced=model%class_weight_balanced
-      fresh_ridge_cv%store_cv_results=model%store_cv_results;fresh_ridge_cv%cv=model%cv
+      fresh_ridge_cv%store_cv_results=model%store_cv_results;fresh_ridge_cv%cv=model%cv;fresh_ridge_cv%scoring=model%scoring
       if(allocated(model%alphas))fresh_ridge_cv%alphas=model%alphas
       if(allocated(model%splits))fresh_ridge_cv%splits=model%splits
       model=fresh_ridge_cv
@@ -694,6 +694,9 @@ contains
     type is(ridge_classifier_cv)
       select case(name)
       case('cv');model%cv=value%as_integer()
+      case('scoring')
+        model%scoring='auto'
+        if(value%kind/=5)model%scoring=value%as_text()
       case('fit_intercept');model%fit_intercept=value%as_logical()
       case('store_cv_results');model%store_cv_results=value%as_logical()
       case('class_weight')
