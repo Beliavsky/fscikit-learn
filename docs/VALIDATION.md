@@ -11152,3 +11152,11 @@ hashes, actual module interfaces and unchanged native files; --after-cleanup
 checks retained hashes and exact controlled executable deletions. Preserve
 historical evidence under validation/results/target_joint_search when starting
 a new validation cycle. Run helpers from the repository root.
+
+
+Configured sequential-selector regression checks retain their raw Source cache
+across native implementation changes. The original native implementation hash
+is provenance rather than an oracle key; current native sources are frozen for
+each run. Generator, installed Source, driver/configuration and fixture hashes
+still protect the reference cache. See check_sequential_composition.py and the
+retained check_sequential_general.py.

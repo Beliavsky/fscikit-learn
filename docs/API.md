@@ -21227,3 +21227,57 @@ recoverable per-fold exception-to-NaN behavior are not implemented here. Native
 base or metric failures still use the package's fatal diagnostics; mathematical
 NaN scores such as one-row R2 are propagated. Target and solver limits remain
 those of the native leaves; this is not full Python estimator compatibility.
+
+
+## Configured sequential selectors in Pipeline and search
+
+`sequential_feature_selector` now owns an optional polymorphic constructor
+component, `estimator`. Configure it with native allocation before composing:
+
+```fortran
+allocate(selector%estimator, source=base)
+call selector%fit(x,y)
+```
+
+All dense/CSR/CSC fit and fit_transform overloads can omit their estimator
+argument. Existing explicit-estimator calls remain available; that argument
+overrides the configured base for that fit without replacing `estimator`.
+Fitting works on owned copies and leaves the configured prototype unchanged.
+A missing configured base is diagnosed before fitting.
+
+Pipeline recognizes the selector as a supervised transformer in intermediate,
+final, sliced and nested positions. It forwards vector targets, supports dense
+and CSR feature storage, transforms and inverse transforms, and filters feature
+names through the fitted support mask. Sparse inverses retain the composition
+CSC format marker. Pipeline fit weights continue to apply to the final learner;
+selector CV is unweighted unless a supported callback implements its own score.
+This does not add metadata-routed fit weights to the selector.
+
+The configured base's classifier tag determines sequential CV and target
+semantics. Real arrays with integral class labels are accepted and converted
+to native integers only when fits are needed. Continuous classification targets
+are rejected during actual fitting. Integer CV checks real classifier targets
+for finiteness even on a no-fit branch, as Source check_cv does; explicit fold
+plans skip that unused check when no selection iteration is performed.
+Default native integer label range limits apply to converted labels.
+
+Native parameter search accepts selector n_features_to_select (positive integer,
+real fraction or text auto), direction, tol (numeric or None), scoring (registered
+name or None), and cv (integer or None). None restores disabled tolerance,
+default scoring or five-fold CV. Setting integer/default CV clears an explicit
+fold plan. Named scoring clears a stored score callback. Nested parameters
+such as select__estimator__alpha or inner__select__estimator__C reach the
+configured base through Pipeline paths. The scalar parameter container does
+not replace estimator objects, callback objects or fold-plan objects.
+
+GridSearchCV/RandomizedSearchCV can fit a configured standalone selector with
+an explicit scoring callback and delegate transform/inverse_transform after
+refitting. A selector itself has no default predictive score. Search cloning
+clears the selector's fitted mask and recursively invokes the existing native
+base clone/reset adapters while retaining constructor controls.
+
+The earlier selector scope limits remain: registered native leaf bases,
+vector targets, serial selection, and package diagnostics for native per-fold
+failures. General Python object cloning and exception-to-NaN recovery are not
+introduced. Supervised ColumnTransformer/FeatureUnion routing and direct
+FrozenEstimator wrapping of a selector are outside this addition.

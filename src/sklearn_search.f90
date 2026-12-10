@@ -12,6 +12,7 @@ module sklearn_search
   use sklearn_frozen,only:frozen_estimator
   use sklearn_feature_storage,only:composition_matrix
   use sklearn_pipeline,only:inverse_model,inverse_supported
+  use sklearn_sequential_selection,only:sequential_feature_selector
   use sklearn_parameter_space
   use sklearn_search_adapters
   use sklearn_search_adapters,only:check_xy=>check_meta_xy
@@ -759,7 +760,12 @@ contains
     if(kmeans_supported(self%best_estimator_))then
       z%dense=transform_kmeans_model(self%best_estimator_,x)
     else
-      z=mixed_transform_model(self%best_estimator_,x)
+      select type(model=>self%best_estimator_)
+      type is(sequential_feature_selector)
+        z%dense=model%transform(x)
+      class default
+        z=mixed_transform_model(self%best_estimator_,x)
+      end select
     end if
   end function
   function transform(self,x)result(z)

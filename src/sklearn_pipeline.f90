@@ -35,6 +35,7 @@ module sklearn_pipeline
   use sklearn_decomposition, only: pca,truncated_svd,fast_ica,kernel_pca, &
     incremental_pca,nmf,mini_batch_nmf,sparse_pca,mini_batch_sparse_pca
   use sklearn_feature_selection, only: select_k_best,variance_threshold,generic_univariate_select,select_from_model
+  use sklearn_sequential_selection,only:sequential_feature_selector,reset_sequential_fit
   use sklearn_target_encoding, only: target_encoder
   use sklearn_base_dispatch, only: base_supported,train_classifier,train_regressor,regression,labels,probabilities, &
     decisions,base_classes,base_proba,base_decision
@@ -178,7 +179,10 @@ contains
     do i=1,size(self%steps)
       self%steps(i)%input_width_=0;self%steps(i)%output_width_=-1;self%steps(i)%integer_target_=.false.
       if(allocated(self%steps(i)%input_names_))deallocate(self%steps(i)%input_names_)
-      if(allocated(self%steps(i)%model))call reset_target_clone(self%steps(i)%model)
+      if(allocated(self%steps(i)%model))then
+        call reset_target_clone(self%steps(i)%model)
+        call reset_sequential_fit(self%steps(i)%model)
+      endif
     end do
   end subroutine
   recursive subroutine pipeline_bridge_fit(self,x,y,vector_target,sample_weight)
@@ -253,6 +257,8 @@ contains
         select type(model)
         type is(select_from_model)
           z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
+        type is(sequential_feature_selector)
+          z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
         type is(select_k_best)
           z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
         class is(generic_univariate_select)
@@ -275,6 +281,14 @@ contains
             call model%fit(x%sparse,yr,feature_names=names)
           else
             call model%fit(x%sparse,feature_names=names)
+          end if
+          if(do_transform)z%sparse=model%transform(x%sparse)
+        type is(sequential_feature_selector)
+          call require(present(yr).or.present(yi),'Pipeline supervised transformer requires a vector target')
+          if(present(yi))then
+            call model%fit(x%sparse,yi)
+          else
+            call model%fit(x%sparse,yr)
           end if
           if(do_transform)z%sparse=model%transform(x%sparse)
         type is(select_k_best)
@@ -312,6 +326,8 @@ contains
       select type(model)
       type is(select_from_model)
         z%dense=model%transform(x%dense)
+      type is(sequential_feature_selector)
+        z%dense=model%transform(x%dense)
       type is(select_k_best)
         z%dense=model%transform(x%dense)
       class is(generic_univariate_select)
@@ -324,6 +340,8 @@ contains
     else
       select type(model)
       type is(select_from_model)
+        z%sparse=model%transform(x%sparse)
+      type is(sequential_feature_selector)
         z%sparse=model%transform(x%sparse)
       type is(select_k_best)
         z%sparse=model%transform(x%sparse)
@@ -444,6 +462,7 @@ contains
       type is(quantile_transformer);z%sparse=model%inverse_transform(x%sparse)
       type is(variance_threshold);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
       type is(select_from_model);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
+      type is(sequential_feature_selector);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
       type is(select_k_best);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
       class is(generic_univariate_select);z%sparse=csr_from_csc(model%inverse_transform(x%sparse));call z%set_source_format(2)
       type is(pca);z%dense=model%inverse_transform(x%sparse)
@@ -1016,6 +1035,8 @@ contains
       end if
     type is(select_from_model)
       ok=.true.
+    type is(sequential_feature_selector)
+      ok=.true.
     type is(select_k_best)
       ok=.true.
     class is(generic_univariate_select)
@@ -1179,6 +1200,14 @@ contains
         call model%fit(x,feature_names=names)
       end if
       if(do_transform) z=model%transform(x)
+    type is(sequential_feature_selector)
+      call require(present(yr).or.present(yi),'Pipeline supervised transformer requires a vector target')
+      if(present(yi)) then
+        call model%fit(x,yi)
+      else
+        call model%fit(x,yr)
+      end if
+      if(do_transform) z=model%transform(x)
     type is(select_k_best)
       call require(present(yr).or.present(yi),'Pipeline supervised transformer requires a vector target')
       if(present(yi)) then
@@ -1210,6 +1239,8 @@ contains
     real(dp), allocatable :: z(:,:)
     select type(model)
     type is(select_from_model)
+      z=model%transform(x)
+    type is(sequential_feature_selector)
       z=model%transform(x)
     type is(select_k_best)
       z=model%transform(x)
@@ -1988,6 +2019,7 @@ contains
     type is(mini_batch_sparse_pca)
     type is(variance_threshold)
     type is(select_from_model)
+    type is(sequential_feature_selector)
     type is(select_k_best)
     class is(generic_univariate_select)
     class is(dense_transformer)
@@ -2056,6 +2088,8 @@ contains
       z=model%inverse_transform(x)
     type is(select_from_model)
       z=model%inverse_transform(x)
+    type is(sequential_feature_selector)
+      z=model%inverse_transform(x)
     type is(select_k_best)
       z=model%inverse_transform(x)
     class is(generic_univariate_select)
@@ -2087,6 +2121,8 @@ contains
     select type(model=>step%model)
     type is(select_from_model)
       names=model%get_feature_names_out(input)
+    type is(sequential_feature_selector)
+      names=pack(input,model%get_support())
     type is(select_k_best)
       names=pack(input,model%get_support())
     class is(generic_univariate_select)

@@ -5151,3 +5151,13 @@ utils/_response.py. Original typed storage/callback integration is MIT. Existing
 NumPy reduction and SciPy sparse-indexing helpers retain their prior notices.
 Source hashes: validation/sequential_general_sources.json. Existing sklearn
 BSD-3-Clause terms remain in force; no dependency or extension is added.
+
+
+Configured SequentialFeatureSelector Pipeline/search adapters (2026-12-10)
+follow sklearn 1.6.1 pipeline.py, feature_selection/_sequential.py, base.py
+and model_selection/_search.py/_split.py. Real-label conversion and no-fit
+CV target checks follow utils/multiclass.py and utils/_param_validation.py.
+Source hashes: validation/sequential_composition_sources.json. Owned native
+estimator storage and typed composition/parameter adapters are original MIT
+integration. Existing sklearn BSD-3-Clause and SciPy notices remain retained.
+No dependency or extension algorithm is added.

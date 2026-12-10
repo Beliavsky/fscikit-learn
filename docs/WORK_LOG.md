@@ -23563,3 +23563,37 @@ validation/results/sequential_general and sequential_general_formal.
 Original integration is MIT with retained sklearn/NumPy/SciPy terms. No public
 type or extension algorithm is added. No push is performed. Broader translation
 and numerical/API gaps remain unfinished.
+
+
+Terminal configured sequential-selector composition validation (2026-12-10):
+The normal fpm public consumer passes after correcting the initial real/integer
+parameter-kind adapter mismatch. Exact failed source snapshots, log and binary
+hash remain retained. Checked and scoped optimized profiles each pass eight
+native suites, 37 rejection guards and three reference grids: all 108 raw
+Source composition cases, 954 selector configurations with 132 matching
+rejections, and all 225 retained regression result groups. No comparison
+differences remain in these grids. Four independent Source fixtures preserve
+the integer/explicit CV no-fit target distinction.
+
+Native tests cover configured bases, legacy overrides, integral real class
+targets, dense/CSR transforms and inverses, names, nested/sliced pipelines,
+weighted tails, nested base parameters, standalone callback-scored search and
+None/auto parameter mapping. Search clears fitted selector masks. The old
+selector validator now treats its original native hash as provenance, allowing
+future native implementations while preserving Source/driver/input hashes.
+
+Optimized rebuilding covers sequential_selection, pipeline, search_adapters,
+search and the sklearn facade; dependencies retain the checked fpm build.
+Recorded parity is not universal sklearn API/numerical equivalence. General
+Python object cloning, metadata routing, parallelism and per-fold recoverable
+exceptions remain outside this native interface.
+
+Frozen numerical inputs, Source files, caches, fixture inputs/outputs,
+dependencies and binary hashes pass terminal and post-cleanup audits. Removed
+30 owned formal/prototype executables. Retained sources, objects, modules,
+archives and reference evidence preserve their hashes. Executable cleanup and
+hash-preserving compression recover 1,306,340,999 stored bytes. No owned executables
+remain in these workspaces. Evidence: validation/results/sequential_composition
+and sequential_composition_formal. Original integration remains MIT with
+retained sklearn/SciPy terms. No new public type, extension or dependency is
+added. No push is performed. Broader translation/API gaps remain unfinished.

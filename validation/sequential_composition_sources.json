@@ -1,0 +1,23 @@
+{
+  "sklearn": "1.6.1",
+  "scipy": "1.15.3",
+  "sources": {
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\pipeline.py": "0064d991ed0655b2b8112ece7e58b55a9d0cb7d264c3580a449519727f3f8714",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\base.py": "c40ba37d51ab566d6dbe69835bf6529516eb560633163bc3b35cc023f804db8d",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\feature_selection\\_sequential.py": "714d1fd7838b1e2388df350b30590f40b7a06e6d9e8a9d0a1aa2a2d8b40a17d9",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\feature_selection\\_base.py": "8452747fbcee46c3d655f68988a55bbf2531a5347357884ecd0dd61e3830c6d6",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\model_selection\\_search.py": "457db8894daf6a891cb3c91cf2d4593df0e260f9365fb3dfa4ebeff8ab63cc92",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\model_selection\\_validation.py": "51944bfda719d1d5602a83ae7bba4fbbc51e169de1520a1f0bb0c954e7d1f046",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\model_selection\\_split.py": "1dc467b09b1b4903c15db0329ee5431e66a7d67c8e44f61ebe70885f33e5ff1b",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\multiclass.py": "55589d96c1ac5f6544630f53b68cbfb10c9b49446eef23f646c7e282af9e71ab",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\_param_validation.py": "58b08d6eb863acddb28f6964910ba18a830dbd33dc981f7d529900269d8e3f39",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\validation.py": "ce83f87d98d22c85b70ea5733d61874816db8e7e3790f9b30ad15905e94f2612",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\linear_model\\_ridge.py": "6eaae57cd5d1eae8e7b15c67a76caac797b4dcd27bb0ac51bac21050ca18a4fe",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\linear_model\\_logistic.py": "14b72d51a007c2c1c2af7ab1824783818c058f3f611584eb7e7432a1b4e0426a",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\metrics\\_scorer.py": "4cea32cdfeaa287f0dd09f651ff8dc2016707cd0a2feebab585b6ef6bbc0e42a",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\sklearn\\utils\\_response.py": "ba600bd75b63c3c0e787965b082ba36147524db824c6d809a270b20a92d6a2a6",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\sparse\\_csr.py": "1f9054801ab5b3917e4d79b65acbf384e8fe02aa8729dfacd453bec533b76eb2",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\sparse\\_csc.py": "82b38f453c45b45e8ea01bb5107c3ced2bebce9ca954ce3ae1a9b780187357fe",
+    "C:\\Programs\\Python313\\Lib\\site-packages\\scipy\\sparse\\_index.py": "b5acb83455502c9e4dabe95f14e4c0253373313a6eafafe581cee58fc1f30029"
+  }
+}

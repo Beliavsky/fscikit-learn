@@ -31281,3 +31281,61 @@ validation/results/sequential_general and sequential_general_formal.
 Original integration is MIT with retained sklearn/NumPy/SciPy terms. No public
 type or extension algorithm is added. No push is performed. Broader translation
 and numerical/API gaps remain unfinished.
+
+
+## Configured sequential selector composition (2026-12-10)
+
+SequentialFeatureSelector gains an owned configured estimator and optional
+legacy per-fit overrides. Pipeline supports it in dense/CSR intermediate,
+final, sliced and nested graphs, including selected names and dense/CSR/CSC
+inverse adapters. Search supports selector scalar parameters, nested base
+parameters, clone/reset handling and standalone callback-scored selection.
+Real integral classifier targets follow base-estimator tags. Integer and
+explicit CV preserve Source's distinct no-fit NaN-target behavior.
+
+The new raw sklearn 1.6.1 preflight grid passes all 108 composition cases,
+including regression, binary/multiclass classification, integer/real labels,
+weighted tails, sparse transforms/inverses and nested GridSearchCV. The existing
+954-case selector corpus also passes with 132 matching rejections. The initial
+parameter-kind failure, exact source snapshots and binary hash remain retained
+under validation/results/sequential_composition. Four independent raw Source
+fixtures establish no-fit target/CV behavior. Checked/scoped optimized evidence
+is recorded under validation/results/sequential_composition_formal.
+
+Native ownership and scalar parameter restrictions remain documented in API.md.
+No public type, extension algorithm or dependency is added. MIT applies to
+original integration with retained sklearn/SciPy attribution.
+
+
+Terminal configured sequential-selector composition validation (2026-12-10):
+The normal fpm public consumer passes after correcting the initial real/integer
+parameter-kind adapter mismatch. Exact failed source snapshots, log and binary
+hash remain retained. Checked and scoped optimized profiles each pass eight
+native suites, 37 rejection guards and three reference grids: all 108 raw
+Source composition cases, 954 selector configurations with 132 matching
+rejections, and all 225 retained regression result groups. No comparison
+differences remain in these grids. Four independent Source fixtures preserve
+the integer/explicit CV no-fit target distinction.
+
+Native tests cover configured bases, legacy overrides, integral real class
+targets, dense/CSR transforms and inverses, names, nested/sliced pipelines,
+weighted tails, nested base parameters, standalone callback-scored search and
+None/auto parameter mapping. Search clears fitted selector masks. The old
+selector validator now treats its original native hash as provenance, allowing
+future native implementations while preserving Source/driver/input hashes.
+
+Optimized rebuilding covers sequential_selection, pipeline, search_adapters,
+search and the sklearn facade; dependencies retain the checked fpm build.
+Recorded parity is not universal sklearn API/numerical equivalence. General
+Python object cloning, metadata routing, parallelism and per-fold recoverable
+exceptions remain outside this native interface.
+
+Frozen numerical inputs, Source files, caches, fixture inputs/outputs,
+dependencies and binary hashes pass terminal and post-cleanup audits. Removed
+30 owned formal/prototype executables. Retained sources, objects, modules,
+archives and reference evidence preserve their hashes. Executable cleanup and
+hash-preserving compression recover 1,306,340,999 stored bytes. No owned executables
+remain in these workspaces. Evidence: validation/results/sequential_composition
+and sequential_composition_formal. Original integration remains MIT with
+retained sklearn/SciPy terms. No new public type, extension or dependency is
+added. No push is performed. Broader translation/API gaps remain unfinished.

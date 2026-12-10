@@ -30,6 +30,7 @@ module sklearn_search_adapters
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,robust_scaler
   use sklearn_decomposition, only: pca,truncated_svd,kernel_pca
   use sklearn_feature_selection, only: select_k_best,variance_threshold,select_from_model
+  use sklearn_sequential_selection,only:sequential_feature_selector,reset_sequential_fit
   use sklearn_pipeline, only: pipeline
   use sklearn_mlp_adapters,only:reset_mlp_fit,set_mlp_params
   use sklearn_neural_network,only:mlp_classifier,mlp_regressor
@@ -113,6 +114,9 @@ contains
     call reset_decomposition_fit(model,handled);if(handled)return
     call reset_composition_fit(model,handled)
     select type(model)
+    type is(sequential_feature_selector)
+      call reset_sequential_fit(model)
+      if(allocated(model%estimator))call reset_search_clone(model%estimator)
     type is(ridge_classifier_cv)
       fresh_ridge_cv%fit_intercept=model%fit_intercept;fresh_ridge_cv%class_weight_balanced=model%class_weight_balanced
       fresh_ridge_cv%store_cv_results=model%store_cv_results;fresh_ridge_cv%cv=model%cv;fresh_ridge_cv%scoring=model%scoring
@@ -256,6 +260,10 @@ contains
         call require(model%transformers(step)%action=='transform','search cannot parameterize inactive column branch')
         call require(allocated(model%transformers(step)%model),'search column child is unallocated')
         call set_parameter(model%transformers(step)%model,name(separator+2:),value);return
+      type is(sequential_feature_selector)
+        call require(name(:separator-1)=='estimator','search unknown SequentialFeatureSelector child')
+        call require(allocated(model%estimator),'search sequential selector estimator is unallocated')
+        call set_parameter(model%estimator,name(separator+2:),value);return
       type is(select_from_model)
         call require(name(:separator-1)=='estimator','search unknown SelectFromModel child')
         call require(allocated(model%estimator),'search selector estimator is unallocated')
@@ -1261,6 +1269,38 @@ contains
       case('power_iteration_normalizer');model%power_iteration_normalizer=value%as_text()
       case default;done=.false.
       end select
+    type is(sequential_feature_selector)
+      select case(name)
+      case('n_features_to_select')
+        if(value%kind==2)then
+          call require(value%as_integer()>0,'search sequential feature count must be positive')
+          call model%set_n_features_to_select(value%as_integer())
+        else if(value%kind==1)then
+          call model%set_n_features_to_select(value%as_real())
+        else
+          call require(value%as_text()=='auto','search sequential feature count text must be auto')
+          call model%set_n_features_to_select(0)
+        endif
+      case('direction')
+        call require(value%as_text()=='forward'.or.value%as_text()=='backward','unknown sequential selection direction')
+        model%direction=value%as_text()
+      case('tol')
+        model%use_tol=value%kind/=5
+        if(.not.model%use_tol)model%tol=0
+        if(model%use_tol)model%tol=value%as_real()
+      case('scoring')
+        nullify(model%score_function)
+        model%scoring='auto'
+        if(value%kind/=5)then
+          call require(known_scorer(value%as_text()),'unknown sequential selection scorer')
+          model%scoring=value%as_text()
+        endif
+      case('cv')
+        model%cv=5
+        if(value%kind/=5)model%cv=value%as_integer()
+        if(allocated(model%cv_splits))deallocate(model%cv_splits)
+      case default;done=.false.
+      end select
     type is(select_k_best)
       select case(name)
       case('k');model%k=value%as_integer()
@@ -1459,6 +1499,16 @@ contains
       call fit_kmeans_model(model,x,sample_weight);return
     end if
     select type(model)
+    type is(sequential_feature_selector)
+      call require(.not.present(sample_weight),'SequentialFeatureSelector fit weights require metadata routing')
+      call require(present(yr).or.present(yi),'sequential selection requires a vector target')
+      call require(allocated(model%estimator),'SequentialFeatureSelector estimator is unallocated')
+      if(present(yi))then
+        call model%fit(x,yi)
+      else
+        call model%fit(x,yr)
+      endif
+      return
     type is(gaussian_mixture)
       call require(.not.present(sample_weight),'mixture fit does not accept sample_weight')
       call model%fit(x);return

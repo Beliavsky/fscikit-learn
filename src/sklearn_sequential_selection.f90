@@ -31,7 +31,7 @@ module sklearn_sequential_selection
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf
   implicit none
   private
-  public::sequential_feature_selector
+  public::sequential_feature_selector,reset_sequential_fit
   abstract interface
     real(dp)function selection_scorer(model,x,stored,yr,yi)result(value)
       import dp,csr_matrix
@@ -42,6 +42,7 @@ module sklearn_sequential_selection
     end function
   end interface
   type::sequential_feature_selector
+    class(*),allocatable::estimator
     integer::n_features_to_select=0,cv=5,n_features_in_=0,n_features_to_select_=0
     character(8)::direction='forward'
     character(64)::scoring='auto'
@@ -67,6 +68,25 @@ module sklearn_sequential_selection
     generic::set_n_features_to_select=>select_count,select_fraction
   end type
 contains
+  subroutine configured_estimator(self,override,model)
+    class(sequential_feature_selector),intent(in)::self
+    class(*),optional,intent(in)::override
+    class(*),allocatable,intent(out)::model
+    if(present(override))then
+      allocate(model,source=override)
+    else
+      call require(allocated(self%estimator),'SequentialFeatureSelector estimator is unallocated')
+      allocate(model,source=self%estimator)
+    endif
+  end subroutine
+  subroutine reset_sequential_fit(model)
+    class(*),intent(inout)::model
+    select type(model)
+    type is(sequential_feature_selector)
+      if(allocated(model%support_))deallocate(model%support_)
+      model%n_features_in_=0;model%n_features_to_select_=0;model%allow_nan_=.false.
+    end select
+  end subroutine
   subroutine select_count(self,value)
     class(sequential_feature_selector),intent(inout)::self
     integer,intent(in)::value
@@ -112,6 +132,15 @@ contains
       endif
     endif
   end function
+  function integer_targets(y)result(labels)
+    real(dp),intent(in)::y(:)
+    integer,allocatable::labels(:)
+    call require(all(ieee_is_finite(y)),'SequentialFeatureSelector class targets must be finite')
+    call require(all(y>=-real(huge(1),dp)-1).and.all(y<=real(huge(1),dp)), &
+      'SequentialFeatureSelector class target exceeds native integer range')
+    labels=nint(y)
+    call require(all(y==real(labels,dp)),'SequentialFeatureSelector class targets must be integral')
+  end function
   subroutine fit_core(self,estimator,n,p,x,stored,yr,yi)
     class(sequential_feature_selector),intent(inout)::self
     class(*),intent(in)::estimator
@@ -123,7 +152,7 @@ contains
     type(stratified_kfold)::skf
     type(index_split),allocatable::folds(:)
     logical,allocatable::current(:),candidate(:)
-    integer,allocatable::ids(:),features(:)
+    integer,allocatable::ids(:),features(:),classification_target(:)
     real(dp),allocatable::scores(:),design(:,:)
     type(csr_matrix)::sparse_design
     real(dp)::score,best_score,old_score,improvement
@@ -131,7 +160,7 @@ contains
     logical::classifier,backward,auto_stop,auto_count
     call require(n>0,'X must be nonempty')
     call require(p>=2,'SequentialFeatureSelector requires at least two features')
-    classifier=present(yi)
+    classifier=base_supported(estimator,.true.)
     call require(base_supported(estimator,classifier),'unsupported SequentialFeatureSelector base')
     self%allow_nan_=accepts_nan(estimator)
     if(present(stored))then
@@ -165,7 +194,11 @@ contains
     if(iterations==0)then
       ! Source constructs check_cv, but never materializes folds or validates
       ! y through cross_val_score when the selection loop has no iterations.
-      if(.not.allocated(self%cv_splits))call require(self%cv>=2,'invalid KFold n_splits')
+      if(.not.allocated(self%cv_splits))then
+        call require(self%cv>=2,'invalid KFold n_splits')
+        if(classifier.and.present(yr))call require(all(ieee_is_finite(yr)), &
+          'SequentialFeatureSelector class targets must be finite')
+      endif
       allocate(current(p));current=backward
       self%support_=current;self%n_features_in_=p;self%n_features_to_select_=count(current)
       return
@@ -176,6 +209,13 @@ contains
     else
       call require(size(yi)==n,'X and y sample counts differ')
     endif
+    if(classifier)then
+      if(present(yi))then
+        classification_target=yi
+      else
+        classification_target=integer_targets(yr)
+      endif
+    endif
     if(allocated(self%cv_splits))then
       folds=self%cv_splits;call require(size(folds)>0,'SequentialFeatureSelector CV plan is empty')
       do i=1,size(folds)
@@ -185,7 +225,7 @@ contains
           'SequentialFeatureSelector CV index out of range')
       enddo
     else if(classifier)then
-      skf%n_splits=self%cv;folds=skf%split(yi)
+      skf%n_splits=self%cv;folds=skf%split(classification_target)
     else
       kf%n_splits=self%cv;folds=kf%split(n)
     endif
@@ -201,12 +241,20 @@ contains
         if(present(stored))then
           sparse_design=csr_columns(stored,features)
           do i=1,size(folds)
-            scores(i)=fold_score(self,estimator,folds(i),stored=sparse_design,yr=yr,yi=yi)
+            if(classifier)then
+              scores(i)=fold_score(self,estimator,folds(i),stored=sparse_design,yi=classification_target)
+            else
+              scores(i)=fold_score(self,estimator,folds(i),stored=sparse_design,yr=yr)
+            endif
           enddo
         else
           design=x(:,features)
           do i=1,size(folds)
-            scores(i)=fold_score(self,estimator,folds(i),x=design,yr=yr,yi=yi)
+            if(classifier)then
+              scores(i)=fold_score(self,estimator,folds(i),x=design,yi=classification_target)
+            else
+              scores(i)=fold_score(self,estimator,folds(i),x=design,yr=yr)
+            endif
           enddo
         endif
         score=ieee_quotient(boosting_sum(scores),real(size(scores),dp))
@@ -480,14 +528,16 @@ contains
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:)
-    class(*),intent(in)::estimator
-    call fit_core(self,estimator,size(x,1),size(x,2),x=x,yr=y)
+    class(*),optional,intent(in)::estimator
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
+    call fit_core(self,configured,size(x,1),size(x,2),x=x,yr=y)
   end subroutine
   function ft_dense_real(self,x,y,estimator)result(z)
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     real(dp),allocatable::z(:,:)
     call self%fit(x,y,estimator);z=self%transform(x)
   end function
@@ -495,18 +545,20 @@ contains
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:)
-    class(*),intent(in)::estimator
-    if(base_supported(estimator,.true.))then
-      call fit_core(self,estimator,size(x,1),size(x,2),x=x,yi=y)
+    class(*),optional,intent(in)::estimator
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
+    if(base_supported(configured,.true.))then
+      call fit_core(self,configured,size(x,1),size(x,2),x=x,yi=y)
     else
-      call fit_core(self,estimator,size(x,1),size(x,2),x=x,yr=real(y,dp))
+      call fit_core(self,configured,size(x,1),size(x,2),x=x,yr=real(y,dp))
     endif
   end subroutine
   function ft_dense_integer(self,x,y,estimator)result(z)
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     real(dp),allocatable::z(:,:)
     call self%fit(x,y,estimator);z=self%transform(x)
   end function
@@ -514,14 +566,16 @@ contains
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(*),intent(in)::estimator
-    call fit_core(self,estimator,x%n_rows,x%n_cols,stored=csr_active_prefix(x),yr=y)
+    class(*),optional,intent(in)::estimator
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
+    call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_active_prefix(x),yr=y)
   end subroutine
   function ft_csr_real(self,x,y,estimator)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::z
     call self%fit(x,y,estimator);z=self%transform(x)
   end function
@@ -529,18 +583,20 @@ contains
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    class(*),intent(in)::estimator
-    if(base_supported(estimator,.true.))then
-      call fit_core(self,estimator,x%n_rows,x%n_cols,stored=csr_active_prefix(x),yi=y)
+    class(*),optional,intent(in)::estimator
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
+    if(base_supported(configured,.true.))then
+      call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_active_prefix(x),yi=y)
     else
-      call fit_core(self,estimator,x%n_rows,x%n_cols,stored=csr_active_prefix(x),yr=real(y,dp))
+      call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_active_prefix(x),yr=real(y,dp))
     endif
   end subroutine
   function ft_csr_integer(self,x,y,estimator)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::z
     call self%fit(x,y,estimator);z=self%transform(x)
   end function
@@ -548,14 +604,16 @@ contains
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(*),intent(in)::estimator
-    call fit_core(self,estimator,x%n_rows,x%n_cols,stored=csr_from_csc(x),yr=y)
+    class(*),optional,intent(in)::estimator
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
+    call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_from_csc(x),yr=y)
   end subroutine
   function ft_csc_real(self,x,y,estimator)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::z
     call self%fit(x,y,estimator);z=self%transform(x)
   end function
@@ -563,18 +621,20 @@ contains
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    class(*),intent(in)::estimator
-    if(base_supported(estimator,.true.))then
-      call fit_core(self,estimator,x%n_rows,x%n_cols,stored=csr_from_csc(x),yi=y)
+    class(*),optional,intent(in)::estimator
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
+    if(base_supported(configured,.true.))then
+      call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_from_csc(x),yi=y)
     else
-      call fit_core(self,estimator,x%n_rows,x%n_cols,stored=csr_from_csc(x),yr=real(y,dp))
+      call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_from_csc(x),yr=real(y,dp))
     endif
   end subroutine
   function ft_csc_integer(self,x,y,estimator)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::z
     call self%fit(x,y,estimator);z=self%transform(x)
   end function
