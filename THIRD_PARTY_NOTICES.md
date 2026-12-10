@@ -5191,3 +5191,11 @@ Original typed count/fraction controls, owned names and optional argument
 adapters are MIT. Existing sklearn BSD-3-Clause and sparse/indexing notices
 remain retained. Pandas is used only to construct development reference inputs;
 no runtime dependency or public extension is added.
+
+
+Owned RFE/RFECV estimator configuration (2026-12-10) follows scikit-learn 1.6.1
+feature_selection/_rfe.py and base.py cloning behavior. Source hashes are in
+validation/recursive_configured_sources.json. Owned native constructor storage,
+optional legacy overrides and learned-state reset adapters are original MIT
+integration. Existing sklearn BSD-3-Clause and reused numerical-backend notices
+remain retained. No external dependency or public extension is added.

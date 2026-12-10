@@ -21388,3 +21388,40 @@ No pandas runtime dependency is added. Existing supported-base, vector-target,
 finite-input, callback and numerical limits remain. New type fields/bindings
 require recompilation of transitive modules; the fpm consumer validates the
 sklearn facade after a complete dependency rebuild.
+
+
+## Owned recursive-selector estimator configuration (2026-12-10)
+
+RFE and RFECV have a class(*) allocatable estimator constructor component,
+separate from the canonical learned estimator_. Configure it with explicit
+component allocation, then omit the estimator argument on fit/fit_transform:
+
+    allocate(selector%estimator, source=base)
+    call selector%fit(x, y)
+
+The same interface accepts CSR/CSC designs, integer/real vector targets and
+feature_names= metadata. Each fit copies the configured prototype and every
+elimination stage resets cloned fitted state before fitting. The owned
+constructor and the caller's original model remain unchanged, including fitted
+warm-start prototypes. Intrinsic assignment deep-copies owned constructor and
+fitted allocatable state. Deallocate the constructor component before replacing
+it with another explicit allocation.
+
+The legacy per-fit estimator argument remains an optional one-call override.
+It takes precedence without replacing the stored constructor; the next call
+without an override returns to the configured model. A selector with neither
+configuration nor override is rejected before fitting. Supported native bases,
+importance getters, target/storage and numerical limits are unchanged.
+
+reset_recursive_fit in sklearn_recursive_selection is an internal clone adapter:
+it clears support, ranks, fitted models, names, learned counts and RFECV results,
+while preserving constructor controls, callbacks and the owned prototype. It
+does not recursively convert that prototype into a parameter-only clone. Future
+composition clone sites must handle nested constructor cloning explicitly.
+
+Use explicit component allocation on the validated GFortran toolchain. Direct
+inherited RFECV constructor initialization triggered an internal compiler error;
+a structure-constructor expression path also produced an invalid-allocation
+failure in the full facade consumer. The failing sources/logs/binary hash are
+retained, and the explicit allocation path passes the public fpm consumer.
+Pipeline/search integration and general wrapper bases remain unfinished.

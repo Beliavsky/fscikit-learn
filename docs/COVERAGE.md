@@ -31542,3 +31542,70 @@ and reference evidence are unchanged; no owned executables remain in these
 workspaces. Evidence: validation/results/recursive_parameters and
 recursive_parameters_formal. No push is performed. The broader translation
 goal remains active.
+
+
+## Configured RFE/RFECV base estimators (2026-12-10)
+
+Recursive selectors gain an owned class(*) estimator component, separate
+from estimator_. Dense/CSR/CSC fit and fit_transform can omit the base argument;
+the existing optional per-fit argument overrides only that call. Target tags,
+feature names, fractions, importance callbacks and RFECV settings retain their
+existing native contracts. Cloned stage fits preserve configured and caller
+prototypes, including prefit warm-start models. Learned-state reset clears
+selector outputs while preserving the configured prototype and controls.
+
+All 240 raw sklearn 1.6.1 preflight cases pass, covering cold/prefit constructors,
+integer/real targets, dense/CSR/CSC storage, RFE/RFECV, names, per-fit overrides
+and subsequent returns to configured fitting. Five independent Source fixtures
+verify rejected missing/invalid bases and preserved fitted warm prototypes.
+The fpm consumer passes through use sklearn using explicit allocation of the
+constructor component.
+
+Two structure-constructor paths exposed GFortran problems: an inherited RFECV
+initializer produced an internal compiler error, and a constructor-expression
+consumer produced an excessive allocation failure. The supported explicit
+allocate(selector%estimator,source=base) form passes. Exact failing sources,
+logs and binary hashes remain under validation/results/recursive_configured.
+No library numerical routine or Source result was changed for that workaround.
+
+The new reset adapter clears selector learned state, not nested constructor
+prototype state; a general parameter-only clone requires recursive handling.
+Pipeline/search integration and general wrapper bases remain unfinished. The
+prior dense OLS near-zero ranking discrepancy remains documented. No public
+estimator type, dependency or extension algorithm is added. Original native
+ownership/override integration is MIT with retained upstream notices.
+
+
+Terminal configured RFE/RFECV validation (2026-12-10):
+The public fpm facade consumer passes with explicit allocation of the owned
+estimator component. Checked and scoped optimized profiles each pass eleven
+native suites, 72 rejection guards, all 240 new raw configured-estimator cases,
+all 540 retained parameter/name configurations (36 matching rejections), and
+all 1,132 retained dense result groups. The old sparse 300-case corpus retains
+exactly its documented dense OLS nan_0 ranking failure; its comparer remains
+nonzero. Integration status is
+integration_passed_with_retained_numerical_difference.
+
+Five independent Source fixtures verify missing/invalid estimators and preserved
+fitted warm-start prototypes. Altered input hashes are rejected before native
+execution. Source references are unchanged. The inherited structure-constructor
+compiler error and the full-consumer constructor-expression allocation failure
+retain exact source, log and binary-hash evidence. Explicit component allocation
+passes the same full-package consumer; numerical backend code is unchanged.
+
+Owned constructors, optional one-fit overrides, return-to-constructor behavior,
+integer/real target tags, dense/CSR/CSC fit and fit_transform, named features,
+deep copies and learned-state reset have native/reference coverage. Reset
+preserves the constructor prototype and is not a recursive parameter-only clone.
+Pipeline/search integration remains unfinished. Optimized rebuilding covers
+recursive_selection, feature_selection and the sklearn facade; leaf backends
+retain the checked fpm build. Original native ownership/override integration is
+MIT with existing sklearn and reused-backend terms retained. No public estimator
+type, dependency or extension algorithm is added.
+
+Terminal and post-cleanup Source/input/output/dependency/binary hash audits pass.
+Removed 43 owned executables. Cleanup and hash-preserving compression recover
+1,628,861,198 stored bytes. Sources, objects, modules, libraries and raw reference
+evidence remain unchanged; no owned executables remain in these workspaces.
+Evidence: validation/results/recursive_configured and recursive_configured_formal.
+No push is performed. The broader translation goal remains active.

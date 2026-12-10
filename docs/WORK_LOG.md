@@ -23703,3 +23703,38 @@ and reference evidence are unchanged; no owned executables remain in these
 workspaces. Evidence: validation/results/recursive_parameters and
 recursive_parameters_formal. No push is performed. The broader translation
 goal remains active.
+
+
+Terminal configured RFE/RFECV validation (2026-12-10):
+The public fpm facade consumer passes with explicit allocation of the owned
+estimator component. Checked and scoped optimized profiles each pass eleven
+native suites, 72 rejection guards, all 240 new raw configured-estimator cases,
+all 540 retained parameter/name configurations (36 matching rejections), and
+all 1,132 retained dense result groups. The old sparse 300-case corpus retains
+exactly its documented dense OLS nan_0 ranking failure; its comparer remains
+nonzero. Integration status is
+integration_passed_with_retained_numerical_difference.
+
+Five independent Source fixtures verify missing/invalid estimators and preserved
+fitted warm-start prototypes. Altered input hashes are rejected before native
+execution. Source references are unchanged. The inherited structure-constructor
+compiler error and the full-consumer constructor-expression allocation failure
+retain exact source, log and binary-hash evidence. Explicit component allocation
+passes the same full-package consumer; numerical backend code is unchanged.
+
+Owned constructors, optional one-fit overrides, return-to-constructor behavior,
+integer/real target tags, dense/CSR/CSC fit and fit_transform, named features,
+deep copies and learned-state reset have native/reference coverage. Reset
+preserves the constructor prototype and is not a recursive parameter-only clone.
+Pipeline/search integration remains unfinished. Optimized rebuilding covers
+recursive_selection, feature_selection and the sklearn facade; leaf backends
+retain the checked fpm build. Original native ownership/override integration is
+MIT with existing sklearn and reused-backend terms retained. No public estimator
+type, dependency or extension algorithm is added.
+
+Terminal and post-cleanup Source/input/output/dependency/binary hash audits pass.
+Removed 43 owned executables. Cleanup and hash-preserving compression recover
+1,628,861,198 stored bytes. Sources, objects, modules, libraries and raw reference
+evidence remain unchanged; no owned executables remain in these workspaces.
+Evidence: validation/results/recursive_configured and recursive_configured_formal.
+No push is performed. The broader translation goal remains active.

@@ -17,7 +17,7 @@ module sklearn_recursive_selection
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   implicit none
   private
-  public :: rfe,rfecv,rfecv_results
+  public :: rfe,rfecv,rfecv_results,reset_recursive_fit
   type :: rfecv_results
     integer, allocatable :: n_features(:)
     real(dp), allocatable :: mean_test_score(:),std_test_score(:),split_test_score(:,:)
@@ -29,7 +29,7 @@ module sklearn_recursive_selection
     type(feature_string),allocatable::feature_names_in_(:)
     logical, allocatable :: support_(:)
     integer, allocatable :: ranking_(:)
-    class(*),allocatable::estimator_
+    class(*),allocatable::estimator,estimator_
     logical::is_classifier_=.false.
     character(24)::importance_getter='auto'
     procedure(recursive_importance_callback),pointer,nopass::importance_function=>null()
@@ -80,6 +80,34 @@ module sklearn_recursive_selection
     procedure::fit_csc_regression=>rfecv_csc_reg_fit,fit_csc_classification=>rfecv_csc_class_fit
   end type
 contains
+  subroutine configured_estimator(self,override,model)
+    class(rfe),intent(in)::self
+    class(*),optional,intent(in)::override
+    class(*),allocatable,intent(out)::model
+    if(present(override))then
+      allocate(model,source=override)
+    else
+      call require(allocated(self%estimator),'RFE estimator is unallocated')
+      allocate(model,source=self%estimator)
+    endif
+  end subroutine
+  subroutine reset_recursive_fit(model)
+    class(*),intent(inout)::model
+    select type(model)
+    class is(rfe)
+      if(allocated(model%estimator_))deallocate(model%estimator_)
+      if(allocated(model%regression_estimator_))deallocate(model%regression_estimator_)
+      if(allocated(model%classifier_estimator_))deallocate(model%classifier_estimator_)
+      if(allocated(model%support_))deallocate(model%support_)
+      if(allocated(model%ranking_))deallocate(model%ranking_)
+      if(allocated(model%feature_names_in_))deallocate(model%feature_names_in_)
+      model%n_features_=0;model%n_features_in_=0;model%is_classifier_=.false.
+      select type(model)
+      class is(rfecv)
+        model%cv_results_=rfecv_results()
+      end select
+    end select
+  end subroutine
   subroutine select_count(self,value)
     class(rfe),intent(inout)::self
     integer,intent(in)::value
@@ -158,26 +186,30 @@ contains
   subroutine rfe_reg_fit(self,x,y,estimator,feature_names)
     class(rfe), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
-    class(*), intent(in) :: estimator
+    class(*),optional, intent(in) :: estimator
     character(*),optional,intent(in)::feature_names(:)
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
     call validate_names(size(x,2),feature_names)
-    if(recursive_supported(estimator,.true.))then
-      call self%fit(x,recursive_class_targets(y),estimator,feature_names);return
+    if(recursive_supported(configured,.true.))then
+      call self%fit(x,recursive_class_targets(y),configured,feature_names);return
     endif
-    call run_elimination(self,x,selection_target(self,size(x,2)),yr=y,reg=estimator)
+    call run_elimination(self,x,selection_target(self,size(x,2)),yr=y,reg=configured)
     call record_names(self,feature_names)
   end subroutine
   subroutine rfe_class_fit(self,x,y,estimator,feature_names)
     class(rfe), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
-    class(*), intent(in) :: estimator
+    class(*),optional, intent(in) :: estimator
     character(*),optional,intent(in)::feature_names(:)
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
     call validate_names(size(x,2),feature_names)
-    if(recursive_supported(estimator,.false.))then
-      call self%fit(x,real(y,dp),estimator,feature_names);return
+    if(recursive_supported(configured,.false.))then
+      call self%fit(x,real(y,dp),configured,feature_names);return
     endif
-    call run_elimination(self,x,selection_target(self,size(x,2)),yc=y,clf=estimator)
+    call run_elimination(self,x,selection_target(self,size(x,2)),yc=y,clf=configured)
     call record_names(self,feature_names)
   end subroutine
   subroutine run_elimination(self,x,target,yr,yc,reg,clf,test_x,test_yr,test_yc,path,counts,stored,test_stored)
@@ -272,30 +304,34 @@ contains
   subroutine rfecv_reg_fit(self,x,y,estimator,feature_names)
     class(rfecv), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
-    class(*), intent(in) :: estimator
+    class(*),optional, intent(in) :: estimator
     character(*),optional,intent(in)::feature_names(:)
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
     call validate_names(size(x,2),feature_names)
-    if(recursive_supported(estimator,.true.))then
-      call self%fit(x,recursive_class_targets(y),estimator,feature_names);return
+    if(recursive_supported(configured,.true.))then
+      call self%fit(x,recursive_class_targets(y),configured,feature_names);return
     endif
     call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
     call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
-    call run_cv(self,x,yr=y,reg=estimator)
+    call run_cv(self,x,yr=y,reg=configured)
     call record_names(self,feature_names)
   end subroutine
   subroutine rfecv_class_fit(self,x,y,estimator,feature_names)
     class(rfecv), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
-    class(*), intent(in) :: estimator
+    class(*),optional, intent(in) :: estimator
     character(*),optional,intent(in)::feature_names(:)
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
     call validate_names(size(x,2),feature_names)
-    if(recursive_supported(estimator,.false.))then
-      call self%fit(x,real(y,dp),estimator,feature_names);return
+    if(recursive_supported(configured,.false.))then
+      call self%fit(x,real(y,dp),configured,feature_names);return
     endif
     call check_xy(x,size(y))
     call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
-    call run_cv(self,x,yc=y,clf=estimator)
+    call run_cv(self,x,yc=y,clf=configured)
     call record_names(self,feature_names)
   end subroutine
   subroutine run_cv(self,x,yr,yc,reg,clf,stored)
@@ -377,7 +413,7 @@ contains
   function rfe_reg_fit_transform(self,x,y,estimator,feature_names) result(z)
     class(rfe), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
-    class(*), intent(in) :: estimator
+    class(*),optional, intent(in) :: estimator
     real(dp), allocatable :: z(:,:)
     character(*),optional,intent(in)::feature_names(:)
     call self%fit(x,y,estimator,feature_names); z=self%transform(x)
@@ -386,7 +422,7 @@ contains
     class(rfe), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
-    class(*), intent(in) :: estimator
+    class(*),optional, intent(in) :: estimator
     real(dp), allocatable :: z(:,:)
     character(*),optional,intent(in)::feature_names(:)
     call self%fit(x,y,estimator,feature_names); z=self%transform(x)
@@ -511,22 +547,24 @@ contains
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::active
     character(*),optional,intent(in)::feature_names(:)
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
-    if(recursive_supported(estimator,.true.))then
-      call self%fit(x,recursive_class_targets(y),estimator,feature_names);return
+    if(recursive_supported(configured,.true.))then
+      call self%fit(x,recursive_class_targets(y),configured,feature_names);return
     endif
     active=csr_active_prefix(x)
-    call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yr=y,reg=estimator)
+    call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yr=y,reg=configured)
     call record_names(self,feature_names)
   end subroutine
   function rfe_csr_reg_ft(self,x,y,estimator,feature_names)result(z)
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::z
     character(*),optional,intent(in)::feature_names(:)
     call self%fit(x,y,estimator,feature_names);z=self%transform(x)
@@ -535,22 +573,24 @@ contains
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::active
     character(*),optional,intent(in)::feature_names(:)
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
-    if(recursive_supported(estimator,.false.))then
-      call self%fit(x,real(y,dp),estimator,feature_names);return
+    if(recursive_supported(configured,.false.))then
+      call self%fit(x,real(y,dp),configured,feature_names);return
     endif
     active=csr_active_prefix(x)
-    call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yc=y,clf=estimator)
+    call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yc=y,clf=configured)
     call record_names(self,feature_names)
   end subroutine
   function rfe_csr_class_ft(self,x,y,estimator,feature_names)result(z)
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::z
     character(*),optional,intent(in)::feature_names(:)
     call self%fit(x,y,estimator,feature_names);z=self%transform(x)
@@ -559,22 +599,24 @@ contains
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::active
     character(*),optional,intent(in)::feature_names(:)
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
-    if(recursive_supported(estimator,.true.))then
-      call self%fit(x,recursive_class_targets(y),estimator,feature_names);return
+    if(recursive_supported(configured,.true.))then
+      call self%fit(x,recursive_class_targets(y),configured,feature_names);return
     endif
     active=csr_from_csc(x)
-    call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yr=y,reg=estimator)
+    call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yr=y,reg=configured)
     call record_names(self,feature_names)
   end subroutine
   function rfe_csc_reg_ft(self,x,y,estimator,feature_names)result(z)
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::z
     character(*),optional,intent(in)::feature_names(:)
     call self%fit(x,y,estimator,feature_names);z=self%transform(x)
@@ -583,22 +625,24 @@ contains
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::active
     character(*),optional,intent(in)::feature_names(:)
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
-    if(recursive_supported(estimator,.false.))then
-      call self%fit(x,real(y,dp),estimator,feature_names);return
+    if(recursive_supported(configured,.false.))then
+      call self%fit(x,real(y,dp),configured,feature_names);return
     endif
     active=csr_from_csc(x)
-    call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yc=y,clf=estimator)
+    call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yc=y,clf=configured)
     call record_names(self,feature_names)
   end subroutine
   function rfe_csc_class_ft(self,x,y,estimator,feature_names)result(z)
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::z
     character(*),optional,intent(in)::feature_names(:)
     call self%fit(x,y,estimator,feature_names);z=self%transform(x)
@@ -607,76 +651,84 @@ contains
     class(rfecv),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::active
     character(*),optional,intent(in)::feature_names(:)
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
-    if(recursive_supported(estimator,.true.))then
-      call self%fit(x,recursive_class_targets(y),estimator,feature_names);return
+    if(recursive_supported(configured,.true.))then
+      call self%fit(x,recursive_class_targets(y),configured,feature_names);return
     endif
     active=csr_active_prefix(x)
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
     call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
     call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
-    call run_cv(self,stored=active,yr=y,reg=estimator)
+    call run_cv(self,stored=active,yr=y,reg=configured)
     call record_names(self,feature_names)
   end subroutine
   subroutine rfecv_csr_class_fit(self,x,y,estimator,feature_names)
     class(rfecv),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::active
     character(*),optional,intent(in)::feature_names(:)
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
-    if(recursive_supported(estimator,.false.))then
-      call self%fit(x,real(y,dp),estimator,feature_names);return
+    if(recursive_supported(configured,.false.))then
+      call self%fit(x,real(y,dp),configured,feature_names);return
     endif
     active=csr_active_prefix(x)
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
     call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
     call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
-    call run_cv(self,stored=active,yc=y,clf=estimator)
+    call run_cv(self,stored=active,yc=y,clf=configured)
     call record_names(self,feature_names)
   end subroutine
   subroutine rfecv_csc_reg_fit(self,x,y,estimator,feature_names)
     class(rfecv),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::active
     character(*),optional,intent(in)::feature_names(:)
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
-    if(recursive_supported(estimator,.true.))then
-      call self%fit(x,recursive_class_targets(y),estimator,feature_names);return
+    if(recursive_supported(configured,.true.))then
+      call self%fit(x,recursive_class_targets(y),configured,feature_names);return
     endif
     active=csr_from_csc(x)
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
     call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
     call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
-    call run_cv(self,stored=active,yr=y,reg=estimator)
+    call run_cv(self,stored=active,yr=y,reg=configured)
     call record_names(self,feature_names)
   end subroutine
   subroutine rfecv_csc_class_fit(self,x,y,estimator,feature_names)
     class(rfecv),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    class(*),intent(in)::estimator
+    class(*),optional,intent(in)::estimator
     type(csr_matrix)::active
     character(*),optional,intent(in)::feature_names(:)
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
-    if(recursive_supported(estimator,.false.))then
-      call self%fit(x,real(y,dp),estimator,feature_names);return
+    if(recursive_supported(configured,.false.))then
+      call self%fit(x,real(y,dp),configured,feature_names);return
     endif
     active=csr_from_csc(x)
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
     call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
     call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
-    call run_cv(self,stored=active,yc=y,clf=estimator)
+    call run_cv(self,stored=active,yc=y,clf=configured)
     call record_names(self,feature_names)
   end subroutine
   function rfe_predict_csr(self,x)result(value)
