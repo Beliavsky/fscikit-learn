@@ -20696,3 +20696,30 @@ default scoring-failure handling, and full-data refitting still occurs. LOO
 scorer domain errors remain fatal through the package error-stop convention.
 Arbitrary scorer callbacks and classification scorers remain outside this
 regression binding. Existing auto/default and stored-prediction rules apply.
+
+
+## RidgeCV explicit split plans
+
+Assign model%splits to an allocatable array of index_split values to use an
+explicit CV iterable. For example, model%splits=group_splitter%split(groups)
+or model%splits=time_splitter%split(n_samples) accepts existing native splitter
+outputs. Allocated splits take precedence over integer cv, including its
+zero/LOO default. Deallocate splits to restore integer-CV/LOO selection.
+
+Train and test arrays use one-based indices and preserve their supplied order.
+Repeated indices, train/test overlap, a single split and nonpartitioned test
+sets are accepted, as in source's iterable-CV protocol. Negative/zero native
+indices and out-of-range indices are rejected; Python negative-index syntax
+is not represented by the native index convention. Arrays must be allocated;
+an empty overall plan is invalid. Sample weights follow repeated training
+indices. Validation is unweighted, with equal weight per fold, and auto scoring
+uses R2. Scalar sample weights work because these are explicit folds.
+
+An empty training/test fold contributes NaN candidate scores. At least one
+training fold must be nonempty and have positive weight mass when centering;
+otherwise all fits fail and the native interface rejects the fit. Partial
+fold failure still permits full-data refitting. Other existing domain/failure
+and native numerical limits apply. store_cv_results is incompatible with an
+explicit plan. Existing stored arrays are retained on disabled-storage refits,
+as in the source estimator. Groups are represented by precomputed group
+splitter output; direct Python splitter objects/metadata routing are not bound.

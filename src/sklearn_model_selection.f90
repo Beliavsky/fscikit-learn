@@ -62,6 +62,7 @@ module sklearn_model_selection
     real(dp), allocatable :: alphas(:),cv_scores_(:),cv_results_(:,:)
     logical :: store_cv_results=.false.
     character(64)::scoring='auto'
+    type(index_split),allocatable::splits(:)
     integer :: cv=0
     real(dp) :: alpha_=0,best_score_=0
   contains
@@ -435,7 +436,7 @@ contains
     class(ridge_cv),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:),sample_weight
     real(dp)::weights(size(y))
-    call require(self%cv/=0.or.self%scoring=='auto', &
+    call require(self%cv/=0.or.allocated(self%splits).or.self%scoring=='auto', &
       'explicit RidgeCV LOO scoring requires array sample weights, as in sklearn 1.6.1')
     weights=sample_weight
     call ridge_cv_train(self,x,y,weights)
@@ -450,11 +451,11 @@ contains
     type(index_split), allocatable :: folds(:)
     real(dp) :: score
     real(dp),allocatable::prediction(:)
-    logical::valid_score
+    logical::valid_score,fit_possible
     integer :: i,j,best
     call require(.not.self%positive,'RidgeCV does not support positive coefficients')
     call require(self%scoring=='auto'.or.is_regression_scorer(self%scoring),'unknown RidgeCV regression scorer')
-    call require(.not.(self%store_cv_results.and.self%cv/=0), &
+    call require(.not.(self%store_cv_results.and.(self%cv/=0.or.allocated(self%splits))), &
       'cv!=None and store_cv_results=True are incompatible')
     call check_xy(x,size(y))
     call check_x(reshape(y,[size(y),1]))
@@ -465,7 +466,7 @@ contains
     endif
     if(.not.allocated(self%alphas)) self%alphas=[0.1_dp,1._dp,10._dp]
     model%fit_intercept=self%fit_intercept
-    if(self%cv==0) then
+    if(self%cv==0.and..not.allocated(self%splits)) then
       loo_model%fit_intercept=self%fit_intercept
       if(self%store_cv_results)then
         call weighted_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
@@ -481,14 +482,37 @@ contains
       self%ridge=model
       self%alpha=self%alpha_; return
     end if
-    call require(self%cv>=2,'RidgeCV cv must be zero (LOO) or at least two')
+    if(allocated(self%splits))then
+      call require(size(self%splits)>0,'RidgeCV needs at least one explicit split')
+      folds=self%splits
+      do j=1,size(folds)
+        call require(allocated(folds(j)%train).and.allocated(folds(j)%test),'RidgeCV split indices must be allocated')
+        call require(all(folds(j)%train>=1).and.all(folds(j)%train<=size(y)),'RidgeCV train index out of bounds')
+        call require(all(folds(j)%test>=1).and.all(folds(j)%test<=size(y)),'RidgeCV test index out of bounds')
+      enddo
+    else
+      call require(self%cv>=2,'RidgeCV cv must be zero (LOO) or at least two')
+      splitter%n_splits=self%cv;folds=splitter%split(size(y))
+    endif
     call require(all(ieee_is_finite(self%alphas)),'RidgeCV alphas must be finite')
     call require(size(self%alphas)>0.and.all(self%alphas>=0),'invalid ridge CV alphas')
-    splitter%n_splits=self%cv; folds=splitter%split(size(y))
+    fit_possible=.false.
+    do j=1,size(folds)
+      if(size(folds(j)%train)==0)cycle
+      if(present(sample_weight))then
+        if(model%fit_intercept.and.all(sample_weight(folds(j)%train)==0))cycle
+      endif
+      fit_possible=.true.
+    enddo
+    call require(fit_possible,'all RidgeCV training folds failed')
     self%cv_scores_=self%alphas*0
     do i=1,size(self%alphas)
       model%alpha=self%alphas(i); score=0
       do j=1,size(folds)
+        if(size(folds(j)%train)==0.or.size(folds(j)%test)==0)then
+          score=ieee_value(0._dp,ieee_quiet_nan)
+          cycle
+        endif
         if(present(sample_weight))then
           ! GridSearchCV records a failed zero-mass centered training fold as
           ! NaN, then still refits the selected candidate on the full data.

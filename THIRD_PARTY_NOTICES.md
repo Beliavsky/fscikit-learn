@@ -1,3 +1,11 @@
+## RidgeCV explicit cross-validation splits
+
+Explicit RidgeCV folds follow scikit-learn 1.6.1 `linear_model/_ridge.py` and
+`model_selection/_search.py`/`_validation.py`. Existing sklearn BSD terms remain.
+Owned one-based split arrays, order-preserving validation and bounded native
+fold-failure handling are original MIT integration. Source hashes are in
+`validation/ridge_cv_splits_sources.json`.
+
 ## RidgeCV shared regression scorers
 
 RidgeCV now uses the existing sklearn_named_metrics regression scorer registry,

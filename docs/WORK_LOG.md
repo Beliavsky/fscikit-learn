@@ -22557,3 +22557,57 @@ of 666 retained files saved 73,219,601 more bytes. Frozen
 source/dependency hashes pass after cleanup. No owned executables remain;
 sources, objects, modules, archives, reports and diagnostics are retained.
 Protected user files were not modified or staged.
+
+
+## RidgeCV explicit iterable CV plans (2026-12-09)
+
+Added an allocatable splits(:) configuration of index_split values to RidgeCV.
+Allocated plans take precedence over integer cv and suppress LOO/GCV, including
+its default cv=0. Existing native group/time splitters can supply these plans.
+A single split, ordered/repeated observations, train/test overlap and test sets
+that do not partition all rows are retained. Indices are validated in the
+native positive one-based convention. Clearing plans restores integer CV/LOO.
+Source iterable CV is represented by owned arrays, not Python splitter objects.
+
+Sample-weight vectors follow the supplied training indices, including repeats;
+scalar weights are accepted for named scorers with explicit plans. Validation
+stays unweighted and fold means have equal weight regardless of test length.
+Auto uses R2. Empty training or test folds contribute NaN scores when another
+training fold is viable, and the full-data refit still occurs. If every training
+fold is empty or has zero centered weight mass, the fit is rejected. Empty
+plans, unallocated or out-of-bounds index arrays are diagnosed. Storage-enabled
+LOO result requests are incompatible with explicit plans. Existing disabled-
+storage retention and metric-domain failure handling remain unchanged.
+
+Fresh fpm/facade integration uses 319 dependency artifacts and 3,856 frozen
+inputs. The new grid matches all 432 configurations and 2,160 groups, with
+four matching rejections, in checked and optimized profiles. Fixtures include
+KFold, GroupKFold and TimeSeriesSplit outputs, single/repeated/overlapping
+plans, scalar/vector weights, both intercept settings, several scorers and
+partial empty-fold failures. Native tests verify equivalence to integer KFold,
+ordered/repeated split use, partial failure and restoration of LOO after plans
+are removed. Existing source attribution is retained; owned typed integration
+remains MIT. Data and evidence are under validation/results/ridge_cv_splits;
+source hashes are in validation/ridge_cv_splits_sources.json. Broader sklearn
+API/storage/scoring and numerical translation remain unfinished.
+
+
+Both profiles pass thirteen native suites and all 2,160 new explicit-plan
+groups/four rejections. Existing registry (2,280 groups/34 rejections), scoring
+(1,800 groups/six rejections), storage (374 groups) and stacking (3,579 groups
+across 193 fixtures) checks pass unchanged. Full previous no-plan weighted-MSE
+output is byte-identical in each profile, including ten retained differing
+fields in two known configurations. The 192 original baseline groups retain
+unchanged old/new numerical output and three existing Euclidean-distance
+source differences. No tolerance is relaxed or existing failure promoted to
+a pass. Updated modules/interface consumer are optimized with -O3 only in the
+optimized checks; drivers/dependencies remain checked. Estimator-name counts
+are unchanged and the overall translation remains unfinished.
+
+
+Terminal cleanup removed 42 verified owned TEMP executables,
+recovering 963,587,283 stored bytes. Hash-preserving compression
+of 666 retained files saved 73,288,368 additional bytes.
+Post-cleanup source/dependency hashes pass. Sources, objects, modules, archives,
+reports and diagnostics remain; no owned executables remain. Protected user
+files were not modified or staged.
