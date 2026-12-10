@@ -5171,3 +5171,14 @@ dispatch and validation integration is MIT. Existing scikit-learn BSD-3-Clause,
 SciPy sparse-indexing and NumPy-compatible ordering notices remain retained;
 no additional dependency or public extension is introduced. The raw dense
 near-zero OLS ranking difference is retained in the coverage documentation.
+
+
+General RFE/RFECV native-base and importance adapters (2026-12-10) follow
+scikit-learn 1.6.1 feature_selection/_rfe.py and _base.py, base.py,
+model_selection/_split.py and utils/extmath.py. Source hashes are recorded in
+validation/recursive_general_sources.json. Typed estimator/response dispatch,
+callback storage and legacy fitted views are original MIT integration. Existing
+sklearn BSD-3-Clause, SciPy sparse helpers and NumPy ordering notices remain
+retained. Existing tree/forest, SGD and LIBSVM/LIBLINEAR backend notices apply
+to reused numerical implementations. No external dependency or extension
+algorithm is added.

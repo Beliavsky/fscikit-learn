@@ -31400,3 +31400,81 @@ recover 1,063,626,043 stored bytes. Sources, objects, modules, archives and raw
 reference evidence remain. Evidence: validation/results/recursive_sparse and
 recursive_sparse_formal. No push is performed; the broader translation remains
 unfinished.
+
+
+## General RFE/RFECV bases and importance callbacks (2026-12-10)
+
+The per-fit estimator argument accepts supported native classifier/regressor
+bases through dense/CSR/CSC adapters. Automatic importance covers the native
+coefficient and tree/forest importance families, with explicit coef_ and
+feature_importances_ getters and a typed importance callback. Callbacks propagate
+to RFECV folds. Classifier tags accept integral real labels; regression accepts
+integer targets, and scoring follows fitted estimator tags. Generic estimator_
+is canonical; the original typed fitted attributes remain inspection snapshots.
+Cloned warm-fit state is reset for every stage and the caller is preserved.
+
+All 346 new raw sklearn 1.6.1 preflight configurations pass without output
+normalization. They cover dense/CSR/CSC CART/ExtraTree, random forests/ExtraTrees,
+SGD, ridge classification, linear SVMs and linear-kernel SVC/NuSVC/SVR/NuSVR,
+regression/classification RFE and RFECV, callback getters, alternate numeric
+target types and no-elimination GaussianNB fits. Five independent Source
+fixtures establish accepted and rejected edge behavior. The normal fpm public
+consumer passes, including sparse SVC/SVR coefficient-storage regression tests.
+
+Initial failures remain retained: a native fixture incorrectly requested sparse
+GaussianNB, and the new SVM adapter read an unallocated dense coef_ after a
+sparse fit. Sparse SVM fits now read coef_csr_. The stopped initial corpus,
+exact source snapshots, logs and binary hashes remain under
+validation/results/recursive_general. A separate 1000-iteration diagnostic
+produces identical Source/native NuSVC stage counts and statuses; the 346-case
+corpus retains its original unlimited NuSVC setting, including slow one-feature
+CV fits. Source references are not rewritten or shortened to obtain a pass.
+
+The prior raw dense OLS near-zero ranking difference remains unfinished.
+Configured constructor estimators, general wrapper graphs, matrix targets,
+weights, feature-count fractions, custom CV/scoring and recoverable errors
+remain outside this increment. No public estimator type, dependency or extension
+algorithm is added. Original integration is MIT with retained upstream notices.
+
+The first integration controller exposed an incomplete dependency closure from
+the leaf-import fpm consumer: SelectFromModel's module had been pruned. The
+consumer now imports the sklearn facade and the full public-module rebuild
+passes. The original failed report, log and test snapshot remain under
+recursive_general/facade_dependency_failure; numerical code and raw reference
+results were not changed for this build correction.
+
+
+Terminal general RFE/RFECV integration validation (2026-12-10):
+The corrected fpm consumer imports the sklearn facade and passes after the
+complete public dependency rebuild. Checked and scoped optimized profiles each
+pass nine native suites, 54 rejection guards, all 346 unchanged raw general-base
+reference cases and all 1,132 retained dense result groups. The older sparse
+300-case corpus retains exactly its documented dense OLS nan_0 ranking failure;
+its comparer still exits nonzero. The controller records
+integration_passed_with_retained_numerical_difference rather than universal
+API or numerical parity. The older multinomial common-logit gauge comparison
+remains explicitly declared; the new 346-case corpus has no normalization.
+
+An altered cache input hash is rejected before native execution. Five independent
+Source edge fixtures pass. Producer-generator, driver, Source, fixture, output,
+dependency and binary hashes pass terminal and post-cleanup audits. The initial
+GaussianNB fixture mistake, sparse SVM unallocated dense-coefficient read and
+leaf-consumer dependency omission retain exact source/log/hash evidence.
+A bounded 1000-iteration diagnostic matches Source/native iteration counts and
+statuses for corresponding NuSVC stages; unlimited main fixtures were retained.
+
+Optimized rebuilding covers recursive_bases, recursive_selection,
+feature_selection and the sklearn facade. Numerical leaf backends retain the
+checked fpm build; this is not a fully optimized dependency rebuild or a
+performance claim. Generic estimator_ owns the fitted model. Legacy typed
+fitted fields are inspection snapshots. Broader constructor/composition,
+parameter, target/storage and numerical gaps remain unfinished. Original
+integration is MIT with retained sklearn/SciPy/NumPy and reused backend terms.
+No public estimator type, dependency or extension algorithm is added.
+
+Removed 37 owned executables. Hash-preserving compression and cleanup
+recover 1,374,410,409 stored bytes. Sources, objects, modules, archives and raw
+reference evidence remain unchanged; no owned executables remain in these
+workspaces. Evidence: validation/results/recursive_general and
+recursive_general_formal. No push is performed. The broader translation goal
+remains active.

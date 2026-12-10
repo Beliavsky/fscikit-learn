@@ -23631,3 +23631,39 @@ recover 1,063,626,043 stored bytes. Sources, objects, modules, archives and raw
 reference evidence remain. Evidence: validation/results/recursive_sparse and
 recursive_sparse_formal. No push is performed; the broader translation remains
 unfinished.
+
+
+Terminal general RFE/RFECV integration validation (2026-12-10):
+The corrected fpm consumer imports the sklearn facade and passes after the
+complete public dependency rebuild. Checked and scoped optimized profiles each
+pass nine native suites, 54 rejection guards, all 346 unchanged raw general-base
+reference cases and all 1,132 retained dense result groups. The older sparse
+300-case corpus retains exactly its documented dense OLS nan_0 ranking failure;
+its comparer still exits nonzero. The controller records
+integration_passed_with_retained_numerical_difference rather than universal
+API or numerical parity. The older multinomial common-logit gauge comparison
+remains explicitly declared; the new 346-case corpus has no normalization.
+
+An altered cache input hash is rejected before native execution. Five independent
+Source edge fixtures pass. Producer-generator, driver, Source, fixture, output,
+dependency and binary hashes pass terminal and post-cleanup audits. The initial
+GaussianNB fixture mistake, sparse SVM unallocated dense-coefficient read and
+leaf-consumer dependency omission retain exact source/log/hash evidence.
+A bounded 1000-iteration diagnostic matches Source/native iteration counts and
+statuses for corresponding NuSVC stages; unlimited main fixtures were retained.
+
+Optimized rebuilding covers recursive_bases, recursive_selection,
+feature_selection and the sklearn facade. Numerical leaf backends retain the
+checked fpm build; this is not a fully optimized dependency rebuild or a
+performance claim. Generic estimator_ owns the fitted model. Legacy typed
+fitted fields are inspection snapshots. Broader constructor/composition,
+parameter, target/storage and numerical gaps remain unfinished. Original
+integration is MIT with retained sklearn/SciPy/NumPy and reused backend terms.
+No public estimator type, dependency or extension algorithm is added.
+
+Removed 37 owned executables. Hash-preserving compression and cleanup
+recover 1,374,410,409 stored bytes. Sources, objects, modules, archives and raw
+reference evidence remain unchanged; no owned executables remain in these
+workspaces. Evidence: validation/results/recursive_general and
+recursive_general_formal. No push is performed. The broader translation goal
+remains active.

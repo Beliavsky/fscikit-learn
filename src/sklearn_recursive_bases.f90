@@ -1,0 +1,261 @@
+! RFE estimator adapters: sklearn 1.6.1 feature_selection/_base.py and _rfe.py.
+! Original typed dispatch is MIT; upstream BSD attribution remains retained.
+module sklearn_recursive_bases
+  use sklearn_common,only:dp,require
+  use sklearn_base_dispatch,only:base_supported,train_regressor,train_classifier,regression,labels,probabilities,decisions
+  use sklearn_sparse_leaf_dispatch,only:sparse_leaf_supported,sparse_train_regressor,sparse_train_classifier, &
+    sparse_regression,sparse_labels,sparse_probabilities,sparse_decisions
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_linear_model,only:linear_regression,logistic_regression,ransac_regressor,perceptron,passive_aggressive_classifier
+  use sklearn_sgd,only:sgd_regressor,sgd_classifier
+  use sklearn_ridge_classification,only:ridge_classifier
+  use sklearn_quantile,only:quantile_regressor
+  use sklearn_tree,only:decision_tree_regressor,decision_tree_classifier
+  use sklearn_ensemble,only:random_forest_regressor,random_forest_classifier,reset_forest_fit
+  use sklearn_classic_gradient_boosting,only:gradient_boosting_regressor,gradient_boosting_classifier,reset_boosting_fit
+  use sklearn_adaboost,only:adaboost_classifier
+  use sklearn_adaboost_regression,only:adaboost_regressor
+  use sklearn_svm,only:linear_svc,linear_svr,svc,nu_svc,svr,nu_svr,reset_svc_fit
+  use sklearn_nu_classification,only:reset_nu_svc_fit
+  use sklearn_svm_clone,only:reset_svm_regression_clone
+  use sklearn_sgd_clone,only:reset_sgd_fit
+  use sklearn_mlp_adapters,only:reset_mlp_fit
+  use sklearn_ieee_math,only:ieee_product,ieee_difference
+  use,intrinsic::ieee_arithmetic,only:ieee_is_finite
+  implicit none
+  private
+  public::recursive_supported,recursive_reset,recursive_train,recursive_regression,recursive_labels
+  public::recursive_probabilities,recursive_decisions,recursive_importances,recursive_importance_callback,recursive_class_targets
+  abstract interface
+    subroutine recursive_importance_callback(model,values)
+      import dp
+      class(*),intent(in)::model
+      real(dp),allocatable,intent(out)::values(:,:)
+    end subroutine
+  end interface
+contains
+  logical function recursive_supported(model,classifier,sparse)result(ok)
+    class(*),intent(in)::model
+    logical,intent(in)::classifier
+    logical,optional,intent(in)::sparse
+    ok=base_supported(model,classifier)
+    if(present(sparse))then
+      if(sparse)ok=sparse_leaf_supported(model,classifier)
+    endif
+    select type(model)
+    class is(random_forest_regressor);ok=.not.classifier
+    class is(random_forest_classifier);ok=classifier
+    class is(ridge_classifier);ok=classifier
+    end select
+  end function
+  function recursive_class_targets(y)result(labels)
+    real(dp),intent(in)::y(:)
+    integer,allocatable::labels(:)
+    call require(all(ieee_is_finite(y)),'RFE class targets must be finite')
+    call require(all(abs(y)<real(huge(1),dp)),'RFE class targets exceed integer range')
+    call require(all(y==anint(y)),'RFE class targets must be integral')
+    labels=nint(y)
+  end function
+  subroutine recursive_reset(model)
+    class(*),intent(inout)::model
+    call reset_sgd_fit(model);call reset_mlp_fit(model);call reset_boosting_fit(model)
+    call reset_forest_fit(model);call reset_svm_regression_clone(model)
+    select type(model)
+    type is(svc);call reset_svc_fit(model)
+    type is(nu_svc);call reset_nu_svc_fit(model)
+    end select
+  end subroutine
+  subroutine recursive_train(model,x,stored,yr,yi)
+    class(*),intent(inout)::model
+    real(dp),optional,intent(in)::x(:,:),yr(:)
+    integer,optional,intent(in)::yi(:)
+    type(csr_matrix),optional,intent(in)::stored
+    select type(model)
+    class is(random_forest_regressor)
+      if(present(stored))then
+        call model%fit(stored,yr)
+      else
+        call model%fit(x,yr)
+      endif
+    class is(random_forest_classifier)
+      if(present(stored))then
+        call model%fit(stored,yi)
+      else
+        call model%fit(x,yi)
+      endif
+    class is(ridge_classifier)
+      if(present(stored))then
+        call model%fit(stored,yi)
+      else
+        call model%fit(x,yi)
+      endif
+    class default
+      if(present(stored))then
+        if(present(yi))then
+          call sparse_train_classifier(model,stored,yi)
+        else
+          call sparse_train_regressor(model,stored,yr)
+        endif
+      else if(present(yi))then
+        call train_classifier(model,x,yi)
+      else
+        call train_regressor(model,x,yr)
+      endif
+    end select
+  end subroutine
+  function recursive_regression(model,x,stored)result(value)
+    class(*),intent(in)::model
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix),optional,intent(in)::stored
+    real(dp),allocatable::value(:)
+    select type(model)
+    class is(random_forest_regressor)
+      if(present(stored))then
+        value=model%predict(stored)
+      else
+        value=model%predict(x)
+      endif
+    class default
+      if(present(stored))then
+        value=sparse_regression(model,stored)
+      else
+        value=regression(model,x)
+      endif
+    end select
+  end function
+  function recursive_labels(model,x,stored)result(value)
+    class(*),intent(in)::model
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix),optional,intent(in)::stored
+    integer,allocatable::value(:)
+    select type(model)
+    class is(random_forest_classifier)
+      if(present(stored))then
+        value=model%predict(stored)
+      else
+        value=model%predict(x)
+      endif
+    class is(ridge_classifier)
+      if(present(stored))then
+        value=model%predict(stored)
+      else
+        value=model%predict(x)
+      endif
+    class default
+      if(present(stored))then
+        value=sparse_labels(model,stored)
+      else
+        value=labels(model,x)
+      endif
+    end select
+  end function
+  function recursive_probabilities(model,x,stored)result(value)
+    class(*),intent(in)::model
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix),optional,intent(in)::stored
+    real(dp),allocatable::value(:,:)
+    select type(model)
+    class is(random_forest_classifier)
+      if(present(stored))then
+        value=model%predict_proba(stored)
+      else
+        value=model%predict_proba(x)
+      endif
+    class default
+      if(present(stored))then
+        value=sparse_probabilities(model,stored)
+      else
+        value=probabilities(model,x)
+      endif
+    end select
+  end function
+  function recursive_decisions(model,x,stored)result(value)
+    class(*),intent(in)::model
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix),optional,intent(in)::stored
+    real(dp),allocatable::value(:,:)
+    select type(model)
+    class is(ridge_classifier)
+      if(present(stored))then
+        value=model%decision_function(stored)
+      else
+        value=model%decision_function(x)
+      endif
+    class default
+      if(present(stored))then
+        value=sparse_decisions(model,stored)
+      else
+        value=decisions(model,x)
+      endif
+    end select
+  end function
+  function recursive_importances(model,getter,callback)result(value)
+    class(*),intent(in)::model
+    character(*),intent(in)::getter
+    procedure(recursive_importance_callback),pointer,intent(in)::callback
+    real(dp),allocatable::value(:),raw(:,:),vector(:)
+    logical::coefficients
+    integer::i,j
+    coefficients=.true.
+    call require(any(getter==[character(24)::'auto','coef_','feature_importances_','callback']),'invalid RFE importance_getter')
+    if(getter=='callback')then
+      call require(associated(callback),'RFE importance callback is unassociated')
+      call callback(model,raw)
+    else
+      select type(model)
+      type is(ransac_regressor)
+      class is(linear_regression);vector=model%coef_
+      class is(logistic_regression);raw=model%coef_
+      type is(sgd_regressor);vector=model%coef_
+      type is(sgd_classifier);raw=model%coef_
+      type is(perceptron);raw=model%coef_
+      type is(passive_aggressive_classifier);raw=model%coef_
+      class is(ridge_classifier);raw=model%coef_
+      type is(quantile_regressor);vector=model%coef_
+      type is(linear_svr);vector=model%coef_
+      type is(linear_svc);raw=model%coef_
+      type is(svr)
+        if(model%kernel=='linear')then
+          if(allocated(model%coef_))vector=model%coef_
+          if(allocated(model%coef_csr_))raw=model%coef_csr_%to_dense()
+        endif
+      type is(nu_svr)
+        if(model%kernel=='linear')then
+          if(allocated(model%coef_))vector=model%coef_
+          if(allocated(model%coef_csr_))raw=model%coef_csr_%to_dense()
+        endif
+      type is(svc)
+        if(model%kernel=='linear')then
+          if(allocated(model%coef_))raw=model%coef_
+          if(allocated(model%coef_csr_))raw=model%coef_csr_%to_dense()
+        endif
+      type is(nu_svc)
+        if(model%kernel=='linear')then
+          if(allocated(model%coef_))raw=model%coef_
+          if(allocated(model%coef_csr_))raw=model%coef_csr_%to_dense()
+        endif
+      class is(decision_tree_regressor);vector=model%feature_importances_;coefficients=.false.
+      class is(decision_tree_classifier);vector=model%feature_importances_;coefficients=.false.
+      class is(random_forest_regressor);vector=model%feature_importances_;coefficients=.false.
+      class is(random_forest_classifier);vector=model%feature_importances_;coefficients=.false.
+      type is(gradient_boosting_regressor);vector=model%feature_importances_;coefficients=.false.
+      type is(gradient_boosting_classifier);vector=model%feature_importances_;coefficients=.false.
+      type is(adaboost_regressor);vector=model%feature_importances_;coefficients=.false.
+      type is(adaboost_classifier);vector=model%feature_importances_;coefficients=.false.
+      end select
+      if(allocated(vector))raw=reshape(vector,[1,size(vector)])
+      call require(allocated(raw),'RFE auto importance requires coef_ or feature_importances_')
+      if(getter=='coef_')call require(coefficients,'RFE estimator has no coef_')
+      if(getter=='feature_importances_')call require(.not.coefficients,'RFE estimator has no feature_importances_')
+    endif
+    call require(allocated(raw),'RFE importance callback returned no values')
+    call require(size(raw,1)>0.and.size(raw,2)>0,'RFE importance must be nonempty')
+    call require(all(ieee_is_finite(raw)),'nonfinite RFE coefficient importance')
+    allocate(value(size(raw,2)));value=0
+    do j=1,size(raw,2)
+      do i=1,size(raw,1)
+        value(j)=ieee_difference(value(j),-ieee_product(raw(i,j),raw(i,j)))
+      enddo
+    enddo
+  end function
+end module

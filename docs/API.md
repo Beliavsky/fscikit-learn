@@ -21315,3 +21315,41 @@ near-zero coefficients differ between native Jacobi SVD and SciPy GELSD by
 less than 9e-16. The two discarded features receive reversed ranks ([1,3,2]
 versus [1,2,3]); the selected feature and predictions agree. No Source result
 or ranking is normalized to hide this difference.
+
+
+## RFE/RFECV general bases and importance getters (2026-12-10)
+
+The existing per-fit estimator argument now accepts supported native estimator
+types through a shared dense/CSR/CSC adapter. Automatic importance supports
+linear-regression-family coefficients (excluding RANSAC's inherited native
+field), logistic/SGD/perceptron/passive-aggressive and ridge-classifier
+coefficients, linear SVC/SVR and linear-kernel SVC/NuSVC/SVR/NuSVR coefficients,
+CART/ExtraTree, random forests/ExtraTrees, classic gradient boosting and
+AdaBoost importances where the native fit bridge supports the base. Sparse
+SVM coefficients are read from coef_csr_, without densifying feature designs.
+
+The canonical fitted model is class(*) estimator_. Use select type to inspect
+its concrete fitted attributes. Legacy regression_estimator_ and
+classifier_estimator_ remain independent inspection snapshots for the original
+linear-regression and exact logistic-regression types. Predictions use
+estimator_. Every stage resets cloned fitted state, including forest and
+boosting warm starts, and preserves the caller's model.
+
+importance_getter accepts auto, coef_, feature_importances_ or callback. For
+callback, assign importance_function to a procedure taking class(*) model and
+returning an allocated real(dp) values(:,:) array. Rows are response channels;
+columns must match current fitted features. The selector squares values and
+sums channels as sklearn does. Callback settings propagate to every RFECV
+fold and final refit. Arbitrary dotted Python attribute paths are not exposed.
+Importance is not requested on no-elimination final fits, allowing supported
+bases without automatic importance (for example dense GaussianNB) in that
+branch. Response methods retain the base's capabilities; ridge classifiers
+and trees do not gain probability or decision methods they do not possess.
+
+Target dispatch follows estimator classification tags: integral real labels
+are accepted for classifiers, and integer vector targets are converted to
+real for regressors. Nonintegral real classification labels are rejected.
+Targets remain vectors. Features remain finite real64 arrays in this selector.
+Configured constructor estimators, general wrapper graphs, sample weights,
+feature-count fractions, custom CV/scoring and recoverable fit errors remain
+unfinished. The prior dense OLS near-zero ranking difference is unchanged.

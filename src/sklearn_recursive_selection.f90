@@ -2,7 +2,8 @@
 module sklearn_recursive_selection
   use sklearn_common
   use sklearn_linear_model, only: linear_regression,logistic_regression,elastic_net,ransac_regressor
-  use sklearn_sgd_clone,only:reset_sgd_fit
+  use sklearn_recursive_bases
+  use sklearn_metrics,only:r2_score,accuracy_score
   use sklearn_model_selection, only: kfold,index_split
   use sklearn_fold_splitters,only:stratified_kfold
   use sklearn_sparse,only:csr_matrix
@@ -25,6 +26,10 @@ module sklearn_recursive_selection
     real(dp) :: step=1
     logical, allocatable :: support_(:)
     integer, allocatable :: ranking_(:)
+    class(*),allocatable::estimator_
+    logical::is_classifier_=.false.
+    character(24)::importance_getter='auto'
+    procedure(recursive_importance_callback),pointer,nopass::importance_function=>null()
     class(linear_regression), allocatable :: regression_estimator_
     type(logistic_regression), allocatable :: classifier_estimator_
   contains
@@ -91,14 +96,20 @@ contains
   subroutine rfe_reg_fit(self,x,y,estimator)
     class(rfe), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
-    class(linear_regression), intent(in) :: estimator
+    class(*), intent(in) :: estimator
+    if(recursive_supported(estimator,.true.))then
+      call self%fit(x,recursive_class_targets(y),estimator);return
+    endif
     call run_elimination(self,x,selection_target(self,size(x,2)),yr=y,reg=estimator)
   end subroutine
   subroutine rfe_class_fit(self,x,y,estimator)
     class(rfe), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
-    type(logistic_regression), intent(in) :: estimator
+    class(*), intent(in) :: estimator
+    if(recursive_supported(estimator,.false.))then
+      call self%fit(x,real(y,dp),estimator);return
+    endif
     call run_elimination(self,x,selection_target(self,size(x,2)),yc=y,clf=estimator)
   end subroutine
   subroutine run_elimination(self,x,target,yr,yc,reg,clf,test_x,test_yr,test_yc,path,counts,stored,test_stored)
@@ -107,8 +118,8 @@ contains
     integer, intent(in) :: target
     real(dp), intent(in), optional :: yr(:),test_x(:,:),test_yr(:)
     integer, intent(in), optional :: yc(:),test_yc(:)
-    class(linear_regression), intent(in), optional :: reg
-    type(logistic_regression), intent(in), optional :: clf
+    class(*), intent(in), optional :: reg
+    class(*), intent(in), optional :: clf
     real(dp), allocatable, intent(out), optional :: path(:)
     integer, allocatable, intent(out), optional :: counts(:)
     real(dp), allocatable :: importance(:)
@@ -120,7 +131,8 @@ contains
       call stored%validate();p=stored%n_cols;n=stored%n_rows
       call require(n>0.and.p>0,'X must be nonempty')
       call require(all(ieee_is_finite(stored%data)),'X contains NaN or infinity')
-      if(present(reg))call require(sparse_leaf_supported(reg,.false.),'RFE estimator has no native sparse fit')
+      if(present(reg))call require(recursive_supported(reg,.false.,.true.),'RFE estimator has no native sparse fit')
+      if(present(clf))call require(recursive_supported(clf,.true.,.true.),'RFE estimator has no native sparse fit')
     else
       call check_x(x);p=size(x,2);n=size(x,1)
     endif
@@ -131,6 +143,10 @@ contains
     else
       call require(n==size(yc),'X and y sample counts differ')
     end if
+    if(present(reg))call require(recursive_supported(reg,.false.),'unsupported RFE regression estimator')
+    if(present(clf))call require(recursive_supported(clf,.true.),'unsupported RFE classification estimator')
+    self%is_classifier_=present(clf)
+    if(allocated(self%estimator_))deallocate(self%estimator_)
     if(allocated(self%regression_estimator_)) deallocate(self%regression_estimator_)
     if(allocated(self%classifier_estimator_)) deallocate(self%classifier_estimator_)
     self%n_features_in_=p; self%support_=[( .true.,j=1,p)]; self%ranking_=[(1,j=1,p)]
@@ -139,67 +155,59 @@ contains
     if(present(counts)) allocate(counts(nstage))
     do stage=1,nstage
       features=pack(ids,self%support_)
-      if(present(reg)) then
-        if(allocated(self%regression_estimator_)) deallocate(self%regression_estimator_)
-        allocate(self%regression_estimator_,source=reg)
-        call reset_sgd_fit(self%regression_estimator_)
-        if(present(stored))then
-          design=csr_columns(stored,features);call self%regression_estimator_%fit(design,yr)
-          if(present(path))then
-            query=csr_columns(test_stored,features);path(stage)=self%regression_estimator_%score(query,test_yr)
+      if(allocated(self%estimator_))deallocate(self%estimator_)
+      if(present(reg))then
+        allocate(self%estimator_,source=reg)
+      else
+        allocate(self%estimator_,source=clf)
+      endif
+      call recursive_reset(self%estimator_)
+      if(present(stored))then
+        design=csr_columns(stored,features)
+        call recursive_train(self%estimator_,stored=design,yr=yr,yi=yc)
+        if(present(path))then
+          query=csr_columns(test_stored,features)
+          if(present(reg))then
+            path(stage)=r2_score(test_yr,recursive_regression(self%estimator_,stored=query))
+          else
+            path(stage)=accuracy_score(test_yc,recursive_labels(self%estimator_,stored=query))
           endif
-        else
-          call self%regression_estimator_%fit(x(:,features),yr)
-          if(present(path))path(stage)=self%regression_estimator_%score(test_x(:,features),test_yr)
         endif
       else
-        if(allocated(self%classifier_estimator_)) deallocate(self%classifier_estimator_)
-        allocate(self%classifier_estimator_,source=clf)
-        call reset_sgd_fit(self%classifier_estimator_)
-        if(present(stored))then
-          design=csr_columns(stored,features);call self%classifier_estimator_%fit(design,yc)
-          if(present(path))then
-            query=csr_columns(test_stored,features);path(stage)=self%classifier_estimator_%score(query,test_yc)
+        call recursive_train(self%estimator_,x=x(:,features),yr=yr,yi=yc)
+        if(present(path))then
+          if(present(reg))then
+            path(stage)=r2_score(test_yr,recursive_regression(self%estimator_,x=test_x(:,features)))
+          else
+            path(stage)=accuracy_score(test_yc,recursive_labels(self%estimator_,x=test_x(:,features)))
           endif
-        else
-          call self%classifier_estimator_%fit(x(:,features),yc)
-          if(present(path))path(stage)=self%classifier_estimator_%score(test_x(:,features),test_yc)
         endif
-      end if
+      endif
       if(present(counts)) counts(stage)=size(features)
       if(size(features)<=target) exit
       ! Source only requests importance for an actual elimination stage.
-      if(allocated(importance))deallocate(importance)
-      allocate(importance(size(features)))
-      if(present(reg))then
-        select type(model=>self%regression_estimator_)
-        type is(ransac_regressor)
-          call require(.false.,'RFE auto importance requires coef_ or feature_importances_')
-        end select
-        call require(all(ieee_is_finite(self%regression_estimator_%coef_)),'nonfinite RFE coefficient importance')
-        do j=1,size(features)
-          importance(j)=ieee_product(self%regression_estimator_%coef_(j),self%regression_estimator_%coef_(j))
-        enddo
-      else
-        call require(all(ieee_is_finite(self%classifier_estimator_%coef_)),'nonfinite RFE coefficient importance')
-        do j=1,size(features)
-          importance(j)=0
-          do k=1,size(self%classifier_estimator_%coef_,1)
-            importance(j)=ieee_difference(importance(j),-ieee_product(self%classifier_estimator_%coef_(k,j), &
-              self%classifier_estimator_%coef_(k,j)))
-          enddo
-        enddo
-      endif
+      importance=recursive_importances(self%estimator_,self%importance_getter,self%importance_function)
+      call require(size(importance)==size(features),'RFE importance feature count mismatch')
       order=numpy_argsort(importance);drop=min(width,size(features)-target)
       self%support_(features(order(:drop)))=.false.
       where(.not.self%support_) self%ranking_=self%ranking_+1
     end do
     self%n_features_=count(self%support_)
+    ! Preserve legacy typed fitted views for existing callers.
+    select type(model=>self%estimator_)
+    class is(linear_regression)
+      allocate(self%regression_estimator_,source=model)
+    type is(logistic_regression)
+      allocate(self%classifier_estimator_,source=model)
+    end select
   end subroutine
   subroutine rfecv_reg_fit(self,x,y,estimator)
     class(rfecv), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
-    class(linear_regression), intent(in) :: estimator
+    class(*), intent(in) :: estimator
+    if(recursive_supported(estimator,.true.))then
+      call self%fit(x,recursive_class_targets(y),estimator);return
+    endif
     call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
     call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
     call run_cv(self,x,yr=y,reg=estimator)
@@ -208,7 +216,10 @@ contains
     class(rfecv), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
-    type(logistic_regression), intent(in) :: estimator
+    class(*), intent(in) :: estimator
+    if(recursive_supported(estimator,.false.))then
+      call self%fit(x,real(y,dp),estimator);return
+    endif
     call check_xy(x,size(y))
     call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
     call run_cv(self,x,yc=y,clf=estimator)
@@ -218,8 +229,8 @@ contains
     real(dp),optional, intent(in) :: x(:,:)
     real(dp), intent(in), optional :: yr(:)
     integer, intent(in), optional :: yc(:)
-    class(linear_regression), intent(in), optional :: reg
-    type(logistic_regression), intent(in), optional :: clf
+    class(*), intent(in), optional :: reg
+    class(*), intent(in), optional :: clf
     type(kfold) :: splitter
     type(index_split), allocatable :: folds(:)
     type(rfe) :: fold_model
@@ -244,6 +255,8 @@ contains
       folds=classification_folds(yc,self%cv)
     end if
     fold_model%step=self%step
+    fold_model%importance_getter=self%importance_getter
+    fold_model%importance_function=>self%importance_function
     do i=1,self%cv
       if(present(stored))then
         train=sparse_rows(stored,folds(i)%train);test=sparse_rows(stored,folds(i)%test)
@@ -290,7 +303,7 @@ contains
   function rfe_reg_fit_transform(self,x,y,estimator) result(z)
     class(rfe), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
-    class(linear_regression), intent(in) :: estimator
+    class(*), intent(in) :: estimator
     real(dp), allocatable :: z(:,:)
     call self%fit(x,y,estimator); z=self%transform(x)
   end function
@@ -298,7 +311,7 @@ contains
     class(rfe), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
-    type(logistic_regression), intent(in) :: estimator
+    class(*), intent(in) :: estimator
     real(dp), allocatable :: z(:,:)
     call self%fit(x,y,estimator); z=self%transform(x)
   end function
@@ -330,44 +343,50 @@ contains
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
-    call require(allocated(self%regression_estimator_),'RFE has no fitted regression estimator')
-    y=self%regression_estimator_%predict(self%transform(x))
+    call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
+    y=recursive_regression(self%estimator_,x=self%transform(x))
   end function
   function rfe_predict_classes(self,x) result(y)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
-    call require(allocated(self%classifier_estimator_),'RFE has no fitted classifier')
-    y=self%classifier_estimator_%predict(self%transform(x))
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    y=recursive_labels(self%estimator_,x=self%transform(x))
   end function
   function rfe_proba(self,x) result(prob)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: prob(:,:)
-    call require(allocated(self%classifier_estimator_),'RFE has no fitted classifier')
-    prob=self%classifier_estimator_%predict_proba(self%transform(x))
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    prob=recursive_probabilities(self%estimator_,x=self%transform(x))
   end function
   function rfe_decision(self,x) result(z)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
-    call require(allocated(self%classifier_estimator_),'RFE has no fitted classifier')
-    z=self%classifier_estimator_%decision_function(self%transform(x))
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    z=recursive_decisions(self%estimator_,x=self%transform(x))
   end function
   real(dp) function rfe_reg_score(self,x,y) result(s)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
-    call require(allocated(self%regression_estimator_),'RFE has no fitted regression estimator')
-    s=self%regression_estimator_%score(self%transform(x),y)
+    if(self%is_classifier_)then
+      s=accuracy_score(recursive_class_targets(y),self%predict_classes(x));return
+    endif
+    call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
+    s=r2_score(y,self%predict(x))
   end function
   real(dp) function rfe_class_score(self,x,y) result(s)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     call check_xy(x,size(y))
-    call require(allocated(self%classifier_estimator_),'RFE has no fitted classifier')
-    s=self%classifier_estimator_%score(self%transform(x),y)
+    if(allocated(self%estimator_).and..not.self%is_classifier_)then
+      s=r2_score(real(y,dp),self%predict(x));return
+    endif
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    s=accuracy_score(y,self%predict_classes(x))
   end function
   function rfe_indices(self)result(ids)
     class(rfe),intent(in)::self
@@ -416,8 +435,11 @@ contains
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(linear_regression),intent(in)::estimator
+    class(*),intent(in)::estimator
     type(csr_matrix)::active
+    if(recursive_supported(estimator,.true.))then
+      call self%fit(x,recursive_class_targets(y),estimator);return
+    endif
     active=csr_active_prefix(x)
     call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yr=y,reg=estimator)
   end subroutine
@@ -425,7 +447,7 @@ contains
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(linear_regression),intent(in)::estimator
+    class(*),intent(in)::estimator
     type(csr_matrix)::z
     call self%fit(x,y,estimator);z=self%transform(x)
   end function
@@ -433,8 +455,11 @@ contains
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    type(logistic_regression),intent(in)::estimator
+    class(*),intent(in)::estimator
     type(csr_matrix)::active
+    if(recursive_supported(estimator,.false.))then
+      call self%fit(x,real(y,dp),estimator);return
+    endif
     active=csr_active_prefix(x)
     call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yc=y,clf=estimator)
   end subroutine
@@ -442,7 +467,7 @@ contains
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    type(logistic_regression),intent(in)::estimator
+    class(*),intent(in)::estimator
     type(csr_matrix)::z
     call self%fit(x,y,estimator);z=self%transform(x)
   end function
@@ -450,8 +475,11 @@ contains
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(linear_regression),intent(in)::estimator
+    class(*),intent(in)::estimator
     type(csr_matrix)::active
+    if(recursive_supported(estimator,.true.))then
+      call self%fit(x,recursive_class_targets(y),estimator);return
+    endif
     active=csr_from_csc(x)
     call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yr=y,reg=estimator)
   end subroutine
@@ -459,7 +487,7 @@ contains
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(linear_regression),intent(in)::estimator
+    class(*),intent(in)::estimator
     type(csr_matrix)::z
     call self%fit(x,y,estimator);z=self%transform(x)
   end function
@@ -467,8 +495,11 @@ contains
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    type(logistic_regression),intent(in)::estimator
+    class(*),intent(in)::estimator
     type(csr_matrix)::active
+    if(recursive_supported(estimator,.false.))then
+      call self%fit(x,real(y,dp),estimator);return
+    endif
     active=csr_from_csc(x)
     call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yc=y,clf=estimator)
   end subroutine
@@ -476,7 +507,7 @@ contains
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    type(logistic_regression),intent(in)::estimator
+    class(*),intent(in)::estimator
     type(csr_matrix)::z
     call self%fit(x,y,estimator);z=self%transform(x)
   end function
@@ -484,8 +515,11 @@ contains
     class(rfecv),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(linear_regression),intent(in)::estimator
+    class(*),intent(in)::estimator
     type(csr_matrix)::active
+    if(recursive_supported(estimator,.true.))then
+      call self%fit(x,recursive_class_targets(y),estimator);return
+    endif
     active=csr_active_prefix(x)
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
@@ -497,8 +531,11 @@ contains
     class(rfecv),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    type(logistic_regression),intent(in)::estimator
+    class(*),intent(in)::estimator
     type(csr_matrix)::active
+    if(recursive_supported(estimator,.false.))then
+      call self%fit(x,real(y,dp),estimator);return
+    endif
     active=csr_active_prefix(x)
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
@@ -510,8 +547,11 @@ contains
     class(rfecv),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
-    class(linear_regression),intent(in)::estimator
+    class(*),intent(in)::estimator
     type(csr_matrix)::active
+    if(recursive_supported(estimator,.true.))then
+      call self%fit(x,recursive_class_targets(y),estimator);return
+    endif
     active=csr_from_csc(x)
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
@@ -523,8 +563,11 @@ contains
     class(rfecv),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
-    type(logistic_regression),intent(in)::estimator
+    class(*),intent(in)::estimator
     type(csr_matrix)::active
+    if(recursive_supported(estimator,.false.))then
+      call self%fit(x,real(y,dp),estimator);return
+    endif
     active=csr_from_csc(x)
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
@@ -536,8 +579,8 @@ contains
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::value(:)
-    call require(allocated(self%regression_estimator_),'RFE has no fitted regression estimator')
-    value=self%regression_estimator_%predict(self%transform(x))
+    call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
+    value=recursive_regression(self%estimator_,stored=self%transform(x))
   end function
   function rfe_predict_csc(self,x)result(value)
     class(rfe),intent(in)::self
@@ -549,8 +592,8 @@ contains
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     integer,allocatable::value(:)
-    call require(allocated(self%classifier_estimator_),'RFE has no fitted classifier')
-    value=self%classifier_estimator_%predict(self%transform(x))
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    value=recursive_labels(self%estimator_,stored=self%transform(x))
   end function
   function rfe_predict_classes_csc(self,x)result(value)
     class(rfe),intent(in)::self
@@ -562,8 +605,8 @@ contains
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::value(:,:)
-    call require(allocated(self%classifier_estimator_),'RFE has no fitted classifier')
-    value=self%classifier_estimator_%predict_proba(self%transform(x))
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    value=recursive_probabilities(self%estimator_,stored=self%transform(x))
   end function
   function rfe_proba_csc(self,x)result(value)
     class(rfe),intent(in)::self
@@ -575,8 +618,8 @@ contains
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::value(:,:)
-    call require(allocated(self%classifier_estimator_),'RFE has no fitted classifier')
-    value=self%classifier_estimator_%decision_function(self%transform(x))
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    value=recursive_decisions(self%estimator_,stored=self%transform(x))
   end function
   function rfe_decision_csc(self,x)result(value)
     class(rfe),intent(in)::self
@@ -589,16 +632,22 @@ contains
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     call require(x%n_rows==size(y),'X and y sample counts differ')
-    call require(allocated(self%regression_estimator_),'RFE has no fitted regression estimator')
-    value=self%regression_estimator_%score(self%transform(x),y)
+    if(self%is_classifier_)then
+      value=accuracy_score(recursive_class_targets(y),self%predict_classes(x));return
+    endif
+    call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
+    value=r2_score(y,self%predict(x))
   end function
   real(dp)function rfe_csr_class_score(self,x,y)result(value)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
     call require(x%n_rows==size(y),'X and y sample counts differ')
-    call require(allocated(self%classifier_estimator_),'RFE has no fitted classifier')
-    value=self%classifier_estimator_%score(self%transform(x),y)
+    if(allocated(self%estimator_).and..not.self%is_classifier_)then
+      value=r2_score(real(y,dp),self%predict(x));return
+    endif
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    value=accuracy_score(y,self%predict_classes(x))
   end function
   real(dp)function rfe_csc_reg_score(self,x,y)result(value)
     class(rfe),intent(in)::self
