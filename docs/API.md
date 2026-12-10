@@ -20723,3 +20723,33 @@ and native numerical limits apply. store_cv_results is incompatible with an
 explicit plan. Existing stored arrays are retained on disabled-storage refits,
 as in the source estimator. Groups are represented by precomputed group
 splitter output; direct Python splitter objects/metadata routing are not bound.
+
+
+## Shared-alpha matrix-target RidgeCV
+
+Dense RidgeCV fit accepts a real64 target matrix and optional vector or scalar
+sample weights. A single alpha is selected by uniformly averaging candidate
+scores across output columns. Integer CV, explicit split plans, intercept
+controls and supported named scorers apply. The implementation reuses the
+validated scalar scoring path for each output and refits a joint Ridge model
+at the selected alpha; this repeats decomposition work across columns.
+
+Use predict_matrix for matrix responses. Fitted coef_matrix_ has shape
+(n_targets,n_features) and intercepts_ has n_targets entries. An LOO fit of a
+one-column target also supports vector predict, matching source's flattened
+coefficient convention. Explicit-fold one-column fits retain matrix-target
+state. Per-target alpha selection is not implemented; the inherited Ridge
+penalty-vector field is not a RidgeCV per-target selector.
+
+Enabled matrix storage populates cv_results_multi_(sample,target,alpha), a
+native rank-specific counterpart of source cv_results_. It contains squared
+weighted errors for auto LOO and predictions for explicit LOO scorers. Enabling
+matrix storage replaces the earlier vector cv_results_; enabling vector
+storage replaces the earlier tensor. Disabled storage retains the last enabled
+variant, even across target-rank changes, matching source's retained attribute.
+
+max_error, Poisson and Gamma scorers do not support multiple output columns
+in source. LOO fitting rejects those combinations; explicit folds retain NaN
+scores and refit, following GridSearchCV failure handling. Existing scorer
+weight/domain limits and explicit-storage incompatibility still apply. Sparse
+matrix-target fitting and per-target alpha selection remain outside this path.

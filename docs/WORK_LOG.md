@@ -22611,3 +22611,59 @@ of 666 retained files saved 73,288,368 additional bytes.
 Post-cleanup source/dependency hashes pass. Sources, objects, modules, archives,
 reports and diagnostics remain; no owned executables remain. Protected user
 files were not modified or staged.
+
+
+## Shared-alpha matrix-target RidgeCV (2026-12-09)
+
+Dense real64 matrix targets now fit through RidgeCV's matrix/scalar-weight
+bindings. Candidate scores are averaged uniformly across output columns and
+one shared alpha is selected; the final Ridge fit predicts all targets jointly.
+The implementation reuses scalar CV scoring/decomposition paths per output,
+so decomposition work is repeated across columns. Integer/explicit CV plans,
+intercept controls, vector/scalar weights and supported multioutput scorers
+apply. Per-target alpha selection and sparse matrix-target fitting remain open.
+
+Fitted coef_matrix_, intercepts_, target count and matrix prediction state are
+populated. LOO one-column targets follow source's flattened vector-prediction
+convention; explicit-fold one-column fits retain matrix state. Enabled matrix
+LOO storage exposes cv_results_multi_(sample,target,alpha), a rank-specific
+native counterpart of source cv_results_. Auto stores squared weighted errors;
+explicit scorers store predictions. Enabling vector storage replaces a prior
+tensor and enabling matrix storage replaces prior vector results. Disabled
+storage retains the last enabled variant across target-rank changes, as source
+does with its retained attribute. Source multioutput-incompatible maximum-error
+and Poisson/Gamma scorers reject LOO and produce NaN explicit-fold scores before
+full refitting. Existing metric/weight/domain and storage restrictions apply.
+
+Fresh fpm/facade integration uses 319 dependency artifacts and 3,861 frozen
+inputs. The new matrix grid matches 507 configurations, 3,549 comparison groups
+and four rejection cases. It covers one/two/three targets, tall/wide designs,
+intercept modes, LOO/explicit folds, common-alpha selection, scalar/vector
+weights and stored error/prediction tensors. Independent native weighted LOO
+refits verify tensor errors and aggregate scoring; lifecycle checks cover
+retention, rank changes and one-column conventions. Existing sklearn BSD
+attribution remains; original native integration is MIT. Evidence is under
+validation/results/ridge_cv_matrix and source hashes are in
+validation/ridge_cv_matrix_sources.json. Estimator-name counts are unchanged
+and broader translation and documented numerical gaps remain unfinished.
+
+
+Both checked and optimized profiles pass fourteen native suites, all 3,549
+new matrix groups/four rejections, 2,160 explicit-plan groups, 2,280 registry
+groups, 1,800 earlier scoring groups, 374 vector-storage groups and 3,579
+stacking groups across 193 fixtures. Complete previous scalar-target output
+is byte-identical in each profile, including ten retained differing fields in
+two known configurations. All 192 original baseline groups retain unchanged
+old/new numerical output and three existing Euclidean-distance source
+differences. No tolerance is relaxed and existing failures remain failures.
+Updated modules/interface consumer use -O3 only in optimized checks; drivers
+and dependencies remain checked. Source, interface, artifact and reference
+hash audits pass.
+
+
+Terminal cleanup removed 46 verified owned TEMP executables,
+recovering 1,044,088,547 stored bytes. Hash-preserving compression
+of 666 retained files saved 73,413,697 additional bytes.
+Frozen source/dependency hashes pass after cleanup. Sources, objects, modules,
+archives, reports and diagnostics remain; no owned executables remain.
+Protected user files were not modified or staged.

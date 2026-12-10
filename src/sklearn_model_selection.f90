@@ -60,6 +60,7 @@ module sklearn_model_selection
   end type
   type, extends(ridge) :: ridge_cv
     real(dp), allocatable :: alphas(:),cv_scores_(:),cv_results_(:,:)
+    real(dp),allocatable::cv_results_multi_(:,:,:)
     logical :: store_cv_results=.false.
     character(64)::scoring='auto'
     type(index_split),allocatable::splits(:)
@@ -68,6 +69,7 @@ module sklearn_model_selection
   contains
     procedure :: fit_dense=>ridge_cv_fit
     procedure :: fit_dense_weighted=>ridge_cv_weighted,fit_scalar_dw=>ridge_cv_scalar_weight
+    procedure::fit_matrix=>ridge_cv_matrix_fit,fit_scalar_dm=>ridge_cv_matrix_scalar_weight
   end type
   interface cross_val_score
     module procedure cross_val_quantile,cross_val_quantile_scalar
@@ -469,6 +471,7 @@ contains
     if(self%cv==0.and..not.allocated(self%splits)) then
       loo_model%fit_intercept=self%fit_intercept
       if(self%store_cv_results)then
+        if(allocated(self%cv_results_multi_))deallocate(self%cv_results_multi_)
         call weighted_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
           sample_weight,self%cv_results_,self%scoring)
       else
@@ -564,5 +567,71 @@ contains
       call model%fit(x,y)
     endif
     self%ridge=model
+  end subroutine
+  subroutine ridge_cv_matrix_scalar_weight(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:,:),sample_weight
+    real(dp)::weights(size(x,1))
+    call require(self%cv/=0.or.allocated(self%splits).or.self%scoring=='auto', &
+      'explicit RidgeCV LOO scoring requires array sample weights, as in sklearn 1.6.1')
+    weights=sample_weight
+    call ridge_cv_matrix_fit(self,x,y,weights)
+  end subroutine
+  subroutine ridge_cv_matrix_fit(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(ridge_cv)::column
+    type(ridge)::model
+    real(dp),allocatable::scores(:,:),stored(:,:,:)
+    logical::loo,unsupported_matrix_metric
+    integer::k,j,best
+    call require(.not.self%positive,'RidgeCV does not support positive coefficients')
+    call check_x(x);call check_x(y)
+    call require(size(x,1)==size(y,1),'RidgeCV target sample count mismatch')
+    loo=self%cv==0.and..not.allocated(self%splits)
+    unsupported_matrix_metric=size(y,2)>1.and.(self%scoring=='neg_max_error'.or. &
+      self%scoring=='neg_mean_gamma_deviance'.or.self%scoring=='neg_mean_poisson_deviance')
+    call require(.not.(loo.and.unsupported_matrix_metric),'RidgeCV scorer does not support multiple outputs')
+    column%cv=self%cv;column%fit_intercept=self%fit_intercept;column%scoring=self%scoring
+    column%store_cv_results=self%store_cv_results
+    if(allocated(self%alphas))column%alphas=self%alphas
+    if(allocated(self%splits))column%splits=self%splits
+    do k=1,size(y,2)
+      if(present(sample_weight))then
+        call column%fit(x,y(:,k),sample_weight)
+      else
+        call column%fit(x,y(:,k))
+      endif
+      if(k==1)then
+        self%alphas=column%alphas
+        allocate(scores(size(self%alphas),size(y,2)))
+        if(self%store_cv_results)allocate(stored(size(y,1),size(y,2),size(self%alphas)))
+      endif
+      scores(:,k)=column%cv_scores_
+      if(self%store_cv_results)stored(:,k,:)=column%cv_results_
+    enddo
+    self%cv_scores_=sum(scores,dim=2)/size(y,2)
+    if(unsupported_matrix_metric)self%cv_scores_=ieee_value(0._dp,ieee_quiet_nan)
+    best=1
+    do j=2,size(self%alphas)
+      if(ieee_is_nan(self%cv_scores_(j)))cycle
+      if(ieee_is_nan(self%cv_scores_(best)))then
+        best=j
+      else if(self%cv_scores_(j)>self%cv_scores_(best))then
+        best=j
+      endif
+    enddo
+    self%alpha_=self%alphas(best);self%best_score_=self%cv_scores_(best)
+    model%alpha=self%alpha_;model%fit_intercept=self%fit_intercept
+    call model%fit(x,y,sample_weight)
+    self%ridge=model
+    if(loo.and.size(y,2)==1)then
+      self%matrix_target_=.false.;self%coef_=self%coef_matrix_(1,:);self%intercept_=self%intercepts_(1)
+    endif
+    if(self%store_cv_results)then
+      self%cv_results_multi_=stored
+      if(allocated(self%cv_results_))deallocate(self%cv_results_)
+    endif
   end subroutine
 end module

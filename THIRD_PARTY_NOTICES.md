@@ -1,3 +1,10 @@
+## Matrix-target RidgeCV
+
+Shared-alpha multioutput RidgeCV follows scikit-learn 1.6.1
+`linear_model/_ridge.py`, retaining existing sklearn BSD terms. Reusing native
+per-target scoring paths, tensor storage and typed fit bindings are original
+MIT integration. Source hashes are in `validation/ridge_cv_matrix_sources.json`.
+
 ## RidgeCV explicit cross-validation splits
 
 Explicit RidgeCV folds follow scikit-learn 1.6.1 `linear_model/_ridge.py` and
