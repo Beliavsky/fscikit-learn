@@ -5,7 +5,7 @@ module sklearn_ridge_classification
   use sklearn_csc,only:csc_matrix,csr_from_csc,csr_active_prefix
   use sklearn_ridge_estimator_core,only:fit_ridge_estimator
   use sklearn_ridge_solver,only:ridge_solver_options,ridge_solution
-  use sklearn_sparse_classifier_cv,only:sparse_classifier_loo
+  use sklearn_sparse_classifier_cv,only:sparse_classifier_loo,dense_classifier_loo
   use,intrinsic::iso_fortran_env,only:int64
   use sklearn_common, only: dp,require,check_xy,unique_labels,label_index,dense_svd
   use sklearn_metrics, only: accuracy_score
@@ -253,7 +253,7 @@ contains
     real(dp),intent(in)::x(:,:)
     real(dp),optional,intent(in)::sample_weight(:),vector_class_weight(:),matrix_class_weight(:)
     integer,optional,intent(in)::vector_y(:),matrix_y(:,:)
-    real(dp), allocatable :: w(:),xm(:),ym(:),b(:,:),s(:),u(:,:),v(:,:),projection(:,:),outside(:,:)
+    real(dp), allocatable :: w(:),xm(:),ym(:),b(:,:),s(:),u(:,:),v(:,:),projection(:,:),outside(:,:),targets(:,:)
     real(dp), allocatable :: remainder(:),inverse(:),dual(:,:),diagonal(:),errors(:,:),predictions(:,:),raw_targets(:,:)
     integer,allocatable::truth(:,:),guessed(:,:),identity_classes(:)
     real(dp) :: alpha,score,total
@@ -270,6 +270,24 @@ contains
     else
       call require(all(self%alphas>=0),'RidgeClassifierCV alphas must be nonnegative')
       call require(.not.self%store_cv_results,'cv!=None and store_cv_results=True are incompatible')
+    endif
+    if(self%cv==0.and..not.allocated(self%splits).and.size(x,1)<=size(x,2))then
+      if(present(matrix_y))then
+        call check_xy(x,size(matrix_y,1))
+        call ridge_class_matrix_targets(self,size(x,1),matrix_y,w,targets,sample_weight,matrix_class_weight)
+      else
+        call check_xy(x,size(vector_y))
+        call ridge_class_targets(self,size(x,1),vector_y,w,targets,sample_weight,vector_class_weight)
+      endif
+      if(self%store_cv_results)then
+        call dense_classifier_loo(x,targets,w,self%alphas,self%fit_intercept,self%scoring,self%coef_,self%intercept_, &
+          self%alpha_,self%best_score_,self%cv_scores_,self%cv_results_)
+      else
+        call dense_classifier_loo(x,targets,w,self%alphas,self%fit_intercept,self%scoring,self%coef_,self%intercept_, &
+          self%alpha_,self%best_score_,self%cv_scores_)
+      endif
+      self%alpha=self%alpha_;self%n_features_in_=size(x,2);self%rank_=0
+      return
     endif
     if(present(matrix_y))then
       call ridge_class_setup_matrix(self,x,matrix_y,w,xm,ym,b,s,u,v,sample_weight,matrix_class_weight)

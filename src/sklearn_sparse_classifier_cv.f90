@@ -1,7 +1,7 @@
-! Sparse classifier GCV follows sklearn 1.6.1 linear_model/_ridge.py (BSD).
-! Original typed matrix dispatch and CSR traversal are MIT; retain source notices.
+! Dense/classifier GCV follows sklearn 1.6.1 linear_model/_ridge.py (BSD).
+! Original typed dense/CSR dispatch and traversal are MIT; retain source notices.
 module sklearn_sparse_classifier_cv
-  use sklearn_common,only:dp,require,symmetric_eigen
+  use sklearn_common,only:dp,require,symmetric_eigen,check_x
   use sklearn_sparse,only:csr_matrix
   use sklearn_ridge_estimator_core,only:column_means
   use sklearn_classifier_scorers,only:classifier_named_score
@@ -10,7 +10,7 @@ module sklearn_sparse_classifier_cv
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   implicit none
   private
-  public::sparse_classifier_loo
+  public::sparse_classifier_loo,dense_classifier_loo
 contains
   subroutine sparse_classifier_loo(x,y,w,alphas,fit_intercept,scoring,coef,intercept,alpha_best,best_score,scores,results)
     type(csr_matrix),intent(in)::x
@@ -20,37 +20,74 @@ contains
     real(dp),allocatable,intent(out)::coef(:,:),intercept(:),scores(:)
     real(dp),intent(out)::alpha_best,best_score
     real(dp),optional,allocatable,intent(out)::results(:,:,:)
+    call classifier_spectral_loo(x,y,w,alphas,fit_intercept,scoring,coef,intercept,alpha_best,best_score,scores,results)
+  end subroutine
+  subroutine dense_classifier_loo(x,y,w,alphas,fit_intercept,scoring,coef,intercept,alpha_best,best_score,scores,results)
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:),w(:),alphas(:)
+    logical,intent(in)::fit_intercept
+    character(*),intent(in)::scoring
+    real(dp),allocatable,intent(out)::coef(:,:),intercept(:),scores(:)
+    real(dp),intent(out)::alpha_best,best_score
+    real(dp),optional,allocatable,intent(out)::results(:,:,:)
+    call classifier_spectral_loo(y=y,w=w,alphas=alphas,fit_intercept=fit_intercept,scoring=scoring,coef=coef,intercept=intercept,alpha_best=alpha_best,best_score=best_score,scores=scores,results=results,dense=x)
+  end subroutine
+  subroutine classifier_spectral_loo(x,y,w,alphas,fit_intercept,scoring,coef,intercept,alpha_best,best_score,scores,results,dense)
+    type(csr_matrix),optional,intent(in)::x
+    real(dp),optional,intent(in)::dense(:,:)
+    real(dp),intent(in)::y(:,:),w(:),alphas(:)
+    logical,intent(in)::fit_intercept
+    character(*),intent(in)::scoring
+    real(dp),allocatable,intent(out)::coef(:,:),intercept(:),scores(:)
+    real(dp),intent(out)::alpha_best,best_score
+    real(dp),optional,allocatable,intent(out)::results(:,:,:)
     real(dp),allocatable::sw(:),xm(:),ym(:),b(:,:),g(:,:),q(:,:),eig(:),inverse(:),rhs(:,:),beta(:,:)
-    real(dp),allocatable::row(:),dual(:,:),diagonal(:),errors(:,:),pred(:,:),a(:,:),projected(:),means_dot(:)
+    real(dp),allocatable::row(:),dual(:,:),diagonal(:),errors(:,:),pred(:,:),a(:,:),projected(:),means_dot(:),centered(:,:)
     integer,allocatable::truth(:,:),guess(:,:),classes(:)
     real(dp)::mass,center,dot_value,score,ratio
     integer::n,p,outputs,d,i,j,k,l,h,t,best,intercept_dim
     logical::gram,valid
     type(ieee_status_type)::saved_status
     call ieee_get_status(saved_status);call ieee_set_halting_mode(ieee_all,.false.)
-    call x%validate();n=x%n_rows;p=x%n_cols;outputs=size(y,2)
-    call require(n>0.and.p>0.and.size(y,1)==n.and.size(w)==n.and.outputs>0,'sparse classifier GCV dimensions mismatch')
-    call require(all(ieee_is_finite(x%data)).and.all(ieee_is_finite(w)).and.all(w>=0),'invalid sparse classifier data/weights')
-    call require(size(alphas)>0,'sparse classifier GCV needs candidate alphas')
-    call require(all(ieee_is_finite(alphas)).and.all(alphas>0),'sparse classifier GCV alphas must be positive and finite')
-    mass=ieee_total(w);call require(mass>0.and.ieee_is_finite(mass),'sparse classifier GCV needs positive finite weight')
+    if(present(dense))then
+      call check_x(dense);n=size(dense,1);p=size(dense,2)
+    else
+      call require(present(x),'classifier spectral input is missing')
+      call x%validate();n=x%n_rows;p=x%n_cols
+      call require(all(ieee_is_finite(x%data)),'invalid classifier features')
+    endif
+    outputs=size(y,2)
+    call require(n>0.and.p>0.and.size(y,1)==n.and.size(w)==n.and.outputs>0,'classifier GCV dimensions mismatch')
+    call require(all(ieee_is_finite(w)).and.all(w>=0),'invalid classifier data/weights')
+    call require(size(alphas)>0,'classifier GCV needs candidate alphas')
+    call require(all(ieee_is_finite(alphas)).and.all(alphas>0),'classifier GCV alphas must be positive and finite')
+    mass=ieee_total(w);call require(mass>0.and.ieee_is_finite(mass),'classifier GCV needs positive finite weight')
     sw=sqrt(w);allocate(xm(p),ym(outputs));xm=0;ym=0
     if(fit_intercept)then
-      do i=1,n
-        do k=x%indptr(i),x%indptr(i+1)-1
-          xm(x%indices(k))=xm(x%indices(k))+w(i)*x%data(k)
+      if(present(dense))then
+        xm=column_means(dense,w)
+      else
+        do i=1,n
+          do k=x%indptr(i),x%indptr(i+1)-1
+            xm(x%indices(k))=xm(x%indices(k))+w(i)*x%data(k)
+          enddo
         enddo
-      enddo
-      xm=xm/mass;ym=column_means(y,w)
+        xm=xm/mass
+      endif
+      ym=column_means(y,w)
     endif
     b=(y-spread(ym,1,n))*spread(sw,2,outputs)
-    call require(all(ieee_is_finite(b)).and.all(ieee_is_finite(xm)),'sparse classifier weighted data overflow')
-    gram=n<=p;d=n
+    call require(all(ieee_is_finite(b)).and.all(ieee_is_finite(xm)),'classifier weighted data overflow')
+    gram=present(dense).or.n<=p;d=n
     if(.not.gram)d=p+merge(1,0,fit_intercept)
     allocate(g(d,d),q(d,d),eig(d),inverse(d),rhs(d,outputs),beta(d,outputs),projected(d),row(p))
     allocate(dual(n,outputs),diagonal(n),errors(n,outputs),pred(n,outputs))
     g=0;rhs=0
-    if(gram)then
+    if(present(dense))then
+      centered=(dense-spread(xm,1,n))*spread(sw,2,p)
+      g=matmul(centered,transpose(centered))
+      if(fit_intercept)g=g+spread(sw,2,n)*spread(sw,1,n)
+    else if(gram)then
       allocate(means_dot(n));means_dot=0
       do i=1,n
         row=0
@@ -91,7 +128,7 @@ contains
       enddo
       if(fit_intercept)g(d,d)=mass
     endif
-    call require(all(ieee_is_finite(g)).and.all(ieee_is_finite(rhs)),'sparse classifier Gram overflow')
+    call require(all(ieee_is_finite(g)).and.all(ieee_is_finite(rhs)),'classifier Gram overflow')
     call symmetric_eigen(g,eig,q)
     ! scipy.linalg.eigh returns an ascending spectral basis in _RidgeGCV.
     eig=eig(d:1:-1);q=q(:,d:1:-1)
@@ -153,11 +190,15 @@ contains
         if(score<=scores(best))cycle
       endif
       best=l;coef=0
-      do i=1,n
-        do k=x%indptr(i),x%indptr(i+1)-1
-          j=x%indices(k);coef(:,j)=coef(:,j)+x%data(k)*sw(i)*dual(i,:)
+      if(present(dense))then
+        coef=matmul(transpose(dual),centered)
+      else
+        do i=1,n
+          do k=x%indptr(i),x%indptr(i+1)-1
+            j=x%indices(k);coef(:,j)=coef(:,j)+x%data(k)*sw(i)*dual(i,:)
+          enddo
         enddo
-      enddo
+      endif
     enddo
     alpha_best=alphas(best);best_score=scores(best);intercept=ym-matmul(coef,xm)
     call ieee_set_status(saved_status)

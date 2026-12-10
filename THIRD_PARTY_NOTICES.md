@@ -1,3 +1,11 @@
+## Dense RidgeClassifierCV automatic Gram routing
+
+Dense square/wide classifier GCV follows sklearn 1.6.1 linear_model/_ridge.py
+and its scipy.linalg.eigh route. Existing sklearn/SciPy BSD terms are retained.
+Original typed dense/sparse spectral dispatch, owned storage, memory checks and
+independent two-active-weight LOO diagnostics are MIT. Source hashes are recorded
+in validation/ridge_classifier_dense_gram_sources.json.
+
 ## RidgeClassifier solver controls and scalar weights
 
 RidgeClassifier constructor controls, solver selection and fitted iteration

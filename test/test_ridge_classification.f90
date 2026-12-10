@@ -7,7 +7,7 @@ program test_ridge_classification
   type(ridge_classifier_cv) :: cv
   real(dp) :: pair(2,1),data(8,2),w(8),wide(4,6),error,target
   real(dp), allocatable :: score(:,:),first(:,:),stored(:,:,:)
-  integer :: y(8),i,j,keep(7),counter
+  integer :: y(8),i,j,keep(7),counter,wide_keep(3),wide_labels(4)
   pair(:,1)=[-1._dp,1._dp]; model%alpha=2
   call model%fit(pair,[-3,9])
   call require(abs(model%coef_(1,1)-.5_dp)<1.e-14_dp.and.abs(model%intercept_(1))<1.e-14_dp,'analytic ridge slope')
@@ -53,7 +53,18 @@ program test_ridge_classification
     maxval(abs(model%coef_(1,:)-[-4._dp,-8._dp,6._dp,6._dp,0._dp,4._dp]/7))<1.e-12_dp.and. &
     abs(model%intercept_(1)-1._dp/7)<1.e-12_dp,'rank-deficient wide minimum-norm solution')
   cv%alphas=[1.e-5_dp,.1_dp,10._dp]; call cv%fit(wide,[-3,-3,9,9])
-  call require(cv%rank_==3.and.all(ieee_is_finite(cv%cv_results_)),'stable full-row-span LOO calculation')
+  call require(all(ieee_is_finite(cv%cv_results_)),'stable full-row-span LOO calculation')
+  wide_labels=[-3,-3,9,9]
+  do j=1,size(cv%alphas)
+    refit%alpha=cv%alphas(j)
+    do i=1,4
+      wide_keep=pack([(counter,counter=1,4)],[(counter/=i,counter=1,4)])
+      call refit%fit(wide(wide_keep,:),wide_labels(wide_keep))
+      score=refit%decision_function(wide(i:i,:))
+      error=(merge(-1._dp,1._dp,i<=2)-score(1,1))**2
+      call require(abs(error-cv%cv_results_(i,1,j))<1.e-8_dp,'wide Gram LOO agrees with independent refits')
+    end do
+  end do
   stored=cv%cv_results_
   cv%store_cv_results=.false.; call cv%fit(data,y)
   call require(allocated(cv%cv_results_).and.all(cv%cv_results_==stored),'disabled storage retains previous CV results')

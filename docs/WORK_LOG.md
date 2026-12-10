@@ -23211,3 +23211,58 @@ and hash-preserving compression recover 3,746,209,526 stored bytes (about 3.49 G
 Post-cleanup frozen hashes pass. No owned formal/prototype executables remain.
 Original integration remains MIT with retained third-party terms; nothing is
 pushed. Full numerical/API parity and the broader translation remain unfinished.
+
+
+## Adaptive dense classifier Gram LOO route (2026-12-10)
+
+Added Source automatic sample-Gram decomposition for square/wide dense
+RidgeClassifierCV LOO, sharing typed spectral/scoring logic with sparse routes.
+Tall dense SVD and explicit-fold routing remain. Centered weighted features,
+intercept-direction cancellation and final dual reconstruction avoid a dense
+feature-square V allocation. The isolated 8-by-100000 native case matches the
+independent 64/49 LOO-error identity and predicts training labels correctly.
+Wide CV rank metadata adopts the non-SVD zero sentinel; the existing regression
+uses independent LOO refits instead of an SVD rank assertion.
+
+An isolated 2,712-fit/29,832-group named-score replay retains only its 79 prior
+zero-weight stored-result differences. The shared sparse 4,599-fit output is
+byte-identical to the prior checked baseline, retaining its 45 strict fields.
+A new 1,440-case/15,840-group square/wide source grid covers default/named scores,
+zero/duplicate features, target ranks and sample/class/scalar/zero weights.
+It initially retains 117 differing fields. All stored candidate responses pass
+the original tolerance. Diagnostics identify 22 class-response tie cases,
+44 zero-design alpha-tie cases and two nonzero-design cases with only two
+positive-weight rows; Source candidate errors match an independent analytic
+formula in the latter cases. No failure is normalized or converted to a pass.
+
+Preflight executables are individually removed with hashes recorded, while
+sources, objects and reports remain under validation/results/ridge_classifier_solvers
+and its recorded owned workspace. Original integration is MIT with retained
+third-party terms and hashes in validation/ridge_classifier_dense_gram_sources.json.
+Type counts remain 225 / 207 estimator-name counterparts. The broader translation
+and its numerical/API gaps remain unfinished.
+
+
+Terminal dense-Gram validation and cleanup (2026-12-10):
+Fresh fpm/public-facade integration passes with 3,912 frozen inputs and 323
+matching dependency artifacts. Both checked and optimized profiles pass 30
+native suites and complete 19 reference grids. The new square/wide grid covers
+1,440 accepted fits, 15,840 groups and two matching rejections per profile.
+It retains 117 checked and 115 optimized differing fields, with raw reports
+and explicit numerical-boundary diagnostics. All stored candidate responses
+pass the original tolerance; no strict difference is converted into a pass.
+The prior named-scoring grid retains its 79 stored-result differences, and
+sparse classifier grids retain 45 checked / 43 optimized fields. Full strict
+totals are 263 checked and 259 optimized. The direct solver grid still has
+zero differences across 1,104 fits and 6,624 groups. Nine unrelated RidgeCV
+input/oracle/output fixtures remain byte-identical; all 3,840 old/new scalar
+groups and 192 baseline outputs remain unchanged.
+
+The bounded-storage 8-by-100000 test and independent wide LOO refits pass.
+Terminal source/dependency/reference/binary audits and post-cleanup frozen
+hashes pass. Removed 100 owned generated executables; retained sources,
+objects, modules, archives and reports have unchanged hashes. Executable
+removal and hash-preserving compression recover 3,821,400,696 stored bytes.
+Evidence is retained under validation/results/ridge_classifier_dense_gram.
+Original integration is MIT with retained third-party terms. The broader
+translation and numerical/API parity remain unfinished.

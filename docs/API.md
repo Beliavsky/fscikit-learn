@@ -21015,3 +21015,30 @@ defaults for CV fitting; unsupported changes reject. CV's existing alpha,
 scoring, class-weight, split-plan and stored-result contracts remain. Source
 signed-weight behavior, broader dtype support and remaining numerical/API
 translation remain unfinished.
+
+
+## Dense RidgeClassifierCV square/wide Gram route
+
+For cv=0 with no supplied split plan and n_samples <= n_features, dense
+RidgeClassifierCV uses the automatic sample-Gram decomposition from sklearn's
+GCV route. Centered and square-root-weighted features form an n_samples-square
+Gram matrix, with an unpenalized intercept direction. Final coefficients and
+intercepts are reconstructed from the selected dual solution. Tall dense LOO
+keeps its existing SVD path. Explicit CV retains its existing path in this
+increment. Sparse Gram/covariance paths share the type-independent kernel.
+
+The wide route owns O(n_samples*n_features + n_samples**2 + n_outputs*n_features)
+storage rather than a feature-square SVD basis. The 8-by-100000 native check
+matches an independent per-row LOO squared-error identity of 64/49 without the
+former 80 GB V allocation. rank_ is zero for Gram fitting, as for other native
+paths without an SVD rank estimate; tall CV SVD rank behavior is unchanged.
+The earlier wide CV regression now checks independent leave-one-out refits.
+
+Class coding, named scorers, weights and stored-result retention follow the
+existing classifier CV contract. Disabled result storage retains older tensors.
+Candidate scores, labels and penalties remain unmodified. Numerical response
+and penalty ties can still change selected models; source differences remain
+strictly recorded. With two positive-weight rows and a fitted intercept, each
+LOO fit sees one effective row, so its prediction equals that row's coded target.
+This yields an independent weighted error formula for diagnosing alpha ties;
+the diagnostic does not remove any comparison failure.
