@@ -23667,3 +23667,39 @@ reference evidence remain unchanged; no owned executables remain in these
 workspaces. Evidence: validation/results/recursive_general and
 recursive_general_formal. No push is performed. The broader translation goal
 remains active.
+
+
+Terminal recursive-selector fraction/name validation (2026-12-10):
+The fresh fpm consumer passes through use sklearn after rebuilding the full
+transitive dependency graph for the changed RFE type layout. Checked and scoped
+optimized profiles each pass ten native suites, 64 rejection guards, all 540
+raw parameter/name configurations (504 fits and 36 matching zero-feature
+rejections), and all 1,132 retained dense result groups. The older sparse
+300-case corpus retains exactly the documented dense OLS nan_0 ranking failure;
+its comparer still exits nonzero. Integration status remains
+integration_passed_with_retained_numerical_difference.
+
+The 36 zero-feature rejection causes are independently checked against the
+Source errors and expected native dense/Ridge-CSR/logistic-CSR diagnostics.
+An altered cache hash is rejected before native execution. Eight independent
+Source fixtures verify fraction endpoints, zero-feature DummyRegressor fits,
+empty inverse rejection and fitted-name lifecycle. Raw Source references and
+input/output bytes are preserved. The initial cached-module layout mismatch
+retains its diagnostic and source hash; the complete rebuild resolves it.
+
+Optimized rebuilding covers recursive_selection, feature_selection and the
+sklearn facade; numerical leaf dependencies retain the checked fpm build.
+Integer zero remains the native None adapter, fractions preserve floor-to-zero,
+and sparse empty transforms retain the declared CSR storage adaptation. Named
+array metadata does not provide a pandas runtime or automatic dataframe query
+validation. Existing parameter, base, target/storage and numerical gaps remain.
+Original integration is MIT with retained sklearn and sparse/indexing terms.
+No public estimator type, dependency or extension algorithm is added.
+
+Terminal and post-cleanup Source/input/output/dependency/binary hash audits
+pass. Removed 36 owned executables. Cleanup and hash-preserving compression
+recover 1,400,776,777 stored bytes. Retained sources, objects, modules, libraries
+and reference evidence are unchanged; no owned executables remain in these
+workspaces. Evidence: validation/results/recursive_parameters and
+recursive_parameters_formal. No push is performed. The broader translation
+goal remains active.

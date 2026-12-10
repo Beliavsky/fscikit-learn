@@ -31478,3 +31478,67 @@ reference evidence remain unchanged; no owned executables remain in these
 workspaces. Evidence: validation/results/recursive_general and
 recursive_general_formal. No push is performed. The broader translation goal
 remains active.
+
+
+## RFE fractions and recursive-selector feature names (2026-12-10)
+
+RFE supports integer/None-adapter and real64 fraction controls, preserving
+floor(p*fraction), including zero. RFE/RFECV fit and fit_transform accept
+explicit native feature names in dense/CSR/CSC storage; get_feature_names_out
+returns fitted, supplied or generated names in selected-column order. Names
+are owned, checked against fitted metadata and cleared by unnamed refits.
+
+The raw sklearn 1.6.1/Pandas preflight grid passes all 540 configurations: 504
+accepted fits and 36 matching zero-feature rejections. It covers integer versus
+real counts, tiny fractions, sparse and dense storage, regression and
+classification, RFECV, generated/duplicate/empty/long names and integer targets.
+Eight independent Source fixtures establish fraction validation, zero-feature
+DummyRegressor behavior, rejected empty inverse transforms and name lifecycle.
+A fresh fpm consumer passes through use sklearn after rebuilding transitive
+modules for the new type layout. The initial cached-module layout mismatch is
+retained under validation/results/recursive_parameters.
+
+A zero-feature sparse transform retains the native CSR return type; Source
+returns a dense empty array in that branch. Numeric values and dimensions
+match. Character padding is trimmed. Query arrays carry no dataframe metadata
+for automatic column-name validation. Existing vector-target, finite-input,
+base-estimator and numerical limits remain, including the prior dense OLS
+near-zero ranking discrepancy. No public estimator type, dependency or
+extension algorithm is added. Original integration is MIT with retained
+sklearn and existing sparse/indexing attribution.
+
+
+Terminal recursive-selector fraction/name validation (2026-12-10):
+The fresh fpm consumer passes through use sklearn after rebuilding the full
+transitive dependency graph for the changed RFE type layout. Checked and scoped
+optimized profiles each pass ten native suites, 64 rejection guards, all 540
+raw parameter/name configurations (504 fits and 36 matching zero-feature
+rejections), and all 1,132 retained dense result groups. The older sparse
+300-case corpus retains exactly the documented dense OLS nan_0 ranking failure;
+its comparer still exits nonzero. Integration status remains
+integration_passed_with_retained_numerical_difference.
+
+The 36 zero-feature rejection causes are independently checked against the
+Source errors and expected native dense/Ridge-CSR/logistic-CSR diagnostics.
+An altered cache hash is rejected before native execution. Eight independent
+Source fixtures verify fraction endpoints, zero-feature DummyRegressor fits,
+empty inverse rejection and fitted-name lifecycle. Raw Source references and
+input/output bytes are preserved. The initial cached-module layout mismatch
+retains its diagnostic and source hash; the complete rebuild resolves it.
+
+Optimized rebuilding covers recursive_selection, feature_selection and the
+sklearn facade; numerical leaf dependencies retain the checked fpm build.
+Integer zero remains the native None adapter, fractions preserve floor-to-zero,
+and sparse empty transforms retain the declared CSR storage adaptation. Named
+array metadata does not provide a pandas runtime or automatic dataframe query
+validation. Existing parameter, base, target/storage and numerical gaps remain.
+Original integration is MIT with retained sklearn and sparse/indexing terms.
+No public estimator type, dependency or extension algorithm is added.
+
+Terminal and post-cleanup Source/input/output/dependency/binary hash audits
+pass. Removed 36 owned executables. Cleanup and hash-preserving compression
+recover 1,400,776,777 stored bytes. Retained sources, objects, modules, libraries
+and reference evidence are unchanged; no owned executables remain in these
+workspaces. Evidence: validation/results/recursive_parameters and
+recursive_parameters_formal. No push is performed. The broader translation
+goal remains active.

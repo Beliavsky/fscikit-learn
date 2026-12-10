@@ -21353,3 +21353,38 @@ Targets remain vectors. Features remain finite real64 arrays in this selector.
 Configured constructor estimators, general wrapper graphs, sample weights,
 feature-count fractions, custom CV/scoring and recoverable fit errors remain
 unfinished. The prior dense OLS near-zero ranking difference is unchanged.
+
+
+## Recursive selection fractions and feature names (2026-12-10)
+
+RFE set_n_features_to_select accepts either an integer count or a real64
+fraction. Integer zero retains the existing None/default adapter (floor(p/2));
+positive counts select that count, clipped to p. Real fractions must lie in
+(0,1] and select floor(p*fraction), including a possible zero. Switching to an
+integer clears use_fraction. Direct configuration uses use_fraction and
+feature_fraction; fit validates active fraction values. RFECV continues to
+use integer min_features_to_select and ignores inherited selection-count fields.
+
+A valid tiny fraction is not rounded up to one. Bases that reject zero input
+features fail on their final fit, as in sklearn. A DummyRegressor with an
+importance callback can fit zero selected features and predict its constant.
+Sparse transform retains the native CSR result type for an empty selection,
+where Source returns a dense empty array; values and dimensions agree. Empty
+inverse transforms remain rejected, matching Source's check_array contract.
+
+All dense/CSR/CSC RFE and RFECV fit and fit_transform overloads accept an
+optional final character-array feature_names argument. The selector records
+owned feature_names_in_ metadata; successful refitting without names clears it.
+get_feature_names_out() returns selected fitted names, or generated x0, x1, ...
+when no fitted names exist. An optional full-width input_features character
+array supplies names for unnamed fits; when fitted names exist it must match
+them in full, including unselected columns. Returned feature_string values have
+owned allocatable text and preserve original selected-column order. Duplicate
+and empty names are allowed; Fortran trailing character padding is trimmed.
+
+These are explicit native array-name adapters. Numeric query arrays do not
+carry dataframe column metadata for automatic predict/transform name checking.
+No pandas runtime dependency is added. Existing supported-base, vector-target,
+finite-input, callback and numerical limits remain. New type fields/bindings
+require recompilation of transitive modules; the fpm consumer validates the
+sklearn facade after a complete dependency rebuild.

@@ -5182,3 +5182,12 @@ sklearn BSD-3-Clause, SciPy sparse helpers and NumPy ordering notices remain
 retained. Existing tree/forest, SGD and LIBSVM/LIBLINEAR backend notices apply
 to reused numerical implementations. No external dependency or extension
 algorithm is added.
+
+
+RFE fractional counts and recursive-selector name metadata (2026-12-10) follow
+scikit-learn 1.6.1 feature_selection/_rfe.py, feature_selection/_base.py and
+utils/validation.py. Source hashes: validation/recursive_parameters_sources.json.
+Original typed count/fraction controls, owned names and optional argument
+adapters are MIT. Existing sklearn BSD-3-Clause and sparse/indexing notices
+remain retained. Pandas is used only to construct development reference inputs;
+no runtime dependency or public extension is added.
