@@ -9,7 +9,8 @@ module sklearn_model_selection
   use sklearn_common
   use sklearn_resampling
   use sklearn_linear_model
-  use sklearn_metrics, only: mean_squared_error,r2_score
+  use sklearn_metrics, only: r2_score
+  use sklearn_named_metrics,only:is_regression_scorer,named_regression_score
   implicit none
   private
   public :: train_test_split,shuffle_indices,kfold,stratified_kfold,time_series_split,index_split
@@ -60,7 +61,7 @@ module sklearn_model_selection
   type, extends(ridge) :: ridge_cv
     real(dp), allocatable :: alphas(:),cv_scores_(:),cv_results_(:,:)
     logical :: store_cv_results=.false.
-    character(32)::scoring='auto'
+    character(64)::scoring='auto'
     integer :: cv=0
     real(dp) :: alpha_=0,best_score_=0
   contains
@@ -448,10 +449,11 @@ contains
     type(kfold) :: splitter
     type(index_split), allocatable :: folds(:)
     real(dp) :: score
+    real(dp),allocatable::prediction(:)
+    logical::valid_score
     integer :: i,j,best
     call require(.not.self%positive,'RidgeCV does not support positive coefficients')
-    call require(self%scoring=='auto'.or.self%scoring=='r2'.or.self%scoring=='neg_mean_squared_error', &
-      'RidgeCV supports auto, r2 or neg_mean_squared_error scoring')
+    call require(self%scoring=='auto'.or.is_regression_scorer(self%scoring),'unknown RidgeCV regression scorer')
     call require(.not.(self%store_cv_results.and.self%cv/=0), &
       'cv!=None and store_cv_results=True are incompatible')
     call check_xy(x,size(y))
@@ -498,10 +500,24 @@ contains
         else
           call model%fit(x(folds(j)%train,:),y(folds(j)%train))
         endif
-        if(self%scoring=='r2'.or.self%scoring=='auto')then
+        if(self%scoring=='auto')then
           score=score+r2_score(y(folds(j)%test),model%predict(x(folds(j)%test,:)))
         else
-          score=score-mean_squared_error(y(folds(j)%test),model%predict(x(folds(j)%test,:)))
+          prediction=model%predict(x(folds(j)%test,:));valid_score=.true.
+          ! Source GridSearchCV records a metric-domain exception as NaN.
+          select case(trim(self%scoring))
+          case('neg_mean_squared_log_error','neg_root_mean_squared_log_error')
+            valid_score=all(y(folds(j)%test)>-1).and.all(prediction>-1)
+          case('neg_mean_poisson_deviance')
+            valid_score=all(y(folds(j)%test)>=0).and.all(prediction>0)
+          case('neg_mean_gamma_deviance')
+            valid_score=all(y(folds(j)%test)>0).and.all(prediction>0)
+          end select
+          if(valid_score)then
+            score=score+named_regression_score(self%scoring,y(folds(j)%test),prediction)
+          else
+            score=ieee_value(0._dp,ieee_quiet_nan)
+          endif
         endif
       end do
       self%cv_scores_(i)=score/size(folds)

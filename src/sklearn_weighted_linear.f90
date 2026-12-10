@@ -3,7 +3,7 @@
 module sklearn_weighted_linear
   use sklearn_common, only: dp,require,dense_svd,check_xy,check_x
   use sklearn_linear_model, only: linear_regression,ridge
-  use sklearn_metrics,only:r2_score,mean_squared_error
+  use sklearn_named_metrics,only:is_regression_scorer,named_regression_score
   use sklearn_nnls, only: positive_least_squares
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient,ieee_total,ieee_mean
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
@@ -107,15 +107,14 @@ contains
     real(dp), intent(in), optional :: sample_weight(:)
     real(dp), allocatable, intent(out), optional :: cv_results(:,:)
     character(*),intent(in),optional::scoring
-    character(32)::criterion
+    character(64)::criterion
     real(dp)::predictions(size(y)),ratio
     real(dp) :: w(size(y)),a(size(x,1),size(x,2)),b(size(y)),xm(size(x,2)),ym,total,cutoff,score,r
     real(dp) :: s(size(x,2)),u(size(x,1),size(x,2)),v(size(x,2),size(x,2)),projection(size(x,2))
     real(dp) :: outside(size(y)),remainder(size(y)),inverse(size(x,2)),dual(size(y)),diagonal(size(y)),errors(size(y))
     integer :: i,j,best,rank_,positive
     criterion='auto';if(present(scoring))criterion=scoring
-    call require(criterion=='auto'.or.criterion=='r2'.or.criterion=='neg_mean_squared_error', &
-      'invalid RidgeCV LOO scoring')
+    call require(criterion=='auto'.or.is_regression_scorer(criterion),'invalid RidgeCV LOO scoring')
     call require(.not.model%positive,'RidgeCV does not support positive coefficients')
     call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
     call require(size(alphas)>0,'RidgeCV needs candidate alphas')
@@ -184,11 +183,7 @@ contains
         enddo
         call require(all(ieee_is_finite(predictions)),'RidgeCV scoring predictions contain NaN or infinity')
         if(present(cv_results))cv_results(:,j)=predictions
-        if(criterion=='r2')then
-          score=r2_score(y,predictions,sample_weight=sample_weight)
-        else
-          score=-mean_squared_error(y,predictions,sample_weight=sample_weight)
-        endif
+        score=named_regression_score(criterion,y,predictions,sample_weight)
       endif
       scores(j)=score
       if(j==1) then

@@ -22502,3 +22502,58 @@ compression of 666 retained files saved 73,132,147 more bytes.
 Post-cleanup frozen source/dependency hashes pass. Sources, objects, modules,
 archives, reports and diagnostics remain; no owned executables remain.
 Protected user files were not modified or staged.
+
+
+## RidgeCV shared regression scorer registry (2026-12-09)
+
+RidgeCV now delegates named scoring to sklearn_named_metrics instead of a
+separate MSE/R2 switch. All 13 native regression scorer names are supported,
+plus auto. This includes D2 absolute error, explained variance, maximum error,
+MAE/MAPE, median absolute error, MSE/RMSE, MSLE/RMSLE, Poisson/Gamma deviance
+and R2. The public and internal scoring strings now hold 64 characters, so
+the full MAPE scorer name is retained. Existing auto/default, weight routing,
+prediction storage and disabled-storage lifecycle rules remain.
+
+Explicit validation folds record logarithmic/deviance domain failures as NaN
+and still allow full-data refitting, matching GridSearchCV's scoring-failure
+handling. LOO errors remain fatal. max_error retains its source rejection of
+LOO sample weights, while weighted explicit-fold training works with its
+unweighted validation score. Classification scorers and custom callbacks are
+not bound by this regression interface. Existing metric kernels and sklearn
+BSD attribution are reused; original typed integration remains MIT.
+
+Fresh fpm/facade integration uses 319 dependency artifacts and 3,851 frozen
+inputs. The full registry grid accounts for 412 generated configurations:
+380 successful fits and 32 source-rejected LOO metric-domain cases, plus two
+explicit bad-name/unsupported-weight checks. All 2,280 successful comparison
+groups and all 34 rejections match source. The grid preserves complete inputs,
+outputs, domain-error messages and warnings; no domain-invalid configuration
+is silently discarded or promoted to a pass. Named scoring is tested in
+weighted/unweighted LOO, explicit folds, both intercept modes and tall/wide
+designs. Independent native checks cover all 13 metrics and NaN fold scores.
+The original scoring, stored-result and weighted-fit grids remain separate
+regression gates at their unchanged tolerances. Broader sklearn translation
+and existing numerical differences remain unfinished.
+
+
+Both checked and optimized profiles pass twelve native suites, 2,280 registry
+groups and 34 rejections, 1,800 earlier scoring groups, 374 storage groups and
+3,579 stacking groups across 193 fixtures. Full previous weighted-MSE output
+is byte-identical in each profile, including ten retained differing fields
+in two known configurations. All 192 original baseline groups retain unchanged
+old/new numerical output and the three existing Euclidean-distance source
+differences. No tolerance is relaxed and existing failures remain failures.
+Updated modules and interface consumer use -O3 only in the optimized checks;
+drivers and dependencies remain checked. Full source/native/rejection fixtures
+and hashes are retained under validation/results/ridge_cv_registry. Source
+provenance is in validation/ridge_cv_registry_sources.json and the retained
+registry_provenance.json audit. Estimator-name counts are unchanged; broader
+scoring/callback, API/storage and numerical translation remains unfinished.
+
+
+Terminal cleanup removed 38 verified owned TEMP executables,
+recovering 884,002,511 stored bytes. Hash-preserving compression
+of 666 retained files saved 73,219,601 more bytes. Frozen
+source/dependency hashes pass after cleanup. No owned executables remain;
+sources, objects, modules, archives, reports and diagnostics are retained.
+Protected user files were not modified or staged.

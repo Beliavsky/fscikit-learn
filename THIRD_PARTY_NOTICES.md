@@ -1,3 +1,12 @@
+## RidgeCV shared regression scorers
+
+RidgeCV now uses the existing sklearn_named_metrics regression scorer registry,
+following sklearn 1.6.1 `metrics/_scorer.py` and `linear_model/_ridge.py`.
+Metric-domain fold failures follow `model_selection/_validation.py` error-score
+handling. Existing sklearn BSD terms remain; native dispatch and typed domain
+checks are original MIT integration. Source hashes are recorded in
+`validation/ridge_cv_registry_sources.json`.
+
 ## RidgeCV scoring
 
 Named RidgeCV scoring, default explicit-fold R2 and prediction-valued stored

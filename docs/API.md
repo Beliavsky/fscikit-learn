@@ -20674,3 +20674,25 @@ Auto LOO retains its existing zero-weight and undefined-score behavior.
 Explicit folds use weights for fitting and unweighted validation for all three
 supported settings. R2's singleton/constant-target behavior follows the native
 source-compatible metric. Existing solver and numerical tie limits remain.
+
+
+## RidgeCV shared named regression scorers
+
+RidgeCV now accepts every name recognized by is_regression_scorer in the
+shared sklearn_named_metrics registry, plus auto. The scoring field is 64
+characters, including neg_mean_absolute_percentage_error without truncation.
+The 13 named options cover R2, explained variance, D2 absolute error, maximum
+error, MAE/MAPE, median absolute error, MSE/RMSE, MSLE/RMSLE and Poisson/Gamma
+deviance (loss names use the standard neg_ scorer prefixes).
+
+The named metric dispatcher supplies LOO sample weights and raw-target-scale
+predictions; explicit folds score unweighted predictions. max_error does not
+accept weights for explicit LOO scoring, matching the source scorer's error.
+Explicit-fold weighted fitting with max_error is supported because validation
+is unweighted. Logarithmic targets/predictions must exceed -1; Poisson and
+Gamma have their existing positive-prediction/target domain rules. A domain
+violation in an explicit validation fold yields NaN, matching GridSearchCV's
+default scoring-failure handling, and full-data refitting still occurs. LOO
+scorer domain errors remain fatal through the package error-stop convention.
+Arbitrary scorer callbacks and classification scorers remain outside this
+regression binding. Existing auto/default and stored-prediction rules apply.
