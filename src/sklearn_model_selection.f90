@@ -7,6 +7,8 @@ module sklearn_model_selection
   use sklearn_sgd_clone,only:clone_quantile_parameters,reset_sgd_fit
   use sklearn_weighted_linear, only: weighted_ridge_loo
   use sklearn_common
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_sparse_ridge_cv,only:sparse_ridge_loo
   use sklearn_resampling
   use sklearn_linear_model
   use sklearn_metrics, only: r2_score
@@ -72,6 +74,8 @@ module sklearn_model_selection
     procedure :: fit_dense=>ridge_cv_fit
     procedure :: fit_dense_weighted=>ridge_cv_weighted,fit_scalar_dw=>ridge_cv_scalar_weight
     procedure::fit_matrix=>ridge_cv_matrix_fit,fit_scalar_dm=>ridge_cv_matrix_scalar_weight
+    procedure::fit_sparse=>ridge_cv_sparse_fit,fit_scalar_sv=>ridge_cv_sparse_scalar
+    procedure::fit_sparse_matrix=>ridge_cv_sparse_matrix,fit_scalar_sm=>ridge_cv_sparse_matrix_scalar
   end type
   interface cross_val_score
     module procedure cross_val_quantile,cross_val_quantile_scalar
@@ -661,4 +665,264 @@ contains
       if(allocated(self%cv_results_))deallocate(self%cv_results_)
     endif
   end subroutine
+  subroutine ridge_cv_sparse_fit(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),intent(in),optional::sample_weight(:)
+    type(ridge) :: model
+    type(linear_regression)::loo_model
+    type(kfold) :: splitter
+    type(index_split), allocatable :: folds(:)
+    real(dp) :: score
+    real(dp),allocatable::prediction(:)
+    logical::valid_score,fit_possible
+    integer :: i,j,best
+    call require(.not.self%positive,'RidgeCV does not support positive coefficients')
+    call require(.not.(self%select_alpha_per_target.and.self%scoring/='auto'), &
+      'sklearn 1.6.1 per-target scoring requires a matrix target')
+    call require(.not.(self%select_alpha_per_target.and.(self%cv/=0.or.allocated(self%splits))), &
+      'cv!=None and alpha_per_target=True are incompatible')
+    if(allocated(self%alphas_selected_))deallocate(self%alphas_selected_)
+    if(allocated(self%best_scores_))deallocate(self%best_scores_)
+    if(allocated(self%cv_scores_per_target_))deallocate(self%cv_scores_per_target_)
+    call require(self%scoring=='auto'.or.is_regression_scorer(self%scoring),'unknown RidgeCV regression scorer')
+    call require(.not.(self%store_cv_results.and.(self%cv/=0.or.allocated(self%splits))), &
+      'cv!=None and store_cv_results=True are incompatible')
+    call x%validate()
+    call require(x%n_rows==size(y).and.x%n_cols>0.and.x%n_rows>0,"RidgeCV sparse dimensions mismatch")
+    call require(all(ieee_is_finite(x%data)),"RidgeCV sparse data must be finite")
+    call check_x(reshape(y,[size(y),1]))
+    if(present(sample_weight))then
+      call require(size(sample_weight)==size(y),'RidgeCV sample weight length mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'RidgeCV sample weights must be finite')
+      call require(all(sample_weight>=0),'RidgeCV sample weights must be nonnegative')
+    endif
+    if(.not.allocated(self%alphas)) self%alphas=[0.1_dp,1._dp,10._dp]
+    model%fit_intercept=self%fit_intercept
+    if(self%cv==0.and..not.allocated(self%splits)) then
+      loo_model%fit_intercept=self%fit_intercept
+      if(self%store_cv_results)then
+        if(allocated(self%cv_results_multi_))deallocate(self%cv_results_multi_)
+        call sparse_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
+          sample_weight,self%cv_results_,self%scoring)
+      else
+        call sparse_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
+          sample_weight,scoring=self%scoring)
+      endif
+      model%coef_=loo_model%coef_;model%intercept_=loo_model%intercept_;model%rank_=loo_model%rank_
+      model%coef_matrix_=reshape(model%coef_,[1,x%n_cols]);model%intercepts_=[model%intercept_]
+      model%n_features_in_=x%n_cols;model%n_targets_=1;model%matrix_target_=.false.
+      model%solver_='eigen';model%converged_=.true.
+      self%ridge=model
+      if(self%select_alpha_per_target)then
+        self%alphas_selected_=[self%alpha_];self%best_scores_=[self%best_score_]
+        self%cv_scores_per_target_=reshape(self%cv_scores_,[1,size(self%alphas)])
+      endif
+      self%alpha=self%alpha_; return
+    end if
+    if(allocated(self%splits))then
+      call require(size(self%splits)>0,'RidgeCV needs at least one explicit split')
+      folds=self%splits
+      do j=1,size(folds)
+        call require(allocated(folds(j)%train).and.allocated(folds(j)%test),'RidgeCV split indices must be allocated')
+        call require(all(folds(j)%train>=1).and.all(folds(j)%train<=size(y)),'RidgeCV train index out of bounds')
+        call require(all(folds(j)%test>=1).and.all(folds(j)%test<=size(y)),'RidgeCV test index out of bounds')
+      enddo
+    else
+      call require(self%cv>=2,'RidgeCV cv must be zero (LOO) or at least two')
+      splitter%n_splits=self%cv;folds=splitter%split(size(y))
+    endif
+    call require(all(ieee_is_finite(self%alphas)),'RidgeCV alphas must be finite')
+    call require(size(self%alphas)>0.and.all(self%alphas>=0),'invalid ridge CV alphas')
+    fit_possible=.false.
+    do j=1,size(folds)
+      if(size(folds(j)%train)==0)cycle
+      if(present(sample_weight))then
+        if(model%fit_intercept.and.all(sample_weight(folds(j)%train)==0))cycle
+      endif
+      fit_possible=.true.
+    enddo
+    call require(fit_possible,'all RidgeCV training folds failed')
+    self%cv_scores_=self%alphas*0
+    do i=1,size(self%alphas)
+      model%alpha=self%alphas(i); score=0
+      do j=1,size(folds)
+        if(size(folds(j)%train)==0.or.size(folds(j)%test)==0)then
+          score=ieee_value(0._dp,ieee_quiet_nan)
+          cycle
+        endif
+        if(present(sample_weight))then
+          ! GridSearchCV records a failed zero-mass centered training fold as
+          ! NaN, then still refits the selected candidate on the full data.
+          if(model%fit_intercept.and.all(sample_weight(folds(j)%train)==0))then
+            score=ieee_value(0._dp,ieee_quiet_nan)
+            cycle
+          endif
+          call model%fit(ridge_cv_rows(x,folds(j)%train),y(folds(j)%train),sample_weight(folds(j)%train))
+        else
+          call model%fit(ridge_cv_rows(x,folds(j)%train),y(folds(j)%train))
+        endif
+        if(self%scoring=='auto')then
+          score=score+r2_score(y(folds(j)%test),model%predict(ridge_cv_rows(x,folds(j)%test)))
+        else
+          prediction=model%predict(ridge_cv_rows(x,folds(j)%test));valid_score=.true.
+          ! Source GridSearchCV records a metric-domain exception as NaN.
+          select case(trim(self%scoring))
+          case('neg_mean_squared_log_error','neg_root_mean_squared_log_error')
+            valid_score=all(y(folds(j)%test)>-1).and.all(prediction>-1)
+          case('neg_mean_poisson_deviance')
+            valid_score=all(y(folds(j)%test)>=0).and.all(prediction>0)
+          case('neg_mean_gamma_deviance')
+            valid_score=all(y(folds(j)%test)>0).and.all(prediction>0)
+          end select
+          if(valid_score)then
+            score=score+named_regression_score(self%scoring,y(folds(j)%test),prediction)
+          else
+            score=ieee_value(0._dp,ieee_quiet_nan)
+          endif
+        endif
+      end do
+      self%cv_scores_(i)=score/size(folds)
+    end do
+    best=1
+    do i=2,size(self%alphas)
+      if(ieee_is_nan(self%cv_scores_(i)))cycle
+      if(ieee_is_nan(self%cv_scores_(best)))then
+        best=i
+      else if(self%cv_scores_(i)>self%cv_scores_(best))then
+        best=i
+      endif
+    enddo
+    self%alpha_=self%alphas(best)
+    self%best_score_=self%cv_scores_(best); self%alpha=self%alpha_
+    model%alpha=self%alpha_
+    if(present(sample_weight))then
+      call model%fit(x,y,sample_weight)
+    else
+      call model%fit(x,y)
+    endif
+    self%ridge=model
+  end subroutine
+  subroutine ridge_cv_sparse_matrix(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(ridge_cv)::column
+    type(ridge)::model
+    type(linear_regression)::loo_model
+    real(dp)::selected,selected_score
+    real(dp),allocatable::single_scores(:)
+    real(dp),allocatable::scores(:,:),stored(:,:,:)
+    logical::loo,unsupported_matrix_metric
+    integer::k,j,best
+    call require(.not.self%positive,'RidgeCV does not support positive coefficients')
+    call require(.not.(self%select_alpha_per_target.and.(self%cv/=0.or.allocated(self%splits))), &
+      'cv!=None and alpha_per_target=True are incompatible')
+    if(allocated(self%alphas_selected_))deallocate(self%alphas_selected_)
+    if(allocated(self%best_scores_))deallocate(self%best_scores_)
+    if(allocated(self%cv_scores_per_target_))deallocate(self%cv_scores_per_target_)
+    call x%validate();call check_x(y)
+    call require(x%n_rows>0.and.x%n_cols>0.and.all(ieee_is_finite(x%data)),"invalid RidgeCV sparse design")
+    call require(x%n_rows==size(y,1),'RidgeCV target sample count mismatch')
+    loo=self%cv==0.and..not.allocated(self%splits)
+    unsupported_matrix_metric=.not.self%select_alpha_per_target.and.size(y,2)>1.and.(self%scoring=='neg_max_error'.or. &
+      self%scoring=='neg_mean_gamma_deviance'.or.self%scoring=='neg_mean_poisson_deviance')
+    call require(.not.(loo.and.unsupported_matrix_metric),'RidgeCV scorer does not support multiple outputs')
+    column%cv=self%cv;column%fit_intercept=self%fit_intercept;column%scoring=self%scoring
+    column%store_cv_results=self%store_cv_results
+    if(allocated(self%alphas))column%alphas=self%alphas
+    if(allocated(self%splits))column%splits=self%splits
+    if(self%select_alpha_per_target)allocate(self%alphas_selected_(size(y,2)),self%best_scores_(size(y,2)))
+    do k=1,size(y,2)
+      if(present(sample_weight))then
+        call column%fit(x,y(:,k),sample_weight)
+      else
+        call column%fit(x,y(:,k))
+      endif
+      if(k==1)then
+        self%alphas=column%alphas
+        allocate(scores(size(self%alphas),size(y,2)))
+        if(self%store_cv_results)allocate(stored(size(y,1),size(y,2),size(self%alphas)))
+      endif
+      scores(:,k)=column%cv_scores_
+      if(self%select_alpha_per_target)then
+        self%alphas_selected_(k)=column%alpha_;self%best_scores_(k)=column%best_score_
+      endif
+      if(self%store_cv_results)stored(:,k,:)=column%cv_results_
+    enddo
+    self%cv_scores_=sum(scores,dim=2)/size(y,2)
+    if(unsupported_matrix_metric)self%cv_scores_=ieee_value(0._dp,ieee_quiet_nan)
+    best=1
+    do j=2,size(self%alphas)
+      if(ieee_is_nan(self%cv_scores_(j)))cycle
+      if(ieee_is_nan(self%cv_scores_(best)))then
+        best=j
+      else if(self%cv_scores_(j)>self%cv_scores_(best))then
+        best=j
+      endif
+    enddo
+    self%alpha_=self%alphas(best);self%best_score_=self%cv_scores_(best)
+    if(self%select_alpha_per_target)then
+      self%cv_scores_per_target_=transpose(scores)
+      self%alpha_=self%alphas_selected_(1);self%best_score_=self%best_scores_(1)
+    endif
+    model%alpha=self%alpha_;model%fit_intercept=self%fit_intercept
+    if(self%select_alpha_per_target)model%alpha_per_target=self%alphas_selected_
+    if(loo)then
+      allocate(model%coef_matrix_(size(y,2),x%n_cols),model%intercepts_(size(y,2)))
+      loo_model%fit_intercept=self%fit_intercept
+      do k=1,size(y,2)
+        selected=self%alpha_
+        if(self%select_alpha_per_target)selected=self%alphas_selected_(k)
+        call sparse_ridge_loo(loo_model,x,y(:,k),[selected],model%alpha,selected_score,single_scores,sample_weight)
+        model%coef_matrix_(k,:)=loo_model%coef_;model%intercepts_(k)=loo_model%intercept_
+      enddo
+      model%n_features_in_=x%n_cols;model%n_targets_=size(y,2);model%matrix_target_=.true.
+      model%solver_='eigen';model%converged_=.true.
+      model%alpha=self%alpha_
+    else
+      call model%fit(x,y,sample_weight)
+    endif
+    self%ridge=model
+    if(loo.and.size(y,2)==1)then
+      self%matrix_target_=.false.;self%coef_=self%coef_matrix_(1,:);self%intercept_=self%intercepts_(1)
+    endif
+    if(self%store_cv_results)then
+      self%cv_results_multi_=stored
+      if(allocated(self%cv_results_))deallocate(self%cv_results_)
+    endif
+  end subroutine
+  subroutine ridge_cv_sparse_scalar(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:),sample_weight
+    call require(self%cv/=0.or.allocated(self%splits).or.self%scoring=='auto', &
+      'explicit RidgeCV LOO scoring requires array sample weights, as in sklearn 1.6.1')
+    call ridge_cv_sparse_fit(self,x,y,spread(sample_weight,1,x%n_rows))
+  end subroutine
+  subroutine ridge_cv_sparse_matrix_scalar(self,x,y,sample_weight)
+    class(ridge_cv),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:),sample_weight
+    call require(self%cv/=0.or.allocated(self%splits).or.self%scoring=='auto', &
+      'explicit RidgeCV LOO scoring requires array sample weights, as in sklearn 1.6.1')
+    call ridge_cv_sparse_matrix(self,x,y,spread(sample_weight,1,x%n_rows))
+  end subroutine
+  function ridge_cv_rows(x,rows)result(z)
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::rows(:)
+    type(csr_matrix)::z
+    integer::i,a,b,offset
+    z%n_rows=size(rows);z%n_cols=x%n_cols;allocate(z%indptr(size(rows)+1));z%indptr(1)=1
+    do i=1,size(rows)
+      z%indptr(i+1)=z%indptr(i)+x%indptr(rows(i)+1)-x%indptr(rows(i))
+    enddo
+    allocate(z%indices(z%indptr(size(rows)+1)-1),z%data(z%indptr(size(rows)+1)-1))
+    do i=1,size(rows)
+      a=x%indptr(rows(i));b=x%indptr(rows(i)+1)-1;offset=z%indptr(i)
+      z%indices(offset:offset+b-a)=x%indices(a:b);z%data(offset:offset+b-a)=x%data(a:b)
+    enddo
+  end function
 end module

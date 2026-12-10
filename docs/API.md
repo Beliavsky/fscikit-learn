@@ -20779,3 +20779,28 @@ alpha_per_target=True and an explicit scorer; the native binding rejects that
 combination. Use a one-column matrix for that source-supported route. Vector
 auto LOO is supported and exposes one-entry learned vectors. Existing scalar-
 weight LOO scorer restrictions and numerical/working-range limits apply.
+
+
+## CSR RidgeCV
+
+RidgeCV overrides inherited Ridge CSR fitting for vector/matrix targets and
+scalar/vector sample weights. Default LOO uses a centered sparse row Gram
+matrix for n_samples<=n_features and a centered feature covariance matrix
+otherwise, with an unpenalized intercept dimension. The input CSR design is
+never converted to a full dense matrix. Dense decomposition storage is
+O(min(n_samples,n_features+1)**2), plus feature vectors and optional stored
+LOO tensors. A native Jacobi eigensolver is used; exact LAPACK reduction order
+is not promised. The default adaptive route is exposed; explicit gcv_mode
+selection and CSC/COO overloads remain open work.
+
+Explicit CV fits and predicts CSR row subsets, preserving repeated/ordered
+indices, scalar/vector weights and existing scorer/domain rules. LOO supports
+shared or independent target penalties, original-scale named-scorer predictions
+and weighted squared-error storage. Matrix LOO builds final coefficients from
+the chosen spectral solution rather than an iterative sparse refit. Decomposition
+work is currently repeated across targets and for final shared-alpha selection;
+this is a performance limitation. Sparse input values, indices and pointers
+remain unchanged, including duplicates, unsorted columns and explicit zeros.
+Existing learned-vector and stored-result lifecycle conventions apply across
+dense/CSR refits. Sparse support here does not imply arbitrary Pipeline/search
+base dispatch or other sparse formats.

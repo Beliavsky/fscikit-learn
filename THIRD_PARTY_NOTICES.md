@@ -1,3 +1,12 @@
+## CSR RidgeCV
+
+Sparse LOO Gram/covariance decomposition, unpenalized intercept handling and
+CV score selection follow scikit-learn 1.6.1 `linear_model/_ridge.py` under
+its existing BSD terms. Original CSR traversal, Jacobi eigensolver integration,
+rank-specific Fortran state and typed overloads are MIT. Source hashes are in
+`validation/ridge_cv_sparse_sources.json`; retained sklearn terms are in
+`LICENSES/scikit-learn-COPYING`.
+
 ## RidgeCV independent target penalties
 
 Per-target LOO penalty selection follows scikit-learn 1.6.1

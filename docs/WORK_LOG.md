@@ -22721,3 +22721,69 @@ bytes. Hash-preserving compression of 666 retained files saved
 after cleanup. Sources, objects, modules, archives, reports and diagnostics
 remain; no owned executables remain. Protected user files were not modified
 or staged. Full sklearn translation remains unfinished.
+
+
+## CSR RidgeCV fitting (2026-12-09)
+
+Added real64 CSR vector/matrix target fits with scalar/vector sample weights.
+Default LOO builds a centered row Gram or feature covariance matrix according
+to shape, retaining an unpenalized intercept direction without densifying the
+full sparse design. Learned coefficients come from the selected spectral
+solution; common and per-target penalty selection and stored weighted errors/
+predictions are supported. Explicit integer CV and ordered index plans operate
+on CSR subsets with existing scorer, domain and failed-fold conventions.
+Duplicates, unsorted columns and explicit zeros are retained in the input.
+The public typed overloads replace the former inherited RidgeCV rejection.
+
+A new native test covers dense equivalence, weighted multioutput LOO tensors,
+independent alpha selection, integer folds, duplicate entries, input retention
+and a four-row/100,000-column sparse design. The implementation uses native
+Jacobi decompositions and repeats them across output columns/final selection;
+performance and backend-specific rounding remain separate from API coverage.
+Explicit gcv_mode, CSC/COO routes and broader composition dispatch remain open.
+Source provenance is validation/ridge_cv_sparse_sources.json, with sklearn BSD
+terms retained. Original sparse traversal and typed integration remain MIT.
+Core estimator-name counts are unchanged; full translation remains unfinished.
+
+
+The expanded sparse source inventory has 1,004 configurations, 10,040 result
+groups and six matching rejections. It includes one-row/singular designs and
+zero-weight observations in addition to tall/wide matrices, vector/matrix
+targets, scorer/weight modes, shared/independent penalties and explicit plans.
+Four strict fields differ in case 1002 (n=3,p=7,intercept,weights=[0,1,1]):
+alpha, intercepts, coefficients and predictions. Candidate scores and stored
+errors pass at the unchanged 3e-8 gate, but tiny eigensolver/reduction rounding
+changes a nearly tied shared-alpha decision (native 1 versus source 10). These
+fields remain failures; they are not discarded or converted to passes. Earlier
+preflight data and the complete expanded fixtures/failure arrays are retained.
+The native test additionally verifies IEEE flags and halting-mode preservation.
+
+
+Fresh fpm/public-facade integration passes with 320 dependency artifacts and
+3,872 frozen inputs. Both checked and optimized profiles pass sixteen native
+suites. Each sparse grid retains all 1,004 configurations/10,040 result groups,
+six matching rejections and exactly the four fields in case 1002 described
+above. Complete sparse failure arrays and source fixtures are identical
+between profiles. No tolerance is relaxed or failure converted to a pass.
+
+Both profiles pass all 2,420 per-target groups, 3,549 shared-matrix groups,
+2,160 explicit-plan groups, 2,280 registry groups, 1,800 scoring groups, 374
+vector-storage groups and 3,579 stacking groups across 193 fixtures. Complete
+previous scalar-target output is byte-identical per profile, including the
+ten retained differing fields in two known configurations. All 192 original
+baseline groups retain old/new numerical output and three existing Euclidean
+distance source differences. The new sparse core and interface consumers are
+checked and separately built with -O3; drivers/dependencies remain checked.
+Evidence is retained under validation/results/ridge_cv_sparse. The broader
+translation, sparse-format/API coverage and numerical parity remain unfinished.
+
+
+Terminal source/dependency/binary/reference audits pass. Cleanup removed
+54 verified owned validation TEMP executables, recovering 1,210,716,839
+stored bytes. Hash-preserving compression of 672 retained files saved
+73,870,346 additional bytes. Earlier preflight cleanup removed
+2 verified owned executables and recovered 26,375,655 stored bytes.
+Combined recovery is 1,310,962,840 bytes (about 1.22 GiB). Frozen
+source/dependency hashes pass after cleanup. Sources, objects, modules,
+archives, reports and diagnostics remain; no owned validation/preflight
+executables remain. Protected user files were not modified or staged.
