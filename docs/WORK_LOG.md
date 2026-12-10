@@ -22410,3 +22410,48 @@ saved 72,995,818 bytes by compression. No owned executables remain; sources,
 objects, modules, archives, logs and reports are retained. Protected user
 files are unchanged. The validation controller recreates its baseline binary
 rather than relying on a deleted executable.
+
+
+## RidgeCV stored leave-one-out results (2026-12-09)
+
+Added store_cv_results and the owned cv_results_(sample,alpha) matrix to the
+public single-target RidgeCV interface. The optional internal capture reuses
+the exact error vector already used to select each alpha; it introduces no
+new numerical solver or runtime. Stored squared LOO residuals include sample
+weights, and their negative means equal cv_scores_. Scalar/vector weights,
+intercept controls, zero-weight observations and singleton NaNs are covered.
+Explicit CV with storage enabled is rejected, as in source. Fresh disabled
+estimators leave the array unallocated. Enabled refits replace its shape;
+subsequently disabled refits intentionally retain the previous array even
+when sample counts, alphas or CV mode change, matching the installed source.
+The legacy store_cv_values alias and matrix-target result tensors remain
+outside this interface.
+
+Fresh fpm/facade integration passes with 319 dependency artifacts and 3,841
+frozen inputs. Both checked and optimized profiles pass ten native suites,
+including an independent direct weighted leave-one-out refit identity. Each
+profile matches all 137 stored-result/lifecycle fixtures and 374 comparison
+groups, with one matching incompatible-CV rejection. Source fixtures and
+complete native output are retained. Existing 480-case/3,840-group weighted
+RidgeCV output is byte-identical to the preceding commit in each profile;
+its two previously documented configurations retain ten strict differing
+fields. No comparison tolerance is relaxed and no retained failure becomes
+a pass. Both profiles also pass 3,579 stacking groups across 193 fixtures.
+All 192 original baseline groups retain unchanged old/new numerical values,
+including the three already recorded Euclidean-distance source differences.
+
+The updated numerical modules and interface consumer are checked with -O3;
+drivers and dependencies retain checked settings. Source/license/provenance
+and interface hashes pass. Original native integration remains MIT and
+existing sklearn BSD terms are retained. Evidence is under
+validation/results/ridge_cv_results; source hashes are recorded in
+validation/ridge_cv_results_sources.json. Estimator-name counts are unchanged
+and broader API, storage and numerical translation remain unfinished.
+
+
+Terminal cleanup removed 30 individually verified owned TEMP
+executables, recovering 677,076,420 stored bytes. Hash-preserving
+compression of 666 retained files saved 73,202,701 more bytes.
+Post-cleanup source/dependency hashes pass. Sources, objects, modules, archives,
+reports and diagnostics remain; no owned executables remain. Protected user
+files were not modified or staged.

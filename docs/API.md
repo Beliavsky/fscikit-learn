@@ -20629,3 +20629,22 @@ CV mode on refit replaces parent fitted state. Sparse and matrix-target
 RidgeCV fits, gcv_mode controls, stored per-observation CV results and per-target
 alpha selection remain outside this standalone interface. The internal LOO
 numerics and their documented working-range limits remain in use.
+
+
+## RidgeCV stored leave-one-out errors
+
+Set model%store_cv_results=.true. before fitting ridge_cv to populate
+model%cv_results_(n_samples,n_alphas). For the supported vector-target,
+default-scoring LOO path, each entry is the squared leave-one-out residual,
+including the corresponding sample-weight factor. The negative column means
+are cv_scores_; weights are not normalized to sum one. Scalar weights follow
+the same rule. The option defaults to false, with cv_results_ unallocated on
+a fresh estimator, and allocates O(n_samples*n_alphas) storage only when enabled.
+It is incompatible with explicit cv>=2, matching sklearn 1.6.1.
+
+An enabled refit replaces the stored array and its shape. As in the installed
+source, disabling storage on an already fitted estimator preserves its previous
+cv_results_ unchanged, even when new sample counts, alphas or CV strategies
+are used. Those retained values describe the earlier enabled fit. Source's
+legacy store_cv_values alias is not exposed. Matrix-target error tensors and
+non-default LOO scoring remain outside this single-target interface.

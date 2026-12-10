@@ -98,12 +98,13 @@ contains
     model%coef_=matmul(v,projection); model%intercept_=ym-dot_product(xm,model%coef_)
   end subroutine
 
-  subroutine weighted_ridge_loo(model,x,y,alphas,alpha_best,best_score,scores,sample_weight)
+  subroutine weighted_ridge_loo(model,x,y,alphas,alpha_best,best_score,scores,sample_weight,cv_results)
     class(linear_regression), intent(inout) :: model
     real(dp), intent(in) :: x(:,:),y(:),alphas(:)
     real(dp), intent(out) :: alpha_best,best_score
     real(dp), allocatable, intent(out) :: scores(:)
     real(dp), intent(in), optional :: sample_weight(:)
+    real(dp), allocatable, intent(out), optional :: cv_results(:,:)
     real(dp) :: w(size(y)),a(size(x,1),size(x,2)),b(size(y)),xm(size(x,2)),ym,total,cutoff,score,r
     real(dp) :: s(size(x,2)),u(size(x,1),size(x,2)),v(size(x,2),size(x,2)),projection(size(x,2))
     real(dp) :: outside(size(y)),remainder(size(y)),inverse(size(x,2)),dual(size(y)),diagonal(size(y)),errors(size(y))
@@ -148,6 +149,7 @@ contains
       outside=0; where(w>0) remainder=0
     end if
     remainder=max(0._dp,remainder); allocate(scores(size(alphas))); best=1
+    if(present(cv_results))allocate(cv_results(size(y),size(alphas)))
     do j=1,size(alphas)
       inverse=0
       where(s>0) inverse=1/(s*s+alphas(j))
@@ -162,6 +164,7 @@ contains
       ! component exactly, leaving the undefined LOO ratio 0/0. A rounded
       ! residual projector must not turn that undefined score into zero.
       if(size(y)==1.and.model%fit_intercept)errors=ieee_value(0._dp,ieee_quiet_nan)
+      if(present(cv_results))cv_results(:,j)=errors
       score=-ieee_mean(errors); scores(j)=score
       if(j==1) then
         best=1

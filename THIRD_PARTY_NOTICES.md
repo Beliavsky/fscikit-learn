@@ -1,3 +1,12 @@
+## RidgeCV stored leave-one-out results
+
+The optional per-observation RidgeCV error matrix follows scikit-learn 1.6.1
+`linear_model/_ridge.py::_RidgeGCV.fit` and `_BaseRidgeCV.fit`, including
+sample-weight scaling and retained results when storage is subsequently
+disabled. Existing sklearn BSD terms apply. Optional Fortran storage and typed
+shape/lifecycle adapters are original MIT integration. Source hashes are in
+`validation/ridge_cv_results_sources.json`.
+
 ## Public weighted RidgeCV
 
 The public weighted RidgeCV routes follow scikit-learn 1.6.1

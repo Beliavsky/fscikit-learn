@@ -58,7 +58,8 @@ module sklearn_model_selection
     procedure :: split=>predefined_indices
   end type
   type, extends(ridge) :: ridge_cv
-    real(dp), allocatable :: alphas(:),cv_scores_(:)
+    real(dp), allocatable :: alphas(:),cv_scores_(:),cv_results_(:,:)
+    logical :: store_cv_results=.false.
     integer :: cv=0
     real(dp) :: alpha_=0,best_score_=0
   contains
@@ -446,6 +447,8 @@ contains
     real(dp) :: score
     integer :: i,j,best
     call require(.not.self%positive,'RidgeCV does not support positive coefficients')
+    call require(.not.(self%store_cv_results.and.self%cv/=0), &
+      'cv!=None and store_cv_results=True are incompatible')
     call check_xy(x,size(y))
     call check_x(reshape(y,[size(y),1]))
     if(present(sample_weight))then
@@ -457,7 +460,12 @@ contains
     model%fit_intercept=self%fit_intercept
     if(self%cv==0) then
       loo_model%fit_intercept=self%fit_intercept
-      call weighted_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_,sample_weight)
+      if(self%store_cv_results)then
+        call weighted_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_, &
+          sample_weight,self%cv_results_)
+      else
+        call weighted_ridge_loo(loo_model,x,y,self%alphas,self%alpha_,self%best_score_,self%cv_scores_,sample_weight)
+      endif
       model%coef_=loo_model%coef_;model%intercept_=loo_model%intercept_;model%rank_=loo_model%rank_
       model%coef_matrix_=reshape(model%coef_,[1,size(x,2)]);model%intercepts_=[model%intercept_]
       model%n_features_in_=size(x,2);model%n_targets_=1;model%matrix_target_=.false.
