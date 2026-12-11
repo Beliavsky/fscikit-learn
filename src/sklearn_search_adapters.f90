@@ -1319,7 +1319,7 @@ contains
           else if(name=='scoring')then
             model%scoring='auto'
             if(value%kind/=5)model%scoring=value%as_text()
-            nullify(model%score_function)
+            nullify(model%score_function,model%matrix_score_function)
           else
             model%min_features_to_select=value%as_integer()
           endif

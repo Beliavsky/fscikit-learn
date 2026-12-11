@@ -5,13 +5,25 @@ module sklearn_recursive_scoring
   use sklearn_sparse,only:csr_matrix
   use sklearn_recursive_bases,only:recursive_regression,recursive_labels,recursive_probabilities,recursive_decisions
   use sklearn_named_metrics,only:known_scorer,is_regression_scorer,named_regression_score,named_label_score
+  use sklearn_named_metrics,only:named_regression_matrix_score
   use sklearn_metrics,only:r2_score,accuracy_score,roc_auc_score,average_precision_score,top_k_accuracy_score,log_loss,brier_score_loss
   use sklearn_matrix_classification,only:classifier_metadata,matrix_classifier_method
   use sklearn_response_storage,only:matrix_prediction
+  use sklearn_matrix_regression,only:predict_matrix_regressor
+  use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso
   implicit none
   private
   public::recursive_cv_scorer,recursive_cv_score,validate_recursive_scorer
+  public::recursive_matrix_cv_scorer,recursive_matrix_cv_score
+  public::validate_recursive_matrix_score_weights
   abstract interface
+    real(dp)function recursive_matrix_cv_scorer(model,y,x,stored,sample_weight)result(value)
+      import dp,csr_matrix
+      class(*),intent(in)::model
+      real(dp),intent(in)::y(:,:)
+      real(dp),optional,intent(in)::x(:,:),sample_weight(:)
+      type(csr_matrix),optional,intent(in)::stored
+    end function
     real(dp)function recursive_cv_scorer(model,x,stored,yr,yi,sample_weight)result(value)
       import dp,csr_matrix
       class(*),intent(in)::model
@@ -21,6 +33,43 @@ module sklearn_recursive_scoring
     end function
   end interface
 contains
+  subroutine validate_recursive_matrix_score_weights(model,sample_weight)
+    class(*),intent(in)::model
+    real(dp),optional,intent(in)::sample_weight(:)
+    if(.not.present(sample_weight))return
+    ! These exact Source 1.6.1 classes have invalid inherited check_input
+    ! metadata requests. Their CV subclasses have different valid requests.
+    select type(model)
+    type is(multi_task_elastic_net)
+      call require(.false.,'Source multi-task scoring metadata has invalid check_input requests')
+    type is(multi_task_lasso)
+      call require(.false.,'Source multi-task scoring metadata has invalid check_input requests')
+    end select
+  end subroutine
+  real(dp)function recursive_matrix_cv_score(model,name,callback,y,x,stored,sample_weight)result(value)
+    class(*),intent(in)::model
+    character(*),intent(in)::name
+    procedure(recursive_matrix_cv_scorer),pointer,intent(in)::callback
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::x(:,:),sample_weight(:)
+    type(csr_matrix),optional,intent(in)::stored
+    real(dp),allocatable::prediction(:,:)
+    call validate_recursive_matrix_score_weights(model,sample_weight)
+    if(associated(callback))then
+      value=callback(model,y,x,stored,sample_weight);return
+    endif
+    call require(name=='auto'.or.is_regression_scorer(name),'RFECV matrix regression requires a regression scorer')
+    if(present(stored))then
+      prediction=predict_matrix_regressor(model,stored)
+    else
+      prediction=predict_matrix_regressor(model,x)
+    endif
+    if(name=='auto')then
+      value=r2_score(y,prediction,sample_weight=sample_weight)
+    else
+      value=named_regression_matrix_score(name,y,prediction,sample_weight)
+    endif
+  end function
   subroutine validate_recursive_scorer(name,callback)
     character(*),intent(in)::name
     procedure(recursive_cv_scorer),pointer,intent(in)::callback

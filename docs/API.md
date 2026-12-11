@@ -21574,3 +21574,71 @@ ordinary-probability underflow are specifically exercised for Gaussian Naive
 Bayes. SGD delegates its existing base log-response implementation, which
 takes logarithms of ordinary probabilities and returns negative infinity for
 zeros; no additional SGD underflow-stability guarantee is introduced.
+
+
+## Recursive multiresponse regression targets (2026-12-10)
+
+RFE and RFECV add real64 rank-two regression targets for dense, CSR and CSC
+feature matrices. fit and fit_transform resolve by target rank. predict_matrix
+returns (samples, outputs); score accepts the matrix target and independent
+sample weights. CSC fit_transform returns CSR, following the existing selector
+transform contract. n_outputs_ and matrix_target_ are native learned-shape
+metadata and are cleared by reset_search_clone. One-column target matrices
+remain matrix-valued in this typed prediction adapter, even when the Source
+base returns a vector; reference evidence records both ranks without changing
+Source values.
+
+The shared elimination engine fits native matrix-regressor adapters and sums
+squared coefficient importance over responses, or uses tree/forest feature
+importance and user importance callbacks. LinearRegression/Ridge/ElasticNet
+matrix coefficients and multi-task coefficients are read from their fitted
+matrix storage. Stage clones reset warm learned state while preserving owned
+constructor options. Base-specific matrix/sparse/weight restrictions remain.
+fit_transform, names, selected masks/ranks and inverse maps retain their earlier
+contracts. The supported base set follows sklearn_matrix_regression; unsupported
+auto importance still fails at an actual elimination stage.
+
+RFECV slices target rows, fit weights and scoring weights independently through
+integer or owned iterable CV plans. Registered regression scorers use the
+existing matrix metrics. max_error and Poisson/Gamma deviance scorers reject
+multiple responses, as Source does. matrix_score_function is the typed matrix
+counterpart of score_function: its interface is (model,y,x,stored,sample_weight),
+with one of dense x / canonical CSR stored supplied. Fold callbacks receive a
+fitted base and selected columns; public callbacks receive RFECV and original
+columns. Vector callbacks remain separate and are rejected for matrix fitting.
+
+Exact MultiTaskElasticNet and MultiTaskLasso in sklearn 1.6.1 have invalid
+inherited check_input metadata requests. Weighted wrapper scoring and RFECV
+scoring-weight requests reproduce that controlled rejection; valid unweighted
+algorithm calls remain supported. CV subclasses are not blanket-rejected.
+The earlier general Python metadata-routing limitation remains: explicit native
+cv_sample_weight represents requested scorer weights. Reference configurations
+request those weights with explicit scorers in both APIs. Original None-scorer
+routing errors are retained separately, with a typed-route difference probe.
+
+Pipeline forwards matrix targets to recursive tails and intermediate recursive
+transformers, including nested storage paths. Matrix prediction/scoring and
+registered nested selector/base parameters work through matrix model selection.
+Intermediate fit-weight routing, general Python metadata routing, multioutput
+classification targets, additional dtypes and recoverable errors remain outside
+this increment. It adds no estimator type, external dependency or algorithm
+extension. Original adapters are MIT with retained upstream BSD attribution.
+Validation is being completed before the terminal record is appended.
+
+
+Minimal multiresponse selector usage (real64 x/y/x_query; y has one column
+per response):
+
+```fortran
+type(rfe) :: selector
+type(ridge) :: base
+real(dp), allocatable :: prediction(:,:)
+selector%n_features_to_select = 3
+allocate(selector%estimator, source=base)
+call selector%fit(x, y)
+prediction = selector%predict_matrix(x_query)
+```
+
+The same fit/score generics accept CSR or CSC feature objects with rank-two y.
+For RFECV use type(rfecv), configure cv or cv_splits, and optionally select a
+registered regression scoring name or matrix_score_function callback.

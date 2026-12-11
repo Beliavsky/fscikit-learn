@@ -244,24 +244,25 @@ contains
       next=inverse_step_storage(self%steps(i)%model,z);call move_composition(next,z)
     end do
   end function
-  recursive function train_transform_storage(model,x,names,do_transform,yr,yi)result(z)
+  recursive function train_transform_storage(model,x,names,do_transform,yr,yi,ym)result(z)
     class(*),intent(inout)::model
     type(composition_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::names(:)
     logical,intent(in)::do_transform
     real(dp),optional,intent(in)::yr(:)
     integer,optional,intent(in)::yi(:)
+    real(dp),optional,intent(in)::ym(:,:)
     type(composition_matrix)::z,input
     select type(model)
     type is(pipeline)
-      input=x;call fit_storage_core(model,input,names,do_transform,z,yr,yi)
+      input=x;call fit_storage_core(model,input,names,do_transform,z,yr,yi,ym)
     class default
       if(allocated(x%dense))then
         select type(model)
         type is(select_from_model)
           z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
         class is(rfe)
-          z=recursive_fit_input(model,x,names,do_transform,yr,yi)
+          z=recursive_fit_input(model,x,names,do_transform,yr,yi,ym=ym)
         type is(sequential_feature_selector)
           z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
         type is(select_k_best)
@@ -289,7 +290,7 @@ contains
           end if
           if(do_transform)z%sparse=model%transform(x%sparse)
         class is(rfe)
-          z=recursive_fit_input(model,x,names,do_transform,yr,yi)
+          z=recursive_fit_input(model,x,names,do_transform,yr,yi,ym=ym)
         type is(sequential_feature_selector)
           call require(present(yr).or.present(yi),'Pipeline supervised transformer requires a vector target')
           if(present(yi))then
@@ -391,8 +392,7 @@ contains
     input%sparse=x
     select type(model)
     class is(rfe)
-      call require(.not.present(ym),'Pipeline recursive selector requires vector targets')
-      discard=recursive_fit_input(model,input,names,.false.,yr,yi,weights)
+      discard=recursive_fit_input(model,input,names,.false.,yr,yi,weights,ym)
       if(recursive_kind(model)==1)call record_classes(self,model)
       return
     type is(pipeline)
@@ -774,6 +774,8 @@ contains
     select type(model=>self%steps(n)%model)
     type is(pipeline)
       y=predict_matrix_storage_core(model,z)
+    class is(rfe)
+      y=recursive_matrix_predict_input(model,z)
     type is(frozen_estimator)
       if(component_predictor_supported(model))then
         vector=real(model%bridge_component_labels(z),dp);y=reshape(vector,[size(vector),1]);return
@@ -870,6 +872,7 @@ contains
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
     select type(model=>self%steps(n)%model)
     type is(pipeline);value=score_matrix_storage_core(model,z,y,sample_weight)
+    class is(rfe);value=recursive_matrix_score_input(model,z,y,sample_weight)
     type is(frozen_estimator)
       call require(allocated(z%dense),'Pipeline frozen estimator has no CSR score bridge');value=model%score(z%dense,y,sample_weight)
     type is(transformed_target_regressor)
@@ -1419,7 +1422,7 @@ contains
               call require(.false.,'Pipeline final transformer has no native fit weights')
             end select
           end if
-          discard=train_transform_storage(step%model,work,names,.true.,yr,yi)
+          discard=train_transform_storage(step%model,work,names,.true.,yr,yi,ym)
           if(.not.preserves_names(step%model,allocated(work%sparse))) then
             if(allocated(names)) deallocate(names)
           end if
@@ -1466,8 +1469,7 @@ contains
           end if
           select type(model=>step%model)
           class is(rfe)
-            call require(.not.present(ym),'Pipeline recursive selector requires vector targets')
-            discard=recursive_fit_input(model,work,names,.false.,yr,yi,weights)
+            discard=recursive_fit_input(model,work,names,.false.,yr,yi,weights,ym)
             if(recursive_kind(model)==1)call record_classes(self,model)
             cycle
           end select

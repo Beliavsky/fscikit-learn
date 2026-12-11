@@ -134,7 +134,7 @@ def main():
   for case,message in GENERAL_GUARDS.items():reject(folder/'test_recursive_general.exe',case,message)
   for case,message in PARAMETER_GUARDS.items():reject(folder/'test_recursive_parameters.exe',case,message)
   for case,message in CONFIGURED_GUARDS.items():reject(folder/'test_recursive_configured.exe',case,message)
-  composition_guards={'no_target':'requires a vector target','matrix_target':'requires vector targets',
+  composition_guards={'no_target':'requires a vector or matrix target','matrix_target':'X and y sample counts differ',
    'bad_weight_shape':'RFE sample_weight count mismatch','no_proba':'no predict_proba',
    'bad_step':'real recursive step must lie in (0,1)','zero_count':'recursive feature count must be positive',
    'cv_count':'RFECV has no n_features_to_select parameter'}

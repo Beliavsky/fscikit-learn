@@ -5236,3 +5236,9 @@ Direct RFE/RFECV log-probability delegation follows scikit-learn 1.6.1
 feature_selection/_rfe.py (RFE.predict_log_proba), under the retained
 scikit-learn BSD-3-Clause notice. Original dense/CSR/CSC Fortran response
 adapters and validation orchestration are MIT-licensed project code.
+
+Recursive matrix-target regression selection follows scikit-learn 1.6.1
+feature_selection/_rfe.py and _base.py and metrics/_scorer.py and _regression.py.
+Their retained BSD-3-Clause notice applies to upstream material. Original
+Fortran matrix storage, callback, Pipeline and model-selection adapters and
+validation orchestration remain MIT-licensed project code.

@@ -38,7 +38,7 @@ program test_recursive_composition
   call get_command_argument(1,mode)
   select case(trim(mode))
   case('no_target');call reg_tail%fit(x);error stop 'missing vector target accepted'
-  case('matrix_target');call reg_tail%fit(x,reshape(y,[48,1]));error stop 'matrix target accepted'
+  case('matrix_target');call reg_tail%fit(x,reshape(y(:47),[47,1]));error stop 'matrix target row mismatch accepted'
   case('bad_weight_shape');call reg_tail%fit(x,y,w(:47));error stop 'invalid fit weights accepted'
   case('no_proba');call reg_tail%fit(x,y);prob=reg_tail%predict_proba(x);error stop 'regression proba accepted'
   case('bad_step','zero_count','cv_count')

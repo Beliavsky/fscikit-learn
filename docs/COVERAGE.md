@@ -31878,3 +31878,105 @@ rerun. Public breadth remains 225 types / 207 estimator-name counterparts.
 General metadata routing, matrix targets and broader scikit-learn API parity
 remain unfinished. Original integration is MIT with upstream BSD notices; no
 extension, dependency, or estimator type is added and no push is performed.
+
+
+## Recursive multiresponse regression targets (2026-12-10)
+
+RFE and RFECV add real64 rank-two regression targets for dense, CSR and CSC
+feature matrices. fit and fit_transform resolve by target rank. predict_matrix
+returns (samples, outputs); score accepts the matrix target and independent
+sample weights. CSC fit_transform returns CSR, following the existing selector
+transform contract. n_outputs_ and matrix_target_ are native learned-shape
+metadata and are cleared by reset_search_clone. One-column target matrices
+remain matrix-valued in this typed prediction adapter, even when the Source
+base returns a vector; reference evidence records both ranks without changing
+Source values.
+
+The shared elimination engine fits native matrix-regressor adapters and sums
+squared coefficient importance over responses, or uses tree/forest feature
+importance and user importance callbacks. LinearRegression/Ridge/ElasticNet
+matrix coefficients and multi-task coefficients are read from their fitted
+matrix storage. Stage clones reset warm learned state while preserving owned
+constructor options. Base-specific matrix/sparse/weight restrictions remain.
+fit_transform, names, selected masks/ranks and inverse maps retain their earlier
+contracts. The supported base set follows sklearn_matrix_regression; unsupported
+auto importance still fails at an actual elimination stage.
+
+RFECV slices target rows, fit weights and scoring weights independently through
+integer or owned iterable CV plans. Registered regression scorers use the
+existing matrix metrics. max_error and Poisson/Gamma deviance scorers reject
+multiple responses, as Source does. matrix_score_function is the typed matrix
+counterpart of score_function: its interface is (model,y,x,stored,sample_weight),
+with one of dense x / canonical CSR stored supplied. Fold callbacks receive a
+fitted base and selected columns; public callbacks receive RFECV and original
+columns. Vector callbacks remain separate and are rejected for matrix fitting.
+
+Exact MultiTaskElasticNet and MultiTaskLasso in sklearn 1.6.1 have invalid
+inherited check_input metadata requests. Weighted wrapper scoring and RFECV
+scoring-weight requests reproduce that controlled rejection; valid unweighted
+algorithm calls remain supported. CV subclasses are not blanket-rejected.
+The earlier general Python metadata-routing limitation remains: explicit native
+cv_sample_weight represents requested scorer weights. Reference configurations
+request those weights with explicit scorers in both APIs. Original None-scorer
+routing errors are retained separately, with a typed-route difference probe.
+
+Pipeline forwards matrix targets to recursive tails and intermediate recursive
+transformers, including nested storage paths. Matrix prediction/scoring and
+registered nested selector/base parameters work through matrix model selection.
+Intermediate fit-weight routing, general Python metadata routing, multioutput
+classification targets, additional dtypes and recoverable errors remain outside
+this increment. It adds no estimator type, external dependency or algorithm
+extension. Original adapters are MIT with retained upstream BSD attribution.
+Validation is being completed before the terminal record is appended.
+
+
+Terminal recursive multiresponse regression validation (2026-12-10):
+Fresh public fpm consumer and scoped optimized integration each pass six native
+suites and thirteen controlled rejection guards. Each profile passes all 852
+raw Source configurations (87 matching rejections), with zero field
+differences, and all 112 retained recursive log-response cases. The 21-module
+optimized scope covers changed selector/scorer, Pipeline and matrix-search
+adapters; numerical leaf dependencies retain their checked fpm build. Module
+interfaces match that build. Altering a cached fixture hash is rejected before
+native execution. Source, inputs, outputs, objects, dependencies and binary
+hash audits pass. No numerical oracle normalization is applied.
+
+The corpus covers one/two/three-response Ridge, OLS, ElasticNet/Lasso, multi-task
+regression, trees and forests; dense/CSR/CSC paths where the Source base accepts
+them; weighted fitting/scoring, registered regression scorers, explicit repeated/
+reordered/overlapping folds, matrix callbacks, empty-test callbacks, fit_transform,
+Pipeline tail/intermediate roles and parameter search/refit. Source vector ranks
+for one-response bases remain recorded unchanged and are compared with the
+native matrix adapter's single column. Native tests also verify learned-shape
+resets, deep copies, prototype preservation, callback identities and scoring
+replacement. Updated old Pipeline guards test bad matrix row counts rather
+than rejecting now-valid one-column targets.
+
+The initial CSC return-type compile failure and one-column comparison assertion
+are retained. The original 828-call None-scorer routing corpus is retained as a
+Source-only generation, not a passing numerical comparison. The complete failed
+844-case comparison retains 28 multi-task request-configuration rejections and
+eight search-score receiver differences. The final test setup avoids unnecessary
+metadata setup for valid unweighted multi-task calls; explicit weighted wrapper
+requests reproduce Source 1.6.1's invalid check_input metadata rejection for the
+exact MultiTaskElasticNet/MultiTaskLasso classes. CV subclasses are not blanket-
+rejected. Search.score is compared with Source GridSearchCV.score, including
+its configured scorer; best-estimator score remains separately covered. These
+repairs do not clip or replace Source numerical values.
+
+A separate unchanged None-scorer fixture still rejects cv_sample_weight in
+Source while the typed native explicit-weight route accepts it. This difference
+is retained and identified: general Python metadata routing remains unbound.
+Passing scorer-weight cases explicitly configure requested scorers in both APIs.
+The earlier dense OLS near-zero ranking and older metadata diagnostics are not
+claimed resolved or rerun by this increment.
+
+After validation the exact temporary workspace is removed, including builds,
+archives, objects, modules and executables (690,837,827 logical bytes).
+Raw input/output/reference data and diagnostics remain under
+validation/results/recursive_matrix and pass the post-cleanup hash audit.
+Original adapters are MIT with retained upstream BSD notices. There is no new
+estimator type, dependency, algorithm extension or push. Breadth remains 225
+public types / 207 estimator-name counterparts. Multioutput classification,
+additional wrapper/storage combinations, general metadata routing and complete
+scikit-learn API/numerical fidelity remain unfinished; the goal stays active.

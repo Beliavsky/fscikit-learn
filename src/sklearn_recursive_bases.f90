@@ -21,6 +21,7 @@ module sklearn_recursive_bases
   use sklearn_svm_clone,only:reset_svm_regression_clone
   use sklearn_sgd_clone,only:reset_sgd_fit
   use sklearn_mlp_adapters,only:reset_mlp_fit
+  use sklearn_multitask,only:multi_task_elastic_net
   use sklearn_ieee_math,only:ieee_product,ieee_difference
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite
   implicit none
@@ -238,7 +239,13 @@ contains
     else
       select type(model)
       type is(ransac_regressor)
-      class is(linear_regression);vector=model%coef_
+      class is(linear_regression)
+        if(model%matrix_target_)then
+          raw=model%coef_matrix_
+        else
+          vector=model%coef_
+        endif
+      class is(multi_task_elastic_net);raw=model%coef_
       class is(logistic_regression);raw=model%coef_
       type is(sgd_regressor);vector=model%coef_
       type is(sgd_classifier);raw=model%coef_

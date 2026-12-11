@@ -15,6 +15,8 @@ module sklearn_matrix_models
  use sklearn_ridge_classification,only:ridge_classifier
  use sklearn_matrix_classification,only:fit_matrix_classifier,classifier_matrix_response
  use sklearn_matrix_regression,only:matrix_regressor_supported,predict_matrix_regressor
+ use sklearn_recursive_selection,only:rfe
+ use sklearn_recursive_composition,only:recursive_kind
  use sklearn_multioutput,only:multi_output_classifier,multi_output_regressor,classifier_chain,regressor_chain, &
   multioutput_probability,label_set
  use sklearn_neighbors,only:kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier, &
@@ -61,6 +63,8 @@ contains
   type is(column_transformer)
    call set_search_params(model,parameters);return
   type is(feature_union)
+   call set_search_params(model,parameters);return
+  class is(rfe)
    call set_search_params(model,parameters);return
   type is(transformed_target_regressor)
    separator=index(parameters%items(1)%name,'__')
@@ -299,6 +303,7 @@ contains
   select type(model)
   type is(bagging_classifier);value=.true.
   type is(pipeline);value=model%bridge_kind()==1
+  class is(rfe);value=recursive_kind(model)==1
   type is(mlp_classifier);value=.true.
   type is(kneighbors_classifier);value=.true.
   type is(radius_neighbors_classifier);value=.true.
@@ -346,7 +351,10 @@ contains
    if(.not.allocated(model%steps(last)%model))return
    ok=pipeline_matrix_tail_supported(model%steps(last)%model)
   class default
-   ok=matrix_regressor_supported(model).or.matrix_classifier_supported(model).or.base_supported(model,.true.)
+   select type(model)
+   class is(rfe);ok=recursive_kind(model)>0
+   class default;ok=matrix_regressor_supported(model).or.matrix_classifier_supported(model).or.base_supported(model,.true.)
+   end select
   end select
  end function
  subroutine matrix_model_fit(model,x,y,weights,base_estimator,reset_fit)
@@ -374,6 +382,7 @@ contains
   type is(pipeline)
    call require(pipeline_matrix_tail_supported(model),'matrix Pipeline model selection requires a registered estimator tail')
    call model%fit(x,y,weights)
+  class is(rfe);call model%fit(x,y,sample_weight=weights)
   class is(ridge_classifier);call fit_matrix_classifier(model,x,y,weights)
   type is(multi_output_classifier)
    call require(allocated(base),'matrix CV wrapper requires matrix_base_estimator')
@@ -447,6 +456,7 @@ contains
   type is(bagging_regressor);values=predict_matrix_regressor(model,x)
   type is(transformed_target_regressor);values=model%predict_matrix(x)
   type is(pipeline);values=model%predict_matrix(x)
+  class is(rfe);values=model%predict_matrix(x)
   class is(ridge_classifier);values=real(model%predict_matrix(x),dp)
   type is(multi_output_regressor);values=model%predict(x)
   type is(regressor_chain);values=model%predict(x)
@@ -500,6 +510,7 @@ contains
    call require(size(y,2)==1,'BaggingRegressor matrix adapter requires one response');value=model%score(x,y(:,1))
   type is(transformed_target_regressor);value=model%score(x,y)
   type is(pipeline);value=model%score(x,y)
+  class is(rfe);value=model%score(x,y)
   class is(ridge_classifier);value=model%score(x,labels)
   type is(multi_output_regressor);value=model%score(x,y)
   type is(regressor_chain);value=model%score(x,y)

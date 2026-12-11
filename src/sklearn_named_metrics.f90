@@ -6,6 +6,7 @@ module sklearn_named_metrics
  implicit none
  private
  public::named_regression_score,named_label_score,is_regression_scorer,get_scorer_names,known_scorer
+ public::named_regression_matrix_score
  character(64),parameter::names(56)=[character(64):: &
   'accuracy', &
   'adjusted_mutual_info_score', &
@@ -96,6 +97,32 @@ contains
   real(dp),intent(in)::y(:),p(:)
   real(dp),optional,intent(in)::sample_weight(:)
   value=0
+  select case(name)
+  case('d2_absolute_error_score');value=d2_absolute_error_score(y,p,sample_weight=sample_weight)
+  case('explained_variance');value=explained_variance_score(y,p,sample_weight=sample_weight)
+  case('neg_max_error')
+   call require(.not.present(sample_weight),'max_error does not accept sample_weight')
+   value=-max_error(y,p)
+  case('neg_mean_absolute_error');value=-mean_absolute_error(y,p,sample_weight=sample_weight)
+  case('neg_mean_absolute_percentage_error');value=-mean_absolute_percentage_error(y,p,sample_weight=sample_weight)
+  case('neg_mean_gamma_deviance');value=-mean_gamma_deviance(y,p,sample_weight=sample_weight)
+  case('neg_mean_poisson_deviance');value=-mean_poisson_deviance(y,p,sample_weight=sample_weight)
+  case('neg_mean_squared_error');value=-mean_squared_error(y,p,sample_weight=sample_weight)
+  case('neg_mean_squared_log_error');value=-mean_squared_log_error(y,p,sample_weight=sample_weight)
+  case('neg_median_absolute_error');value=-median_absolute_error(y,p,sample_weight=sample_weight)
+  case('neg_root_mean_squared_error');value=-root_mean_squared_error(y,p,sample_weight=sample_weight)
+  case('neg_root_mean_squared_log_error');value=-root_mean_squared_log_error(y,p,sample_weight=sample_weight)
+  case('r2');value=r2_score(y,p,sample_weight=sample_weight)
+  case default;call require(.false.,'unsupported named regression scorer')
+  end select
+ end function
+ real(dp) function named_regression_matrix_score(name,y,p,sample_weight) result(value)
+  character(*),intent(in)::name
+  real(dp),intent(in)::y(:,:),p(:,:)
+  real(dp),optional,intent(in)::sample_weight(:)
+  value=0
+  if(size(y,2)>1)call require(.not.any(name==[character(32)::'neg_max_error','neg_mean_gamma_deviance', &
+   'neg_mean_poisson_deviance']),'regression scorer does not support multioutput targets')
   select case(name)
   case('d2_absolute_error_score');value=d2_absolute_error_score(y,p,sample_weight=sample_weight)
   case('explained_variance');value=explained_variance_score(y,p,sample_weight=sample_weight)
