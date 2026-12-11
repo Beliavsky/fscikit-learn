@@ -5260,3 +5260,9 @@ Sequential selection weighted fit/scorer routing follows scikit-learn 1.6.1
 feature_selection/_sequential.py, model_selection/_validation.py,
 metrics/_scorer.py and utils/_metadata_requests.py (retained BSD-3-Clause).
 Original explicit Fortran weight routes and callback adapters are MIT.
+
+
+Sequential forest estimator composition and missing-feature tags follow
+scikit-learn 1.6.1 feature_selection/_sequential.py, ensemble/_forest.py and
+tree/_classes.py (retained BSD-3-Clause). Original shared Fortran adapter
+routing and owned-storage integration are MIT contributions.

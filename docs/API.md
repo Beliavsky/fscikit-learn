@@ -21740,3 +21740,29 @@ Weighted SFS terminal validation: checked and scoped optimized profiles each
 pass 2,146 reference configurations, seven suites and five guards. Build
 workspaces are removed; raw evidence is retained. See VALIDATION.md for scope
 and the Source Pipeline.fit_transform routing rejection.
+
+
+SequentialFeatureSelector forest estimator adapters (2026-12-11):
+Vector targets now accept RandomForestRegressor/Classifier and their ExtraTrees
+counterparts through the existing recursive estimator adapters. Dense/CSR/CSC
+fitting, fitting/scoring weights, default/named scorers and typed callbacks use
+fresh fitted fold clones; the caller's configured forest remains unfitted.
+Integer vector target inference recognizes forest classifiers. Matrix targets
+retain the existing matrix estimator bridges.
+
+Forest feature validation now follows the underlying Source missing-value tag:
+dense missing features are accepted for supported criteria; absolute_error
+regression rejects them. Sparse missing features retain the underlying native
+and sklearn forest fit restrictions. The fitted validation flag also governs
+transform/inverse_transform. Both forest families preserve their configured
+bootstrap, seed, feature-selection and tree parameters across folds.
+
+This expands existing sklearn estimator composition, with no new estimator
+type, dependency or algorithm extension. General metadata routing, recoverable
+cross-validation fit/scoring errors and other broader API/storage gaps remain
+unfinished. Terminal validation and cleanup results will be recorded below.
+
+
+Forest SFS terminal validation: checked and scoped optimized profiles each pass
+2,594 reference cases, eight suites and three guards. Temporary build workspaces
+are removed; raw evidence is retained. See VALIDATION.md for tested scope.

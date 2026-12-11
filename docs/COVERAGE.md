@@ -32213,3 +32213,67 @@ Original integration is MIT with retained upstream BSD attribution. No new
 estimator type, dependency, algorithm extension or push is added. Breadth stays
 225 public types / 207 estimator-name counterparts. Broader sklearn API/storage/
 numerical fidelity and the overall translation goal remain unfinished.
+
+
+SequentialFeatureSelector forest estimator adapters (2026-12-11):
+Vector targets now accept RandomForestRegressor/Classifier and their ExtraTrees
+counterparts through the existing recursive estimator adapters. Dense/CSR/CSC
+fitting, fitting/scoring weights, default/named scorers and typed callbacks use
+fresh fitted fold clones; the caller's configured forest remains unfitted.
+Integer vector target inference recognizes forest classifiers. Matrix targets
+retain the existing matrix estimator bridges.
+
+Forest feature validation now follows the underlying Source missing-value tag:
+dense missing features are accepted for supported criteria; absolute_error
+regression rejects them. Sparse missing features retain the underlying native
+and sklearn forest fit restrictions. The fitted validation flag also governs
+transform/inverse_transform. Both forest families preserve their configured
+bootstrap, seed, feature-selection and tree parameters across folds.
+
+This expands existing sklearn estimator composition, with no new estimator
+type, dependency or algorithm extension. General metadata routing, recoverable
+cross-validation fit/scoring errors and other broader API/storage gaps remain
+unfinished. Terminal validation and cleanup results will be recorded below.
+
+
+Terminal SequentialFeatureSelector forest validation (2026-12-11):
+A fresh checked public fpm consumer and a scoped optimized profile each pass
+eight native suites, three controlled rejection guards and 448 new raw sklearn
+1.6.1 forest configurations (twenty matching rejections, zero field differences).
+Each also passes all 560 retained weighted, 524 matrix-target, 954 vector-selector
+and 108 Pipeline/search cases: 2,594 reference configurations per profile.
+Seventeen affected modules are optimized; numerical leaf dependencies retain
+their checked build and interfaces match the fresh consumer.
+
+The corpus covers RandomForestRegressor/Classifier and ExtraTreesRegressor/
+Classifier, vector/one-column/multiple-output targets, dense/CSR/CSC storage,
+both selection directions, bootstrap alternatives, fitting/scoring weights,
+callbacks with repeated fold plans, multiclass log loss, criterion-dependent
+missing features and Pipeline tails. Native tests also exercise integer vector
+classifier inference, all four dense missing-feature routes, compressed matrix
+fitting and caller forest ownership. Forest prediction/probability/default-score
+routing uses the existing shared adapters and fresh fitted fold clones.
+
+All dense missing-feature cases for supported criteria are retained raw.
+Sparse missing-feature and absolute_error/missing-feature calls retain Source's
+twenty rejections. Target-domain, base/storage, weight and recoverable exception
+limitations remain individually documented; no blanket parity claim is made.
+Raw Source warnings, errors, masks, transformed and inverse arrays are retained
+without clipping, normalization or tie correction.
+
+The prior weighted generator received a blank-line whitespace correction after
+its earlier validation. Its strict generator hash therefore changed. This run
+regenerated all 560 weighted Source fixtures using the current canonical script;
+every input hash and raw Source value exactly matches the prior corpus. Both
+original reports remain unchanged, and weights_refresh.json records the check.
+
+Source/input, dependency, object, module, binary and retained evidence audits
+pass. A corrupted fixture cache is rejected before native execution. The exact
+temporary workspace is removed (1,033,709,658 logical bytes), including all builds
+and executables. Raw evidence remains under validation/results/sequential_forests
+and passes its post-cleanup hash audit. Original integration is MIT with
+retained upstream BSD attribution. No new estimator type, dependency, extension
+algorithm or push is added. Breadth remains 225 public types / 207 estimator-name
+counterparts. General metadata graphs, recoverable cross-validation fit/scoring
+exceptions and broader sklearn API/storage/numerical fidelity remain unfinished;
+the full translation goal remains active.

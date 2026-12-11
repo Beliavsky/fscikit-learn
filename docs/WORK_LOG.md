@@ -24152,3 +24152,51 @@ generator remains in results/sequential_weights/validated_compare_sequential_wei
 with old/new hashes in formatting_provenance.json; original validation reports
 retain their original generator hashes and values. Production/test inputs are
 unchanged by this formatting correction.
+
+
+2026-12-11: implementing SFS vector forest estimator adapters, shared clone/
+scorer dispatch and criterion-dependent missing-feature tags. Eight-suite
+fresh validation and raw Source comparisons are pending.
+
+
+Terminal SequentialFeatureSelector forest validation (2026-12-11):
+A fresh checked public fpm consumer and a scoped optimized profile each pass
+eight native suites, three controlled rejection guards and 448 new raw sklearn
+1.6.1 forest configurations (twenty matching rejections, zero field differences).
+Each also passes all 560 retained weighted, 524 matrix-target, 954 vector-selector
+and 108 Pipeline/search cases: 2,594 reference configurations per profile.
+Seventeen affected modules are optimized; numerical leaf dependencies retain
+their checked build and interfaces match the fresh consumer.
+
+The corpus covers RandomForestRegressor/Classifier and ExtraTreesRegressor/
+Classifier, vector/one-column/multiple-output targets, dense/CSR/CSC storage,
+both selection directions, bootstrap alternatives, fitting/scoring weights,
+callbacks with repeated fold plans, multiclass log loss, criterion-dependent
+missing features and Pipeline tails. Native tests also exercise integer vector
+classifier inference, all four dense missing-feature routes, compressed matrix
+fitting and caller forest ownership. Forest prediction/probability/default-score
+routing uses the existing shared adapters and fresh fitted fold clones.
+
+All dense missing-feature cases for supported criteria are retained raw.
+Sparse missing-feature and absolute_error/missing-feature calls retain Source's
+twenty rejections. Target-domain, base/storage, weight and recoverable exception
+limitations remain individually documented; no blanket parity claim is made.
+Raw Source warnings, errors, masks, transformed and inverse arrays are retained
+without clipping, normalization or tie correction.
+
+The prior weighted generator received a blank-line whitespace correction after
+its earlier validation. Its strict generator hash therefore changed. This run
+regenerated all 560 weighted Source fixtures using the current canonical script;
+every input hash and raw Source value exactly matches the prior corpus. Both
+original reports remain unchanged, and weights_refresh.json records the check.
+
+Source/input, dependency, object, module, binary and retained evidence audits
+pass. A corrupted fixture cache is rejected before native execution. The exact
+temporary workspace is removed (1,033,709,658 logical bytes), including all builds
+and executables. Raw evidence remains under validation/results/sequential_forests
+and passes its post-cleanup hash audit. Original integration is MIT with
+retained upstream BSD attribution. No new estimator type, dependency, extension
+algorithm or push is added. Breadth remains 225 public types / 207 estimator-name
+counterparts. General metadata graphs, recoverable cross-validation fit/scoring
+exceptions and broader sklearn API/storage/numerical fidelity remain unfinished;
+the full translation goal remains active.

@@ -31,7 +31,8 @@ module sklearn_sequential_selection
   use sklearn_matrix_regression,only:matrix_regressor_supported,fit_matrix_regressor,reset_matrix_regressor_clone
   use sklearn_matrix_classification,only:matrix_classifier_supported,fit_matrix_classifier,classifier_integer_labels
   use sklearn_recursive_scoring,only:recursive_matrix_cv_scorer,recursive_matrix_cv_score,recursive_cv_scorer,recursive_cv_score
-  use sklearn_recursive_bases,only:recursive_reset,recursive_train,recursive_score
+  use sklearn_recursive_bases,only:recursive_reset,recursive_train,recursive_score,recursive_supported
+  use sklearn_ensemble,only:random_forest_regressor,random_forest_classifier
   use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf
   implicit none
@@ -119,6 +120,8 @@ contains
     type is(hist_gradient_boosting_regressor);ok=.true.
     class is(decision_tree_classifier);ok=.true.
     class is(decision_tree_regressor);ok=model%criterion/='absolute_error'
+    class is(random_forest_classifier);ok=.true.
+    class is(random_forest_regressor);ok=model%criterion/='absolute_error'
     end select
   end function
   subroutine values_valid(values,allow_nan)
@@ -133,15 +136,15 @@ contains
   logical function supported(model,classifier,sparse)result(ok)
     class(*),intent(in)::model
     logical,intent(in)::classifier,sparse
-    ok=base_supported(model,classifier)
-    if(sparse)then
-      ok=ok.and.sparse_leaf_supported(model,classifier)
-      if(classifier)then
-        select type(model)
-        class is(ridge_classifier);ok=.true.
-        end select
-      endif
-    endif
+    ok=recursive_supported(model,classifier,sparse)
+  end function
+  logical function forest_base(model)result(ok)
+    class(*),intent(in)::model
+    ok=.false.
+    select type(model)
+    class is(random_forest_regressor);ok=.true.
+    class is(random_forest_classifier);ok=.true.
+    end select
   end function
   function integer_targets(y)result(labels)
     real(dp),intent(in)::y(:)
@@ -173,12 +176,12 @@ contains
     logical::classifier,backward,auto_stop,auto_count
     call require(n>0,'X must be nonempty')
     call require(p>=2,'SequentialFeatureSelector requires at least two features')
-    classifier=base_supported(estimator,.true.)
+    classifier=recursive_supported(estimator,.true.)
     if(present(ym))then
       classifier=classifier.or.matrix_classifier_supported(estimator)
       call require(classifier.or.matrix_regressor_supported(estimator),'unsupported SequentialFeatureSelector matrix base')
     else
-      call require(base_supported(estimator,classifier),'unsupported SequentialFeatureSelector base')
+      call require(recursive_supported(estimator,classifier),'unsupported SequentialFeatureSelector base')
     endif
     self%allow_nan_=accepts_nan(estimator)
     if(present(stored))then
@@ -380,7 +383,7 @@ contains
     type is(svc);call reset_svc_fit(model)
     type is(nu_svc);call reset_nu_svc_fit(model)
     end select
-    if(present(sample_weight).or.present(cv_sample_weight).or.associated(self%weighted_score_function))then
+    if(present(sample_weight).or.present(cv_sample_weight).or.associated(self%weighted_score_function).or.forest_base(model))then
       call recursive_reset(model)
       if(present(sample_weight))fit_weight=sample_weight(fold%train)
       if(present(cv_sample_weight))score_weight=cv_sample_weight(fold%test)
@@ -671,7 +674,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     class(*),allocatable::configured
     call configured_estimator(self,estimator,configured)
-    if(base_supported(configured,.true.))then
+    if(recursive_supported(configured,.true.))then
       call fit_core(self,configured,size(x,1),size(x,2),x=x,yi=y,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     else
       call fit_core(self,configured,size(x,1),size(x,2),x=x,yr=real(y,dp),sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
@@ -713,7 +716,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     class(*),allocatable::configured
     call configured_estimator(self,estimator,configured)
-    if(base_supported(configured,.true.))then
+    if(recursive_supported(configured,.true.))then
       call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_active_prefix(x),yi=y,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     else
       call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_active_prefix(x),yr=real(y,dp),sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
@@ -755,7 +758,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     class(*),allocatable::configured
     call configured_estimator(self,estimator,configured)
-    if(base_supported(configured,.true.))then
+    if(recursive_supported(configured,.true.))then
       call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_from_csc(x),yi=y,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     else
       call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_from_csc(x),yr=real(y,dp),sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
