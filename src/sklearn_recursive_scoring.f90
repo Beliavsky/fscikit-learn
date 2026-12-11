@@ -5,9 +5,10 @@ module sklearn_recursive_scoring
   use sklearn_sparse,only:csr_matrix
   use sklearn_recursive_bases,only:recursive_regression,recursive_labels,recursive_probabilities,recursive_decisions
   use sklearn_named_metrics,only:known_scorer,is_regression_scorer,named_regression_score,named_label_score
-  use sklearn_named_metrics,only:named_regression_matrix_score
+  use sklearn_named_metrics,only:named_regression_matrix_score,named_matrix_label_score
   use sklearn_metrics,only:r2_score,accuracy_score,roc_auc_score,average_precision_score,top_k_accuracy_score,log_loss,brier_score_loss
-  use sklearn_matrix_classification,only:classifier_metadata,matrix_classifier_method
+  use sklearn_matrix_classification,only:classifier_metadata,matrix_classifier_method,classifier_matrix_response,classifier_integer_labels
+  use sklearn_classifier_response_scoring,only:classifier_response_score,is_classifier_response_scorer
   use sklearn_response_storage,only:matrix_prediction
   use sklearn_matrix_regression,only:predict_matrix_regressor
   use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso
@@ -54,9 +55,30 @@ contains
     real(dp),optional,intent(in)::x(:,:),sample_weight(:)
     type(csr_matrix),optional,intent(in)::stored
     real(dp),allocatable::prediction(:,:)
+    type(matrix_prediction)::response
+    integer,allocatable::labels(:,:)
     call validate_recursive_matrix_score_weights(model,sample_weight)
     if(associated(callback))then
       value=callback(model,y,x,stored,sample_weight);return
+    endif
+    if(matrix_classifier_method(model,'predict'))then
+      labels=classifier_integer_labels(y)
+      if(is_classifier_response_scorer(name))then
+        value=classifier_response_score(model,name,labels,x,stored,sample_weight);return
+      endif
+      if(present(stored))then
+        response=classifier_matrix_response(model,stored,'predict')
+      else
+        response=classifier_matrix_response(model,x,'predict')
+      endif
+      if(is_regression_scorer(name))then
+        value=named_regression_matrix_score(name,y,response%values,sample_weight)
+      else if(name=='auto')then
+        value=accuracy_score(labels,int(response%values),sample_weight=sample_weight)
+      else
+        value=named_matrix_label_score(name,labels,int(response%values),sample_weight)
+      endif
+      return
     endif
     call require(name=='auto'.or.is_regression_scorer(name),'RFECV matrix regression requires a regression scorer')
     if(present(stored))then

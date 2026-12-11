@@ -227,7 +227,11 @@ contains
    return
   end if
   if(method=='decision_function')then
-   response%values=decisions(model,x);response%vector_response=size(response%values,2)==1;return
+   select type(model)
+   class is(ridge_classifier);response%values=model%decision_function(x)
+   class default;response%values=decisions(model,x)
+   end select
+   response%vector_response=size(response%values,2)==1;return
   end if
   response%vector_response=.false.
   select type(model)
@@ -313,6 +317,7 @@ contains
   select type(model)
   type is(bagging_classifier)
    call require(size(y,2)==1,'BaggingClassifier requires one output');call model%fit(x,target(:,1),sample_weight=sample_weight)
+  class is(ridge_classifier);call model%fit(x,target,sample_weight)
   class is(decision_tree_classifier);call model%fit(x,target,sample_weight)
   class is(random_forest_classifier);call model%fit(x,target,sample_weight)
   type is(mlp_classifier)
@@ -374,6 +379,7 @@ contains
     copy=model;response%values=real(copy%predict_matrix(x),dp)
    end block
    type is(dummy_classifier);response%values=real(model%predict_multi(x),dp)
+   class is(ridge_classifier);response%values=real(model%predict_matrix(x),dp)
    class is(decision_tree_classifier);response%values=real(model%predict_multi(x),dp)
    class is(random_forest_classifier);response%values=real(model%predict_multi(x),dp)
    class default;response%values=reshape(real(sparse_labels(model,x),dp),[x%n_rows,1])
@@ -381,7 +387,11 @@ contains
    return
   end if
   if(method=='decision_function')then
-   response%values=sparse_decisions(model,x);response%vector_response=size(response%values,2)==1;return
+   select type(model)
+   class is(ridge_classifier);response%values=model%decision_function(x)
+   class default;response%values=sparse_decisions(model,x)
+   end select
+   response%vector_response=size(response%values,2)==1;return
   end if
   response%vector_response=.false.
   select type(model)

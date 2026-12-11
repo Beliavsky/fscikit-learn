@@ -23976,3 +23976,69 @@ estimator type, dependency, algorithm extension or push. Breadth remains 225
 public types / 207 estimator-name counterparts. Multioutput classification,
 additional wrapper/storage combinations, general metadata routing and complete
 scikit-learn API/numerical fidelity remain unfinished; the goal stays active.
+
+2026-12-10: adding matrix classification to RFE/RFECV: integer/real matrix
+targets, class predictions, owned array/list responses, classifier scorers and
+KFold/StratifiedKFold target dispatch. Kept the initial missing RidgeClassifier
+CSR prediction and matrix-fit bridge diagnostics. A public package rebuild
+and 710-case raw reference corpus are prepared; terminal validation pending.
+
+The retained 852-case regression corpus caught eight direct-search prediction
+failures after matrix-classifier response registration. Fixed fitted-kind
+dispatch and base response-rank metadata, added a native search prediction
+assertion, and retained the complete failed regression comparison.
+
+
+Terminal recursive matrix classification validation (2026-12-10):
+A fresh public fpm consumer and the scoped optimized profile each pass seven
+native suites, nineteen controlled rejection guards and all 710 new raw Source
+configurations (152 matching rejections), with zero field differences.
+Each also passes all 852 retained matrix-regression configurations and all 112
+retained log-response cases. The 24-module optimized scope covers affected
+response/classifier, selector, Pipeline and model-selection adapters; numerical
+leaf dependencies keep the checked fpm build. Interfaces match that build.
+Source/input/output/object/dependency/binary hash audits pass, and a mutated
+fixture cache is rejected before native execution.
+
+The corpus covers one/two/three classifier outputs with trees, forests and
+RidgeClassifier, dense/CSR/CSC features, weights, all 56 registered scorer names,
+array/list probabilities, margins, log probabilities with negative infinity,
+callback/iterable/empty-test folds, fit_transform, Pipeline and search/refit.
+Multiclass-multioutput prediction-only calls remain separate from scoring calls
+that Source rejects. Raw Source arrays, lists, class labels, ranks and warnings
+are retained unchanged. The native one-column array adapter is explicit; no
+numerical normalization, clipping or tie correction is applied. Native tests
+also verify integer target bindings, class lists, callback identities, deep
+copies and KFold defaults for multiple outputs. One-column classifier targets
+use StratifiedKFold as Source does.
+
+The initial missing RidgeClassifier CSR prediction and matrix-fit dispatch
+failures remain retained. Those bridges now call its native matrix methods;
+dense/CSR margins also dispatch directly. The complete initial 710-case failed
+comparison remains separate, with 48 field differences caused by its Source
+search still selecting R2 while the native search selected accuracy. Both
+searches now explicitly select accuracy. Predictions, selection and response
+fields in the failed run had no differences. No old reference is overwritten.
+
+The retained regression corpus then exposed eight direct-search prediction
+failures: the new RFE response registry branch had sent regression selectors
+through the classifier-only response method. Dispatch now follows the fitted
+selector kind and retains base response-rank metadata. A native regression
+search-prediction assertion now covers that bridge. The complete failed
+852-case regression run is retained; its reference values remain unchanged.
+
+The separate None-scorer cv_sample_weight metadata mismatch remains explicit:
+Source rejects the request while the typed native weight route accepts it.
+General Python metadata routing remains unfinished; the passing weighted
+corpus requests explicit scorer metadata in both APIs. The previous dense OLS
+near-zero ranking and other historical numerical diagnostics are not claimed
+resolved by this increment.
+
+The exact temporary workspace is removed after verification, including builds,
+archives, modules, objects and executables (850,900,527 logical bytes).
+Raw reference/evidence files remain under validation/results/recursive_class_matrix
+and pass their post-cleanup hash audit. Original integration is MIT with
+retained upstream BSD notices. There is no new estimator type, external
+dependency, algorithm extension or push. Breadth remains 225 public types / 207
+estimator-name counterparts. Broader storage/base/metadata/API and numerical
+fidelity work remains; the overall translation goal stays active.

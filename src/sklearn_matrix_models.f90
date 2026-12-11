@@ -578,6 +578,8 @@ contains
   type is(dummy_regressor);vector=model%n_outputs_==1
   type is(ridge);vector=noutputs==1
   type is(gaussian_process_regressor);vector=noutputs==1
+  class is(rfe)
+   if(allocated(model%estimator_))vector=predict_vector_shape(model%estimator_,noutputs)
   type is(one_vs_rest_classifier);vector=.not.model%multilabel_
   class is(decision_tree_classifier);vector=model%n_outputs_==1
   class is(decision_tree_regressor);vector=model%n_outputs_==1
@@ -596,6 +598,15 @@ contains
   integer::j
   select type(model)
   type is(bagging_classifier);result=classifier_matrix_response(model,x,method);return
+  class is(rfe)
+   if(model%is_classifier_)then
+    result=model%predict_response(x,method)
+   else
+    call require(method=='predict','RFE regressor has no requested classification response')
+    result%values=model%predict_matrix(x)
+    result%vector_response=predict_vector_shape(model,size(result%values,2))
+   endif
+   return
   type is(pipeline)
    if(matrix_model_classifier(model))then
     result=model%response_matrix(x,method);return

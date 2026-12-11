@@ -6,7 +6,7 @@ module sklearn_named_metrics
  implicit none
  private
  public::named_regression_score,named_label_score,is_regression_scorer,get_scorer_names,known_scorer
- public::named_regression_matrix_score
+ public::named_regression_matrix_score,named_matrix_label_score
  character(64),parameter::names(56)=[character(64):: &
   'accuracy', &
   'adjusted_mutual_info_score', &
@@ -203,6 +203,44 @@ contains
    case('v_measure_score');value=v_measure_score(y,p)
    end select
   case default;call require(.false.,'unsupported named label scorer')
+  end select
+ end function
+ real(dp)function named_matrix_label_score(name,y,p,sample_weight)result(value)
+  character(*),intent(in)::name
+  integer,intent(in)::y(:,:),p(:,:)
+  real(dp),optional,intent(in)::sample_weight(:)
+  value=0
+  select case(name)
+  case('accuracy');value=accuracy_score(y,p,sample_weight=sample_weight)
+  case('balanced_accuracy');value=balanced_accuracy_score(y,p,sample_weight=sample_weight)
+  case('f1');value=f1_score(y,p,sample_weight=sample_weight,average='binary')
+  case('f1_macro');value=f1_score(y,p,sample_weight=sample_weight,average='macro')
+  case('f1_micro');value=f1_score(y,p,sample_weight=sample_weight,average='micro')
+  case('f1_samples');value=f1_score(y,p,sample_weight=sample_weight,average='samples')
+  case('f1_weighted');value=f1_score(y,p,sample_weight=sample_weight,average='weighted')
+  case('jaccard');value=jaccard_score(y,p,sample_weight=sample_weight,average='binary')
+  case('jaccard_macro');value=jaccard_score(y,p,sample_weight=sample_weight,average='macro')
+  case('jaccard_micro');value=jaccard_score(y,p,sample_weight=sample_weight,average='micro')
+  case('jaccard_samples');value=jaccard_score(y,p,sample_weight=sample_weight,average='samples')
+  case('jaccard_weighted');value=jaccard_score(y,p,sample_weight=sample_weight,average='weighted')
+  case('matthews_corrcoef');value=matthews_corrcoef(y,p,sample_weight=sample_weight)
+  case('precision');value=precision_score(y,p,sample_weight=sample_weight,average='binary')
+  case('precision_macro');value=precision_score(y,p,sample_weight=sample_weight,average='macro')
+  case('precision_micro');value=precision_score(y,p,sample_weight=sample_weight,average='micro')
+  case('precision_samples');value=precision_score(y,p,sample_weight=sample_weight,average='samples')
+  case('precision_weighted');value=precision_score(y,p,sample_weight=sample_weight,average='weighted')
+  case('recall');value=recall_score(y,p,sample_weight=sample_weight,average='binary')
+  case('recall_macro');value=recall_score(y,p,sample_weight=sample_weight,average='macro')
+  case('recall_micro');value=recall_score(y,p,sample_weight=sample_weight,average='micro')
+  case('recall_samples');value=recall_score(y,p,sample_weight=sample_weight,average='samples')
+  case('recall_weighted');value=recall_score(y,p,sample_weight=sample_weight,average='weighted')
+  case('adjusted_mutual_info_score','adjusted_rand_score','completeness_score','fowlkes_mallows_score', &
+    'homogeneity_score','mutual_info_score','normalized_mutual_info_score','rand_score','v_measure_score')
+   call require(.false.,'clustering scorers require rank-one labels even for a single output')
+  case default
+   call require(size(y,2)==1.and.size(p,2)==1, &
+    'matrix scorer is not a bound prediction metric; probability scorers require direct metric calls')
+   value=named_label_score(name,y(:,1),p(:,1),sample_weight)
   end select
  end function
 end module

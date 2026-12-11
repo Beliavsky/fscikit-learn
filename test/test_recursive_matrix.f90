@@ -84,6 +84,8 @@ program test_recursive_matrix
   search%param_grid(1)%axes(1)%name='n_features_to_select';search%param_grid(1)%axes(1)%values=[param(2),param(3)]
   search%param_grid(1)%axes(2)%name='estimator__alpha';search%param_grid(1)%axes(2)%values=[param(.0001_dp),param(.01_dp)]
   call search%fit(x,y);call require(search%score(x,y)>.999_dp,'matrix selector parameter search/refit')
+  prediction=search%predict_matrix(x)
+  call require(all(shape(prediction)==shape(y)).and.maxval(abs(prediction-y))<.01_dp,'regression selector search response dispatch')
   enet%alpha=.001_dp;enet%tol=1.e-11_dp;enet%warm_start=.true.
   call model%fit(a,y,enet);call require(model%score(x,y)>.999_dp,'matrix ElasticNet importance')
   task%alpha=.001_dp;task%tol=1.e-10_dp;task%warm_start=.true.

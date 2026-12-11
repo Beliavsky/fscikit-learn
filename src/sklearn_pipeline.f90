@@ -1556,7 +1556,10 @@ contains
     type(matrix_prediction)::metadata
     select type(model)
     class is(rfe)
-      self%classes_=recursive_classes(model)
+      call require(allocated(model%estimator_),'RFE is not fitted')
+      metadata=classifier_metadata(model%estimator_)
+      if(allocated(metadata%array_classes))self%classes_=metadata%array_classes
+      if(allocated(metadata%classes))self%classes_multi_=metadata%classes
     type is(pipeline)
       if(allocated(model%classes_))self%classes_=model%classes_
       if(allocated(model%classes_multi_))self%classes_multi_=model%classes_multi_

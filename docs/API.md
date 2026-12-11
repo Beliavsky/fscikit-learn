@@ -21642,3 +21642,39 @@ prediction = selector%predict_matrix(x_query)
 The same fit/score generics accept CSR or CSC feature objects with rank-two y.
 For RFECV use type(rfecv), configure cv or cv_splits, and optionally select a
 registered regression scoring name or matrix_score_function callback.
+
+
+## Recursive matrix classification targets (2026-12-10)
+
+RFE/RFECV matrix fitting now dispatches by the configured base estimator's
+classifier/regressor contract. Both integer and integral real64 target matrices
+are accepted. predict_classes_matrix returns integer (samples, outputs), while
+predict_matrix retains the real64 matrix adapter. Classifier score uses subset
+accuracy by default; registered label, probability/margin and numerical
+prediction scorers follow their Source target-domain restrictions.
+
+A one-column classifier target uses StratifiedKFold by default. Multiple
+classifier outputs use KFold; owned explicit CV plans retain their earlier
+row-order, duplication and weight-slicing behavior. matrix_score_function
+callbacks accept class labels as real64 matrices, with fitted stage bases and
+selected columns, or RFECV and original columns for public scoring.
+
+predict_response(x,method) returns owned sklearn_response_storage::matrix_prediction
+for predict, predict_proba, predict_log_proba or decision_function where the base
+supports them. values stores an array response; outputs stores per-output
+probability/log-probability arrays; array_classes or classes stores actual class
+labels. This preserves array/list and class order instead of flattening output
+heads. One-column native array adapters retain their explicit rank convention.
+
+Shared classifier response metadata processing has moved to the lower response
+storage layer. Recursive scorers use the same Source list compression rules and
+metric domains, without a Pipeline dependency cycle. RidgeClassifier CSR matrix
+fit/predictions and dense/CSR margins now dispatch directly to its native
+matrix-capable methods. Pipeline records per-output class lists for recursive
+tails; matrix model-selection response adapters delegate to the fitted selector.
+
+Base-specific sparse, target, importance and probability restrictions still
+apply. General metadata routing and the documented None-scorer weight-route
+difference remain unfinished. This increment adds no estimator type, dependency
+or algorithm beyond scikit-learn. Original native adapters are MIT with retained
+BSD upstream attribution. Terminal validation results will be recorded below.

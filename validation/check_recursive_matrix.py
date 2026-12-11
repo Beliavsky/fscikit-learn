@@ -76,8 +76,8 @@ def main():
         if profile == 'checked':
             current['tests'] = package['tests']; current['guards'] = package['guards']
         else:
-            guards = dict(unfitted='RFE has no fitted regression estimator', length='X and y sample counts differ', empty_target='X must be nonempty',
-                          classifier='unsupported RFE matrix regression estimator', bad_weight='RFE sample_weight count mismatch',
+            guards = dict(unfitted='RFE is not fitted', length='X and y sample counts differ', empty_target='X must be nonempty',
+                          classifier='Pipeline classifier matrix targets must be integral', bad_weight='RFE sample_weight count mismatch',
                           cv_weight='RFECV scoring weight count mismatch', scorer='matrix regression requires a regression scorer',
                           max_error='regression scorer does not support multioutput targets', bad_cv='invalid KFold n_splits',
                           mt_score_weight='Source multi-task scoring metadata has invalid check_input requests',

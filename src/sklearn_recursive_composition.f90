@@ -7,7 +7,7 @@ module sklearn_recursive_composition
   use sklearn_matrix_regression,only:matrix_regressor_supported
   use sklearn_feature_storage,only:composition_matrix
   use sklearn_feature_extraction,only:feature_string
-  use sklearn_matrix_classification,only:classifier_metadata,classifier_matrix_response,matrix_classifier_method
+  use sklearn_matrix_classification,only:classifier_metadata,classifier_matrix_response,matrix_classifier_method,matrix_classifier_supported
   use sklearn_response_storage,only:matrix_prediction
   implicit none
   private
@@ -19,7 +19,7 @@ contains
     class(rfe),intent(in)::model
     kind=0;if(.not.allocated(model%estimator))return
     if(recursive_supported(model%estimator,.false.).or.matrix_regressor_supported(model%estimator))kind=2
-    if(recursive_supported(model%estimator,.true.))kind=1
+    if(recursive_supported(model%estimator,.true.).or.matrix_classifier_supported(model%estimator))kind=1
   end function
   logical function recursive_method(model,method)result(available)
     class(rfe),intent(in)::model

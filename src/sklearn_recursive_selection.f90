@@ -5,7 +5,7 @@ module sklearn_recursive_selection
   use sklearn_feature_extraction,only:feature_string
   use sklearn_recursive_bases
   use sklearn_recursive_scoring
-  use sklearn_matrix_classification,only:classifier_matrix_response
+  use sklearn_matrix_classification,only:classifier_matrix_response,classifier_integer_labels,matrix_classifier_supported,fit_matrix_classifier
   use sklearn_response_storage,only:matrix_prediction
   use sklearn_matrix_regression,only:matrix_regressor_supported,fit_matrix_regressor,predict_matrix_regressor,reset_matrix_regressor_clone
   use sklearn_named_metrics,only:known_scorer
@@ -47,15 +47,17 @@ module sklearn_recursive_selection
     procedure::fit_csr_regression=>rfe_csr_reg_fit,fit_csr_classification=>rfe_csr_class_fit
     procedure::fit_csc_regression=>rfe_csc_reg_fit,fit_csc_classification=>rfe_csc_class_fit
     procedure::fit_matrix_dense=>rfe_matrix_fit,fit_matrix_csr=>rfe_matrix_fit_csr,fit_matrix_csc=>rfe_matrix_fit_csc
+    procedure::fit_integer_matrix_dense=>rfe_im_fit,fit_integer_matrix_csr=>rfe_im_fit_csr,fit_integer_matrix_csc=>rfe_im_fit_csc
     generic :: fit=>fit_regression,fit_classification,fit_csr_regression,fit_csr_classification,fit_csc_regression,fit_csc_classification, &
-      fit_matrix_dense,fit_matrix_csr,fit_matrix_csc
+      fit_matrix_dense,fit_matrix_csr,fit_matrix_csc,fit_integer_matrix_dense,fit_integer_matrix_csr,fit_integer_matrix_csc
     procedure :: fit_transform_regression=>rfe_reg_fit_transform
     procedure :: fit_transform_classification=>rfe_class_fit_transform
     procedure::ft_csr_regression=>rfe_csr_reg_ft,ft_csr_classification=>rfe_csr_class_ft
     procedure::ft_csc_regression=>rfe_csc_reg_ft,ft_csc_classification=>rfe_csc_class_ft
     procedure::ft_matrix_dense=>rfe_matrix_ft,ft_matrix_csr=>rfe_matrix_ft_csr,ft_matrix_csc=>rfe_matrix_ft_csc
+    procedure::ft_integer_matrix_dense=>rfe_im_ft,ft_integer_matrix_csr=>rfe_im_ft_csr,ft_integer_matrix_csc=>rfe_im_ft_csc
     generic :: fit_transform=>fit_transform_regression,fit_transform_classification,ft_csr_regression,ft_csr_classification,ft_csc_regression,ft_csc_classification, &
-      ft_matrix_dense,ft_matrix_csr,ft_matrix_csc
+      ft_matrix_dense,ft_matrix_csr,ft_matrix_csc,ft_integer_matrix_dense,ft_integer_matrix_csr,ft_integer_matrix_csc
     procedure::transform_dense=>rfe_transform,transform_csr=>rfe_transform_csr,transform_csc=>rfe_transform_csc
     generic::transform=>transform_dense,transform_csr,transform_csc
     procedure::inverse_transform_dense=>rfe_inverse,inverse_transform_csr=>rfe_inverse_csr,inverse_transform_csc=>rfe_inverse_csc
@@ -69,6 +71,10 @@ module sklearn_recursive_selection
     generic::predict=>predict_dense,predict_csr,predict_csc
     procedure::predict_matrix_dense=>rfe_matrix_predict,predict_matrix_csr=>rfe_matrix_predict_csr,predict_matrix_csc=>rfe_matrix_predict_csc
     generic::predict_matrix=>predict_matrix_dense,predict_matrix_csr,predict_matrix_csc
+    procedure::classes_matrix_dense=>rfe_im_predict,classes_matrix_csr=>rfe_im_predict_csr,classes_matrix_csc=>rfe_im_predict_csc
+    generic::predict_classes_matrix=>classes_matrix_dense,classes_matrix_csr,classes_matrix_csc
+    procedure::response_dense=>rfe_response,response_csr=>rfe_response_csr,response_csc=>rfe_response_csc
+    generic::predict_response=>response_dense,response_csr,response_csc
     procedure::predict_classes_dense=>rfe_predict_classes,predict_classes_csr=>rfe_predict_classes_csr,predict_classes_csc=>rfe_predict_classes_csc
     generic::predict_classes=>predict_classes_dense,predict_classes_csr,predict_classes_csc
     procedure::predict_proba_dense=>rfe_proba,predict_proba_csr=>rfe_proba_csr,predict_proba_csc=>rfe_proba_csc
@@ -82,8 +88,9 @@ module sklearn_recursive_selection
     procedure::score_csr_regression=>rfe_csr_reg_score,score_csr_classification=>rfe_csr_class_score
     procedure::score_csc_regression=>rfe_csc_reg_score,score_csc_classification=>rfe_csc_class_score
     procedure::score_matrix_dense=>rfe_matrix_score,score_matrix_csr=>rfe_matrix_score_csr,score_matrix_csc=>rfe_matrix_score_csc
+    procedure::score_im_dense=>rfe_im_score,score_im_csr=>rfe_im_score_csr,score_im_csc=>rfe_im_score_csc
     generic :: score=>score_regression,score_classification,score_csr_regression,score_csr_classification, &
-      score_csc_regression,score_csc_classification,score_matrix_dense,score_matrix_csr,score_matrix_csc
+      score_csc_regression,score_csc_classification,score_matrix_dense,score_matrix_csr,score_matrix_csc,score_im_dense,score_im_csr,score_im_csc
   end type
   type, extends(rfe) :: rfecv
     integer :: min_features_to_select=1,cv=5
@@ -107,17 +114,29 @@ contains
     character(*),optional,intent(in)::feature_names(:)
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     class(*),allocatable::configured
+    logical::classifier
+    integer,allocatable::labels(:,:)
     call configured_estimator(self,estimator,configured)
-    call require(matrix_regressor_supported(configured),'unsupported RFE matrix regression estimator')
+    classifier=recursive_supported(configured,.true.).or.matrix_classifier_supported(configured)
+    call require(classifier.or.matrix_regressor_supported(configured),'unsupported RFE matrix estimator')
+    if(classifier)labels=classifier_integer_labels(y)
     call validate_names(size(x,2),feature_names)
     call check_x(y);call require(size(x,1)==size(y,1),'X and y sample counts differ')
     select type(self)
     class is(rfecv)
       if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y,1),'invalid KFold n_splits')
+      if(classifier)then
+        call run_cv(self,x=x,ym=y,clf=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
+      else
       call run_cv(self,x=x,ym=y,reg=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
+      endif
     class default
       call require(.not.present(cv_sample_weight),'RFE has no CV scoring weights')
+      if(classifier)then
+        call run_elimination(self,x=x,target=selection_target(self,size(x,2)),ym=y,clf=configured,sample_weight=sample_weight)
+      else
       call run_elimination(self,x=x,target=selection_target(self,size(x,2)),ym=y,reg=configured,sample_weight=sample_weight)
+      endif
     end select
     call record_names(self,feature_names)
   end subroutine
@@ -136,8 +155,13 @@ contains
     class(rfe),intent(in)::self
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::y(:,:)
-    call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
+    type(matrix_prediction)::response
+    call require(allocated(self%estimator_),'RFE is not fitted')
+    if(self%is_classifier_)then
+      response=classifier_matrix_response(self%estimator_,self%transform(x),'predict');y=response%values
+    else
     y=predict_matrix_regressor(self%estimator_,self%transform(x))
+    endif
   end function
   real(dp)function rfe_matrix_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
@@ -147,7 +171,7 @@ contains
     procedure(recursive_matrix_cv_scorer),pointer::callback
     character(64)::scoring
     nullify(callback);scoring='auto'
-    call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
+    call require(allocated(self%estimator_),'RFE is not fitted')
     call validate_recursive_matrix_score_weights(self%estimator_,sample_weight)
     call require(size(x,1)==size(y,1),'X and y sample counts differ')
     select type(self)
@@ -167,17 +191,29 @@ contains
     character(*),optional,intent(in)::feature_names(:)
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     class(*),allocatable::configured
+    logical::classifier
+    integer,allocatable::labels(:,:)
     call configured_estimator(self,estimator,configured)
-    call require(matrix_regressor_supported(configured),'unsupported RFE matrix regression estimator')
+    classifier=recursive_supported(configured,.true.).or.matrix_classifier_supported(configured)
+    call require(classifier.or.matrix_regressor_supported(configured),'unsupported RFE matrix estimator')
+    if(classifier)labels=classifier_integer_labels(y)
     call validate_names(x%n_cols,feature_names)
     call check_x(y);call require(x%n_rows==size(y,1),'X and y sample counts differ')
     select type(self)
     class is(rfecv)
       if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y,1),'invalid KFold n_splits')
+      if(classifier)then
+        call run_cv(self,stored=x,ym=y,clf=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
+      else
       call run_cv(self,stored=x,ym=y,reg=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
+      endif
     class default
       call require(.not.present(cv_sample_weight),'RFE has no CV scoring weights')
+      if(classifier)then
+        call run_elimination(self,stored=x,target=selection_target(self,x%n_cols),ym=y,clf=configured,sample_weight=sample_weight)
+      else
       call run_elimination(self,stored=x,target=selection_target(self,x%n_cols),ym=y,reg=configured,sample_weight=sample_weight)
+      endif
     end select
     call record_names(self,feature_names)
   end subroutine
@@ -196,8 +232,13 @@ contains
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::y(:,:)
-    call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
+    type(matrix_prediction)::response
+    call require(allocated(self%estimator_),'RFE is not fitted')
+    if(self%is_classifier_)then
+      response=classifier_matrix_response(self%estimator_,self%transform(x),'predict');y=response%values
+    else
     y=predict_matrix_regressor(self%estimator_,self%transform(x))
+    endif
   end function
   real(dp)function rfe_matrix_score_csr(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
@@ -207,7 +248,7 @@ contains
     procedure(recursive_matrix_cv_scorer),pointer::callback
     character(64)::scoring
     nullify(callback);scoring='auto'
-    call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
+    call require(allocated(self%estimator_),'RFE is not fitted')
     call validate_recursive_matrix_score_weights(self%estimator_,sample_weight)
     call require(x%n_rows==size(y,1),'X and y sample counts differ')
     select type(self)
@@ -243,7 +284,8 @@ contains
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),allocatable::y(:,:)
-    call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
+    type(matrix_prediction)::response
+    call require(allocated(self%estimator_),'RFE is not fitted')
     y=self%predict_matrix(csr_from_csc(x))
   end function
   real(dp)function rfe_matrix_score_csc(self,x,y,sample_weight)result(value)
@@ -252,6 +294,129 @@ contains
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     value=self%score(csr_from_csc(x),y,sample_weight)
+  end function
+  subroutine rfe_im_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+    class(rfe),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    character(*),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
+    call self%fit(x,real(y,dp),estimator,feature_names,sample_weight,cv_sample_weight)
+  end subroutine
+  function rfe_im_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+    class(rfe),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    character(*),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
+    real(dp),allocatable::z(:,:)
+    z=self%fit_transform(x,real(y,dp),estimator,feature_names,sample_weight,cv_sample_weight)
+  end function
+  function rfe_im_predict(self,x)result(y)
+    class(rfe),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer,allocatable::y(:,:)
+    call require(self%is_classifier_,'RFE has no fitted classifier')
+    y=nint(self%predict_matrix(x))
+  end function
+  real(dp)function rfe_im_score(self,x,y,sample_weight)result(value)
+    class(rfe),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=self%score(x,real(y,dp),sample_weight)
+  end function
+  function rfe_response(self,x,method)result(response)
+    class(rfe),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    response=classifier_matrix_response(self%estimator_,self%transform(x),method)
+  end function
+  subroutine rfe_im_fit_csr(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+    class(rfe),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    character(*),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
+    call self%fit(x,real(y,dp),estimator,feature_names,sample_weight,cv_sample_weight)
+  end subroutine
+  function rfe_im_ft_csr(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+    class(rfe),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    character(*),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
+    type(csr_matrix)::z
+    z=self%fit_transform(x,real(y,dp),estimator,feature_names,sample_weight,cv_sample_weight)
+  end function
+  function rfe_im_predict_csr(self,x)result(y)
+    class(rfe),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::y(:,:)
+    call require(self%is_classifier_,'RFE has no fitted classifier')
+    y=nint(self%predict_matrix(x))
+  end function
+  real(dp)function rfe_im_score_csr(self,x,y,sample_weight)result(value)
+    class(rfe),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=self%score(x,real(y,dp),sample_weight)
+  end function
+  function rfe_response_csr(self,x,method)result(response)
+    class(rfe),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    response=classifier_matrix_response(self%estimator_,self%transform(x),method)
+  end function
+  subroutine rfe_im_fit_csc(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+    class(rfe),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    character(*),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
+    call self%fit(x,real(y,dp),estimator,feature_names,sample_weight,cv_sample_weight)
+  end subroutine
+  function rfe_im_ft_csc(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+    class(rfe),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    character(*),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
+    type(csr_matrix)::z
+    z=self%fit_transform(x,real(y,dp),estimator,feature_names,sample_weight,cv_sample_weight)
+  end function
+  function rfe_im_predict_csc(self,x)result(y)
+    class(rfe),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,allocatable::y(:,:)
+    call require(self%is_classifier_,'RFE has no fitted classifier')
+    y=nint(self%predict_matrix(x))
+  end function
+  real(dp)function rfe_im_score_csc(self,x,y,sample_weight)result(value)
+    class(rfe),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=self%score(x,real(y,dp),sample_weight)
+  end function
+  function rfe_response_csc(self,x,method)result(response)
+    class(rfe),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    response=classifier_matrix_response(self%estimator_,self%transform(x),method)
   end function
   subroutine validate_weights(n,weights)
     integer,intent(in)::n
@@ -421,7 +586,7 @@ contains
       call require(n>0.and.p>0,'X must be nonempty')
       call require(all(ieee_is_finite(stored%data)),'X contains NaN or infinity')
       if(present(reg).and..not.present(ym))call require(recursive_supported(reg,.false.,.true.),'RFE estimator has no native sparse fit')
-      if(present(clf))call require(recursive_supported(clf,.true.,.true.),'RFE estimator has no native sparse fit')
+      if(present(clf).and..not.present(ym))call require(recursive_supported(clf,.true.,.true.),'RFE estimator has no native sparse fit')
     else
       call check_x(x);p=size(x,2);n=size(x,1)
     endif
@@ -442,7 +607,7 @@ contains
         call require(recursive_supported(reg,.false.),'unsupported RFE regression estimator')
       endif
     endif
-    if(present(clf))call require(recursive_supported(clf,.true.),'unsupported RFE classification estimator')
+    if(present(clf))call require(recursive_supported(clf,.true.).or.matrix_classifier_supported(clf),'unsupported RFE classification estimator')
     self%is_classifier_=present(clf)
     self%matrix_target_=present(ym);self%n_outputs_=1
     if(present(ym))self%n_outputs_=size(ym,2)
@@ -466,7 +631,11 @@ contains
       if(present(stored))then
         design=csr_columns(stored,features)
         if(present(ym))then
-          call fit_matrix_regressor(self%estimator_,design,ym,sample_weight)
+          if(present(clf))then
+            call fit_matrix_classifier(self%estimator_,design,ym,sample_weight)
+          else
+            call fit_matrix_regressor(self%estimator_,design,ym,sample_weight)
+          endif
         else
           call recursive_train(self%estimator_,stored=design,yr=yr,yi=yc,sample_weight=sample_weight)
         endif
@@ -482,7 +651,11 @@ contains
         endif
       else
         if(present(ym))then
-          call fit_matrix_regressor(self%estimator_,x(:,features),ym,sample_weight)
+          if(present(clf))then
+            call fit_matrix_classifier(self%estimator_,x(:,features),ym,sample_weight)
+          else
+            call fit_matrix_regressor(self%estimator_,x(:,features),ym,sample_weight)
+          endif
         else
           call recursive_train(self%estimator_,x=x(:,features),yr=yr,yi=yc,sample_weight=sample_weight)
         endif
@@ -574,7 +747,7 @@ contains
       p=size(x,2);n=size(x,1)
     endif
     if(present(ym))then
-      call validate_recursive_matrix_score_weights(reg,cv_sample_weight)
+      if(present(reg))call validate_recursive_matrix_score_weights(reg,cv_sample_weight)
       call require(.not.associated(self%score_function),'matrix RFECV requires a matrix scoring callback')
       call require(self%scoring=='auto'.or.known_scorer(self%scoring).or.associated(self%matrix_score_function),'unknown RFECV matrix scorer')
     else
@@ -596,6 +769,12 @@ contains
       enddo
     else if(present(reg)) then
       splitter%n_splits=self%cv; folds=splitter%split(n)
+    else if(present(ym))then
+      if(size(ym,2)==1)then
+        folds=classification_folds(nint(ym(:,1)),self%cv)
+      else
+        splitter%n_splits=self%cv;folds=splitter%split(n)
+      endif
     else
       folds=classification_folds(yc,self%cv)
     end if
@@ -619,7 +798,7 @@ contains
       if(present(stored))then
         train=sparse_rows(stored,folds(i)%train);test=sparse_rows(stored,folds(i)%test)
         if(present(ym))then
-          call run_elimination(fold_model,target=target,stored=train,ym=ym(folds(i)%train,:),reg=reg, &
+          call run_elimination(fold_model,target=target,stored=train,ym=ym(folds(i)%train,:),reg=reg,clf=clf, &
             test_stored=test,test_ym=ym(folds(i)%test,:),path=path,counts=counts,sample_weight=fit_weight,test_weight=score_weight, &
             scoring=self%scoring,matrix_score_function=self%matrix_score_function)
         else if(present(reg))then
@@ -630,7 +809,7 @@ contains
             test_stored=test,test_yc=yc(folds(i)%test),path=path,counts=counts,sample_weight=fit_weight,test_weight=score_weight,scoring=self%scoring,score_function=self%score_function)
         endif
       else if(present(ym))then
-        call run_elimination(fold_model,x(folds(i)%train,:),target,ym=ym(folds(i)%train,:),reg=reg, &
+        call run_elimination(fold_model,x(folds(i)%train,:),target,ym=ym(folds(i)%train,:),reg=reg,clf=clf, &
           test_x=x(folds(i)%test,:),test_ym=ym(folds(i)%test,:),path=path,counts=counts,sample_weight=fit_weight,test_weight=score_weight, &
           scoring=self%scoring,matrix_score_function=self%matrix_score_function)
       else if(present(reg)) then

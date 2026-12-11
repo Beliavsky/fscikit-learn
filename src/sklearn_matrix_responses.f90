@@ -5,6 +5,8 @@ module sklearn_matrix_responses
  use sklearn_metrics,only:roc_auc_score,average_precision_score,log_loss,brier_score_loss,top_k_accuracy_score
  use sklearn_base_dispatch,only:base_decision,base_supported,base_classes,decisions,probabilities
  use sklearn_matrix_models,only:matrix_model_response,matrix_prediction
+ use sklearn_response_storage,only:list_metadata,vector_metadata
+ use sklearn_recursive_selection,only:rfe
  use sklearn_pipeline,only:pipeline
  use sklearn_neighbors,only:kneighbors_classifier,radius_neighbors_classifier
  use sklearn_dummy,only:dummy_classifier
@@ -26,43 +28,7 @@ contains
   case default;value=.false.
   end select
  end function
- subroutine list_metadata(labels,kind,first,last,column)
-  type(label_set),intent(in)::labels(:)
-  integer,intent(out)::kind,first,last,column
-  integer::i,j,width,second,item
-  logical::rectangular,third
-  call require(size(labels)>0,'matrix classifier classes are empty')
-  call require(allocated(labels(1)%values),'matrix classifier classes are unallocated')
-  width=size(labels(1)%values)
-  call require(width>0,'matrix classifier classes are empty')
-  rectangular=.true.;third=.false.;first=labels(1)%values(1);second=first
-  do i=1,size(labels)
-   call require(allocated(labels(i)%values),'matrix classifier classes are unallocated')
-   call require(size(labels(i)%values)>0,'matrix classifier classes are empty')
-   rectangular=rectangular.and.size(labels(i)%values)==width
-   do j=1,size(labels(i)%values)
-    item=labels(i)%values(j)
-    if(item==first.or.item==second) cycle
-    if(second==first) then
-     second=item
-    else
-     third=.true.
-    end if
-   end do
-  end do
-  kind=4;column=0;last=labels(size(labels))%values(1)
-  if(.not.rectangular) return
-  if(width>1) then
-   if(.not.third) kind=3 ! type_of_target(classes_) == multilabel-indicator
-  else
-   kind=1;if(third) kind=2
-   do i=1,size(labels)
-    if(labels(i)%values(1)==last) then
-     column=i;exit
-    end if
-   end do
-  end if
- end subroutine
+
  recursive function matrix_response(model,x,name,vector) result(response)
   class(*),intent(in)::model
   real(dp),intent(in)::x(:,:)
@@ -76,6 +42,9 @@ contains
   integer::kind,first,last,column,i
   logical::prefer_decision,decision,list
   select type(model)
+  class is(rfe)
+   call require(allocated(model%estimator_),'RFE is not fitted')
+   response=matrix_response(model%estimator_,model%transform(x),name,vector);return
   type is(pipeline)
    response=matrix_response(model%steps(size(model%steps))%model,model%transform_prefix(x),name,vector)
    return
@@ -256,20 +225,7 @@ contains
    end if
   end if
  end function
- subroutine vector_metadata(classes,name,kind,first,last,column)
-  integer,allocatable,intent(in)::classes(:)
-  character(*),intent(in)::name
-  integer,intent(out)::kind,first,last,column
-  call require(allocated(classes),'matrix classifier is not fitted')
-  call require(size(classes)>0,'matrix classifier classes are empty')
-  kind=2;if(size(classes)<=2) kind=1
-  first=classes(1);last=classes(size(classes))
-  if(name=='average_precision') then
-   call require(any(classes==1),'average_precision positive label 1 is absent from fitted classes')
-   last=1
-  end if
-  column=label_index(classes,last)
- end subroutine
+
  real(dp) function matrix_response_score(model,x,name,y,sample_weight) result(value)
   class(*),intent(in)::model
   real(dp),intent(in)::x(:,:)

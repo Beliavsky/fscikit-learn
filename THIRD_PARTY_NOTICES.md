@@ -5242,3 +5242,9 @@ feature_selection/_rfe.py and _base.py and metrics/_scorer.py and _regression.py
 Their retained BSD-3-Clause notice applies to upstream material. Original
 Fortran matrix storage, callback, Pipeline and model-selection adapters and
 validation orchestration remain MIT-licensed project code.
+
+Recursive matrix classification follows scikit-learn 1.6.1 feature_selection/
+_rfe.py and _base.py, metrics/_scorer.py, and utils/_response.py. The retained
+scikit-learn BSD-3-Clause notice covers upstream material. Original typed
+Fortran target/response storage, classifier dispatch, callbacks and validation
+orchestration remain MIT-licensed project code.

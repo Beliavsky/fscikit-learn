@@ -31980,3 +31980,94 @@ estimator type, dependency, algorithm extension or push. Breadth remains 225
 public types / 207 estimator-name counterparts. Multioutput classification,
 additional wrapper/storage combinations, general metadata routing and complete
 scikit-learn API/numerical fidelity remain unfinished; the goal stays active.
+
+
+## Recursive matrix classification targets (2026-12-10)
+
+RFE/RFECV matrix fitting now dispatches by the configured base estimator's
+classifier/regressor contract. Both integer and integral real64 target matrices
+are accepted. predict_classes_matrix returns integer (samples, outputs), while
+predict_matrix retains the real64 matrix adapter. Classifier score uses subset
+accuracy by default; registered label, probability/margin and numerical
+prediction scorers follow their Source target-domain restrictions.
+
+A one-column classifier target uses StratifiedKFold by default. Multiple
+classifier outputs use KFold; owned explicit CV plans retain their earlier
+row-order, duplication and weight-slicing behavior. matrix_score_function
+callbacks accept class labels as real64 matrices, with fitted stage bases and
+selected columns, or RFECV and original columns for public scoring.
+
+predict_response(x,method) returns owned sklearn_response_storage::matrix_prediction
+for predict, predict_proba, predict_log_proba or decision_function where the base
+supports them. values stores an array response; outputs stores per-output
+probability/log-probability arrays; array_classes or classes stores actual class
+labels. This preserves array/list and class order instead of flattening output
+heads. One-column native array adapters retain their explicit rank convention.
+
+Shared classifier response metadata processing has moved to the lower response
+storage layer. Recursive scorers use the same Source list compression rules and
+metric domains, without a Pipeline dependency cycle. RidgeClassifier CSR matrix
+fit/predictions and dense/CSR margins now dispatch directly to its native
+matrix-capable methods. Pipeline records per-output class lists for recursive
+tails; matrix model-selection response adapters delegate to the fitted selector.
+
+Base-specific sparse, target, importance and probability restrictions still
+apply. General metadata routing and the documented None-scorer weight-route
+difference remain unfinished. This increment adds no estimator type, dependency
+or algorithm beyond scikit-learn. Original native adapters are MIT with retained
+BSD upstream attribution. Terminal validation results will be recorded below.
+
+
+Terminal recursive matrix classification validation (2026-12-10):
+A fresh public fpm consumer and the scoped optimized profile each pass seven
+native suites, nineteen controlled rejection guards and all 710 new raw Source
+configurations (152 matching rejections), with zero field differences.
+Each also passes all 852 retained matrix-regression configurations and all 112
+retained log-response cases. The 24-module optimized scope covers affected
+response/classifier, selector, Pipeline and model-selection adapters; numerical
+leaf dependencies keep the checked fpm build. Interfaces match that build.
+Source/input/output/object/dependency/binary hash audits pass, and a mutated
+fixture cache is rejected before native execution.
+
+The corpus covers one/two/three classifier outputs with trees, forests and
+RidgeClassifier, dense/CSR/CSC features, weights, all 56 registered scorer names,
+array/list probabilities, margins, log probabilities with negative infinity,
+callback/iterable/empty-test folds, fit_transform, Pipeline and search/refit.
+Multiclass-multioutput prediction-only calls remain separate from scoring calls
+that Source rejects. Raw Source arrays, lists, class labels, ranks and warnings
+are retained unchanged. The native one-column array adapter is explicit; no
+numerical normalization, clipping or tie correction is applied. Native tests
+also verify integer target bindings, class lists, callback identities, deep
+copies and KFold defaults for multiple outputs. One-column classifier targets
+use StratifiedKFold as Source does.
+
+The initial missing RidgeClassifier CSR prediction and matrix-fit dispatch
+failures remain retained. Those bridges now call its native matrix methods;
+dense/CSR margins also dispatch directly. The complete initial 710-case failed
+comparison remains separate, with 48 field differences caused by its Source
+search still selecting R2 while the native search selected accuracy. Both
+searches now explicitly select accuracy. Predictions, selection and response
+fields in the failed run had no differences. No old reference is overwritten.
+
+The retained regression corpus then exposed eight direct-search prediction
+failures: the new RFE response registry branch had sent regression selectors
+through the classifier-only response method. Dispatch now follows the fitted
+selector kind and retains base response-rank metadata. A native regression
+search-prediction assertion now covers that bridge. The complete failed
+852-case regression run is retained; its reference values remain unchanged.
+
+The separate None-scorer cv_sample_weight metadata mismatch remains explicit:
+Source rejects the request while the typed native weight route accepts it.
+General Python metadata routing remains unfinished; the passing weighted
+corpus requests explicit scorer metadata in both APIs. The previous dense OLS
+near-zero ranking and other historical numerical diagnostics are not claimed
+resolved by this increment.
+
+The exact temporary workspace is removed after verification, including builds,
+archives, modules, objects and executables (850,900,527 logical bytes).
+Raw reference/evidence files remain under validation/results/recursive_class_matrix
+and pass their post-cleanup hash audit. Original integration is MIT with
+retained upstream BSD notices. There is no new estimator type, external
+dependency, algorithm extension or push. Breadth remains 225 public types / 207
+estimator-name counterparts. Broader storage/base/metadata/API and numerical
+fidelity work remains; the overall translation goal stays active.
