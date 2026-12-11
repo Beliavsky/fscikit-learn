@@ -32277,3 +32277,84 @@ algorithm or push is added. Breadth remains 225 public types / 207 estimator-nam
 counterparts. General metadata graphs, recoverable cross-validation fit/scoring
 exceptions and broader sklearn API/storage/numerical fidelity remain unfinished;
 the full translation goal remains active.
+
+
+Target-optional SequentialFeatureSelector (2026-12-11):
+Dense/CSR/CSC fit and fit_transform now accept an omitted target with an optional
+configured/override estimator. The shared selection loop supports the native
+KMeans/MiniBatchKMeans/BisectingKMeans family, Gaussian/Bayesian mixtures,
+KernelDensity, PCA, FactorAnalysis, empirical/shrunk/LedoitWolf/OAS/graphical
+covariance estimators, MinCovDet and target-free dense_transformer protocol
+compositions. Base-specific fitting/storage and score restrictions remain.
+
+Unsupervised fitting ignores supplied targets as Source does, while CV still
+checks sample counts. Default scoring delegates to the estimator's own score.
+Named prediction scorers can consume supplied labels for component predictors.
+Missing-target, missing-predict and nonclassifier response-method scorer failures
+produce quiet NaN fold scores, preserving Source SFS's first-candidate ordering.
+This is a specific recovered scorer domain; general recoverable fitting/scoring
+exceptions remain unfinished. Vector/matrix callbacks keep their typed target
+interfaces; target-free vector callbacks receive absent yr/yi arguments.
+
+Fitting and scoring weights remain separate typed routes and are accepted only
+where the native/Source estimator method supports them. Fresh fold clones clear
+mixture warm-start state and preserve constructor configuration. Sparse KMeans
+family fitting/scoring remains sparse. PCA fitting retains its native sparse
+solver restrictions; its current native likelihood score adapter explicitly
+materializes sparse test rows. Other dense-only estimators reject compressed
+fitting. Pipeline SFS transformer stages can now receive omitted targets.
+
+No estimator type, external dependency or extension algorithm is added. General
+metadata graphs, broader wrapper/storage behavior and full numerical/API parity
+remain unfinished. Terminal validation and cleanup results follow after checking.
+
+
+Terminal target-optional SequentialFeatureSelector validation (2026-12-11):
+A fresh checked public fpm consumer and a scoped optimized profile each pass
+nine native suites, four controlled guards and 762 new raw sklearn 1.6.1
+configurations: 572 accepted calls, 190 matching rejections, zero field
+differences. Each also passes all 448 retained forest, 560 weighted, 524 matrix,
+954 vector-selector and 108 Pipeline/search cases: 3,356 configurations per
+profile. Eighteen affected modules are optimized; numerical leaf dependencies
+retain their checked build, and interfaces match the fresh public consumer.
+
+The new corpus covers KMeans, MiniBatchKMeans, BisectingKMeans, GaussianMixture,
+BayesianGaussianMixture, KernelDensity, PCA, FactorAnalysis, EmpiricalCovariance,
+ShrunkCovariance, LedoitWolf, OAS, GraphicalLasso, GraphicalLassoCV, MinCovDet and
+nested Pipeline/standardization/clustering composition. It exercises target
+omission; supplied vector/column/multiple-output targets; ignored nonfinite and
+empty-output targets; dense/CSR/CSC storage; both directions; count/auto/fraction/
+tolerance controls; default, named and callable scoring; weights and repeated
+fold plans; fitted prototypes and warm-start mixtures; and outer Pipeline SFS
+transformers. Base-specific sparse, fitting-weight, score-weight and minimum
+feature restrictions remain reflected in the raw Source rejections.
+
+Source probes established that ignored targets need not be finite or have
+response columns for these unsupervised fits. Native validation was aligned
+before formal comparison, with explicit native regressions. Named scorer
+failures caused by omitted targets, unavailable predictions or nonclassifier
+probability/margin response methods produce quiet NaN fold scores and retain
+Source's first-candidate ordering. This is a specific recovered error domain,
+not general recoverable exception support. Source warnings and errors remain
+raw evidence; native warning emission is not claimed equivalent.
+
+Native tests verify absent target arguments at callback entry, score-weight
+forwarding, caller ownership, fitted warm-start prototype preservation,
+compressed weighted target-free fitting, score-failure selection and Pipeline
+target omission. PCA's current native likelihood adapter may materialize sparse
+test rows while sparse fitting retains its native solver constraints; no general
+no-densification claim is made for every estimator. Default fitting/scoring
+delegates to the existing estimator primitives. No Source values, masks, ties,
+warnings or numerical outputs are normalized or replaced.
+
+All source/input, dependency, object, module, binary and retained evidence audits
+pass. A corrupted cached fixture is rejected before native execution. The exact
+temporary workspace is removed (1,268,992,887 logical bytes), including builds,
+archives, modules and executables. Raw evidence remains under
+validation/results/sequential_unsupervised and passes its post-cleanup hash
+audit. Original integration is MIT with retained upstream BSD notices. No new
+estimator type, external dependency, extension algorithm or push is added.
+Breadth stays 225 public types / 207 estimator-name counterparts. General
+metadata graphs, broad recoverable fitting/scoring errors and remaining
+storage/API/numerical fidelity gaps remain unfinished; the full translation
+goal remains active.

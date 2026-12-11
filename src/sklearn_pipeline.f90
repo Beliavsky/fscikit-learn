@@ -265,14 +265,15 @@ contains
         class is(rfe)
           z=recursive_fit_input(model,x,names,do_transform,yr,yi,ym=ym)
         type is(sequential_feature_selector)
-          if(present(ym).or.present(weights))then
+          if(present(ym).or.present(weights).or.(.not.present(yr).and..not.present(yi)))then
             if(present(ym))then
               call model%fit(x%dense,ym,sample_weight=weights)
             else if(present(yi))then
               call model%fit(x%dense,yi,sample_weight=weights)
-            else
-              call require(present(yr),'Pipeline supervised transformer requires a target')
+            else if(present(yr))then
               call model%fit(x%dense,yr,sample_weight=weights)
+            else
+              call model%fit(x%dense,sample_weight=weights)
             endif
             if(do_transform)z%dense=model%transform(x%dense)
           else
@@ -305,13 +306,14 @@ contains
         class is(rfe)
           z=recursive_fit_input(model,x,names,do_transform,yr,yi,ym=ym)
         type is(sequential_feature_selector)
-          call require(present(yr).or.present(yi).or.present(ym),'Pipeline supervised transformer requires a target')
           if(present(ym))then
             call model%fit(x%sparse,ym,sample_weight=weights)
           else if(present(yi))then
             call model%fit(x%sparse,yi,sample_weight=weights)
-          else
+          else if(present(yr))then
             call model%fit(x%sparse,yr,sample_weight=weights)
+          else
+            call model%fit(x%sparse,sample_weight=weights)
           end if
           if(do_transform)z%sparse=model%transform(x%sparse)
         type is(select_k_best)

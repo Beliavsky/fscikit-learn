@@ -5266,3 +5266,10 @@ Sequential forest estimator composition and missing-feature tags follow
 scikit-learn 1.6.1 feature_selection/_sequential.py, ensemble/_forest.py and
 tree/_classes.py (retained BSD-3-Clause). Original shared Fortran adapter
 routing and owned-storage integration are MIT contributions.
+
+
+Target-optional sequential selection follows scikit-learn 1.6.1
+feature_selection/_sequential.py, model_selection/_validation.py and
+metrics/_scorer.py (retained BSD-3-Clause). Existing native clustering, mixture,
+density, decomposition and covariance primitives retain their own notices.
+Original typed optional-target, score-failure and Pipeline adapters are MIT.

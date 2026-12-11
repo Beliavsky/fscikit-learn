@@ -21766,3 +21766,38 @@ unfinished. Terminal validation and cleanup results will be recorded below.
 Forest SFS terminal validation: checked and scoped optimized profiles each pass
 2,594 reference cases, eight suites and three guards. Temporary build workspaces
 are removed; raw evidence is retained. See VALIDATION.md for tested scope.
+
+
+Target-optional SequentialFeatureSelector (2026-12-11):
+Dense/CSR/CSC fit and fit_transform now accept an omitted target with an optional
+configured/override estimator. The shared selection loop supports the native
+KMeans/MiniBatchKMeans/BisectingKMeans family, Gaussian/Bayesian mixtures,
+KernelDensity, PCA, FactorAnalysis, empirical/shrunk/LedoitWolf/OAS/graphical
+covariance estimators, MinCovDet and target-free dense_transformer protocol
+compositions. Base-specific fitting/storage and score restrictions remain.
+
+Unsupervised fitting ignores supplied targets as Source does, while CV still
+checks sample counts. Default scoring delegates to the estimator's own score.
+Named prediction scorers can consume supplied labels for component predictors.
+Missing-target, missing-predict and nonclassifier response-method scorer failures
+produce quiet NaN fold scores, preserving Source SFS's first-candidate ordering.
+This is a specific recovered scorer domain; general recoverable fitting/scoring
+exceptions remain unfinished. Vector/matrix callbacks keep their typed target
+interfaces; target-free vector callbacks receive absent yr/yi arguments.
+
+Fitting and scoring weights remain separate typed routes and are accepted only
+where the native/Source estimator method supports them. Fresh fold clones clear
+mixture warm-start state and preserve constructor configuration. Sparse KMeans
+family fitting/scoring remains sparse. PCA fitting retains its native sparse
+solver restrictions; its current native likelihood score adapter explicitly
+materializes sparse test rows. Other dense-only estimators reject compressed
+fitting. Pipeline SFS transformer stages can now receive omitted targets.
+
+No estimator type, external dependency or extension algorithm is added. General
+metadata graphs, broader wrapper/storage behavior and full numerical/API parity
+remain unfinished. Terminal validation and cleanup results follow after checking.
+
+
+Target-optional SFS terminal validation: checked and scoped optimized profiles
+each pass 3,356 reference cases, nine suites and four guards. Temporary builds
+are removed and raw evidence is retained. See VALIDATION.md for tested scope.
