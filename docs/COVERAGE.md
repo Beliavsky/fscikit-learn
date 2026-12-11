@@ -31816,3 +31816,65 @@ Workspace-resident builds and raw outputs referenced by those historical
 records are no longer available; repository-resident reports and Source caches
 remain. Revalidation requires a fresh build. Future temporary build workspaces
 will be removed after needed comparison evidence is retained.
+
+
+## Direct recursive-selector log probabilities (2026-12-10)
+
+RFE and inherited RFECV expose predict_log_proba(x) for dense, CSR and CSC
+features. The returned real64 matrix has one column per fitted base class,
+in that estimator's class order. Selected columns are passed to the fitted
+base through the existing classifier-response dispatch, matching sklearn
+1.6.1 RFE.predict_log_proba in feature_selection/_rfe.py. This also preserves
+native stable Gaussian/SGD log responses where their probabilities underflow;
+zero probabilities from tree/log-probability fallbacks remain negative infinity.
+No probability clipping or renormalization is introduced. Query conversion
+uses the same sparse selection/validation path as the other RFE responses.
+
+The selector must be fitted as a classifier and its base must support the
+requested response. Unfitted selectors, regressor bases, unsupported classifier
+capabilities and wrong query widths are rejected through native require checks.
+Pipeline already exposes recursive-tail log responses; this addition supplies
+the corresponding direct selector API. It adds no estimator type, dependency
+or extension beyond scikit-learn. Original native adapters are MIT with retained
+upstream BSD notices. Validation evidence will be recorded after both profiles.
+
+Clarification of the underflow statement above: finite log responses after
+ordinary-probability underflow are specifically exercised for Gaussian Naive
+Bayes. SGD delegates its existing base log-response implementation, which
+takes logarithms of ordinary probabilities and returns negative infinity for
+zeros; no additional SGD underflow-stability guarantee is introduced.
+
+
+Terminal direct RFE/RFECV log-response validation (2026-12-10):
+Fresh public fpm consumer builds pass in debug and release, both with runtime
+checks and invalid/zero/overflow traps. Each profile passes five native suites
+(new log responses, RFECV controls, generalized selectors, weights and recursive
+composition), four controlled rejection guards and all 112 raw sklearn 1.6.1
+cases, with zero differences. The corpus covers binary/multiclass logistic
+regression, decision trees and Gaussian Naive Bayes; RFE/RFECV; supported
+dense/CSR/CSC routes; weighted fits; extreme queries and signed infinities.
+Release reuses the exact checked Source cache. An altered fixture hash is
+rejected before native execution. Four independent Source error fixtures are
+retained. Native tests also verify Gaussian finite log responses when ordinary
+probabilities underflow, tree negative infinity, copied models and agreement
+between direct and Pipeline responses. No clipping or normalization is applied.
+
+The initial parallel build failure (warnings without a fatal diagnostic), a
+fixture that omitted the explicit iterative logistic solver, and a NumPy-int64
+JSON serialization failure are retained as diagnostics. The unchanged-code
+verbose build succeeds; fixtures explicitly select lbfgs in both languages,
+and counts are serialized as ordinary JSON integers. These repairs do not alter
+reference numerics. Validation compiles the Windows locale shim from its tracked
+C source, without relying on an old ignored object or deleted workspace.
+
+Source and evidence hash audits pass. The validator removes its exact temporary
+build workspace after successful validation, including executables, objects,
+modules and static archives (516,192,561 logical bytes).
+Raw input/output files, Source references, warnings and logs remain under
+validation/results/recursive_log_proba, with a post-cleanup hash audit. The old
+300-case dense OLS ranking discrepancy and older metadata diagnostics remain
+historical limitations; this increment does not claim they were resolved or
+rerun. Public breadth remains 225 types / 207 estimator-name counterparts.
+General metadata routing, matrix targets and broader scikit-learn API parity
+remain unfinished. Original integration is MIT with upstream BSD notices; no
+extension, dependency, or estimator type is added and no push is performed.

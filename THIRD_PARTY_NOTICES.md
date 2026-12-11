@@ -5231,3 +5231,8 @@ Source hashes: validation/recursive_cv_sources.json. Existing scikit-learn BSD
 attribution remains in LICENSES/scikit-learn-COPYING; existing sparse/solver
 notices apply. Native callback/storage, one-based plans and typed scorer
 dispatch are original MIT integration, with no new dependency or extension.
+
+Direct RFE/RFECV log-probability delegation follows scikit-learn 1.6.1
+feature_selection/_rfe.py (RFE.predict_log_proba), under the retained
+scikit-learn BSD-3-Clause notice. Original dense/CSR/CSC Fortran response
+adapters and validation orchestration are MIT-licensed project code.

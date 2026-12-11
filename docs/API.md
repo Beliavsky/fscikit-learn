@@ -21547,3 +21547,30 @@ for classifier tails, preserving configured losses and response metrics.
 Source metadata requests are represented by typed weight arguments; general
 metadata routing, matrix targets and automatic per-step routing remain outside
 the current interface. Existing explicit owned-estimator allocation applies.
+
+
+## Direct recursive-selector log probabilities (2026-12-10)
+
+RFE and inherited RFECV expose predict_log_proba(x) for dense, CSR and CSC
+features. The returned real64 matrix has one column per fitted base class,
+in that estimator's class order. Selected columns are passed to the fitted
+base through the existing classifier-response dispatch, matching sklearn
+1.6.1 RFE.predict_log_proba in feature_selection/_rfe.py. This also preserves
+native stable Gaussian/SGD log responses where their probabilities underflow;
+zero probabilities from tree/log-probability fallbacks remain negative infinity.
+No probability clipping or renormalization is introduced. Query conversion
+uses the same sparse selection/validation path as the other RFE responses.
+
+The selector must be fitted as a classifier and its base must support the
+requested response. Unfitted selectors, regressor bases, unsupported classifier
+capabilities and wrong query widths are rejected through native require checks.
+Pipeline already exposes recursive-tail log responses; this addition supplies
+the corresponding direct selector API. It adds no estimator type, dependency
+or extension beyond scikit-learn. Original native adapters are MIT with retained
+upstream BSD notices. Validation evidence will be recorded after both profiles.
+
+Clarification of the underflow statement above: finite log responses after
+ordinary-probability underflow are specifically exercised for Gaussian Naive
+Bayes. SGD delegates its existing base log-response implementation, which
+takes logarithms of ordinary probabilities and returns negative infinity for
+zeros; no additional SGD underflow-stability guarantee is introduced.

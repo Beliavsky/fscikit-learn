@@ -23875,3 +23875,43 @@ Workspace-resident builds and raw outputs referenced by those historical
 records are no longer available; repository-resident reports and Source caches
 remain. Revalidation requires a fresh build. Future temporary build workspaces
 will be removed after needed comparison evidence is retained.
+
+2026-12-10: added direct RFE/RFECV predict_log_proba for dense/CSR/CSC;
+112 independent Source fixtures accept. Fresh fpm debug/release validation
+with durable repository evidence and temporary-workspace deletion is in progress.
+Initial debug build failure and verbose retry diagnostics are retained.
+
+
+Terminal direct RFE/RFECV log-response validation (2026-12-10):
+Fresh public fpm consumer builds pass in debug and release, both with runtime
+checks and invalid/zero/overflow traps. Each profile passes five native suites
+(new log responses, RFECV controls, generalized selectors, weights and recursive
+composition), four controlled rejection guards and all 112 raw sklearn 1.6.1
+cases, with zero differences. The corpus covers binary/multiclass logistic
+regression, decision trees and Gaussian Naive Bayes; RFE/RFECV; supported
+dense/CSR/CSC routes; weighted fits; extreme queries and signed infinities.
+Release reuses the exact checked Source cache. An altered fixture hash is
+rejected before native execution. Four independent Source error fixtures are
+retained. Native tests also verify Gaussian finite log responses when ordinary
+probabilities underflow, tree negative infinity, copied models and agreement
+between direct and Pipeline responses. No clipping or normalization is applied.
+
+The initial parallel build failure (warnings without a fatal diagnostic), a
+fixture that omitted the explicit iterative logistic solver, and a NumPy-int64
+JSON serialization failure are retained as diagnostics. The unchanged-code
+verbose build succeeds; fixtures explicitly select lbfgs in both languages,
+and counts are serialized as ordinary JSON integers. These repairs do not alter
+reference numerics. Validation compiles the Windows locale shim from its tracked
+C source, without relying on an old ignored object or deleted workspace.
+
+Source and evidence hash audits pass. The validator removes its exact temporary
+build workspace after successful validation, including executables, objects,
+modules and static archives (516,192,561 logical bytes).
+Raw input/output files, Source references, warnings and logs remain under
+validation/results/recursive_log_proba, with a post-cleanup hash audit. The old
+300-case dense OLS ranking discrepancy and older metadata diagnostics remain
+historical limitations; this increment does not claim they were resolved or
+rerun. Public breadth remains 225 types / 207 estimator-name counterparts.
+General metadata routing, matrix targets and broader scikit-learn API parity
+remain unfinished. Original integration is MIT with upstream BSD notices; no
+extension, dependency, or estimator type is added and no push is performed.

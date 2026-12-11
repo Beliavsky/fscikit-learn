@@ -5,6 +5,8 @@ module sklearn_recursive_selection
   use sklearn_feature_extraction,only:feature_string
   use sklearn_recursive_bases
   use sklearn_recursive_scoring
+  use sklearn_matrix_classification,only:classifier_matrix_response
+  use sklearn_response_storage,only:matrix_prediction
   use sklearn_metrics,only:r2_score,accuracy_score
   use sklearn_model_selection, only: kfold,index_split
   use sklearn_fold_splitters,only:stratified_kfold
@@ -62,6 +64,8 @@ module sklearn_recursive_selection
     generic::predict_classes=>predict_classes_dense,predict_classes_csr,predict_classes_csc
     procedure::predict_proba_dense=>rfe_proba,predict_proba_csr=>rfe_proba_csr,predict_proba_csc=>rfe_proba_csc
     generic::predict_proba=>predict_proba_dense,predict_proba_csr,predict_proba_csc
+    procedure::log_proba_dense=>rfe_log_proba,log_proba_csr=>rfe_log_proba_csr,log_proba_csc=>rfe_log_proba_csc
+    generic::predict_log_proba=>log_proba_dense,log_proba_csr,log_proba_csc
     procedure::decision_function_dense=>rfe_decision,decision_function_csr=>rfe_decision_csr,decision_function_csc=>rfe_decision_csc
     generic::decision_function=>decision_function_dense,decision_function_csr,decision_function_csc
     procedure :: score_regression=>rfe_reg_score
@@ -524,6 +528,15 @@ contains
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     z=recursive_decisions(self%estimator_,x=self%transform(x))
   end function
+  function rfe_log_proba(self,x)result(value)
+    class(rfe),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::value(:,:)
+    type(matrix_prediction)::response
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    response=classifier_matrix_response(self%estimator_,self%transform(x),'predict_log_proba')
+    value=response%values
+  end function
   real(dp)function public_recursive_score(self,x,stored,yr,yi,sample_weight)result(value)
     class(rfe),intent(in)::self
     real(dp),optional,intent(in)::x(:,:),yr(:),sample_weight(:)
@@ -855,6 +868,21 @@ contains
     type(csc_matrix),intent(in)::x
     real(dp),allocatable::value(:,:)
     value=self%predict_proba(csr_from_csc(x))
+  end function
+  function rfe_log_proba_csr(self,x)result(value)
+    class(rfe),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::value(:,:)
+    type(matrix_prediction)::response
+    call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
+    response=classifier_matrix_response(self%estimator_,self%transform(x),'predict_log_proba')
+    value=response%values
+  end function
+  function rfe_log_proba_csc(self,x)result(value)
+    class(rfe),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::value(:,:)
+    value=self%predict_log_proba(csr_from_csc(x))
   end function
   function rfe_decision_csr(self,x)result(value)
     class(rfe),intent(in)::self
