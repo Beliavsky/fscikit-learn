@@ -5288,3 +5288,9 @@ Original typed dispatch and clone integration in sklearn_calibration_bases are M
 
 SGD binomial loss and gradient arithmetic follows scikit-learn 1.6.1
 _loss/_loss.pyx.tp (BSD-3-Clause, retained in LICENSES/scikit-learn-COPYING).
+
+
+SGD classifier/regressor constructor scheduling, step-size, power and shuffle
+defaults follow scikit-learn 1.6.1 linear_model/_stochastic_gradient.py
+(BSD-3-Clause; retained scikit-learn COPYING). Typed seed handling remains
+an explicitly documented native adaptation.

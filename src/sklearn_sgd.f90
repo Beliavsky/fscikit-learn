@@ -17,7 +17,7 @@ module sklearn_sgd
     character(32) :: loss='squared_error',penalty='l2',learning_rate='invscaling'
     real(dp) :: alpha=1.e-4_dp,eta0=.01_dp,power_t=.25_dp,epsilon=.1_dp,tol=1.e-3_dp
     integer :: max_iter=1000,n_iter_no_change=5,average=0,random_state=0,n_iter_=0,n_features_in_=0
-    logical :: fit_intercept=.true.,shuffle=.false.,converged_=.false.
+    logical :: fit_intercept=.true.,shuffle=.true.,converged_=.false.
     real(dp) :: intercept_=0,t_=1,loss_=0
     real(dp), allocatable :: coef_(:)
     real(dp), allocatable, private :: standard_coef(:),average_coef(:)
@@ -42,10 +42,10 @@ module sklearn_sgd
   end type
   ! Classification wrappers use one signed binary SGD head per OVR channel.
   type :: sgd_classifier
-    character(32) :: loss='hinge',penalty='l2',learning_rate='invscaling'
-    real(dp) :: alpha=1.e-4_dp,eta0=.01_dp,power_t=.25_dp,tol=1.e-3_dp,t_=1
+    character(32) :: loss='hinge',penalty='l2',learning_rate='optimal'
+    real(dp) :: alpha=1.e-4_dp,eta0=0,power_t=.5_dp,tol=1.e-3_dp,t_=1
     integer :: max_iter=1000,n_iter_no_change=5,average=0,random_state=0,n_iter_=0,n_features_in_=0
-    logical :: fit_intercept=.true.,shuffle=.false.,converged_=.false.,class_weight_balanced=.false.
+    logical :: fit_intercept=.true.,shuffle=.true.,converged_=.false.,class_weight_balanced=.false.
     integer, allocatable :: classes_(:),n_iter_per_class_(:)
     logical, allocatable :: converged_per_class_(:)
     real(dp), allocatable :: coef_(:,:),intercept_(:),loss_(:)

@@ -9,6 +9,7 @@ program test_sgd_csr
   real(dp) :: a(2,2),y(2)
   real(dp), allocatable :: prediction(:),scores(:,:)
   integer, allocatable :: labels(:)
+  r%shuffle=.false.;c%shuffle=.false. ! Ordered analytic fixture.
   a=0;a(1,1)=1;a(2,2)=2;y=[2._dp,3._dp]
   x=csr_from_dense(a);stored=csr_from_dense(a,.true.)
   r%penalty='none';r%learning_rate='constant';r%eta0=.1_dp;r%max_iter=1;r%tol=-1

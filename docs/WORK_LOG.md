@@ -24337,3 +24337,33 @@ validation/results/calibration_bases. Existing constructor defaults and broader
 API/storage/numerical gaps remain documented. MIT with retained upstream BSD
 notices; no extension, external dependency or push. Full translation remains
 unfinished and the active goal is retained.
+
+
+## 2026-12-11: Source SGD constructor defaults
+
+Aligned SGDClassifier schedule, eta0, power and shuffle defaults with sklearn
+1.6.1; aligned SGDRegressor shuffling. The deterministic native zero seed is
+explicitly documented as an adaptation to Python None. Ordered analytic tests
+now request their intended controls without changing expected values.
+
+Fresh checked and scoped optimized profiles each pass twenty-eight native
+suites, three zero-step-size guards and 4,432 reference configurations: 1,152
+new default/lifecycle cases (432 matching rejections), 2,080 calibration-base
+cases and 1,200 CSR calibration cases, with zero field differences. Valid
+inverse-scaling cases exercise the default classifier .5 power; the initial
+1,008 cases retain identical input hashes and raw Source results. Corrupted
+cache inputs are rejected before native execution. Main input/artifact/evidence
+and post-cleanup audits pass; the entire workspace is removed.
+
+Seven older reference drivers explicitly retain unchanged Source oracle
+settings. Retained copies pass 303,855 legacy checks per profile, including
+full 5,376-case weighted, 1,088-case validation and 5,346-case average-bias
+corpora and the established curve/selection gates. Existing non-SGD certificate
+limits remain stated. Source oracles and tolerances are unchanged. The exact
+tested bytes are installed after validation; original contextual files and
+installation hashes are retained. The copied checked archive/module hashes
+match the fresh package. The separate legacy workspace is removed and all
+evidence/installed-source audits pass. Reports remain in
+validation/results/sgd_defaults and validation/results/sgd_defaults_legacy.
+MIT with retained BSD attribution; no new type, dependency, extension or push.
+Full sklearn API/storage/numerical translation remains unfinished.

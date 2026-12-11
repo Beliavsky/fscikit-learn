@@ -65,7 +65,7 @@ program test_multioutput
   end select
   call reg%partial_fit(x,y(:,:1),sample_weight=w)
   call require(reg%n_outputs_==1,'regression streaming shrink')
-  sgdc%loss='log_loss'; sgdc%learning_rate='constant'; sgdc%average=3; sgdc%fit_intercept=.false.
+  sgdc%loss='log_loss'; sgdc%eta0=.01_dp;sgdc%learning_rate='constant'; sgdc%average=3; sgdc%fit_intercept=.false.
   call sgdc%fit(x,cy(:,1)); clf=multi_output_classifier()
   call clf%partial_fit(x,cy,sgdc,classes,sample_weight=w)
   prob=clf%predict_proba(query)

@@ -7,6 +7,7 @@ program test_sgd_regularization
   real(dp) :: x(2,1),y(2),zero(12,3),target(12)
   real(dp), allocatable :: saved(:)
   integer :: i
+  model%shuffle=.false. ! Analytic ordered-update fixture.
   x(:,1)=[1._dp,2._dp];y=[2._dp,3._dp]
   model%penalty='l1';model%alpha=.5_dp;model%learning_rate='constant'
   model%eta0=.1_dp;model%max_iter=1;model%tol=-1

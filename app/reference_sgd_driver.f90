@@ -13,7 +13,7 @@ program reference_sgd_driver
   end do
   close(input); call get_command_argument(2,path); open(newunit=output,file=trim(path),status='replace')
   do j=1,12
-    model=sgd_regressor(); model%max_iter=7; model%tol=-1; model%eta0=.03_dp
+    model=sgd_regressor();model%shuffle=.false.; model%max_iter=7; model%tol=-1; model%eta0=.03_dp
     model%alpha=.01_dp; model%epsilon=.2_dp; weights=w
     select case(j)
     case(2); model%penalty='none'; model%learning_rate='constant'

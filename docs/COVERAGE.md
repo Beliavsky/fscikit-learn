@@ -32470,3 +32470,18 @@ set `learning_rate='optimal'` and `shuffle=.true.`. The native estimator retains
 its existing `invscaling` and false defaults. Reference fixtures here set those
 controls explicitly. Other native base-estimator defaults and parameter limits
 remain described in their existing API sections.
+
+
+### SGD constructor defaults aligned with sklearn 1.6.1 (2026-12-11)
+
+`sgd_classifier` now defaults to `learning_rate='optimal'`, `eta0=0`,
+`power_t=.5_dp` and `shuffle=.true.`. `sgd_regressor` now defaults to
+`shuffle=.true.`, retaining its Source `invscaling`, `.01_dp` step size and
+`.25_dp` power. This supersedes earlier notes about native scheduling/shuffle
+defaults. Set a positive `eta0` when choosing classifier `constant`, `adaptive`
+or `invscaling` schedules, as required by sklearn. For an ordered-update
+experiment, explicitly set `shuffle=.false.`.
+
+The native integer `random_state=0` remains a deterministic adaptation to
+Python's default `None`; matching a Source run requires the same explicit
+integer seed. Clone and warm-start controls retain their existing interfaces.

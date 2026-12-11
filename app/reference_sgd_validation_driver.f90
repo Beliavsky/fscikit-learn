@@ -24,7 +24,7 @@ program reference_sgd_validation_driver
     r%validation_fraction=fraction;r%max_iter=limit;r%n_iter_no_change=patience
     r%early_stopping=early/=0;r%random_state=seed;r%average=average;r%shuffle=shuffle/=0;r%fit_intercept=bias/=0
     r%warm_start=repeats>1
-    c%loss=loss;c%penalty=penalty;c%learning_rate=rate;c%alpha=alpha;c%eta0=eta;c%tol=tol
+    c%power_t=.25_dp;c%loss=loss;c%penalty=penalty;c%learning_rate=rate;c%alpha=alpha;c%eta0=eta;c%tol=tol
     c%validation_fraction=fraction;c%max_iter=limit;c%n_iter_no_change=patience
     c%early_stopping=early/=0;c%random_state=seed;c%average=average;c%shuffle=shuffle/=0;c%fit_intercept=bias/=0
     c%warm_start=repeats>1;c%class_weight_balanced=weight_mode==1

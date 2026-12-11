@@ -11855,3 +11855,67 @@ Input, Source, dependency, module, object, binary and retained evidence audits
 pass. The exact owned temporary workspace was removed (1,268,672,258 logical bytes),
 including all builds, archives, modules and executables. Retained evidence hashes
 pass after cleanup; report.json records workspace_removed=true.
+
+
+## SGD Source constructor defaults (2026-12-11)
+
+SGDClassifier now uses sklearn 1.6.1 default optimal scheduling, zero eta0,
+power_t=.5 and shuffling. SGDRegressor now shuffles by default, retaining its
+Source inverse-scaling schedule, .01 step size and .25 power. Explicit integer
+seed matching remains the documented adaptation to Python random_state=None.
+Ordered analytic native fixtures specify shuffle=false; a multioutput fixture
+specifies its intended positive constant step size. Expected coefficient values
+and comparison tolerances are unchanged.
+
+A fresh checked public fpm consumer passes twenty-eight native suites and three
+zero-step-size rejection checks. Scoped optimization of sklearn_sgd,
+sklearn_sgd_clone and sklearn preserves checked module hashes and passes those
+same suites and checks. Each profile passes 1,152 new raw sklearn configurations
+(720 accepted, 432 matching rejections), 2,080 retained calibration-base
+configurations and 1,200 retained CSR calibration configurations: 4,432 reference
+configurations per profile, with zero field differences or retained label gaps.
+
+New direct cases exercise the default fitting controls, dense/CSR features,
+sample weights, binary/multiclass labels, fit/partial_fit/repeated warm fitting,
+raw predictions, decision values, probabilities, coefficients, intercepts,
+iteration counts and sample clocks. Valid inverse-scaling cases retain the
+classifier's default .5 power while supplying a positive step size. The initial
+1,008-case checked corpus is retained; its inputs and raw Source outputs are
+unchanged in the expanded 1,152-case corpus. The expanded Source values were
+regenerated and equality-checked, without label normalization or changed oracle
+expectations. The exact-corruption cache control rejects before native execution.
+
+All input, Source, dependency, module, object, binary and retained evidence hashes
+pass. The main owned workspace was removed (2,057,961,745 logical bytes), with a
+passed post-cleanup audit. Evidence is local under validation/results/sgd_defaults.
+Additional legacy reference-driver configuration migration is validated separately.
+No new estimator type, extension algorithm, dependency or push is introduced.
+MIT and retained upstream BSD attribution apply. Broader sklearn interface,
+storage, default-adaptation and numerical work remains unfinished.
+
+
+The seven older reference drivers now explicitly retain their unchanged Source
+oracle controls: ordered SGD regression/classification, classifier .25 power
+in weighted/validation/average-bias lifecycle corpora, and ordered curve/model-
+selection estimators. They were compiled from retained snapshots, validated,
+and installed byte for byte after the runs. Original contextual source files
+are retained for the raw oracle reports' original hash metadata. A post-install
+source audit verifies the installed files match the compiled snapshots.
+
+Checked and scoped optimized legacy replays each pass 303,855 checks across
+the existing ordered SGD, weighted SGD, validation SGD, average-bias lifecycle,
+learning-curve, validation-curve, permutation-test and SelectFromModel gates.
+The latter gates retain their existing non-SGD numerical/certificate limits;
+this is not a claim of universal Source equivalence. Direct SGD weighted and
+average-state corpora cover 5,376 and 5,346 cases, respectively, with no gaps.
+The full legacy validation corpus adds 1,088 cases. Source validators and
+expected values were not modified for the migration.
+
+The temporary legacy validation harness, exact validated/original driver
+snapshots and reports remain under validation/results/sgd_defaults_legacy.
+Its copied checked fpm archive and modules match the fresh default-validation
+build by hash. The three affected modules are also checked under optimization.
+Input, artifact, binary, evidence and installed-source audits pass. The exact
+legacy workspace was removed (455,034,029 logical bytes); post-cleanup evidence
+hashes pass. Both owned temporary workspaces are gone. The overall translation
+goal remains active and unfinished.

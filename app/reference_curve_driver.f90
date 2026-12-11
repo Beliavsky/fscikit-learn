@@ -49,8 +49,8 @@ program reference_curve_driver
   reg%alpha=.4_dp;elastic%alpha=.08_dp;elastic%l1_ratio=.4_dp;elastic%tol=1.e-11_dp
   logistic%c=.8_dp;logistic%tol=1.e-10_dp;bayes%var_smoothing=.05_dp
   knr%n_neighbors=1;knc%n_neighbors=1
-  sgdreg%learning_rate='constant';sgdreg%eta0=.02_dp;sgdreg%max_iter=6;sgdreg%tol=-1
-  sgdclf%loss='log_loss';sgdclf%learning_rate='constant';sgdclf%eta0=.02_dp;sgdclf%max_iter=6;sgdclf%tol=-1
+  sgdreg%shuffle=.false.;sgdreg%learning_rate='constant';sgdreg%eta0=.02_dp;sgdreg%max_iter=6;sgdreg%tol=-1
+  sgdclf%shuffle=.false.;sgdclf%loss='log_loss';sgdclf%learning_rate='constant';sgdclf%eta0=.02_dp;sgdclf%max_iter=6;sgdclf%tol=-1
   if(config==6.and.incremental==1) then
     call sgdreg%fit(x,yr);call sgdclf%fit(x,yi);call bayes%fit(x,yi)
   end if

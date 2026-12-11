@@ -9,6 +9,7 @@ program test_sgd_fit
   real(dp), allocatable :: values(:,:)
   character(32) :: losses(4)=[character(32)::'squared_error','huber','epsilon_insensitive','squared_epsilon_insensitive']
   integer :: i
+  r%shuffle=.false.;c%shuffle=.false. ! Ordered analytic fixture.
   x=1;y=2;r%penalty='none';r%learning_rate='constant';r%eta0=.1_dp;r%max_iter=1;r%tol=-1
   r%warm_start=.true.;call r%fit(x,y);call r%fit(x,y,coef_init=[99._dp],intercept_init=9._dp)
   call require(abs(r%coef_(1)-.36_dp)<1.e-14_dp.and.abs(r%intercept_-.36_dp)<1.e-14_dp, &

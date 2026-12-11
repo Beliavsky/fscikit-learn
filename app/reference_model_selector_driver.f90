@@ -52,10 +52,10 @@ program reference_model_selector_driver
   case(7)
     matrix_sparse%alpha=.08_dp;matrix_sparse%tol=1.e-12_dp;allocate(selector%estimator,source=matrix_sparse)
   case(8)
-    stochastic_reg%penalty='l2';stochastic_reg%alpha=.02_dp;stochastic_reg%learning_rate='constant'
+    stochastic_reg%shuffle=.false.;stochastic_reg%penalty='l2';stochastic_reg%alpha=.02_dp;stochastic_reg%learning_rate='constant'
     stochastic_reg%eta0=.01_dp;stochastic_reg%tol=-1;allocate(selector%estimator,source=stochastic_reg)
   case(9)
-    stochastic_clf%loss='log_loss';stochastic_clf%penalty='l2';stochastic_clf%alpha=.02_dp
+    stochastic_clf%shuffle=.false.;stochastic_clf%loss='log_loss';stochastic_clf%penalty='l2';stochastic_clf%alpha=.02_dp
     stochastic_clf%learning_rate='constant';stochastic_clf%eta0=.01_dp;stochastic_clf%tol=-1
     allocate(selector%estimator,source=stochastic_clf)
   case(10,11)

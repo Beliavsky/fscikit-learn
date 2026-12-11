@@ -14,7 +14,7 @@ program reference_sgd_classifier_driver
   end do
   close(input); call get_command_argument(2,path); open(newunit=output,file=trim(path),status='replace')
   do j=1,12
-    model=sgd_classifier(); model%max_iter=7; model%tol=-1; model%eta0=.03_dp; model%alpha=.01_dp
+    model=sgd_classifier();model%learning_rate='invscaling';model%power_t=.25_dp;model%shuffle=.false.; model%max_iter=7; model%tol=-1; model%eta0=.03_dp; model%alpha=.01_dp
     y=binary; cw=[1._dp,1._dp]
     select case(j)
     case(2); y=multi; cw=[1._dp,1._dp,1._dp]
