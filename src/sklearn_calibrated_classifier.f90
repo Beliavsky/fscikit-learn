@@ -1,7 +1,8 @@
 ! Adapted from sklearn 1.6.1 calibration.py; retained BSD attribution in
 ! THIRD_PARTY_NOTICES.md and LICENSES/scikit-learn-COPYING.
 module sklearn_calibrated_classifier
-  use sklearn_common, only: dp,require,unique_labels
+  use sklearn_common, only: dp,require,unique_labels,label_index
+  use sklearn_resampling,only:index_split
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_classifier
   use sklearn_classic_gradient_boosting,only:gradient_boosting_classifier,reset_boosting_fit
   use sklearn_sgd_clone,only:reset_sgd_fit
@@ -15,6 +16,7 @@ module sklearn_calibrated_classifier
   use sklearn_frozen, only: frozen_estimator
   use sklearn_sparse,only:csr_matrix
   use sklearn_libsvm_sparse,only:sparse_rows
+  use sklearn_sparse_indexing,only:csr_columns
   use sklearn_ieee_math,only:ieee_argmax
   use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
   use sklearn_kernel_dispatch,only:kernel_blas_inner_product
@@ -39,12 +41,14 @@ module sklearn_calibrated_classifier
   type :: calibrated_pair
     class(*), allocatable :: estimator_
     type(calibration_map), allocatable :: calibrators_(:)
+    integer,allocatable::class_indices_(:)
   end type
   type :: calibrated_classifier_cv
     character(8) :: method='sigmoid'
     integer :: cv=5,n_features_in_=0
     logical :: ensemble=.true.,prefit=.false.
     integer, allocatable :: classes_(:),fold_id_(:)
+    type(index_split),allocatable::cv_splits(:),cv_splits_(:)
     type(calibrated_pair), allocatable :: calibrated_classifiers_(:)
     logical, private :: fitted_=.false.
   contains
@@ -148,26 +152,6 @@ contains
     type is(kneighbors_classifier);pairwise=model%metric=='precomputed'
     end select
   end function
-  function sparse_columns(x,columns)result(y)
-    type(csr_matrix),intent(in)::x
-    integer,intent(in)::columns(:)
-    type(csr_matrix)::y
-    integer,allocatable::mapping(:)
-    integer::i,j,k,nnz
-    ! Called only for pairwise matrices: mapping size is the training sample count.
-    allocate(mapping(x%n_cols));mapping=0
-    mapping(columns)=[(i,i=1,size(columns))]
-    nnz=count(mapping(x%indices)/=0)
-    y%n_rows=x%n_rows;y%n_cols=size(columns)
-    allocate(y%indptr(y%n_rows+1),y%indices(nnz),y%data(nnz));k=1;y%indptr(1)=1
-    do i=1,x%n_rows
-      do j=x%indptr(i),x%indptr(i+1)-1
-        if(mapping(x%indices(j))==0)cycle
-        y%indices(k)=mapping(x%indices(j));y%data(k)=x%data(j);k=k+1
-      end do
-      y%indptr(i+1)=k
-    end do
-  end function
   subroutine subset_features(x,rows,dense,stored,view,columns)
     type(feature_view),intent(in)::x
     integer,intent(in)::rows(:)
@@ -177,7 +161,7 @@ contains
     type(feature_view),intent(out)::view
     if(associated(x%sparse))then
       stored=sparse_rows(x%sparse,rows)
-      if(present(columns))stored=sparse_columns(stored,columns)
+      if(present(columns))stored=csr_columns(stored,columns,'calibration pairwise')
       view=sparse_features(stored)
     else
       if(present(columns))then
@@ -341,7 +325,7 @@ contains
     if(allocated(prob)) then
       if(.not.raw.and.size(labels)<=2) call require(size(prob,2)>=2, &
         'calibration probability response requires two columns')
-      if(size(labels)==2) then
+      if(size(labels)==2.and..not.raw) then
         values=prob(:,2:2)
       else
         values=prob
@@ -421,12 +405,23 @@ contains
     integer, intent(in) :: y(:),classes(:)
     character(*), intent(in) :: method
     real(dp) :: target(size(y))
-    integer :: c,k,label,q
+    integer :: c,k,label,q,index
+    integer,allocatable::fitted_classes(:)
     k=size(classes)
-    q=min(size(scores,2),k);if(k==2)q=min(q,1)
-    allocate(pair%calibrators_(q))
+    fitted_classes=base_labels(pair%estimator_)
+    q=min(size(scores,2),size(fitted_classes));if(k==2)q=min(q,1)
+    allocate(pair%calibrators_(q),pair%class_indices_(q))
     do c=1,q
-      label=classes(c); if(k==2) label=classes(2)
+      index=label_index(classes,fitted_classes(c))
+      call require(index>0,'calibration fitted class is absent from global classes')
+      label=classes(index);pair%class_indices_(c)=index
+      if(k==2)then
+        ! Source label_binarize has one positive-class column. Its binary
+        ! response is zipped with the first fitted class, then placed in
+        ! probability column two by _CalibratedClassifier.
+        call require(index==1,'Source binary calibration class index exceeds binarized target width')
+        label=classes(2);pair%class_indices_(c)=2
+      endif
       target=merge(1._dp,0._dp,y==label)
       if(k==1) target=0 ! Source label_binarize has an all-zero single-class column.
       pair%calibrators_(c)%isotonic_=method=='isotonic'
@@ -471,6 +466,42 @@ contains
     end do
   end function
 
+  subroutine calibration_plan(self,y,folds)
+    class(calibrated_classifier_cv),intent(inout)::self
+    integer,intent(in)::y(:)
+    type(index_split),allocatable,intent(out)::folds(:)
+    integer,allocatable::counts(:),assignment(:),ids(:)
+    integer::n,f,i
+    n=size(y);ids=[(i,i=1,n)]
+    if(allocated(self%cv_splits))then
+      folds=self%cv_splits
+      call require(size(folds)>0,'calibration CV plan is empty')
+    else
+      call require(self%cv>=2.and.self%cv<=n,'calibration cv must lie between two and the sample count')
+      self%fold_id_=stratified_folds(y,self%cv)
+      allocate(folds(self%cv))
+      do f=1,self%cv
+        folds(f)%train=pack(ids,self%fold_id_/=f);folds(f)%test=pack(ids,self%fold_id_==f)
+      enddo
+    endif
+    allocate(counts(n),assignment(n));counts=0;assignment=0
+    do f=1,size(folds)
+      call require(allocated(folds(f)%train).and.allocated(folds(f)%test),'calibration CV indices are unallocated')
+      call require(size(folds(f)%train)>0.and.size(folds(f)%test)>0,'calibration CV fold is empty')
+      call require(all(folds(f)%train>=1).and.all(folds(f)%train<=n).and.all(folds(f)%test>=1).and.all(folds(f)%test<=n), &
+        'calibration CV index is out of range')
+      do i=1,size(folds(f)%test)
+        counts(folds(f)%test(i))=counts(folds(f)%test(i))+1;assignment(folds(f)%test(i))=f
+      enddo
+    enddo
+    if(.not.self%ensemble)call require(all(counts==1),'ensemble=False calibration requires test folds to form a partition')
+    if(all(counts==1))then
+      self%fold_id_=assignment
+    else
+      self%fold_id_=spread(0,1,n)
+    endif
+    self%cv_splits_=folds
+  end subroutine
   subroutine calibrated_fit(self,x,y,estimator,sample_weight)
     class(calibrated_classifier_cv), intent(inout) :: self
     type(feature_view),intent(in)::x
@@ -479,9 +510,10 @@ contains
     real(dp), intent(in), optional :: sample_weight(:)
     class(*), allocatable :: model
     real(dp) :: weights(size(y))
-    real(dp), allocatable :: scores(:,:),oof(:,:)
-    integer :: ids(size(y)),i,n,k,q,f,pair_count
-    integer, allocatable :: train(:),test(:)
+    real(dp), allocatable :: scores(:,:),oof(:,:),aligned(:,:)
+    integer :: ids(size(y)),i,n,k,q,f,pair_count,c,index
+    integer, allocatable :: train(:),test(:),fitted_classes(:)
+    type(index_split),allocatable::folds(:)
     logical::pairwise
     type(feature_view)::training,testing
     real(dp),allocatable,target::dense_train(:,:),dense_test(:,:)
@@ -536,19 +568,19 @@ contains
     self%n_features_in_=x%n_cols; ids=[(i,i=1,n)]
     if(allocated(self%calibrated_classifiers_)) deallocate(self%calibrated_classifiers_)
     if(allocated(self%fold_id_)) deallocate(self%fold_id_)
+    if(allocated(self%cv_splits_))deallocate(self%cv_splits_)
     if(self%prefit) then
       allocate(self%calibrated_classifiers_(1))
       allocate(self%calibrated_classifiers_(1)%estimator_,source=estimator)
       scores=response(estimator,x)
       call fit_maps(self%calibrated_classifiers_(1),scores,y,self%classes_,self%method,weights)
     else
-      call require(self%cv>=2.and.self%cv<=n,'calibration cv must lie between two and the sample count')
-      self%fold_id_=stratified_folds(y,self%cv)
-      pair_count=1; if(self%ensemble) pair_count=self%cv
+      call calibration_plan(self,y,folds)
+      pair_count=1; if(self%ensemble) pair_count=size(folds)
       allocate(self%calibrated_classifiers_(pair_count)); q=k; if(k==2) q=1
       allocate(oof(n,q))
-      do f=1,self%cv
-        train=pack(ids,self%fold_id_/=f); test=pack(ids,self%fold_id_==f)
+      do f=1,size(folds)
+        train=folds(f)%train;test=folds(f)%test
         ! Source cross_val_predict uses _safe_split only for ensemble=False.
         ! Its ensemble=True path takes row slices even for pairwise inputs.
         if(pairwise.and..not.self%ensemble)then
@@ -565,12 +597,29 @@ contains
           call fit_base(model,training,y(train))
         end if
         scores=response(model,testing,raw_cv=.not.self%ensemble)
-        call require(size(scores,2)>=q,'calibration response width differs from global classes')
         if(self%ensemble) then
           call move_alloc(model,self%calibrated_classifiers_(f)%estimator_)
           call fit_maps(self%calibrated_classifiers_(f),scores,y(test),self%classes_,self%method,weights(test))
         else
-          oof(test,:)=scores(:,1:q); deallocate(model)
+          fitted_classes=base_labels(model)
+          if(has_margin(model))then
+            call require(size(fitted_classes)==k,'Source calibration CV margin output requires all global classes in each training fold')
+            call require(size(scores,2)>=q,'calibration response width differs from global classes')
+            oof(test,:)=scores(:,1:q)
+          else
+            if(allocated(aligned))deallocate(aligned)
+            allocate(aligned(size(test),k));aligned=0
+            do c=1,min(size(fitted_classes),size(scores,2))
+              index=label_index(self%classes_,fitted_classes(c));call require(index>0,'calibration CV class is absent from global classes')
+              aligned(:,index)=scores(:,c)
+            enddo
+            if(k==2)then
+              oof(test,1)=aligned(:,2)
+            else
+              oof(test,:)=aligned
+            endif
+          endif
+          deallocate(model)
         end if
       end do
       if(.not.self%ensemble) then
@@ -625,7 +674,7 @@ contains
     do f=1,size(self%calibrated_classifiers_)
       scores=response(self%calibrated_classifiers_(f)%estimator_,x); current=0
       do c=1,min(size(scores,2),size(self%calibrated_classifiers_(f)%calibrators_))
-        i=c; if(k==2) i=2
+        i=self%calibrated_classifiers_(f)%class_indices_(c)
         current(:,i)=map_predict(self%calibrated_classifiers_(f)%calibrators_(c),scores(:,c))
       end do
       if(k==2) then

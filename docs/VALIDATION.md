@@ -11748,3 +11748,54 @@ Breadth stays 225 public types / 207 estimator-name counterparts. General
 metadata graphs, broad recoverable fitting/scoring errors and remaining
 storage/API/numerical fidelity gaps remain unfinished; the full translation
 goal remains active.
+
+
+Terminal explicit calibration-plan validation (2026-12-11):
+A fresh checked public fpm consumer and a scoped optimized profile each pass
+eight native suites, six controlled guards and all 1,872 new raw sklearn 1.6.1
+configurations (556 matching rejections, zero field differences). Both also
+pass all 1,200 retained calibration storage/response configurations with zero
+current differences: 3,072 reference configurations per profile. The three
+affected calibration/facade modules are optimized; numerical leaf dependencies
+retain their checked build and module interfaces match the fresh consumer.
+
+The new corpus covers binary/multiclass targets, sigmoid/isotonic calibration,
+ensemble and out-of-fold fitting, dense/CSR features, fitting/calibration weights,
+fitted input prototypes, reordered tests, repeated/partial test plans, duplicated
+training rows, missing training classes, single-split plans, precomputed SVM/
+NuSVC/KNN inputs and their Source-specific pairwise slicing/rejections. Outputs
+include raw probabilities, exact labels/scores, fitted class indices, map counts
+and sigmoid coefficients. Source warnings and errors remain retained unchanged.
+No probabilities, labels, masks or numerical outputs are normalized to pass.
+
+The first complete new comparison had six field differences in two sparse
+precomputed KNN configurations with duplicated training rows. A one-destination
+column map had collapsed repeated training columns. Calibration now uses the
+existing SciPy-compatible CSR fancy-column gather, preserving repeated columns
+and Source storage order. A dedicated dense/CSR pairwise duplicate-training
+regression passes. The complete failed run and pre-fix implementation remain
+retained separately; final checked/optimized runs have zero differences.
+
+The older 1,200-case report retains six historical exact-label gaps. Neither
+current profile reproduces those gaps: all six cases now match their raw Source
+labels and scores. Their historical records are unchanged. The first replay
+gate incorrectly required the old failure set; it was corrected to distinguish
+resolved gaps from added differences and to check retained probability drift.
+The observed resolution is recorded without attributing its cause to this
+fold-plan change. Both current retained reports have zero differences.
+
+Native tests verify plan ownership, fitted-plan metadata, missing-class response
+mapping, repeated ensemble folds, OOF class expansion, CSR fitting, and duplicate
+pairwise training columns. Prefit and integer-CV behavior retain their earlier
+contracts. General metadata routing, exception/warning API parity and broader
+base/storage/numerical gaps remain unfinished.
+
+Source/input, dependency, module, object, binary and retained evidence audits
+pass. A corrupted cached fixture fails before native execution. The exact owned
+temporary workspace is removed (827,011,723 logical bytes), including builds,
+archives, modules and executables. Raw evidence remains under
+validation/results/calibration_plans with a passed post-cleanup hash audit.
+Original native integration is MIT with retained upstream BSD attribution. No
+new estimator type, external dependency, extension algorithm or push is added.
+Breadth remains 225 public types / 207 estimator-name counterparts. Full sklearn
+API/storage/numerical translation remains unfinished and the goal stays active.

@@ -1,0 +1,154 @@
+"""Raw sklearn 1.6.1 explicit-fold calibration reference corpus."""
+import argparse,hashlib,json,os,subprocess,warnings
+from pathlib import Path
+for key in ['OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','LOKY_MAX_CPU_COUNT']:os.environ.setdefault(key,'1')
+import numpy as np
+import sklearn,scipy
+from scipy.sparse import csr_matrix
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.model_selection import KFold,StratifiedKFold
+from sklearn.linear_model import LogisticRegression
+from sklearn.naive_bayes import MultinomialNB,BernoulliNB,ComplementNB
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.svm import SVC,NuSVC
+from sklearn.preprocessing import LabelEncoder
+sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
+ROOT=Path(__file__).resolve().parents[1]
+
+def arrays(c):
+    rng=np.random.RandomState(c['seed']);n=36 if c['seed']==7 else 42
+    y=np.resize(np.array([11,-7,4,19])[:c['k']],n);x=np.abs(rng.normal(size=(n,4)))
+    x[:,0]+=.7*np.searchsorted(np.sort(np.unique(y)),y);x[::3,3]=0
+    q=np.abs(rng.normal(size=(7,4)));truth=np.resize(np.sort(np.unique(y)),7)
+    w=1+np.arange(n)%5*.13;w[0]=0;qw=np.arange(1,8,dtype=float)
+    if c['pairwise']:
+        if c['family']==6:
+            query=np.sqrt(np.sum((q[:,None,:]-x[None,:,:])**2,axis=2));x=np.sqrt(np.sum((x[:,None,:]-x[None,:,:])**2,axis=2))
+        else:query=q@x.T;x=x@x.T
+        q=query
+    return x,y,q,w,truth,qw
+
+def plan(c,y):
+    ids=np.arange(len(y));folds=list(StratifiedKFold(3).split(np.empty((len(y),1)),y));kind=c['plan']
+    if kind==0:return folds
+    if kind==1:return [(a[::-1],b[::-1]) for a,b in folds[::-1]]
+    if kind==2:return [folds[i] for i in [2,0,2,1]]
+    if kind==3:return [(a,b[::2]) for a,b in folds]
+    if kind==4:return [(np.r_[a,a[:3]],b) for a,b in folds]
+    first=np.min(y)
+    if kind==5:return [(ids[y!=first],ids),(ids,ids)]
+    if kind==6:return [(ids[y!=first],ids[y==first]),(ids[y==first],ids[y!=first])]
+    if kind==7:return [(ids,ids)]
+    return [(ids[::-1],ids[::-1])]
+
+def fixtures():
+    for seed in [7,42]:
+        for k in [2,3]:
+            for family in [2,3,6]:
+                for method in [0,1]:
+                    for ensemble in [0,1]:
+                        for weighted in [0,1]:
+                            for storage in [0,1]:
+                                for kind in range(9):
+                                    yield dict(case=f'{seed}_{k}_{family}_{method}_{ensemble}_{weighted}_{storage}_{kind}',seed=seed,k=k,family=family,method=method,ensemble=ensemble,weighted=weighted,storage=storage,plan=kind,pairwise=0,trained=(kind+method)%2,prefit=0,shape=0)
+    for family in [0,1,6]:
+        for method in [0,1]:
+            for ensemble in [0,1]:
+                for storage in [0,1]:
+                    for kind in [1,4,5,6,7,8]:
+                        yield dict(case=f'pair_{family}_{method}_{ensemble}_{storage}_{kind}',seed=7,k=3,family=family,method=method,ensemble=ensemble,weighted=1,storage=storage,plan=kind,pairwise=1,trained=0,prefit=0,shape=0)
+
+def estimator(c):
+    f=c['family']
+    if f==0:return SVC(C=1.3,gamma=.4,tol=1.e-6,random_state=17,max_iter=10000,kernel='precomputed' if c['pairwise'] else 'rbf')
+    if f==1:return NuSVC(nu=.1,gamma=.4,tol=1.e-6,random_state=17,max_iter=10000,kernel='precomputed' if c['pairwise'] else 'rbf')
+    if f==2:return LogisticRegression(C=.7,solver='newton-cg',max_iter=1000,tol=1.e-10,warm_start=True)
+    if f==3:return MultinomialNB()
+    if f==4:return BernoulliNB()
+    if f==5:return ComplementNB()
+    return KNeighborsClassifier(3,weights='distance',algorithm='brute',metric='precomputed' if c['pairwise'] else 'minkowski')
+
+def source(c):
+    x,y,q,w,truth,qw=arrays(c);base=estimator(c)
+    train=csr_matrix(x) if c['storage'] else x;query=csr_matrix(q) if c['storage'] else q
+    folds=plan(c,y)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter('always')
+        try:
+            if c['trained']:
+                base.fit(train,y,**({'sample_weight':w} if c['weighted'] and c['family']!=6 else {}))
+            model=CalibratedClassifierCV(base,method='isotonic' if c['method'] else 'sigmoid',cv=folds,ensemble=bool(c['ensemble']))
+            model.fit(train,y,**({'sample_weight':w} if c['weighted'] else {}))
+            p=model.predict_proba(query);pred=model.predict(query);score=model.score(query,truth,sample_weight=qw)
+            indices=[];aa=[];bb=[];encoder=LabelEncoder().fit(model.classes_)
+            for pair in model.calibrated_classifiers_:
+                count=len(pair.calibrators);values=encoder.transform(pair.estimator.classes_)[:count]+1
+                if len(model.classes_)==2:values=values+1
+                indices.append(values.tolist())
+                if not c['method']:
+                    aa.append([float(cal.a_) for cal in pair.calibrators]);bb.append([float(cal.b_) for cal in pair.calibrators])
+            result=dict(accepted=True,prototype_unchanged=True,classes=model.classes_.tolist(),prediction=pred.tolist(),proba=p.tolist(),score=float(score),pairs=len(model.calibrated_classifiers_),maps=len(model.calibrated_classifiers_[0].calibrators),indices=indices,a=aa,b=bb)
+        except Exception as e:result=dict(accepted=False,error_type=type(e).__name__,message=str(e))
+    result['warnings']=[dict(category=a.category.__name__,message=str(a.message)) for a in caught]
+    return result
+
+def write_input(c,path):
+    x,y,q,w,truth,qw=arrays(c);folds=plan(c,y)
+    with path.open('w') as f:
+        keys=['family','method','ensemble','prefit','weighted','trained','storage','pairwise','shape']
+        f.write('1\n'+f'{len(x)} {x.shape[1]} {len(q)} '+' '.join(str(c[k]) for k in keys)+f' {len(folds)}\n')
+        for a in [x,y,w,q,truth,qw]:f.write(' '.join(format(v,'.17g') for v in a.ravel(order='F'))+'\n')
+        for a,b in folds:
+            f.write(f'{len(a)} {len(b)}\n'+' '.join(map(str,a+1))+'\n'+' '.join(map(str,b+1))+'\n')
+
+def main():
+    parser=argparse.ArgumentParser();parser.add_argument('--executable',type=Path);parser.add_argument('--results-dir',type=Path,required=True)
+    parser.add_argument('--reference-cache',type=Path);parser.add_argument('--source-only',action='store_true');args=parser.parse_args();assert args.source_only or args.executable;out=args.results_dir.resolve();out.mkdir(parents=True,exist_ok=True)
+    source_files=[Path(sklearn.__file__).parent/p for p in ['calibration.py','utils/_response.py','model_selection/_validation.py']]
+    report=dict(status='running',sklearn=sklearn.__version__,numpy=np.__version__,scipy=scipy.__version__,generator_sha256=sha(__file__),driver_sha256=sha(ROOT/'app/reference_calibration_plans_driver.f90'),source_hashes={str(p):sha(p) for p in source_files},executable_sha256=sha(args.executable) if args.executable else None,cases=[],failures=[],matching_rejections=[])
+    cached={}
+    if args.reference_cache:
+        old=json.loads(args.reference_cache.read_text())
+        for key in ['sklearn','numpy','scipy','generator_sha256','driver_sha256','source_hashes']:assert old[key]==report[key],key
+        assert old['status'] in ['passed','source_generated'];cached={c['case']:c for c in old['cases']}
+    def save():(out/'report.json').write_text(json.dumps(report,indent=2)+'\n')
+    save()
+    for i,c in enumerate(fixtures(),1):
+        path=out/(c['case']+'.txt');write_input(c,path);h=sha(path)
+        if cached:
+            previous=cached[c['case']];assert previous['input_sha256']==h,'cache input mismatch';expected=previous['source']
+        else:expected=source(c)
+        (out/(c['case']+'_source.json')).write_text(json.dumps(expected,indent=2)+'\n')
+        if args.source_only:
+            report['cases'].append(dict(case=c['case'],input_sha256=h,source=expected))
+            if i%50==0:save();print(f'{i} Source cases',flush=True)
+            continue
+        output=out/(c['case']+'_actual.txt');proc=subprocess.run([str(args.executable),str(path),str(output)],capture_output=True,text=True)
+        (out/(c['case']+'_native.log')).write_text(proc.stdout+proc.stderr)
+        item=dict(case=c['case'],input_sha256=h,source=expected,native_returncode=proc.returncode)
+        if not expected['accepted']:
+            if proc.returncode and 'fscikit-learn:' in proc.stderr+proc.stdout:report['matching_rejections'].append(c['case'])
+            else:report['failures'].append(dict(case=c['case'],field='rejection',native=proc.stdout+proc.stderr))
+        elif proc.returncode:
+            report['failures'].append(dict(case=c['case'],field='native_execution',message=proc.stdout+proc.stderr))
+        else:
+            lines=iter(output.read_text().splitlines());ident,unchanged,k,pairs,maps=map(int,next(lines).split())
+            actual=dict(prototype_unchanged=bool(unchanged),classes=list(map(int,next(lines).split())),prediction=list(map(int,next(lines).split())),proba=np.fromstring(next(lines),sep=' ').reshape((7,k),order='F').tolist(),score=float(next(lines)),pairs=pairs,maps=maps,indices=[],a=[],b=[])
+            for f in range(pairs):
+                fields=list(map(int,next(lines).split()));assert fields[0]==len(fields)-1;actual['indices'].append(fields[1:])
+                if c['method']==0:
+                    actual['a'].append(list(map(float,next(lines).split())));actual['b'].append(list(map(float,next(lines).split())))
+            assert list(lines)==[]
+            item['actual_sha256']=sha(output)
+            for field,value in actual.items():
+                if field in ['proba','a','b']:
+                    good=len(value)==len(expected[field]) and all(np.allclose(x,y,rtol=3.e-6,atol=3.e-6,equal_nan=True) for x,y in zip(value,expected[field]))
+                else:good=value==expected[field]
+                if not good:report['failures'].append(dict(case=c['case'],field=field))
+        report['cases'].append(item)
+        if i%50==0:save();print(f'{i} cases; {len(report["failures"])} differences',flush=True)
+    report['status']='source_generated' if args.source_only else 'failed' if report['failures'] else 'passed';save()
+    print(f'{len(report["cases"])} cases; {len(report["matching_rejections"])} matching rejections; {len(report["failures"])} differences',flush=True)
+    if report['failures']:raise SystemExit(1)
+
+if __name__=='__main__':main()

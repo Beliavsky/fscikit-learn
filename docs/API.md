@@ -21801,3 +21801,37 @@ remain unfinished. Terminal validation and cleanup results follow after checking
 Target-optional SFS terminal validation: checked and scoped optimized profiles
 each pass 3,356 reference cases, nine suites and four guards. Temporary builds
 are removed and raw evidence is retained. See VALIDATION.md for tested scope.
+
+
+CalibratedClassifierCV explicit fold plans (2026-12-11):
+cv_splits accepts an owned array of one-based index_split training/test vectors.
+When allocated it overrides the integer cv setting. Ensemble calibration permits
+reordered, repeated, partial and overlapping test folds, repeated training rows
+and a single explicit split. ensemble=False requires each sample to appear
+exactly once among test vectors, as cross_val_predict does. Index, allocation
+and nonempty-fold checks are explicit controlled native errors.
+
+cv_splits_ retains the actual fitted plan. fold_id_ is populated for test
+partitions; otherwise it is an all-zero sentinel because a single fold id
+cannot represent repeated or omitted test rows. Both plan arrays own their
+indices. Prefit calibration ignores CV plans and leaves the fitted plan absent.
+
+Per-pair class_indices_ records the fitted-estimator/global probability column
+mapping. Missing-class ensemble fits preserve sklearn 1.6.1's zip of fitted
+class labels with processed responses, including its binary-response behavior
+inside a multiclass calibration problem. Out-of-fold probability responses are
+expanded in global class order with zero columns for missing fitted classes;
+binary calibration then selects the global positive column. Unsupported
+missing-class margin predictions preserve the Source rejection. Pairwise
+column slicing remains specific to ensemble=False as in Source.
+
+This adds no estimator type, dependency or algorithm extension. General
+metadata routing, recoverable errors and broader base/storage/numerical gaps
+remain unfinished. Terminal raw-reference and cleanup results follow after
+validation; older exact-label calibration gaps remain explicit.
+
+
+Explicit calibration-plan terminal validation: checked and scoped optimized
+profiles each pass 3,072 reference cases, eight suites and six guards. Temporary
+build workspaces are removed and raw evidence retained. The six historical
+label gaps do not reproduce in either current profile; see VALIDATION.md.

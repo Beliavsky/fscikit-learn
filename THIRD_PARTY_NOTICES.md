@@ -5273,3 +5273,9 @@ feature_selection/_sequential.py, model_selection/_validation.py and
 metrics/_scorer.py (retained BSD-3-Clause). Existing native clustering, mixture,
 density, decomposition and covariance primitives retain their own notices.
 Original typed optional-target, score-failure and Pipeline adapters are MIT.
+
+
+Explicit calibration fold plans and class-response alignment follow
+scikit-learn 1.6.1 calibration.py, model_selection/_validation.py and
+utils/_response.py (retained BSD-3-Clause). Original owned-plan and typed
+class-index integration is MIT.
