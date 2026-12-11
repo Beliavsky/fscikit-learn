@@ -11554,3 +11554,49 @@ retained upstream BSD notices. There is no new estimator type, external
 dependency, algorithm extension or push. Breadth remains 225 public types / 207
 estimator-name counterparts. Broader storage/base/metadata/API and numerical
 fidelity work remains; the overall translation goal stays active.
+
+
+Terminal SequentialFeatureSelector matrix validation (2026-12-11):
+A fresh checked public fpm consumer and a scoped optimized profile each pass six
+native suites, four controlled guards and 524 new raw sklearn 1.6.1 reference
+configurations, with 58 matching rejections and zero field differences. Each
+also passes all 954 retained vector-selector configurations (132 matching
+rejections) and all 108 retained Pipeline/search configurations. The optimized
+scope covers seventeen affected modules; numerical leaf dependencies retain
+the checked build, and module interfaces match the fresh consumer.
+
+The new corpus covers eight base estimators, one/two/three outputs, dense/CSR/CSC
+features, both selection directions, automatic/count/fraction/tolerance controls,
+repeated fold plans, named label/regression/response scorers and callbacks.
+Native tests also exercise integer matrix overloads, fit_transform, caller
+ownership, callback invocation counts and dense/CSR Pipeline matrix routing.
+Source warnings, errors, masks and transformed/inverse arrays remain raw;
+no numerical clipping, tie adjustment or reference replacement is used.
+
+The initial 524-case comparison is retained separately with 26 differences:
+Source rejects MultiTaskElasticNet's default scorer because its inherited
+check_input metadata request is invalid, while the first native implementation
+accepted it. Native SFS now preserves that controlled rejection for the exact
+MultiTaskElasticNet/MultiTaskLasso classes when fold evaluation occurs; explicit
+named scorers, callbacks and the no-iteration path remain available. Final
+comparison reports have zero differences. The initial test compilation failure
+is also retained: its Pipeline matrix calls used fit_transform instead of the
+existing fit_transform_mixed typed interface; the integration test now uses
+that public interface.
+
+The first optimized run exited during compilation. Its report remains retained.
+Before recovery, frozen inputs, checked reports, dependencies and binaries were
+verified by their hashes. The recovery controller retained checked results,
+rebuilt every optimized module and reran all optimized suites and reference
+corpora. Recovery-controller provenance is included in the final input audit.
+
+Input, dependency, object, module, binary and retained evidence audits pass.
+The exact temporary workspace has been removed (736,726,442 logical
+bytes), including all builds and executables. Raw validation evidence remains
+under validation/results/sequential_matrix with a passed post-cleanup hash audit.
+General Python metadata routing and recoverable cross_val_score fit/scoring
+exceptions remain unfinished. Native errors use controlled rejection. Original
+integration is MIT with retained upstream BSD attribution. No new estimator
+type, external dependency, algorithm extension or push is added. Breadth remains
+225 public types / 207 estimator-name counterparts; broader sklearn API/storage/
+numerical fidelity and the overall translation goal remain unfinished.

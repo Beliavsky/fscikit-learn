@@ -21678,3 +21678,35 @@ apply. General metadata routing and the documented None-scorer weight-route
 difference remain unfinished. This increment adds no estimator type, dependency
 or algorithm beyond scikit-learn. Original native adapters are MIT with retained
 BSD upstream attribution. Terminal validation results will be recorded below.
+
+
+SequentialFeatureSelector matrix targets (2026-12-10):
+Dense/CSR/CSC fit and fit_transform now accept integer or real64 response
+matrices. Base-estimator classification determines the target contract;
+classifier matrices require integral labels when fitting occurs. One-column
+classification uses StratifiedKFold by default, while multiple classification
+outputs and regression matrices use KFold. Explicit owned CV plans retain their
+row order and repeated folds. Matrix fitting delegates to the existing native
+matrix estimator bridges, without densifying sparse feature matrices.
+
+The matrix_score_function callback has the recursive_matrix_cv_scorer signature:
+(model,y,x,stored,sample_weight), with a fitted fold estimator, selected feature
+columns, test responses and no sample weights in the current SFS interface.
+Registered matrix regression, label and probability/margin scorers share the
+existing scorer implementation. The vector score_function remains specific to
+vector targets. The selection loop preserves forward/backward, automatic count,
+fraction, tolerance, first-candidate ties and NaN-score ordering. Pipeline
+transformer routing now passes matrix targets through dense and sparse stages.
+
+Base-specific target/storage restrictions still apply. Recoverable cross_val_score
+fit/scoring exceptions and general Python metadata routing remain unfinished;
+native validation errors use controlled rejection. This adds no estimator type,
+external dependency or algorithm beyond scikit-learn. Validation results follow
+in the coverage and validation records after the fresh builds finish.
+
+
+SFS default-scorer compatibility: exact MultiTaskElasticNet and MultiTaskLasso
+classes retain sklearn 1.6.1's invalid inherited check_input metadata rejection
+when fold evaluation uses the default scorer. Use an explicit named scorer or
+matrix_score_function callback. A no-iteration selection bypasses scorer setup.
+Terminal checked/optimized results and cleanup are recorded in VALIDATION.md.

@@ -28,6 +28,11 @@ module sklearn_sequential_selection
   use sklearn_feature_extraction,only:feature_string
   use sklearn_boosting_loss,only:boosting_sum
   use sklearn_ieee_math,only:ieee_difference,ieee_quotient
+  use sklearn_matrix_regression,only:matrix_regressor_supported,fit_matrix_regressor,reset_matrix_regressor_clone
+  use sklearn_matrix_classification,only:matrix_classifier_supported,fit_matrix_classifier,classifier_integer_labels
+  use sklearn_recursive_scoring,only:recursive_matrix_cv_scorer,recursive_matrix_cv_score
+  use sklearn_recursive_bases,only:recursive_reset
+  use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf
   implicit none
   private
@@ -51,12 +56,17 @@ module sklearn_sequential_selection
     logical,allocatable::support_(:)
     type(index_split),allocatable::cv_splits(:)
     procedure(selection_scorer),pointer,nopass::score_function=>null()
+    procedure(recursive_matrix_cv_scorer),pointer,nopass::matrix_score_function=>null()
     logical,private::allow_nan_=.false.
   contains
     procedure,private::fit_dense_real,fit_dense_integer,fit_csr_real,fit_csr_integer,fit_csc_real,fit_csc_integer
     generic::fit=>fit_dense_real,fit_dense_integer,fit_csr_real,fit_csr_integer,fit_csc_real,fit_csc_integer
     procedure,private::ft_dense_real,ft_dense_integer,ft_csr_real,ft_csr_integer,ft_csc_real,ft_csc_integer
     generic::fit_transform=>ft_dense_real,ft_dense_integer,ft_csr_real,ft_csr_integer,ft_csc_real,ft_csc_integer
+    procedure,private::fit_matrix_dense,fit_matrix_csr,fit_matrix_csc,fit_im_dense,fit_im_csr,fit_im_csc
+    generic::fit=>fit_matrix_dense,fit_matrix_csr,fit_matrix_csc,fit_im_dense,fit_im_csr,fit_im_csc
+    procedure,private::ft_matrix_dense,ft_matrix_csr,ft_matrix_csc,ft_im_dense,ft_im_csr,ft_im_csc
+    generic::fit_transform=>ft_matrix_dense,ft_matrix_csr,ft_matrix_csc,ft_im_dense,ft_im_csr,ft_im_csc
     procedure,private::transform_dense,transform_csr,transform_csc
     generic::transform=>transform_dense,transform_csr,transform_csc
     procedure,private::inverse_dense,inverse_csr,inverse_csc
@@ -141,13 +151,14 @@ contains
     labels=nint(y)
     call require(all(y==real(labels,dp)),'SequentialFeatureSelector class targets must be integral')
   end function
-  subroutine fit_core(self,estimator,n,p,x,stored,yr,yi)
+  subroutine fit_core(self,estimator,n,p,x,stored,yr,yi,ym)
     class(sequential_feature_selector),intent(inout)::self
     class(*),intent(in)::estimator
     integer,intent(in)::n,p
     real(dp),optional,intent(in)::x(:,:),yr(:)
     type(csr_matrix),optional,intent(in)::stored
     integer,optional,intent(in)::yi(:)
+    real(dp),optional,intent(in)::ym(:,:)
     type(kfold)::kf
     type(stratified_kfold)::skf
     type(index_split),allocatable::folds(:)
@@ -161,7 +172,12 @@ contains
     call require(n>0,'X must be nonempty')
     call require(p>=2,'SequentialFeatureSelector requires at least two features')
     classifier=base_supported(estimator,.true.)
-    call require(base_supported(estimator,classifier),'unsupported SequentialFeatureSelector base')
+    if(present(ym))then
+      classifier=classifier.or.matrix_classifier_supported(estimator)
+      call require(classifier.or.matrix_regressor_supported(estimator),'unsupported SequentialFeatureSelector matrix base')
+    else
+      call require(base_supported(estimator,classifier),'unsupported SequentialFeatureSelector base')
+    endif
     self%allow_nan_=accepts_nan(estimator)
     if(present(stored))then
       call stored%validate();call values_valid(stored%data,self%allow_nan_)
@@ -171,7 +187,8 @@ contains
     call require(self%direction=='forward'.or.self%direction=='backward','unknown sequential selection direction')
     call require(ieee_is_finite(self%tol),'nonfinite sequential selection tolerance')
     if(self%use_tol.and.self%direction=='forward')call require(self%tol>=0,'forward sequential tolerance must be nonnegative')
-    call require(self%scoring=='auto'.or.known_scorer(self%scoring).or.associated(self%score_function),'unknown sequential selection scorer')
+    call require(self%scoring=='auto'.or.known_scorer(self%scoring).or.associated(self%score_function).or. &
+      (present(ym).and.associated(self%matrix_score_function)),'unknown sequential selection scorer')
     if(self%use_fraction)then
       call require(ieee_is_finite(self%feature_fraction),'SequentialFeatureSelector fraction must be finite')
       call require(self%feature_fraction>0.and.self%feature_fraction<=1,'SequentialFeatureSelector fraction must lie in (0,1]')
@@ -189,7 +206,7 @@ contains
     endif
     backward=self%direction=='backward';iterations=target
     if(backward.and..not.auto_count)iterations=p-target
-    if(iterations>0)call require(supported(estimator,classifier,present(stored)), &
+    if(iterations>0.and..not.present(ym))call require(supported(estimator,classifier,present(stored)), &
       'unsupported SequentialFeatureSelector base/storage')
     if(iterations==0)then
       ! Source constructs check_cv, but never materializes folds or validates
@@ -203,14 +220,35 @@ contains
       self%support_=current;self%n_features_in_=p;self%n_features_to_select_=count(current)
       return
     endif
-    if(present(yr))then
+    if(present(ym).and.self%scoring=='auto'.and..not.associated(self%matrix_score_function))then
+      ! Source's default _PassthroughScorer constructs inherited metadata
+      ! requests even when routing is disabled. These exact 1.6.1 classes
+      ! have an invalid check_input request; explicit scorers remain usable.
+      select type(estimator)
+      type is(multi_task_elastic_net)
+        call require(.false.,'Source multi-task default scorer has invalid check_input metadata requests')
+      type is(multi_task_lasso)
+        call require(.false.,'Source multi-task default scorer has invalid check_input metadata requests')
+      end select
+    endif
+    if(present(ym))then
+      call require(size(ym,1)==n,'X and y sample counts differ')
+      call require(size(ym,2)>0,'SequentialFeatureSelector target matrix must have outputs')
+      call values_valid(reshape(ym,[size(ym)]),.false.)
+    else if(present(yr))then
       call require(size(yr)==n,'X and y sample counts differ')
       call values_valid(yr,.false.)
     else
       call require(size(yi)==n,'X and y sample counts differ')
     endif
     if(classifier)then
-      if(present(yi))then
+      if(present(ym))then
+        block
+          integer,allocatable::matrix_labels(:,:)
+          matrix_labels=classifier_integer_labels(ym)
+          if(size(ym,2)==1)classification_target=matrix_labels(:,1)
+        end block
+      else if(present(yi))then
         classification_target=yi
       else
         classification_target=integer_targets(yr)
@@ -224,7 +262,7 @@ contains
         call require(all(folds(i)%train>=1).and.all(folds(i)%train<=n).and.all(folds(i)%test>=1).and.all(folds(i)%test<=n), &
           'SequentialFeatureSelector CV index out of range')
       enddo
-    else if(classifier)then
+    else if(classifier.and.allocated(classification_target))then
       skf%n_splits=self%cv;folds=skf%split(classification_target)
     else
       kf%n_splits=self%cv;folds=kf%split(n)
@@ -241,7 +279,9 @@ contains
         if(present(stored))then
           sparse_design=csr_columns(stored,features)
           do i=1,size(folds)
-            if(classifier)then
+            if(present(ym))then
+              scores(i)=fold_matrix_score(self,estimator,folds(i),ym,classifier,stored=sparse_design)
+            else if(classifier)then
               scores(i)=fold_score(self,estimator,folds(i),stored=sparse_design,yi=classification_target)
             else
               scores(i)=fold_score(self,estimator,folds(i),stored=sparse_design,yr=yr)
@@ -250,7 +290,9 @@ contains
         else
           design=x(:,features)
           do i=1,size(folds)
-            if(classifier)then
+            if(present(ym))then
+              scores(i)=fold_matrix_score(self,estimator,folds(i),ym,classifier,x=design)
+            else if(classifier)then
               scores(i)=fold_score(self,estimator,folds(i),x=design,yi=classification_target)
             else
               scores(i)=fold_score(self,estimator,folds(i),x=design,yr=yr)
@@ -277,6 +319,35 @@ contains
     if(backward)current=.not.current
     self%support_=current;self%n_features_in_=p;self%n_features_to_select_=count(current)
   end subroutine
+  real(dp)function fold_matrix_score(self,estimator,fold,y,classifier,x,stored)result(score)
+    class(sequential_feature_selector),intent(in)::self
+    class(*),intent(in)::estimator
+    type(index_split),intent(in)::fold
+    real(dp),intent(in)::y(:,:)
+    logical,intent(in)::classifier
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix),optional,intent(in)::stored
+    class(*),allocatable::model
+    type(csr_matrix)::train,test
+    allocate(model,source=estimator)
+    call recursive_reset(model);call reset_matrix_regressor_clone(model)
+    if(present(stored))then
+      train=sparse_rows(stored,fold%train);test=sparse_rows(stored,fold%test)
+      if(classifier)then
+        call fit_matrix_classifier(model,train,y(fold%train,:))
+      else
+        call fit_matrix_regressor(model,train,y(fold%train,:))
+      endif
+      score=recursive_matrix_cv_score(model,self%scoring,self%matrix_score_function,y(fold%test,:),stored=test)
+    else
+      if(classifier)then
+        call fit_matrix_classifier(model,x(fold%train,:),y(fold%train,:))
+      else
+        call fit_matrix_regressor(model,x(fold%train,:),y(fold%train,:))
+      endif
+      score=recursive_matrix_cv_score(model,self%scoring,self%matrix_score_function,y(fold%test,:),x=x(fold%test,:))
+    endif
+  end function
   real(dp)function fold_score(self,estimator,fold,x,stored,yr,yi)result(score)
     class(sequential_feature_selector),intent(in)::self
     class(*),intent(in)::estimator
@@ -634,6 +705,108 @@ contains
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
+    class(*),optional,intent(in)::estimator
+    type(csr_matrix)::z
+    call self%fit(x,y,estimator);z=self%transform(x)
+  end function
+  subroutine fit_matrix_dense(self,x,y,estimator)
+    class(sequential_feature_selector),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
+    call fit_core(self,configured,size(x,1),size(x,2),x=x,ym=y)
+  end subroutine
+  function ft_matrix_dense(self,x,y,estimator)result(z)
+    class(sequential_feature_selector),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    real(dp),allocatable::z(:,:)
+    call self%fit(x,y,estimator);z=self%transform(x)
+  end function
+  subroutine fit_im_dense(self,x,y,estimator)
+    class(sequential_feature_selector),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
+    call fit_core(self,configured,size(x,1),size(x,2),x=x,ym=real(y,dp))
+  end subroutine
+  function ft_im_dense(self,x,y,estimator)result(z)
+    class(sequential_feature_selector),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    real(dp),allocatable::z(:,:)
+    call self%fit(x,y,estimator);z=self%transform(x)
+  end function
+  subroutine fit_matrix_csr(self,x,y,estimator)
+    class(sequential_feature_selector),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
+    call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_active_prefix(x),ym=y)
+  end subroutine
+  function ft_matrix_csr(self,x,y,estimator)result(z)
+    class(sequential_feature_selector),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(csr_matrix)::z
+    call self%fit(x,y,estimator);z=self%transform(x)
+  end function
+  subroutine fit_im_csr(self,x,y,estimator)
+    class(sequential_feature_selector),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
+    call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_active_prefix(x),ym=real(y,dp))
+  end subroutine
+  function ft_im_csr(self,x,y,estimator)result(z)
+    class(sequential_feature_selector),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(csr_matrix)::z
+    call self%fit(x,y,estimator);z=self%transform(x)
+  end function
+  subroutine fit_matrix_csc(self,x,y,estimator)
+    class(sequential_feature_selector),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
+    call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_from_csc(x),ym=y)
+  end subroutine
+  function ft_matrix_csc(self,x,y,estimator)result(z)
+    class(sequential_feature_selector),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    type(csr_matrix)::z
+    call self%fit(x,y,estimator);z=self%transform(x)
+  end function
+  subroutine fit_im_csc(self,x,y,estimator)
+    class(sequential_feature_selector),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    class(*),optional,intent(in)::estimator
+    class(*),allocatable::configured
+    call configured_estimator(self,estimator,configured)
+    call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_from_csc(x),ym=real(y,dp))
+  end subroutine
+  function ft_im_csc(self,x,y,estimator)result(z)
+    class(sequential_feature_selector),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
     class(*),optional,intent(in)::estimator
     type(csr_matrix)::z
     call self%fit(x,y,estimator);z=self%transform(x)

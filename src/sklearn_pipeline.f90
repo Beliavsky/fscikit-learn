@@ -264,7 +264,12 @@ contains
         class is(rfe)
           z=recursive_fit_input(model,x,names,do_transform,yr,yi,ym=ym)
         type is(sequential_feature_selector)
-          z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
+          if(present(ym))then
+            call model%fit(x%dense,ym)
+            if(do_transform)z%dense=model%transform(x%dense)
+          else
+            z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
+          endif
         type is(select_k_best)
           z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
         class is(generic_univariate_select)
@@ -292,8 +297,10 @@ contains
         class is(rfe)
           z=recursive_fit_input(model,x,names,do_transform,yr,yi,ym=ym)
         type is(sequential_feature_selector)
-          call require(present(yr).or.present(yi),'Pipeline supervised transformer requires a vector target')
-          if(present(yi))then
+          call require(present(yr).or.present(yi).or.present(ym),'Pipeline supervised transformer requires a target')
+          if(present(ym))then
+            call model%fit(x%sparse,ym)
+          else if(present(yi))then
             call model%fit(x%sparse,yi)
           else
             call model%fit(x%sparse,yr)

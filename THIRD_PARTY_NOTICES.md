@@ -5248,3 +5248,9 @@ _rfe.py and _base.py, metrics/_scorer.py, and utils/_response.py. The retained
 scikit-learn BSD-3-Clause notice covers upstream material. Original typed
 Fortran target/response storage, classifier dispatch, callbacks and validation
 orchestration remain MIT-licensed project code.
+
+
+SequentialFeatureSelector matrix-target selection and default CV behavior
+follow scikit-learn 1.6.1 feature_selection/_sequential.py and model-selection
+validation (BSD-3-Clause, retained above). Original typed matrix, callback,
+sparse-storage and Pipeline adapters are MIT contributions.
