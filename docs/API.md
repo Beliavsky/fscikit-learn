@@ -21710,3 +21710,33 @@ classes retain sklearn 1.6.1's invalid inherited check_input metadata rejection
 when fold evaluation uses the default scorer. Use an explicit named scorer or
 matrix_score_function callback. A no-iteration selection bypasses scorer setup.
 Terminal checked/optimized results and cleanup are recorded in VALIDATION.md.
+
+
+SequentialFeatureSelector weighted fitting and scoring (2026-12-11):
+All dense/CSR/CSC vector and matrix fit/fit_transform bindings accept optional
+sample_weight and cv_sample_weight vectors. These are explicit typed routes:
+training rows receive sample_weight and test rows receive cv_sample_weight,
+including owned fold plans with repeated indices and folds. They correspond
+to sklearn 1.6.1 metadata-routed fit/scorer requests; they do not implement
+general Python metadata routing. Base-specific weight restrictions still apply.
+
+weighted_score_function uses the recursive_cv_scorer interface
+(model,x,stored,yr,yi,sample_weight) and receives test-row scoring weights.
+The existing vector score_function remains compatible with fitting weights;
+use weighted_score_function when scoring weights are required. Configuring
+both vector callbacks is rejected. Matrix callbacks use their existing
+sample_weight argument. Default weighted vector scoring delegates to the base
+estimator's score contract, including Tweedie deviance rather than R2.
+
+A Pipeline SFS tail supports sample_weight through fit, followed by transform.
+Its fit_transform path preserves Source 1.6.1's metadata-routing rejection for
+weights. Intermediate-step routing and arbitrary Python request graphs remain
+unfinished. The new arguments and callback are typed adapters for existing
+sklearn behavior; no new estimator or algorithm extension is introduced.
+Terminal validation and cleanup evidence will be recorded after checking.
+
+
+Weighted SFS terminal validation: checked and scoped optimized profiles each
+pass 2,146 reference configurations, seven suites and five guards. Build
+workspaces are removed; raw evidence is retained. See VALIDATION.md for scope
+and the Source Pipeline.fit_transform routing rejection.

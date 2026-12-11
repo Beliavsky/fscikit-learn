@@ -244,7 +244,7 @@ contains
       next=inverse_step_storage(self%steps(i)%model,z);call move_composition(next,z)
     end do
   end function
-  recursive function train_transform_storage(model,x,names,do_transform,yr,yi,ym)result(z)
+  recursive function train_transform_storage(model,x,names,do_transform,yr,yi,ym,weights)result(z)
     class(*),intent(inout)::model
     type(composition_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::names(:)
@@ -252,6 +252,7 @@ contains
     real(dp),optional,intent(in)::yr(:)
     integer,optional,intent(in)::yi(:)
     real(dp),optional,intent(in)::ym(:,:)
+    real(dp),optional,intent(in)::weights(:)
     type(composition_matrix)::z,input
     select type(model)
     type is(pipeline)
@@ -264,8 +265,15 @@ contains
         class is(rfe)
           z=recursive_fit_input(model,x,names,do_transform,yr,yi,ym=ym)
         type is(sequential_feature_selector)
-          if(present(ym))then
-            call model%fit(x%dense,ym)
+          if(present(ym).or.present(weights))then
+            if(present(ym))then
+              call model%fit(x%dense,ym,sample_weight=weights)
+            else if(present(yi))then
+              call model%fit(x%dense,yi,sample_weight=weights)
+            else
+              call require(present(yr),'Pipeline supervised transformer requires a target')
+              call model%fit(x%dense,yr,sample_weight=weights)
+            endif
             if(do_transform)z%dense=model%transform(x%dense)
           else
             z%dense=train_transform(model,x%dense,names,do_transform,yr,yi)
@@ -299,11 +307,11 @@ contains
         type is(sequential_feature_selector)
           call require(present(yr).or.present(yi).or.present(ym),'Pipeline supervised transformer requires a target')
           if(present(ym))then
-            call model%fit(x%sparse,ym)
+            call model%fit(x%sparse,ym,sample_weight=weights)
           else if(present(yi))then
-            call model%fit(x%sparse,yi)
+            call model%fit(x%sparse,yi,sample_weight=weights)
           else
-            call model%fit(x%sparse,yr)
+            call model%fit(x%sparse,yr,sample_weight=weights)
           end if
           if(do_transform)z%sparse=model%transform(x%sparse)
         type is(select_k_best)
@@ -401,6 +409,9 @@ contains
     class is(rfe)
       discard=recursive_fit_input(model,input,names,.false.,yr,yi,weights,ym)
       if(recursive_kind(model)==1)call record_classes(self,model)
+      return
+    type is(sequential_feature_selector)
+      discard=train_transform_storage(model,input,names,.false.,yr,yi,ym,weights)
       return
     type is(pipeline)
       call fit_storage_core(model,input,names,.false.,discard,yr,yi,ym,weights)
@@ -1429,7 +1440,11 @@ contains
               call require(.false.,'Pipeline final transformer has no native fit weights')
             end select
           end if
-          discard=train_transform_storage(step%model,work,names,.true.,yr,yi,ym)
+          if(i==n)then
+            discard=train_transform_storage(step%model,work,names,.true.,yr,yi,ym,weights)
+          else
+            discard=train_transform_storage(step%model,work,names,.true.,yr,yi,ym)
+          endif
           if(.not.preserves_names(step%model,allocated(work%sparse))) then
             if(allocated(names)) deallocate(names)
           end if
@@ -1478,6 +1493,9 @@ contains
           class is(rfe)
             discard=recursive_fit_input(model,work,names,.false.,yr,yi,weights,ym)
             if(recursive_kind(model)==1)call record_classes(self,model)
+            cycle
+          type is(sequential_feature_selector)
+            discard=train_transform_storage(model,work,names,.false.,yr,yi,ym,weights)
             cycle
           end select
           kind=estimator_kind(step%model)

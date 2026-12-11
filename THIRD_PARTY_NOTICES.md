@@ -5254,3 +5254,9 @@ SequentialFeatureSelector matrix-target selection and default CV behavior
 follow scikit-learn 1.6.1 feature_selection/_sequential.py and model-selection
 validation (BSD-3-Clause, retained above). Original typed matrix, callback,
 sparse-storage and Pipeline adapters are MIT contributions.
+
+
+Sequential selection weighted fit/scorer routing follows scikit-learn 1.6.1
+feature_selection/_sequential.py, model_selection/_validation.py,
+metrics/_scorer.py and utils/_metadata_requests.py (retained BSD-3-Clause).
+Original explicit Fortran weight routes and callback adapters are MIT.

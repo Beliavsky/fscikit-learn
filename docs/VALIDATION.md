@@ -11600,3 +11600,57 @@ integration is MIT with retained upstream BSD attribution. No new estimator
 type, external dependency, algorithm extension or push is added. Breadth remains
 225 public types / 207 estimator-name counterparts; broader sklearn API/storage/
 numerical fidelity and the overall translation goal remain unfinished.
+
+
+Terminal SequentialFeatureSelector weight validation (2026-12-11):
+A fresh checked public fpm consumer and a scoped optimized profile each pass
+seven native suites, five controlled rejection guards and 560 new raw sklearn
+1.6.1 configurations (sixteen matching rejections, zero field differences).
+Each also passes all 524 retained matrix-target cases, all 954 retained vector
+selector cases and all 108 retained Pipeline/search cases: 2,146 reference
+configurations per profile. Seventeen affected modules are optimized; numerical
+leaf dependencies retain their checked build and module interfaces match the
+fresh consumer.
+
+The weighted corpus covers Ridge, joint regression/classification trees,
+RidgeClassifier and TweedieRegressor; vector, one-column and multiple-output
+targets; dense/CSR/CSC features; both directions; separate fitting/scoring
+weights with zero-weight rows; named/default scorers; callbacks and repeated
+fold plans. Native callbacks verify test-row weights and ordering, and fitting
+leaves caller estimators unfitted. Weighted default vector scoring delegates
+to the base score method, preserving Tweedie deviance rather than substituting
+R2. Earlier unweighted vector and matrix callbacks remain compatible.
+
+Raw Source results were generated independently before native comparison with
+metadata routing enabled and explicit estimator/scorer requests. The native
+sample_weight/cv_sample_weight routes and weighted_score_function callback are
+identified typed adapters; arbitrary Python request graphs remain unfinished.
+No reference values, ties, masks or numerical outputs are normalized. Source
+warnings, rejections, transformed and inverse arrays remain retained unchanged.
+
+Source probes established that Pipeline.fit accepts fitting weights for an
+SFS tail, but Pipeline.fit_transform does not route them in sklearn 1.6.1.
+Native Pipeline fitting preserves the accepted route and the sixteen Source
+fit_transform rejections. The pre-probe native package and source snapshots
+remain retained; its permissive fit_transform bridge was corrected before the
+formal comparison. Both final profiles have zero differences. Named/default
+and custom scorer weights are sliced separately from training weights.
+
+All source/input, dependency, object, module, binary and evidence audits pass.
+A deliberately corrupted cached fixture is rejected before native execution.
+The exact temporary workspace is removed (893,383,161 logical bytes), including
+archives, objects, modules and executables; raw evidence remains under
+validation/results/sequential_weights with a passed post-cleanup hash audit.
+Recoverable cross_val_score fit/scoring exceptions, scalar-weight broadcasting,
+intermediate Pipeline routing and general metadata graphs remain unfinished.
+Original integration is MIT with retained upstream BSD attribution. No new
+estimator type, dependency, algorithm extension or push is added. Breadth stays
+225 public types / 207 estimator-name counterparts. Broader sklearn API/storage/
+numerical fidelity and the overall translation goal remain unfinished.
+
+Post-validation formatting: spaces were removed from one blank line in
+compare_sequential_weights.py. The Python AST is identical. The exact validated
+generator remains in results/sequential_weights/validated_compare_sequential_weights.py
+with old/new hashes in formatting_provenance.json; original validation reports
+retain their original generator hashes and values. Production/test inputs are
+unchanged by this formatting correction.
