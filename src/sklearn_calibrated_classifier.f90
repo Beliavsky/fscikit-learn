@@ -1,6 +1,9 @@
 ! Adapted from sklearn 1.6.1 calibration.py; retained BSD attribution in
 ! THIRD_PARTY_NOTICES.md and LICENSES/scikit-learn-COPYING.
 module sklearn_calibrated_classifier
+  use sklearn_calibration_bases,only:calibration_base_supported,calibration_base_train,calibration_base_classes, &
+    calibration_base_response
+  use sklearn_base_dispatch,only:base_decision
   use sklearn_common, only: dp,require,unique_labels,label_index
   use sklearn_resampling,only:index_split
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_classifier
@@ -184,7 +187,7 @@ contains
     type is(frozen_estimator)
       available=model%has_method('decision_function')
     class default
-      available=.false.
+      available=base_decision(model)
     end select
   end function
   subroutine check_x(x)
@@ -209,7 +212,7 @@ contains
       class is(logistic_regression);call reset_sgd_fit(model);call model%fit(x%sparse,y,sample_weight)
       class is(multinomial_nb);call model%fit(x%sparse,y,sample_weight)
       type is(kneighbors_classifier);call model%fit(x%sparse,y)
-      class default;call require(.false.,'calibration base does not accept CSR features')
+      class default;call calibration_base_train(model,stored=x%sparse,y=y,sample_weight=sample_weight)
       end select
       return
     end if
@@ -235,7 +238,7 @@ contains
     type is(kneighbors_classifier)
       call model%fit(x%dense,y)
     class default
-      call require(.false.,'unsupported calibrated classifier estimator')
+      call calibration_base_train(model,x=x%dense,y=y,sample_weight=sample_weight)
     end select
   end subroutine
 
@@ -271,14 +274,15 @@ contains
       call require(allocated(model%classes_),'prefit calibration estimator is not fitted')
       labels=model%classes_
     class default
-      call require(.false.,'unsupported calibrated classifier estimator')
+      labels=calibration_base_classes(model)
     end select
   end function
 
-  function response(model,x,raw_cv) result(values)
+  function response(model,x,raw_cv,method) result(values)
     class(*), intent(in) :: model
     type(feature_view),intent(in)::x
     logical, optional, intent(in) :: raw_cv
+    character(*),optional,intent(in)::method
     logical :: raw
     real(dp), allocatable :: values(:,:),prob(:,:)
     integer, allocatable :: labels(:)
@@ -292,7 +296,12 @@ contains
       class is(multinomial_nb);prob=model%predict_proba(x%sparse)
       type is(kneighbors_classifier)
         neighbor_copy=model;prob=neighbor_copy%predict_proba(x%sparse)
-      class default;call require(.false.,'calibration base does not accept CSR features')
+      class default
+        if(has_margin(model))then
+          values=calibration_base_response(model,stored=x%sparse,calibration_method=method)
+        else
+          prob=calibration_base_response(model,stored=x%sparse,calibration_method=method)
+        endif
       end select
     else
     select type(model)
@@ -320,6 +329,12 @@ contains
       prob=model%predict_proba(x%dense)
     type is(kneighbors_classifier)
       prob=model%predict_proba(x%dense)
+    class default
+      if(has_margin(model))then
+        values=calibration_base_response(model,x=x%dense,calibration_method=method)
+      else
+        prob=calibration_base_response(model,x=x%dense,calibration_method=method)
+      endif
     end select
     end if
     if(allocated(prob)) then
@@ -535,7 +550,7 @@ contains
     type is(gaussian_nb)
     type is(kneighbors_classifier)
     class default
-      call require(.false.,'unsupported calibrated classifier estimator')
+      call require(calibration_base_supported(estimator),'unsupported calibrated classifier estimator')
     end select
     if(associated(x%sparse))then
       select type(estimator)
@@ -544,7 +559,7 @@ contains
       class is(logistic_regression)
       class is(multinomial_nb)
       type is(kneighbors_classifier)
-      class default;call require(.false.,'calibration base does not accept CSR features')
+      class default;call require(calibration_base_supported(estimator),'calibration base does not accept CSR features')
       end select
     end if
     pairwise=pairwise_estimator(estimator)
@@ -572,7 +587,7 @@ contains
     if(self%prefit) then
       allocate(self%calibrated_classifiers_(1))
       allocate(self%calibrated_classifiers_(1)%estimator_,source=estimator)
-      scores=response(estimator,x)
+      scores=response(estimator,x,method=self%method)
       call fit_maps(self%calibrated_classifiers_(1),scores,y,self%classes_,self%method,weights)
     else
       call calibration_plan(self,y,folds)
@@ -596,7 +611,7 @@ contains
         else
           call fit_base(model,training,y(train))
         end if
-        scores=response(model,testing,raw_cv=.not.self%ensemble)
+        scores=response(model,testing,raw_cv=.not.self%ensemble,method=self%method)
         if(self%ensemble) then
           call move_alloc(model,self%calibrated_classifiers_(f)%estimator_)
           call fit_maps(self%calibrated_classifiers_(f),scores,y(test),self%classes_,self%method,weights(test))
@@ -607,6 +622,7 @@ contains
             call require(size(scores,2)>=q,'calibration response width differs from global classes')
             oof(test,:)=scores(:,1:q)
           else
+            call require(size(scores,2)==size(fitted_classes),'calibration CV probability width differs from fitted classes')
             if(allocated(aligned))deallocate(aligned)
             allocate(aligned(size(test),k));aligned=0
             do c=1,min(size(fitted_classes),size(scores,2))
@@ -672,7 +688,7 @@ contains
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     k=size(self%classes_); allocate(prob(x%n_rows,k),current(x%n_rows,k)); prob=0
     do f=1,size(self%calibrated_classifiers_)
-      scores=response(self%calibrated_classifiers_(f)%estimator_,x); current=0
+      scores=response(self%calibrated_classifiers_(f)%estimator_,x,method=self%method); current=0
       do c=1,min(size(scores,2),size(self%calibrated_classifiers_(f)%calibrators_))
         i=self%calibrated_classifiers_(f)%class_indices_(c)
         current(:,i)=map_predict(self%calibrated_classifiers_(f)%calibrators_(c),scores(:,c))

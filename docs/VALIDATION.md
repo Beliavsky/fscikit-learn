@@ -11799,3 +11799,59 @@ Original native integration is MIT with retained upstream BSD attribution. No
 new estimator type, external dependency, extension algorithm or push is added.
 Breadth remains 225 public types / 207 estimator-name counterparts. Full sklearn
 API/storage/numerical translation remains unfinished and the goal stays active.
+
+
+## Additional calibration bases and SGD binomial arithmetic (2026-12-11)
+
+CalibratedClassifierCV now accepts the existing native DecisionTreeClassifier,
+ExtraTreeClassifier, RandomForestClassifier, ExtraTreesClassifier,
+RidgeClassifier, RidgeClassifierCV, LinearSVC, SGDClassifier, Perceptron,
+PassiveAggressiveClassifier, MLPClassifier, DummyClassifier and AdaBoostClassifier
+with dense or CSR features. Existing base-estimator constructor defaults and
+parameter limits apply. Decision scores take precedence over probabilities;
+clones discard learned warm-start state. MLP and passive-aggressive fitting
+ignore calibration weights, matching sklearn 1.6.1 fit-parameter support.
+
+The fresh checked fpm consumer passes sixteen native suites and six rejection
+checks. A scoped optimized profile rebuilds sklearn_sgd,
+sklearn_calibration_bases, sklearn_calibrated_classifier, sklearn_calibration and
+sklearn, retaining checked dependencies and matching checked module hashes.
+It passes the same sixteen suites and six checks. Each profile passes 2,080 new
+raw sklearn 1.6.1 configurations, including 618 matching rejections, and 1,200
+retained CSR calibration configurations: 3,260 reference configurations per
+profile, with zero field differences. The earlier six historical exact-label
+gaps remain recorded in their original baseline; neither current replay
+reproduces them. Their resolution is not attributed to this addition.
+
+New cases cover all thirteen types, binary/multiclass targets, sigmoid/isotonic,
+ensemble/OOF/prefit calibration, fitting and calibration weights, canonical CSR,
+reordered folds, missing training classes and fitted-prototype ownership.
+Raw class labels, probabilities, predictions, scores, pair class indices and
+sigmoid coefficients are compared without label normalization or replacement
+Source expectations. Existing native estimator defaults remain documented;
+SGD scheduling/shuffle controls are explicitly matched in the reference fixture.
+
+The initial fixture used the native SGD scheduling/shuffle defaults instead of
+the Source controls; the corrected driver is retained alongside that first run.
+A subsequent complete corpus exposed 126 field differences. Its raw Source
+values are retained unchanged. SGD now uses the Source raw-score binomial loss
+and gradient branches rather than a signed-margin rearrangement. OOF probability
+widths must match fitted classes. Single-class sparse AdaBoost sigmoid responses
+retain the Source rejection; isotonic responses remain accepted. The initial
+over-broad guard and its stopped batch are also retained for provenance.
+
+Both complete profiles passed before the final negative-control check found a
+stale driver filename in the validation harness. The corrected path rejects an
+altered fixture hash before native execution. Audited finalization retains the
+exact profile-checker snapshot and its hash separately from the corrected
+finalization checker, without rerunning or relabeling algorithm results.
+Evidence is local under validation/results/calibration_bases. Original typed
+integration is MIT with retained upstream BSD notices. No extension algorithm,
+external dependency or push is introduced. Full sklearn API, storage and
+numerical translation remains unfinished.
+
+
+Input, Source, dependency, module, object, binary and retained evidence audits
+pass. The exact owned temporary workspace was removed (1,268,672,258 logical bytes),
+including all builds, archives, modules and executables. Retained evidence hashes
+pass after cleanup; report.json records workspace_removed=true.

@@ -24312,3 +24312,28 @@ Original native integration is MIT with retained upstream BSD attribution. No
 new estimator type, external dependency, extension algorithm or push is added.
 Breadth remains 225 public types / 207 estimator-name counterparts. Full sklearn
 API/storage/numerical translation remains unfinished and the goal stays active.
+
+
+## 2026-12-11: additional calibration bases and SGD binomial parity
+
+Added dense/CSR CalibratedClassifierCV adapters for thirteen existing native
+sklearn classifier counterparts: decision/extra trees, random/extra forests,
+ridge/ridge CV, LinearSVC, SGD, perceptron, passive-aggressive, MLP, dummy and
+AdaBoost. Shared clone/train/response routines preserve decision preference and
+unsupported fitting-weight semantics. Matched Source raw-score binomial
+arithmetic in SGD; retained OOF probability-width and sparse single-class
+AdaBoost sigmoid errors while allowing isotonic responses.
+
+Fresh checked and scoped optimized profiles each pass sixteen native suites,
+six guards and 3,260 raw sklearn configurations (2,080 new with 618 matching
+rejections, 1,200 retained), with zero field differences. Five affected modules
+are optimized. Failed fixture/numerical runs and exact raw Source values remain
+retained. The stale executable name in the cache-negative-control check was
+corrected; the mutated cache is rejected before native execution. Audited
+finalization preserves the exact profile checker separately from its corrected
+finalization path. All input/artifact/evidence audits and post-cleanup checks
+pass. The entire owned temporary workspace is removed; reports remain in
+validation/results/calibration_bases. Existing constructor defaults and broader
+API/storage/numerical gaps remain documented. MIT with retained upstream BSD
+notices; no extension, external dependency or push. Full translation remains
+unfinished and the active goal is retained.

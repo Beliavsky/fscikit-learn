@@ -6,6 +6,7 @@ module sklearn_sgd
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_sparse, only: csr_matrix
   use sklearn_resampling, only: shuffle_split,stratified_shuffle_split,index_split
+  use,intrinsic::iso_c_binding,only:c_double
   use, intrinsic :: iso_fortran_env, only: int64
   use sklearn_metrics, only: r2_score,accuracy_score
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf
@@ -77,6 +78,13 @@ module sklearn_sgd
     procedure, private :: score_dense=>sgdc_score,score_sparse=>sgdc_score_sparse
     generic :: score=>score_dense,score_sparse
   end type
+interface
+  function sgd_log1p(x)bind(C,name='log1p')result(value)
+    import c_double
+    real(c_double),value::x
+    real(c_double)::value
+  end function
+end interface
 contains
   function make_validation_mask(n,fraction,seed,weights,labels)result(mask)
     integer,intent(in)::n,seed
@@ -250,13 +258,28 @@ contains
         gradient=-4*target
       end if
     case('log_loss')
-      if(margin>=0) then
-        e=exp(-margin);gradient=-target*e/(1+e)
-        if(.not.self%early_stopping)value=log(1+e)
+      ! sklearn 1.6.1 CyHalfBinomialLoss uses 0/1 targets and branches on
+      ! the raw score. An equivalent signed-margin formula changes SGD paths.
+      excess=(target+1)/2
+      if(prediction> -37)then
+        e=exp(-prediction);gradient=((1-excess)-excess*e)/(1+e)
       else
-        e=exp(margin);gradient=-target/(1+e)
-        if(.not.self%early_stopping)value=-margin+log(1+e)
-      end if
+        gradient=exp(prediction)-excess
+      endif
+      if(.not.self%early_stopping)then
+        if(prediction<= -37)then
+          value=exp(prediction)
+        else if(prediction<= -2)then
+          value=sgd_log1p(exp(prediction))
+        else if(prediction<=18)then
+          value=log(1+exp(prediction))
+        else if(prediction<=33.3_dp)then
+          value=prediction+exp(-prediction)
+        else
+          value=prediction
+        endif
+        value=value-excess*prediction
+      endif
     case('squared_error')
       gradient=residual
       if(.not.self%early_stopping)value=.5_dp*residual**2

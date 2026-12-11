@@ -5279,3 +5279,12 @@ Explicit calibration fold plans and class-response alignment follow
 scikit-learn 1.6.1 calibration.py, model_selection/_validation.py and
 utils/_response.py (retained BSD-3-Clause). Original owned-plan and typed
 class-index integration is MIT.
+
+
+Additional calibration base adapters follow scikit-learn 1.6.1 calibration.py
+and utils/_response.py (retained BSD-3-Clause). Existing tree, forest, ridge,
+linear SVM, stochastic linear, neural network, dummy and AdaBoost notices apply.
+Original typed dispatch and clone integration in sklearn_calibration_bases are MIT.
+
+SGD binomial loss and gradient arithmetic follows scikit-learn 1.6.1
+_loss/_loss.pyx.tp (BSD-3-Clause, retained in LICENSES/scikit-learn-COPYING).

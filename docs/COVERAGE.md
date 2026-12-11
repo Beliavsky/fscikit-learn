@@ -32437,3 +32437,36 @@ Original native integration is MIT with retained upstream BSD attribution. No
 new estimator type, external dependency, extension algorithm or push is added.
 Breadth remains 225 public types / 207 estimator-name counterparts. Full sklearn
 API/storage/numerical translation remains unfinished and the goal stays active.
+
+
+### Additional CalibratedClassifierCV base estimators (2026-12-11)
+
+`calibrated_classifier_cv%fit` now accepts DecisionTreeClassifier,
+ExtraTreeClassifier, RandomForestClassifier, ExtraTreesClassifier,
+RidgeClassifier, RidgeClassifierCV, LinearSVC, SGDClassifier, Perceptron,
+PassiveAggressiveClassifier, MLPClassifier, DummyClassifier and AdaBoostClassifier
+native equivalents with dense or CSR features. Existing calibration interfaces
+and base-estimator parameter limits still apply. Decision scores take precedence
+over probabilities when both exist. Fitting clones reset learned state, including
+warm-start state; prefit calibration retains the supplied fitted model.
+
+As in sklearn 1.6.1, MLPClassifier and PassiveAggressiveClassifier do not receive
+fitting weights; supplied weights still affect calibration. Class labels are
+integer vectors. Matrix targets, arbitrary Python estimators, general metadata
+routing and warning objects are not supported by this interface.
+
+
+The additional calibration adapters retain sklearn 1.6.1 response-shape errors:
+OOF probability columns must match the fitted fold classes, and single-class
+AdaBoost responses with CSR features are rejected for sigmoid calibration, as
+in that Source version; isotonic calibration accepts them.
+The native SGD log-loss now follows `_loss/_loss.pyx.tp` raw-score binomial
+loss and gradient branches, which avoids signed-margin rounding differences
+that can grow during optimally scheduled weighted training.
+
+
+For sklearn 1.6.1 SGDClassifier constructor scheduling and shuffling, explicitly
+set `learning_rate='optimal'` and `shuffle=.true.`. The native estimator retains
+its existing `invscaling` and false defaults. Reference fixtures here set those
+controls explicitly. Other native base-estimator defaults and parameter limits
+remain described in their existing API sections.
