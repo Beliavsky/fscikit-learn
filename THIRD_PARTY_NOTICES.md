@@ -5221,3 +5221,13 @@ LICENSES/scikit-learn-COPYING and the existing sparse/solver notices. Original
 typed optional-weight interfaces, fold storage/slicing and native dispatch are
 MIT contributions. cv_sample_weight is a typed scorer-metadata adapter and does
 not add a new algorithm or general Python metadata-routing runtime.
+
+
+RFECV named/callback scorers and explicit CV plans (2026-12-10) follow
+scikit-learn 1.6.1 feature_selection/_rfe.py, metrics/_scorer.py and _ranking.py,
+utils/_response.py, _metadata_requests.py, validation.py and metaestimators.py,
+model_selection/_split.py, _validation.py and _search.py, and pipeline.py.
+Source hashes: validation/recursive_cv_sources.json. Existing scikit-learn BSD
+attribution remains in LICENSES/scikit-learn-COPYING; existing sparse/solver
+notices apply. Native callback/storage, one-based plans and typed scorer
+dispatch are original MIT integration, with no new dependency or extension.

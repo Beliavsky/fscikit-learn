@@ -4,6 +4,7 @@ module sklearn_recursive_selection
   use sklearn_linear_model, only: linear_regression,logistic_regression,elastic_net,ransac_regressor
   use sklearn_feature_extraction,only:feature_string
   use sklearn_recursive_bases
+  use sklearn_recursive_scoring
   use sklearn_metrics,only:r2_score,accuracy_score
   use sklearn_model_selection, only: kfold,index_split
   use sklearn_fold_splitters,only:stratified_kfold
@@ -72,6 +73,9 @@ module sklearn_recursive_selection
   end type
   type, extends(rfe) :: rfecv
     integer :: min_features_to_select=1,cv=5
+    character(64)::scoring='auto'
+    type(index_split),allocatable::cv_splits(:)
+    procedure(recursive_cv_scorer),pointer,nopass::score_function=>null()
     type(rfecv_results) :: cv_results_
   contains
     procedure :: fit_regression=>rfecv_reg_fit
@@ -223,7 +227,7 @@ contains
     call run_elimination(self,x,selection_target(self,size(x,2)),yc=y,clf=configured,sample_weight=sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  subroutine run_elimination(self,x,target,yr,yc,reg,clf,test_x,test_yr,test_yc,path,counts,stored,test_stored,sample_weight,test_weight)
+  subroutine run_elimination(self,x,target,yr,yc,reg,clf,test_x,test_yr,test_yc,path,counts,stored,test_stored,sample_weight,test_weight,scoring,score_function)
     class(rfe), intent(inout) :: self
     real(dp),optional, intent(in) :: x(:,:)
     integer, intent(in) :: target
@@ -238,6 +242,8 @@ contains
     integer :: p,width,nstage,stage,drop,j,n,k
     type(csr_matrix),optional,intent(in)::stored,test_stored
     type(csr_matrix)::design,query
+    character(*),optional,intent(in)::scoring
+    procedure(recursive_cv_scorer),pointer,optional,intent(in)::score_function
     real(dp),optional,intent(in)::sample_weight(:),test_weight(:)
     if(present(stored))then
       call stored%validate();p=stored%n_cols;n=stored%n_rows
@@ -281,18 +287,18 @@ contains
         if(present(path))then
           query=csr_columns(test_stored,features)
           if(present(reg))then
-            path(stage)=r2_score(test_yr,recursive_regression(self%estimator_,stored=query),sample_weight=test_weight)
+            path(stage)=recursive_cv_score(self%estimator_,scoring,score_function,stored=query,yr=test_yr,sample_weight=test_weight)
           else
-            path(stage)=recursive_score(self%estimator_,stored=query,yi=test_yc,sample_weight=test_weight)
+            path(stage)=recursive_cv_score(self%estimator_,scoring,score_function,stored=query,yi=test_yc,sample_weight=test_weight)
           endif
         endif
       else
         call recursive_train(self%estimator_,x=x(:,features),yr=yr,yi=yc,sample_weight=sample_weight)
         if(present(path))then
           if(present(reg))then
-            path(stage)=r2_score(test_yr,recursive_regression(self%estimator_,x=test_x(:,features)),sample_weight=test_weight)
+            path(stage)=recursive_cv_score(self%estimator_,scoring,score_function,x=test_x(:,features),yr=test_yr,sample_weight=test_weight)
           else
-            path(stage)=recursive_score(self%estimator_,x=test_x(:,features),yi=test_yc,sample_weight=test_weight)
+            path(stage)=recursive_cv_score(self%estimator_,scoring,score_function,x=test_x(:,features),yi=test_yc,sample_weight=test_weight)
           endif
         endif
       endif
@@ -327,7 +333,7 @@ contains
       call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);return
     endif
     call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
-    call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
+    if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
     call run_cv(self,x,yr=y,reg=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
   end subroutine
@@ -345,7 +351,7 @@ contains
       call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);return
     endif
     call check_xy(x,size(y))
-    call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
+    if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
     call run_cv(self,x,yc=y,clf=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
   end subroutine
@@ -361,26 +367,37 @@ contains
     type(rfe) :: fold_model
     real(dp), allocatable :: path(:),scores(:,:)
     integer, allocatable :: counts(:)
-    integer :: p,width,target,stages,i,j,best
+    integer :: p,width,target,stages,i,j,best,n,nfold
     real(dp),allocatable::totals(:),terms(:)
     type(csr_matrix),optional,intent(in)::stored
     type(csr_matrix)::train,test
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     real(dp),allocatable::fit_weight(:),score_weight(:)
     if(present(stored))then
-      p=stored%n_cols
+      p=stored%n_cols;n=stored%n_rows
     else
-      p=size(x,2)
+      p=size(x,2);n=size(x,1)
     endif
+    call validate_recursive_scorer(self%scoring,self%score_function)
     call require(p>=2,'RFE requires at least two input features')
     call require(self%min_features_to_select>=1,'RFECV minimum feature count must be positive')
     width=elimination_step(self,p); target=min(p,self%min_features_to_select)
-    stages=(p-target+width-1)/width+1; allocate(scores(stages,self%cv))
-    if(present(reg)) then
+    stages=(p-target+width-1)/width+1
+    if(allocated(self%cv_splits))then
+      folds=self%cv_splits
+      call require(size(folds)>0,'RFECV explicit CV plan is empty')
+      do i=1,size(folds)
+        call require(allocated(folds(i)%train).and.allocated(folds(i)%test),'RFECV CV indices must be allocated')
+        call require(size(folds(i)%train)>0,'RFECV CV training fold is empty')
+        call require(all(folds(i)%train>=1).and.all(folds(i)%train<=n),'RFECV train index out of bounds')
+        call require(all(folds(i)%test>=1).and.all(folds(i)%test<=n),'RFECV test index out of bounds')
+      enddo
+    else if(present(reg)) then
       splitter%n_splits=self%cv; folds=splitter%split(size(yr))
     else
       folds=classification_folds(yc,self%cv)
     end if
+    nfold=size(folds);allocate(scores(stages,nfold))
     if(present(yr))then
       call validate_weights(size(yr),sample_weight)
       if(present(cv_sample_weight))call require(size(cv_sample_weight)==size(yr),'RFECV scoring weight count mismatch')
@@ -391,24 +408,24 @@ contains
     fold_model%step=self%step
     fold_model%importance_getter=self%importance_getter
     fold_model%importance_function=>self%importance_function
-    do i=1,self%cv
+    do i=1,nfold
       if(present(sample_weight))fit_weight=sample_weight(folds(i)%train)
       if(present(cv_sample_weight))score_weight=cv_sample_weight(folds(i)%test)
       if(present(stored))then
         train=sparse_rows(stored,folds(i)%train);test=sparse_rows(stored,folds(i)%test)
         if(present(reg))then
           call run_elimination(fold_model,target=target,stored=train,yr=yr(folds(i)%train),reg=reg, &
-            test_stored=test,test_yr=yr(folds(i)%test),path=path,counts=counts,sample_weight=fit_weight,test_weight=score_weight)
+            test_stored=test,test_yr=yr(folds(i)%test),path=path,counts=counts,sample_weight=fit_weight,test_weight=score_weight,scoring=self%scoring,score_function=self%score_function)
         else
           call run_elimination(fold_model,target=target,stored=train,yc=yc(folds(i)%train),clf=clf, &
-            test_stored=test,test_yc=yc(folds(i)%test),path=path,counts=counts,sample_weight=fit_weight,test_weight=score_weight)
+            test_stored=test,test_yc=yc(folds(i)%test),path=path,counts=counts,sample_weight=fit_weight,test_weight=score_weight,scoring=self%scoring,score_function=self%score_function)
         endif
       else if(present(reg)) then
         call run_elimination(fold_model,x(folds(i)%train,:),target,yr=yr(folds(i)%train),reg=reg, &
-          test_x=x(folds(i)%test,:),test_yr=yr(folds(i)%test),path=path,counts=counts,sample_weight=fit_weight,test_weight=score_weight)
+          test_x=x(folds(i)%test,:),test_yr=yr(folds(i)%test),path=path,counts=counts,sample_weight=fit_weight,test_weight=score_weight,scoring=self%scoring,score_function=self%score_function)
       else
         call run_elimination(fold_model,x(folds(i)%train,:),target,yc=yc(folds(i)%train),clf=clf, &
-          test_x=x(folds(i)%test,:),test_yc=yc(folds(i)%test),path=path,counts=counts,sample_weight=fit_weight,test_weight=score_weight)
+          test_x=x(folds(i)%test,:),test_yc=yc(folds(i)%test),path=path,counts=counts,sample_weight=fit_weight,test_weight=score_weight,scoring=self%scoring,score_function=self%score_function)
       end if
       scores(:,i)=path(stages:1:-1)
     end do
@@ -416,16 +433,16 @@ contains
     self%cv_results_%split_test_score=scores
     if(allocated(self%cv_results_%mean_test_score))deallocate(self%cv_results_%mean_test_score)
     if(allocated(self%cv_results_%std_test_score))deallocate(self%cv_results_%std_test_score)
-    allocate(totals(stages),terms(self%cv))
+    allocate(totals(stages),terms(nfold))
     allocate(self%cv_results_%mean_test_score(stages),self%cv_results_%std_test_score(stages))
     do j=1,stages
       totals(j)=ieee_total(scores(j,:))
-      self%cv_results_%mean_test_score(j)=ieee_quotient(totals(j),real(self%cv,dp))
-      do i=1,self%cv
+      self%cv_results_%mean_test_score(j)=ieee_quotient(totals(j),real(nfold,dp))
+      do i=1,nfold
         terms(i)=ieee_difference(scores(j,i),self%cv_results_%mean_test_score(j))
         terms(i)=ieee_product(terms(i),terms(i))
       enddo
-      self%cv_results_%std_test_score(j)=sqrt(ieee_quotient(ieee_total(terms),real(self%cv,dp)))
+      self%cv_results_%std_test_score(j)=sqrt(ieee_quotient(ieee_total(terms),real(nfold,dp)))
     enddo
     best=ieee_argmax(totals);target=self%cv_results_%n_features(best)
     call run_elimination(self,x,target,yr,yc,reg,clf,stored=stored,sample_weight=sample_weight)
@@ -507,20 +524,39 @@ contains
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     z=recursive_decisions(self%estimator_,x=self%transform(x))
   end function
+  real(dp)function public_recursive_score(self,x,stored,yr,yi,sample_weight)result(value)
+    class(rfe),intent(in)::self
+    real(dp),optional,intent(in)::x(:,:),yr(:),sample_weight(:)
+    integer,optional,intent(in)::yi(:)
+    type(csr_matrix),optional,intent(in)::stored
+    select type(self)
+    class is(rfecv)
+      if(associated(self%score_function))then
+        value=self%score_function(self,x,stored,yr,yi,sample_weight);return
+      endif
+      if(present(stored))then
+        value=recursive_cv_score(self%estimator_,self%scoring,self%score_function,stored=self%transform(stored),yr=yr,yi=yi,sample_weight=sample_weight)
+      else
+        value=recursive_cv_score(self%estimator_,self%scoring,self%score_function,x=self%transform(x),yr=yr,yi=yi,sample_weight=sample_weight)
+      endif
+      return
+    end select
+    if(present(stored))then
+      value=recursive_score(self%estimator_,stored=self%transform(stored),yr=yr,yi=yi,sample_weight=sample_weight)
+    else
+      value=recursive_score(self%estimator_,x=self%transform(x),yr=yr,yi=yi,sample_weight=sample_weight)
+    endif
+  end function
   real(dp) function rfe_reg_score(self,x,y,sample_weight) result(s)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
     if(self%is_classifier_)then
-      s=recursive_score(self%estimator_,x=self%transform(x),yi=recursive_class_targets(y),sample_weight=sample_weight);return
+      s=public_recursive_score(self,x=x,yi=recursive_class_targets(y),sample_weight=sample_weight);return
     endif
     call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
-    select type(self)
-    class is(rfecv)
-      s=r2_score(y,self%predict(x),sample_weight=sample_weight);return
-    end select
-    s=recursive_score(self%estimator_,x=self%transform(x),yr=y,sample_weight=sample_weight)
+    s=public_recursive_score(self,x=x,yr=y,sample_weight=sample_weight)
   end function
   real(dp) function rfe_class_score(self,x,y,sample_weight) result(s)
     class(rfe), intent(in) :: self
@@ -529,14 +565,10 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     call check_xy(x,size(y))
     if(allocated(self%estimator_).and..not.self%is_classifier_)then
-      select type(self)
-      class is(rfecv)
-        s=r2_score(real(y,dp),self%predict(x),sample_weight=sample_weight);return
-      end select
-      s=recursive_score(self%estimator_,x=self%transform(x),yr=real(y,dp),sample_weight=sample_weight);return
+      s=public_recursive_score(self,x=x,yr=real(y,dp),sample_weight=sample_weight);return
     endif
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
-    s=recursive_score(self%estimator_,x=self%transform(x),yi=y,sample_weight=sample_weight)
+    s=public_recursive_score(self,x=x,yi=y,sample_weight=sample_weight)
   end function
   function rfe_indices(self)result(ids)
     class(rfe),intent(in)::self
@@ -715,7 +747,7 @@ contains
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
     call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
-    call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
+    if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
     call run_cv(self,stored=active,yr=y,reg=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
   end subroutine
@@ -737,7 +769,7 @@ contains
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
     call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
-    call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
+    if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
     call run_cv(self,stored=active,yc=y,clf=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
   end subroutine
@@ -759,7 +791,7 @@ contains
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
     call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
-    call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
+    if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
     call run_cv(self,stored=active,yr=y,reg=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
   end subroutine
@@ -781,7 +813,7 @@ contains
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
     call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
-    call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
+    if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
     call run_cv(self,stored=active,yc=y,clf=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
   end subroutine
@@ -844,14 +876,10 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     call require(x%n_rows==size(y),'X and y sample counts differ')
     if(self%is_classifier_)then
-      value=recursive_score(self%estimator_,stored=self%transform(x),yi=recursive_class_targets(y),sample_weight=sample_weight);return
+      value=public_recursive_score(self,stored=x,yi=recursive_class_targets(y),sample_weight=sample_weight);return
     endif
     call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
-    select type(self)
-    class is(rfecv)
-      value=r2_score(y,self%predict(x),sample_weight=sample_weight);return
-    end select
-    value=recursive_score(self%estimator_,stored=self%transform(x),yr=y,sample_weight=sample_weight)
+    value=public_recursive_score(self,stored=x,yr=y,sample_weight=sample_weight)
   end function
   real(dp)function rfe_csr_class_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
@@ -860,14 +888,10 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     call require(x%n_rows==size(y),'X and y sample counts differ')
     if(allocated(self%estimator_).and..not.self%is_classifier_)then
-      select type(self)
-      class is(rfecv)
-        value=r2_score(real(y,dp),self%predict(x),sample_weight=sample_weight);return
-      end select
-      value=recursive_score(self%estimator_,stored=self%transform(x),yr=real(y,dp),sample_weight=sample_weight);return
+      value=public_recursive_score(self,stored=x,yr=real(y,dp),sample_weight=sample_weight);return
     endif
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
-    value=recursive_score(self%estimator_,stored=self%transform(x),yi=y,sample_weight=sample_weight)
+    value=public_recursive_score(self,stored=x,yi=y,sample_weight=sample_weight)
   end function
   real(dp)function rfe_csc_reg_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self

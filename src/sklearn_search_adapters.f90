@@ -1307,14 +1307,19 @@ contains
         call require(any(value%as_text()==[character(24)::'auto','coef_','feature_importances_']), &
           'search recursive importance getter is unsupported')
         model%importance_getter=value%as_text();nullify(model%importance_function)
-      case('min_features_to_select','cv')
+      case('min_features_to_select','cv','scoring')
         done=.false.
         select type(model)
         class is(rfecv)
           done=.true.
           if(name=='cv')then
+            if(allocated(model%cv_splits))deallocate(model%cv_splits)
             model%cv=5
             if(value%kind/=5)model%cv=value%as_integer()
+          else if(name=='scoring')then
+            model%scoring='auto'
+            if(value%kind/=5)model%scoring=value%as_text()
+            nullify(model%score_function)
           else
             model%min_features_to_select=value%as_integer()
           endif
@@ -1761,12 +1766,26 @@ contains
     call require(present(yr).neqv.present(yi),'search scoring requires exactly one target')
     if(scoring=='auto') then
       call require(.not.present(sample_weight),'auto scoring weights are not bound')
+      select type(model)
+      class is(rfe)
+        if(present(yi))then
+          value=model%score(x,yi)
+        else
+          value=model%score(x,yr)
+        endif
+        return
+      type is(pipeline)
+        if(present(yi))then
+          value=model%score(x,yi)
+        else
+          value=model%score(x,yr)
+        endif
+        return
+      end select
       if(present(yi)) then
         predicted=search_labels(model,x);value=accuracy_score(yi,predicted);return
       end if
       select type(model)
-      class is(rfe);value=model%score(x,yr);return
-      type is(pipeline);value=model%score(x,yr);return
       type is(transformed_target_regressor);value=model%score(x,yr);return
       class is(tweedie_regressor);value=model%score(x,yr);return
       end select

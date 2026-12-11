@@ -11369,3 +11369,46 @@ dispatch diagnostic and default-metadata snapshots. Evidence:
 validation/results/recursive_weights and recursive_weights_formal. No estimator
 type or public extension is added. Original integration is MIT with retained
 upstream notices. No push is performed; the broader translation goal stays active.
+
+
+Terminal RFECV scoring/CV-plan validation (2026-12-10):
+The public fpm consumer passes the new scorer/plan suite, including multiclass
+AP's fixed positive-label default and automatic classifier search delegation.
+Checked and scoped optimized profiles each pass fourteen native suites,
+94 controlled rejection guards, all 480 new raw scorer/plan configurations
+(14 matching rejections), all 354 retained weight cases, all 132 recursive and
+108 sequential composition cases, all 240 configured-selector cases and all
+540 parameter/name configurations (36 matching rejections). All 1,132 retained
+dense result groups pass. The old 300-case raw corpus retains exactly its
+documented nan_0 dense OLS ranking difference; its comparator remains nonzero.
+
+Seven independent Source rejection fixtures cover invalid scorer/domain,
+plans/bounds, training size, integer CV and missing probabilities. A callback
+fixture observes eight Ridge stage models followed by the public RFECV model,
+with original public columns. One-fold empty-test callbacks select one feature
+and have zero score deviation. Source independently rejects multiclass AP
+positive label 2; the Native default-argument fix uses label 1. Its module
+interface hash is unchanged. The original 480-case failed run retains six AP
+errors; all raw Source results and rejection messages remain identical across
+that private fix. No reference normalization is applied.
+
+Altered CV/scorer, weight and configured-fixture input hashes are rejected
+before native execution. Optimized scope comprises twenty affected modules;
+numerical leaf dependencies retain the checked fpm build. Source/input/output/
+dependency/binary audits pass before and after scoped cleanup. Removed 52
+owned executables and recovered 2,181,870,980 stored bytes through deletion and
+hash-preserving compression. Source, modules, objects, libraries and raw
+evidence remain unchanged. Evidence: validation/results/recursive_cv and
+recursive_cv_formal. Earlier default-metadata and numerical diagnostics remain
+explicit. General routing, matrix targets and recoverable fit errors remain
+unfinished. No new estimator type, dependency or extension is added. Original
+integration is MIT with upstream notices retained. No push is performed;
+the broader translation goal remains active.
+
+Disk-space maintenance after validation (2026-12-10): the user subsequently
+deleted the fsklearn-* temporary workspaces. The successful validation and
+cleanup records above describe the completed run before that deletion.
+Workspace-resident builds and raw outputs referenced by those historical
+records are no longer available; repository-resident reports and Source caches
+remain. Revalidation requires a fresh build. Future temporary build workspaces
+will be removed after needed comparison evidence is retained.

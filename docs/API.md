@@ -21507,3 +21507,43 @@ vector when its first test fold is scored. Native RFECV rejects that vector
 before fitting folds. The NaN-score/warning behavior belongs specifically to
 the separately retained default Pipeline/GridSearch metadata fixture, not the
 direct RFECV length fixture. All 354 explicit-route weight cases pass.
+
+## RFECV configured scorers, callbacks and explicit plans (2026-12-10)
+
+rfecv gains scoring (default 'auto'), cv_splits and score_function constructor
+controls. Auto remains Source's R2/accuracy default. Named scorers use the
+existing registry: regression prediction metrics and classifier label,
+probability or margin metrics. Probability/margin selection, binary positive
+labels and multiclass AUC/AP use the fitted base's class metadata. Unsupported
+metric domains, response capabilities, target ranks and weights reject through
+their existing native contracts. Regression bases require regression scorers;
+arbitrary model-aware behavior is available through the callback adapter.
+
+score_function has the explicit recursive_cv_scorer interface from
+sklearn_recursive_scoring: function(model,x,stored,yr,yi,sample_weight) result(value),
+with class(*) model, optional dense x or CSR stored, optional real yr or integer
+yi vector, optional scoring-weight vector and real(dp) result. An associated
+callback takes precedence over the scoring string. Fold calls receive each
+fitted stage base and its selected columns. Public RFECV score calls receive
+the fitted selector and original columns, matching Source's callable behavior.
+Named public RFECV scores use the same configured metric as selection; they
+are no longer hard-coded to R2/accuracy when scoring is customized.
+
+cv_splits is an owned array of existing index_split records, using one-based
+indices. An allocated plan overrides integer cv. Reordered, repeated and
+overlapping rows are preserved; one fold is valid. Plans must contain at least
+one split, allocated train/test arrays, nonempty training rows and in-range
+indices. Empty test arrays are allowed for callbacks that can score them;
+normal predictors/metrics retain their own empty-input restrictions. Scoring
+results use the actual plan size without changing the cv constructor field.
+Use existing group/time-series/sampling splitters to construct plans.
+
+Fit and CV scoring vectors remain independently sliced by their respective
+training/test rows. Reset/clone preserves scorer, callback and split controls.
+Search accepts RFECV scoring (None through param() restores auto) and clears
+explicit plans when its cv parameter is replaced. Scoring replacement clears
+the callback. Automatic search scoring delegates to RFECV/Pipeline score even
+for classifier tails, preserving configured losses and response metrics.
+Source metadata requests are represented by typed weight arguments; general
+metadata routing, matrix targets and automatic per-step routing remain outside
+the current interface. Existing explicit owned-estimator allocation applies.
