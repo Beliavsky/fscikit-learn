@@ -12935,3 +12935,47 @@ workspace was removed (379,005,315 logical bytes).
 The 24252 retained evidence hashes passed afterward. The scale
 audit uses only retained outputs and also passes after cleanup. No build or
 reference attempt failed in this batch. Source, commits and reports remain.
+
+## Random-projection compositions, sparse output, names and search (2026-12-12)
+
+A fresh checked fpm consumer passed 9 suites and 4 rejection guards. The
+random-projection protocol/name implementation and decomposition/search
+parameter adapter were rebuilt with -O3, retaining runtime/FP checks and
+matching public module hashes; all suites/guards passed again. Each profile
+passed 728 sklearn 1.6.1 configurations with no numerical qualifications,
+maximum absolute difference 2.4424906541753444e-15. Names and output storage
+choices match Source exactly. Numeric gates were rtol=2e-9 / atol=2e-10.
+
+Cases cover Gaussian/sparse classes, dense/CSR input, native dense/CSR learned
+component storage, dense_output controls, automatic/0.3/1 density, cached and
+uncached inverse, seeds 0/42, direct transforms/inverses, terminal/nested
+Pipelines with StandardScaler, FeatureUnion, ColumnTransformer with passthrough
+and fitted sparse-density selection, intermediate Ridge pipelines, downstream
+GridSearchCV and standalone custom reconstruction-scored GridSearchCV.
+Independent guards verify unfitted names, wrong input-name count, fit weights
+and NaN density. Cloning, typed nested parameter updates and clearing learned
+projection state also have native assertions.
+
+Retained seeded projection and CSR-feature comparators ran with dense and
+CSR component storage in each profile: 6464 + 13600 + 9360 + 16000 = 45424
+result groups and 174 rejection checks per profile under unchanged gates.
+Sampling and existing fixed-result interfaces retain their earlier validation.
+
+The first checked public consumer passed before an added NaN-density guard.
+The first polymorphic reference-driver build then exposed a gfortran 15.2
+internal compiler error on deferred-character feature-name dispatch. Sealing
+the direct getter binding retained its API and class-specific prefixes while
+avoiding the compiler crash; protocol feature_names remains virtual. The
+original compiler log/report and earlier successful package snapshot remain
+under initial_polymorphic_names_ice and before_density_guard in local evidence.
+The final public consumer, polymorphic reference build and both profiles pass.
+
+Reproduce with validation/build_projection_composition.py followed by
+validation/check_projection_composition.py. Reports, native/Source outputs,
+inputs and hashes remain in validation/results/projection_composition.
+Captured input/artifact/binary hashes passed before the complete owned
+workspace was removed (671,310,780 logical bytes).
+All 4439 retained evidence-file checksums passed afterward;
+workspace_removed=true and post_cleanup_hash_audit=passed. Source, commits
+and reports were retained. API.md records result-storage adaptations and
+remaining Python RNG/DataFrame limitations.

@@ -22553,3 +22553,40 @@ clamping tiny singular values. Components and projected coordinates must be
 finite. The numerical helper is internal (`sklearn_projection_pinv`) and is
 not exported as an additional facade algorithm. Sampling and forward-transform
 implementations are unchanged.
+
+### Random projections in compositions and search (2026-12-12)
+
+`gaussian_random_projection` and `sparse_random_projection` now implement the
+native transformer protocol for Pipeline, FeatureUnion, ColumnTransformer,
+cloning, inverse delegation and typed parameter search. They can be terminal
+transformers or intermediate steps before supported estimators. Feature names
+are `gaussianrandomprojection0`, etc. or `sparserandomprojection0`, etc.; the
+direct `get_feature_names_out(input_features)` method returns a character array
+and validates an optional input-name count. Compositions add their normal
+branch prefixes. Source numeric array feature-name behavior is covered;
+Python DataFrame name tracking remains outside the native interface.
+
+`transform_mixed` and `fit_transform_mixed` accept dense or CSR input and
+return owned `composition_matrix` storage. Gaussian output is dense. Sparse
+projection output is CSR for CSR input when fitted density is below one and
+`dense_output=.false.`; otherwise it is dense. This also handles density-one
+and one-feature automatic-density cases. The `dense_output` constructor field
+matches sklearn's control on mixed/composition paths. Existing direct
+`transform`/`fit_transform` calls keep their real64 dense result interface;
+explicit `transform_sparse` helpers retain their requested CSR interface.
+Inverse delegation accepts dense/CSR coordinates and returns dense output.
+The existing `store_sparse_components` adapter still controls learned native
+component storage and is preserved when cloning; it is not a sklearn search
+parameter.
+
+Typed search controls are `n_components`, `eps`, `random_state` and
+`compute_inverse_components`, plus `density` and `dense_output` for sparse
+projection. `param('auto')` selects automatic dimension or density. Numeric
+zero/-1 sentinels are not accepted as sklearn search values. Integer seeds
+are supported; Python global-None/object RNG controls remain untranslated.
+Constructor-only clones preserve controls and clear components, inverse
+cache and fitted metadata. Fit targets are ignored by projection transformers;
+projection fit weights are rejected. Targets routed through compositions or
+search are ignored by projection steps; direct fit calls retain their existing
+typed signatures. Search requires a downstream estimator score or an explicit
+custom scorer for standalone projections.

@@ -5353,3 +5353,13 @@ closure under `vendor/lapack-svd/LICENSE`; provenance and adapted BLAS terms
 remain in that vendor directory. Owned workspaces, IEEE state preservation
 and typed dense/CSR integration are original MIT adapters. No dependency
 or public algorithm outside the sklearn baseline is added.
+
+### Random-projection composition and names (2026-12-12)
+
+Random-projection feature names follow sklearn 1.6.1 `base.py`
+ClassNamePrefixFeaturesOutMixin and `random_projection.py` fitted output
+widths; mixed output follows `utils/extmath.py:safe_sparse_dot` dense_output
+and input/component storage contracts. Pipeline/FeatureUnion/ColumnTransformer
+and constructor cloning/search contracts follow existing sklearn BSD notices.
+Native transformer-protocol bindings and typed parameter/storage adapters are
+original MIT contributions. No additional public algorithm is introduced.

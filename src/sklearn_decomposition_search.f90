@@ -2,6 +2,8 @@
 ! Typed parameter storage and fresh-state integration are original MIT code.
 ! Numerical estimator implementations and upstream notices are unchanged.
 module sklearn_decomposition_search
+ use,intrinsic::ieee_arithmetic,only:ieee_is_finite
+ use sklearn_random_projection,only:gaussian_random_projection,sparse_random_projection
  use sklearn_locally_linear,only:locally_linear_embedding
  use sklearn_manifold,only:isomap
  use sklearn_common,only:dp,require
@@ -18,6 +20,8 @@ contains
   logical,intent(out)::handled
   handled=.true.
   select type(model)
+  class is(gaussian_random_projection)
+   call model%bridge_reset()
   type is(incremental_pca)
    block
     type(incremental_pca)::fresh
@@ -255,6 +259,35 @@ contains
   logical::known
   handled=.true.;known=.true.
   select type(model)
+  class is(gaussian_random_projection)
+   select case(name)
+   case('n_components')
+    if(value%kind==4)then
+     call require(value%as_text()=='auto','projection n_components text must be auto');model%n_components=0
+    else
+     model%n_components=value%as_integer();call require(model%n_components>0,'projection n_components parameter must be positive or auto')
+    end if
+   case('eps');model%eps=value%as_real()
+   case('random_state');model%random_state=value%as_integer()
+   case('compute_inverse_components');model%compute_inverse_components=value%as_logical()
+   case('density')
+    select type(model)
+    class is(sparse_random_projection)
+     if(value%kind==4)then
+      call require(value%as_text()=='auto','projection density text must be auto');model%density=-1
+     else
+      model%density=value%as_real();call require(ieee_is_finite(model%density),'projection density parameter must be finite')
+      call require(model%density>0.and.model%density<=1,'projection density parameter must be in (0,1] or auto')
+     end if
+    class default;known=.false.
+    end select
+   case('dense_output')
+    select type(model)
+    class is(sparse_random_projection);model%dense_output=value%as_logical()
+    class default;known=.false.
+    end select
+   case default;known=.false.
+   end select
   type is(incremental_pca)
    select case(name)
    case('n_components')

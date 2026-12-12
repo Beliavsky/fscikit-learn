@@ -4,6 +4,10 @@ module sklearn_random_projection
   use sklearn_sparse, only: csr_matrix,csr_from_dense
   use sklearn_projection_pinv,only:pseudoinverse=>projection_pseudoinverse
   use sklearn_common
+  use sklearn_transformer_protocol,only:dense_transformer
+  use sklearn_feature_storage,only:composition_matrix
+  use sklearn_feature_extraction,only:feature_string
+  use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_ieee_math, only: ieee_quotient,ieee_difference,ieee_product
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_random_binomial, only: legacy_binomial
@@ -21,7 +25,7 @@ module sklearn_random_projection
   type :: sampled_columns
     integer, allocatable :: values(:)
   end type
-  type :: gaussian_random_projection
+  type,extends(dense_transformer) :: gaussian_random_projection
     integer :: n_components=0,n_components_=0,random_state=0,n_features_in_=0
     real(dp) :: eps=0.1_dp
     logical :: compute_inverse_components=.false.
@@ -40,11 +44,29 @@ module sklearn_random_projection
     procedure, private :: inverse_dense=>projection_inverse
     procedure, private :: inverse_csr=>projection_inverse_csr
     generic :: inverse_transform=>inverse_dense,inverse_csr
+    procedure,non_overridable::get_feature_names_out=>projection_names
+    procedure::fit_data=>projection_fit_data
+    procedure::map_data=>projection_map_data
+    procedure::feature_names=>projection_bridge_names
+    procedure::fit_storage=>projection_fit_storage
+    procedure::fit_map_storage=>projection_fit_map_storage
+    procedure::map_storage=>projection_map_storage
+    procedure::inverse_storage=>projection_inverse_storage
+    procedure::inverse_data=>projection_inverse_data
+    procedure::can_inverse=>projection_can_inverse
+    procedure::is_fitted=>projection_is_fitted
+    procedure::bridge_features=>projection_features
+    procedure::bridge_reset=>projection_reset
+    procedure,private::mixed_dense=>projection_mixed_dense,mixed_csr=>projection_mixed_csr
+    generic::transform_mixed=>mixed_dense,mixed_csr
+    procedure,private::fit_mixed_dense=>projection_fit_mixed_dense,fit_mixed_csr=>projection_fit_mixed_csr
+    generic::fit_transform_mixed=>fit_mixed_dense,fit_mixed_csr
   end type
   type, extends(gaussian_random_projection) :: sparse_random_projection
     real(dp) :: density=-1,density_=0
     ! Native storage adapter; the default retains the original dense-array API.
     logical :: store_sparse_components=.false.
+    logical :: dense_output=.false.
     type(csr_matrix) :: components_csr_
   contains
     procedure, private :: make_components=>sparse_components
@@ -52,6 +74,167 @@ module sklearn_random_projection
     procedure :: fit_transform_sparse=>projection_fit_sparse_output
   end type
 contains
+  function projection_names(self,input_features)result(names)
+    class(gaussian_random_projection),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    character(:),allocatable::names(:)
+    character(:),allocatable::prefix
+    integer::outputs
+    call check_fitted(self);outputs=size_component_rows(self)
+    prefix='gaussianrandomprojection'
+    select type(self)
+    class is(sparse_random_projection);prefix='sparserandomprojection'
+    end select
+    names=component_feature_names(prefix,self%n_features_in_,outputs,input_features)
+  end function
+  integer function size_component_rows(self)result(n)
+    class(gaussian_random_projection),intent(in)::self
+    n=0
+    if(allocated(self%components_))n=size(self%components_,1)
+    if(sparse_components_fitted(self))then
+      select type(self)
+      class is(sparse_random_projection);n=self%components_csr_%n_rows
+      end select
+    end if
+  end function
+  subroutine projection_fit_data(self,x,feature_names)
+    class(gaussian_random_projection),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    if(present(feature_names))call require(size(feature_names)==size(x,2),'input_features length mismatch')
+    call self%fit(x)
+  end subroutine
+  function projection_map_data(self,x)result(z)
+    class(gaussian_random_projection),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    z=self%transform(x)
+  end function
+  function projection_bridge_names(self,input_features)result(names)
+    class(gaussian_random_projection),intent(in)::self
+    type(feature_string),optional,intent(in)::input_features(:)
+    type(feature_string),allocatable::names(:)
+    character(:),allocatable::text(:)
+    integer::i
+    if(present(input_features))call require(size(input_features)==self%n_features_in_,'input_features length mismatch')
+    text=self%get_feature_names_out();allocate(names(size(text)))
+    do i=1,size(text)
+      names(i)%text=text(i)
+    end do
+  end function
+  recursive subroutine projection_fit_storage(self,x,feature_names)
+    class(gaussian_random_projection),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    if(present(feature_names))call require(size(feature_names)==x%n_cols(),'input_features length mismatch')
+    if(allocated(x%dense))then
+      call self%fit(x%dense)
+    else
+      call require(allocated(x%sparse),'projection input storage is unallocated');call self%fit(x%sparse)
+    end if
+  end subroutine
+  recursive function projection_fit_map_storage(self,x,feature_names)result(z)
+    class(gaussian_random_projection),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::z
+    call self%fit_storage(x,feature_names);z=self%map_storage(x)
+  end function
+  recursive function projection_map_storage(self,x)result(z)
+    class(gaussian_random_projection),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    if(allocated(x%dense))then
+      z%dense=self%transform(x%dense)
+    else
+      call require(allocated(x%sparse),'projection input storage is unallocated')
+      select type(self)
+      class is(sparse_random_projection)
+        if(.not.self%dense_output.and.self%density_<1)then
+          z%sparse=self%transform_sparse(x%sparse);return
+        end if
+      end select
+      z%dense=self%transform(x%sparse)
+    end if
+  end function
+  recursive function projection_inverse_storage(self,x)result(z)
+    class(gaussian_random_projection),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    if(allocated(x%dense))then
+      z%dense=self%inverse_transform(x%dense)
+    else
+      call require(allocated(x%sparse),'projection input storage is unallocated');z%dense=self%inverse_transform(x%sparse)
+    end if
+  end function
+  function projection_inverse_data(self,x)result(z)
+    class(gaussian_random_projection),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    z=self%inverse_transform(x)
+  end function
+  logical function projection_can_inverse(self)result(available)
+    class(gaussian_random_projection),intent(in)::self
+    available=.true.
+  end function
+  logical function projection_is_fitted(self)result(ok)
+    class(gaussian_random_projection),intent(in)::self
+    ok=allocated(self%components_).or.sparse_components_fitted(self)
+  end function
+  integer function projection_features(self)result(n)
+    class(gaussian_random_projection),intent(in)::self
+    n=self%n_features_in_
+  end function
+  subroutine projection_reset(self)
+    class(gaussian_random_projection),intent(inout)::self
+    select type(self)
+    type is(gaussian_random_projection)
+      block
+        type(gaussian_random_projection)::fresh
+        fresh%n_components=self%n_components;fresh%eps=self%eps;fresh%random_state=self%random_state
+        fresh%compute_inverse_components=self%compute_inverse_components;self=fresh
+      end block
+    type is(sparse_random_projection)
+      block
+        type(sparse_random_projection)::fresh
+        fresh%n_components=self%n_components;fresh%eps=self%eps;fresh%random_state=self%random_state
+        fresh%compute_inverse_components=self%compute_inverse_components;fresh%density=self%density
+        fresh%store_sparse_components=self%store_sparse_components;fresh%dense_output=self%dense_output;self=fresh
+      end block
+    class default
+      call require(.false.,'unsupported random projection clone type')
+    end select
+  end subroutine
+  function projection_mixed_dense(self,x)result(z)
+    class(gaussian_random_projection),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::input,z
+    input%dense=x
+    z=self%map_storage(input)
+  end function
+  function projection_fit_mixed_dense(self,x)result(z)
+    class(gaussian_random_projection),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::input,z
+    input%dense=x
+    call self%fit_storage(input)
+    z=self%map_storage(input)
+  end function
+  function projection_mixed_csr(self,x)result(z)
+    class(gaussian_random_projection),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::input,z
+    input%sparse=x
+    z=self%map_storage(input)
+  end function
+  function projection_fit_mixed_csr(self,x)result(z)
+    class(gaussian_random_projection),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::input,z
+    input%sparse=x
+    call self%fit_storage(input)
+    z=self%map_storage(input)
+  end function
   impure elemental integer(int64) function jl_integer(n_samples,eps) result(n)
     integer,intent(in)::n_samples
     real(dp),optional,intent(in)::eps

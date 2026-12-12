@@ -33281,3 +33281,33 @@ Optimized validation also passed all 4032 new configurations and 45424 retained
 groups. The scale-normalized audit passed all 8064 checked/optimized outputs.
 The optimized 3-by-100000 probe peaked at 23117824 bytes; full owned build
 cleanup and retained evidence auditing passed. See VALIDATION.md.
+
+## Random-projection composition, names and typed search (2026-12-12)
+
+GaussianRandomProjection and SparseRandomProjection now implement the native
+transformer protocol for dense/CSR Pipeline steps, nested pipelines, inverse
+delegation, FeatureUnion, ColumnTransformer and parameter search. New mixed
+fit/transform results reproduce Source dense-versus-CSR output choices:
+Gaussian is dense; sparse projection requires CSR input, fitted density below
+one and dense_output=false to return CSR. Density-one components return dense
+output. Existing fixed dense-result and explicit CSR-result adapters retain
+their documented interfaces and native component storage control.
+
+Direct and composition feature names use Source lowercased class prefixes.
+Constructor clones clear learned components/inverse/fitted widths and preserve
+controls including the native storage adapter. Typed n_components/eps/seed/
+compute_inverse controls are available for both classes; density and
+dense_output controls are available for SparseRandomProjection, including
+Source 'auto' values and finite-density diagnostics. Standalone projections
+require custom scoring; downstream-estimator pipelines use their normal score.
+Python object/None RNGs and DataFrame name tracking remain outside this API.
+The direct name getter is a non-overridable binding to avoid an observed
+gfortran 15 deferred-character polymorphic-call compiler crash; Sparse/Gaussian
+class-specific prefixes are selected inside it, and protocol naming remains
+virtual. The initial compiler failure is retained with the validation evidence.
+
+Checked and optimized validation each passed 9 suites, 4 guards, 728 strict
+Source composition/search configurations (max difference
+2.4424906541753444e-15) and 45424 retained projection groups/174 guards.
+Full owned-workspace cleanup removed 671310780 logical bytes; retained
+evidence hashes passed after cleanup. See VALIDATION.md.

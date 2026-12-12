@@ -116,3 +116,13 @@ directly; sklearn 1.6.1 trustworthiness has no p argument. Typed metric
 callbacks receive real64 row vectors, including when original input is CSR;
 Python callbacks receive sparse row objects for sparse inputs. These are
 interface adaptations of the existing core metric, not additional algorithms.
+
+### Random-projection mixed storage interface (2026-12-12)
+
+`transform_mixed`/`fit_transform_mixed` expose sklearn-style runtime dense/CSR
+output through owned native storage. Existing real64-result calls and explicit
+CSR-output helpers retain their fixed result types. `dense_output` affects the
+mixed/composition path. The existing `store_sparse_components` constructor
+adapter remains explicit, is cloned, and is excluded from sklearn search
+parameter names. These are storage/interface adaptations of the two existing
+core projection algorithms.
