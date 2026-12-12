@@ -15,10 +15,10 @@ module sklearn_manifold
   use sklearn_spectral, only: spectral_embedding
   use sklearn_mds, only: mds
   use sklearn_smacof,only:smacof,smacof_result
-  use sklearn_locally_linear, only: locally_linear_embedding
+  use sklearn_locally_linear, only: locally_linear_embedding,lle_result
   implicit none
   private
-  public :: smacof,smacof_result
+  public :: smacof,smacof_result,lle_result
   public :: isomap,spectral_embedding,mds,locally_linear_embedding,tsne,trustworthiness
   type :: isomap
     integer :: n_neighbors=5,n_components=2,n_connected_components_=0

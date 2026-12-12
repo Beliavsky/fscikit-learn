@@ -91,6 +91,7 @@ module sklearn
     procedure::cv_score_real_matrix_adapter,cv_score_integer_matrix_adapter,cv_score_logical_matrix_adapter
   end interface
   public
+  private::lle_neighbor_input
   private::fit_huber_column_subset
   private::cv_score_real_matrix_adapter,cv_score_integer_matrix_adapter,cv_score_logical_matrix_adapter
   private::cv_validation_score

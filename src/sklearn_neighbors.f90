@@ -25,6 +25,7 @@ module sklearn_neighbors
   public :: neighborhood_components_analysis
   public :: nearest_neighbors,kneighbors_classifier,kneighbors_regressor
   public :: neighbor_probability,label_set
+  public :: lle_neighbor_input ! Internal functional-LLE bridge; hidden by sklearn facade.
   type :: neighbor_probability
     integer,allocatable::classes(:)
     real(dp),allocatable::values(:,:)
@@ -193,6 +194,44 @@ module sklearn_neighbors
     module procedure rn_functional_regressor_auto
   end interface
 contains
+  subroutine lle_neighbor_input(self,k,features,indices,allow_sparse)
+    ! sklearn NearestNeighbors.fit(existing estimator) retains trees, but its
+    ! fresh default metric controls brute-force queries in functional LLE.
+    type(nearest_neighbors),intent(in)::self
+    integer,intent(in)::k
+    logical,intent(in)::allow_sparse
+    real(dp),allocatable,intent(out)::features(:,:)
+    integer,allocatable,intent(out)::indices(:,:)
+    type(nearest_neighbors)::working
+    type(csr_matrix)::query
+    real(dp),allocatable::distances(:,:)
+    integer,allocatable::all_indices(:,:)
+    call require(allocated(self%x_).or.allocated(self%sparse_x_),'functional LLE neighbor input is not fitted')
+    call require(k>0.and.k<self%n_samples_fit_,'functional LLE requires 0 < n_neighbors < n_samples')
+    if(allocated(self%sparse_x_))then
+      call require(allow_sparse,'functional LLE sparse neighbor input requires hessian or ltsa')
+      features=self%sparse_x_%to_dense()
+    else
+      features=self%x_
+    end if
+    if(self%fit_method_=='brute')then
+      working%algorithm='brute';working%n_neighbors=k+1
+      if(allocated(self%sparse_x_))then
+        call working%fit(self%sparse_x_)
+      else
+        call working%fit(self%x_)
+      end if
+    else
+      working=self
+    end if
+    if(allocated(working%sparse_x_))then
+      query=working%sparse_x_
+      call working%kneighbors(query,distances,all_indices,n_neighbors=k+1)
+    else
+      call working%kneighbors(working%x_,distances,all_indices,n_neighbors=k+1)
+    end if
+    indices=all_indices(:,2:k+1)
+  end subroutine
   subroutine functional_model_parameters(fitted,fit_metric,fit_p,metric,p)
     logical,intent(in)::fitted
     character(*),intent(in)::fit_metric

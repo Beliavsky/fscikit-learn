@@ -22338,3 +22338,39 @@ cutoff qualification: last-bit spectral rounding changes one row's cutoff.
 The independent cutoff/frame/energy/projection certificate and strict
 differences are retained in validation/results/lle_solvers, as detailed in
 VALIDATION.md. This limitation predates the new eigensolver controls.
+
+### Functional locally_linear_embedding (2026-12-12)
+
+The generic name locally_linear_embedding now also supplies the public
+functional API. With a dense matrix or fitted nearest_neighbors as its first
+argument, it returns lle_result containing embedding(:,:) and scalar
+reconstruction_error, adapting Source's two-value return. With no data input,
+the same name remains the existing estimator structure constructor. Both the
+function and lle_result are exported by sklearn_locally_linear,
+sklearn_manifold and sklearn.
+
+Example: fit = locally_linear_embedding(x, n_neighbors=11, n_components=2,
+eigen_solver='dense', random_state=42), where fit is type(lle_result).
+Required controls are n_neighbors and n_components. Optional reg,
+eigen_solver, tol, max_iter, method, hessian_tol and modified_tol use the
+existing estimator defaults. random_state accepts either an integer seed
+(native default 0) or a required-by-type borrowed legacy_random_state object.
+The latter preserves Source RandomState consumption without a global RNG.
+Source n_jobs is not exposed.
+
+All four LLE methods and dense/auto/ARPACK solvers use the existing numerical
+core. For fitted nearest_neighbors input, the functional neighborhood size
+overrides the object's constructor n_neighbors. Fitted trees retain their
+stored metric, while fitted brute inputs use the fresh default Euclidean
+metric, matching sklearn 1.6.1 NearestNeighbors.fit(existing estimator).
+Original neighbor data, parameters and query state remain unchanged.
+
+Raw CSR matrices are not accepted, matching Source's public function input
+validation. Fitted sparse nearest_neighbors inputs are accepted for hessian
+and ltsa; standard and modified are rejected as in Source. The accepted sparse
+neighbor route makes a temporary dense feature copy for the existing LLE core.
+The estimator class itself remains dense-only. Dense alignment/LU storage,
+Source large-modified-LLE cutoff qualifications, integer-seed/default-None
+adaptation and untranslated job-count controls retain the limits documented
+in the solver section above. The internal neighbor-input bridge is hidden
+from the sklearn facade and is not an additional estimator or algorithm.

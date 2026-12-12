@@ -25063,3 +25063,44 @@ with build_lle_solvers.py then check_lle_solvers.py in validation/. Numerical
 comparisons and the qualified cutoff checks are in compare_lle_solvers.py and
 certify_lle_cutoff.py; the latter reuses the retained independent Source-frame
 checks from compare_lle_variants.py. Source fixtures were not relaxed or removed.
+
+## Functional LLE and fitted neighbor inputs (2026-12-12)
+
+Added public locally_linear_embedding function overloads for dense feature
+matrices and fitted nearest_neighbors, with integer and borrowed RNG inputs.
+lle_result adapts Source's tuple into embedding and reconstruction_error.
+Function/result exports work through sklearn, sklearn_manifold and
+sklearn_locally_linear; the estimator structure constructor remains available.
+The numerical fit implementation is shared, with functional neighbor indices
+passed into its private core. Fitted tree metrics are retained; fitted brute
+inputs reset to default Euclidean querying as in sklearn 1.6.1. Neighborhood
+size comes from the functional call. Fitted sparse NN inputs work for Hessian
+and LTSA, and are rejected for standard/modified LLE. Raw CSR input remains
+outside the public function's typed interface, matching Source validation.
+Sparse-NN input temporarily densifies its feature data. Source n_jobs and
+scalable sparse alignment/LU storage remain untranslated. No new algorithm
+outside sklearn was introduced; existing MIT/BSD attribution remains intact.
+
+Checked and scoped -O3 builds passed 17 native suites, five explicit guards
+and 164 installed sklearn 1.6.1 functional configurations per profile. Source
+accepted 152 and rejected 12; all statuses matched, with no qualifications or
+unexplained differences. Tests cover four methods, dense/auto/ARPACK, integer
+and borrowed seeds, duplicate rows, fitted auto/brute/kd_tree/ball_tree inputs,
+Manhattan/cosine/Minkowski metrics, precomputed-distance NN data, sparse fitted
+Hessian/LTSA inputs, unfitted objects and invalid controls. Gram matrices are
+compared to allow arbitrary coordinate signs/bases. Maximum Gram differences
+were 1.2368345236879463e-10 checked and 1.2386974779232673e-10 optimized; energy
+differences were 1.2961853812498703e-14 and 1.2573275753879898e-14. Tolerances
+were rtol=3e-7, atol=3e-8, and RNG tails matched exactly. Native tests also
+verify all three public namespaces, preserved structure construction and
+unchanged original neighbor parameters/data/query results. Existing LLE,
+neighbor/tree/sparse-query, functional graph, composition/decomposition and
+vector/matrix-search suites passed.
+
+Inputs stayed frozen throughout validation. Final input, artifact, binary
+and evidence SHA-256 audits passed. Removed the complete owned workspace
+(1,189,331,823 logical bytes); all 1,034 retained evidence files passed the
+post-cleanup audit. About 16.5 GiB free remained. Reports are local and ignored
+under validation/results/lle_function. Reproduce with
+validation/build_lle_function.py then validation/check_lle_function.py;
+validation/compare_lle_function.py performs the independent Source comparisons.

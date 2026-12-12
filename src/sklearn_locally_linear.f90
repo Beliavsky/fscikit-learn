@@ -1,6 +1,7 @@
 ! Dense standard/Hessian/modified LLE and LTSA adapted from sklearn/manifold/_locally_linear.py.
 ! See THIRD_PARTY_NOTICES.md for upstream BSD-3-Clause attribution.
 module sklearn_locally_linear
+  use sklearn_neighbors,only:nearest_neighbors,lle_neighbor_input
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_shift_invert,only:dense_shift_invert
   use sklearn_feature_extraction,only:feature_string
@@ -10,7 +11,11 @@ module sklearn_locally_linear
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   implicit none
   private
-  public :: locally_linear_embedding
+  public :: locally_linear_embedding,lle_result
+  type::lle_result
+    real(dp),allocatable::embedding(:,:)
+    real(dp)::reconstruction_error=0
+  end type
   type :: locally_linear_embedding
     integer :: n_neighbors=5,n_components=2
     character(8)::eigen_solver='auto',eigen_solver_used_=''
@@ -27,7 +32,107 @@ module sklearn_locally_linear
     procedure :: transform=>lle_transform
     procedure :: get_feature_names_out=>lle_names
   end type
+  interface locally_linear_embedding
+    module procedure lle_function_seed,lle_function_stream,lle_neighbors_seed,lle_neighbors_stream
+  end interface
+
 contains
+  function lle_configuration(n_neighbors,n_components,reg,eigen_solver,tol,max_iter,method,hessian_tol,modified_tol,seed)result(model)
+    integer,intent(in)::n_neighbors,n_components
+    real(dp),optional,intent(in)::reg,tol,hessian_tol,modified_tol
+    integer,optional,intent(in)::max_iter,seed
+    character(*),optional,intent(in)::eigen_solver,method
+    type(locally_linear_embedding)::model
+    call require(n_neighbors>0.and.n_neighbors<huge(1),'functional LLE n_neighbors must be positive and finite-width')
+    model%n_neighbors=n_neighbors;model%n_components=n_components
+    if(present(reg))model%reg=reg
+    if(present(tol))model%tol=tol
+    if(present(hessian_tol))model%hessian_tol=hessian_tol
+    if(present(modified_tol))model%modified_tol=modified_tol
+    if(present(max_iter))model%max_iter=max_iter
+    if(present(seed))model%random_state=seed
+    if(present(eigen_solver))then
+      call require(len_trim(eigen_solver)<=len(model%eigen_solver),'functional LLE eigen_solver text exceeds field width')
+      model%eigen_solver=eigen_solver
+    end if
+    if(present(method))then
+      call require(len_trim(method)<=len(model%method),'functional LLE method text exceeds field width')
+      model%method=method
+    end if
+  end function
+  function lle_function_result(model,x,indices,rng)result(answer)
+    type(locally_linear_embedding),intent(inout)::model
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::indices(:,:)
+    type(legacy_random_state),optional,intent(inout)::rng
+    type(lle_result)::answer
+    call lle_fit_core(model,x,rng,indices)
+    answer%embedding=model%embedding_;answer%reconstruction_error=model%reconstruction_error_
+  end function
+  function lle_function_seed(x,n_neighbors,n_components,reg,eigen_solver,tol,max_iter,method,hessian_tol,modified_tol,random_state)result(answer)
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::n_neighbors,n_components
+    real(dp),optional,intent(in)::reg,tol,hessian_tol,modified_tol
+    integer,optional,intent(in)::max_iter
+    character(*),optional,intent(in)::eigen_solver,method
+    integer,optional,intent(in)::random_state
+    type(locally_linear_embedding)::model
+    type(lle_result)::answer
+    real(dp),allocatable::features(:,:)
+    integer,allocatable::indices(:,:)
+    type(nearest_neighbors)::search
+    model=lle_configuration(n_neighbors,n_components,reg,eigen_solver,tol,max_iter,method,hessian_tol,modified_tol,random_state)
+    search%n_neighbors=n_neighbors+1;call search%fit(x)
+    call lle_neighbor_input(search,n_neighbors,features,indices,.false.)
+    answer=lle_function_result(model,features,indices)
+  end function
+  function lle_function_stream(x,n_neighbors,n_components,random_state,reg,eigen_solver,tol,max_iter,method,hessian_tol,modified_tol)result(answer)
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::n_neighbors,n_components
+    real(dp),optional,intent(in)::reg,tol,hessian_tol,modified_tol
+    integer,optional,intent(in)::max_iter
+    character(*),optional,intent(in)::eigen_solver,method
+    type(legacy_random_state),intent(inout)::random_state
+    type(locally_linear_embedding)::model
+    type(lle_result)::answer
+    real(dp),allocatable::features(:,:)
+    integer,allocatable::indices(:,:)
+    type(nearest_neighbors)::search
+    model=lle_configuration(n_neighbors,n_components,reg,eigen_solver,tol,max_iter,method,hessian_tol,modified_tol)
+    search%n_neighbors=n_neighbors+1;call search%fit(x)
+    call lle_neighbor_input(search,n_neighbors,features,indices,.false.)
+    answer=lle_function_result(model,features,indices,random_state)
+  end function
+  function lle_neighbors_seed(x,n_neighbors,n_components,reg,eigen_solver,tol,max_iter,method,hessian_tol,modified_tol,random_state)result(answer)
+    type(nearest_neighbors),intent(in)::x
+    integer,intent(in)::n_neighbors,n_components
+    real(dp),optional,intent(in)::reg,tol,hessian_tol,modified_tol
+    integer,optional,intent(in)::max_iter
+    character(*),optional,intent(in)::eigen_solver,method
+    integer,optional,intent(in)::random_state
+    type(locally_linear_embedding)::model
+    type(lle_result)::answer
+    real(dp),allocatable::features(:,:)
+    integer,allocatable::indices(:,:)
+    model=lle_configuration(n_neighbors,n_components,reg,eigen_solver,tol,max_iter,method,hessian_tol,modified_tol,random_state)
+    call lle_neighbor_input(x,n_neighbors,features,indices,model%method=='hessian'.or.model%method=='ltsa')
+    answer=lle_function_result(model,features,indices)
+  end function
+  function lle_neighbors_stream(x,n_neighbors,n_components,random_state,reg,eigen_solver,tol,max_iter,method,hessian_tol,modified_tol)result(answer)
+    type(nearest_neighbors),intent(in)::x
+    integer,intent(in)::n_neighbors,n_components
+    real(dp),optional,intent(in)::reg,tol,hessian_tol,modified_tol
+    integer,optional,intent(in)::max_iter
+    character(*),optional,intent(in)::eigen_solver,method
+    type(legacy_random_state),intent(inout)::random_state
+    type(locally_linear_embedding)::model
+    type(lle_result)::answer
+    real(dp),allocatable::features(:,:)
+    integer,allocatable::indices(:,:)
+    model=lle_configuration(n_neighbors,n_components,reg,eigen_solver,tol,max_iter,method,hessian_tol,modified_tol)
+    call lle_neighbor_input(x,n_neighbors,features,indices,model%method=='hessian'.or.model%method=='ltsa')
+    answer=lle_function_result(model,features,indices,random_state)
+  end function
   function barycenter(point,neighbors,reg) result(weights)
     real(dp), intent(in) :: point(:),neighbors(:,:),reg
     real(dp) :: weights(size(neighbors,1)),local(size(neighbors,1),size(neighbors,2))
@@ -47,7 +152,14 @@ contains
     weights=weights/denom
   end function
   subroutine lle_fit(self,x,random_state)
+    class(locally_linear_embedding),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
+    call lle_fit_core(self,x,random_state)
+  end subroutine
+  subroutine lle_fit_core(self,x,random_state,neighbor_indices)
     class(locally_linear_embedding), intent(inout) :: self
+    integer,optional,intent(in)::neighbor_indices(:,:)
     real(dp), intent(in) :: x(:,:)
     type(legacy_random_state),optional,target,intent(inout)::random_state
     type(legacy_random_state),target::rng
@@ -81,12 +193,20 @@ contains
       self%method=='modified','unsupported LLE method')
     if(self%method=='ltsa') call require(k>d,'LTSA needs n_neighbors > n_components')
     self%n_features_in_=p;self%n_features_out_=d
-    self%x_fit_=x; distances=pairwise_distances(x,x)
+    self%x_fit_=x
+    if(.not.present(neighbor_indices))distances=pairwise_distances(x,x)
     if(allocated(self%neighbors_)) deallocate(self%neighbors_,self%weights_)
     allocate(self%neighbors_(n,k),self%weights_(n,k),w(n,n),alignment(n,n)); w=0; alignment=0
     self%weights_=0
     do i=1,n
-      distances(i,i)=huge(1._dp); order=argsort(distances(i,:)); self%neighbors_(i,:)=order(:k)
+      if(present(neighbor_indices))then
+        call require(all(shape(neighbor_indices)==[n,k]),'functional LLE neighbor shape mismatch')
+        order=neighbor_indices(i,:)
+        call require(all(order>=1).and.all(order<=n),'functional LLE neighbor index out of bounds')
+      else
+        distances(i,i)=huge(1._dp);order=argsort(distances(i,:))
+      end if
+      self%neighbors_(i,:)=order(:k)
       if(self%method=='standard') then
         self%weights_(i,:)=barycenter(x(i,:),x(order(:k),:),self%reg)
         w(i,order(:k))=self%weights_(i,:)
