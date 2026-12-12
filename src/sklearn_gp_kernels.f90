@@ -10,11 +10,33 @@ module sklearn_gp_kernels
   public :: periodic_covariance,dot_product_covariance,constant_covariance,white_covariance
   public :: operator(+),operator(*),operator(**)
   public :: gp_kernel_parameter
+  ! Internal construction bridge; the public factory lives in sklearn_gp_pairwise.
+  public :: make_pairwise_covariance,gp_pairwise_row
+  abstract interface
+    function gp_pairwise_row(x,y,gamma)result(value)
+      import dp
+      real(dp),intent(in)::x(:),y(:),gamma
+      real(dp)::value
+    end function
+    function gp_pairwise_matrix(x,y,metric,gamma,degree,coef0,callback)result(values)
+      import dp,gp_pairwise_row
+      real(dp),intent(in)::x(:,:)
+      real(dp),optional,intent(in)::y(:,:)
+      character(*),intent(in)::metric
+      real(dp),intent(in)::gamma,degree,coef0
+      procedure(gp_pairwise_row),optional::callback
+      real(dp),allocatable::values(:,:)
+    end function
+  end interface
   type :: kernel_node
     integer :: kind=1,left=0,right=0
     real(dp) :: first=1,nu=1.5_dp,exponent=1
     real(dp), allocatable :: lengths(:)
     logical :: fixed(2)=.false.
+    character(:),allocatable::metric
+    real(dp)::degree=3,coef0=1
+    procedure(gp_pairwise_matrix),pointer,nopass::pairwise=>null()
+    procedure(gp_pairwise_row),pointer,nopass::callback=>null()
   end type
   type :: gp_kernel
     private
@@ -51,7 +73,7 @@ module sklearn_gp_kernels
   type :: kernel_state
     type(kernel_node)::data
     type(bound_state)::bounds(2)
-    logical::valid(4)=.true.
+    logical::valid(5)=.true.
   end type
   type :: evaluation
     real(dp), allocatable :: value(:,:),gradient(:,:,:)
@@ -72,15 +94,45 @@ module sklearn_gp_kernels
     module procedure kernel_power,kernel_power_integer
   end interface
 contains
+  function make_pairwise_covariance(evaluator,metric,gamma,fixed,degree,coef0,callback)result(kernel)
+    procedure(gp_pairwise_matrix)::evaluator
+    character(*),intent(in)::metric
+    real(dp),intent(in)::gamma,degree,coef0
+    logical,intent(in)::fixed
+    procedure(gp_pairwise_row),optional::callback
+    type(gp_kernel)::kernel
+    call check_positive(gamma,'gamma',zero=.true.)
+    allocate(kernel%nodes(1));kernel%nodes(1)%kind=11
+    kernel%nodes(1)%first=gamma;kernel%nodes(1)%fixed(1)=fixed
+    kernel%nodes(1)%metric=metric;kernel%nodes(1)%degree=degree;kernel%nodes(1)%coef0=coef0
+    kernel%nodes(1)%pairwise=>evaluator
+    if(present(callback))kernel%nodes(1)%callback=>callback
+  end function
+  function pairwise_values(node,x,y,gamma)result(values)
+    type(kernel_node),intent(in)::node
+    real(dp),intent(in)::x(:,:),gamma
+    real(dp),optional,intent(in)::y(:,:)
+    real(dp),allocatable::values(:,:)
+    call require(associated(node%pairwise),'GP pairwise evaluator is unassociated')
+    if(associated(node%callback))then
+      values=node%pairwise(x,y,node%metric,gamma,node%degree,node%coef0,node%callback)
+    else
+      values=node%pairwise(x,y,node%metric,gamma,node%degree,node%coef0)
+    endif
+  end function
   logical function kernel_is_stationary(self) result(stationary)
     class(gp_kernel),intent(in)::self
+    integer::i
     call require(self%is_set(),'GP kernel is empty')
     stationary=.not.any(self%nodes%kind==5)
+    do i=1,size(self%nodes)
+      if(self%nodes(i)%kind==11)stationary=stationary.and.self%nodes(i)%metric=='rbf'
+    enddo
   end function
   logical function kernel_vector_input(self) result(required)
     class(gp_kernel),intent(in)::self
     call require(self%is_set(),'GP kernel is empty')
-    required=any(self%nodes%kind<=5)
+    required=any(self%nodes%kind<=5.or.self%nodes%kind==11)
   end function
   subroutine group_widths(node,widths,groups)
     type(kernel_node),intent(in)::node
@@ -89,7 +141,7 @@ contains
     select case(node%kind)
     case(1,2);groups=1;widths(1)=size(node%lengths)
     case(3,4);groups=2
-    case(5:7);groups=1
+    case(5:7,11);groups=1
     end select
   end subroutine
   subroutine append_state(pool,kernel,root)
@@ -150,6 +202,10 @@ contains
     case(10)
       if(name=='kernel')code=21
       if(name=='exponent')code=4
+    case(11)
+      if(name=='gamma')code=2
+      if(name=='gamma_bounds')code=11
+      if(name=='metric')code=5
     end select
   end function
   subroutine state_attribute(pool,root,update)
@@ -161,7 +217,12 @@ contains
     logical::numeric
     code=attribute_code(pool(root)%data%kind,update%name)
     call require(code>0,'unknown GP kernel parameter')
-    if(code>=21)then
+    if(code==5)then
+      pool(root)%valid(5)=update%kind==4
+      if(update%kind==4)then
+        pool(root)%data%metric=update%text;nullify(pool(root)%data%callback)
+      endif
+    else if(code>=21)then
       new_root=0
       if(update%kind==7)then
         call require(allocated(update%child),'GP child replacement is unallocated');call append_state(pool,update%child,new_root)
@@ -404,6 +465,7 @@ contains
     case(5);call require(leaf=='sigma_0','unknown GP dot-product bounds')
     case(6);call require(leaf=='constant_value','unknown GP constant bounds')
     case(7);call require(leaf=='noise_level','unknown GP white bounds')
+    case(11);call require(leaf=='gamma','unknown GP pairwise bounds')
     case default;call require(.false.,'GP operator has no hyperparameter bounds')
     end select
     if(flag==2.and..not.self%nodes(node)%fixed(1))before=1
@@ -457,7 +519,7 @@ contains
       call require(kernel%nodes(node)%kind==2.and.size(values)==1,'GP kernel has no scalar nu')
       call require(.not.ieee_is_nan(values(1)).and.values(1)>0,'GP kernel nu must be positive')
       kernel%nodes(node)%nu=values(1)
-    case('alpha','periodicity','sigma_0','constant_value','noise_level')
+    case('alpha','periodicity','sigma_0','constant_value','noise_level','gamma')
       call require(size(values)==1,'GP kernel parameter must be scalar')
       select case(leaf)
       case('alpha');call require(kernel%nodes(node)%kind==3,'GP kernel has no alpha')
@@ -465,6 +527,7 @@ contains
       case('sigma_0');call require(kernel%nodes(node)%kind==5,'GP kernel has no sigma_0')
       case('constant_value');call require(kernel%nodes(node)%kind==6,'GP kernel has no constant_value')
       case('noise_level');call require(kernel%nodes(node)%kind==7,'GP kernel has no noise_level')
+      case('gamma');call require(kernel%nodes(node)%kind==11,'GP kernel has no gamma')
       end select
       call check_positive(values(1),leaf,zero=kernel%nodes(node)%kind>=5)
       kernel%nodes(node)%first=values(1)
@@ -681,7 +744,7 @@ contains
     case(1,2)
       if(.not.node%fixed(1)) n=size(node%lengths)
     case(3,4);n=count(.not.node%fixed)
-    case(5:7);n=merge(0,1,node%fixed(1))
+    case(5:7,11);n=merge(0,1,node%fixed(1))
     end select
   end function
   integer function kernel_dimensions(self) result(n)
@@ -705,7 +768,7 @@ contains
     case(4)
       if(.not.node%fixed(1)) values=[values,node%lengths(1)]
       if(.not.node%fixed(2)) values=[values,node%first]
-    case(5:7)
+    case(5:7,11)
       if(.not.node%fixed(1)) values=[node%first]
     end select
   end function
@@ -754,7 +817,7 @@ contains
             j=j+1;node%lengths(1)=values(j)
           end if
           if(.not.node%fixed(2)) node%first=values(j+1)
-        case(5:7)
+        case(5:7,11)
           if(n>0) node%first=values(1)
         end select
         pos=pos+n
@@ -866,10 +929,34 @@ contains
     logical, intent(in) :: auto,want_gradient
     type(evaluation) :: out,left,right
     integer :: i,j,n,m,a,b,dims
-    real(dp) :: exponent
+    real(dp) :: exponent,theta,base_gamma,shift_gamma
+    real(dp),allocatable::base(:,:),shift(:,:)
     n=size(x,1);m=size(y,1)
     associate(current=>self%nodes(node))
+      if(current%kind==11)then
+        if(auto)then
+          out%value=pairwise_values(current,x,gamma=current%first)
+        else
+          out%value=pairwise_values(current,x,y,current%first)
+        endif
+        dims=0;if(want_gradient)dims=leaf_dimensions(current)
+        allocate(out%gradient(n,m,dims))
+        if(dims>0)then
+          base_gamma=0;shift_gamma=0
+          if(current%first>0)then
+            theta=log(current%first);base_gamma=exp(theta);shift_gamma=exp(theta+1.e-10_dp)
+          endif
+          if(auto)then
+            base=pairwise_values(current,x,gamma=base_gamma);shift=pairwise_values(current,x,gamma=shift_gamma)
+          else
+            base=pairwise_values(current,x,y,base_gamma);shift=pairwise_values(current,x,y,shift_gamma)
+          endif
+          out%gradient(:,:,1)=(shift-base)/1.e-10_dp
+        endif
+        return
+      endif
       if(current%kind<=7) then
+        if(current%kind<=5)call require(size(x,2)==size(y,2),'GP kernel feature count mismatch')
         dims=0;if(want_gradient) dims=leaf_dimensions(current)
         allocate(out%value(n,m),out%gradient(n,m,dims))
         do j=1,m
@@ -918,7 +1005,7 @@ contains
     type(evaluation) :: out
     call require(self%is_set(),'GP kernel is empty');call check_x(x)
     if(present(y)) then
-      call check_x(y);call require(size(x,2)==size(y,2),'GP kernel feature count mismatch')
+      call check_x(y)
       out=evaluate(self,size(self%nodes),x,y,.false.,.false.)
     else
       out=evaluate(self,size(self%nodes),x,x,.true.,.false.)
@@ -936,7 +1023,7 @@ contains
   function kernel_diag(self,x) result(diagonal)
     class(gp_kernel), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: diagonal(:),values(:,:)
+    real(dp), allocatable :: diagonal(:),values(:,:),row(:,:)
     integer :: k,i,n
     call require(self%is_set(),'GP kernel is empty');call check_x(x)
     n=size(x,1);allocate(values(n,size(self%nodes)))
@@ -946,6 +1033,12 @@ contains
         case(1:4);values(:,k)=1
         case(5);values(:,k)=sum(x*x,dim=2)+node%first**2
         case(6,7);values(:,k)=node%first
+        case(11)
+          do i=1,n
+            row=pairwise_values(node,x(i:i,:),gamma=node%first)
+            call require(all(shape(row)==[1,1]),'GP pairwise diagonal requires scalar row kernels')
+            values(i,k)=row(1,1)
+          enddo
         case(8);values(:,k)=values(:,node%left)+values(:,node%right)
         case(9);values(:,k)=values(:,node%left)*values(:,node%right)
         case(10)

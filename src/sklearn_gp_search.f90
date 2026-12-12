@@ -96,6 +96,7 @@ contains
   type(parameter_value),intent(in)::value
   type(parameter_value),optional,intent(in)::paired_bounds
   character(:),allocatable::leaf
+  type(gp_kernel_parameter)::text_update(1)
   if(name=='kernel')then
    if(value%kind==5)then
     kernel=gp_kernel()
@@ -105,6 +106,12 @@ contains
   else
    call require(kernel%is_set(),'nested GP kernel parameters require a configured kernel')
    leaf=name(9:)
+   if(value%kind==4)then
+    if(leaf=='metric'.or.index(leaf,'__metric')>0)then
+     text_update(1)%name=leaf;text_update(1)%kind=4;text_update(1)%text=value%as_text()
+     kernel=kernel%with_parameters(text_update);return
+    endif
+   endif
    if(present(paired_bounds))then
     ! Apply an ARD value/bounds pair atomically, as grouped sklearn set_params.
     kernel=kernel%with_parameter_bounds(leaf//'_bounds',reshape([1.e-5_dp,1.e5_dp],[1,2]))

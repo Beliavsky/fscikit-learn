@@ -22117,10 +22117,62 @@ false; numerical and parameter operations reject it. Unallocated collections
 and unconfigured children receive explicit diagnostics.
 
 This typed collection accepts ordinary gp_kernel expressions, not recursively
-nested CompoundKernel objects, sparse/object data or PairwiseKernel children.
+nested CompoundKernel objects or sparse/object data. PairwiseKernel leaves
+are supported by the later pairwise_covariance adapter.
 It is a separate stacked-kernel API and is not a GPR/GPC covariance parameter.
 There is no compound theta setter: sklearn 1.6.1's implementation references
 an absent k1 attribute and fails. Reconstruct a collection from individually
 updated children. Generic Python object identity/get_params/set_params and
 operator overloads on collections are outside this typed interface. Existing
 leaf-kernel numerical and input restrictions remain applicable.
+
+
+### PairwiseKernel covariance adapter (2026-12-12)
+
+sklearn_gp_pairwise and the sklearn facade export pairwise_covariance, returning
+an ordinary owned gp_kernel expression. It supports named linear, rbf, poly/
+polynomial, sigmoid, cosine, laplacian, additive_chi2, chi2 and precomputed
+metrics through the existing pairwise dispatcher. Defaults are linear, gamma=1,
+degree=3 and coef0=1. Gamma can be fixed; named gamma_bounds, with_theta,
+with_parameter('gamma',...) and batched gamma/metric search updates use the
+existing kernel tree and bounds adapters. Degree/coef0 are typed constructor
+controls; general Python pairwise_kernels_kwargs dictionaries are not provided.
+Named dispatch uses filter_params, so irrelevant degree/coef0/gamma controls
+are ignored as in the reference. Constructor gamma must be finite/nonnegative,
+consistent with the native log-hyperparameter invariant; zero maps to -infinity
+in theta. This is stricter than Source paths that ignore a negative gamma.
+
+A procedure metric(a,b,gamma) selects the borrowed row-callback route. The caller
+must preserve its lifetime and captured state while any kernel or cloned model
+uses it; constructor metadata are owned. Callback keyword dictionaries and
+parallel evaluation are outside this native adapter. The internal evaluator
+bridge reuses existing pairwise routines without a cyclic GP dependency.
+
+The leaf participates in sums, products, powers, CompoundKernel collections,
+GPR/GPC fitting and existing kernel-valued parameter searches. Its gradient is
+the Source forward difference in log gamma with step 1e-10, rather than an
+analytic substitute. Fixed gamma has no gradient channel. is_stationary returns
+true only for metric='rbf', following Source metadata even for other
+mathematically stationary metrics; requires_vector_input is true.
+
+Precomputed matrices retain the pairwise dispatch shape contract; their
+one-row diagonal evaluation can reject multi-column input, as in Source.
+Constant/white leaves no longer impose an unnecessary cross-feature-width
+match; ordinary vector kernels still enforce it. Sparse/object GP inputs are
+not added. Existing GP optimizer, bounds-shape and numerical restrictions apply.
+This supersedes earlier notes that PairwiseKernel adapters are unavailable.
+
+
+GPC probability evaluation now preserves Source's quiet NaN result when
+predictive latent variance is nonpositive, instead of clipping variance to zero
+and manufacturing finite probabilities. Binary class predictions still use the
+latent mean. Multiclass probability rows propagate a NaN head quietly.
+
+The PairwiseKernel validation distinguishes strict comparisons from a narrow
+sigmoid derivative roundoff certificate. The 1e-10 forward difference amplifies
+one-ulp tanh differences. Qualification requires base/shifted kernel values
+within one ulp pointwise, exact reconstruction of each implementation's raw
+finite difference, verified expression chain rules, and gradient discrepancies
+bounded by propagation of the measured value differences. Incorrect derivatives
+and two-ulp value differences must reject. Other fields and metrics retain
+their ordinary strict comparisons; the production derivative is unchanged.

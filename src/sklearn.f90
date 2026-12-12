@@ -59,7 +59,10 @@ module sklearn
   use sklearn_neural_network
   use sklearn_datasets
   use sklearn_gaussian_process
-  use sklearn_gp_kernels
+  use sklearn_gp_kernels,only:gp_kernel,gp_kernel_parameter,rbf_covariance,matern_covariance, &
+    rational_quadratic_covariance,periodic_covariance,dot_product_covariance, &
+    constant_covariance,white_covariance,operator(+),operator(*),operator(**)
+  use sklearn_gp_pairwise,only:pairwise_covariance
   use sklearn_gp_compound
   use sklearn_covariance
   use sklearn_feature_extraction

@@ -5325,3 +5325,11 @@ original MIT integration.
 CompoundKernel stacking, parameter concatenation and stationarity contracts
 follow scikit-learn 1.6.1 gaussian_process/kernels.py with retained BSD notices.
 The owned Fortran collection and its public adapters are original MIT code.
+
+PairwiseKernel gamma metadata, finite differences and dispatch contracts follow
+scikit-learn 1.6.1 gaussian_process/kernels.py and metrics/pairwise.py, with
+retained BSD attribution. The owned native leaf, procedure bridge and typed
+parameter routing are original MIT integration.
+
+GPC nonpositive predictive-variance probability behavior follows scikit-learn
+1.6.1 gaussian_process/_gpc.py, with its existing BSD attribution retained.

@@ -9,7 +9,7 @@ module sklearn_gp_classification
   use lbfgsb_module, only: setulb
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: iso_c_binding, only: c_double
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf,ieee_quiet_nan
   implicit none
   private
   public :: gaussian_process_classifier
@@ -431,7 +431,12 @@ contains
     allocate(positive(size(x,1)))
     do i=1,size(x,1)
       v=solve_lower(self%l_(:n,:n,channel),self%w_sqrt_(:n,channel)*cross(:,i))
-      variance=max(0._dp,diagonal(i)-dot_product(v,v))
+      variance=diagonal(i)-dot_product(v,v)
+      if(variance<=0)then
+        ! Source's unsimplified integral produces NaN at nonpositive variance.
+        ! Return it quietly rather than manufacturing a finite probability.
+        positive(i)=ieee_value(0._dp,ieee_quiet_nan);cycle
+      endif
       ! Algebraic simplification avoids division by predictive variance near zero.
       value=.5_dp*sum(coefs*erf(lambdas*mean(i)/sqrt(1+2*variance*lambdas**2)))+.5_dp*sum(coefs)
       positive(i)=max(0._dp,min(1._dp,value))
@@ -455,7 +460,9 @@ contains
       probability=positive
       do i=1,size(x,1)
         value=sum(positive(i,:))
-        if(value>0) then
+        if(ieee_is_nan(value))then
+          probability(i,:)=ieee_value(0._dp,ieee_quiet_nan)
+        else if(value>0) then
           probability(i,:)=positive(i,:)/value
         else
           probability(i,:)=1._dp/self%n_classes_

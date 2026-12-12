@@ -24699,3 +24699,67 @@ negative control. Final status: passed. MIT integration and retained upstream
 BSD attribution apply; no runtime dependency was added.
 
 Removed the entire owned temporary workspace, reclaiming 4,006,839,107 logical bytes. All 9,810 retained evidence files passed the post-cleanup hash audit. Reports remain local and ignored by git under validation/results/gp_compound/. Approximately 18.0 GiB free afterward.
+
+
+## PairwiseKernel expressions and GPC variance probabilities (2026-12-12)
+
+Added pairwise_covariance in sklearn_gp_pairwise and the sklearn facade,
+returning the existing gp_kernel type. Named linear/rbf/poly/polynomial/sigmoid/
+cosine/laplacian/additive_chi2/chi2/precomputed metrics reuse the existing
+pairwise dispatcher. A gamma-aware borrowed row callback is also supported.
+The internal procedure bridge avoids a cyclic dependency or duplicate kernel
+implementation. The leaf supports sums/products/powers, CompoundKernel,
+GPR/GPC fitting, owned theta/bounds updates and batched gamma/metric search
+parameters. Fixed gamma removes its gradient channel. Degree/coef0 are typed
+constructor controls; arbitrary keyword dictionaries, sparse/object GP inputs,
+negative gamma and callback lifetime ownership remain explicit limitations.
+Constant/white cross kernels now permit differing feature widths, matching
+Source behavior; vector kernels retain feature validation. Precomputed diagonal
+restrictions and Source's rbf-only stationarity metadata are retained.
+
+The gradient follows Source's 1e-10 forward difference in log gamma, including
+the transformed base evaluation. The reference records base and shifted
+matrices using the same one-element gamma array as Source's helper. GPC now
+returns quiet NaN probabilities for nonpositive latent predictive variance,
+instead of clipping it and manufacturing finite values; multiclass probability
+rows quietly propagate a NaN head. Binary labels still use the latent mean.
+A zero-variance native regression runs with invalid/zero/overflow traps enabled.
+
+Fresh checked and scoped optimized profiles each passed 79 native suites and
+six rejection guards. Each profile compared 1,076 sklearn 1.6.1 configurations:
+970 accepted results and 106 matching rejections. Fixtures cover all named
+metrics and a callback, two seeds, scalar/multifeature data, active/fixed/zero
+gamma, zero rows, nested expressions, gamma/bounds/metric updates, valid and
+invalid precomputed shapes, negative chi-squared data, and GPR/GPC fits.
+New zero-variance GPC queries remain in the full corpus. Kernel/metadata fields
+use 2e-12 absolute/relative tolerance; prediction/std/probability/likelihood use
+2e-9, and ordinary gradients use 2e-7. Canonical native two-column empty bounds
+are compared through their existing typed storage adaptation.
+
+Final status is passed_with_sigmoid_roundoff. In each profile, 43 sigmoid
+cases exceed the ordinary derivative comparison because one-ulp tanh differences
+are amplified by the 1e-10 step. A separate certificate requires raw/base/shifted
+values within one ulp pointwise, exact reconstruction of both raw finite
+differences, independently verified expression chain rules, and derivative
+errors bounded by propagation of the measured value differences. Every other
+field must pass its ordinary strict comparison. Each certificate also rejects
+an intentionally incorrect derivative and a two-ulp value perturbation. No
+runtime derivative change or general tolerance enlargement was introduced.
+Maximum underlying value error was 1.1102230246251565e-16 and maximum expression
+gradient discrepancy was 2.886579864025407e-6. All four optimized module-interface
+hashes matched the checked package, and there were no unexplained differences.
+
+The initial strict run retained 86 gradient-field differences in those 43
+sigmoid cases and two GPC probability differences for indefinite additive
+chi-squared kernels. The probability behavior was corrected in production;
+initial reports and source/script snapshots remain in initial_strict/. The
+completed final Source cache includes eight additional zero-variance GPC cases.
+Earlier instrumentation caches are historical preparation evidence, not final
+acceptance reports. Validation scripts: build_gp_pairwise.py,
+check_gp_pairwise.py and compare_gp_pairwise.py, with
+reference_gp_pairwise_driver.f90. An altered fixture hash was rejected before
+native execution. Input/source/artifact/binary hashes passed the final audit.
+MIT integration and retained upstream BSD attribution remain in effect; no new
+runtime dependency was added.
+
+Removed the entire owned temporary workspace, reclaiming 4,228,989,679 logical bytes. All 19,579 retained evidence files passed the post-cleanup hash audit. Reports remain local and ignored by git at validation/results/gp_pairwise/. Approximately 18.6 GiB free afterward.
