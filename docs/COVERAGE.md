@@ -33250,3 +33250,34 @@ Checked and optimized profiles each passed 9 suites, 6 rejection guards and
 900 strict sklearn 1.6.1 trustworthiness configurations, with zero score
 difference in every configuration and no tie qualifications. Complete
 regression and owned-workspace cleanup evidence is recorded in VALIDATION.md.
+
+## Economy and source-cutoff random projection inverses (2026-12-12)
+
+Random-projection inverse construction now uses economy DGESDD factors from
+the existing namespaced LAPACK dependency, with SciPy's default strict cutoff
+max(component shape)*epsilon(real64)*max(singular values). This replaces the
+fixed 1e-15 cutoff and feature-square right-factor allocation. A two-component
+diagonal [1,5e-16] operator now retains its second direction and returns
+pseudoinverse coefficient 2e15, matching SciPy/sklearn. Wide, tall, scalar,
+zero and dependent component matrices use the same shared helper.
+
+Both dense and CSR inverse application now follow compute_inverse_components
+rather than the mere presence of an old cache. False recomputes from current
+components; true requires and uses the fitted cache. Tiny reciprocals are no
+longer clamped, and inverse construction/application preserve caller IEEE
+flags and halting modes around source-style infinity/NaN arithmetic. Normal
+sampling and forward-transform code are unchanged. Dense learned inverse
+storage and dense reconstructed outputs remain required, as in sklearn;
+sparse components are densified for inverse construction. The helper is an
+internal numerical backend, not an additional public algorithm or dependency.
+
+The checked 3-by-100000 cached-inverse probe peaked at 23,130,112 bytes of
+working memory and passed a right-inverse identity. The former square right
+factor alone would require 80,000,000,000 bytes. Checked reference verification
+passed 4032 new inverse/cache configurations and 45424 retained seeded dense/
+CSR projection result groups. See VALIDATION.md for optimized and cleanup gates.
+
+Optimized validation also passed all 4032 new configurations and 45424 retained
+groups. The scale-normalized audit passed all 8064 checked/optimized outputs.
+The optimized 3-by-100000 probe peaked at 23117824 bytes; full owned build
+cleanup and retained evidence auditing passed. See VALIDATION.md.

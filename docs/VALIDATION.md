@@ -12886,3 +12886,52 @@ complete owned temporary workspace was removed (614,135,024
 logical bytes); the 3664 retained evidence-file checksums
 passed afterward. The final report records workspace_removed=true and
 post_cleanup_hash_audit=passed. Source, commits and reports were retained.
+
+## Random-projection economy inverse, source cutoff and cache semantics (2026-12-12)
+
+A fresh checked fpm consumer passed 7 suites and 2 rejection guards. The
+sklearn_projection_pinv economy-DGESDD adapter and sklearn_random_projection
+were compiled with -O3 while keeping bounds/FP checks; public module hashes
+matched, and all suites/guards passed again. Each profile passed 4032 strict
+sklearn 1.6.1 / SciPy 1.15.3 inverse configurations at retained rtol=2e-10 /
+atol=2e-11. These cover two seeds; scalar, wide, tall and square matrices;
+normal/zero/dependent operators; cutoff values below/equal/above the source
+threshold; scales from 1e-310 to 1e300; Gaussian/sparse classes; dense/CSR
+latent/component storage; and cached, uncached and cache-disabled states.
+IEEE flags/halting modes and original component bits are checked by the
+native driver. Nonfinite components and missing enabled caches are diagnosed,
+with independent Source rejections. No tolerance or oracle qualifications
+were added.
+
+An additional audit normalizes finite inverse/reconstruction values by their
+component scale before comparing, so tiny results do not pass solely because
+of an absolute tolerance. All 4032 retained outputs per profile passed this
+stronger check, including exact infinity/NaN topology. Maximum normalized
+errors were 1.1032841307212493e-15 (checked) and
+1.124100812432971e-15 (optimized). Its report hashes every original
+Source/actual output file and records the validator hash.
+
+Retained direct-seeded and CSR-feature projection comparators ran with dense
+and CSR component storage in both profiles: 6464 + 13600 + 9360 + 16000 =
+45424 result groups and 174 rejection checks per profile, without changing
+their gates. Sampling, forward transforms, inverse fields and sparse storage
+structures retained their earlier source comparison rules.
+
+The 3-by-100000 full-row-rank cached-inverse probe passed a right-inverse
+identity. A live owned process was held at a flushed stdin handshake while
+its peak working set was observed, then released and verified terminal.
+Peaks were 23,130,112 bytes checked
+and 23,117,824 bytes optimized,
+both below the 512 MiB cap. The removed feature-square right factor alone
+would require 80,000,000,000 bytes. Other memory requirements (dense learned
+inverse and reconstructed output) remain documented in API.md.
+
+Reproduce using validation/build_projection_pinv.py, then
+validation/check_projection_pinv.py, then
+validation/check_projection_pinv_scales.py. Reports and payloads remain under
+validation/results/projection_pinv. All captured inputs, compiled artifacts
+and binaries passed checksum auditing before the complete owned temporary
+workspace was removed (379,005,315 logical bytes).
+The 24252 retained evidence hashes passed afterward. The scale
+audit uses only retained outputs and also passes after cleanup. No build or
+reference attempt failed in this batch. Source, commits and reports remain.

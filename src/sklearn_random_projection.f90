@@ -2,12 +2,14 @@
 ! Adapted from sklearn 1.6.1 random_projection.py; see THIRD_PARTY_NOTICES.md.
 module sklearn_random_projection
   use sklearn_sparse, only: csr_matrix,csr_from_dense
+  use sklearn_projection_pinv,only:pseudoinverse=>projection_pseudoinverse
   use sklearn_common
   use sklearn_ieee_math, only: ieee_quotient,ieee_difference,ieee_product
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_random_binomial, only: legacy_binomial
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
+  use,intrinsic::ieee_exceptions
   implicit none
   private
   public :: gaussian_random_projection,sparse_random_projection,johnson_lindenstrauss_min_dim
@@ -94,14 +96,6 @@ contains
     end if
     if(allocated(self%inverse_components_)) deallocate(self%inverse_components_)
   end subroutine
-  function pseudoinverse(a) result(inv)
-    real(dp), intent(in) :: a(:,:)
-    real(dp) :: inv(size(a,2),size(a,1)),u(size(a,1),size(a,2))
-    real(dp) :: s(size(a,2)),v(size(a,2),size(a,2)),weights(size(a,2)),cutoff
-    call dense_svd(a,s,u,v); cutoff=1.e-15_dp*maxval(s); weights=0
-    where(s>cutoff) weights=1/max(s,tiny(1._dp))
-    inv=matmul(v*spread(weights,1,size(a,2)),transpose(u))
-  end function
   subroutine projection_fit(self,x)
     class(gaussian_random_projection), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -415,6 +409,7 @@ contains
     class(gaussian_random_projection), intent(in) :: self
     type(csr_matrix), intent(in) :: z
     real(dp), allocatable :: x(:,:)
+    type(ieee_status_type)::status
     call check_fitted(self)
     call check_projection_csr(z)
     if(sparse_components_fitted(self)) then
@@ -425,11 +420,14 @@ contains
     else
       call require(z%n_cols==size(self%components_,1),'projection CSR latent count mismatch')
     end if
-    if(allocated(self%inverse_components_)) then
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    if(self%compute_inverse_components) then
+      call require(allocated(self%inverse_components_),'projection inverse_components_ is not fitted')
       x=z%matmul(transpose(self%inverse_components_))
     else
       x=z%matmul(transpose(component_inverse(self)))
     end if
+    call ieee_set_status(status)
   end function
   function projection_fit_transform(self,x) result(z)
     class(gaussian_random_projection), intent(inout) :: self
@@ -441,6 +439,7 @@ contains
     class(gaussian_random_projection), intent(in) :: self
     real(dp), intent(in) :: z(:,:)
     real(dp), allocatable :: x(:,:)
+    type(ieee_status_type)::status
     call check_fitted(self)
     if(sparse_components_fitted(self)) then
       select type(self)
@@ -450,10 +449,13 @@ contains
     else
       call check_xy(transpose(z),size(self%components_,1))
     end if
-    if(allocated(self%inverse_components_)) then
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    if(self%compute_inverse_components) then
+      call require(allocated(self%inverse_components_),'projection inverse_components_ is not fitted')
       x=matmul(z,transpose(self%inverse_components_))
     else
       x=matmul(z,transpose(component_inverse(self)))
     end if
+    call ieee_set_status(status)
   end function
 end module

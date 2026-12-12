@@ -22527,3 +22527,29 @@ retained seed-0 five-row grid fixture scores 0.4 with dense embedding and
 0.4666666666666667 with CSR embedding under original-space Euclidean distance.
 The new source-compatible tie handling can change scores returned by the
 former stable-sort implementation on tied data.
+
+### Economy random-projection inverses and cache control (2026-12-12)
+
+GaussianRandomProjection and SparseRandomProjection inverse construction now
+uses the existing namespaced LAPACK DGESDD backend with economy-size factors.
+For a component matrix C of shape (k,p), retain singular values strictly above
+`max(k,p) * epsilon(real64) * max(s)`, matching SciPy 1.15.3's default `pinv`
+used by sklearn 1.6.1. This replaces the fixed 1e-15 cutoff and the old
+feature-by-feature square right-factor workspace. Auxiliary factor storage
+scales with k*p and min(k,p)**2; the dense inverse itself has shape (p,k).
+Sparse component storage is densified for this operation, as in sklearn.
+Inverse output is also dense, including for CSR projected coordinates.
+
+`compute_inverse_components=.true.` uses the stored inverse. With the flag
+false, each inverse call recomputes from the current components even when an
+older `inverse_components_` allocation is still present. Turning the flag on
+without a fitted cache is diagnosed; refit with inverse caching enabled first.
+Fitting again retains the existing native cache-clearing contract.
+
+The inverse and its application preserve the caller's IEEE flags and halting
+modes. Extreme finite components may produce infinity/NaN results from
+reciprocation and multiplication, following the source arithmetic instead of
+clamping tiny singular values. Components and projected coordinates must be
+finite. The numerical helper is internal (`sklearn_projection_pinv`) and is
+not exported as an additional facade algorithm. Sampling and forward-transform
+implementations are unchanged.

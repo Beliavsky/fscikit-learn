@@ -5342,3 +5342,14 @@ Isomap eigensolver controls, kernel-PCA automatic defaults and reconstruction
 error contracts follow scikit-learn 1.6.1 manifold/_isomap.py and
 decomposition/_kernel_pca.py. Existing BSD attribution and ARPACK-NG notices
 are retained. Typed RNG forwarding and validation integration remain MIT code.
+
+### Random-projection economy pseudoinverse (2026-12-12)
+
+`src/sklearn_projection_pinv.f90` follows SciPy 1.15.3
+`scipy/linalg/_basic.py:pinv` and sklearn 1.6.1 `random_projection.py` inverse
+construction/cache contracts under the retained SciPy/sklearn BSD-3-Clause
+licenses. Economy factors use the existing namespaced LAPACK 3.12.0 DGESDD
+closure under `vendor/lapack-svd/LICENSE`; provenance and adapted BLAS terms
+remain in that vendor directory. Owned workspaces, IEEE state preservation
+and typed dense/CSR integration are original MIT adapters. No dependency
+or public algorithm outside the sklearn baseline is added.
