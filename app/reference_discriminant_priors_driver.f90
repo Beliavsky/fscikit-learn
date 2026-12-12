@@ -18,7 +18,7 @@ program reference_discriminant_priors_driver
   if(mode==5) then
     model=>quadratic;quadratic%reg_param=.2_dp
   else
-    model=>linear;linear%n_components=components;linear%store_covariance=.true.;linear%shrinkage=.2_dp
+    model=>linear;linear%solver='lsqr';linear%n_components=components;linear%store_covariance=.true.;linear%shrinkage=.2_dp
     if(mode==1.or.mode==4) linear%solver='eigen'
     if(mode==2) then
       linear%solver='svd';linear%shrinkage=0
@@ -73,7 +73,7 @@ contains
     if(index(name,'qda_')==1) then
       model=>quadratic;quadratic%reg_param=.2_dp
     else
-      model=>linear;linear%shrinkage=.2_dp
+      model=>linear;linear%solver='lsqr';linear%shrinkage=.2_dp
     end if
     model%priors=[.2_dp,.3_dp,.5_dp]
     select case(name)

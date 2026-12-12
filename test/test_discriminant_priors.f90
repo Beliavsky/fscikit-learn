@@ -14,7 +14,7 @@ program test_discriminant_priors
       x(i,j)=sin(.37_dp*i*j)+labels(i)*.4_dp*j
     end do
   end do
-  model%priors=[0._dp,2._dp,6._dp];model%shrinkage_mode='auto';call model%fit(x,labels)
+  model%solver='lsqr';model%priors=[0._dp,2._dp,6._dp];model%shrinkage_mode='auto';call model%fit(x,labels)
   call require(model%priors_normalized_.and.all(model%priors_==[0._dp,.25_dp,.75_dp]),'LDA normalizes custom priors')
   call require(all(model%priors==[0._dp,2._dp,6._dp]),'LDA preserves prior input')
   call require(model%reference_class_==2,'automatic LDA chooses first positive prior as score reference')

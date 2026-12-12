@@ -13,7 +13,7 @@ program test_discriminant_auto
       x(i,j)=sin(.37_dp*i*j)+labels(i)*.4_dp*j
     end do
   end do
-  model%shrinkage_mode='auto';call model%fit(x,labels)
+  model%solver='lsqr';model%shrinkage_mode='auto';call model%fit(x,labels)
   scale=[.1_dp,2._dp,10._dp];rescaled=model;call rescaled%fit(x*spread(scale,1,24),labels)
   expected=model%covariance_(:,:,1)*spread(scale,1,3)*spread(scale,2,3)
   call require(maxval(abs(expected-rescaled%covariance_(:,:,1)))<1.e-10_dp,'auto LDA rescales class covariances')

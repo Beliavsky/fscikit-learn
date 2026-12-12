@@ -45,7 +45,7 @@ program test_qda_svd
  call model%fit(wide,[-3,-3,7,7])
  call require(size(model%subspaces_(1)%scalings)==2.and.size(model%subspaces_(1)%rotations,1)==6, &
   'unregularized wide QDA retains thin SVD axes')
- linear%shrinkage=.2_dp;call linear%fit(x,y)
+ linear%solver='lsqr';linear%shrinkage=.2_dp;call linear%fit(x,y)
  call require(linear%n_features_in_==2,'LDA inherited feature metadata')
  call require(maxval(abs(exp(linear%predict_log_proba(x))-linear%predict_proba(x)))<1.e-14_dp,'LDA inherited log probabilities')
  linear%priors=[1._dp,0._dp];call linear%fit(x,y);scores=linear%predict_log_proba(x)

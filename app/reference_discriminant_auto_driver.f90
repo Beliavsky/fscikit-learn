@@ -9,7 +9,7 @@ program reference_discriminant_auto_driver
   integer :: n,p,m,solver,k,operation
   real(dp) :: bad
   character(80) :: arg
-  model%shrinkage_mode='auto'
+  model%solver='lsqr';model%shrinkage_mode='auto'
   if(command_argument_count()>0) then
     call get_command_argument(1,arg);call reject(trim(arg));stop 2
   end if

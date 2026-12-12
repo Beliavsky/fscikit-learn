@@ -21950,3 +21950,18 @@ Shared discriminant limits clarified during composition validation:
 - Singular unregularized QDA covariance can produce SVD-dependent raw scores.
   Ordinary Bagging comparisons use full-rank fixtures; exact raw-score parity
   for singular QDA covariance is not claimed.
+
+
+### LDA constructor solver aligned with sklearn 1.6.1 (2026-12-11)
+
+`linear_discriminant_analysis` now defaults to `solver='svd'`, matching sklearn.
+This supersedes earlier notes about a native LSQR default. A default fit exposes
+SVD projection state and supports transform/fit_transform within the existing
+rank and component limits. Without store_covariance, the SVD path does not
+allocate a dense feature covariance, including for wide input matrices.
+
+For fixed or automatic shrinkage, explicitly select solver='lsqr' or 'eigen'.
+The default SVD solver rejects shrinkage, as in sklearn. Existing LSQR/eigen
+implementations and standalone per-class decision-score matrices are retained.
+Native n_components=0 continues to mean sklearn's None; no new extension or
+runtime dependency is introduced. Existing documented numerical limits remain.

@@ -126,7 +126,7 @@ program reference_driver
   gb%n_estimators=15; call gb%fit(x,y); call vector('boosting',gb%predict(x))
   call vector('f_classif',f_classif(x,labels)); call vector('f_regression',f_regression(x,y))
   call vector('chi2',chi2(positive,labels))
-  call lda%fit(x,labels); call matrix('lda',lda%predict_proba(x+0.013_dp))
+  lda%solver='lsqr';call lda%fit(x,labels); call matrix('lda',lda%predict_proba(x+0.013_dp))
   qda%reg_param=0.1_dp; call qda%fit(x,labels); call matrix('qda',qda%predict_proba(x+0.013_dp))
   kr%kernel='rbf'; kr%alpha=0.3_dp; call kr%fit(x,y)
   call vector('kernel_ridge',kr%predict(x+0.013_dp))

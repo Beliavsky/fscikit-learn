@@ -33,7 +33,7 @@ program test_discriminant_eigen
     matmul(model%covariance_(:,:,1),model%scalings_)*spread(model%eigenvalues_,1,5)
   call require(maxval(abs(residual))<1.e-10_dp,'eigen LDA generalized eigenproblem')
   call require(maxval(abs(z-matmul(x,model%scalings_(:,:2))))<1.e-12_dp,'eigen LDA projection is uncentered')
-  least%shrinkage=.2_dp;call least%fit(x,y)
+  least%solver='lsqr';least%shrinkage=.2_dp;call least%fit(x,y)
   call require(maxval(abs(least%coef_-model%coef_))<1.e-10_dp,'eigen and LSQR LDA coefficients agree')
   small=model;small%n_components=1;call small%fit(x,y)
   call require(maxval(abs(small%predict_proba(x)-model%predict_proba(x)))<1.e-12_dp, &

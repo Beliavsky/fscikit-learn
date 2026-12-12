@@ -12014,3 +12014,40 @@ the report.json in that directory.
 Final discriminant validation cleanup: report status passed; owned temporary
 workspace removed (2,675,543,780 logical bytes); all 50,903 retained evidence
 files passed the post-cleanup hash audit. Approximately 17.9 GiB free afterward.
+
+
+## LDA constructor SVD default (2026-12-11)
+
+Changed linear_discriminant_analysis's constructor solver from lsqr to svd,
+matching sklearn 1.6.1. This exposes the existing rank-aware fit and projection
+path by default, including wide data without a dense feature covariance.
+Shrinkage callers must select lsqr or eigen explicitly. Existing LSQR-specific
+native tests and reference drivers now state that solver choice explicitly.
+
+A new public-facade test checks constructor controls, exact default/explicit-SVD
+projection and coefficient equality, normalized probabilities, rank-deficient
+inputs and a 24-by-2000 wide matrix with no covariance allocation. Explicit
+LSQR shrinkage fitting remains covered. New reference drivers deliberately
+leave the solver unset in both Python and Fortran. They exercise calibration,
+Pipeline, FrozenEstimator, Voting, Bagging, RFE and SelectFromModel, with dense
+and CSR inputs, weights, binary/multiclass labels and single/singleton classes.
+
+build_lda_defaults.py and check_lda_defaults.py each recorded 37 native suites
+and three rejection guards for checked and scoped optimized builds. Both
+profiles passed 480 raw reference configurations (320 calibration and 160
+compositions), each with 172 accepted configurations and 308 matching
+rejections; zero differences. The affected optimized discriminant module's
+interface hash matched the checked build. Existing LSQR reference drivers
+were also compiled in each profile. Inputs, executables and reports are
+hashed; the cache negative control rejects an altered fixture hash before
+native execution. Final evidence integrity and cleanup results are recorded
+in validation/results/lda_defaults/report.json; results remain ignored by git.
+
+Earlier constructor-default notes are superseded. Standalone discriminant
+score matrices, n_components=0 as None, sparse training limits and singular-QDA
+numerical limitations remain as documented. This change adds no extension or
+dependency; existing MIT and upstream BSD notices remain applicable.
+
+Final LDA-default validation cleanup: status passed; owned workspace removed
+(2,222,134,415 logical bytes); all 4,954 retained evidence files passed the
+post-cleanup hash audit. Approximately 18.6 GiB free afterward.

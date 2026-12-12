@@ -34,7 +34,7 @@ module sklearn_discriminant_analysis
     procedure :: score=>discriminant_score
   end type
   type, extends(quadratic_discriminant_analysis) :: linear_discriminant_analysis
-    character(8) :: solver='lsqr',shrinkage_mode='fixed'
+    character(8) :: solver='svd',shrinkage_mode='fixed'
     logical :: store_covariance=.false.
     integer :: n_components=0,n_components_=0,within_rank_=0,between_rank_=0,reference_class_=0
     real(dp) :: total_shrinkage_=-1
