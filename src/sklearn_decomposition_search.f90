@@ -2,6 +2,7 @@
 ! Typed parameter storage and fresh-state integration are original MIT code.
 ! Numerical estimator implementations and upstream notices are unchanged.
 module sklearn_decomposition_search
+ use sklearn_locally_linear,only:locally_linear_embedding
  use sklearn_manifold,only:isomap
  use sklearn_common,only:dp,require
  use sklearn_parameter_space,only:parameter_value
@@ -52,6 +53,17 @@ contains
     fresh%iterated_power=model%iterated_power
     fresh%random_state=model%random_state
     if(allocated(model%noise_variance_init))fresh%noise_variance_init=model%noise_variance_init
+    model=fresh
+   end block
+  type is(locally_linear_embedding)
+   block
+    type(locally_linear_embedding)::fresh
+    fresh%n_neighbors=model%n_neighbors
+    fresh%n_components=model%n_components
+    fresh%reg=model%reg
+    fresh%method=model%method
+    fresh%hessian_tol=model%hessian_tol
+    fresh%modified_tol=model%modified_tol
     model=fresh
    end block
   type is(isomap)
@@ -290,6 +302,23 @@ contains
    case('noise_variance_init')
     if(allocated(model%noise_variance_init))deallocate(model%noise_variance_init)
     if(value%kind/=5)model%noise_variance_init=value%as_real_vector()
+   case default
+    known=.false.
+   end select
+  type is(locally_linear_embedding)
+   select case(name)
+   case('n_neighbors')
+    model%n_neighbors=value%as_integer()
+   case('n_components')
+    model%n_components=value%as_integer()
+   case('reg')
+    model%reg=value%as_real()
+   case('method')
+    model%method=text_value(value,len(model%method))
+   case('hessian_tol')
+    model%hessian_tol=value%as_real()
+   case('modified_tol')
+    model%modified_tol=value%as_real()
    case default
     known=.false.
    end select

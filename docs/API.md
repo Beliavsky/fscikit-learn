@@ -22281,3 +22281,25 @@ Isomap CSR input required precomputed distances. Unsupported dense metric
 aliases and Source neighbors_algorithm/n_jobs/metric_params controls are not
 expanded by this change. The precomputed-distance CV input-tag limitation
 also remains as documented above.
+
+### LocallyLinearEmbedding compositions and metadata (2026-12-12)
+
+locally_linear_embedding now supplies n_features_in_, n_features_out_ and
+get_feature_names_out([input_features]). Names are feature_string values
+locallylinearembedding0, locallylinearembedding1, ...; optional character
+input_features must have the fitted feature count. Unfitted access is rejected.
+
+All four existing methods (standard, hessian, modified and ltsa) are accepted
+as dense transformers in Pipeline, FeatureUnion and ColumnTransformer. They
+supply fit/fit_transform/transform dispatch and feature names; no inverse or
+score method is introduced. Constructor-only clones retain n_neighbors,
+n_components, reg, method, hessian_tol and modified_tol, and clear training
+features, embedding, neighbors, weights, reconstruction error and metadata.
+ColumnTransformer keeps its caller-owned branch prototypes.
+
+The same six controls support parameter search, including nested step/branch
+names such as map__n_neighbors and map__n_components. Source CSR fitting is
+rejected; this dense-only contract is retained. This addition leaves the
+existing projected dense LLE eigensolver unchanged. Source eigen_solver,
+tol, max_iter, random_state, neighbors_algorithm and n_jobs controls remain
+untranslated here; reference comparisons explicitly use Source dense solving.

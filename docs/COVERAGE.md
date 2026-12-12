@@ -133,7 +133,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | murmurhash | `murmurhash3_32` | Raw-byte/UTF-8 and bounded integer/boolean keys; int32 arrays through rank 15; uint32 seeds and signed/positive results in portable int64 storage |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi, seeded randomized-SVD or ARPACK eigensolver with automatic selection; out-of-sample transform and learned kernel-ridge pre-images |
-| manifold | `isomap`, `tsne`; `trustworthiness`; re-exports `spectral_embedding`, `mds`, `locally_linear_embedding` | Isomap radius/fixed-count graphs, CSR feature input, dense/CSR precomputed distances and FW/Dijkstra paths; exact and Barnes-Hut t-SNE with sparse affinities, CSR distances, adaptive gains and two-stage momentum; neighborhood rank trustworthiness; spectral embedding; metric/nonmetric SMACOF; dense standard/Hessian/modified LLE and LTSA with barycentric query transforms |
+| manifold | `isomap`, `tsne`; `trustworthiness`; re-exports `spectral_embedding`, `mds`, `locally_linear_embedding` | Isomap radius/fixed-count graphs, CSR feature input, dense/CSR precomputed distances and FW/Dijkstra paths; exact and Barnes-Hut t-SNE with sparse affinities, CSR distances, adaptive gains and two-stage momentum; neighborhood rank trustworthiness; spectral embedding; metric/nonmetric SMACOF; dense standard/Hessian/modified LLE and LTSA with barycentric query transforms, composition adapters and parameter search |
 | spectral | `spectral_embedding` | Dense Jacobi, shift-invert ARPACK and standard LOBPCG eigensolvers; RBF, symmetrized nearest-neighbor or precomputed affinity; degree normalization; connected-component count |
 | density | `kernel_density` | KD/Ball-tree log densities with six kernels; Minkowski-family metrics and feature weights; query tolerances/traversal controls; sample weights and bandwidth rules; NumPy-compatible Gaussian/tophat draws |
 | outlier | `local_outlier_factor` | Training outlier scores and novelty detection, automatic/percentile threshold, Minkowski and other supported pairwise metrics |
@@ -32912,3 +32912,40 @@ remained. Reports are local and ignored under
 validation/results/isomap_sparse_features. Reproduce with
 validation/build_isomap_sparse_features.py and then
 validation/check_isomap_sparse_features.py (sklearn 1.6.1 required).
+
+## LLE compositions, names and parameter search (2026-12-12)
+
+LocallyLinearEmbedding now supplies fitted input/output feature counts and
+feature_string names locallylinearembedding0, locallylinearembedding1, ... .
+All four existing dense methods (standard, Hessian, modified and LTSA) work in
+Pipeline, FeatureUnion and ColumnTransformer. Constructor-only clones clear
+learned training features, embedding, neighbors, weights, reconstruction error
+and metadata; ColumnTransformer preserves caller-owned prototypes. Nested
+parameter search supports n_neighbors, n_components, reg, method, hessian_tol
+and modified_tol. No inverse or score was invented. Source CSR fitting is
+rejected. The existing projected dense solver is unchanged; Source solver,
+iteration, RNG, neighbor algorithm and job-count controls remain untranslated.
+
+Checked and scoped -O3 builds each passed 10 native suites, two feature-name
+rejection guards and eight installed sklearn 1.6.1 configurations (four methods
+with reg=.001/.05). Each profile compared 6,264 scalar training/query Gram
+and cross-Gram entries, Pipeline/Ridge predictions, FeatureUnion and selected
+column query geometry, GridSearchCV scores and refit predictions. Gram and
+cross-Gram comparisons account for the arbitrary shared orthogonal basis of
+an embedding; raw coordinate signs are not compared. Source explicitly used
+eigen_solver='dense'. Maximum absolute differences were 1.1430412172330762e-11
+checked and 1.0979661624332948e-11 optimized, within rtol=2e-7/atol=2e-8.
+Source output names and unfitted/wrong-width rejection were also checked.
+Existing LLE numerical/invariance, Isomap composition, decomposition/search,
+FeatureUnion, parameter-space and vector/matrix-search suites passed.
+
+The first validator completed both numerical profiles but its final audit
+failed because a local feature-name loop reused the input-hash dictionary
+variable. Renamed that local variable and repeated the validator; no library,
+test or driver inputs changed. Initial audit logs/report remain in
+initial_audit. Final input, artifact, executable and evidence SHA-256 audits
+passed. Removed the entire owned temporary workspace (811,631,595 logical
+bytes), and all 133 retained evidence files passed the post-cleanup audit.
+About 16.6 GiB free afterward. Local ignored reports are retained under
+validation/results/lle_composition. Reproduce using
+validation/build_lle_composition.py, then validation/check_lle_composition.py.

@@ -1,6 +1,7 @@
 ! Dense standard/Hessian/modified LLE and LTSA adapted from sklearn/manifold/_locally_linear.py.
 ! See THIRD_PARTY_NOTICES.md for upstream BSD-3-Clause attribution.
 module sklearn_locally_linear
+  use sklearn_feature_extraction,only:feature_string
   use sklearn_common
   use sklearn_lle_variants, only: lle_hessian_alignment,lle_modified_alignment
   use sklearn_model_distances, only: pairwise_distances
@@ -10,6 +11,7 @@ module sklearn_locally_linear
   public :: locally_linear_embedding
   type :: locally_linear_embedding
     integer :: n_neighbors=5,n_components=2
+    integer :: n_features_in_=0,n_features_out_=0
     real(dp) :: reg=1.e-3_dp,reconstruction_error_=0,hessian_tol=1.e-4_dp,modified_tol=1.e-12_dp
     character(8) :: method='standard'
     real(dp), allocatable :: embedding_(:,:),x_fit_(:,:),weights_(:,:)
@@ -18,6 +20,7 @@ module sklearn_locally_linear
     procedure :: fit=>lle_fit
     procedure :: fit_transform=>lle_fit_transform
     procedure :: transform=>lle_transform
+    procedure :: get_feature_names_out=>lle_names
   end type
 contains
   function barycenter(point,neighbors,reg) result(weights)
@@ -57,6 +60,7 @@ contains
     call require(self%method=='standard'.or.self%method=='ltsa'.or.self%method=='hessian'.or. &
       self%method=='modified','unsupported LLE method')
     if(self%method=='ltsa') call require(k>d,'LTSA needs n_neighbors > n_components')
+    self%n_features_in_=p;self%n_features_out_=d
     self%x_fit_=x; distances=pairwise_distances(x,x)
     if(allocated(self%neighbors_)) deallocate(self%neighbors_,self%weights_)
     allocate(self%neighbors_(n,k),self%weights_(n,k),w(n,n),alignment(n,n)); w=0; alignment=0
@@ -113,6 +117,20 @@ contains
     end do
     self%reconstruction_error_=max(0._dp,self%reconstruction_error_)
   end subroutine
+  function lle_names(self,input_features)result(names)
+    class(locally_linear_embedding),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    type(feature_string),allocatable::names(:)
+    character(32)::suffix
+    integer::i
+    call require(allocated(self%embedding_),'LocallyLinearEmbedding is not fitted')
+    if(present(input_features))call require(size(input_features)==self%n_features_in_, &
+      'LocallyLinearEmbedding input feature name count mismatch')
+    allocate(names(self%n_features_out_))
+    do i=1,size(names)
+      write(suffix,'(i0)')i-1;names(i)%text='locallylinearembedding'//trim(suffix)
+    end do
+  end function
   function lle_transform(self,x) result(z)
     class(locally_linear_embedding), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
