@@ -1,6 +1,7 @@
 ! RFE estimator adapters: sklearn 1.6.1 feature_selection/_base.py and _rfe.py.
 ! Original typed dispatch is MIT; upstream BSD attribution remains retained.
 module sklearn_recursive_bases
+  use sklearn_discriminant_analysis,only:linear_discriminant_analysis,lda_classifier_coefficients
   use sklearn_common,only:dp,require
   use sklearn_base_dispatch,only:base_supported,train_regressor,train_classifier,regression,labels,probabilities,decisions
   use sklearn_sparse_leaf_dispatch,only:sparse_leaf_supported,sparse_train_regressor,sparse_train_classifier, &
@@ -246,6 +247,7 @@ contains
           vector=model%coef_
         endif
       class is(multi_task_elastic_net);raw=model%coef_
+      class is(linear_discriminant_analysis);raw=lda_classifier_coefficients(model)
       class is(logistic_regression);raw=model%coef_
       type is(sgd_regressor);vector=model%coef_
       type is(sgd_classifier);raw=model%coef_

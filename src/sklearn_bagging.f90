@@ -13,6 +13,7 @@ module sklearn_bagging
   use sklearn_sgd_clone, only: reset_sgd_fit
   use sklearn_composite_scores, only: score_weights,regression_score
   use sklearn_weighted_linear, only: weighted_linear
+  use sklearn_discriminant_analysis,only:quadratic_discriminant_analysis
   use sklearn_common, only: dp,require,finite_x=>check_x,unique_labels,label_index,dense_svd
   use sklearn_linear_model, only: linear_regression,ridge,elastic_net,perceptron,huber_regressor,fit_huber_column_subset
   use sklearn_naive_bayes,only:gaussian_nb,multinomial_nb,categorical_nb
@@ -199,6 +200,7 @@ contains
     allocate(value(size(x,1),self%n_classes_));value=ieee_value(0._dp,ieee_negative_inf)
     do b=1,min(self%n_estimators,size(self%estimators_))
       select type(model=>self%estimators_(b)%estimator)
+      class is(quadratic_discriminant_analysis);raw=model%predict_log_proba(x(:,self%estimators_features_(b)%values))
       type is(gaussian_nb);raw=model%predict_log_proba(x(:,self%estimators_features_(b)%values))
       type is(categorical_nb);raw=model%predict_log_proba(x(:,self%estimators_features_(b)%values))
       class is(multinomial_nb);raw=model%predict_log_proba(x(:,self%estimators_features_(b)%values))

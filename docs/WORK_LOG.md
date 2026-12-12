@@ -24397,3 +24397,44 @@ Evidence remains in validation/results/calibration_pipeline. Existing primitive,
 metadata-routing, warning and broader storage/numerical limits remain explicit.
 MIT with retained upstream BSD attribution; no new public type, dependency,
 extension algorithm or push. Full sklearn translation remains unfinished.
+
+## Shared discriminant classifier compositions (2026-12-11)
+
+LDA/QDA now participate in shared dense classifier dispatch, calibration,
+FrozenEstimator, Pipeline and ensemble adapters. LDA coefficient-based RFE and
+SelectFromModel use the sklearn binary coefficient difference. Fitted LDA CSR
+responses use sparse affine evaluation without adding sparse training support.
+The native per-class primitive decision API and lsqr constructor default remain
+unchanged; shared adapters expose sklearn decision shapes. Shared one-class LDA
+probabilities reject sklearn 1.6.1's failing response case while standalone
+one-class probabilities remain an identified extension.
+
+Validation scripts: build_discriminant_composition.py and
+check_discriminant_composition.py, with raw discriminant calibration and
+composition reference generators and drivers. Checked and scoped optimized
+profiles each passed 36 native suites, three rejection guards and 6,640 reference
+configurations: 2,240 discriminant calibration, 1,120 compositions, 2,080 retained
+calibration bases and 1,200 retained CSR calibration cases. Both profiles had
+zero reference differences. Optimization covered nine affected modules with
+module-interface hashes matched against the checked build.
+
+The initial composition run exposed missing fitted LDA CSR responses and an
+RFE regression prediction call in the reference driver; both were corrected.
+Two singular unregularized QDA bagging cases had SVD-dependent enormous raw
+scores. Initial reports and harness snapshots are retained locally; ordinary
+bagging comparisons now use larger full-rank fixtures. Exact singular-QDA raw
+score parity is outside this validation claim. All 1,120 final composition
+cases passed, including 748 matching rejections; calibration had 1,500 matching
+rejections among 2,240 cases. Single-class and singleton-class LDA fitting is
+covered. Sparse training and sample_weight fitting remain unsupported by these
+primitive estimators, matching the sklearn version tested. Calibration can
+still weight the calibration maps without weighting discriminant fitting.
+
+Retained evidence: validation/results/discriminant_composition/ (ignored by git).
+The altered-cache negative control rejected a changed fixture hash before
+native execution. Final evidence integrity audit and cleanup are recorded in
+the report.json in that directory.
+
+Final discriminant validation cleanup: report status passed; owned temporary
+workspace removed (2,675,543,780 logical bytes); all 50,903 retained evidence
+files passed the post-cleanup hash audit. Approximately 17.9 GiB free afterward.

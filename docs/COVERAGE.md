@@ -32517,3 +32517,38 @@ PolynomialFeatures now supplies the owned storage bridges used by recursive
 Pipeline fitting and prediction. CSR inputs retain CSR outputs; intermediate
 CSC format metadata selects the existing CSC expansion and remains CSC-tagged.
 Dense and direct sparse polynomial APIs retain their existing interfaces.
+
+
+### Shared discriminant classifier adapters (2026-12-11)
+
+Native LDA/QDA models are registered with the shared dense classifier dispatcher,
+enabling its existing Pipeline, calibration, voting/bagging, multiclass and
+multioutput routes within each wrapper's documented limits. FrozenEstimator
+recognizes their fitted state and feature width. Predict/log-probability routes
+retain the primitive's stable probability implementation.
+
+Shared decision functions use sklearn shapes: one positive-class margin for
+binary classifiers, and per-class scores for multiclass classifiers. Shared LDA
+binary coefficients are the class-one minus class-zero row, as used by sklearn
+feature importances. SelectFromModel/RFE use those coefficients; QDA has no
+coefficient/feature-importance attribute and retains the corresponding failures.
+Standalone discriminant score matrices retain their existing per-class API.
+
+Discriminant fitting does not accept sample_weight in sklearn 1.6.1. Weighted
+wrapper fitting is rejected; CalibratedClassifierCV instead weights calibration
+while fitting its discriminant base unweighted. LDA accepts single-class fits
+and singleton training classes where its solver permits. QDA retains its two-
+class and per-class sample requirements. Primitive CSR fitting is unsupported;
+a Pipeline may explicitly transform CSR features to dense output before fitting.
+The native LDA constructor retains solver='lsqr'; specify solver='svd' for the
+sklearn constructor solver. Existing numerical and covariance limits still apply.
+
+Shared discriminant limits clarified during composition validation:
+- Fitted LDA supports CSR classifier responses through sparse affine evaluation;
+  LDA and QDA training remain dense-only. QDA CSR responses remain unsupported.
+- Shared LDA predict_proba rejects the single-class case, matching the failure
+  of sklearn 1.6.1; the standalone Fortran one-class probability extension is
+  retained. Single-class fitting and decision scores are supported.
+- Singular unregularized QDA covariance can produce SVD-dependent raw scores.
+  Ordinary Bagging comparisons use full-rank fixtures; exact raw-score parity
+  for singular QDA covariance is not claimed.

@@ -5300,3 +5300,9 @@ Pipeline calibration integration follows scikit-learn 1.6.1 calibration.py,
 pipeline.py, frozen/_frozen.py, utils/_response.py and utils/_tags.py
 (BSD-3-Clause; retained scikit-learn COPYING). Typed classifier-fit, storage
 decision and input-tag bridges are original MIT integration.
+
+
+Shared discriminant classifier shapes, single-class LDA and coefficient-based
+selection follow scikit-learn 1.6.1 discriminant_analysis.py, calibration.py,
+feature_selection/_base.py and _rfe.py (BSD-3-Clause; retained COPYING).
+Typed shared-dispatch and storage/weight adapters are MIT integration.

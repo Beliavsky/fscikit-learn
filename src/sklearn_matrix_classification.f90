@@ -2,6 +2,7 @@
 ! Cycle-free typed Pipeline bridges and response storage are MIT integration.
 module sklearn_matrix_classification
  use sklearn_bagging,only:bagging_classifier,bagging_has_decision
+ use sklearn_discriminant_analysis,only:quadratic_discriminant_analysis
  use sklearn_common,only:dp,require,unique_labels
  use sklearn_sparse,only:csr_matrix
  use sklearn_sparse_base_dispatch,only:sparse_train_classifier,sparse_labels,sparse_probabilities,sparse_decisions
@@ -278,6 +279,7 @@ contains
   class default
    if(method=='predict_log_proba')then
     select type(model)
+    class is(quadratic_discriminant_analysis);response%values=model%predict_log_proba(x);return
     type is(gaussian_nb);response%values=model%predict_log_proba(x);return
     class is(multinomial_nb);response%values=model%predict_log_proba(x);return
     type is(sgd_classifier);response%values=model%predict_log_proba(x);return

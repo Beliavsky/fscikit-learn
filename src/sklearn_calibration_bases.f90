@@ -3,6 +3,7 @@
 module sklearn_calibration_bases
   use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_feature_storage,only:composition_matrix
+  use sklearn_discriminant_analysis,only:quadratic_discriminant_analysis
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix
   use sklearn_tree,only:decision_tree_classifier
@@ -24,6 +25,7 @@ contains
     class(*),intent(in)::model
     ok=.true.
     select type(model)
+    class is(quadratic_discriminant_analysis)
     class is(dense_transformer)
       ok=model%bridge_kind()==1.and.model%bridge_supports('fit_classification').and. &
         (model%bridge_supports('decision_function').or.model%bridge_supports('predict_proba'))
@@ -44,6 +46,9 @@ contains
     class(*),intent(in)::model
     integer,allocatable::labels(:)
     select type(model)
+    class is(quadratic_discriminant_analysis)
+      call require(allocated(model%classes_),'prefit calibration estimator is not fitted')
+      labels=model%classes_
     class is(dense_transformer)
       call require(model%is_fitted(),'prefit calibration estimator is not fitted')
       labels=model%bridge_classes()
@@ -108,6 +113,7 @@ contains
     ! sklearn 1.6.1 still weights calibration when fit does not accept weights.
     weighted=present(sample_weight)
     select type(model)
+    class is(quadratic_discriminant_analysis);weighted=.false.
     type is(mlp_classifier);weighted=.false.
     type is(passive_aggressive_classifier);weighted=.false.
     end select

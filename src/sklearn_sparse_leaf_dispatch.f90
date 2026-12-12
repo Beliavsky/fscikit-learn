@@ -6,6 +6,7 @@ module sklearn_sparse_leaf_dispatch
  use sklearn_adaboost_regression,only:adaboost_regressor
  use sklearn_tree,only:decision_tree_classifier,decision_tree_regressor
  use sklearn_common,only:dp,require
+ use sklearn_discriminant_analysis,only:linear_discriminant_analysis,lda_classifier_coefficients
  use sklearn_sparse,only:csr_matrix
  use sklearn_linear_model,only:linear_regression,ridge,elastic_net,logistic_regression,perceptron, &
    passive_aggressive_classifier,passive_aggressive_regressor,huber_regressor,ransac_regressor,tweedie_regressor
@@ -161,6 +162,19 @@ contains
   type(csr_matrix),intent(in)::x
   integer,allocatable::values(:)
   select type(model)
+  class is(linear_discriminant_analysis)
+   block
+    real(dp),allocatable::scores(:,:)
+    integer::i
+    scores=lda_csr_decisions(model,x);allocate(values(x%n_rows))
+    if(size(model%classes_)==2)then
+     values=merge(model%classes_(2),model%classes_(1),scores(:,1)>0)
+    else
+     do i=1,x%n_rows
+      values(i)=model%classes_(maxloc(scores(i,:),dim=1))
+     enddo
+    endif
+   end block
   class is(decision_tree_classifier);values=model%predict(x)
   type is(gradient_boosting_classifier);values=model%predict(x)
   type is(adaboost_classifier);values=model%predict(x)
@@ -227,6 +241,29 @@ contains
   type(csr_matrix),intent(in)::x
   real(dp),allocatable::values(:,:)
   select type(model)
+  class is(linear_discriminant_analysis)
+   block
+    real(dp),allocatable::scores(:,:)
+    real(dp)::e
+    integer::i
+    call require(size(model%classes_)>1,'sklearn single-class LDA predict_proba has no two-dimensional decision array')
+    scores=lda_csr_decisions(model,x);allocate(values(x%n_rows,size(model%classes_)))
+    if(size(model%classes_)==2)then
+     do i=1,x%n_rows
+      if(scores(i,1)>=0)then
+       values(i,2)=1/(1+exp(-scores(i,1)))
+      else
+       e=exp(scores(i,1));values(i,2)=e/(1+e)
+      endif
+      values(i,1)=1-values(i,2)
+     enddo
+    else
+     do i=1,x%n_rows
+      values(i,:)=exp(scores(i,:)-maxval(scores(i,:)))
+      values(i,:)=values(i,:)/sum(values(i,:))
+     enddo
+    endif
+   end block
   class is(decision_tree_classifier);values=model%predict_proba(x)
   type is(gradient_boosting_classifier);values=model%predict_proba(x)
   type is(adaboost_classifier);values=model%predict_proba(x)
@@ -255,6 +292,7 @@ contains
   type(csr_matrix),intent(in)::x
   real(dp),allocatable::values(:,:)
   select type(model)
+  class is(linear_discriminant_analysis);values=lda_csr_decisions(model,x)
   type is(gradient_boosting_classifier);values=model%decision_function(x)
   type is(adaboost_classifier);values=model%decision_function(x)
   class is(logistic_regression);values=model%decision_function(x)
@@ -266,5 +304,18 @@ contains
   type is(nu_svc);values=model%decision_function(x)
   class default;call require(.false.,'Pipeline final estimator has no native CSR decisions bridge')
   end select
+ end function
+ function lda_csr_decisions(model,x)result(values)
+  class(linear_discriminant_analysis),intent(in)::model
+  type(csr_matrix),intent(in)::x
+  real(dp),allocatable::values(:,:),coef(:,:),bias(:)
+  coef=lda_classifier_coefficients(model)
+  call require(x%n_rows>0.and.x%n_cols==model%n_features_in_,'LDA CSR query shape mismatch')
+  if(size(model%classes_)==2)then
+   bias=model%intercept_(2:2)-model%intercept_(1:1)
+  else
+   bias=model%intercept_
+  endif
+  values=x%matmul(transpose(coef))+spread(bias,1,x%n_rows)
  end function
 end module

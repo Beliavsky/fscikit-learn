@@ -5,6 +5,7 @@ module sklearn_base_dispatch
   use sklearn_quantile,only:quantile_regressor
   use sklearn_classic_gradient_boosting,only:gradient_boosting_regressor,gradient_boosting_classifier
   use sklearn_model_selection, only: ridge_cv
+  use sklearn_discriminant_analysis,only:quadratic_discriminant_analysis,linear_discriminant_analysis,discriminant_classifier_decisions
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels,label_index
   use sklearn_linear_model, only: linear_regression,ridge,elastic_net,logistic_regression,perceptron, &
     passive_aggressive_classifier,passive_aggressive_regressor,ransac_regressor,theil_sen_regressor,huber_regressor,tweedie_regressor,bayesian_ridge
@@ -31,6 +32,7 @@ contains
     class(*), intent(in) :: model
     ok=.false.
     select type(model)
+    class is(quadratic_discriminant_analysis);ok=allocated(model%classes_)
     type is(svr);ok=allocated(model%support_)
     type is(nu_svr);ok=allocated(model%support_)
     type is(linear_svr);ok=allocated(model%coef_)
@@ -86,6 +88,9 @@ contains
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: weights(:)
     select type(model)
+    class is(quadratic_discriminant_analysis)
+      call require(.not.present(weights),'discriminant fit has no sample_weight in sklearn 1.6.1')
+      call model%fit(x,y)
     type is(mlp_classifier)
       call require(.not.present(weights),'MLP fit has no sample_weight in sklearn 1.6.1')
       call model%fit(x,y)
@@ -210,6 +215,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: values(:)
     select type(model)
+    class is(quadratic_discriminant_analysis);values=model%predict(x)
     type is(mlp_classifier);values=model%predict(x)
     class is(logistic_regression)
       values=model%predict(x)
@@ -293,6 +299,10 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:,:)
     select type(model)
+    class is(linear_discriminant_analysis)
+      call require(size(model%classes_)>1,'sklearn single-class LDA predict_proba has no two-dimensional decision array')
+      values=model%predict_proba(x)
+    class is(quadratic_discriminant_analysis);values=model%predict_proba(x)
     type is(nu_svc);values=model%predict_proba(x)
     type is(svc);values=model%predict_proba(x)
     type is(mlp_classifier);values=model%predict_proba(x)
@@ -330,6 +340,7 @@ contains
     ok=.true.
     if(classifier) then
       select type(model)
+      class is(quadratic_discriminant_analysis)
       type is(mlp_classifier)
       type is(adaboost_classifier)
       class is(logistic_regression)
@@ -414,6 +425,7 @@ contains
     class(*), intent(in) :: model
     ok=.true.
     select type(model)
+    class is(quadratic_discriminant_analysis)
     type is(nu_svc);ok=model%probability
     type is(svc);ok=model%probability
     type is(mlp_classifier)
@@ -437,6 +449,7 @@ contains
     class(*), intent(in) :: model
     integer, allocatable :: values(:)
     select type(model)
+    class is(quadratic_discriminant_analysis);values=model%classes_
     type is(mlp_classifier);values=model%classes_
     class is(logistic_regression)
       values=model%classes_
@@ -480,6 +493,7 @@ contains
     class(*), intent(in) :: model
     ok=.true.
     select type(model)
+    class is(quadratic_discriminant_analysis)
     class is(logistic_regression)
     type is(sgd_classifier)
     type is(perceptron)
@@ -500,6 +514,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: value(:,:)
     select type(model)
+    class is(quadratic_discriminant_analysis);value=discriminant_classifier_decisions(model,x)
     class is(logistic_regression)
       value=model%decision_function(x)
     type is(sgd_classifier)

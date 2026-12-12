@@ -5,6 +5,7 @@ module sklearn_model_selection_features
   use sklearn_adaboost_regression,only:adaboost_regressor
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit
   use sklearn_sgd_clone, only: reset_sgd_fit
+  use sklearn_discriminant_analysis,only:linear_discriminant_analysis,lda_classifier_coefficients
   use sklearn_common, only: dp,require,check_x,check_xy,argsort
   use sklearn_feature_extraction, only: feature_string
   use sklearn_linear_model, only: linear_regression,ridge,elastic_net,lasso,elastic_net_cv,lasso_cv, &
@@ -155,6 +156,9 @@ contains
         else
           if(allocated(model%coef_))vector=model%coef_
         end if
+      class is(linear_discriminant_analysis)
+        if(allocated(model%coef_))values=lda_classifier_coefficients(model)
+        matrix=.true.
       class is(logistic_regression)
         if(allocated(model%coef_)) values=model%coef_
         matrix=.true.

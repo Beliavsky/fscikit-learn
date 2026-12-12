@@ -1,3 +1,5 @@
+! Shared classifier shapes follow sklearn 1.6.1 discriminant_analysis.py.
+! Retained upstream BSD notices; typed classifier integration is MIT.
 module sklearn_discriminant_analysis
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_quiet_nan,ieee_positive_inf,ieee_negative_inf
   use,intrinsic::ieee_exceptions
@@ -9,6 +11,7 @@ module sklearn_discriminant_analysis
   implicit none
   private
   public :: linear_discriminant_analysis,quadratic_discriminant_analysis
+  public :: discriminant_classifier_decisions,lda_classifier_coefficients
   type :: qda_subspace
     real(dp),allocatable::rotations(:,:),scalings(:)
     integer::rank=0
@@ -46,6 +49,39 @@ module sklearn_discriminant_analysis
     procedure :: fit_transform=>lda_fit_transform
   end type
 contains
+  function discriminant_classifier_decisions(model,x)result(values)
+    class(quadratic_discriminant_analysis),intent(in)::model
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:),raw(:,:),bias(:)
+    select type(model)
+    class is(linear_discriminant_analysis)
+      raw=lda_classifier_coefficients(model)
+      call check_xy(transpose(x),size(raw,2))
+      if(size(model%classes_)==2)then
+        bias=model%intercept_(2:2)-model%intercept_(1:1)
+      else
+        bias=model%intercept_
+      endif
+      values=matmul(x,transpose(raw))+spread(bias,1,size(x,1))
+      return
+    end select
+    raw=model%decision_function(x)
+    if(size(model%classes_)==2)then
+      values=raw(:,2:2)-raw(:,1:1)
+    else
+      values=raw
+    endif
+  end function
+  function lda_classifier_coefficients(model)result(values)
+    class(linear_discriminant_analysis),intent(in)::model
+    real(dp),allocatable::values(:,:)
+    call require(allocated(model%coef_),'LDA is not fitted')
+    if(size(model%classes_)==2)then
+      values=model%coef_(2:2,:)-model%coef_(1:1,:)
+    else
+      values=model%coef_
+    endif
+  end function
   subroutine class_statistics(self,x,y,allow_singletons,store_covariance)
     class(quadratic_discriminant_analysis), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -57,7 +93,13 @@ contains
     singleton=.false.;if(present(allow_singletons)) singleton=allow_singletons
     store=.true.;if(present(store_covariance)) store=store_covariance
     call check_xy(x,size(y)); self%classes_=unique_labels(y); k=size(self%classes_)
-    n=size(y); p=size(x,2); call require(k>=2,'discriminant analysis requires at least two classes')
+    n=size(y);p=size(x,2)
+    select type(self)
+    class is(linear_discriminant_analysis)
+      call require(k>=1,'LDA requires at least one class')
+    class default
+      call require(k>=2,'discriminant analysis requires at least two classes')
+    end select
     self%priors_normalized_=.false.
     select type(self)
     class is(linear_discriminant_analysis)
@@ -242,7 +284,7 @@ contains
       call lda_svd_fit(self,x,y)
       return
     end if
-    call class_statistics(self,x,y,self%solver=='eigen'.or.self%shrinkage_mode=='auto'.or.allocated(self%priors))
+    call class_statistics(self,x,y,.true.)
     p=size(x,2);allocate(pooled(p,p));pooled=0
     if(self%shrinkage_mode=='auto') self%reference_class_=findloc(self%priors_>0,.true.,dim=1)
     if(allocated(self%priors).and.self%solver=='lsqr') &
@@ -439,7 +481,7 @@ contains
     within=v(:,:r)/spread(std,2,r)/spread(s(:r),1,p)
     between=matmul(self%means_-spread(self%xbar_,1,k),within)
     do c=1,k
-      between(c,:)=between(c,:)*sqrt(real(n,dp)*self%priors_(c)/(k-1))
+      between(c,:)=between(c,:)*sqrt(real(n,dp)*self%priors_(c)/max(1,k-1))
     end do
     call lda_thin_svd(between,s,u,v);total=sum(s*s)
     if(total>0) then

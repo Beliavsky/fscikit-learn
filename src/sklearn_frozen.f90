@@ -7,6 +7,7 @@ module sklearn_frozen
   use sklearn_mixture_protocol,only:component_predictor_supported
   use sklearn_sparse_leaf_dispatch,only:sparse_probabilities,sparse_decisions
   use sklearn_pairwise_protocol,only:component_pairwise
+  use sklearn_discriminant_analysis,only:quadratic_discriminant_analysis
   use sklearn_common, only: dp,require
   use sklearn_transformer_protocol, only: dense_transformer
   use sklearn_feature_extraction, only: feature_string
@@ -234,6 +235,7 @@ contains
       n=kmeans_features(model);return
     end if
     select type(model)
+    class is(quadratic_discriminant_analysis);n=model%n_features_in_
     class is(dense_transformer);n=model%bridge_features()
     type is(mlp_classifier);n=model%n_features_in_
     type is(mlp_regressor);n=model%n_features_in_
@@ -497,6 +499,7 @@ contains
     integer :: i,j
     call ready(self,'predict_log_proba')
     select type(model=>self%estimator)
+    class is(quadratic_discriminant_analysis);y=model%predict_log_proba(x);return
     class is(dense_transformer);y=model%bridge_log_proba(x);return
     type is(gaussian_nb);y=model%predict_log_proba(x);return
     class is(multinomial_nb);y=model%predict_log_proba(x);return
