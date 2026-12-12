@@ -22239,8 +22239,8 @@ kernel-PCA routing are unavailable. No new runtime dependency is added.
 Isomap is accepted as a transformer in Pipeline, FeatureUnion and
 ColumnTransformer. Dense feature input and dense/CSR precomputed distance
 input use the estimator's existing fit, fit_transform and transform methods.
-CSR feature matrices remain unsupported by the native Isomap implementation;
-this integration does not silently densify them. Isomap emits dense coordinates
+CSR feature support is described in the following sparse-feature section;
+sparse input is not silently densified. Isomap emits dense coordinates
 and isomap0, isomap1, ... feature names. It has no inverse_transform or score.
 
 Parameter search accepts n_neighbors, radius, n_components, eigen_solver, tol,
@@ -22256,3 +22256,28 @@ train-by-train distance slicing for Isomap. Use dense feature input for the
 validated Pipeline/GridSearchCV path. Unsupported Source constructor controls
 (neighbors_algorithm, n_jobs and metric_params) are not added here. A borrowed
 RNG argument on direct Isomap fitting is not an estimator random_state parameter.
+
+### Isomap sparse feature matrices (2026-12-12)
+
+Isomap now accepts CSR feature matrices as well as CSR precomputed distances.
+Sparse feature fitting retains an owned CSR training copy; x_fit_ remains
+unallocated. No dense sample-by-feature training array is retained. The dense
+sample-by-sample distances, graph/geodesics and eigensystem remain necessary
+for this Isomap implementation. Dense and CSR queries can be mixed with either
+dense or CSR feature training input. Dense refits clear the private sparse copy,
+and constructor-only cloning clears both storage forms.
+
+Sparse feature metrics match sklearn 1.6.1's brute-neighbor options: euclidean,
+l2, manhattan, cityblock, l1 and cosine. metric='minkowski' resolves p=1 to
+manhattan and p=2 to euclidean; other powers are rejected for sparse features.
+The fitted metric and p remain in effect if constructor fields are later edited.
+Fixed-count/radius neighborhoods and disconnected-feature-graph completion
+use the existing Isomap paths. CSR precomputed graphs keep their distinct
+missing-entry semantics and existing disconnected-graph restriction.
+
+Pipeline, FeatureUnion and ColumnTransformer use these CSR feature methods
+through the existing storage adapters. This supersedes earlier notes that
+Isomap CSR input required precomputed distances. Unsupported dense metric
+aliases and Source neighbors_algorithm/n_jobs/metric_params controls are not
+expanded by this change. The precomputed-distance CV input-tag limitation
+also remains as documented above.

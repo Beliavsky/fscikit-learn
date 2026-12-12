@@ -8,6 +8,8 @@ module sklearn_manifold
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_positive_inf,ieee_quiet_nan
   use sklearn_tsne, only: tsne,trustworthiness
   use sklearn_model_distances, only: pairwise_distances
+  use sklearn_pairwise_distances,only:sparse_distances=>pairwise_distances
+  use sklearn_neighbor_sparse_query,only:sparse_training_kneighbors,sparse_kneighbors,sparse_radius_graph
   use sklearn_kernel_pca, only: kernel_pca
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_spectral, only: spectral_embedding
@@ -24,6 +26,7 @@ module sklearn_manifold
     real(dp) :: p=2
     real(dp), allocatable :: x_fit_(:,:),dist_matrix_(:,:),embedding_(:,:)
     type(kernel_pca) :: kernel_pca_
+    type(csr_matrix),allocatable,private::x_sparse_fit_
     real(dp) :: radius=-1
     character(8) :: path_method='auto'
     integer :: n_features_in_=0,n_samples_fit_=0,n_features_out_=0
@@ -136,6 +139,7 @@ contains
       d=pairwise_distances(x,x,self%metric_fit_,self%p_fit_)
     end if
     input=csr_from_dense(d,.true.);graph=selected_graph(self,input,.true.)
+    if(allocated(self%x_sparse_fit_))deallocate(self%x_sparse_fit_)
     self%x_fit_=x;self%n_features_in_=size(x,2)
     call embed(self,graph,d,random_state)
   end subroutine
@@ -144,13 +148,42 @@ contains
     type(csr_matrix), intent(in) :: x
     type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix) :: graph
-    call require(self%metric=='precomputed','CSR Isomap requires metric=precomputed')
-    call x%validate();call require(x%n_rows==x%n_cols,'Isomap precomputed fit distances must be square')
-    call parameters(self,x%n_rows);graph=selected_graph(self,x,.true.)
-    if(allocated(self%x_fit_)) deallocate(self%x_fit_)
+    integer,allocatable::ids(:,:)
+    real(dp),allocatable::d(:,:),neighbor_distances(:,:)
+    call x%validate();call require(x%n_cols>0,'Isomap requires at least one feature')
+    call parameters(self,x%n_rows)
+    if(allocated(self%x_fit_))deallocate(self%x_fit_)
+    if(allocated(self%x_sparse_fit_))deallocate(self%x_sparse_fit_)
     self%n_features_in_=x%n_cols
-    call embed(self,graph,random_state=random_state)
+    if(self%metric_fit_=='precomputed')then
+      call require(x%n_rows==x%n_cols,'Isomap precomputed fit distances must be square')
+      graph=selected_graph(self,x,.true.)
+      call embed(self,graph,random_state=random_state)
+    else
+      d=sparse_distances(x,metric=sparse_metric(self))
+      self%x_sparse_fit_=x
+      if(self%neighbors_fit_>0)then
+        call sparse_training_kneighbors(self%x_sparse_fit_,neighbor_distances,ids,self%neighbors_fit_, &
+          sparse_metric(self),.false.,self%p_fit_)
+        graph=feature_neighbors(neighbor_distances,ids,self%n_samples_fit_)
+      else
+        graph=sparse_radius_graph(self%x_sparse_fit_,radius=self%radius_fit_,metric=sparse_metric(self), &
+          sort_results=.false.,power=self%p_fit_,include_self=.false.)
+      end if
+      call embed(self,graph,d,random_state)
+    end if
   end subroutine
+  function sparse_metric(self)result(metric)
+    class(isomap),intent(in)::self
+    character(16)::metric
+    metric=self%metric_fit_
+    if(metric=='minkowski')then
+      if(self%p_fit_==1)metric='manhattan'
+      if(self%p_fit_==2)metric='euclidean'
+    end if
+    call require(any(metric==[character(16)::'euclidean','l2','manhattan','cityblock','l1','cosine']), &
+      'Isomap metric is not valid for sparse feature input')
+  end function
   subroutine embed(self,neighbors,full_distances,random_state)
     class(isomap), intent(inout) :: self
     type(csr_matrix), intent(in) :: neighbors
@@ -311,6 +344,8 @@ contains
     call require(size(x,2)==self%n_features_in_,'Isomap query feature count mismatch')
     if(self%metric_fit_=='precomputed') then
       d=x
+    else if(allocated(self%x_sparse_fit_))then
+      input=feature_query_dense(self,x);z=project(self,input,.true.);return
     else
       d=pairwise_distances(x,self%x_fit_,self%metric_fit_,self%p_fit_)
     end if
@@ -319,19 +354,79 @@ contains
   function isomap_transform_sparse(self,x) result(z)
     class(isomap), intent(in) :: self
     type(csr_matrix), intent(in) :: x
-    real(dp), allocatable :: z(:,:)
+    real(dp), allocatable :: z(:,:),d(:,:)
+    type(csr_matrix)::input
     call require(allocated(self%embedding_),'Isomap is not fitted')
-    call require(self%metric_fit_=='precomputed','CSR Isomap query requires metric=precomputed')
-    z=project(self,x)
+    call x%validate()
+    call require(x%n_cols==self%n_features_in_,'Isomap query feature count mismatch')
+    if(self%metric_fit_=='precomputed')then
+      z=project(self,x)
+    else
+      input=feature_query_sparse(self,x);z=project(self,input,.true.)
+    end if
   end function
-  function project(self,input) result(z)
+  function feature_neighbors(distances,indices,n)result(graph)
+    real(dp),intent(in)::distances(:,:)
+    integer,intent(in)::indices(:,:),n
+    type(csr_matrix)::graph
+    integer::m,k,i
+    m=size(indices,1);k=size(indices,2)
+    call require(int(m,8)*k<huge(1),'Isomap neighbor graph exceeds integer capacity')
+    graph%n_rows=m;graph%n_cols=n;graph%indptr=[(1+i*k,i=0,m)]
+    graph%indices=reshape(transpose(indices),[m*k]);graph%data=reshape(transpose(distances),[m*k])
+  end function
+  function feature_query_dense(self,x)result(graph)
+    class(isomap),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    type(csr_matrix)::graph
+    integer,allocatable::ids(:,:)
+    real(dp),allocatable::d(:,:)
+    if(self%neighbors_fit_>0)then
+      call sparse_kneighbors(self%x_sparse_fit_,x,d,ids,self%neighbors_fit_,sparse_metric(self),self%p_fit_)
+      graph=feature_neighbors(d,ids,self%n_samples_fit_)
+    else
+      graph=sparse_radius_graph(self%x_sparse_fit_,x,self%radius_fit_,sparse_metric(self),.false.,self%p_fit_)
+    end if
+  end function
+  function feature_query_sparse(self,x)result(graph)
+    class(isomap),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::graph,training
+    integer,allocatable::ids(:,:)
+    real(dp),allocatable::d(:,:)
+    if(allocated(self%x_sparse_fit_))then
+      training=self%x_sparse_fit_
+      if(self%neighbors_fit_>0)then
+        call sparse_kneighbors(training,x,d,ids,self%neighbors_fit_,sparse_metric(self),self%p_fit_)
+      else
+        graph=sparse_radius_graph(training,x,self%radius_fit_,sparse_metric(self),.false.,self%p_fit_)
+      end if
+    else
+      if(self%neighbors_fit_>0)then
+        call sparse_kneighbors(self%x_fit_,x,d,ids,self%neighbors_fit_,sparse_metric(self),self%p_fit_)
+      else
+        graph=sparse_radius_graph(self%x_fit_,x,self%radius_fit_,sparse_metric(self),.false.,self%p_fit_)
+      end if
+    end if
+    if(self%neighbors_fit_>0)graph=feature_neighbors(d,ids,self%n_samples_fit_)
+  end function
+  function project(self,input,selected) result(z)
     class(isomap), intent(in) :: self
     type(csr_matrix), intent(in) :: input
+    logical,optional,intent(in)::selected
     real(dp), allocatable :: z(:,:),geodesic(:,:)
     type(csr_matrix) :: neighbors
     real(dp) :: candidate
     integer :: i,j,t,k
-    neighbors=selected_graph(self,input,.false.)
+    if(present(selected))then
+      if(selected)then
+        neighbors=input
+      else
+        neighbors=selected_graph(self,input,.false.)
+      end if
+    else
+      neighbors=selected_graph(self,input,.false.)
+    end if
     allocate(geodesic(input%n_rows,self%n_samples_fit_));geodesic=ieee_value(0._dp,ieee_positive_inf)
     do i=1,input%n_rows
       call require(neighbors%indptr(i+1)>neighbors%indptr(i),'Isomap query has no neighbors within radius')

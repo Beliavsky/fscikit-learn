@@ -133,7 +133,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | murmurhash | `murmurhash3_32` | Raw-byte/UTF-8 and bounded integer/boolean keys; int32 arrays through rank 15; uint32 seeds and signed/positive results in portable int64 storage |
 | random_projection | `gaussian_random_projection`, `sparse_random_projection`; `johnson_lindenstrauss_min_dim` | Gaussian/three-point random matrices, dense storage, automatic JL dimension, cached or on-demand pseudoinverse |
 | kernel_pca | `kernel_pca` | Dense/CSR designs and mixed queries; centered linear/RBF/polynomial/sigmoid/cosine/dense-precomputed Gram matrices; dense Jacobi, seeded randomized-SVD or ARPACK eigensolver with automatic selection; out-of-sample transform and learned kernel-ridge pre-images |
-| manifold | `isomap`, `tsne`; `trustworthiness`; re-exports `spectral_embedding`, `mds`, `locally_linear_embedding` | Isomap radius/fixed-count graphs, dense/CSR precomputed distances and FW/Dijkstra paths; exact and Barnes-Hut t-SNE with sparse affinities, CSR distances, adaptive gains and two-stage momentum; neighborhood rank trustworthiness; spectral embedding; metric/nonmetric SMACOF; dense standard/Hessian/modified LLE and LTSA with barycentric query transforms |
+| manifold | `isomap`, `tsne`; `trustworthiness`; re-exports `spectral_embedding`, `mds`, `locally_linear_embedding` | Isomap radius/fixed-count graphs, CSR feature input, dense/CSR precomputed distances and FW/Dijkstra paths; exact and Barnes-Hut t-SNE with sparse affinities, CSR distances, adaptive gains and two-stage momentum; neighborhood rank trustworthiness; spectral embedding; metric/nonmetric SMACOF; dense standard/Hessian/modified LLE and LTSA with barycentric query transforms |
 | spectral | `spectral_embedding` | Dense Jacobi, shift-invert ARPACK and standard LOBPCG eigensolvers; RBF, symmetrized nearest-neighbor or precomputed affinity; degree normalization; connected-component count |
 | density | `kernel_density` | KD/Ball-tree log densities with six kernels; Minkowski-family metrics and feature weights; query tolerances/traversal controls; sample weights and bandwidth rules; NumPy-compatible Gaussian/tophat draws |
 | outlier | `local_outlier_factor` | Training outlier scores and novelty detection, automatic/percentile threshold, Minkowski and other supported pairwise metrics |
@@ -32870,3 +32870,45 @@ validation/check_isomap_composition.py. The latter checks installed sklearn
 1.6.1, runs checked/O3 references, audits and removes its owned build directory.
 CSR feature input and Source neighbors_algorithm/n_jobs/metric_params remain
 unsupported; Source's absent pairwise tag limits precomputed-distance CV.
+
+## Isomap sparse feature input (2026-12-12)
+
+Isomap now retains CSR feature training data and supports dense/CSR queries,
+including Pipeline, FeatureUnion and ColumnTransformer storage dispatch.
+Euclidean/l2, Manhattan/cityblock/l1, cosine and Minkowski p=1/2 follow Source
+sparse-neighbor options. Other sparse Minkowski powers are rejected. Dense
+refits and constructor-only cloning clear the sparse training copy. This
+supersedes earlier notes that Isomap CSR input required precomputed distances.
+The algorithm still stores dense sample-by-sample geodesics and eigenvectors.
+
+Validation against installed sklearn 1.6.1: checked and scoped -O3 manifold
+builds each passed 10 native suites, three rejection guards and 64 Source
+configurations. Each profile compared 37,632 scalar distances, embedding/query
+coordinates and reconstruction errors. Maximum absolute difference was
+6.822320486321587e-14; tolerances were rtol=2e-7, atol=2e-8. Configurations cover
+eight metric/p combinations, fixed-count/radius neighborhoods, canonical and
+unsorted CSR training, dense/CSR queries, FW/Dijkstra paths and cosine zero
+rows under radius neighborhoods. Native checks also cover 200,000-column CSR
+storage, dense/sparse refits, clone reset, compositions and invalid sparse
+metric, query-width and NaN input. Existing solver, graph, composition and
+vector/matrix-search suites passed.
+
+The initial strict comparison exposed an unsorted-l2 graph mismatch (case 18,
+maximum absolute difference 5.551754478987762). Source uses metric-specific
+sparse-neighbor reduction backends whose raw unsorted-row behavior differs
+from public pairwise distances. Isomap now reuses the existing native sparse
+neighbor backend for training/query selection and edge distances. Public
+pairwise distances supply feature-component completion distances. This fixed
+the mismatch without changing the fixture or tolerances. Initial strict
+reports remain under initial_strict; final Source warnings were zero.
+
+Inputs were frozen during each build/check, and the failed checker terminated
+before production edits. The changed module and its dependents were rebuilt
+in the same owned consumer after the initial fresh build. Final input,
+artifact, binary and retained evidence SHA-256 audits passed. The complete
+owned temporary workspace was removed (677,733,957 logical bytes); all 335
+retained evidence files passed the post-cleanup audit. About 16.4 GiB free
+remained. Reports are local and ignored under
+validation/results/isomap_sparse_features. Reproduce with
+validation/build_isomap_sparse_features.py and then
+validation/check_isomap_sparse_features.py (sklearn 1.6.1 required).

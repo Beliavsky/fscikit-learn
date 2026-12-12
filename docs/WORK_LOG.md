@@ -24917,3 +24917,45 @@ validation/check_isomap_composition.py. The latter checks installed sklearn
 1.6.1, runs checked/O3 references, audits and removes its owned build directory.
 CSR feature input and Source neighbors_algorithm/n_jobs/metric_params remain
 unsupported; Source's absent pairwise tag limits precomputed-distance CV.
+
+## Isomap sparse feature input (2026-12-12)
+
+Isomap now retains CSR feature training data and supports dense/CSR queries,
+including Pipeline, FeatureUnion and ColumnTransformer storage dispatch.
+Euclidean/l2, Manhattan/cityblock/l1, cosine and Minkowski p=1/2 follow Source
+sparse-neighbor options. Other sparse Minkowski powers are rejected. Dense
+refits and constructor-only cloning clear the sparse training copy. This
+supersedes earlier notes that Isomap CSR input required precomputed distances.
+The algorithm still stores dense sample-by-sample geodesics and eigenvectors.
+
+Validation against installed sklearn 1.6.1: checked and scoped -O3 manifold
+builds each passed 10 native suites, three rejection guards and 64 Source
+configurations. Each profile compared 37,632 scalar distances, embedding/query
+coordinates and reconstruction errors. Maximum absolute difference was
+6.822320486321587e-14; tolerances were rtol=2e-7, atol=2e-8. Configurations cover
+eight metric/p combinations, fixed-count/radius neighborhoods, canonical and
+unsorted CSR training, dense/CSR queries, FW/Dijkstra paths and cosine zero
+rows under radius neighborhoods. Native checks also cover 200,000-column CSR
+storage, dense/sparse refits, clone reset, compositions and invalid sparse
+metric, query-width and NaN input. Existing solver, graph, composition and
+vector/matrix-search suites passed.
+
+The initial strict comparison exposed an unsorted-l2 graph mismatch (case 18,
+maximum absolute difference 5.551754478987762). Source uses metric-specific
+sparse-neighbor reduction backends whose raw unsorted-row behavior differs
+from public pairwise distances. Isomap now reuses the existing native sparse
+neighbor backend for training/query selection and edge distances. Public
+pairwise distances supply feature-component completion distances. This fixed
+the mismatch without changing the fixture or tolerances. Initial strict
+reports remain under initial_strict; final Source warnings were zero.
+
+Inputs were frozen during each build/check, and the failed checker terminated
+before production edits. The changed module and its dependents were rebuilt
+in the same owned consumer after the initial fresh build. Final input,
+artifact, binary and retained evidence SHA-256 audits passed. The complete
+owned temporary workspace was removed (677,733,957 logical bytes); all 335
+retained evidence files passed the post-cleanup audit. About 16.4 GiB free
+remained. Reports are local and ignored under
+validation/results/isomap_sparse_features. Reproduce with
+validation/build_isomap_sparse_features.py and then
+validation/check_isomap_sparse_features.py (sklearn 1.6.1 required).
