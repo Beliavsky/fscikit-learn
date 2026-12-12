@@ -1,6 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
-  use sklearn_gp_search,only:set_gp_parameter
+  use sklearn_gp_search,only:set_gp_parameter,set_gp_kernel_batch
   use sklearn_kmeans_search,only:kmeans_supported,reset_kmeans_fit,set_kmeans_parameter, &
     fit_kmeans_model,predict_kmeans_model,score_kmeans_model
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
@@ -204,10 +204,14 @@ contains
       classifier=.true.
     end select
   end function
-  recursive subroutine set_parameter(model,name,value)
+  recursive subroutine set_parameter(model,name,value,paired_bounds,batch,origin,consumed)
     class(*), intent(inout) :: model
     character(*), intent(in) :: name
     type(parameter_value), intent(in) :: value
+    type(parameter_value), optional, intent(in) :: paired_bounds
+    type(parameter_set),optional,intent(in)::batch
+    character(*),optional,intent(in)::origin
+    logical,optional,intent(inout)::consumed(:)
     integer :: separator,step,i
     logical :: done
     type(parameter_set)::mlp_parameters
@@ -220,7 +224,10 @@ contains
       allocate(mlp_parameters%items(1));mlp_parameters%items(1)%name=name;mlp_parameters%items(1)%value=value
       call set_mlp_params(model,mlp_parameters);return
     end select
-    call set_gp_parameter(model,name,value,done);if(done)return
+    if(present(batch).and.present(origin).and.present(consumed))then
+      call set_gp_kernel_batch(model,name,batch,origin,consumed,done);if(done)return
+    endif
+    call set_gp_parameter(model,name,value,done,paired_bounds);if(done)return
     separator=index(name,'__')
     if(separator>0) then
       call require(separator>1.and.separator+1<len(name),'search invalid nested parameter name')
@@ -228,16 +235,16 @@ contains
       type is(bagging_classifier)
         call require(name(:separator-1)=='estimator','search unknown Bagging child')
         call require(allocated(model%estimator),'search Bagging estimator is unallocated')
-        call set_parameter(model%estimator,name(separator+2:),value);return
+        call set_parameter(model%estimator,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
       type is(bagging_regressor)
         call require(name(:separator-1)=='estimator','search unknown Bagging child')
         call require(allocated(model%estimator),'search Bagging estimator is unallocated')
-        call set_parameter(model%estimator,name(separator+2:),value);return
+        call set_parameter(model%estimator,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
       type is(pipeline)
         step=model%named_step_index(name(:separator-1));call require(step>0,'search unknown Pipeline step')
         call require(model%steps(step)%action=='model','search cannot set nested parameter on passthrough')
         call require(allocated(model%steps(step)%model),'search Pipeline child is unallocated')
-        call set_parameter(model%steps(step)%model,name(separator+2:),value);return
+        call set_parameter(model%steps(step)%model,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
       type is(feature_union)
         step=0
         if(allocated(model%transformer_list))then
@@ -250,12 +257,12 @@ contains
         call require(step>0,'search unknown FeatureUnion branch')
         call require(model%transformer_list(step)%action=='transform','search cannot parameterize inactive union branch')
         call require(allocated(model%transformer_list(step)%model),'search union child is unallocated')
-        call set_parameter(model%transformer_list(step)%model,name(separator+2:),value);return
+        call set_parameter(model%transformer_list(step)%model,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
       type is(column_transformer)
         if(name(:separator-1)=='remainder')then
           call require(model%remainder%action=='transform','search cannot parameterize inactive remainder')
           call require(allocated(model%remainder%model),'search remainder child is unallocated')
-          call set_parameter(model%remainder%model,name(separator+2:),value);return
+          call set_parameter(model%remainder%model,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
         end if
         step=0
         if(allocated(model%transformers))then
@@ -268,23 +275,23 @@ contains
         call require(step>0,'search unknown ColumnTransformer branch')
         call require(model%transformers(step)%action=='transform','search cannot parameterize inactive column branch')
         call require(allocated(model%transformers(step)%model),'search column child is unallocated')
-        call set_parameter(model%transformers(step)%model,name(separator+2:),value);return
+        call set_parameter(model%transformers(step)%model,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
       class is(rfe)
         call require(name(:separator-1)=='estimator','search unknown recursive selector child')
         call require(allocated(model%estimator),'search recursive selector estimator is unallocated')
-        call set_parameter(model%estimator,name(separator+2:),value);return
+        call set_parameter(model%estimator,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
       type is(sequential_feature_selector)
         call require(name(:separator-1)=='estimator','search unknown SequentialFeatureSelector child')
         call require(allocated(model%estimator),'search sequential selector estimator is unallocated')
-        call set_parameter(model%estimator,name(separator+2:),value);return
+        call set_parameter(model%estimator,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
       type is(select_from_model)
         call require(name(:separator-1)=='estimator','search unknown SelectFromModel child')
         call require(allocated(model%estimator),'search selector estimator is unallocated')
-        call set_parameter(model%estimator,name(separator+2:),value);return
+        call set_parameter(model%estimator,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
       type is(ransac_regressor)
         call require(name(:separator-1)=='estimator','search unknown RANSAC child')
         call require(name(separator+2:)=='fit_intercept','search unsupported RANSAC OLS parameter')
-        call set_parameter(model,'fit_intercept',value);return
+        call set_parameter(model,'fit_intercept',value,paired_bounds,batch,origin,consumed);return
       type is(adaboost_classifier)
         call require(name(:separator-1)=='estimator','search unknown AdaBoost child')
         if(name(separator+2:)=='random_state')then
@@ -293,7 +300,7 @@ contains
         call require(any(name(separator+2:)==[character(32)::'max_depth','min_samples_leaf','min_samples_split', &
           'max_features','criterion','splitter','min_impurity_decrease','max_leaf_nodes','ccp_alpha', &
           'min_weight_fraction_leaf']),'search unsupported AdaBoost tree parameter')
-        call set_parameter(model,name(separator+2:),value);return
+        call set_parameter(model,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
       type is(adaboost_regressor)
         call require(name(:separator-1)=='estimator','search unknown AdaBoost child')
         if(name(separator+2:)=='random_state')then
@@ -302,15 +309,15 @@ contains
         call require(any(name(separator+2:)==[character(32)::'max_depth','min_samples_leaf','min_samples_split', &
           'max_features','criterion','splitter','min_impurity_decrease','max_leaf_nodes','ccp_alpha', &
           'min_weight_fraction_leaf']),'search unsupported AdaBoost tree parameter')
-        call set_parameter(model,name(separator+2:),value);return
+        call set_parameter(model,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
       type is(transformed_target_regressor)
         select case(name(:separator-1))
         case('regressor')
           call require(allocated(model%regressor),'search target regressor is unallocated')
-          call set_parameter(model%regressor,name(separator+2:),value)
+          call set_parameter(model%regressor,name(separator+2:),value,paired_bounds,batch,origin,consumed)
         case('transformer')
           call require(allocated(model%transformer),'search target transformer is unallocated')
-          call set_parameter(model%transformer,name(separator+2:),value)
+          call set_parameter(model%transformer,name(separator+2:),value,paired_bounds,batch,origin,consumed)
         case default
           call require(.false.,'search unknown target-regressor child')
         end select
@@ -1533,8 +1540,10 @@ contains
     type(parameter_set), intent(in) :: parameters
     integer :: i,j,depth,maximum,pass
     integer,allocatable::depths(:)
+    logical,allocatable::skip(:)
     if(.not.allocated(parameters%items)) return
-    allocate(depths(size(parameters%items)));maximum=0
+    allocate(depths(size(parameters%items)),skip(size(parameters%items)))
+    maximum=0;skip=.false.
     do i=1,size(parameters%items)
       call require(allocated(parameters%items(i)%name),'search parameter name is unallocated')
       depth=0;j=1
@@ -1547,8 +1556,9 @@ contains
     ! sklearn groups nested set_params after assigning replacement parents.
     do depth=0,maximum
       do i=1,size(parameters%items)
-        if(depths(i)/=depth)cycle
-        call set_parameter(model,parameters%items(i)%name,parameters%items(i)%value)
+        if(depths(i)/=depth.or.skip(i))cycle
+        call set_parameter(model,parameters%items(i)%name,parameters%items(i)%value, &
+          batch=parameters,origin=parameters%items(i)%name,consumed=skip)
       enddo
     end do
   end subroutine

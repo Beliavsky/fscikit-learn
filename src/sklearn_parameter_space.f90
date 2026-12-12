@@ -14,10 +14,12 @@ module sklearn_parameter_space
     logical :: logical=.false.
     character(:), allocatable :: text
     real(dp), allocatable :: vector(:)
+    real(dp),allocatable::matrix(:,:)
     type(gp_kernel),allocatable::kernel
   contains
     procedure :: as_real,as_integer,as_logical,as_text,as_real_vector
     procedure :: as_gp_kernel
+    procedure :: as_real_matrix
   end type
   abstract interface
     function parameter_distribution(rng) result(value)
@@ -49,9 +51,25 @@ module sklearn_parameter_space
     procedure :: at=>grid_item
   end type
   interface param
-    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param,gp_kernel_param
+    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param,gp_kernel_param,real_matrix_param,integer_matrix_param
   end interface
 contains
+  function real_matrix_param(numbers)result(value)
+    real(dp),intent(in)::numbers(:,:)
+    type(parameter_value)::value
+    value%kind=8;value%matrix=numbers
+  end function
+  function integer_matrix_param(numbers)result(value)
+    integer,intent(in)::numbers(:,:)
+    type(parameter_value)::value
+    value%kind=8;value%matrix=real(numbers,dp)
+  end function
+  function as_real_matrix(self)result(numbers)
+    class(parameter_value),intent(in)::self
+    real(dp),allocatable::numbers(:,:)
+    call require(self%kind==8,'parameter value must be a numeric matrix')
+    call require(allocated(self%matrix),'parameter matrix is unallocated');numbers=self%matrix
+  end function
   function gp_kernel_param(kernel)result(value)
     type(gp_kernel),intent(in)::kernel
     type(parameter_value)::value
@@ -192,10 +210,11 @@ contains
   end function
   subroutine validate_value(value)
     type(parameter_value), intent(in) :: value
-    call require(value%kind>=1.and.value%kind<=7,'parameter value has invalid kind')
+    call require(value%kind>=1.and.value%kind<=8,'parameter value has invalid kind')
     if(value%kind==4) call require(allocated(value%text),'parameter text is unallocated')
     if(value%kind==6) call require(allocated(value%vector),'parameter vector is unallocated')
     if(value%kind==7) call require(allocated(value%kernel),'parameter GP kernel is unallocated')
+    if(value%kind==8) call require(allocated(value%matrix),'parameter matrix is unallocated')
   end subroutine
   integer function grid_length(self) result(total)
     class(parameter_grid), intent(in) :: self

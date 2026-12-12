@@ -24607,3 +24607,42 @@ The owned temporary workspace was removed, reclaiming 4,952,686,761 logical
 bytes. All 2,169 retained evidence files passed the post-cleanup hash audit.
 Evidence is local and ignored by git at validation/results/gp_search/.
 Approximately 18.4 GiB was free afterward.
+
+
+## GP kernel child replacement and named bounds (2026-12-12)
+
+Added owned child-kernel replacement, named per-hyperparameter bounds, fixed/
+active transitions, ARD bounds matrices, and numeric matrix parameter values.
+Functional with_child/with_parameter_bounds/with_parameters operations and typed
+search adapters preserve sibling parameters and gradient-channel ordering.
+Direct and Pipeline-prefixed batches follow sklearn 1.6.1 Kernel.set_params,
+including its snapshot of direct children: a same-call descendant update can
+refer to a replaced, detached child. Deeper updates preserve original order;
+separate calls provide sequential changes. This supersedes the prior restriction
+that bound/child changes require whole-kernel replacement.
+
+Fresh checked and scoped optimized profiles each passed 71 native suites and
+six rejection guards. Four optimized module interfaces matched checked hashes.
+Each profile checked 824 new structural configurations: 688 numerical matches,
+120 matching Source rejections, and 16 explicit native shape restrictions.
+The native two-column bounds invariant rejects malformed one- or three-column
+bounds that sklearn 1.6.1 can retain when optimization is disabled. Those cases
+remain in the corpus and are not claimed as numerical parity. Comparisons cover
+kernel matrices, cross-covariance, diagonals, theta, bounds, covariance gradients,
+predictions, uncertainty, likelihood and likelihood gradients at 2e-7 absolute/
+relative tolerance. Fixtures include two seeds, direct/Pipeline prefixes, both
+parameter orders, all represented leaf bound groups and operator children.
+The existing 192 GP search configurations were also retained in each profile,
+including their 14 independently certified floating-point ranking ties. No new
+ranking relaxation or production ranking change was introduced.
+
+Validation scripts: build_gp_kernel_parameters.py,
+check_gp_kernel_parameters.py and compare_gp_kernel_parameters.py, with
+reference_gp_kernel_parameters_driver.f90. Historical GP-search guard text now
+matches the shared batch adapter's unknown-parameter diagnostic. Source files,
+fixtures, compiler inputs, interfaces, binaries and reports were hash-audited.
+The altered-cache negative control rejected its changed fixture hash before
+native execution. Final status: passed_with_documented_adaptations. Existing
+MIT integration and upstream BSD attribution remain in effect.
+
+Removed the entire owned temporary workspace, reclaiming 5,148,698,489 logical bytes. All 10,035 retained evidence files passed the post-cleanup hash audit. Reports remain local and ignored by git at validation/results/gp_kernel_parameters/. Approximately 17.9 GiB free afterward.

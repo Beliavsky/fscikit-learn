@@ -22055,3 +22055,34 @@ raw native ranks and first-maximum selection must agree with native scores;
 score differences and Source selection regret must fit a 1e-12 relative-to-unit
 score envelope; selected refit kernels and predictions must agree, with tightly
 bounded probability differences. The production ranking algorithm is unchanged.
+
+
+### GP kernel child replacement and named bounds (2026-12-12)
+
+GP search parameters now support kernel children (k1/k2 and exponentiation's
+kernel child) and named length_scale_bounds, alpha_bounds, periodicity_bounds,
+sigma_0_bounds, constant_value_bounds and noise_level_bounds. Bounds accept
+numeric pairs, per-dimension matrices through param(matrix), or 'fixed'.
+parameter_value%as_real_matrix returns an owned numeric matrix. Integer matrices
+are converted to real64. This supersedes the earlier note that child and bound
+updates require whole-kernel replacement.
+
+Batch GP kernel updates reproduce sklearn 1.6.1 Kernel.set_params ordering,
+including its snapshot of direct child references. Replacing a direct child
+and updating its descendants in one call can update the detached original
+child or reject a parameter against that original type, as in that Source
+version. Separate calls provide sequential updates. Deeper nested updates
+retain their original batch order. GP estimator-level kernel replacement
+still precedes its nested parameters. Pipeline prefixes use the same routing.
+
+Batch ARD value/bounds changes are resolved together, allowing a compatible
+length vector and bound matrix to change size in either input order. Functional
+owned-expression methods with_child, with_parameter_bounds and with_parameters
+expose the typed operations. Fixed/active changes update theta, bounds and
+gradient channels while preserving other parameter groups and siblings.
+
+The existing native bounds invariant requires two columns and compatible
+active dimensions, with ordered nonnegative bounds before log transformation.
+sklearn 1.6.1 can retain malformed one- or three-column bounds with optimization disabled;
+that behavior is recorded as a native shape restriction, not claimed as parity.
+Existing kernel, optimizer, serial ownership and numeric-label limits apply.

@@ -45,7 +45,7 @@ def build(workspace=None):
         paths = list((consumer/'build').rglob(name+'.exe')); assert len(paths) == 1, (name, paths)
         exe = paths[0]; report['binaries'][str(exe)] = dict(sha256=sha(exe), bytes=exe.stat().st_size)
         run([exe], name); report['tests'].append(name); save()
-    guards = dict(missing_kernel='nested GP kernel parameters require',wrong_kernel='parameter value must be a GP kernel',wrong_child='leaf has no nested child',unknown_parameter='has no periodicity',bad_targets='parameter value must be integer',empty_kernel='GP kernel parameter must be configured')
+    guards = dict(missing_kernel='nested GP kernel parameters require',wrong_kernel='parameter value must be a GP kernel',wrong_child='leaf has no nested child',unknown_parameter='unknown GP kernel parameter',bad_targets='parameter value must be integer',empty_kernel='GP kernel parameter must be configured')
     exe=next(p for p in map(Path,report['binaries']) if p.stem=='test_gp_search')
     for case,message in guards.items():
         process=subprocess.run([str(exe),case],env=env,capture_output=True,text=True)

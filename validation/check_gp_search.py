@@ -6,7 +6,7 @@ sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest()
 read=lambda p:json.loads(Path(p).read_text())
 MODULES=['sklearn_gp_kernels','sklearn_parameter_space','sklearn_gp_search','sklearn_search_adapters']
 DRIVERS=['reference_gp_search_driver']
-GUARDS=dict(missing_kernel='nested GP kernel parameters require',wrong_kernel='parameter value must be a GP kernel',wrong_child='leaf has no nested child',unknown_parameter='has no periodicity',bad_targets='parameter value must be integer',empty_kernel='GP kernel parameter must be configured')
+GUARDS=dict(missing_kernel='nested GP kernel parameters require',wrong_kernel='parameter value must be a GP kernel',wrong_child='leaf has no nested child',unknown_parameter='unknown GP kernel parameter',bad_targets='parameter value must be integer',empty_kernel='GP kernel parameter must be configured')
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--reuse-package',action='store_true');ap.add_argument('--reference-cache',type=Path)

@@ -9,6 +9,7 @@ module sklearn_gp_kernels
   public :: gp_kernel,rbf_covariance,matern_covariance,rational_quadratic_covariance
   public :: periodic_covariance,dot_product_covariance,constant_covariance,white_covariance
   public :: operator(+),operator(*),operator(**)
+  public :: gp_kernel_parameter
   type :: kernel_node
     integer :: kind=1,left=0,right=0
     real(dp) :: first=1,nu=1.5_dp,exponent=1
@@ -30,6 +31,25 @@ module sklearn_gp_kernels
     procedure :: bounds=>kernel_bounds
     procedure :: with_bounds=>kernel_with_bounds
     procedure :: with_parameter=>kernel_with_parameter
+    procedure :: with_parameter_bounds=>kernel_with_parameter_bounds
+    procedure :: with_child=>kernel_with_child
+    procedure :: with_parameters=>kernel_with_parameters
+  end type
+  type :: gp_kernel_parameter
+    character(:),allocatable::name,text
+    integer::kind=0
+    real(dp)::scalar=0
+    real(dp),allocatable::vector(:),matrix(:,:)
+    type(gp_kernel),allocatable::child
+  end type
+  type :: bound_state
+    logical::fixed=.false.,logged=.false.,valid=.true.
+    real(dp),allocatable::values(:,:)
+  end type
+  type :: kernel_state
+    type(kernel_node)::data
+    type(bound_state)::bounds(2)
+    logical::valid(4)=.true.
   end type
   type :: evaluation
     real(dp), allocatable :: value(:,:),gradient(:,:,:)
@@ -50,39 +70,367 @@ module sklearn_gp_kernels
     module procedure kernel_power,kernel_power_integer
   end interface
 contains
+  subroutine group_widths(node,widths,groups)
+    type(kernel_node),intent(in)::node
+    integer,intent(out)::widths(2),groups
+    widths=1;groups=0
+    select case(node%kind)
+    case(1,2);groups=1;widths(1)=size(node%lengths)
+    case(3,4);groups=2
+    case(5:7);groups=1
+    end select
+  end subroutine
+  subroutine append_state(pool,kernel,root)
+    type(kernel_state),allocatable,intent(inout)::pool(:)
+    type(gp_kernel),intent(in)::kernel
+    integer,intent(out)::root
+    type(kernel_state),allocatable::added(:)
+    real(dp),allocatable::limits(:,:)
+    integer::i,g,groups,widths(2),offset,n,base
+    call require(kernel%is_set(),'GP child replacement requires configured kernels')
+    if(.not.allocated(pool))allocate(pool(0))
+    base=size(pool);allocate(added(size(kernel%nodes)));limits=kernel%bounds();offset=0
+    do i=1,size(added)
+      added(i)%data=kernel%nodes(i)
+      if(added(i)%data%left>0)added(i)%data%left=added(i)%data%left+base
+      if(added(i)%data%right>0)added(i)%data%right=added(i)%data%right+base
+      call group_widths(kernel%nodes(i),widths,groups)
+      do g=1,groups
+        added(i)%bounds(g)%fixed=kernel%nodes(i)%fixed(g);added(i)%bounds(g)%logged=.true.
+        n=merge(0,widths(g),kernel%nodes(i)%fixed(g))
+        if(n>0)then
+          added(i)%bounds(g)%values=limits(offset+1:offset+n,:)
+          if(all(added(i)%bounds(g)%values==spread(limits(offset+1,:),1,n))) &
+            added(i)%bounds(g)%values=limits(offset+1:offset+1,:)
+        endif
+        offset=offset+n
+      enddo
+    enddo
+    pool=[pool,added];root=base+size(added)
+  end subroutine
+  integer function attribute_code(kind,name)result(code)
+    integer,intent(in)::kind
+    character(*),intent(in)::name
+    code=0
+    select case(kind)
+    case(1:4)
+      if(name=='length_scale')code=1
+      if(name=='length_scale_bounds')then
+        code=11;if(kind==3)code=12
+      endif
+      if(kind==2.and.name=='nu')code=3
+      if(kind==3.and.name=='alpha')code=2
+      if(kind==3.and.name=='alpha_bounds')code=11
+      if(kind==4.and.name=='periodicity')code=2
+      if(kind==4.and.name=='periodicity_bounds')code=12
+    case(5)
+      if(name=='sigma_0')code=2
+      if(name=='sigma_0_bounds')code=11
+    case(6)
+      if(name=='constant_value')code=2
+      if(name=='constant_value_bounds')code=11
+    case(7)
+      if(name=='noise_level')code=2
+      if(name=='noise_level_bounds')code=11
+    case(8,9)
+      if(name=='k1')code=21
+      if(name=='k2')code=22
+    case(10)
+      if(name=='kernel')code=21
+      if(name=='exponent')code=4
+    end select
+  end function
+  subroutine state_attribute(pool,root,update)
+    type(kernel_state),allocatable,intent(inout)::pool(:)
+    integer,intent(in)::root
+    type(gp_kernel_parameter),intent(in)::update
+    real(dp),allocatable::numbers(:)
+    integer::code,g,new_root
+    logical::numeric
+    code=attribute_code(pool(root)%data%kind,update%name)
+    call require(code>0,'unknown GP kernel parameter')
+    if(code>=21)then
+      new_root=0
+      if(update%kind==7)then
+        call require(allocated(update%child),'GP child replacement is unallocated');call append_state(pool,update%child,new_root)
+      endif
+      if(code==21)pool(root)%data%left=new_root
+      if(code==22)pool(root)%data%right=new_root
+    else if(code>=11)then
+      g=code-10;pool(root)%bounds(g)%logged=.false.;pool(root)%bounds(g)%valid=.true.
+      pool(root)%bounds(g)%fixed=.false.
+      select case(update%kind)
+      case(4)
+        pool(root)%bounds(g)%fixed=update%text=='fixed';pool(root)%bounds(g)%valid=pool(root)%bounds(g)%fixed
+      case(6);pool(root)%bounds(g)%values=reshape(update%vector,[1,size(update%vector)])
+      case(8);pool(root)%bounds(g)%values=update%matrix
+      case(1,2);pool(root)%bounds(g)%values=reshape([update%scalar],[1,1])
+      case default;pool(root)%bounds(g)%valid=.false.
+      end select
+    else
+      numeric=.true.
+      select case(update%kind)
+      case(1,2);numbers=[update%scalar]
+      case(6);numbers=update%vector
+      case default;numeric=.false.
+      end select
+      pool(root)%valid(code)=numeric
+      if(.not.numeric)return
+      if(code==1)then
+        pool(root)%data%lengths=numbers
+      else
+        pool(root)%valid(code)=size(numbers)==1;if(size(numbers)/=1)return
+        select case(code)
+        case(2);pool(root)%data%first=numbers(1)
+        case(3);pool(root)%data%nu=numbers(1)
+        case(4);pool(root)%data%exponent=numbers(1)
+        end select
+      endif
+    endif
+  end subroutine
+  recursive subroutine apply_state(pool,root,updates)
+    type(kernel_state),allocatable,intent(inout)::pool(:)
+    integer,intent(in)::root
+    type(gp_kernel_parameter),intent(in)::updates(:)
+    type(gp_kernel_parameter)::single(1)
+    integer::i,separator,left,right,child,code
+    character(:),allocatable::part
+    call require(root>0,'GP kernel child is not configured')
+    ! sklearn 1.6.1 Kernel.set_params snapshots its direct children per call.
+    left=pool(root)%data%left;right=pool(root)%data%right
+    do i=1,size(updates)
+      separator=index(updates(i)%name,'__')
+      if(separator==0)then
+        call state_attribute(pool,root,updates(i))
+      else
+        call require(separator>1.and.separator+1<len(updates(i)%name),'invalid nested GP kernel parameter')
+        part=updates(i)%name(:separator-1);code=attribute_code(pool(root)%data%kind,part)
+        call require(code==21.or.code==22,'GP kernel leaf has no nested child')
+        child=left;if(code==22)child=right
+        single(1)=updates(i);single(1)%name=updates(i)%name(separator+2:)
+        call apply_state(pool,child,single)
+      endif
+    enddo
+  end subroutine
+  recursive function materialize_state(pool,root)result(kernel)
+    type(kernel_state),intent(in)::pool(:)
+    integer,intent(in)::root
+    type(gp_kernel)::kernel,left,right
+    real(dp),allocatable::limits(:,:),part(:,:),joined(:,:)
+    integer::groups,widths(2),g,i,j,n,row
+    call require(root>0,'GP kernel child is not configured')
+    call require(all(pool(root)%valid),'GP kernel numeric parameter has invalid type')
+    select case(pool(root)%data%kind)
+    case(8,9)
+      left=materialize_state(pool,pool(root)%data%left);right=materialize_state(pool,pool(root)%data%right)
+      kernel=combine(left,right,pool(root)%data%kind)
+    case(10)
+      left=materialize_state(pool,pool(root)%data%left);kernel=kernel_power(left,pool(root)%data%exponent)
+    case default
+      allocate(kernel%nodes(1));kernel%nodes(1)=pool(root)%data
+      if(kernel%nodes(1)%kind<=4)then
+        call require(size(kernel%nodes(1)%lengths)>0.and.all(ieee_is_finite(kernel%nodes(1)%lengths)), &
+          'GP length scales must be finite and nonempty')
+        call require(all(kernel%nodes(1)%lengths>0),'GP length scales must be positive')
+        if(kernel%nodes(1)%kind>=3)call require(size(kernel%nodes(1)%lengths)==1,'GP kernel requires a scalar length_scale')
+      endif
+      if(kernel%nodes(1)%kind==2)call require(.not.ieee_is_nan(kernel%nodes(1)%nu).and.kernel%nodes(1)%nu>0,'GP kernel nu must be positive')
+      if(kernel%nodes(1)%kind>=3)call check_positive(kernel%nodes(1)%first,'value',zero=kernel%nodes(1)%kind>=5)
+      call group_widths(kernel%nodes(1),widths,groups);allocate(limits(0,2))
+      do g=1,groups
+        kernel%nodes(1)%fixed(g)=pool(root)%bounds(g)%fixed;if(pool(root)%bounds(g)%fixed)cycle
+        call require(pool(root)%bounds(g)%valid,'GP bounds text must be fixed')
+        call require(allocated(pool(root)%bounds(g)%values),'GP named bounds are unallocated')
+        call require(size(pool(root)%bounds(g)%values,2)==2,'GP named bounds require two columns')
+        n=size(pool(root)%bounds(g)%values,1)
+        call require(n==1.or.n==widths(g),'GP named bounds row count mismatch');allocate(part(widths(g),2))
+        do i=1,widths(g)
+          row=min(i,n)
+          do j=1,2
+            if(pool(root)%bounds(g)%logged)then
+              part(i,j)=pool(root)%bounds(g)%values(row,j)
+            else
+              call require(.not.ieee_is_nan(pool(root)%bounds(g)%values(row,j)).and.pool(root)%bounds(g)%values(row,j)>=0, &
+                'GP named bounds must be nonnegative and not NaN')
+              if(pool(root)%bounds(g)%values(row,j)==0)then
+                part(i,j)=ieee_value(0._dp,ieee_negative_inf)
+              else
+                part(i,j)=log(pool(root)%bounds(g)%values(row,j))
+              endif
+            endif
+          enddo
+        enddo
+        allocate(joined(size(limits,1)+size(part,1),2))
+        joined(:size(limits,1),:)=limits;joined(size(limits,1)+1:,:)=part;call move_alloc(joined,limits)
+        deallocate(part)
+      enddo
+      kernel=kernel%with_bounds(limits)
+    end select
+  end function
+  function kernel_with_parameters(self,updates)result(kernel)
+    class(gp_kernel),intent(in)::self
+    type(gp_kernel_parameter),intent(in)::updates(:)
+    type(gp_kernel)::kernel
+    type(kernel_state),allocatable::pool(:)
+    integer::root
+    call append_state(pool,self,root);call apply_state(pool,root,updates);kernel=materialize_state(pool,root)
+  end function
+  subroutine parameter_location(self,name,node,leaf)
+    class(gp_kernel),intent(in)::self
+    character(*),intent(in)::name
+    integer,intent(out)::node
+    character(:),allocatable,intent(out)::leaf
+    integer::start,separator
+    character(:),allocatable::part
+    call require(self%is_set(),'cannot set a parameter on an empty GP kernel')
+    call require(len_trim(name)>0,'GP kernel parameter name is empty')
+    node=size(self%nodes);start=1
+    do
+      separator=index(name(start:),'__');if(separator==0)exit
+      call require(separator>1,'invalid nested GP kernel parameter');part=name(start:start+separator-2)
+      select case(self%nodes(node)%kind)
+      case(8,9)
+        call require(part=='k1'.or.part=='k2','unknown GP kernel child')
+        if(part=='k1')then
+          node=self%nodes(node)%left
+        else
+          node=self%nodes(node)%right
+        endif
+      case(10)
+        call require(part=='kernel','unknown GP power kernel child');node=self%nodes(node)%left
+      case default
+        call require(.false.,'GP kernel leaf has no nested child')
+      end select
+      start=start+separator+1;call require(start<=len(name),'invalid nested GP kernel parameter')
+    enddo
+    leaf=name(start:)
+  end subroutine
+  recursive function extract_node(self,node)result(value)
+    class(gp_kernel),intent(in)::self
+    integer,intent(in)::node
+    type(gp_kernel)::value,left,right
+    real(dp),allocatable::bounds(:,:)
+    integer::i,offset,n
+    select case(self%nodes(node)%kind)
+    case(8,9)
+      left=extract_node(self,self%nodes(node)%left);right=extract_node(self,self%nodes(node)%right)
+      value=combine(left,right,self%nodes(node)%kind)
+    case(10)
+      left=extract_node(self,self%nodes(node)%left);value=kernel_power(left,self%nodes(node)%exponent)
+    case default
+      allocate(value%nodes(1));value%nodes(1)=self%nodes(node);offset=0
+      do i=1,node-1
+        offset=offset+leaf_dimensions(self%nodes(i))
+      enddo
+      n=leaf_dimensions(self%nodes(node));bounds=self%bounds();value%log_bounds=bounds(offset+1:offset+n,:)
+    end select
+  end function
+  recursive function replace_child(self,node,path,child)result(value)
+    class(gp_kernel),intent(in)::self
+    integer,intent(in)::node
+    character(*),intent(in)::path
+    type(gp_kernel),intent(in)::child
+    type(gp_kernel)::value,left,right
+    character(:),allocatable::part,tail
+    integer::separator
+    if(len(path)==0)then
+      value=child;return
+    endif
+    separator=index(path,'__');part=path;tail=''
+    if(separator>0)then
+      call require(separator>1.and.separator+1<len(path),'invalid nested GP kernel child')
+      part=path(:separator-1);tail=path(separator+2:)
+    endif
+    select case(self%nodes(node)%kind)
+    case(8,9)
+      call require(part=='k1'.or.part=='k2','unknown GP kernel child')
+      if(part=='k1')then
+        left=replace_child(self,self%nodes(node)%left,tail,child);right=extract_node(self,self%nodes(node)%right)
+      else
+        left=extract_node(self,self%nodes(node)%left);right=replace_child(self,self%nodes(node)%right,tail,child)
+      endif
+      value=combine(left,right,self%nodes(node)%kind)
+    case(10)
+      call require(part=='kernel','unknown GP power kernel child')
+      left=replace_child(self,self%nodes(node)%left,tail,child);value=kernel_power(left,self%nodes(node)%exponent)
+    case default
+      call require(.false.,'GP kernel leaf has no nested child')
+    end select
+  end function
+  function kernel_with_child(self,name,child)result(kernel)
+    class(gp_kernel),intent(in)::self
+    character(*),intent(in)::name
+    type(gp_kernel),intent(in)::child
+    type(gp_kernel)::kernel
+    call require(self%is_set().and.child%is_set(),'GP child replacement requires configured kernels')
+    call require(len_trim(name)>0,'GP kernel child name is empty')
+    kernel=replace_child(self,size(self%nodes),name,child)
+  end function
+  function kernel_with_parameter_bounds(self,name,bounds,fixed)result(kernel)
+    class(gp_kernel),intent(in)::self
+    character(*),intent(in)::name
+    real(dp),intent(in)::bounds(:,:)
+    logical,optional,intent(in)::fixed
+    type(gp_kernel)::kernel
+    character(:),allocatable::leaf
+    real(dp),allocatable::old(:,:),updated(:,:),group(:,:)
+    integer::node,flag,width,before,offset,old_count,new_count,i,j
+    logical::freeze
+    call parameter_location(self,name,node,leaf)
+    call require(len(leaf)>7,'unknown GP kernel bounds parameter')
+    call require(leaf(len(leaf)-6:)=='_bounds','unknown GP kernel bounds parameter')
+    leaf=leaf(:len(leaf)-7);flag=1;before=0;width=1
+    select case(self%nodes(node)%kind)
+    case(1,2)
+      call require(leaf=='length_scale','unknown GP length kernel bounds');width=size(self%nodes(node)%lengths)
+    case(3)
+      call require(leaf=='alpha'.or.leaf=='length_scale','unknown GP rational quadratic bounds')
+      if(leaf=='length_scale')flag=2
+    case(4)
+      call require(leaf=='length_scale'.or.leaf=='periodicity','unknown GP periodic kernel bounds')
+      if(leaf=='periodicity')flag=2
+    case(5);call require(leaf=='sigma_0','unknown GP dot-product bounds')
+    case(6);call require(leaf=='constant_value','unknown GP constant bounds')
+    case(7);call require(leaf=='noise_level','unknown GP white bounds')
+    case default;call require(.false.,'GP operator has no hyperparameter bounds')
+    end select
+    if(flag==2.and..not.self%nodes(node)%fixed(1))before=1
+    offset=before
+    do i=1,node-1
+      offset=offset+leaf_dimensions(self%nodes(i))
+    enddo
+    freeze=.false.;if(present(fixed))freeze=fixed
+    old_count=merge(0,width,self%nodes(node)%fixed(flag));new_count=merge(0,width,freeze)
+    old=self%bounds();allocate(updated(size(old,1)-old_count+new_count,2))
+    updated(:offset,:)=old(:offset,:);updated(offset+new_count+1:,:)=old(offset+old_count+1:,:)
+    if(.not.freeze)then
+      call require(size(bounds,2)==2,'GP named bounds require two columns')
+      call require(size(bounds,1)==1.or.size(bounds,1)==width,'GP named bounds row count mismatch')
+      call require(.not.any(ieee_is_nan(bounds)).and.all(bounds>=0),'GP named bounds must be nonnegative and not NaN')
+      allocate(group(width,2))
+      do i=1,width
+        do j=1,2
+          if(bounds(min(i,size(bounds,1)),j)==0)then
+            group(i,j)=ieee_value(0._dp,ieee_negative_inf)
+          else
+            group(i,j)=log(bounds(min(i,size(bounds,1)),j))
+          endif
+        enddo
+      enddo
+      updated(offset+1:offset+new_count,:)=group
+    endif
+    kernel=self;kernel%nodes(node)%fixed(flag)=freeze;kernel=kernel%with_bounds(updated)
+  end function
   function kernel_with_parameter(self,name,values)result(kernel)
     class(gp_kernel),intent(in)::self
     character(*),intent(in)::name
     real(dp),intent(in)::values(:)
     type(gp_kernel)::kernel
     real(dp),allocatable::old_bounds(:,:)
-    integer::node,separator,start,old_dim,new_dim,offset,i
-    character(:),allocatable::part,leaf
-    call require(self%is_set(),'cannot set a parameter on an empty GP kernel')
-    call require(len_trim(name)>0,'GP kernel parameter name is empty')
-    kernel=self;node=size(self%nodes);start=1
-    do
-      separator=index(name(start:),'__')
-      if(separator==0)exit
-      call require(separator>1,'invalid nested GP kernel parameter')
-      part=name(start:start+separator-2)
-      select case(kernel%nodes(node)%kind)
-      case(8,9)
-        call require(part=='k1'.or.part=='k2','unknown GP kernel child')
-        if(part=='k1')then
-          node=kernel%nodes(node)%left
-        else
-          node=kernel%nodes(node)%right
-        endif
-      case(10)
-        call require(part=='kernel','unknown GP power kernel child');node=kernel%nodes(node)%left
-      case default
-        call require(.false.,'GP kernel leaf has no nested child')
-      end select
-      start=start+separator+1
-      call require(start<=len(name),'invalid nested GP kernel parameter')
-    enddo
-    leaf=name(start:);old_dim=leaf_dimensions(kernel%nodes(node));offset=0
+    integer::node,old_dim,new_dim,offset,i
+    character(:),allocatable::leaf
+    call parameter_location(self,name,node,leaf)
+    kernel=self;old_dim=leaf_dimensions(kernel%nodes(node));offset=0
     do i=1,node-1
       offset=offset+leaf_dimensions(kernel%nodes(i))
     enddo
@@ -117,7 +465,8 @@ contains
     new_dim=leaf_dimensions(kernel%nodes(node))
     if(allocated(self%log_bounds).and.old_dim/=new_dim)then
       old_bounds=self%bounds()
-      call require(old_dim==1.or.old_dim==new_dim,'GP ARD dimension change requires broadcast bounds')
+      call require(all(old_bounds(offset+1:offset+old_dim,:)==spread(old_bounds(offset+1,:),1,old_dim)), &
+        'GP ARD dimension change requires broadcast bounds')
       deallocate(kernel%log_bounds);allocate(kernel%log_bounds(size(old_bounds,1)-old_dim+new_dim,2))
       kernel%log_bounds(:offset,:)=old_bounds(:offset,:)
       kernel%log_bounds(offset+1:offset+new_dim,:)=spread(old_bounds(offset+1,:),1,new_dim)
