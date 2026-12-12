@@ -5311,3 +5311,8 @@ Gaussian-process composition contracts follow scikit-learn 1.6.1
 gaussian_process/_gpc.py, _gpr.py, calibration.py, base.py and the ensemble
 implementations. Their BSD attribution remains in LICENSES/scikit-learn-COPYING.
 New typed registry and parameter-only clone integration is MIT-licensed.
+
+Gaussian-process parameter-grid contracts follow scikit-learn 1.6.1
+base.py, gaussian_process/kernels.py, _gpc.py, _gpr.py and
+model_selection/_search.py. Their BSD attribution is retained. New owned
+kernel parameter values and typed numeric search adapters are MIT integration.

@@ -24557,3 +24557,53 @@ Final report: passed. Removed the owned temporary workspace, reclaiming
 2,994,547,827 logical bytes. All 10,814 retained evidence files passed the
 post-cleanup hash audit. Evidence remains local and ignored by git under
 validation/results/gp_multioutput/. Approximately 17.8 GiB free afterward.
+
+
+## Gaussian-process kernel-valued parameter search (2026-12-11)
+
+Added owned GP kernel values to parameter grids/sampling through param(kernel)
+and as_gp_kernel. New typed GP search adapters handle GPR/GPC constructor
+controls, None kernel/optimizer values, scalar/vector observation noise and
+nested numeric kernel parameters, including Pipeline prefixes. gp_kernel's
+owned with_parameter updater handles sum/product and exponentiation paths,
+matching leaf parameter names, and scalar-to-ARD bounds broadcasting. Parent
+parameter replacements now precede deeper updates in explicit parameter sets,
+following sklearn's grouped set_params ordering. Existing kernel dimensionality,
+bounds representation, optimizer and serial ownership limits remain documented.
+Nested bounds edits and child-kernel replacement use configured whole-kernel
+values rather than new individual adapters. No new algorithm extension or
+runtime dependency was added; upstream BSD attribution and MIT integration
+notices are retained.
+
+Fresh checked and scoped optimized profiles each passed 70 native suites and
+six rejection guards. Each profile validated 192 sklearn 1.6.1 grid/randomized
+search configurations: 188 accepted and four matching probability-scoring
+rejections for multiclass one_vs_one GPC. Raw fold, mean and standard-deviation
+scores, ranks, selected index/score, refit predictions/probabilities, fitted
+kernel matrices, feature width and preservation of the search-owned estimator
+are retained. Cases cover kernel replacement/None, nested compound kernels,
+ARD, Matern nu, Pipeline transforms, predictive iteration limits, warm_start,
+normalization, observation noise, optimizer controls and target/seed metadata.
+Four optimized modules matched checked module-interface hashes. Existing search,
+parameter-space, GP, composition and multioutput native suites all passed.
+
+Final status is passed_with_rank_ties. Fourteen GPC log-loss cases in each
+profile have separately certified floating-point rank differences, including
+seven differing selected indices. Maximum score-array error in those cases was
+9.970e-14; maximum Source-score selection regret was 2.354e-14. Native raw ranks
+and first-maximum selection were independently recomputed and verified. Every
+changed ranking lies within the 1e-12 relative-to-unit score envelope; selected
+refit labels agree exactly, kernel errors fit the tighter kernel envelope, and
+maximum probability error was 2.554e-13 (certificate limit 1e-11). Production
+ranking was not rounded or otherwise changed. Original strict-comparison reports
+and comparator/checker snapshots are retained locally. A validator startup with
+an unfinished reference cache was rejected; the final run captured the completed
+cache and passed all input/artifact audits. No reference fixture was removed.
+
+Validation scripts: build_gp_search.py, check_gp_search.py and
+compare_gp_search.py, with reference_gp_search_driver.f90. The altered-cache
+negative control rejected its changed fixture hash before native execution.
+The owned temporary workspace was removed, reclaiming 4,952,686,761 logical
+bytes. All 2,169 retained evidence files passed the post-cleanup hash audit.
+Evidence is local and ignored by git at validation/results/gp_search/.
+Approximately 18.4 GiB was free afterward.

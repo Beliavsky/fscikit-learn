@@ -1,6 +1,7 @@
 ! sklearn 1.6.1 model_selection/_search.py and utils/_random.pyx (BSD-3-Clause).
 ! Typed parameter storage/adapters are original MIT contributions.
 module sklearn_parameter_space
+  use sklearn_gp_kernels,only:gp_kernel
   use sklearn_common, only: dp,require
   use sklearn_legacy_rng, only: legacy_random_state
   implicit none
@@ -13,8 +14,10 @@ module sklearn_parameter_space
     logical :: logical=.false.
     character(:), allocatable :: text
     real(dp), allocatable :: vector(:)
+    type(gp_kernel),allocatable::kernel
   contains
     procedure :: as_real,as_integer,as_logical,as_text,as_real_vector
+    procedure :: as_gp_kernel
   end type
   abstract interface
     function parameter_distribution(rng) result(value)
@@ -46,9 +49,22 @@ module sklearn_parameter_space
     procedure :: at=>grid_item
   end type
   interface param
-    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param
+    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param,gp_kernel_param
   end interface
 contains
+  function gp_kernel_param(kernel)result(value)
+    type(gp_kernel),intent(in)::kernel
+    type(parameter_value)::value
+    call require(kernel%is_set(),'GP kernel parameter must be configured; use param() for None')
+    value%kind=7;value%kernel=kernel
+  end function
+  function as_gp_kernel(self)result(kernel)
+    class(parameter_value),intent(in)::self
+    type(gp_kernel)::kernel
+    call require(self%kind==7,'parameter value must be a GP kernel')
+    call require(allocated(self%kernel),'parameter GP kernel is unallocated')
+    kernel=self%kernel
+  end function
   function real_vector_param(numbers) result(value)
     real(dp), intent(in) :: numbers(:)
     type(parameter_value) :: value
@@ -176,9 +192,10 @@ contains
   end function
   subroutine validate_value(value)
     type(parameter_value), intent(in) :: value
-    call require(value%kind>=1.and.value%kind<=6,'parameter value has invalid kind')
+    call require(value%kind>=1.and.value%kind<=7,'parameter value has invalid kind')
     if(value%kind==4) call require(allocated(value%text),'parameter text is unallocated')
     if(value%kind==6) call require(allocated(value%vector),'parameter vector is unallocated')
+    if(value%kind==7) call require(allocated(value%kernel),'parameter GP kernel is unallocated')
   end subroutine
   integer function grid_length(self) result(total)
     class(parameter_grid), intent(in) :: self

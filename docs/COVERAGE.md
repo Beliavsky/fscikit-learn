@@ -32621,3 +32621,39 @@ length mismatch is retained when folds have different sample counts. Existing
 kernel dimensionality, optimizer, numeric-label and numerical limits apply.
 Multioutput classification score comparisons cover supported binary indicator
 targets; the existing native multiclass-multioutput score adaptation is unchanged.
+
+
+### Gaussian-process parameter search (2026-12-11)
+
+ParameterGrid/ParameterSampler values can hold GP kernel expressions through
+param(kernel); parameter_value%as_gp_kernel returns an owned copy. Grid and
+randomized searches accept kernel replacement, including param() for Source
+None. GPR adapters support scalar/vector alpha, normalize_y, n_targets,
+optimizer, n_restarts_optimizer and random_state. GPC adapters support kernel,
+optimizer, n_restarts_optimizer, max_iter_predict, warm_start, multi_class and
+random_state. None optimizer maps to the native 'none' control. Configured
+optimizer callbacks remain preserved by cloning; callback-valued grid entries
+are not represented. Existing native ownership/default-RNG adaptations apply.
+
+Nested numeric kernel parameters support k1/k2 sum/product paths, kernel paths
+through exponentiation, and length_scale (scalar or ARD vector), nu, alpha,
+periodicity, sigma_0, constant_value, noise_level and exponent on their matching
+kernel leaves. gp_kernel%with_parameter provides the owned expression update.
+Scalar active length-scale bounds broadcast when expanding to ARD. Other ARD
+size changes with stored bounds may require a replacement kernel expression.
+Bounds edits and nested child-kernel replacement are not exposed as individual
+grid parameters; configure the expression/bounds first and pass param(kernel).
+
+Named Pipeline parameters such as gp__kernel__length_scale work through the
+same adapter. Parent replacements are applied before deeper nested parameters,
+including explicitly supplied parameter sets in reverse dependency order.
+This follows sklearn's grouped set_params behavior. Parallel/copy_X_train flags
+remain outside the owned serial interface. Constructor controls retain their
+existing validation, storage and numerical limits.
+
+Nearly tied GPC log-loss searches can have different raw rank/best-index values
+across numerical implementations. Validation records such cases separately:
+raw native ranks and first-maximum selection must agree with native scores;
+score differences and Source selection regret must fit a 1e-12 relative-to-unit
+score envelope; selected refit kernels and predictions must agree, with tightly
+bounded probability differences. The production ranking algorithm is unchanged.

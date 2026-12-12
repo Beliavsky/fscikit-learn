@@ -1,5 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_gp_search,only:set_gp_parameter
   use sklearn_kmeans_search,only:kmeans_supported,reset_kmeans_fit,set_kmeans_parameter, &
     fit_kmeans_model,predict_kmeans_model,score_kmeans_model
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
@@ -219,6 +220,7 @@ contains
       allocate(mlp_parameters%items(1));mlp_parameters%items(1)%name=name;mlp_parameters%items(1)%value=value
       call set_mlp_params(model,mlp_parameters);return
     end select
+    call set_gp_parameter(model,name,value,done);if(done)return
     separator=index(name,'__')
     if(separator>0) then
       call require(separator>1.and.separator+1<len(name),'search invalid nested parameter name')
@@ -1380,16 +1382,6 @@ contains
       case('norm_order');model%norm_order=value%as_real()
       case default;done=.false.
       end select
-    type is(gaussian_process_regressor)
-      select case(name)
-      case('alpha')
-        model%alpha=value%as_real()
-        if(allocated(model%alpha_values))deallocate(model%alpha_values)
-      case('normalize_y');model%normalize_y=value%as_logical()
-      case('n_restarts_optimizer');model%n_restarts_optimizer=value%as_integer()
-      case('random_state');model%random_state=value%as_integer()
-      case default;done=.false.
-      end select
     type is(kernel_ridge)
       select case(name)
       case('alpha')
@@ -1539,11 +1531,25 @@ contains
   subroutine set_search_params(model,parameters)
     class(*), intent(inout) :: model
     type(parameter_set), intent(in) :: parameters
-    integer :: i
+    integer :: i,j,depth,maximum,pass
+    integer,allocatable::depths(:)
     if(.not.allocated(parameters%items)) return
+    allocate(depths(size(parameters%items)));maximum=0
     do i=1,size(parameters%items)
       call require(allocated(parameters%items(i)%name),'search parameter name is unallocated')
-      call set_parameter(model,parameters%items(i)%name,parameters%items(i)%value)
+      depth=0;j=1
+      do
+        pass=index(parameters%items(i)%name(j:),'__');if(pass==0)exit
+        depth=depth+1;j=j+pass+1
+      enddo
+      depths(i)=depth;maximum=max(maximum,depth)
+    enddo
+    ! sklearn groups nested set_params after assigning replacement parents.
+    do depth=0,maximum
+      do i=1,size(parameters%items)
+        if(depths(i)/=depth)cycle
+        call set_parameter(model,parameters%items(i)%name,parameters%items(i)%value)
+      enddo
     end do
   end subroutine
   subroutine fit_search_native(model,x,yr,yi,sample_weight)

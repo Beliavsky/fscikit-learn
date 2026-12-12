@@ -29,6 +29,7 @@ module sklearn_gp_kernels
     procedure :: is_set=>kernel_is_set
     procedure :: bounds=>kernel_bounds
     procedure :: with_bounds=>kernel_with_bounds
+    procedure :: with_parameter=>kernel_with_parameter
   end type
   type :: evaluation
     real(dp), allocatable :: value(:,:),gradient(:,:,:)
@@ -49,6 +50,80 @@ module sklearn_gp_kernels
     module procedure kernel_power,kernel_power_integer
   end interface
 contains
+  function kernel_with_parameter(self,name,values)result(kernel)
+    class(gp_kernel),intent(in)::self
+    character(*),intent(in)::name
+    real(dp),intent(in)::values(:)
+    type(gp_kernel)::kernel
+    real(dp),allocatable::old_bounds(:,:)
+    integer::node,separator,start,old_dim,new_dim,offset,i
+    character(:),allocatable::part,leaf
+    call require(self%is_set(),'cannot set a parameter on an empty GP kernel')
+    call require(len_trim(name)>0,'GP kernel parameter name is empty')
+    kernel=self;node=size(self%nodes);start=1
+    do
+      separator=index(name(start:),'__')
+      if(separator==0)exit
+      call require(separator>1,'invalid nested GP kernel parameter')
+      part=name(start:start+separator-2)
+      select case(kernel%nodes(node)%kind)
+      case(8,9)
+        call require(part=='k1'.or.part=='k2','unknown GP kernel child')
+        if(part=='k1')then
+          node=kernel%nodes(node)%left
+        else
+          node=kernel%nodes(node)%right
+        endif
+      case(10)
+        call require(part=='kernel','unknown GP power kernel child');node=kernel%nodes(node)%left
+      case default
+        call require(.false.,'GP kernel leaf has no nested child')
+      end select
+      start=start+separator+1
+      call require(start<=len(name),'invalid nested GP kernel parameter')
+    enddo
+    leaf=name(start:);old_dim=leaf_dimensions(kernel%nodes(node));offset=0
+    do i=1,node-1
+      offset=offset+leaf_dimensions(kernel%nodes(i))
+    enddo
+    select case(leaf)
+    case('length_scale')
+      call require(any(kernel%nodes(node)%kind==[1,2,3,4]),'GP kernel has no length_scale')
+      call require(size(values)>0.and.all(ieee_is_finite(values)),'GP length scales must be finite and nonempty')
+      call require(all(values>0),'GP length scales must be positive')
+      if(any(kernel%nodes(node)%kind==[3,4]))call require(size(values)==1,'GP kernel requires a scalar length_scale')
+      kernel%nodes(node)%lengths=values
+    case('nu')
+      call require(kernel%nodes(node)%kind==2.and.size(values)==1,'GP kernel has no scalar nu')
+      call require(.not.ieee_is_nan(values(1)).and.values(1)>0,'GP kernel nu must be positive')
+      kernel%nodes(node)%nu=values(1)
+    case('alpha','periodicity','sigma_0','constant_value','noise_level')
+      call require(size(values)==1,'GP kernel parameter must be scalar')
+      select case(leaf)
+      case('alpha');call require(kernel%nodes(node)%kind==3,'GP kernel has no alpha')
+      case('periodicity');call require(kernel%nodes(node)%kind==4,'GP kernel has no periodicity')
+      case('sigma_0');call require(kernel%nodes(node)%kind==5,'GP kernel has no sigma_0')
+      case('constant_value');call require(kernel%nodes(node)%kind==6,'GP kernel has no constant_value')
+      case('noise_level');call require(kernel%nodes(node)%kind==7,'GP kernel has no noise_level')
+      end select
+      call check_positive(values(1),leaf,zero=kernel%nodes(node)%kind>=5)
+      kernel%nodes(node)%first=values(1)
+    case('exponent')
+      call require(kernel%nodes(node)%kind==10.and.size(values)==1,'GP kernel has no scalar exponent')
+      call require(ieee_is_finite(values(1)),'GP kernel exponent must be finite');kernel%nodes(node)%exponent=values(1)
+    case default
+      call require(.false.,'unknown GP kernel parameter')
+    end select
+    new_dim=leaf_dimensions(kernel%nodes(node))
+    if(allocated(self%log_bounds).and.old_dim/=new_dim)then
+      old_bounds=self%bounds()
+      call require(old_dim==1.or.old_dim==new_dim,'GP ARD dimension change requires broadcast bounds')
+      deallocate(kernel%log_bounds);allocate(kernel%log_bounds(size(old_bounds,1)-old_dim+new_dim,2))
+      kernel%log_bounds(:offset,:)=old_bounds(:offset,:)
+      kernel%log_bounds(offset+1:offset+new_dim,:)=spread(old_bounds(offset+1,:),1,new_dim)
+      kernel%log_bounds(offset+new_dim+1:,:)=old_bounds(offset+old_dim+1:,:)
+    endif
+  end function
   logical function kernel_is_set(self)
     class(gp_kernel), intent(in) :: self
     kernel_is_set=allocated(self%nodes)
