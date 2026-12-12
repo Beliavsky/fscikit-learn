@@ -8,6 +8,8 @@ program test_gpc_optimizer
   real(dp) :: x(18,1),bounds(3,2)
   real(dp), allocatable :: theta(:),probability(:,:),refit(:,:)
   integer :: i,k,labels(18)
+  ! Preserve this fixture's optimizer configuration.
+  model%optimizer='none'
   do i=1,18
     x(i,1)=-1.5_dp+3*real(i-1,dp)/17
     labels(i)=merge(-4,merge(9,17,i<=12),i<=6)

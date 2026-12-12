@@ -11,6 +11,8 @@ program reference_gpc_advanced_driver
   integer :: code,n,p,m,config,seed,opt,restarts,warm,limit,nb,i,d,heads
   real(dp) :: value,bad
   character(80) :: argument
+  ! Preserve this fixture's optimizer configuration.
+  model%optimizer='none'
   if(command_argument_count()>0) then
     call get_command_argument(1,argument);call reject(trim(argument));stop 2
   end if

@@ -18,6 +18,9 @@ program reference_gp_pairwise_driver
   character(1024)::path
   character(16),parameter::metrics(*)=[character(16)::'linear','rbf','poly','polynomial','sigmoid','cosine', &
     'laplacian','additive_chi2','chi2','precomputed','callback']
+  ! Preserve this fixture's optimizer configuration.
+  clf%optimizer='none'
+  reg%optimizer='none'
   call get_command_argument(1,path);open(newunit=input,file=trim(path),status='old')
   call get_command_argument(2,path);open(newunit=output,file=trim(path),status='replace')
   read(input,*)n,p,m,qp,metric,fixed,expression,operation,update,gamma,degree,coef0

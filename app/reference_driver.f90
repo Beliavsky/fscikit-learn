@@ -64,6 +64,8 @@ program reference_driver
   integer, allocatable :: labels(:),prediction(:)
   integer :: n,p,i,input,output
   character(1024) :: path
+  ! Preserve this fixture's optimizer configuration.
+  gp%optimizer='none'
   call get_command_argument(1,path); open(newunit=input,file=trim(path),status='old')
   read(input,*) n,p
   allocate(x(n,p),y(n),labels(n))

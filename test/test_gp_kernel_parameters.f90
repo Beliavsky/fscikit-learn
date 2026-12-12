@@ -15,6 +15,8 @@ program test_gp_kernel_parameters
  real(dp),allocatable::a(:,:),b(:,:),matrix(:,:)
  integer::i
  character(32)::mode
+ ! Preserve this fixture's optimizer configuration.
+ reg%optimizer='none'
  do i=1,18
   x(i,:)=[sin(.7_dp*i),cos(.31_dp*i),sin(.23_dp*i)];y(i)=sin(x(i,1))+.3_dp*x(i,2)
  enddo

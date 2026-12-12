@@ -5333,3 +5333,7 @@ parameter routing are original MIT integration.
 
 GPC nonpositive predictive-variance probability behavior follows scikit-learn
 1.6.1 gaussian_process/_gpc.py, with its existing BSD attribution retained.
+
+Gaussian-process optimizer constructor defaults follow scikit-learn 1.6.1
+gaussian_process/_gpr.py and _gpc.py, with existing BSD attribution retained.
+Explicit native fixture configuration and typed integration remain MIT code.

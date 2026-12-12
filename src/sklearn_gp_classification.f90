@@ -32,7 +32,7 @@ module sklearn_gp_classification
     real(dp) :: amplitude=1,length_scale=1,log_marginal_likelihood_=0
     type(gp_kernel) :: kernel
     type(gp_kernel), allocatable :: kernels_(:)
-    character(24) :: optimizer='none',multi_class='one_vs_rest'
+    character(24) :: optimizer='fmin_l_bfgs_b',multi_class='one_vs_rest'
     procedure(gp_optimizer),pointer,nopass::optimizer_function=>null()
     logical,allocatable::optimizer_status_available_(:)
     integer :: n_restarts_optimizer=0,random_state=0,max_iter=15000,max_fun=15000

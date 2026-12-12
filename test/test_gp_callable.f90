@@ -11,6 +11,11 @@ program test_gp_callable
   real(dp),allocatable::prediction(:),probability(:,:)
   integer::labels(8),i,calls=0,evaluations=0,mode=0
   character(32)::argument
+  ! Preserve this fixture's optimizer configuration.
+  ccopy%optimizer='none'
+  classifier%optimizer='none'
+  copy%optimizer='none'
+  reg%optimizer='none'
   do i=1,8
     x(i,1)=real(i-4,dp)/4
   end do

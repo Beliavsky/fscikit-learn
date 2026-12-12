@@ -25,6 +25,8 @@ program reference_target_joint_driver
  type(csr_matrix)::sparse
  real(dp),allocatable::x(:,:),y(:,:),q(:,:),weights(:),used_weights(:),prediction(:,:),transformed(:,:)
  integer::n,p,k,m,kind,weighted,transform,sparse_query,seed,ios,i
+ ! Preserve this fixture's optimizer configuration.
+ gp%optimizer='none'
  do
   read(*,*,iostat=ios)n,p,k,m,kind,weighted,transform,sparse_query,seed
   if(ios<0)exit
@@ -43,7 +45,7 @@ program reference_target_joint_driver
   forest%warm_start=.true.
   extra_forest=extra_trees_regressor();extra_forest%n_estimators=5;extra_forest%max_depth=3
   extra_forest%random_state=seed;extra_forest%warm_start=.true.
-  gp=gaussian_process_regressor();gp%alpha=.1_dp;gp%length_scale=.7_dp;gp%normalize_y=.true.
+  gp=gaussian_process_regressor(optimizer='none');gp%alpha=.1_dp;gp%length_scale=.7_dp;gp%normalize_y=.true.
   kernel=kernel_ridge();kernel%kernel='linear';kernel%alpha_values=[(.1_dp*i,i=1,k)]
   neighbors=kneighbors_regressor();neighbors%n_neighbors=3;neighbors%weights='distance'
   dummy=dummy_regressor()

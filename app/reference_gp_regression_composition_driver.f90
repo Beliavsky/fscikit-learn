@@ -29,6 +29,8 @@ program reference_gp_regression_composition_driver
  integer,allocatable::mask(:),selected(:)
  integer::u,v,total,id,n,f,m,family,mode,weighted,storage,i
  character(512)::input,output
+ ! Preserve this fixture's optimizer configuration.
+ base%optimizer='none'
  call get_command_argument(1,input);call get_command_argument(2,output)
  open(newunit=u,file=trim(input),status='old');open(newunit=v,file=trim(output),status='replace')
  read(u,*)total
@@ -36,7 +38,7 @@ program reference_gp_regression_composition_driver
   read(u,*)n,f,m,family,mode,weighted,storage
   allocate(x(n,f),y(n),w(n),q(m,f),mask(f));read(u,*)x;read(u,*)y;read(u,*)w;read(u,*)q
   sx=csr_from_dense(x);sq=csr_from_dense(q);mask=1
-  base=gaussian_process_regressor()
+  base=gaussian_process_regressor(optimizer='none')
   if(family==41)then
    base%normalize_y=.true.;base%alpha=.1_dp;base%length_scale=.7_dp;base%amplitude=1.4_dp
   else if(family==42)then

@@ -24,6 +24,8 @@ program reference_target_joint_search_driver
  real(dp),allocatable::x(:,:),y(:,:),w(:),used_weights(:),prediction(:,:),v(:)
  integer::n,p,k,kind,graph,rank,weighted,seed,ios
  character(:),allocatable::first,second,prefix
+ ! Preserve this fixture's optimizer configuration.
+ gp%optimizer='none'
  do
   read(*,*,iostat=ios)n,p,k,kind,graph,rank,weighted,seed
   if(ios<0)exit
@@ -37,7 +39,7 @@ program reference_target_joint_search_driver
   mtcv%n_alphas=4;mtcv%eps=.05_dp;mtcv%cv=3;mtcv%tol=1.e-9_dp;mtcv%max_iter=2000
   mlcv=multi_task_lasso_cv();mlcv%alphas=[.1_dp,.01_dp];mlcv%n_alphas=4;mlcv%eps=.05_dp
   mlcv%cv=3;mlcv%tol=1.e-9_dp;mlcv%max_iter=2000
-  gp=gaussian_process_regressor();gp%alpha=.1_dp;gp%length_scale=.7_dp
+  gp=gaussian_process_regressor(optimizer='none');gp%alpha=.1_dp;gp%length_scale=.7_dp
   kernel=kernel_ridge();kernel%alpha=.1_dp;kernel%kernel='linear';kernel%gamma=.4_dp
   if(allocated(base))deallocate(base)
   select case(kind)

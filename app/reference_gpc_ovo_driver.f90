@@ -10,6 +10,8 @@ program reference_gpc_ovo_driver
   integer :: code,n,p,m,seed,opt,restarts,warm,limit,nb,i,d,heads,r
   real(dp) :: value
   character(80) :: argument
+  ! Preserve this fixture's optimizer configuration.
+  model%optimizer='none'
   if(command_argument_count()>0) then
     call get_command_argument(1,argument);call reject(trim(argument));stop 2
   end if

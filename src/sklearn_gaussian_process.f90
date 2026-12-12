@@ -17,7 +17,7 @@ module sklearn_gaussian_process
     real(dp), allocatable :: alpha_values(:)
     logical :: normalize_y=.false.
     type(gp_kernel) :: kernel,kernel_
-    character(24) :: optimizer='none'
+    character(24) :: optimizer='fmin_l_bfgs_b'
     procedure(gp_optimizer),pointer,nopass::optimizer_function=>null()
     logical::optimizer_status_available_=.false.
     integer :: n_restarts_optimizer=0,random_state=0,max_iter=15000,max_fun=15000,n_targets=0

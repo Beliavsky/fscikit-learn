@@ -7445,11 +7445,11 @@ comparisons remain exact. These three certificate groups are included in the
 ## Multi-target GP regression and marginal-likelihood kernel fitting
 
 `gaussian_process_regressor` now supports matrix targets, observation-specific
-noise, log-marginal likelihood evaluation/gradients and opt-in bounded L-BFGS-B
+noise, log-marginal likelihood evaluation/gradients and bounded L-BFGS-B
 kernel fitting with seeded restarts. Algorithms adapt sklearn 1.6.1
 `gaussian_process/_gpr.py`, with existing kernel derivatives and the already
-vendored L-BFGS-B 3.0 implementation. Native defaults retain optimizer='none';
-set `%optimizer='fmin_l_bfgs_b'` to learn free parameters in an explicit kernel.
+vendored L-BFGS-B 3.0 implementation. Native defaults use optimizer='fmin_l_bfgs_b';
+set `%optimizer='none'` to leave an explicit kernel's parameters unchanged.
 Legacy scalar RBF controls remain fixed, matching the no-free-parameter default
 kernel convention. GPC optimization is not added in this increment.
 
@@ -7538,9 +7538,8 @@ gradients and optionally learns kernel parameters using bounded L-BFGS-B with
 seeded restarts. Multiclass one-vs-rest heads are optimized independently and
 retain separate fitted `%kernels_(:)` in sorted class order; binary fits have
 one kernel. Prediction uses each head's own covariance and diagonal. Original
-scalar RBF controls remain supported and fixed. Native optimizer='none' remains
-the default; set `%optimizer='fmin_l_bfgs_b'` for free parameters of an explicit
-kernel expression. No classifier algorithm outside sklearn is added.
+scalar RBF controls remain supported and fixed. Native optimizer defaults to
+'fmin_l_bfgs_b'; set `%optimizer='none'` to preserve explicit kernel parameters. No classifier algorithm outside sklearn is added.
 
 Controls `%n_restarts_optimizer`, `%random_state`, `%max_iter`, `%max_fun`, `%tol`
 and `%ftol` follow the GP regressor's native interface, using the existing
@@ -32594,7 +32593,7 @@ GPR alpha arrays and optimizer callbacks while discarding learned kernels,
 training/posterior arrays and warm-fit caches. The common clone hook and matrix
 regressor clone route use these parameter-only GP copies. Caller fits are
 preserved. Existing optimizer and numerical limits remain documented; the
-native optimizer default remains 'none', and direct Source reference fixtures
+native optimizer default is now 'fmin_l_bfgs_b', and fixed-parameter Source reference fixtures
 explicitly select optimizer=None. Native integer random_state remains an
 explicit deterministic adaptation to Python's None default.
 
@@ -32778,3 +32777,23 @@ finite difference, verified expression chain rules, and gradient discrepancies
 bounded by propagation of the measured value differences. Incorrect derivatives
 and two-ulp value differences must reject. Other fields and metrics retain
 their ordinary strict comparisons; the production derivative is unchanged.
+
+
+### Gaussian-process optimizer constructor defaults (2026-12-12)
+
+Both gaussian_process_regressor and gaussian_process_classifier now default to
+optimizer='fmin_l_bfgs_b', matching sklearn 1.6.1. An explicit kernel with active
+hyperparameters therefore learns parameters when fit is called, without an
+optimizer assignment. Setting optimizer='none' preserves fixed-parameter fits.
+An omitted kernel still uses fixed covariance parameters and does not run an
+optimizer, despite the constructor's optimizer string. Source-style seeded
+restarts, bounds, clone behavior and explicit callable optimizers are retained.
+These defaults apply to vector and joint multioutput GPR and to binary and
+multiclass GPC. This supersedes earlier notes that optimization is opt-in.
+
+Legacy tests and reference drivers now explicitly select their previous
+optimizer configuration, including resets through structure constructors;
+individual tests can still select callable/L-BFGS-B controls afterward. New
+constructor-default fixtures leave the optimizer genuinely omitted and compare
+that behavior with explicit L-BFGS-B and none selections. Existing native GP
+storage, optimizer, callback, bounds and numerical limitations still apply.

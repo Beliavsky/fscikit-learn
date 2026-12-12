@@ -8,6 +8,9 @@ program test_gp_kernel_models
   real(dp) :: x(20,1),y(20),q(4,1),before(4),std(4)
   real(dp), allocatable :: probability(:,:),snapshot(:,:),cov(:,:)
   integer :: i,labels(20)
+  ! Preserve this fixture's optimizer configuration.
+  classifier%optimizer='none'
+  reg%optimizer='none'
   do i=1,20
     x(i,1)=-2+4*real(i-1,dp)/19
   end do

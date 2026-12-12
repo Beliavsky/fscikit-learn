@@ -19,6 +19,9 @@ program reference_gp_search_driver
  logical::proba
  character(:),allocatable::prefix
  character(512)::input,output
+ ! Preserve this fixture's optimizer configuration.
+ clf%optimizer='none'
+ reg%optimizer='none'
  call get_command_argument(1,input);call get_command_argument(2,output)
  open(newunit=u,file=trim(input),status='old');open(newunit=v,file=trim(output),status='replace');read(u,*)total
  do id=1,total
@@ -32,7 +35,7 @@ program reference_gp_search_driver
    type is(randomized_search_cv);search%n_iter=4;search%random_state=17
    end select
   endif
-  kernel=rbf_covariance(.8_dp,.true.);reg=gaussian_process_regressor();reg%alpha=.1_dp;clf=gaussian_process_classifier()
+  kernel=rbf_covariance(.8_dp,.true.);reg=gaussian_process_regressor(optimizer='none');reg%alpha=.1_dp;clf=gaussian_process_classifier(optimizer='none')
   select case(kind)
   case(1,6);kernel=constant_covariance(1.2_dp)*rbf_covariance(.8_dp)
   case(4);kernel=((rational_quadratic_covariance(.7_dp,.8_dp,.true.,.true.)*periodic_covariance(.9_dp,1.2_dp,.true.,.true.)+ &

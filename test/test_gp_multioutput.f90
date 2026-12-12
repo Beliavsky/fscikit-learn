@@ -16,6 +16,11 @@ program test_gp_multioutput
  real(dp),allocatable::pred(:,:),saved(:,:),before(:,:)
  integer,allocatable::classified(:,:)
  character(32)::mode
+ ! Preserve this fixture's optimizer configuration.
+ direct_c%optimizer='none'
+ direct_r%optimizer='none'
+ gpc%optimizer='none'
+ gpr%optimizer='none'
  do i=1,36
   x(i,:)=[sin(.7_dp*i),cos(.31_dp*i),sin(.23_dp*i)]
   y(i,:)=[sin(x(i,1))+.3_dp*x(i,2),x(i,2)-x(i,3),7._dp]

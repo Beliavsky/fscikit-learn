@@ -14,6 +14,9 @@ program reference_gp_callable_driver
  integer::u,v,ncases,id,n,d,m,family,outputs,k,restarts,seed,warm,limit,mode,which,shape,dim,channels,i,nruns,nevals
  real(dp)::lml
  character(512)::input_path,output_path
+ ! Preserve this fixture's optimizer configuration.
+ c%optimizer='none'
+ r%optimizer='none'
  call get_command_argument(1,input_path);call get_command_argument(2,output_path)
  open(newunit=u,file=trim(input_path),status='old');open(newunit=v,file=trim(output_path),status='replace');read(u,*)ncases
  do id=1,ncases
@@ -26,7 +29,7 @@ program reference_gp_callable_driver
   allocate(starts(64,dim),ends(64,dim),mins(64),et(256,dim),eg(256,dim),ev(256),flags(256))
   starts=0;ends=0;mins=0;et=0;eg=0;ev=0;flags=0;nruns=0;nevals=0
   if(family==0)then
-   r=gaussian_process_regressor();r%kernel=base;r%alpha=.1_dp;r%normalize_y=warm==1
+   r=gaussian_process_regressor(optimizer='none');r%kernel=base;r%alpha=.1_dp;r%normalize_y=warm==1
    r%optimizer='callable';r%optimizer_function=>optimize;r%n_restarts_optimizer=restarts;r%random_state=seed
    if(outputs==1)then
     call r%fit(x,target(:,1));prediction=r%predict(query);second=reshape(r%predict_std(query),[m,1])
@@ -35,7 +38,7 @@ program reference_gp_callable_driver
    end if
    theta=reshape(r%kernel_%theta(),[1,dim]);channels=1;lml=r%log_marginal_likelihood_
   else
-   c=gaussian_process_classifier();c%kernel=base;c%optimizer='callable';c%optimizer_function=>optimize
+   c=gaussian_process_classifier(optimizer='none');c%kernel=base;c%optimizer='callable';c%optimizer_function=>optimize
    c%n_restarts_optimizer=restarts;c%random_state=seed;c%warm_start=warm==1;c%max_iter_predict=limit
    if(shape==1)c%multi_class='one_vs_one'
    call c%fit(x,labels);prediction=real(c%predict(query),dp)

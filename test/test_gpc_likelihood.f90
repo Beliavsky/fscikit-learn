@@ -7,6 +7,8 @@ program test_gpc_likelihood
   real(dp) :: x(18,1),value,up,down,cached
   real(dp), allocatable :: theta(:),point(:),gradient(:),probability(:,:),after(:,:)
   integer :: i,j,labels(18)
+  ! Preserve this fixture's optimizer configuration.
+  model%optimizer='none'
   do i=1,18
     x(i,1)=-1.5_dp+3*real(i-1,dp)/17
   end do

@@ -16,11 +16,13 @@ program reference_gp_kernel_parameters_driver
  real(dp)::value,likelihood
  integer::u,v,total,id,n,f,m,base,updates,prefix,i,kind,rows,cols,code,phases,phase
  character(512)::input,output,name,word
+ ! Preserve this fixture's optimizer configuration.
+ reg%optimizer='none'
  call get_command_argument(1,input);call get_command_argument(2,output)
  open(newunit=u,file=trim(input),status='old');open(newunit=v,file=trim(output),status='replace');read(u,*)total
  do id=1,total
   read(u,*)n,f,m,base,prefix,phases;allocate(x(n,f),q(m,f),y(n));read(u,*)x;read(u,*)q;read(u,*)y
-  reg=gaussian_process_regressor();reg%alpha=.1_dp;reg%kernel=make_kernel(base)
+  reg=gaussian_process_regressor(optimizer='none');reg%alpha=.1_dp;reg%kernel=make_kernel(base)
   if(prefix==1)then
    pipe=pipeline();allocate(pipe%steps(2));pipe%steps(1)%name='scale';allocate(pipe%steps(1)%model,source=scale)
    pipe%steps(2)%name='gp';allocate(pipe%steps(2)%model,source=reg)

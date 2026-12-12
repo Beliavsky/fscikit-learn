@@ -309,6 +309,9 @@ program invalid_input_driver
   integer, allocatable :: optics_clusters(:,:)
   integer, allocatable :: labels(:)
   character(32) :: mode
+  ! Preserve this fixture's optimizer configuration.
+  gp%optimizer='none'
+  gpc%optimizer='none'
   sne%perplexity=2; sne%init="random"; sne%max_iter=250
   lv_case%n_neighbors=3
   do lv_i=1,8

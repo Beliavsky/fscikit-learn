@@ -18,6 +18,9 @@ program test_target_joint_search
  real(dp),allocatable::prediction(:,:),before(:,:),v(:)
  integer::i
  character(24)::mode
+ ! Preserve this fixture's optimizer configuration.
+ direct%optimizer='none'
+ gp%optimizer='none'
  call get_command_argument(1,mode)
  allocate(parameters%items(1));parameters%items(1)%name='regressor__alpha';parameters%items(1)%value=param(.03_dp)
  if(trim(mode)=='unnamed')then

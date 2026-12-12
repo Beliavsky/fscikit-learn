@@ -8,6 +8,8 @@ program test_gp_sampling
   real(dp), allocatable :: a(:,:),b(:,:),multi(:,:,:),again(:,:,:)
   integer, allocatable :: before(:),after(:)
   integer :: i,n
+  ! Preserve this fixture's optimizer configuration.
+  model%optimizer='none'
   x(:,1)=[-1._dp,-.5_dp,0._dp,.5_dp,1._dp];query(:,1)=[-.8_dp,.1_dp,.7_dp]
   model%kernel=rbf_covariance(.7_dp)+white_covariance(.03_dp);model%random_state=99
   call random_seed(size=n);allocate(before(n),after(n));call random_seed(get=before)
@@ -26,7 +28,7 @@ program test_gp_sampling
   model%normalize_y=.true.;call model%fit(x,y)
   multi=model%sample_y_multi(query,7,42);again=model%sample_y_multi(query,7,42)
   call require(all(multi==again),'GP multi-target posterior reproducibility')
-  model=gaussian_process_regressor();model%kernel=constant_covariance(0._dp,.true.)
+  model=gaussian_process_regressor(optimizer='none');model%kernel=constant_covariance(0._dp,.true.)
   a=model%sample_y(query,7,42);call require(all(a==0),'GP zero-covariance prior samples')
   model%kernel=constant_covariance(1._dp,.true.);a=model%sample_y(query,7,42)
   call require(maxval(abs(a(1,:)-a(2,:)))<1.e-7_dp,'GP singular prior repeats equal query values')

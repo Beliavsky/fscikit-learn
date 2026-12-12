@@ -8,6 +8,9 @@ program test_gpc_ovo
   real(dp), allocatable :: first(:),probability(:,:)
   integer :: y(15),i,k,n
   integer, allocatable :: predicted(:),before(:)
+  ! Preserve this fixture's optimizer configuration.
+  binary%optimizer='none'
+  model%optimizer='none'
   x(:,1)=[(real(i,dp)/5-1.6_dp,i=1,15)]
   y=[-4,-4,-4,-4,9,9,9,9,9,17,17,17,17,17,17]
   model%multi_class='one_vs_one';model%kernel=rbf_covariance(.7_dp)+white_covariance(.04_dp)

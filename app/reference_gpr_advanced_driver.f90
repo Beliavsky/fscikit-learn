@@ -10,6 +10,8 @@ program reference_gpr_advanced_driver
   integer :: mode,code,n,p,m,outputs,config,seed,i,na,nb,opt,restarts
   real(dp) :: value,bad
   character(80) :: argument
+  ! Preserve this fixture's optimizer configuration.
+  model%optimizer='none'
   if(command_argument_count()>0) then
     call get_command_argument(1,argument);call reject(trim(argument));stop 2
   end if

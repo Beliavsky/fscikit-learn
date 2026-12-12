@@ -23,6 +23,11 @@ program test_gp_composition
  integer::y(24),i
  real(dp),allocatable::p(:,:),before(:,:),pred(:),z(:,:)
  character(32)::mode
+ ! Preserve this fixture's optimizer configuration.
+ c%optimizer='none'
+ gpc%optimizer='none'
+ gpr%optimizer='none'
+ r%optimizer='none'
  do i=1,24
   y(i)=merge(-7,11,mod(i,2)==0)
   x(i,:)=[sin(i*.7_dp)+merge(.5_dp,0._dp,y(i)==11),cos(i*.31_dp),sin(i*.23_dp)]

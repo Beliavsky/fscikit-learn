@@ -12339,3 +12339,58 @@ MIT integration and retained upstream BSD attribution remain in effect; no new
 runtime dependency was added.
 
 Removed the entire owned temporary workspace, reclaiming 4,228,989,679 logical bytes. All 19,579 retained evidence files passed the post-cleanup hash audit. Reports remain local and ignored by git at validation/results/gp_pairwise/. Approximately 18.6 GiB free afterward.
+
+
+## Gaussian-process optimizer defaults (2026-12-12)
+
+GPR and GPC constructors now default to optimizer='fmin_l_bfgs_b', matching
+sklearn 1.6.1. Fitting an explicit kernel with free hyperparameters now invokes
+bounded optimization without an optimizer assignment. Explicit optimizer='none'
+preserves fixed-parameter fitting. Omitted kernels keep their fixed covariance
+parameters and skip optimization, consistent with Source's zero-dimensional
+kernel convention. Existing optimizer algorithms, bounds and seeded restarts
+are unchanged. API/coverage notes document the behavior and migration.
+
+Thirty-two legacy native tests/reference drivers now explicitly select their
+previous optimizer setup, including resets via structure constructors. Callable
+and optimization fixtures still apply their individual explicit controls after
+initialization. The new defaults test leaves the optimizer genuinely omitted,
+checks the public default strings, proves active-parameter learning, compares
+with explicit L-BFGS-B, verifies none preserves initial parameters and confirms
+no optimization for omitted fixed kernels. No production model is forced back
+to the old default by the fixture configuration.
+
+Fresh checked and scoped optimized profiles each passed 86 native suites and
+four rejection guards. Both profiles compiled all 15 modified legacy reference
+drivers. Each profile compared 504 raw sklearn configurations covering omitted,
+explicit L-BFGS-B and None optimizers, seven kernel configurations, two seeds,
+one/two features, zero/one restarts, vector and joint multioutput GPR, binary
+and multiclass GPC, and normalized targets. Omitted/fixed kernels and active
+RBF, compound, ARD Matern, PairwiseKernel and dot/white kernels remain in the
+corpus. All 504 Source cases were accepted and both profiles had no comparison
+differences at the stated tolerances. Metadata (optimizer choice, head count and
+optimization-run count) matched exactly. Classes matched exactly; fitted theta,
+bounds, covariance matrices, means, standard deviations, predictive covariance,
+probabilities and cached likelihood used 2e-6 absolute/relative tolerance.
+
+Source instrumentation observes real _constrained_optimization calls without
+replacing the selected optimizer or its implementation. The corpus recorded
+480 actual Source optimizer calls. A separate checked-profile audit found
+all 168 omitted/explicit L-BFGS-B output pairs byte-identical; 120 had changed
+fitted parameters relative to their None controls. The audit references the
+immutable checked report hash.
+
+Both optimized module-interface hashes matched the checked package. Validation
+scripts: build_gp_defaults.py, check_gp_defaults.py and compare_gp_defaults.py,
+with reference_gp_defaults_driver.f90. The altered-cache negative control
+rejected a changed fixture hash before native execution. Input/source/compiler,
+interface, artifact and binary hashes passed the final audit. Final status:
+passed. No numerical tolerance relaxation or algorithm substitution was used.
+Legacy report hashes remain historical; modified reference drivers have new
+hashes and old caches are not silently relabeled. Existing typed GP API/storage,
+optimizer and numerical limits still apply; this is an optimizer-default change,
+not a claim of complete GP API parity. MIT integration and retained upstream
+BSD attribution remain in effect; no new runtime dependency was added.
+
+Removed the entire owned temporary workspace, reclaiming 4,900,607,801 logical bytes. All 5,350 retained evidence files passed the post-cleanup hash audit. Reports remain local and ignored by git under validation/results/gp_defaults/. Approximately 18.5 GiB free afterward.
+The additional checked equivalence audit was written after the main evidence snapshot and independently references its checked-report hash.

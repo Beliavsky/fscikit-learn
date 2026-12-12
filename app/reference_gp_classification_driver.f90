@@ -7,6 +7,8 @@ program reference_gp_classification_driver
   integer :: n,p,i,j,input,output
   character(1024) :: path
   character(32) :: prefix
+  ! Preserve this fixture's optimizer configuration.
+  model%optimizer='none'
   call get_command_argument(1,path); open(newunit=input,file=trim(path),status='old')
   read(input,*) n,p; allocate(x(n,p),binary(n),multi(n))
   do i=1,n
@@ -15,7 +17,7 @@ program reference_gp_classification_driver
   close(input)
   call get_command_argument(2,path); open(newunit=output,file=trim(path),status='replace')
   do j=1,8
-    model=gaussian_process_classifier(); train=x; target=binary
+    model=gaussian_process_classifier(optimizer='none'); train=x; target=binary
     select case(j)
     case(2); target=multi
     case(3); model%amplitude=2.5_dp; model%length_scale=.4_dp

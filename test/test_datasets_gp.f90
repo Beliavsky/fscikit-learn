@@ -7,6 +7,8 @@ program test_datasets_gp
   real(dp), allocatable :: x(:,:),y(:),coef(:),cov(:,:),std(:),blobs(:,:)
   integer, allocatable :: labels(:)
   integer :: i
+  ! Preserve this fixture's optimizer configuration.
+  gp%optimizer='none'
   call make_regression(40,3,x,y,noise=0._dp,random_state=4,coef=coef)
   call require(maxval(abs(y-matmul(x,coef)))<1.e-12_dp,'synthetic noiseless regression')
   call make_blobs(30,2,3,blobs,labels,random_state=7)

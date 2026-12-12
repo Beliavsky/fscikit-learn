@@ -7,6 +7,9 @@ program test_gpr_multioutput
   real(dp) :: x(20,1),y(20,2),weights(20),value,up,down
   real(dp), allocatable :: predicted(:,:),std(:,:),cov(:,:,:),gradient(:),theta(:),point(:)
   integer :: i,j
+  ! Preserve this fixture's optimizer configuration.
+  model%optimizer='none'
+  single%optimizer='none'
   do i=1,20
     x(i,1)=-2+4*real(i-1,dp)/19
   end do

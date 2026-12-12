@@ -8,6 +8,9 @@ program test_gpr_optimizer
   real(dp) :: x(20,1),y(20),bounds(3,2),value
   real(dp), allocatable :: theta(:),combined(:,:)
   integer :: i
+  ! Preserve this fixture's optimizer configuration.
+  fixed%optimizer='none'
+  model%optimizer='none'
   a=rbf_covariance();a=a%with_bounds(reshape(log([.2_dp,2._dp]),[1,2]))
   b=white_covariance(.03_dp);b=b%with_bounds(reshape(log([.001_dp,.5_dp]),[1,2]))
   k=(a+b)**2;combined=k%bounds()

@@ -13,6 +13,9 @@ program reference_gp_kernels_driver
   real(dp) :: nu,z,bad
   integer :: mode,code,n,p,m,config,i
   character(80) :: argument
+  ! Preserve this fixture's optimizer configuration.
+  classifier%optimizer='none'
+  reg%optimizer='none'
   if(command_argument_count()>0) then
     call get_command_argument(1,argument);call reject(trim(argument));stop 2
   end if

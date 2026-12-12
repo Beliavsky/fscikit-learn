@@ -11,6 +11,8 @@ program reference_gp_sampling_driver
   integer :: code,n,p,m,targets,draws,seed,config,i,total
   real(dp) :: agreement,bad
   character(80) :: argument
+  ! Preserve this fixture's optimizer configuration.
+  model%optimizer='none'
   if(command_argument_count()>0) then
     call get_command_argument(1,argument);call reject(trim(argument));stop 2
   end if

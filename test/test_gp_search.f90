@@ -21,6 +21,9 @@ program test_gp_search
  real(dp),allocatable::p(:,:),actual(:,:),wanted(:,:)
  integer::labels(24),i
  character(32)::mode
+ ! Preserve this fixture's optimizer configuration.
+ clf%optimizer='none'
+ reg%optimizer='none'
  do i=1,24
   x(i,:)=[sin(.7_dp*i),cos(.31_dp*i),sin(.23_dp*i)]
   y(i)=sin(x(i,1))+.3_dp*x(i,2);labels(i)=merge(-7,11,mod(i,2)==0)

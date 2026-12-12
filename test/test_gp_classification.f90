@@ -7,6 +7,8 @@ program test_gp_classification
   real(dp) :: pair(2,1),triple(3,1),x(6,1),far(1,1),expected
   real(dp), allocatable :: p(:,:),first(:,:)
   integer :: i
+  ! Preserve this fixture's optimizer configuration.
+  model%optimizer='none'
   pair=0; model%max_iter_predict=1; call model%fit(pair,[-3,9])
   expected=-2*log(2._dp)-.5_dp*log(1.5_dp)
   call require(abs(model%log_marginal_likelihood()-expected)<1.e-13_dp,'analytic one-step Laplace evidence')

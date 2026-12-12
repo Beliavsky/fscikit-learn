@@ -15,6 +15,9 @@ program test_gp_pairwise
   real(dp),allocatable::k(:,:),a(:,:),b(:,:),g(:,:,:),prediction(:),diag(:),probability(:,:),stack(:,:,:,:)
   integer::i
   character(32)::mode
+  ! Preserve this fixture's optimizer configuration.
+  clf%optimizer='none'
+  reg%optimizer='none'
   do i=1,6
     x(i,:)=[sin(.3_dp*i),cos(.4_dp*i)];y(i)=sin(x(i,1))
   enddo

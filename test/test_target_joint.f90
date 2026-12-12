@@ -16,6 +16,8 @@ program test_target_joint
  real(dp),allocatable::z(:,:),expected(:,:),prediction(:,:),saved(:,:)
  integer::i,n,p
  character(24)::mode
+ ! Preserve this fixture's optimizer configuration.
+ gp%optimizer='none'
  call get_command_argument(1,mode)
  if(trim(mode)=='memory')then
   n=25000;p=100000;allocate(joint%coef_(2,p),joint%intercept_(2));joint%coef_=0
