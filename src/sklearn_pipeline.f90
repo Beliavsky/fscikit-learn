@@ -70,6 +70,11 @@ module sklearn_pipeline
     logical, private :: fitted_=.false.
   contains
     procedure::map_storage_mutable=>pipeline_map_storage_mutable
+    procedure::bridge_response_mutable=>pipeline_bridge_response_mutable
+    procedure::bridge_score_mutable=>pipeline_bridge_score_mutable
+    procedure::bridge_samples_mutable=>score_samples_storage_mutable
+    procedure::bridge_metadata=>pipeline_metadata
+    procedure::bridge_target_rank=>pipeline_target_rank
     procedure::transform_mutable=>pipeline_transform_mutable
     procedure,private::mixed_map_dense_mutable,mixed_map_csr_mutable
     generic::transform_mixed_mutable=>mixed_map_dense_mutable,mixed_map_csr_mutable
@@ -476,10 +481,9 @@ contains
       if(model%estimator_kind_==1)call record_classes(self,model)
       return
     type is(frozen_estimator)
-      if(component_predictor_supported(model).or.transductive_tail(model))then
-        call require(model%is_fitted(),'FrozenEstimator wrapped estimator is not fitted');return
-      end if
-      call require(.false.,'Pipeline frozen estimator has no CSR bridge')
+      call model%fit()
+      if(model%bridge_kind()==1)call record_classes(self,model)
+      return
     type is(transformed_target_regressor)
       call require(present(ym).or.present(yi).or.present(yr),'Pipeline regressor requires a target')
       if(present(ym))then
@@ -1600,7 +1604,7 @@ contains
           select type(model=>step%model)
           type is(frozen_estimator)
             call model%fit(work%dense)
-            if(kind==1) self%classes_=model%get_classes()
+            if(kind==1)call record_classes(self,model)
             if(i==1) then
               if(model%bridge_features()>0) self%n_features_in_=model%bridge_features()
             end if
@@ -1681,6 +1685,10 @@ contains
     class is(rfe)
       call require(allocated(model%estimator_),'RFE is not fitted')
       metadata=classifier_metadata(model%estimator_)
+      if(allocated(metadata%array_classes))self%classes_=metadata%array_classes
+      if(allocated(metadata%classes))self%classes_multi_=metadata%classes
+    type is(frozen_estimator)
+      metadata=model%bridge_metadata()
       if(allocated(metadata%array_classes))self%classes_=metadata%array_classes
       if(allocated(metadata%classes))self%classes_multi_=metadata%classes
     type is(pipeline)
@@ -2484,6 +2492,54 @@ contains
     values=response%values
   end function
 
+  recursive integer function pipeline_target_rank(self)result(rank)
+    class(pipeline),intent(in)::self
+    integer::n
+    rank=self%target_rank_
+    if(.not.allocated(self%steps))return
+    n=size(self%steps);if(n==0)return
+    if(.not.allocated(self%steps(n)%model))return
+    select type(model=>self%steps(n)%model)
+    type is(frozen_estimator);rank=model%bridge_target_rank()
+    end select
+  end function
+  recursive function pipeline_metadata(self)result(response)
+    class(pipeline),intent(in)::self
+    type(matrix_prediction)::response
+    call require(self%is_fitted(),'Pipeline is not fitted')
+    response%vector_response=self%bridge_target_rank()/=2
+    if(allocated(self%classes_))response%array_classes=self%classes_
+    if(allocated(self%classes_multi_))response%classes=self%classes_multi_
+  end function
+  recursive function pipeline_bridge_response_mutable(self,x,method)result(response)
+    class(pipeline),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    if(self%bridge_kind()==1.or.component_predictor_supported(self))then
+      response=response_storage_core_mutable(self,x,method)
+    else
+      call require(method=='predict'.and.self%bridge_supports(method),'Pipeline has no requested regression response')
+      response=self%bridge_metadata();response%values=predict_matrix_storage_core_mutable(self,x)
+    end if
+  end function
+  recursive real(dp)function pipeline_bridge_score_mutable(self,x,y,sample_weight,vector_target)result(value)
+    class(pipeline),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::y(:,:),sample_weight(:)
+    logical,optional,intent(in)::vector_target
+    logical::vector
+    if(.not.present(y))then
+      value=score_unsupervised_storage_mutable(self,x,sample_weight);return
+    end if
+    vector=.false.;if(present(vector_target))vector=vector_target
+    if(vector)then
+      call require(size(y,2)==1,'vector score bridge requires one target column')
+      value=score_storage_core_mutable(self,x,y(:,1),sample_weight)
+    else
+      value=score_matrix_storage_core_mutable(self,x,y,sample_weight)
+    end if
+  end function
   ! Mutable counterparts keep learned branch/RNG ownership during evaluation.
   recursive function map_step_storage_mutable(model,x)result(z)
     class(*),intent(inout)::model
@@ -2572,10 +2628,7 @@ contains
     class is(rfe)
       y=recursive_matrix_predict_input(model,z)
     type is(frozen_estimator)
-      if(component_predictor_supported(model))then
-        vector=real(model%bridge_component_labels(z),dp);y=reshape(vector,[size(vector),1]);return
-      end if
-      call require(allocated(z%dense),'Pipeline frozen estimator has no CSR response bridge');y=model%predict_matrix(z%dense)
+      response=model%bridge_response_mutable(z,'predict');y=response%values
     type is(transformed_target_regressor)
       if(allocated(z%dense))then
         y=model%predict_matrix(z%dense)
@@ -2635,6 +2688,7 @@ contains
     case(2)
       select type(model=>self%steps(n)%model)
       type is(pipeline);value=score_storage_core_mutable(model,z,y,sample_weight)
+      type is(frozen_estimator);value=model%bridge_score_mutable(z,reshape(y,[size(y),1]),sample_weight,.true.)
       class is(tweedie_regressor)
         if(allocated(z%dense))then
           value=model%score(z%dense,y,sample_weight)
@@ -2669,7 +2723,7 @@ contains
     type is(pipeline);value=score_matrix_storage_core_mutable(model,z,y,sample_weight)
     class is(rfe);value=recursive_matrix_score_input(model,z,y,sample_weight)
     type is(frozen_estimator)
-      call require(allocated(z%dense),'Pipeline frozen estimator has no CSR score bridge');value=model%score(z%dense,y,sample_weight)
+      value=model%bridge_score_mutable(z,y,sample_weight,.false.)
     type is(transformed_target_regressor)
       if(allocated(z%dense))then
         value=model%score(z%dense,y,sample_weight)
@@ -2697,6 +2751,7 @@ contains
     z=through_storage_mutable(self,x,.false.);n=size(self%steps)
     select type(model=>self%steps(n)%model)
     type is(pipeline);value=score_unsupervised_storage_mutable(model,z,sample_weight)
+    type is(frozen_estimator);value=model%bridge_score_mutable(z,sample_weight=sample_weight)
     class default;value=model_unsupervised_score(model,z,sample_weight)
     end select
   end function
@@ -2710,6 +2765,7 @@ contains
     z=through_storage_mutable(self,x,.false.);n=size(self%steps)
     select type(model=>self%steps(n)%model)
     type is(pipeline);values=score_samples_storage_mutable(model,z)
+    type is(frozen_estimator);values=model%bridge_samples_mutable(z)
     class default;values=model_score_samples(model,z)
     end select
   end function
@@ -3037,6 +3093,13 @@ contains
     real(dp),allocatable::values(:)
     select type(model)
     type is(pipeline);values=predict_storage_core_mutable(model,x)
+    type is(frozen_estimator)
+      block
+        type(matrix_prediction)::response
+        response=model%bridge_response_mutable(x,'predict')
+        call require(size(response%values,2)==1,'Pipeline vector prediction requires one output; use predict_matrix')
+        values=response%values(:,1)
+      end block
     class default;values=regression_storage(model,x)
     end select
   end function
@@ -3047,6 +3110,7 @@ contains
     type(matrix_prediction)::response
     select type(model)
     type is(pipeline);response=response_storage_core_mutable(model,x,method)
+    type is(frozen_estimator);response=model%bridge_response_mutable(x,method)
     class default;response=class_response_storage(model,x,method)
     end select
   end function

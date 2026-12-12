@@ -2,6 +2,7 @@
 ! model_selection/_search.py, _validation.py and _split.py (BSD-3-Clause).
 ! Native typed interfaces are original MIT contributions.
 module sklearn_search
+  use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_iterative_impute,only:iterative_imputer
   use, intrinsic :: iso_fortran_env, only: int64
   use sklearn_common, only: dp,require,unique_labels,argsort
@@ -1165,10 +1166,11 @@ contains
   end function
   function cached_pipeline_response(processor,model,x,cache)result(response)
     type(metric_scorer),intent(in)::processor
-    class(pipeline),intent(inout)::model
+    class(dense_transformer),intent(inout)::model
     real(dp),intent(in)::x(:,:)
     type(scoring_response_cache),intent(inout)::cache
     type(metric_response)::raw,response
+    type(composition_matrix)::input
     character(:),allocatable::method
     integer::slot
     method=processor%selected_method(model)
@@ -1179,11 +1181,7 @@ contains
     case default;call require(.false.,'unsupported mutable scorer response method')
     end select
     if(.not.cache%ready(slot))then
-      if(method=='predict'.and.model%bridge_kind()/=1)then
-        raw%values=model%predict_matrix_mutable(x);raw%vector_response=model%target_rank_/=2
-      else
-        raw=model%response_matrix_mutable(x,method)
-      end if
+      input%dense=x;raw=model%bridge_response_mutable(input,method)
       ! Source _cached_call caches the first processed response per method,
       ! including its first scorer's positive-label choice.
       cache%response(slot)=processor%prepare_response(model,x,raw)
@@ -1231,18 +1229,20 @@ contains
     integer,optional,intent(in)::yi(:)
     type(metric_scorer)::processor
     type(metric_response)::response
+    type(composition_matrix)::input
     select type(model)
-    type is(pipeline)
+    class is(dense_transformer)
       if(associated(scorer%func).and..not.scorer%metric%configured())then
         value=evaluate(scorer,model,x,yr,yi);return
       end if
+      input%dense=x
       if(.not.scorer%metric%configured().and.scorer%scoring=='auto')then
         if(present(yi))then
-          value=model%score_mutable(x,yi)
+          value=model%bridge_score_mutable(input,reshape(real(yi,dp),[size(yi),1]),vector_target=.true.)
         else if(present(yr))then
-          value=model%score_mutable(x,yr)
+          value=model%bridge_score_mutable(input,reshape(yr,[size(yr),1]),vector_target=.true.)
         else
-          value=model%score_mutable(x)
+          value=model%bridge_score_mutable(input)
         end if
         return
       end if
@@ -1268,14 +1268,16 @@ contains
     real(dp),intent(in)::x(:,:),y(:,:)
     type(metric_scorer)::processor
     type(metric_response)::response
+    type(composition_matrix)::input
     select type(model)
-    type is(pipeline)
+    class is(dense_transformer)
       if(associated(self%matrix_scorer_func).and..not.scorer%metric%configured())then
         value=evaluate_matrix_search(self,scorer,model,x,y);return
       end if
       call require(.not.associated(scorer%func),'matrix search cannot call a vector scorer')
+      input%dense=x
       if(.not.scorer%metric%configured().and.scorer%scoring=='auto')then
-        value=model%score_mutable(x,y);return
+        value=model%bridge_score_mutable(input,y,vector_target=.false.);return
       end if
       processor=response_processor(scorer);response=cached_pipeline_response(processor,model,x,cache)
       if(scorer%metric%configured())then
@@ -1354,6 +1356,7 @@ contains
     call fitted_for_prediction(self);call require(.not.self%classifier_,'search predict requires a regressor')
         select type(model=>self%best_estimator_)
     type is(pipeline);y=model%predict_mutable(x)
+    type is(frozen_estimator);y=model%predict_mutable(x)
     class default;y=search_regression(self%best_estimator_,x)
     end select
   end function
@@ -1365,6 +1368,7 @@ contains
     call fitted_for_prediction(self);call require(self%classifier_.or.component_predictor_supported(self%best_estimator_).or.kmeans_supported(self%best_estimator_),'search predict_class requires a classifier')
         select type(model=>self%best_estimator_)
     type is(pipeline);y=model%predict_class_mutable(x)
+    type is(frozen_estimator);y=model%predict_class_mutable(x)
     class default;y=search_labels(self%best_estimator_,x)
     end select
   end function
@@ -1376,6 +1380,7 @@ contains
     call fitted_for_prediction(self);call require(self%classifier_.or.component_probability_supported(self%best_estimator_),'search predict_proba requires a classifier')
         select type(model=>self%best_estimator_)
     type is(pipeline);y=model%predict_proba_mutable(x)
+    type is(frozen_estimator);y=model%predict_proba_mutable(x)
     class default;y=search_probabilities(self%best_estimator_,x)
     end select
   end function
@@ -1387,6 +1392,7 @@ contains
     call fitted_for_prediction(self);call require(self%classifier_,'search decision_function requires a classifier')
         select type(model=>self%best_estimator_)
     type is(pipeline);y=model%decision_function_mutable(x)
+    type is(frozen_estimator);y=model%decision_function_mutable(x)
     class default;y=search_decisions(self%best_estimator_,x)
     end select
   end function
@@ -1423,6 +1429,7 @@ contains
         else
           value=model%response_matrix_mutable(x,method)
         end if
+      type is(frozen_estimator);value=model%response_matrix_mutable(x,method)
       class default;value=matrix_model_response(model,x,method)
       end select
     end if

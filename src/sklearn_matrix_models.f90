@@ -1,6 +1,7 @@
 ! Typed matrix-estimator adapters for sklearn model-selection contracts (BSD reference).
 ! Native storage, explicit base-estimator argument and registry are MIT integration.
 module sklearn_matrix_models
+ use sklearn_frozen,only:frozen_estimator
  use sklearn_bagging,only:bagging_classifier,bagging_regressor
  use sklearn_common,only:dp,require,unique_labels
  use sklearn_search_adapters,only:reset_search_clone,set_search_params
@@ -305,6 +306,7 @@ contains
   value=.false.
   select type(model)
   type is(bagging_classifier);value=.true.
+  type is(frozen_estimator);value=model%bridge_kind()==1
   type is(pipeline);value=model%bridge_kind()==1
   class is(rfe);value=recursive_kind(model)==1
   type is(mlp_classifier);value=.true.

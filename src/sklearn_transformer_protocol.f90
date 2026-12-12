@@ -3,6 +3,7 @@ module sklearn_transformer_protocol
   use sklearn_common, only: dp,require
   use sklearn_feature_extraction, only: feature_string
   use sklearn_feature_storage,only:composition_matrix
+  use sklearn_response_storage,only:matrix_prediction
   implicit none
   private
   public :: dense_transformer
@@ -16,6 +17,11 @@ module sklearn_transformer_protocol
     procedure::fit_map_storage=>protocol_fit_map_storage
     procedure::map_storage=>protocol_map_storage
     procedure::map_storage_mutable=>protocol_map_storage_mutable
+    procedure::bridge_response_mutable=>protocol_response_mutable
+    procedure::bridge_score_mutable=>protocol_score_mutable
+    procedure::bridge_samples_mutable=>protocol_samples_mutable
+    procedure::bridge_metadata=>protocol_metadata
+    procedure::bridge_target_rank=>protocol_target_rank
     procedure::inverse_storage=>protocol_inverse_storage
     procedure :: inverse_data=>protocol_inverse
     procedure :: can_inverse=>protocol_no_inverse
@@ -69,6 +75,74 @@ module sklearn_transformer_protocol
     end function
   end interface
 contains
+  recursive integer function protocol_target_rank(self)result(rank)
+    class(dense_transformer),intent(in)::self
+    rank=1
+  end function
+  recursive function protocol_metadata(self)result(response)
+    class(dense_transformer),intent(in)::self
+    type(matrix_prediction)::response
+    response%vector_response=self%bridge_target_rank()/=2
+    if(self%bridge_kind()==1)response%array_classes=self%bridge_classes()
+  end function
+  recursive function protocol_response_mutable(self,x,method)result(response)
+    class(dense_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    real(dp),allocatable::vector(:)
+    integer,allocatable::labels(:)
+    call require(self%bridge_supports(method),'estimator has no requested mutable response')
+    response=self%bridge_metadata()
+    select case(method)
+    case('predict')
+      if(self%bridge_kind()==1.or.self%bridge_supports('component_predict'))then
+        labels=self%bridge_component_labels(x);response%values=reshape(real(labels,dp),[size(labels),1])
+      else
+        call require(allocated(x%dense),'default mutable regression bridge requires dense input')
+        if(self%bridge_target_rank()==2)then
+          response%values=self%bridge_matrix(x%dense)
+        else
+          vector=self%bridge_predict(x%dense);response%values=reshape(vector,[size(vector),1])
+        end if
+      end if
+    case('predict_proba');response%values=self%bridge_component_proba(x);response%vector_response=.false.
+    case('predict_log_proba')
+      call require(allocated(x%dense),'default log-probability bridge requires dense input')
+      response%values=self%bridge_log_proba(x%dense);response%vector_response=.false.
+    case('decision_function');response%values=self%bridge_component_decision(x);response%vector_response=size(response%values,2)==1
+    case default;call require(.false.,'unsupported mutable response method')
+    end select
+  end function
+  recursive real(dp)function protocol_score_mutable(self,x,y,sample_weight,vector_target)result(value)
+    class(dense_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::y(:,:),sample_weight(:)
+    logical,optional,intent(in)::vector_target
+    logical::vector
+    if(.not.present(y))then
+      value=self%bridge_weighted_score_storage(x,sample_weight);return
+    end if
+    call require(allocated(x%dense),'default mutable score bridge requires dense input')
+    vector=.false.;if(present(vector_target))vector=vector_target
+    if(vector)then
+      call require(size(y,2)==1,'vector score bridge requires one target column')
+      if(self%bridge_kind()==1)then
+        call require(all(y==anint(y)),'classifier score requires integral labels')
+        value=self%bridge_score_integer(x%dense,int(y(:,1)),sample_weight)
+      else
+        value=self%bridge_score_real(x%dense,y(:,1),sample_weight)
+      end if
+    else
+      value=self%bridge_score_matrix(x%dense,y,sample_weight)
+    end if
+  end function
+  recursive function protocol_samples_mutable(self,x)result(values)
+    class(dense_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:)
+    values=self%bridge_samples_storage(x)
+  end function
   recursive function protocol_map_storage_mutable(self,x)result(z)
     class(dense_transformer),intent(inout)::self
     type(composition_matrix),intent(in)::x

@@ -33544,3 +33544,34 @@ relaxed. Full workspace cleanup reclaimed 1727341978 logical bytes; all 4073
 retained numerical evidence hashes passed afterward. A subsequent inventory-
 only portability fix passed five helper cases and unchanged numerical-input
 and evidence audits. See VALIDATION.md for execution snapshots and scope.
+
+
+## Mutable frozen predictor delegation (2026-12-12)
+
+Frozen predictor pipelines now support owned mutable regression, classification,
+matrix/list responses, weighted supervised scores and target-free scores/
+samples, through direct/nested frozen wrappers and terminal Pipeline steps.
+Search cache evaluation and best-estimator mutable queries reach registered
+frozen owners. Metadata is transferred independently of predictions/RNG draws.
+
+Shared probability-list storage is cycle-free and re-exported under the prior
+public type name. Default protocol bridges preserve stateless/read-only
+behavior. CSR queries follow wrapped-model storage constraints; frozen CSR
+fitting remains a no-op. Direct frozen search retains the existing Source 1.6.1
+rejection and the supported Pipeline workaround. No estimator or API extension
+beyond the documented native mutable-owner adaptation is added. Transformed-
+target/selection mutable internals remain separate work. See API.md.
+
+
+Checked and optimized profiles each passed 10 suites, 3 native guards,
+96 supported Source configurations and 8 direct-frozen-search rejection
+probes. New maximum finite differences were 3.019806626980426e-14 in both
+profiles, with no numeric qualifications. They also passed 440 retained
+strict search/frozen-transform/log-probability configurations. Frozen contracts
+passed 25272 groups / 486 configurations / 1944 stages and 12 rejections;
+underlying endpoint diagnostics retain zero flags at unchanged gates.
+
+No API extension is substituted for Source's direct frozen-search failure;
+the supported Pipeline route is used. Initial overload/fixture failures
+remain identified in VALIDATION.md. Full owned-workspace cleanup removed
+1417149297 logical bytes; all 3909 retained evidence hashes passed afterward.

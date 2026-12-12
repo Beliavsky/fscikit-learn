@@ -1,6 +1,7 @@
 ! Independent-output wrappers adapted from sklearn 1.6.1 multioutput.py.
 ! BSD attribution: THIRD_PARTY_NOTICES.md and LICENSES/scikit-learn-COPYING.
 module sklearn_multioutput
+  use sklearn_probability_storage,only:multioutput_probability
   use sklearn_gaussian_process,only:gaussian_process_regressor,gaussian_process_classifier
   use sklearn_bagging,only:bagging_classifier,bagging_regressor,reset_bagging_fit,bagging_has_decision
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit,gradient_boosting_regressor,gradient_boosting_classifier
@@ -32,10 +33,6 @@ module sklearn_multioutput
   public :: multi_output_regressor,multi_output_classifier,multioutput_probability,label_set
   type :: estimator_slot
     class(*), allocatable :: estimator_
-  end type
-  type :: multioutput_probability
-    integer, allocatable :: classes(:)
-    real(dp), allocatable :: values(:,:)
   end type
   type :: classifier_chain
     integer, allocatable :: order(:),order_(:)

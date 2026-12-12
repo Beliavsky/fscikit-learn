@@ -1,6 +1,7 @@
 ! make_scorer / _get_response_values: sklearn 1.6.1 (BSD-3-Clause).
 ! Typed callbacks and owned parameter storage are original MIT integration.
 module sklearn_metric_scorers
+ use sklearn_transformer_protocol,only:dense_transformer
  use sklearn_common,only:dp,require,label_index
  use sklearn_parameter_space,only:parameter_set,parameter_value
  use sklearn_search_adapters,only:search_classifier,search_labels,search_regression, &
@@ -116,6 +117,7 @@ contains
      end if
     end if
    end if
+  class is(dense_transformer);ok=model%bridge_supports(method)
   class is(random_forest_classifier);ok=method=='predict_proba'
   class default
    if(method=='predict_proba')ok=base_proba(model)

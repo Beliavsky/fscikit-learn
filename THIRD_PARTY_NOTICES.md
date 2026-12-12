@@ -5440,3 +5440,13 @@ linear_model/_logistic.py under retained scikit-learn BSD-3-Clause notices.
 The dense/CSR typed bindings and floating-point-state-preserving log adapter
 are original MIT contributions. Existing solver/numerical backend licenses
 and attribution remain applicable; no dependency or algorithm is imported.
+
+
+### Mutable frozen predictor delegation (2026-12-12)
+
+Live frozen prediction/scoring and Pipeline delegation follow sklearn 1.6.1
+frozen/_frozen.py, pipeline.py, metrics/_scorer.py and model_selection/_search.py
+under retained scikit-learn BSD-3-Clause notices. New mutable storage/metadata
+protocols, probability-list storage separation and typed dense/CSR adapters are
+original MIT contributions. Existing numerical backends and licenses remain
+applicable. No additional dependency or estimator algorithm is introduced.

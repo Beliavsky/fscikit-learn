@@ -1,7 +1,8 @@
 ! Owned native response storage shared by Pipeline and model selection (MIT).
 module sklearn_response_storage
  use sklearn_common,only:dp,require,label_index
- use sklearn_multioutput,only:multioutput_probability,label_set
+ use sklearn_probability_storage,only:multioutput_probability
+ use sklearn_label_binarization,only:label_set
  implicit none
  private
  public::matrix_prediction,list_metadata,vector_metadata

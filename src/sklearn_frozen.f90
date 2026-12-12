@@ -1,6 +1,12 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_response_storage,only:matrix_prediction
+  use sklearn_probability_storage,only:multioutput_probability
+  use sklearn_matrix_classification,only:matrix_classifier_supported,classifier_matrix_response,classifier_metadata
+  use sklearn_matrix_regression,only:matrix_regressor_supported,predict_matrix_regressor
+  use sklearn_sparse_base_dispatch,only:sparse_regression
+  use sklearn_metrics,only:r2_score
   use sklearn_iterative_impute,only:iterative_imputer
   use sklearn_gaussian_process,only:gaussian_process_regressor,gaussian_process_classifier
   use sklearn_kmeans_composition
@@ -48,6 +54,32 @@ module sklearn_frozen
   type, extends(dense_transformer) :: frozen_estimator
     class(*), pointer :: estimator=>null()
   contains
+    procedure,private::frozen_predict_dense_mutable,frozen_predict_csr_mutable
+    generic::predict_mutable=>frozen_predict_dense_mutable,frozen_predict_csr_mutable
+    procedure,private::frozen_predict_matrix_dense_mutable,frozen_predict_matrix_csr_mutable
+    generic::predict_matrix_mutable=>frozen_predict_matrix_dense_mutable,frozen_predict_matrix_csr_mutable
+    procedure,private::frozen_predict_class_dense_mutable,frozen_predict_class_csr_mutable
+    generic::predict_class_mutable=>frozen_predict_class_dense_mutable,frozen_predict_class_csr_mutable
+    procedure,private::frozen_predict_class_matrix_dense_mutable,frozen_predict_class_matrix_csr_mutable
+    generic::predict_class_matrix_mutable=>frozen_predict_class_matrix_dense_mutable,frozen_predict_class_matrix_csr_mutable
+    procedure,private::frozen_predict_proba_dense_mutable,frozen_predict_proba_csr_mutable
+    generic::predict_proba_mutable=>frozen_predict_proba_dense_mutable,frozen_predict_proba_csr_mutable
+    procedure,private::frozen_predict_log_proba_dense_mutable,frozen_predict_log_proba_csr_mutable
+    generic::predict_log_proba_mutable=>frozen_predict_log_proba_dense_mutable,frozen_predict_log_proba_csr_mutable
+    procedure,private::frozen_decision_function_dense_mutable,frozen_decision_function_csr_mutable
+    generic::decision_function_mutable=>frozen_decision_function_dense_mutable,frozen_decision_function_csr_mutable
+    procedure,private::frozen_predict_proba_multioutput_dense_mutable,frozen_predict_proba_multioutput_csr_mutable
+    generic::predict_proba_multioutput_mutable=>frozen_predict_proba_multioutput_dense_mutable,frozen_predict_proba_multioutput_csr_mutable
+    procedure,private::frozen_predict_log_proba_multioutput_dense_mutable,frozen_predict_log_proba_multioutput_csr_mutable
+    generic::predict_log_proba_multioutput_mutable=>frozen_predict_log_proba_multioutput_dense_mutable,frozen_predict_log_proba_multioutput_csr_mutable
+    procedure,private::frozen_response_dense_mutable,frozen_response_csr_mutable
+    generic::response_matrix_mutable=>frozen_response_dense_mutable,frozen_response_csr_mutable
+    procedure,private::frozen_score_dense_real_mutable,frozen_score_dense_integer_mutable,frozen_score_dense_matrix_mutable,frozen_score_dense_integer_matrix_mutable,frozen_score_dense_none_mutable,frozen_score_csr_real_mutable,frozen_score_csr_integer_mutable,frozen_score_csr_matrix_mutable,frozen_score_csr_integer_matrix_mutable,frozen_score_csr_none_mutable
+    generic::score_mutable=>frozen_score_dense_real_mutable,frozen_score_dense_integer_mutable,frozen_score_dense_matrix_mutable,frozen_score_dense_integer_matrix_mutable,frozen_score_dense_none_mutable,frozen_score_csr_real_mutable,frozen_score_csr_integer_mutable,frozen_score_csr_matrix_mutable,frozen_score_csr_integer_matrix_mutable,frozen_score_csr_none_mutable
+    procedure,private::frozen_samples_dense_public_mutable,frozen_samples_csr_public_mutable
+    generic::score_samples_mutable=>frozen_samples_dense_public_mutable,frozen_samples_csr_public_mutable
+    procedure,private::frozen_weighted_dense_mutable,frozen_weighted_csr_mutable
+    generic::score_weighted_mutable=>frozen_weighted_dense_mutable,frozen_weighted_csr_mutable
     procedure :: set_params=>frozen_set
     procedure :: get_params=>frozen_get
     procedure :: get_estimator=>frozen_target
@@ -56,6 +88,11 @@ module sklearn_frozen
     procedure :: fit_data=>frozen_fit_data
     procedure::fit_storage=>frozen_fit_storage,fit_map_storage=>frozen_fit_map_storage,map_storage=>frozen_map_storage
     procedure::map_storage_mutable=>frozen_map_storage_mutable
+    procedure::bridge_response_mutable=>frozen_response_mutable
+    procedure::bridge_score_mutable=>frozen_score_mutable
+    procedure::bridge_samples_mutable=>frozen_samples_mutable
+    procedure::bridge_metadata=>frozen_metadata
+    procedure::bridge_target_rank=>frozen_target_rank
     procedure::transform_mutable=>frozen_transform_mutable
     procedure,private::frozen_mixed_dense_mutable,frozen_mixed_csr_mutable
     generic::transform_mixed_mutable=>frozen_mixed_dense_mutable,frozen_mixed_csr_mutable
@@ -110,6 +147,146 @@ module sklearn_frozen
       score_csr,score_csr_real,score_csr_integer,score_csr_matrix,score_csr_integer_matrix
   end type
 contains
+  recursive integer function frozen_target_rank(self)result(rank)
+    class(frozen_estimator),intent(in)::self
+    rank=1
+    if(.not.associated(self%estimator))return
+    select type(model=>self%estimator)
+    class is(dense_transformer);rank=model%bridge_target_rank()
+    end select
+  end function
+  recursive function frozen_metadata(self)result(response)
+    class(frozen_estimator),intent(in)::self
+    type(matrix_prediction)::response
+    call require(self%is_fitted(),'FrozenEstimator wrapped estimator is not fitted')
+    select type(model=>self%estimator)
+    class is(dense_transformer);response=model%bridge_metadata();return
+    end select
+    response%vector_response=self%bridge_target_rank()/=2
+    if(self%bridge_kind()==1)then
+      if(matrix_classifier_supported(self%estimator))then
+        response=classifier_metadata(self%estimator)
+      else
+        response%array_classes=self%get_classes()
+      end if
+    end if
+  end function
+  recursive function frozen_response_mutable(self,x,method)result(response)
+    class(frozen_estimator),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    real(dp),allocatable::vector(:)
+    integer,allocatable::labels(:)
+    call ready(self,method)
+    select type(model=>self%estimator)
+    class is(dense_transformer);response=model%bridge_response_mutable(x,method);return
+    end select
+    if(self%bridge_kind()==1.and.matrix_classifier_supported(self%estimator))then
+      if(allocated(x%dense))then
+        response=classifier_matrix_response(self%estimator,x%dense,method)
+      else
+        response=classifier_matrix_response(self%estimator,x%sparse,method)
+      end if
+      return
+    end if
+    response=self%bridge_metadata()
+    if(method=='predict'.and.self%bridge_kind()==2.and.matrix_regressor_supported(self%estimator))then
+      if(allocated(x%dense))then
+        response%values=predict_matrix_regressor(self%estimator,x%dense)
+      else
+        response%values=predict_matrix_regressor(self%estimator,x%sparse)
+      end if
+      if(size(response%values,2)>1)response%vector_response=.false.
+      return
+    end if
+    select case(method)
+    case('predict')
+      if(component_predictor_supported(self))then
+        labels=self%bridge_component_labels(x);response%values=reshape(real(labels,dp),[size(labels),1])
+      else if(allocated(x%dense))then
+        if(self%bridge_kind()==1)then
+          labels=self%predict_class(x%dense);response%values=reshape(real(labels,dp),[size(labels),1])
+        else
+          response%values=self%predict_matrix(x%dense)
+        end if
+      else
+        vector=sparse_regression(self%estimator,x%sparse);response%values=reshape(vector,[size(vector),1])
+      end if
+    case('predict_proba')
+      response%values=self%bridge_component_proba(x);response%vector_response=.false.
+    case('predict_log_proba')
+      call require(allocated(x%dense),'frozen leaf log probabilities require dense input')
+      response%values=self%predict_log_proba(x%dense);response%vector_response=.false.
+    case('decision_function')
+      response%values=self%bridge_component_decision(x);response%vector_response=size(response%values,2)==1
+    case default;call require(.false.,'unsupported mutable frozen response method')
+    end select
+  end function
+  recursive real(dp)function frozen_score_mutable(self,x,y,sample_weight,vector_target)result(value)
+    class(frozen_estimator),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::y(:,:),sample_weight(:)
+    logical,optional,intent(in)::vector_target
+    type(matrix_prediction)::response
+    logical::vector
+    call ready(self,'score')
+    select type(model=>self%estimator)
+    class is(dense_transformer)
+      value=model%bridge_score_mutable(x,y,sample_weight,vector_target);return
+    end select
+    if(.not.present(y).or.unsupervised_score_supported(self%estimator))then
+      value=self%bridge_weighted_score_storage(x,sample_weight);return
+    end if
+    vector=.false.;if(present(vector_target))vector=vector_target
+    if(.not.vector)then
+      response=self%bridge_response_mutable(x,'predict')
+      call require(all(shape(y)==shape(response%values)),'frozen score target shape mismatch')
+      call score_weights(sample_weight,size(y,1),'FrozenEstimator')
+      if(self%bridge_kind()==1)then
+        call require(all(y==anint(y)),'classifier score requires integral labels')
+        if(size(y,2)>1)call require(all(y==0.or.y==1),'multiclass-multioutput classification score is unsupported')
+        value=ieee_mean(merge(1._dp,0._dp,all(y==response%values,dim=2)),sample_weight)
+      else
+        value=r2_score(y,response%values,sample_weight=sample_weight)
+      end if
+      return
+    end if
+    if(allocated(x%dense))then
+      if(vector)then
+        call require(size(y,2)==1,'vector score bridge requires one target column')
+        if(self%bridge_kind()==1)then
+          call require(all(y==anint(y)),'classifier score requires integral labels')
+          value=self%score(x%dense,int(y(:,1)),sample_weight)
+        else
+          value=self%score(x%dense,y(:,1),sample_weight)
+        end if
+      else
+        value=self%score(x%dense,y,sample_weight)
+      end if
+    else
+      response=self%bridge_response_mutable(x,'predict')
+      call require(all(shape(y)==shape(response%values)),'frozen score target shape mismatch')
+      call score_weights(sample_weight,size(y,1),'FrozenEstimator')
+      if(self%bridge_kind()==1)then
+        call require(all(y==anint(y)),'classifier score requires integral labels')
+        if(size(y,2)>1)call require(all(y==0.or.y==1),'multiclass-multioutput classification score is unsupported')
+        value=ieee_mean(merge(1._dp,0._dp,all(y==response%values,dim=2)),sample_weight)
+      else
+        value=r2_score(y,response%values,sample_weight=sample_weight)
+      end if
+    end if
+  end function
+  recursive function frozen_samples_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:)
+    call ready(self,'score_samples')
+    select type(model=>self%estimator)
+    class is(dense_transformer);values=model%bridge_samples_mutable(x)
+    class default;values=self%bridge_samples_storage(x)
+    end select
+  end function
   subroutine frozen_set(self,estimator)
     class(frozen_estimator), intent(inout) :: self
     class(*), target, optional, intent(inout) :: estimator
@@ -870,5 +1047,355 @@ contains
     type(composition_matrix)::input
     call ready(self,'score_samples');input%dense=x
     values=model_score_samples(self%estimator,input)
+  end function
+  recursive function frozen_predict_dense_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
+    call ready(self,'predict')
+    call require(self%bridge_kind()==2.or.component_predictor_supported(self),'use predict_class_mutable for a classifier')
+    response=self%bridge_response_mutable(input,'predict')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    call require(size(response%values,2)==1,'frozen vector prediction requires one output; use matrix methods')
+    values=response%values(:,1)
+  end function
+  recursive function frozen_predict_csr_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    call ready(self,'predict')
+    call require(self%bridge_kind()==2.or.component_predictor_supported(self),'use predict_class_mutable for a classifier')
+    response=self%bridge_response_mutable(input,'predict')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    call require(size(response%values,2)==1,'frozen vector prediction requires one output; use matrix methods')
+    values=response%values(:,1)
+  end function
+  recursive function frozen_predict_matrix_dense_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
+    call ready(self,'predict')
+    call require(self%bridge_kind()==2.or.component_predictor_supported(self),'use predict_class_matrix_mutable for a classifier')
+    response=self%bridge_response_mutable(input,'predict')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    values=response%values
+  end function
+  recursive function frozen_predict_matrix_csr_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    call ready(self,'predict')
+    call require(self%bridge_kind()==2.or.component_predictor_supported(self),'use predict_class_matrix_mutable for a classifier')
+    response=self%bridge_response_mutable(input,'predict')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    values=response%values
+  end function
+  recursive function frozen_predict_class_dense_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,allocatable::values(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
+    call ready(self,'predict')
+    call require(self%bridge_kind()==1.or.component_predictor_supported(self),'use predict_mutable for a regressor')
+    response=self%bridge_response_mutable(input,'predict')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    call require(size(response%values,2)==1,'frozen vector prediction requires one output; use matrix methods')
+    values=int(response%values(:,1))
+  end function
+  recursive function frozen_predict_class_csr_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::values(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    call ready(self,'predict')
+    call require(self%bridge_kind()==1.or.component_predictor_supported(self),'use predict_mutable for a regressor')
+    response=self%bridge_response_mutable(input,'predict')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    call require(size(response%values,2)==1,'frozen vector prediction requires one output; use matrix methods')
+    values=int(response%values(:,1))
+  end function
+  recursive function frozen_predict_class_matrix_dense_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
+    call ready(self,'predict')
+    call require(self%bridge_kind()==1.or.component_predictor_supported(self),'use predict_mutable for a regressor')
+    response=self%bridge_response_mutable(input,'predict')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    values=int(response%values)
+  end function
+  recursive function frozen_predict_class_matrix_csr_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    call ready(self,'predict')
+    call require(self%bridge_kind()==1.or.component_predictor_supported(self),'use predict_mutable for a regressor')
+    response=self%bridge_response_mutable(input,'predict')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    values=int(response%values)
+  end function
+  recursive function frozen_predict_proba_dense_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
+    response=self%bridge_response_mutable(input,'predict_proba')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    values=response%values
+  end function
+  recursive function frozen_predict_proba_csr_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    response=self%bridge_response_mutable(input,'predict_proba')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    values=response%values
+  end function
+  recursive function frozen_predict_log_proba_dense_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
+    response=self%bridge_response_mutable(input,'predict_log_proba')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    values=response%values
+  end function
+  recursive function frozen_predict_log_proba_csr_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    response=self%bridge_response_mutable(input,'predict_log_proba')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    values=response%values
+  end function
+  recursive function frozen_decision_function_dense_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
+    response=self%bridge_response_mutable(input,'decision_function')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    values=response%values
+  end function
+  recursive function frozen_decision_function_csr_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    response=self%bridge_response_mutable(input,'decision_function')
+    call require(allocated(response%values),'frozen response is a list; use multioutput probability methods')
+    values=response%values
+  end function
+  recursive function frozen_predict_proba_multioutput_dense_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(multioutput_probability),allocatable::values(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
+    response=self%bridge_response_mutable(input,'predict_proba')
+    call require(allocated(response%outputs),'frozen probability response is an array; use ordinary probability methods')
+    values=response%outputs
+  end function
+  recursive function frozen_predict_proba_multioutput_csr_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(multioutput_probability),allocatable::values(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    response=self%bridge_response_mutable(input,'predict_proba')
+    call require(allocated(response%outputs),'frozen probability response is an array; use ordinary probability methods')
+    values=response%outputs
+  end function
+  recursive function frozen_predict_log_proba_multioutput_dense_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(multioutput_probability),allocatable::values(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x
+    response=self%bridge_response_mutable(input,'predict_log_proba')
+    call require(allocated(response%outputs),'frozen probability response is an array; use ordinary probability methods')
+    values=response%outputs
+  end function
+  recursive function frozen_predict_log_proba_multioutput_csr_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(multioutput_probability),allocatable::values(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x
+    response=self%bridge_response_mutable(input,'predict_log_proba')
+    call require(allocated(response%outputs),'frozen probability response is an array; use ordinary probability methods')
+    values=response%outputs
+  end function
+  recursive function frozen_response_dense_mutable(self,x,method)result(response)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    type(composition_matrix)::input
+    input%dense=x;response=self%bridge_response_mutable(input,method)
+  end function
+  recursive function frozen_response_csr_mutable(self,x,method)result(response)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    type(composition_matrix)::input
+    input%sparse=x;response=self%bridge_response_mutable(input,method)
+  end function
+  recursive real(dp)function frozen_score_dense_real_mutable(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x
+    value=self%bridge_score_mutable(input,reshape(y,[size(y),1]),sample_weight,.true.)
+  end function
+  recursive real(dp)function frozen_score_dense_integer_mutable(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x
+    value=self%bridge_score_mutable(input,reshape(real(y,dp),[size(y),1]),sample_weight,.true.)
+  end function
+  recursive real(dp)function frozen_score_dense_matrix_mutable(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x
+    value=self%bridge_score_mutable(input,y,sample_weight,.false.)
+  end function
+  recursive real(dp)function frozen_score_dense_integer_matrix_mutable(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x
+    value=self%bridge_score_mutable(input,real(y,dp),sample_weight,.false.)
+  end function
+  recursive real(dp)function frozen_score_dense_none_mutable(self,x)result(value)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::input
+    input%dense=x
+    value=self%bridge_score_mutable(input)
+  end function
+  recursive real(dp)function frozen_score_csr_real_mutable(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x
+    value=self%bridge_score_mutable(input,reshape(y,[size(y),1]),sample_weight,.true.)
+  end function
+  recursive real(dp)function frozen_score_csr_integer_mutable(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x
+    value=self%bridge_score_mutable(input,reshape(real(y,dp),[size(y),1]),sample_weight,.true.)
+  end function
+  recursive real(dp)function frozen_score_csr_matrix_mutable(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x
+    value=self%bridge_score_mutable(input,y,sample_weight,.false.)
+  end function
+  recursive real(dp)function frozen_score_csr_integer_matrix_mutable(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x
+    value=self%bridge_score_mutable(input,real(y,dp),sample_weight,.false.)
+  end function
+  recursive real(dp)function frozen_score_csr_none_mutable(self,x)result(value)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::input
+    input%sparse=x
+    value=self%bridge_score_mutable(input)
+  end function
+  recursive function frozen_samples_dense_public_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:)
+    type(composition_matrix)::input
+    input%dense=x;values=self%bridge_samples_mutable(input)
+  end function
+  recursive function frozen_samples_csr_public_mutable(self,x)result(values)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:)
+    type(composition_matrix)::input
+    input%sparse=x;values=self%bridge_samples_mutable(input)
+  end function
+  recursive real(dp)function frozen_weighted_dense_mutable(self,x,sample_weight)result(value)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x
+    value=self%bridge_score_mutable(input,sample_weight=sample_weight)
+  end function
+  recursive real(dp)function frozen_weighted_csr_mutable(self,x,sample_weight)result(value)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x
+    value=self%bridge_score_mutable(input,sample_weight=sample_weight)
   end function
 end module

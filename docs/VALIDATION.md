@@ -13378,3 +13378,58 @@ then validation/check_logistic_response.py; historical baseline data is optional
 Run validation/test_logistic_response_inventory.py for the independent helper
 checks. Source, evidence and commits are retained; API.md records the changed
 defaults, explicit native extension choices and public method contracts.
+
+
+## Mutable frozen predictor delegation (2026-12-12)
+
+A checked fpm public consumer and an optimized build each passed 10 suites
+and 3 native guards. The ten changed storage/protocol/composition/search
+modules were recompiled at -O3 with runtime/FP checks retained, and their
+public module hashes matched checked interfaces. The probability-list type
+is still available from sklearn_multioutput and the facade; the consumer
+includes the retained multioutput suite to check that source compatibility.
+
+Both profiles passed 96 supported sklearn 1.6.1 configurations at unchanged
+rtol=2e-9 / atol=2e-10, with exact shapes/class metadata and no numerical
+qualifications. Maximum finite difference was 3.019806626980426e-14 in each
+profile. Cases cover seeds 0/42, deterministic/posterior imputation, ordinary
+and empty-column/indicator settings, direct/nested frozen wrappers, frozen
+terminal Pipeline steps, scalar/matrix Ridge responses and weighted scores,
+logistic labels/probabilities/log-probabilities/decisions, binary multilabel
+joint-tree scoring and unequal-class multioutput probability lists, PCA
+score/score_samples, CSR scaler/Ridge pipelines and fixed-estimator searches.
+External pipeline queries are interleaved with frozen queries; no copied RNG
+replay is substituted. Native unit checks also verify metadata consumes no
+prediction draws and frozen terminal CSR fitting performs no refit.
+
+Each profile passed 8 additional direct-frozen-search rejection probes.
+Source 1.6.1 FrozenEstimator.set_params returns None, so direct GridSearchCV
+fails before fit. The pre-existing native guard is preserved; supported
+positive searches use a one-step Pipeline. The Source rejection and source
+hash are recorded in source_direct_frozen_rejection.json and the final
+reference reports. No native direct-search extension is claimed.
+
+Retained profiles each passed 144 mutable-search, 116 frozen-transform and
+180 public logistic log-probability reference cases. The broader frozen
+validator passed 25272 contract groups across 486 configurations / 1944
+stages and 12 rejection probes; all 15552 underlying endpoint diagnostics
+have zero flagged differences at their unchanged gates.
+
+The first build exposed an ambiguous target-free weighted/vector-target
+score overload. Compiler evidence and source remain under initial_score_overload;
+target-free weighted scoring now has its separate score_weighted_mutable API.
+An initial reference fixture treated direct frozen search as an extension,
+but its eight cases correctly hit the existing Source-aligned native guard.
+The failing report, outputs and fixture snapshots remain under
+initial_direct_search_positive_fixture. Those cases now verify rejection;
+96 supported-route cases pass. No numeric tolerance was changed.
+
+Reproduce with validation/build_frozen_predictor_mutable.py followed by
+validation/check_frozen_predictor_mutable.py. Reports and failure evidence
+remain under validation/results/frozen_predictor_mutable. All 543 captured
+inputs, 353 artifacts and 30 binaries passed audits before deleting the
+entire owned workspace (1417149297 logical bytes). All 3909 retained evidence
+hashes passed afterward; workspace_removed=true and
+post_cleanup_hash_audit=passed. Source and commits are retained. API.md records
+protocol/default behavior, mutable-owner methods, storage re-exports, direct
+search constraints and the remaining target/selection wrapper scope.

@@ -22889,3 +22889,44 @@ L-BFGS with max_iter=0 may update coefficients while reporting clipped zero
 iteration counts, as in sklearn. The CV tests distinguish that behavior from
 the explicit native-newton extension, whose fresh zero-iteration paths retain zero
 coefficients. No zero-iteration shortcut is imposed on the L-BFGS solver.
+
+
+## Mutable frozen predictor delegation (2026-12-12)
+
+FrozenEstimator gains dense/CSR predict_mutable, predict_matrix_mutable,
+predict_class_mutable, predict_class_matrix_mutable, predict_proba_mutable,
+predict_log_proba_mutable and decision_function_mutable. Structured
+response_matrix_mutable(x,method) preserves array/list storage and class
+metadata; predict_proba_multioutput_mutable and
+predict_log_proba_multioutput_mutable expose probability lists. Queries
+advance the actual wrapped owner, including nested frozen predictor pipelines.
+
+score_mutable accepts real/integer vectors or real/integer matrices and
+optional sample_weight, with target-free score_mutable(x) for supported
+models. Target-free weighted evaluation uses score_weighted_mutable(x,weights)
+(the argument name is sample_weight), avoiding an ambiguous vector-target
+overload. score_samples_mutable reaches the actual wrapped owner. These
+methods also accept CSR inputs where the wrapped estimator supports them;
+IterativeImputer still requires dense input. Frozen fitting remains a no-op.
+Pipeline terminal frozen fitting now accepts ignored CSR training inputs.
+
+The transformer protocol now provides bridge_response_mutable,
+bridge_score_mutable, bridge_samples_mutable, bridge_metadata and
+bridge_target_rank. Default implementations retain existing read-only model
+behavior; Pipeline and FrozenEstimator override them to preserve fitted
+state during recursive evaluation. Metadata queries do not predict or consume
+RNG draws. Pipeline terminal mutable responses/scores and search's processed-
+response cache use these bridges, including matrix/list class metadata.
+Readonly callbacks and APIs retain their existing interface constraints.
+
+The multioutput_probability storage definition moved to the low-level
+sklearn_probability_storage module to avoid a dependency cycle. Its classes
+and values fields and its public sklearn_multioutput/facade re-exports are
+retained. This is a source-compatible storage refactor, not a new algorithm.
+
+Direct GridSearchCV(FrozenEstimator(...), {}) remains explicitly rejected,
+matching the sklearn 1.6.1 set_params return bug; wrap the frozen estimator in
+a one-step Pipeline for supported searches. No direct-search extension is
+claimed. Mutable transformed-target and feature-selection wrapper internals
+remain separate work. Native wrapper value-copy/rebinding adaptations from
+the preceding frozen integration still apply.

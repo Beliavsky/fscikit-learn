@@ -1,5 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_frozen,only:frozen_estimator
   use sklearn_iterative_impute,only:iterative_imputer
   use sklearn_impute_search,only:reset_imputer_fit,set_imputer_parameter
   use sklearn_kernel_composition,only:reset_kernel_feature,set_kernel_feature_parameter
@@ -200,6 +201,7 @@ contains
     class(*), intent(in) :: model
     classifier=base_supported(model,.true.)
     select type(model)
+    type is(frozen_estimator);classifier=model%bridge_kind()==1
     type is(bagging_classifier)
       classifier=.true.
     type is(mlp_classifier)
@@ -1603,6 +1605,8 @@ contains
       call fit_kmeans_model(model,x,sample_weight);return
     end if
     select type(model)
+    type is(frozen_estimator)
+      call model%fit();return
     type is(iterative_imputer)
       call require(.not.present(sample_weight),'IterativeImputer fit weights require metadata routing')
       call model%fit(x);return
@@ -1701,6 +1705,7 @@ contains
     type is(mlp_regressor);y=model%predict(x)
     type is(gaussian_process_regressor);y=model%predict(x)
     class is(rfe);y=model%predict(x)
+    type is(frozen_estimator);y=model%predict(x)
     type is(pipeline);y=model%predict(x)
     type is(transformed_target_regressor);y=model%predict(x)
     class is(random_forest_regressor);y=model%predict(x)
@@ -1721,6 +1726,7 @@ contains
     type is(bagging_classifier);y=model%predict(x)
     type is(mlp_classifier);y=model%predict(x)
     class is(rfe);y=model%predict_classes(x)
+    type is(frozen_estimator);y=model%predict_class(x)
     type is(pipeline);y=model%predict_class(x)
     class is(random_forest_classifier);y=model%predict(x)
     type is(gradient_boosting_classifier);y=model%predict(x)
@@ -1737,6 +1743,7 @@ contains
     type is(bagging_classifier);y=model%predict_proba(x)
     type is(mlp_classifier);y=model%predict_proba(x)
     class is(rfe);y=model%predict_proba(x)
+    type is(frozen_estimator);y=model%predict_proba(x)
     type is(pipeline);y=model%predict_proba(x)
     class is(random_forest_classifier);y=model%predict_proba(x)
     type is(gradient_boosting_classifier);y=model%predict_proba(x)
@@ -1750,6 +1757,7 @@ contains
     select type(model)
     type is(bagging_classifier);y=model%decision_function(x)
     class is(rfe);y=model%decision_function(x)
+    type is(frozen_estimator);y=model%decision_function(x)
     type is(pipeline);y=model%decision_function(x)
     type is(gradient_boosting_classifier);y=model%decision_function(x)
     class default;y=decisions(model,x)
@@ -1762,6 +1770,7 @@ contains
     type is(bagging_classifier);classes=model%classes_
     type is(mlp_classifier);classes=model%classes_
     class is(rfe);classes=recursive_classes(model)
+    type is(frozen_estimator);classes=model%get_classes()
     type is(pipeline);classes=model%bridge_classes()
     class is(random_forest_classifier);classes=model%classes_
     type is(gradient_boosting_classifier);classes=model%classes_
@@ -1773,6 +1782,7 @@ contains
     select type(model)
     type is(bagging_classifier);available=bagging_has_decision(model)
     class is(rfe);available=recursive_method(model,'decision_function')
+    type is(frozen_estimator);available=model%has_method('decision_function')
     type is(pipeline);available=has_decision(model%steps(size(model%steps))%model)
     type is(gradient_boosting_classifier);available=.true.
     class default;available=base_decision(model)

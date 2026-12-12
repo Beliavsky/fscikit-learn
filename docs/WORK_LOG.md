@@ -25387,3 +25387,31 @@ evidence hashes passed. The executed checker snapshot and post-run helper
 report distinguish that inventory-only edit from numerical validation.
 Updated API/coverage/validation and BSD/MIT attribution. No push; the full
 sklearn translation goal remains active.
+
+
+## 2026-12-12 - Mutable frozen predictor delegation
+
+Added response/score/samples/metadata/rank protocol bridges with Pipeline and
+FrozenEstimator overrides. Frozen public mutable dense/CSR predictors now
+cover scalar/matrix labels and regression, array/list probabilities, decisions,
+weighted supervised scores and target-free scores/samples. Pipeline terminal
+queries and search caches reach the actual frozen owner. Metadata does not
+consume prediction state; frozen terminal CSR fitting is a no-op.
+
+Moved the unchanged probability-list storage definition to a cycle-free low
+module, preserving public re-exports. Updated capability/metadata adapters.
+Retained readonly callback boundaries and Source's direct frozen-search guard;
+transformed-target/selection mutable internals remain separate work.
+
+Both profiles passed 10 suites, 3 native guards, 96 new supported Source cases,
+8 direct-search rejections, 440 retained strict references, and 25272 frozen
+contract groups across 486 configurations / 1944 stages plus 12 rejections.
+Endpoint flags remain zero. New finite maximum: 3.019806626980426e-14 in both
+profiles, with no tolerance changes/qualifications. Preserved the initial
+ambiguous score overload and direct-search positive-fixture failures.
+
+All 543 inputs, 353 artifacts and 30 binaries passed audits. Removed the full
+owned build workspace (1417149297 logical bytes); all 3909 evidence hashes
+passed after cleanup. Evidence: validation/results/frozen_predictor_mutable.
+Updated API/coverage/validation and retained BSD/MIT attribution. No push;
+the full sklearn translation goal remains active.
