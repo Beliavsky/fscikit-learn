@@ -17,6 +17,7 @@ module sklearn_feature_composition
     one_hot_encoder,ordinal_encoder,knn_imputer,missing_indicator,power_transformer,quantile_transformer, &
     kbins_discretizer,spline_transformer
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
+  use sklearn_manifold,only:isomap
   use sklearn_decomposition, only: pca,truncated_svd,fast_ica,factor_analysis,kernel_pca, &
     incremental_pca,nmf,mini_batch_nmf,latent_dirichlet_allocation, &
     sparse_pca,mini_batch_sparse_pca,dictionary_learning,mini_batch_dictionary_learning,sparse_coder
@@ -189,6 +190,20 @@ contains
     call reset_transductive_fit(model,handled);if(handled)return
     handled=.true.
     select type(model)
+    type is(isomap)
+      block
+        type(isomap)::fresh
+        fresh%n_neighbors=model%n_neighbors
+        fresh%n_components=model%n_components
+        fresh%metric=model%metric
+        fresh%p=model%p
+        fresh%radius=model%radius
+        fresh%path_method=model%path_method
+        fresh%eigen_solver=model%eigen_solver
+        fresh%tol=model%tol
+        fresh%max_iter=model%max_iter
+        model=fresh
+      end block
     type is(column_transformer)
       block
         type(column_transformer)::fresh
@@ -382,6 +397,8 @@ contains
       call model%fit(x)
     type is(truncated_svd)
       call model%fit(x)
+    type is(isomap)
+      call model%fit(x)
     type is(kernel_pca)
       call model%fit(x)
     type is(incremental_pca)
@@ -433,6 +450,8 @@ contains
     type is(pca)
       z%dense=model%transform(x)
     type is(truncated_svd)
+      z%dense=model%transform(x)
+    type is(isomap)
       z%dense=model%transform(x)
     type is(kernel_pca)
       z%dense=model%transform(x)
@@ -509,6 +528,8 @@ contains
     type is(pca)
       z%dense=model%fit_transform(x)
     type is(truncated_svd)
+      z%dense=model%fit_transform(x)
+    type is(isomap)
       z%dense=model%fit_transform(x)
     type is(kernel_pca)
       z%dense=model%fit_transform(x)
@@ -808,6 +829,7 @@ contains
     type is(truncated_svd)
     type is(fast_ica)
     type is(factor_analysis)
+    type is(isomap)
     type is(kernel_pca)
     type is(incremental_pca)
     type is(nmf)
@@ -829,12 +851,16 @@ contains
     class(*), intent(in) :: prototype
     class(*), allocatable, intent(out) :: model
     type(function_transformer) :: fresh
+    logical::handled
     select type(prototype)
     type is(function_transformer)
       fresh=prototype
       fresh%n_features_in_=0;fresh%inverse_checked_=.false.;fresh%inverse_consistent_=.true.
       if(allocated(fresh%feature_names_in_))deallocate(fresh%feature_names_in_)
       allocate(model,source=fresh)
+    type is(isomap)
+      allocate(model,source=prototype)
+      call reset_composition_fit(model,handled)
     class default
       allocate(model,source=prototype)
     end select
@@ -888,6 +914,8 @@ contains
       call model%fit(x)
     type is(factor_analysis)
       call model%fit(x)
+    type is(isomap)
+      call model%fit(x)
     type is(kernel_pca)
       call model%fit(x)
     type is(incremental_pca)
@@ -929,6 +957,8 @@ contains
     type is(fast_ica)
       z=model%fit_transform(x)
     type is(factor_analysis)
+      z=model%fit_transform(x)
+    type is(isomap)
       z=model%fit_transform(x)
     type is(kernel_pca)
       z=model%fit_transform(x)
@@ -1007,6 +1037,8 @@ contains
       z=model%transform(x)
     type is(factor_analysis)
       z=model%transform(x)
+    type is(isomap)
+      z=model%transform(x)
     type is(kernel_pca)
       z=model%transform(x)
     type is(incremental_pca)
@@ -1062,6 +1094,9 @@ contains
     type is(factor_analysis)
       names=wrap_names(model%get_feature_names_out())
       call require(size(input)==size(model%components_,2),'input_features length mismatch')
+    type is(isomap)
+      names=model%get_feature_names_out()
+      call require(size(input)==model%n_features_in_,'input_features length mismatch')
     type is(kernel_pca)
       names=wrap_names(model%get_feature_names_out())
       call require(size(input)==model%n_features_in_,'input_features length mismatch')

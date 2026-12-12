@@ -22233,3 +22233,26 @@ query mappings and large incorrect scalar errors must reject. Zero-eigenvalue
 basis columns remain unidentifiable, while their projected coordinates are zero.
 This supersedes earlier notes that Isomap eigensolver controls or automatic
 kernel-PCA routing are unavailable. No new runtime dependency is added.
+
+### Isomap compositions and parameter search (2026-12-12)
+
+Isomap is accepted as a transformer in Pipeline, FeatureUnion and
+ColumnTransformer. Dense feature input and dense/CSR precomputed distance
+input use the estimator's existing fit, fit_transform and transform methods.
+CSR feature matrices remain unsupported by the native Isomap implementation;
+this integration does not silently densify them. Isomap emits dense coordinates
+and isomap0, isomap1, ... feature names. It has no inverse_transform or score.
+
+Parameter search accepts n_neighbors, radius, n_components, eigen_solver, tol,
+max_iter, path_method, metric and p, including nested step/branch names.
+param() represents None for n_neighbors (native 0), radius (native -1), and
+max_iter (native 0). Constructor-only clones clear the training distances,
+embedding, fitted neighborhood settings and inner KernelPCA eigensystem.
+ColumnTransformer retains its caller-owned branch prototypes.
+
+As in sklearn 1.6.1, Isomap does not advertise a pairwise input tag even with
+metric='precomputed'. Model-selection adapters therefore do not add automatic
+train-by-train distance slicing for Isomap. Use dense feature input for the
+validated Pipeline/GridSearchCV path. Unsupported Source constructor controls
+(neighbors_algorithm, n_jobs and metric_params) are not added here. A borrowed
+RNG argument on direct Isomap fitting is not an estimator random_state parameter.

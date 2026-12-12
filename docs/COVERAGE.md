@@ -32835,3 +32835,38 @@ query mappings and large incorrect scalar errors must reject. Zero-eigenvalue
 basis columns remain unidentifiable, while their projected coordinates are zero.
 This supersedes earlier notes that Isomap eigensolver controls or automatic
 kernel-PCA routing are unavailable. No new runtime dependency is added.
+
+## Isomap compositions and parameter search (2026-12-12)
+
+Added typed Isomap dispatch for Pipeline, FeatureUnion and ColumnTransformer,
+including dense coordinate output, feature names and native CSR precomputed
+fit/query paths. Constructor-only clone resets all learned arrays and the inner
+KernelPCA model. Nine existing Isomap constructor controls now support nested
+parameter search. No algorithm outside sklearn was introduced.
+
+Validation: nine native suites passed in checked and scoped -O3 builds of
+sklearn_feature_composition and sklearn_decomposition_search. Eight independent
+sklearn 1.6.1 scenarios per profile compared 624 scalar values covering query
+coordinates, Pipeline/Ridge predictions, FeatureUnion passthrough,
+ColumnTransformer selection, GridSearchCV scores and refit predictions. Maximum
+absolute difference was 1.3322676295501878e-13 in both profiles (tolerances
+rtol=2e-7, atol=2e-8). Source output names and its false precomputed pairwise tag
+were checked. Existing graph/solver, decomposition-composition/search,
+FeatureUnion, parameter-space and vector/matrix-search suites also passed.
+
+Initial test-only corrections are retained in initial_compile, initial_native
+and initial_csr_comparison reports: use transform_mixed for CSR Pipeline queries,
+param() for None, and compare CSR transform with direct transform rather than
+fit_transform. The final implementation was unchanged during these corrections.
+The initial fpm build was fresh; corrected test sources were rebuilt in the
+same owned workspace after each failed process terminated. Final input,
+artifact, executable and evidence SHA-256 audits passed. Removed the entire
+owned workspace (723,023,344 logical bytes); all 64 retained evidence files
+passed the post-cleanup audit. Reports remain local and ignored under
+validation/results/isomap_composition. About 15.7 GiB free after cleanup.
+
+Reproduce with validation/build_isomap_composition.py followed by
+validation/check_isomap_composition.py. The latter checks installed sklearn
+1.6.1, runs checked/O3 references, audits and removes its owned build directory.
+CSR feature input and Source neighbors_algorithm/n_jobs/metric_params remain
+unsupported; Source's absent pairwise tag limits precomputed-distance CV.
