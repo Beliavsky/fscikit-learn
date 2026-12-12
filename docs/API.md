@@ -22688,3 +22688,47 @@ The public sklearn_ensemble exports are preserved. Forest implementation now
 resides in an internal sklearn_forest_core module so chained imputation can
 use forests without depending on preprocessing through the ensemble facade.
 The forest implementation body is unchanged.
+
+### IterativeImputer parameters, cloning, names and search transforms (2026-12-12)
+
+IterativeImputer now supports typed max_iter, tol, n_nearest_features,
+random_state, missing_values, fill_value, initial_strategy, imputation_order,
+skip_complete, keep_empty_features, add_indicator, sample_posterior and
+min_value/max_value controls. Bounds accept scalars or real vectors; setting
+a scalar clears the prior constructor vector. None selects all nearest
+features or the numeric default fill zero; numeric zero is rejected for
+n_nearest_features. NaN missing_values selects NaN-marker mode. Enum strings
+are checked before assignment and cannot be silently truncated.
+
+estimator=None restores the native Bayesian default. Configure other native
+prototypes directly through base_estimator. Nested estimator__ parameters
+route to base_estimator when allocated, otherwise to the retained Bayesian
+estimator field (whose native constructor corresponds to an explicit Python
+BayesianRidge prototype for nested controls). Python estimator object values,
+None/object RNGs, verbosity and metadata-routing controls are not added to
+parameter_value. The existing integer-seed interface is preserved.
+
+clone_iterative_parameters and search resets discard learned sequence,
+statistics, masks, names, bounds and imputer RNG progress, preserving constructor
+controls and bound vectors. Nested regressor reset handling now also clears
+Ridge, KNN/radius, dummy and kernel-ridge fitted state, tree nodes/importances
+and inherited linear fitted arrays, while retaining their constructor controls.
+
+fit, fit_transform and transform append optional character-array feature_names.
+Named fits store feature_names_in_; explicit names must match and unnamed
+refits clear learned names. get_feature_names_out retains its optional
+character-array input_features API, now returning deferred-length character
+values instead of a fixed 128-character result. Long input and indicator names
+are preserved. Existing callers can retain fixed-width result arrays if desired.
+Empty-column/constant-strategy name behavior remains as in sklearn 1.6.1.
+
+Native parameter searches can fit standalone IterativeImputer with an explicit
+estimator scorer. There is no default standalone score. grid_search_cv and
+its derived search types expose transform_mutable(x) for dense transforms of
+the owned best estimator, advancing posterior RNG state on each call. Other
+best-estimator families delegate to their existing transform interface. The
+search owner must be mutable. The original read-only transform delegation is
+unchanged; use transform_mutable for IterativeImputer. Scorer callbacks retain
+their read-only estimator argument; the reference scorer explicitly transforms
+an owned copy in both Fortran and Python. Pipeline/union/column integration
+still requires a shared mutable evaluation path and is not introduced here.

@@ -2,6 +2,7 @@
 ! model_selection/_search.py, _validation.py and _split.py (BSD-3-Clause).
 ! Native typed interfaces are original MIT contributions.
 module sklearn_search
+  use sklearn_iterative_impute,only:iterative_imputer
   use, intrinsic :: iso_fortran_env, only: int64
   use sklearn_common, only: dp,require,unique_labels,argsort
   use sklearn_resampling, only: resample
@@ -120,6 +121,7 @@ module sklearn_search
     procedure :: fit_real,fit_integer,fit_real_matrix,fit_integer_matrix,fit_logical_matrix
     generic :: fit=>fit_real,fit_integer,fit_real_matrix,fit_integer_matrix,fit_logical_matrix
     procedure::transform,transform_mixed,inverse_transform,score_samples
+    procedure::transform_mutable=>search_transform_mutable
     procedure :: predict_matrix,predict_class_matrix,matrix_response
     procedure :: predict,predict_class,predict_proba,decision_function
     procedure :: score_real,score_integer,score_real_matrix,score_integer_matrix,score_logical_matrix
@@ -770,6 +772,17 @@ contains
         z=mixed_transform_model(self%best_estimator_,x)
       end select
     end if
+  end function
+  function search_transform_mutable(self,x)result(z)
+    ! Stateful estimators need an inout owner; readonly callbacks remain unchanged.
+    class(grid_search_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    call fitted_for_prediction(self)
+    select type(model=>self%best_estimator_)
+    type is(iterative_imputer);z=model%transform(x)
+    class default;z=self%transform(x)
+    end select
   end function
   function transform(self,x)result(z)
     class(grid_search_cv),intent(in)::self

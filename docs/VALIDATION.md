@@ -13110,3 +13110,51 @@ artifact/binary hashes passed before removal of the entire owned workspace
 afterward; workspace_removed=true and post_cleanup_hash_audit=passed.
 API.md records custom/legacy field precedence, prototype ownership, supported
 posterior routes and remaining typed API limitations.
+
+## IterativeImputer controls, names and mutable search transforms (2026-12-12)
+
+A fresh fpm consumer passed 9 suites and 5 rejection checks. After tightening
+nested fitted-state reset behavior, the same owned consumer was rebuilt and
+passed again. Its earlier passing report/build log remains under
+before_nested_fitted_state_reset. The final suites include constructor/RNG/name
+assertions, custom/default imputation, preceding imputer controls, search,
+matrix search, Pipeline, FeatureUnion and kernel-feature composition.
+Optimized rebuilds covered sklearn_imputer_estimators, sklearn_iterative_impute,
+sklearn_impute_search, sklearn_search_adapters and sklearn_search. Runtime/FP
+checks were retained and public module hashes matched; all suites/guards passed.
+
+Each profile passed 74 sklearn 1.6.1 configurations without numerical
+qualifications. Numeric gates were rtol=2e-9 / atol=2e-10; maximum differences
+were 6.661338147750939e-16 checked and 6.661338147750939e-16 optimized. Cases
+cover typed None/numeric controls, scalar/vector bounds, finite/NaN markers,
+strategies/orders/neighbor subsets, indicators, empty-feature retention,
+zero-iteration fits, 220-character fitted names, and default/explicit Bayesian,
+Ridge, KNN and extra-forest prototypes. Search cases cover top-level and nested
+parameter axes, CV scores/ranks/refit and repeated best-estimator transforms,
+including posterior RNG progression. The estimator scorer explicitly copies
+its fitted model before transforming in both Python and Fortran, respecting
+the native read-only scorer interface. This is the specified scorer behavior,
+not a posterior reference replay or relaxed numerical gate.
+
+Native assertions check constructor-only imputer metadata/RNG reset, scalar
+bounds replacing vectors, restored Bayesian defaults, nested parameter routing,
+and fitted Ridge/KNN state removal. Independent native/Source rejection checks
+cover learned-name mismatch/count, numeric zero neighbor count, an overlong
+order string and fit weights without metadata routing. New transform_mutable
+search delegation preserves owned best-estimator state; composition/pipeline
+mutable evaluation remains outside this increment.
+
+Both profiles also passed the unchanged 324-fixture / 2592-group Bayesian
+comparator with its four recorded conditional covariance replays, and all 133
+custom-estimator configurations under their prior gates. Those legacy wide
+thin-SVD null-space certificates remain explicitly qualified; the new 74 cases
+use direct Source outputs and exact feature names.
+
+Reproduce with validation/build_iterative_search.py followed by
+validation/check_iterative_search.py. Evidence remains under
+validation/results/iterative_search. All 536 captured inputs and artifact/
+binary hashes passed before deleting the full owned build workspace
+(1082400235 logical bytes). All 1307 retained evidence-file hashes passed
+afterward; workspace_removed=true and post_cleanup_hash_audit=passed.
+API.md records typed scope, names, nested-clone handling and mutable/read-only
+interface adaptations. Source, reports and commits are retained.

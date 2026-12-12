@@ -3,6 +3,7 @@
 module sklearn_iterative_impute
   use sklearn_common, only: dp,require,argsort
   use sklearn_linear_model, only: bayesian_ridge
+  use sklearn_sgd_clone,only:reset_sgd_fit
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_ieee_math, only: ieee_mean,ieee_difference,ieee_quotient
   use sklearn_imputer_estimators,only:imputer_estimator_supported,clone_imputer_estimator,fit_imputer_estimator, &
@@ -12,6 +13,7 @@ module sklearn_iterative_impute
   implicit none
   private
   public :: iterative_imputer,imputer_triplet
+  public::clone_iterative_parameters
   type :: imputer_triplet
     integer :: feat_idx=0
     integer, allocatable :: neighbor_feat_idx(:)
@@ -30,6 +32,7 @@ module sklearn_iterative_impute
     type(bayesian_ridge) :: estimator
     class(*),allocatable::base_estimator
     type(imputer_triplet), allocatable :: imputation_sequence_(:)
+    character(:),allocatable::feature_names_in_(:)
     real(dp), allocatable :: initial_statistics_(:)
     integer, allocatable :: valid_features_(:),indicator_features_(:)
     integer, allocatable, private :: name_features_(:)
@@ -44,6 +47,29 @@ module sklearn_iterative_impute
     procedure :: get_feature_names_out=>iterative_names
   end type
 contains
+  function clone_iterative_parameters(source)result(fresh)
+    class(iterative_imputer),intent(in)::source
+    type(iterative_imputer)::fresh
+    fresh%max_iter=source%max_iter;fresh%n_nearest_features=source%n_nearest_features
+    fresh%random_state=source%random_state;fresh%tol=source%tol;fresh%fill_value=source%fill_value
+    fresh%missing_values=source%missing_values;fresh%missing_is_nan=source%missing_is_nan
+    fresh%min_value=source%min_value;fresh%max_value=source%max_value
+    if(allocated(source%min_values))fresh%min_values=source%min_values
+    if(allocated(source%max_values))fresh%max_values=source%max_values
+    fresh%initial_strategy=source%initial_strategy;fresh%imputation_order=source%imputation_order
+    fresh%skip_complete=source%skip_complete;fresh%keep_empty_features=source%keep_empty_features
+    fresh%add_indicator=source%add_indicator;fresh%sample_posterior=source%sample_posterior
+    fresh%estimator=source%estimator;call reset_sgd_fit(fresh%estimator)
+    if(allocated(source%base_estimator))call clone_imputer_estimator(source%base_estimator,fresh%base_estimator)
+  end function
+  subroutine check_input_names(self,names)
+    class(iterative_imputer),intent(in)::self
+    character(*),optional,intent(in)::names(:)
+    if(.not.present(names))return
+    call require(size(names)==self%n_features_in_,'IterativeImputer feature-name width mismatch')
+    if(allocated(self%feature_names_in_))call require(all(names==self%feature_names_in_), &
+      'IterativeImputer feature names differ')
+  end subroutine
   function missing_mask(self,x) result(mask)
     class(iterative_imputer), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
@@ -254,9 +280,10 @@ contains
     allocate(output(size(z,1),p+q)); output(:,:p)=z
     if(q>0) output(:,p+1:)=merge(1._dp,0._dp,original_mask(:,self%indicator_features_))
   end function
-  function iterative_fit_transform(self,x) result(output)
+  function iterative_fit_transform(self,x,feature_names) result(output)
     class(iterative_imputer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    character(*),optional,intent(in)::feature_names(:)
     real(dp), allocatable :: output(:,:),z(:,:),previous(:,:),values(:),corr(:,:),limits(:)
     logical, allocatable :: original(:,:),mask(:,:)
     integer, allocatable :: order(:),sorted(:)
@@ -264,7 +291,11 @@ contains
     integer :: j,k,p,n,start,run,used,round,idx
     type(imputer_triplet), allocatable :: sequence(:)
     call controls(self); original=missing_mask(self,x); p=size(x,2); n=size(x,1)
-    self%n_features_in_=p; self%empty_=all(original,dim=1)
+    self%n_features_in_=p
+    if(allocated(self%feature_names_in_))deallocate(self%feature_names_in_)
+    call check_input_names(self,feature_names)
+    if(present(feature_names))self%feature_names_in_=feature_names
+    self%empty_=all(original,dim=1)
     self%valid_features_=pack([(j,j=1,p)],.not.self%empty_.or.self%keep_empty_features)
     self%name_features_=self%valid_features_
     ! sklearn 1.6.1's constant initial imputer retains empty-column names even
@@ -349,20 +380,23 @@ contains
     end do
     self%imputation_sequence_=sequence(:used); output=concatenate(self,z,original)
   end function
-  subroutine iterative_fit(self,x)
+  subroutine iterative_fit(self,x,feature_names)
     class(iterative_imputer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    character(*),optional,intent(in)::feature_names(:)
     real(dp), allocatable :: output(:,:)
-    output=self%fit_transform(x)
+    output=self%fit_transform(x,feature_names)
   end subroutine
-  function iterative_transform(self,x) result(output)
+  function iterative_transform(self,x,feature_names) result(output)
     class(iterative_imputer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    character(*),optional,intent(in)::feature_names(:)
     real(dp), allocatable :: output(:,:),z(:,:)
     logical, allocatable :: mask(:,:),original(:,:)
     type(imputer_triplet) :: triplet
     integer :: j
     call require(allocated(self%imputation_sequence_),'IterativeImputer is not fitted')
+    call check_input_names(self,feature_names)
     original=missing_mask(self,x); z=initialize(self,x,mask)
     if(self%n_iter_>0.and..not.all(mask)) then
       do j=1,size(self%imputation_sequence_)
@@ -375,19 +409,24 @@ contains
   function iterative_names(self,input_features) result(names)
     class(iterative_imputer), intent(in) :: self
     character(*), optional, intent(in) :: input_features(:)
-    character(128), allocatable :: names(:),base(:)
-    integer :: j,p,q
+    character(:), allocatable :: names(:),base(:)
+    integer :: j,p,q,width
     call require(allocated(self%imputation_sequence_),'IterativeImputer is not fitted')
-    allocate(base(self%n_features_in_))
+    call check_input_names(self,input_features)
+    width=32
+    if(present(input_features))width=max(width,len(input_features))
+    if(allocated(self%feature_names_in_))width=max(width,len(self%feature_names_in_))
+    allocate(character(width)::base(self%n_features_in_))
     do j=1,size(base)
       write(base(j),'(a,i0)') 'x',j-1
     end do
     if(present(input_features)) then
-      call require(size(input_features)==self%n_features_in_,'IterativeImputer feature-name width mismatch')
       base=input_features
+    else if(allocated(self%feature_names_in_))then
+      base=self%feature_names_in_
     end if
     p=size(self%name_features_); q=0; if(self%indicator_enabled_) q=size(self%indicator_features_)
-    allocate(names(p+q)); names(:p)=base(self%name_features_)
+    allocate(character(width+len('missingindicator_'))::names(p+q)); names(:p)=base(self%name_features_)
     do j=1,q
       names(p+j)='missingindicator_'//trim(base(self%indicator_features_(j)))
     end do

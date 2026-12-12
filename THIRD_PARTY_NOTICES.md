@@ -5392,3 +5392,12 @@ native ownership and estimator dispatch adapters. The existing forest body
 was moved unchanged from sklearn_ensemble.f90 into sklearn_forest_core.f90;
 its upstream attribution and licenses remain applicable. The public ensemble
 module retains its exports. No external dependency or algorithm is added.
+
+### IterativeImputer constructor, parameter and name integration (2026-12-12)
+
+Typed constructor/nested parameter controls and fitted feature-name validation
+follow sklearn 1.6.1 impute/_iterative.py and utils/validation.py under retained
+scikit-learn BSD-3-Clause notices. Native constructor-copy/reset integration,
+owned mutable search transform delegation and deferred-length string storage
+are original MIT contributions. Existing numerical imputation and regressor
+implementations retain their attribution. No dependency or algorithm is added.

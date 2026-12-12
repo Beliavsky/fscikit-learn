@@ -25285,3 +25285,16 @@ conditional covariance replays. New maxima: {'checked': 5.83610937354706e-12, 'o
 optimized-harness module name; failure evidence retained, no numerical changes.
 Removed full owned workspace (774959531 logical bytes); audited 536
 captured inputs and 861 evidence files after cleanup. MIT/BSD retained.
+
+## 2026-12-12: IterativeImputer controls, clones, names and search state
+
+Added typed constructor/nested estimator parameters, imputer constructor copy
+with RNG/metadata reset, long fitted names and standalone search fitting.
+Search transform_mutable updates the owned best imputer's posterior RNG.
+Tightened nested Ridge/KNN/radius/dummy/kernel/tree/linear fitted-state cleanup.
+Checked and optimized: 9 suites, 5 guards, 74 strict new Source cases; maxima
+{'checked': 6.661338147750939e-16, 'optimized': 6.661338147750939e-16}. Retained 324 Bayesian fixtures / 2592 groups with four existing
+conditional covariance replays, plus 133 custom-estimator configurations each.
+Preserved the earlier checked snapshot before nested-state tightening.
+Removed full owned workspace (1082400235 logical bytes), audited 536
+captured inputs and 1307 evidence files. MIT/BSD notices retained.

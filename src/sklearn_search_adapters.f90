@@ -1,5 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_iterative_impute,only:iterative_imputer
   use sklearn_impute_search,only:reset_imputer_fit,set_imputer_parameter
   use sklearn_kernel_composition,only:reset_kernel_feature,set_kernel_feature_parameter
   use sklearn_manifold_composition,only:manifold_fit_supported,fit_manifold_storage,reset_manifold_fit,set_manifold_parameter
@@ -244,6 +245,14 @@ contains
     if(separator>0) then
       call require(separator>1.and.separator+1<len(name),'search invalid nested parameter name')
       select type(model)
+      type is(iterative_imputer)
+        call require(name(:separator-1)=='estimator','search unknown IterativeImputer child')
+        if(allocated(model%base_estimator))then
+          call set_parameter(model%base_estimator,name(separator+2:),value,paired_bounds,batch,origin,consumed)
+        else
+          call set_parameter(model%estimator,name(separator+2:),value,paired_bounds,batch,origin,consumed)
+        end if
+        return
       type is(bagging_classifier)
         call require(name(:separator-1)=='estimator','search unknown Bagging child')
         call require(allocated(model%estimator),'search Bagging estimator is unallocated')
@@ -1594,6 +1603,9 @@ contains
       call fit_kmeans_model(model,x,sample_weight);return
     end if
     select type(model)
+    type is(iterative_imputer)
+      call require(.not.present(sample_weight),'IterativeImputer fit weights require metadata routing')
+      call model%fit(x);return
     class is(rfe)
       call require(present(yr).or.present(yi),'recursive selector requires a vector target')
       if(present(yi))then

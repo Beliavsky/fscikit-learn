@@ -33393,3 +33393,34 @@ have no numerical qualifications; maximum differences were 5.83610937354706e-12
 checked and 5.83610937354706e-12 optimized. The complete owned workspace was
 removed (774959531 logical bytes); 861 retained evidence hashes passed
 after cleanup. See VALIDATION.md.
+
+## IterativeImputer typed controls, clone state and feature names (2026-12-12)
+
+IterativeImputer gains constructor-only imputer reset, typed numeric/native
+constructor controls and nested estimator__ routing. Scalar/vector bounds,
+None/default numeric adapters and enum validation are covered. Native standalone
+search fitting accepts explicit estimator scorers; no default score is invented.
+A mutable search transform method delegates to the owned best imputer so
+posterior RNG state advances across repeated calls. Existing read-only scorer
+interfaces remain available with explicit owned-copy evaluation.
+
+Optional fitted character-array names are accepted by fit/fit_transform/
+transform, checked against learned metadata and cleared on unnamed refit.
+Deferred-length result names remove the prior 128-character truncation,
+including missing-indicator prefixes. Imputer clones reset their RNG and
+learned metadata. Nested constructor resets are tightened for Ridge, KNN/
+radius, dummy/kernel ridge, tree nodes and inherited linear fitted arrays.
+The native Bayesian legacy prototype and custom-base precedence are retained.
+Python object parameters, object/None RNGs, verbosity, metadata routing and
+IterativeImputer pipeline/union/column evaluation remain outside this addition;
+the latter needs mutable dispatch through the whole composition hierarchy.
+API.md records exact typed controls and native interface adaptations.
+
+Checked and optimized validation each passed 9 suites, 5 guards, 74 strict
+sklearn 1.6.1 parameter/name/search configurations, 324 retained Bayesian
+fixtures / 2592 groups and 133 retained custom-estimator configurations.
+New maximum differences were 6.661338147750939e-16 checked and
+6.661338147750939e-16 optimized. The existing four conditional covariance
+replays remain identified in each Bayesian profile; new cases have no numeric
+qualifications. Full owned-workspace cleanup removed 1082400235 logical bytes;
+1307 retained evidence hashes passed after cleanup. See VALIDATION.md.
