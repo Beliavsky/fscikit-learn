@@ -5363,3 +5363,13 @@ and input/component storage contracts. Pipeline/FeatureUnion/ColumnTransformer
 and constructor cloning/search contracts follow existing sklearn BSD notices.
 Native transformer-protocol bindings and typed parameter/storage adapters are
 original MIT contributions. No additional public algorithm is introduced.
+
+### Kernel approximation composition adapters (2026-12-12)
+
+`src/sklearn_kernel_composition.f90` follows sklearn 1.6.1
+`kernel_approximation.py` estimator/constructor contracts and the existing
+Pipeline, FeatureUnion, ColumnTransformer and cloning/search contracts under
+retained sklearn BSD-3-Clause notices. Source estimator numerical backends
+and licenses are unchanged. Typed ownership, dispatch, read-only Nystroem
+working copies and parameter adapters are original MIT contributions.
+No additional algorithm or third-party dependency is introduced.

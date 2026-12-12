@@ -12979,3 +12979,43 @@ All 4439 retained evidence-file checksums passed afterward;
 workspace_removed=true and post_cleanup_hash_audit=passed. Source, commits
 and reports were retained. API.md records result-storage adaptations and
 remaining Python RNG/DataFrame limitations.
+
+## Kernel-feature composition and typed search (2026-12-12)
+
+Both checked and optimized profiles passed 11 native suites, 4 rejection
+checks and 236 sklearn 1.6.1 configurations. The three changed adapter modules
+were rebuilt with -O3, retaining runtime and FP checks, with identical public
+module hashes. Comparisons cover all five kernel approximation estimators,
+dense/CSR input where supported, direct and terminal/nested Pipeline maps,
+FeatureUnion, ColumnTransformer with passthrough, intermediate Ridge pipelines
+and GridSearchCV. Seeds 0/42 and two parameter configurations per map are
+covered. Numeric gates remain rtol=2e-9 / atol=2e-10; maximum absolute difference
+was 1.1368683772161603e-13 in both profiles, with no qualifications. Feature
+names and dense/CSR output selections match Source exactly.
+
+Native tests also check constructor-only clones, typed gamma='scale', clearing
+learned draws/landmarks/hashes, additive automatic interval preservation,
+source Nystroem pairwise tags and composite names. Guards reject sparse
+SkewedChi2 input, numeric negative sample_interval, inverse transforms and
+fit weights; Source rejection behavior is recorded independently.
+
+Each profile retained the existing numerical comparator contracts: RBF 8512,
+dense Nystroem 5760, CSR Nystroem 15018, chi-squared samplers 204 and
+PolynomialCountSketch 2950 checks, totaling 32444. Existing Nystroem singular
+SVD invariant certificates and numerical gates remain unchanged; these counts
+do not imply strict raw-coordinate equality for singular decompositions.
+
+The first native test attempt used different Ridge penalties for its direct
+reference and pipeline. Correcting the reference setup (direct=tail) resolved
+the comparison without changing numerical implementations or tolerances.
+Its report and log are retained under initial_reference_ridge_penalty.
+
+Reproduce with validation/build_kernel_feature_composition.py followed by
+validation/check_kernel_feature_composition.py. Inputs, Source/native outputs,
+reports and hashes remain in validation/results/kernel_feature_composition.
+All 535 captured input hashes and artifact/binary hashes passed
+before removing the complete owned workspace (1113981046 logical bytes).
+All 1518 retained evidence-file hashes passed afterward;
+workspace_removed=true and post_cleanup_hash_audit=passed. Source, reports and
+commits are retained. API.md records the read-only Nystroem working-copy
+adaptation and remaining Python parameter/RNG limitations.

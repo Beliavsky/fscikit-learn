@@ -33311,3 +33311,28 @@ Source composition/search configurations (max difference
 2.4424906541753444e-15) and 45424 retained projection groups/174 guards.
 Full owned-workspace cleanup removed 671310780 logical bytes; retained
 evidence hashes passed after cleanup. See VALIDATION.md.
+
+## Kernel-feature composition and typed search (2026-12-12)
+
+The five existing kernel approximation estimators -- RBFSampler, Nystroem,
+AdditiveChi2Sampler, SkewedChi2Sampler and PolynomialCountSketch -- now work
+in terminal/intermediate and nested Pipelines, FeatureUnion and
+ColumnTransformer, with feature names, constructor-only cloning and typed
+parameter search. This expands integration coverage rather than the algorithm
+inventory. Numerical estimator implementations and direct APIs are unchanged.
+
+Dense input produces dense output. CSR input produces dense RBF/Nystroem/
+PolynomialCountSketch output and sparse AdditiveChi2 output; SkewedChi2 rejects
+CSR. Nystroem composition transforms isolate potential learned-CSR sorting
+in an owned working copy to honor the read-only composition interface.
+Targets are ignored by these unsupervised maps; fit weights, inverse transforms
+and default standalone scoring are unavailable. Source precomputed Nystroem's
+pairwise tag remains false. API.md lists typed controls and remaining Python
+kernel_params/n_jobs/object-RNG limitations. Existing BSD attribution is
+retained; the new adapters are MIT contributions without new dependencies.
+
+Checked and optimized validation each passed 11 suites, 4 guards, 236 strict
+sklearn 1.6.1 composition/search configurations and 32444 retained kernel
+result checks. Maximum new-case difference was 1.1368683772161603e-13.
+Complete owned-workspace cleanup removed 1113981046 logical bytes; all 1518
+retained evidence-file hashes passed after cleanup. See VALIDATION.md.

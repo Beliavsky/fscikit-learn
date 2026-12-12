@@ -22590,3 +22590,35 @@ projection fit weights are rejected. Targets routed through compositions or
 search are ignored by projection steps; direct fit calls retain their existing
 typed signatures. Search requires a downstream estimator score or an explicit
 custom scorer for standalone projections.
+
+### Kernel feature maps in compositions and search (2026-12-12)
+
+RBFSampler, Nystroem, AdditiveChi2Sampler, SkewedChi2Sampler and
+PolynomialCountSketch now have internal adapters for Pipeline, nested
+Pipeline, FeatureUnion, ColumnTransformer, clone reset and typed parameter
+search. Existing direct estimator signatures and numerical implementations
+are unchanged. Kernels can be terminal transformers or intermediate maps
+before supported estimators; targets routed through compositions are ignored
+by these unsupervised steps. Fit weights are rejected. None of these maps
+has a source inverse transform or default standalone score.
+
+Dense inputs yield dense feature maps. CSR input yields dense output for RBF,
+Nystroem and PolynomialCountSketch, and CSR output for AdditiveChi2Sampler.
+SkewedChi2Sampler rejects CSR, matching sklearn. Composite names reuse each
+estimator's feature-name method, including AdditiveChi2's per-input sqrt/cos/
+sin names and standard branch prefixes. Nystroem composition transforms use
+an owned working copy because its direct Laplacian path may sort learned CSR
+rows, while the composition transform interface is read-only. The original
+fitted estimator is preserved; sparse features are not globally densified.
+
+Typed parameters are gamma/n_components/random_state for RBF (`gamma='scale'`
+supported); kernel/gamma/coef0/degree/n_components/random_state for Nystroem;
+sample_steps/sample_interval for AdditiveChi2; skewedness/n_components/
+random_state for SkewedChi2; and gamma/coef0/degree/n_components/random_state
+for PolynomialCountSketch. None maps to native default gamma/coef0/degree
+sentinels for Nystroem and to automatic sample interval for AdditiveChi2.
+Numeric sentinel values are rejected as source search settings. Nystroem's
+native callback pointer is preserved by cloning; Python kernel_params/object
+parameters, n_jobs and non-integer RNG controls remain outside typed routing.
+Its precomputed-kernel pairwise tag remains false, as in sklearn 1.6.1;
+automatic pairwise CV slicing is not added by these adapters.

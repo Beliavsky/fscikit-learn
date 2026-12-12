@@ -25245,3 +25245,16 @@ contains the independent Source oracle. Existing MIT/BSD notices remain intact.
 2026-12-12: Replaced random-projection inverse Jacobi/square-factor path with economy DGESDD and SciPy dimension-scaled cutoff; corrected cache-flag selection and preserved IEEE state through inverse construction/application. Checked/O3: 7 suites, 2 guards, 4032 strict inverse configurations and 45424 retained projection groups/174 guards per profile. Scale-normalized retained-output checks passed all 8064 configurations. 3-by-100000 inverse memory probes passed under 512MiB (old right factor 80GB). Complete owned workspace removed (379005315 bytes); evidence audit passed. See docs/VALIDATION.md and validation/results/projection_pinv.
 
 2026-12-12: Added Gaussian/SparseRandomProjection transformer-protocol bridges, mixed dense/CSR output, dense_output control, names, clone reset and typed/nested parameter routing. Checked/O3: 9 suites, 4 guards, 728 sklearn composition/search configurations (max difference 2.4424906541753444e-15), plus 45424 retained projection groups/174 guards per profile. Preserved the initial polymorphic getter compiler ICE; non-overridable direct name binding avoids it while protocol names remain virtual. Entire owned workspace removed (671310780 bytes); retained evidence audit passed. See docs/VALIDATION.md and validation/results/projection_composition.
+
+## 2026-12-12: Kernel-feature composition and search
+
+Integrated all five existing kernel approximation estimators with Pipeline,
+FeatureUnion, ColumnTransformer, names, constructor-only clone/reset and typed
+search. Preserved dense/CSR output contracts and Source restrictions; isolated
+Nystroem transform mutation in an owned read-only-adapter working copy.
+Retained MIT contributions and existing sklearn BSD attribution.
+Checked and optimized: 11 suites, 4 guards, 236 strict new Source cases and
+32444 retained checks each; maximum new difference 1.1368683772161603e-13.
+Initial test-only Ridge penalty mismatch corrected with evidence retained.
+Complete owned workspace removed (1113981046 logical bytes); 1518 evidence
+hashes and 535 captured input hashes audited successfully.

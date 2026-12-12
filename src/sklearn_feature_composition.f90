@@ -1,6 +1,7 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
+  use sklearn_kernel_composition,only:kernel_feature_supported,kernel_feature_fit,kernel_feature_map,kernel_feature_fit_map,kernel_feature_names,reset_kernel_feature
   use sklearn_transductive_composition,only:reset_transductive_fit
   use sklearn_kmeans_composition
   use sklearn_sparse_indexing,only:csr_columns
@@ -187,6 +188,7 @@ contains
     class(*),intent(inout)::model
     logical,intent(out)::handled
     integer::i
+    call reset_kernel_feature(model,handled);if(handled)return
     call reset_kmeans_fit(model,handled);if(handled)return
     call reset_transductive_fit(model,handled);if(handled)return
     handled=.true.
@@ -389,6 +391,9 @@ contains
     type(csr_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::names(:)
     type(composition_matrix)::input
+    if(kernel_feature_supported(model))then
+      input%sparse=x;call kernel_feature_fit(model,input,names);return
+    end if
     if(kmeans_supported(model))then
       input%sparse=x;call fit_kmeans_storage(model,input);return
     end if
@@ -439,6 +444,9 @@ contains
     class(*),intent(in)::model
     type(csr_matrix),intent(in)::x
     type(composition_matrix)::z,input
+    if(kernel_feature_supported(model))then
+      input%sparse=x;z=kernel_feature_map(model,input);return
+    end if
     if(kmeans_supported(model))then
       input%sparse=x;z%dense=map_kmeans_storage(model,input);return
     end if
@@ -533,6 +541,9 @@ contains
     type(csr_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::names(:)
     type(composition_matrix)::z,input
+    if(kernel_feature_supported(model))then
+      input%sparse=x;z=kernel_feature_fit_map(model,input,names);return
+    end if
     if(kmeans_supported(model))then
       input%sparse=x;z%dense=fit_map_kmeans_storage(model,input);return
     end if
@@ -821,6 +832,9 @@ contains
   recursive logical function supported(model) result(ok)
     class(*), intent(in) :: model
     ok=.true.
+    if(kernel_feature_supported(model))then
+      ok=.true.;return
+    end if
     if(kmeans_supported(model))then
       ok=.true.;return
     end if
@@ -883,6 +897,7 @@ contains
       call reset_composition_fit(model,handled)
     class default
       allocate(model,source=prototype)
+      if(kernel_feature_supported(prototype))call reset_kernel_feature(model,handled)
     end select
   end subroutine
   recursive subroutine fit_model(model,x,names)
@@ -890,6 +905,9 @@ contains
     real(dp), intent(in) :: x(:,:)
     type(feature_string), optional, intent(in) :: names(:)
     type(composition_matrix)::input
+    if(kernel_feature_supported(model))then
+      input%dense=x;call kernel_feature_fit(model,input,names);return
+    end if
     if(kmeans_supported(model))then
       input%dense=x;call fit_kmeans_storage(model,input);return
     end if
@@ -971,7 +989,10 @@ contains
     real(dp), intent(in) :: x(:,:)
     type(feature_string), optional, intent(in) :: names(:)
     real(dp), allocatable :: z(:,:)
-    type(composition_matrix)::input
+    type(composition_matrix)::input,output
+    if(kernel_feature_supported(model))then
+      input%dense=x;output=kernel_feature_fit_map(model,input,names);z=output%dense;return
+    end if
     if(kmeans_supported(model))then
       input%dense=x;z=fit_map_kmeans_storage(model,input);return
     end if
@@ -1018,7 +1039,10 @@ contains
     class(*), intent(in) :: model
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
-    type(composition_matrix)::input
+    type(composition_matrix)::input,output
+    if(kernel_feature_supported(model))then
+      input%dense=x;output=kernel_feature_map(model,input);z=output%dense;return
+    end if
     if(kmeans_supported(model))then
       input%dense=x;z=map_kmeans_storage(model,input);return
     end if
@@ -1110,6 +1134,9 @@ contains
     type(feature_string), allocatable :: names(:)
     integer :: i,j,k,n
     character(:), allocatable :: prefix
+    if(kernel_feature_supported(model))then
+      names=kernel_feature_names(model,input);return
+    end if
     if(kmeans_supported(model))then
       names=kmeans_names(model,input);return
     end if
