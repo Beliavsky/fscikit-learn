@@ -1,6 +1,7 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_gaussian_process,only:gaussian_process_regressor,gaussian_process_classifier
   use sklearn_kmeans_composition
   use sklearn_transductive_composition,only:transductive_supported,transductive_fitted,transductive_features
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
@@ -235,6 +236,8 @@ contains
       n=kmeans_features(model);return
     end if
     select type(model)
+    type is(gaussian_process_classifier);n=model%n_features_in_
+    type is(gaussian_process_regressor);n=model%n_features_in_
     class is(quadratic_discriminant_analysis);n=model%n_features_in_
     class is(dense_transformer);n=model%bridge_features()
     type is(mlp_classifier);n=model%n_features_in_

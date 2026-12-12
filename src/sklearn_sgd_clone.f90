@@ -1,7 +1,8 @@
 ! Parameter-only copies at native sklearn-style clone sites (MIT).
-! The historical reset_sgd_fit entry point also resets Huber and histogram warm-fit state.
+! The historical reset_sgd_fit entry point also resets Huber, histogram and GP fit state.
 ! Preserve constructor controls and discard learned state, as sklearn.base.clone.
 module sklearn_sgd_clone
+  use sklearn_gp_clone,only:reset_gp_fit
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_perceptron,only:perceptron,clone_perceptron_parameters
   use sklearn_sgd, only: sgd_regressor,sgd_classifier
@@ -68,6 +69,7 @@ contains
   end function
   subroutine reset_sgd_fit(model)
     class(*), intent(inout) :: model
+    call reset_gp_fit(model)
     select type(model)
     class is(elastic_net)
       if(allocated(model%coef_))deallocate(model%coef_)

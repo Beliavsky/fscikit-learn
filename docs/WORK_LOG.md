@@ -24475,3 +24475,43 @@ dependency; existing MIT and upstream BSD notices remain applicable.
 Final LDA-default validation cleanup: status passed; owned workspace removed
 (2,222,134,415 logical bytes); all 4,954 retained evidence files passed the
 post-cleanup hash audit. Approximately 18.6 GiB free afterward.
+
+
+## Gaussian-process estimator compositions (2026-12-11)
+
+Registered dense GaussianProcessClassifier and scalar GaussianProcessRegressor
+with shared classifier/regressor dispatch, fitted-state checks, class/probability
+responses and ensemble seeding. FrozenEstimator recognizes fitted GP state and
+feature width. Added GPC calibration with probability responses and calibration-
+only weighting. GP fitting still rejects sample_weight and primitive sparse
+input. Multiclass one_vs_one GPC retains sklearn's probability rejection.
+Bagging GPC log probabilities use log of averaged probabilities, matching the
+Source fallback for estimators without a predict_log_proba method.
+
+New sklearn_gp_clone supplies parameter-only GPC/GPR copies. Common composition
+clone sites and matrix-regressor clone routing discard fitted state and retain
+kernel configuration, optimizer callbacks, restart/seed/iteration controls,
+GPR alpha arrays and normalization, and GPC warm_start/multi_class controls.
+Independent multioutput and chain wrappers retain their own whitelists. Existing
+GP optimizer defaults and numerical limits remain; Source comparisons explicitly
+use optimizer=None. No new public algorithm extension or dependency was added.
+
+build_gp_composition.py and check_gp_composition.py passed 43 native suites and
+three rejection guards in both checked and scoped optimized profiles. The
+reference drivers/generators cover 960 GPC calibration, 528 classification
+composition and 336 GPR composition configurations per profile, including
+Pipeline scaling/PCA, FrozenEstimator, Voting, Bagging, RFE, SelectFromModel,
+SequentialFeatureSelector, target offsets/scales, kernels, alpha arrays and
+expected errors. Each profile had 464 accepted configurations and 1,360 matching
+rejections, with zero reference differences. Probability tolerances are 2e-7
+for composition and 3e-6 for calibration; classification predictions and support
+masks are compared exactly. Existing GP callable, classification, kernel and
+sampling native suites passed alongside composition/clone regression suites.
+Seven affected optimized modules matched checked module-interface hashes.
+
+The altered fixture-hash negative control was rejected before native execution.
+The final report passed with the owned temporary workspace removed, reclaiming
+2,956,809,517 logical bytes. All 18,761 retained evidence files passed the
+post-cleanup hash audit. Evidence remains local and ignored by git at
+validation/results/gp_composition/. Approximately 18.3 GiB was free afterward.
+Original integration is MIT; upstream scikit-learn BSD attribution is retained.

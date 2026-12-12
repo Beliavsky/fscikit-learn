@@ -1,6 +1,7 @@
 ! Low-level matrix regression bridges avoid Pipeline/search module cycles.
 ! sklearn 1.6.1 multioutput fit/predict contracts; native typed plumbing is MIT.
 module sklearn_matrix_regression
+ use sklearn_gp_clone,only:reset_gp_fit
  use sklearn_common,only:dp,require
  use sklearn_bagging,only:bagging_regressor,reset_bagging_fit
  use sklearn_sparse,only:csr_matrix
@@ -55,6 +56,7 @@ contains
   type(multi_task_lasso)::lasso
   type(multi_task_elastic_net_cv)::enet_cv
   type(multi_task_lasso_cv)::lasso_cv
+  call reset_gp_fit(model)
   call reset_bagging_fit(model)
   call reset_svm_regression_clone(model)
   select type(model)

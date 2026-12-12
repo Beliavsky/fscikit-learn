@@ -1,6 +1,7 @@
 ! Calibration base adapters for sklearn 1.6.1 calibration.py contracts.
 ! Original typed dispatch is MIT; upstream BSD attribution is retained.
 module sklearn_calibration_bases
+  use sklearn_gp_classification,only:gaussian_process_classifier
   use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_feature_storage,only:composition_matrix
   use sklearn_discriminant_analysis,only:quadratic_discriminant_analysis
@@ -25,6 +26,7 @@ contains
     class(*),intent(in)::model
     ok=.true.
     select type(model)
+    type is(gaussian_process_classifier)
     class is(quadratic_discriminant_analysis)
     class is(dense_transformer)
       ok=model%bridge_kind()==1.and.model%bridge_supports('fit_classification').and. &
@@ -46,6 +48,9 @@ contains
     class(*),intent(in)::model
     integer,allocatable::labels(:)
     select type(model)
+    type is(gaussian_process_classifier)
+      call require(allocated(model%pi_),'prefit calibration estimator is not fitted')
+      labels=model%classes_
     class is(quadratic_discriminant_analysis)
       call require(allocated(model%classes_),'prefit calibration estimator is not fitted')
       labels=model%classes_
@@ -113,6 +118,7 @@ contains
     ! sklearn 1.6.1 still weights calibration when fit does not accept weights.
     weighted=present(sample_weight)
     select type(model)
+    type is(gaussian_process_classifier);weighted=.false.
     class is(quadratic_discriminant_analysis);weighted=.false.
     type is(mlp_classifier);weighted=.false.
     type is(passive_aggressive_classifier);weighted=.false.

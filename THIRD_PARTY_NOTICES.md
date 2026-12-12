@@ -5306,3 +5306,8 @@ Shared discriminant classifier shapes, single-class LDA and coefficient-based
 selection follow scikit-learn 1.6.1 discriminant_analysis.py, calibration.py,
 feature_selection/_base.py and _rfe.py (BSD-3-Clause; retained COPYING).
 Typed shared-dispatch and storage/weight adapters are MIT integration.
+
+Gaussian-process composition contracts follow scikit-learn 1.6.1
+gaussian_process/_gpc.py, _gpr.py, calibration.py, base.py and the ensemble
+implementations. Their BSD attribution remains in LICENSES/scikit-learn-COPYING.
+New typed registry and parameter-only clone integration is MIT-licensed.

@@ -21965,3 +21965,33 @@ The default SVD solver rejects shrinkage, as in sklearn. Existing LSQR/eigen
 implementations and standalone per-class decision-score matrices are retained.
 Native n_components=0 continues to mean sklearn's None; no new extension or
 runtime dependency is introduced. Existing documented numerical limits remain.
+
+
+### Gaussian-process shared estimator adapters (2026-12-11)
+
+GaussianProcessClassifier and scalar GaussianProcessRegressor now participate
+in the shared dense estimator registry. Existing Pipeline, Voting, Bagging,
+FrozenEstimator and SequentialFeatureSelector routes can use these native
+models within their own parameter and storage limits. GPR's separate matrix
+regression support remains available. Independent multioutput and chain
+wrappers retain their own estimator whitelists.
+
+GPC supplies class labels and probabilities, with no decision_function.
+Its primitive API has no predict_log_proba; Bagging uses the Source fallback
+log of averaged probabilities. Multiclass one_vs_one GPC still rejects
+probability estimates, matching sklearn 1.6.1. GPC calibration uses probabilities
+and may weight calibration maps, while its base fits remain unweighted.
+
+GP fitting does not accept sample_weight; weighted wrapper fitting is rejected
+where sklearn rejects it. Primitive sparse fitting/prediction remain unsupported.
+A Pipeline may explicitly transform CSR input to dense output first. Frozen
+fitting is still a no-op; query storage must match the wrapped GP's dense API.
+
+Composition cloning preserves configured kernels, scalar controls, optional
+GPR alpha arrays and optimizer callbacks while discarding learned kernels,
+training/posterior arrays and warm-fit caches. The common clone hook and matrix
+regressor clone route use these parameter-only GP copies. Caller fits are
+preserved. Existing optimizer and numerical limits remain documented; the
+native optimizer default remains 'none', and direct Source reference fixtures
+explicitly select optimizer=None. Native integer random_state remains an
+explicit deterministic adaptation to Python's None default.

@@ -1,6 +1,7 @@
 ! Bagging: sklearn 1.6.1 ensemble/_bagging.py and _base.py (BSD-3-Clause).
 ! Native dense/CSR adaptation; see THIRD_PARTY_NOTICES.md and LICENSES.
 module sklearn_bagging
+  use sklearn_gp_classification,only:gaussian_process_classifier
   use sklearn_bagging_joint,only:bagging_joint_supported,bagging_joint_fit,bagging_joint_predict
   use sklearn_metrics,only:r2_score
   use sklearn_sparse,only:csr_matrix
@@ -135,6 +136,7 @@ contains
     class(*),intent(in)::model
     ok=base_proba(model)
     select type(model)
+    type is(gaussian_process_classifier);ok=.false.
     type is(kneighbors_classifier);ok=.false.
     type is(hist_gradient_boosting_classifier);ok=.false.
     end select

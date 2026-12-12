@@ -1,6 +1,7 @@
 ! Internal native base dispatch shared by voting and bagging ensembles.
 ! Existing voting dispatch semantics and diagnostics are retained.
 module sklearn_base_dispatch
+  use sklearn_gaussian_process,only:gaussian_process_regressor,gaussian_process_classifier
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_quantile,only:quantile_regressor
   use sklearn_classic_gradient_boosting,only:gradient_boosting_regressor,gradient_boosting_classifier
@@ -32,6 +33,8 @@ contains
     class(*), intent(in) :: model
     ok=.false.
     select type(model)
+    type is(gaussian_process_classifier);ok=allocated(model%pi_)
+    type is(gaussian_process_regressor);ok=allocated(model%x_train_)
     class is(quadratic_discriminant_analysis);ok=allocated(model%classes_)
     type is(svr);ok=allocated(model%support_)
     type is(nu_svr);ok=allocated(model%support_)
@@ -88,6 +91,9 @@ contains
     integer, intent(in) :: y(:)
     real(dp), intent(in), optional :: weights(:)
     select type(model)
+    type is(gaussian_process_classifier)
+      call require(.not.present(weights),'GPC fit has no sample_weight in sklearn 1.6.1')
+      call model%fit(x,y)
     class is(quadratic_discriminant_analysis)
       call require(.not.present(weights),'discriminant fit has no sample_weight in sklearn 1.6.1')
       call model%fit(x,y)
@@ -141,6 +147,9 @@ contains
     real(dp), intent(in) :: y(:)
     real(dp), intent(in), optional :: weights(:)
     select type(model)
+    type is(gaussian_process_regressor)
+      call require(.not.present(weights),'GPR fit has no sample_weight in sklearn 1.6.1')
+      call model%fit(x,y)
     type is(svr);call model%fit(x,y,weights)
     type is(nu_svr);call model%fit(x,y,weights)
     type is(linear_svr);call model%fit(x,y,weights)
@@ -215,6 +224,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: values(:)
     select type(model)
+    type is(gaussian_process_classifier);values=model%predict(x)
     class is(quadratic_discriminant_analysis);values=model%predict(x)
     type is(mlp_classifier);values=model%predict(x)
     class is(logistic_regression)
@@ -261,6 +271,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:)
     select type(model)
+    type is(gaussian_process_regressor);values=model%predict(x)
     type is(svr);values=model%predict(x)
     type is(nu_svr);values=model%predict(x)
     type is(linear_svr);values=model%predict(x)
@@ -299,6 +310,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:,:)
     select type(model)
+    type is(gaussian_process_classifier);values=model%predict_proba(x)
     class is(linear_discriminant_analysis)
       call require(size(model%classes_)>1,'sklearn single-class LDA predict_proba has no two-dimensional decision array')
       values=model%predict_proba(x)
@@ -340,6 +352,7 @@ contains
     ok=.true.
     if(classifier) then
       select type(model)
+      type is(gaussian_process_classifier)
       class is(quadratic_discriminant_analysis)
       type is(mlp_classifier)
       type is(adaboost_classifier)
@@ -364,6 +377,7 @@ contains
       end select
     else
       select type(model)
+      type is(gaussian_process_regressor)
       type is(svr)
       type is(nu_svr)
       type is(linear_svr)
@@ -425,6 +439,7 @@ contains
     class(*), intent(in) :: model
     ok=.true.
     select type(model)
+    type is(gaussian_process_classifier)
     class is(quadratic_discriminant_analysis)
     type is(nu_svc);ok=model%probability
     type is(svc);ok=model%probability
@@ -449,6 +464,7 @@ contains
     class(*), intent(in) :: model
     integer, allocatable :: values(:)
     select type(model)
+    type is(gaussian_process_classifier);values=model%classes_
     class is(quadratic_discriminant_analysis);values=model%classes_
     type is(mlp_classifier);values=model%classes_
     class is(logistic_regression)
@@ -548,6 +564,8 @@ contains
     integer :: value
     call rng%seed(seed); value=rng%integer_index(2147483647)-1
     select type(model)
+    type is(gaussian_process_classifier);model%random_state=value
+    type is(gaussian_process_regressor);model%random_state=value
     type is(linear_svr);model%random_state=value
     type is(nu_svc);model%random_state=value
     type is(svc);model%random_state=value
