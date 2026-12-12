@@ -22448,3 +22448,47 @@ current constructor value. Existing solver numerics, native dense-default
 extension and integer-seed/global-None conventions are unchanged; reference
 comparisons use explicit Source ARPACK or LOBPCG. Native affinity storage
 remains dense, and this integration does not add sparse grid-search input.
+
+### t-SNE terminal compositions, array initialization and CSR features (2026-12-12)
+
+`tsne` can terminate dense or CSR `pipeline` objects, including nested
+pipelines. It supports `fit` and `fit_transform`, but has no query `transform`,
+`inverse_transform`, prediction or default score. Custom-scored parameter
+search is available for standalone models and terminal pipelines; for example,
+a callback may inspect fitted `kl_divergence_`. Such a callback does not
+measure an embedding of held-out data, since t-SNE has no transform method.
+Precomputed metrics are tagged pairwise for cross-validation slicing.
+Intermediate pipeline steps and FeatureUnion branches still require transform.
+Fit weights are rejected.
+
+The typed search parameters are `n_components`, `perplexity`,
+`early_exaggeration`, `learning_rate`, `max_iter`, `n_iter_without_progress`,
+`min_grad_norm`, `metric`, `init`, `method`, `angle` and `random_state`.
+`param('auto')` selects automatic learning rate; `param()` for `max_iter`
+selects 1000. Numeric learning-rate sentinels are not valid search values.
+`param(matrix)` for `init` owns a real64 constructor initialization in
+`init_embedding(:,:)`; a string init setting clears that array. Cloning
+preserves constructor controls and arrays and clears learned state. An
+explicit fit-time `init` argument overrides the constructor array. Array
+shape must match the fit's sample and component counts, including CV folds.
+
+CSR feature input now supports exact and Barnes-Hut t-SNE with the sparse
+pairwise Euclidean, Manhattan/cityblock/L1/L2 and cosine metrics. Barnes-Hut
+also maps unweighted Minkowski p=1/2 to Manhattan/Euclidean. CSR features
+require random or array initialization; PCA initialization requires dense
+features. CSR precomputed distances remain Barnes-Hut-only. Feature storage
+is not globally densified, but a dense pairwise distance matrix is formed,
+so this path still uses quadratic distance workspace.
+
+Fitted `get_feature_names_out()` returns `tsne0`, `tsne1`, etc., directly or
+through a terminal/nested pipeline. The direct method accepts an optional
+character array of input names and validates its length. Python None/object
+random states, metric_params, n_jobs, verbose and deprecated n_iter settings
+remain unsupported in the typed parameter adapter. The existing native `p`
+field is retained when cloning and is not exposed as a sklearn TSNE search
+parameter.
+
+Barnes-Hut keeps a float32 gradient even with float64 array initialization.
+Explicit numeric learning rates multiply that gradient at float32 precision
+before the float64 update subtraction; automatic rates use a NumPy float64
+scalar path. Both are covered by the t-SNE optimizer source comparisons.

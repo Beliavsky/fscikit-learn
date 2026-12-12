@@ -33190,3 +33190,35 @@ under validation/results/spectral_composition. Reproduce with
 validation/build_spectral_composition.py followed by
 validation/check_spectral_composition.py; compare_spectral_composition.py
 contains the independent Source oracle. Existing MIT/BSD notices remain intact.
+
+## t-SNE CSR features and terminal compositions (2026-12-12)
+
+Extended `tsne` with CSR feature input for exact and Barnes-Hut methods,
+owned real64 constructor initialization (`init_embedding`), source-style
+`tsne0`, `tsne1`, etc. output feature names, terminal dense/CSR and nested
+Pipeline fitting/mapping, clone reset and twelve typed constructor parameters.
+Standalone and terminal Pipeline custom-scored searches now fit t-SNE;
+precomputed distance metrics receive pairwise cross-validation slicing.
+There is no query transform, inverse, prediction or built-in score. Fit weights,
+intermediate Pipeline use and FeatureUnion use are rejected as in sklearn.
+
+CSR features use sparse pairwise kernels and a dense distance workspace,
+so distance construction still requires quadratic memory. Sparse PCA init
+is rejected; random and constructor/fit-time array init are supported.
+Sparse precomputed distances remain Barnes-Hut-only. Python object/None RNGs,
+metric_params, n_jobs, verbose and deprecated n_iter parameter routing remain
+outside the typed adapter. The existing native Minkowski p field is copied
+when cloning and identified in EXTENSIONS.md rather than exposed as a TSNE
+search parameter.
+
+The full-fit comparisons exposed and corrected an existing Barnes-Hut dtype
+error: with float64 array init, its gradient is still float32. An explicit
+Python scalar rate multiplies that gradient at float32 precision before the
+float64 update subtraction; the native optimizer now preserves this order.
+Automatic rates retain their NumPy float64 scalar path. The optimizer oracle
+also exercises 0.1 alongside the existing exactly representable 0.5 rate.
+All 276 new source configurations passed in checked and optimized profiles
+at rtol=atol=3e-8, with maximum absolute difference 6.217248937900877e-15.
+These cover dense/CSR features, dense/CSR precomputed input, exact/Barnes-Hut,
+random/PCA/array init, seeds 0/42, nested mapping and custom-scored CV searches.
+See the validation record for complete regression and cleanup evidence.

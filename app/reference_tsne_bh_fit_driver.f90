@@ -60,7 +60,7 @@ contains
     case('angle_large');model%angle=2
     case('csr_exact');model%method='exact';model%metric='precomputed';g=csr_from_dense(b,.true.)
       call model%fit(g);return
-    case('csr_metric');g=csr_from_dense(b,.true.);call model%fit(g);return
+    case('csr_metric');model%metric='chebyshev';g=csr_from_dense(b,.true.);call model%fit(g);return
     case('csr_shape');model%metric='precomputed';g=csr_from_dense(a,.true.);call model%fit(g);return
     case('csr_neighbors');model%metric='precomputed';g=csr_from_dense(b);call model%fit(g);return
     case('csr_pca');model%metric='precomputed';model%init='pca';g=csr_from_dense(b,.true.)

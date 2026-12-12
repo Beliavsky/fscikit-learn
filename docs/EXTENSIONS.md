@@ -100,3 +100,11 @@ route follows the baseline algorithm and mass-normalized regularization.
 Naming the pre-existing compatibility implementation adds no estimator or
 new optimizer implementation to the extension inventory. Its differences,
 including the retained native default, are explicit in API.md and COVERAGE.md.
+
+### t-SNE interface adaptations (2026-12-12)
+
+The existing native `tsne%p` field configures Minkowski directly; sklearn
+TSNE uses metric_params instead. It is preserved by cloning but is not a
+typed sklearn search parameter. Constructor array init uses the owned
+`init_embedding` field, and fit-time init can override it; sklearn has only
+a constructor init parameter. Native distance workspaces remain quadratic.

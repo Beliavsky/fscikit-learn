@@ -3,6 +3,7 @@
 module sklearn_manifold_composition
  use sklearn_common,only:dp,require
  use sklearn_mds,only:mds
+ use sklearn_tsne,only:tsne
  use sklearn_spectral,only:spectral_embedding
  use sklearn_feature_storage,only:composition_matrix
  use sklearn_parameter_space,only:parameter_value
@@ -15,6 +16,7 @@ contains
   ok=.false.
   select type(model)
   type is(mds);ok=.true.
+  type is(tsne);ok=.true.
   type is(spectral_embedding);ok=.true.
   end select
  end function
@@ -48,6 +50,21 @@ contains
      call model%fit(x%sparse)
     end if
    end if
+  type is(tsne)
+   if(allocated(x%dense))then
+    if(map)then
+     z%dense=model%fit_transform(x%dense)
+    else
+     call model%fit(x%dense)
+    end if
+   else
+    call require(allocated(x%sparse),'t-SNE input storage is unallocated')
+    if(map)then
+     z%dense=model%fit_transform(x%sparse)
+    else
+     call model%fit(x%sparse)
+    end if
+   end if
   class default
    call require(.false.,'unsupported fit-only manifold estimator')
   end select
@@ -73,6 +90,18 @@ contains
     fresh%gamma=model%gamma;fresh%affinity=model%affinity
     fresh%eigen_tol=model%eigen_tol;fresh%random_state=model%random_state
     fresh%eigen_solver=model%eigen_solver;model=fresh
+   end block
+  type is(tsne)
+   block
+    type(tsne)::fresh
+    fresh%n_components=model%n_components;fresh%max_iter=model%max_iter
+    fresh%n_iter_without_progress=model%n_iter_without_progress;fresh%random_state=model%random_state
+    fresh%perplexity=model%perplexity;fresh%early_exaggeration=model%early_exaggeration
+    fresh%learning_rate=model%learning_rate;fresh%min_grad_norm=model%min_grad_norm
+    fresh%p=model%p;fresh%metric=model%metric;fresh%method=model%method;fresh%init=model%init
+    fresh%angle=model%angle
+    if(allocated(model%init_embedding))fresh%init_embedding=model%init_embedding
+    model=fresh
    end block
   class default
    handled=.false.
@@ -144,6 +173,43 @@ contains
     model%affinity=text
    case default
     call require(.false.,'unknown SpectralEmbedding parameter: '//name)
+   end select
+  type is(tsne)
+   select case(name)
+   case('n_components');model%n_components=value%as_integer()
+   case('random_state');model%random_state=value%as_integer()
+   case('max_iter')
+    model%max_iter=1000
+    if(value%kind/=5)model%max_iter=value%as_integer()
+   case('n_iter_without_progress');model%n_iter_without_progress=value%as_integer()
+   case('perplexity');model%perplexity=value%as_real()
+   case('early_exaggeration');model%early_exaggeration=value%as_real()
+   case('min_grad_norm');model%min_grad_norm=value%as_real()
+   case('angle');model%angle=value%as_real()
+   case('learning_rate')
+    if(value%kind==4)then
+     text=value%as_text();call require(text=='auto','t-SNE learning_rate text must be auto')
+     model%learning_rate=-1
+    else
+     model%learning_rate=value%as_real()
+     call require(model%learning_rate>0,'t-SNE learning_rate parameter must be positive or auto')
+    end if
+   case('metric')
+    text=value%as_text();call require(len_trim(text)<=len(model%metric),'t-SNE metric parameter exceeds field width')
+    model%metric=text
+   case('method')
+    text=value%as_text();call require(len_trim(text)<=len(model%method),'t-SNE method parameter exceeds field width')
+    model%method=text
+   case('init')
+    if(allocated(model%init_embedding))deallocate(model%init_embedding)
+    if(value%kind==8)then
+     model%init_embedding=value%as_real_matrix()
+    else
+     text=value%as_text();call require(len_trim(text)<=len(model%init),'t-SNE init parameter exceeds field width')
+     model%init=text
+    end if
+   case default
+    call require(.false.,'unknown t-SNE parameter: '//name)
    end select
   class default
    handled=.false.

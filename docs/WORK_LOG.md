@@ -25237,3 +25237,5 @@ under validation/results/spectral_composition. Reproduce with
 validation/build_spectral_composition.py followed by
 validation/check_spectral_composition.py; compare_spectral_composition.py
 contains the independent Source oracle. Existing MIT/BSD notices remain intact.
+
+2026-12-12: Added t-SNE CSR features, owned array init, output feature names, terminal/nested Pipeline adapters, clone/typed-search controls and pairwise routing. Fixed Barnes-Hut Python-scalar rate multiplication at float32 precision with float64 initialization. Checked/O3: 10 suites, 8 composition guards, 276 sklearn configurations (max difference 6.217248937900877e-15), 1620 exact groups, 4362 Barnes-Hut groups/1122 fixtures/29 guards per profile. Retained initial failures and final evidence; audited and removed entire owned build workspace (1081097040 bytes). See docs/VALIDATION.md and validation/results/tsne_composition/report.json.

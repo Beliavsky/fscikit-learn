@@ -34,9 +34,9 @@ BACKEND_REJECTIONS={
 FIT_REJECTIONS={
  'dimensions':'Barnes-Hut t-SNE requires one to three components','angle_nan':'t-SNE angle must be finite',
  'angle_negative':'t-SNE angle must be in [0,1]','angle_large':'t-SNE angle must be in [0,1]',
- 'csr_exact':'CSR t-SNE requires method=barnes_hut','csr_metric':'CSR t-SNE requires metric=precomputed',
+ 'csr_exact':'CSR precomputed t-SNE requires method=barnes_hut','csr_metric':'SciPy distance metrics require dense inputs',
  'csr_shape':'manifold precomputed distances must be square','csr_neighbors':'not enough stored neighbors for Barnes-Hut t-SNE',
- 'csr_pca':'t-SNE PCA initialization requires feature input','csr_negative':'manifold precomputed distances must be nonnegative'}
+ 'csr_pca':'t-SNE PCA initialization requires dense feature input','csr_negative':'manifold precomputed distances must be nonnegative'}
 
 def digest(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 def vector(a):return ' '.join(format(v,'.17g') for v in np.asarray(a).ravel(order='F'))+'\n'
@@ -111,17 +111,18 @@ def main():
  for d in [1,2,3]:
   n=11;mat=rng.uniform(size=(n,n));mat+=mat.T;np.fill_diagonal(mat,0);mat/=mat.sum();p=csr_matrix(mat)
   for single in [False,True]:
-   for auto in [False,True]:
-    x=rng.normal(scale=.02,size=(n,d)).astype(np.float32 if single else np.float64)
-    rate=np.float64(.5) if auto else .5;steps=12;dof=max(d-1,1)
-    native=run(2,p,x,dof,optimizer=[steps,0,300,rate,.5,0,int(single),int(auto)])
-    source,error,iteration=_gradient_descent(_kl_divergence_bh,x.ravel(),0,steps,n_iter_check=50,
-      n_iter_without_progress=300,momentum=.5,learning_rate=rate,min_grad_norm=0,
-      args=[p,dof,n,d],kwargs=dict(angle=.5,num_threads=1))
-    label=f'optimizer/{d}/{single}/{auto}'
-    check(native[0],source.reshape(n,d),label,'embedding',rtol=3e-6,atol=2e-8)
-    check(native[1][0,0],error,label,'objective');check(native[2][0,0],iteration,label,'iteration',True)
-    check(native[3][-1,:n*d],native[0].ravel(),label,'trace_final_position',True);fixtures+=1
+   for scalar_rate in [.5,.1]:
+    for auto in [False,True]:
+     x=rng.normal(scale=.02,size=(n,d)).astype(np.float32 if single else np.float64)
+     rate=np.float64(scalar_rate) if auto else scalar_rate;steps=12;dof=max(d-1,1)
+     native=run(2,p,x,dof,optimizer=[steps,0,300,rate,.5,0,int(single),int(auto)])
+     source,error,iteration=_gradient_descent(_kl_divergence_bh,x.ravel(),0,steps,n_iter_check=50,
+       n_iter_without_progress=300,momentum=.5,learning_rate=rate,min_grad_norm=0,
+       args=[p,dof,n,d],kwargs=dict(angle=.5,num_threads=1))
+     label=f'optimizer/{d}/{single}/{auto}/{scalar_rate}'
+     check(native[0],source.reshape(n,d),label,'embedding',rtol=3e-6,atol=2e-8)
+     check(native[1][0,0],error,label,'objective');check(native[2][0,0],iteration,label,'iteration',True)
+     check(native[3][-1,:n*d],native[0].ravel(),label,'trace_final_position',True);fixtures+=1
  # Full trajectories are deliberately strict: no alternative-oracle acceptance.
  for seed in [0,42,123]:
   rng=np.random.RandomState(seed)

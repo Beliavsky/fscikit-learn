@@ -1,6 +1,7 @@
 ! Sequential Pipeline contracts: sklearn 1.6.1 pipeline.py (BSD-3-Clause).
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
+  use sklearn_tsne,only:tsne
   ! Internal inverse adapters are shared with model-selection delegation.
   use sklearn_manifold_composition,only:manifold_fit_supported,fit_manifold_storage
   use sklearn_kmeans_composition
@@ -1173,6 +1174,22 @@ contains
       end if
     end select
   end function
+  recursive logical function names_supported(model)result(ok)
+    class(*),intent(in)::model
+    integer::n
+    ok=transform_supported(model)
+    select type(model)
+    type is(tsne);ok=.true.
+    type is(pipeline)
+      ok=.false.;if(.not.allocated(model%steps))return
+      n=size(model%steps);if(n==0)return
+      if(model%steps(n)%action=='passthrough')then
+        ok=.true.
+      else if(allocated(model%steps(n)%model))then
+        ok=names_supported(model%steps(n)%model)
+      end if
+    end select
+  end function
   recursive logical function final_fit_supported(model)result(ok)
     class(*),intent(in)::model
     ok=transform_supported(model).or.estimator_kind(model)>0.or.component_predictor_supported(model).or.transductive_supported(model).or.manifold_fit_supported(model)
@@ -2266,6 +2283,11 @@ contains
       names=input;return
     end if
     select type(model=>step%model)
+    type is(tsne)
+      call require(size(input)==model%n_features_in_,'t-SNE input feature name count mismatch')
+      names=model%get_feature_names_out()
+    type is(pipeline)
+      names=model%get_feature_names_out(input)
     type is(select_from_model)
       names=model%get_feature_names_out(input)
     class is(rfe)
@@ -2302,7 +2324,7 @@ contains
     type(feature_string), allocatable :: names(:),next(:)
     integer :: i
     call require(self%fitted_,'Pipeline is not fitted')
-    call require(transform_supported(self),'Pipeline final estimator has no output feature names')
+    call require(names_supported(self),'Pipeline final estimator has no output feature names')
     names=input_names(self%n_features_in_,input_features,self%feature_names_in_)
     do i=1,size(self%steps)
       next=step_names(self%steps(i),names);call move_alloc(next,names)

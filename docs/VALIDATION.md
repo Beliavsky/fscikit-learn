@@ -12813,3 +12813,38 @@ under validation/results/spectral_composition. Reproduce with
 validation/build_spectral_composition.py followed by
 validation/check_spectral_composition.py; compare_spectral_composition.py
 contains the independent Source oracle. Existing MIT/BSD notices remain intact.
+
+## t-SNE CSR input, terminal pipelines and scalar-rate fidelity (2026-12-12)
+
+Fresh checked fpm validation passed 10 suites and 8 composition rejection
+checks. The seven affected modules were then compiled with -O3 while keeping
+runtime/FP checks and matching public module hashes; the same suites and
+guards passed again. In each profile, 276 terminal/nested dense/CSR Pipeline
+and custom-scored search configurations matched sklearn 1.6.1 at
+rtol=atol=3e-8, maximum absolute difference 6.217248937900877e-15.
+
+The retained exact t-SNE/trustworthiness validator passed 1,620 result groups
+per profile with its existing trajectory/tie certificate rules. Barnes-Hut
+passed 4,362 groups across 1,122 fixtures and 29 guards per profile, including
+sparse probabilities, exact tree snapshots, forces, full fits and expanded
+0.1/0.5 learning-rate optimizer tests for float32/float64 initialization and
+Python-float/NumPy-float64 rate paths. The new composition corpus required no
+numerical qualifications. Source feature-name and fit-only capability guards
+were checked independently.
+
+The first comparison found 12 Manhattan/array-init differences caused by
+an existing float64 multiplication of a float32 Barnes-Hut gradient by an
+explicit Python scalar rate. Correcting the intermediate float32 product
+removed those differences; the new comparison tolerance was tightened from
+3e-6/2e-7 to 3e-8/3e-8. The initial failure and the earlier build interruption
+for missing source feature-name behavior remain in the local evidence.
+
+Reproduce with validation/build_tsne_composition.py followed by
+validation/check_tsne_composition.py. Reports, logs, source and binary hashes,
+initial failures and source comparison payloads remain under
+validation/results/tsne_composition. Input/artifact/executable checksums
+passed before deleting the complete owned temporary workspace; the retained
+2568 evidence-file checksums passed after cleanup. Removed
+1,081,097,040 logical bytes. The final report records
+workspace_removed=true and post_cleanup_hash_audit=passed. No source files,
+commits or validation reports were deleted.

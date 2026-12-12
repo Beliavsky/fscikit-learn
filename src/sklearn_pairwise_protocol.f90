@@ -5,6 +5,7 @@ module sklearn_pairwise_protocol
  use sklearn_kernel_ridge,only:kernel_ridge
  use sklearn_mds,only:mds
  use sklearn_spectral,only:spectral_embedding
+ use sklearn_tsne,only:tsne
  use sklearn_decomposition,only:kernel_pca
  use sklearn_neighbors,only:kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier,radius_neighbors_regressor
  use sklearn_neighbor_graph,only:kneighbors_transformer,radius_neighbors_transformer
@@ -25,6 +26,7 @@ contains
   type is(kernel_pca);value=model%kernel=='precomputed'
   type is(mds);value=model%dissimilarity=='precomputed'
   type is(spectral_embedding);value=any(model%affinity==[character(32)::'precomputed','precomputed_nearest_neighbors'])
+  type is(tsne);value=model%metric=='precomputed'
   type is(kneighbors_classifier);value=model%metric=='precomputed'
   type is(kneighbors_regressor);value=model%metric=='precomputed'
   type is(radius_neighbors_classifier);value=model%metric=='precomputed'

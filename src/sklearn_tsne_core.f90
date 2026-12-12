@@ -224,6 +224,10 @@ contains
       if(single.or.present(bh_probabilities)) gradient=rounded(gradient)
       if(single.and..not.auto_rate) then
         update=rounded(rounded(rounded(momentum)*update)-rounded(rounded(rate)*gradient))
+      else if(present(bh_probabilities).and..not.auto_rate)then
+        ! A Python scalar times the Barnes-Hut float32 gradient stays float32,
+        ! even when array initialization makes positions, gains and updates float64.
+        update=momentum*update-rounded(rounded(rate)*gradient)
       else
         update=momentum*update-rate*gradient
       end if

@@ -32,6 +32,7 @@ module sklearn_search_adapters
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,robust_scaler
   use sklearn_mds,only:mds
  use sklearn_spectral,only:spectral_embedding
+ use sklearn_tsne,only:tsne
   use sklearn_decomposition, only: pca,truncated_svd,kernel_pca
   use sklearn_feature_selection, only: select_k_best,variance_threshold,select_from_model
   use sklearn_sequential_selection,only:sequential_feature_selector,reset_sequential_fit
@@ -79,6 +80,7 @@ contains
     type is(kernel_pca);pairwise=model%kernel=='precomputed'
     type is(mds);pairwise=model%dissimilarity=='precomputed'
     type is(spectral_embedding);pairwise=any(model%affinity==[character(32)::'precomputed','precomputed_nearest_neighbors'])
+  type is(tsne);pairwise=model%metric=='precomputed'
     type is(pipeline)
       if(.not.allocated(model%steps))return
       if(size(model%steps)==0)return

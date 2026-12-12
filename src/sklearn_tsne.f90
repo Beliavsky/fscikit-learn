@@ -3,7 +3,9 @@
 module sklearn_tsne
   use sklearn_common, only: dp,require,check_x,argsort
   use sklearn_model_distances, only: pairwise_distances
+  use sklearn_pairwise_distances,only:sparse_distances=>pairwise_distances
   use sklearn_legacy_rng, only: legacy_random_state
+  use sklearn_feature_extraction,only:feature_string
   use sklearn_sparse, only: csr_matrix,csr_from_dense
   use sklearn_tsne_bh, only: tsne_bh_probabilities
   use sklearn_randomized_svd_core, only: randomized_svd
@@ -21,14 +23,29 @@ module sklearn_tsne
     character(32) :: metric='euclidean'
     character(16) :: method='barnes_hut',init='pca'
     real(dp), allocatable :: embedding_(:,:)
+    real(dp),allocatable::init_embedding(:,:)
     real(dp) :: angle=.5_dp
   contains
     procedure, private :: fit_dense=>tsne_fit,fit_sparse=>tsne_fit_sparse
     generic :: fit=>fit_dense,fit_sparse
     procedure, private :: map_dense=>tsne_fit_transform,map_sparse=>tsne_map_sparse
     generic :: fit_transform=>map_dense,map_sparse
+    procedure::get_feature_names_out=>tsne_names
   end type
 contains
+  function tsne_names(self,input_features)result(names)
+    class(tsne),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    type(feature_string),allocatable::names(:)
+    character(32)::suffix
+    integer::i
+    call require(allocated(self%embedding_),'t-SNE is not fitted')
+    if(present(input_features))call require(size(input_features)==self%n_features_in_,'t-SNE input feature name count mismatch')
+    allocate(names(size(self%embedding_,2)))
+    do i=1,size(names)
+      write(suffix,'(i0)')i-1;names(i)%text='tsne'//trim(suffix)
+    end do
+  end function
   function input_distances(x,metric,p) result(distances)
     real(dp), intent(in) :: x(:,:),p
     character(*), intent(in) :: metric
@@ -97,15 +114,39 @@ contains
     type(csr_matrix), intent(in) :: x
     real(dp), intent(in), optional :: init(:,:)
     type(csr_matrix) :: graph,p
-    real(dp), allocatable :: position(:,:),empty(:)
+    real(dp), allocatable :: position(:,:),probabilities(:),distances(:,:)
+    character(32) :: metric
     logical :: single
     call x%validate();call parameters(self,x%n_rows)
-    call require(self%method=='barnes_hut','CSR t-SNE requires method=barnes_hut')
-    call require(self%metric=='precomputed','CSR t-SNE requires metric=precomputed')
-    call require(x%n_rows==x%n_cols,'manifold precomputed distances must be square')
-    graph=nearest_graph(self,x);call tsne_bh_probabilities(graph,self%perplexity,p)
+    if(self%metric=='precomputed')then
+      call require(self%method=='barnes_hut','CSR precomputed t-SNE requires method=barnes_hut')
+      call require(x%n_rows==x%n_cols,'manifold precomputed distances must be square')
+      graph=nearest_graph(self,x);call tsne_bh_probabilities(graph,self%perplexity,p)
+      allocate(probabilities(0))
+    else
+      metric=self%metric
+      ! NearestNeighbors reduces unweighted Minkowski p=1/2 before sparse dispatch.
+      if(metric=='minkowski'.and.self%method=='barnes_hut')then
+        call require(self%p==1.or.self%p==2,'CSR t-SNE Minkowski requires p=1 or p=2')
+        metric='euclidean';if(self%p==1)metric='manhattan'
+      end if
+      if(self%method=='exact')then
+        if(metric=='euclidean'.or.metric=='l2')then
+          distances=sparse_distances(x,metric=metric,squared=.true.)
+        else
+          distances=sparse_distances(x,metric=metric)
+          call require(maxval(distances)<=sqrt(real(huge(1._real32),dp)),'t-SNE distances exceed float32 range')
+          distances=distances**2
+        end if
+        call tsne_joint_probabilities(distances,self%perplexity,probabilities)
+      else
+        distances=sparse_distances(x,metric=metric)
+        graph=nearest_graph(self,csr_from_dense(distances,.true.))
+        call tsne_bh_probabilities(graph,self%perplexity,p);allocate(probabilities(0))
+      end if
+    end if
     call initialize(self,x%n_rows,position,single,init)
-    allocate(empty(0));call optimize(self,position,empty,single,p);self%n_features_in_=x%n_cols
+    call optimize(self,position,probabilities,single,p);self%n_features_in_=x%n_cols
   end subroutine
   function nearest_graph(self,input) result(graph)
     class(tsne), intent(in) :: self
@@ -155,11 +196,15 @@ contains
     real(real32) :: mean32,scale32
     integer :: k,i,j,index
     k=self%n_components;call rng%seed(self%random_state)
-    allocate(position(n,k)); single=.not.present(init)
+    allocate(position(n,k)); single=.not.present(init).and..not.allocated(self%init_embedding)
     if(present(init)) then
       call check_x(init)
       call require(size(init,1)==n.and.size(init,2)==k,'t-SNE initial embedding shape mismatch')
       position=init
+    else if(allocated(self%init_embedding))then
+      call check_x(self%init_embedding)
+      call require(all(shape(self%init_embedding)==[n,k]),'t-SNE initial embedding shape mismatch')
+      position=self%init_embedding
     else
       allocate(initial32(n,k))
       select case(trim(self%init))
@@ -170,7 +215,8 @@ contains
           end do
         end do
       case('pca')
-        call require(present(x).and.self%metric/='precomputed','t-SNE PCA initialization requires feature input')
+        call require(present(x),'t-SNE PCA initialization requires dense feature input')
+        call require(self%metric/='precomputed','t-SNE PCA initialization requires feature input')
         call require(k<=min(n,size(x,2)),'invalid t-SNE PCA component count')
         centered=x-spread(sum(x,dim=1)/n,1,n)
         call randomized_svd(centered,k,rng,s,u,vt)
