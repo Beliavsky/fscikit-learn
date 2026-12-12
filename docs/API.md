@@ -22195,3 +22195,41 @@ individual tests can still select callable/L-BFGS-B controls afterward. New
 constructor-default fixtures leave the optimizer genuinely omitted and compare
 that behavior with explicit L-BFGS-B and none selections. Existing native GP
 storage, optimizer, callback, bounds and numerical limitations still apply.
+
+
+### Isomap eigensolvers and automatic kernel-PCA defaults (2026-12-12)
+
+Isomap exposes eigen_solver='auto'|'dense'|'arpack', tol=0 and max_iter=0,
+where zero max_iter is the typed sentinel for Source None. Tolerance must be
+finite/nonnegative and iteration counts nonnegative. The controls are forwarded
+to the fitted kernel_pca_ object for dense features and dense/CSR precomputed
+distance graphs. Existing graph, neighbor/radius, shortest-path, transform and
+sparse-input restrictions remain applicable; CSR feature fitting is not added.
+Changing these public controls after fitting affects the next fit, while queries
+continue using the fitted kernel-PCA snapshot.
+
+kernel_pca now also defaults to eigen_solver='auto', matching sklearn 1.6.1.
+Automatic selection uses ARPACK when samples>200 and the effective retained
+component count is below 10; otherwise it uses the dense eigensolver. Explicit
+dense preserves the dense route. Explicit ARPACK retains largest-algebraic
+selection and full-width dense fallback, including initialization RNG draws.
+
+Isomap fit and fit_transform accept an optional borrowed legacy_random_state
+stream, matching the existing KernelPCA calling adapter. This is a native
+adapter for controlling Python's global RandomState behavior, not an additional
+Isomap estimator parameter or a new algorithm. ARPACK consumes n initialization
+uniforms; dense fitting consumes none. Without the stream, the existing local
+KernelPCA seed convention applies. The intrinsic Fortran global RNG is preserved.
+
+Reconstruction error now returns quiet NaN for a negative spectral residual,
+matching Source instead of clipping the radicand to zero. Near a mathematically
+zero residual, floating-point energy cancellation can change its sign across
+numerical backends. Validation records bounded zero-residual certificates
+separately from strict scalar equality. Repeated eigenvalues and rounding-
+sensitive sign pivots likewise have separately identified basis certificates,
+requiring eigenpair residuals, orthogonality, training geometry and one shared
+training/query alignment. They do not claim raw coordinate equality; malformed
+query mappings and large incorrect scalar errors must reject. Zero-eigenvalue
+basis columns remain unidentifiable, while their projected coordinates are zero.
+This supersedes earlier notes that Isomap eigensolver controls or automatic
+kernel-PCA routing are unavailable. No new runtime dependency is added.

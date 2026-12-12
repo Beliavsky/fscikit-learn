@@ -5337,3 +5337,8 @@ GPC nonpositive predictive-variance probability behavior follows scikit-learn
 Gaussian-process optimizer constructor defaults follow scikit-learn 1.6.1
 gaussian_process/_gpr.py and _gpc.py, with existing BSD attribution retained.
 Explicit native fixture configuration and typed integration remain MIT code.
+
+Isomap eigensolver controls, kernel-PCA automatic defaults and reconstruction
+error contracts follow scikit-learn 1.6.1 manifold/_isomap.py and
+decomposition/_kernel_pca.py. Existing BSD attribution and ARPACK-NG notices
+are retained. Typed RNG forwarding and validation integration remain MIT code.

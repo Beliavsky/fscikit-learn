@@ -5,10 +5,11 @@ module sklearn_manifold
   use sklearn_sparse, only: csr_matrix,csr_from_dense
   use sklearn_feature_extraction, only: feature_string
   use sklearn_ieee_math, only: ieee_difference
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_positive_inf
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_positive_inf,ieee_quiet_nan
   use sklearn_tsne, only: tsne,trustworthiness
   use sklearn_model_distances, only: pairwise_distances
   use sklearn_kernel_pca, only: kernel_pca
+  use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_spectral, only: spectral_embedding
   use sklearn_mds, only: mds
   use sklearn_smacof,only:smacof,smacof_result
@@ -30,6 +31,9 @@ module sklearn_manifold
     integer, private :: neighbors_fit_=0
     real(dp), private :: radius_fit_=-1,p_fit_=2
     character(16), private :: metric_fit_='minkowski'
+    character(16)::eigen_solver='auto'
+    real(dp)::tol=0
+    integer::max_iter=0
   contains
     procedure, private :: fit_dense=>isomap_fit,fit_sparse=>isomap_fit_sparse
     generic :: fit=>fit_dense,fit_sparse
@@ -60,6 +64,10 @@ contains
     end if
     call require(self%n_components>0,'invalid Isomap n_components')
     call require(any(self%path_method==['auto    ','FW      ','D       ']),'invalid Isomap path_method')
+    call require(any(self%eigen_solver==[character(16)::'auto','dense','arpack']),'invalid Isomap eigen_solver')
+    call require(ieee_is_finite(self%tol),'Isomap tol must be finite')
+    call require(self%tol>=0,'Isomap tol must be nonnegative')
+    call require(self%max_iter>=0,'Isomap max_iter must be positive or 0 for default')
     self%neighbors_fit_=self%n_neighbors;self%radius_fit_=self%radius
     self%metric_fit_=self%metric;self%p_fit_=self%p;self%n_samples_fit_=n
   end subroutine
@@ -114,9 +122,10 @@ contains
     end do
     graph%indices=columns(:used);graph%data=values(:used)
   end function
-  subroutine isomap_fit(self,x)
+  subroutine isomap_fit(self,x,random_state)
     class(isomap), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: d(:,:)
     type(csr_matrix) :: input,graph
     call check_x(x);call parameters(self,size(x,1))
@@ -128,23 +137,25 @@ contains
     end if
     input=csr_from_dense(d,.true.);graph=selected_graph(self,input,.true.)
     self%x_fit_=x;self%n_features_in_=size(x,2)
-    call embed(self,graph,d)
+    call embed(self,graph,d,random_state)
   end subroutine
-  subroutine isomap_fit_sparse(self,x)
+  subroutine isomap_fit_sparse(self,x,random_state)
     class(isomap), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix) :: graph
     call require(self%metric=='precomputed','CSR Isomap requires metric=precomputed')
     call x%validate();call require(x%n_rows==x%n_cols,'Isomap precomputed fit distances must be square')
     call parameters(self,x%n_rows);graph=selected_graph(self,x,.true.)
     if(allocated(self%x_fit_)) deallocate(self%x_fit_)
     self%n_features_in_=x%n_cols
-    call embed(self,graph)
+    call embed(self,graph,random_state=random_state)
   end subroutine
-  subroutine embed(self,neighbors,full_distances)
+  subroutine embed(self,neighbors,full_distances,random_state)
     class(isomap), intent(inout) :: self
     type(csr_matrix), intent(in) :: neighbors
     real(dp), intent(in), optional :: full_distances(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: graph(:,:),g(:,:)
     integer, allocatable :: components(:),queue(:)
     real(dp) :: infinity,best
@@ -205,7 +216,9 @@ contains
     call require(maxval(self%dist_matrix_)<=sqrt(huge(1._dp))/4,'Isomap geodesics exceed kernel working range')
     self%kernel_pca_=kernel_pca();self%kernel_pca_%kernel='precomputed'
     self%kernel_pca_%n_components=self%n_components
-    g=-0.5_dp*self%dist_matrix_**2;self%embedding_=self%kernel_pca_%fit_transform(g)
+    self%kernel_pca_%eigen_solver=self%eigen_solver;self%kernel_pca_%tol=self%tol
+    self%kernel_pca_%max_iter=self%max_iter
+    g=-0.5_dp*self%dist_matrix_**2;self%embedding_=self%kernel_pca_%fit_transform(g,random_state)
     self%n_features_out_=size(self%embedding_,2)
   end subroutine
   subroutine floyd_warshall(d)
@@ -275,17 +288,19 @@ contains
       distances(source,:)=keys
     end do
   end function
-  function isomap_fit_transform(self,x) result(z)
+  function isomap_fit_transform(self,x,random_state) result(z)
     class(isomap), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: z(:,:)
-    call self%fit(x);z=self%embedding_
+    call self%fit(x,random_state);z=self%embedding_
   end function
-  function isomap_map_sparse(self,x) result(z)
+  function isomap_map_sparse(self,x,random_state) result(z)
     class(isomap), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: z(:,:)
-    call self%fit(x);z=self%embedding_
+    call self%fit(x,random_state);z=self%embedding_
   end function
   function isomap_transform(self,x) result(z)
     class(isomap), intent(in) :: self
@@ -348,10 +363,16 @@ contains
   real(dp) function isomap_error(self) result(error)
     class(isomap), intent(in) :: self
     real(dp), allocatable :: g(:,:),means(:)
+    real(dp)::radicand
     integer :: n
     call require(allocated(self%dist_matrix_),'Isomap is not fitted')
     n=size(self%dist_matrix_,1); g=-0.5_dp*self%dist_matrix_**2; means=sum(g,dim=1)/n
     g=g-spread(means,1,n)-spread(means,2,n)+sum(means)/n
-    error=sqrt(max(0._dp,sum(g*g)-sum(self%kernel_pca_%eigenvalues_**2)))/n
+    radicand=sum(g*g)-sum(self%kernel_pca_%eigenvalues_**2)
+    if(radicand<0)then
+      error=ieee_value(0._dp,ieee_quiet_nan)
+    else
+      error=sqrt(radicand)/n
+    endif
   end function
 end module

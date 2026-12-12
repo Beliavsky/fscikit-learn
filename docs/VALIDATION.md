@@ -12394,3 +12394,67 @@ BSD attribution remain in effect; no new runtime dependency was added.
 
 Removed the entire owned temporary workspace, reclaiming 4,900,607,801 logical bytes. All 5,350 retained evidence files passed the post-cleanup hash audit. Reports remain local and ignored by git under validation/results/gp_defaults/. Approximately 18.5 GiB free afterward.
 The additional checked equivalence audit was written after the main evidence snapshot and independently references its checked-report hash.
+
+
+## Isomap eigensolvers, RNG forwarding and KernelPCA defaults (2026-12-12)
+
+Isomap now exposes Source eigen_solver (auto/dense/arpack), tol and max_iter
+controls and forwards them to its fitted kernel-PCA stage. Zero max_iter maps
+to None. Both dense feature and dense/CSR precomputed-distance fits support the
+controls. KernelPCA now defaults to auto; samples>200 with effective component
+count<10 selects largest-algebraic ARPACK, otherwise dense. Explicit ARPACK
+retains full-width fallback behavior. Optional borrowed legacy_random_state
+arguments to Isomap fit/fit_transform provide the native adapter for Python's
+global RNG behavior. Dense consumes no initialization draws and ARPACK consumes
+n uniforms; intrinsic Fortran RNG state remains unchanged. Fitted projections
+use their stored solver state after later constructor-control edits.
+
+Reconstruction error now returns quiet NaN for a negative spectral radicand,
+matching Source rather than clamping it to zero. A native regression manually
+increases fitted eigenvalues to force this domain result under active invalid/
+zero/overflow traps. Existing neighbor, radius, metric and CSR-feature limits
+remain; this adds no non-sklearn algorithm or runtime dependency. Existing BSD
+and ARPACK attribution is retained alongside MIT typed integration.
+
+Fresh checked and scoped optimized profiles each passed 27 native suites and
+four rejection guards, including forced ARPACK nonconvergence at max_iter=1.
+Both optimized module-interface hashes matched checked hashes. Each profile
+compared 362 sklearn 1.6.1 configurations: 350 accepted results and 12 matching
+rejections (eight ARPACK iteration limits and four invalid controls). Cases
+cover three ordinary geometries, full-width fallback, repeated circle spectra,
+flat-spectrum iteration stress, dense/CSR precomputed graphs and queries,
+neighborhood/radius graphs, FW/Dijkstra/automatic paths, two seeds, shared RNG,
+fit/fit_transform, direct KernelPCA and automatic boundaries at 200/201 samples
+and 9/10 components. Source eigsh/eigh calls are observed without replacing the
+solver. Configured solver labels and post-fit RNG values match exactly.
+
+Final status is passed_with_spectral_roundoff. Ordinary fields retain their
+strict comparisons (2e-8 absolute/relative for distances, 3e-7 for other numeric
+fields, exact RNG). Zero-eigenvalue vectors are unidentifiable and only their
+zero projections are compared. Separately recorded basis certificates require
+orthogonality, eigenpair residuals, repeated-spectrum clusters or sign-pivot
+sensitivity bounded by residual/gap uncertainty, preserved training geometry,
+and one shared alignment for training and query coordinates. Deliberately
+inconsistent query coordinates must reject. These certificates do not claim
+raw coordinate equality. Separate zero-error certificates verify independent
+kernel/eigenvalue energy identities and bound cancellation using floating-point
+summation error; large incorrect scalar errors must reject. Other fields cannot
+use these qualifications and no general tolerance was enlarged.
+
+Checked: 14 basis and 44 zero-error certificates, across 57 distinct qualified cases.
+
+Optimized: 14 basis and 44 zero-error certificates, across 57 distinct qualified cases.
+
+The first strict run retained 59 reconstruction-error field differences and
+14 cases with coordinate/vector differences. Those reports and source/script
+snapshots remain under initial_strict/. The error-domain behavior was corrected
+in production, and the remaining spectral qualifications preserve every
+original fixture. Final reports have no unexplained differences. Validation:
+build_isomap_solvers.py, check_isomap_solvers.py,
+compare_isomap_solvers.py and reference_isomap_solvers_driver.f90. Completed
+reference caches retain raw shapes, values, solver calls and initialization
+vectors. An altered fixture hash was rejected before native execution. All
+captured source/compiler/input, interface, artifact and binary hashes passed
+the final audit.
+
+Removed the entire owned temporary workspace, reclaiming 777,214,398 logical bytes. All 6,629 retained evidence files passed the post-cleanup hash audit. Reports remain local and ignored by git under validation/results/isomap_solvers/. Approximately 15.8 GiB free afterward.

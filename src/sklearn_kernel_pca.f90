@@ -24,7 +24,7 @@ module sklearn_kernel_pca
     real(dp) :: degree=3
     integer :: iterated_power=-1,random_state=0,max_iter=0
     real(dp)::tol=0
-    character(16)::eigen_solver='dense'
+    character(16)::eigen_solver='auto'
     integer::n_features_in_=0,n_samples_fit_=0
     logical::sparse_fit_=.false.
     type(csr_matrix),allocatable::x_fit_csr_
