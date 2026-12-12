@@ -22732,3 +22732,58 @@ unchanged; use transform_mutable for IterativeImputer. Scorer callbacks retain
 their read-only estimator argument; the reference scorer explicitly transforms
 an owned copy in both Fortran and Python. Pipeline/union/column integration
 still requires a shared mutable evaluation path and is not introduced here.
+
+### Mutable IterativeImputer compositions (2026-12-12)
+
+IterativeImputer now participates in dense Pipeline, nested Pipeline,
+FeatureUnion and ColumnTransformer fitting, fit_transform and feature names.
+Fit-transform dispatch calls its native fit_transform exactly once, preserving
+posterior draws and training data passed to downstream estimators. Ordinary
+read-only transform remains available for deterministic imputers. A posterior
+imputer reached through a read-only composition is rejected with a diagnostic
+requiring mutable evaluation; it is never silently evaluated on an RNG copy.
+Sparse input at the imputer step is rejected, matching sklearn. A preceding
+supported step may convert CSR to dense before reaching the imputer.
+
+Pipeline, FeatureUnion and ColumnTransformer expose transform_mutable for
+dense results and transform_mixed_mutable for composition_matrix results.
+The mixed methods accept dense or CSR input and preserve existing fitted
+storage selection. Column mutable mixed methods also accept feature_names
+for named column remapping. Pipeline exposes map_storage_mutable through the
+internal transformer protocol, enabling recursion through nested pipelines.
+Existing stateless protocol implementations use their ordinary map by default.
+
+Pipeline additionally exposes dense/CSR mutable predict, predict_matrix,
+predict_class, predict_class_matrix, response_matrix, predict_proba,
+predict_log_proba, decision_function, multioutput probability/log-probability,
+score and score_samples methods, each named with a _mutable suffix. Their
+result types and target/weight dispatch follow the existing read-only methods.
+Each call updates actual fitted prefix/branch RNG state before evaluating the
+final estimator. Nested final pipelines use mutable prediction/scoring too.
+No inverse is added to IterativeImputer. Feature names and empty-column naming
+quirks retain their direct estimator contracts.
+
+Search transform_mutable and new transform_mixed_mutable delegate recursively
+to the owned best transformer/composition. Mutable owners are required; derived
+search classes inherit this behavior. Read-only scorer interfaces are unchanged.
+Posterior search validation uses an explicit scorer that copies the fitted
+model in both Python and Fortran; general automatic mutable scorer/metric
+routing remains separate work. Frozen/target/selection wrappers that use
+read-only evaluation internally are not made recursively mutable by this
+change; a posterior imputer reached through such a path remains a diagnosed
+unsupported evaluation. Core mutable recursion covers pipelines, unions and
+column transformers. No additional estimator algorithm is introduced.
+
+Constructor cloning now descends into nested pipelines, unions and column
+transformers, including remainder branches. Prefitted nested prototypes have
+their imputer RNG and learned composition metadata reset before fitting the
+clone. Fitted value copies still preserve independent copies of current RNG
+state. Column branches supplied with prefitted pipeline/union prototypes are
+compared directly with sklearn's recursive clone behavior.
+
+Multioutput classifier probability and log-probability methods preserve list
+outputs, including unequal class counts and mathematical log(0)=-Infinity.
+Subset-accuracy scoring is tested with binary multilabel targets. sklearn's
+multiclass-multioutput score rejection is recorded separately; accepted
+multiclass-multioutput prediction/probability methods do not imply supported
+accuracy scoring for that target family.

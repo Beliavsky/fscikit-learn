@@ -1,6 +1,11 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
+  use sklearn_imputer_estimators,only:imputer_estimator_supported,clone_imputer_estimator
+  use sklearn_sgd_clone,only:reset_sgd_fit
+  use sklearn_mlp_adapters,only:reset_mlp_fit
+  use sklearn_iterative_impute,only:iterative_imputer
+  use sklearn_iterative_composition,only:iterative_supported,fit_iterative_map,map_iterative_readonly,iterative_feature_names
   use sklearn_impute_search,only:reset_imputer_fit
   use sklearn_kernel_composition,only:kernel_feature_supported,kernel_feature_fit,kernel_feature_map,kernel_feature_fit_map,kernel_feature_names,reset_kernel_feature
   use sklearn_transductive_composition,only:reset_transductive_fit
@@ -33,6 +38,7 @@ module sklearn_feature_composition
   ! Internal adapters shared with sequential pipelines, not facade algorithms.
   public :: supported,fit_model,fit_transform_model,transform_model,model_names,input_names,integer_text,real_text
   public::unsupervised_score_supported,score_samples_supported,model_unsupervised_score,model_score_samples
+  public::clone_model,mutable_transform_model
   public::reset_composition_fit
   public::mixed_fit_model,mixed_transform_model,sparse_fit_model,sparse_transform_model,sparse_fit_map
   abstract interface
@@ -75,6 +81,9 @@ module sklearn_feature_composition
     integer :: n_features_in_=0,n_features_out_=0
     logical, private :: fitted_=.false.
   contains
+    procedure,private::mutable_dense=>column_mutable_dense,mutable_csr=>column_mutable_csr
+    generic::transform_mixed_mutable=>mutable_dense,mutable_csr
+    procedure::transform_mutable=>column_transform_mutable
     procedure,private::fit_dense=>column_fit,fit_csr=>column_fit_csr
     generic::fit=>fit_dense,fit_csr
     procedure,private::mixed_fit_dense=>column_mixed_fit_dense,mixed_fit_csr=>column_mixed_fit_csr
@@ -94,6 +103,9 @@ module sklearn_feature_composition
     integer :: n_features_in_=0,n_features_out_=0
     logical, private :: fitted_=.false.
   contains
+    procedure,private::mutable_dense=>union_mutable_dense,mutable_csr=>union_mutable_csr
+    generic::transform_mixed_mutable=>mutable_dense,mutable_csr
+    procedure::transform_mutable=>union_transform_mutable
     procedure,private::fit_dense=>union_fit,fit_csr=>union_fit_csr
     generic::fit=>fit_dense,fit_csr
     procedure,private::mixed_fit_dense=>union_mixed_fit_dense,mixed_fit_csr=>union_mixed_fit_csr
@@ -184,11 +196,12 @@ contains
     class is(dense_transformer);values=model%bridge_samples_storage(x)
     end select
   end function
-  subroutine reset_composition_fit(model,handled)
+  recursive subroutine reset_composition_fit(model,handled)
     ! Constructor-only copies clear private fitted flags and learned branches.
     class(*),intent(inout)::model
     logical,intent(out)::handled
     integer::i
+    class(*),allocatable::cloned
     call reset_imputer_fit(model,handled);if(handled)return
     call reset_kernel_feature(model,handled);if(handled)return
     call reset_kmeans_fit(model,handled);if(handled)return
@@ -234,9 +247,17 @@ contains
         if(allocated(fresh%transformers))then
           do i=1,size(fresh%transformers)
             fresh%transformers(i)%output_start_=1;fresh%transformers(i)%output_stop_=0
+            if(allocated(fresh%transformers(i)%model))then
+              call clone_model(fresh%transformers(i)%model,cloned)
+              call move_alloc(cloned,fresh%transformers(i)%model)
+            end if
           end do
         end if
         fresh%remainder%output_start_=1;fresh%remainder%output_stop_=0
+        if(allocated(fresh%remainder%model))then
+          call clone_model(fresh%remainder%model,cloned)
+          call move_alloc(cloned,fresh%remainder%model)
+        end if
         model=fresh
       end block
     type is(feature_union)
@@ -247,10 +268,16 @@ contains
         if(allocated(fresh%transformer_list))then
           do i=1,size(fresh%transformer_list)
             fresh%transformer_list(i)%output_start_=1;fresh%transformer_list(i)%output_stop_=0
+            if(allocated(fresh%transformer_list(i)%model))then
+              call clone_model(fresh%transformer_list(i)%model,cloned)
+              call move_alloc(cloned,fresh%transformer_list(i)%model)
+            end if
           end do
         end if
         model=fresh
       end block
+    class is(dense_transformer)
+      call model%bridge_reset()
     class default
       handled=.false.
     end select
@@ -393,6 +420,7 @@ contains
     type(csr_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::names(:)
     type(composition_matrix)::input
+    call require(.not.iterative_supported(model),'IterativeImputer requires dense input')
     if(kernel_feature_supported(model))then
       input%sparse=x;call kernel_feature_fit(model,input,names);return
     end if
@@ -446,6 +474,7 @@ contains
     class(*),intent(in)::model
     type(csr_matrix),intent(in)::x
     type(composition_matrix)::z,input
+    call require(.not.iterative_supported(model),'IterativeImputer requires dense input')
     if(kernel_feature_supported(model))then
       input%sparse=x;z=kernel_feature_map(model,input);return
     end if
@@ -525,6 +554,9 @@ contains
     real(dp),intent(in)::x(:,:)
     type(feature_string),optional,intent(in)::names(:)
     type(composition_matrix)::z,input
+    if(iterative_supported(model))then
+      input%dense=x;z=fit_iterative_map(model,input,names,.true.);return
+    end if
     select type(model)
     type is(feature_union)
       z=model%fit_transform_mixed(x,names)
@@ -543,6 +575,7 @@ contains
     type(csr_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::names(:)
     type(composition_matrix)::z,input
+    call require(.not.iterative_supported(model),'IterativeImputer requires dense input')
     if(kernel_feature_supported(model))then
       input%sparse=x;z=kernel_feature_fit_map(model,input,names);return
     end if
@@ -834,6 +867,9 @@ contains
   recursive logical function supported(model) result(ok)
     class(*), intent(in) :: model
     ok=.true.
+    if(iterative_supported(model))then
+      ok=.true.;return
+    end if
     if(kernel_feature_supported(model))then
       ok=.true.;return
     end if
@@ -880,7 +916,7 @@ contains
       ok=.false.
     end select
   end function
-  subroutine clone_model(prototype,model)
+  recursive subroutine clone_model(prototype,model)
     class(*), intent(in) :: prototype
     class(*), allocatable, intent(out) :: model
     type(function_transformer) :: fresh
@@ -898,9 +934,15 @@ contains
       allocate(model,source=prototype)
       call reset_composition_fit(model,handled)
     class default
-      allocate(model,source=prototype)
-      call reset_imputer_fit(model,handled)
-      if(kernel_feature_supported(prototype))call reset_kernel_feature(model,handled)
+      if(imputer_estimator_supported(prototype))then
+        call clone_imputer_estimator(prototype,model)
+      else
+        allocate(model,source=prototype)
+        call reset_composition_fit(model,handled)
+        if(.not.handled)then
+          call reset_sgd_fit(model);call reset_mlp_fit(model)
+        end if
+      end if
     end select
   end subroutine
   recursive subroutine fit_model(model,x,names)
@@ -908,6 +950,14 @@ contains
     real(dp), intent(in) :: x(:,:)
     type(feature_string), optional, intent(in) :: names(:)
     type(composition_matrix)::input
+    if(iterative_supported(model))then
+      input%dense=x
+      block
+        type(composition_matrix)::discard
+        discard=fit_iterative_map(model,input,names,.false.)
+      end block
+      return
+    end if
     if(kernel_feature_supported(model))then
       input%dense=x;call kernel_feature_fit(model,input,names);return
     end if
@@ -993,6 +1043,9 @@ contains
     type(feature_string), optional, intent(in) :: names(:)
     real(dp), allocatable :: z(:,:)
     type(composition_matrix)::input,output
+    if(iterative_supported(model))then
+      input%dense=x;output=fit_iterative_map(model,input,names,.true.);z=output%dense;return
+    end if
     if(kernel_feature_supported(model))then
       input%dense=x;output=kernel_feature_fit_map(model,input,names);z=output%dense;return
     end if
@@ -1043,6 +1096,9 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
     type(composition_matrix)::input,output
+    if(iterative_supported(model))then
+      z=map_iterative_readonly(model,x);return
+    end if
     if(kernel_feature_supported(model))then
       input%dense=x;output=kernel_feature_map(model,input);z=output%dense;return
     end if
@@ -1137,6 +1193,9 @@ contains
     type(feature_string), allocatable :: names(:)
     integer :: i,j,k,n
     character(:), allocatable :: prefix
+    if(iterative_supported(model))then
+      names=iterative_feature_names(model,input);return
+    end if
     if(kernel_feature_supported(model))then
       names=kernel_feature_names(model,input);return
     end if
@@ -1686,5 +1745,142 @@ contains
       end associate
     end do
     call unique_output_names(output,self%verbose_feature_names_out)
+  end function
+
+  recursive function mutable_transform_model(model,x)result(z)
+    class(*),intent(inout)::model
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    select type(model)
+    type is(iterative_imputer)
+      call require(allocated(x%dense),'IterativeImputer requires dense input')
+      z%dense=model%transform(x%dense)
+    type is(feature_union)
+      if(allocated(x%dense))then
+        z=model%transform_mixed_mutable(x%dense)
+      else
+        z=model%transform_mixed_mutable(x%sparse)
+      end if
+    type is(column_transformer)
+      if(allocated(x%dense))then
+        z=model%transform_mixed_mutable(x%dense)
+      else
+        z=model%transform_mixed_mutable(x%sparse)
+      end if
+    class is(dense_transformer)
+      z=model%map_storage_mutable(x)
+    class default
+      if(allocated(x%dense))then
+        z=mixed_transform_model(model,x%dense)
+      else
+        z=sparse_transform_model(model,x%sparse)
+      end if
+    end select
+  end function
+  recursive function union_mutable_dense(self,x)result(z)
+    class(feature_union),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::input,z
+    type(composition_matrix),allocatable::blocks(:)
+    integer::i
+    call require(self%fitted_,'FeatureUnion is not fitted')
+    allocate(blocks(size(self%transformer_list)))
+    do i=1,size(blocks)
+      associate(branch=>self%transformer_list(i))
+        if(branch%action=='drop')cycle
+        input%dense=x;blocks(i)=mutable_transform_model(branch%model,input);call mixed_scale(blocks(i),branch%weight)
+      end associate
+    end do
+    z=mixed_stack(blocks,size(x,1))
+  end function
+  recursive function union_mutable_csr(self,x)result(z)
+    class(feature_union),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::input,z
+    type(composition_matrix),allocatable::blocks(:)
+    integer::i
+    call require(self%fitted_,'FeatureUnion is not fitted');call x%validate()
+    allocate(blocks(size(self%transformer_list)))
+    do i=1,size(blocks)
+      associate(branch=>self%transformer_list(i))
+        if(branch%action=='drop')cycle
+        input%sparse=x;blocks(i)=mutable_transform_model(branch%model,input);call mixed_scale(blocks(i),branch%weight)
+      end associate
+    end do
+    z=mixed_stack(blocks,x%n_rows)
+  end function
+  recursive function column_query_mutable(self,n_rows,p,feature_names,x_dense,x_csr)result(z)
+    class(column_transformer),intent(inout)::self
+    integer,intent(in)::n_rows,p
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),optional,intent(in)::x_dense(:,:)
+    type(csr_matrix),optional,intent(in)::x_csr
+    type(composition_matrix)::input,z
+    type(composition_matrix),allocatable::blocks(:)
+    type(feature_string),allocatable::query_names(:)
+    type(csr_matrix)::selected
+    integer,allocatable::columns(:)
+    integer::i,j
+    real(dp)::weight
+    call require(self%fitted_,'ColumnTransformer is not fitted')
+    if(present(feature_names).and.allocated(self%feature_names_in_))then
+      query_names=input_names(p,feature_names)
+    else
+      call require(p==self%n_features_in_,'ColumnTransformer query feature width mismatch')
+    end if
+    allocate(blocks(size(self%transformers_)))
+    do i=1,size(blocks)
+      associate(branch=>self%transformers_(i))
+        if(branch%action=='drop'.or.size(branch%columns)==0)cycle
+        columns=branch%columns
+        if(allocated(query_names))then
+          do j=1,size(columns)
+            columns(j)=find_name(query_names,self%feature_names_in_(branch%columns(j))%text)
+          end do
+        end if
+        if(present(x_dense))then
+          input%dense=x_dense(:,columns);blocks(i)=mutable_transform_model(branch%model,input)
+        else
+          selected=column_gather(x_csr,columns);input%sparse=selected;blocks(i)=mutable_transform_model(branch%model,input)
+        end if
+        weight=self%remainder%weight
+        if(i<=size(self%transformers))weight=self%transformers(i)%weight
+        call mixed_scale(blocks(i),weight)
+      end associate
+    end do
+    z=column_stack(blocks,n_rows,self%sparse_output_)
+  end function
+  recursive function column_mutable_dense(self,x,feature_names)result(z)
+    class(column_transformer),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    z=column_query_mutable(self,size(x,1),size(x,2),feature_names,x_dense=x)
+  end function
+  recursive function column_mutable_csr(self,x,feature_names)result(z)
+    class(column_transformer),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::input,z
+    call x%validate();z=column_query_mutable(self,x%n_rows,x%n_cols,feature_names,x_csr=x)
+  end function
+  recursive function column_transform_mutable(self,x,feature_names)result(z)
+    class(column_transformer),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::z(:,:)
+    type(composition_matrix)::mapped
+    mapped=self%transform_mixed_mutable(x,feature_names)
+    call require(allocated(mapped%dense),'mutable sparse composition output requires transform_mixed_mutable')
+    call move_alloc(mapped%dense,z)
+  end function
+  recursive function union_transform_mutable(self,x)result(z)
+    class(feature_union),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    type(composition_matrix)::mapped
+    mapped=self%transform_mixed_mutable(x)
+    call require(allocated(mapped%dense),'mutable sparse composition output requires transform_mixed_mutable')
+    call move_alloc(mapped%dense,z)
   end function
 end module

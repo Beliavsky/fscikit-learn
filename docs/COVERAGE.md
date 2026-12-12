@@ -33424,3 +33424,33 @@ New maximum differences were 6.661338147750939e-16 checked and
 replays remain identified in each Bayesian profile; new cases have no numeric
 qualifications. Full owned-workspace cleanup removed 1082400235 logical bytes;
 1307 retained evidence hashes passed after cleanup. See VALIDATION.md.
+
+## IterativeImputer compositions and mutable evaluation (2026-12-12)
+
+IterativeImputer now fits/maps inside dense and nested Pipelines, FeatureUnion
+and ColumnTransformer, with feature names and constructor-reset integration.
+Native fit_transform is used once, preserving posterior training draws.
+Mutable transform dispatch updates owned fitted branches and recursively
+entered pipelines. The protocol default delegates stateless models to their
+existing map. Pipeline gains corresponding mutable prediction, classification
+response, matrix/multioutput, score and score_samples routes for dense/CSR
+inputs. Search-owned mutable transform delegation now reaches composites.
+
+Deterministic compositions retain read-only transforms. Posterior read-only
+replay is explicitly rejected; no RNG-copy approximation is used. Sparse
+imputer inputs remain rejected and no inverse/default score is invented.
+Existing output storage, naming, branch weights and typed target behavior
+are retained. General automatic mutable scorer/metric routing and mutable
+recursion through frozen/target/selection wrappers remain separate work;
+explicit copied-estimator scorers can be used with posterior searches.
+API.md records exact methods and native mutable-owner requirements.
+
+Checked and optimized validation each passed 13 suites, 3 native guards,
+104 strict sklearn 1.6.1 composition configurations and 531 retained fixtures
+(324 Bayesian / 2592 groups, 133 custom-estimator, 74 parameter/name/search).
+The existing four Bayesian conditional covariance replays remain identified.
+New cases have no numeric qualifications; maximum finite differences were
+2.453592884421596e-13 checked and 2.453592884421596e-13 optimized. Exact names,
+response shapes and mathematical nonfinite log-probabilities were checked.
+Full owned-workspace removal reclaimed 1577997889 logical bytes; 1956
+evidence hashes passed after cleanup. See VALIDATION.md.

@@ -7,7 +7,7 @@ module sklearn_search
   use sklearn_common, only: dp,require,unique_labels,argsort
   use sklearn_resampling, only: resample
   use sklearn_numpy_ordering, only: numpy_argsort
-  use sklearn_feature_composition,only:unsupervised_score_supported,mixed_transform_model,model_score_samples
+  use sklearn_feature_composition,only:mutable_transform_model,unsupervised_score_supported,mixed_transform_model,model_score_samples
   use sklearn_kmeans_search,only:kmeans_supported,transform_kmeans_model
   use sklearn_mixture_protocol,only:component_predictor_supported,component_probability_supported
   use sklearn_frozen,only:frozen_estimator
@@ -122,6 +122,7 @@ module sklearn_search
     generic :: fit=>fit_real,fit_integer,fit_real_matrix,fit_integer_matrix,fit_logical_matrix
     procedure::transform,transform_mixed,inverse_transform,score_samples
     procedure::transform_mutable=>search_transform_mutable
+    procedure::transform_mixed_mutable=>search_transform_mixed_mutable
     procedure :: predict_matrix,predict_class_matrix,matrix_response
     procedure :: predict,predict_class,predict_proba,decision_function
     procedure :: score_real,score_integer,score_real_matrix,score_integer_matrix,score_logical_matrix
@@ -773,16 +774,21 @@ contains
       end select
     end if
   end function
+  function search_transform_mixed_mutable(self,x)result(z)
+    class(grid_search_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::input,z
+    call fitted_for_prediction(self)
+    input%dense=x;z=mutable_transform_model(self%best_estimator_,input)
+  end function
   function search_transform_mutable(self,x)result(z)
-    ! Stateful estimators need an inout owner; readonly callbacks remain unchanged.
     class(grid_search_cv),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::z(:,:)
-    call fitted_for_prediction(self)
-    select type(model=>self%best_estimator_)
-    type is(iterative_imputer);z=model%transform(x)
-    class default;z=self%transform(x)
-    end select
+    type(composition_matrix)::output
+    output=self%transform_mixed_mutable(x)
+    call require(allocated(output%dense),'mutable search CSR output requires transform_mixed_mutable')
+    call move_alloc(output%dense,z)
   end function
   function transform(self,x)result(z)
     class(grid_search_cv),intent(in)::self

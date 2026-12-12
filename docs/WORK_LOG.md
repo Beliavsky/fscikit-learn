@@ -25298,3 +25298,17 @@ conditional covariance replays, plus 133 custom-estimator configurations each.
 Preserved the earlier checked snapshot before nested-state tightening.
 Removed full owned workspace (1082400235 logical bytes), audited 536
 captured inputs and 1307 evidence files. MIT/BSD notices retained.
+
+## 2026-12-12: Mutable chained-imputation compositions
+
+Added IterativeImputer fit/fit-transform/name adapters, explicit deterministic
+readonly mapping and posterior readonly guards. Added owned mutable transform,
+prediction/response/scoring recursion through pipelines, unions and columns,
+including search-best delegation and recursive prefitted-prototype reset.
+Checked/optimized: 13 suites, 3 guards, 104 strict Source configurations;
+maxima {'checked': 2.453592884421596e-13, 'optimized': 2.453592884421596e-13}. Retained 324 Bayesian fixtures / 2592 groups with four prior
+conditional covariance certificates, 133 custom-estimator and 74 parameter
+cases each. Retained fixture and stalled-score diagnostics; fixed integer-
+matrix mutable delegation and evaluated driver scores outside write statements.
+Removed complete owned build (1577997889 logical bytes); audited 548
+captured inputs and 1956 retained evidence files. MIT/BSD retained.

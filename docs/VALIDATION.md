@@ -13158,3 +13158,66 @@ binary hashes passed before deleting the full owned build workspace
 afterward; workspace_removed=true and post_cleanup_hash_audit=passed.
 API.md records typed scope, names, nested-clone handling and mutable/read-only
 interface adaptations. Source, reports and commits are retained.
+
+## Mutable IterativeImputer compositions (2026-12-12)
+
+The final fpm public consumer passed 13 suites and 3 native rejection checks.
+The optimized transformer protocol, iterative composition adapter, feature
+composition, Pipeline and search modules retained runtime/FP checks and
+matched checked public module hashes. All suites/guards passed again.
+Suites include posterior RNG progression, independent fitted copies,
+prefitted nested prototype clone reset, deterministic read-only equivalence,
+sparse input/fit-weight rejection and posterior read-only evaluation guards,
+plus existing direct imputation, Pipeline classification/matrix/mixed, unions,
+search and preceding integrations.
+
+Each profile passed 104 sklearn 1.6.1 configurations at unchanged numeric gates
+rtol=2e-9 / atol=2e-10, with no numerical qualifications. Maximum finite
+absolute differences were 2.453592884421596e-13 checked and
+2.453592884421596e-13 optimized. Names and response shapes match exactly;
+log(0)=-Infinity values are compared directly. Cases cover seeds 0/42,
+deterministic/posterior imputation, ordinary/constant-empty-column settings,
+terminal/nested pipelines, weighted unions, selected columns/remainder,
+vector/matrix Ridge responses and weighted scores, logistic class/probability/
+log-probability/decision/score responses, joint-tree multilabel scoring and
+unequal-class multioutput probability/log-probability lists. Calls are issued
+in the same order to verify state advancement. Prefitted pipeline/union
+prototypes are burned through queries before being supplied as column
+branches, then compared with Source's recursive constructor cloning.
+
+Search cases use an explicit owned-copy scorer in both languages and compare
+CV results, refit and repeated mutable best-composition transforms. General
+automatic mutable scorer/metric routing and frozen/target/selection-wrapper
+recursion remain outside this increment. Source separately verifies sparse
+input, fit-weight and multiclass-multioutput scoring rejections. The native
+posterior read-only diagnostic is an explicit Fortran mutability boundary.
+
+The retained checked and optimized suites passed 324 Bayesian fixtures /
+2592 groups, 133 custom-estimator cases and 74 parameter/name/search cases.
+Their prior gates and the four documented Bayesian conditional null-space
+covariance replays remain unchanged; these certificates are not claimed as
+raw Source coordinate equality.
+
+The initial reference fixture requested unsupported multiclass-multioutput
+accuracy scoring. Its log/report remain under
+initial_unsupported_multiclass_score. Supported binary multilabel scoring was
+separated from accepted multiclass-multioutput probability methods, retaining
+an independent Source score rejection probe. A later posterior integer-matrix
+score wrapper was found delegating to the read-only method. Its diagnostic
+was blocked by evaluation inside a Fortran write statement. The owned stalled
+process/input were verified and recorded, then terminated; moving driver
+score calls outside writes exposed the exact read-only diagnostic. Correcting
+the mutable delegation resolved it without numerical/tolerance changes.
+Evidence remains under initial_posterior_multilabel_score and in
+stalled_processes.json/diagnostic_score.log. The earlier passing package before
+recursive clone/matrix-score fixes is retained under
+before_recursive_clone_and_matrix_score_fix. Final complete profiles pass.
+
+Reproduce with validation/build_iterative_composition.py followed by
+validation/check_iterative_composition.py. Reports, Source/native outputs,
+inputs and failure evidence remain under validation/results/iterative_composition.
+All 548 captured inputs and artifact/binary hashes passed before removing
+the entire owned workspace (1577997889 logical bytes); all 1956 retained
+evidence-file hashes passed afterward. workspace_removed=true and
+post_cleanup_hash_audit=passed. Source and commits are retained. API.md records
+mutable methods, owned recursion, constructor resets and remaining scope.

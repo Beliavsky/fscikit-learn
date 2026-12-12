@@ -5401,3 +5401,12 @@ scikit-learn BSD-3-Clause notices. Native constructor-copy/reset integration,
 owned mutable search transform delegation and deferred-length string storage
 are original MIT contributions. Existing numerical imputation and regressor
 implementations retain their attribution. No dependency or algorithm is added.
+
+### IterativeImputer compositions and mutable evaluation (2026-12-12)
+
+Composition fit/fit_transform, names, responses and scoring follow sklearn 1.6.1
+impute/_iterative.py, pipeline.py and compose/_column_transformer.py under the
+retained scikit-learn BSD-3-Clause notices. New internal iterative adapters,
+mutable typed dispatch and owned recursive RNG evaluation are original MIT
+contributions. Existing numerical estimators and attribution are unchanged;
+no dependency or additional algorithm is introduced.

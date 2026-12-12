@@ -15,6 +15,7 @@ module sklearn_transformer_protocol
     procedure::fit_storage=>protocol_fit_storage
     procedure::fit_map_storage=>protocol_fit_map_storage
     procedure::map_storage=>protocol_map_storage
+    procedure::map_storage_mutable=>protocol_map_storage_mutable
     procedure::inverse_storage=>protocol_inverse_storage
     procedure :: inverse_data=>protocol_inverse
     procedure :: can_inverse=>protocol_no_inverse
@@ -68,6 +69,12 @@ module sklearn_transformer_protocol
     end function
   end interface
 contains
+  recursive function protocol_map_storage_mutable(self,x)result(z)
+    class(dense_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    z=self%map_storage(x)
+  end function
   recursive subroutine protocol_fit_classification(self,x,y,sample_weight)
     class(dense_transformer),intent(inout)::self
     type(composition_matrix),intent(in)::x
