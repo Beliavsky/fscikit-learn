@@ -25359,3 +25359,31 @@ All 541 inputs, 344 artifacts and 30 binaries passed audits. Removed the
 entire owned build workspace (1364588984 logical bytes); all 2982 retained
 evidence hashes passed afterward. Evidence: validation/results/frozen_iterative.
 No push; the full sklearn translation goal remains active.
+
+
+## 2026-12-12 - Logistic defaults and public log probabilities
+
+Aligned LogisticRegression/CV constructor defaults to sklearn 1.6.1 L-BFGS,
+tol=1e-4 and max_iter=100. Retained native-newton as an explicit documented
+extension. Added inherited dense/CSR predict_log_proba and routed frozen
+logistic log probabilities through it, preserving mathematical nonfinites
+and floating-point halting state. Updated the legacy CV zero-iteration test
+to distinguish Source L-BFGS behavior and explicit native-Newton semantics.
+
+Baseline diagnosis found native-newton selected in all 54 fits; fixed-point
+loss/gradient/raw arithmetic matched Source exactly. Final checked/optimized
+profiles passed 19 suites, one guard, 180 strict log-probability cases,
+108 fitted, 40 CV path/refit, 144 search and 116 frozen-transform cases each.
+New finite maximum: 4.547473508864641e-13 in both profiles. Frozen contracts
+passed 25272 groups / 486 configurations / 1944 stages and 12 rejections;
+previous 35 endpoint flags became zero without changing numerical gates.
+Preserved baseline snapshots and the initial legacy zero-iteration failure.
+
+The numerical run audited 552 inputs, 344 artifacts and 51 binaries, removed
+1727341978 logical bytes of owned build files, then verified 4073 evidence
+hashes. After cleanup, historical-baseline inventory was made optional for
+fresh consumers; five isolated helper cases and all 551 other inputs / 4073
+evidence hashes passed. The executed checker snapshot and post-run helper
+report distinguish that inventory-only edit from numerical validation.
+Updated API/coverage/validation and BSD/MIT attribution. No push; the full
+sklearn translation goal remains active.

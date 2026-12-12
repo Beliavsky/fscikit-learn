@@ -22863,3 +22863,29 @@ FeatureUnion and ColumnTransformer expose native is_fitted queries for their
 actual fit-completion state. Frozen metadata uses those queries, rather than
 requiring stored feature names; unnamed fitted composites are supported.
 FeatureUnion input width is read from n_features_in_ independently of names.
+
+
+## Logistic defaults and public log probabilities (2026-12-12)
+
+LogisticRegression now defaults to solver='lbfgs', tol=1e-4 and max_iter=100,
+matching sklearn 1.6.1. LogisticRegressionCV inherits those defaults. This
+changes the prior native constructor choices; reproduce those choices with
+solver='native-newton', tol=1e-8 and max_iter=200 explicitly. Native Newton
+remains an identified extension; it is not selected by default.
+
+Both types expose predict_log_proba(x) for dense or CSR queries, returning
+rows by fitted classes in classes_ order. It computes the logarithm of the
+existing predict_proba result, including binary, OvR and multinomial modes.
+Exact zero probabilities yield negative infinity, as in Source; evaluation
+preserves the caller's floating-point halting state. The frozen logistic
+log-probability bridge now delegates to the same public method.
+
+These changes improve sklearn constructor and method compatibility without
+adding an estimator algorithm or dependency. Existing typed target, solver,
+class-weight and storage contracts remain applicable.
+
+
+L-BFGS with max_iter=0 may update coefficients while reporting clipped zero
+iteration counts, as in sklearn. The CV tests distinguish that behavior from
+the explicit native-newton extension, whose fresh zero-iteration paths retain zero
+coefficients. No zero-iteration shortcut is imposed on the L-BFGS solver.

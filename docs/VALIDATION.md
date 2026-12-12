@@ -13312,3 +13312,69 @@ All 2982 retained evidence-file hashes passed afterward;
 workspace_removed=true and post_cleanup_hash_audit=passed. API.md records
 transform methods, learned names, live-reference/native-copy semantics and
 remaining stateful predictor/target/selection wrapper work.
+
+
+## Logistic defaults and public log probabilities (2026-12-12)
+
+The initial baseline used native-newton in all 54 targeted binary fits while
+Source used default L-BFGS. At every sampled Source optimizer point, native
+loss, gradient and raw predictions matched exactly on the pinned local
+sklearn 1.6.1 / NumPy 2.2.6 / SciPy 1.15.3 stack. Baseline coefficients could
+differ by 4.843119947861574e-7 because different solvers were being compared.
+Baseline outputs, model/point inputs and old source snapshots remain under
+validation/results/logistic_response/baseline. No backend loss/gradient or
+stopping criterion was changed; constructor defaults were corrected.
+
+The checked fpm consumer passed 14 suites and an unfitted-query guard, with
+five additional retained solver/CV suites linked and passed. Optimized
+linear-model/frozen objects retained runtime/FP checks and matched checked
+public module hashes. The optimized profile passed all 19 suites and the
+same guard. Tests cover actual default dispatch, inherited CV controls/API,
+finite and saturated dense/CSR log probabilities, other logistic solvers,
+class weights, warm starts, composition/search and CV dispatch.
+
+Each profile passed 180 fixed-coefficient Source log-probability cases at
+rtol=2e-12 / atol=2e-12, with exact shapes and no numerical qualifications.
+Maximum finite difference was 4.547473508864641e-13 in each profile. The 1494
+mathematical nonfinite values per profile (including underflowed OvR cases)
+are compared directly, with matching NaNs and signed infinities. Cases cover
+LogisticRegression/CV, 2/3/5 classes, 1/5/35 features, binary/OvR/multinomial
+modes, liblinear probability rules, dense/CSR queries and frozen delegation.
+
+Each profile additionally passed 54 tight-tolerance and 54 constructor-default
+fitted comparisons at rtol=2e-9 / atol=2e-10. These include coefficients,
+intercepts, decision/probability/log-probability responses, iteration counts
+and actual solver identity. Retained gates passed 40 L-BFGS CV path/refit,
+144 mutable-search and 116 frozen-transform configurations.
+
+The broader frozen validator passed 25272 contract groups across 486
+configurations / 1944 stages and 12 rejection probes per profile. Underlying
+model endpoint diagnostics now have zero flagged differences out of 15552,
+down from 35 before the constructor correction, at the unchanged gates.
+This is not a claim of bitwise equality across fitted optimizer trajectories.
+
+An initial checked run exposed a legacy zero-iteration assertion in
+test_logistic_cv. Source confirms L-BFGS can update coefficients with
+max_iter=0 while reporting clipped zero counts; source_zero_iteration.json
+records the exact fixture. The test now checks that behavior and separately
+retains the old zero-coefficient assertion for explicit native-newton.
+Failure evidence remains under initial_legacy_zero_iteration_expectation.
+No numerical comparison tolerance was relaxed.
+
+The numerical run audited 552 captured inputs, 344 artifacts and 51 binaries
+before removing the full owned workspace (1727341978 logical bytes).
+All 4073 retained evidence hashes passed after cleanup. The executed checker
+snapshot is retained under checker_inventory/executed_checker.py.
+Afterward, historical-binary inventory was made optional for fresh consumers;
+five isolated helper cases verified fresh/old-report workspaces, valid owned
+baselines, missing provenance and changed executables. All 551 other inputs
+and all numerical evidence remained unchanged. The companion
+validation/results/logistic_response_inventory.json records both checker
+hashes and targeted helper validation; its tiny owned workspace was removed.
+This post-run change affects inventory only, not numerical gates or code.
+
+Reproduce current numerical profiles with validation/build_logistic_response.py
+then validation/check_logistic_response.py; historical baseline data is optional.
+Run validation/test_logistic_response_inventory.py for the independent helper
+checks. Source, evidence and commits are retained; API.md records the changed
+defaults, explicit native extension choices and public method contracts.

@@ -45,8 +45,11 @@ program test_logistic_cv
   cv=copy; deallocate(cv%cs); cv%n_cs=1; call cv%fit(x,y)
   call require(size(cv%cs_)==1.and.cv%cs_(1)==1.e-4_dp,'LogisticRegressionCV one-point automatic C grid')
   cv=copy; cv%max_iter=0; call cv%fit(x,y)
+  call require(any(cv%coef_/=0).and.all(cv%n_iter_path_==0).and.cv%solver_used_=='lbfgs', &
+    'LogisticRegressionCV L-BFGS zero-iteration updates with clipped path counts')
+  cv=copy;cv%solver='native-newton';cv%max_iter=0;call cv%fit(x,y)
   call require(all(cv%coef_==0).and.all(cv%intercept_==0).and.all(cv%n_iter_path_==0), &
-    'LogisticRegressionCV zero-iteration paths and refit')
+    'explicit native Newton CV retains zero-iteration paths and refit')
   cv=copy; cv%max_iter=1; call cv%fit(x,y)
   call require(all(cv%n_iter_path_==1).and..not.cv%all_cv_converged_,'LogisticRegressionCV honors iteration cap')
   print *, 'LogisticRegressionCV: PASS'

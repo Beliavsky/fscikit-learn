@@ -33512,3 +33512,35 @@ response endpoint differences remain separate diagnostics, not contract
 passes or evidence of complete numerical coverage. Full workspace cleanup
 removed 1364588984 logical bytes; all 2982 retained evidence hashes passed
 after cleanup. See VALIDATION.md for initial failure evidence and scope.
+
+
+## Logistic defaults and public log probabilities (2026-12-12)
+
+LogisticRegression and LogisticRegressionCV constructor defaults now match
+sklearn 1.6.1: L-BFGS, tolerance 1e-4 and 100 iterations. The previous native
+Newton constructor default explained logistic differences in the frozen
+wrapper validator, which otherwise used Source's default L-BFGS solver.
+Native Newton remains available as an explicit extension.
+
+Public dense/CSR predict_log_proba methods now cover both types and feed the
+frozen adapter. Binary/OvR/multinomial probabilities retain class order and
+mathematical negative infinities for exact zeros. This is algorithm/API
+fidelity work, with no increase in estimator-name counts. See API.md for
+compatibility details and VALIDATION.md for evidence and remaining gaps.
+
+
+Checked and optimized profiles each passed 19 suites, an unfitted-query guard,
+180 strict public log-probability configurations, 108 targeted fitted cases,
+40 retained CV path/refit, 144 mutable-search and 116 frozen-transform cases.
+New log-probability maximum finite differences were 4.547473508864641e-13 in
+both profiles. Existing frozen contracts passed 25272 groups across 486
+configurations / 1944 stages and 12 rejection probes. The prior 35 logistic
+endpoint diagnostic differences are now zero at unchanged gates; they were
+caused by the different constructor-selected solver, not the loss gradient.
+
+The zero-iteration CV test now distinguishes Source L-BFGS updates/clipped
+counts from the explicit native-Newton extension. No numerical tolerance was
+relaxed. Full workspace cleanup reclaimed 1727341978 logical bytes; all 4073
+retained numerical evidence hashes passed afterward. A subsequent inventory-
+only portability fix passed five helper cases and unchanged numerical-input
+and evidence audits. See VALIDATION.md for execution snapshots and scope.

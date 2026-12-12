@@ -543,6 +543,7 @@ contains
     class is(dense_transformer);y=model%bridge_log_proba(x);return
     type is(gaussian_nb);y=model%predict_log_proba(x);return
     class is(multinomial_nb);y=model%predict_log_proba(x);return
+    class is(logistic_regression);y=model%predict_log_proba(x);return
     type is(sgd_classifier);y=model%predict_log_proba(x);return
     type is(mlp_classifier);y=model%predict_log_proba(x);return
     end select

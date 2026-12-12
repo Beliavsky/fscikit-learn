@@ -5431,3 +5431,12 @@ BSD-3-Clause notices. Typed fitted-state recognition, mutable storage bridges
 and native string/ownership adapters are original MIT contributions.
 Existing estimator and numerical backend attribution remains applicable;
 no additional dependency or algorithm is introduced.
+
+
+### Logistic defaults and public log probabilities (2026-12-12)
+
+Constructor defaults and predict_log_proba contracts follow sklearn 1.6.1
+linear_model/_logistic.py under retained scikit-learn BSD-3-Clause notices.
+The dense/CSR typed bindings and floating-point-state-preserving log adapter
+are original MIT contributions. Existing solver/numerical backend licenses
+and attribution remain applicable; no dependency or algorithm is imported.

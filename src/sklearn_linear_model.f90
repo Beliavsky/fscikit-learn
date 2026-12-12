@@ -166,14 +166,14 @@ module sklearn_linear_model
   type :: logistic_regression
     logical :: fit_intercept=.true., converged_=.false.,warm_start=.false.
     logical :: dual=.false.
-    real(dp) :: c=1, tol=1.e-8_dp
+    real(dp) :: c=1, tol=1.e-4_dp
     real(dp) :: intercept_scaling=1
     real(dp) :: l1_ratio=-1
-    integer :: max_iter=200,n_iter_=0
+    integer :: max_iter=100,n_iter_=0
     integer :: random_state=0
     integer, allocatable :: classes_(:)
     real(dp), allocatable :: coef_(:,:),intercept_(:)
-    character(16)::solver='native-newton',solver_used_=''
+    character(16)::solver='lbfgs',solver_used_=''
     character(16)::penalty='l2'
     character(128)::optimization_message_=''
     character(16)::multi_class='auto',multi_class_used_=''
@@ -191,6 +191,8 @@ module sklearn_linear_model
     generic :: decision_function=>decision_dense,decision_csr
     procedure :: proba_dense=>logistic_proba,proba_csr=>logistic_proba_csr
     generic :: predict_proba=>proba_dense,proba_csr
+    procedure,private::log_proba_dense=>logistic_log_proba_dense,log_proba_csr=>logistic_log_proba_csr
+    generic::predict_log_proba=>log_proba_dense,log_proba_csr
     procedure :: predict_dense=>logistic_predict,predict_csr=>logistic_predict_csr
     generic :: predict=>predict_dense,predict_csr
     procedure :: score_dense=>logistic_score,score_csr=>logistic_score_csr
@@ -4114,6 +4116,34 @@ contains
     end if
     call score_weights(sample_weight,size(y),'logistic')
     value=ieee_mean(merge(1._dp,0._dp,y==self%predict(x)),sample_weight)
+  end function
+  subroutine logistic_logarithms(prob)
+    real(dp),intent(inout)::prob(:,:)
+    logical::halting(size(ieee_all)),raised(size(ieee_all))
+    integer::i,j
+    call glm_suspend_ieee(halting,raised)
+    do j=1,size(prob,2)
+      do i=1,size(prob,1)
+        if(prob(i,j)==0)then
+          prob(i,j)=ieee_value(0._dp,ieee_negative_inf)
+        else
+          prob(i,j)=log(prob(i,j))
+        end if
+      end do
+    end do
+    call glm_restore_ieee(halting,raised)
+  end subroutine
+  function logistic_log_proba_dense(self,x)result(prob)
+    class(logistic_regression),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::prob(:,:)
+    prob=self%predict_proba(x);call logistic_logarithms(prob)
+  end function
+  function logistic_log_proba_csr(self,x)result(prob)
+    class(logistic_regression),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::prob(:,:)
+    prob=self%predict_proba(x);call logistic_logarithms(prob)
   end function
   function logistic_decision(self,x) result(z)
     class(logistic_regression), intent(in) :: self
