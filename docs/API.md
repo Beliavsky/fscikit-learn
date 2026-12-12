@@ -22391,3 +22391,31 @@ iteration count, including exhausting max_iter when normalized convergence
 ratios are NaN; embedding and stress remain zero in these cases. Native IEEE
 state is restored by the shared fitter. Nonmetric all-zero dissimilarities
 remain rejected. Both public SMACOF and MDS reject nonfinite eps.
+
+### MDS terminal Pipeline and custom-scored search (2026-12-12)
+
+MDS can now be the final Pipeline estimator for fit and fit_transform,
+including a nested final Pipeline. fit_transform availability is checked
+separately from transform. MDS supplies no transform, inverse_transform,
+predict, default score or output feature names. Pipelines ending in MDS reject calls requiring these absent methods; the
+feature-name getter also rejects the missing output names. A fitted prefix
+ending before MDS remains usable as a transformer. MDS is rejected as an intermediate step and as a
+FeatureUnion/ColumnTransformer branch, matching Source's transform contract.
+Dense input is required, targets are ignored, and fit sample weights are
+rejected. No missing transform or score method is invented.
+
+Constructor-only clones preserve n_components, n_init, max_iter, random_state,
+metric, eps, dissimilarity and normalized_stress while clearing learned
+embedding/distances, stress, iteration/convergence and input-width metadata.
+These eight controls also support standalone/nested parameter search.
+normalized_stress uses param(.true.)/param(.false.) or param('auto'); text
+'false'/'true' are not valid Source constructor parameter values. Integer
+random_state follows the existing native convention; automatic Python global
+None-state handling remains untranslated.
+
+GridSearchCV can fit MDS or an MDS-ending Pipeline with an explicit custom
+scorer. MDS has no default score. Source's pairwise tag is forwarded when
+dissimilarity='precomputed', including first-step Pipeline routing, so CV
+training distances are sliced on both axes. Prefixes that change that input
+tag retain their own Source routing behavior. This integration adds no
+estimator outside sklearn and does not add sparse MDS fitting.

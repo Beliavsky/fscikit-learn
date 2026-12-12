@@ -2,6 +2,7 @@
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
   ! Internal inverse adapters are shared with model-selection delegation.
+  use sklearn_manifold_composition,only:manifold_fit_supported,fit_manifold_storage
   use sklearn_kmeans_composition
   use sklearn_transductive_composition,only:transductive_supported,fit_transductive_storage
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
@@ -1157,9 +1158,24 @@ contains
       if(associated(model%estimator))ok=transductive_tail(model%estimator)
     end select
   end function
+  recursive logical function fit_transform_supported(model)result(ok)
+    class(*),intent(in)::model
+    integer::n
+    ok=manifold_fit_supported(model).or.transform_supported(model)
+    select type(model)
+    type is(pipeline)
+      ok=.false.;if(.not.allocated(model%steps))return
+      n=size(model%steps);if(n==0)return
+      if(model%steps(n)%action=='passthrough')then
+        ok=.true.
+      else if(allocated(model%steps(n)%model))then
+        ok=fit_transform_supported(model%steps(n)%model)
+      end if
+    end select
+  end function
   recursive logical function final_fit_supported(model)result(ok)
     class(*),intent(in)::model
-    ok=transform_supported(model).or.estimator_kind(model)>0.or.component_predictor_supported(model).or.transductive_supported(model)
+    ok=transform_supported(model).or.estimator_kind(model)>0.or.component_predictor_supported(model).or.transductive_supported(model).or.manifold_fit_supported(model)
     select type(model)
     type is(pipeline);ok=model%bridge_supports('fit')
     type is(frozen_estimator);ok=model%has_method('fit')
@@ -1185,8 +1201,10 @@ contains
         call require(any(step%action==['model           ','passthrough     ']),'Pipeline invalid step action')
         if(step%action=='passthrough') cycle
         call require(allocated(step%model),'Pipeline step model is unallocated')
-        if(i<n.or.transform_final) then
+        if(i<n) then
           call require(transform_supported(step%model),'Pipeline step must support transform')
+        else if(transform_final)then
+          call require(fit_transform_supported(step%model),'Pipeline final estimator must support fit_transform')
         else
           call require(final_fit_supported(step%model),'Pipeline unsupported final model')
         end if
@@ -1442,6 +1460,13 @@ contains
               cycle
             end if
           end select
+        end if
+        if(i==n.and.manifold_fit_supported(step%model))then
+          discard=fit_manifold_storage(step%model,work,transform_final,weights)
+          if(transform_final)then
+            call move_composition(discard,work);step%output_width_=work%n_cols()
+          end if
+          cycle
         end if
         if(i==n.and.transductive_supported(step%model))then
           call fit_transductive_storage(step%model,work,weights,training_labels)
@@ -2354,7 +2379,8 @@ contains
     case('fit_regression');ok=estimator_kind(self)==2
     case('fit_classification');ok=estimator_kind(self)==1
     case('get_feature_names_out');ok=.true.
-    case('transform','fit_transform');ok=transform_supported(self)
+    case('transform');ok=transform_supported(self)
+    case('fit_transform');ok=fit_transform_supported(self)
     case('inverse_transform');ok=self%can_inverse()
     case('component_predict','fit_predict')
       if(self%steps(n)%action/='model')return

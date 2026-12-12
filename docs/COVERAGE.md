@@ -33102,3 +33102,45 @@ under validation/results/mds_contract. Reproduce with
 validation/build_mds_contract.py then validation/check_mds_contract.py; the
 latter runs the complete compare_smacof.py grids for both APIs and the retained
 check_smacof_invalid_inputs.py oracle. Existing MIT/BSD attribution is unchanged.
+
+## MDS terminal Pipeline and custom-score search (2026-12-12)
+
+Added an internal MDS fit/fit_transform adapter and separate Pipeline
+fit_transform capability checks. MDS can end a direct or nested Pipeline and
+ignores vector targets. It remains invalid as an intermediate transformer or
+FeatureUnion/ColumnTransformer branch. Transform, inverse, predict, default
+score and output-feature-name operations are not invented; fitted transformer
+prefixes retain their own methods. CSR fitting and sample weights are rejected.
+Constructor-only clones clear all MDS learned state and preserve its eight
+constructor fields, which also support nested parameter search. Logical/auto
+normalized_stress values preserve Source parameter typing. Source's precomputed
+pairwise tag is now forwarded through component, vector-search and matrix-model
+routes, including first-step Pipeline routing, for correct CV distance slicing.
+
+Checked and scoped -O3 builds each passed 11 native suites, eight rejection
+checks and 110 installed sklearn 1.6.1 comparison configurations. There were
+no qualifications or unexplained differences. Configurations cover direct
+fit/fit_transform and nested Pipeline tails; StandardScaler prefixes;
+metric/nonmetric raw/normalized stress; seeds 0/42; standalone and Pipeline
+grid searches with/without vector targets; and direct/single-step Pipeline
+precomputed-distance CV. The test scorer reads each fitted model's stress.
+Embeddings are compared through Gram matrices; stress, fitted dimensions,
+iterations, grid means/deviations/ranks, selected candidates and full-data refit
+state are also compared. Maximum difference was 8.526512829121202e-14 in both
+profiles, within rtol=atol=3e-8. Source independently rejected all eight tested
+invalid operations: intermediate placement, weights, sparse fitting, union/
+column branches, normalized-stress text, transformation and feature names.
+Native clone, prefix, availability and parameter-routing checks passed, along
+with existing MDS/SMACOF, LLE, decomposition, search, FeatureUnion and
+transductive-Pipeline suites.
+
+Source inputs stayed frozen while validators ran. Final input, artifact,
+executable and evidence SHA-256 audits passed. Removed the complete owned
+temporary workspace (987,143,893 logical bytes); all 723 retained evidence
+files passed the post-cleanup hash audit. About 15.9 GiB free remained.
+Reports are local and ignored under validation/results/mds_composition.
+Reproduce with validation/build_mds_composition.py followed by
+validation/check_mds_composition.py; compare_mds_composition.py contains the
+independent Source comparisons. This adapter currently covers MDS; other
+fit-only manifold estimator integrations remain future work. Existing MIT/BSD
+attribution and native integer-seed/global-None limitations are unchanged.

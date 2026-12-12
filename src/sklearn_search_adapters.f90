@@ -1,5 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_manifold_composition,only:manifold_fit_supported,fit_manifold_storage,reset_manifold_fit,set_manifold_parameter
   use sklearn_gp_search,only:set_gp_parameter,set_gp_kernel_batch
   use sklearn_kmeans_search,only:kmeans_supported,reset_kmeans_fit,set_kmeans_parameter, &
     fit_kmeans_model,predict_kmeans_model,score_kmeans_model
@@ -29,6 +30,7 @@ module sklearn_search_adapters
   use sklearn_ensemble, only: random_forest_classifier,random_forest_regressor, &
     gradient_boosting_classifier,gradient_boosting_regressor,reset_forest_fit
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,robust_scaler
+  use sklearn_mds,only:mds
   use sklearn_decomposition, only: pca,truncated_svd,kernel_pca
   use sklearn_feature_selection, only: select_k_best,variance_threshold,select_from_model
   use sklearn_sequential_selection,only:sequential_feature_selector,reset_sequential_fit
@@ -74,6 +76,7 @@ contains
     type is(nu_svc);pairwise=model%kernel=='precomputed'
     type is(kernel_ridge);pairwise=model%kernel=='precomputed'
     type is(kernel_pca);pairwise=model%kernel=='precomputed'
+    type is(mds);pairwise=model%dissimilarity=='precomputed'
     type is(pipeline)
       if(.not.allocated(model%steps))return
       if(size(model%steps)==0)return
@@ -112,6 +115,7 @@ contains
     type(ridge_classifier)::fresh_ridge_classifier
     integer :: i
     logical::handled
+    call reset_manifold_fit(model,handled);if(handled)return
     call reset_kmeans_fit(model,handled);if(handled)return
     call reset_mixture_fit(model,handled);if(handled)return
     call reset_decomposition_fit(model,handled);if(handled)return
@@ -328,6 +332,7 @@ contains
     end if
     call set_kmeans_parameter(model,name,value,done);if(done)return
     call set_mixture_parameter(model,name,value,done);if(done)return
+    call set_manifold_parameter(model,name,value,done);if(done)return
     call set_decomposition_parameter(model,name,value,done);if(done)return
     done=.true.
     select type(model)
@@ -1568,6 +1573,13 @@ contains
     real(dp), optional, intent(in) :: yr(:),sample_weight(:)
     integer, optional, intent(in) :: yi(:)
     real(dp) :: w(size(x,1))
+    if(manifold_fit_supported(model))then
+      block
+        type(composition_matrix)::input,discard
+        input%dense=x;discard=fit_manifold_storage(model,input,.false.,sample_weight)
+      end block
+      return
+    end if
     if(kmeans_supported(model))then
       call fit_kmeans_model(model,x,sample_weight);return
     end if

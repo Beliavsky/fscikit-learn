@@ -3,6 +3,7 @@ module sklearn_pairwise_protocol
  use sklearn_transformer_protocol,only:dense_transformer
  use sklearn_svm,only:svc,nu_svc,svr,nu_svr
  use sklearn_kernel_ridge,only:kernel_ridge
+ use sklearn_mds,only:mds
  use sklearn_decomposition,only:kernel_pca
  use sklearn_neighbors,only:kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier,radius_neighbors_regressor
  use sklearn_neighbor_graph,only:kneighbors_transformer,radius_neighbors_transformer
@@ -21,6 +22,7 @@ contains
   type is(nu_svr);value=model%kernel=='precomputed'
   type is(kernel_ridge);value=model%kernel=='precomputed'
   type is(kernel_pca);value=model%kernel=='precomputed'
+  type is(mds);value=model%dissimilarity=='precomputed'
   type is(kneighbors_classifier);value=model%metric=='precomputed'
   type is(kneighbors_regressor);value=model%metric=='precomputed'
   type is(radius_neighbors_classifier);value=model%metric=='precomputed'

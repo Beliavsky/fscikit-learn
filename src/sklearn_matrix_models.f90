@@ -7,6 +7,7 @@ module sklearn_matrix_models
  use sklearn_parameter_space,only:parameter_set
  use sklearn_pipeline,only:pipeline
  use sklearn_feature_composition,only:column_transformer,feature_union
+ use sklearn_mds,only:mds
  use sklearn_decomposition,only:kernel_pca
  use sklearn_compose,only:transformed_target_regressor
  use sklearn_response_storage,only:matrix_prediction
@@ -329,6 +330,7 @@ contains
    end if
   type is(kernel_ridge);value=model%kernel=='precomputed'
   type is(kernel_pca);value=model%kernel=='precomputed'
+  type is(mds);value=model%dissimilarity=='precomputed'
   type is(svr);value=model%kernel=='precomputed'
   type is(nu_svr);value=model%kernel=='precomputed'
   type is(kneighbors_classifier);value=model%metric=='precomputed'
