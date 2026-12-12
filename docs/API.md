@@ -22492,3 +22492,38 @@ Barnes-Hut keeps a float32 gradient even with float64 array initialization.
 Explicit numeric learning rates multiply that gradient at float32 precision
 before the float64 update subtraction; automatic rates use a NumPy float64
 scalar path. Both are covered by the t-SNE optimizer source comparisons.
+
+### Trustworthiness sparse storage, metrics and tie ordering (2026-12-12)
+
+`trustworthiness(X, X_embedded, n_neighbors, metric)` now accepts dense or
+CSR original features and dense or CSR embeddings in all four combinations.
+It is exported by `sklearn`, `sklearn_manifold`, `sklearn_tsne`, and its new
+implementation module `sklearn_trustworthiness`. Dense precomputed distance
+input is supported. CSR precomputed input has an explicit diagnostic because
+sklearn 1.6.1's implementation fails on that storage combination.
+
+Original-space distances use the existing public pairwise dispatcher, adding
+its supported string metrics, aliases, data-derived standardized Euclidean
+and Mahalanobis parameters, and NaN Euclidean handling. CSR input retains the
+sparse metric restrictions. A typed `metric` procedure can accept two real64
+row vectors and return a real64 distance; this callable path also supports
+CSR original features through row extraction, without global densification.
+Embedding neighborhoods use NearestNeighbors' default Euclidean metric and
+its source backend/tie rules. Input ranks use NumPy-compatible argsort order,
+including equal-distance and NaN cases. This replaces the old stable row sort.
+Inputs and precomputed distance arrays are preserved.
+
+The result uses the source rank penalty and requires
+`1 <= n_neighbors < n_samples/2`. The default is five neighbors. Original
+pairwise distances occupy a dense quadratic workspace even for CSR features.
+The retained native `p` argument applies only to Minkowski distance; sklearn's
+trustworthiness function has no p argument. Callback arguments are dense row
+vectors; Python's sparse callbacks receive sparse row objects. These native
+interface adaptations are identified in EXTENSIONS.md.
+
+With tied embedding distances, dense and CSR embeddings can select different
+neighbors and produce different scores, matching sklearn. For example, the
+retained seed-0 five-row grid fixture scores 0.4 with dense embedding and
+0.4666666666666667 with CSR embedding under original-space Euclidean distance.
+The new source-compatible tie handling can change scores returned by the
+former stable-sort implementation on tied data.

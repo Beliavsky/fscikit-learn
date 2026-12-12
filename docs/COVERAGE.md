@@ -33222,3 +33222,31 @@ at rtol=atol=3e-8, with maximum absolute difference 6.217248937900877e-15.
 These cover dense/CSR features, dense/CSR precomputed input, exact/Barnes-Hut,
 random/PCA/array init, seeds 0/42, nested mapping and custom-scored CV searches.
 See the validation record for complete regression and cleanup evidence.
+
+## Trustworthiness sparse storage, callable metrics and tie fidelity (2026-12-12)
+
+Moved trustworthiness into its own implementation module while retaining
+all existing facade/module exports and dense-call compatibility. Added all
+four dense/CSR combinations of original features and embeddings, callable
+original-space metrics, public pairwise string dispatch, dense precomputed
+input preservation, and explicit source-compatible sparse restrictions.
+Sparse precomputed original input is diagnosed because sklearn 1.6.1 fails
+on that combination. CSR features are kept sparse; original-space distances
+still occupy a dense quadratic matrix.
+
+Source-compatible input ranks now use the existing NumPy argsort adapter,
+and output neighborhoods use the existing nearest_neighbors estimator with
+its default auto backend, Euclidean metric, self exclusion and tie handling.
+This replaces the former stable row sort and direct dense-distance embedding
+selection. The independent corpus covers twenty string/callable metric
+choices, random data, grids, duplicates, collapsed/Boolean data, partial NaNs,
+seeds 0/42, sizes 5 through 70, dense/CSR embeddings and brute/KD backends.
+Original arrays and CSR data/index/pointer buffers are checked for preservation.
+The retained native Minkowski p argument and dense callback row vectors are
+identified as interface adaptations in EXTENSIONS.md. CSC overloads are not
+yet provided by this routine.
+
+Checked and optimized profiles each passed 9 suites, 6 rejection guards and
+900 strict sklearn 1.6.1 trustworthiness configurations, with zero score
+difference in every configuration and no tie qualifications. Complete
+regression and owned-workspace cleanup evidence is recorded in VALIDATION.md.

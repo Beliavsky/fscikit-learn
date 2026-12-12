@@ -12848,3 +12848,41 @@ passed before deleting the complete owned temporary workspace; the retained
 1,081,097,040 logical bytes. The final report records
 workspace_removed=true and post_cleanup_hash_audit=passed. No source files,
 commits or validation reports were deleted.
+
+## Trustworthiness CSR storage, callable metrics and source tie ordering (2026-12-12)
+
+A fresh checked fpm consumer passed 9 suites and 6 rejection guards. The new
+sklearn_trustworthiness implementation and its sklearn_tsne re-export module
+were then compiled with -O3 while keeping runtime/FP checks; public module
+hashes matched and all suites/guards passed again. The independent reference
+corpus passed 900 sklearn 1.6.1 configurations in each profile with exactly
+zero score difference and no alternate-oracle/tie qualifications. Checked
+cases cover all four dense/CSR original/embedding combinations, twenty metric
+choices including a typed callback, aliases, data-derived covariance/variance,
+partial NaNs, dense precomputed distances, random/grid/duplicate/collapsed/
+Boolean data, seeds 0/42 and sample counts 5, 7, 12, 17, 33, 40 and 70.
+Input preservation checks include original/embedded dense array bits and
+CSR data/index/pointer buffers. The Source guards independently verify
+invalid neighbor counts, row mismatch, CSR precomputed failure, unsupported
+sparse metric and nonfinite embedding rejection.
+
+Neighbor and input tie ordering now follow the existing source-compatible
+NearestNeighbors and NumPy argsort implementations instead of stable dense
+row sorts. Dense and CSR embeddings can intentionally select different tied
+neighbors, matching Source. The seed-0 five-row grid/Euclidean fixture scores
+0.4 for dense embedding and 0.4666666666666667 for CSR embedding; both match
+Source exactly. See API.md for the behavior change and interface adaptations.
+
+Existing exact t-SNE/trustworthiness comparisons passed 1,620 groups per
+profile under their retained certificate rules. Barnes-Hut comparisons passed
+4,362 groups across 1,122 fixtures plus 29 guards per profile. There were no
+failed build or reference attempts in this batch.
+
+Reproduce with validation/build_trustworthiness.py followed by
+validation/check_trustworthiness.py. Reports, input payloads, logs, source
+hashes and executable/artifact hashes remain in validation/results/trustworthiness.
+All captured input/artifact/executable hashes passed before cleanup. The
+complete owned temporary workspace was removed (614,135,024
+logical bytes); the 3664 retained evidence-file checksums
+passed afterward. The final report records workspace_removed=true and
+post_cleanup_hash_audit=passed. Source, commits and reports were retained.

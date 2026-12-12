@@ -2,6 +2,7 @@
 ! BSD-3-Clause adaptation; see THIRD_PARTY_NOTICES.md and LICENSES/.
 module sklearn_tsne
   use sklearn_common, only: dp,require,check_x,argsort
+  use sklearn_trustworthiness,only:trustworthiness
   use sklearn_model_distances, only: pairwise_distances
   use sklearn_pairwise_distances,only:sparse_distances=>pairwise_distances
   use sklearn_legacy_rng, only: legacy_random_state
@@ -280,36 +281,5 @@ contains
     real(dp), intent(in), optional :: init(:,:)
     real(dp), allocatable :: embedding(:,:)
     call self%fit(x,init);embedding=self%embedding_
-  end function
-  real(dp) function trustworthiness(x,x_embedded,n_neighbors,metric,p) result(value)
-    real(dp), intent(in) :: x(:,:),x_embedded(:,:)
-    integer, intent(in), optional :: n_neighbors
-    character(*), intent(in), optional :: metric
-    real(dp), intent(in), optional :: p
-    character(:), allocatable :: selected
-    real(dp), allocatable :: distances(:,:),embedded_distances(:,:)
-    integer, allocatable :: order(:),neighbors(:),ranks(:)
-    real(dp) :: exponent
-    integer(int64) :: penalty
-    integer :: n,k,i,j
-    call check_x(x); call check_x(x_embedded); n=size(x,1); k=5; selected='euclidean'; exponent=2
-    if(present(n_neighbors)) k=n_neighbors
-    if(present(metric)) selected=metric
-    if(present(p)) exponent=p
-    call require(size(x_embedded,1)==n,'trustworthiness sample count mismatch')
-    call require(k>=1.and.real(k,dp)<real(n,dp)/2,'trustworthiness requires 1 <= n_neighbors < n_samples/2')
-    distances=input_distances(x,selected,exponent); embedded_distances=pairwise_distances(x_embedded,x_embedded)
-    allocate(ranks(n)); penalty=0
-    do i=1,n
-      distances(i,i)=huge(1._dp); embedded_distances(i,i)=huge(1._dp)
-      order=argsort(distances(i,:)); neighbors=argsort(embedded_distances(i,:))
-      do j=1,n
-        ranks(order(j))=j
-      end do
-      do j=1,k
-        penalty=penalty+max(0,ranks(neighbors(j))-k)
-      end do
-    end do
-    value=1-real(penalty,dp)*(2/(real(n,dp)*k*(2*real(n,dp)-3*real(k,dp)-1)))
   end function
 end module

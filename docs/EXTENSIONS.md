@@ -108,3 +108,11 @@ TSNE uses metric_params instead. It is preserved by cloning but is not a
 typed sklearn search parameter. Constructor array init uses the owned
 `init_embedding` field, and fit-time init can override it; sklearn has only
 a constructor init parameter. Native distance workspaces remain quadratic.
+
+### Trustworthiness native parameter and callback rows (2026-12-12)
+
+The retained `trustworthiness(...,p=...)` argument configures Minkowski
+directly; sklearn 1.6.1 trustworthiness has no p argument. Typed metric
+callbacks receive real64 row vectors, including when original input is CSR;
+Python callbacks receive sparse row objects for sparse inputs. These are
+interface adaptations of the existing core metric, not additional algorithms.
