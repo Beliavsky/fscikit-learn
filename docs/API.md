@@ -22622,3 +22622,34 @@ native callback pointer is preserved by cloning; Python kernel_params/object
 parameters, n_jobs and non-integer RNG controls remain outside typed routing.
 Its precomputed-kernel pairwise tag remains false, as in sklearn 1.6.1;
 automatic pairwise CV slicing is not added by these adapters.
+
+### Imputer cloning, typed search and KNN feature names (2026-12-12)
+
+SimpleImputer, KNNImputer and MissingIndicator now support constructor-only
+clone resets and typed search parameters, including nested Pipeline,
+FeatureUnion and ColumnTransformer routing. Resets clear learned statistics,
+training arrays/masks, selected indicator features and fitted names while
+preserving constructor controls and native statistic/distance/weight callbacks.
+
+SimpleImputer routes strategy (mean, median, most_frequent, constant), numeric
+missing_values/fill_value, add_indicator and keep_empty_features. fill_value=None
+maps to zero for numeric inputs. KNNImputer routes n_neighbors, weights
+(uniform/distance), metric (nan_euclidean), numeric missing_values, add_indicator
+and keep_empty_features. MissingIndicator routes features (all/missing-only),
+missing_values and error_on_new. NaN is a supported numeric missing marker.
+Python callable objects cannot be assigned through parameter_value; existing
+native callback constructors are cloned unchanged. Python copy controls and
+MissingIndicator's dynamic sparse setting remain outside typed routing:
+native owned-array and explicit dense/CSR/CSC result interfaces are unchanged.
+Standalone imputers have no default score; use an explicit scorer or a supported
+downstream estimator. IterativeImputer routing is not added in this increment.
+
+KNNImputer now exposes get_feature_names_out(input_features), returning
+feature_string values. fit accepts optional feature_names; transform and
+fit_transform append optional feature_names after the existing working_memory
+argument, preserving earlier positional calls. Named fits store feature_names_in_,
+explicit names must match, and unnamed refits clear stored names. With no
+supplied/learned names, names are x0, x1, ... . Empty-fit columns are omitted
+from names even when keep_empty_features retains their data columns, following
+sklearn 1.6.1. Indicator names use missingindicator_ plus the original input
+name. Composition naming delegates to this same getter.

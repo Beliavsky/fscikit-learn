@@ -5,6 +5,7 @@ module sklearn_knn_impute
   use sklearn_pairwise_distances,only:pairwise_distances
   use sklearn_numpy_ordering,only:numpy_argpartition
   use sklearn_missing_indicator,only:missing_indicator
+  use sklearn_feature_extraction,only:feature_string
   use,intrinsic::iso_fortran_env,only:int64
   use, intrinsic :: ieee_arithmetic
   use,intrinsic::ieee_exceptions
@@ -35,12 +36,14 @@ module sklearn_knn_impute
     logical :: keep_empty_features=.false.,add_indicator=.false.
     logical, allocatable :: valid_mask_(:)
     type(missing_indicator) :: indicator_
+    type(feature_string),allocatable::feature_names_in_(:)
     real(dp), allocatable, private :: training_(:,:),means_(:)
     logical,allocatable,private::mask_fit_(:,:)
   contains
     procedure :: fit=>knn_imputer_fit
     procedure :: transform=>knn_imputer_transform
     procedure :: fit_transform=>knn_imputer_fit_transform
+    procedure :: get_feature_names_out=>knn_names
   end type
 contains
   subroutine impute_check(x,marker)
@@ -92,15 +95,21 @@ contains
     total=0._dp+total ! np.sum's reduction identity also fixes all-negative-zero sums.
   end function
 
-  subroutine knn_imputer_fit(self,x)
+  subroutine knn_imputer_fit(self,x,feature_names)
     class(knn_imputer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
     integer :: j,n
     logical::flags(size(ieee_all)),modes(size(ieee_all))
     call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
     call ieee_set_halting_mode(ieee_all,.false.)
     call impute_check(x,self%missing_values)
     call controls(self)
+    if(allocated(self%feature_names_in_))deallocate(self%feature_names_in_)
+    if(present(feature_names))then
+      call check_names(size(x,2),feature_names)
+      self%feature_names_in_=feature_names
+    end if
     self%training_=x; self%n_features_in_=size(x,2)
     self%mask_fit_=missing_mask(x,self%missing_values)
     self%valid_mask_=any(.not.self%mask_fit_,dim=1)
@@ -124,10 +133,11 @@ contains
     if(self%weights=='callable')call require(associated(self%weights_function),'KNNImputer weight procedure is missing')
   end subroutine
 
-  function knn_imputer_transform(self,x,working_memory) result(z)
+  function knn_imputer_transform(self,x,working_memory,feature_names) result(z)
     class(knn_imputer), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp),optional,intent(in)::working_memory
+    type(feature_string),optional,intent(in)::feature_names(:)
     real(dp), allocatable :: z(:,:),values(:,:),distances(:,:),donor_distances(:,:),w(:,:),products(:)
     logical, allocatable :: mask(:,:),indicators(:,:)
     integer, allocatable :: columns(:),rows(:),receivers(:),donors(:),order(:),chosen(:,:)
@@ -140,6 +150,7 @@ contains
     call impute_check(x,self%missing_values)
     call require(size(x,2)==self%n_features_in_,'KNNImputer feature count mismatch')
     call controls(self)
+    call fitted_names(self,feature_names)
     n=size(self%training_,1);p=size(x,2);values=x;mask=missing_mask(x,self%missing_values)
     rows=pack([(i,i=1,size(x,1))],any(mask(:,pack([(j,j=1,p)],self%valid_mask_)),dim=2))
     memory=1024;if(present(working_memory))memory=working_memory
@@ -224,11 +235,58 @@ contains
     call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end function
 
-  function knn_imputer_fit_transform(self,x,working_memory) result(z)
+  function knn_imputer_fit_transform(self,x,working_memory,feature_names) result(z)
     class(knn_imputer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp),optional,intent(in)::working_memory
+    type(feature_string),optional,intent(in)::feature_names(:)
     real(dp), allocatable :: z(:,:)
-    call self%fit(x); z=self%transform(x,working_memory)
+    call self%fit(x,feature_names); z=self%transform(x,working_memory,feature_names)
+  end function
+  subroutine check_names(n,names)
+    integer,intent(in)::n
+    type(feature_string),intent(in)::names(:)
+    integer::i
+    call require(size(names)==n,'KNNImputer feature name count mismatch')
+    do i=1,size(names)
+      call require(allocated(names(i)%text),'KNNImputer feature name is unallocated')
+    end do
+  end subroutine
+  subroutine fitted_names(self,names)
+    class(knn_imputer),intent(in)::self
+    type(feature_string),optional,intent(in)::names(:)
+    integer::i
+    if(.not.present(names))return
+    call check_names(self%n_features_in_,names)
+    if(allocated(self%feature_names_in_))then
+      do i=1,size(names)
+        call require(names(i)%text==self%feature_names_in_(i)%text,'KNNImputer feature names differ')
+      end do
+    end if
+  end subroutine
+  function knn_names(self,input_features)result(names)
+    class(knn_imputer),intent(in)::self
+    type(feature_string),optional,intent(in)::input_features(:)
+    type(feature_string),allocatable::names(:),input(:),indicators(:)
+    integer::i
+    character(48)::text
+    call require(allocated(self%valid_mask_),'KNNImputer is not fitted')
+    call fitted_names(self,input_features)
+    allocate(input(self%n_features_in_))
+    if(present(input_features))then
+      input=input_features
+    else if(allocated(self%feature_names_in_))then
+      input=self%feature_names_in_
+    else
+      do i=1,size(input)
+        write(text,'(i0)')i-1;input(i)%text='x'//trim(text)
+      end do
+    end if
+    ! Source omits empty-fit columns from names even with keep_empty_features.
+    names=pack(input,self%valid_mask_)
+    if(self%add_indicator)then
+      indicators=self%indicator_%get_feature_names_out(input)
+      names=[names,indicators]
+    end if
   end function
 end module

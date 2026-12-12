@@ -33336,3 +33336,31 @@ sklearn 1.6.1 composition/search configurations and 32444 retained kernel
 result checks. Maximum new-case difference was 1.1368683772161603e-13.
 Complete owned-workspace cleanup removed 1113981046 logical bytes; all 1518
 retained evidence-file hashes passed after cleanup. See VALIDATION.md.
+
+## Imputer cloning, typed search and KNN names (2026-12-12)
+
+SimpleImputer, KNNImputer and MissingIndicator now have typed parameter routing
+for their native numeric constructor controls and constructor-only clone/reset
+support, including nested compositions and downstream-estimator parameter
+search. Fitted statistics, training/missingness arrays, indicator selections
+and learned names are cleared; native callback pointers and constructor
+settings are preserved. Unknown or overlong enum strings are diagnosed rather
+than silently truncated. Numeric fill_value=None resolves to the numeric
+SimpleImputer default zero.
+
+KNNImputer adds get_feature_names_out and optional feature_names on fit,
+transform and fit_transform. It supports learned/supplied/default names,
+valid-feature filtering and appended indicators, with count/mismatch guards
+and unnamed-refit reset. Source's retained-empty-column naming behavior is
+preserved. Composition naming now delegates to the public getter.
+No new algorithm or dependency is introduced. Python copy controls, dynamic
+MissingIndicator sparse settings, Python callable parameter values and
+IterativeImputer search routing remain outside this addition; existing owned
+array and explicit sparse interfaces remain available. API.md lists controls.
+
+Checked and optimized validation each passed 10 suites, 5 guards, 116 strict
+sklearn 1.6.1 imputer composition/search configurations and 156 retained KNN/
+indicator result groups. Maximum new-case absolute differences were
+3.1086244689504383e-15 (checked) and 3.1086244689504383e-15 (optimized).
+The complete owned workspace was removed (888294763 logical bytes), with all
+769 retained evidence hashes passing after cleanup. See VALIDATION.md.

@@ -1,6 +1,7 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
+  use sklearn_impute_search,only:reset_imputer_fit
   use sklearn_kernel_composition,only:kernel_feature_supported,kernel_feature_fit,kernel_feature_map,kernel_feature_fit_map,kernel_feature_names,reset_kernel_feature
   use sklearn_transductive_composition,only:reset_transductive_fit
   use sklearn_kmeans_composition
@@ -188,6 +189,7 @@ contains
     class(*),intent(inout)::model
     logical,intent(out)::handled
     integer::i
+    call reset_imputer_fit(model,handled);if(handled)return
     call reset_kernel_feature(model,handled);if(handled)return
     call reset_kmeans_fit(model,handled);if(handled)return
     call reset_transductive_fit(model,handled);if(handled)return
@@ -897,6 +899,7 @@ contains
       call reset_composition_fit(model,handled)
     class default
       allocate(model,source=prototype)
+      call reset_imputer_fit(model,handled)
       if(kernel_feature_supported(prototype))call reset_kernel_feature(model,handled)
     end select
   end subroutine
@@ -933,7 +936,7 @@ contains
     type is(ordinal_encoder)
       call model%fit(x)
     type is(knn_imputer)
-      call model%fit(x)
+      call model%fit(x,names)
     type is(missing_indicator)
       call model%fit(x)
     type is(power_transformer)
@@ -1217,14 +1220,7 @@ contains
         names(i)%text='missingindicator_'//input(model%features_(i))%text
       end do
     type is(knn_imputer)
-      ! sklearn 1.6.1 names omit invalid columns even with keep_empty_features.
-      names=pack(input,model%valid_mask_)
-      if(model%add_indicator) then
-        do i=1,size(model%indicator_%features_)
-          prefix='missingindicator_'//input(model%indicator_%features_(i))%text
-          names=[names,feature_string(prefix)]
-        end do
-      end if
+      names=model%get_feature_names_out(input)
     class is(dense_transformer)
       names=model%feature_names(input)
     class default

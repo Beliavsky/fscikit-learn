@@ -1,5 +1,6 @@
 ! Internal typed estimator adapters for sklearn-style parameter search (MIT).
 module sklearn_search_adapters
+  use sklearn_impute_search,only:reset_imputer_fit,set_imputer_parameter
   use sklearn_kernel_composition,only:reset_kernel_feature,set_kernel_feature_parameter
   use sklearn_manifold_composition,only:manifold_fit_supported,fit_manifold_storage,reset_manifold_fit,set_manifold_parameter
   use sklearn_gp_search,only:set_gp_parameter,set_gp_kernel_batch
@@ -120,6 +121,7 @@ contains
     type(ridge_classifier)::fresh_ridge_classifier
     integer :: i
     logical::handled
+    call reset_imputer_fit(model,handled);if(handled)return
     call reset_kernel_feature(model,handled);if(handled)return
     call reset_manifold_fit(model,handled);if(handled)return
     call reset_kmeans_fit(model,handled);if(handled)return
@@ -336,6 +338,7 @@ contains
         call require(.false.,'search estimator has no supported nested parameter')
       end select
     end if
+    call set_imputer_parameter(model,name,value,done);if(done)return
     call set_kernel_feature_parameter(model,name,value,done);if(done)return
     call set_kmeans_parameter(model,name,value,done);if(done)return
     call set_mixture_parameter(model,name,value,done);if(done)return

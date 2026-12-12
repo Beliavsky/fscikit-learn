@@ -25258,3 +25258,16 @@ Checked and optimized: 11 suites, 4 guards, 236 strict new Source cases and
 Initial test-only Ridge penalty mismatch corrected with evidence retained.
 Complete owned workspace removed (1113981046 logical bytes); 1518 evidence
 hashes and 535 captured input hashes audited successfully.
+
+## 2026-12-12: Imputer clone/search controls and KNN feature names
+
+Added constructor-only clone/reset and typed numeric parameter routing for
+SimpleImputer, KNNImputer and MissingIndicator, including composition/search
+integration and preserved native callbacks. KNN adds optional fitted name
+metadata and get_feature_names_out; composition delegates to that getter.
+Kept Source empty-column name behavior and existing numerical implementations.
+Checked/optimized: 10 suites, 5 guards, 116 strict Source cases, 156 retained
+KNN/indicator groups each; maxima {'checked': 3.1086244689504383e-15, 'optimized': 3.1086244689504383e-15}. First test-only private-helper
+compile failure corrected through public reset interface; evidence retained.
+Removed complete owned build (888294763 logical bytes), audited 526
+captured inputs and 769 retained evidence files. MIT/BSD notices retained.

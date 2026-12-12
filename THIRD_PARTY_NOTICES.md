@@ -5373,3 +5373,12 @@ retained sklearn BSD-3-Clause notices. Source estimator numerical backends
 and licenses are unchanged. Typed ownership, dispatch, read-only Nystroem
 working copies and parameter adapters are original MIT contributions.
 No additional algorithm or third-party dependency is introduced.
+
+### Imputer cloning, typed search and KNN names (2026-12-12)
+
+The KNNImputer naming contracts and imputer constructor/parameter semantics
+follow sklearn 1.6.1 impute/_knn.py and impute/_base.py under the retained
+scikit-learn BSD-3-Clause notices. src/sklearn_impute_search.f90 implements
+original MIT typed parameter and constructor-only ownership adapters.
+Existing numerical imputation backends and attribution remain unchanged.
+No external dependency or additional algorithm is introduced.

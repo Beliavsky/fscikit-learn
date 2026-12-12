@@ -13019,3 +13019,43 @@ All 1518 retained evidence-file hashes passed afterward;
 workspace_removed=true and post_cleanup_hash_audit=passed. Source, reports and
 commits are retained. API.md records the read-only Nystroem working-copy
 adaptation and remaining Python parameter/RNG limitations.
+
+## Imputer cloning, typed search and KNN names (2026-12-12)
+
+A fresh fpm public consumer passed 10 suites and 5 guards. Optimized rebuilds
+of sklearn_knn_impute, sklearn_impute_search, sklearn_feature_composition and
+sklearn_search_adapters retained runtime/FP checks and produced the same public
+module hashes. All 10 suites and 5 guards passed again with those objects.
+Suites cover the new clone/parameter/name contracts, existing KNN/Simple/CSR/
+CSC imputers and indicators, Pipeline, search, FeatureUnion and the preceding
+kernel-feature integration.
+
+Each profile passed 116 sklearn 1.6.1 configurations with exact names and
+storage selections and numeric gates rtol=2e-9 / atol=2e-10, without numerical
+qualifications. Maximum absolute differences: 3.1086244689504383e-15 checked,
+3.1086244689504383e-15 optimized. Cases cover SimpleImputer, KNNImputer and
+MissingIndicator, NaN/finite missing markers, dense/CSR where supported,
+empty-fit columns, indicators and kept-empty output, direct maps, downstream
+Ridge pipelines, nested pipelines, FeatureUnion, ColumnTransformer and
+GridSearchCV. Four additional cases compare KNN learned names to pandas
+DataFrame fits; the pandas version is recorded in each reference report.
+Native tests verify unnamed-refit name reset, clone clearing of learned state,
+constructor/callback retention and typed controls. Five independent native
+and Source rejection checks cover unfitted names, mismatched names/counts,
+unknown parameter names and overlong metric enum strings.
+
+The unchanged retained KNN/indicator comparator passed 156 groups per profile
+under its existing 3e-8 gates. Numerical imputation algorithms are unchanged.
+The initial test build referenced a private composition helper; the test was
+corrected to use the public reset interface. The original compiler log and
+report are retained under initial_private_test_helper, with no algorithm or
+tolerance changes to resolve the failure.
+
+Reproduce with validation/build_impute_search.py followed by
+validation/check_impute_search.py. Evidence is retained under
+validation/results/impute_search. All 526 captured inputs and artifact/
+binary hashes passed before removing the entire owned temporary workspace
+(888294763 logical bytes); all 769 retained evidence-file hashes passed
+afterward. workspace_removed=true and post_cleanup_hash_audit=passed.
+API.md lists typed controls, naming/storage adaptations and remaining Python
+copy/sparse/callable-object and IterativeImputer routing limitations.
