@@ -11919,3 +11919,57 @@ Input, artifact, binary, evidence and installed-source audits pass. The exact
 legacy workspace was removed (455,034,029 logical bytes); post-cleanup evidence
 hashes pass. Both owned temporary workspaces are gone. The overall translation
 goal remains active and unfinished.
+
+
+## Pipeline calibration and recursive storage bridges (2026-12-11)
+
+CalibratedClassifierCV accepts native classifier Pipelines through typed
+classification-fit and storage-response bridges. Fold clones reset learned
+Pipeline state, preprocessing fits on training folds, decision responses take
+precedence over probabilities, and fitted caller models remain unchanged.
+Source Pipeline fitting weights are ignored while calibration weights are used.
+FrozenEstimator-wrapped Pipeline responses also delegate through dense/CSR
+storage, with no-op fitting. Shared input tags recurse through Pipeline/Frozen
+objects and preserve the first-step passthrough/precomputed behavior.
+
+A fresh checked fpm consumer and a scoped optimized profile each pass thirty-five
+native suites and three explicit rejections (unfitted, regressor and empty
+Pipelines). Nine affected modules are optimized: transformer protocol, pairwise
+protocol, polynomial storage, FrozenEstimator, calibration base dispatch,
+calibrated classifier, calibration facade, Pipeline and sklearn facade. Optimized
+module hashes match the checked interfaces; numerical dependencies remain checked.
+
+Each profile passes 5,104 new raw sklearn 1.6.1 configurations (3,020 accepted and
+2,084 matching rejections), 2,080 retained calibration-base configurations and
+1,200 retained CSR calibration configurations: 8,384 configurations per profile,
+with zero field differences or current retained label gaps. The historical six
+label gaps remain in the unchanged original baseline; their earlier resolution
+is not attributed to this increment. Comparisons preserve raw class labels,
+probabilities, predictions, scores, sigmoid coefficients and fitted class indices.
+
+The new corpus covers binary/multiclass classifiers, dense/CSR inputs,
+standard/min-max scaling, passthrough and nested polynomial graphs, covariance
+PCA, sigmoid/isotonic, ensemble/OOF/prefit modes, weights, reordered and missing-
+class folds, repeated pairwise columns, SVC/NuSVC/KNN precomputed input tags,
+leading passthrough behavior and frozen Pipeline calibration. Source constructor,
+step and storage limits remain explicit; general routing/warning API parity is
+unfinished. Expected Source failures remain failures, including fold-width Gram
+queries and sparse primitive restrictions.
+
+The first batch exposed an existing missing CSR composition bridge in
+PolynomialFeatures, whose direct sparse methods were already implemented.
+Owned fit/map/fit_transform storage methods now delegate to those methods and
+preserve CSR/CSC metadata. A nested dense/CSR polynomial calibration regression
+passes. The stopped batch, failing inputs/logs, pre-fix source and raw Source
+values are retained separately; the final corpus and tolerances are unchanged.
+Evidence is local under validation/results/calibration_pipeline. Original typed
+integration is MIT with retained upstream BSD attribution. No new estimator type,
+extension algorithm, external dependency or push is introduced. Full sklearn
+API, storage and numerical translation remains unfinished.
+
+
+The corrupted-cache control rejects before native execution. All input, Source,
+dependency, module, object, binary and retained evidence audits pass. The exact
+owned temporary workspace was removed (3,045,017,685 logical bytes), including all
+builds, archives, modules and executables. Post-cleanup hashes pass for all
+79,741 retained evidence files; report.json records workspace_removed=true.

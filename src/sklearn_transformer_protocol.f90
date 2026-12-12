@@ -22,6 +22,8 @@ module sklearn_transformer_protocol
     procedure :: is_fitted=>protocol_false
     procedure :: bridge_reset=>protocol_reset
     procedure :: bridge_fit_regression=>protocol_fit_regression
+    procedure :: bridge_fit_classification=>protocol_fit_classification
+    procedure :: bridge_pairwise=>protocol_false
     procedure :: bridge_regression=>protocol_regression
     procedure :: bridge_kind=>protocol_zero
     procedure :: bridge_features=>protocol_zero
@@ -30,6 +32,7 @@ module sklearn_transformer_protocol
     procedure :: bridge_predict=>protocol_predict
     procedure :: bridge_component_labels=>protocol_component_labels
     procedure :: bridge_component_proba=>protocol_component_proba
+    procedure :: bridge_component_decision=>protocol_component_decision
     procedure :: bridge_labels=>protocol_labels
     procedure :: bridge_matrix=>protocol_matrix
     procedure :: bridge_proba=>protocol_proba
@@ -65,6 +68,20 @@ module sklearn_transformer_protocol
     end function
   end interface
 contains
+  recursive subroutine protocol_fit_classification(self,x,y,sample_weight)
+    class(dense_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(.false.,'native transformer has no classification fit bridge')
+  end subroutine
+  recursive function protocol_component_decision(self,x)result(values)
+    class(dense_transformer),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    call require(allocated(x%dense),'component decision bridge requires dense input')
+    values=self%bridge_decision(x%dense)
+  end function
   recursive function protocol_component_labels(self,x)result(values)
     class(dense_transformer),intent(in)::self
     type(composition_matrix),intent(in)::x

@@ -1,6 +1,8 @@
 ! Calibration base adapters for sklearn 1.6.1 calibration.py contracts.
 ! Original typed dispatch is MIT; upstream BSD attribution is retained.
 module sklearn_calibration_bases
+  use sklearn_transformer_protocol,only:dense_transformer
+  use sklearn_feature_storage,only:composition_matrix
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix
   use sklearn_tree,only:decision_tree_classifier
@@ -18,10 +20,13 @@ module sklearn_calibration_bases
   private
   public::calibration_base_supported,calibration_base_train,calibration_base_classes,calibration_base_response
 contains
-  logical function calibration_base_supported(model)result(ok)
+  recursive logical function calibration_base_supported(model)result(ok)
     class(*),intent(in)::model
     ok=.true.
     select type(model)
+    class is(dense_transformer)
+      ok=model%bridge_kind()==1.and.model%bridge_supports('fit_classification').and. &
+        (model%bridge_supports('decision_function').or.model%bridge_supports('predict_proba'))
     class is(decision_tree_classifier)
     class is(random_forest_classifier)
     class is(ridge_classifier)
@@ -35,10 +40,13 @@ contains
     class default;ok=.false.
     end select
   end function
-  function calibration_base_classes(model)result(labels)
+  recursive function calibration_base_classes(model)result(labels)
     class(*),intent(in)::model
     integer,allocatable::labels(:)
     select type(model)
+    class is(dense_transformer)
+      call require(model%is_fitted(),'prefit calibration estimator is not fitted')
+      labels=model%bridge_classes()
     class is(decision_tree_classifier)
       call require(allocated(model%classes_),'prefit calibration estimator is not fitted')
       labels=model%classes_
@@ -72,13 +80,30 @@ contains
     class default;call require(.false.,'unsupported calibrated classifier estimator')
     end select
   end function
-  subroutine calibration_base_train(model,x,stored,y,sample_weight)
+  recursive subroutine calibration_base_train(model,x,stored,y,sample_weight)
     class(*),intent(inout)::model
     real(dp),optional,intent(in)::x(:,:),sample_weight(:)
     type(csr_matrix),optional,intent(in)::stored
     integer,intent(in)::y(:)
     logical::weighted
+    type(composition_matrix)::input
     call require(calibration_base_supported(model),'unsupported calibrated classifier estimator')
+    select type(model)
+    class is(dense_transformer)
+      if(present(stored))then
+        input%sparse=stored
+      else
+        input%dense=x
+      endif
+      call model%bridge_reset()
+      if(model%bridge_supports('fit_sample_weight'))then
+        call model%bridge_fit_classification(input,y,sample_weight)
+      else
+        ! Source Pipeline.fit has no explicit sample_weight parameter.
+        call model%bridge_fit_classification(input,y)
+      endif
+      return
+    end select
     call recursive_reset(model)
     ! sklearn 1.6.1 still weights calibration when fit does not accept weights.
     weighted=present(sample_weight)
@@ -92,13 +117,26 @@ contains
       call recursive_train(model,x=x,stored=stored,yi=y)
     endif
   end subroutine
-  function calibration_base_response(model,x,stored,calibration_method)result(values)
+  recursive function calibration_base_response(model,x,stored,calibration_method)result(values)
     class(*),intent(in)::model
     real(dp),optional,intent(in)::x(:,:)
     type(csr_matrix),optional,intent(in)::stored
     character(*),optional,intent(in)::calibration_method
     real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
     select type(model)
+    class is(dense_transformer)
+      if(present(stored))then
+        input%sparse=stored
+      else
+        input%dense=x
+      endif
+      if(model%bridge_supports('decision_function'))then
+        values=model%bridge_component_decision(input)
+      else
+        values=model%bridge_component_proba(input)
+      endif
+      return
     type is(adaboost_classifier)
       if(present(stored).and.present(calibration_method))then
         if(calibration_method=='sigmoid')call require(size(model%classes_)>1, &

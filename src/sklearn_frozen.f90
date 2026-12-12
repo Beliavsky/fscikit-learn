@@ -5,6 +5,8 @@ module sklearn_frozen
   use sklearn_transductive_composition,only:transductive_supported,transductive_fitted,transductive_features
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
   use sklearn_mixture_protocol,only:component_predictor_supported
+  use sklearn_sparse_leaf_dispatch,only:sparse_probabilities,sparse_decisions
+  use sklearn_pairwise_protocol,only:component_pairwise
   use sklearn_common, only: dp,require
   use sklearn_transformer_protocol, only: dense_transformer
   use sklearn_feature_extraction, only: feature_string
@@ -57,6 +59,9 @@ module sklearn_frozen
     procedure :: has_method=>frozen_supports
     procedure :: bridge_supports=>frozen_supports
     procedure :: bridge_kind=>frozen_kind
+    procedure :: bridge_pairwise=>frozen_pairwise
+    procedure :: bridge_fit_classification=>frozen_fit_classification
+    procedure :: bridge_component_decision=>frozen_component_decision
     procedure :: bridge_features=>frozen_features
     procedure :: can_transform=>frozen_can_transform
     procedure :: map_data=>frozen_transform
@@ -124,6 +129,28 @@ contains
     class(*), optional, intent(in) :: x(..),y(..),sample_weight(..)
     call require(self%is_fitted(),'FrozenEstimator wrapped estimator is not fitted')
   end subroutine
+  recursive subroutine frozen_fit_classification(self,x,y,sample_weight)
+    class(frozen_estimator),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call self%fit()
+  end subroutine
+  recursive function frozen_component_decision(self,x)result(values)
+    class(frozen_estimator),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    call ready(self,'decision_function')
+    select type(model=>self%estimator)
+    class is(dense_transformer);values=model%bridge_component_decision(x)
+    class default
+      if(allocated(x%dense))then
+        values=self%decision_function(x%dense)
+      else
+        values=sparse_decisions(self%estimator,x%sparse)
+      endif
+    end select
+  end function
   subroutine frozen_fit_data(self,x,feature_names)
     class(frozen_estimator), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
@@ -179,6 +206,11 @@ contains
   recursive logical function frozen_fitted(self) result(ok)
     class(frozen_estimator), intent(in) :: self
     ok=.false.;if(associated(self%estimator)) ok=frozen_model_fitted(self%estimator)
+  end function
+  recursive logical function frozen_pairwise(self)result(value)
+    class(frozen_estimator),intent(in)::self
+    value=.false.
+    if(associated(self%estimator))value=component_pairwise(self%estimator)
   end function
   recursive integer function frozen_kind(self) result(kind)
     class(frozen_estimator), intent(in) :: self
@@ -278,6 +310,9 @@ contains
     if(name=='fit') then
       ok=.true.;return
     end if
+    if(name=='fit_classification')then
+      ok=self%bridge_kind()==1;return
+    endif
     if(name=='fit_predict'.or.name=='fit_transform') return
     if(.not.associated(self%estimator)) return
     select type(model=>self%estimator)
@@ -359,6 +394,18 @@ contains
     type(composition_matrix),intent(in)::x
     real(dp),allocatable::values(:,:)
     call ready(self,'predict_proba')
+    if(self%bridge_kind()==1)then
+      select type(model=>self%estimator)
+      class is(dense_transformer);values=model%bridge_component_proba(x)
+      class default
+        if(allocated(x%dense))then
+          values=self%predict_proba(x%dense)
+        else
+          values=sparse_probabilities(self%estimator,x%sparse)
+        endif
+      end select
+      return
+    endif
     call require(component_predictor_supported(self%estimator),'frozen estimator has no component response')
     select type(model=>self%estimator)
     type is(gaussian_mixture)

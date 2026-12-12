@@ -5294,3 +5294,9 @@ SGD classifier/regressor constructor scheduling, step-size, power and shuffle
 defaults follow scikit-learn 1.6.1 linear_model/_stochastic_gradient.py
 (BSD-3-Clause; retained scikit-learn COPYING). Typed seed handling remains
 an explicitly documented native adaptation.
+
+
+Pipeline calibration integration follows scikit-learn 1.6.1 calibration.py,
+pipeline.py, frozen/_frozen.py, utils/_response.py and utils/_tags.py
+(BSD-3-Clause; retained scikit-learn COPYING). Typed classifier-fit, storage
+decision and input-tag bridges are original MIT integration.

@@ -4,6 +4,8 @@ module sklearn_calibrated_classifier
   use sklearn_calibration_bases,only:calibration_base_supported,calibration_base_train,calibration_base_classes, &
     calibration_base_response
   use sklearn_base_dispatch,only:base_decision
+  use sklearn_transformer_protocol,only:dense_transformer
+  use sklearn_pairwise_protocol,only:component_pairwise
   use sklearn_common, only: dp,require,unique_labels,label_index
   use sklearn_resampling,only:index_split
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_classifier
@@ -72,17 +74,17 @@ interface
     end function
   end interface
 contains
-  function dense_features(x)result(view)
+  recursive function dense_features(x)result(view)
     real(dp),target,intent(in)::x(:,:)
     type(feature_view)::view
     view%dense=>x;view%n_rows=size(x,1);view%n_cols=size(x,2)
   end function
-  function sparse_features(x)result(view)
+  recursive function sparse_features(x)result(view)
     type(csr_matrix),target,intent(in)::x
     type(feature_view)::view
     view%sparse=>x;view%n_rows=x%n_rows;view%n_cols=x%n_cols
   end function
-  subroutine fit_dense(self,x,y,estimator,sample_weight)
+  recursive subroutine fit_dense(self,x,y,estimator,sample_weight)
     class(calibrated_classifier_cv),intent(inout)::self
     real(dp),target,intent(in)::x(:,:)
     integer,intent(in)::y(:)
@@ -90,7 +92,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     call calibrated_fit(self,dense_features(x),y,estimator,sample_weight)
   end subroutine
-  subroutine fit_csr(self,x,y,estimator,sample_weight)
+  recursive subroutine fit_csr(self,x,y,estimator,sample_weight)
     class(calibrated_classifier_cv),intent(inout)::self
     type(csr_matrix),target,intent(in)::x
     integer,intent(in)::y(:)
@@ -98,19 +100,19 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     call calibrated_fit(self,sparse_features(x),y,estimator,sample_weight)
   end subroutine
-  function proba_dense(self,x)result(prob)
+  recursive function proba_dense(self,x)result(prob)
     class(calibrated_classifier_cv),intent(in)::self
     real(dp),target,intent(in)::x(:,:)
     real(dp),allocatable::prob(:,:)
     prob=calibrated_proba(self,dense_features(x))
   end function
-  function proba_csr(self,x)result(prob)
+  recursive function proba_csr(self,x)result(prob)
     class(calibrated_classifier_cv),intent(in)::self
     type(csr_matrix),target,intent(in)::x
     real(dp),allocatable::prob(:,:)
     prob=calibrated_proba(self,sparse_features(x))
   end function
-  function predict_dense(self,x)result(labels)
+  recursive function predict_dense(self,x)result(labels)
     class(calibrated_classifier_cv),intent(in)::self
     real(dp),target,intent(in)::x(:,:)
     integer::labels(size(x,1))
@@ -121,7 +123,7 @@ contains
       labels(i)=self%classes_(ieee_argmax(prob(i,:)))
     end do
   end function
-  function predict_csr(self,x)result(labels)
+  recursive function predict_csr(self,x)result(labels)
     class(calibrated_classifier_cv),intent(in)::self
     type(csr_matrix),target,intent(in)::x
     integer::labels(x%n_rows)
@@ -132,30 +134,25 @@ contains
       labels(i)=self%classes_(ieee_argmax(prob(i,:)))
     end do
   end function
-  real(dp)function score_dense(self,x,y,sample_weight)result(value)
+  recursive real(dp)function score_dense(self,x,y,sample_weight)result(value)
     class(calibrated_classifier_cv),intent(in)::self
     real(dp),target,intent(in)::x(:,:)
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     value=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
   end function
-  real(dp)function score_csr(self,x,y,sample_weight)result(value)
+  recursive real(dp)function score_csr(self,x,y,sample_weight)result(value)
     class(calibrated_classifier_cv),intent(in)::self
     type(csr_matrix),target,intent(in)::x
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     value=accuracy_score(y,self%predict(x),sample_weight=sample_weight)
   end function
-  logical function pairwise_estimator(model)result(pairwise)
+  recursive logical function pairwise_estimator(model)result(pairwise)
     class(*),intent(in)::model
-    pairwise=.false.
-    select type(model)
-    type is(svc);pairwise=model%kernel=='precomputed'
-    type is(nu_svc);pairwise=model%kernel=='precomputed'
-    type is(kneighbors_classifier);pairwise=model%metric=='precomputed'
-    end select
+    pairwise=component_pairwise(model)
   end function
-  subroutine subset_features(x,rows,dense,stored,view,columns)
+  recursive subroutine subset_features(x,rows,dense,stored,view,columns)
     type(feature_view),intent(in)::x
     integer,intent(in)::rows(:)
     integer,optional,intent(in)::columns(:)
@@ -175,7 +172,7 @@ contains
       view=dense_features(dense)
     end if
   end subroutine
-  logical function has_margin(model) result(available)
+  recursive logical function has_margin(model) result(available)
     class(*), intent(in) :: model
     available=.true.
     select type(model)
@@ -186,21 +183,23 @@ contains
     class is(logistic_regression)
     type is(frozen_estimator)
       available=model%has_method('decision_function')
+    class is(dense_transformer)
+      available=model%bridge_supports('decision_function')
     class default
       available=base_decision(model)
     end select
   end function
-  subroutine check_x(x)
+  recursive subroutine check_x(x)
     type(feature_view),intent(in)::x
     if(associated(x%sparse))call x%sparse%validate()
     call require(x%n_rows>0.and.x%n_cols>0,'X must be nonempty')
   end subroutine
-  subroutine check_xy(x,n)
+  recursive subroutine check_xy(x,n)
     type(feature_view),intent(in)::x
     integer, intent(in) :: n
     call check_x(x);call require(x%n_rows==n,'X and y sample counts differ')
   end subroutine
-  subroutine fit_base(model,x,y,sample_weight)
+  recursive subroutine fit_base(model,x,y,sample_weight)
     class(*), intent(inout) :: model
     type(feature_view),intent(in)::x
     integer, intent(in) :: y(:)
@@ -242,7 +241,7 @@ contains
     end select
   end subroutine
 
-  function base_labels(model) result(labels)
+  recursive function base_labels(model) result(labels)
     class(*), intent(in) :: model
     integer, allocatable :: labels(:)
     select type(model)
@@ -278,7 +277,7 @@ contains
     end select
   end function
 
-  function response(model,x,raw_cv,method) result(values)
+  recursive function response(model,x,raw_cv,method) result(values)
     class(*), intent(in) :: model
     type(feature_view),intent(in)::x
     logical, optional, intent(in) :: raw_cv
@@ -349,7 +348,7 @@ contains
     if(.not.allocated(prob).and.size(labels)==1.and..not.raw) values=-values
   end function
 
-  subroutine sigmoid_fit(map,x,y,weights)
+  recursive subroutine sigmoid_fit(map,x,y,weights)
     type(calibration_map),intent(inout)::map
     real(dp),intent(in)::x(:),y(:),weights(:)
     integer,parameter::memory=10,n=2
@@ -414,7 +413,7 @@ contains
     end subroutine
   end subroutine
 
-  subroutine fit_maps(pair,scores,y,classes,method,weights)
+  recursive subroutine fit_maps(pair,scores,y,classes,method,weights)
     type(calibrated_pair), intent(inout) :: pair
     real(dp), intent(in) :: scores(:,:),weights(:)
     integer, intent(in) :: y(:),classes(:)
@@ -452,7 +451,7 @@ contains
     end do
   end subroutine
 
-  function stratified_folds(y,cv) result(folds)
+  recursive function stratified_folds(y,cv) result(folds)
     integer, intent(in) :: y(:),cv
     integer :: folds(size(y)),classes(size(y)),nclasses,i,c,offset,quota,f,j,used
     ! Encode classes by first appearance, as sklearn StratifiedKFold does.
@@ -481,7 +480,7 @@ contains
     end do
   end function
 
-  subroutine calibration_plan(self,y,folds)
+  recursive subroutine calibration_plan(self,y,folds)
     class(calibrated_classifier_cv),intent(inout)::self
     integer,intent(in)::y(:)
     type(index_split),allocatable,intent(out)::folds(:)
@@ -517,7 +516,7 @@ contains
     endif
     self%cv_splits_=folds
   end subroutine
-  subroutine calibrated_fit(self,x,y,estimator,sample_weight)
+  recursive subroutine calibrated_fit(self,x,y,estimator,sample_weight)
     class(calibrated_classifier_cv), intent(inout) :: self
     type(feature_view),intent(in)::x
     integer, intent(in) :: y(:)
@@ -647,7 +646,7 @@ contains
     self%fitted_=.true.
   end subroutine
 
-  function map_predict(map,x) result(values)
+  recursive function map_predict(map,x) result(values)
     type(calibration_map), intent(in) :: map
     real(dp), intent(in) :: x(:)
     real(dp), allocatable :: values(:)
@@ -676,7 +675,7 @@ contains
     end if
   end function
 
-  function calibrated_proba(self,x) result(prob)
+  recursive function calibrated_proba(self,x) result(prob)
     class(calibrated_classifier_cv), intent(in) :: self
     type(feature_view),intent(in)::x
     real(dp), allocatable :: prob(:,:),scores(:,:),current(:,:)

@@ -24367,3 +24367,33 @@ evidence/installed-source audits pass. Reports remain in
 validation/results/sgd_defaults and validation/results/sgd_defaults_legacy.
 MIT with retained BSD attribution; no new type, dependency, extension or push.
 Full sklearn API/storage/numerical translation remains unfinished.
+
+
+## 2026-12-11: Pipeline bases for probability calibration
+
+Added typed classifier-fit, storage-decision and pairwise-input-tag bridges for
+Pipeline calibration, including nested, prefit and FrozenEstimator-wrapped
+Pipelines. Fold preprocessing and clone resets preserve caller ownership.
+Source decision preference, ignored Pipeline fitting weights, first-step tags,
+leading passthrough behavior and pairwise column slicing are retained. Frozen
+classification fitting remains a no-op; CSR responses delegate through the
+wrapped model's supported storage interface. Calibration entry points support
+recursive typed composition calls.
+
+A full batch exposed missing PolynomialFeatures CSR composition methods despite
+existing direct sparse support. Added owned fit/map/fit-transform storage
+bridges preserving CSR/CSC metadata and a nested polynomial calibration
+regression. Failed batch/source snapshots remain retained separately. The
+5,104 raw Source configurations and tolerances were not changed to fit results.
+
+Fresh checked and scoped optimized profiles each pass thirty-five native suites,
+three rejection guards, 5,104 new reference configurations (2,084 matching
+rejections), 2,080 retained calibration-base cases and 1,200 retained CSR cases:
+8,384 configurations per profile, with zero field differences or current label
+gaps. Nine optimized modules match checked module hashes. Corrupted cached
+fixtures reject before native execution. All input/artifact/evidence audits
+pass; the entire owned workspace is removed and post-cleanup hashes pass.
+Evidence remains in validation/results/calibration_pipeline. Existing primitive,
+metadata-routing, warning and broader storage/numerical limits remain explicit.
+MIT with retained upstream BSD attribution; no new public type, dependency,
+extension algorithm or push. Full sklearn translation remains unfinished.

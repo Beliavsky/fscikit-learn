@@ -32485,3 +32485,35 @@ experiment, explicitly set `shuffle=.false.`.
 The native integer `random_state=0` remains a deterministic adaptation to
 Python's default `None`; matching a Source run requires the same explicit
 integer seed. Clone and warm-start controls retain their existing interfaces.
+
+
+### Pipelines as CalibratedClassifierCV base estimators (2026-12-11)
+
+`calibrated_classifier_cv%fit` accepts a native classifier `pipeline` with dense
+or CSR features, including nested Pipelines and prefit models. Each fold clones
+the Pipeline configuration and fits its preprocessing on that fold's training
+rows. Fitted caller models retain their learned state. Decision functions take
+precedence over probabilities, as in sklearn 1.6.1. Existing step, estimator,
+parameter and storage limits apply; classification targets are integer vectors.
+
+Calibration sample weights affect calibration. They are not passed to Pipeline
+fitting: sklearn 1.6.1 Pipeline.fit has no explicit sample_weight parameter under
+the default metadata-routing configuration. This includes preprocessing weights.
+The new typed classification/storage-decision bridges also support calibration
+responses from fitted FrozenEstimator-wrapped Pipelines. Frozen fitting remains
+a no-op. Available CSR responses depend on the wrapped estimator's storage API.
+
+Pairwise input tags recurse through Pipeline and FrozenEstimator. Pipeline uses
+the first step's tag; a leading None/passthrough step keeps the default false
+pairwise tag. Pairwise CV slicing preserves repeated requested columns. Source
+precomputed-kernel restrictions and prediction shape errors remain in force,
+including ensemble predictions that supply a full Gram query to a fold model
+expecting fewer training columns. Explicit ensemble=false full refitting can
+provide a valid full-width model within the primitive's existing storage limits.
+Python metadata-routing graphs and warning-object parity remain unfinished.
+
+
+PolynomialFeatures now supplies the owned storage bridges used by recursive
+Pipeline fitting and prediction. CSR inputs retain CSR outputs; intermediate
+CSC format metadata selects the existing CSC expansion and remains CSC-tagged.
+Dense and direct sparse polynomial APIs retain their existing interfaces.

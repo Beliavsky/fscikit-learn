@@ -6,6 +6,7 @@ module sklearn_pipeline
   use sklearn_transductive_composition,only:transductive_supported,fit_transductive_storage
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
   use sklearn_mixture_protocol,only:mixture_supported,component_predictor_supported
+  use sklearn_pairwise_protocol,only:component_pairwise
   use sklearn_common, only: dp,require,check_xy
   use sklearn_sparse,only:csr_matrix
   use sklearn_csc,only:csr_from_csc
@@ -68,6 +69,8 @@ module sklearn_pipeline
   contains
     procedure :: bridge_reset=>pipeline_reset_clone
     procedure :: bridge_fit_regression=>pipeline_bridge_fit
+    procedure :: bridge_fit_classification=>pipeline_bridge_fit_classification
+    procedure :: bridge_pairwise=>pipeline_pairwise
     procedure :: bridge_regression=>pipeline_bridge_regression
     procedure :: is_fitted=>pipeline_is_fitted
     procedure :: can_transform=>pipeline_can_transform
@@ -78,6 +81,7 @@ module sklearn_pipeline
     procedure :: bridge_predict=>pipeline_predict
     procedure :: bridge_component_labels=>pipeline_component_labels
     procedure :: bridge_component_proba=>pipeline_component_proba
+    procedure :: bridge_component_decision=>pipeline_component_decision
     procedure :: bridge_labels=>pipeline_labels
     procedure :: bridge_matrix=>pipeline_predict_matrix
     procedure :: bridge_proba=>pipeline_proba
@@ -187,6 +191,25 @@ contains
         call reset_recursive_fit(self%steps(i)%model)
       endif
     end do
+  end subroutine
+  recursive logical function pipeline_pairwise(self)result(value)
+    class(pipeline),intent(in)::self
+    value=.false.
+    if(.not.allocated(self%steps))return
+    if(size(self%steps)==0)return
+    ! Source uses the first step, including a leading passthrough/None step.
+    if(self%steps(1)%action/='model')return
+    if(allocated(self%steps(1)%model))value=component_pairwise(self%steps(1)%model)
+  end function
+  recursive subroutine pipeline_bridge_fit_classification(self,x,y,sample_weight)
+    class(pipeline),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input,result
+    call require(self%bridge_kind()==1,'Pipeline classifier bridge requires a classification tail')
+    input=x
+    call fit_storage_core(self,input,transform_final=.false.,z=result,yi=y,weights=sample_weight)
   end subroutine
   recursive subroutine pipeline_bridge_fit(self,x,y,vector_target,sample_weight)
     class(pipeline),intent(inout)::self
@@ -1910,13 +1933,25 @@ contains
     call require(self%bridge_supports('component_predict'),'Pipeline has no component response')
     response=response_storage_core(self,x,'predict');values=int(response%values(:,1))
   end function
+  recursive function pipeline_component_decision(self,x)result(values)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(matrix_prediction)::response
+    call require(self%bridge_supports('decision_function'),'Pipeline final estimator has no decision_function')
+    response=response_storage_core(self,x,'decision_function')
+    call require(allocated(response%values),'Pipeline decision response is a list')
+    values=response%values
+  end function
   recursive function pipeline_component_proba(self,x)result(values)
     class(pipeline),intent(in)::self
     type(composition_matrix),intent(in)::x
     real(dp),allocatable::values(:,:)
     type(matrix_prediction)::response
-    call require(self%bridge_supports('component_predict'),'Pipeline has no component response')
-    response=response_storage_core(self,x,'predict_proba');values=response%values
+    call require(self%bridge_supports('predict_proba'),'Pipeline final estimator has no predict_proba')
+    response=response_storage_core(self,x,'predict_proba')
+    call require(allocated(response%values),'Pipeline probability response is a list')
+    values=response%values
   end function
   recursive function pipeline_labels(self,x)result(values)
     class(pipeline),intent(in)::self
@@ -2317,6 +2352,7 @@ contains
     select case(name)
     case('fit');ok=.true.
     case('fit_regression');ok=estimator_kind(self)==2
+    case('fit_classification');ok=estimator_kind(self)==1
     case('get_feature_names_out');ok=.true.
     case('transform','fit_transform');ok=transform_supported(self)
     case('inverse_transform');ok=self%can_inverse()

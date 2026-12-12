@@ -6,6 +6,7 @@ module sklearn_polynomial
   use sklearn_csc,only:csc_matrix,csr_from_csc,csc_from_csr
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   use sklearn_feature_extraction, only: feature_string
+  use sklearn_feature_storage,only:composition_matrix,composition_validate
   use sklearn_transformer_protocol, only: dense_transformer
   use sklearn_stateless_preprocessing, only: sorted_sparse
   use sklearn_ieee_math, only: ieee_product,ieee_difference
@@ -23,6 +24,7 @@ module sklearn_polynomial
     procedure :: is_fitted=>bridge_fitted
     procedure :: bridge_features=>bridge_features
     procedure :: fit_data=>poly_fit
+    procedure :: fit_storage=>poly_fit_storage,fit_map_storage=>poly_fit_map_storage,map_storage=>poly_map_storage
     procedure, private :: fit_sparse=>poly_fit_sparse
     procedure,private::fit_csc=>poly_fit_csc,transform_csc=>poly_csc,fit_transform_csc=>poly_fit_transform_csc
     generic :: fit=>fit_data,fit_sparse,fit_csc
@@ -40,6 +42,44 @@ module sklearn_polynomial
     module procedure polynomial_array
   end interface
 contains
+  recursive subroutine poly_fit_storage(self,x,feature_names)
+    class(polynomial_features),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    call composition_validate(x)
+    if(allocated(x%sparse))then
+      if(x%source_format()==2)then
+        call self%fit(csc_from_csr(x%sparse),feature_names)
+      else
+        call self%fit(x%sparse,feature_names)
+      endif
+    else
+      call self%fit(x%dense,feature_names)
+    endif
+  end subroutine
+  recursive function poly_map_storage(self,x)result(z)
+    class(polynomial_features),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    call composition_validate(x)
+    if(allocated(x%sparse))then
+      if(x%source_format()==2)then
+        z%sparse=csr_from_csc(self%transform(csc_from_csr(x%sparse)))
+        call z%set_source_format(2)
+      else
+        z%sparse=self%transform(x%sparse)
+      endif
+    else
+      z%dense=self%transform(x%dense)
+    endif
+  end function
+  recursive function poly_fit_map_storage(self,x,feature_names)result(z)
+    class(polynomial_features),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::z
+    call self%fit_storage(x,feature_names);z=self%map_storage(x)
+  end function
   subroutine csc_data(x)
     type(csc_matrix),intent(in)::x
     call x%validate();call require(x%n_rows>0.and.x%n_cols>0,'polynomial input must be nonempty')
