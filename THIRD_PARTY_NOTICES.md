@@ -5382,3 +5382,13 @@ scikit-learn BSD-3-Clause notices. src/sklearn_impute_search.f90 implements
 original MIT typed parameter and constructor-only ownership adapters.
 Existing numerical imputation backends and attribution remain unchanged.
 No external dependency or additional algorithm is introduced.
+
+### IterativeImputer custom regressors and shared forest core (2026-12-12)
+
+Custom estimator cloning, fitting, sequence replay and posterior uncertainty
+follow sklearn 1.6.1 impute/_iterative.py under the retained scikit-learn
+BSD-3-Clause notices. src/sklearn_imputer_estimators.f90 supplies original MIT
+native ownership and estimator dispatch adapters. The existing forest body
+was moved unchanged from sklearn_ensemble.f90 into sklearn_forest_core.f90;
+its upstream attribution and licenses remain applicable. The public ensemble
+module retains its exports. No external dependency or algorithm is added.

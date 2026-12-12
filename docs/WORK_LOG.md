@@ -25271,3 +25271,17 @@ KNN/indicator groups each; maxima {'checked': 3.1086244689504383e-15, 'optimized
 compile failure corrected through public reset interface; evidence retained.
 Removed complete owned build (888294763 logical bytes), audited 526
 captured inputs and 769 retained evidence files. MIT/BSD notices retained.
+
+## 2026-12-12: IterativeImputer custom estimator families
+
+Added allocated custom regression prototypes and fitted per-feature models,
+sharing native dispatch and warm-start/optimizer resets. Kept the Bayesian
+legacy field/default; supported Bayesian/ARD/GPR/dummy posterior uncertainty
+and direct-transform RNG progression. Moved the exact unchanged forest body
+behind the public ensemble facade to avoid a dependency cycle.
+Checked and optimized: 12 suites, 2 guards, 133 strict new Source cases and
+324 retained Bayesian fixtures / 2592 groups each, including the four existing
+conditional covariance replays. New maxima: {'checked': 5.83610937354706e-12, 'optimized': 5.83610937354706e-12}. Corrected one stale
+optimized-harness module name; failure evidence retained, no numerical changes.
+Removed full owned workspace (774959531 logical bytes); audited 536
+captured inputs and 861 evidence files after cleanup. MIT/BSD retained.

@@ -22653,3 +22653,38 @@ supplied/learned names, names are x0, x1, ... . Empty-fit columns are omitted
 from names even when keep_empty_features retains their data columns, following
 sklearn 1.6.1. Indicator names use missingindicator_ plus the original input
 name. Composition naming delegates to this same getter.
+
+### IterativeImputer custom regression estimators (2026-12-12)
+
+Allocate model%base_estimator from a supported native regressor to select the
+sklearn estimator= behavior. An allocated base_estimator takes precedence over
+the retained model%estimator BayesianRidge field; deallocating it restores the
+existing Bayesian default interface. Each imputer_triplet owns its fitted
+base_estimator for custom fits. Its legacy estimator field is used only for
+the default Bayesian path. Existing fit/transform signatures are unchanged.
+
+The custom route shares native scalar-regressor dispatch, including linear
+regression families, KNN/radius regression, decision/extra trees, random/extra
+forests, bagging, boosting, MLP, SVR-family, dummy and Gaussian-process models.
+Only existing native estimator interfaces are supported; Python arbitrary
+objects, Pipeline bases, classifiers, multi-task-only matrix-target models,
+metadata routing and estimator factories remain outside this typed interface.
+Constructor controls and fitted prototypes are copied; existing reset hooks
+clear warm-start/optimizer state before each chained fit. The caller's
+prototype remains unchanged. Each sequence step owns a separate fitted copy;
+transform replays those models, without refitting or consulting later changes
+to the prototype. Copying a fitted imputer owns its sequence and RNG state.
+
+For sample_posterior=true, custom BayesianRidge, ARDRegression,
+GaussianProcessRegressor and DummyRegressor provide predictive uncertainty.
+DummyRegressor returns zero uncertainty and consumes no posterior draws.
+Other supported bases can fit deterministic imputations; requesting posterior
+prediction from a base without return_std support is a controlled rejection
+when predictions are needed, as in sklearn. Posterior RNG state continues to
+advance across direct transforms. Read-only composition adapters and typed
+IterativeImputer parameter routing are not added by this change.
+
+The public sklearn_ensemble exports are preserved. Forest implementation now
+resides in an internal sklearn_forest_core module so chained imputation can
+use forests without depending on preprocessing through the ensemble facade.
+The forest implementation body is unchanged.

@@ -13059,3 +13059,54 @@ binary hashes passed before removing the entire owned temporary workspace
 afterward. workspace_removed=true and post_cleanup_hash_audit=passed.
 API.md lists typed controls, naming/storage adaptations and remaining Python
 copy/sparse/callable-object and IterativeImputer routing limitations.
+
+## IterativeImputer custom regression estimators (2026-12-12)
+
+A fresh fpm public consumer passed 12 suites and 2 rejection checks. Optimized
+rebuilds of sklearn_forest_core, sklearn_imputer_estimators and
+sklearn_iterative_impute retained runtime/FP checks and matched checked public
+module hashes. The same suites/guards passed with these optimized objects.
+Suites cover custom imputation, the retained Bayesian default, classification/
+regression/joint forests, warm starts, missing-feature and sparse forests,
+bagging and the preceding imputer/kernel composition integrations.
+
+Each profile passed 133 sklearn 1.6.1 custom-estimator configurations, without
+numerical qualifications, at rtol=2e-9 / atol=2e-10. Maximum differences were
+5.83610937354706e-12 checked and 5.83610937354706e-12 optimized. Tested bases:
+Ridge, KNeighborsRegressor, DecisionTreeRegressor, ExtraTreesRegressor,
+RandomForestRegressor, DummyRegressor, LinearRegression, ElasticNet, SVR,
+SGDRegressor, BayesianRidge, ARDRegression and GaussianProcessRegressor.
+Cases include seeds 0/42, fresh/prefitted prototypes, warm starts, all-feature
+and sampled-neighbor/random-order chains, indicators, fit/query/repeated-query
+outputs, sequence feature/neighbor indices and zero-iteration shortcuts.
+Bayesian, ARD, GPR and dummy posterior routes are exercised. Prefitted caller
+prototype predictions are compared before and after fitting. Native tests
+also check independent sequence copies and retained prototype feature widths.
+Ridge posterior rejection is paired with Source's missing return_std error;
+the classifier-base rejection records the native regressor-only API boundary.
+
+The unchanged legacy Bayesian comparator passed 324 fixtures / 2592 result
+groups per profile with its existing gates and four explicitly recorded
+conditional covariance replays for non-unique wide thin-SVD null-space
+completion. Those certificates are not recategorized as raw Source equality.
+The new custom-estimator cases require direct Source equality within their
+stated floating-point gates.
+
+The forest implementation body matches git 9062a1a:src/sklearn_ensemble.f90
+exactly after its relocation to sklearn_forest_core.f90. The body checksum is
+recorded in report.json. The public ensemble facade re-exports the prior
+classes and reset entry point, avoiding a preprocessing/imputation cycle.
+
+The first profile attempt passed checked validation, then encountered a stale
+module name in the optimized build list. Correcting that harness list required
+no Fortran or tolerance changes. Its report and compiler logs remain under
+initial_optimized_build_list. The corrected full profile run passed.
+
+Reproduce with validation/build_iterative_estimators.py followed by
+validation/check_iterative_estimators.py. Evidence remains under
+validation/results/iterative_estimators. All 536 captured inputs and
+artifact/binary hashes passed before removal of the entire owned workspace
+(774959531 logical bytes). All 861 retained evidence hashes passed
+afterward; workspace_removed=true and post_cleanup_hash_audit=passed.
+API.md records custom/legacy field precedence, prototype ownership, supported
+posterior routes and remaining typed API limitations.

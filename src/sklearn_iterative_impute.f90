@@ -5,6 +5,8 @@ module sklearn_iterative_impute
   use sklearn_linear_model, only: bayesian_ridge
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_ieee_math, only: ieee_mean,ieee_difference,ieee_quotient
+  use sklearn_imputer_estimators,only:imputer_estimator_supported,clone_imputer_estimator,fit_imputer_estimator, &
+    predict_imputer_estimator,imputer_estimator_std
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_nan,ieee_is_finite
   implicit none
@@ -14,6 +16,7 @@ module sklearn_iterative_impute
     integer :: feat_idx=0
     integer, allocatable :: neighbor_feat_idx(:)
     type(bayesian_ridge) :: estimator
+    class(*),allocatable::base_estimator
   end type
   type :: iterative_imputer
     integer :: max_iter=10,n_nearest_features=0,random_state=0
@@ -25,6 +28,7 @@ module sklearn_iterative_impute
     logical :: sample_posterior=.false.,missing_is_nan=.true.,converged_=.false.
     integer :: n_features_in_=0,n_features_with_missing_=0,n_iter_=0
     type(bayesian_ridge) :: estimator
+    class(*),allocatable::base_estimator
     type(imputer_triplet), allocatable :: imputation_sequence_(:)
     real(dp), allocatable :: initial_statistics_(:)
     integer, allocatable :: valid_features_(:),indicator_features_(:)
@@ -66,6 +70,8 @@ contains
     call require(any(self%imputation_order==[character(16)::'ascending','descending','roman','arabic','random']), &
       'IterativeImputer unknown imputation order')
     call require(ieee_is_finite(self%fill_value),'IterativeImputer fill_value must be finite')
+    if(allocated(self%base_estimator))call require(imputer_estimator_supported(self%base_estimator), &
+      'IterativeImputer unsupported base estimator')
   end subroutine
   function initialize(self,x,mask) result(z)
     class(iterative_imputer), intent(in) :: self
@@ -194,15 +200,29 @@ contains
     k=triplet%feat_idx; n=size(z,1)
     observed=pack([(j,j=1,n)],.not.mask(:,k)); missing=pack([(j,j=1,n)],mask(:,k))
     if(training) then
-      triplet%estimator=self%estimator
-      call triplet%estimator%fit(z(observed,triplet%neighbor_feat_idx),z(observed,k))
+      if(allocated(self%base_estimator))then
+        call clone_imputer_estimator(self%base_estimator,triplet%base_estimator)
+        call fit_imputer_estimator(triplet%base_estimator,z(observed,triplet%neighbor_feat_idx),z(observed,k))
+      else
+        triplet%estimator=self%estimator
+        call triplet%estimator%fit(z(observed,triplet%neighbor_feat_idx),z(observed,k))
+      end if
     end if
     if(size(missing)==0) return
-    x=z(missing,triplet%neighbor_feat_idx); prediction=triplet%estimator%predict(x)
+    x=z(missing,triplet%neighbor_feat_idx)
+    if(allocated(triplet%base_estimator))then
+      prediction=predict_imputer_estimator(triplet%base_estimator,x)
+    else
+      prediction=triplet%estimator%predict(x)
+    end if
     call require(all(ieee_is_finite(prediction)),'IterativeImputer prediction exceeds finite working range')
     low=self%lower_(k); high=self%upper_(k)
     if(self%sample_posterior) then
-      sigma=triplet%estimator%predict_std(x)
+      if(allocated(triplet%base_estimator))then
+        sigma=imputer_estimator_std(triplet%base_estimator,x)
+      else
+        sigma=triplet%estimator%predict_std(x)
+      end if
       call require(all(ieee_is_finite(sigma)),'IterativeImputer posterior uncertainty exceeds finite working range')
       do j=1,size(missing)
         v=prediction(j)

@@ -33364,3 +33364,32 @@ indicator result groups. Maximum new-case absolute differences were
 3.1086244689504383e-15 (checked) and 3.1086244689504383e-15 (optimized).
 The complete owned workspace was removed (888294763 logical bytes), with all
 769 retained evidence hashes passing after cleanup. See VALIDATION.md.
+
+## IterativeImputer custom regression estimators (2026-12-12)
+
+Chained imputation now accepts an allocated native base_estimator in addition
+to its retained BayesianRidge prototype field. The native scalar-regressor
+families share fit/predict dispatch; random/extra forests, bagging and radius
+regression are included. Each feature fit clones the prototype, resets known
+warm-start/optimizer state and stores its own fitted model in the learned
+sequence. Caller prototypes are preserved. Transform replays the learned
+sequence and advances the existing imputer RNG for posterior samples.
+BayesianRidge, ARDRegression, GaussianProcessRegressor and DummyRegressor have
+posterior-uncertainty routes; other bases reject unsupported posterior calls.
+
+This extends the existing sklearn algorithm rather than the public algorithm
+inventory. The public ensemble facade retains its exports while its forest
+implementation body is moved unchanged to an internal core module to avoid
+an imputation/preprocessing dependency cycle. Python estimator objects,
+classifier or Pipeline bases, metadata routing and typed IterativeImputer
+composition/search routing remain outside this native interface. API.md
+records ownership, precedence, posterior and legacy-field contracts.
+
+Checked and optimized validation each passed 12 native suites, 2 guards,
+133 strict custom-estimator sklearn 1.6.1 configurations and the retained
+324 Bayesian fixtures / 2592 result groups. The four existing conditional
+covariance replays remain explicitly recorded in each profile. New cases
+have no numerical qualifications; maximum differences were 5.83610937354706e-12
+checked and 5.83610937354706e-12 optimized. The complete owned workspace was
+removed (774959531 logical bytes); 861 retained evidence hashes passed
+after cleanup. See VALIDATION.md.
