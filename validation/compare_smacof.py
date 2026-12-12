@@ -46,9 +46,6 @@ def main():
  cases=[];calls=hits=0
  for index,c in enumerate(fixtures(args.smoke)):
   d,init=c['d'],c['init'];n=len(d);initial=0 if init is None else init.shape[1]
-  # The existing native MDS class retains stricter precomputed-input controls
-  # and its documented zero-matrix shortcut. The functional grid above is complete.
-  if args.estimator and (n<2 or np.any(d<0) or np.any(np.diag(d)!=0) or not np.all(abs(d-d.T)<=1.e-10*np.maximum(1.,np.maximum(abs(d),abs(d.T)))) or not np.any(d)):continue
   lines=[f'{n} {c["k"]} {initial} {int(c["metric"])} {c["seed"]} {c["runs"]} {c["limit"]} {c["eps"]} {c["normalized"]}']
   lines+=[' '.join(map(str,row))for row in d]
   if init is not None:lines+=[' '.join(map(str,row))for row in init]

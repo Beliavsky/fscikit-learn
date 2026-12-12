@@ -91,7 +91,7 @@ contains
   call require(runs>=1,'SMACOF n_init must be positive')
   call require(limit>=1,'SMACOF max_iter must be positive')
   call require(seed>=0,'SMACOF random_state must be nonnegative')
-  call require(.not.ieee_is_nan(tolerance).and.tolerance>=0,'SMACOF eps must be nonnegative')
+  call require(ieee_is_finite(tolerance).and.tolerance>=0,'SMACOF eps must be finite and nonnegative')
   call require(any(normalized==[character(5)::'auto','true','false']),'invalid SMACOF normalized_stress')
   fit%normalized_stress=normalized=='true'.or.(normalized=='auto'.and..not.metric_)
   call require(.not.(fit%normalized_stress.and.metric_),'normalized stress requires nonmetric SMACOF')

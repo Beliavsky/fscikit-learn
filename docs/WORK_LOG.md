@@ -25104,3 +25104,48 @@ post-cleanup audit. About 16.5 GiB free remained. Reports are local and ignored
 under validation/results/lle_function. Reproduce with
 validation/build_lle_function.py then validation/check_lle_function.py;
 validation/compare_lle_function.py performs the independent Source comparisons.
+
+## MDS input fidelity and zero-distance iterations (2026-12-12)
+
+Removed estimator-only precomputed restrictions on signed dissimilarities,
+nonzero diagonal entries and asymmetry stricter than shared SMACOF. MDS now
+accepts one sample, records n_features_in_ from the original input, and uses
+the common SMACOF loop instead of its zero-distance shortcut. Zero-distance
+metric fits therefore report Source max_iter exhaustion rather than an
+invented one-step convergence result; embedding/stress remain zero and native
+IEEE state is preserved. Public SMACOF now rejects infinite eps, matching
+Source public parameter validation. MDS retains the exact input matrix and
+does not symmetrize it. Existing shape/symmetry, initialization, finite-data,
+normalization and nonmetric-empty-observation rejections remain in effect.
+Earlier API notes about stricter MDS input checks/zero shortcuts are superseded.
+
+Removed the legacy estimator-domain skip from compare_smacof.py. Checked and
+scoped -O3 builds each passed eight native suites, seven explicit guards,
+2,943 MDS estimator configurations and 2,943 functional SMACOF configurations,
+plus 16 retained invalid-input checks. Each API accepted 2,913 and rejected 30
+in agreement with installed sklearn 1.6.1. Complete grids cover sample counts
+1/2/7/17/33, embedding dimensions 1/2/9, supplied initialization overriding
+embedding width, metric/nonmetric and raw/normalized stress, seeds 0/7/42,
+restarts, stopping, zero/missing/tied/signed/diagonal/near-symmetric
+precomputed data and collapsed initializations. Previously excluded MDS inputs
+are now tested. Embeddings/stress use rtol=atol=3e-8 with matching NaN handling;
+shape, iteration and restart metadata are exact. Maximum scaled error
+abs(native-source)/(1+abs(source)) was 7.948034936014088e-15 for both APIs and
+both profiles. There were no qualifications or unexplained differences.
+
+Native guards additionally cover signed-seed validation on zero data,
+nonfinite estimator/functional eps, invalid square/symmetry/initialization
+shapes and nonmetric zero dissimilarities. Metadata and IEEE-state checks
+cover one-sample Euclidean/precomputed and zero-distance metric fits. Existing
+MDS/SMACOF, graph/spectral and LLE suites passed. Optimized checks reused all
+2,943 verified Source cache entries per API, with identical cache hashes and
+zero new Source calls.
+
+Input/artifact/binary SHA-256 audits passed with inputs frozen during live
+validation. Removed the complete owned temporary workspace (249,743,973
+logical bytes); all 61 retained evidence files passed the post-cleanup hash
+audit. About 16.4 GiB free remained. Reports/caches remain local and ignored
+under validation/results/mds_contract. Reproduce with
+validation/build_mds_contract.py then validation/check_mds_contract.py; the
+latter runs the complete compare_smacof.py grids for both APIs and the retained
+check_smacof_invalid_inputs.py oracle. Existing MIT/BSD attribution is unchanged.

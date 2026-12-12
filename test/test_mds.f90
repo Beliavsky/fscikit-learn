@@ -31,6 +31,6 @@ program test_mds
   call require(maxval(abs(z-again))<1.e-10_dp,'nonmetric MDS depends on dissimilarity order')
   call require(model%stress_>=0.and.model%stress_<1,'nonmetric normalized stress range')
   model%metric=.true.; d=0; z=model%fit_transform(d)
-  call require(maxval(abs(z))==0.and.model%stress_==0,'zero metric dissimilarities handled without division')
+  call require(maxval(abs(z))==0.and.model%stress_==0,'zero metric dissimilarities match Source embedding/stress')
   print *, 'multidimensional scaling: PASS'
 end program

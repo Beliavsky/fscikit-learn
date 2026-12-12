@@ -22374,3 +22374,20 @@ Source large-modified-LLE cutoff qualifications, integer-seed/default-None
 adaptation and untranslated job-count controls retain the limits documented
 in the solver section above. The internal neighbor-input bridge is hidden
 from the sklearn facade and is not an additional estimator or algorithm.
+
+### MDS precomputed inputs and degenerate fits (2026-12-12)
+
+MDS now delegates precomputed-data validation to the shared SMACOF contract.
+Finite signed dissimilarities, nonzero diagonal entries and small asymmetries
+accepted by sklearn 1.6.1 are accepted here. Square shape and the existing
+SMACOF symmetry tolerance still apply; raw input is retained without
+symmetrization. This supersedes earlier notes about nonnegative/zero-diagonal
+or stricter MDS symmetry requirements.
+
+The estimator accepts one sample and supplies n_features_in_ from the original
+input width. Its former metric zero-distance shortcut is removed. Zero-dissimilarity metric problems, including one-sample Euclidean fits,
+run the shared SMACOF loop and report Source's
+iteration count, including exhausting max_iter when normalized convergence
+ratios are NaN; embedding and stress remain zero in these cases. Native IEEE
+state is restored by the shared fitter. Nonmetric all-zero dissimilarities
+remain rejected. Both public SMACOF and MDS reject nonfinite eps.
