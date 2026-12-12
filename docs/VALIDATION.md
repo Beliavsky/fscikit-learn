@@ -12091,3 +12091,45 @@ The final report passed with the owned temporary workspace removed, reclaiming
 post-cleanup hash audit. Evidence remains local and ignored by git at
 validation/results/gp_composition/. Approximately 18.3 GiB was free afterward.
 Original integration is MIT; upstream scikit-learn BSD attribution is retained.
+
+
+## Gaussian-process independent outputs and chains (2026-12-11)
+
+Added dense GPR/GPC adapters to MultiOutputRegressor, MultiOutputClassifier,
+RegressorChain and ClassifierChain. Head/fold fitting uses fresh parameter-only
+GP copies; predictions, class sets and augmented feature widths route through
+the corresponding primitive GP implementation. Chain response preference lists
+skip GPC's unavailable decision_function and predict_log_proba. Existing order,
+CV and clone semantics are preserved. GP weights, partial_fit, primitive sparse
+input and invalid CV alpha-array lengths retain their Source failures.
+
+The new native GP multioutput suite checks cold independent heads, owned fitted
+copies, per-head classes and probabilities, reverse/CV chains, response-method
+preferences and preservation of fitted caller state. Checked and scoped optimized
+profiles each passed 53 native suites, seven rejection guards and 1,062 raw
+sklearn 1.6.1 reference configurations: 910 accepted cases and 152 matching
+rejections, with zero differences. Classification predictions, class sets,
+response methods, feature widths and order are compared exactly; regression
+predictions, probabilities and supported scores use atol=rtol=2e-7. Comparisons
+include scalar and per-observation noise, normalization, fixed kernels, one or
+three outputs, natural/reversed/random order, integer CV, explicit folds with
+reversed indices and repeated training rows, and class-method preference lists.
+Multiclass-multioutput classification scores remain outside the Source score
+comparison; supported binary indicator scores are compared. Caller preservation
+is checked in every accepted reference case. The optimized multioutput module's
+interface hash matches the checked build.
+
+Validation uses build_gp_multioutput.py, check_gp_multioutput.py,
+compare_gp_multioutput.py and reference_gp_multioutput_driver.f90. An initial
+rejection-guard label incorrectly expected CSR instead of sparse in an existing
+diagnostic. The builder snapshot and report are retained locally; the expected
+label was corrected and the same workspace rerun, with all final guards passing.
+The altered-cache negative control rejected the fixture hash before native
+execution. No numerical implementation adjustment was needed after reference
+comparison. Existing MIT and upstream BSD attribution remain applicable; no
+algorithm extension or runtime dependency was added.
+
+Final report: passed. Removed the owned temporary workspace, reclaiming
+2,994,547,827 logical bytes. All 10,814 retained evidence files passed the
+post-cleanup hash audit. Evidence remains local and ignored by git under
+validation/results/gp_multioutput/. Approximately 17.8 GiB free afterward.

@@ -1,6 +1,7 @@
 ! Independent-output wrappers adapted from sklearn 1.6.1 multioutput.py.
 ! BSD attribution: THIRD_PARTY_NOTICES.md and LICENSES/scikit-learn-COPYING.
 module sklearn_multioutput
+  use sklearn_gaussian_process,only:gaussian_process_regressor,gaussian_process_classifier
   use sklearn_bagging,only:bagging_classifier,bagging_regressor,reset_bagging_fit,bagging_has_decision
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit,gradient_boosting_regressor,gradient_boosting_classifier
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
@@ -160,6 +161,9 @@ contains
     class(*), intent(in) :: model
     logical, intent(in) :: weighted,streaming
     select type(model)
+    type is(gaussian_process_regressor)
+      call require(.not.streaming,'GPR has no partial_fit')
+      call require(.not.weighted,'GPR fit has no sample_weight in sklearn 1.6.1');return
     type is(bagging_regressor)
       call require(.not.streaming,'Bagging base has no partial_fit');return
     type is(svr)
@@ -202,6 +206,8 @@ contains
     real(dp), intent(in), optional :: weights(:)
     logical, intent(in) :: streaming
     select type(model)
+    type is(gaussian_process_regressor)
+      call reset_sgd_fit(model);call model%fit(x,y)
     type is(bagging_regressor)
       call require(.not.streaming,'Bagging base has no partial_fit')
       call reset_bagging_fit(model);call model%fit(x,y,sample_weight=weights)
@@ -366,6 +372,9 @@ contains
     class(*), intent(in) :: model
     logical, intent(in) :: weighted,streaming
     select type(model)
+    type is(gaussian_process_classifier)
+      call require(.not.streaming,'GPC has no partial_fit')
+      call require(.not.weighted,'GPC fit has no sample_weight in sklearn 1.6.1');return
     type is(bagging_classifier)
       call require(.not.streaming,'Bagging base has no partial_fit');return
     type is(mlp_classifier)
@@ -407,6 +416,8 @@ contains
     logical, intent(in) :: streaming
     integer, intent(in), optional :: classes(:)
     select type(model)
+    type is(gaussian_process_classifier)
+      call reset_sgd_fit(model);call model%fit(x,y)
     type is(bagging_classifier)
       call require(.not.streaming,'Bagging base has no partial_fit')
       call reset_bagging_fit(model);call model%fit(x,y,sample_weight=weights)
@@ -474,6 +485,7 @@ contains
     class(*), intent(in) :: model
     integer, allocatable :: labels(:)
     select type(model)
+    type is(gaussian_process_classifier);labels=model%classes_
     type is(bagging_classifier);labels=model%classes_
     type is(mlp_classifier);labels=model%classes_
     type is(hist_gradient_boosting_classifier)
@@ -569,6 +581,7 @@ contains
     allocate(y(size(x,1),self%n_outputs_))
     do j=1,self%n_outputs_
       select type(model=>self%estimators_(j)%estimator_)
+      type is(gaussian_process_classifier);y(:,j)=model%predict(x)
       type is(bagging_classifier);y(:,j)=model%predict(x)
     type is(mlp_classifier);y(:,j)=model%predict(x)
     type is(hist_gradient_boosting_classifier)
@@ -606,6 +619,7 @@ contains
     do j=1,self%n_outputs_
       prob(j)%classes=clf_classes(self%estimators_(j)%estimator_)
       select type(model=>self%estimators_(j)%estimator_)
+      type is(gaussian_process_classifier);prob(j)%values=model%predict_proba(x)
       type is(bagging_classifier);prob(j)%values=model%predict_proba(x)
       type is(perceptron)
         call require(.false.,'multioutput Perceptron has no predict_proba')
@@ -648,6 +662,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
     select type(model)
+    type is(gaussian_process_regressor);y=model%predict(x)
     type is(bagging_regressor);y=model%predict(x)
     type is(svr);y=model%predict(x)
     type is(nu_svr);y=model%predict(x)
@@ -792,6 +807,8 @@ contains
     case('predict_proba','predict_log_proba')
       available=.true.
       select type(model)
+      type is(gaussian_process_classifier)
+        available=method=='predict_proba'
       type is(hist_gradient_boosting_classifier)
         available=method=='predict_proba'
       type is(perceptron)
@@ -871,6 +888,12 @@ contains
     end if
     if(method=='predict') allocate(values(size(x,1),1))
     select type(model)
+    type is(gaussian_process_classifier)
+      if(method=='predict')then
+        values(:,1)=real(model%predict(x),dp)
+      else
+        values=model%predict_proba(x)
+      endif
     type is(perceptron)
       values(:,1)=real(model%predict(x),dp)
     type is(passive_aggressive_classifier)

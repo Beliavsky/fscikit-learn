@@ -21995,3 +21995,27 @@ preserved. Existing optimizer and numerical limits remain documented; the
 native optimizer default remains 'none', and direct Source reference fixtures
 explicitly select optimizer=None. Native integer random_state remains an
 explicit deterministic adaptation to Python's None default.
+
+
+### Gaussian processes in independent multioutput and chains (2026-12-11)
+
+Dense MultiOutputRegressor and RegressorChain accept GaussianProcessRegressor;
+MultiOutputClassifier and ClassifierChain accept GaussianProcessClassifier.
+This supersedes the earlier GP note about those wrappers' separate whitelists.
+Each output/fold trains a fresh parameter-only GP clone, preserving fitted caller
+state. Independent heads retain their own class sets; chains restore requested
+output order and retain the fitted heads' augmented feature widths.
+
+Existing explicit/reversed/random order and integer/explicit CV fold controls
+remain available. GPC supports predict and predict_proba chain features;
+method preference lists skip its unavailable decision_function and
+predict_log_proba. Existing binary probability-chain limits still apply.
+Multiclass one_vs_one GPC can predict labels but retains its probability error.
+
+GP sample_weight fitting, partial_fit and primitive sparse inputs remain
+unsupported, matching sklearn 1.6.1. GPR alpha arrays are cloned unchanged;
+a full-data noise array is not silently sliced to CV fold length, so the Source
+length mismatch is retained when folds have different sample counts. Existing
+kernel dimensionality, optimizer, numeric-label and numerical limits apply.
+Multioutput classification score comparisons cover supported binary indicator
+targets; the existing native multiclass-multioutput score adaptation is unchanged.
