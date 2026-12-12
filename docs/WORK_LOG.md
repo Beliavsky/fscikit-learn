@@ -25312,3 +25312,26 @@ cases each. Retained fixture and stalled-score diagnostics; fixed integer-
 matrix mutable delegation and evaluated driver scores outside write statements.
 Removed complete owned build (1577997889 logical bytes); audited 548
 captured inputs and 1956 retained evidence files. MIT/BSD retained.
+
+
+## 2026-12-12 - Stateful Pipeline search scoring
+
+Implemented owned mutable scalar/matrix Pipeline CV scoring for default,
+named and make_scorer metrics; processed responses are reused per method
+within a scoring group and reset between test/train groups. Added mutable
+best-estimator score/predict/probability/decision/matrix response APIs.
+Retained callback mutability boundaries and documented remaining wrappers.
+
+Checked and optimized builds each passed 10 suites, 144 new Source cases,
+324 Bayesian fixtures / 2592 groups (four existing conditional covariance
+replays), 133 custom-estimator, 74 parameter/name/search and 104 composition
+cases. New maximum finite difference: 5.329070518200751e-15 in both profiles;
+no tolerance changes or new numeric qualifications. A single-class query
+fixture was corrected in both languages; initial Source failure evidence
+is retained. Updated API, coverage, validation and BSD/MIT attribution.
+
+All 545 captured inputs, 346 artifacts and 30 binaries passed audits.
+Removed the entire owned build workspace (1374527371 logical bytes).
+All 2923 retained evidence hashes passed after cleanup. Reports remain in
+validation/results/mutable_search_scoring. No push; full translation goal
+remains active.

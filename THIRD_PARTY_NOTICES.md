@@ -5410,3 +5410,13 @@ retained scikit-learn BSD-3-Clause notices. New internal iterative adapters,
 mutable typed dispatch and owned recursive RNG evaluation are original MIT
 contributions. Existing numerical estimators and attribution are unchanged;
 no dependency or additional algorithm is introduced.
+
+
+### Stateful Pipeline search scoring (2026-12-12)
+
+Fold evaluation and processed-response reuse follow sklearn 1.6.1
+model_selection/_validation.py, metrics/_scorer.py and utils/_response.py
+under the retained scikit-learn BSD-3-Clause notices. Typed mutable-owner
+routing, response-cache storage and best-estimator query adapters are
+original MIT contributions. Existing estimator licenses and attribution
+remain applicable. No additional dependency or algorithm is introduced.

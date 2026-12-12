@@ -12,7 +12,7 @@ module sklearn_search
   use sklearn_mixture_protocol,only:component_predictor_supported,component_probability_supported
   use sklearn_frozen,only:frozen_estimator
   use sklearn_feature_storage,only:composition_matrix
-  use sklearn_pipeline,only:inverse_model,inverse_supported
+  use sklearn_pipeline,only:pipeline,inverse_model,inverse_supported
   use sklearn_sequential_selection,only:sequential_feature_selector
   use sklearn_recursive_selection,only:rfe
   use sklearn_parameter_space
@@ -23,7 +23,9 @@ module sklearn_search
     matrix_model_pairwise,matrix_integer_labels,matrix_model_score,matrix_model_predict,matrix_model_response, &
     matrix_model_check_scoring,matrix_search_prediction=>matrix_prediction
   use sklearn_matrix_scorers,only:native_matrix_score
-  use sklearn_metric_scorers,only:metric_scorer
+  use sklearn_metric_scorers,only:metric_scorer,metric_response,make_scorer
+  use sklearn_named_metrics,only:known_scorer,is_regression_scorer,named_regression_score,named_label_score
+  use sklearn_matrix_responses,only:matrix_response_score,is_matrix_response_scorer
   use sklearn_mlp_adapters,only:reset_mlp_fit
   use sklearn_ieee_math, only: ieee_mean,ieee_difference,ieee_product
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_positive_inf
@@ -88,6 +90,10 @@ module sklearn_search
       type(search_cv_results), intent(in) :: results
     end function
   end interface
+  type::scoring_response_cache
+    type(metric_response)::response(3)
+    logical::ready(3)=.false.
+  end type
   type :: search_scorer
     character(64) :: name='score',scoring='auto'
     procedure(search_score_function), pointer, nopass :: func=>null()
@@ -118,6 +124,15 @@ module sklearn_search
     procedure(search_refit_function), pointer, nopass :: refit_func=>null()
     logical, private :: fitted_=.false.,classifier_=.false.,matrix_target_=.false.
   contains
+    procedure,private::score_real_mutable,score_integer_mutable,score_real_matrix_mutable,score_integer_matrix_mutable,score_logical_matrix_mutable
+    generic::score_mutable=>score_real_mutable,score_integer_mutable,score_real_matrix_mutable,score_integer_matrix_mutable,score_logical_matrix_mutable
+    procedure::predict_mutable
+    procedure::predict_class_mutable
+    procedure::predict_proba_mutable
+    procedure::decision_function_mutable
+    procedure::predict_matrix_mutable
+    procedure::predict_class_matrix_mutable
+    procedure::matrix_response_mutable
     procedure :: fit_real,fit_integer,fit_real_matrix,fit_integer_matrix,fit_logical_matrix
     generic :: fit=>fit_real,fit_integer,fit_real_matrix,fit_integer_matrix,fit_logical_matrix
     procedure::transform,transform_mixed,inverse_transform,score_samples
@@ -586,6 +601,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: yr(:),sample_weight(:)
     integer, optional, intent(in) :: yi(:)
+    type(scoring_response_cache)::response_cache
     type(kfold) :: splitter
     type(parameter_set), allocatable :: candidates(:)
     type(search_cv_results) :: empty
@@ -659,13 +675,15 @@ contains
           call train_candidate(self,model,candidates(i),x,train_y,train_labels,weights,train=fold%train)
           self%cv_results_%fit_time(i,j)=elapsed_clock(start)
           call system_clock(start)
+          response_cache=scoring_response_cache()
           do k=1,nm
-            self%cv_results_%split_test_score(i,j,k)=evaluate(self%scorers_(k),model,slice_search_x(model,x,fold%test,fold%train),test_y,test_labels)
+            self%cv_results_%split_test_score(i,j,k)=evaluate_mutable(self%scorers_(k),model,response_cache,slice_search_x(model,x,fold%test,fold%train),test_y,test_labels)
           end do
           self%cv_results_%score_time(i,j)=elapsed_clock(start)
           if(self%return_train_score) then
+            response_cache=scoring_response_cache()
             do k=1,nm
-              self%cv_results_%split_train_score(i,j,k)=evaluate(self%scorers_(k),model,slice_search_x(model,x,fold%train,fold%train), &
+              self%cv_results_%split_train_score(i,j,k)=evaluate_mutable(self%scorers_(k),model,response_cache,slice_search_x(model,x,fold%train,fold%train), &
                 train_y,train_labels)
             end do
           end if
@@ -938,6 +956,7 @@ contains
     class(grid_search_cv),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
+    type(scoring_response_cache)::response_cache
     type(kfold)::splitter
     type(parameter_set),allocatable::candidates(:)
     type(search_cv_results)::empty
@@ -1002,15 +1021,17 @@ contains
           train_x=matrix_search_slice(x,fold%train,fold%train,pairwise)
           test_x=matrix_search_slice(x,fold%test,fold%train,pairwise)
           call system_clock(start)
+          response_cache=scoring_response_cache()
           do k=1,nm
             self%cv_results_%split_test_score(i,j,k)= &
-              evaluate_matrix_search(self,self%scorers_(k),model,test_x,y(fold%test,:))
+              evaluate_matrix_mutable(self,self%scorers_(k),model,response_cache,test_x,y(fold%test,:))
           end do
           self%cv_results_%score_time(i,j)=elapsed_clock(start)
           if(self%return_train_score) then
+            response_cache=scoring_response_cache()
             do k=1,nm
               self%cv_results_%split_train_score(i,j,k)= &
-                evaluate_matrix_search(self,self%scorers_(k),model,train_x,y(fold%train,:))
+                evaluate_matrix_mutable(self,self%scorers_(k),model,response_cache,train_x,y(fold%train,:))
             end do
           end if
         end associate
@@ -1113,5 +1134,297 @@ contains
     call require(self%matrix_target_,'matrix score requires matrix-target search')
     call require(self%refit_metric_>0,'search score needs a selected refit metric')
     value=evaluate_matrix_search(self,self%scorers_(self%refit_metric_),self%best_estimator_,x,merge(1._dp,0._dp,y))
+  end function
+
+  real(dp)function unused_response_metric(y,response,kwargs,sample_weight)result(value)
+    real(dp),intent(in)::y(:,:)
+    type(metric_response),intent(in)::response
+    type(parameter_set),intent(in)::kwargs
+    real(dp),optional,intent(in)::sample_weight(:)
+    value=0
+  end function
+  function response_processor(scorer)result(processor)
+    type(search_scorer),intent(in)::scorer
+    type(metric_scorer)::processor
+    type(parameter_set)::kwargs
+    if(scorer%metric%configured())then
+      processor=scorer%metric;return
+    end if
+    if(scorer%scoring=='average_precision')then
+      allocate(kwargs%items(1));kwargs%items(1)%name='pos_label';kwargs%items(1)%value=param(1)
+    end if
+    if(is_matrix_response_scorer(scorer%scoring))then
+      if(scorer%scoring=='roc_auc'.or.scorer%scoring=='average_precision'.or.scorer%scoring=='top_k_accuracy')then
+        processor=make_scorer(unused_response_metric,[character(24)::'decision_function','predict_proba'],kwargs=kwargs)
+      else
+        processor=make_scorer(unused_response_metric,'predict_proba',kwargs=kwargs)
+      end if
+    else
+      processor=make_scorer(unused_response_metric,'predict',kwargs=kwargs)
+    end if
+  end function
+  function cached_pipeline_response(processor,model,x,cache)result(response)
+    type(metric_scorer),intent(in)::processor
+    class(pipeline),intent(inout)::model
+    real(dp),intent(in)::x(:,:)
+    type(scoring_response_cache),intent(inout)::cache
+    type(metric_response)::raw,response
+    character(:),allocatable::method
+    integer::slot
+    method=processor%selected_method(model)
+    select case(method)
+    case('predict');slot=1
+    case('predict_proba');slot=2
+    case('decision_function');slot=3
+    case default;call require(.false.,'unsupported mutable scorer response method')
+    end select
+    if(.not.cache%ready(slot))then
+      if(method=='predict'.and.model%bridge_kind()/=1)then
+        raw%values=model%predict_matrix_mutable(x);raw%vector_response=model%target_rank_/=2
+      else
+        raw=model%response_matrix_mutable(x,method)
+      end if
+      ! Source _cached_call caches the first processed response per method,
+      ! including its first scorer's positive-label choice.
+      cache%response(slot)=processor%prepare_response(model,x,raw)
+      cache%ready(slot)=.true.
+    end if
+    response=cache%response(slot)
+  end function
+  real(dp)function named_prepared_score(model,x,scoring,response,yr,yi)result(value)
+    class(*),intent(in)::model
+    real(dp),intent(in)::x(:,:)
+    character(*),intent(in)::scoring
+    type(metric_response),intent(in)::response
+    real(dp),optional,intent(in)::yr(:)
+    integer,optional,intent(in)::yi(:)
+    real(dp),allocatable::target(:)
+    integer,allocatable::observed(:),predicted(:)
+    call require(known_scorer(scoring),'unsupported native named scorer')
+    call require(present(yr).neqv.present(yi),'search scoring requires exactly one target')
+    if(is_regression_scorer(scoring))then
+      if(present(yr))then
+        target=yr
+      else
+        target=real(yi,dp)
+      end if
+      value=named_regression_score(scoring,target,response%values(:,1));return
+    end if
+    if(present(yi))then
+      observed=yi
+    else
+      observed=integral_labels(yr)
+    end if
+    if(is_matrix_response_scorer(scoring))then
+      call require(search_classifier(model),'probability/decision scorer requires a classifier')
+      value=matrix_response_score(model,x,scoring,reshape(observed,[size(observed),1]),prepared_response=response)
+    else
+      predicted=integral_labels(response%values(:,1));value=named_label_score(scoring,observed,predicted)
+    end if
+  end function
+  real(dp)function evaluate_mutable(scorer,model,cache,x,yr,yi)result(value)
+    type(search_scorer),intent(in)::scorer
+    class(*),intent(inout)::model
+    type(scoring_response_cache),intent(inout)::cache
+    real(dp),intent(in)::x(:,:)
+    real(dp),optional,intent(in)::yr(:)
+    integer,optional,intent(in)::yi(:)
+    type(metric_scorer)::processor
+    type(metric_response)::response
+    select type(model)
+    type is(pipeline)
+      if(associated(scorer%func).and..not.scorer%metric%configured())then
+        value=evaluate(scorer,model,x,yr,yi);return
+      end if
+      if(.not.scorer%metric%configured().and.scorer%scoring=='auto')then
+        if(present(yi))then
+          value=model%score_mutable(x,yi)
+        else if(present(yr))then
+          value=model%score_mutable(x,yr)
+        else
+          value=model%score_mutable(x)
+        end if
+        return
+      end if
+      processor=response_processor(scorer);response=cached_pipeline_response(processor,model,x,cache)
+      if(scorer%metric%configured())then
+        call require(present(yr).neqv.present(yi),'metric scorer requires targets')
+        if(present(yr))then
+          value=scorer%metric%score_response(yr,response)
+        else
+          value=scorer%metric%score_response(yi,response)
+        end if
+      else
+        value=named_prepared_score(model,x,scorer%scoring,response,yr,yi)
+      end if
+    class default;value=evaluate(scorer,model,x,yr,yi)
+    end select
+  end function
+  real(dp)function evaluate_matrix_mutable(self,scorer,model,cache,x,y)result(value)
+    class(grid_search_cv),intent(in)::self
+    type(search_scorer),intent(in)::scorer
+    class(*),intent(inout)::model
+    type(scoring_response_cache),intent(inout)::cache
+    real(dp),intent(in)::x(:,:),y(:,:)
+    type(metric_scorer)::processor
+    type(metric_response)::response
+    select type(model)
+    type is(pipeline)
+      if(associated(self%matrix_scorer_func).and..not.scorer%metric%configured())then
+        value=evaluate_matrix_search(self,scorer,model,x,y);return
+      end if
+      call require(.not.associated(scorer%func),'matrix search cannot call a vector scorer')
+      if(.not.scorer%metric%configured().and.scorer%scoring=='auto')then
+        value=model%score_mutable(x,y);return
+      end if
+      processor=response_processor(scorer);response=cached_pipeline_response(processor,model,x,cache)
+      if(scorer%metric%configured())then
+        value=scorer%metric%score_response(y,response)
+      else
+        value=native_matrix_score(model,x,scorer%scoring,y,prepared_response=response)
+      end if
+    class default;value=evaluate_matrix_search(self,scorer,model,x,y)
+    end select
+  end function
+
+  real(dp) function score_real_mutable(self,x,y) result(value)
+    class(grid_search_cv), intent(inout) :: self
+    type(scoring_response_cache)::cache
+    real(dp), intent(in) :: x(:,:)
+    real(dp),optional,intent(in)::y(:)
+    integer, allocatable :: labels(:)
+    cache=scoring_response_cache()
+    call require(.not.self%matrix_target_,'matrix search score requires matrix targets')
+    call fitted_for_prediction(self)
+    call require(self%refit_metric_>0,'search score needs a selected refit metric')
+    if(.not.present(y))then
+      value=evaluate_mutable(self%scorers_(self%refit_metric_),self%best_estimator_,cache,x);return
+    end if
+    if(self%classifier_) then
+      labels=integral_labels(y);value=evaluate_mutable(self%scorers_(self%refit_metric_),self%best_estimator_,cache,x,yi=labels)
+    else
+      value=evaluate_mutable(self%scorers_(self%refit_metric_),self%best_estimator_,cache,x,yr=y)
+    end if
+  end function
+  real(dp) function score_integer_mutable(self,x,y) result(value)
+    class(grid_search_cv), intent(inout) :: self
+    type(scoring_response_cache)::cache
+    real(dp), intent(in) :: x(:,:)
+    integer, intent(in) :: y(:)
+    value=self%score_real_mutable(x,real(y,dp))
+  end function
+  real(dp) function score_real_matrix_mutable(self,x,y) result(value)
+    class(grid_search_cv),intent(inout)::self
+    type(scoring_response_cache)::cache
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    cache=scoring_response_cache()
+    call fitted_for_prediction(self)
+    call require(self%matrix_target_,'matrix score requires matrix-target search')
+    call require(self%refit_metric_>0,'search score needs a selected refit metric')
+    value=evaluate_matrix_mutable(self,self%scorers_(self%refit_metric_),self%best_estimator_,cache,x,y)
+  end function
+  real(dp) function score_integer_matrix_mutable(self,x,y) result(value)
+    class(grid_search_cv),intent(inout)::self
+    type(scoring_response_cache)::cache
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    cache=scoring_response_cache()
+    call fitted_for_prediction(self)
+    call require(self%matrix_target_,'matrix score requires matrix-target search')
+    call require(self%refit_metric_>0,'search score needs a selected refit metric')
+    value=evaluate_matrix_mutable(self,self%scorers_(self%refit_metric_),self%best_estimator_,cache,x,real(y,dp))
+  end function
+  real(dp) function score_logical_matrix_mutable(self,x,y) result(value)
+    class(grid_search_cv),intent(inout)::self
+    type(scoring_response_cache)::cache
+    real(dp),intent(in)::x(:,:)
+    logical,intent(in)::y(:,:)
+    cache=scoring_response_cache()
+    call fitted_for_prediction(self)
+    call require(self%matrix_target_,'matrix score requires matrix-target search')
+    call require(self%refit_metric_>0,'search score needs a selected refit metric')
+    value=evaluate_matrix_mutable(self,self%scorers_(self%refit_metric_),self%best_estimator_,cache,x,merge(1._dp,0._dp,y))
+  end function
+  function predict_mutable(self,x) result(y)
+    class(grid_search_cv), intent(inout) :: self
+    real(dp), intent(in) :: x(:,:)
+    real(dp), allocatable :: y(:)
+    call require(.not.self%matrix_target_,'matrix search requires predict_matrix')
+    call fitted_for_prediction(self);call require(.not.self%classifier_,'search predict requires a regressor')
+        select type(model=>self%best_estimator_)
+    type is(pipeline);y=model%predict_mutable(x)
+    class default;y=search_regression(self%best_estimator_,x)
+    end select
+  end function
+  function predict_class_mutable(self,x) result(y)
+    class(grid_search_cv), intent(inout) :: self
+    real(dp), intent(in) :: x(:,:)
+    integer, allocatable :: y(:)
+    call require(.not.self%matrix_target_,'matrix search requires predict_class_matrix')
+    call fitted_for_prediction(self);call require(self%classifier_.or.component_predictor_supported(self%best_estimator_).or.kmeans_supported(self%best_estimator_),'search predict_class requires a classifier')
+        select type(model=>self%best_estimator_)
+    type is(pipeline);y=model%predict_class_mutable(x)
+    class default;y=search_labels(self%best_estimator_,x)
+    end select
+  end function
+  function predict_proba_mutable(self,x) result(y)
+    class(grid_search_cv), intent(inout) :: self
+    real(dp), intent(in) :: x(:,:)
+    real(dp), allocatable :: y(:,:)
+    call require(.not.self%matrix_target_,'matrix search confidence output requires matrix_response')
+    call fitted_for_prediction(self);call require(self%classifier_.or.component_probability_supported(self%best_estimator_),'search predict_proba requires a classifier')
+        select type(model=>self%best_estimator_)
+    type is(pipeline);y=model%predict_proba_mutable(x)
+    class default;y=search_probabilities(self%best_estimator_,x)
+    end select
+  end function
+  function decision_function_mutable(self,x) result(y)
+    class(grid_search_cv), intent(inout) :: self
+    real(dp), intent(in) :: x(:,:)
+    real(dp), allocatable :: y(:,:)
+    call require(.not.self%matrix_target_,'matrix search confidence output requires matrix_response')
+    call fitted_for_prediction(self);call require(self%classifier_,'search decision_function requires a classifier')
+        select type(model=>self%best_estimator_)
+    type is(pipeline);y=model%decision_function_mutable(x)
+    class default;y=search_decisions(self%best_estimator_,x)
+    end select
+  end function
+  function predict_matrix_mutable(self,x) result(y)
+    class(grid_search_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::y(:,:)
+    type(matrix_search_prediction)::response
+    call fitted_for_prediction(self);call require(self%matrix_target_,'predict_matrix requires matrix-target search')
+    response=self%matrix_response_mutable(x,'predict')
+    call require(allocated(response%values).and..not.allocated(response%outputs),'predict_matrix requires an array response')
+    y=response%values
+  end function
+  function predict_class_matrix_mutable(self,x) result(y)
+    class(grid_search_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    integer,allocatable::y(:,:)
+    call fitted_for_prediction(self);call require(self%classifier_,'predict_class_matrix requires a classifier')
+    y=matrix_integer_labels(self%predict_matrix_mutable(x))
+  end function
+  function matrix_response_mutable(self,x,method) result(value)
+    class(grid_search_cv),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    character(*),intent(in)::method
+    type(matrix_search_prediction)::value
+    call fitted_for_prediction(self);call require(self%matrix_target_,'matrix_response requires matrix-target search')
+    if(associated(self%matrix_response_func)) then
+      value=self%matrix_response_func(self%best_estimator_,x,method)
+    else
+      select type(model=>self%best_estimator_)
+      type is(pipeline)
+        if(method=='predict'.and..not.self%classifier_)then
+          value%values=model%predict_matrix_mutable(x);value%vector_response=.false.
+        else
+          value=model%response_matrix_mutable(x,method)
+        end if
+      class default;value=matrix_model_response(model,x,method)
+      end select
+    end if
   end function
 end module

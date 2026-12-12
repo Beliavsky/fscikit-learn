@@ -38,6 +38,10 @@ module sklearn_metric_scorers
   integer::sign=1
  contains
   procedure::configured
+  procedure::prepare_response=>response_values
+  procedure::selected_method
+  procedure,private::score_response_matrix,score_response_real,score_response_integer
+  generic::score_response=>score_response_matrix,score_response_real,score_response_integer
   procedure,private::score_real,score_integer,score_matrix,score_integer_matrix,score_logical_matrix
   generic::score=>score_real,score_integer,score_matrix,score_integer_matrix,score_logical_matrix
  end type
@@ -127,10 +131,11 @@ contains
   type is(regressor_chain);ok=.true.
   end select
  end function
- function response_values(self,model,x)result(response)
+ function response_values(self,model,x,raw_response)result(response)
   class(metric_scorer),intent(in)::self
   class(*),intent(in)::model
   real(dp),intent(in)::x(:,:)
+  type(metric_response),optional,intent(in)::raw_response
   type(metric_response)::response
   type(parameter_value)::positive
   real(dp),allocatable::values(:,:)
@@ -139,17 +144,12 @@ contains
   logical::classifier,explicit_positive
   character(32)::method
   call require(self%configured(),'metric scorer is not configured')
-  selected=0
-  do i=1,size(self%methods)
-   if(available(model,trim(self%methods(i))))then
-    selected=i;exit
-   end if
-  end do
-  call require(selected>0,'estimator has none of the requested response methods')
-  method=self%methods(selected)
+  method=self%selected_method(model)
   classifier=matrix_model_classifier(model).or.search_classifier(model)
   if(.not.classifier)call require(method=='predict','regressor scorer response_method must be predict')
-  if(matrix_registry(model))then
+  if(present(raw_response))then
+   response=raw_response
+  else if(matrix_registry(model))then
    response=matrix_model_response(model,x,trim(method))
   else if(method=='predict')then
    if(classifier)then
@@ -254,5 +254,40 @@ contains
   logical,intent(in)::y(:,:)
   real(dp),optional,intent(in)::sample_weight(:)
   value=self%score(model,x,merge(1._dp,0._dp,y),sample_weight)
+ end function
+ function selected_method(self,model)result(method)
+  class(metric_scorer),intent(in)::self
+  class(*),intent(in)::model
+  character(:),allocatable::method
+  integer::i
+  call require(self%configured(),'metric scorer is not configured')
+  do i=1,size(self%methods)
+   if(available(model,trim(self%methods(i))))then
+    method=trim(self%methods(i));return
+   end if
+  end do
+  call require(.false.,'estimator has none of the requested response methods')
+ end function
+ real(dp)function score_response_matrix(self,y,response,sample_weight)result(value)
+  class(metric_scorer),intent(in)::self
+  real(dp),intent(in)::y(:,:)
+  type(metric_response),intent(in)::response
+  real(dp),optional,intent(in)::sample_weight(:)
+  call require(self%configured(),'metric scorer is not configured')
+  value=self%sign*self%func(y,response,self%kwargs,sample_weight)
+ end function
+ real(dp)function score_response_real(self,y,response,sample_weight)result(value)
+  class(metric_scorer),intent(in)::self
+  real(dp),intent(in)::y(:)
+  type(metric_response),intent(in)::response
+  real(dp),optional,intent(in)::sample_weight(:)
+  value=self%score_response(reshape(y,[size(y),1]),response,sample_weight)
+ end function
+ real(dp)function score_response_integer(self,y,response,sample_weight)result(value)
+  class(metric_scorer),intent(in)::self
+  integer,intent(in)::y(:)
+  type(metric_response),intent(in)::response
+  real(dp),optional,intent(in)::sample_weight(:)
+  value=self%score_response(real(y,dp),response,sample_weight)
  end function
 end module

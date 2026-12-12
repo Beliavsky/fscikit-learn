@@ -13221,3 +13221,43 @@ the entire owned workspace (1577997889 logical bytes); all 1956 retained
 evidence-file hashes passed afterward. workspace_removed=true and
 post_cleanup_hash_audit=passed. Source and commits are retained. API.md records
 mutable methods, owned recursion, constructor resets and remaining scope.
+
+
+## Stateful Pipeline search scoring (2026-12-12)
+
+A fresh checked fpm consumer and an optimized build each passed 10 suites.
+The four changed scorer/search modules were recompiled at -O3 with runtime
+and floating-point checks retained; their public module hashes matched the
+checked build. Both profiles passed 144 strict sklearn 1.6.1 configurations
+at unchanged rtol=2e-9 / atol=2e-10, with no numerical qualifications.
+Maximum finite absolute differences were 5.329070518200751e-15 checked and 5.329070518200751e-15
+optimized. Shapes, class labels, CV ranks and best indices were compared.
+
+Cases exercise seeds 0/42, deterministic/posterior imputation, test/train
+scores, scalar/matrix Ridge targets, logistic classification and joint-tree
+multilabel targets. They compare default, named and make_scorer metrics,
+multiple metrics sharing predict/probability/decision responses, refit and
+successive mutable best-estimator predictions/scores. Opposite positive-label
+scorers in both orders verify Source's first processed response cache, while
+the public score call uses the selected refit scorer independently.
+
+Each profile also passed the retained 324 Bayesian fixtures / 2592 groups,
+133 custom-estimator, 74 parameter/name/search and 104 composition cases.
+The four previously documented Bayesian conditional covariance replays
+remain unchanged and are not presented as raw Source coordinate equality.
+
+The first reference run selected seven query rows containing only one class.
+Source rejected log-loss scoring, before a native comparison for that case.
+The report, traceback, prior fixture scripts and outputs remain under
+initial_single_label_query. Expanding both languages' queries to nine rows
+includes both classes; all final comparisons pass without source-algorithm
+changes or tolerance relaxation.
+
+Reproduce with validation/build_mutable_search_scoring.py followed by
+validation/check_mutable_search_scoring.py. Evidence remains under
+validation/results/mutable_search_scoring. All 545 captured inputs,
+346 artifacts and 30 binaries passed hash audits before
+removing the entire owned workspace (1374527371 logical bytes).
+All 2923 retained evidence hashes passed afterward;
+workspace_removed=true and post_cleanup_hash_audit=passed. API.md records
+mutable-owner interfaces and the remaining wrapper/callback scope.

@@ -33454,3 +33454,27 @@ New cases have no numeric qualifications; maximum finite differences were
 response shapes and mathematical nonfinite log-probabilities were checked.
 Full owned-workspace removal reclaimed 1577997889 logical bytes; 1956
 evidence hashes passed after cleanup. See VALIDATION.md.
+
+
+## Stateful Pipeline search scoring (2026-12-12)
+
+Vector/matrix search CV now uses mutable Pipeline evaluation for default,
+named and make_scorer metrics. Per-method processed-response caches preserve
+sklearn's multimetric response reuse and reset between test/train groups.
+Search best-estimator mutable score, predict, probability, decision and
+matrix-response methods advance the actual fitted owner's state. This closes
+the previously identified automatic scoring gap for posterior imputation
+pipelines. Read-only estimator callbacks and mutable recursion within
+frozen/target/selection wrappers remain separate work. See API.md for exact
+interfaces and VALIDATION.md for evidence; no estimator-count increase is
+claimed by this integration.
+
+
+This integration passed 10 suites and 144 new sklearn 1.6.1 reference
+configurations per checked/optimized profile, plus 635 retained cases
+(324 Bayesian / 2592 groups, 133 custom-estimator, 74 parameter/name/search,
+104 composition). New maximum finite differences were 5.329070518200751e-15
+in each profile, with no new numeric qualifications. The four prior Bayesian
+conditional covariance replays remain identified. Full owned-workspace
+cleanup removed 1374527371 logical bytes; 2923 retained evidence hashes
+passed after cleanup. See VALIDATION.md.

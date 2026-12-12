@@ -226,16 +226,23 @@ contains
   end if
  end function
 
- real(dp) function matrix_response_score(model,x,name,y,sample_weight) result(value)
+ real(dp) function matrix_response_score(model,x,name,y,sample_weight,prepared_response) result(value)
   class(*),intent(in)::model
   real(dp),intent(in)::x(:,:)
   character(*),intent(in)::name
   integer,intent(in)::y(:,:)
   real(dp),optional,intent(in)::sample_weight(:)
+  type(matrix_prediction),optional,intent(in)::prepared_response
   real(dp),allocatable::response(:,:)
   logical::vector
   character(8)::average,method
-  response=matrix_response(model,x,name,vector);value=0
+  if(present(prepared_response))then
+   call require(allocated(prepared_response%values),'processed scorer response must be an array')
+   response=prepared_response%values;vector=prepared_response%vector_response
+  else
+   response=matrix_response(model,x,name,vector)
+  end if
+  value=0
   select case(name)
   case('neg_log_loss')
    if(vector) then

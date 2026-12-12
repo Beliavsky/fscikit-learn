@@ -22787,3 +22787,41 @@ Subset-accuracy scoring is tested with binary multilabel targets. sklearn's
 multiclass-multioutput score rejection is recorded separately; accepted
 multiclass-multioutput prediction/probability methods do not imply supported
 accuracy scoring for that target family.
+
+
+## Stateful Pipeline scoring in search (2026-12-12)
+
+GridSearchCV fold evaluation now advances owned Pipeline state for default
+scores, native named metrics and make_scorer metrics, for vector and matrix
+targets. Randomized and halving searches inherit these evaluation routes.
+Posterior IterativeImputer steps therefore use their continuing fitted RNG
+instead of failing a read-only replay or silently copying its state.
+
+Within each fold's test or train scoring group, named/make_scorer metrics
+reuse the first processed response for each selected method (predict,
+predict_proba or decision_function). The cache resets before another group.
+This follows sklearn 1.6.1 _cached_call, including reuse of the first scorer's
+positive-label processing when later scorers request the same method.
+Default estimator scores bypass this response cache, as in Source.
+
+Search exposes score_mutable for real/integer vector and real/integer/logical
+matrix targets, with an optional real vector target for unsupervised scores.
+Best-estimator query methods are predict_mutable, predict_class_mutable,
+predict_proba_mutable, decision_function_mutable, predict_matrix_mutable,
+predict_class_matrix_mutable and matrix_response_mutable(x,method). Their
+receiver has intent(inout); Pipeline best estimators delegate to the actual
+fitted owner. The existing read-only query methods remain available for
+models whose evaluation does not require mutation.
+
+metric_scorer now exposes selected_method(model),
+prepare_response(model,x,raw_response) and score_response(y,response,weights).
+The last evaluates an already processed response without another model
+query; its optional argument is named sample_weight and y may be a real
+matrix or real/integer vector. Native matrix score helpers also accept an
+optional prepared_response.
+
+This automatic mutable routing currently covers Pipeline model owners.
+Custom estimator-score callbacks and matrix response callbacks retain their
+existing read-only interfaces. Mutable recursion inside frozen estimators,
+target wrappers and selection wrappers remains separate work. This increment
+adds sklearn API integration rather than a new estimator algorithm.

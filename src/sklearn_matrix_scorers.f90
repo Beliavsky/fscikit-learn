@@ -5,6 +5,7 @@ module sklearn_matrix_scorers
  use sklearn_named_metrics,only:known_scorer,is_regression_scorer,named_label_score
  use sklearn_metrics
  use sklearn_matrix_responses,only:is_matrix_response_scorer,matrix_response_score
+ use sklearn_response_storage,only:matrix_prediction
  use sklearn_matrix_models,only:matrix_model_predict
  use sklearn_multiclass,only:one_vs_rest_classifier
  use sklearn_multioutput,only:multi_output_classifier,classifier_chain,multi_output_regressor,regressor_chain
@@ -21,11 +22,12 @@ contains
   call require(all(y==anint(y)),'classification scorer requires integral matrix labels')
   labels=int(y)
  end function
- real(dp) function native_matrix_score(model,x,scoring,y,sample_weight) result(value)
+ real(dp) function native_matrix_score(model,x,scoring,y,sample_weight,prepared_response) result(value)
   class(*),intent(in)::model
   real(dp),intent(in)::x(:,:),y(:,:)
   character(*),intent(in)::scoring
   real(dp),optional,intent(in)::sample_weight(:)
+  type(matrix_prediction),optional,intent(in)::prepared_response
   real(dp),allocatable::prediction(:,:)
   integer,allocatable::observed(:,:),predicted(:,:)
   value=0
@@ -33,10 +35,14 @@ contains
   call require(size(y,1)>0.and.size(y,2)>0.and.size(x,1)==size(y,1),'matrix scorer target shape mismatch')
   if(is_matrix_response_scorer(scoring)) then
    observed=matrix_labels(y)
-   value=matrix_response_score(model,x,scoring,observed,sample_weight)
+   value=matrix_response_score(model,x,scoring,observed,sample_weight,prepared_response)
    return
   end if
-  prediction=matrix_model_predict(model,x)
+  if(present(prepared_response))then
+   prediction=prepared_response%values
+  else
+   prediction=matrix_model_predict(model,x)
+  end if
   if(is_regression_scorer(scoring)) then
    select case(scoring)
    case('d2_absolute_error_score')
