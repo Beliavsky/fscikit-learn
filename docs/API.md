@@ -22086,3 +22086,41 @@ active dimensions, with ordered nonnegative bounds before log transformation.
 sklearn 1.6.1 can retain malformed one- or three-column bounds with optimization disabled;
 that behavior is recorded as a native shape restriction, not claimed as parity.
 Existing kernel, optimizer, serial ownership and numeric-label limits apply.
+
+
+### CompoundKernel collections (2026-12-12)
+
+This supersedes the earlier absence of a CompoundKernel adapter.
+The sklearn facade and sklearn_gp_compound export compound_kernel and
+compound_covariance(children), where children is an array of configured
+gp_kernel values. The constructor and children() accessor own their data.
+For n query rows, m second-input rows and k child kernels, matrix(x) has shape
+(n,n,k), matrix(x,y) has shape (n,m,k), and diag(x) has shape (n,k). Child order
+is preserved, including white-kernel auto/cross distinctions. theta() and
+bounds() concatenate each child's active log parameters and bounds; n_dims()
+is their total active width. gp_kernel and compound_kernel expose
+is_stationary(); a dot-product leaf makes an expression nonstationary.
+requires_vector_input() is the logical OR of child metadata: constant/white
+expressions return false; vector-based leaves return true. Both metadata
+methods are also available on gp_kernel. Numeric arrays remain the supported
+Fortran input storage, including when that reference metadata is false.
+
+gradient(x) returns (n,n,d,k), where d is the common CHILD active width,
+not the collection's total theta width. As in sklearn 1.6.1, unequal child
+widths reject gradient stacking while matrix/diag/parameter queries remain
+available. All-fixed children preserve the zero-width gradient axis; their
+bounds have shape (k,0), matching sklearn stacking of empty child arrays.
+A mixture of fixed and active children rejects bounds stacking, as in the
+reference, while matrix/diag and theta remain available. An empty
+configured collection has is_stationary() true and requires_vector_input()
+false; numerical and parameter operations reject it. Unallocated collections
+and unconfigured children receive explicit diagnostics.
+
+This typed collection accepts ordinary gp_kernel expressions, not recursively
+nested CompoundKernel objects, sparse/object data or PairwiseKernel children.
+It is a separate stacked-kernel API and is not a GPR/GPC covariance parameter.
+There is no compound theta setter: sklearn 1.6.1's implementation references
+an absent k1 attribute and fails. Reconstruct a collection from individually
+updated children. Generic Python object identity/get_params/set_params and
+operator overloads on collections are outside this typed interface. Existing
+leaf-kernel numerical and input restrictions remain applicable.

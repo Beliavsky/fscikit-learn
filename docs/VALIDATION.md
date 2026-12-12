@@ -12222,3 +12222,56 @@ native execution. Final status: passed_with_documented_adaptations. Existing
 MIT integration and upstream BSD attribution remain in effect.
 
 Removed the entire owned temporary workspace, reclaiming 5,148,698,489 logical bytes. All 10,035 retained evidence files passed the post-cleanup hash audit. Reports remain local and ignored by git at validation/results/gp_kernel_parameters/. Approximately 17.9 GiB free afterward.
+
+
+## CompoundKernel collections and kernel metadata (2026-12-12)
+
+Added compound_kernel and compound_covariance to sklearn_gp_compound and the
+sklearn facade. Owned gp_kernel collections expose stacked covariance/cross-
+covariance matrices, stacked diagonals and gradients, concatenated theta/bounds,
+active dimensions, stationarity and vector-input metadata. gp_kernel now also
+exposes is_stationary and requires_vector_input. Native tests check ownership,
+white auto/cross distinctions, child-local gradient axes, custom bounds,
+all-fixed axes, expression metadata and empty/unallocated collection guards.
+
+Source sklearn 1.6.1 stacking quirks are retained: gradient child widths must
+agree; all-fixed bounds have shape (child_count,0), and mixed fixed/active
+children reject bounds stacking while matrix/diag/theta queries remain usable.
+Empty configured collections preserve the Boolean metadata identities but reject
+numerical and parameter queries. Constant/white expressions report vector-input
+metadata false; arrays are still the supported native storage. The collection
+accepts ordinary gp_kernel expressions, not nested collections, PairwiseKernel
+children or sparse/object inputs. It is separate from the single covariance
+matrix type accepted by GPR/GPC. No compound theta setter is exposed: the Source
+setter's absent-k1 AttributeError is recorded locally; reconstruct the collection
+from individually updated children. These typed storage/API limits are explicit.
+
+Fresh checked and scoped optimized profiles each passed 72 native suites and
+six rejection guards. Each profile compared 543 sklearn configurations: 389
+accepted numerical/metadata results and 154 matching rejections, with no
+comparison differences. Source array shapes are recorded explicitly so zero-
+length axes survive JSON serialization. Comparisons enforce shape equality and
+2e-12 absolute/relative tolerance for covariance, cross-covariance, diagonals,
+theta, bounds and gradients, plus exact Boolean metadata. Fixtures cover two
+seeds, 1/3/5 features, ten child collections, active/fixed/mixed parameters,
+ARD, sums/products/powers, single/empty collections and matrix-only queries.
+Both optimized module-interface hashes match the checked package. Retained
+GP search, bounds, model, composition and multioutput regression suites pass.
+
+Initial evidence identified 120 all-fixed bound-shape differences, then 24
+constant/white vector-input metadata differences; production behavior was
+corrected without removing fixtures or relaxing comparisons. Failed reports and
+source snapshots are retained in initial_bounds_shape/ and
+initial_vector_metadata/. A missing exponentiation import in the added native
+test was corrected and its compiler diagnostic retained. The initial suite list
+omitted the preceding GP bounds suite; that suite was restored before final
+validation. Historical diagnostic files are not final acceptance evidence.
+
+Validation scripts: build_gp_compound.py, check_gp_compound.py and
+compare_gp_compound.py, with reference_gp_compound_driver.f90. Source, compiler,
+fixture, interface, binary and retained-report hashes passed the final audit.
+An altered fixture hash was rejected before native execution by the cache
+negative control. Final status: passed. MIT integration and retained upstream
+BSD attribution apply; no runtime dependency was added.
+
+Removed the entire owned temporary workspace, reclaiming 4,006,839,107 logical bytes. All 9,810 retained evidence files passed the post-cleanup hash audit. Reports remain local and ignored by git under validation/results/gp_compound/. Approximately 18.0 GiB free afterward.

@@ -5321,3 +5321,7 @@ Named GP kernel bounds, subtree updates and batch child-reference contracts
 follow scikit-learn 1.6.1 gaussian_process/kernels.py and base.py, with retained
 BSD notices. The owned flat-tree mutation adapter and matrix grid storage are
 original MIT integration.
+
+CompoundKernel stacking, parameter concatenation and stationarity contracts
+follow scikit-learn 1.6.1 gaussian_process/kernels.py with retained BSD notices.
+The owned Fortran collection and its public adapters are original MIT code.

@@ -34,6 +34,8 @@ module sklearn_gp_kernels
     procedure :: with_parameter_bounds=>kernel_with_parameter_bounds
     procedure :: with_child=>kernel_with_child
     procedure :: with_parameters=>kernel_with_parameters
+    procedure :: is_stationary=>kernel_is_stationary
+    procedure :: requires_vector_input=>kernel_vector_input
   end type
   type :: gp_kernel_parameter
     character(:),allocatable::name,text
@@ -70,6 +72,16 @@ module sklearn_gp_kernels
     module procedure kernel_power,kernel_power_integer
   end interface
 contains
+  logical function kernel_is_stationary(self) result(stationary)
+    class(gp_kernel),intent(in)::self
+    call require(self%is_set(),'GP kernel is empty')
+    stationary=.not.any(self%nodes%kind==5)
+  end function
+  logical function kernel_vector_input(self) result(required)
+    class(gp_kernel),intent(in)::self
+    call require(self%is_set(),'GP kernel is empty')
+    required=any(self%nodes%kind<=5)
+  end function
   subroutine group_widths(node,widths,groups)
     type(kernel_node),intent(in)::node
     integer,intent(out)::widths(2),groups
