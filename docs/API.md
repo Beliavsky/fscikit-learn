@@ -22299,7 +22299,42 @@ ColumnTransformer keeps its caller-owned branch prototypes.
 
 The same six controls support parameter search, including nested step/branch
 names such as map__n_neighbors and map__n_components. Source CSR fitting is
-rejected; this dense-only contract is retained. This addition leaves the
-existing projected dense LLE eigensolver unchanged. Source eigen_solver,
-tol, max_iter, random_state, neighbors_algorithm and n_jobs controls remain
-untranslated here; reference comparisons explicitly use Source dense solving.
+rejected; this dense-only contract is retained. See the following solver section for subsequently added eigensolver controls.
+Source neighbors_algorithm and n_jobs remain untranslated.
+
+### LLE dense/ARPACK null-space solvers (2026-12-12)
+
+locally_linear_embedding exposes eigen_solver='auto'|'dense'|'arpack',
+tol=1.e-6, max_iter=100 and integer random_state=0. The four controls also
+support nested parameter search and constructor-only cloning. Native fitted
+diagnostic eigen_solver_used_ records the chosen backend and clears on clone.
+Auto selects ARPACK when n_samples > 200 and n_components+1 < 10, else dense.
+
+Dense solving now uses the full alignment matrix, skips its lowest mode,
+selects the next n_components eigenpairs and sorts their magnitudes, matching
+Source selection semantics. The old analytic constant-mode projection and
+nonnegative reconstruction-energy clamp have been removed. Reconstruction
+energy is the signed sum of selected eigenvalues. Dense solving retains the
+native maximum-pivot Jacobi numerical backend, rather than a LAPACK promise.
+
+ARPACK uses genuine shift-invert iteration at sigma=0, requests
+n_components+1 eigenpairs and skips the first. max_iter is forwarded through
+the shared shift-invert helper; omitted limits retain that helper's previous
+behavior for other callers. Source's full-width sparse eigsh rejection is
+retained: ARPACK requires n_components+1 < n_samples. Factorization or
+iteration failures produce explicit diagnostics rather than dense fallback.
+LLE alignment storage and LU action remain dense even on the ARPACK path;
+this does not implement sklearn's sparse-storage scaling.
+
+Direct fit/fit_transform accept an optional borrowed legacy_random_state
+argument. ARPACK consumes one uniform per sample to initialize v0; dense
+solving leaves a borrowed stream untouched. Integer seeds restart a local
+stream per fit. The native integer default is 0; Python's automatic global
+None state is represented only by an explicitly supplied borrowed stream.
+Source neighbors_algorithm and n_jobs remain untranslated.
+
+Four large modified-LLE reference cases require an explicit adaptive-nullity
+cutoff qualification: last-bit spectral rounding changes one row's cutoff.
+The independent cutoff/frame/energy/projection certificate and strict
+differences are retained in validation/results/lle_solvers, as detailed in
+VALIDATION.md. This limitation predates the new eigensolver controls.

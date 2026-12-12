@@ -4,6 +4,7 @@ program test_locally_linear
   implicit none
   type(locally_linear_embedding) :: model,changed
   real(dp) :: x(40,3),t,gram(2,2),objective
+  real(dp)::alignment(40,40),identity_minus_weights(40,40),residual(40),constant(40),eigenvalue,leakage_bound,spectral_scale
   real(dp), allocatable :: z(:,:),again(:,:),reconstructed(:,:),query(:,:),actual(:,:)
   integer :: i
   do i=1,40
@@ -13,7 +14,24 @@ program test_locally_linear
   call require(maxval(abs(sum(model%weights_,dim=2)-1))<1.e-12_dp,'LLE affine weights sum to one')
   gram=matmul(transpose(z),z); gram(1,1)=gram(1,1)-1; gram(2,2)=gram(2,2)-1
   call require(maxval(abs(gram))<1.e-12_dp,'LLE embedding orthonormality')
-  call require(maxval(abs(sum(z,dim=1)))<1.e-8_dp,'LLE skips constant mode')
+  ! Full-matrix Source eigh can mix a tiny constant component into low modes.
+  ! Check the numerical eigenproblem and its implied centering uncertainty.
+  identity_minus_weights=0
+  do i=1,40
+    identity_minus_weights(i,model%neighbors_(i,:))=-model%weights_(i,:)
+    identity_minus_weights(i,i)=1
+  end do
+  alignment=matmul(transpose(identity_minus_weights),identity_minus_weights)
+  spectral_scale=max(1._dp,maxval(abs(alignment)));constant=1/sqrt(40._dp)
+  do i=1,2
+    eigenvalue=dot_product(z(:,i),matmul(alignment,z(:,i)))
+    residual=matmul(alignment,z(:,i))-eigenvalue*z(:,i)
+    call require(norm2(residual)<128*epsilon(1._dp)*40*spectral_scale,'LLE dense eigenpair residual')
+    call require(eigenvalue>128*epsilon(1._dp)*40*spectral_scale,'LLE centering fixture has identifiable positive modes')
+    leakage_bound=sqrt(40._dp)*(norm2(matmul(alignment,constant))+norm2(residual)+ &
+      4*epsilon(1._dp)*40*spectral_scale)/eigenvalue
+    call require(abs(sum(z(:,i)))<=leakage_bound,'LLE constant-mode leakage fits eigenpair uncertainty')
+  end do
   reconstructed=z
   do i=1,40
     reconstructed(i,:)=z(i,:)-matmul(model%weights_(i,:),z(model%neighbors_(i,:),:))

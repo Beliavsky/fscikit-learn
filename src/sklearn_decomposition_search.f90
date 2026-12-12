@@ -64,6 +64,10 @@ contains
     fresh%method=model%method
     fresh%hessian_tol=model%hessian_tol
     fresh%modified_tol=model%modified_tol
+    fresh%eigen_solver=model%eigen_solver
+    fresh%tol=model%tol
+    fresh%max_iter=model%max_iter
+    fresh%random_state=model%random_state
     model=fresh
    end block
   type is(isomap)
@@ -319,6 +323,14 @@ contains
     model%hessian_tol=value%as_real()
    case('modified_tol')
     model%modified_tol=value%as_real()
+   case('eigen_solver')
+    model%eigen_solver=text_value(value,len(model%eigen_solver))
+   case('tol')
+    model%tol=value%as_real()
+   case('max_iter')
+    model%max_iter=value%as_integer()
+   case('random_state')
+    model%random_state=value%as_integer()
    case default
     known=.false.
    end select

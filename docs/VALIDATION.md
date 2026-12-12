@@ -12572,3 +12572,70 @@ bytes), and all 133 retained evidence files passed the post-cleanup audit.
 About 16.6 GiB free afterward. Local ignored reports are retained under
 validation/results/lle_composition. Reproduce using
 validation/build_lle_composition.py, then validation/check_lle_composition.py.
+
+## LLE solver selection, ARPACK controls and RNG (2026-12-12)
+
+Added auto/dense/arpack, tol, max_iter and integer random_state to LLE and
+its clone/search adapters. Auto uses ARPACK at n>200 and d+1<10. Dense solving
+now selects from the full alignment matrix with Source mode skipping and
+absolute-value ordering; the prior analytic constant-mode projection and
+energy clamp are removed. ARPACK uses sigma=0 shift-invert and forwards the
+iteration limit. Borrowed RNG arguments on direct fit/fit_transform consume
+exactly n uniforms for ARPACK and none for dense. Source full-width sparse
+ARPACK rejection is retained. The native eigen_solver_used_ diagnostic records
+the selected backend. Alignment/LU storage remains dense; scalable sparse
+LLE storage, Source neighbor-algorithm/job-count controls and automatic Python
+global-None RNG state remain untranslated. Existing BSD notices still apply.
+
+Both checked and scoped -O3 profiles passed 16 native suites and five explicit
+control guards, plus 74 installed sklearn 1.6.1 configurations each: 69 accepted
+and five matching rejections. Of the accepted cases, 65 passed strict geometry,
+energy and exact RNG-tail comparisons; four large modified-LLE cases require
+the adaptive-cutoff certificate below. Maximum strict differences were
+1.44783005029403e-11 checked and 3.480146032464049e-11 optimized, within
+rtol=3e-7/atol=3e-8. Gram and cross-Gram comparisons account for arbitrary
+shared coordinate signs/bases. Cases cover all four methods, dense/ARPACK/auto,
+0/42 integer and borrowed seeds, n=24/201, the d+1=10 auto-dense boundary,
+accepted max_iter=1 fits and invalid controls/full-width ARPACK. A separate
+clustered diagonal shift-invert fixture confirms Source ArpackNoConvergence
+and native info=1 at max_iter=1. Existing LLE, composition/search, ARPACK,
+spectral, Isomap, decomposition and vector/matrix-search suites also passed.
+
+Strict initial comparisons retained 16 mismatched numeric fields in cases
+57-60 (modified LLE, 201 samples, auto/arpack and seeds 0/42). Local spectral
+rounding at a median/cumulative-spectrum cutoff changes zero-based row 159
+(Fortran row 160) from Source nullity 8 to native nullity 9. The cutoff bound
+is 6.442683665365043e-14. With Source cutoff sizes, assembly from independently
+validated native local eigensystems reproduces the Source alignment within
+1.3145040611561853e-13. Native-frame assembly agrees within
+1.2434497875801753e-14; local eigenpair residuals are at most
+1.7763568394002505e-14, global residuals 5.055894938821304e-14, and energy
+errors 8.680556273787943e-15. Query projections agree with Source barycentric
+weights applied to the same native embedding within 8.326672684688674e-17.
+Distant cutoff changes, incorrect alignment and incorrect queries are rejected
+by negative controls. These are qualified differences, not strict Source
+matches: original geometry differs by up to .0024154261194695506 and energy by
+.0006968950727550965. The underlying modified-LLE cutoff issue predates this
+addition. Final status is passed_with_modified_cutoff_roundoff, four qualified
+cases per profile, with no unexplained differences.
+
+The old fixed centering gate was contradicted by Source on its own fixture:
+Source mode sums reached 1.3742185245302352e-7 and native 1.1859186155316337e-7,
+while projector geometry differed only 2.972815049684385e-10. The first positive
+Source eigenvalue is 4.982896964488228e-9, making centering sensitive to roundoff.
+The updated test verifies eigenpair residuals, an identifiable positive mode
+and the constant-leakage bound implied by the residual and eigenvalue; it does
+not require the removed analytic projection. Initial gate, diagnostic and
+strict-comparison reports remain in initial_centering/initial_strict; a test
+variable import-name collision was corrected before the passing rebuild.
+
+Inputs were frozen during each live build/check, and failed processes were
+terminal before edits. Corrected tests reused the owned initial fresh consumer.
+Final input/artifact/binary SHA-256 audits passed. Removed its entire owned
+temporary workspace (959,713,372 logical bytes), and all 1,200 retained evidence
+files passed the post-cleanup hash audit. About 16.5 GiB free remained.
+Reports are local and ignored under validation/results/lle_solvers. Reproduce
+with build_lle_solvers.py then check_lle_solvers.py in validation/. Numerical
+comparisons and the qualified cutoff checks are in compare_lle_solvers.py and
+certify_lle_cutoff.py; the latter reuses the retained independent Source-frame
+checks from compare_lle_variants.py. Source fixtures were not relaxed or removed.

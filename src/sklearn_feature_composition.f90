@@ -200,6 +200,10 @@ contains
         fresh%method=model%method
         fresh%hessian_tol=model%hessian_tol
         fresh%modified_tol=model%modified_tol
+        fresh%eigen_solver=model%eigen_solver
+        fresh%tol=model%tol
+        fresh%max_iter=model%max_iter
+        fresh%random_state=model%random_state
         model=fresh
       end block
     type is(isomap)

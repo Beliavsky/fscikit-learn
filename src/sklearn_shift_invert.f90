@@ -10,9 +10,10 @@ module sklearn_shift_invert
   private
   public::dense_shift_invert
 contains
-  subroutine dense_shift_invert(a,k,initial,sigma,tol,values,vectors,info,factor_info)
+  subroutine dense_shift_invert(a,k,initial,sigma,tol,values,vectors,info,factor_info,max_iter)
     real(dp),intent(in)::a(:,:),initial(:),sigma,tol
     integer,intent(in)::k
+    integer,optional,intent(in)::max_iter
     real(dp),allocatable,intent(out)::values(:),vectors(:,:)
     integer,intent(out)::info,factor_info
     real(dp),allocatable::shifted(:,:),lu(:,:)
@@ -35,7 +36,7 @@ contains
       if(factor_info==0)factor_info=-1
       info=-10000-abs(factor_info);allocate(values(0),vectors(n,0))
     else
-      call symmetric_arpack(n,k,solve,initial,values,vectors,tol,info,sigma=sigma)
+      call symmetric_arpack(n,k,solve,initial,values,vectors,tol,info,sigma=sigma,max_iter=max_iter)
     end if
     call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   contains
