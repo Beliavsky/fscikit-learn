@@ -12767,3 +12767,49 @@ validation/check_mds_composition.py; compare_mds_composition.py contains the
 independent Source comparisons. This adapter currently covers MDS; other
 fit-only manifold estimator integrations remain future work. Existing MIT/BSD
 attribution and native integer-seed/global-None limitations are unchanged.
+
+## SpectralEmbedding terminal compositions and search (2026-12-12)
+
+Extended the fit-only manifold adapter to SpectralEmbedding for dense and
+CSR fit/fit_transform, including nested terminal Pipelines. Added fitted
+n_features_in_ metadata. Constructor-only cloning preserves the seven native
+constructor controls and clears affinity/embedding, resolved controls,
+connectivity, solver diagnostics and input width. Typed standalone/nested
+parameter search handles gamma/n_neighbors/eigen_solver None and eigen_tol
+'auto' without accepting numeric sentinel values as Source parameters.
+Precomputed and precomputed-nearest-neighbor pairwise tags now flow through
+component/vector/matrix search routing. No transform, inverse, prediction,
+default score or output feature-name methods are invented; intermediate and
+union placements and fit weights remain rejected. CSR nearest-neighbor feature
+fallback preserves Source's affinity-field mutation to RBF.
+
+Checked and scoped -O3 builds each passed 11 native suites, seven explicit
+rejection checks and 128 installed sklearn 1.6.1 composition/search cases.
+Cases cover direct fit/fit_transform and nested Pipelines, dense and CSR data,
+all four named affinities, seeds 0/42, explicit ARPACK/LOBPCG, StandardScaler
+prefixes, standalone/Pipeline custom-scored grids and both precomputed tags.
+Embeddings use Gram comparisons; fitted widths, grid scores/deviations/ranks,
+selected candidates and refit embeddings are also compared. The scoring
+fixture reads the negative squared norm of the fitted embedding. Maximum
+absolute difference was 1.2212453270876722e-15 in both profiles, within
+rtol=3e-7/atol=3e-8. Source independently rejected the seven tested invalid
+operations. There were no qualifications or unexplained differences. Native
+checks cover optional-parameter mappings, clone reset and capability flags;
+existing spectral, MDS, decomposition/search, FeatureUnion and transductive
+Pipeline suites passed. Existing numerical solver defaults/backend limits,
+dense affinity storage, integer-seed/global-None conventions, and untranslated
+callable-affinity/job-count/sparse-search inputs are unchanged. The native
+dense-default extension is retained and identified; reference cases explicitly
+select Source ARPACK or LOBPCG.
+
+An initial reference-script import used the wrong rbf_kernel namespace. Its
+failed process terminated before the validator-only correction; no numerical
+library/test/driver code changed. Initial logs remain in initial_import.
+Inputs stayed frozen during live runs. Final input/artifact/executable and
+evidence SHA-256 audits passed. Removed the entire owned workspace
+(954,027,295 logical bytes), and all 832 retained evidence files passed the
+post-cleanup audit. About 15.3 GiB free remained. Local ignored reports are
+under validation/results/spectral_composition. Reproduce with
+validation/build_spectral_composition.py followed by
+validation/check_spectral_composition.py; compare_spectral_composition.py
+contains the independent Source oracle. Existing MIT/BSD notices remain intact.

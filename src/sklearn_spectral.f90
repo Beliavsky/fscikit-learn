@@ -17,6 +17,7 @@ module sklearn_spectral
   public :: spectral_discretize,spectral_vectors_from_affinity
   type :: spectral_embedding
     integer :: n_components=2,n_neighbors=0,n_neighbors_=0,n_connected_components_=0
+    integer :: n_features_in_=0
     real(dp) :: gamma=-1,gamma_=0
     character(32) :: affinity='nearest_neighbors'
     real(dp), allocatable :: affinity_matrix_(:,:),embedding_(:,:)
@@ -431,7 +432,7 @@ contains
     class(spectral_embedding), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     call embedding_controls(self)
-    call check_x(x); self%gamma_=self%gamma
+    call check_x(x);self%n_features_in_=size(x,2); self%gamma_=self%gamma
     call require(size(x,1)>=2,'spectral embedding requires at least two samples')
     if(self%affinity=='precomputed_nearest_neighbors') &
       call require(self%n_neighbors>0,'precomputed nearest neighbors requires an explicit neighbor count')
@@ -448,7 +449,7 @@ contains
     class(spectral_embedding),intent(inout)::self
     type(csr_matrix),intent(in)::x
     call embedding_controls(self)
-    call x%validate()
+    call x%validate();self%n_features_in_=x%n_cols
     if(self%affinity=='nearest_neighbors')self%affinity='rbf'
     self%gamma_=self%gamma
     if(self%gamma==-1)self%gamma_=1._dp/max(1,x%n_cols)

@@ -3,6 +3,7 @@
 module sklearn_manifold_composition
  use sklearn_common,only:dp,require
  use sklearn_mds,only:mds
+ use sklearn_spectral,only:spectral_embedding
  use sklearn_feature_storage,only:composition_matrix
  use sklearn_parameter_space,only:parameter_value
  implicit none
@@ -14,6 +15,7 @@ contains
   ok=.false.
   select type(model)
   type is(mds);ok=.true.
+  type is(spectral_embedding);ok=.true.
   end select
  end function
  function fit_manifold_storage(model,x,map,sample_weight)result(z)
@@ -23,13 +25,28 @@ contains
   real(dp),optional,intent(in)::sample_weight(:)
   type(composition_matrix)::z
   call require(.not.present(sample_weight),'manifold estimator fit does not accept sample_weight')
-  call require(allocated(x%dense),'MDS fitting requires dense input')
   select type(model)
   type is(mds)
+   call require(allocated(x%dense),'MDS fitting requires dense input')
    if(map)then
     z%dense=model%fit_transform(x%dense)
    else
     call model%fit(x%dense)
+   end if
+  type is(spectral_embedding)
+   if(allocated(x%dense))then
+    if(map)then
+     z%dense=model%fit_transform(x%dense)
+    else
+     call model%fit(x%dense)
+    end if
+   else
+    call require(allocated(x%sparse),'SpectralEmbedding input storage is unallocated')
+    if(map)then
+     z%dense=model%fit_transform(x%sparse)
+    else
+     call model%fit(x%sparse)
+    end if
    end if
   class default
    call require(.false.,'unsupported fit-only manifold estimator')
@@ -48,6 +65,14 @@ contains
     fresh%metric=model%metric;fresh%eps=model%eps
     fresh%dissimilarity=model%dissimilarity;fresh%normalized_stress=model%normalized_stress
     model=fresh
+   end block
+  type is(spectral_embedding)
+   block
+    type(spectral_embedding)::fresh
+    fresh%n_components=model%n_components;fresh%n_neighbors=model%n_neighbors
+    fresh%gamma=model%gamma;fresh%affinity=model%affinity
+    fresh%eigen_tol=model%eigen_tol;fresh%random_state=model%random_state
+    fresh%eigen_solver=model%eigen_solver;model=fresh
    end block
   class default
    handled=.false.
@@ -83,6 +108,42 @@ contains
     end if
    case default
     call require(.false.,'unknown MDS parameter: '//name)
+   end select
+  type is(spectral_embedding)
+   select case(name)
+   case('n_components');model%n_components=value%as_integer()
+   case('random_state');model%random_state=value%as_integer()
+   case('n_neighbors')
+    model%n_neighbors=0
+    if(value%kind/=5)then
+     model%n_neighbors=value%as_integer()
+     call require(model%n_neighbors>0,'SpectralEmbedding n_neighbors parameter must be positive or None')
+    end if
+   case('gamma')
+    model%gamma=-1
+    if(value%kind/=5)then
+     model%gamma=value%as_real()
+     call require(model%gamma>=0,'SpectralEmbedding gamma parameter must be nonnegative or None')
+    end if
+   case('eigen_tol')
+    if(value%kind==4)then
+     text=value%as_text();call require(text=='auto','SpectralEmbedding eigen_tol text must be auto')
+     model%eigen_tol=-1
+    else
+     model%eigen_tol=value%as_real()
+     call require(model%eigen_tol>=0,'SpectralEmbedding eigen_tol parameter must be nonnegative or auto')
+    end if
+   case('eigen_solver')
+    model%eigen_solver='arpack'
+    if(value%kind/=5)then
+     text=value%as_text();call require(len_trim(text)<=len(model%eigen_solver),'SpectralEmbedding eigen_solver parameter exceeds field width')
+     model%eigen_solver=text
+    end if
+   case('affinity')
+    text=value%as_text();call require(len_trim(text)<=len(model%affinity),'SpectralEmbedding affinity parameter exceeds field width')
+    model%affinity=text
+   case default
+    call require(.false.,'unknown SpectralEmbedding parameter: '//name)
    end select
   class default
    handled=.false.

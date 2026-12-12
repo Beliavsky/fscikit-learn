@@ -22419,3 +22419,32 @@ dissimilarity='precomputed', including first-step Pipeline routing, so CV
 training distances are sliced on both axes. Prefixes that change that input
 tag retain their own Source routing behavior. This integration adds no
 estimator outside sklearn and does not add sparse MDS fitting.
+
+### SpectralEmbedding terminal compositions and search (2026-12-12)
+
+spectral_embedding now works as a final Pipeline estimator for fit and
+fit_transform with dense or CSR input, including nested final Pipelines.
+Its output is dense. Input-width metadata n_features_in_ records the original
+feature/affinity width. Intermediate placement and FeatureUnion branches
+remain invalid because this estimator has no transform. Transformation,
+inverse, prediction, default scoring and output feature names are not added;
+fit sample weights are rejected and targets are ignored.
+
+Constructor-only clones preserve n_components, n_neighbors, gamma, affinity,
+eigen_solver, eigen_tol and random_state, clearing learned affinity/embedding,
+resolved controls, solver diagnostics, connectivity and input-width metadata.
+These seven controls support standalone/nested parameter search. param() maps
+None gamma/n_neighbors to native -1/0 and None eigen_solver to 'arpack';
+param('auto') maps eigen_tol to native -1. Numeric gamma/tolerance must be
+nonnegative and numeric n_neighbors positive; use param() for None rather
+than numeric sentinels. n_jobs and callable affinities remain untranslated.
+
+Explicit custom-scored dense GridSearchCV supports the estimator and its
+terminal Pipelines. Both precomputed and precomputed_nearest_neighbors
+affinities forward Source's pairwise tag for training/test distance slicing.
+CSR nearest-neighbor feature fits keep the existing Source fallback to RBF,
+including the affinity constructor-field mutation. Clone state follows that
+current constructor value. Existing solver numerics, native dense-default
+extension and integer-seed/global-None conventions are unchanged; reference
+comparisons use explicit Source ARPACK or LOBPCG. Native affinity storage
+remains dense, and this integration does not add sparse grid-search input.
