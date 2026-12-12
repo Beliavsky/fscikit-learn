@@ -25335,3 +25335,27 @@ Removed the entire owned build workspace (1374527371 logical bytes).
 All 2923 retained evidence hashes passed after cleanup. Reports remain in
 validation/results/mutable_search_scoring. No push; full translation goal
 remains active.
+
+
+## 2026-12-12 - Frozen stateful transformer delegation
+
+Added iterative fitted/features metadata, mutable live-target storage/dense/
+CSR transforms and mutable frozen fit/map dispatch. Fixed default learned
+name delegation through wrapped models, including long iterative names.
+Added composite is_fitted queries; unnamed fitted unions/columns no longer
+fail frozen readiness, and union input width is independent of names.
+Documented native wrapper copy/clone semantics and remaining predictor/
+target/selection mutable scope; retained BSD/MIT attribution.
+
+Both profiles passed 11 suites, 3 guards, 116 new strict Source cases and
+248 retained strict search/composition cases. Maximum new finite difference
+was 4.973799150320701e-14, without relaxed gates or qualifications. Retained
+frozen contracts passed 25272 groups across 486 configurations / 1944 stages,
+plus 12 rejection probes. Its 35 logistic numerical endpoint differences are
+separate diagnostics. Preserved the initial metadata/clone-fixture failures
+and the earlier passing package before learned-name improvements.
+
+All 541 inputs, 344 artifacts and 30 binaries passed audits. Removed the
+entire owned build workspace (1364588984 logical bytes); all 2982 retained
+evidence hashes passed afterward. Evidence: validation/results/frozen_iterative.
+No push; the full sklearn translation goal remains active.

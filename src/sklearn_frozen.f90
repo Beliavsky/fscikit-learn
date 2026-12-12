@@ -1,6 +1,7 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_iterative_impute,only:iterative_imputer
   use sklearn_gaussian_process,only:gaussian_process_regressor,gaussian_process_classifier
   use sklearn_kmeans_composition
   use sklearn_transductive_composition,only:transductive_supported,transductive_fitted,transductive_features
@@ -16,7 +17,7 @@ module sklearn_frozen
   use sklearn_sparse,only:csr_matrix
   use sklearn_feature_storage,only:composition_matrix
   use sklearn_feature_composition, only: supported,transform_model,model_names,input_names,column_transformer,feature_union, &
-    mixed_transform_model,sparse_transform_model
+    mixed_transform_model,sparse_transform_model,mutable_transform_model
   use sklearn_base_dispatch, only: base_supported,base_fitted,base_classes,base_proba,base_decision, &
     labels,regression,probabilities,decisions
   use sklearn_preprocessing, only: standard_scaler,minmax_scaler,maxabs_scaler,robust_scaler,simple_imputer, &
@@ -54,6 +55,10 @@ module sklearn_frozen
     procedure :: fit=>frozen_fit
     procedure :: fit_data=>frozen_fit_data
     procedure::fit_storage=>frozen_fit_storage,fit_map_storage=>frozen_fit_map_storage,map_storage=>frozen_map_storage
+    procedure::map_storage_mutable=>frozen_map_storage_mutable
+    procedure::transform_mutable=>frozen_transform_mutable
+    procedure,private::frozen_mixed_dense_mutable,frozen_mixed_csr_mutable
+    generic::transform_mixed_mutable=>frozen_mixed_dense_mutable,frozen_mixed_csr_mutable
     procedure::bridge_weighted_score_storage=>frozen_weighted_score_storage
     procedure,private::frozen_weighted_score_dense,frozen_weighted_score_csr
     generic::score_weighted=>frozen_weighted_score_dense,frozen_weighted_score_csr
@@ -187,6 +192,7 @@ contains
     type is(simple_imputer);ok=allocated(model%statistics_)
     type is(one_hot_encoder);ok=allocated(model%categories_)
     type is(ordinal_encoder);ok=allocated(model%categories_)
+    type is(iterative_imputer);ok=allocated(model%imputation_sequence_)
     type is(knn_imputer);ok=allocated(model%valid_mask_)
     type is(missing_indicator);ok=allocated(model%features_)
     type is(power_transformer);ok=allocated(model%lambdas_)
@@ -200,8 +206,8 @@ contains
     type is(latent_dirichlet_allocation);ok=allocated(model%components_)
     type is(truncated_svd);ok=allocated(model%components_)
     type is(variance_threshold);ok=allocated(model%variances_)
-    type is(column_transformer);ok=allocated(model%feature_names_in_)
-    type is(feature_union);ok=allocated(model%feature_names_in_)
+    type is(column_transformer);ok=model%is_fitted()
+    type is(feature_union);ok=model%is_fitted()
     class default;ok=base_fitted(model)
     end select
   end function
@@ -263,6 +269,7 @@ contains
     type is(simple_imputer);if(allocated(model%statistics_)) n=size(model%statistics_)
     type is(one_hot_encoder);if(allocated(model%categories_)) n=size(model%categories_)
     type is(ordinal_encoder);n=model%n_features_in_
+    type is(iterative_imputer);n=model%n_features_in_
     type is(knn_imputer);n=model%n_features_in_
     type is(missing_indicator);n=model%n_features_in_
     type is(power_transformer);if(allocated(model%lambdas_)) n=size(model%lambdas_)
@@ -277,7 +284,7 @@ contains
     type is(truncated_svd);if(allocated(model%components_)) n=size(model%components_,2)
     type is(variance_threshold);if(allocated(model%variances_)) n=size(model%variances_)
     type is(column_transformer);n=model%n_features_in_
-    type is(feature_union);if(allocated(model%feature_names_in_)) n=size(model%feature_names_in_)
+    type is(feature_union);n=model%n_features_in_
     end select
   end function
   recursive integer function frozen_features(self) result(n)
@@ -369,8 +376,38 @@ contains
     type(feature_string), optional, intent(in) :: input_features(:)
     type(feature_string), allocatable :: names(:)
     type(feature_string), allocatable :: input(:)
-    integer :: p
-    call ready(self,'get_feature_names_out');p=self%bridge_features()
+    character(:),allocatable::text(:),output(:)
+    integer :: p,i,width
+    call ready(self,'get_feature_names_out')
+    select type(model=>self%estimator)
+    class is(dense_transformer)
+      names=model%feature_names(input_features);return
+    type is(feature_union)
+      names=model%get_feature_names_out(input_features);return
+    type is(column_transformer)
+      names=model%get_feature_names_out(input_features);return
+    type is(iterative_imputer)
+      if(present(input_features))then
+        width=1
+        do i=1,size(input_features)
+          call require(allocated(input_features(i)%text),'frozen input feature name is unallocated')
+          width=max(width,len(input_features(i)%text))
+        end do
+        allocate(character(width)::text(size(input_features)))
+        do i=1,size(input_features)
+          text(i)=input_features(i)%text
+        end do
+        output=model%get_feature_names_out(text)
+      else
+        output=model%get_feature_names_out()
+      end if
+      allocate(names(size(output)))
+      do i=1,size(output)
+        names(i)%text=trim(output(i))
+      end do
+      return
+    end select
+    p=self%bridge_features()
     if(p==0) then
       call require(present(input_features),'frozen input feature names require explicit names')
       p=size(input_features)
@@ -703,7 +740,34 @@ contains
     type(composition_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::feature_names(:)
     type(composition_matrix)::z
-    call self%fit_storage(x,feature_names);z=self%map_storage(x)
+    call self%fit_storage(x,feature_names);z=self%map_storage_mutable(x)
+  end function
+  recursive function frozen_map_storage_mutable(self,x)result(z)
+    class(frozen_estimator),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    call ready(self,'transform')
+    ! A frozen fit is a no-op; evaluation still advances the live target.
+    z=mutable_transform_model(self%estimator,x)
+  end function
+  recursive function frozen_transform_mutable(self,x)result(z)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    type(composition_matrix)::mapped
+    mapped=self%transform_mixed_mutable(x);z=mapped%to_dense()
+  end function
+  recursive function frozen_mixed_dense_mutable(self,x)result(z)
+    class(frozen_estimator),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(composition_matrix)::input,z
+    input%dense=x;z=self%map_storage_mutable(input)
+  end function
+  recursive function frozen_mixed_csr_mutable(self,x)result(z)
+    class(frozen_estimator),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(composition_matrix)::input,z
+    input%sparse=x;z=self%map_storage_mutable(input)
   end function
   recursive function frozen_map_storage(self,x)result(z)
     class(frozen_estimator),intent(in)::self

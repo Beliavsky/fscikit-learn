@@ -33478,3 +33478,37 @@ in each profile, with no new numeric qualifications. The four prior Bayesian
 conditional covariance replays remain identified. Full owned-workspace
 cleanup removed 1374527371 logical bytes; 2923 retained evidence hashes
 passed after cleanup. See VALIDATION.md.
+
+
+## Frozen stateful transformer delegation (2026-12-12)
+
+FrozenEstimator recognizes IterativeImputer fitted metadata and supports
+mutable transforms through its live target, recursively entering frozen and
+composite transformers. No-op frozen fitting preserves fitted data and RNG
+state; internal fit/map evaluation transforms once. Shared frozen imputer
+branches retain their target reference, including in column clones and
+Pipeline search. Learned/default feature-name delegation now reaches wrapped
+models directly. Public frozen fit_transform remains unavailable, and sparse
+iterative input and read-only posterior replay retain explicit rejections.
+
+This is API integration, with no increase in estimator-name coverage. Frozen
+stateful predictor responses/scores, target/selection wrappers and Python
+identity semantics across native wrapper value assignment remain separate
+work. See API.md for exact methods and native ownership adaptations.
+
+
+FeatureUnion and ColumnTransformer expose native is_fitted queries for their
+actual fit-completion state. Frozen metadata uses those queries, rather than
+requiring stored feature names; unnamed fitted composites are supported.
+FeatureUnion input width is read from n_features_in_ independently of names.
+
+
+Both profiles passed 11 suites, 3 guards, 116 new strict sklearn 1.6.1
+configurations and 248 retained strict search/composition cases. New maximum
+finite differences were 4.973799150320701e-14 in both profiles, without numeric
+qualifications. A separate frozen validator passed 25272 contract groups,
+486 configurations / 1944 stages and 12 rejection checks. Its 35 logistic
+response endpoint differences remain separate diagnostics, not contract
+passes or evidence of complete numerical coverage. Full workspace cleanup
+removed 1364588984 logical bytes; all 2982 retained evidence hashes passed
+after cleanup. See VALIDATION.md for initial failure evidence and scope.

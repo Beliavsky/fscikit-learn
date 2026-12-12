@@ -81,6 +81,7 @@ module sklearn_feature_composition
     integer :: n_features_in_=0,n_features_out_=0
     logical, private :: fitted_=.false.
   contains
+    procedure::is_fitted=>column_is_fitted
     procedure,private::mutable_dense=>column_mutable_dense,mutable_csr=>column_mutable_csr
     generic::transform_mixed_mutable=>mutable_dense,mutable_csr
     procedure::transform_mutable=>column_transform_mutable
@@ -103,6 +104,7 @@ module sklearn_feature_composition
     integer :: n_features_in_=0,n_features_out_=0
     logical, private :: fitted_=.false.
   contains
+    procedure::is_fitted=>union_is_fitted
     procedure,private::mutable_dense=>union_mutable_dense,mutable_csr=>union_mutable_csr
     generic::transform_mixed_mutable=>mutable_dense,mutable_csr
     procedure::transform_mutable=>union_transform_mutable
@@ -120,6 +122,14 @@ module sklearn_feature_composition
     real(dp), allocatable :: values(:,:)
   end type
 contains
+  logical function column_is_fitted(self)result(ok)
+    class(column_transformer),intent(in)::self
+    ok=self%fitted_
+  end function
+  logical function union_is_fitted(self)result(ok)
+    class(feature_union),intent(in)::self
+    ok=self%fitted_
+  end function
   recursive logical function unsupervised_score_supported(model)result(ok)
     class(*),intent(in)::model
     ok=.false.

@@ -5420,3 +5420,14 @@ under the retained scikit-learn BSD-3-Clause notices. Typed mutable-owner
 routing, response-cache storage and best-estimator query adapters are
 original MIT contributions. Existing estimator licenses and attribution
 remain applicable. No additional dependency or algorithm is introduced.
+
+
+### Frozen stateful transformer delegation (2026-12-12)
+
+Frozen no-op fitting, live target transforms, cloning and feature-name
+contracts follow sklearn 1.6.1 frozen/_frozen.py, impute/_iterative.py,
+pipeline.py and compose/_column_transformer.py under retained scikit-learn
+BSD-3-Clause notices. Typed fitted-state recognition, mutable storage bridges
+and native string/ownership adapters are original MIT contributions.
+Existing estimator and numerical backend attribution remains applicable;
+no additional dependency or algorithm is introduced.

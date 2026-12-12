@@ -22825,3 +22825,41 @@ Custom estimator-score callbacks and matrix response callbacks retain their
 existing read-only interfaces. Mutable recursion inside frozen estimators,
 target wrappers and selection wrappers remains separate work. This increment
 adds sklearn API integration rather than a new estimator algorithm.
+
+
+## Frozen stateful transformer delegation (2026-12-12)
+
+FrozenEstimator now recognizes fitted IterativeImputer state, including
+zero-iteration fits, and reports its input width. fit remains a no-op after
+the fitted-state check; fit_transform/fit_predict remain unavailable as public
+FrozenEstimator methods. The internal fit/map bridge performs the frozen
+no-op fit followed by exactly one mutable transform.
+
+FrozenEstimator exposes transform_mutable(x) for a dense result and
+transform_mixed_mutable(x) for dense/CSR inputs and stored output. Its
+map_storage_mutable override delegates to the actual live target, including
+nested frozen wrappers, Pipeline, FeatureUnion and ColumnTransformer.
+Posterior RNG state advances on that target. Pipeline and composition
+mutable transformations enter this override; a frozen imputer can therefore
+serve as a search Pipeline's fixed transformer without being refitted.
+Sparse IterativeImputer input remains rejected. The existing read-only
+transform path still rejects posterior replay instead of copying RNG state.
+
+Default feature-name queries now delegate directly to wrapped composites and
+transformer-protocol models. IterativeImputer uses its learned names when no
+input_features are supplied, preserving full string lengths; explicit names
+retain the native validation rules. Frozen fitting does not replace names.
+
+Native value assignment copies wrapper storage while retaining the live
+target reference. The explicit clone method aliases the wrapper itself.
+Rebinding a value-copied wrapper changes that wrapper's binding; it is not
+an identity-preserving Python object assignment. Frozen prediction/score
+bridges around stateful predictor pipelines remain separate work, as do
+mutable target-transform and selection wrappers. This increment concerns
+transformer delegation and adds no estimator algorithm.
+
+
+FeatureUnion and ColumnTransformer expose native is_fitted queries for their
+actual fit-completion state. Frozen metadata uses those queries, rather than
+requiring stored feature names; unnamed fitted composites are supported.
+FeatureUnion input width is read from n_features_in_ independently of names.

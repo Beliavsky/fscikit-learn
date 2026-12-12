@@ -13261,3 +13261,54 @@ removing the entire owned workspace (1374527371 logical bytes).
 All 2923 retained evidence hashes passed afterward;
 workspace_removed=true and post_cleanup_hash_audit=passed. API.md records
 mutable-owner interfaces and the remaining wrapper/callback scope.
+
+
+## Frozen stateful transformer delegation (2026-12-12)
+
+Checked and optimized profiles each passed 11 suites and 3 rejection guards.
+The feature-composition and frozen modules were recompiled at -O3 with
+runtime/FP checks retained, and their public module hashes matched checked
+interfaces. Both profiles passed 116 strict sklearn 1.6.1 configurations at
+unchanged rtol=2e-9 / atol=2e-10, with exact names/shapes and no numerical
+qualifications. Maximum finite differences were 4.973799150320701e-14 checked and
+4.973799150320701e-14 optimized.
+
+New cases cover seeds 0/42, deterministic/posterior imputation, zero-iteration
+fits, empty-column/indicator settings, direct/nested frozen wrappers, shared
+frozen targets in weighted unions and column clones, frozen fitted composite
+transformers, Pipeline regression and search CV/refit. Calls include direct
+external transforms between wrapper queries to test shared live RNG state.
+Eight cases preserve learned 220-character names through direct and nested
+wrappers. Native guards cover unfitted access, sparse iterative input and
+read-only posterior replay. Source separately verifies unfitted/sparse
+rejections and unavailable frozen fit_transform; read-only mutation is an
+explicit native interface boundary, not a Source restriction.
+
+Each profile retained 144 strict mutable-search and 104 strict composition
+reference cases. The older FrozenEstimator validator also passed 25272
+required contract groups across 486 configurations / 1944 stages and 12
+rejection probes. Its 35 of 15552 underlying-model endpoint differences are
+reported separately, all for LogisticRegression probability, log-probability
+or decision responses. Those numerical diagnostics are not contract passes
+and are not included in the new strict reference claims.
+
+The first consumer passed before learned-name delegation was added; its
+snapshot remains under before_learned_name_delegation. The initial Source
+comparison exposed 24 frozen fitted-state rejections for unnamed unions and
+columns, and four posterior clone-fixture mismatches. Evidence and fixture
+snapshots remain under initial_composite_metadata_and_clone_fixture.
+Actual composite fit flags now determine frozen readiness independently of
+feature names. Constructor-only native imputer clones replace fitted value
+copies where the Python fixture uses sklearn.clone. Fitted imputer refit RNG
+continuation was preserved; neither numerical gates nor algorithms were
+relaxed. Final complete profiles pass.
+
+Reproduce with validation/build_frozen_iterative.py followed by
+validation/check_frozen_iterative.py. Reports, outputs and failure evidence
+remain under validation/results/frozen_iterative. All 541 captured
+inputs, 344 artifacts and 30 binaries passed hash audits
+before full owned-workspace removal (1364588984 logical bytes).
+All 2982 retained evidence-file hashes passed afterward;
+workspace_removed=true and post_cleanup_hash_audit=passed. API.md records
+transform methods, learned names, live-reference/native-copy semantics and
+remaining stateful predictor/target/selection wrapper work.
