@@ -23444,7 +23444,8 @@ base_estimator_ owns the actual fitted configured estimator. Supported direct
 bases are LinearRegression, Ridge solvers, ElasticNet, Lasso,
 BayesianRidge, ARDRegression, HuberRegressor, Tweedie/Poisson/GammaRegressor,
 SVR, NuSVR, LinearSVR, QuantileRegressor, KNeighborsRegressor,
-RadiusNeighborsRegressor, KernelRidge and DummyRegressor. Supervised
+RadiusNeighborsRegressor, KernelRidge, DummyRegressor, DecisionTreeRegressor
+and ExtraTreeRegressor. Supervised
 protocol bases include Pipeline, nested Pipeline, TransformedTargetRegressor
 and fitted FrozenEstimator; their leaf fit/predict/score support is retained.
 The existing estimator_ OLS snapshot and inherited OLS diagnostics remain
@@ -23627,3 +23628,29 @@ Dummy convert CSC query storage to active CSR; KernelRidge validates the
 allocated CSC data buffer before conversion. Dummy ignores feature values,
 while outer RANSAC predict/score validates feature width before delegation. Kernel and
 metric controls retain their existing primitive numerical/storage limitations.
+
+
+### Direct CART and ExtraTree RANSAC bases (2026-12-13)
+
+DecisionTreeRegressor and ExtraTreeRegressor are supported direct constructors.
+Clones retain criterion, depth/leaf/feature controls (including private
+fractional controls), impurity and pruning controls, monotonic constraints
+and splitter choice, while excluding nodes and learned dimensions/importances.
+The ExtraTree type retains its existing random-splitter behavior. Dense, CSR
+and CSC RANSAC inputs, vector/column/multiple targets, and signed or positive
+fit weights retain the primitive tree contracts. A single output is squeezed
+by the fitted tree, including a one-column training target.
+
+Candidate and final fits consume the controller's mutable RandomState, so
+each tree seed advances the same stream used by later trial sampling. The
+prototype's integer seed is overridden during these fits without modifying
+the supplied prototype. The existing tree fit_with_rng vector call remains;
+its generic interface now also accepts dense matrix and CSR/CSC vector/matrix
+targets. An explicitly supplied stream supersedes the unused integer seed.
+
+Dense missing-value and sparse validation behavior is delegated to the
+primitive. CSC queries convert to active CSR before tree validation; unused
+NaN capacity is discarded, while active sparse NaNs remain rejected.
+General clone/parameter reflection and Python RNG-object interfaces remain
+subject to the existing native API limits. No learning algorithm outside
+scikit-learn is added.

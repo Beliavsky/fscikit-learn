@@ -52,13 +52,14 @@ program test_single_tree
   one=9
   other=linkage_tree(one,one/=0,linkage='single',affinity='precomputed',return_distance=.true.)
   call require(other%n_leaves==1.and.size(other%children,1)==0.and.all(other%parents==[1]),'source precomputed singleton')
+  ! Raw labels and pooled-column order verified against sklearn 1.6.1.
   model%linkage='single';model%connectivity_csr=sparse;model%compute_full_tree='false';model%n_clusters=3
   call model%fit(reshape(x,[4,1]))
-  call require(all(model%labels_==[0,1,1,2]).and.size(model%children_,1)==3,'fitted partial single partition')
+  call require(all(model%labels_==[0,2,2,1]).and.size(model%children_,1)==3,'fitted partial single partition')
   features%linkage='single';features%connectivity_csr=sparse;features%n_clusters=0;features%distance_threshold=4
   z=features%fit_transform(reshape(x,[1,4]))
-  call require(features%n_clusters_==3.and.all(features%labels_==[0,1,1,2]),'single feature threshold equality')
-  call require(all(z(1,:)==[0._dp,4.5_dp,10._dp]),'single-linkage feature pooling')
+  call require(features%n_clusters_==3.and.all(features%labels_==[2,0,0,1]),'single feature threshold equality')
+  call require(all(z(1,:)==[4.5_dp,10._dp,0._dp]),'single-linkage feature pooling')
   call ieee_set_flag(ieee_all,.false.);call ieee_set_flag(ieee_underflow,.true.)
   call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
   other=linkage_tree(x,sparse,n_clusters=4,linkage='single',return_distance=.true.)

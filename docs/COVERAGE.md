@@ -34256,3 +34256,24 @@ LIBSVM model arithmetic is retained. Checked and optimized profiles pass
 11,664 retained KernelRidge configurations with zero singular certificates
 and 98,374 bitwise tanh cases each. These are supporting numerical kernels,
 not additional learning algorithms outside scikit-learn.
+
+
+### Direct RANSAC tree bases (2026-12-13)
+
+RANSAC now supports DecisionTreeRegressor and ExtraTreeRegressor directly,
+including constructor-only cloning, fractional leaf/split/feature controls,
+pruning, monotonic constraints, dense/CSR/CSC input and multiple targets.
+Shared-RNG tree entry points cover all dense/CSR/CSC target-rank combinations
+and consume the controller's stream rather than restarting a constructor
+seed. Existing tree numerical/storage/criterion constraints still apply.
+The first checked raw-reference run passed all 432 configurations: 306
+accepted and 126 matching rejections, with 242316 exact sampled trace values
+and zero finite numerical error. Full checked/optimized regression validation
+is required by validation/check_ransac_trees.py.
+
+Final checked and optimized validation each passes the same 432 new tree
+RANSAC cases with zero finite error, plus all 4065 retained configurations
+covering RANSAC, tree structures/criteria and boosting warm starts. Fifteen
+consumer suites include the wide sparse smoke test. Ten rejection guards,
+eight accepted cases and 242316 trace values pass per profile. The independent
+post-cleanup audit verifies the retained evidence after owned-workspace removal.

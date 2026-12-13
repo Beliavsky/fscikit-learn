@@ -5663,3 +5663,13 @@ LICENSES/numpy-COPYING also applies. The scalar typed adapter is original MIT.
 Upstream: https://github.com/numpy/numpy/blob/v2.2.6/numpy/_core/src/umath/loops_hyperbolic.dispatch.c.src
 This implementation is used by pairwise dispatch and public sigmoid kernels;
 LIBSVM's internal dense kernel retains its separate existing arithmetic.
+
+
+## Direct RANSAC CART and ExtraTree composition
+
+Constructor cloning and shared RandomState consumption follow sklearn 1.6.1
+linear_model/_ransac.py, base.py and tree/_classes.py, reusing the existing
+attributed tree/_splitter.pyx, _criterion.pyx and _utils.pyx numerical code.
+The sklearn BSD notice remains in LICENSES/scikit-learn-COPYING. Typed
+constructor-copy, dense/CSR/CSC shared-stream entry points and RANSAC dispatch
+are original MIT adapters. No external learning algorithm is introduced.

@@ -25999,3 +25999,35 @@ The independent audit confirms 553 input hashes and 7407 evidence hashes;
 349 build artifacts and 36 binaries were removed with the complete owned
 workspace (703237075 logical bytes). Reports and original failures remain
 in validation/results/ransac_neighbors_kernel_dummy.
+
+
+### 2026-12-13 - Direct CART and ExtraTree RANSAC bases
+
+Added DecisionTreeRegressor/ExtraTreeRegressor constructor-only cloning and
+direct RANSAC fit/predict/score dispatch. Clones retain fractional private
+feature/leaf/split controls, criterion, pruning and monotonic parameters,
+without nodes or fitted dimensions. Shared-stream tree fitting now covers
+dense, CSR and CSC vector/matrix targets; each fit consumes the controller's
+mutable RNG seed. Explicit streams override unused constructor integer seeds.
+Existing tree parameter, target-rank and missing-value behavior is retained.
+
+The new native suite checks all six RNG variants, prototype isolation, private
+fractional controls and a 1048576-feature sparse RANSAC fit. Preserved the
+initial new-test field-name typo. A selected historical single-linkage unit
+had stale raw labels/pooling expectations; read-only native and sklearn 1.6.1
+probes agree, so its three expectations were corrected. Clustering production
+source is unchanged; both that test and the intended CART best-first test run.
+
+Checked and optimized profiles each pass 15 suites, 432 new cases (306 accept,
+126 reject), 10 guards, eight acceptances and 242316 exact trace values. Finite
+new-case numerical error is zero in both profiles. The previous linear-model
+module rejects the new direct-tree call at its unsupported-base gate.
+Retained configurations per profile: 522 RANSAC, 432 neighbor/kernel/dummy
+RANSAC, 1247 regression-tree criteria (16211 groups, 16 diagnostics), 736 joint
+trees, 504 regression and 624 classification boosting warm-start cases.
+All original gates and Source oracles are retained.
+
+Independent audit confirms 567 input and 11723 evidence hashes. The complete
+owned workspace is removed: 348 recorded artifacts, 47 binaries and diagnostic
+outputs, totaling 914104305 logical bytes. Reports and original failures remain
+in validation/results/ransac_trees. MIT adapters retain sklearn BSD attribution.

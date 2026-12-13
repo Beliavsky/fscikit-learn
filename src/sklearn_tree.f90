@@ -19,6 +19,7 @@ module sklearn_tree
   use sklearn_metrics, only: accuracy_score,r2_score
   implicit none
   private
+  public :: clone_tree_regression
   public :: fit_isolation_tree
   public :: fit_boosting_tree
   public :: fit_forest_tree,check_tree_queries,prepare_tree_queries,prepare_tree_training_csc
@@ -107,7 +108,10 @@ module sklearn_tree
   type, extends(tree_storage) :: decision_tree_regressor
     character(16) :: criterion='squared_error'
   contains
-    procedure::fit_with_rng=>regressor_fit_with_rng
+    procedure,private::rng_dv=>regressor_fit_with_rng,rng_dm=>regressor_fit_multi_with_rng
+    procedure,private::rng_sv=>regressor_fit_csr_single_with_rng,rng_sm=>regressor_fit_csr_multi_with_rng
+    procedure,private::rng_cv=>regressor_fit_csc_single_with_rng,rng_cm=>regressor_fit_csc_multi_with_rng
+    generic::fit_with_rng=>rng_dv,rng_dm,rng_sv,rng_sm,rng_cv,rng_cm
     procedure,private :: pruning_single=>regressor_pruning_path,pruning_multi=>regressor_pruning_multi
     procedure,private :: pruning_csr_single=>regressor_pruning_csr_single
     procedure,private :: pruning_csr_multi=>regressor_pruning_csr_multi
@@ -138,6 +142,28 @@ module sklearn_tree
   end type
 
 contains
+  subroutine clone_tree_regression(prototype,model)
+    class(decision_tree_regressor),intent(in)::prototype
+    class(*),allocatable,intent(out)::model
+    select type(prototype)
+    type is(extra_tree_regressor);allocate(model,source=extra_tree_regressor())
+    type is(decision_tree_regressor);allocate(model,source=decision_tree_regressor())
+    class default;call require(.false.,'unsupported tree regression clone type')
+    end select
+    select type(target=>model)
+    class is(decision_tree_regressor)
+      target%criterion=prototype%criterion
+      target%max_depth=prototype%max_depth;target%min_samples_split=prototype%min_samples_split
+      target%min_samples_leaf=prototype%min_samples_leaf;target%max_features=prototype%max_features
+      target%max_leaf_nodes=prototype%max_leaf_nodes;target%random_state=prototype%random_state
+      target%random_thresholds=prototype%random_thresholds
+      target%min_impurity_decrease=prototype%min_impurity_decrease;target%ccp_alpha=prototype%ccp_alpha
+      target%min_weight_fraction_leaf=prototype%min_weight_fraction_leaf
+      target%feature_control_=prototype%feature_control_;target%leaf_control_=prototype%leaf_control_
+      target%split_control_=prototype%split_control_
+      if(allocated(prototype%monotonic_cst))target%monotonic_cst=prototype%monotonic_cst
+    end select
+  end subroutine
   logical function tree_less_equal(a,b)result(value)
     real(dp),intent(in)::a,b
     value=.false.
@@ -325,7 +351,7 @@ contains
       'tree minimum weighted leaf fraction must be in [0,0.5]')
     call require(ieee_is_finite(self%ccp_alpha),'tree ccp_alpha must be finite')
     call require(self%ccp_alpha>=0,'tree ccp_alpha must be nonnegative')
-    call require(self%random_state>=0,'weighted tree random_state must be nonnegative')
+    if(.not.present(random_stream))call require(self%random_state>=0,'weighted tree random_state must be nonnegative')
     nf=self%feature_control_%resolve(self%max_features,size(x,2),.false.)
     if(present(max_features)) nf=max_features
     self%max_features_=nf; self%weighted_fit_=.true.; self%n_features_in_=size(x,2); self%node_count_=0
@@ -1615,6 +1641,62 @@ contains
     else
       call build_weighted_tree(self,x,y,[integer::],self%criterion,spread(1._dp,1,size(y)),random_stream=random_stream)
     end if
+  end subroutine
+  subroutine regressor_fit_multi_with_rng(self,x,y,random_stream,sample_weight)
+    class(decision_tree_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:,:)
+    type(legacy_random_state),intent(inout)::random_stream
+    real(dp),optional,intent(in)::sample_weight(:)
+    call check_tree_training(self,x,size(y,1),self%criterion);call require(size(y,2)>0,'tree targets require at least one output')
+    select type(self)
+    class is(extra_tree_regressor);self%random_thresholds=.true.
+    end select
+    if(present(sample_weight))then
+      call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,sample_weight,targets=y,random_stream=random_stream)
+    else
+      call build_weighted_tree(self,x,y(:,1),[integer::],self%criterion,spread(1._dp,1,size(y,1)),targets=y,random_stream=random_stream)
+    end if
+  end subroutine
+  subroutine regressor_fit_csc_multi_with_rng(self,x,y,random_stream,sample_weight)
+    class(decision_tree_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    type(legacy_random_state),intent(inout)::random_stream
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csc_matrix)::design
+    real(dp),allocatable::dummy(:,:),weights(:)
+    call require(size(y,2)>0,'regression targets require at least one output')
+    design=prepare_tree_training_csc(x,size(y,1));allocate(dummy(0,x%n_cols))
+    weights=spread(1._dp,1,size(y,1));if(present(sample_weight))weights=sample_weight
+    select type(self)
+    class is(extra_tree_regressor);self%random_thresholds=.true.
+    end select
+    call build_weighted_tree(self,dummy,y(:,1),[integer::],self%criterion,weights, &
+      targets=y,check_input=.false.,sparse_design=design,random_stream=random_stream)
+  end subroutine
+  subroutine regressor_fit_csc_single_with_rng(self,x,y,random_stream,sample_weight)
+    class(decision_tree_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    type(legacy_random_state),intent(inout)::random_stream
+    real(dp),optional,intent(in)::sample_weight(:)
+    call regressor_fit_csc_multi_with_rng(self,x,reshape(y,[size(y),1]),random_stream,sample_weight)
+  end subroutine
+  subroutine regressor_fit_csr_single_with_rng(self,x,y,random_stream,sample_weight)
+    class(decision_tree_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    type(legacy_random_state),intent(inout)::random_stream
+    real(dp),optional,intent(in)::sample_weight(:)
+    call regressor_fit_csc_single_with_rng(self,csc_from_csr(x),y,random_stream,sample_weight)
+  end subroutine
+  subroutine regressor_fit_csr_multi_with_rng(self,x,y,random_stream,sample_weight)
+    class(decision_tree_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    type(legacy_random_state),intent(inout)::random_stream
+    real(dp),optional,intent(in)::sample_weight(:)
+    call regressor_fit_csc_multi_with_rng(self,csc_from_csr(x),y,random_stream,sample_weight)
   end subroutine
   ! Internal boosting entry: already validated/canonical float32 CSC, with
   ! the controller's mutable RandomState (ensemble/_gb.py, BSD-3-Clause).

@@ -14500,3 +14500,51 @@ input hashes and 7,407 retained evidence hashes. All 349 temporary artifacts
 and 36 binaries are gone. The complete owned workspace was removed, freeing
 703,237,075 logical bytes. Reports, Source cache and failure evidence remain
 in validation/results/ransac_neighbors_kernel_dummy.
+
+
+### Direct tree RANSAC validation (2026-12-13)
+
+Run validation/build_ransac_trees.py and validation/check_ransac_trees.py.
+The fresh consumer runs 15 native suites, including all six tree shared-RNG
+input/target-rank variants, clone-state and fractional-control checks, and a
+1,048,576-feature sparse RANSAC smoke test. Checked and two-module-O3 profiles
+compare 432 raw sklearn 1.6.1 configurations spanning CART/ExtraTree, four
+criterion/control profiles, vector/column/multiple targets, dense/CSR/CSC,
+seeds, positive and signed weights, callbacks and prefitted prototypes.
+All sampled subsets, masks, trial/skip counters and metadata are exact.
+Prediction, score and prototype gates remain rtol=3e-8, atol=3e-8.
+The first checked run passed 306 accepted cases and 126 matching rejections,
+with 242,316 exact trace values and zero finite numerical error. Ten rejection
+guards and eight accepted-query/seed cases are paired with raw Source probes.
+
+The previous linear-model module is compiled against current primitives after
+asserting the public RANSAC declaration is unchanged; its minimal direct-tree
+call must reject with the previous unsupported-base diagnostic. Existing full
+corpora remain at their original gates: configured RANSAC, the four recently
+added neighbor/kernel/dummy bases, tree regression criteria, joint trees and
+regression/classification boosting warm-start sequences. No smoke/case filter
+or Source modification is used. Inputs, artifacts, binaries and retained
+evidence are audited before complete owned-workspace deletion.
+
+initial_unit_field_name preserves the first new-test compilation typo.
+initial_single_linkage preserves an unrelated historical unit assertion
+failure and a read-only native/Source probe. Production clustering/hierarchy
+source is unchanged. The three obsolete expectations are replaced with the
+raw sklearn 1.6.1 labels [0,2,2,1], feature labels [2,0,0,1], and pooled columns
+[4.5,10,0]. Both the existing clustering test and the intended CART best-first
+test remain in the consumer suite. Reports are retained under
+validation/results/ransac_trees.
+
+Final checked and optimized runs both pass 15 suites, 432 new configurations
+(306 accepted, 126 matching rejections), 10 rejection guards and eight
+acceptances. All 242316 trace values per profile are exact, and finite new-case
+numerical error is zero in both profiles. Retained configurations per profile:
+522 configured RANSAC, 432 neighbor/kernel/dummy RANSAC, 1247 regression-tree
+criteria fixtures (16211 comparison groups and 16 diagnostics), 736 joint
+trees, 504 regression boosting warm-starts and 624 classification warm-starts.
+No original comparison gates or Source oracles were changed.
+The main verifier and independent audit confirm all 567 input hashes and
+11723 retained evidence hashes. The complete verified owned workspace is
+removed, including 348 recorded artifacts, 47 binaries and the diagnostic
+probe executable; 914104305 logical bytes were reclaimed. Reports, fixtures,
+failure evidence and source probes remain in validation/results/ransac_trees.

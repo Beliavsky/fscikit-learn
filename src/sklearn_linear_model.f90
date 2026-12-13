@@ -1,4 +1,5 @@
 module sklearn_linear_model
+  use sklearn_tree,only:decision_tree_regressor,clone_tree_regression
   use sklearn_neighbors,only:kneighbors_regressor,radius_neighbors_regressor
   use sklearn_kernel_ridge,only:kernel_ridge
   use sklearn_dummy,only:dummy_regressor
@@ -1566,6 +1567,8 @@ contains
       rank=1;if(model%n_targets_>1)rank=2
     class is(elastic_net)
       rank=1;if(model%n_targets_>1)rank=2
+    class is(decision_tree_regressor)
+      rank=1;if(model%n_outputs_>1)rank=2
     type is(kneighbors_regressor)
       rank=1;if(model%matrix_target_)rank=2
     type is(radius_neighbors_regressor)
@@ -1684,6 +1687,8 @@ contains
         model%alpha=prototype%alpha;model%tol=prototype%tol;model%max_iter=prototype%max_iter
         model%warm_start=prototype%warm_start
       end select
+    class is(decision_tree_regressor)
+      call clone_tree_regression(prototype,model)
     type is(kneighbors_regressor)
       knn%n_neighbors=prototype%n_neighbors;knn%weights=prototype%weights
       knn%metric=prototype%metric;knn%p=prototype%p;allocate(model,source=knn)
@@ -1729,6 +1734,21 @@ contains
     real(dp),optional,intent(in)::weights(:)
     type(legacy_random_state),optional,target,intent(inout)::rng_state
     select type(model)
+    class is(decision_tree_regressor)
+      ! Source CART normalizes vector/column/multiple targets to one matrix.
+      if(allocated(x%dense))then
+        if(present(rng_state))then
+          call model%fit_with_rng(x%dense,y,rng_state,weights)
+        else
+          call model%fit(x%dense,y,weights)
+        end if
+      else
+        if(present(rng_state))then
+          call model%fit_with_rng(x%sparse,y,rng_state,weights)
+        else
+          call model%fit(x%sparse,y,weights)
+        end if
+      end if
     type is(kneighbors_regressor)
       call require(.not.present(weights),'RANSAC neighbor base does not accept sample weights')
       if(allocated(x%dense))then
@@ -1906,6 +1926,7 @@ contains
       select type(model)
       type is(kneighbors_regressor);values=model%predict_matrix(x%dense)
       type is(radius_neighbors_regressor);values=model%predict_matrix(x%dense)
+      class is(decision_tree_regressor);values=model%predict_multi(x%dense)
       type is(kernel_ridge);values=model%predict_multi(x%dense)
       type is(dummy_regressor);values=model%predict_multi(x%dense)
       type is(svr);values=reshape(model%predict(x%dense),[size(x%dense,1),1])
@@ -1925,6 +1946,7 @@ contains
           type(radius_neighbors_regressor)::copy
           copy=model;values=copy%predict_matrix(x%sparse)
         end block
+      class is(decision_tree_regressor);values=model%predict_multi(x%sparse)
       type is(kernel_ridge);values=model%predict_multi(x%sparse)
       type is(dummy_regressor);values=model%predict_multi(x%sparse)
       type is(svr);values=reshape(model%predict(x%sparse),[x%sparse%n_rows,1])
@@ -1961,6 +1983,7 @@ contains
     select type(model)
     type is(kneighbors_regressor);values=ransac_other_prediction(model,x)
     type is(radius_neighbors_regressor);values=ransac_other_prediction(model,x)
+    class is(decision_tree_regressor);values=ransac_other_prediction(model,x)
     type is(kernel_ridge);values=ransac_other_prediction(model,x)
     type is(dummy_regressor);values=ransac_other_prediction(model,x)
     type is(svr);values=ransac_other_prediction(model,x)
@@ -2018,6 +2041,7 @@ contains
     select type(model)
     type is(kneighbors_regressor);value=ransac_matrix_r2(model,x,y,weights)
     type is(radius_neighbors_regressor);value=ransac_matrix_r2(model,x,y,weights)
+    class is(decision_tree_regressor);value=ransac_matrix_r2(model,x,y,weights)
     type is(kernel_ridge);value=ransac_matrix_r2(model,x,y,weights)
     type is(dummy_regressor);value=ransac_matrix_r2(model,x,y,weights)
     type is(svr);value=ransac_other_r2(model,x,y,weights)
