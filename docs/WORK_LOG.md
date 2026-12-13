@@ -25822,3 +25822,36 @@ configured-base RANSAC cases at their unchanged gates. All 544 input,
 344 artifact and 24 binary hashes passed. The verified owned workspace was
 removed (864446431 logical bytes); all 9263 retained evidence hashes passed
 after cleanup and in an independent surviving-file audit with all 544 inputs.
+
+
+## 2026-12-13: Direct Bayesian, Huber and GLM RANSAC bases
+
+Expanded direct base-estimator cloning to BayesianRidge, ARDRegression,
+HuberRegressor and Tweedie/Poisson/GammaRegressor. Fresh constructor state
+retains priors, controls and warm_start while dropping learned coefficients,
+posteriors and optimization state. Repeated trial fits and final refitting
+reuse the cloned candidate as sklearn does. Bayesian/ARD sparse fitting and
+ARD fit weights retain explicit rejections. Scalar prediction adapters avoid
+inherited OLS matrix methods and apply GLM inverse links; candidate and public
+score dispatch preserves R2 for Bayesian/ARD/Huber and D2 for GLMs. Weighted
+ARD public scoring remains available independently of its fit-weight rejection.
+
+Added a public smoke, reference driver, twenty-one guards and fresh-fpm/checked/
+O3 tools. The 648-case raw sklearn 1.6.1 corpus covers both GLM solvers,
+pristine and prefitted prototypes, warm starts, callbacks, weights, sparse
+storage and target-rank/error contracts. The previous committed implementation
+reproduced the unsupported-direct-base error, with identical module specification
+and compiled module hash. Added attribution and API/coverage/validation notes;
+MIT/BSD licensing remains unchanged and no external algorithm was introduced.
+
+Validation completed with ten public suites and twenty-one paired guards in
+each checked/single-module-O3 profile. Both profiles passed 648 new cases:
+181 accepted and 467 matching rejections, with exact inlier masks and RANSAC
+counters. The new maximum absolute error was 3.8835601401387976e-12. Accepted
+counts by base were BayesianRidge 9, ARD 4, Huber 24 and each GLM 48, including
+one accepted Bayesian column-target broadcasting case. Both profiles also
+passed all 522 configured-base and 306 CSC retained cases at unchanged gates.
+All 546 input, 344 artifact and 28 binary hashes passed. The complete verified
+owned workspace was removed (931921832 logical bytes), and all 7120 retained
+evidence hashes passed afterward. An independent surviving-file audit repeated
+the 546 input and 7120 evidence checks and confirmed query-guard diagnostics.

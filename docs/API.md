@@ -23441,7 +23441,8 @@ general multi-target composed return_std APIs remain work.
 
 ransac_regressor%base_estimator maps the sklearn estimator constructor;
 base_estimator_ owns the actual fitted configured estimator. Supported direct
-bases are LinearRegression and deterministic Ridge solvers. Supervised
+bases are LinearRegression, deterministic Ridge solvers, BayesianRidge,
+ARDRegression, HuberRegressor and Tweedie/Poisson/GammaRegressor. Supervised
 protocol bases include Pipeline, nested Pipeline, TransformedTargetRegressor
 and fitted FrozenEstimator; their leaf fit/predict/score support is retained.
 The existing estimator_ OLS snapshot and inherited OLS diagnostics remain
@@ -23464,13 +23465,13 @@ Fit weights are explicit typed requests. Reference composed fits use sklearn
 sample_weight rejection for Pipeline. Candidate scores remain unweighted;
 weighted public scores are compared with the fitted estimator's default
 score under disabled routing. Full Python metadata routing is not provided.
-Direct stochastic Ridge stream sharing and other direct base types remain
+Direct stochastic Ridge stream sharing and unlisted direct base types remain
 unsupported; composed estimators retain their own configured inner seeds.
 Candidate prediction/scoring use mutable bridges. Public query methods keep
 the existing read-only contract; stateful base query wrappers remain work.
 
-Known vector-returning Ridge/tree/GLM tails preserve sklearn's one-column
-RANSAC residual broadcasting, which can produce no valid consensus despite
+Known vector-returning Ridge/Bayesian/ARD/Huber/tree/GLM tails preserve
+sklearn's one-column RANSAC residual broadcasting, which can produce no valid consensus despite
 a valid ordinary fit. Internal prediction-rank queries distinguish this
 from OLS/target-wrapper matrix output; unknown broader rank contracts remain
 work. Scalar GLM fits and the validated vector/matrix routes are documented
@@ -23500,3 +23501,27 @@ A successful fit does not imply every query is accepted: the selected model
 controls query-domain checks. Sparse and dense trees retain their different
 Source NaN contracts. Existing metadata-request, direct-base, rank and
 read-only-query adapters remain as documented above.
+
+
+### Direct scalar RANSAC base estimators (2026-12-13)
+
+RANSAC accepts direct BayesianRidge, ARDRegression, HuberRegressor,
+TweedieRegressor, PoissonRegressor and GammaRegressor constructors. Their
+constructor controls are cloned without learned coefficients, posterior
+arrays, optimization state or scores. The candidate is reused between trials,
+including Huber/GLM warm starts, and refitted on the final consensus. Fitted
+prototypes remain unchanged. The actual learned base is in base_estimator_.
+
+BayesianRidge and ARDRegression retain dense-only fitting; ARD fitting rejects
+sample weights, while its public R2 score can still be weighted. All six bases
+are single-output regressors. A one-column target is accepted and reduced by
+the primitive fit, preserving Source's vector-prediction broadcasting in the
+outer RANSAC residual calculation; this can yield no consensus. Wider targets
+are rejected. Huber and GLM bases retain dense/CSR/CSC RANSAC inputs, numerical
+domain checks and supported primitive solver controls. GLM queries apply the
+inverse link, and candidate/public scoring uses D2, rather than R2. The other
+three bases use R2. Direct linear CSC queries retain allocated-buffer checks.
+
+No additional regression algorithm is introduced. Existing metadata-routing
+and stateful-query limitations remain. Shared-random-state limitations for
+stochastic bases are unchanged.

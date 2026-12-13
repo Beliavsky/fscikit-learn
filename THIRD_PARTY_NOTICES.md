@@ -5607,3 +5607,9 @@ RANSAC estimator-owned feature validation (2026-12-13) follows scikit-learn
 1.6.1 linear_model/_ransac.py and the existing estimator-specific validation
 contracts. Existing scikit-learn BSD-3-Clause notices remain retained. Native
 shape/storage dispatch and integration validation are original MIT contributions.
+
+
+Direct scalar RANSAC base integration (2026-12-13) follows scikit-learn 1.6.1
+linear_model/_ransac.py, _bayes.py, _huber.py and _glm/glm.py constructor,
+fit/predict and score contracts. Their BSD-3-Clause notices remain retained;
+native typed cloning, dispatch and integration validation are MIT additions.

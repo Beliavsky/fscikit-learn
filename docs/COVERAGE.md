@@ -34140,3 +34140,25 @@ configured-base RANSAC cases at their unchanged gates. All 544 input,
 344 artifact and 24 binary hashes passed. The verified owned workspace was
 removed (864446431 logical bytes); all 9263 retained evidence hashes passed
 after cleanup and in an independent surviving-file audit with all 544 inputs.
+
+
+### Direct Bayesian, robust and GLM RANSAC bases (2026-12-13)
+
+Added direct RANSAC dispatch for BayesianRidge, ARDRegression, HuberRegressor
+and Tweedie/Poisson/GammaRegressor. Constructor-only cloning, repeated-trial
+warm starts, scalar prediction ranks, inverse-link prediction and D2/R2 score
+dispatch retain the respective sklearn contracts. Bayesian/ARD sparse fit,
+ARD fit weights and wider multioutput targets remain rejected. See API.md for
+column-target broadcasting and existing direct-base/query limitations.
+
+Validation completed with ten public suites and twenty-one paired guards in
+each checked/single-module-O3 profile. Both profiles passed 648 new cases:
+181 accepted and 467 matching rejections, with exact inlier masks and RANSAC
+counters. The new maximum absolute error was 3.8835601401387976e-12. Accepted
+counts by base were BayesianRidge 9, ARD 4, Huber 24 and each GLM 48, including
+one accepted Bayesian column-target broadcasting case. Both profiles also
+passed all 522 configured-base and 306 CSC retained cases at unchanged gates.
+All 546 input, 344 artifact and 28 binary hashes passed. The complete verified
+owned workspace was removed (931921832 logical bytes), and all 7120 retained
+evidence hashes passed afterward. An independent surviving-file audit repeated
+the 546 input and 7120 evidence checks and confirmed query-guard diagnostics.

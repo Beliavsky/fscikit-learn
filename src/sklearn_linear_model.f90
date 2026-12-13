@@ -1593,6 +1593,9 @@ contains
     class(*),allocatable,intent(out)::model
     type(linear_regression)::ols
     type(ridge)::fresh
+    type(bayesian_ridge)::bayes
+    type(ard_regression)::ard
+    type(huber_regressor)::huber
     select type(prototype)
     type is(linear_regression)
       ols%fit_intercept=prototype%fit_intercept;ols%positive=prototype%positive;allocate(model,source=ols)
@@ -1602,6 +1605,34 @@ contains
       fresh%solver=prototype%solver;fresh%tol=prototype%tol;fresh%max_iter=prototype%max_iter;fresh%random_state=prototype%random_state
       if(allocated(prototype%alpha_per_target))fresh%alpha_per_target=prototype%alpha_per_target
       allocate(model,source=fresh)
+    type is(bayesian_ridge)
+      bayes%fit_intercept=prototype%fit_intercept;bayes%positive=prototype%positive
+      bayes%max_iter=prototype%max_iter;bayes%tol=prototype%tol
+      bayes%alpha_1=prototype%alpha_1;bayes%alpha_2=prototype%alpha_2
+      bayes%lambda_1=prototype%lambda_1;bayes%lambda_2=prototype%lambda_2
+      bayes%alpha_init=prototype%alpha_init;bayes%lambda_init=prototype%lambda_init
+      bayes%compute_score=prototype%compute_score;allocate(model,source=bayes)
+    type is(ard_regression)
+      ard%fit_intercept=prototype%fit_intercept;ard%positive=prototype%positive
+      ard%max_iter=prototype%max_iter;ard%tol=prototype%tol
+      ard%alpha_1=prototype%alpha_1;ard%alpha_2=prototype%alpha_2
+      ard%lambda_1=prototype%lambda_1;ard%lambda_2=prototype%lambda_2
+      ard%threshold_lambda=prototype%threshold_lambda;ard%compute_score=prototype%compute_score
+      allocate(model,source=ard)
+    type is(huber_regressor)
+      huber%fit_intercept=prototype%fit_intercept;huber%positive=prototype%positive
+      huber%epsilon=prototype%epsilon;huber%alpha=prototype%alpha;huber%tol=prototype%tol
+      huber%max_iter=prototype%max_iter;huber%warm_start=prototype%warm_start
+      allocate(model,source=huber)
+    class is(tweedie_regressor)
+      allocate(model,mold=prototype)
+      select type(model)
+      class is(tweedie_regressor)
+        model%fit_intercept=prototype%fit_intercept;model%positive=prototype%positive
+        model%power=prototype%power;model%link=prototype%link;model%solver=prototype%solver
+        model%alpha=prototype%alpha;model%tol=prototype%tol;model%max_iter=prototype%max_iter
+        model%warm_start=prototype%warm_start
+      end select
     class is(dense_transformer)
       call require(prototype%bridge_kind()==2.and.prototype%bridge_supports('fit_regression'),'RANSAC base must be a supervised regressor')
       allocate(model,source=prototype)
@@ -1619,6 +1650,13 @@ contains
     logical,intent(in)::matrix_target
     real(dp),optional,intent(in)::weights(:)
     select type(model)
+    type is(bayesian_ridge)
+      call require(allocated(x%dense),'BayesianRidge RANSAC base requires dense features')
+      call model%fit(x%dense,y,weights)
+    type is(ard_regression)
+      call require(allocated(x%dense),'ARDRegression RANSAC base requires dense features')
+      call require(.not.present(weights),'ARDRegression RANSAC base does not accept sample weights')
+      call model%fit(x%dense,y,weights)
     class is(dense_transformer)
       call model%bridge_fit_regression(x,y,.not.matrix_target,weights)
     class is(linear_regression)
@@ -1639,12 +1677,36 @@ contains
       endif
     end select
   end subroutine
+  recursive function ransac_scalar_prediction(model,x)result(values)
+    class(linear_regression),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    if(allocated(x%dense))then
+      values=reshape(model%predict(x%dense),[size(x%dense,1),1])
+    else
+      values=reshape(model%predict(x%sparse),[x%sparse%n_rows,1])
+    endif
+  end function
+  recursive real(dp)function ransac_scalar_r2(model,x,y,weights)result(value)
+    class(linear_regression),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::weights(:)
+    real(dp),allocatable::prediction(:,:)
+    call require(size(y,2)==1,'single-output RANSAC base score requires one target column')
+    prediction=ransac_scalar_prediction(model,x)
+    value=r2_score(y(:,1),prediction(:,1),sample_weight=weights)
+  end function
   recursive function ransac_base_prediction(model,x)result(values)
     class(*),intent(in)::model
     type(composition_matrix),intent(in)::x
     real(dp),allocatable::values(:,:)
     type(matrix_prediction)::response
     select type(model)
+    type is(bayesian_ridge);values=ransac_scalar_prediction(model,x)
+    type is(ard_regression);values=ransac_scalar_prediction(model,x)
+    type is(huber_regressor);values=ransac_scalar_prediction(model,x)
+    class is(tweedie_regressor);values=ransac_scalar_prediction(model,x)
     class is(dense_transformer)
       response=model%bridge_response_readonly(x,'predict');values=response%values
     class is(linear_regression)
@@ -1686,6 +1748,9 @@ contains
     logical,intent(in)::matrix_target
     real(dp),optional,intent(in)::weights(:)
     select type(model)
+    type is(bayesian_ridge);value=ransac_scalar_r2(model,x,y,weights)
+    type is(ard_regression);value=ransac_scalar_r2(model,x,y,weights)
+    type is(huber_regressor);value=ransac_scalar_r2(model,x,y,weights)
     class is(dense_transformer)
       value=model%bridge_score_readonly(x,y,weights,.not.matrix_target)
     class is(linear_regression)
@@ -1742,6 +1807,10 @@ contains
     if(allocated(self%base_estimator_))deallocate(self%base_estimator_)
     if(allocated(self%base_estimator))then
       call ransac_clone_base(self%base_estimator,worker)
+      select type(worker)
+      type is(ard_regression)
+        call require(.not.present(sample_weight),'ARDRegression RANSAC base does not accept sample weights')
+      end select
       select type(worker)
       type is(linear_regression)
       class default

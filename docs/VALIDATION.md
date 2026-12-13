@@ -14233,3 +14233,47 @@ NaN capacity from direct linear bases. The final implementation checks that
 buffer for direct linear bases before converting active storage, and eight
 additional OLS/Ridge vector/matrix predict/score guards exercise the correction.
 Arbitrary composed CSC unused-capacity validation remains a documented gap.
+
+
+### Direct scalar RANSAC regressors (2026-12-13)
+
+Run validation/build_ransac_direct_regressors.py followed by
+validation/check_ransac_direct_regressors.py with the documented Windows
+toolchain. The fresh public fpm consumer runs ten suites. Checked and
+single-module-O3 profiles compare 648 configurations over six direct base
+classes, vector/column/wider targets, dense/CSR/CSC input, two seeds, optional
+fit weights, pristine versus fitted prototypes, callbacks, and fractional
+min_samples. Huber/GLM fitted prototypes enable warm starts, while Bayesian
+prototypes exercise nondefault priors. GLMs cover lbfgs and newton-cholesky.
+
+Masks, RANSAC trial/skip counts and shape metadata must be exact. Predictions,
+coefficients, intercepts, public unweighted/weighted scores and unchanged
+prototype predictions use rtol=3e-8, atol=3e-8, the existing Huber integration
+gates. Raw sklearn 1.6.1 remains unmodified. Twenty-one Source/native guards
+exercise explicit min_samples, sparse Bayesian/ARD inputs, ARD fit weights,
+query width and unused NaN CSC capacity. Native errors must be controlled
+fscikit-learn failures, with no SIGFPE or Fortran runtime errors.
+
+Both profiles also retain the existing 522 configured-base and 306 CSC RANSAC
+cases at their original gates. All captured inputs, artifacts and binaries
+are hashed before cleanup. The complete verified owned temporary workspace
+is removed after successful validation, with retained evidence checked again.
+Evidence lives in validation/results/ransac_direct_regressors.
+
+initial_direct_gate retains the prior committed linear-model source, compile
+log and native smoke rejection before this addition. Its module specification
+was compared directly with the new source and found unchanged; its compiled
+module hash also matches the fresh checked build. The optimized current module
+must match that checked module-interface hash.
+
+Validation completed with ten public suites and twenty-one paired guards in
+each checked/single-module-O3 profile. Both profiles passed 648 new cases:
+181 accepted and 467 matching rejections, with exact inlier masks and RANSAC
+counters. The new maximum absolute error was 3.8835601401387976e-12. Accepted
+counts by base were BayesianRidge 9, ARD 4, Huber 24 and each GLM 48, including
+one accepted Bayesian column-target broadcasting case. Both profiles also
+passed all 522 configured-base and 306 CSC retained cases at unchanged gates.
+All 546 input, 344 artifact and 28 binary hashes passed. The complete verified
+owned workspace was removed (931921832 logical bytes), and all 7120 retained
+evidence hashes passed afterward. An independent surviving-file audit repeated
+the 546 input and 7120 evidence checks and confirmed query-guard diagnostics.
