@@ -368,7 +368,7 @@ contains
     logical::coefficients
     integer::i,j
     coefficients=.true.
-    call require(any(getter==[character(24)::'auto','coef_','feature_importances_','callback']).or.index(getter,'named_steps.')==1.or.index(getter,'regressor_.')==1,'invalid RFE importance_getter')
+    call require(any(getter==[character(24)::'auto','coef_','feature_importances_','callback']).or.index(getter,'named_steps.')==1.or.index(getter,'regressor_.')==1.or.index(getter,'estimator.')==1,'invalid RFE importance_getter')
     if(getter=='callback')then
       call require(associated(callback),'RFE importance callback is unassociated')
       call callback(model,raw)

@@ -23361,3 +23361,33 @@ since sklearn 1.6.1's wrapper router omits score metadata. RFECV uses an
 explicit requested R2 scorer. This is the existing typed metadata adapter,
 not Python's general routing API. Arbitrary attribute paths and broader
 feature-changing/stateful composition remain work.
+
+
+### Frozen-estimator importance delegation (2026-12-13)
+
+FrozenEstimator forwards learned importance attributes for SelectFromModel.
+The default auto getter and explicit coef_/feature_importances_ getters read
+the fitted wrapped estimator. Paths may include estimator. prefixes, nested
+frozen wrappers, named_steps paths through a Pipeline, or regressor_ paths
+through a TransformedTargetRegressor. Invalid leftover wrapper prefixes
+still fail at the leaf. Importance lookup borrows fitted state; norm and
+squared aggregation retain the respective selector contracts.
+
+Refit selection calls the frozen no-op fit, preserving fitted predictions.
+Prefit selection retains actual fitted feature width even when its validation
+input has another width. Matrix-target linear regressors and SVM wrappers
+report their fitted feature widths. The automatic threshold follows the
+frozen class identity and delegated penalty: Frozen Lasso uses mean, whereas
+a delegated explicit L1 penalty uses 1e-5. Frozen Pipeline does not invent
+leaf penalty attributes. The internal support query importance_l1_penalty
+carries this metadata to SelectFromModel; it is not a numerical algorithm.
+
+The existing native live-reference adapter is retained: copied frozen
+wrappers point to the same supplied target. Python prefit deepcopy ownership
+is not reproduced. General Python attribute reflection and arbitrary learned
+attribute paths remain outside this typed interface. This addition does not
+make a frozen model refit to reduced feature subsets during RFE/RFECV.
+
+Wrapper-prefixed auto/callback strings are attribute paths, not getter
+options, and now fail at FrozenEstimator, Pipeline and target-wrapper
+boundaries. The top-level auto option continues to delegate normally.

@@ -25646,3 +25646,37 @@ rtol=2e-9 and atol=2e-10. All 542 captured input, 347 artifact and
 28 binary hashes passed. The complete verified owned workspace was
 removed (1308621553 logical bytes); all 10926 retained evidence
 hashes passed after cleanup and again in an independent surviving-file audit.
+
+
+### 2026-12-13: FrozenEstimator learned importance delegation
+
+Added read-only importance protocol delegation through fitted frozen wrappers,
+including direct auto/attribute getters, explicit estimator. prefixes, nested
+FrozenEstimator, Pipeline and TransformedTargetRegressor paths. Preserved
+frozen no-op fit and existing typed live-reference ownership adapter. Added
+fitted matrix-regressor/SVM feature-width metadata and delegated explicit L1
+penalty metadata for automatic selector thresholds. Frozen Lasso retains the
+Source frozen class-name mean threshold; explicit L1 penalties retain 1e-5.
+
+Reject auto/callback inside learned attribute paths at frozen, Pipeline and
+target-wrapper boundaries. Raw callback reads now require association.
+Preserved initial_path_keywords source, reports and three formerly accepted
+invalid-path probes; six paired Source/native keyword guards verify the fix.
+Preserved initial_driver_tree_method and corrected its comparison driver.
+Added fresh fpm consumer builder, eight-suite public/native validation and
+checked/five-module O3 comparison/cleanup verifier. BSD attribution remains
+retained and native integration is MIT. No estimator name or external
+algorithm added; Python reflection, prefit deepcopy ownership and general
+metadata routing remain outside this typed adapter.
+
+Both checked and five-module O3 profiles passed eight suites, fourteen
+paired rejection guards, 660 new frozen-importance configurations and
+1,056 retained configurations each (576 target-wrapper and 480 Pipeline
+selector cases). Norm and squared importances, selections, fitted widths,
+thresholds, transforms/inverses and predictions passed; wrapped-model
+predictions remained exactly unchanged after selector fitting. Maximum new
+absolute error was 3.552713678800501e-15, at unchanged rtol=2e-8 and atol=2e-9 gates.
+All 540 captured input, 348 artifact and 24 binary hashes passed.
+The verified complete owned workspace was removed (1126338567 logical
+bytes); all 12504 retained evidence hashes passed after cleanup and again
+in an independent surviving-file audit.

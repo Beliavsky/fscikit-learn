@@ -184,6 +184,7 @@ contains
     call require(index(path,'regressor_.')==1,'TransformedTargetRegressor importance getter requires regressor_.<attribute>')
     tail=path(len('regressor_.')+1:)
     call require(len_trim(tail)>0,'TransformedTargetRegressor importance path has no attribute')
+    call require(tail/='auto'.and.tail/='callback','TransformedTargetRegressor path requires a learned attribute')
     if(present(square))then
       if(square)then
         nullify(callback);scores=recursive_importances(self%regressor_,tail,callback);return

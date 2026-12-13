@@ -230,6 +230,7 @@ contains
     call require(self%is_fitted(),'Pipeline importance estimator is not fitted')
     call require(index(path,'named_steps.')==1,'Pipeline importance getter requires named_steps.<name>.<attribute>')
     tail=path(13:);dot=index(tail,'.')
+    if(dot>0)call require(tail(dot+1:)/='auto'.and.tail(dot+1:)/='callback','Pipeline path requires a learned attribute')
     call require(dot>1.and.dot<len(tail),'Pipeline malformed named_steps importance path')
     name=tail(:dot-1)
     do i=1,size(self%steps)

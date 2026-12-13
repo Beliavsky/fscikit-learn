@@ -14011,3 +14011,40 @@ rtol=2e-9 and atol=2e-10. All 542 captured input, 347 artifact and
 28 binary hashes passed. The complete verified owned workspace was
 removed (1308621553 logical bytes); all 10926 retained evidence
 hashes passed after cleanup and again in an independent surviving-file audit.
+
+
+### Frozen-estimator importance validation (2026-12-13)
+
+Run validation/build_frozen_importance.py followed by
+validation/check_frozen_importance.py with the documented Windows toolchain.
+A fresh public fpm consumer runs eight suites. Checked and five-module O3
+profiles compare 660 frozen importance configurations, fourteen paired
+rejection guards and the retained 576 target-wrapper/480 Pipeline selector
+corpora. O3 rebuilds recursive_bases, model_selection_features, compose,
+frozen and pipeline in dependency order with matching module interfaces.
+Numerical gates remain rtol=2e-8 and atol=2e-9; supports/widths/caps and
+within-runtime prototype predictions are exact. Norm and square importance
+aggregation are compared against raw sklearn 1.6.1 helpers. Frozen refit
+fixtures deliberately supply different targets to detect accidental refits.
+
+Evidence lives in validation/results/frozen_importance.
+initial_driver_tree_method retains an incorrect comparison-driver method
+name corrected to predict_multi. initial_path_keywords retains three
+native acceptance probes and original source: wrapper-prefixed auto was
+incorrectly interpreted as a getter option. Each composed path now rejects
+auto/callback at its attribute boundary, and raw callback extraction checks
+association before invocation. Six Source/native rejection pairs cover the
+keyword paths. Complete owned build workspaces are removed only after input,
+artifact, binary and evidence hash audits; reports survive cleanup.
+
+Both checked and five-module O3 profiles passed eight suites, fourteen
+paired rejection guards, 660 new frozen-importance configurations and
+1,056 retained configurations each (576 target-wrapper and 480 Pipeline
+selector cases). Norm and squared importances, selections, fitted widths,
+thresholds, transforms/inverses and predictions passed; wrapped-model
+predictions remained exactly unchanged after selector fitting. Maximum new
+absolute error was 3.552713678800501e-15, at unchanged rtol=2e-8 and atol=2e-9 gates.
+All 540 captured input, 348 artifact and 24 binary hashes passed.
+The verified complete owned workspace was removed (1126338567 logical
+bytes); all 12504 retained evidence hashes passed after cleanup and again
+in an independent surviving-file audit.

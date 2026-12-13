@@ -1,6 +1,9 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_model_selection_features,only:select_from_model,selector_importance_scores
+  use sklearn_recursive_bases,only:recursive_importances,recursive_importance_callback
+  use sklearn_svm,only:linear_svc,linear_svr,svc,nu_svc,svr,nu_svr
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_forest_core,only:random_forest_regressor,random_forest_classifier
   use sklearn_bagging,only:bagging_regressor,bagging_classifier
@@ -119,6 +122,7 @@ module sklearn_frozen
     procedure :: bridge_fit_classification_matrix=>frozen_fit_classification_matrix
     procedure :: bridge_fit_classification=>frozen_fit_classification
     procedure :: bridge_component_decision=>frozen_component_decision
+    procedure :: bridge_importances=>frozen_importances
     procedure :: bridge_features=>frozen_features
     procedure :: can_transform=>frozen_can_transform
     procedure :: map_data=>frozen_transform
@@ -164,6 +168,30 @@ module sklearn_frozen
       score_csr,score_csr_real,score_csr_integer,score_csr_matrix,score_csr_integer_matrix
   end type
 contains
+  recursive function frozen_importances(self,path,norm_order,square)result(scores)
+    class(frozen_estimator),intent(in)::self
+    character(*),intent(in)::path
+    real(dp),intent(in)::norm_order
+    logical,optional,intent(in)::square
+    real(dp),allocatable::scores(:)
+    type(select_from_model)::delegate
+    procedure(recursive_importance_callback),pointer::callback
+    character(:),allocatable::tail
+    call require(associated(self%estimator),'FrozenEstimator has no wrapped estimator')
+    tail=path
+    if(index(tail,'estimator.')==1)then
+      tail=tail(len('estimator.')+1:)
+      call require(tail/='auto'.and.tail/='callback','FrozenEstimator path requires a learned attribute')
+    endif
+    call require(len_trim(tail)>0,'FrozenEstimator importance path has no attribute')
+    if(present(square))then
+      if(square)then
+        nullify(callback);scores=recursive_importances(self%estimator,tail,callback);return
+      endif
+    endif
+    delegate%importance_getter=tail;delegate%norm_order=norm_order
+    scores=selector_importance_scores(delegate,self%estimator)
+  end function
   recursive logical function frozen_allows_nan(self)result(ok)
     class(frozen_estimator),intent(in)::self
     ok=.false.;if(.not.associated(self%estimator))return
@@ -651,7 +679,18 @@ contains
     class is(dense_transformer);n=model%bridge_features()
     type is(mlp_classifier);n=model%n_features_in_
     type is(mlp_regressor);n=model%n_features_in_
-    class is(linear_regression);if(allocated(model%coef_)) n=size(model%coef_)
+    class is(linear_regression)
+      if(model%matrix_target_)then
+        if(allocated(model%coef_matrix_))n=size(model%coef_matrix_,2)
+      else
+        if(allocated(model%coef_))n=size(model%coef_)
+      endif
+    type is(linear_svc);n=model%n_features_in_
+    type is(linear_svr);n=model%n_features_in_
+    type is(svc);n=model%n_features_in_
+    type is(nu_svc);n=model%n_features_in_
+    type is(svr);n=model%n_features_in_
+    type is(nu_svr);n=model%n_features_in_
     class is(logistic_regression);if(allocated(model%coef_)) n=size(model%coef_,2)
     type is(perceptron);if(allocated(model%coef_)) n=size(model%coef_,2)
     type is(passive_aggressive_classifier);if(allocated(model%coef_)) n=size(model%coef_,2)
@@ -738,6 +777,14 @@ contains
       ok=model%bridge_supports(name);return
     end select
     select case(name)
+    case('importance_l1_penalty')
+      select type(model=>self%estimator)
+      type is(linear_svc);ok=model%penalty=='l1'
+      class is(logistic_regression);ok=model%penalty=='l1'
+      type is(perceptron);ok=model%penalty=='l1'
+      type is(sgd_regressor);ok=model%penalty=='l1'
+      type is(sgd_classifier);ok=model%penalty=='l1'
+      end select
     case('component_predict');ok=component_predictor_supported(self%estimator)
     case('predict');ok=self%bridge_kind()>0.or.component_predictor_supported(self%estimator)
     case('score','score_samples','score_unsupervised')

@@ -34017,3 +34017,26 @@ rtol=2e-9 and atol=2e-10. All 542 captured input, 347 artifact and
 28 binary hashes passed. The complete verified owned workspace was
 removed (1308621553 logical bytes); all 10926 retained evidence
 hashes passed after cleanup and again in an independent surviving-file audit.
+
+
+### Frozen-estimator importance delegation (2026-12-13)
+
+SelectFromModel reads fitted FrozenEstimator coefficients and tree importances,
+including nested frozen wrappers, explicit estimator. prefixes, Pipeline and
+target-wrapper paths. Auto thresholds preserve frozen class identity and
+explicit delegated L1 penalty metadata. Fitted matrix-regression/SVM widths
+are exposed through the existing frozen protocol. Native frozen live-reference
+ownership remains an identified adapter; arbitrary reflection and Python
+prefit deepcopy ownership remain work. No new estimator or external algorithm.
+
+Both checked and five-module O3 profiles passed eight suites, fourteen
+paired rejection guards, 660 new frozen-importance configurations and
+1,056 retained configurations each (576 target-wrapper and 480 Pipeline
+selector cases). Norm and squared importances, selections, fitted widths,
+thresholds, transforms/inverses and predictions passed; wrapped-model
+predictions remained exactly unchanged after selector fitting. Maximum new
+absolute error was 3.552713678800501e-15, at unchanged rtol=2e-8 and atol=2e-9 gates.
+All 540 captured input, 348 artifact and 24 binary hashes passed.
+The verified complete owned workspace was removed (1126338567 logical
+bytes); all 12504 retained evidence hashes passed after cleanup and again
+in an independent surviving-file audit.

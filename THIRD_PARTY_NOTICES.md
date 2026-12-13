@@ -5573,3 +5573,10 @@ feature_selection/_base.py and feature_selection/_rfe.py. Existing
 scikit-learn BSD-3-Clause notices remain retained. Native typed estimator
 protocol methods, read-only path lookup and integration tests are original
 MIT contributions.
+
+
+Frozen-estimator importance delegation (2026-12-13) follows scikit-learn
+1.6.1 frozen/_frozen.py, feature_selection/_from_model.py and
+feature_selection/_base.py. Existing scikit-learn BSD-3-Clause notices remain
+retained. Native typed importance readers, metadata adapters and integration
+tests are original MIT contributions.
