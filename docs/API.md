@@ -23391,3 +23391,28 @@ make a frozen model refit to reduced feature subsets during RFE/RFECV.
 Wrapper-prefixed auto/callback strings are attribute paths, not getter
 options, and now fail at FrozenEstimator, Pipeline and target-wrapper
 boundaries. The top-level auto option continues to delegate normally.
+
+
+### Composed IterativeImputer base estimators (2026-12-13)
+
+IterativeImputer base_estimator accepts supervised protocol regressors,
+including Pipeline, nested Pipeline, TransformedTargetRegressor and fitted
+FrozenEstimator. Each imputation triplet owns its cloned fitted estimator.
+Pipeline and target-wrapper clones reset learned state while preserving
+constructor settings; frozen wrappers retain the documented live-reference
+adapter and no-op fit. Classifier/transform-only bases remain rejected.
+
+Prediction uses the mutable response protocol so a stateful prefix advances
+its own state, as with ordinary sklearn prediction. Posterior sampling uses
+the internal bridge_predict_distribution call, returning a vector mean and
+standard deviation together. Pipeline evaluates its prefix once per call;
+nested/frozen wrappers delegate the same call. BayesianRidge, ARDRegression,
+GaussianProcessRegressor and DummyRegressor retain existing uncertainty
+routes. Unsupported uncertainty requests (for example Ridge or a target
+wrapper) fail explicitly. These bridges serve the single-target feature fits
+inside chained imputation; they are not a new public general return_std API.
+General Python metadata routing and estimator reflection remain work.
+
+Uncertainty delegation currently requires a dense leaf input; sparse-output
+prefixes need additional leaf dispatch. This increment does not claim general
+multi-target predictive-distribution support outside the vector feature fits.

@@ -14048,3 +14048,43 @@ All 540 captured input, 348 artifact and 24 binary hashes passed.
 The verified complete owned workspace was removed (1126338567 logical
 bytes); all 12504 retained evidence hashes passed after cleanup and again
 in an independent surviving-file audit.
+
+
+### Composed imputer-estimator validation (2026-12-13)
+
+Run validation/build_imputer_composed_bases.py and then
+validation/check_imputer_composed_bases.py with the documented Windows toolchain.
+The public fresh fpm consumer runs nine suites. Checked and five-module O3
+profiles compare 160 new composed-estimator configurations and five paired
+rejection guards. Retained comparisons cover 133 individual imputer-estimator
+configurations and 360 mutable target-wrapper cases. Existing retained gates
+remain rtol=2e-9, atol=2e-10; new composed cases use rtol=2e-8, atol=2e-9.
+Source remains raw sklearn 1.6.1, with metadata routing disabled for the new
+ordinary estimator-fit/predict interface. No numerical reference replay or
+oracle adjustment is used in this corpus.
+
+New cases cover scaled/nested Pipelines, target wrappers, frozen leaves and
+frozen Pipelines, Bayesian/ARD/GP posterior sampling, seeded random neighbor
+selection, fit versus prefit prototypes, two successive transforms and exact
+imputation-sequence indices. A stateful imputer prefix is probed with a
+combined mean/std call and a follow-up prediction to detect double mapping.
+Unsupported Ridge/target/frozen-Ridge posterior requests, unfitted frozen
+bases and continuous-target classifiers have paired Source/native errors.
+
+Evidence is retained under validation/results/imputer_composed_bases. The
+optimized protocol, imputer dispatch, imputer, frozen and Pipeline modules
+must retain the checked module interfaces. Captured inputs, artifacts,
+binaries and retained evidence are hashed before deleting the verified
+complete owned workspace, then retained evidence is audited after cleanup.
+
+Both checked and five-module O3 profiles passed nine suites, five paired
+rejection guards, 160 new composed imputer-estimator configurations and
+493 retained cases each (133 individual imputer-estimator and 360 mutable
+target-wrapper cases). Repeated imputation transforms, sequence indices,
+prefitted prototypes and stateful single-pass uncertainty probes matched
+raw sklearn 1.6.1. Maximum new absolute error was 2.11969330976558e-12 at unchanged
+new-case rtol=2e-8 and atol=2e-9 gates. Retained cases kept their stricter
+rtol=2e-9 and atol=2e-10 gates. All 543 captured input, 348 artifact and
+26 binary hashes passed. The complete verified owned workspace was
+removed (1159823841 logical bytes); all 3983 retained evidence
+hashes passed after cleanup and again in an independent surviving-file audit.

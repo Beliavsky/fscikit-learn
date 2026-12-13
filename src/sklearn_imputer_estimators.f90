@@ -2,6 +2,9 @@
 ! Original MIT native dispatch; underlying estimator BSD notices are retained.
 module sklearn_imputer_estimators
  use sklearn_common,only:dp,require
+ use sklearn_transformer_protocol,only:dense_transformer
+ use sklearn_feature_storage,only:composition_matrix
+ use sklearn_response_storage,only:matrix_prediction
  use sklearn_base_dispatch,only:base_supported,train_regressor,regression
  use sklearn_forest_core,only:random_forest_regressor,reset_forest_fit
  use sklearn_bagging,only:bagging_regressor,reset_bagging_fit
@@ -18,18 +21,19 @@ module sklearn_imputer_estimators
  implicit none
  private
  public::imputer_estimator_supported,clone_imputer_estimator,fit_imputer_estimator
- public::predict_imputer_estimator,imputer_estimator_std
+ public::predict_imputer_estimator,imputer_estimator_std,regressor_predict_distribution
 contains
- logical function imputer_estimator_supported(model)result(ok)
+ recursive logical function imputer_estimator_supported(model)result(ok)
   class(*),intent(in)::model
   ok=base_supported(model,.false.)
   select type(model)
+  class is(dense_transformer);ok=model%bridge_kind()==2.and.model%bridge_supports('fit_regression')
   class is(random_forest_regressor);ok=.true.
   type is(bagging_regressor);ok=.true.
   type is(radius_neighbors_regressor);ok=.true.
   end select
  end function
- subroutine clone_imputer_estimator(prototype,model)
+ recursive subroutine clone_imputer_estimator(prototype,model)
   class(*),intent(in)::prototype
   class(*),allocatable,intent(out)::model
   call require(imputer_estimator_supported(prototype),'IterativeImputer unsupported base estimator')
@@ -38,6 +42,7 @@ contains
   call reset_sgd_fit(model);call reset_svm_regression_clone(model)
   call reset_mlp_fit(model);call reset_boosting_fit(model);call reset_forest_fit(model)
   select type(model)
+  class is(dense_transformer);call model%bridge_reset()
   type is(ridge)
    block
     type(ridge)::fresh
@@ -89,9 +94,14 @@ contains
    model%matrix_target_=.false.;model%least_squares_solver_=''
   end select
  end subroutine
- subroutine fit_imputer_estimator(model,x,y)
+ recursive subroutine fit_imputer_estimator(model,x,y)
   class(*),intent(inout)::model
   real(dp),intent(in)::x(:,:),y(:)
+  type(composition_matrix)::design
+  select type(model)
+  class is(dense_transformer)
+   design%dense=x;call model%bridge_fit_regression(design,reshape(y,[size(y),1]),.true.);return
+  end select
   if(base_supported(model,.false.))then
    call train_regressor(model,x,y)
   else
@@ -103,10 +113,19 @@ contains
    end select
   end if
  end subroutine
- function predict_imputer_estimator(model,x)result(values)
-  class(*),intent(in)::model
+ recursive function predict_imputer_estimator(model,x)result(values)
+  class(*),intent(inout)::model
   real(dp),intent(in)::x(:,:)
   real(dp),allocatable::values(:)
+  type(composition_matrix)::design
+  type(matrix_prediction)::response
+  select type(model)
+  class is(dense_transformer)
+   design%dense=x;response=model%bridge_response_mutable(design,'predict')
+   call require(allocated(response%values),'IterativeImputer estimator returned no predictions')
+   call require(size(response%values,1)==size(x,1).and.size(response%values,2)==1,'IterativeImputer estimator requires vector predictions')
+   values=response%values(:,1);return
+  end select
   if(base_supported(model,.false.))then
    values=regression(model,x)
   else
@@ -118,6 +137,18 @@ contains
    end select
   end if
  end function
+ recursive subroutine regressor_predict_distribution(model,x,mean,std)
+  class(*),intent(inout)::model
+  type(composition_matrix),intent(in)::x
+  real(dp),allocatable,intent(out)::mean(:),std(:)
+  select type(model)
+  class is(dense_transformer)
+   call model%bridge_predict_distribution(x,mean,std);return
+  end select
+  call require(allocated(x%dense),'posterior estimator requires dense input')
+  mean=predict_imputer_estimator(model,x%dense)
+  std=imputer_estimator_std(model,x%dense)
+ end subroutine
  function imputer_estimator_std(model,x)result(values)
   class(*),intent(in)::model
   real(dp),intent(in)::x(:,:)

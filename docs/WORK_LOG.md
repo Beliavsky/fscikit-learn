@@ -25680,3 +25680,41 @@ All 540 captured input, 348 artifact and 24 binary hashes passed.
 The verified complete owned workspace was removed (1126338567 logical
 bytes); all 12504 retained evidence hashes passed after cleanup and again
 in an independent surviving-file audit.
+
+
+### 2026-12-13: composed IterativeImputer base estimators
+
+Added supervised-protocol support to chained-imputation base-estimator
+validation, cloning, fitting and mutable prediction. Pipeline/nested Pipeline,
+TransformedTargetRegressor and fitted FrozenEstimator bases now retain their
+actual fitted types in each triplet. Clones reset learned composition state;
+frozen wrappers retain their existing no-op fit/live-reference ownership.
+
+Added an internal combined mean/std prediction protocol. Pipeline maps its
+mutable prefix once and delegates the pair to its tail; frozen wrappers
+delegate through their live target. IterativeImputer uses this single call
+for posterior base prediction, avoiding a second stateful-prefix evaluation.
+Existing Bayesian/ARD/GP/Dummy uncertainty kernels are reused. Recursive
+imputer entry points allow nested imputer prefixes without runtime recursion
+failures. Unsupported posterior requests and unfitted frozen bases reject
+explicitly. Dense leaf inputs and vector feature targets are the current
+uncertainty scope; sparse-output prefixes, general distribution APIs and
+Python metadata routing remain work.
+
+Added public/native smoke, 160-case raw Source comparison including ordered
+stateful-prefix probes, five paired errors, fresh public fpm builder and
+checked/five-module O3 verifier with complete owned-workspace cleanup. Existing
+sklearn BSD notices remain retained and typed integration is MIT. No estimator
+name or external algorithm was added.
+
+Both checked and five-module O3 profiles passed nine suites, five paired
+rejection guards, 160 new composed imputer-estimator configurations and
+493 retained cases each (133 individual imputer-estimator and 360 mutable
+target-wrapper cases). Repeated imputation transforms, sequence indices,
+prefitted prototypes and stateful single-pass uncertainty probes matched
+raw sklearn 1.6.1. Maximum new absolute error was 2.11969330976558e-12 at unchanged
+new-case rtol=2e-8 and atol=2e-9 gates. Retained cases kept their stricter
+rtol=2e-9 and atol=2e-10 gates. All 543 captured input, 348 artifact and
+26 binary hashes passed. The complete verified owned workspace was
+removed (1159823841 logical bytes); all 3983 retained evidence
+hashes passed after cleanup and again in an independent surviving-file audit.

@@ -2,12 +2,13 @@
 ! BSD-3-Clause attribution is retained in THIRD_PARTY_NOTICES.md.
 module sklearn_iterative_impute
   use sklearn_common, only: dp,require,argsort
+  use sklearn_feature_storage,only:composition_matrix
   use sklearn_linear_model, only: bayesian_ridge
   use sklearn_sgd_clone,only:reset_sgd_fit
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_ieee_math, only: ieee_mean,ieee_difference,ieee_quotient
   use sklearn_imputer_estimators,only:imputer_estimator_supported,clone_imputer_estimator,fit_imputer_estimator, &
-    predict_imputer_estimator,imputer_estimator_std
+    predict_imputer_estimator,imputer_estimator_std,regressor_predict_distribution
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_nan,ieee_is_finite
   implicit none
@@ -213,7 +214,7 @@ contains
       value=sign(-.5_dp*(lo+hi),q)
     end if
   end function
-  subroutine impute_feature(self,z,mask,triplet,training)
+  recursive subroutine impute_feature(self,z,mask,triplet,training)
     class(iterative_imputer), intent(inout) :: self
     real(dp), intent(inout) :: z(:,:)
     logical, intent(in) :: mask(:,:)
@@ -221,6 +222,7 @@ contains
     logical, intent(in) :: training
     integer, allocatable :: observed(:),missing(:)
     real(dp), allocatable :: x(:,:),prediction(:),sigma(:)
+    type(composition_matrix)::design
     real(dp) :: low,high,a,b,q,u,v
     integer :: j,k,n
     k=triplet%feat_idx; n=size(z,1)
@@ -237,18 +239,18 @@ contains
     if(size(missing)==0) return
     x=z(missing,triplet%neighbor_feat_idx)
     if(allocated(triplet%base_estimator))then
-      prediction=predict_imputer_estimator(triplet%base_estimator,x)
+      if(self%sample_posterior)then
+        design%dense=x;call regressor_predict_distribution(triplet%base_estimator,design,prediction,sigma)
+      else
+        prediction=predict_imputer_estimator(triplet%base_estimator,x)
+      endif
     else
       prediction=triplet%estimator%predict(x)
     end if
     call require(all(ieee_is_finite(prediction)),'IterativeImputer prediction exceeds finite working range')
     low=self%lower_(k); high=self%upper_(k)
     if(self%sample_posterior) then
-      if(allocated(triplet%base_estimator))then
-        sigma=imputer_estimator_std(triplet%base_estimator,x)
-      else
-        sigma=triplet%estimator%predict_std(x)
-      end if
+      if(.not.allocated(triplet%base_estimator))sigma=triplet%estimator%predict_std(x)
       call require(all(ieee_is_finite(sigma)),'IterativeImputer posterior uncertainty exceeds finite working range')
       do j=1,size(missing)
         v=prediction(j)
@@ -280,7 +282,7 @@ contains
     allocate(output(size(z,1),p+q)); output(:,:p)=z
     if(q>0) output(:,p+1:)=merge(1._dp,0._dp,original_mask(:,self%indicator_features_))
   end function
-  function iterative_fit_transform(self,x,feature_names) result(output)
+  recursive function iterative_fit_transform(self,x,feature_names) result(output)
     class(iterative_imputer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     character(*),optional,intent(in)::feature_names(:)
@@ -380,14 +382,14 @@ contains
     end do
     self%imputation_sequence_=sequence(:used); output=concatenate(self,z,original)
   end function
-  subroutine iterative_fit(self,x,feature_names)
+  recursive subroutine iterative_fit(self,x,feature_names)
     class(iterative_imputer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     character(*),optional,intent(in)::feature_names(:)
     real(dp), allocatable :: output(:,:)
     output=self%fit_transform(x,feature_names)
   end subroutine
-  function iterative_transform(self,x,feature_names) result(output)
+  recursive function iterative_transform(self,x,feature_names) result(output)
     class(iterative_imputer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     character(*),optional,intent(in)::feature_names(:)

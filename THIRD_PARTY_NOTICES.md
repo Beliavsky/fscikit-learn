@@ -5580,3 +5580,10 @@ Frozen-estimator importance delegation (2026-12-13) follows scikit-learn
 feature_selection/_base.py. Existing scikit-learn BSD-3-Clause notices remain
 retained. Native typed importance readers, metadata adapters and integration
 tests are original MIT contributions.
+
+
+Composed IterativeImputer base adapters (2026-12-13) follow scikit-learn 1.6.1
+impute/_iterative.py, pipeline.py, compose/_target.py and frozen/_frozen.py.
+Existing scikit-learn BSD-3-Clause notices remain retained. Native combined
+prediction/uncertainty protocols, typed clone dispatch and tests are original
+MIT contributions.

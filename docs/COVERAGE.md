@@ -34040,3 +34040,27 @@ All 540 captured input, 348 artifact and 24 binary hashes passed.
 The verified complete owned workspace was removed (1126338567 logical
 bytes); all 12504 retained evidence hashes passed after cleanup and again
 in an independent surviving-file audit.
+
+
+### Composed chained-imputation base estimators (2026-12-13)
+
+IterativeImputer now clones/fits supervised protocol regressors, predicts
+through mutable composed responses and samples posteriors through a combined
+mean/uncertainty call. Supported compositions include direct/nested Pipeline,
+target wrappers and fitted frozen regressors. Pipeline uncertainty prediction
+runs its prefix once, including stateful imputer prefixes. Unsupported
+posterior and unfitted frozen requests remain explicit rejections. Existing
+native frozen ownership and metadata-routing adapters remain identified.
+No new estimator name or external algorithm is added.
+
+Both checked and five-module O3 profiles passed nine suites, five paired
+rejection guards, 160 new composed imputer-estimator configurations and
+493 retained cases each (133 individual imputer-estimator and 360 mutable
+target-wrapper cases). Repeated imputation transforms, sequence indices,
+prefitted prototypes and stateful single-pass uncertainty probes matched
+raw sklearn 1.6.1. Maximum new absolute error was 2.11969330976558e-12 at unchanged
+new-case rtol=2e-8 and atol=2e-9 gates. Retained cases kept their stricter
+rtol=2e-9 and atol=2e-10 gates. All 543 captured input, 348 artifact and
+26 binary hashes passed. The complete verified owned workspace was
+removed (1159823841 logical bytes); all 3983 retained evidence
+hashes passed after cleanup and again in an independent surviving-file audit.

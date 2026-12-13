@@ -17,6 +17,7 @@ module sklearn_transformer_protocol
     procedure::fit_map_storage=>protocol_fit_map_storage
     procedure::map_storage=>protocol_map_storage
     procedure::map_storage_mutable=>protocol_map_storage_mutable
+    procedure::bridge_predict_distribution=>protocol_predict_distribution
     procedure::bridge_response_readonly=>protocol_response_readonly
     procedure::bridge_score_readonly=>protocol_score_readonly
     procedure::bridge_response_mutable=>protocol_response_mutable
@@ -81,6 +82,12 @@ module sklearn_transformer_protocol
     end function
   end interface
 contains
+  recursive subroutine protocol_predict_distribution(self,x,mean,std)
+    class(dense_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable,intent(out)::mean(:),std(:)
+    call require(.false.,'composed estimator has no predict return_std support')
+  end subroutine
   recursive function protocol_importances(self,path,norm_order,square)result(scores)
     class(dense_transformer),intent(in)::self
     character(*),intent(in)::path

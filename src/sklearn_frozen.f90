@@ -1,6 +1,7 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_imputer_estimators,only:regressor_predict_distribution
   use sklearn_model_selection_features,only:select_from_model,selector_importance_scores
   use sklearn_recursive_bases,only:recursive_importances,recursive_importance_callback
   use sklearn_svm,only:linear_svc,linear_svr,svc,nu_svc,svr,nu_svr
@@ -122,6 +123,7 @@ module sklearn_frozen
     procedure :: bridge_fit_classification_matrix=>frozen_fit_classification_matrix
     procedure :: bridge_fit_classification=>frozen_fit_classification
     procedure :: bridge_component_decision=>frozen_component_decision
+    procedure :: bridge_predict_distribution=>frozen_predict_distribution
     procedure :: bridge_importances=>frozen_importances
     procedure :: bridge_features=>frozen_features
     procedure :: can_transform=>frozen_can_transform
@@ -168,6 +170,13 @@ module sklearn_frozen
       score_csr,score_csr_real,score_csr_integer,score_csr_matrix,score_csr_integer_matrix
   end type
 contains
+  recursive subroutine frozen_predict_distribution(self,x,mean,std)
+    class(frozen_estimator),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable,intent(out)::mean(:),std(:)
+    call ready(self,'predict')
+    call regressor_predict_distribution(self%estimator,x,mean,std)
+  end subroutine
   recursive function frozen_importances(self,path,norm_order,square)result(scores)
     class(frozen_estimator),intent(in)::self
     character(*),intent(in)::path

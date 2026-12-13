@@ -1,6 +1,7 @@
 ! Sequential Pipeline contracts: sklearn 1.6.1 pipeline.py (BSD-3-Clause).
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
+  use sklearn_imputer_estimators,only:regressor_predict_distribution
   use sklearn_recursive_bases,only:recursive_importances,recursive_importance_callback
   use sklearn_model_selection_features,only:selector_importance_scores
   use sklearn_density,only:kernel_density
@@ -72,6 +73,7 @@ module sklearn_pipeline
     type(feature_string), allocatable :: feature_names_in_(:)
     logical, private :: fitted_=.false.
   contains
+    procedure::bridge_predict_distribution=>pipeline_predict_distribution
     procedure::map_storage_mutable=>pipeline_map_storage_mutable
     procedure::bridge_response_readonly=>pipeline_bridge_response_readonly
     procedure::bridge_score_readonly=>pipeline_bridge_score_readonly
@@ -2669,6 +2671,16 @@ contains
       end select
     end if
   end function
+  recursive subroutine pipeline_predict_distribution(self,x,mean,std)
+    class(pipeline),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable,intent(out)::mean(:),std(:)
+    type(composition_matrix)::z
+    integer::n
+    z=through_storage_mutable(self,x,.false.);n=size(self%steps)
+    call require(self%steps(n)%action=='model','Pipeline final passthrough has no predict return_std')
+    call regressor_predict_distribution(self%steps(n)%model,z,mean,std)
+  end subroutine
   recursive function through_storage_mutable(self,x,include_final)result(z)
     class(pipeline),intent(inout)::self
     type(composition_matrix),intent(in)::x
