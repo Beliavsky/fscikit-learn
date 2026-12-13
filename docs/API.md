@@ -23136,3 +23136,27 @@ dynamic tags remain separate work. Native typed bagging does not expose
 sklearn's global metadata-routing switch or its alternate bootstrap path.
 Reference fitting uses Source's default routing=False; weighted RFECV public
 scoring is checked with explicit Source scorer metadata requests.
+
+
+### Sequential selector ensemble tags (2026-12-12)
+
+SequentialFeatureSelector now shares the recursive selector missing-value tag
+logic for supported tree, forest, histogram boosting and bagging bases.
+Unweighted histogram/bagging fold fits use the shared recursive adapters,
+including constructor-only resets of fitted warm-start prototypes. Matrix
+bagging regression retains the existing matrix adapter.
+
+Dense/CSR/CSC transforms read the current constructor estimator's tag.
+Changing a tree/bagging base criterion after fitting therefore changes
+transform validation, as in sklearn 1.6.1. A permissive tag disables the
+wrapper's nonfinite check, preserving NaNs and infinities during transforms;
+tree/bagging fitting still rejects infinity through base validation. Targets
+and dense inverse transforms remain finite-only. Sparse inverse transforms
+preserve stored values. The native fit-time estimator override uses the
+effective fitted tag cached during selection; this remains a typed API
+adaptation.
+
+Pipeline's finite-only tag in sklearn 1.6.1 is preserved even for a pipeline
+whose steps accept NaNs. FrozenEstimator and other composed/dynamic tag
+contracts beyond the supported families remain work, along with broader
+fit/scoring failure recovery and metadata-routing APIs.

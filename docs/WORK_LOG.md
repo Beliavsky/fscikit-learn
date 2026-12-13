@@ -25495,3 +25495,7 @@ Both profiles: 11 suites, 7 Source-matched guards, 34 comparisons, maximum error
 
 2026-12-12: histogram/bagging recursive selectors and histogram constructor-only clone reset completed.
 Both profiles passed 12 suites, 7 guards, 128 new and 34 retained Source comparisons. New max 1.7763568394002505e-15. Inputs/artifacts/binaries/evidence 537/347/28/1485; removed owned workspace 1013405591 logical bytes. Source fit routing-mode discrepancy retained/documented; default fit semantics validated. General dynamic tags, importance paths, composition and metadata APIs remain.
+
+
+2026-12-12: sequential ensemble tag/transform contracts and unweighted histogram/bagging adapters completed.
+Both profiles passed 11 suites, 6 guards, 120 new exact public-output cases and 400 retained cases. Inputs/artifacts/binaries/evidence 544/344/28/3448; removed owned workspace 1149718043 logical bytes. Initial tag and unweighted dispatch failures retained. Frozen/composed dynamic tags, broader recovery and metadata APIs remain.

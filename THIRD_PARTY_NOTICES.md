@@ -5509,3 +5509,10 @@ scikit-learn 1.6.1 feature_selection/_rfe.py and _base.py, ensemble/_bagging.py,
 ensemble/_hist_gradient_boosting/gradient_boosting.py, and base.py cloning
 semantics. Existing scikit-learn BSD-3-Clause notices remain in force.
 Original typed dispatch, constructor-copy helpers and tests are MIT.
+
+
+Sequential ensemble missing-value adapters (2026-12-12) follow scikit-learn
+1.6.1 feature_selection/_sequential.py, feature_selection/_base.py and
+ensemble/_bagging.py tag/clone behavior. The existing scikit-learn
+BSD-3-Clause notice applies. Native typed tag/override dispatch and tests
+are original MIT integration; all upstream notices remain retained.

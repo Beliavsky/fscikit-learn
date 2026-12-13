@@ -13694,3 +13694,40 @@ All 537 input hashes, 347 artifacts and 28 binary hashes passed
 before removing the owned workspace (1013405591 logical bytes).
 All 1485 retained evidence hashes passed afterward; final status=passed,
 workspace_removed=true, post_cleanup_hash_audit=passed.
+
+
+### Sequential ensemble missing-value validation (2026-12-12)
+
+Run validation/build_sequential_ensemble_nan.py, followed by
+validation/check_sequential_ensemble_nan.py using the pinned toolchain and
+sklearn 1.6.1. The full checked fpm consumer passed 11 suites. The checker
+recompiled the changed sequential-selection module at O3, verified an equal
+public module hash, and passed both profiles: 11 suites, six Source-matched
+rejection guards, 120 new Source cases, 112 retained stateful cases and
+288 retained composed-base cases. Existing 2e-8 relative/2e-9 absolute gates
+were retained for new comparisons; support masks and all public transforms
+matched exactly (maximum absolute error 0), including NaN/Inf positions.
+Retained corpora kept their existing gates and expected scoring-failure
+cases, with zero unexpected failures.
+
+Results are under validation/results/sequential_ensemble_nan.
+initial_tag_validation retains the original bagging-NaN wrapper failure and
+rejection of Source-permitted transform infinity. initial_unweighted_dispatch
+retains the unsupported voting-regressor failure discovered after correcting
+the tag gate. The unweighted histogram/bagging path now uses the shared
+clone/fit/scoring adapters. Source fitting uses its default metadata-routing
+mode, as documented for the previous ensemble adapter validation.
+
+Guards cover strict bagging fitting, sparse tree NaNs, constructor criterion
+mutation, nonfinite dense inverse transforms, Pipeline's finite-only tag,
+and infinity rejected by the underlying tree during fit. Source executes
+the same six rejection scenarios. Native guards require validation diagnostics
+without floating-point traps or runtime errors. Positive native
+checks cover permissive dense/CSR infinity transforms, mutation to a
+permissive criterion, and the existing fit-time override adaptation.
+
+All 544 captured input, 344 artifact and 28 binary hashes passed
+before cleanup. The owned workspace was removed (1149718043 logical bytes).
+All 3448 retained evidence hashes passed afterward; status=passed,
+workspace_removed=true, post_cleanup_hash_audit=passed. Other composed tags
+and broader failure recovery remain separate work.

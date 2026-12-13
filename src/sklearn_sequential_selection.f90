@@ -24,8 +24,6 @@ module sklearn_sequential_selection
   use sklearn_nu_classification,only:reset_nu_svc_fit
   use sklearn_ridge_classification,only:ridge_classifier
   use sklearn_linear_model,only:tweedie_regressor
-  use sklearn_tree,only:decision_tree_classifier,decision_tree_regressor
-  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_classifier,hist_gradient_boosting_regressor
   use sklearn_metrics,only:accuracy_score,r2_score,roc_auc_score,average_precision_score,top_k_accuracy_score, &
     brier_score_loss,log_loss
   use sklearn_named_metrics,only:is_clustering_scorer,named_clustering_score,known_scorer,is_regression_scorer,named_regression_score,named_label_score
@@ -35,7 +33,9 @@ module sklearn_sequential_selection
   use sklearn_matrix_regression,only:matrix_regressor_supported,fit_matrix_regressor,reset_matrix_regressor_clone
   use sklearn_matrix_classification,only:matrix_classifier_supported,fit_matrix_classifier,classifier_integer_labels
   use sklearn_recursive_scoring,only:recursive_matrix_cv_scorer,recursive_matrix_cv_score,recursive_cv_scorer,recursive_cv_score
-  use sklearn_recursive_bases,only:recursive_reset,recursive_train,recursive_score,recursive_supported
+  use sklearn_recursive_bases,only:recursive_reset,recursive_train,recursive_score,recursive_supported,recursive_allows_nan
+  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
+  use sklearn_bagging,only:bagging_regressor,bagging_classifier
   use sklearn_ensemble,only:random_forest_regressor,random_forest_classifier
   use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso
   use sklearn_sequential_unsupervised,only:selection_unsupervised_supported,selection_unsupervised_fit,selection_unsupervised_score_mutable
@@ -65,7 +65,7 @@ module sklearn_sequential_selection
     procedure(selection_scorer),pointer,nopass::score_function=>null()
     procedure(recursive_cv_scorer),pointer,nopass::weighted_score_function=>null()
     procedure(recursive_matrix_cv_scorer),pointer,nopass::matrix_score_function=>null()
-    logical,private::allow_nan_=.false.
+    logical,private::allow_nan_=.false.,fit_override_=.false.
   contains
     procedure,private::fit_dense_real,fit_dense_integer,fit_csr_real,fit_csr_integer,fit_csc_real,fit_csc_integer
     generic::fit=>fit_dense_real,fit_dense_integer,fit_csr_real,fit_csr_integer,fit_csc_real,fit_csc_integer
@@ -91,9 +91,10 @@ module sklearn_sequential_selection
   end type
 contains
   subroutine configured_estimator(self,override,model)
-    class(sequential_feature_selector),intent(in)::self
+    class(sequential_feature_selector),intent(inout)::self
     class(*),optional,intent(in)::override
     class(*),allocatable,intent(out)::model
+    self%fit_override_=present(override)
     if(present(override))then
       allocate(model,source=override)
     else
@@ -106,7 +107,7 @@ contains
     select type(model)
     type is(sequential_feature_selector)
       if(allocated(model%support_))deallocate(model%support_)
-      model%n_features_in_=0;model%n_features_to_select_=0;model%allow_nan_=.false.
+      model%n_features_in_=0;model%n_features_to_select_=0;model%allow_nan_=.false.;model%fit_override_=.false.
     end select
   end subroutine
   subroutine select_count(self,value)
@@ -122,26 +123,15 @@ contains
     call require(value>0.and.value<=1,'SequentialFeatureSelector fraction must lie in (0,1]')
     self%feature_fraction=value;self%use_fraction=.true.
   end subroutine
-  logical function accepts_nan(model)result(ok)
-    class(*),intent(in)::model
-    ok=.false.
-    select type(model)
-    type is(hist_gradient_boosting_classifier);ok=.true.
-    type is(hist_gradient_boosting_regressor);ok=.true.
-    class is(decision_tree_classifier);ok=.true.
-    class is(decision_tree_regressor);ok=model%criterion/='absolute_error'
-    class is(random_forest_classifier);ok=.true.
-    class is(random_forest_regressor);ok=model%criterion/='absolute_error'
-    end select
+  logical function transform_allows_nan(self)result(ok)
+    class(sequential_feature_selector),intent(in)::self
+    ok=self%allow_nan_
+    if(allocated(self%estimator).and..not.self%fit_override_)ok=recursive_allows_nan(self%estimator)
   end function
   subroutine values_valid(values,allow_nan)
     real(dp),intent(in)::values(:)
     logical,intent(in)::allow_nan
-    if(allow_nan)then
-      call require(all(ieee_is_finite(values).or.ieee_is_nan(values)),'X contains NaN or infinity')
-    else
-      call require(all(ieee_is_finite(values)),'X contains NaN or infinity')
-    endif
+    if(.not.allow_nan)call require(all(ieee_is_finite(values)),'X contains NaN or infinity')
   end subroutine
   logical function supported(model,classifier,sparse)result(ok)
     class(*),intent(in)::model
@@ -152,10 +142,14 @@ contains
       ok=composed_supported(model,classifier)
     end select
   end function
-  logical function forest_base(model)result(ok)
+  logical function recursive_adapter_needed(model)result(ok)
     class(*),intent(in)::model
     ok=.false.
     select type(model)
+    type is(hist_gradient_boosting_regressor);ok=.true.
+    type is(hist_gradient_boosting_classifier);ok=.true.
+    type is(bagging_regressor);ok=.true.
+    type is(bagging_classifier);ok=.true.
     class is(random_forest_regressor);ok=.true.
     class is(random_forest_classifier);ok=.true.
     end select
@@ -200,7 +194,7 @@ contains
     else
       call require(recursive_supported(estimator,classifier).or.composed_supported(estimator,classifier),'unsupported SequentialFeatureSelector base')
     endif
-    self%allow_nan_=accepts_nan(estimator)
+    self%allow_nan_=recursive_allows_nan(estimator)
     if(present(stored))then
       call stored%validate();call values_valid(stored%data,self%allow_nan_)
     else
@@ -567,7 +561,7 @@ contains
     type is(svc);call reset_svc_fit(model)
     type is(nu_svc);call reset_nu_svc_fit(model)
     end select
-    if(present(sample_weight).or.present(cv_sample_weight).or.associated(self%weighted_score_function).or.forest_base(model))then
+    if(present(sample_weight).or.present(cv_sample_weight).or.associated(self%weighted_score_function).or.recursive_adapter_needed(model))then
       call recursive_reset(model)
       if(present(sample_weight))fit_weight=sample_weight(fold%train)
       if(present(cv_sample_weight))score_weight=cv_sample_weight(fold%test)
@@ -794,7 +788,7 @@ contains
     integer,allocatable::ids(:)
     ids=self%get_support_indices()
     call require(size(x,1)>0.and.size(x,2)==self%n_features_in_,'SequentialFeatureSelector feature count mismatch')
-    call values_valid(reshape(x,[size(x)]),self%allow_nan_);z=x(:,ids)
+    call values_valid(reshape(x,[size(x)]),transform_allows_nan(self));z=x(:,ids)
   end function
   function transform_csr(self,x)result(z)
     class(sequential_feature_selector),intent(in)::self
@@ -803,7 +797,7 @@ contains
     integer,allocatable::ids(:)
     ids=self%get_support_indices();active=csr_active_prefix(x)
     call require(x%n_rows>0.and.x%n_cols==self%n_features_in_,'SequentialFeatureSelector feature count mismatch')
-    call values_valid(active%data,self%allow_nan_);z=csr_columns(active,ids)
+    call values_valid(active%data,transform_allows_nan(self));z=csr_columns(active,ids)
   end function
   function transform_csc(self,x)result(z)
     class(sequential_feature_selector),intent(in)::self

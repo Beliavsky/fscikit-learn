@@ -33734,3 +33734,29 @@ hashes passed afterward. Other estimator dynamic tags, arbitrary importance
 paths, broader composition and Source metadata-routing APIs remain work.
 The prior entry's histogram/bagging tag limitation is superseded within the
 supported families documented in API.md.
+
+
+### Sequential ensemble missing-value contracts (2026-12-12)
+
+SequentialFeatureSelector now uses the shared tree/forest/histogram/bagging
+missing-value tags. Unweighted histogram/bagging fits now use recursive
+estimator adapters, including fresh clones of fitted warm-start prototypes.
+Transforms follow the current constructor estimator's tag, rather than only
+a fit-time cached tag; the existing typed fit-time override keeps its own
+effective tag. Permissive transforms preserve NaNs and infinities, while
+base estimators continue validating training inputs. Dense inverse transforms
+remain finite-only, and sparse inverses preserve stored values.
+
+Both profiles passed 11 suites, six Source-matched rejection guards and
+120 new Source comparisons with exactly matching support masks and public
+transforms/inverses (maximum absolute error 0). Cases cover forward/backward
+selection, missing dense features, finite CSR/CSC fits, matrix bagging
+regression, fitted prototypes and regression/ROC-AUC/log-loss scoring.
+Each profile also passed 112 retained stateful and 288 retained composed-base
+selector cases. No estimator name, external algorithm or dependency was added.
+
+The complete owned workspace was removed (1149718043 logical bytes);
+all 3448 retained evidence hashes passed afterward. FrozenEstimator and
+other composed/dynamic tags beyond the supported families, broader fit/score
+failure recovery and metadata-routing APIs remain work. Pipeline's strict
+tag in sklearn 1.6.1 was preserved and checked explicitly.
