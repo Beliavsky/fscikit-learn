@@ -5544,3 +5544,10 @@ SelectFromModel SVM coefficient adapters (2026-12-13) follow scikit-learn
 svm/_base.py/_classes.py, including the sparse-coefficient callback
 workaround. Existing scikit-learn, LIBSVM and LIBLINEAR BSD notices remain
 retained. Native typed dispatch and integration tests are MIT contributions.
+
+
+SelectFromModel quantile/prefit coefficient adapters (2026-12-13) follow
+scikit-learn 1.6.1 feature_selection/_from_model.py,
+feature_selection/_base.py and linear_model/_quantile.py. Existing
+scikit-learn BSD-3-Clause notices remain retained. Native typed dispatch,
+metadata adapters and integration tests are original MIT contributions.

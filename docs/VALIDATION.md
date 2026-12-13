@@ -13875,3 +13875,28 @@ missing-value/ensemble configurations each. Maximum new absolute error was
 All 537 input, 344 artifact and 24 binary hashes passed.
 The complete owned workspace was removed (620885282 logical bytes),
 and all 6718 retained evidence hashes passed after cleanup.
+
+
+### SelectFromModel quantile/prefit validation (2026-12-13)
+
+Run validation/build_model_selector_quantile.py, then
+validation/check_model_selector_quantile.py. The fresh public fpm consumer
+runs eight suites, including quantile dense/CSR/CSC tests and selector/SVM
+smoke regressions. The checker builds the changed module at O3, asserts
+matching module hashes, reruns the suites and prefit smoke, checks five
+Source/native rejection pairs and compares 318 new plus 276 retained
+configurations per profile. New gates remain rtol=2e-8 and atol=2e-9.
+Discrete supports and feature counts must match. Reference versions and
+source hashes include sklearn, NumPy/SciPy versions and SciPy's linprog/HiGHS
+wrappers. Results are retained under
+validation/results/model_selector_quantile. Inputs, compiled artifacts,
+binaries and retained evidence are audited before deleting the complete
+verified owned build workspace; evidence is checked again after cleanup.
+
+Both checked and changed-module O3 profiles passed eight suites, a prefit
+smoke case, five paired rejection guards, 318 new quantile/prefit
+configurations and 276 retained ensemble/missing-value cases each. Maximum
+new absolute error was 6.0645932720149176e-15; unchanged gates passed.
+All 537 input, 344 artifact and 22 binary hashes passed.
+The complete owned workspace was removed (678403148 logical bytes),
+and all 4806 retained evidence hashes passed after cleanup.

@@ -25547,3 +25547,22 @@ and all 6718 retained evidence hashes passed after cleanup.
 MIT license and upstream BSD attribution retained. No estimator names,
 external algorithms or dependencies added. Broader selector composition
 and sklearn API parity remain outstanding.
+
+
+### 2026-12-13 SelectFromModel quantile and prefit coefficient metadata
+
+Added automatic/coef_ QuantileRegressor importances and sparse fitting
+delegation. Prefit logistic, ridge-classifier, LDA and multitask coefficient
+bases retain their fitted feature widths when given a smaller dummy matrix.
+Added raw sklearn comparisons across quantile levels, regularization,
+storage, weights and target ranks, plus strict invalid-input guards.
+Both checked and changed-module O3 profiles passed eight suites, a prefit
+smoke case, five paired rejection guards, 318 new quantile/prefit
+configurations and 276 retained ensemble/missing-value cases each. Maximum
+new absolute error was 6.0645932720149176e-15; unchanged gates passed.
+All 537 input, 344 artifact and 22 binary hashes passed.
+The complete owned workspace was removed (678403148 logical bytes),
+and all 4806 retained evidence hashes passed after cleanup.
+No estimator names, dependencies or external algorithms added. MIT and
+upstream BSD attribution retained. Broader composition and dotted getters
+remain outstanding.

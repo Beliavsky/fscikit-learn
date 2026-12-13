@@ -23258,3 +23258,21 @@ Nonlinear kernels still lack automatic coefficient importances; explicit
 callbacks retain their existing contract. Joint targets remain restricted
 to one column for these SVM bases. These are existing sklearn estimator
 composition paths, not additional algorithms.
+
+
+### SelectFromModel quantile coefficients and prefit widths (2026-12-13)
+
+SelectFromModel now extracts automatic or explicit coef_ importances from
+QuantileRegressor. Dense/CSR/CSC fitting delegates to the existing quantile
+estimator, including vector and one-column truths and optional weights.
+Joint multioutput truths remain unsupported, as in sklearn 1.6.1. Quantile
+coefficients use their vector rank for importance aggregation and the
+ordinary mean default threshold.
+
+Prefit LogisticRegression families, RidgeClassifier families, LDA and
+MultiTaskElasticNet/Lasso families now obtain feature width from their
+fitted coefficients or metadata. A smaller dummy matrix passed to selector
+fit no longer replaces the fitted estimator's input width. Existing feature
+caps are still validated against the matrix supplied to fit, matching
+Source's max_features contract. These are existing sklearn composition
+paths; no estimator or algorithm extension is introduced.

@@ -33877,3 +33877,29 @@ missing-value/ensemble configurations each. Maximum new absolute error was
 All 537 input, 344 artifact and 24 binary hashes passed.
 The complete owned workspace was removed (620885282 logical bytes),
 and all 6718 retained evidence hashes passed after cleanup.
+
+
+### SelectFromModel quantile and prefit coefficient metadata (2026-12-13)
+
+Added automatic/coef_ importance extraction and sparse fitting delegation
+for the existing QuantileRegressor. Prefit LogisticRegression,
+RidgeClassifier, LDA and multitask elastic-net/lasso families now retain
+their fitted input width when selector fit receives a smaller dummy matrix.
+The new raw Source corpus covers 288 quantile configurations (three
+quantiles, two regularization values, dense/CSR/CSC, vector/column truths,
+optional weights, prefit/refit and two getter/threshold/cap configurations),
+plus 30 prefit classifier/multitask configurations. It compares coefficient
+importances, thresholds, support, fitted width, dense/sparse transforms and
+dense inverse transforms. Five rejection pairs cover joint quantile truths,
+nonfinite training input, weight length, invalid quantile level and unfitted
+prefit models. The previous 276 ensemble/missing-value selector cases remain
+retained. No estimator name, external algorithm or dependency was added.
+Broader dotted importance-getter and composed-estimator parity remain work.
+
+Both checked and changed-module O3 profiles passed eight suites, a prefit
+smoke case, five paired rejection guards, 318 new quantile/prefit
+configurations and 276 retained ensemble/missing-value cases each. Maximum
+new absolute error was 6.0645932720149176e-15; unchanged gates passed.
+All 537 input, 344 artifact and 22 binary hashes passed.
+The complete owned workspace was removed (678403148 logical bytes),
+and all 4806 retained evidence hashes passed after cleanup.

@@ -1,6 +1,7 @@
 ! SelectFromModel contracts: sklearn 1.6.1 feature_selection/_from_model.py
 ! and _base.py (BSD-3-Clause). Native adapters are original MIT contributions.
 module sklearn_model_selection_features
+  use sklearn_quantile,only:quantile_regressor
   use sklearn_svm,only:linear_svc,linear_svr,svc,nu_svc,svr,nu_svr,reset_svc_fit
   use sklearn_nu_classification,only:reset_nu_svc_fit
   use sklearn_svm_clone,only:reset_svm_regression_clone
@@ -120,6 +121,13 @@ contains
     integer,intent(in)::fallback
     n=fallback
     select type(model)
+    type is(quantile_regressor);n=model%n_features_in_
+    class is(logistic_regression)
+      if(allocated(model%coef_))n=size(model%coef_,2)
+    class is(linear_discriminant_analysis);n=model%n_features_in_
+    class is(ridge_classifier);n=model%n_features_in_
+    class is(multi_task_elastic_net)
+      if(allocated(model%coef_))n=size(model%coef_,2)
     type is(linear_svc);n=model%n_features_in_
     type is(linear_svr);n=model%n_features_in_
     type is(svc);n=model%n_features_in_
@@ -201,6 +209,8 @@ contains
       call self%importance_func(model,values,matrix)
     else
       select type(model)
+      type is(quantile_regressor)
+        if(allocated(model%coef_))vector=model%coef_
       type is(linear_svc)
         if(allocated(model%coef_))values=model%coef_
         matrix=.true.
@@ -818,6 +828,7 @@ contains
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::weights(:)
     select type(model)
+    type is(quantile_regressor);call model%fit(x,y,weights)
     type is(linear_svr);call model%fit(x,y,weights)
     type is(svr);call model%fit(x,y,weights)
     type is(nu_svr);call model%fit(x,y,weights)
