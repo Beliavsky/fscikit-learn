@@ -29,6 +29,7 @@ module sklearn_transformer_protocol
     procedure :: is_fitted=>protocol_false
     procedure :: bridge_reset=>protocol_reset
     procedure :: bridge_fit_regression=>protocol_fit_regression
+    procedure :: bridge_fit_classification_matrix=>protocol_fit_classification_matrix
     procedure :: bridge_fit_classification=>protocol_fit_classification
     procedure :: bridge_pairwise=>protocol_false
     procedure :: bridge_regression=>protocol_regression
@@ -149,6 +150,13 @@ contains
     type(composition_matrix)::z
     z=self%map_storage(x)
   end function
+  recursive subroutine protocol_fit_classification_matrix(self,x,y,sample_weight)
+    class(dense_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(.false.,'native transformer has no matrix classification fit bridge')
+  end subroutine
   recursive subroutine protocol_fit_classification(self,x,y,sample_weight)
     class(dense_transformer),intent(inout)::self
     type(composition_matrix),intent(in)::x

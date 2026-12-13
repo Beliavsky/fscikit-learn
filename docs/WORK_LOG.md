@@ -25431,3 +25431,21 @@ Failure snapshots and reports retained in validation/results/target_mutable.
 Audited 548 inputs, 347 artifacts and 30 binaries; removed entire owned build
 workspace (1406992863 logical bytes); all 4806 retained evidence hashes pass.
 The broader sklearn translation goal remains active; no remote push performed.
+
+
+### 2026-12-12 - Supervised composed bases in SequentialFeatureSelector
+
+Implemented independent fold cloning/reset and mutable supervised Pipeline
+fit/scoring, including nested Pipelines, vector/matrix regression and
+classification, dense/CSR/CSC selectors and explicit fit/score weights.
+Added a matrix-classification protocol bridge for Pipeline/FrozenEstimator,
+and shared existing class/positive-label response processing without querying
+the model twice. Native adapters remain MIT with retained sklearn attribution.
+Both checked and optimized changed-module profiles passed 10 suites, 4 guards,
+288 new Source cases (all public outputs exact) and 980 retained configurations.
+Preserved initial invalid Source default-weight-routing evidence and corrected
+the fitting-only reference configuration without changing native code/gates.
+Audited 543 inputs, 348 artifacts and 28 binaries; removed the complete owned
+workspace (1247448353 logical bytes); all 9513 retained evidence hashes pass.
+Reports: validation/results/sequential_composed_base. The broader sklearn
+translation goal remains active; no remote push performed.

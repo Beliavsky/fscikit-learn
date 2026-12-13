@@ -33600,3 +33600,30 @@ custom Python estimator protocols and other documented storage/numerical gaps
 remain. The entire owned build workspace was removed after validation;
 1406992863 logical bytes were reclaimed and 4806 retained evidence hashes
 passed afterward. See API.md and VALIDATION.md for scope and reproduction.
+
+
+### Supervised Pipeline bases in sequential selection (2026-12-12)
+
+SequentialFeatureSelector now accepts supervised Pipeline estimators, including
+nested Pipelines, regression/classification, vector/matrix targets and supported
+dense/CSR/CSC storage. Each candidate/fold clones and resets the configured
+base, then uses mutable prediction/default/named scoring on its actual fitted
+owner. Posterior IterativeImputer transformations and explicit fitting/scoring
+weights are supported. A matrix classification fit bridge is supplied by
+Pipeline and FrozenEstimator; existing readonly callback contracts are retained.
+
+Checked and optimized changed-module profiles each passed 10 suites, four
+guards and 288 new sklearn 1.6.1 configurations: 240 unweighted plus 48 weighted.
+Selected masks/indices, feature counts and transformed/inverse-transformed
+values match exactly; maximum new output difference is zero in both profiles.
+Each profile also passed 360 retained target wrappers, 96 frozen predictors
+and 524 matrix selectors (including 58 expected rejections). No gates were
+weakened. No additional estimator name, dependency or external algorithm was
+introduced; this closes a composition gap in an existing sklearn algorithm.
+
+Initial Source default-score metadata-route failures are preserved and
+explained in VALIDATION.md. API.md records the explicit weight-route adapter
+and remaining metadata/error/callback limitations. The entire owned build
+workspace was removed after validation (1247448353 logical bytes); all 9513
+retained evidence hashes passed afterward. Broader recursive-selection and
+other documented API/numerical/storage contracts remain translation work.

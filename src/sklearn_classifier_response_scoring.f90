@@ -8,7 +8,7 @@ module sklearn_classifier_response_scoring
   use sklearn_metrics,only:roc_auc_score,average_precision_score,log_loss,brier_score_loss,top_k_accuracy_score
   implicit none
   private
-  public::classifier_response_score,is_classifier_response_scorer
+  public::classifier_response_score,is_classifier_response_scorer,classifier_response_values_score
 contains
   logical function is_classifier_response_scorer(name)result(value)
     character(*),intent(in)::name
@@ -22,18 +22,10 @@ contains
     real(dp),optional,intent(in)::x(:,:),sample_weight(:)
     type(csr_matrix),optional,intent(in)::stored
     type(matrix_prediction)::metadata,prediction
-    real(dp),allocatable::response(:,:)
-    integer::kind,first,last,column,i
-    logical::decision,vector
+    logical::decision
     character(20)::method
-    character(8)::average,multi_class
     call require(is_classifier_response_scorer(name),'unknown classifier response scorer')
     metadata=classifier_metadata(model)
-    if(allocated(metadata%classes))then
-      call list_metadata(metadata%classes,kind,first,last,column)
-    else
-      call vector_metadata(metadata%array_classes,name,kind,first,last,column)
-    endif
     decision=(name=='roc_auc'.or.name=='average_precision'.or.name=='top_k_accuracy').and. &
       matrix_classifier_method(model,'decision_function')
     method='predict_proba';if(decision)method='decision_function'
@@ -41,6 +33,23 @@ contains
       prediction=classifier_matrix_response(model,stored,trim(method))
     else
       prediction=classifier_matrix_response(model,x,trim(method))
+    endif
+    value=classifier_response_values_score(name,y,metadata,prediction,decision,sample_weight)
+  end function
+  real(dp)function classifier_response_values_score(name,y,metadata,prediction,decision,sample_weight)result(value)
+    character(*),intent(in)::name
+    integer,intent(in)::y(:,:)
+    type(matrix_prediction),intent(in)::metadata,prediction
+    logical,intent(in)::decision
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::response(:,:)
+    integer::kind,first,last,column,i
+    logical::vector
+    character(8)::average,multi_class
+    if(allocated(metadata%classes))then
+      call list_metadata(metadata%classes,kind,first,last,column)
+    else
+      call vector_metadata(metadata%array_classes,name,kind,first,last,column)
     endif
     vector=.false.
     if(allocated(prediction%outputs))then

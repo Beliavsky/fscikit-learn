@@ -107,6 +107,7 @@ module sklearn_frozen
     procedure :: bridge_pairwise=>frozen_pairwise
     procedure :: bridge_fit_regression=>frozen_fit_regression
     procedure :: bridge_regression=>frozen_regression
+    procedure :: bridge_fit_classification_matrix=>frozen_fit_classification_matrix
     procedure :: bridge_fit_classification=>frozen_fit_classification
     procedure :: bridge_component_decision=>frozen_component_decision
     procedure :: bridge_features=>frozen_features
@@ -348,6 +349,13 @@ contains
       end if
     end select
   end function
+  recursive subroutine frozen_fit_classification_matrix(self,x,y,sample_weight)
+    class(frozen_estimator),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    call self%fit()
+  end subroutine
   recursive subroutine frozen_fit_classification(self,x,y,sample_weight)
     class(frozen_estimator),intent(inout)::self
     type(composition_matrix),intent(in)::x
@@ -540,7 +548,7 @@ contains
     if(name=='fit_regression')then
       ok=self%bridge_kind()==2;return
     endif
-    if(name=='fit_classification')then
+    if(name=='fit_classification'.or.name=='fit_classification_matrix')then
       ok=self%bridge_kind()==1;return
     endif
     if(name=='fit_predict'.or.name=='fit_transform') return

@@ -22963,3 +22963,47 @@ are supported; IterativeImputer requires dense input. Python duck typing,
 metadata routing and arbitrary custom estimators are not implied by these
 bindings. Direct GridSearchCV(FrozenEstimator) retains the separately documented
 sklearn 1.6.1 failure; a one-step Pipeline is the supported frozen search route.
+
+
+### Supervised composed bases in SequentialFeatureSelector (2026-12-12)
+
+SequentialFeatureSelector accepts a supervised Pipeline as its estimator,
+including nested Pipelines, regression and classification, vector targets,
+multiple regression outputs and multilabel targets. Each candidate/fold gets
+an independent configured copy whose learned state is reset before fitting;
+the selector's configured estimator remains unfitted. Fitting and scoring
+use the existing dense/CSR composition storage. CSC selector inputs retain
+the existing conversion to CSR for inner fitting. Storage constraints of
+inner transformers/estimators still apply.
+
+Default scores and built-in named scorers query the fitted fold estimator
+through mutable ownership. Thus posterior IterativeImputer transformations
+inside the base Pipeline advance the fold's actual state during scoring.
+Regression, label, decision and probability responses are supported, including
+binary probability-list compression for multilabel response scorers. The
+shared response-scoring helper applies the existing Source class/positive-label
+processing to an already computed response without querying the model again.
+
+sample_weight and cv_sample_weight retain the existing explicit fitting/scoring
+routes and are sliced to the current fold. Source comparisons configure
+sklearn metadata requests to match these routes; this does not introduce a
+general Python metadata router. Custom vector/matrix callbacks retain their
+readonly signatures and precedence; posterior queries inside such callbacks
+still require the separately documented mutable API.
+
+The internal transformer protocol adds bridge_fit_classification_matrix;
+Pipeline fits the matrix classification target and FrozenEstimator performs
+its normal fitted-state-checked no-op. No new selector parameters, external
+algorithms or dependencies are introduced. Broad recoverable fit/scoring-error
+conversion, arbitrary Python estimators and remaining selection-wrapper API
+contracts are separate translation work.
+
+
+For fitting-only weights with default scoring, the Source comparison uses an
+ordinary scorer callback that calls Pipeline.score(X, y) without weights, with
+the inner model configured to accept an optional score weight. This matches the
+native explicit route. In sklearn 1.6.1, disabling every inner score-weight
+request while using Pipeline's default passthrough scorer can instead raise
+an unrouted sample_weight error and produce NaN fold scores. That distinct
+Source routing configuration is retained as failure evidence rather than
+silently accepted as a successful reference comparison.

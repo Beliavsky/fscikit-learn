@@ -104,6 +104,7 @@ module sklearn_pipeline
     generic::score_mutable=>score_real_mutable,score_integer_mutable,score_matrix_mutable,score_integer_matrix_mutable,score_csr_real_mutable,score_csr_integer_mutable,score_csr_matrix_mutable,score_csr_integer_matrix_mutable,score_without_target_mutable,score_csr_without_target_mutable
     procedure :: bridge_reset=>pipeline_reset_clone
     procedure :: bridge_fit_regression=>pipeline_bridge_fit
+    procedure :: bridge_fit_classification_matrix=>pipeline_bridge_fit_classification_matrix
     procedure :: bridge_fit_classification=>pipeline_bridge_fit_classification
     procedure :: bridge_pairwise=>pipeline_pairwise
     procedure :: bridge_regression=>pipeline_bridge_regression
@@ -239,6 +240,16 @@ contains
     if(self%steps(1)%action/='model')return
     if(allocated(self%steps(1)%model))value=component_pairwise(self%steps(1)%model)
   end function
+  recursive subroutine pipeline_bridge_fit_classification_matrix(self,x,y,sample_weight)
+    class(pipeline),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input,result
+    call require(self%bridge_kind()==1,'Pipeline matrix classifier bridge requires a classification tail')
+    input=x
+    call fit_storage_core(self,input,transform_final=.false.,z=result,ym=real(y,dp),weights=sample_weight)
+  end subroutine
   recursive subroutine pipeline_bridge_fit_classification(self,x,y,sample_weight)
     class(pipeline),intent(inout)::self
     type(composition_matrix),intent(in)::x
@@ -2438,7 +2449,7 @@ contains
     select case(name)
     case('fit');ok=.true.
     case('fit_regression');ok=estimator_kind(self)==2
-    case('fit_classification');ok=estimator_kind(self)==1
+    case('fit_classification','fit_classification_matrix');ok=estimator_kind(self)==1
     case('get_feature_names_out');ok=.true.
     case('transform');ok=transform_supported(self)
     case('fit_transform');ok=fit_transform_supported(self)

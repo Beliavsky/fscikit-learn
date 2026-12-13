@@ -13476,3 +13476,54 @@ cleanup. The complete owned workspace was removed (1406992863 logical bytes).
 All 4806 retained evidence hashes passed afterward; final report status=passed,
 workspace_removed=true and post_cleanup_hash_audit=passed. No generated
 executable is retained. Source code and local commits are retained.
+
+
+### SequentialFeatureSelector supervised compositions (2026-12-12)
+
+Run validation/build_sequential_composed_base.py followed by
+validation/check_sequential_composed_base.py. The checked consumer passes ten
+suites. Both profiles run four native guards from test_sequential_matrix:
+row mismatch, empty outputs, fractional class labels and an unknown scorer.
+The optimized profile recompiles sklearn_transformer_protocol,
+sklearn_classifier_response_scoring, sklearn_sequential_selection,
+sklearn_frozen and sklearn_pipeline with -O3, verifies identical public module
+interfaces, and reruns the suites, guards and reference comparisons against
+the checked dependency archive. Runtime checks and floating-point traps remain
+enabled. Tools are pinned to sklearn 1.6.1, gfortran 15.2 and fpm 0.14.0.
+
+The new reference compares 288 configurations: four task/target arrangements,
+two seeds, forward/backward selection, scaler/deterministic/posterior-imputer
+prefixes, nested Pipelines, default/prediction/decision/probability scorers,
+and dense/CSR/CSC inputs where supported. It includes 240 unweighted and 48
+weighted configurations. Source metadata requests match the explicit native
+fit/score weight routes. Selection masks/indices/counts must be exact; the
+remaining transformed/inverse outputs use rtol=2e-9 and atol=2e-10. All outputs
+in fact match exactly (maximum difference zero) in both profiles. This checks
+the public selector results; it does not claim bitwise equality of every
+internal fold score. Source "Scoring failed" warnings reject a reference
+fixture, preventing accidental NaN-scoring results from qualifying as parity.
+
+Both profiles also pass 360 retained stateful target-wrapper cases, 96 frozen
+predictor cases (plus eight direct frozen-search rejection probes), and 524
+matrix-selector contracts including 58 matching rejections. The matrix-selector
+script verifies its existing cached raw Source oracle using versions,
+generator/driver/source/input hashes; if that optional cache is absent, the
+checker generates Source expectations normally. No historical native binary
+is required, and existing comparison gates remain unchanged.
+
+The initial report in validation/results/sequential_composed_base/
+initial_source_default_weight_route records seven selection mismatches from
+eight Source configurations with unrouted Pipeline.score sample_weight errors.
+The initial scorer disabled every inner score-weight request, causing default
+passthrough scoring to fail and SFS to select first candidates from NaN scores.
+The fitting-only default-score comparison now uses an ordinary Source callback
+calling Pipeline.score(X, y) without weights, while the inner model accepts an
+optional score weight. Native code was unchanged for this fixture correction;
+API.md explains the route and the original reports/scripts remain retained.
+
+Final reports are in validation/results/sequential_composed_base. All 543
+captured inputs, 348 artifacts and 28 binaries passed audits before deleting
+the complete owned workspace (1247448353 logical bytes). All 9513 retained
+evidence hashes passed afterward. Final status=passed, workspace_removed=true
+and post_cleanup_hash_audit=passed. Generated executables were removed; source,
+validation records and local commits are retained.

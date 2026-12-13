@@ -1,6 +1,10 @@
 ! Sequential selection: sklearn 1.6.1 feature_selection/_sequential.py (BSD-3-Clause).
 ! Native storage, scoring and typed adapters are original MIT integration.
 module sklearn_sequential_selection
+  use sklearn_transformer_protocol,only:dense_transformer
+  use sklearn_response_storage,only:matrix_prediction
+  use sklearn_classifier_response_scoring,only:is_classifier_response_scorer,classifier_response_values_score
+  use sklearn_named_metrics,only:named_regression_matrix_score,named_matrix_label_score
   use sklearn_common,only:dp,require,label_index
   use sklearn_model_selection,only:index_split
   use sklearn_fold_splitters,only:kfold,stratified_kfold
@@ -143,6 +147,10 @@ contains
     class(*),intent(in)::model
     logical,intent(in)::classifier,sparse
     ok=recursive_supported(model,classifier,sparse)
+    select type(model)
+    class is(dense_transformer)
+      ok=composed_supported(model,classifier)
+    end select
   end function
   logical function forest_base(model)result(ok)
     class(*),intent(in)::model
@@ -161,7 +169,7 @@ contains
     labels=nint(y)
     call require(all(y==real(labels,dp)),'SequentialFeatureSelector class targets must be integral')
   end function
-  subroutine fit_core(self,estimator,n,p,x,stored,yr,yi,ym,sample_weight,cv_sample_weight)
+  recursive subroutine fit_core(self,estimator,n,p,x,stored,yr,yi,ym,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     class(*),intent(in)::estimator
     integer,intent(in)::n,p
@@ -182,15 +190,15 @@ contains
     logical::classifier,backward,auto_stop,auto_count,unsupervised
     call require(n>0,'X must be nonempty')
     call require(p>=2,'SequentialFeatureSelector requires at least two features')
-    classifier=recursive_supported(estimator,.true.)
+    classifier=recursive_supported(estimator,.true.).or.composed_supported(estimator,.true.)
     unsupervised=selection_unsupervised_supported(estimator)
     if(unsupervised)then
       classifier=.false.
     else if(present(ym))then
       classifier=classifier.or.matrix_classifier_supported(estimator)
-      call require(classifier.or.matrix_regressor_supported(estimator),'unsupported SequentialFeatureSelector matrix base')
+      call require(classifier.or.matrix_regressor_supported(estimator).or.composed_supported(estimator,.false.),'unsupported SequentialFeatureSelector matrix base')
     else
-      call require(recursive_supported(estimator,classifier),'unsupported SequentialFeatureSelector base')
+      call require(recursive_supported(estimator,classifier).or.composed_supported(estimator,classifier),'unsupported SequentialFeatureSelector base')
     endif
     self%allow_nan_=accepts_nan(estimator)
     if(present(stored))then
@@ -382,6 +390,108 @@ contains
       score=selection_unsupervised_score(model,self%scoring,test,target,classes,matrix,score_weight)
     endif
   end function
+  logical function composed_supported(model,classifier)result(ok)
+    class(*),intent(in)::model
+    logical,intent(in)::classifier
+    ok=.false.
+    select type(model)
+    class is(dense_transformer)
+      if(classifier)then
+        ok=model%bridge_kind()==1.and.model%bridge_supports('fit_classification')
+      else
+        ok=model%bridge_kind()==2.and.model%bridge_supports('fit_regression')
+      end if
+    end select
+  end function
+  recursive real(dp)function fold_composed_score(self,estimator,fold,x,stored,yr,yi,ym,sample_weight,cv_sample_weight)result(score)
+    class(sequential_feature_selector),intent(in)::self
+    class(dense_transformer),intent(in)::estimator
+    type(index_split),intent(in)::fold
+    real(dp),optional,intent(in)::x(:,:),yr(:),ym(:,:),sample_weight(:),cv_sample_weight(:)
+    integer,optional,intent(in)::yi(:)
+    type(csr_matrix),optional,intent(in)::stored
+    class(dense_transformer),allocatable::model
+    type(composition_matrix)::train,test
+    type(matrix_prediction)::metadata,response
+    real(dp),allocatable::fit_weight(:),score_weight(:),truth(:,:)
+    integer,allocatable::labels(:,:)
+    logical::classifier,decision
+    character(20)::method
+    allocate(model,source=estimator);call model%bridge_reset()
+    if(present(stored))then
+      train%sparse=sparse_rows(stored,fold%train);test%sparse=sparse_rows(stored,fold%test)
+    else
+      train%dense=x(fold%train,:);test%dense=x(fold%test,:)
+    endif
+    if(present(sample_weight))fit_weight=sample_weight(fold%train)
+    if(present(cv_sample_weight))score_weight=cv_sample_weight(fold%test)
+    classifier=model%bridge_kind()==1
+    if(present(ym))then
+      truth=ym(fold%test,:)
+      if(classifier)then
+        call require(model%bridge_supports('fit_classification_matrix'),'SFS composition has no matrix classification fit bridge')
+        labels=classifier_integer_labels(ym(fold%train,:))
+        call model%bridge_fit_classification_matrix(train,labels,fit_weight)
+      else
+        call model%bridge_fit_regression(train,ym(fold%train,:),.false.,fit_weight)
+      endif
+    else if(present(yi))then
+      truth=reshape(real(yi(fold%test),dp),[size(fold%test),1])
+      call model%bridge_fit_classification(train,yi(fold%train),fit_weight)
+    else
+      truth=reshape(yr(fold%test),[size(fold%test),1])
+      call model%bridge_fit_regression(train,reshape(yr(fold%train),[size(fold%train),1]),.true.,fit_weight)
+    endif
+    if(present(ym))then
+      if(associated(self%matrix_score_function))then
+        score=self%matrix_score_function(model,truth,test%dense,test%sparse,score_weight);return
+      endif
+    else
+      if(associated(self%weighted_score_function))then
+        if(classifier)then
+          score=self%weighted_score_function(model,test%dense,test%sparse,yi=int(truth(:,1)),sample_weight=score_weight)
+        else
+          score=self%weighted_score_function(model,test%dense,test%sparse,yr=truth(:,1),sample_weight=score_weight)
+        endif
+        return
+      else if(associated(self%score_function))then
+        if(classifier)then
+          score=self%score_function(model,test%dense,test%sparse,yi=int(truth(:,1)))
+        else
+          score=self%score_function(model,test%dense,test%sparse,yr=truth(:,1))
+        endif
+        return
+      endif
+    endif
+    if(self%scoring=='auto')then
+      score=model%bridge_score_mutable(test,truth,score_weight,.not.present(ym));return
+    endif
+    if(classifier.and.is_classifier_response_scorer(self%scoring))then
+      metadata=model%bridge_metadata()
+      decision=any(self%scoring==[character(24)::'roc_auc','average_precision','top_k_accuracy']).and.model%bridge_supports('decision_function')
+      method='predict_proba';if(decision)method='decision_function'
+      call require(model%bridge_supports(trim(method)),'SFS composed scorer response method is unavailable')
+      response=model%bridge_response_mutable(test,trim(method))
+      score=classifier_response_values_score(self%scoring,int(truth),metadata,response,decision,score_weight)
+      return
+    endif
+    response=model%bridge_response_mutable(test,'predict')
+    call require(allocated(response%values),'SFS composed prediction must be an array')
+    if(is_regression_scorer(self%scoring))then
+      if(present(ym))then
+        score=named_regression_matrix_score(self%scoring,truth,response%values,score_weight)
+      else
+        score=named_regression_score(self%scoring,truth(:,1),response%values(:,1),score_weight)
+      endif
+    else
+      call require(classifier,'SFS composed regressor requires a regression scorer')
+      if(present(ym))then
+        score=named_matrix_label_score(self%scoring,int(truth),int(response%values),score_weight)
+      else
+        score=named_label_score(self%scoring,int(truth(:,1)),int(response%values(:,1)),score_weight)
+      endif
+    endif
+  end function
   real(dp)function fold_matrix_score(self,estimator,fold,y,classifier,x,stored,sample_weight,cv_sample_weight)result(score)
     class(sequential_feature_selector),intent(in)::self
     class(*),intent(in)::estimator
@@ -394,6 +504,11 @@ contains
     real(dp),allocatable::fit_weight(:),score_weight(:)
     class(*),allocatable::model
     type(csr_matrix)::train,test
+    select type(estimator)
+    class is(dense_transformer)
+      score=fold_composed_score(self,estimator,fold,x,stored,ym=y,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
+      return
+    end select
     allocate(model,source=estimator)
     if(present(sample_weight))fit_weight=sample_weight(fold%train)
     if(present(cv_sample_weight))score_weight=cv_sample_weight(fold%test)
@@ -427,6 +542,11 @@ contains
     integer,allocatable::class_target(:)
     class(*),allocatable::model
     type(csr_matrix)::train,test
+    select type(estimator)
+    class is(dense_transformer)
+      score=fold_composed_score(self,estimator,fold,x,stored,yr=yr,yi=yi,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
+      return
+    end select
     allocate(model,source=estimator)
     call reset_sgd_fit(model);call reset_mlp_fit(model);call reset_boosting_fit(model);call reset_svm_regression_clone(model)
     select type(model)

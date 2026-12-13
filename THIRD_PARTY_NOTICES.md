@@ -5461,3 +5461,14 @@ retained scikit-learn BSD-3-Clause notices. The explicit mutable Fortran
 bindings, live-owner delegation and typed dense/CSR adapters are original MIT
 contributions. Existing estimator/backend attribution remains applicable.
 No additional dependency or estimator algorithm is imported.
+
+
+### Composed SequentialFeatureSelector bases (2026-12-12)
+
+Candidate/fold cloning, supervised Pipeline fitting and scoring follow sklearn
+1.6.1 feature_selection/_sequential.py, model_selection/_validation.py,
+pipeline.py, metrics/_scorer.py and utils/_response.py under the retained
+scikit-learn BSD-3-Clause notices. Native protocol/storage bindings and mutable
+fold ownership adapters are original MIT contributions. Existing estimator
+and numerical-backend attribution remains applicable. No additional algorithm
+or dependency is imported.
