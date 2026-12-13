@@ -5613,3 +5613,10 @@ Direct scalar RANSAC base integration (2026-12-13) follows scikit-learn 1.6.1
 linear_model/_ransac.py, _bayes.py, _huber.py and _glm/glm.py constructor,
 fit/predict and score contracts. Their BSD-3-Clause notices remain retained;
 native typed cloning, dispatch and integration validation are MIT additions.
+
+
+Shared coordinate streams and RANSAC ElasticNet/Lasso (2026-12-13) follow
+scikit-learn 1.6.1 linear_model/_ransac.py, _coordinate_descent.py and
+_cd_fast.pyx, with the existing NumPy RandomState compatibility layer.
+Existing sklearn/NumPy notices remain retained. Native optional RNG forwarding,
+constructor cloning and validation plumbing are original MIT contributions.

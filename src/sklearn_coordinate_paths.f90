@@ -34,14 +34,16 @@ module sklearn_coordinate_paths
     module procedure lasso_vector,lasso_matrix,lasso_sparse_vector
   end interface
 contains
-  function enet_sparse_vector(x,y,options,alphas,coef_init,gram,xy,sample_weight,x_offset,x_scale)result(fit)
+  function enet_sparse_vector(x,y,options,alphas,coef_init,gram,xy,sample_weight,x_offset,x_scale,rng_state)result(fit)
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     type(coordinate_path_options),optional,intent(in)::options
     real(dp),optional,intent(in)::alphas(:),coef_init(:),gram(:,:),xy(:),sample_weight(:),x_offset(:),x_scale(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(coordinate_path_result)::fit
     type(coordinate_path_options)::control
-    type(legacy_random_state)::rng
+    type(legacy_random_state),target::local_rng
+    type(legacy_random_state),pointer::rng
     type(path_csc)::csc
     real(dp),allocatable::grid(:),coef(:),mean(:),weights(:),cross(:)
     real(dp)::maximum,gap,l1,l2
@@ -56,7 +58,7 @@ contains
     call require(control%l1_ratio>=0.and.control%l1_ratio<=1,'path l1_ratio must be in [0,1]')
     call require(ieee_is_finite(control%tol),'nonfinite path tolerance')
     call require(control%tol>=0.and.control%max_iter>=0,'invalid path iteration controls')
-    call require(control%random_state>=0,'path random_state must be nonnegative')
+    if(.not.present(rng_state))call require(control%random_state>=0,'path random_state must be nonnegative')
     call require(ieee_is_finite(control%eps),'nonfinite path grid eps')
     call require(control%eps>0.and.control%n_alphas>=1,'invalid path grid controls')
     call require(control%selection=='cyclic'.or.control%selection=='random','unknown path coordinate selection')
@@ -124,7 +126,11 @@ contains
     fit%alphas=grid;fit%backend='sparse';fit%dual_tolerance=control%tol*dot_product(y,weights*y)/n
     allocate(fit%coefficients(1,p,size(grid)),fit%dual_gaps(size(grid)), &
       fit%n_iter(size(grid)),fit%converged(size(grid)))
-    call rng%seed(control%random_state)
+    if(present(rng_state))then
+      rng=>rng_state
+    else
+      call local_rng%seed(control%random_state);rng=>local_rng
+    endif
     do i=1,size(grid)
       l1=grid(i)*control%l1_ratio*n;l2=grid(i)*(1-control%l1_ratio)*n
       call sparse_step(csc,n,y,coef,weights,present(sample_weight),mean,l1,l2,control,rng, &
@@ -132,16 +138,17 @@ contains
       fit%coefficients(1,:,i)=coef;fit%dual_gaps(i)=gap
     end do
   end function
-  function lasso_sparse_vector(x,y,options,alphas,coef_init,gram,xy,sample_weight,x_offset,x_scale)result(fit)
+  function lasso_sparse_vector(x,y,options,alphas,coef_init,gram,xy,sample_weight,x_offset,x_scale,rng_state)result(fit)
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(coordinate_path_options),optional,intent(in)::options
     real(dp),optional,intent(in)::alphas(:),coef_init(:),gram(:,:),xy(:),sample_weight(:),x_offset(:),x_scale(:)
     type(coordinate_path_result)::fit
     type(coordinate_path_options)::control
     if(present(options))control=options
     control%l1_ratio=1
-    fit=enet_sparse_vector(x,y,control,alphas,coef_init,gram,xy,sample_weight,x_offset,x_scale)
+    fit=enet_sparse_vector(x,y,control,alphas,coef_init,gram,xy,sample_weight,x_offset,x_scale,rng_state)
   end function
   function csr_columns(x)result(csc)
     type(csr_matrix),intent(in)::x
@@ -302,52 +309,58 @@ contains
     if(control%max_iter>0)iterations=min(it,control%max_iter)
     gap=gap/n
   end subroutine
-  function enet_vector(x,y,options,alphas,coef_init,gram,xy)result(fit)
+  function enet_vector(x,y,options,alphas,coef_init,gram,xy,rng_state)result(fit)
     real(dp),intent(in)::x(:,:),y(:)
     type(coordinate_path_options),optional,intent(in)::options
     real(dp),optional,intent(in)::alphas(:),coef_init(:),gram(:,:),xy(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(coordinate_path_result)::fit
     real(dp),allocatable::initial(:,:),correlation(:,:)
     if(present(coef_init))initial=reshape(coef_init,[1,size(coef_init)])
     if(present(xy))correlation=reshape(xy,[size(xy),1])
-    fit=path_core(x,reshape(y,[size(y),1]),.false.,options,alphas,initial,gram,correlation)
+    fit=path_core(x,reshape(y,[size(y),1]),.false.,options,alphas,initial,gram,correlation,rng_state)
   end function
-  function enet_matrix(x,y,options,alphas,coef_init,gram,xy)result(fit)
+  function enet_matrix(x,y,options,alphas,coef_init,gram,xy,rng_state)result(fit)
     real(dp),intent(in)::x(:,:),y(:,:)
     type(coordinate_path_options),optional,intent(in)::options
     real(dp),optional,intent(in)::alphas(:),coef_init(:,:),gram(:,:),xy(:,:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(coordinate_path_result)::fit
-    fit=path_core(x,y,.true.,options,alphas,coef_init,gram,xy)
+    fit=path_core(x,y,.true.,options,alphas,coef_init,gram,xy,rng_state)
   end function
-  function lasso_vector(x,y,options,alphas,coef_init,gram,xy)result(fit)
+  function lasso_vector(x,y,options,alphas,coef_init,gram,xy,rng_state)result(fit)
     real(dp),intent(in)::x(:,:),y(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(coordinate_path_options),optional,intent(in)::options
     real(dp),optional,intent(in)::alphas(:),coef_init(:),gram(:,:),xy(:)
     type(coordinate_path_options)::control
     type(coordinate_path_result)::fit
     if(present(options))control=options
     control%l1_ratio=1
-    fit=enet_vector(x,y,control,alphas,coef_init,gram,xy)
+    fit=enet_vector(x,y,control,alphas,coef_init,gram,xy,rng_state)
   end function
-  function lasso_matrix(x,y,options,alphas,coef_init,gram,xy)result(fit)
+  function lasso_matrix(x,y,options,alphas,coef_init,gram,xy,rng_state)result(fit)
     real(dp),intent(in)::x(:,:),y(:,:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(coordinate_path_options),optional,intent(in)::options
     real(dp),optional,intent(in)::alphas(:),coef_init(:,:),gram(:,:),xy(:,:)
     type(coordinate_path_options)::control
     type(coordinate_path_result)::fit
     if(present(options))control=options
     control%l1_ratio=1
-    fit=enet_matrix(x,y,control,alphas,coef_init,gram,xy)
+    fit=enet_matrix(x,y,control,alphas,coef_init,gram,xy,rng_state)
   end function
-  function path_core(x,y,multi,options,alphas,coef_init,gram,xy)result(fit)
+  function path_core(x,y,multi,options,alphas,coef_init,gram,xy,rng_state)result(fit)
     real(dp),intent(in)::x(:,:),y(:,:)
     logical,intent(in)::multi
     type(coordinate_path_options),optional,intent(in)::options
     real(dp),optional,intent(in)::alphas(:),coef_init(:,:),gram(:,:),xy(:,:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(coordinate_path_result)::fit
     type(coordinate_path_options)::control
     type(multi_task_elastic_net)::model
-    type(legacy_random_state)::rng
+    type(legacy_random_state),target::local_rng
+    type(legacy_random_state),pointer::rng
     real(dp),allocatable::g(:,:),cross(:,:),coef(:,:),grid(:)
     real(dp)::maximum,expected,actual,gap,l1,l2
     integer::n,p,t,i,j,k,na,unused
@@ -360,7 +373,7 @@ contains
     call require(control%l1_ratio>=0.and.control%l1_ratio<=1,'path l1_ratio must be in [0,1]')
     call require(ieee_is_finite(control%tol),'nonfinite path tolerance')
     call require(control%tol>=0.and.control%max_iter>=0,'invalid path iteration controls')
-    call require(control%random_state>=0,'path random_state must be nonnegative')
+    if(.not.present(rng_state))call require(control%random_state>=0,'path random_state must be nonnegative')
     call require(ieee_is_finite(control%eps),'nonfinite path grid eps')
     call require(control%eps>0.and.control%n_alphas>=1,'invalid path grid controls')
     call require(control%selection=='cyclic'.or.control%selection=='random','unknown path coordinate selection')
@@ -426,7 +439,11 @@ contains
     if(precompute)fit%backend='gram'
     if(multi)fit%backend='multitask'
     fit%dual_tolerance=control%tol*sum(y*y)/n
-    call rng%seed(control%random_state)
+    if(present(rng_state))then
+      rng=>rng_state
+    else
+      call local_rng%seed(control%random_state);rng=>local_rng
+    endif
     model%fit_intercept=.false.;model%warm_start=.true.;model%l1_ratio=control%l1_ratio
     model%tol=control%tol;model%max_iter=control%max_iter;model%selection=control%selection
     do i=1,na

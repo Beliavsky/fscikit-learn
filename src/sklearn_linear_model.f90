@@ -1481,6 +1481,9 @@ contains
       select type(model=>self%base_estimator_)
       type is(ransac_regressor)
         call ransac_validate_csc_query(model,x)
+      class is(elastic_net)
+        ! Coordinate estimators convert query storage to CSR before validation.
+        continue
       class is(linear_regression)
         call require(all(ieee_is_finite(x%data)),'linear RANSAC base CSC query data must be finite')
       end select
@@ -1549,6 +1552,8 @@ contains
     select type(model)
     type is(ridge)
       rank=1;if(model%n_targets_>1)rank=2
+    class is(elastic_net)
+      rank=1;if(model%n_targets_>1)rank=2
     type is(bayesian_ridge);rank=1
     type is(ard_regression);rank=1
     class is(tweedie_regressor);rank=1
@@ -1588,6 +1593,15 @@ contains
       model%min_samples_=0;model%residual_threshold_=0;model%skips_exceeded_=.false.
     end select
   end subroutine
+  subroutine ransac_copy_coordinate_options(source,target)
+    class(elastic_net),intent(in)::source
+    class(elastic_net),intent(inout)::target
+    target%alpha=source%alpha;target%l1_ratio=source%l1_ratio;target%tol=source%tol
+    target%max_iter=source%max_iter;target%positive=source%positive
+    target%fit_intercept=source%fit_intercept;target%warm_start=source%warm_start
+    target%selection=source%selection;target%random_state=source%random_state
+    target%precompute_mode=source%precompute_mode
+  end subroutine
   recursive subroutine ransac_clone_base(prototype,model)
     class(*),intent(in)::prototype
     class(*),allocatable,intent(out)::model
@@ -1605,6 +1619,15 @@ contains
       fresh%solver=prototype%solver;fresh%tol=prototype%tol;fresh%max_iter=prototype%max_iter;fresh%random_state=prototype%random_state
       if(allocated(prototype%alpha_per_target))fresh%alpha_per_target=prototype%alpha_per_target
       allocate(model,source=fresh)
+    class is(elastic_net)
+      select type(prototype)
+      type is(elastic_net);allocate(model,source=elastic_net())
+      type is(lasso);allocate(model,source=lasso())
+      class default;call require(.false.,'RANSAC direct coordinate base requires ElasticNet or Lasso')
+      end select
+      select type(model)
+      class is(elastic_net);call ransac_copy_coordinate_options(prototype,model)
+      end select
     type is(bayesian_ridge)
       bayes%fit_intercept=prototype%fit_intercept;bayes%positive=prototype%positive
       bayes%max_iter=prototype%max_iter;bayes%tol=prototype%tol
@@ -1643,13 +1666,20 @@ contains
       call require(.false.,'RANSAC base is unsupported; use a supervised Pipeline')
     end select
   end subroutine
-  recursive subroutine ransac_train_base(model,x,y,matrix_target,weights)
+  recursive subroutine ransac_train_base(model,x,y,matrix_target,weights,rng_state)
     class(*),intent(inout)::model
     type(composition_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     logical,intent(in)::matrix_target
     real(dp),optional,intent(in)::weights(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     select type(model)
+    class is(elastic_net)
+      if(allocated(x%dense))then
+        call elastic_estimator_fit(model,y,size(y,2)>1,weights,dense=x%dense,rng_state=rng_state)
+      else
+        call elastic_estimator_fit(model,y,size(y,2)>1,weights,sparse=x%sparse,rng_state=rng_state)
+      endif
     type is(bayesian_ridge)
       call require(allocated(x%dense),'BayesianRidge RANSAC base requires dense features')
       call model%fit(x%dense,y,weights)
@@ -1979,7 +2009,7 @@ contains
         else
           design%sparse=ransac_csr_rows(sparse,rows)
         endif
-        call ransac_train_base(worker,design,y(rows,:),matrix_target,weights);return
+        call ransac_train_base(worker,design,y(rows,:),matrix_target,weights,rng);return
       endif
       if(present(dense))then
         if(matrix_target)then
@@ -3377,12 +3407,13 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     value=r2_score(y,self%predict_matrix(x),sample_weight=sample_weight)
   end function
-  subroutine elastic_estimator_fit(self,y,matrix_target,sample_weight,dense,sparse)
+  subroutine elastic_estimator_fit(self,y,matrix_target,sample_weight,dense,sparse,rng_state)
     class(elastic_net),intent(inout)::self
     real(dp),intent(in)::y(:,:)
     logical,intent(in)::matrix_target
     real(dp),optional,intent(in)::sample_weight(:),dense(:,:)
     type(csr_matrix),optional,intent(in)::sparse
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(coordinate_path_options)::control
     type(coordinate_path_result)::path
     type(csr_matrix)::work
@@ -3404,7 +3435,7 @@ contains
     call require(self%max_iter>0.and.self%tol>=0,'invalid coordinate estimator iteration controls')
     call require(self%selection=='cyclic'.or.self%selection=='random','invalid coordinate estimator selection')
     call require(self%precompute_mode=='false'.or.self%precompute_mode=='true','coordinate estimator precompute_mode must be false or true')
-    call require(self%random_state>=0,'coordinate estimator random_state must be nonnegative')
+    if(.not.present(rng_state))call require(self%random_state>=0,'coordinate estimator random_state must be nonnegative')
     call check_x(y);n=size(y,1);t=size(y,2)
     if(present(dense))then
       call check_xy(dense,n);p=size(dense,2)
@@ -3463,11 +3494,11 @@ contains
     end if
     do j=1,t
       if(present(dense))then
-        path=enet_path(a,b(:,j),control,[self%alpha],initial(j,:))
+        path=enet_path(a,b(:,j),control,[self%alpha],initial(j,:),rng_state=rng_state)
       else if(present(sample_weight))then
-        path=enet_path(work,b(:,j),control,[self%alpha],initial(j,:),sample_weight=weights,x_offset=xm,x_scale=scales)
+        path=enet_path(work,b(:,j),control,[self%alpha],initial(j,:),sample_weight=weights,x_offset=xm,x_scale=scales,rng_state=rng_state)
       else
-        path=enet_path(work,b(:,j),control,[self%alpha],initial(j,:),x_offset=xm,x_scale=scales)
+        path=enet_path(work,b(:,j),control,[self%alpha],initial(j,:),x_offset=xm,x_scale=scales,rng_state=rng_state)
       end if
       coef(j,:)=path%coefficients(1,:,1);gaps(j)=path%dual_gaps(1);iterations(j)=path%n_iter(1);converged(j)=path%converged(1)
     end do

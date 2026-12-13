@@ -23441,8 +23441,8 @@ general multi-target composed return_std APIs remain work.
 
 ransac_regressor%base_estimator maps the sklearn estimator constructor;
 base_estimator_ owns the actual fitted configured estimator. Supported direct
-bases are LinearRegression, deterministic Ridge solvers, BayesianRidge,
-ARDRegression, HuberRegressor and Tweedie/Poisson/GammaRegressor. Supervised
+bases are LinearRegression, deterministic Ridge solvers, ElasticNet, Lasso,
+BayesianRidge, ARDRegression, HuberRegressor and Tweedie/Poisson/GammaRegressor. Supervised
 protocol bases include Pipeline, nested Pipeline, TransformedTargetRegressor
 and fitted FrozenEstimator; their leaf fit/predict/score support is retained.
 The existing estimator_ OLS snapshot and inherited OLS diagnostics remain
@@ -23470,7 +23470,7 @@ unsupported; composed estimators retain their own configured inner seeds.
 Candidate prediction/scoring use mutable bridges. Public query methods keep
 the existing read-only contract; stateful base query wrappers remain work.
 
-Known vector-returning Ridge/Bayesian/ARD/Huber/tree/GLM tails preserve
+Known vector-returning Ridge/ElasticNet/Lasso/Bayesian/ARD/Huber/tree/GLM tails preserve
 sklearn's one-column RANSAC residual broadcasting, which can produce no valid consensus despite
 a valid ordinary fit. Internal prediction-rank queries distinguish this
 from OLS/target-wrapper matrix output; unknown broader rank contracts remain
@@ -23490,8 +23490,9 @@ can therefore use NaNs, explicit repairing transforms can replace NaN/Inf
 before a strict regressor, and feature-ignoring DummyRegressor graphs can
 accept such values. Strict regressors still reject unsupported input through
 their own fit/predict checks. CSC queries defer to the fitted base's feature
-domain. Direct linear bases (including default OLS) inspect the full allocated
-CSC data buffer before conversion, retaining rejection of unused NaN capacity.
+domain. OLS/Ridge and direct Bayesian/ARD/Huber/GLM bases inspect the full
+allocated CSC data buffer before conversion. ElasticNet/Lasso instead convert
+to CSR before query validation and accept unused nonfinite CSC capacity.
 Composed estimators currently receive active CSC storage converted to CSR;
 parity for unused nonfinite CSC capacity inside arbitrary compositions is not
 claimed. Target/weight finiteness and validation callbacks are retained.
@@ -23525,3 +23526,28 @@ three bases use R2. Direct linear CSC queries retain allocated-buffer checks.
 No additional regression algorithm is introduced. Existing metadata-routing
 and stateful-query limitations remain. Shared-random-state limitations for
 stochastic bases are unchanged.
+
+
+### Shared coordinate RNG and RANSAC ElasticNet/Lasso (2026-12-13)
+
+enet_path and lasso_path accept an optional rng_state argument of type
+legacy_random_state (from sklearn_legacy_rng). Pass an initialized object to
+continue its stream in place across calls. This applies to dense vector/joint
+and CSR vector paths. The object takes precedence over options%random_state;
+omitting it preserves the ordinary independently seeded behavior. Each alpha
+consumes the solver seed even for cyclic selection, matching sklearn.
+
+Direct RANSAC ElasticNet and Lasso constructors are cloned without learned
+coefficients or convergence arrays. RANSAC shares its sampler generator with
+each target's coordinate solve and the final consensus refit, for cyclic and
+random selection, dense/CSR/CSC storage, weights, positive fits, precompute
+and warm starts. A single target is squeezed for the fitted base, including
+column input; outer RANSAC retains the Source broadcasting behavior. Wider
+targets fit independent coordinate models with successive shared draws.
+
+The configured estimator's integer random_state field retains its native
+constructor representation. Source's mutable RandomState object is consumed
+internally by RANSAC; it is not exposed as a fitted estimator constructor field.
+Public primitive fit methods retain their existing integer-seed API. Coordinate
+CV subclasses and other unlisted direct bases remain unsupported by this
+RANSAC adapter. Stochastic Ridge stream support remains separate work.

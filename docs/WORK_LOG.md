@@ -25855,3 +25855,45 @@ All 546 input, 344 artifact and 28 binary hashes passed. The complete verified
 owned workspace was removed (931921832 logical bytes), and all 7120 retained
 evidence hashes passed afterward. An independent surviving-file audit repeated
 the 546 input and 7120 evidence checks and confirmed query-guard diagnostics.
+
+
+## 2026-12-13: Shared coordinate streams and direct RANSAC ElasticNet/Lasso
+
+Added optional caller-owned legacy_random_state forwarding to all dense,
+joint and CSR EN/Lasso path overloads, preserving ordinary independently
+seeded calls when omitted. Direct RANSAC ElasticNet/Lasso constructors clone
+only controls and reuse the sampler's generator for every target solve and
+final refit. Both cyclic and random coordinate selection consume the Source
+solver seed. Warm starts, positive constraints, precomputation, weighted
+fits and multiple independent targets retain existing primitive behavior.
+Prediction-rank queries reflect Source's single-target squeeze.
+
+Raw Source exposed an estimator-specific CSC query rule: coordinate bases
+convert to CSR before validation and therefore accept unused NaN capacity.
+Preserved the first failed check and added paired acceptance comparisons.
+Also preserved a reference-driver-only intercept-shape failure: no-intercept
+multioutput fits serialize Source's scalar zero while the native adapter
+owns a zero per target. No numerical gates or Source oracles were changed.
+The previous linear-model source reproduced its unsupported-direct-base
+rejection when linked to the current paths' ordinary seeded behavior.
+
+Added public smoke/stream-consumption checks, RANSAC sampled-subset traces,
+repeated raw-path RNG-tail comparisons and fresh-fpm/checked/O3 tools. API
+notes distinguish internal shared state from native constructor seed metadata;
+coordinate CV direct bases and stochastic Ridge remain future work. Retained
+sklearn/NumPy attribution and the project's MIT license. No extra algorithm
+outside sklearn was introduced.
+
+Validation completed with ten suites, eight paired rejection guards and two
+paired CSC-query acceptance checks in each checked/two-module-O3 profile.
+Both passed 288 RANSAC cases (192 accepted, 96 matching no-consensus errors)
+and 24 repeated path sequences. All 136512 sampled-subset entries per profile
+matched exactly, including rejected fits; continued RNG tails also matched
+exactly. New maximum absolute errors were 4.440892098500626e-15 for checked
+RANSAC, 3.774758283725532e-15 for O3 RANSAC and 3.3306690738754696e-16 for paths.
+Each profile retained all 3076 dense path, 2168 sparse path and 522 configured
+RANSAC cases: 5766 total, at unchanged original gates/certificates. All 542
+input, 345 artifact and 32 binary hashes passed. The complete verified owned
+workspace was removed (671017819 logical bytes); all 6260 evidence hashes
+passed after cleanup. An independent surviving-file audit repeated all 542
+input and 6260 evidence checks and verified query-width guard diagnostics.

@@ -14277,3 +14277,57 @@ All 546 input, 344 artifact and 28 binary hashes passed. The complete verified
 owned workspace was removed (931921832 logical bytes), and all 7120 retained
 evidence hashes passed afterward. An independent surviving-file audit repeated
 the 546 input and 7120 evidence checks and confirmed query-guard diagnostics.
+
+
+### Shared coordinate RNG and RANSAC estimators (2026-12-13)
+
+Run validation/build_ransac_coordinate.py and validation/check_ransac_coordinate.py
+using the documented Windows toolchain. The fresh public consumer runs ten
+suites. Checked and two-module-O3 profiles compare 288 RANSAC ElasticNet/Lasso
+configurations over target rank/width, dense/CSR/CSC storage, seeds, weights,
+cyclic/random selection and pristine/prefitted low-iteration warm prototypes.
+Every sampled subset is traced and compared exactly with raw sklearn 1.6.1,
+including no-consensus rejections, to prove interleaved generator consumption.
+Masks and RANSAC trial/skip counters are exact. Numeric gates are rtol=3e-8,
+atol=3e-8. Eight paired guards cover min_samples, weights, selection and query
+width; two paired acceptance checks retain unused NaN CSC query capacity.
+
+Twenty-four additional public path sequences compare dense vector, CSR vector
+and joint EN/Lasso paths, both coordinate orders and Gram modes, with repeated
+calls on one partially advanced generator. The continued RNG tail is exact.
+Both profiles also run the existing 3076 dense path, 2168 sparse path and 522
+configured-RANSAC fixtures with their unchanged original gates/certificates.
+Their temporary batch inputs and native outputs stay in the owned workspace;
+the detailed reports and generator/source hashes are retained after cleanup.
+
+initial_coordinate_gate retains the prior linear-model source and reproduced
+unsupported-direct-base diagnostic. It links the current path API with omitted
+optional RNG arguments, which retain ordinary seeded behavior. Source module
+specification and compiled hashes are recorded. Final checks hash inputs,
+artifacts, binaries and evidence, verify the owned workspace and remove it
+only after successful validation. Evidence is in validation/results/ransac_coordinate.
+
+initial_csc_tail_validation retains the first checker failure and source
+snapshots. The raw Source accepted unused NaN CSC query capacity for coordinate
+bases because their query validation converts to CSR. The final adapter and
+two acceptance comparisons preserve that behavior without changing the oracle.
+
+initial_intercept_shape retains a driver-only output mismatch for a two-target
+fit with fit_intercept=False. sklearn stores a scalar zero intercept in that
+case; the native independent-output adapter stores one zero per target. The
+driver serializes that native result as a scalar, preserving the raw Source
+oracle and all numerical gates. Sampled subsets already matched at this point.
+
+Validation completed with ten suites, eight paired rejection guards and two
+paired CSC-query acceptance checks in each checked/two-module-O3 profile.
+Both passed 288 RANSAC cases (192 accepted, 96 matching no-consensus errors)
+and 24 repeated path sequences. All 136512 sampled-subset entries per profile
+matched exactly, including rejected fits; continued RNG tails also matched
+exactly. New maximum absolute errors were 4.440892098500626e-15 for checked
+RANSAC, 3.774758283725532e-15 for O3 RANSAC and 3.3306690738754696e-16 for paths.
+Each profile retained all 3076 dense path, 2168 sparse path and 522 configured
+RANSAC cases: 5766 total, at unchanged original gates/certificates. All 542
+input, 345 artifact and 32 binary hashes passed. The complete verified owned
+workspace was removed (671017819 logical bytes); all 6260 evidence hashes
+passed after cleanup. An independent surviving-file audit repeated all 542
+input and 6260 evidence checks and verified query-width guard diagnostics.

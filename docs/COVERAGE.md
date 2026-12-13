@@ -34162,3 +34162,27 @@ All 546 input, 344 artifact and 28 binary hashes passed. The complete verified
 owned workspace was removed (931921832 logical bytes), and all 7120 retained
 evidence hashes passed afterward. An independent surviving-file audit repeated
 the 546 input and 7120 evidence checks and confirmed query-guard diagnostics.
+
+
+### Shared coordinate streams and direct RANSAC ElasticNet/Lasso (2026-12-13)
+
+Added caller-owned RNG continuation to dense/joint/CSR enet_path and lasso_path.
+Direct RANSAC ElasticNet/Lasso fits interleave sampler draws with per-target
+coordinate seeds for cyclic and random selection, including warm starts,
+weights, positive constraints, precomputation and final refitting. Column-target
+rank follows sklearn's squeeze/broadcast convention. Native constructor seed
+metadata and the remaining CV/stochastic-Ridge limits are documented in API.md.
+
+Validation completed with ten suites, eight paired rejection guards and two
+paired CSC-query acceptance checks in each checked/two-module-O3 profile.
+Both passed 288 RANSAC cases (192 accepted, 96 matching no-consensus errors)
+and 24 repeated path sequences. All 136512 sampled-subset entries per profile
+matched exactly, including rejected fits; continued RNG tails also matched
+exactly. New maximum absolute errors were 4.440892098500626e-15 for checked
+RANSAC, 3.774758283725532e-15 for O3 RANSAC and 3.3306690738754696e-16 for paths.
+Each profile retained all 3076 dense path, 2168 sparse path and 522 configured
+RANSAC cases: 5766 total, at unchanged original gates/certificates. All 542
+input, 345 artifact and 32 binary hashes passed. The complete verified owned
+workspace was removed (671017819 logical bytes); all 6260 evidence hashes
+passed after cleanup. An independent surviving-file audit repeated all 542
+input and 6260 evidence checks and verified query-width guard diagnostics.
