@@ -5523,3 +5523,10 @@ frozen/_frozen.py, feature_selection/_sequential.py, utils/_tags.py and
 model_selection/_validation.py. The existing scikit-learn BSD-3-Clause notice
 applies. Native typed metadata/tag bridges and quiet-NaN scoring recovery
 are original MIT integration; upstream notices remain retained.
+
+
+Frozen supervised score/response adapters (2026-12-12) follow scikit-learn
+1.6.1 frozen/_frozen.py, pipeline.py, base.py, metrics/_classification.py,
+metrics/_regression.py and linear_model/_glm/glm.py. Existing scikit-learn
+BSD-3-Clause notices remain in force. Original typed read-only bridges and
+Fortran integration/tests are MIT; upstream notices remain retained.

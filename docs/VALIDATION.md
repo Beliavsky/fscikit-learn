@@ -13772,3 +13772,45 @@ All 547 captured inputs, 346 artifacts and 28 binary hashes passed
 before deleting the complete owned workspace (1241565861 logical bytes).
 All 3757 retained evidence hashes passed afterward; status=passed,
 workspace_removed=true, post_cleanup_hash_audit=passed.
+
+
+### Frozen supervised score validation (2026-12-12)
+
+Run validation/build_frozen_supervised_scores.py then
+validation/check_frozen_supervised_scores.py with the pinned compiler and
+sklearn 1.6.1. Both checked and optimized profiles passed 11 suites, five
+Source-matched validation guards, 352 new cases, 160 retained ensemble cases
+and 96 retained mutable-predictor cases. The changed protocol, frozen and
+pipeline modules were recompiled at O3 with equal public module hashes.
+
+The 344 positive new cases compare dense/CSR read-only and mutable scores,
+with and without weights, using real/integer vector/column/matrix truths,
+single/multioutput Ridge/tree/forest/bagging/neighbor models, Tweedie scores,
+and three multilabel domains. Four layouts cover direct and nested frozen
+wrappers, frozen pipelines and pipelines containing frozen estimators.
+Dense prediction snapshots are exactly unchanged after scoring; CSR
+predictions also match Source. Maximum absolute error is
+8.881784197001252e-16 at unchanged 2e-8 relative/2e-9 absolute gates.
+
+Eight additional cases require Source 1.6.1's TypeError for column-matrix
+Tweedie score truths; native typed guards retain equivalent rejection.
+Five explicit Source/native guard pairs reject multiclass-multioutput,
+continuous classification truth, target/weight length mismatches and
+centering CSR input. These validate preserving sparse behavior and the
+shared accuracy metric's target-type rules, including valid offset/signed
+two-label indicators. No estimator/metric numerical gate was weakened.
+
+Results are under validation/results/frozen_supervised_scores.
+initial_supervised_dispatch retains the original CSR target-free error and
+MLP-only classifier matrix score failure. initial_readonly_bridge_signature
+retains the corrected target-free bridge argument mismatch;
+initial_pipeline_response retains the corrected classifier-only bridge used
+for regression prediction. All failures remain visible separately from the
+final passing run. Scoring uses unmodified installed Source with default
+metadata-routing mode and captured source hashes.
+
+All 548 captured input, 346 artifact and 28 binary hashes passed
+before removing the complete owned workspace (1292893928 logical bytes).
+All 4809 retained evidence hashes passed after cleanup; status=passed,
+workspace_removed=true, post_cleanup_hash_audit=passed. Broader unsupported
+interfaces and exception recovery remain separate work.

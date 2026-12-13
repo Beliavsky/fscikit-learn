@@ -4,7 +4,7 @@ module sklearn_frozen
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
   use sklearn_forest_core,only:random_forest_regressor,random_forest_classifier
   use sklearn_bagging,only:bagging_regressor,bagging_classifier
-  use sklearn_recursive_bases,only:recursive_supported,recursive_allows_nan,recursive_regression,recursive_labels,recursive_probabilities,recursive_decisions
+  use sklearn_recursive_bases,only:recursive_supported,recursive_allows_nan,recursive_score,recursive_regression,recursive_labels,recursive_probabilities,recursive_decisions
   use sklearn_density,only:kernel_density
   use sklearn_compose,only:transformed_target_regressor
   use sklearn_response_storage,only:matrix_prediction
@@ -12,7 +12,7 @@ module sklearn_frozen
   use sklearn_matrix_classification,only:matrix_classifier_supported,classifier_matrix_response,classifier_metadata,matrix_classifier_method
   use sklearn_matrix_regression,only:matrix_regressor_supported,predict_matrix_regressor
   use sklearn_sparse_base_dispatch,only:sparse_regression
-  use sklearn_metrics,only:r2_score
+  use sklearn_metrics,only:r2_score,accuracy_score
   use sklearn_iterative_impute,only:iterative_imputer
   use sklearn_gaussian_process,only:gaussian_process_regressor,gaussian_process_classifier
   use sklearn_kmeans_composition
@@ -38,7 +38,7 @@ module sklearn_frozen
   use sklearn_function_transformer, only: function_transformer
   use sklearn_decomposition, only: pca,truncated_svd,factor_analysis,latent_dirichlet_allocation
   use sklearn_feature_selection, only: variance_threshold
-  use sklearn_linear_model, only: linear_regression,logistic_regression,perceptron,passive_aggressive_classifier
+  use sklearn_linear_model, only: linear_regression,logistic_regression,perceptron,passive_aggressive_classifier,tweedie_regressor
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
   use sklearn_neural_network, only: mlp_classifier,mlp_regressor
   use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor
@@ -94,6 +94,8 @@ module sklearn_frozen
     procedure :: fit_data=>frozen_fit_data
     procedure::fit_storage=>frozen_fit_storage,fit_map_storage=>frozen_fit_map_storage,map_storage=>frozen_map_storage
     procedure::map_storage_mutable=>frozen_map_storage_mutable
+    procedure::bridge_response_readonly=>frozen_response_readonly
+    procedure::bridge_score_readonly=>frozen_score_readonly
     procedure::bridge_response_mutable=>frozen_response_mutable
     procedure::bridge_score_mutable=>frozen_score_mutable
     procedure::bridge_samples_mutable=>frozen_samples_mutable
@@ -136,6 +138,10 @@ module sklearn_frozen
     procedure :: predict_multioutput=>frozen_matrix
     procedure :: bridge_matrix=>frozen_matrix
     procedure :: predict_indicator=>frozen_indicator
+    procedure,private::class_matrix_dense=>frozen_indicator,class_matrix_csr=>frozen_indicator_csr
+    generic::predict_class_matrix=>class_matrix_dense,class_matrix_csr
+    procedure,private::response_dense=>frozen_response_dense_readonly,response_csr=>frozen_response_csr_readonly
+    generic::response_matrix=>response_dense,response_csr
     procedure :: predict_proba=>frozen_proba
     procedure :: bridge_proba=>frozen_proba
     procedure :: predict_log_proba=>frozen_log_proba
@@ -198,6 +204,138 @@ contains
       end if
     end if
   end function
+  recursive function frozen_response_readonly(self,x,method)result(response)
+    class(frozen_estimator),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    real(dp),allocatable::vector(:)
+    integer,allocatable::labels(:)
+    call ready(self,method)
+    select type(model=>self%estimator)
+    type is(transformed_target_regressor)
+      call require(method=='predict','target regressor has no requested response');response=model%bridge_metadata()
+      if(allocated(x%dense))then
+        response%values=model%predict_matrix(x%dense)
+      else
+        response%values=model%predict_matrix(x%sparse)
+      endif
+      return
+    class is(dense_transformer);response=model%bridge_response_readonly(x,method);return
+    end select
+    if(self%bridge_kind()==1.and.matrix_classifier_supported(self%estimator))then
+      if(allocated(x%dense))then
+        response=classifier_matrix_response(self%estimator,x%dense,method)
+      else
+        response=classifier_matrix_response(self%estimator,x%sparse,method)
+      end if
+      return
+    end if
+    response=self%bridge_metadata()
+    if(method=='predict'.and.self%bridge_kind()==2.and.matrix_regressor_supported(self%estimator))then
+      if(allocated(x%dense))then
+        response%values=predict_matrix_regressor(self%estimator,x%dense)
+      else
+        response%values=predict_matrix_regressor(self%estimator,x%sparse)
+      end if
+      if(size(response%values,2)>1)response%vector_response=.false.
+      return
+    end if
+    select case(method)
+    case('predict')
+      if(component_predictor_supported(self))then
+        labels=self%bridge_component_labels(x);response%values=reshape(real(labels,dp),[size(labels),1])
+      else if(allocated(x%dense))then
+        if(self%bridge_kind()==1)then
+          labels=self%predict_class(x%dense);response%values=reshape(real(labels,dp),[size(labels),1])
+        else
+          response%values=self%predict_matrix(x%dense)
+        end if
+      else
+        if(self%bridge_kind()==1)then
+          labels=recursive_labels(self%estimator,stored=x%sparse);response%values=reshape(real(labels,dp),[size(labels),1])
+        else
+          vector=recursive_regression(self%estimator,stored=x%sparse);response%values=reshape(vector,[size(vector),1])
+        endif
+      end if
+    case('predict_proba')
+      response%values=self%bridge_component_proba(x);response%vector_response=.false.
+    case('predict_log_proba')
+      call require(allocated(x%dense),'frozen leaf log probabilities require dense input')
+      response%values=self%predict_log_proba(x%dense);response%vector_response=.false.
+    case('decision_function')
+      response%values=self%bridge_component_decision(x);response%vector_response=size(response%values,2)==1
+    case default;call require(.false.,'unsupported mutable frozen response method')
+    end select
+  end function
+  recursive real(dp)function frozen_score_readonly(self,x,y,sample_weight,vector_target)result(value)
+    class(frozen_estimator),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::y(:,:),sample_weight(:)
+    logical,optional,intent(in)::vector_target
+    type(matrix_prediction)::response
+    logical::vector
+    if(.not.present(y))then
+      value=self%bridge_weighted_score_storage(x,sample_weight);return
+    endif
+    call ready(self,'score')
+    if(unsupervised_score_supported(self%estimator))then
+      value=self%bridge_weighted_score_storage(x,sample_weight);return
+    endif
+    call require(size(y,2)>0,'frozen score target must have an output')
+    vector=.false.;if(present(vector_target))vector=vector_target
+    select type(model=>self%estimator)
+    type is(transformed_target_regressor)
+      if(allocated(x%dense))then
+        if(vector)then
+          value=model%score(x%dense,y(:,1),sample_weight)
+        else
+          value=model%score(x%dense,y,sample_weight)
+        endif
+      else
+        if(vector)then
+          value=model%score(x%sparse,y(:,1),sample_weight)
+        else
+          value=model%score(x%sparse,y,sample_weight)
+        endif
+      endif
+      return
+    class is(dense_transformer)
+      value=model%bridge_score_readonly(x,y,sample_weight,vector_target);return
+    class is(tweedie_regressor)
+      call require(vector,'Tweedie score requires a one-dimensional target')
+      call require(size(y,2)==1,'Tweedie score requires one response')
+      if(allocated(x%dense))then
+        value=recursive_score(model,x=x%dense,yr=y(:,1),sample_weight=sample_weight)
+      else
+        value=recursive_score(model,stored=x%sparse,yr=y(:,1),sample_weight=sample_weight)
+      endif
+      return
+    end select
+    response=self%bridge_response_readonly(x,'predict')
+    call require(allocated(response%values),'frozen score requires an array prediction')
+    if(self%bridge_kind()==1)then
+      value=accuracy_score(y,response%values,sample_weight=sample_weight)
+    else
+      value=r2_score(y,response%values,sample_weight=sample_weight)
+    endif
+  end function
+  recursive function frozen_response_dense_readonly(self,x,method)result(response)
+    class(frozen_estimator),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    character(*),intent(in)::method
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%dense=x;response=self%bridge_response_readonly(input,method)
+  end function
+  recursive function frozen_response_csr_readonly(self,x,method)result(response)
+    class(frozen_estimator),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
+    input%sparse=x;response=self%bridge_response_readonly(input,method)
+  end function
   recursive function frozen_response_mutable(self,x,method)result(response)
     class(frozen_estimator),intent(inout)::self
     type(composition_matrix),intent(in)::x
@@ -239,7 +377,11 @@ contains
           response%values=self%predict_matrix(x%dense)
         end if
       else
-        vector=recursive_regression(self%estimator,stored=x%sparse);response%values=reshape(vector,[size(vector),1])
+        if(self%bridge_kind()==1)then
+          labels=recursive_labels(self%estimator,stored=x%sparse);response%values=reshape(real(labels,dp),[size(labels),1])
+        else
+          vector=recursive_regression(self%estimator,stored=x%sparse);response%values=reshape(vector,[size(vector),1])
+        endif
       end if
     case('predict_proba')
       response%values=self%bridge_component_proba(x);response%vector_response=.false.
@@ -260,6 +402,8 @@ contains
     logical::vector
     call ready(self,'score')
     select type(model=>self%estimator)
+    class is(tweedie_regressor)
+      value=self%bridge_score_readonly(x,y,sample_weight,vector_target);return
     type is(transformed_target_regressor)
       value=model%bridge_score_mutable(x,y,sample_weight,vector_target);return
     class is(dense_transformer)
@@ -274,9 +418,7 @@ contains
       call require(all(shape(y)==shape(response%values)),'frozen score target shape mismatch')
       call score_weights(sample_weight,size(y,1),'FrozenEstimator')
       if(self%bridge_kind()==1)then
-        call require(all(y==anint(y)),'classifier score requires integral labels')
-        if(size(y,2)>1)call require(all(y==0.or.y==1),'multiclass-multioutput classification score is unsupported')
-        value=ieee_mean(merge(1._dp,0._dp,all(y==response%values,dim=2)),sample_weight)
+        value=accuracy_score(y,response%values,sample_weight=sample_weight)
       else
         value=r2_score(y,response%values,sample_weight=sample_weight)
       end if
@@ -299,9 +441,7 @@ contains
       call require(all(shape(y)==shape(response%values)),'frozen score target shape mismatch')
       call score_weights(sample_weight,size(y,1),'FrozenEstimator')
       if(self%bridge_kind()==1)then
-        call require(all(y==anint(y)),'classifier score requires integral labels')
-        if(size(y,2)>1)call require(all(y==0.or.y==1),'multiclass-multioutput classification score is unsupported')
-        value=ieee_mean(merge(1._dp,0._dp,all(y==response%values,dim=2)),sample_weight)
+        value=accuracy_score(y,response%values,sample_weight=sample_weight)
       else
         value=r2_score(y,response%values,sample_weight=sample_weight)
       end if
@@ -767,6 +907,9 @@ contains
     if(component_predictor_supported(self%estimator))then
       v=self%predict(x);y=reshape(v,[size(v),1]);return
     end if
+    if(self%bridge_kind()==1)then
+      y=real(self%predict_indicator(x),dp);return
+    endif
     call require(self%bridge_kind()==2,'frozen matrix prediction requires a regressor')
     if(matrix_regressor_supported(self%estimator))then
       y=predict_matrix_regressor(self%estimator,x);return
@@ -779,16 +922,21 @@ contains
     class default;v=recursive_regression(model,x=x);y=reshape(v,[size(v),1])
     end select
   end function
-  recursive function frozen_indicator(self,x) result(y)
-    class(frozen_estimator), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    integer, allocatable :: y(:,:)
-    call ready(self,'predict')
-    select type(model=>self%estimator)
-    type is(frozen_estimator);y=model%predict_indicator(x)
-    type is(mlp_classifier);y=model%predict_indicator(x)
-    class default;call require(.false.,'frozen indicator prediction requires a multilabel MLP')
-    end select
+  recursive function frozen_indicator(self,x)result(y)
+    class(frozen_estimator),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer,allocatable::y(:,:)
+    type(matrix_prediction)::response
+    call require(self%bridge_kind()==1,'frozen class matrix requires a classifier')
+    response=self%response_matrix(x,'predict');y=int(response%values)
+  end function
+  recursive function frozen_indicator_csr(self,x)result(y)
+    class(frozen_estimator),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::y(:,:)
+    type(matrix_prediction)::response
+    call require(self%bridge_kind()==1,'frozen class matrix requires a classifier')
+    response=self%response_matrix(x,'predict');y=int(response%values)
   end function
   recursive function frozen_proba(self,x) result(y)
     class(frozen_estimator), intent(in) :: self
@@ -855,136 +1003,41 @@ contains
     class default;values=base_classes(model)
     end select
   end function
-  recursive real(dp) function frozen_score_real(self,x,y,sample_weight) result(value)
-    class(frozen_estimator), intent(in) :: self
-    real(dp), intent(in) :: x(:,:),y(:)
-    real(dp), optional, intent(in) :: sample_weight(:)
-    call ready(self,'score')
-    if(unsupervised_score_supported(self%estimator))then
-      block
-        type(composition_matrix)::input
-        input%dense=x;value=self%bridge_weighted_score_storage(input,sample_weight)
-      end block
-      return
-    end if
-    select type(model=>self%estimator)
-    type is(pca)
-      call require(.not.present(sample_weight),'PCA score does not accept sample weights')
-      value=model%score(x);return
-    type is(kneighbors_regressor)
-      value=model%score(x,y,sample_weight);return
-    end select
-    if(.not.present(sample_weight)) then
-      select type(model=>self%estimator)
-      class is(linear_regression);value=model%score(x,y);return
-      type is(sgd_regressor);value=model%score(x,y);return
-      type is(kneighbors_regressor);value=model%score(x,y);return
-      class is(decision_tree_regressor);value=model%score(x,y);return
-      type is(kernel_ridge);value=model%score(x,y);return
-      type is(dummy_regressor);value=model%score(x,y);return
-      type is(mlp_regressor);value=model%score(x,y);return
-      end select
-    end if
-    select type(model=>self%estimator)
-    type is(transformed_target_regressor);value=model%score(x,y,sample_weight)
-    class is(dense_transformer);value=model%bridge_score_real(x,y,sample_weight)
-    class default
-      call require(self%bridge_kind()==2,'frozen classifier score requires integer labels')
-      value=regression_score(y,self%predict(x),sample_weight,'FrozenEstimator')
-    end select
+  recursive real(dp)function frozen_score_real(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x
+    value=self%bridge_score_readonly(input,reshape(y,[size(y),1]),sample_weight,.true.)
   end function
-  recursive real(dp) function frozen_score_integer(self,x,y,sample_weight) result(value)
-    class(frozen_estimator), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: y(:)
-    integer, allocatable :: predicted(:)
-    real(dp), optional, intent(in) :: sample_weight(:)
-    call ready(self,'score')
-    if(unsupervised_score_supported(self%estimator))then
-      block
-        type(composition_matrix)::input
-        input%dense=x;value=self%bridge_weighted_score_storage(input,sample_weight)
-      end block
-      return
-    end if
-    select type(model=>self%estimator)
-    type is(pca)
-      call require(.not.present(sample_weight),'PCA score does not accept sample weights')
-      value=model%score(x);return
-    end select
-    if(.not.present(sample_weight)) then
-      select type(model=>self%estimator)
-      class is(logistic_regression);value=model%score(x,y);return
-      type is(gaussian_nb);value=model%score(x,y);return
-      class is(multinomial_nb);value=model%score(x,y);return
-      class is(decision_tree_classifier);value=model%score(x,y);return
-      type is(sgd_classifier);value=model%score(x,y);return
-      type is(mlp_classifier);value=model%score(x,y);return
-      end select
-    end if
-    select type(model=>self%estimator)
-    class is(dense_transformer);value=model%bridge_score_integer(x,y,sample_weight)
-    class default
-      call require(self%bridge_kind()==1,'frozen regressor score requires real responses')
-      call score_weights(sample_weight,size(y),'FrozenEstimator')
-      predicted=self%predict_class(x)
-      call require(size(predicted)==size(y),'FrozenEstimator score target length mismatch')
-      value=ieee_mean(merge(1._dp,0._dp,predicted==y),sample_weight)
-    end select
+  recursive real(dp)function frozen_score_integer(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x
+    value=self%bridge_score_readonly(input,reshape(real(y,dp),[size(y),1]),sample_weight,.true.)
   end function
-  recursive real(dp) function frozen_score_matrix(self,x,y,sample_weight) result(value)
-    class(frozen_estimator), intent(in) :: self
-    real(dp), intent(in) :: x(:,:),y(:,:)
-    real(dp), optional, intent(in) :: sample_weight(:)
-    real(dp), allocatable :: pred(:,:)
-    integer :: j
-    call ready(self,'score')
-    if(unsupervised_score_supported(self%estimator))then
-      block
-        type(composition_matrix)::input
-        input%dense=x;value=self%bridge_weighted_score_storage(input,sample_weight)
-      end block
-      return
-    end if
-    select type(model=>self%estimator)
-    type is(pca)
-      call require(.not.present(sample_weight),'PCA score does not accept sample weights')
-      value=model%score(x);return
-    end select
-    if(.not.present(sample_weight)) then
-      select type(model=>self%estimator)
-      type is(mlp_regressor);value=model%score(x,y);return
-      end select
-    end if
-    select type(model=>self%estimator)
-    type is(transformed_target_regressor);value=model%score(x,y,sample_weight)
-    class is(dense_transformer);value=model%bridge_score_matrix(x,y,sample_weight)
-    type is(kneighbors_regressor);value=model%score(x,y,sample_weight)
-    class default
-      pred=self%predict_matrix(x);call require(size(pred,2)==size(y,2),'frozen response width mismatch')
-      value=0
-      do j=1,size(y,2)
-        value=value+regression_score(y(:,j),pred(:,j),sample_weight,'FrozenEstimator')/size(y,2)
-      end do
-    end select
+  recursive real(dp)function frozen_score_matrix(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x
+    value=self%bridge_score_readonly(input,y,sample_weight,.false.)
   end function
-  recursive real(dp) function frozen_score_indicator(self,x,y,sample_weight) result(value)
-    class(frozen_estimator), intent(in) :: self
-    real(dp), intent(in) :: x(:,:)
-    integer, intent(in) :: y(:,:)
-    real(dp), optional, intent(in) :: sample_weight(:)
-    integer, allocatable :: pred(:,:)
-    call ready(self,'score')
-    if(unsupervised_score_supported(self%estimator))then
-      call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
-      value=self%bridge_score_unsupervised(x);return
-    end if
-    if(size(y,2)==1) then
-      value=frozen_score_integer(self,x,y(:,1),sample_weight);return
-    end if
-    pred=self%predict_indicator(x);call require(all(shape(pred)==shape(y)),'frozen indicator shape mismatch')
-    call score_weights(sample_weight,size(y,1),'FrozenEstimator')
-    value=ieee_mean(merge(1._dp,0._dp,all(pred==y,dim=2)),sample_weight)
+  recursive real(dp)function frozen_score_indicator(self,x,y,sample_weight)result(value)
+    class(frozen_estimator),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x
+    value=self%bridge_score_readonly(input,real(y,dp),sample_weight,.false.)
   end function
   recursive function frozen_inverse(self,x) result(z)
     class(frozen_estimator), intent(in) :: self
@@ -1108,7 +1161,8 @@ contains
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input
-    input%sparse=x;value=self%bridge_weighted_score_storage(input,sample_weight)
+    input%sparse=x
+    value=self%bridge_score_readonly(input,reshape(y,[size(y),1]),sample_weight,.true.)
   end function
   recursive real(dp)function score_csr_integer(self,x,y,sample_weight)result(value)
     class(frozen_estimator),intent(in)::self
@@ -1116,7 +1170,8 @@ contains
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input
-    input%sparse=x;value=self%bridge_weighted_score_storage(input,sample_weight)
+    input%sparse=x
+    value=self%bridge_score_readonly(input,reshape(real(y,dp),[size(y),1]),sample_weight,.true.)
   end function
   recursive real(dp)function score_csr_matrix(self,x,y,sample_weight)result(value)
     class(frozen_estimator),intent(in)::self
@@ -1124,7 +1179,8 @@ contains
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input
-    input%sparse=x;value=self%bridge_weighted_score_storage(input,sample_weight)
+    input%sparse=x
+    value=self%bridge_score_readonly(input,y,sample_weight,.false.)
   end function
   recursive real(dp)function score_csr_integer_matrix(self,x,y,sample_weight)result(value)
     class(frozen_estimator),intent(in)::self
@@ -1132,7 +1188,8 @@ contains
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::input
-    input%sparse=x;value=self%bridge_weighted_score_storage(input,sample_weight)
+    input%sparse=x
+    value=self%bridge_score_readonly(input,real(y,dp),sample_weight,.false.)
   end function
   recursive real(dp) function frozen_score_unsupervised(self,x) result(value)
     class(frozen_estimator), intent(in) :: self

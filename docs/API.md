@@ -23189,3 +23189,30 @@ a fitted wrapped estimator; shared fitted state is preserved.
 These changes cover supported ensemble delegates and width-based scoring
 recovery. Other composed/dynamic tags, unsupported storage/nonfinite query
 failures and broader fit/scoring exception recovery remain work.
+
+
+### Frozen supervised dense/CSR scores (2026-12-12)
+
+FrozenEstimator's read-only CSR score overloads now preserve the supplied
+truth and weights. Supervised scoring follows the wrapped estimator's kind
+and score contract across vector/column/matrix targets, including real
+classification truths and integer regression truths. Tweedie keeps its
+deviance-based score and Source 1.6.1's rejection of column-matrix score
+truths; the other tested regression families use their existing R2 behavior. Target-free scoring
+continues to ignore optional truth where the underlying estimator does.
+
+The internal composition protocol adds read-only response/score bridges.
+Pipeline delegates them to its storage-aware read-only implementations.
+FrozenEstimator exposes response_matrix for dense/CSR input and a typed
+predict_class_matrix alias for classifier arrays; predict_indicator remains
+an alias for existing users. Numeric predict_matrix also accepts classifier
+arrays. Python multioutput probability lists remain represented by the
+existing response/outputs structures. No sparse input is silently densified
+by these score bridges, so a centering scaler still rejects CSR input.
+
+Read-only and mutable frozen multioutput class scoring now use the shared
+Source-compatible accuracy metric. Valid two-label indicator domains such
+as {2,3} or {-1,1} are accepted; continuous or multiclass-multioutput truths
+are rejected. Nested frozen wrappers and frozen/pipeline compositions keep
+borrowed fitted state while using the effective estimator's score. These
+are typed API adaptations, not additional estimator algorithms.

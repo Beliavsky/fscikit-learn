@@ -33788,3 +33788,29 @@ evidence hashes passed afterward. Other composed/dynamic tags, unsupported
 storage/nonfinite scoring failures, broader exception recovery and additional
 multioutput frozen comparisons remain work. This supersedes the earlier
 FrozenEstimator tag limitation within the supported families above.
+
+
+### Frozen supervised dense/CSR scores (2026-12-12)
+
+FrozenEstimator read-only CSR score methods now use supplied supervised
+truth/weights instead of entering the target-free score path. Read-only
+response and score bridges preserve sparse storage through pipelines and
+nested frozen wrappers. Classifier matrix prediction/scoring supports the
+existing multioutput response representation. Dense/CSR, integer/real and
+vector/column/matrix truth forms follow estimator score semantics, including
+Tweedie deviance scores and Source's column-truth rejection. Both read-only
+and mutable subset accuracy use the shared Source-compatible metric.
+
+Each profile passed 11 suites, five validation guards and 352 new Source
+cases (344 numerical matches and eight matching Tweedie rejections), plus
+160 retained ensemble and 96 retained mutable-predictor cases. New maximum
+absolute error was 8.881784197001252e-16. The positive cases compare eight
+read-only/mutable, weighted/unweighted dense/CSR scores each and unchanged
+dense predictions after scoring. Two-label domains (2, 3) and (-1, 1) agree
+with Source; multiclass-multioutput and continuous truths are rejected.
+
+The owned workspace was removed (1292893928 logical bytes), and all
+4809 retained evidence hashes passed afterward. No estimator name,
+external algorithm or dependency was added. Other storage/composition
+contracts, dynamic tags and broader exception recovery remain work; this
+entry does not claim complete FrozenEstimator or sklearn API parity.

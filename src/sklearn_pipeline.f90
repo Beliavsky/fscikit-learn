@@ -71,6 +71,8 @@ module sklearn_pipeline
     logical, private :: fitted_=.false.
   contains
     procedure::map_storage_mutable=>pipeline_map_storage_mutable
+    procedure::bridge_response_readonly=>pipeline_bridge_response_readonly
+    procedure::bridge_score_readonly=>pipeline_bridge_score_readonly
     procedure::bridge_response_mutable=>pipeline_bridge_response_mutable
     procedure::bridge_score_mutable=>pipeline_bridge_score_mutable
     procedure::bridge_samples_mutable=>score_samples_storage_mutable
@@ -777,7 +779,10 @@ contains
     type is(frozen_estimator)
       if(component_predictor_supported(model))then
         values=real(model%bridge_component_labels(x),dp);return
-      end if
+      endif
+      matrix=model%bridge_regression(x)
+      call require(size(matrix,2)==1,'Pipeline vector prediction requires one output; use predict_matrix')
+      values=matrix(:,1);return
     class is(rfe)
       values=recursive_predict_input(model,x);return
     type is(pipeline)
@@ -829,23 +834,7 @@ contains
     type is(pipeline)
       response=response_storage_core(model,x,method)
     type is(frozen_estimator)
-      if(component_predictor_supported(model))then
-        select case(method)
-        case('predict');response%values=reshape(real(model%bridge_component_labels(x),dp),[x%n_rows(),1]);response%vector_response=.true.
-        case('predict_proba');response%values=model%bridge_component_proba(x)
-        case default;call require(.false.,'mixture has no requested response')
-        end select
-        return
-      end if
-      call require(allocated(x%dense),'Pipeline frozen estimator has no CSR response bridge')
-      if(.not.component_predictor_supported(model))response%array_classes=model%get_classes()
-      select case(method)
-      case('predict');response%values=reshape(real(model%predict_class(x%dense),dp),[x%n_rows(),1]);response%vector_response=.true.
-      case('predict_proba');response%values=model%predict_proba(x%dense)
-      case('predict_log_proba');response%values=model%predict_log_proba(x%dense)
-      case('decision_function');response%values=model%decision_function(x%dense);response%vector_response=size(response%values,2)==1
-      case default;call require(.false.,'Pipeline unknown classification response')
-      end select
+      response=model%bridge_response_readonly(x,method)
     class default
       if(allocated(x%dense))then
         response=classifier_matrix_response(model,x%dense,method)
@@ -883,7 +872,7 @@ contains
       if(component_predictor_supported(model))then
         vector=real(model%bridge_component_labels(z),dp);y=reshape(vector,[size(vector),1]);return
       end if
-      call require(allocated(z%dense),'Pipeline frozen estimator has no CSR response bridge');y=model%predict_matrix(z%dense)
+      response=model%bridge_response_readonly(z,'predict');y=response%values
     type is(transformed_target_regressor)
       if(allocated(z%dense))then
         y=model%predict_matrix(z%dense)
@@ -931,6 +920,8 @@ contains
     z=through_storage(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
     select type(model=>self%steps(n)%model)
+    type is(frozen_estimator)
+      value=model%bridge_score_readonly(z,reshape(y,[size(y),1]),sample_weight,.true.);return
     class is(rfe)
       value=recursive_score_input(model,z,y,sample_weight);return
     end select
@@ -974,10 +965,12 @@ contains
     z=through_storage(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
     select type(model=>self%steps(n)%model)
+    class is(tweedie_regressor)
+      call require(.false.,'Tweedie score requires a one-dimensional target')
     type is(pipeline);value=score_matrix_storage_core(model,z,y,sample_weight)
     class is(rfe);value=recursive_matrix_score_input(model,z,y,sample_weight)
     type is(frozen_estimator)
-      call require(allocated(z%dense),'Pipeline frozen estimator has no CSR score bridge');value=model%score(z%dense,y,sample_weight)
+      value=model%bridge_score_readonly(z,y,sample_weight,.false.)
     type is(transformed_target_regressor)
       if(allocated(z%dense))then
         value=model%score(z%dense,y,sample_weight)
@@ -2543,6 +2536,18 @@ contains
     if(allocated(self%classes_))response%array_classes=self%classes_
     if(allocated(self%classes_multi_))response%classes=self%classes_multi_
   end function
+  recursive function pipeline_bridge_response_readonly(self,x,method)result(response)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    if(self%bridge_kind()==1.or.component_predictor_supported(self))then
+      response=response_storage_core(self,x,method)
+    else
+      call require(method=='predict'.and.self%bridge_supports(method),'Pipeline has no requested regression response')
+      response=self%bridge_metadata();response%values=predict_matrix_storage_core(self,x)
+    end if
+  end function
   recursive function pipeline_bridge_response_mutable(self,x,method)result(response)
     class(pipeline),intent(inout)::self
     type(composition_matrix),intent(in)::x
@@ -2553,6 +2558,23 @@ contains
     else
       call require(method=='predict'.and.self%bridge_supports(method),'Pipeline has no requested regression response')
       response=self%bridge_metadata();response%values=predict_matrix_storage_core_mutable(self,x)
+    end if
+  end function
+  recursive real(dp)function pipeline_bridge_score_readonly(self,x,y,sample_weight,vector_target)result(value)
+    class(pipeline),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::y(:,:),sample_weight(:)
+    logical,optional,intent(in)::vector_target
+    logical::vector
+    if(.not.present(y))then
+      value=self%bridge_weighted_score_storage(x,sample_weight);return
+    end if
+    vector=.false.;if(present(vector_target))vector=vector_target
+    if(vector)then
+      call require(size(y,2)==1,'vector score bridge requires one target column')
+      value=score_storage_core(self,x,y(:,1),sample_weight)
+    else
+      value=score_matrix_storage_core(self,x,y,sample_weight)
     end if
   end function
   recursive real(dp)function pipeline_bridge_score_mutable(self,x,y,sample_weight,vector_target)result(value)
@@ -2758,6 +2780,8 @@ contains
     z=through_storage_mutable(self,x,.false.);n=size(self%steps)
     call require(self%steps(n)%action=='model','Pipeline final passthrough has no score')
     select type(model=>self%steps(n)%model)
+    class is(tweedie_regressor)
+      call require(.false.,'Tweedie score requires a one-dimensional target')
     type is(pipeline);value=score_matrix_storage_core_mutable(model,z,y,sample_weight)
     class is(rfe);value=recursive_matrix_score_input(model,z,y,sample_weight)
     type is(frozen_estimator)

@@ -25503,3 +25503,7 @@ Both profiles passed 11 suites, 6 guards, 120 new exact public-output cases and 
 
 2026-12-12: frozen ensemble tag/metadata/delegates and sequential scoring-width recovery completed.
 Both profiles passed 11 suites, 2 guards, 160 new cases (120 expected score-failure configurations) and 400 retained cases. Max error 2.220446049250313e-16; all 160 before/after prediction arrays exactly unchanged/profile. Inputs/artifacts/binaries/evidence 547/346/28/3757; removed owned workspace 1241565861 logical bytes. Initial tag/width and facade-import failures retained. Broader dynamic tags, storage/nonfinite recovery and multioutput comparisons remain.
+
+
+2026-12-12: frozen supervised read-only dense/CSR score bridges and generalized matrix accuracy completed.
+Both profiles passed 11 suites, 5 guards, 352 new cases (8 expected Tweedie column-truth rejections), 160 ensemble and 96 mutable predictor retained cases. Max error 8.881784197001252e-16. Inputs/artifacts/binaries/evidence 548/346/28/4809; removed owned workspace 1292893928 logical bytes. Initial supervised dispatch, bridge signature and regression-response failures retained. Broader API/storage/composition and recovery work remains.
