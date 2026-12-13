@@ -1,4 +1,4 @@
-! Native dense sklearn 1.6.1 spectral co-/biclustering. BSD provenance in THIRD_PARTY_NOTICES.md.
+! Native sklearn 1.6.1 spectral co-/biclustering. BSD provenance in THIRD_PARTY_NOTICES.md.
 module sklearn_bicluster
   use sklearn_common, only: dp,require,check_x,dense_svd,argsort
   use sklearn_centroid_core, only: fit_centroids
@@ -6,8 +6,13 @@ module sklearn_bicluster
   use sklearn_randomized_svd_core,only:randomized_svd,qr_basis
   use sklearn_arpack,only:symmetric_arpack
   use sklearn_legacy_rng,only:legacy_random_state
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc,csr_active_prefix
+  use sklearn_libsvm_sparse,only:svm_sorted,sparse_rows
+  use sklearn_sparse_indexing,only:csr_columns
+  use sklearn_ieee_math,only:ieee_product
   use, intrinsic :: iso_fortran_env, only: int64
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_positive_inf
   implicit none
   private
   public :: spectral_coclustering,spectral_biclustering
@@ -19,13 +24,17 @@ module sklearn_bicluster
     character(16) :: svd_method='full'
     integer :: n_svd_vecs=-1
     logical :: mini_batch=.false.,normalization_converged_=.false.
+    logical :: sparse_input_=.false.
+    type(csr_matrix)::normalized_sparse_
     integer, allocatable :: row_labels_(:),column_labels_(:)
     logical, allocatable :: rows_(:,:),columns_(:,:)
     real(dp), allocatable :: normalized_data_(:,:),singular_values_(:),left_vectors_(:,:),right_vectors_(:,:)
   contains
     procedure :: get_indices
     procedure :: get_shape
-    procedure :: get_submatrix
+    procedure,private :: get_submatrix_dense=>get_submatrix
+    procedure,private :: get_submatrix_csr,get_submatrix_csc
+    generic :: get_submatrix=>get_submatrix_dense,get_submatrix_csr,get_submatrix_csc
     procedure :: get_biclusters
   end type
   type, extends(bicluster_base) :: spectral_coclustering
@@ -33,7 +42,8 @@ module sklearn_bicluster
     real(dp) :: inertia_=0
     real(dp), allocatable :: row_scaling_(:),column_scaling_(:),embedding_(:,:)
   contains
-    procedure :: fit=>coclustering_fit
+    procedure,private :: coclustering_fit,coclustering_fit_csr,coclustering_fit_csc
+    generic :: fit=>coclustering_fit,coclustering_fit_csr,coclustering_fit_csc
   end type
   type, extends(bicluster_base) :: spectral_biclustering
     integer :: n_clusters=3,n_row_clusters=0,n_column_clusters=0,n_components=6,n_best=3
@@ -42,20 +52,146 @@ module sklearn_bicluster
     real(dp), allocatable :: left_piecewise_errors_(:),right_piecewise_errors_(:)
     real(dp), allocatable :: row_projection_(:,:),column_projection_(:,:)
   contains
-    procedure :: fit=>biclustering_fit
+    procedure,private :: biclustering_fit,biclustering_fit_csr,biclustering_fit_csc
+    generic :: fit=>biclustering_fit,biclustering_fit_csr,biclustering_fit_csc
   end type
 contains
   subroutine controls(self,x)
     class(bicluster_base), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     call check_x(x)
+    self%sparse_input_=.false.
+    self%normalized_sparse_=csr_matrix()
+    call shape_controls(self,size(x,1),size(x,2))
+  end subroutine
+  subroutine shape_controls(self,n,p)
+    class(bicluster_base),intent(inout)::self
+    integer,intent(in)::n,p
+    call require(n>0.and.p>0,'spectral bicluster input must be nonempty')
     call require(self%n_init>=1,'spectral bicluster n_init must be positive')
     call require(self%random_state>=0,'spectral bicluster seed must be nonnegative')
     call require(self%init=='random'.or.self%init=='k-means++','unknown spectral bicluster initialization')
     call require(any(self%svd_method==[character(16)::'full','randomized','arpack']),'unsupported spectral bicluster svd_method')
     call require(self%n_svd_vecs>=-1,'spectral bicluster n_svd_vecs must be nonnegative or -1 for None')
-    self%n_rows_=size(x,1); self%n_features_in_=size(x,2)
+    self%n_rows_=n; self%n_features_in_=p
   end subroutine
+  function checked_sparse(x,row_tail)result(z)
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::z,sorted
+    real(dp),intent(out)::row_tail
+    integer::i,k,used,first
+    logical::canonical
+    z=csr_active_prefix(x)
+    ! validate_data accepts CSR without conversion and tests its entire buffer.
+    ! CSC conversion discards spare capacity before reaching this routine.
+    call require(all(ieee_is_finite(x%data)),'spectral bicluster sparse input must be finite')
+    canonical=.true.;row_tail=0
+    do i=1,z%n_rows
+      do k=z%indptr(i)+1,z%indptr(i+1)-1
+        if(z%indices(k)<=z%indices(k-1))canonical=.false.
+      end do
+    end do
+    if(canonical.and.z%nnz()<size(x%data))then
+      ! Canonical SciPy sum_duplicates returns without pruning capacity. min()
+      ! sees the buffer, and row reduceat includes its tail in the last row.
+      call require(all(x%data(z%nnz()+1:)>=0),'cannot shift a negative sparse spectral bicluster input')
+      row_tail=sum(x%data(z%nnz()+1:))
+    end if
+    sorted=svm_sorted(z);used=0
+    ! SciPy sparse min() sums duplicates before testing nonnegativity.
+    do i=1,z%n_rows
+      first=used+1
+      do k=sorted%indptr(i),sorted%indptr(i+1)-1
+        if(used>=first)then
+          if(z%indices(used)==sorted%indices(k))then
+            z%data(used)=z%data(used)+sorted%data(k);cycle
+          end if
+        end if
+        used=used+1;z%indices(used)=sorted%indices(k);z%data(used)=sorted%data(k)
+      end do
+      z%indptr(i+1)=used+1
+    end do
+    z%indices=z%indices(:used);z%data=z%data(:used)
+    call require(all(ieee_is_finite(z%data)),'spectral bicluster duplicate sum overflow')
+    call require(all(z%data>=0),'cannot shift a negative sparse spectral bicluster input')
+  end function
+  subroutine sparse_controls(self,x,z,row_tail)
+    class(bicluster_base),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix),intent(out)::z
+    real(dp),intent(out)::row_tail
+    z=checked_sparse(x,row_tail)
+    call shape_controls(self,z%n_rows,z%n_cols)
+    self%sparse_input_=.true.
+    if(allocated(self%normalized_data_))deallocate(self%normalized_data_)
+  end subroutine
+  subroutine scale_sparse(x,z,rs,cs,row_tail)
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix),intent(out)::z
+    real(dp),allocatable,intent(out)::rs(:),cs(:)
+    real(dp),intent(in)::row_tail
+    real(dp)::value
+    logical::stored
+    integer::i,k,used
+    allocate(rs(x%n_rows),cs(x%n_cols));rs=0;cs=0
+    do i=1,x%n_rows
+      do k=x%indptr(i),x%indptr(i+1)-1
+        rs(i)=rs(i)+x%data(k);cs(x%indices(k))=cs(x%indices(k))+x%data(k)
+      end do
+    end do
+    do i=x%n_rows,1,-1
+      if(x%indptr(i+1)>x%indptr(i))then
+        rs(i)=rs(i)+row_tail;exit
+      end if
+    end do
+    call require(all(ieee_is_finite(rs)).and.all(ieee_is_finite(cs)),'spectral bicluster margin overflow')
+    do i=1,size(rs)
+      if(rs(i)>0)then
+        rs(i)=1/sqrt(rs(i))
+      else
+        rs(i)=ieee_value(0._dp,ieee_positive_inf)
+      end if
+    end do
+    do i=1,size(cs)
+      if(cs(i)>0)then
+        cs(i)=1/sqrt(cs(i))
+      else
+        cs(i)=ieee_value(0._dp,ieee_positive_inf)
+      end if
+    end do
+    z=x;used=0
+    do i=1,x%n_rows
+      do k=x%indptr(i),x%indptr(i+1)-1
+        value=ieee_product(ieee_product(rs(i),x%data(k)),cs(x%indices(k)))
+        ! Sparse products retain NaN from infinite diagonal times stored zero.
+        stored=.not.ieee_is_finite(value)
+        if(.not.stored)stored=value/=0
+        if(.not.stored)cycle
+        used=used+1;z%indices(used)=x%indices(k)
+        z%data(used)=value
+      end do
+      z%indptr(i+1)=used+1
+    end do
+    z%indices=z%indices(:used);z%data=z%data(:used)
+  end subroutine
+  function sparse_product(x,right,transposed)result(z)
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::right(:,:)
+    logical,intent(in)::transposed
+    real(dp),allocatable::z(:,:)
+    integer::i,j,k
+    if(.not.transposed)then
+      z=x%matmul(right);return
+    end if
+    allocate(z(x%n_cols,size(right,2)));z=0
+    do j=1,size(right,2)
+      do i=1,x%n_rows
+        do k=x%indptr(i),x%indptr(i+1)-1
+          z(x%indices(k),j)=z(x%indices(k),j)+x%data(k)*right(i,j)
+        end do
+      end do
+    end do
+  end function
   function nonnegative(x,minimum) result(z)
     real(dp), intent(in) :: x(:,:),minimum
     real(dp) :: z(size(x,1),size(x,2))
@@ -151,12 +287,18 @@ contains
       extra=10;if(self%n_svd_vecs>=0)extra=self%n_svd_vecs
       call require(requested<=int(huge(1)-extra,int64),'spectral bicluster SVD sample exceeds native integer capacity')
       call rng%seed(self%random_state)
-      call randomized_svd(self%normalized_data_,int(requested),rng,s,u,vt,n_oversamples=extra,source_contract=.true.)
+      if(self%sparse_input_)then
+        call randomized_svd(self%normalized_sparse_,int(requested),rng,s,u,vt,n_oversamples=extra,source_contract=.true.)
+      else
+        call randomized_svd(self%normalized_data_,int(requested),rng,s,u,vt,n_oversamples=extra,source_contract=.true.)
+      end if
       keep=size(s)
       self%singular_values_=s
       self%left_vectors_=u(:,discard+1:keep);self%right_vectors_=transpose(vt(discard+1:keep,:))
       return
     end if
+    ! Native full is an explicitly dense compatibility backend.
+    if(self%sparse_input_)self%normalized_data_=self%normalized_sparse_%to_dense()
     allocate(s(r))
     if(m>=n) then
       allocate(u(m,r),v(n,r)); call dense_svd(self%normalized_data_,s,u,v); call complete_left(u(:,:keep))
@@ -172,6 +314,7 @@ contains
     end do
     self%singular_values_=s(:keep)
     self%left_vectors_=u(:,discard+1:keep); self%right_vectors_=v(:,discard+1:keep)
+    if(self%sparse_input_)deallocate(self%normalized_data_)
   end subroutine
   subroutine arpack_factor(self,k,discard,rng)
     class(bicluster_base),intent(inout)::self
@@ -197,7 +340,9 @@ contains
     call require(info==0,trim(message))
     basis=qr_basis(basis,source_reflector=.true.)
     allocate(av(max(m,n),k),u(max(m,n),k),small_v(k,k),s(k))
-    if(m>=n)then
+    if(self%sparse_input_)then
+      av=sparse_product(self%normalized_sparse_,basis,m<n)
+    else if(m>=n)then
       av=matmul(self%normalized_data_,basis)
     else
       av=matmul(transpose(self%normalized_data_),basis)
@@ -223,7 +368,12 @@ contains
     subroutine normal_operator(input,output)
       real(dp),intent(in)::input(:)
       real(dp),intent(out)::output(:)
-      if(m>=n)then
+      real(dp),allocatable::first(:,:),second(:,:)
+      if(self%sparse_input_)then
+        first=sparse_product(self%normalized_sparse_,reshape(input,[q,1]),m<n)
+        second=sparse_product(self%normalized_sparse_,first,m>=n)
+        output=second(:,1)
+      else if(m>=n)then
         scratch(:m)=matmul(self%normalized_data_,input)
         output=matmul(transpose(self%normalized_data_),scratch(:m))
       else
@@ -255,13 +405,37 @@ contains
     class(spectral_coclustering), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     type(legacy_random_state),optional,intent(inout)::svd_random_state
-    real(dp), allocatable :: centers(:,:)
-    integer, allocatable :: labels(:)
-    integer :: requested,j,n,p
-    integer(int64) :: power
-    call controls(self,x); n=size(x,1); p=size(x,2)
+    integer :: n
+    call controls(self,x); n=size(x,1)
     call require(self%n_clusters>=2.and.self%n_clusters<=n,'invalid SpectralCoclustering n_clusters (need 2 to n_rows)')
     call scale_normalize(x,self%normalized_data_,self%row_scaling_,self%column_scaling_)
+    call coclustering_finish(self,svd_random_state)
+  end subroutine
+  subroutine coclustering_fit_csr(self,x,svd_random_state)
+    class(spectral_coclustering),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::svd_random_state
+    type(csr_matrix)::z
+    real(dp)::row_tail
+    call sparse_controls(self,x,z,row_tail)
+    call require(self%n_clusters>=2.and.self%n_clusters<=self%n_rows_,'invalid SpectralCoclustering n_clusters (need 2 to n_rows)')
+    call scale_sparse(z,self%normalized_sparse_,self%row_scaling_,self%column_scaling_,row_tail)
+    call coclustering_finish(self,svd_random_state)
+  end subroutine
+  subroutine coclustering_fit_csc(self,x,svd_random_state)
+    class(spectral_coclustering),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::svd_random_state
+    call coclustering_fit_csr(self,csr_from_csc(x),svd_random_state)
+  end subroutine
+  subroutine coclustering_finish(self,svd_random_state)
+    class(spectral_coclustering),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::svd_random_state
+    real(dp),allocatable::centers(:,:)
+    integer,allocatable::labels(:)
+    integer::requested,j,n,p,i
+    integer(int64)::power
+    n=self%n_rows_;p=self%n_features_in_
     self%n_normalization_iter_=1; self%normalization_converged_=.true.
     power=1; requested=1
     do while(power<self%n_clusters)
@@ -270,8 +444,17 @@ contains
     call factor(self,int(requested,int64),1,svd_random_state)
     self%embedding_=spread(spread(0._dp,1,n+p),2,size(self%left_vectors_,2))
     do j=1,size(self%left_vectors_,2)
-      self%embedding_(:n,j)=self%row_scaling_*self%left_vectors_(:,j)
-      self%embedding_(n+1:,j)=self%column_scaling_*self%right_vectors_(:,j)
+      if(self%sparse_input_)then
+        do i=1,n
+          self%embedding_(i,j)=ieee_product(self%row_scaling_(i),self%left_vectors_(i,j))
+        end do
+        do i=1,p
+          self%embedding_(n+i,j)=ieee_product(self%column_scaling_(i),self%right_vectors_(i,j))
+        end do
+      else
+        self%embedding_(:n,j)=self%row_scaling_*self%left_vectors_(:,j)
+        self%embedding_(n+1:,j)=self%column_scaling_*self%right_vectors_(:,j)
+      end if
     end do
     call cluster(self,self%embedding_,self%n_clusters,centers,labels,self%inertia_,self%n_iter_)
     self%row_labels_=labels(:n); self%column_labels_=labels(n+1:); self%n_biclusters_=self%n_clusters
@@ -305,36 +488,78 @@ contains
     class(spectral_biclustering), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     type(legacy_random_state),optional,intent(inout)::svd_random_state
-    real(dp), allocatable :: centers(:,:)
-    real(dp) :: cost
-    integer :: kr,kc,discard,best,i,j,index,it
+    integer :: kr,kc
     call controls(self,x)
+    call biclustering_parameters(self,kr,kc)
+    call normalize(self,x,self%method)
+    call biclustering_finish(self,kr,kc,svd_random_state,x=x)
+  end subroutine
+  subroutine biclustering_parameters(self,kr,kc)
+    class(spectral_biclustering),intent(in)::self
+    integer,intent(out)::kr,kc
     kr=self%n_clusters; kc=self%n_clusters
     if(self%n_row_clusters/=0.or.self%n_column_clusters/=0) then
       call require(self%n_row_clusters>0.and.self%n_column_clusters>0,'spectral bicluster cluster overrides need a pair')
       kr=self%n_row_clusters; kc=self%n_column_clusters
     end if
-    call require(kr>=1.and.kr<=size(x,1),'invalid SpectralBiclustering row clusters')
-    call require(kc>=1.and.kc<=min(size(x,1),size(x,2)),'invalid SpectralBiclustering column clusters')
+    call require(kr>=1.and.kr<=self%n_rows_,'invalid SpectralBiclustering row clusters')
+    call require(kc>=1.and.kc<=min(self%n_rows_,self%n_features_in_),'invalid SpectralBiclustering column clusters')
     call require(self%n_components>=1.and.self%n_best>=1,'spectral bicluster component counts must be positive')
     call require(self%n_best<=self%n_components,'spectral bicluster n_best exceeds n_components')
     call require(self%method=='scale'.or.self%method=='bistochastic'.or.self%method=='log', &
       'unknown spectral bicluster normalization')
-    call normalize(self,x,self%method); discard=1
+  end subroutine
+  subroutine biclustering_fit_csr(self,x,svd_random_state)
+    class(spectral_biclustering),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::svd_random_state
+    type(csr_matrix)::z
+    real(dp),allocatable::rs(:),cs(:)
+    real(dp)::row_tail
+    integer::kr,kc
+    call sparse_controls(self,x,z,row_tail);call biclustering_parameters(self,kr,kc)
+    call require(self%method/='log','cannot compute log normalization of a sparse matrix')
+    ! sklearn 1.6.1 sparse bistochastic compares X_scaled.data with X.data
+    ! before assigning X_new. The first distance is zero, so exactly one pass.
+    call scale_sparse(z,self%normalized_sparse_,rs,cs,row_tail)
+    self%n_normalization_iter_=1;self%normalization_converged_=.true.
+    call biclustering_finish(self,kr,kc,svd_random_state,sparse_x=z)
+  end subroutine
+  subroutine biclustering_fit_csc(self,x,svd_random_state)
+    class(spectral_biclustering),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::svd_random_state
+    call biclustering_fit_csr(self,csr_from_csc(x),svd_random_state)
+  end subroutine
+  subroutine biclustering_finish(self,kr,kc,svd_random_state,x,sparse_x)
+    class(spectral_biclustering),intent(inout)::self
+    integer,intent(in)::kr,kc
+    type(legacy_random_state),optional,intent(inout)::svd_random_state
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix),optional,intent(in)::sparse_x
+    real(dp),allocatable::centers(:,:)
+    real(dp)::cost
+    integer::discard,best,i,j,index,it
+    discard=1
     if(self%method=='log') discard=0
     call factor(self,int(self%n_components,int64)+discard,discard,svd_random_state)
     call best_piecewise(self,self%left_vectors_,kr,self%left_piecewise_errors_,self%best_left_indices_)
     call best_piecewise(self,self%right_vectors_,kc,self%right_piecewise_errors_,self%best_right_indices_)
     best=min(self%n_best,size(self%left_vectors_,2))
     self%best_left_indices_=self%best_left_indices_(:best); self%best_right_indices_=self%best_right_indices_(:best)
-    self%row_projection_=matmul(x,self%right_vectors_(:,self%best_right_indices_+1))
-    self%column_projection_=matmul(transpose(x),self%left_vectors_(:,self%best_left_indices_+1))
+    if(present(sparse_x))then
+      self%row_projection_=sparse_product(sparse_x,self%right_vectors_(:,self%best_right_indices_+1),.false.)
+      self%column_projection_=sparse_product(sparse_x,self%left_vectors_(:,self%best_left_indices_+1),.true.)
+    else
+      self%row_projection_=matmul(x,self%right_vectors_(:,self%best_right_indices_+1))
+      self%column_projection_=matmul(transpose(x),self%left_vectors_(:,self%best_left_indices_+1))
+    end if
     call cluster(self,self%row_projection_,kr,centers,self%row_labels_,cost,it)
     call cluster(self,self%column_projection_,kc,centers,self%column_labels_,cost,it)
     call require(int(kr,int64)*kc<=huge(1),'spectral bicluster indicator count overflow')
     self%n_biclusters_=kr*kc
-    self%rows_=spread(spread(.false.,1,kr*kc),2,size(x,1))
-    self%columns_=spread(spread(.false.,1,kr*kc),2,size(x,2))
+    self%rows_=spread(spread(.false.,1,kr*kc),2,self%n_rows_)
+    self%columns_=spread(spread(.false.,1,kr*kc),2,self%n_features_in_)
     do i=1,kr
       do j=1,kc
         index=(i-1)*kc+j
@@ -375,6 +600,25 @@ contains
     call self%get_indices(index,rows,columns); call check_x(data)
     call require(all(shape(data)==[self%n_rows_,self%n_features_in_]),'spectral bicluster submatrix data shape mismatch')
     values=data(rows,columns)
+  end function
+  function get_submatrix_csr(self,index,data)result(values)
+    class(bicluster_base),intent(in)::self
+    integer,intent(in)::index
+    type(csr_matrix),intent(in)::data
+    type(csr_matrix)::values,z
+    integer,allocatable::rows(:),columns(:)
+    call self%get_indices(index,rows,columns)
+    z=csr_active_prefix(data)
+    call require(all(ieee_is_finite(data%data)),'spectral bicluster submatrix sparse data must be finite')
+    call require(z%n_rows==self%n_rows_.and.z%n_cols==self%n_features_in_,'spectral bicluster submatrix data shape mismatch')
+    values=csr_columns(sparse_rows(z,rows),columns,'spectral bicluster')
+  end function
+  function get_submatrix_csc(self,index,data)result(values)
+    class(bicluster_base),intent(in)::self
+    integer,intent(in)::index
+    type(csc_matrix),intent(in)::data
+    type(csr_matrix)::values
+    values=get_submatrix_csr(self,index,csr_from_csc(data))
   end function
   subroutine get_biclusters(self,rows,columns)
     class(bicluster_base), intent(in) :: self

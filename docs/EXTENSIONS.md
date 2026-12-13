@@ -155,3 +155,11 @@ process-local stream; Python instead uses its global RNG, normally initialized
 from entropy. This deterministic default and right-vector sign convention are
 identified numerical adapters, not additional algorithm families. Use separate
 explicit streams for concurrent callers.
+
+
+The spectral CSR/CSC interfaces are typed adapters for existing core sklearn
+algorithms. Native fits copy sparse input and leave caller buffers unchanged;
+Source may canonicalize caller-owned CSR during minimum reductions. Native
+storage diagnostics and CSR query return types identify this ownership/API
+adaptation. The full compatibility tag temporarily densifies sparse data;
+randomized and ARPACK use sparse products. No new estimator family is added.

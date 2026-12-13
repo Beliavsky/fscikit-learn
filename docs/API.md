@@ -23771,8 +23771,8 @@ centroid selection and block getters are reused.
 
 Integer random_state independently seeds the SVD and each centroid fit, as in
 Source. The randomized backend does not accept mutable Python/global RNG objects.
-Dense real64 input and the existing normalization/centroid tie/null-space
-limits remain. ARPACK is described below; sparse feature input is unsupported. The native full tag is an identified exact-backend adaptation; sklearn
+Dense real64 and compressed sparse input retain the normalization/centroid tie/null-space
+limits described below. Both SVD routes now accept CSR/CSC input. The native full tag is an identified exact-backend adaptation; sklearn
 1.6.1 accepts randomized/arpack and defaults to randomized.
 
 
@@ -23783,7 +23783,7 @@ n_svd_vecs=-1 selects SciPy's default Lanczos basis size; an explicit value
 must satisfy requested_rank < n_svd_vecs < min(shape). The original requested
 rank must be strictly below min(shape). The operator applies the smaller-side
 normal product without allocating a square normal matrix, followed by QR and
-a thin posterior SVD. Real64 dense input remains the supported storage.
+a thin posterior SVD. Dense real64 and CSR/CSC inputs are supported.
 
 Optional fit(x,svd_random_state=stream), with a legacy_random_state stream,
 represents SciPy's separate global legacy RNG: fitting consumes exactly
@@ -23808,3 +23808,42 @@ at 1/sqrt(sum(X)). Labels then depend on rounding and need not match Python.
 Validation retains these strict partition differences and separately bounds
 both embeddings and centroid costs at roundoff, while checking native getters
 against their own labels. This qualified result is not exact partition parity.
+
+
+### Sparse spectral co-/biclustering
+
+spectral_coclustering and spectral_biclustering overload fit for csr_matrix and
+csc_matrix. CSC converts to CSR, as in sklearn 1.6.1. Set svd_method='randomized'
+or 'arpack' for sparse factorization without materializing the design or its
+square normal matrix. n_svd_vecs retains its solver-specific meaning: randomized
+oversampling versus ARPACK Lanczos basis size. Optional svd_random_state streams
+have the same independent consumption contract for dense, CSR and CSC fits.
+The native default 'full' compatibility backend temporarily densifies sparse
+normalized data; its original dense memory requirements still apply.
+
+Sparse scale normalization follows independent row/column sums. Unlike dense
+fitting, negative sparse matrices cannot be shifted and are rejected. Sparse
+log normalization is rejected. sklearn 1.6.1's sparse bistochastic path compares
+the old sparse data with the original before assigning the new matrix, making
+its first convergence distance zero. The native path preserves that single
+scale-normalization pass; dense bistochastic still iterates normally.
+
+Duplicate entries are summed before nonnegativity testing. Active NaNs are
+rejected; CSR validation also checks unused capacity, while CSC-to-CSR conversion
+discards it first. For canonical CSR with finite spare capacity, Source min()
+sees the buffer and its final nonempty-row reduceat includes the tail. These
+storage quirks are retained. Native storage still requires valid pointer/index
+arrays, including valid indices in allocated capacity. Arithmetic overflow and
+singular/null-space/centroid ties retain the documented numerical limitations.
+
+sparse_input_ identifies the last successful input route. Sparse fits store
+normalized_sparse_ as owned CSR and leave normalized_data_ unallocated, including
+after the temporary full factorization. Dense refits clear normalized_sparse_.
+The original sparse design is used directly for checkerboard projections.
+get_submatrix(index,data) accepts CSR/CSC query data and returns owned CSR, even
+when data is CSC; dense query data still returns a dense array. Existing fitted
+shape checks and one-based returned positions apply. Native inputs are copied;
+duplicate canonicalization does not mutate callers' buffers.
+
+Sparse ARPACK two-co-cluster fits retain the Source constant-Perron-embedding
+degeneracy described above. Exact partitions are not promised for that case.

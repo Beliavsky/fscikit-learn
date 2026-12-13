@@ -5721,3 +5721,13 @@ Original MIT adapters reuse the existing attributed ARPACK-NG, reference
 LAPACK, QR/SVD and centroid implementations. Previously retained scikit-learn,
 SciPy, ARPACK-NG and LAPACK BSD notices continue to apply; no new vendored
 dependency or external runtime is introduced.
+
+
+Sparse spectral co-/biclustering follows scikit-learn 1.6.1
+cluster/_bicluster.py and base.py BiclusterMixin, utils/validation.py,
+utils/extmath.py, and SciPy 1.15.3 sparse/_compressed.py and _data.py compressed
+normalization/reduction conventions. Original MIT CSR/CSC dispatch, owned
+diagnostics, projections and getter adapters reuse the previously attributed
+randomized SVD, ARPACK, centroid and sparse helper kernels. Existing sklearn,
+SciPy, ARPACK-NG and LAPACK BSD notices remain applicable. No new external
+runtime or vendored dependency is introduced; the project remains MIT.

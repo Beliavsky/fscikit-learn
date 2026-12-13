@@ -14831,3 +14831,61 @@ passes 557 surviving inputs, six recorded binary inputs and 12568 evidence
 hashes, with all 346 artifacts and 30 executables confirmed absent. Cleanup
 removed 203798445 logical bytes. Reports and initial strict evidence remain in
 validation/results/bicluster_arpack. The independent audit is rerun after commit.
+
+
+### Sparse spectral co-/biclustering
+
+Run python validation/build_bicluster_sparse.py followed by
+python validation/check_bicluster_sparse.py. A fresh checked consumer runs ten
+native suites. Optimized verification recompiles sklearn_bicluster at O3 and
+requires an identical public module hash. Five guards cover negative sparse
+input, active NaNs, sparse log normalization, a stored-zero row and a NaN in
+unused CSR getter capacity.
+
+The 768-case raw Source grid covers tall/wide input, CSR/CSC, randomized/ARPACK,
+default/eight n_svd_vecs, both centroid initializations and mini-batch on/off
+through two seeds, both estimators, co-cluster counts two/three, and scale/
+bistochastic normalization. Storage variants are canonical entries, reversed
+duplicates/explicit zeros, finite spare capacity, NaN spare capacity, active
+NaNs and negative entries. It compares 448 accepted fits/15680 groups and 320
+paired rejections. Numerical gates stay 3e-8 relative/absolute; RNG tails and
+discrete results remain exact after cluster-ID relabeling. ARPACK vectors are
+sign-aligned. No post-hoc normalization of Source values or ordinary tolerances
+is used.
+
+Each profile retains 48 bounded constant-embedding certificates and 42 strict
+partition differences for two-co-cluster ARPACK fits; the certificate bounds
+and getter checks are the same as the preceding dense increment, applied to
+nonnegative sparse inputs. Other fields must pass ordinary gates. The status
+is validated_with_degenerate_partition_certificates. Retained dense corpora
+run 720 ARPACK/26352 groups, 480 randomized/17088 groups and 80 exact/2992 groups.
+
+The first compile exposed a generic-binding naming error; initial_compile
+retains its source/log/report snapshots. initial_harness retains a diagnostic-
+stream assertion failure, corrected to inspect stdout and stderr. A complete
+initial sparse run exposed 64 oracle failures: expected CSC margins had been
+computed from the original CSC rather than the CSR converted by validate_data.
+The corrected trace records the actual Source _fit input; production code did
+not change for that correction. Raw failures/expected/native payloads remain
+in initial_csc_oracle. Its snapshot_notice.json explicitly identifies a late
+metadata-copy race: the saved controller report and script describe the fixed
+run. A separately labeled reconstruction supplies the failing oracle version;
+it is not claimed as a pre-repair source snapshot.
+
+Four independent native process peak checks per profile fit tall/wide
+160000-by-2048 CSR designs with randomized and ARPACK solvers. Each fit avoids
+a 2621440000-byte dense design and must stay below 192 MiB. Input, runtime DLL,
+compiler/tool, script, artifact, executable and evidence hashes are audited
+before and after resolved owned-workspace cleanup with reparse-point checks.
+The independent audit also verifies certificates, rejection classifications,
+retained corpora, all memory measurements and removed artifacts. It is rerun
+after commit. Reports remain in validation/results/bicluster_sparse.
+
+
+Final sparse spectral verification: checked process peaks were
+[78774272, 73007104, 51089408, 49180672] bytes and optimized peaks were [78491648, 73015296, 51150848, 49147904] bytes
+(randomized tall/wide, then ARPACK tall/wide). Independent post-cleanup audit
+passes 554 surviving input hashes and 19016 evidence hashes.
+All 345 artifacts and 30 executables
+are inside the removed workspace. Cleanup removed 204157696
+logical bytes; reports and failure evidence remain.

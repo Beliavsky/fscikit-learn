@@ -120,7 +120,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | linear_model | `linear_regression`, `lars`, `lasso_lars`, `lars_cv`, `lasso_lars_cv`, `lasso_lars_ic`, `ridge`, `ridge_regression`, `ridge_classifier`, `ridge_classifier_cv`, `multi_task_elastic_net`, `multi_task_lasso`, `multi_task_elastic_net_cv`, `multi_task_lasso_cv`, `lasso`, `elastic_net`, `lasso_cv`, `elastic_net_cv`, `logistic_regression`, `logistic_regression_cv`, `perceptron`, `passive_aggressive_classifier`, `passive_aggressive_regressor`, `sgd_regressor`, `sgd_classifier`, `sgd_one_class_svm`, `bayesian_ridge`, `ard_regression`, `orthogonal_matching_pursuit`, `orthogonal_matching_pursuit_cv`, `huber_regressor`, `quantile_regressor`, `ransac_regressor`, `theil_sen_regressor`, `poisson_regressor`, `gamma_regressor`, `tweedie_regressor` | SVD least squares/ridge; public dense/CSR weighted multi-target OLS and ridge solvers including seeded SAG/SAGA and SAG intercepts; least-angle/Lasso homotopy paths with CV and AIC/BIC selection; coordinate descent with K-fold alpha/l1-ratio selection; weighted logistic Newton solver with raw-score prediction; perceptron; PA-I/II classification/regression with averaging; streaming stochastic-gradient regression/classification and one-class detection; Bayesian precision updates/uncertainty; ARD pruning; OMP; joint Huber coefficient/scale fitting; weighted L1-regularized quantile regression; RANSAC linear consensus; Theil-Sen subset/spatial-median fits; Newton GLMs |
 | naive_bayes | `gaussian_nb`, `multinomial_nb`, `bernoulli_nb`, `complement_nb`, `categorical_nb` | Weighted/streaming Gaussian moments, empirical/fixed priors and variance smoothing; dense/CSR weighted and streaming discrete event counts and fixed/empirical priors; nonnegative scalar alpha and force_alpha flooring, plus feature-wise Multinomial/Complement smoothing; Bernoulli threshold or raw-feature mode; optional complement normalization |
 | neighbors | `neighborhood_components_analysis`, `nearest_neighbors`, `kneighbors_classifier`, `kneighbors_regressor`, `radius_neighbors_classifier`, `radius_neighbors_regressor`, `nearest_centroid`; re-exports `local_outlier_factor`, `kernel_density` | Supervised NCA metric learning; dense NearestNeighbors with automatic, brute, KDTree and BallTree search, CSR brute fitting and mixed dense/CSR queries, and CSR graphs; brute dense/CSR fixed-count classifier/regressor search with uniform/distance weights, plus dense/CSR radius queries; mean/median nearest centroids with shrinkage, uniform/empirical/custom priors and Euclidean discriminant probabilities; tree-based kernel density |
-| cluster | `kmeans`, `bisecting_kmeans`, `mini_batch_kmeans`, `spectral_coclustering`, `spectral_biclustering`, `hdbscan`, `dbscan`, `agglomerative_clustering`, `feature_agglomeration`, `mean_shift`, `affinity_propagation`, `spectral_clustering`, `optics`, `birch`; `k_means`, `kmeans_plusplus`, `estimate_bandwidth`, `cluster_optics_dbscan`, `cluster_optics_xi`, `ward_tree`, `linkage_tree` | Weighted dense/CSR Lloyd and Elkan with source-seeded k-means++/random restarts and functional results; paired row/column spectral partitions and checkerboard biclustering; weighted streaming mini-batch centroids; bisecting centroid hierarchy with Lloyd/Elkan splits; density expansion; single/complete/average/Ward merge trees and feature pooling; flat-kernel mode seeking; damped exemplar messages; normalized-Laplacian clustering with k-means or pivoted QR assignment; OPTICS reachability ordering, Xi hierarchy and DBSCAN extraction; BIRCH streaming CF tree and optional Ward clustering; public full/partial Ward trees with connectivity completion and parent forests; fitted Ward/single/complete/average connectivity and threshold cuts; streamed/sparse single-linkage MSTs |
+| cluster | `kmeans`, `bisecting_kmeans`, `mini_batch_kmeans`, `spectral_coclustering`, `spectral_biclustering`, `hdbscan`, `dbscan`, `agglomerative_clustering`, `feature_agglomeration`, `mean_shift`, `affinity_propagation`, `spectral_clustering`, `optics`, `birch`; `k_means`, `kmeans_plusplus`, `estimate_bandwidth`, `cluster_optics_dbscan`, `cluster_optics_xi`, `ward_tree`, `linkage_tree` | Weighted dense/CSR Lloyd and Elkan with source-seeded k-means++/random restarts and functional results; dense/CSR/CSC paired row/column spectral partitions and checkerboard biclustering; weighted streaming mini-batch centroids; bisecting centroid hierarchy with Lloyd/Elkan splits; density expansion; single/complete/average/Ward merge trees and feature pooling; flat-kernel mode seeking; damped exemplar messages; normalized-Laplacian clustering with k-means or pivoted QR assignment; OPTICS reachability ordering, Xi hierarchy and DBSCAN extraction; BIRCH streaming CF tree and optional Ward clustering; public full/partial Ward trees with connectivity completion and parent forests; fitted Ward/single/complete/average connectivity and threshold cuts; streamed/sparse single-linkage MSTs |
 | decomposition | `pca`, `incremental_pca`, `truncated_svd`, `nmf`, `mini_batch_nmf`, `sparse_pca`, `mini_batch_sparse_pca`, `dictionary_learning`, `mini_batch_dictionary_learning`, `sparse_coder`, `latent_dirichlet_allocation`; `sparse_encode`, `dict_learning`, `dict_learning_online`, `non_negative_factorization`; re-exports `kernel_pca`, `factor_analysis`, `fast_ica` | Full/randomized/covariance/ARPACK PCA with automatic routing and CSR ARPACK/covariance fitting; PCA whitening/inversion, variance/Minka dimension selection and probabilistic scores; streaming stacked-SVD IncrementalPCA; exact dense and randomized/ARPACK dense/CSR TruncatedSVD; regularized NMF coordinate descent and beta-divergence multiplicative updates, with a free function supporting fixed-H solves; sparse dictionary factorization and SparsePCA; batch/online functional dictionary entry points with owned results and mutable typed callbacks; five sparse coding methods; nonlinear kernel PCA; full/randomized-SVD factor analysis with orthogonal rotations; parallel/deflation ICA |
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
@@ -3650,7 +3650,7 @@ nonconverged 1000-step normalization still feeds the fit, as in sklearn.
 Co-clustering additionally exposes margin scalings, embedding_, centroid
 inertia_ and n_iter_. Checkerboard diagnostics include piecewise approximation
 errors, selected zero-based indices into retained vectors, and row/column
-projections. Sparse/float32 inputs, estimator cloning and metadata routing are
+projections. Float32 input, estimator cloning and metadata routing are
 outside this subset. Finite dense inputs with negative values are supported
 through the source shifts. Shift/margin overflow and nonpositive margins for
 scale/bistochastic normalization receive deliberate diagnostics. Log supports
@@ -34379,7 +34379,7 @@ integer-seed reset and left-vector sign rules are reused. Existing paired
 embedding, piecewise vector selection, mini-batch/full centroids and bicluster
 getters run on those vectors. The full backend remains an identified native
 compatibility default. ARPACK was added in the following increment; sparse
-fitting and Python RNG objects remain outside this subset.
+fitting is described below. Python RNG objects remain outside this subset.
 
 Both checked/O3 profiles pass eight suites, three guards, 480 new Source
 configurations (17088 groups) and all 80 retained exact-backend configurations
@@ -34397,7 +34397,7 @@ normal operators, Source QR/posterior SVD, ascending svds triplets and Source
 discard order are preserved. Constructor seeds control centroids; the ARPACK
 stream consumes min(shape) normals independently. Omitted streams use an
 identified native seed-zero continuing process stream. Full remains the native
-default; sklearn's default is randomized. Sparse fitting remains unsupported.
+default; sklearn's default is randomized. Sparse fitting is described below.
 
 For positive input, two-cluster co-clustering retains a constant scaled Perron
 embedding because Source discards from ascending svds order. Strict labels and
@@ -34416,3 +34416,30 @@ Existing two undefined TruncatedSVD ratio certificates are retained. Independent
 post-cleanup verification passes 557 input hashes, six recorded executable
 inputs and 12568 evidence hashes. All 346 recorded artifacts and 30 binaries
 are inside the removed workspace; cleanup removed 203798445 logical bytes.
+
+
+### Sparse spectral co-/biclustering (2026-12-13)
+
+Both spectral estimators now accept CSR and CSC fits, independent ARPACK RNG
+streams and sparse block queries. CSC converts to CSR. Randomized and ARPACK
+factorizations and checkerboard projections operate on compressed storage;
+normalized_sparse_ replaces the dense diagnostic for sparse fits. Dense/sparse
+refits clear the previous storage. Native full remains an identified dense
+compatibility backend and temporarily materializes sparse normalized input.
+
+Source sparse scale, negative-input rejection, log rejection, duplicate sums
+and compressed-buffer validation are retained. Sparse bistochastic preserves
+the sklearn 1.6.1 one-pass convergence behavior; it deliberately differs from
+the dense iterative path. Canonical CSR spare capacity has Source min/reduceat
+quirks, while CSC conversion drops spare capacity before finite validation.
+Caller-owned arrays remain unchanged through the native owned-input adapter.
+
+Checked/O3 profiles each complete ten native suites, five controlled rejection
+guards and 768 new Source configurations: 448 accepted fits and 320 matching
+NaN/negative rejections, totaling 15680 ordinary result groups. Each profile
+records 48 constant-embedding certificates and 42 strict partition differences
+for ARPACK two-co-cluster fits, with no unexplained differences. The qualified
+status is validated_with_degenerate_partition_certificates. All 1280 retained
+dense configurations run: 720 ARPACK, 480 randomized and 80 native exact cases.
+Four memory checks per profile exercise both sparse solvers on tall/wide
+160000-by-2048 inputs (2621440000 dense bytes), under a 192 MiB process cap.

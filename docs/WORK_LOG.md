@@ -26183,3 +26183,18 @@ Initial strict evidence remains. Independent post-cleanup audit verifies
 557 inputs, 6 executable inputs and 12568 evidence hashes; 346 artifacts and
 30 binaries absent. Complete owned workspace removed (203798445 logical bytes).
 MIT project license and existing BSD attribution retained. Local commit only.
+
+
+2026-12-13: Added CSR/CSC spectral co-/biclustering, sparse randomized/ARPACK
+products and projections, owned normalized diagnostics, sparse block getters
+and storage refits. Preserved sklearn 1.6.1 sparse bistochastic one-pass rule,
+negative/log rejection and CSR/CSC duplicate/spare-buffer quirks. Checked/O3
+each pass 10 suites, 5 guards, 768 new configurations (448 fits/320 paired
+rejections), 15680 groups and 1280 retained dense configurations. Each retains
+48 constant-embedding certificates/42 strict partition differences, with no
+unexplained failures. Eight tall/wide process memory checks pass 192 MiB caps.
+Initial compile/harness/oracle failures remain; the late metadata snapshot
+copy limitation is explicit. Independent audit verifies 554 inputs,
+19016 evidence hashes and absence of 345 artifacts/
+30 binaries. Owned workspace removed (204157696
+logical bytes). MIT and retained BSD notices remain; local commit only.
