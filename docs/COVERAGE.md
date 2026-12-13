@@ -2247,12 +2247,14 @@ mean_, var_, singular_values_, explained_variance_, explained_variance_ratio_,
 noise_variance_, n_samples_seen_, n_features_in_, n_components_ and batch_size_
 (the latter records fit's resolved batch size). noise_variance_ follows sklearn's
 per-update discarded singular-value average, including its dependence on the
-current batch size. Constant data returns zero variance ratios instead of NaNs.
+current batch size. Constant data retains Source undefined (NaN) variance ratios.
 
-Scope: dense finite real64 input, native Jacobi SVD, no sparse arrays, sample
-weights, score/covariance helpers or automatic variance-fraction rank selection.
-Memory includes dense feature-square SVD vectors, so this port favors moderate
-feature counts. Re-exported through sklearn_decomposition and sklearn. Inventory:
+Scope: real64 dense/CSR/CSC input, native Jacobi SVD and covariance/precision
+helpers; sample weights, score and automatic variance-fraction rank selection
+remain outside this implementation.
+Wide updates now use thin SVD vectors; near-square updates retain square
+vectors bounded by twice the update panel size. See the CSC/thin-update
+section below for current sparse support and measured memory limits. Re-exported through sklearn_decomposition and sklearn. Inventory:
 117 core types in 50 source modules and 48 native test programs. No public
 extension or runtime dependency was added. Original contributions remain MIT
 with sklearn's BSD notice retained.
@@ -34333,3 +34335,33 @@ checks. New maximum error is below 5.746e-13. Both previous-code witnesses fail
 only the corrected ratio field. Existing basis, undefined-ratio and QR-typo
 adaptations remain explicitly recorded; see VALIDATION.md for their counts.
 The independent audit passes after complete owned-workspace cleanup.
+
+
+### IncrementalPCA CSC and thin wide updates (2026-12-13)
+
+Added CSC batch fitting, refits, fit-transform and mixed-storage querying, plus
+CSR/CSC inverse transformation with whitening. Sparse partial_fit remains a
+Source rejection. Conversion copies only active compressed entries and dense
+batches, accepting unused NaN capacity after Source's default copy semantics
+while rejecting active NaNs. Caller storage is preserved.
+
+Wide SVD updates use a transposed Jacobi system with thin right vectors and
+orthogonal null completion. Near-square updates retain the previous numerical
+path, where square storage is bounded by twice the update panel size. The
+wide native test fits 16384 features with two-row batches; the old square right
+vector array alone would require 2 GiB. Dense fitted components and output
+arrays remain necessary. This implements existing scikit-learn algorithms.
+
+The 16 existing large-offset/whitening strict Source projection differences
+remain explicitly recorded. The original boundary comparator is unchanged;
+validation compares against a compiled previous-module baseline and forbids
+new failing cases or fields. See VALIDATION.md for the qualified result.
+
+Both final profiles pass ten suites, five guards and all 960 new CSC cases
+(768 accepted/192 matching rejections; maximum error 2.390533e-12). All 324
+sparse, 144 covariance/precision and 24 dense retained configurations pass.
+The 192-case boundary suite retains its 16 baseline strict differences, with
+no additional failing fields. Validation remains explicitly qualified.
+Wide-fit peaks are below 12.4 MB and tall-query peaks below 58.3 MB, each
+under 128 MiB. The independent input/evidence audit passes after complete
+owned-workspace cleanup, reclaiming 527071567 logical bytes.

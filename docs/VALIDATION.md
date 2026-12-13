@@ -14706,3 +14706,56 @@ comparator executable inputs against saved binary hashes, and 8862 evidence
 files. All 347 recorded artifacts and 33 executables were inside the removed
 owned workspace. Cleanup removed 550102262 logical bytes; reports, raw payloads
 and the previous-module Source snapshot remain available.
+
+
+### IncrementalPCA CSC and thin-update validation
+
+Run these commands in order:
+
+```text
+python validation/build_incremental_csc.py
+python validation/build_incremental_csc_baseline.py
+python validation/check_incremental_csc.py
+```
+
+The baseline helper compiles the IPCA module from f41b6ec4 against the fresh
+consumer dependencies and runs the unchanged strict 192-case boundary oracle.
+Its 16 large-offset/whitening projection differences remain visible. The new
+checker allows only a subset of the baseline failing cases and fields; every
+other reference comparison remains strict. Qualified status is reported when
+these pre-existing differences remain. No comparator tolerance or expected
+Source result is normalized to hide them. A separate LAPACK diagnostic
+experiment retained the same strict differences and was not promoted.
+
+The new grid contains 960 CSC configurations across tall/wide matrices,
+automatic/explicit component counts, batch sizes, whitening, raw duplicate
+entries, inactive finite/NaN capacity, active NaNs, and mixed query/inverse
+formats. The first adapter checked NaNs before discarding spare capacity; the
+raw Source oracle exposed its mismatch. Preserved evidence and original-hash-
+verified code snapshots are in initial_validation_order. The corrected adapter
+validates the active prefix. A later near-square dispatch adjustment removed
+an extra failing query field without changing the SVD panel memory bound.
+
+Two independent native process peak measurements enforce 128 MiB caps: an
+8-by-16384 CSC fit with two-row batches (the old right-vector square alone was
+2147483648 bytes), and the retained million-by-50 CSR query whose dense design
+would occupy 400000000 bytes. Input/runtime DLL, compiler, script, binary and
+evidence hashes are retained; cleanup removes the complete owned workspace.
+
+Final checked and optimized profiles each passed ten native suites, five
+controlled rejection guards and all 960 new configurations (768 accepted,
+192 matching active-NaN rejections). New maximum absolute error was
+2.390532216622887e-12 in both profiles. The 324 retained sparse configurations,
+144 fitted covariance/precision configurations and 24 dense configurations
+(264 result groups) passed their unchanged gates. The 192 boundary cases
+retain exactly the previous module's 16 failing cases, with no new failing
+fields. The report status is validated_with_preexisting_source_differences;
+this is not a claim that all strict Source comparisons passed.
+
+Wide-fit peak working sets were 12222464 and 12324864 bytes; the retained tall
+query peaks were 56860672 and 58249216 bytes. All four measurements are below
+128 MiB. Independent post-cleanup verification passed 552 surviving input
+hashes, two recorded executable inputs and 9883 retained evidence hashes. All
+351 recorded artifacts and 32 executables were inside the removed workspace.
+Cleanup removed 527071567 logical bytes. Strict failure reports, baseline and
+unadopted diagnostic evidence remain available for future numerical work.

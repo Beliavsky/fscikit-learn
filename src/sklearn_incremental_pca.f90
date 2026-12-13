@@ -3,6 +3,7 @@
 module sklearn_incremental_pca
   use sklearn_common, only: dp,require,check_x,dense_svd
   use sklearn_sparse, only: csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_ieee_math, only: ieee_quotient
   use sklearn_probability_linalg,only:probability_product,probability_inverse
   use sklearn_feature_name_helpers,only:component_feature_names
@@ -20,20 +21,71 @@ module sklearn_incremental_pca
     real(dp), allocatable :: components_(:,:),mean_(:),var_(:),singular_values_(:)
     real(dp), allocatable :: explained_variance_(:),explained_variance_ratio_(:)
   contains
-    procedure :: fit_dense=>ipca_fit,fit_csr
-    generic :: fit=>fit_dense,fit_csr
-    procedure :: partial_fit_dense=>ipca_partial,partial_fit_csr
-    generic :: partial_fit=>partial_fit_dense,partial_fit_csr
-    procedure :: transform_dense=>ipca_transform,transform_csr
-    generic :: transform=>transform_dense,transform_csr
-    procedure :: inverse_transform=>ipca_inverse
-    procedure :: fit_transform_dense=>ipca_fit_transform,fit_transform_csr
-    generic :: fit_transform=>fit_transform_dense,fit_transform_csr
+    procedure :: fit_dense=>ipca_fit,fit_csr,fit_csc
+    generic :: fit=>fit_dense,fit_csr,fit_csc
+    procedure :: partial_fit_dense=>ipca_partial,partial_fit_csr,partial_fit_csc
+    generic :: partial_fit=>partial_fit_dense,partial_fit_csr,partial_fit_csc
+    procedure :: transform_dense=>ipca_transform,transform_csr,transform_csc
+    generic :: transform=>transform_dense,transform_csr,transform_csc
+    procedure,private::inverse_dense=>ipca_inverse,inverse_csr,inverse_csc
+    generic::inverse_transform=>inverse_dense,inverse_csr,inverse_csc
+    procedure :: fit_transform_dense=>ipca_fit_transform,fit_transform_csr,fit_transform_csc
+    generic :: fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
     procedure :: get_covariance=>ipca_covariance
     procedure :: get_precision=>ipca_precision
     procedure :: get_feature_names_out=>ipca_names
   end type
 contains
+  function csc_rows(x)result(rows)
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    call x%validate()
+    ! Source's default sparse copy and per-query slicing discard spare capacity.
+    rows=csr_from_csc(x)
+    call require(all(ieee_is_finite(rows%data)),'IncrementalPCA sparse input must be finite')
+  end function
+  subroutine fit_csc(self,x)
+    class(incremental_pca),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    rows=csc_rows(x);call self%fit(rows)
+  end subroutine
+  subroutine partial_fit_csc(self,x)
+    class(incremental_pca),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    call require(.false.,'IncrementalPCA.partial_fit does not support sparse input; use fit for batched conversion')
+  end subroutine
+  function transform_csc(self,x)result(z)
+    class(incremental_pca),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    real(dp),allocatable::z(:,:)
+    rows=csc_rows(x);z=self%transform(rows)
+  end function
+  function fit_transform_csc(self,x)result(z)
+    class(incremental_pca),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::z(:,:)
+    call self%fit(x);z=self%transform(x)
+  end function
+  function inverse_csr(self,z)result(x)
+    class(incremental_pca),intent(in)::self
+    type(csr_matrix),intent(in)::z
+    real(dp),allocatable::x(:,:),components(:,:)
+    call require(self%n_samples_seen_>0,'IncrementalPCA is not fitted')
+    call check_csr(z)
+    call require(z%n_cols==self%n_components_,'IncrementalPCA component width mismatch')
+    components=self%components_
+    if(self%whiten)components=components*spread(sqrt(self%explained_variance_),2,self%n_features_in_)
+    x=z%matmul(components)+spread(self%mean_,1,z%n_rows)
+  end function
+  function inverse_csc(self,z)result(x)
+    class(incremental_pca),intent(in)::self
+    type(csc_matrix),intent(in)::z
+    type(csr_matrix)::rows
+    real(dp),allocatable::x(:,:)
+    rows=csc_rows(z);x=self%inverse_transform(rows)
+  end function
   function ipca_names(self,input_features)result(names)
     class(incremental_pca),intent(in)::self
     character(*),optional,intent(in)::input_features(:)
@@ -198,7 +250,7 @@ contains
   subroutine ipca_partial(self,x)
     class(incremental_pca), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: batch_mean(:),batch_m2(:),delta(:),new_mean(:),new_var(:),a(:,:),s(:),u(:,:),v(:,:)
+    real(dp), allocatable :: batch_mean(:),batch_m2(:),delta(:),new_mean(:),new_var(:),a(:,:),s(:),u(:,:),v(:,:),right(:,:)
     real(dp) :: total_variance
     integer :: n,p,k,old,total,m,rank,j
     call check_x(x); n=size(x,1); p=size(x,2); old=self%n_samples_seen_
@@ -225,8 +277,20 @@ contains
       a(k+1:k+n,:)=x-spread(batch_mean,1,n)
       a(k+n+1,:)=-sqrt((real(old,dp)/total)*n)*delta
     end if
-    m=size(a,1); rank=min(m,p); allocate(s(p),u(m,p),v(p,p))
-    call dense_svd(a,s,u,v)
+    m=size(a,1);rank=min(m,p)
+    if(m<p-m)then
+      ! Factor the transpose to keep the Jacobi system at the batch rank.
+      ! Its thin left vectors are the original right singular vectors.
+      ! Near-square updates keep the established path: p**2 <= 2*m*p there.
+      allocate(s(m),v(p,m),right(m,m))
+      call dense_svd(transpose(a),s,v,right)
+      call complete_thin_columns(v)
+      do j=1,m
+        if(v(maxloc(abs(v(:,j)),dim=1),j)<0)v(:,j)=-v(:,j)
+      end do
+    else
+      allocate(s(p),u(m,p),v(p,p));call dense_svd(a,s,u,v)
+    end if
     self%components_=transpose(v(:,:k)); self%singular_values_=s(:k)
     self%mean_=new_mean; self%var_=new_var
     self%explained_variance_=[(ieee_quotient(s(j)**2,real(total-1,dp)),j=1,k)]
@@ -238,6 +302,25 @@ contains
       if(k<rank)self%noise_variance_=sum([(ieee_quotient(s(j)**2,real(total-1,dp)),j=k+1,rank)])/(rank-k)
     end if
     self%n_samples_seen_=total; self%n_features_in_=p; self%n_components_=k
+  end subroutine
+
+  subroutine complete_thin_columns(a)
+    real(dp),intent(inout)::a(:,:)
+    real(dp),allocatable::norms(:),candidate(:)
+    real(dp)::length
+    integer::j,index,pass
+    allocate(norms(size(a,1)),candidate(size(a,1)))
+    do j=1,size(a,2)
+      if(sum(a(:,j)**2)>0)cycle
+      norms=1-sum(a(:,:j-1)**2,dim=2);index=maxloc(norms,dim=1)
+      candidate=0;candidate(index)=1
+      do pass=1,2
+        candidate=candidate-matmul(a(:,:j-1),matmul(transpose(a(:,:j-1)),candidate))
+      end do
+      length=sqrt(sum(candidate*candidate))
+      call require(length>epsilon(1._dp),'IncrementalPCA thin null basis completion failed')
+      a(:,j)=candidate/length
+    end do
   end subroutine
 
   function ipca_transform(self,x) result(z)

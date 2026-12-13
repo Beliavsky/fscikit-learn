@@ -26114,3 +26114,38 @@ inputs and 8862 evidence files; 347 artifacts and 33 executables are absent.
 Removed the complete owned workspace, reclaiming 550102262 logical bytes, and
 kept reports. MIT/scikit-learn BSD notices and backend adaptation inventory
 updated. No new algorithm family or external dependency was introduced.
+
+
+## 2026-12-13 - IncrementalPCA CSC and memory-bounded wide updates
+
+Added CSC fit, fit_transform, transform and controlled sparse partial_fit
+rejection, plus CSR/CSC inverse transformation. Active-prefix conversion
+preserves caller storage and limits dense conversion to batches. The raw
+Source oracle exposed my early finite-buffer check: default Source copying
+discards inactive capacity before validation. Corrected the adapter to accept
+unused NaNs and reject active ones; preserved failure payloads/reports and
+verified recovered original code snapshots against their recorded hashes.
+
+Wide updates use a transposed Jacobi system, thin vectors and orthogonal null
+completion. Kept the previous kernel for near-square stacks where p*p is at
+most twice the panel size; this removed an extra query-field regression while
+preserving the asymptotic memory bound. No new runtime dependency or solver
+option. The 8-by-16384 native case avoids the old 2-GiB right-vector square.
+
+Both checked/O3 profiles pass ten suites, five guards and 960 new strict cases
+(768 accepted, 192 matching active-NaN rejections); max error
+2.390532216622887e-12. Retained 324 sparse, 144 covariance/precision and 24
+dense configurations pass, including 264 dense result groups. A compiled
+f41b6ec4 baseline reproduces the 16 large-offset whitening projection
+differences in the 192-case boundary oracle. The new code adds no failing
+cases or fields. Kept the strict comparator unchanged and qualified the
+validation status; did not claim full strict numerical parity. A LAPACK
+experiment retained the same issue and was not adopted. Added a reproducible
+baseline helper for subsequent verification.
+
+Wide memory peaks 12222464/12324864 bytes and tall-query peaks
+56860672/58249216 bytes meet 128-MiB caps. Independent cleanup audit verifies
+552 surviving inputs, two binary inputs and 9883 evidence files. Removed the
+complete owned workspace (527071567 logical bytes), including 351 recorded
+artifacts and 32 binaries, while keeping reports and diagnostic evidence.
+MIT/BSD attribution and current API/coverage limits updated.

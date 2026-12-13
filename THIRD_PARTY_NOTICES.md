@@ -5696,3 +5696,11 @@ scikit-learn 1.6.1 decomposition/_truncated_svd.py and utils/sparsefuncs_fast.py
 The original MIT estimator bridge reuses the existing attributed sparse moment
 implementation and quiet IEEE arithmetic. Retained scikit-learn BSD-3-Clause
 terms apply to translated numerical routines as previously documented.
+
+
+IncrementalPCA CSC batching, sparse inverse transformation and thin wide-update
+adapters follow scikit-learn 1.6.1 decomposition/_incremental_pca.py and
+decomposition/_base.py. Original MIT adapters reuse the existing native Jacobi
+SVD and sparse converters; translated sklearn algorithms retain the previously
+recorded BSD-3-Clause attribution. The LAPACK diagnostic experiment was not
+adopted as a new runtime or solver dependency.

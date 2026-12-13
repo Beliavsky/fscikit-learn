@@ -14406,7 +14406,7 @@ supported kernels include linear, RBF, polynomial, cosine and sigmoid.
 Noncanonical RBF/cosine row norms follow Source stored-entry semantics, including
 duplicates; this can differ from converting the same CSR matrix to dense first.
 
-IncrementalPCA accepts CSR matrices for fit, fit_transform and transform.
+IncrementalPCA accepts CSR and CSC matrices for fit, fit_transform and transform.
 Like sklearn 1.6.1, it converts each batch to dense storage, preserving the
 existing dense incremental SVD update; it does not densify the entire design
 or query. batch_size=0 retains the native spelling of Source batch_size=None
@@ -14415,7 +14415,7 @@ when required by the explicit component count. Transform returns a dense
 n_query-by-n_components matrix, so that output storage remains unavoidable.
 Unsorted duplicate entries are accumulated in stored order during conversion;
 explicit zeros are accepted. Inputs are retained unchanged. Sparse partial_fit
-is rejected, matching Source; use fit for batched CSR conversion. Sparse
+is rejected, matching Source; use fit for batched CSR/CSC conversion. Sparse
 transform after partial_fit alone requires a prior fit to establish batch_size_,
 as in the Source API. Existing dense numerical/degenerate-data limits remain.
 
@@ -23724,3 +23724,35 @@ The native algorithm='full' compatibility backend retains its separate
 zero-ratio convention. See EXTENSIONS.md for this identified backend adaptation.
 The complete randomized reference comparator now uses unmodified raw sparse
 Source inputs; it no longer canonicalizes duplicate reference fixtures.
+
+
+### IncrementalPCA CSC batches and thin wide updates
+
+`incremental_pca` accepts `csc_matrix` in fit, fit_transform and transform.
+CSC partial_fit gives the same controlled sparse-input rejection as CSR.
+Inverse transformation accepts finite dense, CSR or CSC coordinate matrices
+and returns a dense owned array, including reversal of whitening.
+
+CSC fitting/querying copies the active compressed prefix into CSR, preserving
+caller data, indices and pointers. Dense conversion is restricted to the
+existing row batches. The default Source sparse-copy behavior discards unused
+capacity before finite validation; inactive NaN values are accepted and remain
+unchanged in the caller, while active NaN values reject. Native inputs retain
+the existing read-only ownership contract; Python copy=False mutation and
+float32 arrays are not represented by these real64 overloads.
+
+For an update stack with m rows and p features, the Jacobi system factors the
+transpose when p > 2*m, using thin right vectors and completing null columns
+orthogonally. Other updates retain the established numerical path; there
+p*p <= 2*m*p, so their square basis is still proportional to the input panel.
+Working SVD storage is O(m*p + min(m,p)**2), in addition to the retained basis,
+sparse conversion copy and dense output. Explicit batch_size controls panel
+size; its existing zero spelling denotes Source None. No new solver option
+or external runtime is introduced.
+
+A known numerical limitation remains: 16 strict Source boundary comparisons
+for large-offset data with whitening disagree in training/query projections.
+The previous implementation reproduces those differences. The new verifier
+retains the failing records and forbids new failing cases or fields; it reports
+qualified validation rather than strict end-to-end parity for these inputs.
+Ordinary CSC reference cases retain the 3e-8 relative/absolute numerical gate.
