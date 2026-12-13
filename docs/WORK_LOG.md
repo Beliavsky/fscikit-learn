@@ -25507,3 +25507,21 @@ Both profiles passed 11 suites, 2 guards, 160 new cases (120 expected score-fail
 
 2026-12-12: frozen supervised read-only dense/CSR score bridges and generalized matrix accuracy completed.
 Both profiles passed 11 suites, 5 guards, 352 new cases (8 expected Tweedie column-truth rejections), 160 ensemble and 96 mutable predictor retained cases. Max error 8.881784197001252e-16. Inputs/artifacts/binaries/evidence 548/346/28/4809; removed owned workspace 1292893928 logical bytes. Initial supervised dispatch, bridge signature and regression-response failures retained. Broader API/storage/composition and recovery work remains.
+
+
+### 2026-12-13 SelectFromModel ensemble and missing-value delegation
+
+Implemented estimator-owned training validation, dynamic constructor tags,
+sparse and joint tree/forest/bagging adapters, clean HGB/bagging clones, and
+prefit fitted feature widths. Corrected the linear coefficient feature axis
+using a raw sklearn Ridge prefit failure. Added two drivers, a public facade
+smoke test and reproducible checked/O3 validation with six rejection pairs.
+Both checked and O3 profiles passed ten suites, the prefit smoke case, six
+paired rejection guards, 276 new numerical configurations and 927 retained
+incremental cases each. Maximum new error was 4.440892098500626e-16;
+retained maximum was 1.3322676295501878e-15. All 535 input,
+344 artifact and 26 binary hashes passed. The owned workspace
+was removed (862510740 logical bytes), and all 3319 retained
+evidence hashes passed after cleanup.
+No external algorithms or dependency added; MIT and upstream BSD notices
+retained. Broader API/composition parity remains outstanding.

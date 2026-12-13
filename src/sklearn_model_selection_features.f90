@@ -1,6 +1,11 @@
 ! SelectFromModel contracts: sklearn 1.6.1 feature_selection/_from_model.py
 ! and _base.py (BSD-3-Clause). Native adapters are original MIT contributions.
 module sklearn_model_selection_features
+  use sklearn_recursive_bases,only:recursive_allows_nan
+  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier,reset_hist_boosting_fit
+  use sklearn_bagging,only:bagging_regressor,bagging_classifier,reset_bagging_fit
+  use sklearn_matrix_regression,only:fit_matrix_regressor
+  use sklearn_matrix_classification,only:fit_matrix_classifier
   use sklearn_adaboost,only:adaboost_classifier
   use sklearn_adaboost_regression,only:adaboost_regressor
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit
@@ -92,6 +97,42 @@ module sklearn_model_selection_features
     procedure :: threshold_value,feature_importances
   end type
 contains
+  subroutine feature_shape(x,n)
+    real(dp),intent(in)::x(:,:)
+    integer,optional,intent(in)::n
+    call require(size(x,1)>0.and.size(x,2)>0,'SelectFromModel input must be nonempty')
+    if(present(n))call require(size(x,1)==n,'SelectFromModel target count mismatch')
+  end subroutine
+  logical function allows_nan(self)result(ok)
+    class(select_from_model),intent(in)::self
+    ok=.false.
+    if(allocated(self%estimator))then
+      ok=recursive_allows_nan(self%estimator)
+    else if(allocated(self%estimator_))then
+      ok=recursive_allows_nan(self%estimator_)
+    endif
+  end function
+  integer function learned_features(model,fallback)result(n)
+    class(*),intent(in)::model
+    integer,intent(in)::fallback
+    n=fallback
+    select type(model)
+    class is(linear_regression)
+      if(allocated(model%coef_))n=size(model%coef_)
+      if(model%matrix_target_.and.allocated(model%coef_matrix_))n=size(model%coef_matrix_,2)
+    class is(elastic_net)
+      if(allocated(model%coef_))n=size(model%coef_)
+      if(model%matrix_target_.and.allocated(model%coef_matrix_))n=size(model%coef_matrix_,2)
+    class is(decision_tree_regressor);n=model%n_features_in_
+    class is(decision_tree_classifier);n=model%n_features_in_
+    class is(random_forest_regressor);n=model%n_features_in_
+    class is(random_forest_classifier);n=model%n_features_in_
+    type is(hist_gradient_boosting_regressor);n=model%n_features_in_
+    type is(hist_gradient_boosting_classifier);n=model%n_features_in_
+    type is(bagging_regressor);n=model%n_features_in_
+    type is(bagging_classifier);n=model%n_features_in_
+    end select
+  end function
   subroutine controls(self)
     class(select_from_model), intent(in) :: self
     call require(count([associated(self%max_features_func),associated(self%max_features_csr_func), &
@@ -115,6 +156,8 @@ contains
     logical :: fitted
     fitted=base_fitted(model)
     select type(model)
+    type is(bagging_regressor);fitted=allocated(model%estimators_)
+    type is(bagging_classifier);fitted=allocated(model%estimators_)
     class is(linear_regression)
       fitted=allocated(model%coef_)
       if(model%matrix_target_)fitted=allocated(model%coef_matrix_)
@@ -391,13 +434,13 @@ contains
     end if
     if(.not.first) then
       if(self%prefit)return
-      call check_x(x)
+      call feature_shape(x)
       call require(.not.present(estimator),'SelectFromModel cannot replace estimator during partial_fit')
       call require(size(x,2)==self%n_features_in_,'SelectFromModel partial_fit feature count mismatch')
       if(present(feature_names)) names=self%get_feature_names_out(feature_names)
       return
     end if
-    if(.not.self%prefit)call check_x(x)
+    if(.not.self%prefit)call feature_shape(x)
     if(present(estimator)) then
       if(allocated(self%estimator)) deallocate(self%estimator)
       allocate(self%estimator,source=estimator)
@@ -412,6 +455,7 @@ contains
     end if
     self%n_features_in_=size(x,2);self%max_features_=self%max_features
     if(self%prefit)then
+      self%n_features_in_=learned_features(self%estimator_,self%n_features_in_)
       select type(model=>self%estimator_)
       type is(mlp_classifier);self%n_features_in_=model%n_features_in_
       type is(mlp_regressor);self%n_features_in_=model%n_features_in_
@@ -476,6 +520,7 @@ contains
     end if
     self%n_features_in_=ncols;self%max_features_=self%max_features
     if(self%prefit)then
+      self%n_features_in_=learned_features(self%estimator_,self%n_features_in_)
       select type(model=>self%estimator_)
       type is(mlp_classifier);self%n_features_in_=model%n_features_in_
       type is(mlp_regressor);self%n_features_in_=model%n_features_in_
@@ -580,7 +625,6 @@ contains
       call validate_compressed_storage(x%n_rows,x%n_cols,x%indptr,x%indices,x%data)
       call require(x%n_rows>0.and.x%n_cols>0,'SelectFromModel training design must be nonempty')
       call require(size(y)==x%n_rows,'SelectFromModel target count mismatch')
-      call require(all(ieee_is_finite(x%data)),'SelectFromModel training design must be finite')
       call require(all(ieee_is_finite(y)),'SelectFromModel target must be finite')
       work=csr_active_prefix(x)
       if(is_classifier(self%estimator_))then
@@ -619,7 +663,6 @@ contains
       call validate_compressed_storage(x%n_rows,x%n_cols,x%indptr,x%indices,x%data)
       call require(x%n_rows>0.and.x%n_cols>0,'SelectFromModel training design must be nonempty')
       call require(size(y)==x%n_rows,'SelectFromModel target count mismatch')
-      call require(all(ieee_is_finite(x%data)),'SelectFromModel training design must be finite')
 
       work=csr_active_prefix(x)
       if(is_classifier(self%estimator_))then
@@ -668,7 +711,6 @@ contains
       call x%validate()
       call require(x%n_rows>0.and.x%n_cols>0,'SelectFromModel training design must be nonempty')
       call require(size(y)==x%n_rows,'SelectFromModel target count mismatch')
-      call require(all(ieee_is_finite(x%data)),'SelectFromModel training design must be finite')
       call require(all(ieee_is_finite(y)),'SelectFromModel target must be finite')
       work=csr_from_csc(x)
       if(is_classifier(self%estimator_))then
@@ -707,7 +749,6 @@ contains
       call x%validate()
       call require(x%n_rows>0.and.x%n_cols>0,'SelectFromModel training design must be nonempty')
       call require(size(y)==x%n_rows,'SelectFromModel target count mismatch')
-      call require(all(ieee_is_finite(x%data)),'SelectFromModel training design must be finite')
 
       work=csr_from_csc(x)
       if(is_classifier(self%estimator_))then
@@ -735,6 +776,9 @@ contains
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::weights(:)
     select type(model)
+    class is(decision_tree_regressor);call model%fit(x,y,weights)
+    class is(random_forest_regressor);call model%fit(x,y,weights)
+    type is(bagging_regressor);call model%fit(x,y,sample_weight=weights)
     type is(linear_regression);call model%fit(x,y,weights)
     type is(ridge);call model%fit(x,y,weights)
     class is(elastic_net_cv);call model%fit(x,y,weights)
@@ -760,6 +804,9 @@ contains
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::weights(:)
     select type(model)
+    class is(decision_tree_classifier);call model%fit(x,y,weights)
+    class is(random_forest_classifier);call model%fit(x,y,weights)
+    type is(bagging_classifier);call model%fit(x,y,sample_weight=weights)
     class is(logistic_regression);call model%fit(x,y,weights)
     type is(sgd_classifier);call model%fit(x,y,weights)
     type is(perceptron);call model%fit(x,y,weights)
@@ -789,7 +836,6 @@ contains
       call validate_compressed_storage(x%n_rows,x%n_cols,x%indptr,x%indices,x%data)
       call require(x%n_rows>0.and.x%n_cols>0,'SelectFromModel training design must be nonempty')
       call require(size(y,1)==x%n_rows.and.size(y,2)>0,'SelectFromModel target shape mismatch')
-      call require(all(ieee_is_finite(x%data)),'SelectFromModel training design must be finite')
       call require(all(ieee_is_finite(y)),'SelectFromModel target must be finite')
       work=csr_active_prefix(x)
       call fit_matrix_sparse(self%estimator_,work,y,sample_weight)
@@ -840,7 +886,6 @@ contains
       call x%validate()
       call require(x%n_rows>0.and.x%n_cols>0,'SelectFromModel training design must be nonempty')
       call require(size(y,1)==x%n_rows.and.size(y,2)>0,'SelectFromModel target shape mismatch')
-      call require(all(ieee_is_finite(x%data)),'SelectFromModel training design must be finite')
       call require(all(ieee_is_finite(y)),'SelectFromModel target must be finite')
       work=csr_from_csc(x)
       call fit_matrix_sparse(self%estimator_,work,y,sample_weight)
@@ -882,6 +927,12 @@ contains
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::weights(:)
     select type(model)
+      class is(decision_tree_regressor);call fit_matrix_regressor(model,x,y,weights)
+      class is(random_forest_regressor);call fit_matrix_regressor(model,x,y,weights)
+      type is(bagging_regressor);call fit_matrix_regressor(model,x,y,weights)
+      class is(decision_tree_classifier);call fit_matrix_classifier(model,x,y,weights)
+      class is(random_forest_classifier);call fit_matrix_classifier(model,x,y,weights)
+      type is(bagging_classifier);call fit_matrix_classifier(model,x,y,weights)
     type is(linear_regression);call model%fit(x,y,weights)
     type is(ridge);call model%fit(x,y,weights)
     class is(elastic_net_cv);call model%fit(x,y,weights)
@@ -918,6 +969,7 @@ contains
     class(*), intent(in) :: model
     classifier=base_supported(model,.true.)
     select type(model)
+    type is(bagging_classifier);classifier=.true.
     class is(random_forest_classifier)
       classifier=.true.
     type is(gradient_boosting_classifier)
@@ -930,6 +982,7 @@ contains
     real(dp), optional, intent(in) :: sample_weight(:)
     real(dp) :: weights(size(y))
     select type(model)
+    type is(bagging_regressor);call model%fit(x,y,sample_weight=sample_weight)
     type is(linear_regression)
       call weighted_fit(0._dp)
     type is(ridge)
@@ -973,6 +1026,7 @@ contains
     integer, intent(in) :: y(:)
     real(dp), optional, intent(in) :: sample_weight(:)
     select type(model)
+    type is(bagging_classifier);call model%fit(x,y,sample_weight=sample_weight)
     class is(random_forest_classifier)
       call model%fit(x,y,sample_weight)
     type is(gradient_boosting_classifier)
@@ -992,6 +1046,7 @@ contains
     call reset_mlp_fit(model)
     call reset_boosting_fit(model)
     call reset_forest_fit(model)
+    call reset_hist_boosting_fit(model);call reset_bagging_fit(model)
     select type(model)
     class is(elastic_net)
       if(allocated(model%coef_))deallocate(model%coef_)
@@ -1034,7 +1089,7 @@ contains
     type(feature_string), optional, intent(in) :: feature_names(:)
     call prepare(self,x,estimator,feature_names)
     if(.not.self%prefit) then
-      call check_xy(x,size(y));call require(all(ieee_is_finite(y)),'SelectFromModel target must be finite')
+      call feature_shape(x,size(y));call require(all(ieee_is_finite(y)),'SelectFromModel target must be finite')
       if(is_classifier(self%estimator_)) then
         call require(all(y>=-real(huge(1),dp)-1).and.all(y<=real(huge(1),dp)), &
           'SelectFromModel classifier label exceeds integer range')
@@ -1054,7 +1109,7 @@ contains
     type(feature_string), optional, intent(in) :: feature_names(:)
     call prepare(self,x,estimator,feature_names)
     if(.not.self%prefit) then
-      call check_xy(x,size(y))
+      call feature_shape(x,size(y))
       if(is_classifier(self%estimator_)) then
         call fit_classifier_model(self%estimator_,x,y,sample_weight)
       else
@@ -1081,6 +1136,12 @@ contains
     call prepare(self,x,estimator,feature_names)
     if(.not.self%prefit) then
       select type(model=>self%estimator_)
+      class is(decision_tree_regressor);call fit_matrix_regressor(model,x,y,sample_weight)
+      class is(random_forest_regressor);call fit_matrix_regressor(model,x,y,sample_weight)
+      type is(bagging_regressor);call fit_matrix_regressor(model,x,y,sample_weight)
+      class is(decision_tree_classifier);call fit_matrix_classifier(model,x,y,sample_weight)
+      class is(random_forest_classifier);call fit_matrix_classifier(model,x,y,sample_weight)
+      type is(bagging_classifier);call fit_matrix_classifier(model,x,y,sample_weight)
       type is(linear_regression)
         call model%fit(x,y,sample_weight)
       type is(ridge)
@@ -1296,7 +1357,6 @@ contains
     call validate_compressed_storage(x%n_rows,x%n_cols,x%indptr,x%indices,x%data)
     call require(x%n_rows>0.and.x%n_cols>0,'SelectFromModel partial_fit design must be nonempty')
     call require(x%n_rows==rows,'SelectFromModel partial_fit target count mismatch')
-    call require(all(ieee_is_finite(x%data)),'SelectFromModel partial_fit design must be finite')
     work=csr_active_prefix(x)
   end function
   subroutine partial_fit_regression_csr(self,x,y,sample_weight,feature_names,classes)
@@ -1412,7 +1472,6 @@ contains
     call x%validate()
     call require(x%n_rows>0.and.x%n_cols>0,'SelectFromModel partial_fit design must be nonempty')
     call require(x%n_rows==rows,'SelectFromModel partial_fit target count mismatch')
-    call require(all(ieee_is_finite(x%data)),'SelectFromModel partial_fit design must be finite')
     work=csr_from_csc(x)
   end function
   subroutine partial_fit_regression_csc(self,x,y,sample_weight,feature_names,classes)
@@ -1553,7 +1612,7 @@ contains
     integer::i,k,n,j
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     call validate_compressed_storage(x%n_rows,x%n_cols,x%indptr,x%indices,x%data)
-    call require(all(ieee_is_finite(x%data)),'SelectFromModel transform contains nonfinite values')
+    if(.not.allows_nan(self))call require(all(ieee_is_finite(x%data)),'SelectFromModel transform contains nonfinite values')
     mask=self%get_support();work=csr_active_prefix(x)
     call require(work%n_rows>0.and.work%n_cols>0,'SelectFromModel selector X must be nonempty')
     call require(work%n_cols==size(mask),'SelectFromModel selector feature count mismatch')
@@ -1617,7 +1676,9 @@ contains
     integer, allocatable :: indices(:)
     logical, allocatable :: mask(:)
     integer :: i
-    call check_x(x);mask=self%get_support()
+    call feature_shape(x)
+    if(.not.allows_nan(self))call check_x(x)
+    mask=self%get_support()
     call require(size(x,2)==size(mask),'SelectFromModel transform feature count mismatch')
     indices=pack([(i,i=1,size(mask))],mask);z=x(:,indices)
   end function

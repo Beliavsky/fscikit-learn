@@ -33814,3 +33814,32 @@ The owned workspace was removed (1292893928 logical bytes), and all
 external algorithm or dependency was added. Other storage/composition
 contracts, dynamic tags and broader exception recovery remain work; this
 entry does not claim complete FrozenEstimator or sklearn API parity.
+
+
+### SelectFromModel ensemble and missing-value delegation (2026-12-13)
+
+Added estimator-owned feature validation, constructor-tag-dependent
+transform validation, sparse tree/forest/bagging dispatch, joint targets,
+and clean histogram-boosting/bagging cloning. Prefit tree, ensemble and
+linear models retain their actual fitted feature width even when supplied
+a smaller dummy fit matrix. Matrix linear coefficient width uses the
+feature axis, not the target axis.
+
+The reference corpus covers 276 configurations: weighted regression and
+classification; dense/CSR/CSC fits where supported; clean/missing designs;
+vector-only and joint-target base contracts; prefit/refit; median threshold;
+capped/uncapped selection; callback/automatic importances; dense/sparse
+transforms and inverses; and permissive nonfinite transforms. Six paired
+Source/native rejection guards cover strict Ridge NaNs, tree infinity,
+sparse tree NaNs, invalid weights, dense inverse NaNs and constructor
+criterion changes. The retained incremental corpus exercises 927 cases
+(705 accepted and 222 expected rejections). No estimator names or external
+algorithms are added; this is broader support within existing algorithms.
+
+Both checked and O3 profiles passed ten suites, the prefit smoke case, six
+paired rejection guards, 276 new numerical configurations and 927 retained
+incremental cases each. Maximum new error was 4.440892098500626e-16;
+retained maximum was 1.3322676295501878e-15. All 535 input,
+344 artifact and 26 binary hashes passed. The owned workspace
+was removed (862510740 logical bytes), and all 3319 retained
+evidence hashes passed after cleanup.

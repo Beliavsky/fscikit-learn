@@ -13814,3 +13814,31 @@ before removing the complete owned workspace (1292893928 logical bytes).
 All 4809 retained evidence hashes passed after cleanup; status=passed,
 workspace_removed=true, post_cleanup_hash_audit=passed. Broader unsupported
 interfaces and exception recovery remain separate work.
+
+
+### SelectFromModel ensemble and missing-value validation (2026-12-13)
+
+Run validation/build_model_selector_nan.py, then
+validation/check_model_selector_nan.py using Python with sklearn 1.6.1.
+The public fpm consumer runs ten suites. The checker reruns them with the
+changed module compiled at O3, verifies module hashes, and compares both
+profiles against unmodified installed sklearn source. It also runs six
+paired rejection guards, the prefit smoke case and the retained incremental
+selector corpus. New numerical gates remain rtol=2e-8, atol=2e-9; retained
+incremental gates remain rtol=2e-8, atol=2e-10, with exact discrete checks.
+
+Reports are retained in validation/results/model_selector_nan.
+initial_model_selector_validation preserves the original missing-feature
+rejection; initial_inverse_guard preserves a corrected test whose NaN
+column was not selected; initial_prefit_linear_width preserves the matrix
+coefficient feature-axis bug and its failing Ridge prefit case. The checker
+audits captured inputs, artifacts, binaries and retained evidence before
+removing the entire verified owned temporary workspace.
+
+Both checked and O3 profiles passed ten suites, the prefit smoke case, six
+paired rejection guards, 276 new numerical configurations and 927 retained
+incremental cases each. Maximum new error was 4.440892098500626e-16;
+retained maximum was 1.3322676295501878e-15. All 535 input,
+344 artifact and 26 binary hashes passed. The owned workspace
+was removed (862510740 logical bytes), and all 3319 retained
+evidence hashes passed after cleanup.

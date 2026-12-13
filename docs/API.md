@@ -23216,3 +23216,24 @@ as {2,3} or {-1,1} are accepted; continuous or multiclass-multioutput truths
 are rejected. Nested frozen wrappers and frozen/pipeline compositions keep
 borrowed fitted state while using the effective estimator's score. These
 are typed API adaptations, not additional estimator algorithms.
+
+
+### SelectFromModel ensemble and missing-value delegation (2026-12-13)
+
+SelectFromModel delegates training feature validation to its supported base
+estimator. Transform reads the constructor estimator's current allow_nan
+tag, preserving NaNs and infinities when that tag permits them. This does
+not relax the base estimator's own fitting constraints. Dense inverse
+transform still requires finite values; sparse inverse transform preserves
+stored values.
+
+Dense, CSR and CSC fitting now dispatch tree, forest and bagging bases,
+including supported joint targets. Histogram boosting and bagging clones
+drop learned warm-start state before fitting. Histogram boosting and
+bagging still need an explicit importance callback because they do not
+expose the automatic feature-importance attribute. Prefit selectors obtain
+feature width from the fitted estimator, including matrix coefficient
+width, rather than an unrelated matrix supplied to the selector's fit.
+These changes extend existing sklearn algorithms; they add no estimator
+name or external algorithm. General dotted importance getters and broader
+composition/API parity remain separate work.

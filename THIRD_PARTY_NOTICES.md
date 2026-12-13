@@ -5530,3 +5530,10 @@ Frozen supervised score/response adapters (2026-12-12) follow scikit-learn
 metrics/_regression.py and linear_model/_glm/glm.py. Existing scikit-learn
 BSD-3-Clause notices remain in force. Original typed read-only bridges and
 Fortran integration/tests are MIT; upstream notices remain retained.
+
+
+SelectFromModel ensemble/missing-value adapters (2026-12-13) follow
+scikit-learn 1.6.1 feature_selection/_from_model.py,
+feature_selection/_base.py and utils/_tags.py. Existing scikit-learn
+BSD-3-Clause attribution remains in force. Native typed dispatch,
+cloning adapters and integration tests are original MIT contributions.
