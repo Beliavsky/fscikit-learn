@@ -1471,13 +1471,30 @@ contains
     real(dp),intent(in)::y(:,:),sample_weight
     call ransac_fit_common(self,y,.true.,spread(sample_weight,1,size(y,1)),sparse=csr_from_csc(x))
   end subroutine
+  recursive subroutine ransac_validate_csc_query(self,x)
+    class(ransac_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    call x%validate()
+    ! Converting CSC to CSR discards unused capacity. Direct linear bases
+    ! inspect that capacity at query time, unlike the outer RANSAC fit check.
+    if(allocated(self%base_estimator_))then
+      select type(model=>self%base_estimator_)
+      type is(ransac_regressor)
+        call ransac_validate_csc_query(model,x)
+      class is(linear_regression)
+        call require(all(ieee_is_finite(x%data)),'linear RANSAC base CSC query data must be finite')
+      end select
+    else
+      call require(all(ieee_is_finite(x%data)),'LinearRegression CSC query data must be finite')
+    endif
+  end subroutine
   recursive function ransac_predict_csc(self,x)result(y)
     class(ransac_regressor),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp)::y(x%n_rows)
     type(ieee_status_type)::status
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
-    call x%validate();call require(all(ieee_is_finite(x%data)),'RANSAC CSC query data must be finite')
+    call ransac_validate_csc_query(self,x)
     y=self%predict(csr_from_csc(x));call ieee_set_status(status)
   end function
   recursive function ransac_predict_csc_matrix(self,x)result(y)
@@ -1486,7 +1503,7 @@ contains
     real(dp),allocatable::y(:,:)
     type(ieee_status_type)::status
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
-    call x%validate();call require(all(ieee_is_finite(x%data)),'RANSAC CSC query data must be finite')
+    call ransac_validate_csc_query(self,x)
     y=self%predict_matrix(csr_from_csc(x));call ieee_set_status(status)
   end function
   recursive real(dp)function ransac_score_csc(self,x,y,sample_weight)result(value)
@@ -1496,7 +1513,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     type(ieee_status_type)::status
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
-    call x%validate();call require(all(ieee_is_finite(x%data)),'RANSAC CSC query data must be finite')
+    call ransac_validate_csc_query(self,x)
     value=self%score(csr_from_csc(x),y,sample_weight);call ieee_set_status(status)
   end function
   recursive real(dp)function ransac_score_csc_matrix(self,x,y,sample_weight)result(value)
@@ -1506,7 +1523,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     type(ieee_status_type)::status
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
-    call x%validate();call require(all(ieee_is_finite(x%data)),'RANSAC CSC query data must be finite')
+    call ransac_validate_csc_query(self,x)
     value=self%score(csr_from_csc(x),y,sample_weight);call ieee_set_status(status)
   end function
   recursive function ransac_csr_rows(x,rows)result(subset)
@@ -1712,11 +1729,11 @@ contains
     call require(present(dense).neqv.present(sparse),'RANSAC requires one feature representation')
     n=size(y,1);call check_x(y)
     if(present(dense))then
-      call check_xy(dense,n);p=size(dense,2)
+      p=size(dense,2)
+      call require(size(dense,1)==n.and.n>0.and.p>0,'invalid RANSAC dense shape')
     else
       call sparse%validate();p=sparse%n_cols
       call require(sparse%n_rows==n.and.n>0.and.p>0,'invalid RANSAC CSR shape')
-      call require(all(ieee_is_finite(sparse%data)),'RANSAC CSR data must be finite')
     end if
     if(present(sample_weight))then
       call require(size(sample_weight)==n,'RANSAC sample_weight length mismatch')

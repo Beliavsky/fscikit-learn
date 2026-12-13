@@ -25795,3 +25795,30 @@ configurations, at their existing gates. All 547 captured input,
 owned workspace was removed (1259612903 logical bytes); all 4191
 retained evidence hashes passed after cleanup and again in an independent
 surviving-file audit.
+
+
+## 2026-12-13: RANSAC estimator-owned feature validation
+
+Replaced RANSAC's outer dense/CSR finiteness rejection with structural and
+shape validation, matching sklearn 1.6.1's deferred feature checks. Supported
+tree, repair-transform and feature-ignoring Dummy graphs now handle their own
+NaN/Inf domains; targets and weights still require finite values. Callbacks
+retain original subsets. CSC query conversion retains full-buffer finiteness
+checks for direct linear bases, including unused capacity, after two retained
+query_nan_tail failures exposed premature truncation. Preserved both the old
+finite-gate rejection and intermediate CSC regression evidence. Arbitrary
+composed CSC unused-capacity validation remains explicitly documented.
+
+Added a public smoke, reference driver, thirteen paired guards and fresh-fpm/
+checked/O3 validation tools. Added sklearn BSD attribution; native additions
+remain MIT. No estimator outside sklearn was introduced.
+
+Validation completed with eight public suites and thirteen paired guards in
+each checked/single-module-O3 profile. Both profiles passed all 1,008 new
+configurations (464 accepted, 544 matching rejections, including 272 query
+rejections after matching successful fit state); new maximum absolute error
+was 1.7763568394002505e-15. Both also passed the existing 306 CSC and 522
+configured-base RANSAC cases at their unchanged gates. All 544 input,
+344 artifact and 24 binary hashes passed. The verified owned workspace was
+removed (864446431 logical bytes); all 9263 retained evidence hashes passed
+after cleanup and in an independent surviving-file audit with all 544 inputs.

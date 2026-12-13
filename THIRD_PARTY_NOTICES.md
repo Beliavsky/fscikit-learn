@@ -5601,3 +5601,9 @@ linear_model/_ransac.py, pipeline.py, linear_model/_base.py and _ridge.py.
 Existing scikit-learn BSD-3-Clause attribution remains retained. Native typed
 estimator storage, callback/rank adapters, clone integration and tests are
 original MIT contributions.
+
+
+RANSAC estimator-owned feature validation (2026-12-13) follows scikit-learn
+1.6.1 linear_model/_ransac.py and the existing estimator-specific validation
+contracts. Existing scikit-learn BSD-3-Clause notices remain retained. Native
+shape/storage dispatch and integration validation are original MIT contributions.

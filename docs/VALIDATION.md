@@ -14185,3 +14185,51 @@ configurations, at their existing gates. All 547 captured input,
 owned workspace was removed (1259612903 logical bytes); all 4191
 retained evidence hashes passed after cleanup and again in an independent
 surviving-file audit.
+
+
+### Delegated RANSAC nonfinite validation (2026-12-13)
+
+Run validation/build_ransac_nonfinite.py and
+validation/check_ransac_nonfinite.py with the documented Windows toolchain.
+A fresh public fpm consumer runs eight suites. Checked and single-module O3
+profiles compare 1,008 new configurations over estimator kind, target width,
+NaN/Inf/mixed features, dense/CSR/CSC storage, two seeds, fit weights,
+data-validation callbacks and dirty-fit versus clean-fit/dirty-query phases.
+The corpus uses dense NaN-capable tree Pipelines, explicit dense/CSR repair
+callbacks before Ridge, feature-ignoring Dummy graphs, strict Ridge and the
+default OLS estimator. A rejected query must retain the exact fitted mask and
+trial/skip counters, so a premature fit rejection cannot masquerade as parity.
+
+Thirteen paired guards retain finite target/weight, nonempty shape and
+consistent sample-count checks, plus unused CSC NaN query-capacity rejection
+for OLS/Ridge across vector/matrix predict and score entry points. The existing 522 configured-base and 306 legacy CSC
+RANSAC cases remain in both profiles at their original gates. New numerical
+gates are rtol=2e-8 and atol=2e-9; masks and counters are exact. Source is raw
+sklearn 1.6.1 without adjusted oracles or numerical replay. Native failures
+must be controlled fscikit-learn errors, with no SIGFPE/runtime bounds errors.
+
+Evidence lives in validation/results/ransac_nonfinite. initial_finite_gate
+retains the prior HEAD module, compile log and a reproduced rejection for a
+CSC Pipeline/Dummy example now accepted by the new smoke. The public module
+specification was compared directly; distinct baseline module hashes are
+retained rather than assumed identical. O3 verifies current module-interface
+hash equality. Inputs, artifacts, binaries and evidence are audited before
+removing the verified complete owned workspace, then retained evidence is
+checked again after cleanup.
+
+Validation completed with eight public suites and thirteen paired guards in
+each checked/single-module-O3 profile. Both profiles passed all 1,008 new
+configurations (464 accepted, 544 matching rejections, including 272 query
+rejections after matching successful fit state); new maximum absolute error
+was 1.7763568394002505e-15. Both also passed the existing 306 CSC and 522
+configured-base RANSAC cases at their unchanged gates. All 544 input,
+344 artifact and 24 binary hashes passed. The verified owned workspace was
+removed (864446431 logical bytes); all 9263 retained evidence hashes passed
+after cleanup and in an independent surviving-file audit with all 544 inputs.
+
+initial_inactive_query_tail retains the first failed retained CSC batch and
+its source snapshot: removing the unconditional CSC gate initially hid unused
+NaN capacity from direct linear bases. The final implementation checks that
+buffer for direct linear bases before converting active storage, and eight
+additional OLS/Ridge vector/matrix predict/score guards exercise the correction.
+Arbitrary composed CSC unused-capacity validation remains a documented gap.

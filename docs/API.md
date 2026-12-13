@@ -23476,6 +23476,27 @@ from OLS/target-wrapper matrix output; unknown broader rank contracts remain
 work. Scalar GLM fits and the validated vector/matrix routes are documented
 in the validation corpus. No new estimator algorithm is introduced.
 
-RANSAC's existing finite-input validation remains in this increment; broader
-NaN/Inf delegation to configured bases remains work. This is separate from
-whether a configured leaf can accept such data on its own.
+RANSAC validates feature dimensions/storage and defers feature finiteness to
+its actual estimator, matching sklearn 1.6.1. Targets and supplied weights
+retain their finite-value checks. Query validation is likewise estimator-owned.
+
+
+### Estimator-owned RANSAC feature validation (2026-12-13)
+
+RANSAC fitting retains nonempty shape, sample-count and compressed-storage
+checks while allowing its candidate to validate feature values. Dense trees
+can therefore use NaNs, explicit repairing transforms can replace NaN/Inf
+before a strict regressor, and feature-ignoring DummyRegressor graphs can
+accept such values. Strict regressors still reject unsupported input through
+their own fit/predict checks. CSC queries defer to the fitted base's feature
+domain. Direct linear bases (including default OLS) inspect the full allocated
+CSC data buffer before conversion, retaining rejection of unused NaN capacity.
+Composed estimators currently receive active CSC storage converted to CSR;
+parity for unused nonfinite CSC capacity inside arbitrary compositions is not
+claimed. Target/weight finiteness and validation callbacks are retained.
+Data callbacks see the original selected subset before estimator fitting.
+
+A successful fit does not imply every query is accepted: the selected model
+controls query-domain checks. Sparse and dense trees retain their different
+Source NaN contracts. Existing metadata-request, direct-base, rank and
+read-only-query adapters remain as documented above.

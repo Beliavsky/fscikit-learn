@@ -34115,3 +34115,28 @@ configurations, at their existing gates. All 547 captured input,
 owned workspace was removed (1259612903 logical bytes); all 4191
 retained evidence hashes passed after cleanup and again in an independent
 surviving-file audit.
+
+
+### RANSAC estimator-owned feature domains (2026-12-13)
+
+RANSAC delegates feature finiteness to its candidate and fitted estimator,
+retaining dimensional/storage/target/weight checks. This enables supported
+dense tree NaNs, explicit repair transforms and feature-ignoring dummy graphs
+without granting those inputs to strict regressors. Dense/CSR/CSC fit and
+query paths share this dispatch, including clean-fit/nonfinite-query cases.
+Callback subsets retain original values and selection order. No new estimator
+name or external algorithm is introduced.
+
+Direct linear CSC queries retain full-buffer finiteness checks, including
+unused capacity. Arbitrary composed CSC queries currently use converted active
+CSR storage; unused-capacity validation in those compositions remains open.
+
+Validation completed with eight public suites and thirteen paired guards in
+each checked/single-module-O3 profile. Both profiles passed all 1,008 new
+configurations (464 accepted, 544 matching rejections, including 272 query
+rejections after matching successful fit state); new maximum absolute error
+was 1.7763568394002505e-15. Both also passed the existing 306 CSC and 522
+configured-base RANSAC cases at their unchanged gates. All 544 input,
+344 artifact and 24 binary hashes passed. The verified owned workspace was
+removed (864446431 logical bytes); all 9263 retained evidence hashes passed
+after cleanup and in an independent surviving-file audit with all 544 inputs.
