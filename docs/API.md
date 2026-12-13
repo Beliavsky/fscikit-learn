@@ -23237,3 +23237,24 @@ width, rather than an unrelated matrix supplied to the selector's fit.
 These changes extend existing sklearn algorithms; they add no estimator
 name or external algorithm. General dotted importance getters and broader
 composition/API parity remain separate work.
+
+
+### SelectFromModel SVM coefficients (2026-12-13)
+
+SelectFromModel can obtain coefficient importances from LinearSVC,
+LinearSVR and linear-kernel SVC, NuSVC, SVR and NuSVR. Sparse fitting
+dispatches to the existing CSR estimator methods (CSC is converted to CSR).
+Prefit metadata uses the fitted SVM's actual input width. Non-prefit kernel
+SVM clones drop learned state. LinearSVC with penalty='l1' uses the default
+1e-5 selection threshold, following sklearn's penalty-based rule.
+
+In sklearn 1.6.1, automatic/coef_ importance extraction from a sparse-fitted
+kernel SVM fails in the array norm machinery. Native direct extraction
+rejects this case too. Use importance_getter='callback' with a callback
+returning a dense coefficient array to follow the Source workaround.
+The callback's matrix flag must describe its returned coefficient rank;
+CSR regression coefficients have a row axis, unlike dense SVR's vector.
+Nonlinear kernels still lack automatic coefficient importances; explicit
+callbacks retain their existing contract. Joint targets remain restricted
+to one column for these SVM bases. These are existing sklearn estimator
+composition paths, not additional algorithms.

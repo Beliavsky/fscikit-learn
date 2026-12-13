@@ -33843,3 +33843,37 @@ retained maximum was 1.3322676295501878e-15. All 535 input,
 344 artifact and 26 binary hashes passed. The owned workspace
 was removed (862510740 logical bytes), and all 3319 retained
 evidence hashes passed after cleanup.
+
+
+### SelectFromModel SVM coefficient adapters (2026-12-13)
+
+Added coefficient extraction for LinearSVC/LinearSVR and linear-kernel
+SVC/NuSVC/SVR/NuSVR, sparse training dispatch, fitted-width metadata and
+constructor-only kernel-SVM cloning. LinearSVC's L1 default threshold now
+follows its penalty. The existing importance callback can explicitly
+convert sparse kernel coefficients to arrays. Direct automatic/coef_
+extraction rejects sparse kernel coefficients, matching sklearn 1.6.1's
+array-norm failures; this is not silently advertised as an API extension.
+
+The new corpus covers 324 configurations: 228 numerical matches and 96
+expected sparse-coefficient rejections. It spans dense/CSR/CSC, vector and
+column truths, prefit/refit, optional weights, automatic/explicit/callback
+getters, thresholds, coefficient norms and caps. Default-limit NuSVC uses
+separable labels; default-limit NuSVR uses Source's default tolerance.
+Additional hard NuSVC and tight-tolerance NuSVR fixtures retain explicit
+1000-iteration limits, with exact fitted status/iteration comparisons.
+Numerical comparison gates remain unchanged. Five paired rejection guards
+cover nonlinear automatic importance, multioutput truths, nonfinite fit
+input, a missing feature_importances_ attribute and unfitted prefit models.
+The previous 276 missing-value/ensemble selector cases remain retained.
+No estimator name or external algorithm was added; broader composition
+and importance-getter paths remain outstanding.
+
+Both checked and changed-module O3 profiles passed nine suites, a retained
+prefit smoke case, five paired rejection guards, 324 new SVM configurations
+(228 numerical matches plus 96 specified rejections) and 276 retained
+missing-value/ensemble configurations each. Maximum new absolute error was
+2.9802322387695312e-08; all unchanged relative/absolute gates passed.
+All 537 input, 344 artifact and 24 binary hashes passed.
+The complete owned workspace was removed (620885282 logical bytes),
+and all 6718 retained evidence hashes passed after cleanup.

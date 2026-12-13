@@ -1,6 +1,9 @@
 ! SelectFromModel contracts: sklearn 1.6.1 feature_selection/_from_model.py
 ! and _base.py (BSD-3-Clause). Native adapters are original MIT contributions.
 module sklearn_model_selection_features
+  use sklearn_svm,only:linear_svc,linear_svr,svc,nu_svc,svr,nu_svr,reset_svc_fit
+  use sklearn_nu_classification,only:reset_nu_svc_fit
+  use sklearn_svm_clone,only:reset_svm_regression_clone
   use sklearn_recursive_bases,only:recursive_allows_nan
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier,reset_hist_boosting_fit
   use sklearn_bagging,only:bagging_regressor,bagging_classifier,reset_bagging_fit
@@ -117,6 +120,12 @@ contains
     integer,intent(in)::fallback
     n=fallback
     select type(model)
+    type is(linear_svc);n=model%n_features_in_
+    type is(linear_svr);n=model%n_features_in_
+    type is(svc);n=model%n_features_in_
+    type is(nu_svc);n=model%n_features_in_
+    type is(svr);n=model%n_features_in_
+    type is(nu_svr);n=model%n_features_in_
     class is(linear_regression)
       if(allocated(model%coef_))n=size(model%coef_)
       if(model%matrix_target_.and.allocated(model%coef_matrix_))n=size(model%coef_matrix_,2)
@@ -192,6 +201,37 @@ contains
       call self%importance_func(model,values,matrix)
     else
       select type(model)
+      type is(linear_svc)
+        if(allocated(model%coef_))values=model%coef_
+        matrix=.true.
+      type is(linear_svr)
+        if(allocated(model%coef_))vector=model%coef_
+      type is(svc)
+        if(model%kernel=='linear')then
+          if(allocated(model%coef_))values=model%coef_
+          matrix=.true.
+          call require(.not.allocated(model%coef_csr_), &
+            'SelectFromModel sklearn 1.6.1 sparse kernel coefficients require an array callback')
+        endif
+      type is(nu_svc)
+        if(model%kernel=='linear')then
+          if(allocated(model%coef_))values=model%coef_
+          matrix=.true.
+          call require(.not.allocated(model%coef_csr_), &
+            'SelectFromModel sklearn 1.6.1 sparse kernel coefficients require an array callback')
+        endif
+      type is(svr)
+        if(model%kernel=='linear')then
+          if(allocated(model%coef_))vector=model%coef_
+          call require(.not.allocated(model%coef_csr_), &
+            'SelectFromModel sklearn 1.6.1 sparse kernel coefficients require an array callback')
+        endif
+      type is(nu_svr)
+        if(model%kernel=='linear')then
+          if(allocated(model%coef_))vector=model%coef_
+          call require(.not.allocated(model%coef_csr_), &
+            'SelectFromModel sklearn 1.6.1 sparse kernel coefficients require an array callback')
+        endif
       class is(linear_regression)
         if(model%matrix_target_)then
           if(allocated(model%coef_matrix_))values=model%coef_matrix_
@@ -314,6 +354,8 @@ contains
     class(*), intent(in) :: model
     l1=.false.
     select type(model)
+    type is(linear_svc)
+      l1=model%penalty=='l1'
     type is(lasso)
       l1=.true.
     type is(lasso_cv)
@@ -776,6 +818,9 @@ contains
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::weights(:)
     select type(model)
+    type is(linear_svr);call model%fit(x,y,weights)
+    type is(svr);call model%fit(x,y,weights)
+    type is(nu_svr);call model%fit(x,y,weights)
     class is(decision_tree_regressor);call model%fit(x,y,weights)
     class is(random_forest_regressor);call model%fit(x,y,weights)
     type is(bagging_regressor);call model%fit(x,y,sample_weight=weights)
@@ -804,6 +849,9 @@ contains
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::weights(:)
     select type(model)
+    type is(linear_svc);call model%fit(x,y,weights)
+    type is(svc);call model%fit(x,y,weights)
+    type is(nu_svc);call model%fit(x,y,weights)
     class is(decision_tree_classifier);call model%fit(x,y,weights)
     class is(random_forest_classifier);call model%fit(x,y,weights)
     type is(bagging_classifier);call model%fit(x,y,sample_weight=weights)
@@ -1047,6 +1095,11 @@ contains
     call reset_boosting_fit(model)
     call reset_forest_fit(model)
     call reset_hist_boosting_fit(model);call reset_bagging_fit(model)
+    call reset_svm_regression_clone(model)
+    select type(model)
+    type is(svc);call reset_svc_fit(model)
+    type is(nu_svc);call reset_nu_svc_fit(model)
+    end select
     select type(model)
     class is(elastic_net)
       if(allocated(model%coef_))deallocate(model%coef_)

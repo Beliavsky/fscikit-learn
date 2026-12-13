@@ -5537,3 +5537,10 @@ scikit-learn 1.6.1 feature_selection/_from_model.py,
 feature_selection/_base.py and utils/_tags.py. Existing scikit-learn
 BSD-3-Clause attribution remains in force. Native typed dispatch,
 cloning adapters and integration tests are original MIT contributions.
+
+
+SelectFromModel SVM coefficient adapters (2026-12-13) follow scikit-learn
+1.6.1 feature_selection/_from_model.py, feature_selection/_base.py and
+svm/_base.py/_classes.py, including the sparse-coefficient callback
+workaround. Existing scikit-learn, LIBSVM and LIBLINEAR BSD notices remain
+retained. Native typed dispatch and integration tests are MIT contributions.

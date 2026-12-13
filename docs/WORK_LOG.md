@@ -25525,3 +25525,25 @@ was removed (862510740 logical bytes), and all 3319 retained
 evidence hashes passed after cleanup.
 No external algorithms or dependency added; MIT and upstream BSD notices
 retained. Broader API/composition parity remains outstanding.
+
+
+### 2026-12-13 SelectFromModel SVM coefficient adapters
+
+Added coefficient importances for six existing SVM families, sparse fitting
+dispatch, prefit metadata and clean kernel-SVM clones. LinearSVC L1 uses
+the penalty-based default threshold. Direct sparse kernel coefficients
+match Source rejection; explicit array callbacks remain supported. Retained
+uncapped reference stalls and convergence probes; default-limit fixtures
+and capped hard fixtures now test both converged and iteration-limited
+fits, including solver status/counts. No numerical gate was widened.
+Both checked and changed-module O3 profiles passed nine suites, a retained
+prefit smoke case, five paired rejection guards, 324 new SVM configurations
+(228 numerical matches plus 96 specified rejections) and 276 retained
+missing-value/ensemble configurations each. Maximum new absolute error was
+2.9802322387695312e-08; all unchanged relative/absolute gates passed.
+All 537 input, 344 artifact and 24 binary hashes passed.
+The complete owned workspace was removed (620885282 logical bytes),
+and all 6718 retained evidence hashes passed after cleanup.
+MIT license and upstream BSD attribution retained. No estimator names,
+external algorithms or dependencies added. Broader selector composition
+and sklearn API parity remain outstanding.

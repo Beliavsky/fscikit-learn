@@ -13842,3 +13842,36 @@ retained maximum was 1.3322676295501878e-15. All 535 input,
 344 artifact and 26 binary hashes passed. The owned workspace
 was removed (862510740 logical bytes), and all 3319 retained
 evidence hashes passed after cleanup.
+
+
+### SelectFromModel SVM validation (2026-12-13)
+
+Run validation/build_model_selector_svm.py followed by
+validation/check_model_selector_svm.py. A fresh public fpm consumer runs
+nine suites. The checker compares checked and O3 versions of the changed
+module against installed sklearn 1.6.1, verifies unchanged module hashes,
+and exercises five rejection pairs, 324 new configurations and 276 retained
+selector configurations per profile. Gates remain rtol=2e-8, atol=2e-9;
+discrete support and solver status/iteration values must match.
+
+Results are retained under validation/results/model_selector_svm.
+initial_sparse_auto_extension preserves the initially accepted sparse
+kernel coefficients that Source rejected. initial_negative_sparse_norm
+records Source's distinct nonsquare-sparse-matrix TypeError for negative
+norms. initial_source_hash_dispatcher preserves a corrected inspection
+error for NumPy's decorated norm function; its defining module is hashed.
+initial_uncapped_nu_reference and initial_uncapped_nusvr_reference retain
+reference nonconvergence and bounded convergence probes. Hard fixtures are
+retained with explicit limits; successful default-limit fixtures are tested
+separately. No numerical gate was widened. Source error categories and
+accept/reject counts are pinned, and native sparse-coefficient failures
+must carry the specific callback-required diagnostic.
+
+Both checked and changed-module O3 profiles passed nine suites, a retained
+prefit smoke case, five paired rejection guards, 324 new SVM configurations
+(228 numerical matches plus 96 specified rejections) and 276 retained
+missing-value/ensemble configurations each. Maximum new absolute error was
+2.9802322387695312e-08; all unchanged relative/absolute gates passed.
+All 537 input, 344 artifact and 24 binary hashes passed.
+The complete owned workspace was removed (620885282 logical bytes),
+and all 6718 retained evidence hashes passed after cleanup.
