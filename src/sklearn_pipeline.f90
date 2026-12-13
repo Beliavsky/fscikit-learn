@@ -1,6 +1,8 @@
 ! Sequential Pipeline contracts: sklearn 1.6.1 pipeline.py (BSD-3-Clause).
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
+  use sklearn_linear_model,only:regressor_prediction_rank
+  use sklearn_tree,only:decision_tree_regressor
   use sklearn_imputer_estimators,only:regressor_predict_distribution
   use sklearn_recursive_bases,only:recursive_importances,recursive_importance_callback
   use sklearn_model_selection_features,only:selector_importance_scores
@@ -73,6 +75,7 @@ module sklearn_pipeline
     type(feature_string), allocatable :: feature_names_in_(:)
     logical, private :: fitted_=.false.
   contains
+    procedure::bridge_prediction_rank=>pipeline_prediction_rank
     procedure::bridge_predict_distribution=>pipeline_predict_distribution
     procedure::map_storage_mutable=>pipeline_map_storage_mutable
     procedure::bridge_response_readonly=>pipeline_bridge_response_readonly
@@ -2555,6 +2558,20 @@ contains
     values=response%values
   end function
 
+  recursive integer function pipeline_prediction_rank(self)result(rank)
+    class(pipeline),intent(in)::self
+    integer::n
+    rank=self%target_rank_
+    if(.not.allocated(self%steps))return
+    n=size(self%steps);if(n==0)return
+    if(.not.allocated(self%steps(n)%model))return
+    select type(model=>self%steps(n)%model)
+    class is(decision_tree_regressor)
+      rank=1;if(model%n_outputs_>1)rank=2
+    class default
+      rank=regressor_prediction_rank(model)
+    end select
+  end function
   recursive integer function pipeline_target_rank(self)result(rank)
     class(pipeline),intent(in)::self
     integer::n

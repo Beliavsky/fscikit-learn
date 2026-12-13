@@ -25753,3 +25753,45 @@ numerical gates were unchanged. All 542 captured input, 345 artifact and
 24 binary hashes passed. The complete verified owned workspace was
 removed (905387002 logical bytes); all 5179 retained evidence
 hashes passed after cleanup and again in an independent surviving-file audit.
+
+
+### 2026-12-13: configurable RANSAC base estimators
+
+Added base_estimator/base_estimator_ typed constructor/fitted storage for
+RANSAC, retaining the default typed OLS estimator_ snapshot. Direct OLS and
+deterministic Ridge plus supervised composition protocols now fit, predict
+and score through their own implementations. Non-OLS bases require explicit
+minimum samples. Generic is_estimator_valid callbacks borrow the real fitted
+candidate, while legacy is_model_valid stays a default-OLS callback. Existing
+subset sampling, dynamic trial caps, losses and skip counters are retained.
+
+Added constructor reset integration, nested estimator__ forwarding, configured
+RANSAC frozen fitted-width/state reporting, and clearing of old OLS diagnostics
+on model changes. Known scalar Ridge/tree/GLM prediction ranks retain Source
+one-column residual broadcasting, including no-consensus errors. Added the
+missing read-only target-wrapper CSR score bridge and recursive RANSAC entry
+points/internal candidate fitter for a Pipeline containing another RANSAC.
+Default OLS avoids a new unnecessary full-design copy.
+
+Preserved initial_source_no_consensus (including an old native false
+acceptance), initial_sparse_target_score and initial_nested_reentry evidence.
+The repaired nested probe passed with 8.881784197001252e-16 prediction error;
+six nested Source cases remain in the main corpus. No fixtures were removed
+or numerical gates widened. Formal Source fit weights for Pipeline require
+an alias in sklearn 1.6.1; the existing typed request/scoring adapters and
+remaining finite-input, direct shared-RNG, broader rank and stateful-query
+limits are documented. BSD attribution remains retained and native adapters
+are MIT. No estimator name or external algorithm is added.
+
+Both checked and nine-module O3 profiles passed ten suites, the additional
+native parameter/reset metadata probe, three standalone paired guards and
+522 new configurations each (390 successful fits and 132 matching Source
+no-consensus errors). All masks/counts matched exactly and prefitted
+prototypes remained unchanged. Maximum new numerical absolute error was
+1.4988010832439613e-14, with unchanged rtol=2e-8 and atol=2e-9 gates. Each profile also
+passed 466 retained cases: 306 legacy CSC RANSAC and 160 composed-imputer
+configurations, at their existing gates. All 547 captured input,
+352 artifact and 28 binary hashes passed. The complete verified
+owned workspace was removed (1259612903 logical bytes); all 4191
+retained evidence hashes passed after cleanup and again in an independent
+surviving-file audit.

@@ -5594,3 +5594,10 @@ follow scikit-learn 1.6.1 dummy.py, impute/_iterative.py and pipeline.py.
 Existing scikit-learn BSD-3-Clause notices remain retained. Native typed
 rank/storage methods, sparse dispatch and validation are original MIT
 contributions.
+
+
+Configured RANSAC estimator dispatch (2026-12-13) follows scikit-learn 1.6.1
+linear_model/_ransac.py, pipeline.py, linear_model/_base.py and _ridge.py.
+Existing scikit-learn BSD-3-Clause attribution remains retained. Native typed
+estimator storage, callback/rank adapters, clone integration and tests are
+original MIT contributions.

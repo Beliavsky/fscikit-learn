@@ -68,6 +68,7 @@ module sklearn_compose
     procedure::bridge_response_readonly=>target_response_readonly
     procedure::bridge_importances=>target_importances
     procedure::bridge_response_mutable=>target_response_mutable
+    procedure::bridge_score_readonly=>target_score_storage_readonly
     procedure::bridge_score_mutable=>target_score_storage_mutable
     procedure::bridge_metadata=>target_metadata
     procedure::bridge_target_rank=>target_rank
@@ -269,6 +270,19 @@ contains
     type(matrix_prediction)::response
     call require(method=='predict','TransformedTargetRegressor has no requested response method')
     response=self%bridge_metadata();response%values=target_prediction_storage_mutable(self,x)
+  end function
+  recursive real(dp)function target_score_storage_readonly(self,x,y,sample_weight,vector_target)result(value)
+    class(transformed_target_regressor),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::y(:,:),sample_weight(:)
+    logical,optional,intent(in)::vector_target
+    call require(present(y),'TransformedTargetRegressor score requires targets')
+    if(allocated(x%dense))then
+      value=score_matrix(self,x%dense,y,sample_weight)
+    else
+      call require(allocated(x%sparse),'TransformedTargetRegressor score input has no storage')
+      value=score_csr_matrix(self,x%sparse,y,sample_weight)
+    endif
   end function
   recursive real(dp)function target_score_storage_mutable(self,x,y,sample_weight,vector_target)result(value)
     class(transformed_target_regressor),intent(inout)::self

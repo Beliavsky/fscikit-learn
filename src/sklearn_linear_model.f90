@@ -1,4 +1,7 @@
 module sklearn_linear_model
+  use sklearn_transformer_protocol,only:dense_transformer
+  use sklearn_feature_storage,only:composition_matrix
+  use sklearn_response_storage,only:matrix_prediction
   use sklearn_perceptron,only:perceptron
   use,intrinsic::iso_fortran_env,only:int64
   use,intrinsic::ieee_exceptions,only:ieee_all,ieee_get_flag,ieee_set_flag,ieee_get_halting_mode,ieee_set_halting_mode,ieee_status_type,ieee_get_status,ieee_set_status
@@ -56,6 +59,7 @@ module sklearn_linear_model
   public :: linear_regression, ridge, lasso, elastic_net, logistic_regression, perceptron
   public :: logistic_regression_cv
   public :: bayesian_ridge, ard_regression, orthogonal_matching_pursuit
+  public :: reset_ransac_fit,regressor_prediction_rank
   public :: fit_huber_column_subset
   public :: huber_regressor,ransac_regressor,tweedie_regressor,poisson_regressor,gamma_regressor
   public :: theil_sen_regressor
@@ -322,10 +326,12 @@ module sklearn_linear_model
     logical, allocatable :: inlier_mask_(:)
     logical::skips_exceeded_=.false.
     type(linear_regression)::estimator_
+    class(*),allocatable::base_estimator,base_estimator_
     logical,private::fractional_min_samples_=.false.,explicit_min_samples_=.false.
     real(dp),private::min_samples_fraction_=0
     procedure(ransac_data_check),pointer,nopass::is_data_valid=>null()
     procedure(ransac_model_check),pointer,nopass::is_model_valid=>null()
+    procedure(ransac_estimator_check),pointer,nopass::is_estimator_valid=>null()
     procedure(ransac_loss_callback),pointer,nopass::loss_callback=>null()
   contains
     procedure :: fit_dense=>ransac_fit
@@ -333,7 +339,8 @@ module sklearn_linear_model
     procedure :: fit_sparse=>ransac_fit_sv,fit_scalar_sv=>ransac_fit_svs
     procedure :: fit_matrix=>ransac_fit_dm,fit_scalar_dm=>ransac_fit_dms
     procedure :: fit_sparse_matrix=>ransac_fit_sm,fit_scalar_sm=>ransac_fit_sms
-    procedure :: predict_sparse=>ransac_predict_sv
+    procedure :: predict_dense=>ransac_predict_d,predict_sparse=>ransac_predict_sv
+    procedure :: score_dense=>ransac_score_d
     procedure :: predict_matrix_dense=>ransac_predict_dm,predict_matrix_sparse=>ransac_predict_sm
     procedure :: score_dw=>ransac_score_dw,score_sv=>ransac_score_sv
     procedure :: score_dm=>ransac_score_dm,score_sm=>ransac_score_sm
@@ -399,6 +406,11 @@ module sklearn_linear_model
     logical function ransac_model_check(model,x,y)
       import dp,linear_regression
       type(linear_regression),intent(in)::model
+      real(dp),intent(in)::x(:,:),y(:,:)
+    end function
+    logical function ransac_estimator_check(model,x,y)
+      import dp
+      class(*),intent(in)::model
       real(dp),intent(in)::x(:,:),y(:,:)
     end function
     function ransac_loss_callback(y_true,y_pred)result(residual)
@@ -1379,87 +1391,87 @@ contains
     class(ransac_regressor),intent(inout)::self
     self%min_samples=0;self%explicit_min_samples_=.false.;self%fractional_min_samples_=.false.
   end subroutine
-  subroutine ransac_fit(self,x,y)
+  recursive subroutine ransac_fit(self,x,y)
     class(ransac_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:)
     call ransac_fit_common(self,reshape(y,[size(y),1]),.false.,dense=x)
   end subroutine
-  subroutine ransac_fit_dw(self,x,y,sample_weight)
+  recursive subroutine ransac_fit_dw(self,x,y,sample_weight)
     class(ransac_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:),sample_weight(:)
     call ransac_fit_common(self,reshape(y,[size(y),1]),.false.,sample_weight,dense=x)
   end subroutine
-  subroutine ransac_fit_dws(self,x,y,sample_weight)
+  recursive subroutine ransac_fit_dws(self,x,y,sample_weight)
     class(ransac_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:),sample_weight
     call ransac_fit_common(self,reshape(y,[size(y),1]),.false.,spread(sample_weight,1,size(y)),dense=x)
   end subroutine
-  subroutine ransac_fit_sv(self,x,y,sample_weight)
+  recursive subroutine ransac_fit_sv(self,x,y,sample_weight)
     class(ransac_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     call ransac_fit_common(self,reshape(y,[size(y),1]),.false.,sample_weight,sparse=x)
   end subroutine
-  subroutine ransac_fit_svs(self,x,y,sample_weight)
+  recursive subroutine ransac_fit_svs(self,x,y,sample_weight)
     class(ransac_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:),sample_weight
     call ransac_fit_common(self,reshape(y,[size(y),1]),.false.,spread(sample_weight,1,size(y)),sparse=x)
   end subroutine
-  subroutine ransac_fit_dm(self,x,y,sample_weight)
+  recursive subroutine ransac_fit_dm(self,x,y,sample_weight)
     class(ransac_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     call ransac_fit_common(self,y,.true.,sample_weight,dense=x)
   end subroutine
-  subroutine ransac_fit_dms(self,x,y,sample_weight)
+  recursive subroutine ransac_fit_dms(self,x,y,sample_weight)
     class(ransac_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:,:),sample_weight
     call ransac_fit_common(self,y,.true.,spread(sample_weight,1,size(y,1)),dense=x)
   end subroutine
-  subroutine ransac_fit_sm(self,x,y,sample_weight)
+  recursive subroutine ransac_fit_sm(self,x,y,sample_weight)
     class(ransac_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     call ransac_fit_common(self,y,.true.,sample_weight,sparse=x)
   end subroutine
-  subroutine ransac_fit_sms(self,x,y,sample_weight)
+  recursive subroutine ransac_fit_sms(self,x,y,sample_weight)
     class(ransac_regressor),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:),sample_weight
     call ransac_fit_common(self,y,.true.,spread(sample_weight,1,size(y,1)),sparse=x)
   end subroutine
-  subroutine ransac_fit_csc(self,x,y,sample_weight)
+  recursive subroutine ransac_fit_csc(self,x,y,sample_weight)
     class(ransac_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     call ransac_fit_common(self,reshape(y,[size(y),1]),.false.,sample_weight,sparse=csr_from_csc(x))
   end subroutine
-  subroutine ransac_fit_csc_scalar(self,x,y,sample_weight)
+  recursive subroutine ransac_fit_csc_scalar(self,x,y,sample_weight)
     class(ransac_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:),sample_weight
     call ransac_fit_common(self,reshape(y,[size(y),1]),.false.,spread(sample_weight,1,size(y)),sparse=csr_from_csc(x))
   end subroutine
-  subroutine ransac_fit_csc_matrix(self,x,y,sample_weight)
+  recursive subroutine ransac_fit_csc_matrix(self,x,y,sample_weight)
     class(ransac_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     call ransac_fit_common(self,y,.true.,sample_weight,sparse=csr_from_csc(x))
   end subroutine
-  subroutine ransac_fit_csc_matrix_scalar(self,x,y,sample_weight)
+  recursive subroutine ransac_fit_csc_matrix_scalar(self,x,y,sample_weight)
     class(ransac_regressor),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:),sample_weight
     call ransac_fit_common(self,y,.true.,spread(sample_weight,1,size(y,1)),sparse=csr_from_csc(x))
   end subroutine
-  function ransac_predict_csc(self,x)result(y)
+  recursive function ransac_predict_csc(self,x)result(y)
     class(ransac_regressor),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp)::y(x%n_rows)
@@ -1468,7 +1480,7 @@ contains
     call x%validate();call require(all(ieee_is_finite(x%data)),'RANSAC CSC query data must be finite')
     y=self%predict(csr_from_csc(x));call ieee_set_status(status)
   end function
-  function ransac_predict_csc_matrix(self,x)result(y)
+  recursive function ransac_predict_csc_matrix(self,x)result(y)
     class(ransac_regressor),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),allocatable::y(:,:)
@@ -1477,7 +1489,7 @@ contains
     call x%validate();call require(all(ieee_is_finite(x%data)),'RANSAC CSC query data must be finite')
     y=self%predict_matrix(csr_from_csc(x));call ieee_set_status(status)
   end function
-  real(dp)function ransac_score_csc(self,x,y,sample_weight)result(value)
+  recursive real(dp)function ransac_score_csc(self,x,y,sample_weight)result(value)
     class(ransac_regressor),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -1487,7 +1499,7 @@ contains
     call x%validate();call require(all(ieee_is_finite(x%data)),'RANSAC CSC query data must be finite')
     value=self%score(csr_from_csc(x),y,sample_weight);call ieee_set_status(status)
   end function
-  real(dp)function ransac_score_csc_matrix(self,x,y,sample_weight)result(value)
+  recursive real(dp)function ransac_score_csc_matrix(self,x,y,sample_weight)result(value)
     class(ransac_regressor),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -1497,7 +1509,7 @@ contains
     call x%validate();call require(all(ieee_is_finite(x%data)),'RANSAC CSC query data must be finite')
     value=self%score(csr_from_csc(x),y,sample_weight);call ieee_set_status(status)
   end function
-  function ransac_csr_rows(x,rows)result(subset)
+  recursive function ransac_csr_rows(x,rows)result(subset)
     type(csr_matrix),intent(in)::x
     integer,intent(in)::rows(:)
     type(csr_matrix)::subset
@@ -1514,13 +1526,178 @@ contains
       subset%data(k:k+last-first)=x%data(first:last);k=k+last-first+1
     end do
   end function
-  subroutine ransac_fit_common(self,y,matrix_target,sample_weight,dense,sparse)
+  recursive integer function regressor_prediction_rank(model)result(rank)
+    class(*),intent(in)::model
+    rank=0
+    select type(model)
+    type is(ridge)
+      rank=1;if(model%n_targets_>1)rank=2
+    type is(bayesian_ridge);rank=1
+    type is(ard_regression);rank=1
+    class is(tweedie_regressor);rank=1
+    type is(ransac_regressor)
+      rank=1
+      if(allocated(model%base_estimator_))then
+        rank=regressor_prediction_rank(model%base_estimator_)
+      else
+        if(model%matrix_target_)rank=2
+      endif
+    class is(dense_transformer)
+      rank=model%bridge_prediction_rank()
+    class is(linear_regression)
+      rank=1;if(model%matrix_target_)rank=2
+    end select
+  end function
+  subroutine ransac_clear_linear_state(model)
+    class(ransac_regressor),intent(inout)::model
+    if(allocated(model%coef_))deallocate(model%coef_)
+    if(allocated(model%coef_matrix_))deallocate(model%coef_matrix_)
+    if(allocated(model%intercepts_))deallocate(model%intercepts_)
+    if(allocated(model%singular_))deallocate(model%singular_)
+    if(allocated(model%lsqr_iterations_))deallocate(model%lsqr_iterations_)
+    if(allocated(model%lsqr_stop_code_))deallocate(model%lsqr_stop_code_)
+    model%intercept_=0;model%rank_=0;model%n_features_in_=0;model%n_targets_=0
+    model%matrix_target_=.false.;model%least_squares_solver_=''
+  end subroutine
+  recursive subroutine reset_ransac_fit(model)
+    class(*),intent(inout)::model
+    select type(model)
+    type is(ransac_regressor)
+      if(allocated(model%base_estimator_))deallocate(model%base_estimator_)
+      if(allocated(model%inlier_mask_))deallocate(model%inlier_mask_)
+      model%estimator_=linear_regression()
+      call ransac_clear_linear_state(model)
+      model%n_trials_=0;model%n_skips_no_inliers_=0;model%n_skips_invalid_data_=0;model%n_skips_invalid_model_=0
+      model%min_samples_=0;model%residual_threshold_=0;model%skips_exceeded_=.false.
+    end select
+  end subroutine
+  recursive subroutine ransac_clone_base(prototype,model)
+    class(*),intent(in)::prototype
+    class(*),allocatable,intent(out)::model
+    type(linear_regression)::ols
+    type(ridge)::fresh
+    select type(prototype)
+    type is(linear_regression)
+      ols%fit_intercept=prototype%fit_intercept;ols%positive=prototype%positive;allocate(model,source=ols)
+    type is(ridge)
+      call require(prototype%solver/='sag'.and.prototype%solver/='saga','RANSAC direct stochastic Ridge stream is unavailable; use a Pipeline')
+      fresh%fit_intercept=prototype%fit_intercept;fresh%positive=prototype%positive;fresh%alpha=prototype%alpha
+      fresh%solver=prototype%solver;fresh%tol=prototype%tol;fresh%max_iter=prototype%max_iter;fresh%random_state=prototype%random_state
+      if(allocated(prototype%alpha_per_target))fresh%alpha_per_target=prototype%alpha_per_target
+      allocate(model,source=fresh)
+    class is(dense_transformer)
+      call require(prototype%bridge_kind()==2.and.prototype%bridge_supports('fit_regression'),'RANSAC base must be a supervised regressor')
+      allocate(model,source=prototype)
+      select type(model)
+      class is(dense_transformer);call model%bridge_reset()
+      end select
+    class default
+      call require(.false.,'RANSAC base is unsupported; use a supervised Pipeline')
+    end select
+  end subroutine
+  recursive subroutine ransac_train_base(model,x,y,matrix_target,weights)
+    class(*),intent(inout)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    logical,intent(in)::matrix_target
+    real(dp),optional,intent(in)::weights(:)
+    select type(model)
+    class is(dense_transformer)
+      call model%bridge_fit_regression(x,y,.not.matrix_target,weights)
+    class is(linear_regression)
+      if(allocated(x%dense))then
+        if(matrix_target)then
+          call model%fit(x%dense,y,weights)
+        else if(present(weights))then
+          call model%fit(x%dense,y(:,1),weights)
+        else
+          call model%fit(x%dense,y(:,1))
+        endif
+      else
+        if(matrix_target)then
+          call model%fit(x%sparse,y,weights)
+        else
+          call model%fit(x%sparse,y(:,1),weights)
+        endif
+      endif
+    end select
+  end subroutine
+  recursive function ransac_base_prediction(model,x)result(values)
+    class(*),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(matrix_prediction)::response
+    select type(model)
+    class is(dense_transformer)
+      response=model%bridge_response_readonly(x,'predict');values=response%values
+    class is(linear_regression)
+      if(allocated(x%dense))then
+        values=model%predict_matrix(x%dense)
+      else
+        values=model%predict_matrix(x%sparse)
+      endif
+    end select
+  end function
+  recursive function ransac_base_prediction_mutable(model,x)result(values)
+    class(*),intent(inout)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(matrix_prediction)::response
+    select type(model)
+    class is(dense_transformer)
+      response=model%bridge_response_mutable(x,'predict');values=response%values
+    class default
+      values=ransac_base_prediction(model,x)
+    end select
+  end function
+  recursive real(dp) function ransac_base_score_mutable(model,x,y,matrix_target)result(value)
+    class(*),intent(inout)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    logical,intent(in)::matrix_target
+    select type(model)
+    class is(dense_transformer)
+      value=model%bridge_score_mutable(x,y,vector_target=.not.matrix_target)
+    class default
+      value=ransac_base_score(model,x,y,matrix_target)
+    end select
+  end function
+  recursive real(dp) function ransac_base_score(model,x,y,matrix_target,weights)result(value)
+    class(*),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    logical,intent(in)::matrix_target
+    real(dp),optional,intent(in)::weights(:)
+    select type(model)
+    class is(dense_transformer)
+      value=model%bridge_score_readonly(x,y,weights,.not.matrix_target)
+    class is(linear_regression)
+      if(allocated(x%dense))then
+        if(matrix_target)then
+          value=model%score(x%dense,y,weights)
+        else if(present(weights))then
+          value=model%score(x%dense,y(:,1),weights)
+        else
+          value=model%score(x%dense,y(:,1))
+        endif
+      else
+        if(matrix_target)then
+          value=model%score(x%sparse,y,weights)
+        else
+          value=model%score(x%sparse,y(:,1),weights)
+        endif
+      endif
+    end select
+  end function
+  recursive subroutine ransac_fit_common(self,y,matrix_target,sample_weight,dense,sparse)
     class(ransac_regressor),intent(inout)::self
     real(dp),intent(in)::y(:,:)
     logical,intent(in)::matrix_target
     real(dp),optional,intent(in)::sample_weight(:),dense(:,:)
     type(csr_matrix),optional,intent(in)::sparse
     type(linear_regression)::candidate
+    class(*),allocatable::worker
+    type(composition_matrix)::design
     type(legacy_random_state)::rng
     type(csr_matrix)::subset
     integer::n,p,m,i,best_count,n_inliers,cap
@@ -1528,7 +1705,7 @@ contains
     real(dp),allocatable::callback_x(:,:),prediction(:,:),residual(:),weights(:)
     logical,allocatable::mask(:)
     real(dp)::threshold,score,best_score,nom,den,bound
-    logical::found
+    logical::found,found_model,scalar_broadcast
     type(ieee_status_type)::status
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     call check_positive_regression(self)
@@ -1545,6 +1722,16 @@ contains
       call require(size(sample_weight)==n,'RANSAC sample_weight length mismatch')
       call require(all(ieee_is_finite(sample_weight)),'RANSAC sample_weight must be finite')
     end if
+    if(allocated(self%base_estimator_))deallocate(self%base_estimator_)
+    if(allocated(self%base_estimator))then
+      call ransac_clone_base(self%base_estimator,worker)
+      select type(worker)
+      type is(linear_regression)
+      class default
+        call require(self%min_samples/=0.or.self%fractional_min_samples_,'RANSAC custom estimator requires explicit min_samples')
+      end select
+      call require(.not.associated(self%is_model_valid),'RANSAC configured bases use is_estimator_valid callback')
+    endif
     m=self%min_samples
     if(m==0)then
       if(self%fractional_min_samples_)then
@@ -1580,7 +1767,7 @@ contains
       if(self%n_skips_no_inliers_+self%n_skips_invalid_data_+self%n_skips_invalid_model_>self%max_skips)exit
       ids=sample_indices(rng,n,m,.false.)
       if(present(sparse))subset=ransac_csr_rows(sparse,ids)
-      if(associated(self%is_data_valid).or.associated(self%is_model_valid))then
+      if(associated(self%is_data_valid).or.associated(self%is_model_valid).or.associated(self%is_estimator_valid))then
         if(present(dense))then
           callback_x=dense(ids,:)
         else
@@ -1598,7 +1785,24 @@ contains
           self%n_skips_invalid_model_=self%n_skips_invalid_model_+1;cycle
         end if
       end if
-      if(present(dense))then
+      if(associated(self%is_estimator_valid))then
+        if(allocated(worker))then
+          found_model=self%is_estimator_valid(worker,callback_x,y(ids,:))
+        else
+          found_model=self%is_estimator_valid(candidate,callback_x,y(ids,:))
+        endif
+        if(.not.found_model)then
+          self%n_skips_invalid_model_=self%n_skips_invalid_model_+1;cycle
+        endif
+      endif
+      if(allocated(worker))then
+        if(present(dense))then
+          design%dense=dense
+        else
+          design%sparse=sparse
+        endif
+        prediction=ransac_base_prediction_mutable(worker,design)
+      else if(present(dense))then
         prediction=candidate%predict_matrix(dense)
       else
         prediction=candidate%predict_matrix(sparse)
@@ -1609,7 +1813,17 @@ contains
       else
         allocate(residual(n))
         do i=1,n
-          if(self%loss=='absolute_error')then
+          scalar_broadcast=.false.
+          if(allocated(worker).and.matrix_target.and.size(y,2)==1)then
+            scalar_broadcast=regressor_prediction_rank(worker)==1
+          endif
+          if(scalar_broadcast)then
+            if(self%loss=='absolute_error')then
+              residual(i)=numpy_sum(abs(y(i,1)-prediction(:,1)))
+            else
+              residual(i)=numpy_sum((y(i,1)-prediction(:,1))**2)
+            endif
+          else if(self%loss=='absolute_error')then
             residual(i)=numpy_sum(abs(y(i,:)-prediction(i,:)))
           else
             residual(i)=numpy_sum((y(i,:)-prediction(i,:))**2)
@@ -1625,7 +1839,14 @@ contains
         self%n_skips_no_inliers_=self%n_skips_no_inliers_+1;cycle
       end if
       inliers=pack([(i,i=1,n)],mask)
-      if(present(dense))then
+      if(allocated(worker))then
+        if(present(dense))then
+          design%dense=dense(inliers,:)
+        else
+          design%sparse=ransac_csr_rows(sparse,inliers)
+        endif
+        score=ransac_base_score_mutable(worker,design,y(inliers,:),matrix_target)
+      else if(present(dense))then
         score=candidate%score(dense(inliers,:),y(inliers,:))
       else
         subset=ransac_csr_rows(sparse,inliers);score=candidate%score(subset,y(inliers,:))
@@ -1652,13 +1873,28 @@ contains
     self%skips_exceeded_=self%n_skips_no_inliers_+self%n_skips_invalid_data_+self%n_skips_invalid_model_>self%max_skips
     call require(found,'RANSAC could not find a valid consensus set')
     inliers=pack([(i,i=1,n)],self%inlier_mask_);call fit_candidate(inliers)
-    self%estimator_=candidate;self%linear_regression=candidate
+    if(allocated(worker))then
+      allocate(self%base_estimator_,source=worker)
+      self%estimator_=linear_regression()
+      call ransac_clear_linear_state(self)
+      self%n_features_in_=p;self%n_targets_=size(y,2);self%matrix_target_=matrix_target
+    else
+      self%estimator_=candidate;self%linear_regression=candidate
+    endif
     call ieee_set_status(status)
   contains
-    subroutine fit_candidate(rows)
+    recursive subroutine fit_candidate(rows)
       integer,intent(in)::rows(:)
       if(allocated(weights))deallocate(weights)
       if(present(sample_weight))weights=sample_weight(rows)
+      if(allocated(worker))then
+        if(present(dense))then
+          design%dense=dense(rows,:)
+        else
+          design%sparse=ransac_csr_rows(sparse,rows)
+        endif
+        call ransac_train_base(worker,design,y(rows,:),matrix_target,weights);return
+      endif
       if(present(dense))then
         if(matrix_target)then
           call candidate%fit(dense(rows,:),y(rows,:),weights)
@@ -1679,51 +1915,108 @@ contains
       end if
     end subroutine
   end subroutine
-  function ransac_predict_sv(self,x)result(y)
+  recursive function ransac_predict_d(self,x)result(y)
+    class(ransac_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp)::y(size(x,1))
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::design
+    if(allocated(self%base_estimator_))then
+      design%dense=x;values=ransac_base_prediction(self%base_estimator_,design)
+      call require(size(values,2)==1,'vector RANSAC prediction requires one output');y=values(:,1)
+    else
+      y=self%estimator_%predict(x)
+    endif
+  end function
+  recursive function ransac_predict_sv(self,x)result(y)
     class(ransac_regressor),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp)::y(x%n_rows)
-    y=self%estimator_%predict(x)
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::design
+    if(allocated(self%base_estimator_))then
+      design%sparse=x;values=ransac_base_prediction(self%base_estimator_,design)
+      call require(size(values,2)==1,'vector RANSAC prediction requires one output');y=values(:,1)
+    else
+      y=self%estimator_%predict(x)
+    endif
   end function
-  function ransac_predict_dm(self,x)result(y)
+  recursive function ransac_predict_dm(self,x)result(y)
     class(ransac_regressor),intent(in)::self
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::y(:,:)
-    y=self%estimator_%predict_matrix(x)
+    type(composition_matrix)::design
+    if(allocated(self%base_estimator_))then
+      design%dense=x;y=ransac_base_prediction(self%base_estimator_,design)
+    else
+      y=self%estimator_%predict_matrix(x)
+    endif
   end function
-  function ransac_predict_sm(self,x)result(y)
+  recursive function ransac_predict_sm(self,x)result(y)
     class(ransac_regressor),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::y(:,:)
-    y=self%estimator_%predict_matrix(x)
+    type(composition_matrix)::design
+    if(allocated(self%base_estimator_))then
+      design%sparse=x;y=ransac_base_prediction(self%base_estimator_,design)
+    else
+      y=self%estimator_%predict_matrix(x)
+    endif
   end function
-  real(dp)function ransac_score_dw(self,x,y,sample_weight)result(value)
+  recursive real(dp)function ransac_score_d(self,x,y)result(value)
     class(ransac_regressor),intent(in)::self
-    real(dp),intent(in)::x(:,:)
-    real(dp),intent(in)::y(:)
-    real(dp),intent(in)::sample_weight(:)
-    value=self%estimator_%score(x,y,sample_weight)
+    real(dp),intent(in)::x(:,:),y(:)
+    type(composition_matrix)::design
+    if(allocated(self%base_estimator_))then
+      design%dense=x;value=ransac_base_score(self%base_estimator_,design,reshape(y,[size(y),1]),.false.)
+    else
+      value=self%estimator_%score(x,y)
+    endif
   end function
-  real(dp)function ransac_score_sv(self,x,y,sample_weight)result(value)
+  recursive real(dp)function ransac_score_dw(self,x,y,sample_weight)result(value)
+    class(ransac_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:),y(:),sample_weight(:)
+    type(composition_matrix)::design
+    if(allocated(self%base_estimator_))then
+      design%dense=x;value=ransac_base_score(self%base_estimator_,design,reshape(y,[size(y),1]),.false.,sample_weight)
+    else
+      value=self%estimator_%score(x,y,sample_weight)
+    endif
+  end function
+  recursive real(dp)function ransac_score_sv(self,x,y,sample_weight)result(value)
     class(ransac_regressor),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    value=self%estimator_%score(x,y,sample_weight)
+    type(composition_matrix)::design
+    if(allocated(self%base_estimator_))then
+      design%sparse=x;value=ransac_base_score(self%base_estimator_,design,reshape(y,[size(y),1]),.false.,sample_weight)
+    else
+      value=self%estimator_%score(x,y,sample_weight)
+    endif
   end function
-  real(dp)function ransac_score_dm(self,x,y,sample_weight)result(value)
+  recursive real(dp)function ransac_score_dm(self,x,y,sample_weight)result(value)
     class(ransac_regressor),intent(in)::self
-    real(dp),intent(in)::x(:,:)
-    real(dp),intent(in)::y(:,:)
+    real(dp),intent(in)::x(:,:),y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    value=self%estimator_%score(x,y,sample_weight)
+    type(composition_matrix)::design
+    if(allocated(self%base_estimator_))then
+      design%dense=x;value=ransac_base_score(self%base_estimator_,design,y,.true.,sample_weight)
+    else
+      value=self%estimator_%score(x,y,sample_weight)
+    endif
   end function
-  real(dp)function ransac_score_sm(self,x,y,sample_weight)result(value)
+  recursive real(dp)function ransac_score_sm(self,x,y,sample_weight)result(value)
     class(ransac_regressor),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
-    value=self%estimator_%score(x,y,sample_weight)
+    type(composition_matrix)::design
+    if(allocated(self%base_estimator_))then
+      design%sparse=x;value=ransac_base_score(self%base_estimator_,design,y,.true.,sample_weight)
+    else
+      value=self%estimator_%score(x,y,sample_weight)
+    endif
   end function
   subroutine poisson_fit(self,x,y)
     class(poisson_regressor), intent(inout) :: self

@@ -23435,3 +23435,47 @@ without densification. Direct/nested/frozen Pipeline bases can therefore use
 sparse-output prefixes with Dummy posterior sampling. Other uncertainty
 leaves retain their existing dense-input restrictions. Metadata routing and
 general multi-target composed return_std APIs remain work.
+
+
+### Configurable RANSAC estimators (2026-12-13)
+
+ransac_regressor%base_estimator maps the sklearn estimator constructor;
+base_estimator_ owns the actual fitted configured estimator. Supported direct
+bases are LinearRegression and deterministic Ridge solvers. Supervised
+protocol bases include Pipeline, nested Pipeline, TransformedTargetRegressor
+and fitted FrozenEstimator; their leaf fit/predict/score support is retained.
+The existing estimator_ OLS snapshot and inherited OLS diagnostics remain
+available for the default OLS path. Configured bases use base_estimator_;
+old OLS diagnostics are cleared when switching to a configured fit.
+
+Configured non-OLS bases require explicit min_samples, as in sklearn.
+Constructor state is cloned once, the candidate is reused across trials,
+and the final estimator is refitted on the chosen consensus. Ordinary
+is_model_valid remains the typed default-OLS callback. is_estimator_valid
+accepts class(*) and reads the actual fitted configured candidate. Dense
+callback subset storage is retained for CSR/CSC inputs. Data/loss callbacks,
+local sampling, dynamic trial bounds and skip counters keep existing rules.
+Nested estimator__ parameters now reach the configured constructor. Shared
+reset hooks clear learned payloads/masks while preserving constructor data;
+frozen fitted-width/fit-state metadata reads RANSAC's fitted fields.
+
+Fit weights are explicit typed requests. Reference composed fits use sklearn
+1.6.1 metadata routing with a fit_weight alias, avoiding its legacy formal
+sample_weight rejection for Pipeline. Candidate scores remain unweighted;
+weighted public scores are compared with the fitted estimator's default
+score under disabled routing. Full Python metadata routing is not provided.
+Direct stochastic Ridge stream sharing and other direct base types remain
+unsupported; composed estimators retain their own configured inner seeds.
+Candidate prediction/scoring use mutable bridges. Public query methods keep
+the existing read-only contract; stateful base query wrappers remain work.
+
+Known vector-returning Ridge/tree/GLM tails preserve sklearn's one-column
+RANSAC residual broadcasting, which can produce no valid consensus despite
+a valid ordinary fit. Internal prediction-rank queries distinguish this
+from OLS/target-wrapper matrix output; unknown broader rank contracts remain
+work. Scalar GLM fits and the validated vector/matrix routes are documented
+in the validation corpus. No new estimator algorithm is introduced.
+
+RANSAC's existing finite-input validation remains in this increment; broader
+NaN/Inf delegation to configured bases remains work. This is separate from
+whether a configured leaf can accept such data on its own.

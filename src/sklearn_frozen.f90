@@ -1,6 +1,7 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_linear_model,only:ransac_regressor,regressor_prediction_rank
   use sklearn_imputer_estimators,only:regressor_predict_distribution
   use sklearn_model_selection_features,only:select_from_model,selector_importance_scores
   use sklearn_recursive_bases,only:recursive_importances,recursive_importance_callback
@@ -123,6 +124,7 @@ module sklearn_frozen
     procedure :: bridge_fit_classification_matrix=>frozen_fit_classification_matrix
     procedure :: bridge_fit_classification=>frozen_fit_classification
     procedure :: bridge_component_decision=>frozen_component_decision
+    procedure :: bridge_prediction_rank=>frozen_prediction_rank
     procedure :: bridge_predict_distribution=>frozen_predict_distribution
     procedure :: bridge_importances=>frozen_importances
     procedure :: bridge_features=>frozen_features
@@ -170,6 +172,16 @@ module sklearn_frozen
       score_csr,score_csr_real,score_csr_integer,score_csr_matrix,score_csr_integer_matrix
   end type
 contains
+  recursive integer function frozen_prediction_rank(self)result(rank)
+    class(frozen_estimator),intent(in)::self
+    rank=1;if(.not.associated(self%estimator))return
+    select type(model=>self%estimator)
+    class is(decision_tree_regressor)
+      if(model%n_outputs_>1)rank=2
+    class default
+      rank=regressor_prediction_rank(model)
+    end select
+  end function
   recursive subroutine frozen_predict_distribution(self,x,mean,std)
     class(frozen_estimator),intent(inout)::self
     type(composition_matrix),intent(in)::x
@@ -609,6 +621,7 @@ contains
     type is(function_transformer);ok=.true.
     type is(mlp_classifier);ok=allocated(model%layers_)
     type is(mlp_regressor);ok=allocated(model%layers_)
+    type is(ransac_regressor);ok=allocated(model%inlier_mask_)
     class is(linear_regression);ok=allocated(model%coef_).or.allocated(model%coef_matrix_)
     type is(sgd_regressor);ok=allocated(model%coef_)
     type is(kneighbors_regressor);ok=allocated(model%y_matrix_)
@@ -688,6 +701,7 @@ contains
     class is(dense_transformer);n=model%bridge_features()
     type is(mlp_classifier);n=model%n_features_in_
     type is(mlp_regressor);n=model%n_features_in_
+    type is(ransac_regressor);n=model%n_features_in_
     class is(linear_regression)
       if(model%matrix_target_)then
         if(allocated(model%coef_matrix_))n=size(model%coef_matrix_,2)

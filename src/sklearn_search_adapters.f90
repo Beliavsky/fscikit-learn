@@ -313,6 +313,9 @@ contains
         call set_parameter(model%estimator,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
       type is(ransac_regressor)
         call require(name(:separator-1)=='estimator','search unknown RANSAC child')
+        if(allocated(model%base_estimator))then
+          call set_parameter(model%base_estimator,name(separator+2:),value,paired_bounds,batch,origin,consumed);return
+        endif
         call require(name(separator+2:)=='fit_intercept','search unsupported RANSAC OLS parameter')
         call set_parameter(model,'fit_intercept',value,paired_bounds,batch,origin,consumed);return
       type is(adaboost_classifier)

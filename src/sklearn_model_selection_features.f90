@@ -215,6 +215,7 @@ contains
     class is(dense_transformer);fitted=model%is_fitted()
     type is(bagging_regressor);fitted=allocated(model%estimators_)
     type is(bagging_classifier);fitted=allocated(model%estimators_)
+    type is(ransac_regressor);fitted=allocated(model%inlier_mask_)
     class is(linear_regression)
       fitted=allocated(model%coef_)
       if(model%matrix_target_)fitted=allocated(model%coef_matrix_)

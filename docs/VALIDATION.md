@@ -14130,3 +14130,58 @@ numerical gates were unchanged. All 542 captured input, 345 artifact and
 24 binary hashes passed. The complete verified owned workspace was
 removed (905387002 logical bytes); all 5179 retained evidence
 hashes passed after cleanup and again in an independent surviving-file audit.
+
+
+### Configurable RANSAC validation (2026-12-13)
+
+Run validation/build_ransac_bases.py and validation/check_ransac_bases.py
+with the documented Windows toolchain. The fresh public fpm consumer runs
+ten suites. Checked and nine-module O3 profiles compare 522 configured-base
+configurations including successful fits and Source no-consensus errors.
+Three paired guards cover missing min_samples, a transform-only base and
+weight lengths. An additional native metadata probe exercises nested
+parameter forwarding, switching away from default OLS diagnostics, frozen
+fitted-width reporting and search constructor resets.
+
+The corpus covers direct OLS/Ridge, scaled/nested Pipeline, tree and Tweedie
+Pipeline tails, transformed targets and frozen Ridge, dense/CSR/CSC data,
+vector/column/matrix targets, two seeds, typed fit weights, integer/fractional
+subset sizes, prefitted prototypes, data/model callbacks and estimator-default
+scores. Fit weights use Source fit_weight metadata aliases; weighted public
+scores use the documented fitted-estimator adapter. Frozen fits are unweighted.
+New numerical gates stay rtol=2e-8 and atol=2e-9, with exact masks/counts and
+within-runtime prototype predictions. Legacy CSC comparisons keep 3e-8/3e-8
+gates; retained composed-imputer cases keep 2e-8/2e-9.
+
+Evidence is retained in validation/results/ransac_bases.
+initial_source_no_consensus preserves the first Source rejection, old native
+acceptance, input and source: Ridge returns a vector for a column truth,
+causing RANSAC's builtin residual broadcasting to differ from OLS. Known
+scalar Ridge/tree/GLM output ranks now retain this Source behavior; rejected
+Source fits stay in the corpus and require native controlled errors.
+initial_sparse_target_score preserves the missing read-only CSR target-score
+bridge. The new wrapper calls the existing dense/CSR score implementations
+without copying fitted state. Legacy CSC and composed-imputer comparisons
+are retained. Source temporary input directories are created within the owned
+workspace. All captured inputs, artifacts, binaries and retained evidence
+are audited before deleting that complete verified workspace, then retained
+evidence is checked again after cleanup.
+
+initial_nested_reentry preserves a checked runtime failure when a Pipeline
+base contains another RANSAC model. Public RANSAC fit/predict/score paths and
+the internal candidate fitter now permit re-entry. The repaired standalone
+probe passed at 8.881784197001252e-16 maximum prediction error; six additional
+Source cases cover dense/CSR/CSC nested-RANSAC fits, predictions and scores.
+
+Both checked and nine-module O3 profiles passed ten suites, the additional
+native parameter/reset metadata probe, three standalone paired guards and
+522 new configurations each (390 successful fits and 132 matching Source
+no-consensus errors). All masks/counts matched exactly and prefitted
+prototypes remained unchanged. Maximum new numerical absolute error was
+1.4988010832439613e-14, with unchanged rtol=2e-8 and atol=2e-9 gates. Each profile also
+passed 466 retained cases: 306 legacy CSC RANSAC and 160 composed-imputer
+configurations, at their existing gates. All 547 captured input,
+352 artifact and 28 binary hashes passed. The complete verified
+owned workspace was removed (1259612903 logical bytes); all 4191
+retained evidence hashes passed after cleanup and again in an independent
+surviving-file audit.

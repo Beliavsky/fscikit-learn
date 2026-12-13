@@ -24,6 +24,7 @@ module sklearn_transformer_protocol
     procedure::bridge_score_mutable=>protocol_score_mutable
     procedure::bridge_samples_mutable=>protocol_samples_mutable
     procedure::bridge_metadata=>protocol_metadata
+    procedure::bridge_prediction_rank=>protocol_prediction_rank
     procedure::bridge_target_rank=>protocol_target_rank
     procedure::inverse_storage=>protocol_inverse_storage
     procedure :: inverse_data=>protocol_inverse
@@ -95,6 +96,10 @@ contains
     logical,optional,intent(in)::square
     real(dp),allocatable::scores(:)
     call require(.false.,'composed estimator has no requested importance attribute')
+  end function
+  recursive integer function protocol_prediction_rank(self)result(rank)
+    class(dense_transformer),intent(in)::self
+    rank=self%bridge_target_rank()
   end function
   recursive integer function protocol_target_rank(self)result(rank)
     class(dense_transformer),intent(in)::self

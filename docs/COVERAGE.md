@@ -34086,3 +34086,32 @@ numerical gates were unchanged. All 542 captured input, 345 artifact and
 24 binary hashes passed. The complete verified owned workspace was
 removed (905387002 logical bytes); all 5179 retained evidence
 hashes passed after cleanup and again in an independent surviving-file audit.
+
+
+### Configured RANSAC bases (2026-12-13)
+
+RANSAC now fits direct deterministic Ridge/OLS and supervised protocol bases,
+including nested Pipelines, tree/GLM tails, target wrappers and frozen models.
+An owned configured fitted payload retains its real type. Generic model
+validation, estimator-default consensus/public scores, nested parameter
+forwarding, cold-clone/reset metadata and dense/CSR/CSC fitting are integrated.
+Default OLS paths retain their typed snapshot and existing algorithms.
+
+Source one-column prediction broadcasting is retained for known scalar
+Ridge/tree/GLM responses, including paired no-consensus errors. The native
+fit-weight request adapter, legacy/generic callback mapping, read-only query
+contract and remaining direct-estimator/shared-RNG/rank limits are explicit
+in API.md. No estimator name or external algorithm is added.
+
+Both checked and nine-module O3 profiles passed ten suites, the additional
+native parameter/reset metadata probe, three standalone paired guards and
+522 new configurations each (390 successful fits and 132 matching Source
+no-consensus errors). All masks/counts matched exactly and prefitted
+prototypes remained unchanged. Maximum new numerical absolute error was
+1.4988010832439613e-14, with unchanged rtol=2e-8 and atol=2e-9 gates. Each profile also
+passed 466 retained cases: 306 legacy CSC RANSAC and 160 composed-imputer
+configurations, at their existing gates. All 547 captured input,
+352 artifact and 28 binary hashes passed. The complete verified
+owned workspace was removed (1259612903 logical bytes); all 4191
+retained evidence hashes passed after cleanup and again in an independent
+surviving-file audit.
