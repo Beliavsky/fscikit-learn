@@ -14548,3 +14548,69 @@ The main verifier and independent audit confirm all 567 input hashes and
 removed, including 348 recorded artifacts, 47 binaries and the diagnostic
 probe executable; 914104305 logical bytes were reclaimed. Reports, fixtures,
 failure evidence and source probes remain in validation/results/ransac_trees.
+
+
+### Direct forest RANSAC validation (2026-12-13)
+
+Run validation/build_ransac_forests.py followed by
+validation/check_ransac_forests.py. Thirteen native suites cover six
+dense/CSR/CSC shared-stream input/target-rank combinations, per-estimator
+seed consumption, warm-start no-op/growth counts, fractional constructor
+clones, prefitted-prototype isolation and a wide sparse RANSAC smoke test.
+The previous linear-model module must reject a minimal direct-forest call
+after verifying that the public RANSAC declaration is unchanged.
+
+Checked and two-module-O3 profiles run 432 raw sklearn 1.6.1 configurations
+across RF/ExtraTrees, four parameter profiles, vector/column/multiple targets,
+dense/CSR/CSC data, seeds, positive/signed weights, callbacks and prefitted
+prototypes. Warm candidates are retained as in Source. Component tree seeds,
+masks, trial/skip counters and all sampled subsets are exact. Predictions,
+importances, OOB scores/predictions and prototype comparisons use unchanged
+rtol=3e-8, atol=3e-8 gates. Ten rejection and eight accepted-query/seed cases
+cover shape/weight/min_samples, missing values, CSC capacity and seed override
+contracts. The forest source and original tree/Cython/RNG binaries are hashed.
+
+Full retained corpora use their original gates: configured RANSAC, direct
+CART/ExtraTree RANSAC, joint forests and regression/classification/fractional
+forest warm-start sequences. No case filter, Source modification or tolerance
+change is used. Inputs, artifacts, binaries and retained evidence are audited
+before complete verified owned-workspace removal. Reports remain under
+validation/results/ransac_forests.
+
+initial_oob_serialization retains the first driver/report/case failure.
+Single-output forests store OOB predictions in the existing vector field,
+while multiple outputs use the matrix field. The reference driver now
+serializes either representation with an explicit shape; the Source oracle
+and original comparison gates are unchanged.
+
+The first complete checked raw-reference run passes all 432 configurations:
+246 accepted and 186 matching rejections. All component seeds and 238422
+sampled-subset trace values match exactly. Maximum finite numerical error
+is 1.110223e-16, including predictions, importances and OOB state. Ten native
+rejection guards and eight accepted-query/seed cases match the Source probes.
+Retained and optimized validation remains required before committing.
+
+The complete checked profile passes 13 suites and all 6770 retained
+configurations: 522 configured RANSAC, 432 direct-tree RANSAC, 984 joint
+forests, 2304 regression warm-start, 2016 classification warm-start and 512
+fractional-control warm-start cases. Original comparison gates remain.
+Optimized validation and post-cleanup/post-commit audits are still required.
+
+Optimized native validation also passes all 13 suites and the complete
+432-case raw-reference corpus: 246 accepted, 186 matching rejections, all
+component seeds and 238422 trace values exact. Maximum finite error is
+1.110223e-16 in both profiles. Optimized retained regression corpora, cleanup
+and independent audits remain required before committing this addition.
+
+Final checked and optimized validation passes all 13 suites and 432 new
+configurations per profile (246 accepted, 186 matching rejections). Component
+seeds and 238422 trace values match exactly; maximum finite error is
+1.110223e-16 in both profiles. Ten rejection guards and eight acceptance
+cases pass. Each profile also passes the full 6770 retained configurations:
+522 configured RANSAC, 432 direct-tree RANSAC, 984 joint forests, 2304 regression
+warm-start, 2016 classification warm-start and 512 fractional-control cases.
+The independent audit verifies all 557 input hashes and 11935 retained
+evidence hashes after workspace removal. All 348 recorded build artifacts
+and 41 binaries are gone; 721039560 logical bytes were reclaimed. Reports,
+fixtures and original serialization failure evidence remain under
+validation/results/ransac_forests. Original gates and Source oracles remain.

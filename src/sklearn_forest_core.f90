@@ -17,6 +17,7 @@ module sklearn_forest_core
   implicit none
   private
   public :: random_forest_classifier,random_forest_regressor,extra_trees_classifier,extra_trees_regressor
+  public :: clone_forest_regression
   public :: reset_forest_fit
   ! sklearn 1.6.1 ensemble/_forest.py: shared weighted component trees.
   type :: random_forest_classifier
@@ -111,6 +112,10 @@ module sklearn_forest_core
     type(decision_tree_regressor), allocatable :: estimators_(:)
     real(dp), allocatable :: feature_importances_(:)
   contains
+    procedure,private::rng_dv=>forest_fit_rng_dv,rng_dm=>forest_fit_rng_dm
+    procedure,private::rng_sv=>forest_fit_rng_sv,rng_sm=>forest_fit_rng_sm
+    procedure,private::rng_cv=>forest_fit_rng_cv,rng_cm=>forest_fit_rng_cm
+    generic::fit_with_rng=>rng_dv,rng_dm,rng_sv,rng_sm,rng_cv,rng_cm
     procedure,private::leaf_integer=>forest_regressor_leaf_integer,leaf_real=>forest_regressor_leaf_real
     procedure,private::split_integer=>forest_regressor_split_integer,split_real=>forest_regressor_split_real
     generic::set_min_samples_leaf=>leaf_integer,leaf_real
@@ -146,6 +151,30 @@ module sklearn_forest_core
     procedure,private::fit_single=>extra_regressor_fit,fit_multi=>extra_regressor_fit_multi
   end type
 contains
+  subroutine clone_forest_regression(prototype,model)
+    class(random_forest_regressor),intent(in)::prototype
+    class(*),allocatable,intent(out)::model
+    select type(prototype)
+    type is(extra_trees_regressor);allocate(model,source=extra_trees_regressor())
+    type is(random_forest_regressor);allocate(model,source=random_forest_regressor())
+    class default;call require(.false.,'unsupported forest regression clone type')
+    end select
+    select type(target=>model)
+    class is(random_forest_regressor)
+      target%n_estimators=prototype%n_estimators;target%max_depth=prototype%max_depth
+      target%min_samples_leaf=prototype%min_samples_leaf;target%min_samples_split=prototype%min_samples_split
+      target%max_features=prototype%max_features;target%random_state=prototype%random_state
+      target%max_leaf_nodes=prototype%max_leaf_nodes;target%max_samples=prototype%max_samples
+      target%criterion=prototype%criterion;target%min_impurity_decrease=prototype%min_impurity_decrease
+      target%ccp_alpha=prototype%ccp_alpha;target%min_weight_fraction_leaf=prototype%min_weight_fraction_leaf
+      target%bootstrap=prototype%bootstrap;target%bootstrap_set_=prototype%bootstrap_set_
+      target%random_thresholds=prototype%random_thresholds;target%warm_start=prototype%warm_start
+      target%oob_score=prototype%oob_score;target%feature_control_=prototype%feature_control_
+      target%leaf_control_=prototype%leaf_control_;target%split_control_=prototype%split_control_
+      target%max_samples_fraction_=prototype%max_samples_fraction_;target%fractional_samples_=prototype%fractional_samples_
+      if(allocated(prototype%monotonic_cst))target%monotonic_cst=prototype%monotonic_cst
+    end select
+  end subroutine
   subroutine forest_regressor_leaf_integer(self,value)
     class(random_forest_regressor),intent(inout)::self
     integer,intent(in)::value
@@ -777,6 +806,68 @@ contains
     end if
     v=ieee_mean(merge(1._dp,0._dp,y==predicted),sample_weight)
   end function
+  subroutine forest_fit_rng_dm(self,x,y,random_stream,sample_weight)
+    class(random_forest_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:),y(:,:)
+    type(legacy_random_state),target,intent(inout)::random_stream
+    real(dp),optional,intent(in)::sample_weight(:)
+    select type(self)
+    class is(extra_trees_regressor)
+      if(.not.self%bootstrap_set_)self%bootstrap=.false.
+      self%random_thresholds=.true.
+    end select
+    call require(size(y,2)>0,'forest targets require at least one output')
+    call forest_regressor_fit_body(self,x,y(:,1),sample_weight,targets=y,random_stream=random_stream)
+  end subroutine
+  subroutine forest_fit_rng_cm(self,x,y,random_stream,sample_weight)
+    class(random_forest_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    type(legacy_random_state),target,intent(inout)::random_stream
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(csc_matrix)::design
+    real(dp),allocatable::dummy(:,:)
+    call require(size(y,2)>0,'forest targets require at least one output')
+    design=prepare_tree_training_csc(x,size(y,1));allocate(dummy(0,x%n_cols))
+    select type(self)
+    class is(extra_trees_regressor)
+      if(.not.self%bootstrap_set_)self%bootstrap=.false.
+      self%random_thresholds=.true.
+    end select
+    call forest_regressor_fit_body(self,dummy,y(:,1),sample_weight,targets=y,sparse_design=design,random_stream=random_stream)
+  end subroutine
+  subroutine forest_fit_rng_dv(self,x,y,random_stream,sample_weight)
+    class(random_forest_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    type(legacy_random_state),target,intent(inout)::random_stream
+    real(dp),optional,intent(in)::sample_weight(:)
+    call forest_fit_rng_dm(self,x,reshape(y,[size(y),1]),random_stream,sample_weight)
+  end subroutine
+  subroutine forest_fit_rng_cv(self,x,y,random_stream,sample_weight)
+    class(random_forest_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    type(legacy_random_state),target,intent(inout)::random_stream
+    real(dp),optional,intent(in)::sample_weight(:)
+    call forest_fit_rng_cm(self,x,reshape(y,[size(y),1]),random_stream,sample_weight)
+  end subroutine
+  subroutine forest_fit_rng_sv(self,x,y,random_stream,sample_weight)
+    class(random_forest_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    type(legacy_random_state),target,intent(inout)::random_stream
+    real(dp),optional,intent(in)::sample_weight(:)
+    call forest_fit_rng_cv(self,csc_from_csr(x),y,random_stream,sample_weight)
+  end subroutine
+  subroutine forest_fit_rng_sm(self,x,y,random_stream,sample_weight)
+    class(random_forest_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    type(legacy_random_state),target,intent(inout)::random_stream
+    real(dp),optional,intent(in)::sample_weight(:)
+    call forest_fit_rng_cm(self,csc_from_csr(x),y,random_stream,sample_weight)
+  end subroutine
   subroutine forest_regressor_fit(self,x,y,sample_weight)
     class(random_forest_regressor), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
@@ -790,7 +881,7 @@ contains
     call check_forest_training(x,size(y,1),self%criterion);call require(size(y,2)>0,'forest targets require at least one output')
     call forest_regressor_fit_body(self,x,y(:,1),sample_weight,targets=y)
   end subroutine
-  subroutine forest_regressor_fit_body(self,x,y,sample_weight,targets,sparse_design)
+  subroutine forest_regressor_fit_body(self,x,y,sample_weight,targets,sparse_design,random_stream)
     class(random_forest_regressor),intent(inout)::self
     real(dp),intent(in)::x(:,:),y(:)
     real(dp),optional,intent(in)::sample_weight(:),targets(:,:)
@@ -798,8 +889,11 @@ contains
     type(csr_matrix)::oob_design,sparse_query
     type(decision_tree_regressor),allocatable::grown(:)
     logical::recompute_oob
-    integer::old
-    type(legacy_random_state) :: seeds,draws
+    integer::old,control_seed
+    type(legacy_random_state),optional,target,intent(inout)::random_stream
+    type(legacy_random_state),target::local_seeds
+    type(legacy_random_state),pointer::seeds
+    type(legacy_random_state)::draws
     real(dp) :: w(size(y)),tree_weights(size(y)),normalizer
     real(dp),allocatable::oob(:,:),prediction(:,:),query(:,:)
     integer,allocatable::unsampled(:)
@@ -823,10 +917,11 @@ contains
       call require(q==self%n_outputs_,'warm-start forest output count must remain unchanged')
     end if
     recompute_oob=self%oob_score.and.(self%n_estimators>old.or..not.allocated(self%oob_counts_))
+    control_seed=self%random_state;if(present(random_stream))control_seed=0
     call check_forest_controls(self%max_depth, &
       self%split_control_%resolve(self%min_samples_split,size(y),2,.true.), &
       self%leaf_control_%resolve(self%min_samples_leaf,size(y),1,.false.),self%max_leaf_nodes, &
-      self%max_features,self%random_state,self%min_impurity_decrease,self%ccp_alpha,self%min_weight_fraction_leaf,size(x,2))
+      self%max_features,control_seed,self%min_impurity_decrease,self%ccp_alpha,self%min_weight_fraction_leaf,size(x,2))
     call require(any(self%criterion==[character(16)::'squared_error','friedman_mse','absolute_error','poisson']), &
       'unknown forest regression criterion')
     if(self%criterion=='poisson')then
@@ -859,7 +954,11 @@ contains
     if(recompute_oob)then
       allocate(oob(n,q),self%oob_counts_(n));oob=0;self%oob_counts_=0
     end if
-    call seeds%seed(self%random_state)
+    if(present(random_stream))then
+      seeds=>random_stream
+    else
+      call local_seeds%seed(self%random_state);seeds=>local_seeds
+    end if
     if(old==0)then
       if(allocated(self%estimators_))deallocate(self%estimators_)
       allocate(self%estimators_(self%n_estimators))
@@ -869,7 +968,12 @@ contains
     end if
     self%feature_importances_=spread(0._dp,1,p);nontrivial=0
     do i=1,self%n_estimators
-      seed=seeds%integer_index(2147483647)-1
+      ! Source warm-start no-op fits do not advance the supplied stream.
+      if(present(random_stream).and.old==self%n_estimators)then
+        seed=self%estimators_(i)%random_state
+      else
+        seed=seeds%integer_index(2147483647)-1
+      end if
       if(i>old)then
       tree_weights=w
       if(self%bootstrap) then

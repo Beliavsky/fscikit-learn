@@ -23444,8 +23444,8 @@ base_estimator_ owns the actual fitted configured estimator. Supported direct
 bases are LinearRegression, Ridge solvers, ElasticNet, Lasso,
 BayesianRidge, ARDRegression, HuberRegressor, Tweedie/Poisson/GammaRegressor,
 SVR, NuSVR, LinearSVR, QuantileRegressor, KNeighborsRegressor,
-RadiusNeighborsRegressor, KernelRidge, DummyRegressor, DecisionTreeRegressor
-and ExtraTreeRegressor. Supervised
+RadiusNeighborsRegressor, KernelRidge, DummyRegressor, DecisionTreeRegressor,
+ExtraTreeRegressor, RandomForestRegressor and ExtraTreesRegressor. Supervised
 protocol bases include Pipeline, nested Pipeline, TransformedTargetRegressor
 and fitted FrozenEstimator; their leaf fit/predict/score support is retained.
 The existing estimator_ OLS snapshot and inherited OLS diagnostics remain
@@ -23654,3 +23654,29 @@ NaN capacity is discarded, while active sparse NaNs remain rejected.
 General clone/parameter reflection and Python RNG-object interfaces remain
 subject to the existing native API limits. No learning algorithm outside
 scikit-learn is added.
+
+
+### Direct forest RANSAC bases (2026-12-13)
+
+RANSAC supports direct RandomForestRegressor and ExtraTreesRegressor
+constructors. Fresh clones copy tree counts, criteria, depth/leaf/feature
+controls, private fractional controls, bootstrap/max_samples choices, pruning,
+monotonic constraints, OOB and warm-start options. Learned component trees,
+importances, OOB arrays and fitted dimensions are excluded. ExtraTrees keeps
+its existing bootstrap-default and random-splitter conventions.
+
+Forest fits consume estimator seeds from the controller's mutable RandomState.
+Component tree and bootstrap streams remain independent integer-seeded streams,
+as in sklearn. Warm-start fits with no new trees consume no estimator seeds;
+growth skips the old estimator count before drawing seeds for new components.
+The candidate is reused between RANSAC trials: warm_start=True therefore also
+retains its existing trees between candidate fits and at final consensus refit,
+matching sklearn rather than silently forcing a cold fit. Prototypes remain
+unchanged and do not initialize that candidate's learned trees.
+
+The generic forest fit_with_rng entry accepts dense, CSR and CSC data with
+vector or matrix targets; an explicit stream supersedes the unused integer
+constructor seed. One-output trees/forests squeeze column targets for RANSAC
+loss rank handling. Existing forest missing-value, sparse, criterion, OOB,
+parameter-reflection and native dtype limits remain. No learning algorithm
+outside scikit-learn is introduced.

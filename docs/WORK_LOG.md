@@ -26031,3 +26031,35 @@ Independent audit confirms 567 input and 11723 evidence hashes. The complete
 owned workspace is removed: 348 recorded artifacts, 47 binaries and diagnostic
 outputs, totaling 914104305 logical bytes. Reports and original failures remain
 in validation/results/ransac_trees. MIT adapters retain sklearn BSD attribution.
+
+
+### 2026-12-13 - Direct RandomForest/ExtraTrees RANSAC bases
+
+Added constructor-only forest clones and direct RANSAC dispatch for
+RandomForestRegressor/ExtraTreesRegressor, retaining bootstrap flags, private
+fractional controls, criteria, OOB, pruning, monotonic and warm-start options
+without learned trees or OOB payloads. Six shared-stream entry points cover
+dense/CSR/CSC vector/matrix targets. New component seeds consume the same
+mutable RNG as trial sampling; warm-start no-op fits consume no seeds, while
+growth skips old seeds before drawing new ones. Prototypes remain unchanged.
+
+Thirteen native suites check ordinary/no-op/growth RNG counts, constructor
+clones, target ranks, sparse/missing paths and wide sparse fitting. The first
+reference failure was driver serialization: single-output OOB predictions
+use the primitive vector field. Preserved the original case/log/driver and
+fixed serialization without changing production code, Source or gates.
+The previous linear-model module rejects direct forests at its old base gate.
+
+Checked and optimized profiles pass all 432 new cases (246 accepted, 186
+matching rejections), ten guards and eight acceptances. Component seeds and
+238422 sampled trace values per profile are exact; maximum finite error is
+1.110223e-16. Full retained configurations per profile: 522 RANSAC, 432 direct
+tree RANSAC, 984 joint forests, 2304 regression warm-start, 2016 classification
+warm-start and 512 fractional-control cases (6770 total). Original oracles
+and tolerances are unchanged; full generator counts are independently checked.
+
+Post-cleanup audit verifies 557 input and 11935 evidence hashes. The complete
+owned workspace is removed, including 348 recorded artifacts and 41 binaries
+(721039560 logical bytes). Reports, fixtures and failure evidence remain in
+validation/results/ransac_forests. Native adapters retain MIT licensing and
+existing sklearn BSD attribution.

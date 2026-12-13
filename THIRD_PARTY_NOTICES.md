@@ -5673,3 +5673,12 @@ attributed tree/_splitter.pyx, _criterion.pyx and _utils.pyx numerical code.
 The sklearn BSD notice remains in LICENSES/scikit-learn-COPYING. Typed
 constructor-copy, dense/CSR/CSC shared-stream entry points and RANSAC dispatch
 are original MIT adapters. No external learning algorithm is introduced.
+
+
+## Direct RANSAC forest composition
+
+Constructor cloning and mutable RandomState/warm-start seed consumption follow
+sklearn 1.6.1 linear_model/_ransac.py, base.py and ensemble/_forest.py. Existing
+attributed tree and forest numerical kernels are reused; sklearn BSD notices
+remain in LICENSES/scikit-learn-COPYING. Typed constructor-copy, shared-stream
+dense/CSR/CSC adapters and direct RANSAC dispatch are original MIT integration.

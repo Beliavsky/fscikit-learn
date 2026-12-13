@@ -34277,3 +34277,22 @@ covering RANSAC, tree structures/criteria and boosting warm starts. Fifteen
 consumer suites include the wide sparse smoke test. Ten rejection guards,
 eight accepted cases and 242316 trace values pass per profile. The independent
 post-cleanup audit verifies the retained evidence after owned-workspace removal.
+
+
+### Direct forest RANSAC bases (2026-12-13)
+
+Direct RandomForestRegressor/ExtraTreesRegressor constructors now have
+constructor-only clones and shared-stream dense/CSR/CSC fitting for vector,
+column and multiple targets. Bootstrap flags and fractional private controls
+are copied; fitted components and OOB payloads are not. Warm-start no-op/growth
+stream consumption follows sklearn. Existing warm-start candidate retention
+is preserved across RANSAC trials. Reference validation checks component seeds,
+importances, OOB outputs, masks, skip/trial counters, scores and every sampled
+subset, including signed weights and monotonic multioutput rejections.
+
+Checked and optimized validation each passes 13 suites, 432 new configurations
+(246 accepted, 186 matching rejections), ten guards, eight acceptances and
+238422 exact trace values. Component seeds match exactly, including warm
+no-op/growth behavior, and maximum finite error is 1.110223e-16. All 6770
+retained configurations per profile pass unchanged gates. Input/evidence
+hashes pass an independent audit after complete owned-workspace removal.
