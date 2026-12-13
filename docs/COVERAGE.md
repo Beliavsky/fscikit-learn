@@ -3606,17 +3606,18 @@ positive; leave both zero to use the scalar. Row counts are bounded by n_rows;
 column counts are bounded by both n_rows (the source parameter rule) and the
 available columns (the subsequent centroid fit rule).
 
-Both estimators use a full native thin Jacobi SVD, factoring the transpose for
-wide matrices. Zero left singular columns are completed to an orthonormal basis
+Both estimators offer Source randomized SVD and the native full thin Jacobi
+backend; the latter factors the transpose for wide matrices. Zero left singular columns are completed to an orthonormal basis
 with twice-applied Gram-Schmidt projections, completing only requested vectors.
 The basis search stops at a well-conditioned coordinate; its scans are bounded
 by the current basis rank instead of the number of rows. An arbitrary null-space choice is
-unavoidable for rank-deficient data. This is an exact dense backend, without
-randomized/ARPACK selection or n_svd_vecs controls. Repeated singular values,
+unavoidable for rank-deficient data. The full tag identifies the native exact backend; randomized SVD and
+n_svd_vecs oversampling are now available. ARPACK remains unimplemented. Repeated singular values,
 null-space bases, ties at the singular-vector cutoff, piecewise-error ties and
 floating-point centroid ties can yield different partitions or local minima
-from Python. Validation uses source randomized SVD with enough oversampling to
-span the complete smaller dimension. Singular vector signs are aligned; cluster
+from Python. The retained exact-backend validation uses Source randomized SVD with enough
+oversampling to span the complete smaller dimension. The randomized path is
+also checked directly at low/default oversampling, without vector sign changes. Singular vector signs are aligned; cluster
 IDs are compared after relabeling, with paired IDs preserved for co-clustering
 and independent row/column IDs for checkerboards.
 
@@ -34365,3 +34366,23 @@ no additional failing fields. Validation remains explicitly qualified.
 Wide-fit peaks are below 12.4 MB and tall-query peaks below 58.3 MB, each
 under 128 MiB. The independent input/evidence audit passes after complete
 owned-workspace cleanup, reclaiming 527071567 logical bytes.
+
+
+### Randomized spectral co-/biclustering (2026-12-13)
+
+Added Source-compatible randomized SVD and n_svd_vecs oversampling to both
+spectral estimators. Native -1 denotes None; zero and positive counts are
+supported. The original requested rank determines the random sample width
+before returned vectors are clipped. Source automatic power/normalization,
+integer-seed reset and left-vector sign rules are reused. Existing paired
+embedding, piecewise vector selection, mini-batch/full centroids and bicluster
+getters run on those vectors. The full backend remains an identified native
+compatibility default; ARPACK, sparse fitting and Python RNG objects remain
+outside this increment.
+
+Both checked/O3 profiles pass eight suites, three guards, 480 new Source
+configurations (17088 groups) and all 80 retained exact-backend configurations
+(2992 groups). New maximum error is below 3.447e-13. All discrete selections,
+partition indicators and getters pass unchanged gates. The independent
+post-cleanup audit passes after removing the complete owned build workspace
+(164773466 logical bytes), with reports retained.

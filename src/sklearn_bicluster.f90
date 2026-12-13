@@ -3,6 +3,8 @@ module sklearn_bicluster
   use sklearn_common, only: dp,require,check_x,dense_svd,argsort
   use sklearn_centroid_core, only: fit_centroids
   use sklearn_minibatch_kmeans, only: mini_batch_kmeans
+  use sklearn_randomized_svd_core,only:randomized_svd
+  use sklearn_legacy_rng,only:legacy_random_state
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   implicit none
@@ -11,6 +13,8 @@ module sklearn_bicluster
   type :: bicluster_base
     integer :: n_init=10,random_state=0,n_features_in_=0,n_rows_=0,n_biclusters_=0,n_normalization_iter_=0
     character(16) :: init='k-means++'
+    character(16) :: svd_method='full'
+    integer :: n_svd_vecs=-1
     logical :: mini_batch=.false.,normalization_converged_=.false.
     integer, allocatable :: row_labels_(:),column_labels_(:)
     logical, allocatable :: rows_(:,:),columns_(:,:)
@@ -45,6 +49,8 @@ contains
     call require(self%n_init>=1,'spectral bicluster n_init must be positive')
     call require(self%random_state>=0,'spectral bicluster seed must be nonnegative')
     call require(self%init=='random'.or.self%init=='k-means++','unknown spectral bicluster initialization')
+    call require(self%svd_method=='full'.or.self%svd_method=='randomized','unsupported spectral bicluster svd_method')
+    call require(self%n_svd_vecs>=-1,'spectral bicluster n_svd_vecs must be nonnegative or -1 for None')
     self%n_rows_=size(x,1); self%n_features_in_=size(x,2)
   end subroutine
   function nonnegative(x,minimum) result(z)
@@ -120,10 +126,21 @@ contains
     class(bicluster_base), intent(inout) :: self
     integer(int64), intent(in) :: requested
     integer, intent(in) :: discard
-    real(dp), allocatable :: u(:,:),v(:,:),s(:),tu(:,:),tv(:,:)
-    integer :: m,n,r,keep,j,pivot
+    real(dp), allocatable :: u(:,:),v(:,:),s(:),tu(:,:),tv(:,:),vt(:,:)
+    type(legacy_random_state)::rng
+    integer :: m,n,r,keep,j,pivot,extra
     m=self%n_rows_; n=self%n_features_in_; r=min(m,n); keep=int(min(requested,int(r,int64)))
     call require(keep>discard,'spectral bicluster has no singular vectors after discarding the leading vector')
+    if(self%svd_method=='randomized')then
+      extra=10;if(self%n_svd_vecs>=0)extra=self%n_svd_vecs
+      call require(requested<=int(huge(1)-extra,int64),'spectral bicluster SVD sample exceeds native integer capacity')
+      call rng%seed(self%random_state)
+      call randomized_svd(self%normalized_data_,int(requested),rng,s,u,vt,n_oversamples=extra,source_contract=.true.)
+      keep=size(s)
+      self%singular_values_=s
+      self%left_vectors_=u(:,discard+1:keep);self%right_vectors_=transpose(vt(discard+1:keep,:))
+      return
+    end if
     allocate(s(r))
     if(m>=n) then
       allocate(u(m,r),v(n,r)); call dense_svd(self%normalized_data_,s,u,v); call complete_left(u(:,:keep))

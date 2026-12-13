@@ -4405,7 +4405,8 @@ zero; extracted row/column indices start at one. Empty blocks are supported.
 Submatrix input must have the fitted shape. These estimators provide fit and
 membership extraction, with no source predict/transform contract.
 
-The native backend is a full thin dense SVD, with no svd_method/n_svd_vecs tuning.
+Both types accept svd_method='randomized' and n_svd_vecs oversampling;
+svd_method='full' retains the pre-existing native exact backend and default.
 Both types accept init='k-means++'/'random', positive n_init and scalar
 random_state; mini_batch=true uses the native MiniBatchKMeans centroid solver.
 See COVERAGE.md for normalization, vector selection, null-space/centroid ties,
@@ -23756,3 +23757,21 @@ The previous implementation reproduces those differences. The new verifier
 retains the failing records and forbids new failing cases or fields; it reports
 qualified validation rather than strict end-to-end parity for these inputs.
 Ordinary CSC reference cases retain the 3e-8 relative/absolute numerical gate.
+
+
+### Randomized spectral co-/biclustering
+
+Set svd_method='randomized' on spectral_coclustering or spectral_biclustering
+to use sklearn's seeded randomized SVD, automatic power-iteration count,
+normalization and left-vector sign convention. n_svd_vecs=-1 denotes Source
+None (ten oversamples); nonnegative values, including zero, specify the
+oversampling count. The requested rank is passed before clipping returned
+vectors, preserving the random draw dimensions. Existing normalization,
+centroid selection and block getters are reused.
+
+Integer random_state independently seeds the SVD and each centroid fit, as in
+Source. Mutable Python/global random-state objects are not represented here.
+Dense real64 input and the existing normalization/centroid tie/null-space
+limits remain. ARPACK and sparse feature input are not implemented for these
+types. The native full tag is an identified exact-backend adaptation; sklearn
+1.6.1 accepts randomized/arpack and defaults to randomized.

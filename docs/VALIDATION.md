@@ -14759,3 +14759,33 @@ hashes, two recorded executable inputs and 9883 retained evidence hashes. All
 351 recorded artifacts and 32 executables were inside the removed workspace.
 Cleanup removed 527071567 logical bytes. Strict failure reports, baseline and
 unadopted diagnostic evidence remain available for future numerical work.
+
+
+### Randomized spectral co-/biclustering
+
+Run python validation/build_bicluster_randomized.py followed by
+python validation/check_bicluster_randomized.py. A fresh consumer runs eight
+native suites and the verifier compiles the changed biclustering module at O3
+with an identical public module hash. Three guards cover unknown solver,
+negative oversampling and native sample-dimension overflow.
+
+The 480 raw Source configurations cover both estimators, tall/wide matrices,
+scale/bistochastic/log normalization, two seeds, default/zero/two/ten
+oversamples, both centroid initializations and mini-batch on/off. They compare
+normalization, singular vectors/spectrum, embeddings, piecewise errors, chosen
+indices, projected data, labels, indicators and all block getters. Numerical
+gates remain 3e-8 relative/absolute; integer/logical outputs are exact after
+cluster-ID relabeling. Randomized vectors retain Source signs without an
+alignment step. The complete 80-case native exact-backend corpus runs at its
+existing gates. No new certificates or Source replay fallbacks are used.
+
+Inputs, installed Source Python/binaries/runtime DLLs, compiler/tool binaries,
+executables and retained evidence are hashed before resolved owned-workspace
+cleanup. The independent audit verifies surviving files and removed artifacts.
+
+Final checked/O3 profiles each pass all eight native suites, three guards,
+480 new configurations/17088 groups and 80 retained configurations/2992 groups.
+Maximum new absolute errors are 3.4372504842394846e-13 checked and
+3.446132268436486e-13 optimized. Independent post-cleanup verification passes
+538 input and 3890 evidence hashes. All 345 recorded artifacts and 20 binaries
+are inside the removed workspace; cleanup removed 164773466 logical bytes.

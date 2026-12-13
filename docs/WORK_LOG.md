@@ -26149,3 +26149,24 @@ Wide memory peaks 12222464/12324864 bytes and tall-query peaks
 complete owned workspace (527071567 logical bytes), including 351 recorded
 artifacts and 32 binaries, while keeping reports and diagnostic evidence.
 MIT/BSD attribution and current API/coverage limits updated.
+
+
+## 2026-12-13 - Randomized spectral co-/biclustering
+
+Added svd_method='randomized' and n_svd_vecs oversampling (-1=None, zero and
+positive values) to SpectralCoclustering/SpectralBiclustering. Passes the
+original requested rank before clipping output, preserves integer-seed resets
+and Source randomized vector signs, and reuses the existing attributed SVD
+core. Existing normalization, piecewise selection, centroid fits and block
+getters consume the returned vectors. Kept the pre-existing exact backend
+under the identified native full tag/default. ARPACK and sparse input remain
+unimplemented; no new estimator family or external dependency introduced.
+
+Both checked/O3 profiles pass eight suites, three guards and all 480 new raw
+Source configurations/17088 groups, plus 80 retained exact-backend cases/2992
+groups. New maximum errors are 3.4372504842394846e-13 and
+3.446132268436486e-13, without new certificates, sign alignment or Source replay.
+Independent audit verifies 538 surviving input and 3890 evidence hashes.
+Removed the complete owned workspace (164773466 logical bytes), including
+345 recorded artifacts and 20 binaries, and retained reports. MIT/BSD notices,
+API/coverage and the native backend adaptation inventory updated.

@@ -5704,3 +5704,10 @@ decomposition/_base.py. Original MIT adapters reuse the existing native Jacobi
 SVD and sparse converters; translated sklearn algorithms retain the previously
 recorded BSD-3-Clause attribution. The LAPACK diagnostic experiment was not
 adopted as a new runtime or solver dependency.
+
+
+Randomized spectral co-/biclustering controls and SVD dispatch follow
+scikit-learn 1.6.1 cluster/_bicluster.py and utils/extmath.py. Original MIT
+adapters reuse the existing attributed randomized SVD and centroid kernels;
+the previously retained scikit-learn BSD-3-Clause notices apply. No new
+external runtime or vendored dependency is introduced.

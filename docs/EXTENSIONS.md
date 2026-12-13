@@ -137,3 +137,13 @@ for zero total feature variance are native backend adaptations; they are not
 claimed as scikit-learn constructor/output parity. Randomized and ARPACK
 ratios follow raw Source sparse-moment and nonfinite zero-denominator behavior.
 No new estimator family, optimizer or external integration is added.
+
+
+## Core spectral biclustering backend adaptation
+
+SpectralCoclustering/SpectralBiclustering retain the pre-existing exact dense
+SVD implementation under native svd_method='full', which remains the native
+default. This compatibility tag is not a sklearn 1.6.1 constructor value;
+Source accepts randomized/arpack and defaults to randomized. The randomized
+path has a direct Source counterpart. This is an identified numerical backend
+adaptation of existing core estimators, not an additional algorithm family.
