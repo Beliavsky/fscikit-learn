@@ -28,6 +28,7 @@ module sklearn_transformer_protocol
     procedure :: can_transform=>protocol_true
     procedure :: is_fitted=>protocol_false
     procedure :: bridge_reset=>protocol_reset
+    procedure :: bridge_fit_unsupervised=>protocol_fit_unsupervised
     procedure :: bridge_fit_regression=>protocol_fit_regression
     procedure :: bridge_fit_classification_matrix=>protocol_fit_classification_matrix
     procedure :: bridge_fit_classification=>protocol_fit_classification
@@ -207,6 +208,13 @@ contains
   end function
   subroutine protocol_reset(self)
     class(dense_transformer),intent(inout)::self
+  end subroutine
+  recursive subroutine protocol_fit_unsupervised(self,x,sample_weight)
+    class(dense_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    call require(.not.present(sample_weight),'native transformer has no target-free fitting weight route')
+    call self%fit_storage(x)
   end subroutine
   subroutine protocol_fit_regression(self,x,y,vector_target,sample_weight)
     class(dense_transformer),intent(inout)::self

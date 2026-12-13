@@ -1,6 +1,7 @@
 ! Sequential Pipeline contracts: sklearn 1.6.1 pipeline.py (BSD-3-Clause).
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
+  use sklearn_density,only:kernel_density
   use sklearn_tsne,only:tsne
   ! Internal inverse adapters are shared with model-selection delegation.
   use sklearn_manifold_composition,only:manifold_fit_supported,fit_manifold_storage
@@ -103,6 +104,7 @@ module sklearn_pipeline
     procedure,private::score_real_mutable,score_integer_mutable,score_matrix_mutable,score_integer_matrix_mutable,score_csr_real_mutable,score_csr_integer_mutable,score_csr_matrix_mutable,score_csr_integer_matrix_mutable,score_without_target_mutable,score_csr_without_target_mutable
     generic::score_mutable=>score_real_mutable,score_integer_mutable,score_matrix_mutable,score_integer_matrix_mutable,score_csr_real_mutable,score_csr_integer_mutable,score_csr_matrix_mutable,score_csr_integer_matrix_mutable,score_without_target_mutable,score_csr_without_target_mutable
     procedure :: bridge_reset=>pipeline_reset_clone
+    procedure :: bridge_fit_unsupervised=>pipeline_bridge_fit_unsupervised
     procedure :: bridge_fit_regression=>pipeline_bridge_fit
     procedure :: bridge_fit_classification_matrix=>pipeline_bridge_fit_classification_matrix
     procedure :: bridge_fit_classification=>pipeline_bridge_fit_classification
@@ -240,6 +242,14 @@ contains
     if(self%steps(1)%action/='model')return
     if(allocated(self%steps(1)%model))value=component_pairwise(self%steps(1)%model)
   end function
+  recursive subroutine pipeline_bridge_fit_unsupervised(self,x,sample_weight)
+    class(pipeline),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input,result
+    input=x
+    call fit_storage_core(self,input,transform_final=.false.,z=result,weights=sample_weight)
+  end subroutine
   recursive subroutine pipeline_bridge_fit_classification_matrix(self,x,y,sample_weight)
     class(pipeline),intent(inout)::self
     type(composition_matrix),intent(in)::x
@@ -480,6 +490,8 @@ contains
     integer,allocatable::labels(:)
     input%sparse=x
     select type(model)
+    type is(kernel_density)
+      call require(.false.,'KernelDensity fitting requires dense input');return
     class is(rfe)
       discard=recursive_fit_input(model,input,names,.false.,yr,yi,weights,ym)
       if(recursive_kind(model)==1)call record_classes(self,model)
@@ -1240,6 +1252,7 @@ contains
     class(*),intent(in)::model
     ok=transform_supported(model).or.estimator_kind(model)>0.or.component_predictor_supported(model).or.transductive_supported(model).or.manifold_fit_supported(model)
     select type(model)
+    type is(kernel_density);ok=.true.
     type is(pipeline);ok=model%bridge_supports('fit')
     type is(frozen_estimator);ok=model%has_method('fit')
     end select
@@ -1535,6 +1548,14 @@ contains
           call fit_transductive_storage(step%model,work,weights,training_labels)
           cycle
         end if
+        if(i==n.and..not.transform_final)then
+          select type(model=>step%model)
+          type is(kernel_density)
+            call require(allocated(work%dense),'KernelDensity fitting requires dense input')
+            call model%fit(work%dense,weights)
+            cycle
+          end select
+        endif
         if(i==n.and.kmeans_supported(step%model))then
           if(transform_final)then
             discard%dense=fit_map_kmeans_storage(step%model,work,weights)
@@ -1583,7 +1604,7 @@ contains
             end if
             cycle
           type is(pipeline)
-            if(present(training_labels))then
+            if(present(training_labels).or.model%bridge_kind()==0)then
               block
                 type(composition_matrix)::inner_input,inner_result
                 inner_input=work

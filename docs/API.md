@@ -23007,3 +23007,45 @@ request while using Pipeline's default passthrough scorer can instead raise
 an unrouted sample_weight error and produce NaN fold scores. That distinct
 Source routing configuration is retained as failure evidence rather than
 silently accepted as a successful reference comparison.
+
+
+### Target-free and recursive selector Pipelines (2026-12-12)
+
+SequentialFeatureSelector uses mutable fold-owner scoring for target-free
+Pipeline bases. Posterior IterativeImputer prefixes therefore work with
+clustering, density and PCA likelihood terminals. Named predict-based scorers
+query supported clustering Pipelines through the same mutable owner. Missing
+targets, unavailable predict methods and incompatible target shapes retain
+the existing NaN-fold/first-candidate selection behavior where implemented;
+unknown scorer names still fail validation. Custom readonly callbacks retain
+their existing signatures and precedence.
+
+The internal protocol adds bridge_fit_unsupervised(x, sample_weight). Its
+default rejects fitting weights unless the concrete type supplies a route;
+Pipeline forwards weights to the final estimator and FrozenEstimator keeps
+its fitted-state-checked no-op. Nested target-free Pipelines forward these
+weights as well. Selector sample_weight/cv_sample_weight remain explicit
+native fitting/scoring routes, not a general Python metadata router.
+
+KernelDensity is supported as a dense Pipeline terminal for fit, score and
+score_samples, including mutable query methods and fitting weights. It is not
+a transformer or a predictor, and its score does not accept scoring weights.
+Cloning preserves constructor controls while clearing learned density state.
+FrozenEstimator recognizes a fitted density model and its feature count, and
+delegates target-free scores and score samples through the existing adapters.
+
+Selector fit/fit_transform entry points, fold helpers and target-free fitting
+helpers permit recursive calls. A Pipeline base can contain another configured
+selector when feature counts and CV settings are valid. Inner integer CV
+settings construct folds from each inner training set; explicit cv_splits are
+still literal row indices and must fit the data at the level where used.
+
+Source comparisons use ordinary unweighted scoring callbacks where needed to
+match a fitting-only native weight route. Such callbacks disable Source's
+metadata routing during the score call, avoiding sklearn 1.6.1 Pipeline.score
+passing an unrouted optional sample_weight to a density model. They call the
+normal Source score implementation. Broader metadata/error recovery and other
+documented API/numerical/storage gaps remain translation work.
+
+Named label scoring in these target-free adapters currently requires integral
+label codes; broader Source label-domain equivalence remains separate work.

@@ -13527,3 +13527,58 @@ the complete owned workspace (1247448353 logical bytes). All 9513 retained
 evidence hashes passed afterward. Final status=passed, workspace_removed=true
 and post_cleanup_hash_audit=passed. Generated executables were removed; source,
 validation records and local commits are retained.
+
+
+### Stateful target-free and recursive sequential selection (2026-12-12)
+
+Run validation/build_sequential_stateful.py followed by
+validation/check_sequential_stateful.py. The fresh checked consumer runs nine
+suites. Both profiles also run four guards from test_sequential_matrix and a
+positive recursive replay of test_sequential_stateful with argument nested.
+The optimized profile recompiles sklearn_transformer_protocol,
+sklearn_feature_composition, sklearn_sequential_unsupervised,
+sklearn_sequential_selection, sklearn_frozen and sklearn_pipeline with -O3,
+compares their public module hashes, and links against the checked dependency
+archive. Bounds/runtime checks and invalid/zero/overflow traps stay enabled.
+Tools are pinned to sklearn 1.6.1, gfortran 15.2 and fpm 0.14.0.
+
+Both profiles pass 112 new configurations covering density, KMeans and PCA
+Pipeline bases, deterministic/posterior imputation, nested Pipelines, nested
+supervised/target-free selectors, forward/backward selection, supported sparse
+storage and fitting/scoring weights. Public Pipeline scores, sample log
+densities and frozen-density no-op fitting/samples are checked as well as
+selector masks, indices, counts, transformed values and inverse transforms.
+Masks/indices/counts must match exactly; numerical gates are rtol=2e-9 and
+atol=2e-10. Maximum new finite difference is 1.5987211554602254e-14 in both
+profiles, with no numerical qualifications or gate changes.
+
+Twenty-eight fixtures intentionally exercise Source missing-target or
+missing-predict scoring failures. Their warning records and resulting first-
+candidate masks are retained. Unexpected Source scoring-failure warnings
+reject the other fixtures. Fitting-only weight comparisons use ordinary
+Source score callbacks with metadata routing disabled for that score call;
+the normal score implementation is called without scoring weights. This
+matches explicit native routes and avoids Source 1.6.1's unrouted optional
+Pipeline.score sample_weight argument on density models.
+
+Retained per profile: 288 supervised composed-selector configurations and
+762 target-free selector configurations, including 190 matching rejections.
+The latter can use the existing raw Source oracle, verified by versions,
+generator/driver/source/input hashes. Its cache is optional; otherwise Source
+expectations are generated afresh. No historical executable is required.
+
+Failure evidence is preserved under validation/results/sequential_stateful.
+initial_native_baseline records Pipeline's original KernelDensity rejection
+and the nested fit_dense_real recursion runtime failure. It includes captured
+sources and an exact-hash original composition snapshot recovered from Git.
+initial_inner_cv_and_nested_weights records eight fixtures with incorrect
+full-dataset inner CV indices and four real nested fitting-weight failures.
+Inner CV now uses its configured split count on each inner training set; nested
+target-free Pipelines delegate fitting weights. No comparison gate changed.
+
+Final report status=passed, workspace_removed=true and
+post_cleanup_hash_audit=passed. All 541 captured inputs, 349 artifacts and 24
+binaries passed audits before deleting the complete owned workspace
+(1102647257 logical bytes). All 8537 retained evidence hashes passed afterward.
+Reports, source snapshots and local commits remain; generated executables
+were removed. See API.md for scope and remaining limitations.

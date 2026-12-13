@@ -3,6 +3,7 @@
 module sklearn_sequential_unsupervised
   use sklearn_common,only:dp,require
   use sklearn_feature_storage,only:composition_matrix
+  use sklearn_response_storage,only:matrix_prediction
   use sklearn_kmeans_composition,only:kmeans_supported,reset_kmeans_fit,fit_kmeans_storage,score_kmeans_storage,labels_kmeans_storage
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
   use sklearn_mixture_search,only:reset_mixture_fit
@@ -16,7 +17,7 @@ module sklearn_sequential_unsupervised
   use,intrinsic::ieee_arithmetic,only:ieee_value,ieee_quiet_nan,ieee_is_finite
   implicit none
   private
-  public::selection_unsupervised_supported,selection_unsupervised_fit,selection_unsupervised_score
+  public::selection_unsupervised_supported,selection_unsupervised_fit,selection_unsupervised_score,selection_unsupervised_score_mutable
 contains
   subroutine reset_plain_clone(model)
     class(*),intent(inout)::model
@@ -71,7 +72,7 @@ contains
     class is(dense_transformer);ok=model%bridge_kind()==0
     end select
   end function
-  subroutine selection_unsupervised_fit(model,x,sample_weight)
+  recursive subroutine selection_unsupervised_fit(model,x,sample_weight)
     class(*),intent(inout)::model
     type(composition_matrix),intent(in)::x
     real(dp),optional,intent(in)::sample_weight(:)
@@ -82,8 +83,7 @@ contains
     endif
     select type(model)
     class is(dense_transformer)
-      call require(.not.present(sample_weight),'SFS composed unsupervised fit has no native weight route')
-      call model%bridge_reset();call model%fit_storage(x);return
+      call model%bridge_reset();call model%bridge_fit_unsupervised(x,sample_weight);return
     type is(pca)
       call require(.not.present(sample_weight),'SFS PCA does not accept fitting weights')
       if(allocated(x%dense))then
@@ -109,6 +109,47 @@ contains
     class default;call require(.false.,'unsupported SFS unsupervised estimator')
     end select
   end subroutine
+  recursive real(dp)function selection_unsupervised_score_mutable(model,name,x,yr,yi,ym,sample_weight)result(value)
+    class(*),intent(inout)::model
+    character(*),intent(in)::name
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::yr(:),ym(:,:),sample_weight(:)
+    integer,optional,intent(in)::yi(:)
+    type(matrix_prediction)::prediction
+    real(dp),allocatable::target(:)
+    select type(model)
+    class is(dense_transformer)
+      value=ieee_value(0._dp,ieee_quiet_nan)
+      if(name=='auto')then
+        call require(model%bridge_supports('score'),'SFS estimator has no default score method')
+        value=model%bridge_score_mutable(x,sample_weight=sample_weight);return
+      endif
+      ! Source scorer failures become NaN fold scores, preserving first-candidate ties.
+      if(.not.present(yr).and..not.present(yi).and..not.present(ym))return
+      if(is_classifier_response_scorer(name))return
+      if(.not.model%bridge_supports('predict'))return
+      if(present(yr))then
+        target=yr
+      else if(present(yi))then
+        target=real(yi,dp)
+      else
+        if(size(ym,2)/=1)return
+        target=ym(:,1)
+      endif
+      if(.not.all(ieee_is_finite(target)))return
+      prediction=model%bridge_response_mutable(x,'predict')
+      if(.not.allocated(prediction%values))return
+      if(size(prediction%values,2)/=1)return
+      if(is_regression_scorer(name))then
+        value=named_regression_score(name,target,prediction%values(:,1),sample_weight)
+      else
+        if(any(target/=anint(target)))return
+        value=named_label_score(name,int(target),int(prediction%values(:,1)),sample_weight)
+      endif
+    class default
+      value=selection_unsupervised_score(model,name,x,yr,yi,ym,sample_weight)
+    end select
+  end function
   real(dp)function selection_unsupervised_score(model,name,x,yr,yi,ym,sample_weight)result(value)
     class(*),intent(in)::model
     character(*),intent(in)::name

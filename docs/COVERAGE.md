@@ -33627,3 +33627,33 @@ and remaining metadata/error/callback limitations. The entire owned build
 workspace was removed after validation (1247448353 logical bytes); all 9513
 retained evidence hashes passed afterward. Broader recursive-selection and
 other documented API/numerical/storage contracts remain translation work.
+
+
+### Target-free and recursive selector Pipelines (2026-12-12)
+
+SequentialFeatureSelector now scores target-free Pipeline fold owners mutably,
+including posterior-imputer prefixes, clustering/density/PCA likelihoods and
+supported named clustering scorers. Missing-target/missing-predict scorer
+failures preserve NaN-fold/first-candidate outcomes. Target-free fitting has an
+explicit weight bridge, including nested Pipeline forwarding. Selector fit,
+fit_transform and fold helpers permit recursive selector/Pipeline nesting.
+
+KernelDensity is now a dense Pipeline terminal for fitting, default scores
+and score_samples; constructor-only cloning clears learned density state.
+FrozenEstimator recognizes fitted density state/features and retains no-op
+fitting. These are composition/API improvements to existing sklearn algorithms;
+no additional estimator name, external algorithm or dependency is introduced.
+
+Checked and optimized changed-module profiles each passed nine suites, four
+native guards, a recursive positive replay and 112 new Source configurations.
+These include numerical Pipeline scores/sample log densities, frozen density
+samples, nested selectors, weights, dense/CSR/CSC inputs where supported and
+28 deliberate Source scoring-failure outcomes. Masks/indices are exact; maximum
+new finite output difference is 1.5987211554602254e-14 in both profiles at fixed
+rtol=2e-9/atol=2e-10. Each profile also passed 288 retained supervised selector
+cases and 762 target-free cases (including 190 matching rejections).
+
+API.md records callback, metadata, label-code and storage limits. Broader
+Source error/label-domain compatibility and remaining numerical/API contracts
+remain translation work. The complete owned build workspace was removed
+(1102647257 logical bytes); all 8537 retained evidence hashes passed afterward.

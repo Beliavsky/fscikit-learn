@@ -5472,3 +5472,15 @@ scikit-learn BSD-3-Clause notices. Native protocol/storage bindings and mutable
 fold ownership adapters are original MIT contributions. Existing estimator
 and numerical-backend attribution remains applicable. No additional algorithm
 or dependency is imported.
+
+
+### Target-free selector and density Pipeline delegation (2026-12-12)
+
+Target-optional selection, fold/error behavior, Pipeline delegation and density
+score/sample contracts follow sklearn 1.6.1 feature_selection/_sequential.py,
+model_selection/_validation.py, pipeline.py, neighbors/_kde.py, and
+frozen/_frozen.py, under the retained scikit-learn BSD-3-Clause notices. Native
+recursive entry points, mutable ownership/storage adapters, target-free fit
+bridges and density clone/metadata integration are original MIT contributions.
+Existing numerical-backend attribution remains applicable. No new external
+algorithm or dependency is imported.

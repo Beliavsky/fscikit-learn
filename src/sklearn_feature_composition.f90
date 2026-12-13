@@ -1,6 +1,7 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
+  use sklearn_density,only:kernel_density
   use sklearn_imputer_estimators,only:imputer_estimator_supported,clone_imputer_estimator
   use sklearn_sgd_clone,only:reset_sgd_fit
   use sklearn_mlp_adapters,only:reset_mlp_fit
@@ -137,6 +138,7 @@ contains
       ok=.true.;return
     end if
     select type(model)
+    type is(kernel_density);ok=.true.
     type is(gaussian_mixture);ok=.true.
     type is(bayesian_gaussian_mixture);ok=.true.
     type is(pca);ok=.true.
@@ -149,6 +151,7 @@ contains
     class(*),intent(in)::model
     ok=.false.
     select type(model)
+    type is(kernel_density);ok=.true.
     type is(gaussian_mixture);ok=.true.
     type is(bayesian_gaussian_mixture);ok=.true.
     type is(pca);ok=.true.
@@ -171,6 +174,8 @@ contains
     end select
     call require(.not.present(sample_weight),'target-free score does not accept sample_weight')
     select type(model)
+    type is(kernel_density)
+      call require(allocated(x%dense),'KernelDensity score requires dense input');value=model%score(x%dense)
     type is(gaussian_mixture)
       call require(allocated(x%dense),'mixture score requires dense input');value=model%score(x%dense)
     type is(bayesian_gaussian_mixture)
@@ -195,6 +200,8 @@ contains
     real(dp),allocatable::values(:)
     call require(score_samples_supported(model),'estimator has no score_samples')
     select type(model)
+    type is(kernel_density)
+      call require(allocated(x%dense),'KernelDensity score_samples requires dense input');values=model%score_samples(x%dense)
     type is(gaussian_mixture)
       call require(allocated(x%dense),'mixture score_samples requires dense input');values=model%score_samples(x%dense)
     type is(bayesian_gaussian_mixture)
@@ -218,6 +225,16 @@ contains
     call reset_transductive_fit(model,handled);if(handled)return
     handled=.true.
     select type(model)
+    type is(kernel_density)
+      block
+        type(kernel_density)::fresh
+        fresh%bandwidth=model%bandwidth;fresh%bandwidth_rule=model%bandwidth_rule
+        fresh%kernel=model%kernel;fresh%metric=model%metric;fresh%p=model%p
+        fresh%algorithm=model%algorithm;fresh%leaf_size=model%leaf_size
+        fresh%atol=model%atol;fresh%rtol=model%rtol;fresh%breadth_first=model%breadth_first
+        if(allocated(model%metric_weights))fresh%metric_weights=model%metric_weights
+        model=fresh
+      end block
     type is(locally_linear_embedding)
       block
         type(locally_linear_embedding)::fresh

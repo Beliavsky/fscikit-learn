@@ -1,6 +1,7 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_density,only:kernel_density
   use sklearn_compose,only:transformed_target_regressor
   use sklearn_response_storage,only:matrix_prediction
   use sklearn_probability_storage,only:multioutput_probability
@@ -105,6 +106,7 @@ module sklearn_frozen
     procedure :: bridge_supports=>frozen_supports
     procedure :: bridge_kind=>frozen_kind
     procedure :: bridge_pairwise=>frozen_pairwise
+    procedure :: bridge_fit_unsupervised=>frozen_fit_unsupervised
     procedure :: bridge_fit_regression=>frozen_fit_regression
     procedure :: bridge_regression=>frozen_regression
     procedure :: bridge_fit_classification_matrix=>frozen_fit_classification_matrix
@@ -323,6 +325,12 @@ contains
     class(*), optional, intent(in) :: x(..),y(..),sample_weight(..)
     call require(self%is_fitted(),'FrozenEstimator wrapped estimator is not fitted')
   end subroutine
+  recursive subroutine frozen_fit_unsupervised(self,x,sample_weight)
+    class(frozen_estimator),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::sample_weight(:)
+    call self%fit()
+  end subroutine
   recursive subroutine frozen_fit_regression(self,x,y,vector_target,sample_weight)
     class(frozen_estimator),intent(inout)::self
     type(composition_matrix),intent(in)::x
@@ -394,6 +402,7 @@ contains
       ok=kmeans_fitted(model);return
     end if
     select type(model)
+    type is(kernel_density);ok=allocated(model%x_)
     type is(transformed_target_regressor);ok=allocated(model%regressor_).and.allocated(model%transformer_)
     class is(dense_transformer);ok=model%is_fitted()
     type is(function_transformer);ok=.true.
@@ -464,6 +473,7 @@ contains
       n=kmeans_features(model);return
     end if
     select type(model)
+    type is(kernel_density);n=model%n_features_in_
     type is(gaussian_process_classifier);n=model%n_features_in_
     type is(gaussian_process_regressor);n=model%n_features_in_
     class is(quadratic_discriminant_analysis);n=model%n_features_in_

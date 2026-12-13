@@ -25449,3 +25449,22 @@ Audited 543 inputs, 348 artifacts and 28 binaries; removed the complete owned
 workspace (1247448353 logical bytes); all 9513 retained evidence hashes pass.
 Reports: validation/results/sequential_composed_base. The broader sklearn
 translation goal remains active; no remote push performed.
+
+
+### 2026-12-12 - Target-free and recursive selector Pipelines
+
+Implemented mutable target-free SFS fold scoring, named clustering response
+queries and expected NaN-scorer outcomes; explicit target-free fit-weight
+bridges and nested Pipeline forwarding; recursive selector fit/fold entries.
+Added dense KernelDensity Pipeline fit/score/score_samples, clean density
+cloning and FrozenEstimator fitted-state/feature metadata. Native adapters
+remain MIT with retained sklearn attribution; no dependency is imported.
+Both checked and optimized changed-module profiles pass 9 suites, 4 guards,
+a positive recursion replay, 112 new Source cases and 1050 retained cases.
+Maximum new finite difference: 1.5987211554602254e-14 in both profiles.
+Preserved initial density/recursion baseline failures and inner-CV/weight
+failure evidence; corrected literal inner CV fixture indices and real nested
+fit-weight delegation without weakening gates. Audited 541 inputs, 349 artifacts
+and 24 binaries; removed the full owned workspace (1102647257 logical bytes);
+all 8537 retained evidence hashes pass. Reports: validation/results/sequential_stateful.
+The broader sklearn translation goal remains active; no remote push performed.

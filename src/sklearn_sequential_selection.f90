@@ -38,7 +38,7 @@ module sklearn_sequential_selection
   use sklearn_recursive_bases,only:recursive_reset,recursive_train,recursive_score,recursive_supported
   use sklearn_ensemble,only:random_forest_regressor,random_forest_classifier
   use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso
-  use sklearn_sequential_unsupervised,only:selection_unsupervised_supported,selection_unsupervised_fit,selection_unsupervised_score
+  use sklearn_sequential_unsupervised,only:selection_unsupervised_supported,selection_unsupervised_fit,selection_unsupervised_score_mutable
   use sklearn_feature_storage,only:composition_matrix
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf
   implicit none
@@ -357,7 +357,7 @@ contains
     if(backward)current=.not.current
     self%support_=current;self%n_features_in_=p;self%n_features_to_select_=count(current)
   end subroutine
-  real(dp)function fold_unsupervised_score(self,estimator,fold,x,stored,yr,yi,ym,sample_weight,cv_sample_weight)result(score)
+  recursive real(dp)function fold_unsupervised_score(self,estimator,fold,x,stored,yr,yi,ym,sample_weight,cv_sample_weight)result(score)
     class(sequential_feature_selector),intent(in)::self
     class(*),intent(in)::estimator
     type(index_split),intent(in)::fold
@@ -387,7 +387,7 @@ contains
     else if(.not.present(ym).and.associated(self%score_function))then
       score=self%score_function(model,test%dense,test%sparse,target,classes)
     else
-      score=selection_unsupervised_score(model,self%scoring,test,target,classes,matrix,score_weight)
+      score=selection_unsupervised_score_mutable(model,self%scoring,test,target,classes,matrix,score_weight)
     endif
   end function
   logical function composed_supported(model,classifier)result(ok)
@@ -492,7 +492,7 @@ contains
       endif
     endif
   end function
-  real(dp)function fold_matrix_score(self,estimator,fold,y,classifier,x,stored,sample_weight,cv_sample_weight)result(score)
+  recursive real(dp)function fold_matrix_score(self,estimator,fold,y,classifier,x,stored,sample_weight,cv_sample_weight)result(score)
     class(sequential_feature_selector),intent(in)::self
     class(*),intent(in)::estimator
     type(index_split),intent(in)::fold
@@ -530,7 +530,7 @@ contains
       score=recursive_matrix_cv_score(model,self%scoring,self%matrix_score_function,y(fold%test,:),x=x(fold%test,:),sample_weight=score_weight)
     endif
   end function
-  real(dp)function fold_score(self,estimator,fold,x,stored,yr,yi,sample_weight,cv_sample_weight)result(score)
+  recursive real(dp)function fold_score(self,estimator,fold,x,stored,yr,yi,sample_weight,cv_sample_weight)result(score)
     class(sequential_feature_selector),intent(in)::self
     class(*),intent(in)::estimator
     type(index_split),intent(in)::fold
@@ -817,7 +817,7 @@ contains
     do i=1,z%n_cols;z%indptr(i+1)=z%indptr(i)+counts(i);enddo
     z%data=x%data(:x%nnz());z%indices=x%indices(:x%nnz())
   end function
-  subroutine fit_dense_real(self,x,y,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_dense_real(self,x,y,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:)
@@ -827,7 +827,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call fit_core(self,configured,size(x,1),size(x,2),x=x,yr=y,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
   end subroutine
-  function ft_dense_real(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_dense_real(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:)
@@ -836,7 +836,7 @@ contains
     real(dp),allocatable::z(:,:)
     call self%fit(x,y,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_dense_integer(self,x,y,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_dense_integer(self,x,y,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:)
@@ -850,7 +850,7 @@ contains
       call fit_core(self,configured,size(x,1),size(x,2),x=x,yr=real(y,dp),sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     endif
   end subroutine
-  function ft_dense_integer(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_dense_integer(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:)
@@ -859,7 +859,7 @@ contains
     real(dp),allocatable::z(:,:)
     call self%fit(x,y,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_csr_real(self,x,y,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_csr_real(self,x,y,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -869,7 +869,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_active_prefix(x),yr=y,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
   end subroutine
-  function ft_csr_real(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_csr_real(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -878,7 +878,7 @@ contains
     type(csr_matrix)::z
     call self%fit(x,y,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_csr_integer(self,x,y,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_csr_integer(self,x,y,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -892,7 +892,7 @@ contains
       call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_active_prefix(x),yr=real(y,dp),sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     endif
   end subroutine
-  function ft_csr_integer(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_csr_integer(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -901,7 +901,7 @@ contains
     type(csr_matrix)::z
     call self%fit(x,y,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_csc_real(self,x,y,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_csc_real(self,x,y,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -911,7 +911,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_from_csc(x),yr=y,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
   end subroutine
-  function ft_csc_real(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_csc_real(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -920,7 +920,7 @@ contains
     type(csr_matrix)::z
     call self%fit(x,y,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_csc_integer(self,x,y,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_csc_integer(self,x,y,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -934,7 +934,7 @@ contains
       call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_from_csc(x),yr=real(y,dp),sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     endif
   end subroutine
-  function ft_csc_integer(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_csc_integer(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -943,7 +943,7 @@ contains
     type(csr_matrix)::z
     call self%fit(x,y,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_matrix_dense(self,x,y,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_matrix_dense(self,x,y,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:,:)
@@ -953,7 +953,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call fit_core(self,configured,size(x,1),size(x,2),x=x,ym=y,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
   end subroutine
-  function ft_matrix_dense(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_matrix_dense(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:,:)
@@ -962,7 +962,7 @@ contains
     real(dp),allocatable::z(:,:)
     call self%fit(x,y,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_im_dense(self,x,y,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_im_dense(self,x,y,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)
@@ -972,7 +972,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call fit_core(self,configured,size(x,1),size(x,2),x=x,ym=real(y,dp),sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
   end subroutine
-  function ft_im_dense(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_im_dense(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)
@@ -981,7 +981,7 @@ contains
     real(dp),allocatable::z(:,:)
     call self%fit(x,y,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_matrix_csr(self,x,y,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_matrix_csr(self,x,y,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -991,7 +991,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_active_prefix(x),ym=y,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
   end subroutine
-  function ft_matrix_csr(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_matrix_csr(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -1000,7 +1000,7 @@ contains
     type(csr_matrix)::z
     call self%fit(x,y,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_im_csr(self,x,y,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_im_csr(self,x,y,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
@@ -1010,7 +1010,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_active_prefix(x),ym=real(y,dp),sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
   end subroutine
-  function ft_im_csr(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_im_csr(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
@@ -1019,7 +1019,7 @@ contains
     type(csr_matrix)::z
     call self%fit(x,y,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_matrix_csc(self,x,y,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_matrix_csc(self,x,y,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -1029,7 +1029,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_from_csc(x),ym=y,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
   end subroutine
-  function ft_matrix_csc(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_matrix_csc(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -1038,7 +1038,7 @@ contains
     type(csr_matrix)::z
     call self%fit(x,y,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_im_csc(self,x,y,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_im_csc(self,x,y,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
@@ -1048,7 +1048,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_from_csc(x),ym=real(y,dp),sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
   end subroutine
-  function ft_im_csc(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_im_csc(self,x,y,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
@@ -1057,7 +1057,7 @@ contains
     type(csr_matrix)::z
     call self%fit(x,y,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_without_target_dense(self,x,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_without_target_dense(self,x,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     class(*),optional,intent(in)::estimator
@@ -1066,7 +1066,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call fit_core(self,configured,size(x,1),size(x,2),x=x,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
   end subroutine
-  function ft_without_target_dense(self,x,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_without_target_dense(self,x,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     class(*),optional,intent(in)::estimator
@@ -1074,7 +1074,7 @@ contains
     real(dp),allocatable::z(:,:)
     call self%fit(x,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_without_target_csr(self,x,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_without_target_csr(self,x,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     class(*),optional,intent(in)::estimator
@@ -1083,7 +1083,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_active_prefix(x),sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
   end subroutine
-  function ft_without_target_csr(self,x,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_without_target_csr(self,x,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csr_matrix),intent(in)::x
     class(*),optional,intent(in)::estimator
@@ -1091,7 +1091,7 @@ contains
     type(csr_matrix)::z
     call self%fit(x,estimator,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine fit_without_target_csc(self,x,estimator,sample_weight,cv_sample_weight)
+  recursive subroutine fit_without_target_csc(self,x,estimator,sample_weight,cv_sample_weight)
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     class(*),optional,intent(in)::estimator
@@ -1100,7 +1100,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call fit_core(self,configured,x%n_rows,x%n_cols,stored=csr_from_csc(x),sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
   end subroutine
-  function ft_without_target_csc(self,x,estimator,sample_weight,cv_sample_weight)result(z)
+  recursive function ft_without_target_csc(self,x,estimator,sample_weight,cv_sample_weight)result(z)
     class(sequential_feature_selector),intent(inout)::self
     type(csc_matrix),intent(in)::x
     class(*),optional,intent(in)::estimator
