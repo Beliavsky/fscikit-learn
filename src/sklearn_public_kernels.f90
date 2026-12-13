@@ -2,6 +2,7 @@
 ! Shared products/norms retain their sklearn/SciPy/NumPy/OpenBLAS notices.
 ! Typed parameter broadcasting and IEEE-state adapters are original MIT work.
 module sklearn_public_kernels
+  use sklearn_numpy_tanh,only:numpy_tanh
   use sklearn_common,only:dp,require
   use sklearn_sparse,only:csr_matrix
   use sklearn_kernel_dispatch,only:pairwise_kernels
@@ -182,7 +183,7 @@ contains
         select case(kind)
         case(1);values(i,j)=exp(scale*values(i,j))
         case(2);values(i,j)=c_pow(scale*values(i,j)+offset,power)
-        case(3);values(i,j)=tanh(scale*values(i,j)+offset)
+        case(3);values(i,j)=numpy_tanh(scale*values(i,j)+offset)
         end select
       end do
     end do

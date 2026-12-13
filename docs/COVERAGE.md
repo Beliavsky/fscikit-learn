@@ -34235,3 +34235,24 @@ RANSAC cases: 3810 total at unchanged gates/certificates. All 551 input,
 workspace was removed (638973072 logical bytes); all 7612 evidence hashes
 passed after cleanup. An independent surviving-file audit repeated all 551
 input and 7612 evidence checks and verified the two CSC rejection diagnostics.
+
+
+### Direct RANSAC neighbor/kernel/dummy regressors (2026-12-13)
+
+Added KNeighborsRegressor, RadiusNeighborsRegressor, KernelRidge and
+DummyRegressor constructor-only clones and vector/matrix fit/prediction/R2
+bridges. Neighbor fit weights reject while weighted public scoring remains
+available. Fitted target-rank metadata preserves column outputs for neighbors
+and KernelRidge and squeezed Dummy outputs. Candidate CSR neighbor queries
+are mutable; public RANSAC queries retain the read-only contract through owned
+copies. Primitive metric/kernel, radius-outlier and feature-validation rules
+remain explicit in API.md.
+
+KernelRidge numerical compatibility now also uses the existing attributed
+upper Cholesky and multi-RHS forward solve, reverse triangular packing blocks
+and fused multi-target prediction accumulation. Pairwise sigmoid kernels use
+the attributed NumPy 2.2.6 SIMD f64 tanh table/polynomial; the separate
+LIBSVM model arithmetic is retained. Checked and optimized profiles pass
+11,664 retained KernelRidge configurations with zero singular certificates
+and 98,374 bitwise tanh cases each. These are supporting numerical kernels,
+not additional learning algorithms outside scikit-learn.

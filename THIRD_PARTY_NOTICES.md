@@ -5634,3 +5634,32 @@ Direct RANSAC SVM/quantile integration and LinearSVR stream forwarding
 svm/_classes.py and _base.py. Existing sklearn, LIBSVM, LIBLINEAR and NumPy
 notices remain retained. Native constructor cloning, typed bridges and
 integration validation are original MIT contributions.
+
+
+Direct RANSAC neighbor/kernel/dummy integration (2026-12-13) follows
+sklearn 1.6.1 linear_model/_ransac.py, neighbors/_regression.py, _base.py,
+kernel_ridge.py and dummy.py. Existing sklearn/NumPy/SciPy notices remain
+retained. Native constructor cloning, rank/query adapters and integration
+validation are original MIT contributions.
+
+KernelRidge upper Cholesky reuses lbfgsb_linpack_module:dpotrf_upper, including
+its attributed LAPACK/OpenBLAS reciprocal scaling and reduction conventions.
+The existing LICENSES/OpenBLAS-potf2-BSD.txt and LICENSES/OpenBLAS-LICENSE
+notices apply; typed RANSAC integration and the regression fixture are MIT.
+
+The multi-target KernelRidge forward triangular solve reuses the same
+vendor module's attributed dtrsm_upper_transpose. Reverse triangular packing
+boundaries and fused updates follow its OpenBLAS generic TRSM conventions
+(University of Texas at Austin, 2009/2010; LICENSES/OpenBLAS-potf2-BSD.txt).
+Typed matrix adapters and regression integration are original MIT code.
+
+NumPy pairwise sigmoid kernels use a Fortran translation of NumPy 2.2.6
+`numpy/_core/src/umath/loops_hyperbolic.dispatch.c.src` SIMD f64 tanh. Its
+lookup table and FMA polynomial derive from NumPy/SVML
+`linux/avx512/svml_z0_tanh_d_la.s`, Copyright (C) 2023 Intel Corporation,
+SPDX-License-Identifier BSD-3-Clause. NumPy Developers' BSD terms and the
+Intel copyright/SPDX notice are retained in LICENSES/numpy-SVML-LICENSE;
+LICENSES/numpy-COPYING also applies. The scalar typed adapter is original MIT.
+Upstream: https://github.com/numpy/numpy/blob/v2.2.6/numpy/_core/src/umath/loops_hyperbolic.dispatch.c.src
+This implementation is used by pairwise dispatch and public sigmoid kernels;
+LIBSVM's internal dense kernel retains its separate existing arithmetic.

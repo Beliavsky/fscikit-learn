@@ -44,6 +44,12 @@ program test_kernel_ridge_extended
   model%alpha=0;call model%fit(spread([1._dp,1._dp,1._dp],2,3),y)
   call require(model%used_lstsq_,'shared singular penalty selects least squares')
   call require(maxval(abs(model%dual_coef_-2._dp/3))<1.e-12_dp,'minimum-norm constant-kernel solution')
+  ! Rounded sqrt(v)**2 is below v. Division would accept a tiny positive
+  ! second pivot; the source upper-Cholesky reciprocal update rejects it.
+  k=0.967099885656880209_dp;rhs=[1._dp,3._dp]
+  call model%fit(k,rhs)
+  call require(model%used_lstsq_,'rounded duplicate kernel selects least squares')
+  call require(maxval(abs(model%dual_coef_-1._dp/k(1,1)))<1.e-12_dp,'rounded duplicate minimum-norm dual')
   model%kernel='linear';model%alpha=1
   call model%fit(x,y,0._dp)
   call require(all(model%dual_coef_==0),'scalar zero weight')
@@ -73,5 +79,57 @@ program test_kernel_ridge_extended
   call model%fit(sparse,large_y)
   call require(maxval(abs(model%dual_coef_-large_y/1.5_dp))<1.e-13_dp,'wide one-hot sparse analytic solution')
   call require(model%n_features_in_==p.and..not.allocated(model%x_fit_),'wide CSR avoids full dense feature storage')
+  call check_ill_conditioned_multi_prediction()
   print *,'Extended KernelRidge passed; avoided a 128 MiB dense feature matrix'
+contains
+  subroutine check_ill_conditioned_multi_prediction()
+    ! sklearn 1.6.1 / SciPy 1.15.3 reference: duplicate polynomial training
+    ! rows accepted by upper Cholesky. Huge cancelling coefficients expose
+    ! triangular block boundaries and the prediction accumulation order.
+    type(kernel_ridge)::reg
+    type(csr_matrix)::query
+    real(dp)::features(13,3),targets(13,3),queries(3,3),expected(3,3)
+    real(dp),allocatable::actual(:,:)
+    features=reshape([ &
+      5.43947391132694524e-01_dp, 5.43947391132694524e-01_dp, 7.24031579963894223e-01_dp, &
+      2.83593253451235872e-01_dp, 1.06274750631051629e+00_dp, -1.32844940581859694e+00_dp, &
+      1.05877395292932142e+00_dp, 6.87998228549585478e-01_dp, 1.66441315317376382e+00_dp, &
+      2.21090331036475685e-01_dp, 1.08010659047202747e-02_dp, -5.91781025800676222e-02_dp, &
+      1.37792469712648558e+00_dp, 1.40570795681413729e-01_dp, 1.40570795681413729e-01_dp, &
+      -1.08894800467593242e-01_dp, -4.60214273352522130e-01_dp, 8.09118016736484980e-01_dp, &
+      -1.00946044806828450e-01_dp, -4.28039597514786485e-01_dp, -5.23012608504790144e-01_dp, &
+      1.44046603345521906e+00_dp, -1.01422430018801801e+00_dp, 1.73127148286657428e-01_dp, &
+      -2.31109272198490034e-01_dp, 3.13593158271462169e-01_dp, -2.15021621201683444e-01_dp, &
+      -2.15021621201683444e-01_dp, -3.36300381032031859e-01_dp, 3.43382870884634539e-01_dp, &
+      -4.25789730509643749e-01_dp, -1.70890014209960223e-01_dp, -2.54735034325923260e-01_dp, &
+      -2.05545288017804251e-01_dp, 5.81673578498763555e-01_dp, 5.10289109532652940e-01_dp, &
+      -5.64658838611708958e-01_dp, 2.67666545996201821e-01_dp, -1.70212908355907677e+00_dp],shape(features))
+    targets=reshape([ &
+      3.57064205130629532e-03_dp, -3.02858749205848710e-01_dp, 8.22033146112829738e-01_dp, &
+      -2.05920235240505356e+00_dp, 2.63314736577436648e-01_dp, -1.00105787612893860e+00_dp, &
+      -6.25248674880147015e-01_dp, 5.76558835692228877e-01_dp, -2.07073166533388164e+00_dp, &
+      -1.22608928168062015e+00_dp, -8.09652322593839013e-01_dp, 6.23207424297661960e-01_dp, &
+      -8.64664200630513163e-02_dp, 7.92331390405864866e-01_dp, -3.84078606867457206e-01_dp, &
+      6.97483346149968431e-01_dp, 2.14305293393018559e+00_dp, 3.40442494244191873e-01_dp, &
+      -3.32480285538129694e-01_dp, -1.45715142289893573e+00_dp, -4.94893849138737851e-01_dp, &
+      -2.07624890995724870e-01_dp, -1.72953487801977146e+00_dp, 4.88365240834221725e-01_dp, &
+      -3.38795663405922931e-01_dp, -3.28264278188436787e-01_dp, 8.18303054644967887e-01_dp, &
+      3.50311222595710153e-02_dp, -5.16366663634598044e-01_dp, 9.51435628255269283e-01_dp, &
+      -5.21592904953371073e-01_dp, -2.22466572440076782e-01_dp, -3.12574897696825060e-01_dp, &
+      2.19725062982613836e-02_dp, -1.21958391716757222e-01_dp, 4.11827144061040651e-01_dp, &
+      -4.20207512394681348e-01_dp, -1.50661872040117739e+00_dp, 6.57371566873025559e-01_dp],shape(targets))
+    queries=reshape([ &
+      -1.01574556762527801e+00_dp, 5.10321512240610176e-01_dp, 2.18238316059235493e-01_dp, &
+      -1.62815900425933946e+00_dp, 3.52508167846364295e-01_dp, -8.03188190117500644e-01_dp, &
+      -8.39278678493450281e-01_dp, -6.45517663009013143e-01_dp, -1.46549954687730755e+00_dp],shape(queries))
+    expected=reshape([ &
+      1.26994273527580148e+01_dp, 1.67768369341400103e-01_dp, 4.79285508385830639e+00_dp, &
+      -6.58260813491273300e+00_dp, -6.51475820756556079e-01_dp, -1.24170414876569790e+00_dp, &
+      -5.87210428851575994e+00_dp, -8.07867775732479920e-01_dp, -1.85844513570648506e+00_dp],shape(expected))
+    reg%alpha=0;reg%kernel='poly';reg%degree=3;reg%gamma=.2_dp;reg%coef0=.7_dp
+    call reg%fit(features,targets,1.75_dp)
+    call require(.not.reg%used_lstsq_,'source accepts rounded duplicate polynomial Gram')
+    query=csr_from_dense(queries);actual=reg%predict_multi(query)
+    call require(maxval(abs(actual-expected))<3.e-8_dp,'multi-target Cholesky and fused prediction reductions')
+  end subroutine
 end program

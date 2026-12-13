@@ -1,6 +1,7 @@
 ! Kernel dispatch adapted from sklearn 1.6.1 metrics/pairwise.py (BSD-3-Clause).
 ! Native row views, typed adapters and quiet IEEE composition are MIT.
 module sklearn_kernel_dispatch
+  use sklearn_numpy_tanh,only:numpy_tanh
  use sklearn_common,only:dp,require
  use sklearn_blas_reduction,only:ddot_lanes,kernel_blas_inner_product=>ddot_lanes
  use sklearn_sparse,only:csr_matrix
@@ -711,7 +712,7 @@ contains
       if(.not.ieee_is_nan(value))value=max(value,0._dp)
       if(same.and.i==j)value=0
       value=exp(-g*value)
-     case(4);value=tanh(g*xy+c)
+     case(4);value=numpy_tanh(g*xy+c)
      case(6)
       value=0
       do k=1,a%p

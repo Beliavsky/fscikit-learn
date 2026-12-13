@@ -25972,3 +25972,30 @@ RANSAC cases: 3810 total at unchanged gates/certificates. All 551 input,
 workspace was removed (638973072 logical bytes); all 7612 evidence hashes
 passed after cleanup. An independent surviving-file audit repeated all 551
 input and 7612 evidence checks and verified the two CSC rejection diagnostics.
+
+
+### 2026-12-13 - Direct RANSAC neighbors, KernelRidge and Dummy
+
+Added constructor-only clones, dense/CSR/CSC fitting, vector/column/multi-target
+prediction and weighted R2 for KNeighborsRegressor, RadiusNeighborsRegressor,
+KernelRidge and DummyRegressor bases. Neighbor fit-weight rejection precedes
+sampling; public sparse queries preserve read-only ownership. RANSAC validates
+outer feature width even for Dummy. KernelRidge records column target rank.
+
+Retained strict tests exposed three numerical issues: singular Cholesky
+pivot rounding, multi-RHS solve/prediction reduction order, and NumPy versus
+intrinsic tanh rounding. Reused attributed Cholesky/forward triangular code,
+added matching reverse blocks and fused predictions, and translated NumPy's
+f64 tanh table/polynomial with NumPy/Intel BSD attribution. Permanent numerical
+regressions and upstream provenance accompany the fixes. LIBSVM arithmetic
+is retained. All changes remain within existing sklearn algorithms.
+
+Checked and optimized profiles pass 12 suites, 432 new cases (294 accept,
+138 reject), 13 guards, three acceptances, 194400 exact trace values and
+98374 bitwise tanh cases each. Retained corpora per profile: 5280 neighbors,
+11664 KernelRidge (58055 direct groups, no certificates) and 522 RANSAC.
+Maximum new-case errors: 3.552714e-14 checked, 2.486900e-14 optimized.
+The independent audit confirms 553 input hashes and 7407 evidence hashes;
+349 build artifacts and 36 binaries were removed with the complete owned
+workspace (703237075 logical bytes). Reports and original failures remain
+in validation/results/ransac_neighbors_kernel_dummy.

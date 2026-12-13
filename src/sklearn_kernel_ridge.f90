@@ -2,11 +2,12 @@
 ! _solve_cholesky_kernel (BSD). Typed storage/adapters are original MIT.
 module sklearn_kernel_ridge
   use sklearn_common,only:dp,require,check_x,solve_lower,solve_upper,dense_svd
+  use lbfgsb_linpack_module,only:dpotrf_upper,dtrsm_upper_transpose
   use sklearn_metrics,only:r2_score
   use sklearn_kernel_dispatch,only:pairwise_kernels
   use sklearn_sparse,only:csr_matrix
   use sklearn_gp_kernels,only:gp_kernel
-  use,intrinsic::ieee_arithmetic,only:ieee_is_finite
+  use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_fma
   use,intrinsic::ieee_exceptions
   implicit none
   private
@@ -27,7 +28,7 @@ module sklearn_kernel_ridge
     type(gp_kernel)::kernel_object
     procedure(ridge_row_kernel),pointer,nopass::kernel_function=>null()
     integer::n_features_in_=0,n_samples_fit_=0,n_targets_=0
-    logical::sparse_fit_=.false.,used_lstsq_=.false.
+    logical::sparse_fit_=.false.,used_lstsq_=.false.,matrix_target_=.false.
   contains
     procedure,private::fit_dv,fit_dm,fit_sv,fit_sm,fit_dv_scalar,fit_dm_scalar,fit_sv_scalar,fit_sm_scalar
     generic::fit=>fit_dv,fit_dm,fit_sv,fit_sm,fit_dv_scalar,fit_dm_scalar,fit_sv_scalar,fit_sm_scalar
@@ -161,6 +162,7 @@ contains
     self%n_features_in_=size(x,2);self%n_samples_fit_=size(x,1);self%sparse_fit_=.false.
     self%x_fit_=x
     if(allocated(self%x_fit_csr_))deallocate(self%x_fit_csr_)
+    self%matrix_target_=.false.
     call fp_end(modes,flags)
   end subroutine
   subroutine fit_dv_scalar(self,x,y,sample_weight)
@@ -187,6 +189,7 @@ contains
     self%n_features_in_=size(x,2);self%n_samples_fit_=size(x,1);self%sparse_fit_=.false.
     self%x_fit_=x
     if(allocated(self%x_fit_csr_))deallocate(self%x_fit_csr_)
+    self%matrix_target_=.true.
     call fp_end(modes,flags)
   end subroutine
   subroutine fit_dm_scalar(self,x,y,sample_weight)
@@ -222,7 +225,7 @@ contains
     else
       k=gram_dd(self,x,self%x_fit_)
     end if
-    y=matmul(k,self%dual_coef_multi_)
+    y=kernel_prediction(k,self%dual_coef_multi_)
     call fp_end(modes,flags)
   end function
   real(dp)function score_dv(self,x,y,sample_weight)result(value)
@@ -256,6 +259,7 @@ contains
     self%n_features_in_=x%n_cols;self%n_samples_fit_=x%n_rows;self%sparse_fit_=.true.
     self%x_fit_csr_=x
     if(allocated(self%x_fit_))deallocate(self%x_fit_)
+    self%matrix_target_=.false.
     call fp_end(modes,flags)
   end subroutine
   subroutine fit_sv_scalar(self,x,y,sample_weight)
@@ -282,6 +286,7 @@ contains
     self%n_features_in_=x%n_cols;self%n_samples_fit_=x%n_rows;self%sparse_fit_=.true.
     self%x_fit_csr_=x
     if(allocated(self%x_fit_))deallocate(self%x_fit_)
+    self%matrix_target_=.true.
     call fp_end(modes,flags)
   end subroutine
   subroutine fit_sm_scalar(self,x,y,sample_weight)
@@ -317,7 +322,7 @@ contains
     else
       k=gram_sd(self,x,self%x_fit_)
     end if
-    y=matmul(k,self%dual_coef_multi_)
+    y=kernel_prediction(k,self%dual_coef_multi_)
     call fp_end(modes,flags)
   end function
   real(dp)function score_sv(self,x,y,sample_weight)result(value)
@@ -391,28 +396,78 @@ contains
     self%dual_coef_multi_=coef;self%dual_coef_=coef(:,1);self%n_targets_=t
   end subroutine
   subroutine positive_solve(a,b,x,okay)
-    ! Source assume_a='pos' consumes the UPPER triangle. The native Cholesky
-    ! convention is shared with ridge_solver; multiple RHS reuse one factor.
+    ! Source assume_a='pos' consumes the upper triangle. Reuse the existing
+    ! attributed OpenBLAS-compatible upper Cholesky: reciprocal multiplication
+    ! and reduction order also determine singular-pivot rejection.
     real(dp),intent(in)::a(:,:),b(:,:)
     real(dp),allocatable,intent(out)::x(:,:)
     logical,intent(out)::okay
-    real(dp)::l(size(a,1),size(a,1)),diagonal
-    integer::i,j
-    l=0;okay=.false.
-    do i=1,size(a,1)
-      do j=1,i-1
-        l(i,j)=(a(j,i)-dot_product(l(i,:j-1),l(j,:j-1)))/l(j,j)
-      end do
-      diagonal=a(i,i)-sum(l(i,:i-1)**2)
-      if(.not.ieee_is_finite(diagonal).or.diagonal<=0)return
-      l(i,i)=sqrt(diagonal)
-    end do
-    allocate(x(size(b,1),size(b,2)))
-    do j=1,size(b,2)
-      x(:,j)=solve_upper(transpose(l),solve_lower(l,b(:,j)))
-    end do
+    real(dp)::upper(size(a,1),size(a,1))
+    integer::info
+    upper=a;okay=.false.
+    call dpotrf_upper(upper,size(a,1),size(a,1),info)
+    if(info/=0)return
+    allocate(x,source=b)
+    if(size(b,2)==1)then
+      x(:,1)=solve_upper(upper,solve_lower(transpose(upper),b(:,1)))
+    else
+      call dtrsm_upper_transpose(size(a,1),size(b,2),upper,size(a,1),x,size(a,1),info)
+      if(info/=0)return
+      call upper_block_solve(upper,x)
+    end if
     okay=all(ieee_is_finite(x))
   end subroutine
+  subroutine upper_block_solve(upper,x)
+    ! Reverse triangular blocks keep the forward packing boundaries: trailing
+    ! 1/2/4/8 rows precede full 16-row blocks (OpenBLAS generic TRSM, BSD).
+    real(dp),intent(in)::upper(:,:)
+    real(dp),intent(inout)::x(:,:)
+    real(dp)::total,inverse
+    integer::n,last,first,width,i,j,k,bit
+    n=size(x,1);last=n;width=1;bit=0
+    do while(last>0)
+      if(width==16.or.btest(n,bit))then
+        first=last-width+1
+        do i=first,last
+          do j=1,size(x,2)
+            total=0
+            do k=last+1,n
+              total=ieee_fma(upper(i,k),x(k,j),total)
+            end do
+            x(i,j)=x(i,j)-total
+          end do
+        end do
+        do i=last,first,-1
+          inverse=1._dp/upper(i,i)
+          do j=1,size(x,2)
+            x(i,j)=x(i,j)*inverse
+            do k=first,i-1
+              x(k,j)=ieee_fma(-upper(k,i),x(i,j),x(k,j))
+            end do
+          end do
+        end do
+        last=first-1
+      end if
+      width=min(16,2*width);bit=min(4,bit+1)
+    end do
+  end subroutine
+  function kernel_prediction(k,coef)result(y)
+    real(dp),intent(in)::k(:,:),coef(:,:)
+    real(dp),allocatable::y(:,:)
+    integer::i,j,z
+    if(size(coef,2)==1)then
+      y=matmul(k,coef)
+    else
+      allocate(y(size(k,1),size(coef,2)));y=0
+      do j=1,size(coef,2)
+        do i=1,size(k,1)
+          do z=1,size(k,2)
+            y(i,j)=ieee_fma(k(i,z),coef(z,j),y(i,j))
+          end do
+        end do
+      end do
+    end if
+  end function
   subroutine least_squares(a,b,x)
     real(dp),intent(in)::a(:,:),b(:,:)
     real(dp),allocatable,intent(out)::x(:,:)

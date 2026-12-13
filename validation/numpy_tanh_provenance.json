@@ -1,0 +1,16 @@
+{
+  "url": "https://raw.githubusercontent.com/numpy/numpy/v2.2.6/numpy/_core/src/umath/loops_hyperbolic.dispatch.c.src",
+  "sha256": "2db1fc4a12f48ce0f767cf70e9efeefd4f64ecfe0e4411a252afef451a84263a",
+  "license_url": "https://raw.githubusercontent.com/numpy/SVML/main/LICENSE",
+  "license_sha256": "c17011467b4fe6e20fbfbeda4df09e58c2bca5480a063e55735a4000a379aad9",
+  "algorithm": "NumPy SIMD f64 tanh interval table and FMA polynomial",
+  "numpy_version": "2.2.6",
+  "intel_svml_source": "https://github.com/numpy/SVML/blob/main/linux/avx512/svml_z0_tanh_d_la.s",
+  "intel_svml_source_sha256": "8522af99edfb2cb0e4f655f3d9b24e41aaf915a6d3dd056b7a6aef72532ff299",
+  "copyright": [
+    "NumPy Developers",
+    "Copyright (C) 2023 Intel Corporation"
+  ],
+  "license": "BSD-3-Clause",
+  "retained_license": "LICENSES/numpy-SVML-LICENSE"
+}

@@ -23443,7 +23443,8 @@ ransac_regressor%base_estimator maps the sklearn estimator constructor;
 base_estimator_ owns the actual fitted configured estimator. Supported direct
 bases are LinearRegression, Ridge solvers, ElasticNet, Lasso,
 BayesianRidge, ARDRegression, HuberRegressor, Tweedie/Poisson/GammaRegressor,
-SVR, NuSVR, LinearSVR and QuantileRegressor. Supervised
+SVR, NuSVR, LinearSVR, QuantileRegressor, KNeighborsRegressor,
+RadiusNeighborsRegressor, KernelRidge and DummyRegressor. Supervised
 protocol bases include Pipeline, nested Pipeline, TransformedTargetRegressor
 and fitted FrozenEstimator; their leaf fit/predict/score support is retained.
 The existing estimator_ OLS snapshot and inherited OLS diagnostics remain
@@ -23490,7 +23491,7 @@ can therefore use NaNs, explicit repairing transforms can replace NaN/Inf
 before a strict regressor, and feature-ignoring DummyRegressor graphs can
 accept such values. Strict regressors still reject unsupported input through
 their own fit/predict checks. CSC queries defer to the fitted base's feature
-domain. OLS/Ridge and direct Bayesian/ARD/Huber/GLM/LinearSVR/Quantile bases inspect the full
+domain. OLS/Ridge and direct Bayesian/ARD/Huber/GLM/LinearSVR/Quantile/KernelRidge bases inspect the full
 allocated CSC data buffer before conversion. ElasticNet/Lasso instead convert
 to CSR before query validation and accept unused nonfinite CSC capacity.
 Composed estimators currently receive active CSC storage converted to CSR;
@@ -23604,3 +23605,25 @@ the full allocated CSC buffer and reject it. Dense-fit versus sparse-query
 restrictions remain those of the fitted kernel model.
 Quantile optimization and numerical limitations remain those documented for
 the existing primitive solver. No new algorithm outside sklearn is added.
+
+
+### Direct neighbors, KernelRidge and Dummy RANSAC bases (2026-12-13)
+
+RANSAC accepts direct KNeighborsRegressor, RadiusNeighborsRegressor,
+KernelRidge and DummyRegressor constructors. Learned training arrays/search
+state, dual coefficients and constants are excluded from constructor clones.
+Neighbor fit sample weights are rejected before sampling; all four public
+scores support the existing weighted R2 adapter. Multiple targets retain each
+primitive's independent-output behavior. Neighbors and KernelRidge preserve
+one-column prediction rank, while single-output Dummy predictions are squeezed.
+KernelRidge records fitted matrix_target_ metadata without changing its existing
+vector-versus-predict_multi API.
+
+Sparse neighbor queries use mutable predictors during candidate fit/scoring.
+Public read-only RANSAC queries copy the neighbor model before invoking those
+CSR query methods, retaining the fitted estimator and prototype contracts.
+Radius queries with no neighbors retain primitive NaN/error behavior. KNN, Radius and
+Dummy convert CSC query storage to active CSR; KernelRidge validates the
+allocated CSC data buffer before conversion. Dummy ignores feature values,
+while outer RANSAC predict/score validates feature width before delegation. Kernel and
+metric controls retain their existing primitive numerical/storage limitations.

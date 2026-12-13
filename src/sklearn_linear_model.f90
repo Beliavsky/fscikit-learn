@@ -1,4 +1,7 @@
 module sklearn_linear_model
+  use sklearn_neighbors,only:kneighbors_regressor,radius_neighbors_regressor
+  use sklearn_kernel_ridge,only:kernel_ridge
+  use sklearn_dummy,only:dummy_regressor
   use sklearn_kernel_svm,only:svr,nu_svr
   use sklearn_linear_svm,only:linear_svr
   use sklearn_svm_clone,only:reset_svm_regression_clone
@@ -1484,6 +1487,8 @@ contains
       select type(model=>self%base_estimator_)
       type is(ransac_regressor)
         call ransac_validate_csc_query(model,x)
+      type is(kernel_ridge)
+        call require(all(ieee_is_finite(x%data)),'KernelRidge CSC query data must be finite')
       type is(linear_svr)
         call require(all(ieee_is_finite(x%data)),'LinearSVR CSC query data must be finite')
       type is(quantile_regressor)
@@ -1561,6 +1566,14 @@ contains
       rank=1;if(model%n_targets_>1)rank=2
     class is(elastic_net)
       rank=1;if(model%n_targets_>1)rank=2
+    type is(kneighbors_regressor)
+      rank=1;if(model%matrix_target_)rank=2
+    type is(radius_neighbors_regressor)
+      rank=1;if(model%matrix_target_)rank=2
+    type is(kernel_ridge)
+      rank=1;if(model%matrix_target_)rank=2
+    type is(dummy_regressor)
+      rank=1;if(model%n_outputs_>1)rank=2
     type is(svr);rank=1
     type is(nu_svr);rank=1
     type is(linear_svr);rank=1
@@ -1622,6 +1635,10 @@ contains
     type(ard_regression)::ard
     type(huber_regressor)::huber
     type(quantile_regressor)::quantile
+    type(kneighbors_regressor)::knn
+    type(radius_neighbors_regressor)::radius
+    type(kernel_ridge)::kernel_model
+    type(dummy_regressor)::dummy
     select type(prototype)
     type is(linear_regression)
       ols%fit_intercept=prototype%fit_intercept;ols%positive=prototype%positive;allocate(model,source=ols)
@@ -1667,6 +1684,23 @@ contains
         model%alpha=prototype%alpha;model%tol=prototype%tol;model%max_iter=prototype%max_iter
         model%warm_start=prototype%warm_start
       end select
+    type is(kneighbors_regressor)
+      knn%n_neighbors=prototype%n_neighbors;knn%weights=prototype%weights
+      knn%metric=prototype%metric;knn%p=prototype%p;allocate(model,source=knn)
+    type is(radius_neighbors_regressor)
+      radius%radius=prototype%radius;radius%weights=prototype%weights
+      radius%metric=prototype%metric;radius%p=prototype%p;allocate(model,source=radius)
+    type is(kernel_ridge)
+      kernel_model%alpha=prototype%alpha;kernel_model%gamma=prototype%gamma
+      kernel_model%coef0=prototype%coef0;kernel_model%degree=prototype%degree
+      kernel_model%kernel=prototype%kernel;kernel_model%kernel_object=prototype%kernel_object
+      kernel_model%kernel_function=>prototype%kernel_function
+      if(allocated(prototype%alpha_values))kernel_model%alpha_values=prototype%alpha_values
+      allocate(model,source=kernel_model)
+    type is(dummy_regressor)
+      dummy%strategy=prototype%strategy;dummy%constant=prototype%constant;dummy%quantile=prototype%quantile
+      if(allocated(prototype%constant_values))dummy%constant_values=prototype%constant_values
+      allocate(model,source=dummy)
     type is(svr)
       allocate(model,source=prototype);call reset_svm_regression_clone(model)
     type is(nu_svr)
@@ -1695,6 +1729,64 @@ contains
     real(dp),optional,intent(in)::weights(:)
     type(legacy_random_state),optional,target,intent(inout)::rng_state
     select type(model)
+    type is(kneighbors_regressor)
+      call require(.not.present(weights),'RANSAC neighbor base does not accept sample weights')
+      if(allocated(x%dense))then
+        if(matrix_target)then
+          call model%fit(x%dense,y)
+        else
+          call model%fit(x%dense,y(:,1))
+        endif
+      else
+        if(matrix_target)then
+          call model%fit(x%sparse,y)
+        else
+          call model%fit(x%sparse,y(:,1))
+        endif
+      endif
+    type is(radius_neighbors_regressor)
+      call require(.not.present(weights),'RANSAC neighbor base does not accept sample weights')
+      if(allocated(x%dense))then
+        if(matrix_target)then
+          call model%fit(x%dense,y)
+        else
+          call model%fit(x%dense,y(:,1))
+        endif
+      else
+        if(matrix_target)then
+          call model%fit(x%sparse,y)
+        else
+          call model%fit(x%sparse,y(:,1))
+        endif
+      endif
+    type is(kernel_ridge)
+      if(allocated(x%dense))then
+        if(matrix_target)then
+          call model%fit(x%dense,y,weights)
+        else
+          call model%fit(x%dense,y(:,1),weights)
+        endif
+      else
+        if(matrix_target)then
+          call model%fit(x%sparse,y,weights)
+        else
+          call model%fit(x%sparse,y(:,1),weights)
+        endif
+      endif
+    type is(dummy_regressor)
+      if(allocated(x%dense))then
+        if(matrix_target)then
+          call model%fit(x%dense,y,weights)
+        else
+          call model%fit(x%dense,y(:,1),weights)
+        endif
+      else
+        if(matrix_target)then
+          call model%fit(x%sparse,y,weights)
+        else
+          call model%fit(x%sparse,y(:,1),weights)
+        endif
+      endif
     type is(svr)
       call require(size(y,2)==1,'RANSAC base requires a single target')
       if(allocated(x%dense))then
@@ -1782,12 +1874,40 @@ contains
     prediction=ransac_scalar_prediction(model,x)
     value=r2_score(y(:,1),prediction(:,1),sample_weight=weights)
   end function
+  recursive function ransac_neighbor_prediction_mutable(model,x)result(values)
+    class(*),intent(inout)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    if(allocated(x%dense))then
+      select type(model)
+      type is(kneighbors_regressor);values=model%predict_matrix(x%dense)
+      type is(radius_neighbors_regressor);values=model%predict_matrix(x%dense)
+      end select
+    else
+      select type(model)
+      type is(kneighbors_regressor);values=model%predict_matrix(x%sparse)
+      type is(radius_neighbors_regressor);values=model%predict_matrix(x%sparse)
+      end select
+    endif
+  end function
+  recursive real(dp)function ransac_neighbor_score_mutable(model,x,y)result(value)
+    class(*),intent(inout)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),allocatable::prediction(:,:)
+    prediction=ransac_neighbor_prediction_mutable(model,x)
+    value=r2_score(y,prediction)
+  end function
   recursive function ransac_other_prediction(model,x)result(values)
     class(*),intent(in)::model
     type(composition_matrix),intent(in)::x
     real(dp),allocatable::values(:,:)
     if(allocated(x%dense))then
       select type(model)
+      type is(kneighbors_regressor);values=model%predict_matrix(x%dense)
+      type is(radius_neighbors_regressor);values=model%predict_matrix(x%dense)
+      type is(kernel_ridge);values=model%predict_multi(x%dense)
+      type is(dummy_regressor);values=model%predict_multi(x%dense)
       type is(svr);values=reshape(model%predict(x%dense),[size(x%dense,1),1])
       type is(nu_svr);values=reshape(model%predict(x%dense),[size(x%dense,1),1])
       type is(linear_svr);values=reshape(model%predict(x%dense),[size(x%dense,1),1])
@@ -1795,12 +1915,33 @@ contains
       end select
     else
       select type(model)
+      type is(kneighbors_regressor)
+        block
+          type(kneighbors_regressor)::copy
+          copy=model;values=copy%predict_matrix(x%sparse)
+        end block
+      type is(radius_neighbors_regressor)
+        block
+          type(radius_neighbors_regressor)::copy
+          copy=model;values=copy%predict_matrix(x%sparse)
+        end block
+      type is(kernel_ridge);values=model%predict_multi(x%sparse)
+      type is(dummy_regressor);values=model%predict_multi(x%sparse)
       type is(svr);values=reshape(model%predict(x%sparse),[x%sparse%n_rows,1])
       type is(nu_svr);values=reshape(model%predict(x%sparse),[x%sparse%n_rows,1])
       type is(linear_svr);values=reshape(model%predict(x%sparse),[x%sparse%n_rows,1])
       type is(quantile_regressor);values=reshape(model%predict(x%sparse),[x%sparse%n_rows,1])
       end select
     endif
+  end function
+  recursive real(dp)function ransac_matrix_r2(model,x,y,weights)result(value)
+    class(*),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::weights(:)
+    real(dp),allocatable::prediction(:,:)
+    prediction=ransac_other_prediction(model,x)
+    value=r2_score(y,prediction,sample_weight=weights)
   end function
   recursive real(dp)function ransac_other_r2(model,x,y,weights)result(value)
     class(*),intent(in)::model
@@ -1818,6 +1959,10 @@ contains
     real(dp),allocatable::values(:,:)
     type(matrix_prediction)::response
     select type(model)
+    type is(kneighbors_regressor);values=ransac_other_prediction(model,x)
+    type is(radius_neighbors_regressor);values=ransac_other_prediction(model,x)
+    type is(kernel_ridge);values=ransac_other_prediction(model,x)
+    type is(dummy_regressor);values=ransac_other_prediction(model,x)
     type is(svr);values=ransac_other_prediction(model,x)
     type is(nu_svr);values=ransac_other_prediction(model,x)
     type is(linear_svr);values=ransac_other_prediction(model,x)
@@ -1842,6 +1987,8 @@ contains
     real(dp),allocatable::values(:,:)
     type(matrix_prediction)::response
     select type(model)
+    type is(kneighbors_regressor);values=ransac_neighbor_prediction_mutable(model,x)
+    type is(radius_neighbors_regressor);values=ransac_neighbor_prediction_mutable(model,x)
     class is(dense_transformer)
       response=model%bridge_response_mutable(x,'predict');values=response%values
     class default
@@ -1854,6 +2001,8 @@ contains
     real(dp),intent(in)::y(:,:)
     logical,intent(in)::matrix_target
     select type(model)
+    type is(kneighbors_regressor);value=ransac_neighbor_score_mutable(model,x,y)
+    type is(radius_neighbors_regressor);value=ransac_neighbor_score_mutable(model,x,y)
     class is(dense_transformer)
       value=model%bridge_score_mutable(x,y,vector_target=.not.matrix_target)
     class default
@@ -1867,6 +2016,10 @@ contains
     logical,intent(in)::matrix_target
     real(dp),optional,intent(in)::weights(:)
     select type(model)
+    type is(kneighbors_regressor);value=ransac_matrix_r2(model,x,y,weights)
+    type is(radius_neighbors_regressor);value=ransac_matrix_r2(model,x,y,weights)
+    type is(kernel_ridge);value=ransac_matrix_r2(model,x,y,weights)
+    type is(dummy_regressor);value=ransac_matrix_r2(model,x,y,weights)
     type is(svr);value=ransac_other_r2(model,x,y,weights)
     type is(nu_svr);value=ransac_other_r2(model,x,y,weights)
     type is(linear_svr);value=ransac_other_r2(model,x,y,weights)
@@ -1931,6 +2084,10 @@ contains
     if(allocated(self%base_estimator))then
       call ransac_clone_base(self%base_estimator,worker)
       select type(worker)
+      type is(kneighbors_regressor)
+        call require(.not.present(sample_weight),'RANSAC neighbor base does not accept sample weights')
+      type is(radius_neighbors_regressor)
+        call require(.not.present(sample_weight),'RANSAC neighbor base does not accept sample weights')
       type is(ard_regression)
         call require(.not.present(sample_weight),'ARDRegression RANSAC base does not accept sample weights')
       end select
@@ -2124,12 +2281,19 @@ contains
       end if
     end subroutine
   end subroutine
+  subroutine ransac_query_shape(self,n,p)
+    class(ransac_regressor),intent(in)::self
+    integer,intent(in)::n,p
+    call require(allocated(self%inlier_mask_).and.self%n_features_in_>0,'RANSAC is not fitted')
+    call require(n>0.and.p==self%n_features_in_,'RANSAC query shape or feature count differs')
+  end subroutine
   recursive function ransac_predict_d(self,x)result(y)
     class(ransac_regressor),intent(in)::self
     real(dp),intent(in)::x(:,:)
     real(dp)::y(size(x,1))
     real(dp),allocatable::values(:,:)
     type(composition_matrix)::design
+    call ransac_query_shape(self,size(x,1),size(x,2))
     if(allocated(self%base_estimator_))then
       design%dense=x;values=ransac_base_prediction(self%base_estimator_,design)
       call require(size(values,2)==1,'vector RANSAC prediction requires one output');y=values(:,1)
@@ -2143,6 +2307,7 @@ contains
     real(dp)::y(x%n_rows)
     real(dp),allocatable::values(:,:)
     type(composition_matrix)::design
+    call ransac_query_shape(self,x%n_rows,x%n_cols)
     if(allocated(self%base_estimator_))then
       design%sparse=x;values=ransac_base_prediction(self%base_estimator_,design)
       call require(size(values,2)==1,'vector RANSAC prediction requires one output');y=values(:,1)
@@ -2155,6 +2320,7 @@ contains
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::y(:,:)
     type(composition_matrix)::design
+    call ransac_query_shape(self,size(x,1),size(x,2))
     if(allocated(self%base_estimator_))then
       design%dense=x;y=ransac_base_prediction(self%base_estimator_,design)
     else
@@ -2166,6 +2332,7 @@ contains
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::y(:,:)
     type(composition_matrix)::design
+    call ransac_query_shape(self,x%n_rows,x%n_cols)
     if(allocated(self%base_estimator_))then
       design%sparse=x;y=ransac_base_prediction(self%base_estimator_,design)
     else
@@ -2176,6 +2343,7 @@ contains
     class(ransac_regressor),intent(in)::self
     real(dp),intent(in)::x(:,:),y(:)
     type(composition_matrix)::design
+    call ransac_query_shape(self,size(x,1),size(x,2))
     if(allocated(self%base_estimator_))then
       design%dense=x;value=ransac_base_score(self%base_estimator_,design,reshape(y,[size(y),1]),.false.)
     else
@@ -2186,6 +2354,7 @@ contains
     class(ransac_regressor),intent(in)::self
     real(dp),intent(in)::x(:,:),y(:),sample_weight(:)
     type(composition_matrix)::design
+    call ransac_query_shape(self,size(x,1),size(x,2))
     if(allocated(self%base_estimator_))then
       design%dense=x;value=ransac_base_score(self%base_estimator_,design,reshape(y,[size(y),1]),.false.,sample_weight)
     else
@@ -2198,6 +2367,7 @@ contains
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::design
+    call ransac_query_shape(self,x%n_rows,x%n_cols)
     if(allocated(self%base_estimator_))then
       design%sparse=x;value=ransac_base_score(self%base_estimator_,design,reshape(y,[size(y),1]),.false.,sample_weight)
     else
@@ -2209,6 +2379,7 @@ contains
     real(dp),intent(in)::x(:,:),y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::design
+    call ransac_query_shape(self,size(x,1),size(x,2))
     if(allocated(self%base_estimator_))then
       design%dense=x;value=ransac_base_score(self%base_estimator_,design,y,.true.,sample_weight)
     else
@@ -2221,6 +2392,7 @@ contains
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     type(composition_matrix)::design
+    call ransac_query_shape(self,x%n_rows,x%n_cols)
     if(allocated(self%base_estimator_))then
       design%sparse=x;value=ransac_base_score(self%base_estimator_,design,y,.true.,sample_weight)
     else

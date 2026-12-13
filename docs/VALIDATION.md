@@ -14422,3 +14422,81 @@ RANSAC cases: 3810 total at unchanged gates/certificates. All 551 input,
 workspace was removed (638973072 logical bytes); all 7612 evidence hashes
 passed after cleanup. An independent surviving-file audit repeated all 551
 input and 7612 evidence checks and verified the two CSC rejection diagnostics.
+
+
+### Direct RANSAC neighbors, KernelRidge and Dummy (2026-12-13)
+
+Run validation/build_ransac_neighbors_kernel_dummy.py followed by
+validation/check_ransac_neighbors_kernel_dummy.py with the documented Windows
+toolchain. Twelve fresh consumer suites precede checked/five-module-O3 profiles.
+The raw sklearn 1.6.1 corpus compares 432 configurations across four bases,
+vector/column/multiple targets, dense/CSR/CSC input, seeds, weights and three
+control profiles. These include uniform/distance neighbors, radius outliers,
+linear/RBF/polynomial kernels and mean/median/quantile dummy strategies.
+All sampled subsets and RANSAC masks/trial/skip counts are exact. Predictions,
+scores and unchanged prototypes use rtol=3e-8, atol=3e-8, with equal NaNs for
+radius prototype outputs. Thirteen rejection guards and three acceptance
+checks retain min_samples, weight, width and CSC-tail behavior. Existing full
+neighbor-output, KernelRidge and 522 configured-RANSAC corpora retain their
+strict original gates. No Source oracle is adjusted.
+
+initial_readonly_csr retains the initial build error and linear-model source.
+Native CSR neighbor prediction methods require mutable receivers; the final
+candidate path uses them directly and read-only public queries copy the model.
+All captured inputs/artifacts/binaries/evidence are audited before deleting the
+complete verified owned workspace. Retained reports are in
+validation/results/ransac_neighbors_kernel_dummy and are audited after cleanup.
+
+initial_query_validation retains a full 432-case success and the first guard
+audit. Radius queries convert CSC to CSR; the initial dense-fit probe had
+instead rejected sparse/tree storage, not the unused NaN capacity itself.
+The final adapter preserves conversion. Raw RANSAC predict/score also validates
+outer feature width before delegating, even when Dummy ignores feature values.
+The final shared shape check preserves that Source behavior for all bases.
+
+initial_singular_kernel preserves the full retained-corpus failure, its exact
+original fixture, Source provenance and a separate diagnostic reproduction.
+The zero-penalty duplicate polynomial Gram matrix exposed a positive pivot
+from division where Source reciprocal multiplication rejects the pivot.
+KernelRidge now reuses the existing attributed OpenBLAS-compatible upper
+Cholesky routine; test_kernel_ridge_extended retains this rounded duplicate
+system and checks the minimum-norm fallback. The retained corpus and its
+strict tolerances remain unchanged.
+
+reciprocal_cholesky preserves the subsequent full-corpus failure and exact
+fixture. Its kernel matrices and Cholesky factors matched Source exactly;
+triangular solve and prediction accumulation orders differed. Multi-target
+KernelRidge now reuses the attributed forward triangular solve, uses reverse
+blocks with the same packing boundaries, and accumulates predictions with
+fused multiply-add. A permanent 13-row duplicate polynomial regression
+checks the combined solve/prediction behavior. Its diagnostic candidate
+matched dual, prediction, training prediction and score exactly.
+The full KernelRidge validator's existing provenance-checked reference cache
+is reused between profiles; fixture hashes, all cases and strict comparison
+gates remain unchanged.
+
+sigmoid_rounding retains the next strict-corpus failure. NumPy SIMD tanh(0.7)
+and the compiler intrinsic differ by one ULP; the singular weighted system
+amplifies that difference. The NumPy 2.2.6 f64 lookup table and FMA polynomial
+are translated with upstream BSD attribution. compare_numpy_tanh.py checks
+98,374 exact bit patterns across random, extreme, interval-boundary and
+special-value inputs in both profiles. Public pairwise sigmoid dispatch uses
+this helper; the separate LIBSVM model arithmetic is retained. The preliminary
+full KernelRidge candidate passed all 11,664 configurations (11,611 successes,
+53 Source rejections), 58,055 direct groups and no certificates. Native and
+Source both selected least squares in 2,456 cases. Original 3e-8 gates remain.
+
+Final checked and optimized validation passed: 12 consumer suites, 432 new
+RANSAC configurations (294 accepted, 138 matching rejections), 13 rejection
+guards and three accepted CSC-tail queries per profile. All 194,400 sampled
+subset trace values per profile match exactly. Maximum finite new-case errors
+were 3.552714e-14 checked and 2.486900e-14 optimized. Each profile also passed
+98,374 bitwise NumPy tanh comparisons, 5,280 strict neighbor configurations,
+11,664 KernelRidge configurations (58,055 direct groups, zero certificates)
+and 522 retained configured-RANSAC cases. KernelRidge maximum scaled error
+was 3.069684e-9 in both profiles, within the unchanged 3e-8 gates.
+The main verifier and an independent post-cleanup audit checked all 553
+input hashes and 7,407 retained evidence hashes. All 349 temporary artifacts
+and 36 binaries are gone. The complete owned workspace was removed, freeing
+703,237,075 logical bytes. Reports, Source cache and failure evidence remain
+in validation/results/ransac_neighbors_kernel_dummy.
