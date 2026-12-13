@@ -3606,13 +3606,14 @@ positive; leave both zero to use the scalar. Row counts are bounded by n_rows;
 column counts are bounded by both n_rows (the source parameter rule) and the
 available columns (the subsequent centroid fit rule).
 
-Both estimators offer Source randomized SVD and the native full thin Jacobi
+Both estimators offer Source randomized/ARPACK SVD and the native full thin Jacobi
 backend; the latter factors the transpose for wide matrices. Zero left singular columns are completed to an orthonormal basis
 with twice-applied Gram-Schmidt projections, completing only requested vectors.
 The basis search stops at a well-conditioned coordinate; its scans are bounded
 by the current basis rank instead of the number of rows. An arbitrary null-space choice is
 unavoidable for rank-deficient data. The full tag identifies the native exact backend; randomized SVD and
-n_svd_vecs oversampling are now available. ARPACK remains unimplemented. Repeated singular values,
+n_svd_vecs oversampling are available. ARPACK support and its ascending-order
+discard behavior are documented below. Repeated singular values,
 null-space bases, ties at the singular-vector cutoff, piecewise-error ties and
 floating-point centroid ties can yield different partitions or local minima
 from Python. The retained exact-backend validation uses Source randomized SVD with enough
@@ -34377,8 +34378,8 @@ before returned vectors are clipped. Source automatic power/normalization,
 integer-seed reset and left-vector sign rules are reused. Existing paired
 embedding, piecewise vector selection, mini-batch/full centroids and bicluster
 getters run on those vectors. The full backend remains an identified native
-compatibility default; ARPACK, sparse fitting and Python RNG objects remain
-outside this increment.
+compatibility default. ARPACK was added in the following increment; sparse
+fitting and Python RNG objects remain outside this subset.
 
 Both checked/O3 profiles pass eight suites, three guards, 480 new Source
 configurations (17088 groups) and all 80 retained exact-backend configurations
@@ -34386,3 +34387,32 @@ configurations (17088 groups) and all 80 retained exact-backend configurations
 partition indicators and getters pass unchanged gates. The independent
 post-cleanup audit passes after removing the complete owned build workspace
 (164773466 logical bytes), with reports retained.
+
+
+### ARPACK spectral co-/biclustering (2026-12-13)
+
+Added dense ARPACK SVD, explicit n_svd_vecs Lanczos basis control and optional
+independent legacy RNG streams to both spectral estimators. Smaller-side
+normal operators, Source QR/posterior SVD, ascending svds triplets and Source
+discard order are preserved. Constructor seeds control centroids; the ARPACK
+stream consumes min(shape) normals independently. Omitted streams use an
+identified native seed-zero continuing process stream. Full remains the native
+default; sklearn's default is randomized. Sparse fitting remains unsupported.
+
+For positive input, two-cluster co-clustering retains a constant scaled Perron
+embedding because Source discards from ascending svds order. Strict labels and
+block outputs differ in 134 checked and 139 optimized cases. These raw failures
+remain explicit; all 144 such configurations per profile carry bounded constant-
+embedding, centroid-cost and native getter-consistency certificates. Other
+numeric fields and exact RNG tails still pass ordinary unchanged gates.
+The status is validated_with_degenerate_partition_certificates, not strict
+partition parity. Repeated singular values and other numerical ties retain
+the previously documented limitations.
+
+Checked/O3 profiles each complete nine native suites, four rejection guards,
+720 new configurations/26352 groups and 1328 retained configurations. Retained
+corpora cover randomized/full biclustering and PCA/TruncatedSVD/KernelPCA ARPACK.
+Existing two undefined TruncatedSVD ratio certificates are retained. Independent
+post-cleanup verification passes 557 input hashes, six recorded executable
+inputs and 12568 evidence hashes. All 346 recorded artifacts and 30 binaries
+are inside the removed workspace; cleanup removed 203798445 logical bytes.

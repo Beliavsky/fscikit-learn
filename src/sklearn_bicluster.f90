@@ -3,13 +3,16 @@ module sklearn_bicluster
   use sklearn_common, only: dp,require,check_x,dense_svd,argsort
   use sklearn_centroid_core, only: fit_centroids
   use sklearn_minibatch_kmeans, only: mini_batch_kmeans
-  use sklearn_randomized_svd_core,only:randomized_svd
+  use sklearn_randomized_svd_core,only:randomized_svd,qr_basis
+  use sklearn_arpack,only:symmetric_arpack
   use sklearn_legacy_rng,only:legacy_random_state
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   implicit none
   private
   public :: spectral_coclustering,spectral_biclustering
+  type(legacy_random_state),save::default_arpack_rng
+  logical,save::default_arpack_initialized=.false.
   type :: bicluster_base
     integer :: n_init=10,random_state=0,n_features_in_=0,n_rows_=0,n_biclusters_=0,n_normalization_iter_=0
     character(16) :: init='k-means++'
@@ -49,7 +52,7 @@ contains
     call require(self%n_init>=1,'spectral bicluster n_init must be positive')
     call require(self%random_state>=0,'spectral bicluster seed must be nonnegative')
     call require(self%init=='random'.or.self%init=='k-means++','unknown spectral bicluster initialization')
-    call require(self%svd_method=='full'.or.self%svd_method=='randomized','unsupported spectral bicluster svd_method')
+    call require(any(self%svd_method==[character(16)::'full','randomized','arpack']),'unsupported spectral bicluster svd_method')
     call require(self%n_svd_vecs>=-1,'spectral bicluster n_svd_vecs must be nonnegative or -1 for None')
     self%n_rows_=size(x,1); self%n_features_in_=size(x,2)
   end subroutine
@@ -122,15 +125,28 @@ contains
       u(:,j)=best/sqrt(best_length)
     end do
   end subroutine
-  subroutine factor(self,requested,discard)
+  subroutine factor(self,requested,discard,svd_random_state)
     class(bicluster_base), intent(inout) :: self
     integer(int64), intent(in) :: requested
     integer, intent(in) :: discard
+    type(legacy_random_state),optional,intent(inout)::svd_random_state
     real(dp), allocatable :: u(:,:),v(:,:),s(:),tu(:,:),tv(:,:),vt(:,:)
     type(legacy_random_state)::rng
     integer :: m,n,r,keep,j,pivot,extra
     m=self%n_rows_; n=self%n_features_in_; r=min(m,n); keep=int(min(requested,int(r,int64)))
     call require(keep>discard,'spectral bicluster has no singular vectors after discarding the leading vector')
+    if(self%svd_method=='arpack')then
+      call require(requested<int(r,int64),'spectral bicluster ARPACK requires rank < min(shape)')
+      if(present(svd_random_state))then
+        call arpack_factor(self,int(requested),discard,svd_random_state)
+      else
+        if(.not.default_arpack_initialized)then
+          call default_arpack_rng%seed(0);default_arpack_initialized=.true.
+        end if
+        call arpack_factor(self,int(requested),discard,default_arpack_rng)
+      end if
+      return
+    end if
     if(self%svd_method=='randomized')then
       extra=10;if(self%n_svd_vecs>=0)extra=self%n_svd_vecs
       call require(requested<=int(huge(1)-extra,int64),'spectral bicluster SVD sample exceeds native integer capacity')
@@ -157,6 +173,66 @@ contains
     self%singular_values_=s(:keep)
     self%left_vectors_=u(:,discard+1:keep); self%right_vectors_=v(:,discard+1:keep)
   end subroutine
+  subroutine arpack_factor(self,k,discard,rng)
+    class(bicluster_base),intent(inout)::self
+    integer,intent(in)::k,discard
+    type(legacy_random_state),intent(inout)::rng
+    real(dp),allocatable::initial(:),values(:),basis(:,:),av(:,:),u(:,:),small_v(:,:),s(:),left(:,:),right(:,:),scratch(:)
+    integer::m,n,q,i,pivot,info
+    character(96)::message
+    m=self%n_rows_;n=self%n_features_in_;q=min(m,n)
+    if(self%n_svd_vecs>=0)call require(self%n_svd_vecs>k.and.self%n_svd_vecs<q, &
+      'spectral bicluster ARPACK requires rank < n_svd_vecs < min(shape)')
+    call require(int(max(m,n),int64)*k<=huge(1),'spectral bicluster ARPACK workspace exceeds native index range')
+    allocate(initial(q),scratch(max(m,n)))
+    do i=1,q
+      initial(i)=rng%normal()
+    end do
+    if(self%n_svd_vecs<0)then
+      call symmetric_arpack(q,k,normal_operator,initial,values,basis,0._dp,info)
+    else
+      call symmetric_arpack(q,k,normal_operator,initial,values,basis,0._dp,info,ncv=self%n_svd_vecs)
+    end if
+    write(message,'(a,i0)')'spectral bicluster ARPACK failed with info=',info
+    call require(info==0,trim(message))
+    basis=qr_basis(basis,source_reflector=.true.)
+    allocate(av(max(m,n),k),u(max(m,n),k),small_v(k,k),s(k))
+    if(m>=n)then
+      av=matmul(self%normalized_data_,basis)
+    else
+      av=matmul(transpose(self%normalized_data_),basis)
+    end if
+    call dense_svd(av,s,u,small_v);call complete_left(u)
+    if(m>=n)then
+      left=u;right=matmul(basis,small_v)
+    else
+      left=matmul(basis,small_v);right=u
+    end if
+    ! scipy svds returns selected triplets in ascending order; Source discards
+    ! from that order. Keep that behavior even though randomized uses descending.
+    left=left(:,k:1:-1);right=right(:,k:1:-1);s=s(k:1:-1)
+    do i=1,k
+      pivot=maxloc(abs(right(:,i)),dim=1)
+      if(right(pivot,i)<0)then
+        right(:,i)=-right(:,i);left(:,i)=-left(:,i)
+      end if
+    end do
+    self%singular_values_=s
+    self%left_vectors_=left(:,discard+1:);self%right_vectors_=right(:,discard+1:)
+  contains
+    subroutine normal_operator(input,output)
+      real(dp),intent(in)::input(:)
+      real(dp),intent(out)::output(:)
+      if(m>=n)then
+        scratch(:m)=matmul(self%normalized_data_,input)
+        output=matmul(transpose(self%normalized_data_),scratch(:m))
+      else
+        scratch(:n)=matmul(transpose(self%normalized_data_),input)
+        output=matmul(self%normalized_data_,scratch(:n))
+      end if
+    end subroutine
+  end subroutine
+
   subroutine cluster(self,data,k,centers,labels,cost,n_iter)
     class(bicluster_base), intent(in) :: self
     real(dp), intent(in) :: data(:,:)
@@ -175,9 +251,10 @@ contains
       call fit_centroids(data,k,self%n_init,self%random_state,self%init,centers,labels,cost,n_iter)
     end if
   end subroutine
-  subroutine coclustering_fit(self,x)
+  subroutine coclustering_fit(self,x,svd_random_state)
     class(spectral_coclustering), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::svd_random_state
     real(dp), allocatable :: centers(:,:)
     integer, allocatable :: labels(:)
     integer :: requested,j,n,p
@@ -190,7 +267,7 @@ contains
     do while(power<self%n_clusters)
       power=2*power; requested=requested+1
     end do
-    call factor(self,int(requested,int64),1)
+    call factor(self,int(requested,int64),1,svd_random_state)
     self%embedding_=spread(spread(0._dp,1,n+p),2,size(self%left_vectors_,2))
     do j=1,size(self%left_vectors_,2)
       self%embedding_(:n,j)=self%row_scaling_*self%left_vectors_(:,j)
@@ -224,9 +301,10 @@ contains
     end do
     indices=argsort(errors)-1
   end subroutine
-  subroutine biclustering_fit(self,x)
+  subroutine biclustering_fit(self,x,svd_random_state)
     class(spectral_biclustering), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::svd_random_state
     real(dp), allocatable :: centers(:,:)
     real(dp) :: cost
     integer :: kr,kc,discard,best,i,j,index,it
@@ -244,7 +322,7 @@ contains
       'unknown spectral bicluster normalization')
     call normalize(self,x,self%method); discard=1
     if(self%method=='log') discard=0
-    call factor(self,int(self%n_components,int64)+discard,discard)
+    call factor(self,int(self%n_components,int64)+discard,discard,svd_random_state)
     call best_piecewise(self,self%left_vectors_,kr,self%left_piecewise_errors_,self%best_left_indices_)
     call best_piecewise(self,self%right_vectors_,kc,self%right_piecewise_errors_,self%best_right_indices_)
     best=min(self%n_best,size(self%left_vectors_,2))

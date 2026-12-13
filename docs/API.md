@@ -4405,7 +4405,7 @@ zero; extracted row/column indices start at one. Empty blocks are supported.
 Submatrix input must have the fitted shape. These estimators provide fit and
 membership extraction, with no source predict/transform contract.
 
-Both types accept svd_method='randomized' and n_svd_vecs oversampling;
+Both types accept randomized/arpack SVD and n_svd_vecs controls (see below);
 svd_method='full' retains the pre-existing native exact backend and default.
 Both types accept init='k-means++'/'random', positive n_init and scalar
 random_state; mini_batch=true uses the native MiniBatchKMeans centroid solver.
@@ -23770,8 +23770,41 @@ vectors, preserving the random draw dimensions. Existing normalization,
 centroid selection and block getters are reused.
 
 Integer random_state independently seeds the SVD and each centroid fit, as in
-Source. Mutable Python/global random-state objects are not represented here.
+Source. The randomized backend does not accept mutable Python/global RNG objects.
 Dense real64 input and the existing normalization/centroid tie/null-space
-limits remain. ARPACK and sparse feature input are not implemented for these
-types. The native full tag is an identified exact-backend adaptation; sklearn
+limits remain. ARPACK is described below; sparse feature input is unsupported. The native full tag is an identified exact-backend adaptation; sklearn
 1.6.1 accepts randomized/arpack and defaults to randomized.
+
+
+### ARPACK spectral co-/biclustering
+
+Both spectral_coclustering and spectral_biclustering accept svd_method='arpack'.
+n_svd_vecs=-1 selects SciPy's default Lanczos basis size; an explicit value
+must satisfy requested_rank < n_svd_vecs < min(shape). The original requested
+rank must be strictly below min(shape). The operator applies the smaller-side
+normal product without allocating a square normal matrix, followed by QR and
+a thin posterior SVD. Real64 dense input remains the supported storage.
+
+Optional fit(x,svd_random_state=stream), with a legacy_random_state stream,
+represents SciPy's separate global legacy RNG: fitting consumes exactly
+min(shape) standard-normal draws. Constructor random_state continues to seed
+centroid fitting and does not seed ARPACK, matching sklearn 1.6.1. If no stream
+is supplied, a native process-local stream starts at seed zero and continues
+across fits. This deterministic default is an identified adapter difference
+from Python's entropy-initialized global RNG. The saved default stream is not
+intended for concurrent fits; use a separate explicit stream per caller.
+The full and randomized backends ignore this optional stream.
+
+SciPy svds returns the selected singular triplets in ascending order; sklearn
+discards from that order. The native ARPACK route preserves this behavior,
+including the corresponding ascending singular_values_ diagnostic. Native
+vector signs use the largest right-vector coordinate as positive; svds signs
+are arbitrary. The existing full backend remains the native default, whereas
+sklearn defaults to randomized.
+
+For positive input and two co-clusters, ascending order followed by discarding
+the first vector leaves the scaled Perron embedding, mathematically constant
+at 1/sqrt(sum(X)). Labels then depend on rounding and need not match Python.
+Validation retains these strict partition differences and separately bounds
+both embeddings and centroid costs at roundoff, while checking native getters
+against their own labels. This qualified result is not exact partition parity.

@@ -147,3 +147,11 @@ default. This compatibility tag is not a sklearn 1.6.1 constructor value;
 Source accepts randomized/arpack and defaults to randomized. The randomized
 path has a direct Source counterpart. This is an identified numerical backend
 adaptation of existing core estimators, not an additional algorithm family.
+
+ARPACK also has a direct Source counterpart. The optional fit-time
+legacy_random_state stream represents SciPy global RNG consumption independently
+of the constructor seed. Omitting it uses a native seed-zero continuing
+process-local stream; Python instead uses its global RNG, normally initialized
+from entropy. This deterministic default and right-vector sign convention are
+identified numerical adapters, not additional algorithm families. Use separate
+explicit streams for concurrent callers.

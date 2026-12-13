@@ -26170,3 +26170,16 @@ Independent audit verifies 538 surviving input and 3890 evidence hashes.
 Removed the complete owned workspace (164773466 logical bytes), including
 345 recorded artifacts and 20 binaries, and retained reports. MIT/BSD notices,
 API/coverage and the native backend adaptation inventory updated.
+
+
+2026-12-13: Added ARPACK spectral co-/biclustering, n_svd_vecs controls and
+independent fit RNG streams. Preserved Source ascending svds/discard order;
+documented native default stream and sign adapters. Checked/O3 each complete
+9 suites, 4 guards, 720 new configurations/26352 groups and 1328 retained cases.
+Two-co-cluster constant-embedding partitions retain 134/139 strict differences;
+144 bounded degeneracy certificates per profile, exact RNG tails and native
+getter consistency pass. Qualified status is explicit, no unexplained failures.
+Initial strict evidence remains. Independent post-cleanup audit verifies
+557 inputs, 6 executable inputs and 12568 evidence hashes; 346 artifacts and
+30 binaries absent. Complete owned workspace removed (203798445 logical bytes).
+MIT project license and existing BSD attribution retained. Local commit only.

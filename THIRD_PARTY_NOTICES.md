@@ -5711,3 +5711,13 @@ scikit-learn 1.6.1 cluster/_bicluster.py and utils/extmath.py. Original MIT
 adapters reuse the existing attributed randomized SVD and centroid kernels;
 the previously retained scikit-learn BSD-3-Clause notices apply. No new
 external runtime or vendored dependency is introduced.
+
+
+ARPACK spectral co-/biclustering follows scikit-learn 1.6.1
+cluster/_bicluster.py and SciPy 1.15.3 sparse/linalg/_eigen/_svds.py:
+smaller-side normal operators, QR/posterior SVD, ascending selected triplets,
+discard order, Lanczos basis control and separate legacy RNG consumption.
+Original MIT adapters reuse the existing attributed ARPACK-NG, reference
+LAPACK, QR/SVD and centroid implementations. Previously retained scikit-learn,
+SciPy, ARPACK-NG and LAPACK BSD notices continue to apply; no new vendored
+dependency or external runtime is introduced.

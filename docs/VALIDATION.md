@@ -14789,3 +14789,45 @@ Maximum new absolute errors are 3.4372504842394846e-13 checked and
 3.446132268436486e-13 optimized. Independent post-cleanup verification passes
 538 input and 3890 evidence hashes. All 345 recorded artifacts and 20 binaries
 are inside the removed workspace; cleanup removed 164773466 logical bytes.
+
+
+### ARPACK spectral co-/biclustering
+
+Run python validation/build_bicluster_arpack.py followed by
+python validation/check_bicluster_arpack.py. The fresh consumer runs nine
+native suites; optimized verification recompiles sklearn_arpack and
+sklearn_bicluster at O3 and verifies identical public module hashes. Four
+guards reject invalid ncv and full-width requested rank.
+
+Each profile runs 720 Source configurations/26352 groups across both
+estimators, three tall/wide shapes, two centroid seeds, two independent ARPACK
+seeds, default/eight/twelve basis sizes, both initializations, mini-batch on/off
+and scale/bistochastic/log normalization. Raw Source vectors are sign-aligned;
+ordinary numerical gates remain 3e-8 relative/absolute and RNG tails are exact.
+Labels, indicators, piecewise selection and getters use unchanged discrete gates.
+Retained profiles cover randomized biclustering (480/17088), full biclustering
+(80/2992), PCA (284), TruncatedSVD (259) and KernelPCA (225). TruncatedSVD keeps
+its existing two constant-input undefined-ratio certificates.
+
+The initial strict run and raw expected/actual payloads remain in initial_strict.
+It exposed the Source two-co-cluster ascending-svds/discard degeneracy: for
+positive X, the retained scaled Perron embedding is constant at 1/sqrt(sum(X)).
+No expected arrays or ordinary tolerances are changed. The final comparator
+retains strict_failures (134 checked, 139 optimized) separately from failures.
+All 144 two-co-cluster configurations per profile receive certificates only
+when both embeddings deviate from that constant by at most
+64*epsilon*max(shape)/sqrt(sum(X)), both nonnegative centroid costs are at most
+(n_rows+n_columns)*bound**2, the retained singular value is one within roundoff,
+and native indicators/copies/indices/shapes/submatrices exactly match native
+labels and the original input. Every other field, including the exact RNG tail,
+must pass its ordinary gate. The qualified status is
+validated_with_degenerate_partition_certificates; it does not claim strict
+partition parity. No unexplained differences remain.
+
+Inputs, installed sklearn/SciPy/NumPy sources and compiled runtime libraries,
+compiler/tools, executables and evidence are hashed. Complete resolved owned
+workspace removal follows reparse-point checks. Independent post-cleanup audit
+passes 557 surviving inputs, six recorded binary inputs and 12568 evidence
+hashes, with all 346 artifacts and 30 executables confirmed absent. Cleanup
+removed 203798445 logical bytes. Reports and initial strict evidence remain in
+validation/results/bicluster_arpack. The independent audit is rerun after commit.
