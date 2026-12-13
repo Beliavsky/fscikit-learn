@@ -163,3 +163,13 @@ Source may canonicalize caller-owned CSR during minimum reductions. Native
 storage diagnostics and CSR query return types identify this ownership/API
 adaptation. The full compatibility tag temporarily densifies sparse data;
 randomized and ARPACK use sparse products. No new estimator family is added.
+
+
+Spectral initial_centers is a typed counterpart of sklearn array-valued init,
+not an additional algorithm. With asymmetric numerical centers, the existing
+native ARPACK canonical right-vector signs can change local minima and
+piecewise errors relative to SciPy's arbitrary signs. This observable backend
+adaptation is now documented and validated separately through native-basis
+Source replay; direct Source differences remain explicit. Randomized retains
+the directly compared Source sign convention. The native full compatibility
+tag retains its previously identified status.

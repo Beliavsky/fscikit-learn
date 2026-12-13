@@ -23847,3 +23847,36 @@ duplicate canonicalization does not mutate callers' buffers.
 
 Sparse ARPACK two-co-cluster fits retain the Source constant-Perron-embedding
 degeneracy described above. Exact partitions are not promised for that case.
+
+
+### Fixed initial centers for spectral co-/biclustering
+
+Assign initial_centers(:,:) on either spectral estimator to represent an array
+passed as sklearn init. The array is copied into every downstream centroid fit
+and overrides the supported random/k-means++ initialization tags. Dense, CSR
+and CSC fits, randomized/ARPACK SVD, native full SVD and mini_batch on/off are
+supported. Deallocate initial_centers to restore the configured string init.
+The existing valid scalar controls, including positive n_init, still apply.
+An allocated array makes the underlying centroid solver perform one
+initialization regardless of n_init, as in Source; n_init itself is unchanged.
+
+Centers must be finite and have the number of rows and columns required by
+each centroid subproblem. For co-clustering this is n_clusters rows and the
+actual embedding width (normally ceil(log2(n_clusters))). For checkerboards,
+the same array is reused for every one-dimensional piecewise fit and for the
+row/column projection fits. Thus it usually requires equal row/column cluster
+counts and n_best=1. Incompatible shapes are rejected at the corresponding
+centroid fit, just as sklearn does. Caller arrays are unchanged and remain
+available for repeated fits. Callable initialization remains rejected by the
+Source spectral parameter constraints, even though primitive KMeans supports it.
+
+Initial centers are numerical coordinates in the chosen SVD representation.
+With asymmetric centers, the native ARPACK right-vector sign convention can
+change local minima and piecewise errors relative to SciPy's arbitrary signs.
+This is an identified limitation of the existing native numerical backend,
+not a claim of exact Source partitions. Validation retains those direct
+differences and separately verifies sklearn's unchanged centroid logic on
+the native sign-equivalent SVD basis. The known two-co-cluster constant-
+embedding degeneracy also remains. Use the randomized backend for the direct
+Source sign convention covered by the reference corpus; full remains an
+identified native compatibility backend.

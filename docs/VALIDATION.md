@@ -14889,3 +14889,70 @@ passes 554 surviving input hashes and 19016 evidence hashes.
 All 345 artifacts and 30 executables
 are inside the removed workspace. Cleanup removed 204157696
 logical bytes; reports and failure evidence remain.
+
+
+### Fixed spectral centroid initialization
+
+Run python validation/build_bicluster_initial_centers.py followed by
+python validation/check_bicluster_initial_centers.py. The fresh consumer runs
+eleven native suites. Optimized verification recompiles sklearn_bicluster at
+O3 with an identical public module hash. Five guards cover bad center rows,
+NaNs, incompatible checkerboard projection width, unequal row/column cluster
+requirements and MiniBatchKMeans center shape errors. Native tests also verify
+the single-run rule, input immutability, storage refits, deallocation back to
+string init and the native full compatibility backend.
+
+The 608 new configurations span tall/wide matrices, dense/CSR/CSC, randomized/
+ARPACK SVD, full/mini-batch centroids, seeds 0/7, n_init 1/5 (plus rejection
+fixtures at 3), symmetric/asymmetric centers, co-cluster counts two/three and
+scale/bistochastic/log normalization where Source accepts storage. Invalid
+center rows, NaNs, widths and checkerboard projection/pair requirements are
+paired with Source rejections. Each profile accepts 440 fits and 168 matching
+rejections, comparing 18200 groups. Ordinary numerical gates remain 3e-8
+relative/absolute and discrete/RNG-tail comparisons remain exact.
+
+initial_strict preserves the complete first direct run, raw inputs/outputs,
+expected Source values, script/source snapshots and their hashes. It exposed
+52 non-degenerate differences, all asymmetric-center ARPACK cases with a
+singular-vector sign reversal. The native canonical signs were already an
+identified backend adaptation; fixed numerical centers make that choice
+observable. A separate LAPACK DGESDD posterior candidate did not resolve the
+first case and was not promoted. Its source, binary hash and probe remain.
+
+The final comparator preserves strict_failures and original expected payloads.
+For affected cases only, it checks the ordinary sign-aligned SVD fields, both
+singular-triplet residuals and both orthogonality errors against 3e-8, then runs
+the actual sklearn centroid pipeline using the unchanged centers on the native
+basis. Every replay field must pass the original numerical/discrete gates,
+including getters and exact RNG tails; separate basis_replay JSON files retain
+those results. The 52-case diagnostic replay had maximum residual below
+5.4e-15 and orthogonality error below 8.9e-16. This is a qualified numerical-
+backend certificate, not a substitution for the direct Source comparisons.
+The independent audit requires a real Source sign reversal and recomputes
+residuals, orthogonality and replay comparisons from retained native outputs.
+The 48 constant-Perron-embedding certificates per profile retain their earlier
+separate bounds and native getter consistency checks.
+
+Retained corpora cover 768 sparse, 720 ARPACK, 480 randomized and 80 native
+exact configurations. Four process peak checks per profile retain tall/wide
+160000-by-2048 sparse fits with randomized/ARPACK solvers and 192 MiB caps.
+Input/runtime/compiler/script/artifact/executable/evidence hashes are retained.
+Complete resolved owned-workspace cleanup follows reparse checks and evidence
+audits. The independent audit is run after cleanup and again after commit.
+Reports and initial failure evidence remain under
+validation/results/bicluster_initial_centers.
+
+
+Final fixed-center audit: checked profile recorded
+52 basis replay certificates and
+96 direct strict differences; optimized
+recorded 52 basis replay
+certificates and 96 strict differences.
+There are no unexplained failures. Checked memory peaks were
+[78618624, 73011200, 51081216, 49184768] bytes and optimized peaks were
+[78667776, 72990720, 51146752, 49201152] bytes (randomized tall/wide, ARPACK
+tall/wide). Post-cleanup audit passes 557 surviving input hashes and
+23246 evidence hashes. All 345 recorded artifacts
+and 34 executables are absent from the removed workspace;
+the unadopted candidate binary is also absent. Cleanup removed
+224958248 logical bytes.

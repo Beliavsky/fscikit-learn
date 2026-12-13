@@ -2,6 +2,7 @@
 module sklearn_bicluster
   use sklearn_common, only: dp,require,check_x,dense_svd,argsort
   use sklearn_centroid_core, only: fit_centroids
+  use sklearn_kmeans_core,only:k_means,kmeans_result
   use sklearn_minibatch_kmeans, only: mini_batch_kmeans
   use sklearn_randomized_svd_core,only:randomized_svd,qr_basis
   use sklearn_arpack,only:symmetric_arpack
@@ -29,6 +30,7 @@ module sklearn_bicluster
     integer, allocatable :: row_labels_(:),column_labels_(:)
     logical, allocatable :: rows_(:,:),columns_(:,:)
     real(dp), allocatable :: normalized_data_(:,:),singular_values_(:),left_vectors_(:,:),right_vectors_(:,:)
+    real(dp), allocatable :: initial_centers(:,:)
   contains
     procedure :: get_indices
     procedure :: get_shape
@@ -392,11 +394,16 @@ contains
     real(dp), intent(out) :: cost
     integer, intent(out) :: n_iter
     type(mini_batch_kmeans) :: model
+    type(kmeans_result)::result
     call check_x(data); call require(k>0.and.k<=size(data,1),'spectral bicluster centroid count exceeds observations')
     if(self%mini_batch) then
       model%n_clusters=k; model%n_init=self%n_init; model%init=self%init; model%random_state=self%random_state
+      if(allocated(self%initial_centers))model%initial_centers=self%initial_centers
       call model%fit(data); centers=model%cluster_centers_; labels=model%labels_
       cost=model%inertia_; n_iter=model%n_iter_
+    else if(allocated(self%initial_centers))then
+      result=k_means(data,k,n_init=self%n_init,random_state=self%random_state,init_centers=self%initial_centers)
+      centers=result%centers;labels=result%labels;cost=result%inertia;n_iter=result%n_iter
     else
       call fit_centroids(data,k,self%n_init,self%random_state,self%init,centers,labels,cost,n_iter)
     end if

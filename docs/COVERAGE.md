@@ -3631,7 +3631,8 @@ usual defaults. Each vector or projection fit starts with the configured scalar
 seed, matching the source wrapper. Existing public KMeans and MiniBatchKMeans
 bodies are unchanged. Empty-center relocation resolves exact distance ties by
 native first index; the source's partition-based ordering may choose differently.
-Explicit centroid arrays and callable initialization are outside this subset.
+Explicit centroid arrays are supported as described below. Callable initialization
+is rejected by the Source spectral estimator parameter constraints.
 
 Fitted source counterparts are row_labels_, column_labels_, rows_, columns_
 and n_features_in_. rows_ and columns_ have shape (n_biclusters,n_rows) and
@@ -34443,3 +34444,27 @@ status is validated_with_degenerate_partition_certificates. All 1280 retained
 dense configurations run: 720 ARPACK, 480 randomized and 80 native exact cases.
 Four memory checks per profile exercise both sparse solvers on tall/wide
 160000-by-2048 inputs (2621440000 dense bytes), under a 192 MiB process cap.
+
+
+### Fixed spectral centroid initialization (2026-12-13)
+
+SpectralCoclustering/SpectralBiclustering now accept allocated initial_centers
+as the typed counterpart of Source array-valued init. Arrays are copied and
+reused across downstream centroid fits and refits in dense/CSR/CSC storage.
+The existing weighted KMeans core and MiniBatchKMeans fixed-center interfaces
+enforce finite shapes and the Source single-initialization rule. String-based
+initialization continues through its previous path. Checkerboard arrays must
+fit both the one-dimensional piecewise fits and the projected row/column fits;
+the usual successful case has equal cluster counts and n_best=1.
+
+Checked/O3 profiles each run eleven native suites, five rejection guards,
+608 new configurations (440 accepted/168 matching rejections), 18200 groups,
+2048 retained sparse/dense configurations and four bounded-memory fits.
+Direct ARPACK differences with asymmetric centers remain explicit: the existing
+native canonical vector signs can change initialization coordinates, local
+minima and piecewise errors. SVD factors must pass ordinary sign-aligned gates,
+residual/orthogonality bounds and an independent sklearn replay using the
+unchanged centers on those native factors. Replay does not replace the direct
+Source expected arrays or strict failures. Existing constant-embedding partition
+certificates remain separate. Status is validated_with_svd_basis_certificates,
+not strict Source parity for every numerical backend.

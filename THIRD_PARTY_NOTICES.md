@@ -5731,3 +5731,12 @@ diagnostics, projections and getter adapters reuse the previously attributed
 randomized SVD, ARPACK, centroid and sparse helper kernels. Existing sklearn,
 SciPy, ARPACK-NG and LAPACK BSD notices remain applicable. No new external
 runtime or vendored dependency is introduced; the project remains MIT.
+
+
+Fixed spectral centroid initialization follows scikit-learn 1.6.1
+cluster/_bicluster.py BaseSpectral._k_means and cluster/_kmeans.py array-valued
+init, finite/shape validation and single-initialization rules. Original MIT
+typed-array adapters reuse the previously attributed KMeans and MiniBatchKMeans
+kernels. Existing sklearn/NumPy BSD notices remain applicable. The diagnostic
+LAPACK SVD candidate was not adopted; no new runtime or vendored dependency is
+introduced. The project MIT license and existing third-party notices remain.

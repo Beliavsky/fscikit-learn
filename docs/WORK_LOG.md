@@ -26198,3 +26198,19 @@ copy limitation is explicit. Independent audit verifies 554 inputs,
 19016 evidence hashes and absence of 345 artifacts/
 30 binaries. Owned workspace removed (204157696
 logical bytes). MIT and retained BSD notices remain; local commit only.
+
+
+2026-12-13: Added fixed initial_centers to both spectral estimators, using
+existing KMeans/MiniBatchKMeans array initialization with Source single-run and
+shape/finite controls. Native full/randomized, dense/CSR/CSC refits and array
+immutability tested. Checked/O3 each complete 11 suites, 5 guards, 608 new
+configurations (440 fits/168 paired rejections), 18200 groups and 2048 retained
+configurations, plus four memory checks. Direct asymmetric ARPACK differences
+remain: 52/52
+native-basis Source replay certificates; 48 constant-embedding certificates per
+profile. Qualified status explicit; no unexplained failures. Original strict
+run and unadopted LAPACK candidate retained. Independent audit verifies
+557 inputs, 23246 evidence hashes and absence of
+345 artifacts/34 binaries plus candidate.
+Owned workspace removed (224958248 bytes). MIT/BSD notices
+retained; local commit only.
