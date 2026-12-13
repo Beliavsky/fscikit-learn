@@ -14614,3 +14614,47 @@ evidence hashes after workspace removal. All 348 recorded build artifacts
 and 41 binaries are gone; 721039560 logical bytes were reclaimed. Reports,
 fixtures and original serialization failure evidence remain under
 validation/results/ransac_forests. Original gates and Source oracles remain.
+
+
+### CSC decomposition storage adapters
+
+Run `python validation/build_csc_decomposition.py`, followed by
+`python validation/check_csc_decomposition.py`. The checker requires the fresh
+owned consumer, runs checked and optimized profiles, compiles the changed
+decomposition module at O3 and verifies its public module hash. Native suites
+cover PCA/SVD solvers, probability methods, composition and search. The new
+suite exercises unsorted duplicate storage, caller ownership, whitening,
+separate fit and fit-transform methods, inverse projection, invalid inputs and
+a 65536-by-8192 sparse matrix whose dense representation would use 4 GiB.
+
+`compare_csc_decomposition.py` uses unmodified installed sklearn 1.6.1 and
+SciPy: tall/wide matrices, two seeds, PCA auto/ARPACK/covariance_eigh, component
+count/variance/MLE/zero selection, whitening, TruncatedSVD ARPACK/randomized,
+explicit zeros, duplicate entries and finite/nonfinite spare capacity. The
+reference payload includes components, singular values, explained variances,
+ratios, PCA means/noise, fitted scores, query projections, inverse projections
+and a separately fitted projection. The finite numerical gate is 3e-8 relative
+and absolute. Full retained PCA sparse and TruncatedSVD ARPACK reference
+corpora run at their existing gates; the existing explicit undefined-ratio
+certificate is retained. No new numerical certificates are introduced.
+
+The checker records input, executable and evidence hashes, verifies them,
+removes only its resolved owned temporary workspace after reparse-point
+checks, and retains validation reports and raw case payloads.
+
+Final checked and optimized runs each passed ten public consumer suites, seven
+rejection guards, 320 new CSC configurations (240 accepted and 80 matching
+nonfinite-capacity rejections), 284 retained PCA configurations and 259 retained
+TruncatedSVD ARPACK configurations. New maximum absolute error was
+1.2301271112846734e-13 in both profiles. The retained SVD corpus used its two
+existing constant-data undefined-ratio certificates. An independent check of
+all 160 new rejection outputs confirmed the controlled finite-input diagnostic
+and absence of runtime-bound/FPE failures.
+
+The independent post-cleanup audit passed 539 surviving input hashes, four
+removed executable inputs matched against recorded binary hashes, and 2471
+retained evidence hashes. All 345 recorded artifacts and 26 executables were
+inside the removed workspace. Cleanup removed 511569466 logical bytes. The
+first independent helper assumed every comparator input survived cleanup; the
+corrected audit distinguishes the comparator executable inputs from surviving
+files, without changing numerical results, input hashes or acceptance gates.

@@ -1,6 +1,6 @@
 module sklearn_decomposition
   use sklearn_nmf_reconstruction,only:nmf_reconstruct
-  use sklearn_csc,only:csc_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_minibatch_nmf, only: mini_batch_nmf,nmf_initialize_factors
   use sklearn_nmf_mu, only: nmf_mu_solve,nmf_sparse_error
   use sklearn_nmf_sparse_data,only:nmf_prepare_sparse,nmf_sparse_cross
@@ -60,13 +60,17 @@ module sklearn_decomposition
     real(dp) :: noise_variance_=0
   contains
     procedure,private :: fit_dense=>pca_fit,fit_sparse=>pca_fit_sparse
-    generic :: fit=>fit_dense,fit_sparse
+    procedure,private :: fit_csc=>pca_fit_csc
+    generic :: fit=>fit_dense,fit_sparse,fit_csc
     procedure,private :: transform_dense=>pca_transform,transform_sparse=>pca_transform_sparse
-    generic :: transform=>transform_dense,transform_sparse
+    procedure,private :: transform_csc=>pca_transform_csc
+    generic :: transform=>transform_dense,transform_sparse,transform_csc
     procedure,private :: inverse_dense=>pca_inverse,inverse_sparse=>pca_inverse_sparse
-    generic :: inverse_transform=>inverse_dense,inverse_sparse
+    procedure,private :: inverse_csc=>pca_inverse_csc
+    generic :: inverse_transform=>inverse_dense,inverse_sparse,inverse_csc
     procedure,private :: fit_transform_dense=>pca_fit_transform,fit_transform_sparse=>pca_fit_transform_sparse
-    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse
+    procedure,private :: fit_transform_csc=>pca_fit_transform_csc
+    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse,fit_transform_csc
     procedure :: get_covariance=>pca_covariance
     procedure :: get_precision=>pca_precision
     procedure :: score_samples=>pca_score_samples
@@ -82,12 +86,15 @@ module sklearn_decomposition
     real(dp), allocatable :: explained_variance_ratio_(:)
   contains
     procedure, private :: fit_dense=>svd_fit,fit_sparse=>svd_fit_sparse
-    generic :: fit=>fit_dense,fit_sparse
+    procedure,private :: fit_csc=>svd_fit_csc
+    generic :: fit=>fit_dense,fit_sparse,fit_csc
     procedure, private :: transform_dense=>svd_transform,transform_sparse=>svd_transform_sparse
-    generic :: transform=>transform_dense,transform_sparse
+    procedure,private :: transform_csc=>svd_transform_csc
+    generic :: transform=>transform_dense,transform_sparse,transform_csc
     procedure :: inverse_transform=>svd_inverse
     procedure, private :: fit_transform_dense=>svd_fit_transform,fit_transform_sparse=>svd_fit_transform_sparse
-    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse
+    procedure,private :: fit_transform_csc=>svd_fit_transform_csc
+    generic :: fit_transform=>fit_transform_dense,fit_transform_sparse,fit_transform_csc
     procedure :: get_feature_names_out=>svd_names
   end type
   type :: nmf
@@ -126,6 +133,77 @@ module sklearn_decomposition
     procedure :: get_feature_names_out=>nmf_names
   end type
 contains
+  function decomposition_csc_rows(x)result(rows)
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    call x%validate()
+    ! check_array validates the entire data buffer, not just indptr(end).
+    call require(all(ieee_is_finite(x%data)),'CSC decomposition data must be finite')
+    rows=csr_from_csc(x)
+  end function
+  ! CSC inputs retain ownership and use the established sparse numerical path.
+  ! Conversion uses only active compressed entries and never forms dense X.
+  subroutine pca_fit_csc(self,x)
+    class(pca),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    rows=decomposition_csc_rows(x);call pca_fit_sparse(self,rows)
+  end subroutine
+  function pca_fit_transform_csc(self,x)result(z)
+    class(pca),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    real(dp),allocatable::z(:,:)
+    rows=decomposition_csc_rows(x);z=pca_fit_transform_sparse(self,rows)
+  end function
+  function pca_transform_csc(self,x)result(z)
+    class(pca),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    real(dp),allocatable::z(:,:)
+    rows=decomposition_csc_rows(x);z=pca_transform_sparse(self,rows)
+  end function
+  function pca_inverse_csc(self,z)result(x)
+    class(pca),intent(in)::self
+    type(csc_matrix),intent(in)::z
+    type(csr_matrix)::rows
+    real(dp),allocatable::x(:,:)
+    rows=decomposition_csc_rows(z);x=pca_inverse_sparse(self,rows)
+  end function
+  subroutine svd_fit_csc(self,x)
+    class(truncated_svd),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    rows=decomposition_csc_rows(x);call svd_fit_sparse(self,rows)
+    call svd_csc_ratio(self,x)
+  end subroutine
+  function svd_fit_transform_csc(self,x)result(z)
+    class(truncated_svd),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    real(dp),allocatable::z(:,:)
+    rows=decomposition_csc_rows(x);z=svd_fit_transform_sparse(self,rows)
+    call svd_csc_ratio(self,x)
+  end function
+  function svd_transform_csc(self,x)result(z)
+    class(truncated_svd),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    real(dp),allocatable::z(:,:)
+    rows=decomposition_csc_rows(x);z=svd_transform_sparse(self,rows)
+  end function
+  subroutine svd_csc_ratio(self,x)
+    class(truncated_svd),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::means(:),variance(:)
+    logical::flags(size(ieee_all)),modes(size(ieee_all))
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.);call ieee_set_flag(ieee_all,.false.)
+    ! Source uses raw CSC moments, including uncoalesced duplicate entries.
+    call mean_variance_axis(x,0,means,variance)
+    self%explained_variance_ratio_=self%explained_variance_/sum(variance)
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
+  end subroutine
   function nmf_names(self,input_features)result(names)
     class(nmf),intent(in)::self
     character(*),optional,intent(in)::input_features(:)

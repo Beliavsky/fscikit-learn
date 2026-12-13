@@ -5682,3 +5682,10 @@ sklearn 1.6.1 linear_model/_ransac.py, base.py and ensemble/_forest.py. Existing
 attributed tree and forest numerical kernels are reused; sklearn BSD notices
 remain in LICENSES/scikit-learn-COPYING. Typed constructor-copy, shared-stream
 dense/CSR/CSC adapters and direct RANSAC dispatch are original MIT integration.
+
+
+CSC PCA/TruncatedSVD storage adapters follow scikit-learn 1.6.1's
+`sklearn/decomposition/_pca.py`, `_base.py`, `_truncated_svd.py` and sparse
+input validation contracts. These original MIT adapters reuse existing
+attributed numerical implementations; scikit-learn's BSD-3-Clause attribution
+and the existing SciPy/ARPACK notices continue to apply.

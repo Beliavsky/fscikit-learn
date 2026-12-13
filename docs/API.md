@@ -23680,3 +23680,29 @@ constructor seed. One-output trees/forests squeeze column targets for RANSAC
 loss rank handling. Existing forest missing-value, sparse, criterion, OOB,
 parameter-reflection and native dtype limits remain. No learning algorithm
 outside scikit-learn is introduced.
+
+
+### CSC PCA and TruncatedSVD inputs
+
+`pca%fit`, `fit_transform`, `transform` and `inverse_transform` accept owned
+`csc_matrix` inputs as well as their existing dense/CSR inputs.
+`truncated_svd%fit`, `fit_transform` and `transform` also accept CSC.
+TruncatedSVD inverse transformation keeps its dense input contract. Results
+are dense owned arrays. Constructors, fitted attributes and solver selection
+are unchanged: sparse PCA supports auto/ARPACK/covariance_eigh; sparse
+TruncatedSVD supports ARPACK/randomized. Sparse PCA auto selects ARPACK.
+
+The adapter validates compressed storage, checks all stored values for
+NaN/infinity (including spare capacity, as sklearn 1.6.1 does), and copies the
+active CSC prefix into CSR without forming a dense feature matrix. Unsorted
+entries, duplicates and explicit zeros are preserved through this conversion;
+the existing sparse solver determines their numerical treatment. The original
+CSC data, indices and pointers remain unchanged. Dense covariance storage for
+covariance_eigh and dense fitted components/output arrays remain necessary.
+Existing sparse solver, native precision, component-rank and numerical limits
+still apply. PCA inverse transformation retains the existing native finite
+input checks. These are storage overloads for scikit-learn algorithms.
+
+CSC TruncatedSVD variance ratios use raw CSC moments before duplicate
+coalescing, matching Source even when such storage produces ratios above one.
+Undefined zero-variance ratios retain the existing IEEE handling.

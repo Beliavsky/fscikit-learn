@@ -34296,3 +34296,21 @@ Checked and optimized validation each passes 13 suites, 432 new configurations
 no-op/growth behavior, and maximum finite error is 1.110223e-16. All 6770
 retained configurations per profile pass unchanged gates. Input/evidence
 hashes pass an independent audit after complete owned-workspace removal.
+
+
+### CSC PCA and TruncatedSVD (2026-12-13)
+
+Added CSC fitting, fitted projection and fit-transform entry points for PCA
+and TruncatedSVD, plus PCA CSC inverse transformation. Active-prefix CSR
+conversion avoids densifying the feature matrix and preserves caller storage.
+All stored CSC values, including spare capacity, are validated for finiteness
+before conversion, following sklearn's sparse validation contract. Existing
+solver selection, centering, whitening and fitted attributes are reused.
+Validation results are recorded in VALIDATION.md.
+
+Both checked and optimized validation passed ten suites, seven guards and 320
+new CSC cases (240 accepted, 80 matching rejections), plus 543 retained PCA/SVD
+configurations per profile. New maximum absolute error was 1.230127e-13. The
+existing two undefined-ratio SVD certificates were retained. Independent audits
+verified input/evidence hashes and all nonfinite-capacity diagnostics after
+removal of the complete owned build workspace (511569466 logical bytes).

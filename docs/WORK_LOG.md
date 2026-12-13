@@ -26063,3 +26063,27 @@ owned workspace is removed, including 348 recorded artifacts and 41 binaries
 (721039560 logical bytes). Reports, fixtures and failure evidence remain in
 validation/results/ransac_forests. Native adapters retain MIT licensing and
 existing sklearn BSD attribution.
+
+
+## 2026-12-13 - CSC PCA and TruncatedSVD storage support
+
+Added PCA CSC fit/fit_transform/transform/inverse_transform and TruncatedSVD
+CSC fit/fit_transform/transform. Owned active-prefix conversion never densifies
+the feature input. Full CSC value buffers are checked for finiteness before
+conversion, preserving sklearn's rejection of nonfinite unused capacity.
+TruncatedSVD ratios use existing raw CSC moments, including Source's duplicate
+storage behavior. Existing solvers and constructor metadata remain unchanged.
+
+Both checked and O3 profiles passed ten suites, seven guards, 320 new raw
+sklearn configurations (240 accepted, 80 matching rejections), and all 543
+retained PCA/SVD configurations. Maximum new error was 1.2301271112846734e-13.
+The retained two constant-data undefined-ratio certificates were unchanged.
+The large native sparse fixture is 65536 by 8192, equivalent to 4 GiB dense.
+All 160 new rejection diagnostics were independently checked.
+
+Cleanup removed the complete owned workspace (511569466 logical bytes) and
+retained reports. The independent audit verified 539 surviving inputs, four
+removed comparator executable inputs against saved binary hashes, and 2471
+evidence hashes; 345 recorded artifacts and 26 binaries are absent. Corrected
+an audit-helper assumption that comparator executable inputs would survive
+cleanup; no numerical results or gates changed. MIT/BSD attribution updated.
