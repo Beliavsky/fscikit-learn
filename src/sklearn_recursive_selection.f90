@@ -30,6 +30,7 @@ module sklearn_recursive_selection
   type :: rfe
     integer :: n_features_to_select=0,n_features_=0,n_features_in_=0,n_outputs_=0
     logical::matrix_target_=.false.
+    logical,private::fit_override_=.false.
     real(dp) :: step=1,feature_fraction=.5_dp
     logical::use_fraction=.false.
     type(feature_string),allocatable::feature_names_in_(:)
@@ -425,10 +426,26 @@ contains
     call require(size(weights)==n,'RFE sample_weight count mismatch')
     call require(all(ieee_is_finite(weights)),'RFE sample_weight contains NaN or infinity')
   end subroutine
-  subroutine configured_estimator(self,override,model)
+  subroutine check_feature_shape(x,n)
+    real(dp),intent(in)::x(:,:)
+    integer,optional,intent(in)::n
+    call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+    if(present(n))call require(size(x,1)==n,'X and y sample counts differ')
+  end subroutine
+  logical function selector_allows_nan(self)result(ok)
     class(rfe),intent(in)::self
+    ok=.false.
+    if(allocated(self%estimator).and..not.self%fit_override_)then
+      ok=recursive_allows_nan(self%estimator)
+    else if(allocated(self%estimator_))then
+      ok=recursive_allows_nan(self%estimator_)
+    endif
+  end function
+  subroutine configured_estimator(self,override,model)
+    class(rfe),intent(inout)::self
     class(*),optional,intent(in)::override
     class(*),allocatable,intent(out)::model
+    self%fit_override_=present(override)
     if(present(override))then
       allocate(model,source=override)
     else
@@ -446,6 +463,7 @@ contains
       if(allocated(model%support_))deallocate(model%support_)
       if(allocated(model%ranking_))deallocate(model%ranking_)
       if(allocated(model%feature_names_in_))deallocate(model%feature_names_in_)
+      model%fit_override_=.false.
       model%n_features_=0;model%n_features_in_=0;model%n_outputs_=0;model%is_classifier_=.false.;model%matrix_target_=.false.
       select type(model)
       class is(rfecv)
@@ -539,7 +557,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call validate_names(size(x,2),feature_names)
     if(recursive_supported(configured,.true.))then
-      call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);return
+      call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);self%fit_override_=present(estimator);return
     endif
     call run_elimination(self,x,selection_target(self,size(x,2)),yr=y,reg=configured,sample_weight=sample_weight)
     call record_names(self,feature_names)
@@ -556,7 +574,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call validate_names(size(x,2),feature_names)
     if(recursive_supported(configured,.false.))then
-      call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);return
+      call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);self%fit_override_=present(estimator);return
     endif
     call run_elimination(self,x,selection_target(self,size(x,2)),yc=y,clf=configured,sample_weight=sample_weight)
     call record_names(self,feature_names)
@@ -584,11 +602,10 @@ contains
     if(present(stored))then
       call stored%validate();p=stored%n_cols;n=stored%n_rows
       call require(n>0.and.p>0,'X must be nonempty')
-      call require(all(ieee_is_finite(stored%data)),'X contains NaN or infinity')
       if(present(reg).and..not.present(ym))call require(recursive_supported(reg,.false.,.true.),'RFE estimator has no native sparse fit')
       if(present(clf).and..not.present(ym))call require(recursive_supported(clf,.true.,.true.),'RFE estimator has no native sparse fit')
     else
-      call check_x(x);p=size(x,2);n=size(x,1)
+      call check_feature_shape(x);p=size(x,2);n=size(x,1)
     endif
     call validate_weights(n,sample_weight)
     call require(p>=2,'RFE requires at least two input features')
@@ -697,9 +714,9 @@ contains
     call configured_estimator(self,estimator,configured)
     call validate_names(size(x,2),feature_names)
     if(recursive_supported(configured,.true.))then
-      call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);return
+      call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);self%fit_override_=present(estimator);return
     endif
-    call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
+    call check_feature_shape(x,size(y)); call check_x(reshape(y,[size(y),1]))
     if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
     call run_cv(self,x,yr=y,reg=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
@@ -715,9 +732,9 @@ contains
     call configured_estimator(self,estimator,configured)
     call validate_names(size(x,2),feature_names)
     if(recursive_supported(configured,.false.))then
-      call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);return
+      call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);self%fit_override_=present(estimator);return
     endif
-    call check_xy(x,size(y))
+    call check_feature_shape(x,size(y))
     if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
     call run_cv(self,x,yc=y,clf=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
@@ -869,7 +886,8 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
     integer :: j
-    call require(allocated(self%support_),'RFE is not fitted'); call check_x(x)
+    call require(allocated(self%support_),'RFE is not fitted'); call check_feature_shape(x)
+    if(.not.selector_allows_nan(self))call check_x(x)
     call require(size(x,2)==size(self%support_),'RFE feature count mismatch')
     z=x(:,pack([(j,j=1,size(x,2))],self%support_))
   end function
@@ -952,7 +970,7 @@ contains
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
+    call check_feature_shape(x,size(y)); call check_x(reshape(y,[size(y),1]))
     if(self%is_classifier_)then
       s=public_recursive_score(self,x=x,yi=recursive_class_targets(y),sample_weight=sample_weight);return
     endif
@@ -964,7 +982,7 @@ contains
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     real(dp),optional,intent(in)::sample_weight(:)
-    call check_xy(x,size(y))
+    call check_feature_shape(x,size(y))
     if(allocated(self%estimator_).and..not.self%is_classifier_)then
       s=public_recursive_score(self,x=x,yr=real(y,dp),sample_weight=sample_weight);return
     endif
@@ -986,7 +1004,8 @@ contains
     ids=self%get_support_indices();active=csr_active_prefix(x)
     call require(x%n_rows>0.and.x%n_cols>0,'X must be nonempty')
     call require(x%n_cols==self%n_features_in_,'RFE feature count mismatch')
-    call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
+    if(.not.selector_allows_nan(self)) &
+      call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
     z=csr_columns(active,ids)
   end function
   function rfe_transform_csc(self,x)result(z)
@@ -1027,7 +1046,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
     if(recursive_supported(configured,.true.))then
-      call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);return
+      call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);self%fit_override_=present(estimator);return
     endif
     active=csr_active_prefix(x)
     call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yr=y,reg=configured,sample_weight=sample_weight)
@@ -1056,7 +1075,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
     if(recursive_supported(configured,.false.))then
-      call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);return
+      call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);self%fit_override_=present(estimator);return
     endif
     active=csr_active_prefix(x)
     call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yc=y,clf=configured,sample_weight=sample_weight)
@@ -1085,7 +1104,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
     if(recursive_supported(configured,.true.))then
-      call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);return
+      call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);self%fit_override_=present(estimator);return
     endif
     active=csr_from_csc(x)
     call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yr=y,reg=configured,sample_weight=sample_weight)
@@ -1114,7 +1133,7 @@ contains
     call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
     if(recursive_supported(configured,.false.))then
-      call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);return
+      call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);self%fit_override_=present(estimator);return
     endif
     active=csr_from_csc(x)
     call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yc=y,clf=configured,sample_weight=sample_weight)
@@ -1142,12 +1161,11 @@ contains
     call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
     if(recursive_supported(configured,.true.))then
-      call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);return
+      call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);self%fit_override_=present(estimator);return
     endif
     active=csr_active_prefix(x)
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
-    call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
     if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
     call run_cv(self,stored=active,yr=y,reg=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
@@ -1164,12 +1182,11 @@ contains
     call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
     if(recursive_supported(configured,.false.))then
-      call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);return
+      call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);self%fit_override_=present(estimator);return
     endif
     active=csr_active_prefix(x)
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
-    call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
     if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
     call run_cv(self,stored=active,yc=y,clf=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
@@ -1186,12 +1203,11 @@ contains
     call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
     if(recursive_supported(configured,.true.))then
-      call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);return
+      call self%fit(x,recursive_class_targets(y),configured,feature_names,sample_weight,cv_sample_weight);self%fit_override_=present(estimator);return
     endif
     active=csr_from_csc(x)
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
-    call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
     if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y),'invalid KFold n_splits')
     call run_cv(self,stored=active,yr=y,reg=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
@@ -1208,12 +1224,11 @@ contains
     call configured_estimator(self,estimator,configured)
     call validate_names(x%n_cols,feature_names)
     if(recursive_supported(configured,.false.))then
-      call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);return
+      call self%fit(x,real(y,dp),configured,feature_names,sample_weight,cv_sample_weight);self%fit_override_=present(estimator);return
     endif
     active=csr_from_csc(x)
     call require(active%n_rows>0.and.active%n_cols>0,'X must be nonempty')
     call require(active%n_rows==size(y),'X and y sample counts differ')
-    call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
     if(.not.allocated(self%cv_splits))call require(self%cv>=2.and.self%cv<=size(y),'invalid RFECV classification cv')
     call run_cv(self,stored=active,yc=y,clf=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)

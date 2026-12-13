@@ -5495,3 +5495,10 @@ retained scikit-learn BSD-3-Clause notices. Original typed label routing,
 public scorer bindings and mutable prepared-response adapters are MIT
 contributions. Existing numerical metric/backend attribution remains applicable;
 no external algorithm or dependency is imported.
+
+
+Recursive selector missing-value delegation (2026-12-12): native typed
+adapters follow scikit-learn 1.6.1 feature_selection/_rfe.py,
+feature_selection/_base.py, tree/_classes.py and ensemble/_forest.py.
+The existing scikit-learn BSD-3-Clause notice applies to these adaptations;
+original Fortran dispatch and tests are MIT. Upstream notices are retained.

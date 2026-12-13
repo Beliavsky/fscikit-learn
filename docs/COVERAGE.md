@@ -33686,3 +33686,25 @@ other documented Source API/metadata contracts remain separate work. No new
 estimator/metric name, external algorithm or dependency is introduced. The
 entire owned workspace was removed (1071050194 logical bytes), and all 5458
 retained evidence hashes passed afterward. See API.md and VALIDATION.md.
+
+
+### Recursive tree/forest selector missing values (2026-12-12)
+
+RFE/RFECV feature fitting now delegates nonfinite acceptance to the underlying
+estimator, allowing supported dense tree, ExtraTree, random-forest and
+ExtraTrees bases to select features with NaNs. Tree/forest transforms use
+the configured estimator's current criterion tag (or the fitted native
+fit-time override). Shape/target/weight checks remain; unsupported criteria,
+sparse missing training, infinity training and dense nonfinite inverse
+transforms are rejected. Sparse transforms/inverses preserve allowed values.
+RFECV continues using its configured scorer for public score, as Source does.
+
+Both checked and optimized profiles passed 11 suites, seven Source-matched
+rejection guards and 34 numerical Source comparisons, with maximum absolute
+error 3.552713678800501e-15. Comparisons include support/ranking, predictions,
+weighted public scores, RFECV curves and dense/CSR/CSC nonfinite transforms
+and sparse inverses. This introduces no new dependency or estimator name.
+Histogram boosting and bagging selector tags and broader composition/API
+parity remain work; this entry does not claim all estimator tags are covered.
+The owned workspace was removed (919900036 logical bytes);
+all 342 retained evidence hashes passed after cleanup.

@@ -23080,3 +23080,27 @@ Source's first-candidate outcomes; direct metrics/scorers and RFECV retain
 explicit rejection where applicable. This supersedes the earlier integral-
 label restriction for these nine target-free named scorers. Other label,
 metadata and error-recovery limitations documented here remain open.
+
+
+### Recursive selector missing-value delegation (2026-12-12)
+
+RFE and RFECV now validate feature shape without rejecting nonfinite features
+before fitting the base estimator. Target, weight and sparse storage checks
+remain in force; each base estimator owns its feature acceptance policy.
+Dense tree/ExtraTree and random-forest/ExtraTrees selectors can therefore use
+NaNs where their base criterion supports them. This does not enable sparse
+missing-data training or infinity in tree training.
+
+For tree and forest bases, dense/CSR/CSC transform follows the configured
+estimator's allow_nan tag and criterion restrictions in sklearn 1.6.1. As in
+SelectorMixin, that tag permits nonfinite values during transformation; the
+base estimator still validates any selected values used for prediction.
+The constructor estimator's current criterion controls tags after fitting.
+For the existing native fit-time estimator override, the fitted override
+provides the tag instead. Dense inverse_transform still rejects nonfinite
+values; sparse inverse_transform preserves its stored data.
+
+RFECV's public score continues to use its configured scorer/callback.
+It intentionally overrides RFE's estimator-score behavior in sklearn 1.6.1.
+The native override argument and typed sparse outputs remain existing API
+adaptations. Broader estimator composition and other documented gaps remain.

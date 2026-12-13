@@ -13628,3 +13628,31 @@ All 5458 retained evidence hashes passed afterward. Final status=passed,
 workspace_removed=true and post_cleanup_hash_audit=passed. Source and local
 commits remain, with generated executables removed. API.md records typed
 binding scope and remaining limitations.
+
+
+### Recursive selector missing-value validation (2026-12-12)
+
+Run validation/build_recursive_missing.py, then
+validation/check_recursive_missing.py using the pinned Python/sklearn 1.6.1
+and compiler toolchain. The checked fpm consumer compiles the full package.
+The checker recompiles the changed recursive bases/selection modules at O3,
+verifies equal public module hashes, and runs 11 suites, seven guards and
+34 Source comparisons in each profile. All passed; maximum absolute error
+was 3.552713678800501e-15 with unchanged 2e-8 relative/2e-9 absolute gates,
+including exact NaN/Inf positions. Expected outputs use unmodified installed
+Source, native sample-weight routing equivalents, and retained Source hashes.
+The seven rejection guards also execute against Source. RFECV public scoring
+was confirmed to override RFE.score; it was preserved, with a positive
+configured-scorer regression check.
+
+Results are retained under validation/results/recursive_missing. The initial
+wrapper validation failure and corrected sparse inverse test type failure
+are retained separately. The initial unused score-delegation hypothesis in
+the baseline test was corrected after inspecting RFECV.score itself.
+
+All 530 input, 345 artifact and 24 binary hashes
+passed before cleanup. The complete owned workspace was removed
+(919900036 logical bytes); all 342 retained evidence hashes
+passed afterward. Final status=passed, workspace_removed=true, and
+post_cleanup_hash_audit=passed. Other estimator missing-value tags, including
+histogram boosting and bagging, remain outside this increment.

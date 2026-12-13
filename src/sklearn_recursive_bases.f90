@@ -29,7 +29,7 @@ module sklearn_recursive_bases
   private
   public::recursive_supported,recursive_reset,recursive_train,recursive_regression,recursive_labels
   public::recursive_probabilities,recursive_decisions,recursive_importances,recursive_importance_callback,recursive_class_targets
-  public::recursive_score
+  public::recursive_score,recursive_allows_nan
   abstract interface
     subroutine recursive_importance_callback(model,values)
       import dp
@@ -38,6 +38,20 @@ module sklearn_recursive_bases
     end subroutine
   end interface
 contains
+  logical function recursive_allows_nan(model)result(ok)
+    class(*),intent(in)::model
+    ok=.false.
+    select type(model)
+    class is(decision_tree_regressor)
+      ok=any(model%criterion==[character(16)::'squared_error','friedman_mse','poisson'])
+    class is(decision_tree_classifier)
+      ok=any(model%criterion==[character(16)::'gini','entropy','log_loss'])
+    class is(random_forest_regressor)
+      ok=any(model%criterion==[character(16)::'squared_error','friedman_mse','poisson'])
+    class is(random_forest_classifier)
+      ok=any(model%criterion==[character(16)::'gini','entropy','log_loss'])
+    end select
+  end function
   real(dp)function recursive_score(model,x,stored,yr,yi,sample_weight)result(value)
     class(*),intent(in)::model
     real(dp),optional,intent(in)::x(:,:),yr(:),sample_weight(:)

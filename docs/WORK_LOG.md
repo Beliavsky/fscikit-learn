@@ -25487,3 +25487,7 @@ Audited 543 inputs, 350 artifacts and 26 binaries; removed the complete owned
 workspace (1071050194 logical bytes); all 5458 retained evidence hashes pass.
 Reports: validation/results/named_cluster_labels. The broader sklearn goal
 remains active; no remote push performed.
+
+
+2026-12-12: completed recursive tree/forest selector missing-value delegation.
+Both profiles: 11 suites, 7 Source-matched guards, 34 comparisons, maximum error 3.552713678800501e-15. Inputs/artifacts/binaries/evidence: 530/345/24/342. Removed owned workspace (919900036 logical bytes). RFECV configured scoring preserved after checking its override. Histogram boosting/bagging tags remain.
