@@ -1463,6 +1463,8 @@ contains
     select type(model)
     type is(pipeline)
       call model%fit(x,y,weights,feature_names=names);return
+    type is(transformed_target_regressor)
+      call model%fit(x,y,weights);return
     end select
     if(matrix_regressor_supported(model).and..not.base_supported(model,.false.))then
       call require(.not.matrix_regressor_requires_matrix(model),'Pipeline multi-task regressor requires matrix targets')
@@ -1470,8 +1472,6 @@ contains
     end if
     select type(model)
     type is(frozen_estimator)
-      call model%fit(x,y,weights)
-    type is(transformed_target_regressor)
       call model%fit(x,y,weights)
     type is(linear_regression)
       call linear_fit()

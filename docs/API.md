@@ -23334,3 +23334,30 @@ Validation covers width-preserving scaling prefixes. Arbitrary attribute
 paths, feature-changing prefixes, target-free/stateful estimators and
 broader composition/metadata parity remain work. No estimator or external
 algorithm is introduced.
+
+
+### Fitted target-wrapper importance paths (2026-12-13)
+
+TransformedTargetRegressor participates in the supervised estimator protocol
+for fit/reset, fitted width, original-domain prediction and scoring. Feature
+transformation and feature-name output remain unavailable. Its inherited
+missing-value tag remains strict, matching sklearn 1.6.1.
+
+SelectFromModel, RFE and RFECV accept fitted-regressor paths such as
+'regressor_.coef_' and 'regressor_.named_steps.reg.coef_'. A Pipeline can
+wrap the target regressor using paths such as
+'named_steps.target.regressor_.named_steps.reg.coef_'. Lookup reads the
+fitted regressor in transformed-target space, without copying learned
+state. Model selection keeps its norm aggregation; recursive selection
+keeps the squared raw importance aggregation. Supported leaf getters are
+still coef_ and feature_importances_.
+
+The wrapper's target transformer is refitted on each cloned selection/fold
+fit, and predictions/scores remain in the original target domain. Prefit
+selection retains the wrapper's actual fitted input width. Existing typed
+weight arguments act as explicit requests. For weighted RFE scores the
+Source comparison calls the fitted estimator directly with routing disabled,
+since sklearn 1.6.1's wrapper router omits score metadata. RFECV uses an
+explicit requested R2 scorer. This is the existing typed metadata adapter,
+not Python's general routing API. Arbitrary attribute paths and broader
+feature-changing/stateful composition remain work.

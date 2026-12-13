@@ -13973,3 +13973,41 @@ unchanged 2e-8 relative/2e-9 absolute gates. All 546 captured input,
 350 artifact and 30 binary hashes passed. The entire verified owned
 workspace was removed (1338243279 logical bytes), and all 11045 retained
 evidence hashes passed again after cleanup.
+
+
+### Fitted target-wrapper importance validation (2026-12-13)
+
+Run validation/build_target_importance.py followed by
+validation/check_target_importance.py with the documented Windows toolchain.
+The checker runs ten suites plus an RFECV smoke in checked and four-module
+O3 profiles, 576 new sklearn 1.6.1 configurations, twelve paired rejection
+guards, and retained recursive-Pipeline/mutable-target comparisons. O3
+rebuilds recursive_bases, model_selection_features, compose and pipeline in dependency
+order and requires unchanged module interfaces. Positive numerical gates
+remain rtol=2e-8 and atol=2e-9; discrete outputs and prototype predictions
+are exact. The explicit weighted RFE scoring adapter is documented in API.md.
+
+Evidence is retained in validation/results/target_importance.
+initial_driver_math_import preserves an invalid import corrected using C
+log1p/expm1 bindings. initial_leaf_path_fallback preserves four invalid
+wrapper paths accepted by the former leaf fallback, their logs and source.
+Current Source/native guards reject all four. Input, artifact, binary and
+evidence hashes are checked before deleting the complete verified owned
+build workspace, then retained evidence is checked again after cleanup.
+
+initial_vector_rank_metadata retains 24 failing mutable-target cases where
+generic matrix dispatch promoted vector truths before the target-wrapper
+fit method. Pipeline now dispatches that scalar fit before its matrix
+fallback. All 360 mutable-target cases are rerun at their original stricter
+rtol=2e-9, atol=2e-10 gates.
+
+Both checked and four-module O3 profiles passed ten suites, an additional
+RFECV smoke, twelve paired rejection guards, 576 new target-wrapper
+importance configurations and 732 retained cases each (372 recursive
+Pipeline and 360 mutable-target cases). Prototype predictions remained
+exactly unchanged. Maximum new absolute error was 8.881784197001252e-16, with gates
+unchanged at rtol=2e-8 and atol=2e-9; retained mutable-target gates stay
+rtol=2e-9 and atol=2e-10. All 542 captured input, 347 artifact and
+28 binary hashes passed. The complete verified owned workspace was
+removed (1308621553 logical bytes); all 10926 retained evidence
+hashes passed after cleanup and again in an independent surviving-file audit.

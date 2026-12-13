@@ -33981,3 +33981,39 @@ unchanged 2e-8 relative/2e-9 absolute gates. All 546 captured input,
 350 artifact and 30 binary hashes passed. The entire verified owned
 workspace was removed (1338243279 logical bytes), and all 11045 retained
 evidence hashes passed again after cleanup.
+
+
+### Fitted target-wrapper importance paths (2026-12-13)
+
+SelectFromModel, RFE and RFECV now read fitted TransformedTargetRegressor
+importances through regressor_.coef_ and nested Pipeline paths, including
+an outer Pipeline. The supervised protocol supplies clone reset, fitted
+width, prediction and scoring without making the target wrapper a feature
+transformer. Importance extraction reads transformed-target-space fitted
+coefficients; predictions and scores use the original target domain.
+Prefit selection retains fitted feature width. Leaf dispatch now rejects
+leftover wrapper prefixes instead of silently treating them as coefficients.
+
+The new corpus covers 576 configurations per profile: refit/prefit model
+selection, RFE/RFECV, standardized/nonlinear target transforms, inner/outer
+Pipelines, dense/CSR/CSC storage, vector/column/multiple targets and explicit
+fit/score weights. It checks selections, raw aggregated importances,
+predictions, scores, transformations/inverses, CV results and unchanged
+prototype predictions. Twelve paired Source/native rejection guards include
+invalid paths, unavailable transforms, unfitted bases and strict nonfinite
+inputs. Existing typed metadata requests remain an adaptation: weighted
+RFE reference scores call the fitted estimator with routing disabled because
+sklearn 1.6.1 target-wrapper routing omits score metadata. Arbitrary attribute
+lookup and general metadata-routing parity remain work. No estimator name
+or external algorithm is added.
+
+Both checked and four-module O3 profiles passed ten suites, an additional
+RFECV smoke, twelve paired rejection guards, 576 new target-wrapper
+importance configurations and 732 retained cases each (372 recursive
+Pipeline and 360 mutable-target cases). Prototype predictions remained
+exactly unchanged. Maximum new absolute error was 8.881784197001252e-16, with gates
+unchanged at rtol=2e-8 and atol=2e-9; retained mutable-target gates stay
+rtol=2e-9 and atol=2e-10. All 542 captured input, 347 artifact and
+28 binary hashes passed. The complete verified owned workspace was
+removed (1308621553 logical bytes); all 10926 retained evidence
+hashes passed after cleanup and again in an independent surviving-file audit.

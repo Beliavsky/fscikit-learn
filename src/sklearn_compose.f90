@@ -1,6 +1,9 @@
 ! TransformedTargetRegressor: sklearn 1.6.1 compose/_target.py (BSD-3-Clause).
 ! See THIRD_PARTY_NOTICES.md. Native clone/storage adapters are original MIT code.
 module sklearn_compose
+  use sklearn_model_selection_features,only:select_from_model,selector_importance_scores
+  use sklearn_recursive_bases,only:recursive_importances,recursive_importance_callback
+  use sklearn_feature_extraction,only:feature_string
   use sklearn_transductive_composition,only:reset_transductive_fit
   use sklearn_response_storage,only:matrix_prediction
   use sklearn_transformer_protocol,only:dense_transformer
@@ -42,12 +45,28 @@ module sklearn_compose
   type :: target_regressor_bundle
     type(target_regressor_slot), allocatable :: estimators_(:)
   end type
-  type :: transformed_target_regressor
+  type,extends(dense_transformer) :: transformed_target_regressor
     class(*), allocatable :: regressor,transformer,regressor_,transformer_
     procedure(matrix_function), pointer, nopass :: func=>null(),inverse_func=>null()
     logical :: check_inverse=.true.,inverse_checked_=.false.,inverse_consistent_=.true.
     integer :: training_dim_=0,n_outputs_=0,n_transformed_outputs_=0,n_features_in_=0
   contains
+    procedure::fit_data=>target_no_fit_data
+    procedure::map_data=>target_no_map
+    procedure::feature_names=>target_no_names
+    procedure::can_transform=>target_no_transform
+    procedure::is_fitted=>target_is_fitted
+    procedure::bridge_kind=>target_kind
+    procedure::bridge_predict=>target_predict
+    procedure::bridge_matrix=>target_predict_matrix
+    procedure::bridge_score_real=>score_vector
+    procedure::bridge_score_matrix=>score_matrix
+    procedure::bridge_features=>target_features
+    procedure::bridge_supports=>target_supports
+    procedure::bridge_reset=>target_reset_bridge
+    procedure::bridge_fit_regression=>target_fit_bridge
+    procedure::bridge_response_readonly=>target_response_readonly
+    procedure::bridge_importances=>target_importances
     procedure::bridge_response_mutable=>target_response_mutable
     procedure::bridge_score_mutable=>target_score_storage_mutable
     procedure::bridge_metadata=>target_metadata
@@ -71,6 +90,108 @@ module sklearn_compose
     generic::transformed_predict=>target_transformed_predict,target_transformed_predict_csr
   end type
 contains
+  recursive subroutine target_no_fit_data(self,x,feature_names)
+    class(transformed_target_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    call require(.false.,'TransformedTargetRegressor fit requires supervised targets')
+  end subroutine
+  recursive function target_no_map(self,x)result(z)
+    class(transformed_target_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    call require(.false.,'TransformedTargetRegressor has no transform method')
+  end function
+  recursive function target_no_names(self,input_features)result(names)
+    class(transformed_target_regressor),intent(in)::self
+    type(feature_string),optional,intent(in)::input_features(:)
+    type(feature_string),allocatable::names(:)
+    call require(.false.,'TransformedTargetRegressor has no get_feature_names_out method')
+  end function
+  recursive logical function target_no_transform(self)result(ok)
+    class(transformed_target_regressor),intent(in)::self
+    ok=.false.
+  end function
+  recursive logical function target_is_fitted(self)result(ok)
+    class(transformed_target_regressor),intent(in)::self
+    ok=allocated(self%regressor_).and.allocated(self%transformer_)
+  end function
+  recursive integer function target_kind(self)result(kind)
+    class(transformed_target_regressor),intent(in)::self
+    kind=2
+  end function
+  recursive integer function target_features(self)result(width)
+    class(transformed_target_regressor),intent(in)::self
+    width=self%n_features_in_
+  end function
+  recursive logical function target_supports(self,name)result(ok)
+    class(transformed_target_regressor),intent(in)::self
+    character(*),intent(in)::name
+    ok=any(name==[character(24)::'fit','fit_regression','predict','score'])
+  end function
+  recursive subroutine target_reset_bridge(self)
+    class(transformed_target_regressor),intent(inout)::self
+    if(allocated(self%regressor_))deallocate(self%regressor_)
+    if(allocated(self%transformer_))deallocate(self%transformer_)
+    self%training_dim_=0;self%n_outputs_=0;self%n_transformed_outputs_=0;self%n_features_in_=0
+    self%inverse_checked_=.false.;self%inverse_consistent_=.true.
+    if(allocated(self%regressor))call reset_target_clone(self%regressor)
+  end subroutine
+  recursive subroutine target_fit_bridge(self,x,y,vector_target,sample_weight)
+    class(transformed_target_regressor),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    logical,intent(in)::vector_target
+    real(dp),optional,intent(in)::sample_weight(:)
+    if(vector_target)call require(size(y,2)==1,'TransformedTargetRegressor vector bridge requires one target')
+    if(allocated(x%dense))then
+      if(vector_target)then
+        call self%fit(x%dense,y(:,1),sample_weight)
+      else
+        call self%fit(x%dense,y,sample_weight)
+      endif
+    else
+      if(vector_target)then
+        call self%fit(x%sparse,y(:,1),sample_weight)
+      else
+        call self%fit(x%sparse,y,sample_weight)
+      endif
+    endif
+  end subroutine
+  recursive function target_response_readonly(self,x,method)result(response)
+    class(transformed_target_regressor),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    call require(method=='predict','TransformedTargetRegressor has no requested response method')
+    response=self%bridge_metadata()
+    if(allocated(x%dense))then
+      response%values=self%predict_matrix(x%dense)
+    else
+      response%values=self%predict_matrix(x%sparse)
+    endif
+  end function
+  recursive function target_importances(self,path,norm_order,square)result(scores)
+    class(transformed_target_regressor),intent(in)::self
+    character(*),intent(in)::path
+    real(dp),intent(in)::norm_order
+    logical,optional,intent(in)::square
+    real(dp),allocatable::scores(:)
+    type(select_from_model)::delegate
+    procedure(recursive_importance_callback),pointer::callback
+    character(:),allocatable::tail
+    call require(self%is_fitted(),'TransformedTargetRegressor importance estimator is not fitted')
+    call require(index(path,'regressor_.')==1,'TransformedTargetRegressor importance getter requires regressor_.<attribute>')
+    tail=path(len('regressor_.')+1:)
+    call require(len_trim(tail)>0,'TransformedTargetRegressor importance path has no attribute')
+    if(present(square))then
+      if(square)then
+        nullify(callback);scores=recursive_importances(self%regressor_,tail,callback);return
+      endif
+    endif
+    delegate%importance_getter=tail;delegate%norm_order=norm_order
+    scores=selector_importance_scores(delegate,self%regressor_)
+  end function
   recursive integer function target_rank(self)result(rank)
     class(transformed_target_regressor),intent(in)::self
     rank=self%training_dim_
@@ -393,6 +514,10 @@ contains
   recursive subroutine reset_target_clone(model)
     class(*),intent(inout)::model
     logical::kmeans_handled
+    select type(model)
+    type is(transformed_target_regressor)
+      call target_reset_bridge(model);return
+    end select
     call reset_matrix_regressor_clone(model)
     call reset_sgd_fit(model);call reset_svm_regression_clone(model)
     call reset_mlp_fit(model);call reset_forest_fit(model)
@@ -402,12 +527,6 @@ contains
     select type(model)
     class is(dense_transformer)
       call model%bridge_reset()
-    type is(transformed_target_regressor)
-      if(allocated(model%regressor_))deallocate(model%regressor_)
-      if(allocated(model%transformer_))deallocate(model%transformer_)
-      model%training_dim_=0;model%n_outputs_=0;model%n_transformed_outputs_=0;model%n_features_in_=0
-      model%inverse_checked_=.false.;model%inverse_consistent_=.true.
-      if(allocated(model%regressor))call reset_target_clone(model%regressor)
     end select
   end subroutine
   recursive subroutine fit_base(model,x,y,weights)

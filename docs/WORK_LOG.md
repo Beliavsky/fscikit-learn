@@ -25613,3 +25613,36 @@ evidence hashes passed again after cleanup.
 No estimator names, dependencies or external algorithms added. MIT and
 upstream BSD attribution retained. Feature-changing/stateful/target-free
 composition, arbitrary attributes and general routing remain work.
+
+
+### 2026-12-13: fitted target-wrapper importance paths
+
+Added supervised estimator protocol participation for TransformedTargetRegressor,
+including clone reset, fitted width and original-domain response/score bridges.
+SelectFromModel, RFE and RFECV read regressor_.coef_ and nested inner/outer
+Pipeline paths without copying learned state. Importance norms/squares retain
+selector semantics in transformed-target space. Feature transformation stays
+unavailable and missing-value validation stays strict. Leaf extraction rejects
+unconsumed wrapper prefixes. Pipeline scalar fitting dispatches target wrappers
+before generic matrix fallback, preserving vector rank.
+
+Added public facade smoke, numerical and rejection drivers, fresh fpm consumer
+builder and checked/O3 verifier. sklearn 1.6.1 BSD attribution is retained;
+native integration remains MIT. Explicit typed metadata weight adaptation and
+weighted Source RFE score delegation are documented. No new estimator name or
+external algorithm; arbitrary attributes and full metadata routing remain work.
+
+Preserved initial_driver_math_import, initial_leaf_path_fallback and
+initial_vector_rank_metadata evidence, including all 24 vector-rank failures.
+All configurations were retained and rerun without wider tolerances.
+
+Both checked and four-module O3 profiles passed ten suites, an additional
+RFECV smoke, twelve paired rejection guards, 576 new target-wrapper
+importance configurations and 732 retained cases each (372 recursive
+Pipeline and 360 mutable-target cases). Prototype predictions remained
+exactly unchanged. Maximum new absolute error was 8.881784197001252e-16, with gates
+unchanged at rtol=2e-8 and atol=2e-9; retained mutable-target gates stay
+rtol=2e-9 and atol=2e-10. All 542 captured input, 347 artifact and
+28 binary hashes passed. The complete verified owned workspace was
+removed (1308621553 logical bytes); all 10926 retained evidence
+hashes passed after cleanup and again in an independent surviving-file audit.

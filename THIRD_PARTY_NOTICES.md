@@ -5565,3 +5565,11 @@ feature_selection/_rfe.py, feature_selection/_base.py, pipeline.py and
 metrics/_scorer.py. Existing scikit-learn BSD-3-Clause notices remain
 retained. Native typed fit/response/importance bridges, recursive dispatch
 and integration tests are original MIT contributions.
+
+
+Fitted target-wrapper importance adapters (2026-12-13) follow scikit-learn
+1.6.1 compose/_target.py, feature_selection/_from_model.py,
+feature_selection/_base.py and feature_selection/_rfe.py. Existing
+scikit-learn BSD-3-Clause notices remain retained. Native typed estimator
+protocol methods, read-only path lookup and integration tests are original
+MIT contributions.

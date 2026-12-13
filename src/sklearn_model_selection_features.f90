@@ -199,7 +199,7 @@ contains
       call require(modulo(self%norm_order,1._dp)==0,'SelectFromModel norm_order must be integral or infinite')
     end if
     call require(self%max_features>=-1,'SelectFromModel max_features must be nonnegative or -1')
-    call require(any(self%importance_getter==[character(24)::'auto','coef_','feature_importances_','callback']).or.index(self%importance_getter,'named_steps.')==1, &
+    call require(any(self%importance_getter==[character(24)::'auto','coef_','feature_importances_','callback']).or.index(self%importance_getter,'named_steps.')==1.or.index(self%importance_getter,'regressor_.')==1, &
       'SelectFromModel invalid importance_getter')
     if(self%importance_getter=='callback') then
       call require(associated(self%importance_func),'SelectFromModel importance callback is unassociated')
@@ -248,6 +248,8 @@ contains
     if(self%importance_getter=='callback') then
       call self%importance_func(model,values,matrix)
     else
+      call require(any(self%importance_getter==[character(24)::'auto','coef_','feature_importances_']), &
+        'SelectFromModel leaf estimator has no requested importance attribute')
       select type(model)
       type is(quantile_regressor)
         if(allocated(model%coef_))vector=model%coef_

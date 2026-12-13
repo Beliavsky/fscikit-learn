@@ -368,7 +368,7 @@ contains
     logical::coefficients
     integer::i,j
     coefficients=.true.
-    call require(any(getter==[character(24)::'auto','coef_','feature_importances_','callback']).or.index(getter,'named_steps.')==1,'invalid RFE importance_getter')
+    call require(any(getter==[character(24)::'auto','coef_','feature_importances_','callback']).or.index(getter,'named_steps.')==1.or.index(getter,'regressor_.')==1,'invalid RFE importance_getter')
     if(getter=='callback')then
       call require(associated(callback),'RFE importance callback is unassociated')
       call callback(model,raw)
@@ -376,6 +376,10 @@ contains
       select type(model)
       class is(dense_transformer)
         value=model%bridge_importances(getter,2._dp,square=.true.);return
+      end select
+      call require(any(getter==[character(24)::'auto','coef_','feature_importances_']), &
+        'RFE leaf estimator has no requested importance attribute')
+      select type(model)
       type is(ransac_regressor)
       class is(linear_regression)
         if(model%matrix_target_)then
