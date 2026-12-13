@@ -5502,3 +5502,10 @@ adapters follow scikit-learn 1.6.1 feature_selection/_rfe.py,
 feature_selection/_base.py, tree/_classes.py and ensemble/_forest.py.
 The existing scikit-learn BSD-3-Clause notice applies to these adaptations;
 original Fortran dispatch and tests are MIT. Upstream notices are retained.
+
+
+Histogram/bagging recursive selector adapters (2026-12-12) follow
+scikit-learn 1.6.1 feature_selection/_rfe.py and _base.py, ensemble/_bagging.py,
+ensemble/_hist_gradient_boosting/gradient_boosting.py, and base.py cloning
+semantics. Existing scikit-learn BSD-3-Clause notices remain in force.
+Original typed dispatch, constructor-copy helpers and tests are MIT.

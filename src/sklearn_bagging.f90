@@ -20,7 +20,7 @@ module sklearn_bagging
   use sklearn_naive_bayes,only:gaussian_nb,multinomial_nb,categorical_nb
   use sklearn_neighbors,only:kneighbors_classifier
   use sklearn_adaboost,only:adaboost_classifier
-  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_classifier
+  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_classifier,reset_hist_boosting_fit
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
   use sklearn_base_dispatch, only: train_classifier,train_regressor,labels,regression,probabilities, &
     base_weighted,base_supported,base_proba,base_classes,seed_base,base_decision,decisions
@@ -123,7 +123,7 @@ contains
   end function
   subroutine reset_bagging_base(model)
     class(*),intent(inout)::model
-    call reset_sgd_fit(model);call reset_boosting_fit(model);call reset_mlp_fit(model)
+    call reset_sgd_fit(model);call reset_boosting_fit(model);call reset_mlp_fit(model);call reset_hist_boosting_fit(model)
   end subroutine
   ! Source's parent validate_data uses ensure_all_finite=False for X.
   subroutine check_xy(x,n)

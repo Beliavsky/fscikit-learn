@@ -23104,3 +23104,35 @@ RFECV's public score continues to use its configured scorer/callback.
 It intentionally overrides RFE's estimator-score behavior in sklearn 1.6.1.
 The native override argument and typed sparse outputs remain existing API
 adaptations. Broader estimator composition and other documented gaps remain.
+
+
+### Histogram/bagging recursive selectors (2026-12-12)
+
+RFE/RFECV recognize missing-value tags for histogram gradient boosting and
+for BaggingRegressor/BaggingClassifier. Bagging reads its current constructor
+estimator recursively; an omitted base uses the default tree's tag. This
+extends the earlier tree/forest selector work. Dense/CSR/CSC transformations
+follow these tags even when the estimator itself cannot fit sparse input.
+Fitting and prediction still delegate unsupported inputs to the base.
+
+Vector bagging bases now participate in selector fit, regression/class
+prediction, probabilities and decision-function scorer dispatch. Sparse
+vector fitting is supported where the bagging base supports it; matrix
+regression keeps the existing adapter. Histogram and bagging bases require
+an importance callback: sklearn does not supply automatic coefficient or
+feature-importance attributes for them. RFECV's configured public scorer is
+preserved. General estimator-path importance getters remain separate work.
+
+reset_hist_boosting_fit in sklearn_hist_gradient_boosting copies constructor
+settings into a fresh object while dropping learned state. Recursive
+selectors and bagging use it when cloning histogram bases. It preserves
+warm_start as a parameter without reusing learned trees at elimination
+stages. The existing native importance callback/fit-time override APIs and
+typed sparse outputs remain adaptations documented above.
+
+The recursive tag adapter currently covers the tree, forest, histogram
+boosting and bagging families described here. Other estimator-specific
+dynamic tags remain separate work. Native typed bagging does not expose
+sklearn's global metadata-routing switch or its alternate bootstrap path.
+Reference fitting uses Source's default routing=False; weighted RFECV public
+scoring is checked with explicit Source scorer metadata requests.

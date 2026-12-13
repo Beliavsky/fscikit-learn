@@ -12,6 +12,8 @@ module sklearn_recursive_bases
   use sklearn_sgd,only:sgd_regressor,sgd_classifier
   use sklearn_ridge_classification,only:ridge_classifier
   use sklearn_quantile,only:quantile_regressor
+  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier,reset_hist_boosting_fit
+  use sklearn_bagging,only:bagging_regressor,bagging_classifier,reset_bagging_fit
   use sklearn_tree,only:decision_tree_regressor,decision_tree_classifier
   use sklearn_ensemble,only:random_forest_regressor,random_forest_classifier,reset_forest_fit
   use sklearn_classic_gradient_boosting,only:gradient_boosting_regressor,gradient_boosting_classifier,reset_boosting_fit
@@ -38,10 +40,16 @@ module sklearn_recursive_bases
     end subroutine
   end interface
 contains
-  logical function recursive_allows_nan(model)result(ok)
+  recursive logical function recursive_allows_nan(model)result(ok)
     class(*),intent(in)::model
     ok=.false.
     select type(model)
+    type is(hist_gradient_boosting_regressor);ok=.true.
+    type is(hist_gradient_boosting_classifier);ok=.true.
+    type is(bagging_regressor)
+      ok=.true.;if(allocated(model%estimator))ok=recursive_allows_nan(model%estimator)
+    type is(bagging_classifier)
+      ok=.true.;if(allocated(model%estimator))ok=recursive_allows_nan(model%estimator)
     class is(decision_tree_regressor)
       ok=any(model%criterion==[character(16)::'squared_error','friedman_mse','poisson'])
     class is(decision_tree_classifier)
@@ -81,6 +89,8 @@ contains
       if(sparse)ok=sparse_leaf_supported(model,classifier)
     endif
     select type(model)
+    type is(bagging_regressor);ok=.not.classifier
+    type is(bagging_classifier);ok=classifier
     class is(random_forest_regressor);ok=.not.classifier
     class is(random_forest_classifier);ok=classifier
     class is(ridge_classifier);ok=classifier
@@ -98,6 +108,7 @@ contains
     class(*),intent(inout)::model
     call reset_sgd_fit(model);call reset_mlp_fit(model);call reset_boosting_fit(model)
     call reset_forest_fit(model);call reset_svm_regression_clone(model)
+    call reset_hist_boosting_fit(model);call reset_bagging_fit(model)
     select type(model)
     type is(svc);call reset_svc_fit(model)
     type is(nu_svc);call reset_nu_svc_fit(model)
@@ -109,6 +120,18 @@ contains
     integer,optional,intent(in)::yi(:)
     type(csr_matrix),optional,intent(in)::stored
     select type(model)
+    type is(bagging_regressor)
+      if(present(stored))then
+        call model%fit(stored,yr,sample_weight=sample_weight)
+      else
+        call model%fit(x,yr,sample_weight=sample_weight)
+      endif
+    type is(bagging_classifier)
+      if(present(stored))then
+        call model%fit(stored,yi,sample_weight=sample_weight)
+      else
+        call model%fit(x,yi,sample_weight=sample_weight)
+      endif
     class is(linear_regression)
       if(present(stored))then
         call model%fit(stored,yr,sample_weight)
@@ -159,6 +182,12 @@ contains
     type(csr_matrix),optional,intent(in)::stored
     real(dp),allocatable::value(:)
     select type(model)
+    type is(bagging_regressor)
+      if(present(stored))then
+        value=model%predict(stored)
+      else
+        value=model%predict(x)
+      endif
     class is(random_forest_regressor)
       if(present(stored))then
         value=model%predict(stored)
@@ -179,6 +208,12 @@ contains
     type(csr_matrix),optional,intent(in)::stored
     integer,allocatable::value(:)
     select type(model)
+    type is(bagging_classifier)
+      if(present(stored))then
+        value=model%predict(stored)
+      else
+        value=model%predict(x)
+      endif
     class is(random_forest_classifier)
       if(present(stored))then
         value=model%predict(stored)
@@ -205,6 +240,12 @@ contains
     type(csr_matrix),optional,intent(in)::stored
     real(dp),allocatable::value(:,:)
     select type(model)
+    type is(bagging_classifier)
+      if(present(stored))then
+        value=model%predict_proba(stored)
+      else
+        value=model%predict_proba(x)
+      endif
     class is(random_forest_classifier)
       if(present(stored))then
         value=model%predict_proba(stored)
@@ -225,6 +266,12 @@ contains
     type(csr_matrix),optional,intent(in)::stored
     real(dp),allocatable::value(:,:)
     select type(model)
+    type is(bagging_classifier)
+      if(present(stored))then
+        value=model%decision_function(stored)
+      else
+        value=model%decision_function(x)
+      endif
     class is(ridge_classifier)
       if(present(stored))then
         value=model%decision_function(stored)

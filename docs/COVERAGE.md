@@ -33708,3 +33708,29 @@ Histogram boosting and bagging selector tags and broader composition/API
 parity remain work; this entry does not claim all estimator tags are covered.
 The owned workspace was removed (919900036 logical bytes);
 all 342 retained evidence hashes passed after cleanup.
+
+
+### Histogram/bagging recursive selectors (2026-12-12)
+
+RFE/RFECV now support vector bagging bases in fit/predict/probability/decision
+adapters and derive missing-value tags for histogram boosting and bagging.
+A bagging constructor delegates its tag to its base; default trees allow
+NaNs, while absolute-error trees and Ridge do not. Importance callbacks are
+required for these estimators, matching their lack of automatic importance
+attributes in Source. Supported bagging bases can use sparse vector fits;
+histogram boosting still rejects sparse fits but permits sparse transforms.
+
+A constructor-preserving histogram reset now clears learned state for
+selector and bagging clones, including fitted warm-start prototypes. The
+comparison corpus includes prefit histogram bases inside bagging, dense
+NaNs, matrix bagging regression, weighted public scores and RFECV regression,
+ROC-AUC and log-loss selection. No estimator name or dependency was added.
+
+Both profiles passed 12 suites, seven Source-matched guards, 128 new Source
+comparisons (max absolute error 1.7763568394002505e-15), and 34 retained
+tree/forest comparisons (max 3.552713678800501e-15). The owned workspace was
+removed (1013405591 logical bytes), and all 1485 retained evidence
+hashes passed afterward. Other estimator dynamic tags, arbitrary importance
+paths, broader composition and Source metadata-routing APIs remain work.
+The prior entry's histogram/bagging tag limitation is superseded within the
+supported families documented in API.md.

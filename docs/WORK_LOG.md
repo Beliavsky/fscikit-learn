@@ -25491,3 +25491,7 @@ remains active; no remote push performed.
 
 2026-12-12: completed recursive tree/forest selector missing-value delegation.
 Both profiles: 11 suites, 7 Source-matched guards, 34 comparisons, maximum error 3.552713678800501e-15. Inputs/artifacts/binaries/evidence: 530/345/24/342. Removed owned workspace (919900036 logical bytes). RFECV configured scoring preserved after checking its override. Histogram boosting/bagging tags remain.
+
+
+2026-12-12: histogram/bagging recursive selectors and histogram constructor-only clone reset completed.
+Both profiles passed 12 suites, 7 guards, 128 new and 34 retained Source comparisons. New max 1.7763568394002505e-15. Inputs/artifacts/binaries/evidence 537/347/28/1485; removed owned workspace 1013405591 logical bytes. Source fit routing-mode discrepancy retained/documented; default fit semantics validated. General dynamic tags, importance paths, composition and metadata APIs remain.

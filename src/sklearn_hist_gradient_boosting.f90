@@ -17,7 +17,7 @@ module sklearn_hist_gradient_boosting
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_positive_inf,ieee_quiet_nan
   implicit none
   private
-  public :: hist_gradient_boosting_regressor,hist_gradient_boosting_classifier,histogram_feature_group
+  public :: hist_gradient_boosting_regressor,hist_gradient_boosting_classifier,histogram_feature_group,reset_hist_boosting_fit
   type, abstract :: histogram_boosting
     integer :: max_iter=100,max_leaf_nodes=31,max_depth=0,min_samples_leaf=20,max_bins=255,random_state=0
     integer :: validation_count=0
@@ -72,6 +72,35 @@ module sklearn_hist_gradient_boosting
     procedure :: score=>classifier_score
   end type
 contains
+  subroutine copy_hist_constructor(source,target)
+    class(histogram_boosting),intent(in)::source
+    class(histogram_boosting),intent(inout)::target
+    target%max_iter=source%max_iter;target%max_leaf_nodes=source%max_leaf_nodes;target%max_depth=source%max_depth
+    target%min_samples_leaf=source%min_samples_leaf;target%max_bins=source%max_bins;target%random_state=source%random_state
+    target%validation_count=source%validation_count;target%validation_fraction=source%validation_fraction
+    target%n_iter_no_change=source%n_iter_no_change;target%learning_rate=source%learning_rate
+    target%l2_regularization=source%l2_regularization;target%tol=source%tol;target%max_features=source%max_features
+    target%warm_start=source%warm_start;target%early_stopping=source%early_stopping
+    target%early_stopping_mode=source%early_stopping_mode;target%scoring=source%scoring
+    target%interaction_cst=source%interaction_cst
+    if(allocated(source%monotonic_cst))target%monotonic_cst=source%monotonic_cst
+    if(allocated(source%categorical_indices))target%categorical_indices=source%categorical_indices
+    if(allocated(source%categorical_features))target%categorical_features=source%categorical_features
+    if(allocated(source%interaction_groups))target%interaction_groups=source%interaction_groups
+  end subroutine
+  subroutine reset_hist_boosting_fit(model)
+    class(*),intent(inout)::model
+    type(hist_gradient_boosting_regressor)::reg
+    type(hist_gradient_boosting_classifier)::clf
+    select type(model)
+    type is(hist_gradient_boosting_regressor)
+      call copy_hist_constructor(model,reg);reg%loss=model%loss;reg%quantile=model%quantile;model=reg
+    type is(hist_gradient_boosting_classifier)
+      call copy_hist_constructor(model,clf);clf%loss=model%loss;clf%class_weight=model%class_weight
+      if(allocated(model%class_weights))clf%class_weights=model%class_weights
+      model=clf
+    end select
+  end subroutine
   function encode_categories(self,x) result(encoded)
     class(histogram_boosting), intent(in) :: self
     real(dp), intent(in) :: x(:,:)

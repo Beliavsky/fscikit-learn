@@ -13656,3 +13656,41 @@ passed before cleanup. The complete owned workspace was removed
 passed afterward. Final status=passed, workspace_removed=true, and
 post_cleanup_hash_audit=passed. Other estimator missing-value tags, including
 histogram boosting and bagging, remain outside this increment.
+
+
+### Histogram/bagging recursive selectors (2026-12-12)
+
+Run validation/build_recursive_ensemble_nan.py and then
+validation/check_recursive_ensemble_nan.py with the pinned toolchain and
+sklearn 1.6.1. The full checked fpm consumer passed 12 suites. The checker
+recompiles histogram boosting, bagging, recursive bases and recursive
+selection at O3, verifies public module hashes match, and runs both profiles.
+Each profile passed all suites, seven guards, 128 new numerical Source
+comparisons and 34 retained tree/forest comparisons. New maximum absolute
+error is 1.7763568394002505e-15; retained maximum is 3.552713678800501e-15.
+Gates remain 2e-8 relative/2e-9 absolute, with matching NaN/Inf positions.
+
+Cases cover dense missing values, finite CSR/CSC fits for supported bases,
+matrix bagging targets, weighted RFE fitting/public scores, RFECV regression,
+ROC-AUC/log-loss selection, sparse nonfinite transforms/inverses and fitted
+warm-start prototypes, including a fitted histogram constructor in bagging.
+Guards reject sparse histogram fit, sparse tree NaNs, bagging infinity,
+strict/mutated bagging tags and unsupported automatic importance attributes.
+The same seven rejection scenarios execute against unmodified Source.
+
+Results are retained in validation/results/recursive_ensemble_nan.
+initial_adapter_gaps preserves the original histogram transform rejection
+and unsupported vector bagging failures. initial_unweighted_bagging preserves
+a reference-mode discrepancy: enabling Source metadata routing during fit
+changes default bagging bootstrap handling when its base has no explicit
+weight request. Final reference fits use Source's default routing=False;
+weighted RFECV public score uses explicit scorer metadata requests after
+fitting. Native typed APIs do not expose that global routing switch or its
+alternate bootstrap path; those contracts remain separate work. Source log
+probability warnings for zero probabilities are retained with matching
+negative-infinity outputs. No metric/estimator code or gate was weakened.
+
+All 537 input hashes, 347 artifacts and 28 binary hashes passed
+before removing the owned workspace (1013405591 logical bytes).
+All 1485 retained evidence hashes passed afterward; final status=passed,
+workspace_removed=true, post_cleanup_hash_audit=passed.
