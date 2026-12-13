@@ -1,5 +1,6 @@
 ! Native adaptation of sklearn 1.6.1 feature_selection/_rfe.py (BSD-3-Clause).
 module sklearn_recursive_selection
+  use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_common
   use sklearn_linear_model, only: linear_regression,logistic_regression,elastic_net,ransac_regressor
   use sklearn_feature_extraction,only:feature_string
@@ -38,7 +39,7 @@ module sklearn_recursive_selection
     integer, allocatable :: ranking_(:)
     class(*),allocatable::estimator,estimator_
     logical::is_classifier_=.false.
-    character(24)::importance_getter='auto'
+    character(512)::importance_getter='auto'
     procedure(recursive_importance_callback),pointer,nopass::importance_function=>null()
     class(linear_regression), allocatable :: regression_estimator_
     type(logistic_regression), allocatable :: classifier_estimator_
@@ -107,7 +108,7 @@ module sklearn_recursive_selection
     procedure::fit_csc_regression=>rfecv_csc_reg_fit,fit_csc_classification=>rfecv_csc_class_fit
   end type
 contains
-  subroutine rfe_matrix_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfe_matrix_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfe),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:,:)
@@ -141,7 +142,7 @@ contains
     end select
     call record_names(self,feature_names)
   end subroutine
-  function rfe_matrix_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+  recursive function rfe_matrix_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
     class(rfe),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:,:)
@@ -152,7 +153,7 @@ contains
     call self%fit(x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     z=self%transform(x)
   end function
-  function rfe_matrix_predict(self,x)result(y)
+  recursive function rfe_matrix_predict(self,x)result(y)
     class(rfe),intent(in)::self
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::y(:,:)
@@ -164,7 +165,7 @@ contains
     y=predict_matrix_regressor(self%estimator_,self%transform(x))
     endif
   end function
-  real(dp)function rfe_matrix_score(self,x,y,sample_weight)result(value)
+  recursive real(dp)function rfe_matrix_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:,:)
@@ -181,10 +182,15 @@ contains
       if(associated(self%matrix_score_function))then
         value=self%matrix_score_function(self,y,x=x,sample_weight=sample_weight);return
       endif
+    class default
+      select type(model=>self%estimator_)
+      class is(dense_transformer)
+        value=model%bridge_score_matrix(self%transform(x),y,sample_weight);return
+      end select
     end select
     value=recursive_matrix_cv_score(self%estimator_,scoring,callback,y,x=self%transform(x),sample_weight=sample_weight)
   end function
-  subroutine rfe_matrix_fit_csr(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfe_matrix_fit_csr(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -218,7 +224,7 @@ contains
     end select
     call record_names(self,feature_names)
   end subroutine
-  function rfe_matrix_ft_csr(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+  recursive function rfe_matrix_ft_csr(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -229,7 +235,7 @@ contains
     call self%fit(x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     z=self%transform(x)
   end function
-  function rfe_matrix_predict_csr(self,x)result(y)
+  recursive function rfe_matrix_predict_csr(self,x)result(y)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::y(:,:)
@@ -241,7 +247,7 @@ contains
     y=predict_matrix_regressor(self%estimator_,self%transform(x))
     endif
   end function
-  real(dp)function rfe_matrix_score_csr(self,x,y,sample_weight)result(value)
+  recursive real(dp)function rfe_matrix_score_csr(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -261,7 +267,7 @@ contains
     end select
     value=recursive_matrix_cv_score(self%estimator_,scoring,callback,y,stored=self%transform(x),sample_weight=sample_weight)
   end function
-  subroutine rfe_matrix_fit_csc(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfe_matrix_fit_csc(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -270,7 +276,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     call self%fit(csr_from_csc(x),y,estimator,feature_names,sample_weight,cv_sample_weight)
   end subroutine
-  function rfe_matrix_ft_csc(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+  recursive function rfe_matrix_ft_csc(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -281,7 +287,7 @@ contains
     call self%fit(x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     z=self%transform(x)
   end function
-  function rfe_matrix_predict_csc(self,x)result(y)
+  recursive function rfe_matrix_predict_csc(self,x)result(y)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),allocatable::y(:,:)
@@ -289,14 +295,14 @@ contains
     call require(allocated(self%estimator_),'RFE is not fitted')
     y=self%predict_matrix(csr_from_csc(x))
   end function
-  real(dp)function rfe_matrix_score_csc(self,x,y,sample_weight)result(value)
+  recursive real(dp)function rfe_matrix_score_csc(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     value=self%score(csr_from_csc(x),y,sample_weight)
   end function
-  subroutine rfe_im_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfe_im_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfe),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)
@@ -305,7 +311,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     call self%fit(x,real(y,dp),estimator,feature_names,sample_weight,cv_sample_weight)
   end subroutine
-  function rfe_im_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+  recursive function rfe_im_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
     class(rfe),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)
@@ -315,21 +321,21 @@ contains
     real(dp),allocatable::z(:,:)
     z=self%fit_transform(x,real(y,dp),estimator,feature_names,sample_weight,cv_sample_weight)
   end function
-  function rfe_im_predict(self,x)result(y)
+  recursive function rfe_im_predict(self,x)result(y)
     class(rfe),intent(in)::self
     real(dp),intent(in)::x(:,:)
     integer,allocatable::y(:,:)
     call require(self%is_classifier_,'RFE has no fitted classifier')
     y=nint(self%predict_matrix(x))
   end function
-  real(dp)function rfe_im_score(self,x,y,sample_weight)result(value)
+  recursive real(dp)function rfe_im_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     value=self%score(x,real(y,dp),sample_weight)
   end function
-  function rfe_response(self,x,method)result(response)
+  recursive function rfe_response(self,x,method)result(response)
     class(rfe),intent(in)::self
     real(dp),intent(in)::x(:,:)
     character(*),intent(in)::method
@@ -337,7 +343,7 @@ contains
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     response=classifier_matrix_response(self%estimator_,self%transform(x),method)
   end function
-  subroutine rfe_im_fit_csr(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfe_im_fit_csr(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
@@ -346,7 +352,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     call self%fit(x,real(y,dp),estimator,feature_names,sample_weight,cv_sample_weight)
   end subroutine
-  function rfe_im_ft_csr(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+  recursive function rfe_im_ft_csr(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
@@ -356,21 +362,21 @@ contains
     type(csr_matrix)::z
     z=self%fit_transform(x,real(y,dp),estimator,feature_names,sample_weight,cv_sample_weight)
   end function
-  function rfe_im_predict_csr(self,x)result(y)
+  recursive function rfe_im_predict_csr(self,x)result(y)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     integer,allocatable::y(:,:)
     call require(self%is_classifier_,'RFE has no fitted classifier')
     y=nint(self%predict_matrix(x))
   end function
-  real(dp)function rfe_im_score_csr(self,x,y,sample_weight)result(value)
+  recursive real(dp)function rfe_im_score_csr(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     value=self%score(x,real(y,dp),sample_weight)
   end function
-  function rfe_response_csr(self,x,method)result(response)
+  recursive function rfe_response_csr(self,x,method)result(response)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     character(*),intent(in)::method
@@ -378,7 +384,7 @@ contains
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     response=classifier_matrix_response(self%estimator_,self%transform(x),method)
   end function
-  subroutine rfe_im_fit_csc(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfe_im_fit_csc(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
@@ -387,7 +393,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     call self%fit(x,real(y,dp),estimator,feature_names,sample_weight,cv_sample_weight)
   end subroutine
-  function rfe_im_ft_csc(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+  recursive function rfe_im_ft_csc(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
@@ -397,21 +403,21 @@ contains
     type(csr_matrix)::z
     z=self%fit_transform(x,real(y,dp),estimator,feature_names,sample_weight,cv_sample_weight)
   end function
-  function rfe_im_predict_csc(self,x)result(y)
+  recursive function rfe_im_predict_csc(self,x)result(y)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     integer,allocatable::y(:,:)
     call require(self%is_classifier_,'RFE has no fitted classifier')
     y=nint(self%predict_matrix(x))
   end function
-  real(dp)function rfe_im_score_csc(self,x,y,sample_weight)result(value)
+  recursive real(dp)function rfe_im_score_csc(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
     real(dp),optional,intent(in)::sample_weight(:)
     value=self%score(x,real(y,dp),sample_weight)
   end function
-  function rfe_response_csc(self,x,method)result(response)
+  recursive function rfe_response_csc(self,x,method)result(response)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     character(*),intent(in)::method
@@ -419,20 +425,20 @@ contains
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     response=classifier_matrix_response(self%estimator_,self%transform(x),method)
   end function
-  subroutine validate_weights(n,weights)
+  recursive subroutine validate_weights(n,weights)
     integer,intent(in)::n
     real(dp),optional,intent(in)::weights(:)
     if(.not.present(weights))return
     call require(size(weights)==n,'RFE sample_weight count mismatch')
     call require(all(ieee_is_finite(weights)),'RFE sample_weight contains NaN or infinity')
   end subroutine
-  subroutine check_feature_shape(x,n)
+  recursive subroutine check_feature_shape(x,n)
     real(dp),intent(in)::x(:,:)
     integer,optional,intent(in)::n
     call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
     if(present(n))call require(size(x,1)==n,'X and y sample counts differ')
   end subroutine
-  logical function selector_allows_nan(self)result(ok)
+  recursive logical function selector_allows_nan(self)result(ok)
     class(rfe),intent(in)::self
     ok=.false.
     if(allocated(self%estimator).and..not.self%fit_override_)then
@@ -441,7 +447,7 @@ contains
       ok=recursive_allows_nan(self%estimator_)
     endif
   end function
-  subroutine configured_estimator(self,override,model)
+  recursive subroutine configured_estimator(self,override,model)
     class(rfe),intent(inout)::self
     class(*),optional,intent(in)::override
     class(*),allocatable,intent(out)::model
@@ -453,7 +459,7 @@ contains
       allocate(model,source=self%estimator)
     endif
   end subroutine
-  subroutine reset_recursive_fit(model)
+  recursive subroutine reset_recursive_fit(model)
     class(*),intent(inout)::model
     select type(model)
     class is(rfe)
@@ -471,25 +477,25 @@ contains
       end select
     end select
   end subroutine
-  subroutine select_count(self,value)
+  recursive subroutine select_count(self,value)
     class(rfe),intent(inout)::self
     integer,intent(in)::value
     call require(value>=0,'RFE feature count must be nonnegative')
     self%n_features_to_select=value;self%use_fraction=.false.
   end subroutine
-  subroutine select_fraction(self,value)
+  recursive subroutine select_fraction(self,value)
     class(rfe),intent(inout)::self
     real(dp),intent(in)::value
     call require(ieee_is_finite(value),'RFE feature fraction must be finite')
     call require(value>0.and.value<=1,'RFE feature fraction must lie in (0,1]')
     self%feature_fraction=value;self%use_fraction=.true.
   end subroutine
-  subroutine validate_names(p,names)
+  recursive subroutine validate_names(p,names)
     integer,intent(in)::p
     character(*),optional,intent(in)::names(:)
     if(present(names))call require(size(names)==p,'RFE feature name count mismatch')
   end subroutine
-  subroutine record_names(self,names)
+  recursive subroutine record_names(self,names)
     class(rfe),intent(inout)::self
     character(*),optional,intent(in)::names(:)
     integer::i
@@ -498,7 +504,7 @@ contains
     allocate(self%feature_names_in_(size(names)))
     do i=1,size(names);self%feature_names_in_(i)%text=trim(names(i));enddo
   end subroutine
-  function rfe_feature_names(self,input_features)result(names)
+  recursive function rfe_feature_names(self,input_features)result(names)
     class(rfe),intent(in)::self
     character(*),optional,intent(in)::input_features(:)
     type(feature_string),allocatable::names(:)
@@ -522,7 +528,7 @@ contains
       endif
     enddo
   end function
-  integer function elimination_step(self,p) result(width)
+  recursive integer function elimination_step(self,p) result(width)
     class(rfe), intent(in) :: self
     integer, intent(in) :: p
     call require(ieee_is_finite(self%step),'nonfinite RFE step')
@@ -533,7 +539,7 @@ contains
       width=int(min(self%step,real(p,dp)))
     end if
   end function
-  integer function selection_target(self,p) result(target)
+  recursive integer function selection_target(self,p) result(target)
     class(rfe), intent(in) :: self
     integer, intent(in) :: p
     if(self%use_fraction)then
@@ -546,7 +552,7 @@ contains
     if(target==0) target=p/2
     target=min(target,p)
   end function
-  subroutine rfe_reg_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfe_reg_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfe), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     class(*),optional, intent(in) :: estimator
@@ -562,7 +568,7 @@ contains
     call run_elimination(self,x,selection_target(self,size(x,2)),yr=y,reg=configured,sample_weight=sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  subroutine rfe_class_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfe_class_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfe), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
@@ -579,7 +585,7 @@ contains
     call run_elimination(self,x,selection_target(self,size(x,2)),yc=y,clf=configured,sample_weight=sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  subroutine run_elimination(self,x,target,yr,yc,reg,clf,test_x,test_yr,test_yc,path,counts,stored,test_stored,sample_weight,test_weight,scoring,score_function,ym,test_ym,matrix_score_function)
+  recursive subroutine run_elimination(self,x,target,yr,yc,reg,clf,test_x,test_yr,test_yc,path,counts,stored,test_stored,sample_weight,test_weight,scoring,score_function,ym,test_ym,matrix_score_function)
     class(rfe), intent(inout) :: self
     real(dp),optional, intent(in) :: x(:,:)
     integer, intent(in) :: target
@@ -704,7 +710,7 @@ contains
       allocate(self%classifier_estimator_,source=model)
     end select
   end subroutine
-  subroutine rfecv_reg_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfecv_reg_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfecv), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     class(*),optional, intent(in) :: estimator
@@ -721,7 +727,7 @@ contains
     call run_cv(self,x,yr=y,reg=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  subroutine rfecv_class_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfecv_class_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfecv), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
@@ -739,7 +745,7 @@ contains
     call run_cv(self,x,yc=y,clf=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  subroutine run_cv(self,x,yr,yc,reg,clf,stored,sample_weight,cv_sample_weight,ym)
+  recursive subroutine run_cv(self,x,yr,yc,reg,clf,stored,sample_weight,cv_sample_weight,ym)
     class(rfecv), intent(inout) :: self
     real(dp),optional, intent(in) :: x(:,:)
     real(dp), intent(in), optional :: yr(:)
@@ -856,13 +862,13 @@ contains
     best=ieee_argmax(totals);target=self%cv_results_%n_features(best)
     call run_elimination(self,x,target,yr,yc,reg,clf,stored=stored,sample_weight=sample_weight,ym=ym)
   end subroutine
-  function classification_folds(y,n)result(folds)
+  recursive function classification_folds(y,n)result(folds)
     integer,intent(in)::y(:),n
     type(index_split),allocatable::folds(:)
     type(stratified_kfold)::splitter
     splitter%n_splits=n;folds=splitter%split(y)
   end function
-  function rfe_reg_fit_transform(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight) result(z)
+  recursive function rfe_reg_fit_transform(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight) result(z)
     class(rfe), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     class(*),optional, intent(in) :: estimator
@@ -871,7 +877,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     call self%fit(x,y,estimator,feature_names,sample_weight,cv_sample_weight); z=self%transform(x)
   end function
-  function rfe_class_fit_transform(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight) result(z)
+  recursive function rfe_class_fit_transform(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight) result(z)
     class(rfe), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
@@ -881,7 +887,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     call self%fit(x,y,estimator,feature_names,sample_weight,cv_sample_weight); z=self%transform(x)
   end function
-  function rfe_transform(self,x) result(z)
+  recursive function rfe_transform(self,x) result(z)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
@@ -891,7 +897,7 @@ contains
     call require(size(x,2)==size(self%support_),'RFE feature count mismatch')
     z=x(:,pack([(j,j=1,size(x,2))],self%support_))
   end function
-  function rfe_inverse(self,x) result(z)
+  recursive function rfe_inverse(self,x) result(z)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
@@ -901,40 +907,40 @@ contains
     allocate(z(size(x,1),size(self%support_))); z=0
     z(:,pack([(j,j=1,size(self%support_))],self%support_))=x
   end function
-  function rfe_support(self) result(mask)
+  recursive function rfe_support(self) result(mask)
     class(rfe), intent(in) :: self
     logical, allocatable :: mask(:)
     call require(allocated(self%support_),'RFE is not fitted'); mask=self%support_
   end function
-  function rfe_predict(self,x) result(y)
+  recursive function rfe_predict(self,x) result(y)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: y(:)
     call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
     y=recursive_regression(self%estimator_,x=self%transform(x))
   end function
-  function rfe_predict_classes(self,x) result(y)
+  recursive function rfe_predict_classes(self,x) result(y)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: y(:)
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     y=recursive_labels(self%estimator_,x=self%transform(x))
   end function
-  function rfe_proba(self,x) result(prob)
+  recursive function rfe_proba(self,x) result(prob)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: prob(:,:)
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     prob=recursive_probabilities(self%estimator_,x=self%transform(x))
   end function
-  function rfe_decision(self,x) result(z)
+  recursive function rfe_decision(self,x) result(z)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     z=recursive_decisions(self%estimator_,x=self%transform(x))
   end function
-  function rfe_log_proba(self,x)result(value)
+  recursive function rfe_log_proba(self,x)result(value)
     class(rfe),intent(in)::self
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::value(:,:)
@@ -943,7 +949,7 @@ contains
     response=classifier_matrix_response(self%estimator_,self%transform(x),'predict_log_proba')
     value=response%values
   end function
-  real(dp)function public_recursive_score(self,x,stored,yr,yi,sample_weight)result(value)
+  recursive real(dp)function public_recursive_score(self,x,stored,yr,yi,sample_weight)result(value)
     class(rfe),intent(in)::self
     real(dp),optional,intent(in)::x(:,:),yr(:),sample_weight(:)
     integer,optional,intent(in)::yi(:)
@@ -966,7 +972,7 @@ contains
       value=recursive_score(self%estimator_,x=self%transform(x),yr=yr,yi=yi,sample_weight=sample_weight)
     endif
   end function
-  real(dp) function rfe_reg_score(self,x,y,sample_weight) result(s)
+  recursive real(dp) function rfe_reg_score(self,x,y,sample_weight) result(s)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp),optional,intent(in)::sample_weight(:)
@@ -977,7 +983,7 @@ contains
     call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
     s=public_recursive_score(self,x=x,yr=y,sample_weight=sample_weight)
   end function
-  real(dp) function rfe_class_score(self,x,y,sample_weight) result(s)
+  recursive real(dp) function rfe_class_score(self,x,y,sample_weight) result(s)
     class(rfe), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
@@ -989,14 +995,14 @@ contains
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     s=public_recursive_score(self,x=x,yi=y,sample_weight=sample_weight)
   end function
-  function rfe_indices(self)result(ids)
+  recursive function rfe_indices(self)result(ids)
     class(rfe),intent(in)::self
     integer,allocatable::ids(:)
     integer::i
     call require(allocated(self%support_),'RFE is not fitted')
     ids=pack([(i,i=1,size(self%support_))],self%support_)
   end function
-  function rfe_transform_csr(self,x)result(z)
+  recursive function rfe_transform_csr(self,x)result(z)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     type(csr_matrix)::z,active
@@ -1008,19 +1014,19 @@ contains
       call require(all(ieee_is_finite(active%data)),'X contains NaN or infinity')
     z=csr_columns(active,ids)
   end function
-  function rfe_transform_csc(self,x)result(z)
+  recursive function rfe_transform_csc(self,x)result(z)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     type(csr_matrix)::z
     z=self%transform(csr_from_csc(x))
   end function
-  function rfe_inverse_csr(self,x)result(z)
+  recursive function rfe_inverse_csr(self,x)result(z)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     type(csc_matrix)::z
     z=self%inverse_transform(csc_from_csr(x))
   end function
-  function rfe_inverse_csc(self,x)result(z)
+  recursive function rfe_inverse_csc(self,x)result(z)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     type(csc_matrix)::z
@@ -1033,7 +1039,7 @@ contains
     do i=1,z%n_cols;z%indptr(i+1)=z%indptr(i)+counts(i);enddo
     z%data=x%data(:x%nnz());z%indices=x%indices(:x%nnz())
   end function
-  subroutine rfe_csr_reg_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfe_csr_reg_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -1052,7 +1058,7 @@ contains
     call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yr=y,reg=configured,sample_weight=sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  function rfe_csr_reg_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+  recursive function rfe_csr_reg_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -1062,7 +1068,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     call self%fit(x,y,estimator,feature_names,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine rfe_csr_class_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfe_csr_class_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -1081,7 +1087,7 @@ contains
     call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yc=y,clf=configured,sample_weight=sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  function rfe_csr_class_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+  recursive function rfe_csr_class_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
     class(rfe),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -1091,7 +1097,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     call self%fit(x,y,estimator,feature_names,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine rfe_csc_reg_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfe_csc_reg_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -1110,7 +1116,7 @@ contains
     call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yr=y,reg=configured,sample_weight=sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  function rfe_csc_reg_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+  recursive function rfe_csc_reg_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -1120,7 +1126,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     call self%fit(x,y,estimator,feature_names,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine rfe_csc_class_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfe_csc_class_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -1139,7 +1145,7 @@ contains
     call run_elimination(self,target=selection_target(self,active%n_cols),stored=active,yc=y,clf=configured,sample_weight=sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  function rfe_csc_class_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
+  recursive function rfe_csc_class_ft(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)result(z)
     class(rfe),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -1149,7 +1155,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:),cv_sample_weight(:)
     call self%fit(x,y,estimator,feature_names,sample_weight,cv_sample_weight);z=self%transform(x)
   end function
-  subroutine rfecv_csr_reg_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfecv_csr_reg_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfecv),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -1170,7 +1176,7 @@ contains
     call run_cv(self,stored=active,yr=y,reg=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  subroutine rfecv_csr_class_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfecv_csr_class_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfecv),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -1191,7 +1197,7 @@ contains
     call run_cv(self,stored=active,yc=y,clf=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  subroutine rfecv_csc_reg_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfecv_csc_reg_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfecv),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -1212,7 +1218,7 @@ contains
     call run_cv(self,stored=active,yr=y,reg=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  subroutine rfecv_csc_class_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
+  recursive subroutine rfecv_csc_class_fit(self,x,y,estimator,feature_names,sample_weight,cv_sample_weight)
     class(rfecv),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -1233,46 +1239,46 @@ contains
     call run_cv(self,stored=active,yc=y,clf=configured,sample_weight=sample_weight,cv_sample_weight=cv_sample_weight)
     call record_names(self,feature_names)
   end subroutine
-  function rfe_predict_csr(self,x)result(value)
+  recursive function rfe_predict_csr(self,x)result(value)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::value(:)
     call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
     value=recursive_regression(self%estimator_,stored=self%transform(x))
   end function
-  function rfe_predict_csc(self,x)result(value)
+  recursive function rfe_predict_csc(self,x)result(value)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),allocatable::value(:)
     value=self%predict(csr_from_csc(x))
   end function
-  function rfe_predict_classes_csr(self,x)result(value)
+  recursive function rfe_predict_classes_csr(self,x)result(value)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     integer,allocatable::value(:)
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     value=recursive_labels(self%estimator_,stored=self%transform(x))
   end function
-  function rfe_predict_classes_csc(self,x)result(value)
+  recursive function rfe_predict_classes_csc(self,x)result(value)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     integer,allocatable::value(:)
     value=self%predict_classes(csr_from_csc(x))
   end function
-  function rfe_proba_csr(self,x)result(value)
+  recursive function rfe_proba_csr(self,x)result(value)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::value(:,:)
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     value=recursive_probabilities(self%estimator_,stored=self%transform(x))
   end function
-  function rfe_proba_csc(self,x)result(value)
+  recursive function rfe_proba_csc(self,x)result(value)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),allocatable::value(:,:)
     value=self%predict_proba(csr_from_csc(x))
   end function
-  function rfe_log_proba_csr(self,x)result(value)
+  recursive function rfe_log_proba_csr(self,x)result(value)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::value(:,:)
@@ -1281,26 +1287,26 @@ contains
     response=classifier_matrix_response(self%estimator_,self%transform(x),'predict_log_proba')
     value=response%values
   end function
-  function rfe_log_proba_csc(self,x)result(value)
+  recursive function rfe_log_proba_csc(self,x)result(value)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),allocatable::value(:,:)
     value=self%predict_log_proba(csr_from_csc(x))
   end function
-  function rfe_decision_csr(self,x)result(value)
+  recursive function rfe_decision_csr(self,x)result(value)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::value(:,:)
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     value=recursive_decisions(self%estimator_,stored=self%transform(x))
   end function
-  function rfe_decision_csc(self,x)result(value)
+  recursive function rfe_decision_csc(self,x)result(value)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),allocatable::value(:,:)
     value=self%decision_function(csr_from_csc(x))
   end function
-  real(dp)function rfe_csr_reg_score(self,x,y,sample_weight)result(value)
+  recursive real(dp)function rfe_csr_reg_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -1312,7 +1318,7 @@ contains
     call require(allocated(self%estimator_).and..not.self%is_classifier_,'RFE has no fitted regression estimator')
     value=public_recursive_score(self,stored=x,yr=y,sample_weight=sample_weight)
   end function
-  real(dp)function rfe_csr_class_score(self,x,y,sample_weight)result(value)
+  recursive real(dp)function rfe_csr_class_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -1324,14 +1330,14 @@ contains
     call require(allocated(self%estimator_).and.self%is_classifier_,'RFE has no fitted classifier')
     value=public_recursive_score(self,stored=x,yi=y,sample_weight=sample_weight)
   end function
-  real(dp)function rfe_csc_reg_score(self,x,y,sample_weight)result(value)
+  recursive real(dp)function rfe_csc_reg_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
     value=self%score(csr_from_csc(x),y,sample_weight)
   end function
-  real(dp)function rfe_csc_class_score(self,x,y,sample_weight)result(value)
+  recursive real(dp)function rfe_csc_class_score(self,x,y,sample_weight)result(value)
     class(rfe),intent(in)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)

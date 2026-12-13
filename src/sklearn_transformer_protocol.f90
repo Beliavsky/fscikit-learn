@@ -81,10 +81,11 @@ module sklearn_transformer_protocol
     end function
   end interface
 contains
-  recursive function protocol_importances(self,path,norm_order)result(scores)
+  recursive function protocol_importances(self,path,norm_order,square)result(scores)
     class(dense_transformer),intent(in)::self
     character(*),intent(in)::path
     real(dp),intent(in)::norm_order
+    logical,optional,intent(in)::square
     real(dp),allocatable::scores(:)
     call require(.false.,'composed estimator has no requested importance attribute')
   end function

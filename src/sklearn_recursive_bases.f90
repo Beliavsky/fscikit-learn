@@ -1,6 +1,9 @@
 ! RFE estimator adapters: sklearn 1.6.1 feature_selection/_base.py and _rfe.py.
 ! Original typed dispatch is MIT; upstream BSD attribution remains retained.
 module sklearn_recursive_bases
+  use sklearn_transformer_protocol,only:dense_transformer
+  use sklearn_feature_storage,only:composition_matrix
+  use sklearn_response_storage,only:matrix_prediction
   use sklearn_discriminant_analysis,only:linear_discriminant_analysis,lda_classifier_coefficients
   use sklearn_common,only:dp,require
   use sklearn_base_dispatch,only:base_supported,train_regressor,train_classifier,regression,labels,probabilities,decisions
@@ -44,6 +47,7 @@ contains
     class(*),intent(in)::model
     ok=.false.
     select type(model)
+    class is(dense_transformer);ok=model%bridge_allows_nan()
     type is(hist_gradient_boosting_regressor);ok=.true.
     type is(hist_gradient_boosting_classifier);ok=.true.
     type is(bagging_regressor)
@@ -60,12 +64,26 @@ contains
       ok=any(model%criterion==[character(16)::'gini','entropy','log_loss'])
     end select
   end function
-  real(dp)function recursive_score(model,x,stored,yr,yi,sample_weight)result(value)
+  recursive real(dp)function recursive_score(model,x,stored,yr,yi,sample_weight)result(value)
     class(*),intent(in)::model
     real(dp),optional,intent(in)::x(:,:),yr(:),sample_weight(:)
     integer,optional,intent(in)::yi(:)
     type(csr_matrix),optional,intent(in)::stored
+    type(composition_matrix)::input
+    real(dp),allocatable::target(:,:)
     select type(model)
+    class is(dense_transformer)
+      if(present(stored))then
+        input%sparse=stored
+      else
+        input%dense=x
+      endif
+      if(present(yi))then
+        target=reshape(real(yi,dp),[size(yi),1])
+      else
+        target=reshape(yr,[size(yr),1])
+      endif
+      value=model%bridge_score_readonly(input,target,sample_weight,.true.);return
     class is(tweedie_regressor)
       if(present(stored))then
         value=model%score(stored,yr,sample_weight)
@@ -80,7 +98,7 @@ contains
       value=r2_score(yr,recursive_regression(model,x,stored),sample_weight=sample_weight)
     endif
   end function
-  logical function recursive_supported(model,classifier,sparse)result(ok)
+  recursive logical function recursive_supported(model,classifier,sparse)result(ok)
     class(*),intent(in)::model
     logical,intent(in)::classifier
     logical,optional,intent(in)::sparse
@@ -89,6 +107,7 @@ contains
       if(sparse)ok=sparse_leaf_supported(model,classifier)
     endif
     select type(model)
+    class is(dense_transformer);ok=model%bridge_kind()==merge(1,2,classifier)
     type is(bagging_regressor);ok=.not.classifier
     type is(bagging_classifier);ok=classifier
     class is(random_forest_regressor);ok=.not.classifier
@@ -96,7 +115,7 @@ contains
     class is(ridge_classifier);ok=classifier
     end select
   end function
-  function recursive_class_targets(y)result(labels)
+  recursive function recursive_class_targets(y)result(labels)
     real(dp),intent(in)::y(:)
     integer,allocatable::labels(:)
     call require(all(ieee_is_finite(y)),'RFE class targets must be finite')
@@ -104,22 +123,35 @@ contains
     call require(all(y==anint(y)),'RFE class targets must be integral')
     labels=nint(y)
   end function
-  subroutine recursive_reset(model)
+  recursive subroutine recursive_reset(model)
     class(*),intent(inout)::model
     call reset_sgd_fit(model);call reset_mlp_fit(model);call reset_boosting_fit(model)
     call reset_forest_fit(model);call reset_svm_regression_clone(model)
     call reset_hist_boosting_fit(model);call reset_bagging_fit(model)
     select type(model)
+    class is(dense_transformer);call model%bridge_reset()
     type is(svc);call reset_svc_fit(model)
     type is(nu_svc);call reset_nu_svc_fit(model)
     end select
   end subroutine
-  subroutine recursive_train(model,x,stored,yr,yi,sample_weight)
+  recursive subroutine recursive_train(model,x,stored,yr,yi,sample_weight)
     class(*),intent(inout)::model
     real(dp),optional,intent(in)::x(:,:),yr(:),sample_weight(:)
     integer,optional,intent(in)::yi(:)
     type(csr_matrix),optional,intent(in)::stored
+    type(composition_matrix)::input
     select type(model)
+    class is(dense_transformer)
+      if(present(stored))then
+        input%sparse=stored
+      else
+        input%dense=x
+      endif
+      if(present(yi))then
+        call model%bridge_fit_classification(input,yi,sample_weight)
+      else
+        call model%bridge_fit_regression(input,reshape(yr,[size(yr),1]),.true.,sample_weight)
+      endif
     type is(bagging_regressor)
       if(present(stored))then
         call model%fit(stored,yr,sample_weight=sample_weight)
@@ -176,12 +208,23 @@ contains
       endif
     end select
   end subroutine
-  function recursive_regression(model,x,stored)result(value)
+  recursive function recursive_regression(model,x,stored)result(value)
     class(*),intent(in)::model
     real(dp),optional,intent(in)::x(:,:)
     type(csr_matrix),optional,intent(in)::stored
     real(dp),allocatable::value(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
     select type(model)
+    class is(dense_transformer)
+      if(present(stored))then
+        input%sparse=stored
+      else
+        input%dense=x
+      endif
+      response=model%bridge_response_readonly(input,'predict')
+      call require(size(response%values,2)==1,'RFE vector response requires one target column')
+      value=response%values(:,1)
     type is(bagging_regressor)
       if(present(stored))then
         value=model%predict(stored)
@@ -202,12 +245,23 @@ contains
       endif
     end select
   end function
-  function recursive_labels(model,x,stored)result(value)
+  recursive function recursive_labels(model,x,stored)result(value)
     class(*),intent(in)::model
     real(dp),optional,intent(in)::x(:,:)
     type(csr_matrix),optional,intent(in)::stored
     integer,allocatable::value(:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
     select type(model)
+    class is(dense_transformer)
+      if(present(stored))then
+        input%sparse=stored
+      else
+        input%dense=x
+      endif
+      response=model%bridge_response_readonly(input,'predict')
+      call require(size(response%values,2)==1,'RFE vector response requires one target column')
+      value=nint(response%values(:,1))
     type is(bagging_classifier)
       if(present(stored))then
         value=model%predict(stored)
@@ -234,12 +288,22 @@ contains
       endif
     end select
   end function
-  function recursive_probabilities(model,x,stored)result(value)
+  recursive function recursive_probabilities(model,x,stored)result(value)
     class(*),intent(in)::model
     real(dp),optional,intent(in)::x(:,:)
     type(csr_matrix),optional,intent(in)::stored
     real(dp),allocatable::value(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
     select type(model)
+    class is(dense_transformer)
+      if(present(stored))then
+        input%sparse=stored
+      else
+        input%dense=x
+      endif
+      response=model%bridge_response_readonly(input,'predict_proba')
+      value=response%values
     type is(bagging_classifier)
       if(present(stored))then
         value=model%predict_proba(stored)
@@ -260,12 +324,22 @@ contains
       endif
     end select
   end function
-  function recursive_decisions(model,x,stored)result(value)
+  recursive function recursive_decisions(model,x,stored)result(value)
     class(*),intent(in)::model
     real(dp),optional,intent(in)::x(:,:)
     type(csr_matrix),optional,intent(in)::stored
     real(dp),allocatable::value(:,:)
+    type(composition_matrix)::input
+    type(matrix_prediction)::response
     select type(model)
+    class is(dense_transformer)
+      if(present(stored))then
+        input%sparse=stored
+      else
+        input%dense=x
+      endif
+      response=model%bridge_response_readonly(input,'decision_function')
+      value=response%values
     type is(bagging_classifier)
       if(present(stored))then
         value=model%decision_function(stored)
@@ -286,7 +360,7 @@ contains
       endif
     end select
   end function
-  function recursive_importances(model,getter,callback)result(value)
+  recursive function recursive_importances(model,getter,callback)result(value)
     class(*),intent(in)::model
     character(*),intent(in)::getter
     procedure(recursive_importance_callback),pointer,intent(in)::callback
@@ -294,12 +368,14 @@ contains
     logical::coefficients
     integer::i,j
     coefficients=.true.
-    call require(any(getter==[character(24)::'auto','coef_','feature_importances_','callback']),'invalid RFE importance_getter')
+    call require(any(getter==[character(24)::'auto','coef_','feature_importances_','callback']).or.index(getter,'named_steps.')==1,'invalid RFE importance_getter')
     if(getter=='callback')then
       call require(associated(callback),'RFE importance callback is unassociated')
       call callback(model,raw)
     else
       select type(model)
+      class is(dense_transformer)
+        value=model%bridge_importances(getter,2._dp,square=.true.);return
       type is(ransac_regressor)
       class is(linear_regression)
         if(model%matrix_target_)then

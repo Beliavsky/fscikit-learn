@@ -5558,3 +5558,10 @@ scikit-learn 1.6.1 feature_selection/_from_model.py,
 feature_selection/_base.py and pipeline.py. Existing scikit-learn
 BSD-3-Clause notices remain retained. Native typed importance bridges,
 read-only delegation and integration tests are MIT contributions.
+
+
+Recursive-selector Pipeline adapters (2026-12-13) follow scikit-learn 1.6.1
+feature_selection/_rfe.py, feature_selection/_base.py, pipeline.py and
+metrics/_scorer.py. Existing scikit-learn BSD-3-Clause notices remain
+retained. Native typed fit/response/importance bridges, recursive dispatch
+and integration tests are original MIT contributions.

@@ -1,6 +1,8 @@
 ! sklearn 1.6.1 joint classifier fit/predict contracts (BSD reference).
 ! Cycle-free typed Pipeline bridges and response storage are MIT integration.
 module sklearn_matrix_classification
+ use sklearn_transformer_protocol,only:dense_transformer
+ use sklearn_feature_storage,only:composition_matrix
  use sklearn_bagging,only:bagging_classifier,bagging_has_decision
  use sklearn_discriminant_analysis,only:quadratic_discriminant_analysis
  use sklearn_common,only:dp,require,unique_labels
@@ -31,10 +33,11 @@ module sklearn_matrix_classification
   module procedure classifier_matrix_response_dense,classifier_matrix_response_csr
  end interface
 contains
- logical function matrix_classifier_supported(model)result(ok)
+ recursive logical function matrix_classifier_supported(model)result(ok)
   class(*),intent(in)::model
   ok=.true.
   select type(model)
+  class is(dense_transformer);ok=model%bridge_kind()==1
   type is(bagging_classifier)
   type is(mlp_classifier)
   type is(kneighbors_classifier)
@@ -46,7 +49,7 @@ contains
   class default;ok=.false.
   end select
  end function
- function classifier_integer_labels(y)result(values)
+ recursive function classifier_integer_labels(y)result(values)
   real(dp),intent(in)::y(:,:)
   integer,allocatable::values(:,:)
   call require(all(ieee_is_finite(y)),'Pipeline classifier matrix targets must be finite')
@@ -55,14 +58,17 @@ contains
   call require(all(y==anint(y)),'Pipeline classifier matrix targets must be integral')
   values=int(y)
  end function
- subroutine fit_matrix_classifier_dense(model,x,y,sample_weight)
+ recursive subroutine fit_matrix_classifier_dense(model,x,y,sample_weight)
   class(*),intent(inout)::model
   real(dp),intent(in)::x(:,:),y(:,:)
   real(dp),optional,intent(in)::sample_weight(:)
   integer,allocatable::target(:,:),classes(:)
+  type(composition_matrix)::input
   call require(size(y,2)>0,'Pipeline classifier matrix has no outputs')
   target=classifier_integer_labels(y)
   select type(model)
+  class is(dense_transformer)
+   input%dense=x;call model%bridge_fit_classification_matrix(input,target,sample_weight)
   type is(bagging_classifier)
    call require(size(y,2)==1,'BaggingClassifier requires one output');call model%fit(x,target(:,1),sample_weight=sample_weight)
   type is(mlp_classifier)
@@ -87,11 +93,12 @@ contains
    call train_classifier(model,x,target(:,1),sample_weight)
   end select
  end subroutine
- function classifier_metadata(model)result(response)
+ recursive function classifier_metadata(model)result(response)
   class(*),intent(in)::model
   type(matrix_prediction)::response
   integer::j
   select type(model)
+  class is(dense_transformer);response=model%bridge_metadata()
   type is(bagging_classifier)
    response%vector_response=.true.
    if(allocated(model%classes_))response%array_classes=model%classes_
@@ -145,11 +152,13 @@ contains
    response%array_classes=base_classes(model);response%vector_response=.true.
   end select
  end function
- logical function matrix_classifier_method(model,method)result(ok)
+ recursive logical function matrix_classifier_method(model,method)result(ok)
   class(*),intent(in)::model
   character(*),intent(in)::method
   ok=.false.
   select type(model)
+  class is(dense_transformer)
+   ok=model%bridge_kind()==1.and.model%bridge_supports(method);return
   type is(bagging_classifier)
    ok=any(method==[character(20)::'predict','predict_proba','predict_log_proba'])
    if(method=='decision_function')ok=bagging_has_decision(model)
@@ -171,7 +180,7 @@ contains
   class is(ridge_classifier);ok=.false.
   end select
  end function
- subroutine log_values(values)
+ recursive subroutine log_values(values)
   real(dp),intent(inout)::values(:,:)
   integer::i,j
   do j=1,size(values,2)
@@ -188,7 +197,7 @@ contains
    end do
   end do
  end subroutine
- function classifier_matrix_response_dense(model,x,method)result(response)
+ recursive function classifier_matrix_response_dense(model,x,method)result(response)
   class(*),intent(in)::model
   real(dp),intent(in)::x(:,:)
   character(*),intent(in)::method
@@ -197,9 +206,12 @@ contains
   type(neighbor_probability),allocatable::neighbor_prob(:)
   type(dummy_probability),allocatable::dummy_prob(:)
   integer::j
+  type(composition_matrix)::input
   call require(matrix_classifier_method(model,method),'Pipeline classifier lacks requested response method')
   response=classifier_metadata(model)
   select type(model)
+  class is(dense_transformer)
+   input%dense=x;response=model%bridge_response_readonly(input,method);return
   type is(bagging_classifier)
    select case(method)
    case('predict');response%values=reshape(real(model%predict(x),dp),[size(x,1),1])
@@ -308,15 +320,18 @@ contains
    end if
   end if
  end function
- subroutine fit_matrix_classifier_csr(model,x,y,sample_weight)
+ recursive subroutine fit_matrix_classifier_csr(model,x,y,sample_weight)
   class(*),intent(inout)::model
   type(csr_matrix),intent(in)::x
   real(dp),intent(in)::y(:,:)
   real(dp),optional,intent(in)::sample_weight(:)
   integer,allocatable::target(:,:),classes(:)
+  type(composition_matrix)::input
   call require(size(y,2)>0,'Pipeline classifier matrix has no outputs')
   target=classifier_integer_labels(y)
   select type(model)
+  class is(dense_transformer)
+   input%sparse=x;call model%bridge_fit_classification_matrix(input,target,sample_weight)
   type is(bagging_classifier)
    call require(size(y,2)==1,'BaggingClassifier requires one output');call model%fit(x,target(:,1),sample_weight=sample_weight)
   class is(ridge_classifier);call model%fit(x,target,sample_weight)
@@ -341,7 +356,7 @@ contains
    call sparse_train_classifier(model,x,target(:,1),sample_weight)
   end select
  end subroutine
- function classifier_matrix_response_csr(model,x,method)result(response)
+ recursive function classifier_matrix_response_csr(model,x,method)result(response)
   class(*),intent(in)::model
   type(csr_matrix),intent(in)::x
   character(*),intent(in)::method
@@ -350,9 +365,12 @@ contains
   type(neighbor_probability),allocatable::neighbor_prob(:)
   type(dummy_probability),allocatable::dummy_prob(:)
   integer::j
+  type(composition_matrix)::input
   call require(matrix_classifier_method(model,method),'Pipeline classifier lacks requested response method')
   response=classifier_metadata(model)
   select type(model)
+  class is(dense_transformer)
+   input%sparse=x;response=model%bridge_response_readonly(input,method);return
   type is(bagging_classifier)
    select case(method)
    case('predict');response%values=reshape(real(model%predict(x),dp),[x%n_rows,1])

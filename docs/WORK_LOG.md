@@ -25589,3 +25589,27 @@ hashes passed again after cleanup.
 No estimator name, external algorithm or dependency added. MIT and
 upstream BSD attribution retained. RFE/RFECV Pipeline support, arbitrary
 attributes and broader composition/metadata contracts remain work.
+
+
+### 2026-12-13 RFE/RFECV supervised Pipeline bases
+
+Added scalar/matrix composed fit, metadata, response and reset dispatch.
+Named importance paths use squared raw leaf aggregation, leaving model
+selector norms unchanged. RFE preserves estimator default scores; RFECV
+uses configured metrics or R2/accuracy defaults. Typed weight requests are
+compared with requested Source scorers, including weighted auto-metric
+aliases. Fixed composed classifier fallthrough and nested vector truth
+promoted by the generic matrix fit path. Retained failing sources, logs and
+reference data before corrections; no numerical gate was widened.
+Both checked and seven-module O3 profiles passed eleven suites, an
+additional RFECV smoke, nine paired rejection guards, 372 new recursive
+Pipeline configurations and 608 retained cases each (480 model-selector
+Pipeline and 128 recursive-ensemble cases). Prototype predictions remained
+exactly unchanged. Maximum new absolute error was 2.1422653651015366e-09 at
+unchanged 2e-8 relative/2e-9 absolute gates. All 546 captured input,
+350 artifact and 30 binary hashes passed. The entire verified owned
+workspace was removed (1338243279 logical bytes), and all 11045 retained
+evidence hashes passed again after cleanup.
+No estimator names, dependencies or external algorithms added. MIT and
+upstream BSD attribution retained. Feature-changing/stateful/target-free
+composition, arbitrary attributes and general routing remain work.

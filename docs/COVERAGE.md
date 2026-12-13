@@ -33939,3 +33939,45 @@ unchanged. Maximum new absolute error was 3.552713678800501e-15 at unchanged
 and 22 binary hashes passed before removing the complete owned
 workspace (949502593 logical bytes). All 8760 retained evidence
 hashes passed again after cleanup.
+
+
+### Recursive Pipeline fitting, responses and squared importances (2026-12-13)
+
+RFE/RFECV now accept supported supervised Pipeline bases and named_steps
+importance paths up to 512 characters. The internal importance bridge adds
+squared aggregation for recursive elimination, preserving the existing raw
+leaf sum of squares. SelectFromModel norm aggregation is unchanged. Shared
+dense/CSR matrix bridges add composed fitting, metadata and responses;
+scalar recursive dispatch gains clone resets, tags, predictions, probability
+and decision responses. Explicit nested-Pipeline fitting preserves vector
+target rank before the generic matrix fallback.
+
+The 372-case Source corpus covers direct/nested, dense/CSR/CSC RFE and
+RFECV with Ridge, tree, logistic and vector Tweedie tails; vector/column/
+matrix truths as appropriate; integer/fractional elimination steps; explicit
+three-fold plans; fit weights and requested scoring weights; default, MSE,
+R2, accuracy, log-loss and ROC scorers. It compares support, rankings,
+feature counts, predictions, public scores, probability/decision responses,
+transforms/inverses, unchanged prototype predictions and full CV counts,
+means, standard deviations and split scores. RFE retains estimator defaults
+(Tweedie deviance); RFECV defaults to R2/accuracy. Weighted auto-metric
+inputs use the existing typed explicit-request adapter and are compared
+with requested Source R2/accuracy scorers.
+
+Nine Source/native guards cover missing/unknown importances, wrong
+attributes, sparse centering, weight lengths, strict nonfinite transforms,
+unavailable decision functions, unknown scorers and invalid steps. Retained
+corpora contain 480 model-selector Pipeline and 128 recursive-ensemble
+configurations. Arbitrary attributes, feature-changing/stateful/target-free
+composition and full Python metadata routing remain work. No estimator
+name, external algorithm or dependency is added.
+
+Both checked and seven-module O3 profiles passed eleven suites, an
+additional RFECV smoke, nine paired rejection guards, 372 new recursive
+Pipeline configurations and 608 retained cases each (480 model-selector
+Pipeline and 128 recursive-ensemble cases). Prototype predictions remained
+exactly unchanged. Maximum new absolute error was 2.1422653651015366e-09 at
+unchanged 2e-8 relative/2e-9 absolute gates. All 546 captured input,
+350 artifact and 30 binary hashes passed. The entire verified owned
+workspace was removed (1338243279 logical bytes), and all 11045 retained
+evidence hashes passed again after cleanup.

@@ -1,6 +1,7 @@
 ! Sequential Pipeline contracts: sklearn 1.6.1 pipeline.py (BSD-3-Clause).
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
+  use sklearn_recursive_bases,only:recursive_importances,recursive_importance_callback
   use sklearn_model_selection_features,only:selector_importance_scores
   use sklearn_density,only:kernel_density
   use sklearn_tsne,only:tsne
@@ -216,10 +217,12 @@ module sklearn_pipeline
     procedure :: slice=>pipeline_slice
   end type
 contains
-  recursive function pipeline_importances(self,path,norm_order)result(scores)
+  recursive function pipeline_importances(self,path,norm_order,square)result(scores)
     class(pipeline),intent(in)::self
     character(*),intent(in)::path
     real(dp),intent(in)::norm_order
+    logical,optional,intent(in)::square
+    procedure(recursive_importance_callback),pointer::callback
     real(dp),allocatable::scores(:)
     type(select_from_model)::delegate
     character(:),allocatable::tail,name
@@ -234,6 +237,12 @@ contains
       if(self%steps(i)%name/=name)cycle
       call require(self%steps(i)%action=='model'.and.allocated(self%steps(i)%model),'Pipeline importance step has no estimator')
       delegate%importance_getter=tail(dot+1:);delegate%norm_order=norm_order
+      if(present(square))then
+        if(square)then
+          nullify(callback)
+          scores=recursive_importances(self%steps(i)%model,tail(dot+1:),callback);return
+        endif
+      endif
       scores=selector_importance_scores(delegate,self%steps(i)%model);return
     enddo
     call require(.false.,'Pipeline importance step name is unknown')
@@ -1451,13 +1460,15 @@ contains
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: weights(:)
     type(feature_string), optional, intent(in) :: names(:)
+    select type(model)
+    type is(pipeline)
+      call model%fit(x,y,weights,feature_names=names);return
+    end select
     if(matrix_regressor_supported(model).and..not.base_supported(model,.false.))then
       call require(.not.matrix_regressor_requires_matrix(model),'Pipeline multi-task regressor requires matrix targets')
       call fit_matrix_regressor(model,x,reshape(y,[size(y),1]),weights);return
     end if
     select type(model)
-    type is(pipeline)
-      call model%fit(x,y,weights,feature_names=names)
     type is(frozen_estimator)
       call model%fit(x,y,weights)
     type is(transformed_target_regressor)

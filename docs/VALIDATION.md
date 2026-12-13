@@ -13935,3 +13935,41 @@ unchanged. Maximum new absolute error was 3.552713678800501e-15 at unchanged
 and 22 binary hashes passed before removing the complete owned
 workspace (949502593 logical bytes). All 8760 retained evidence
 hashes passed again after cleanup.
+
+
+### Recursive Pipeline validation (2026-12-13)
+
+Run validation/build_recursive_pipeline.py, then
+validation/check_recursive_pipeline.py. The fresh public fpm consumer runs
+eleven suites and an additional RFECV smoke. Checked and seven-module O3
+profiles compare 372 new configurations, 480 retained model-selector
+Pipeline cases and 128 retained recursive-ensemble cases. Both profiles
+require matching module hashes and nine explicit rejection pairs. Numerical
+gates stay rtol=2e-8, atol=2e-9; discrete supports/rankings/counts and
+within-runtime prototype predictions must match exactly at these scales.
+Source uses sklearn 1.6.1 with metadata routing enabled and explicit leaf
+fit/score and scorer requests; Pipeline scalers remain unweighted.
+
+Evidence is retained in validation/results/recursive_pipeline.
+initial_driver_import preserves a corrected unused facade import.
+initial_score_request_false preserves the reference request-configuration
+error; current leaves explicitly request score weights, including calls
+with default None weights. initial_classifier_fallthrough preserves the
+composed classifier response that incorrectly continued into leaf dispatch.
+initial_default_metric preserves Tweedie's incorrect RFECV deviance scores:
+Source RFECV chooses R2/accuracy by default, independently of estimator
+default scores. initial_nested_vector_rank preserves vector truth promoted
+to a column matrix by an early generic fit path. Positive cases retain all
+these previously failing configurations, without wider tolerances. All
+inputs, artifacts, binaries and retained evidence are hashed before deleting
+the verified complete owned workspace and checking retained evidence again.
+
+Both checked and seven-module O3 profiles passed eleven suites, an
+additional RFECV smoke, nine paired rejection guards, 372 new recursive
+Pipeline configurations and 608 retained cases each (480 model-selector
+Pipeline and 128 recursive-ensemble cases). Prototype predictions remained
+exactly unchanged. Maximum new absolute error was 2.1422653651015366e-09 at
+unchanged 2e-8 relative/2e-9 absolute gates. All 546 captured input,
+350 artifact and 30 binary hashes passed. The entire verified owned
+workspace was removed (1338243279 logical bytes), and all 11045 retained
+evidence hashes passed again after cleanup.

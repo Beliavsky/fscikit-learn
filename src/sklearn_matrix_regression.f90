@@ -1,6 +1,9 @@
 ! Low-level matrix regression bridges avoid Pipeline/search module cycles.
 ! sklearn 1.6.1 multioutput fit/predict contracts; native typed plumbing is MIT.
 module sklearn_matrix_regression
+ use sklearn_transformer_protocol,only:dense_transformer
+ use sklearn_feature_storage,only:composition_matrix
+ use sklearn_response_storage,only:matrix_prediction
  use sklearn_gp_clone,only:reset_gp_fit
  use sklearn_common,only:dp,require
  use sklearn_bagging,only:bagging_regressor,reset_bagging_fit
@@ -34,14 +37,14 @@ module sklearn_matrix_regression
   module procedure score_matrix_regressor_dense,score_matrix_regressor_csr
  end interface
 contains
- subroutine copy_constructor(source,target)
+ recursive subroutine copy_constructor(source,target)
   class(multi_task_elastic_net),intent(in)::source
   class(multi_task_elastic_net),intent(inout)::target
   target%alpha=source%alpha;target%l1_ratio=source%l1_ratio;target%tol=source%tol
   target%max_iter=source%max_iter;target%random_state=source%random_state;target%selection=source%selection
   target%fit_intercept=source%fit_intercept;target%warm_start=source%warm_start
  end subroutine
- subroutine copy_cv_constructor(source,target)
+ recursive subroutine copy_cv_constructor(source,target)
   class(multi_task_elastic_net_cv),intent(in)::source
   class(multi_task_elastic_net_cv),intent(inout)::target
   call copy_constructor(source,target)
@@ -50,7 +53,7 @@ contains
   if(allocated(source%l1_ratios))target%l1_ratios=source%l1_ratios
   if(allocated(source%test_fold))target%test_fold=source%test_fold
  end subroutine
- subroutine reset_matrix_regressor_clone(model)
+ recursive subroutine reset_matrix_regressor_clone(model)
   class(*),intent(inout)::model
   type(multi_task_elastic_net)::enet
   type(multi_task_lasso)::lasso
@@ -60,6 +63,7 @@ contains
   call reset_bagging_fit(model)
   call reset_svm_regression_clone(model)
   select type(model)
+  class is(dense_transformer);call model%bridge_reset()
   class is(elastic_net)
    call reset_sgd_fit(model)
   type is(multi_task_elastic_net)
@@ -72,10 +76,11 @@ contains
    call copy_cv_constructor(model,lasso_cv);model=lasso_cv
   end select
  end subroutine
- logical function matrix_regressor_supported(model)result(ok)
+ recursive logical function matrix_regressor_supported(model)result(ok)
   class(*),intent(in)::model
   ok=.true.
   select type(model)
+  class is(dense_transformer);ok=model%bridge_kind()==2
   type is(bagging_regressor)
   type is(svr)
   type is(nu_svr)
@@ -95,19 +100,22 @@ contains
   class default;ok=.false.
   end select
  end function
- logical function matrix_regressor_requires_matrix(model)result(ok)
+ recursive logical function matrix_regressor_requires_matrix(model)result(ok)
   class(*),intent(in)::model
   ok=.false.
   select type(model)
   class is(multi_task_elastic_net);ok=.true.
   end select
  end function
- subroutine fit_matrix_regressor_dense(model,x,y,sample_weight)
+ recursive subroutine fit_matrix_regressor_dense(model,x,y,sample_weight)
   class(*),intent(inout)::model
   real(dp),intent(in)::x(:,:),y(:,:)
   real(dp),optional,intent(in)::sample_weight(:)
+  type(composition_matrix)::input
   call require(size(y,2)>0,'matrix regression needs a response')
   select type(model)
+  class is(dense_transformer)
+   input%dense=x;call model%bridge_fit_regression(input,y,.false.,sample_weight)
   type is(bagging_regressor)
    call model%fit(x,y,sample_weight=sample_weight)
   type is(svr);call require(size(y,2)==1,'SVR matrix fit requires one response');call model%fit(x,y(:,1),sample_weight)
@@ -136,11 +144,15 @@ contains
   class default;call require(.false.,'regressor has no native matrix fit bridge')
   end select
  end subroutine
- function predict_matrix_regressor_dense(model,x)result(y)
+ recursive function predict_matrix_regressor_dense(model,x)result(y)
   class(*),intent(in)::model
   real(dp),intent(in)::x(:,:)
   real(dp),allocatable::y(:,:),vector(:)
+  type(composition_matrix)::input
+  type(matrix_prediction)::response
   select type(model)
+  class is(dense_transformer)
+   input%dense=x;response=model%bridge_response_readonly(input,'predict');y=response%values
   type is(bagging_regressor);y=model%predict_matrix(x)
   type is(svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
   type is(nu_svr);vector=model%predict(x);y=reshape(vector,[size(vector),1])
@@ -170,19 +182,27 @@ contains
   class default;call require(.false.,'regressor has no native matrix predict bridge')
   end select
  end function
- real(dp)function score_matrix_regressor_dense(model,x,y,sample_weight)result(value)
+ recursive real(dp)function score_matrix_regressor_dense(model,x,y,sample_weight)result(value)
   class(*),intent(in)::model
   real(dp),intent(in)::x(:,:),y(:,:)
   real(dp),optional,intent(in)::sample_weight(:)
+  type(composition_matrix)::input
+  select type(model)
+  class is(dense_transformer)
+   input%dense=x;value=model%bridge_score_readonly(input,y,sample_weight,.false.);return
+  end select
   value=r2_score(y,predict_matrix_regressor(model,x),sample_weight=sample_weight)
  end function
- subroutine fit_matrix_regressor_csr(model,x,y,sample_weight)
+ recursive subroutine fit_matrix_regressor_csr(model,x,y,sample_weight)
   class(*),intent(inout)::model
   type(csr_matrix),intent(in)::x
   real(dp),intent(in)::y(:,:)
   real(dp),optional,intent(in)::sample_weight(:)
+  type(composition_matrix)::input
   call require(size(y,2)>0,'matrix regression needs a response')
   select type(model)
+  class is(dense_transformer)
+   input%sparse=x;call model%bridge_fit_regression(input,y,.false.,sample_weight)
   type is(bagging_regressor)
    call model%fit(x,y,sample_weight=sample_weight)
   class is(decision_tree_regressor);call model%fit(x,y,sample_weight)
@@ -207,12 +227,16 @@ contains
   class default;call require(.false.,'regressor has no native CSR matrix fit bridge')
   end select
  end subroutine
- function predict_matrix_regressor_csr(model,x)result(y)
+ recursive function predict_matrix_regressor_csr(model,x)result(y)
   class(*),intent(in)::model
   type(csr_matrix),intent(in)::x
   real(dp),allocatable::y(:,:),vector(:)
   integer::i,j,k
+  type(composition_matrix)::input
+  type(matrix_prediction)::response
   select type(model)
+  class is(dense_transformer)
+   input%sparse=x;response=model%bridge_response_readonly(input,'predict');y=response%values
   type is(bagging_regressor);y=model%predict_matrix(x)
   class is(decision_tree_regressor);y=model%predict_multi(x)
   class is(random_forest_regressor);y=model%predict_multi(x)
@@ -263,11 +287,16 @@ contains
   class default;call require(.false.,'regressor has no native CSR matrix predict bridge')
   end select
  end function
- real(dp)function score_matrix_regressor_csr(model,x,y,sample_weight)result(value)
+ recursive real(dp)function score_matrix_regressor_csr(model,x,y,sample_weight)result(value)
   class(*),intent(in)::model
   type(csr_matrix),intent(in)::x
   real(dp),intent(in)::y(:,:)
   real(dp),optional,intent(in)::sample_weight(:)
+  type(composition_matrix)::input
+  select type(model)
+  class is(dense_transformer)
+   input%sparse=x;value=model%bridge_score_readonly(input,y,sample_weight,.false.);return
+  end select
   value=r2_score(y,predict_matrix_regressor(model,x),sample_weight=sample_weight)
  end function
 end module

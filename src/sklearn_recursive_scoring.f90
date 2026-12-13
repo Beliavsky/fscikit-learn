@@ -18,14 +18,14 @@ module sklearn_recursive_scoring
   public::recursive_matrix_cv_scorer,recursive_matrix_cv_score
   public::validate_recursive_matrix_score_weights
   abstract interface
-    real(dp)function recursive_matrix_cv_scorer(model,y,x,stored,sample_weight)result(value)
+    recursive real(dp)function recursive_matrix_cv_scorer(model,y,x,stored,sample_weight)result(value)
       import dp,csr_matrix
       class(*),intent(in)::model
       real(dp),intent(in)::y(:,:)
       real(dp),optional,intent(in)::x(:,:),sample_weight(:)
       type(csr_matrix),optional,intent(in)::stored
     end function
-    real(dp)function recursive_cv_scorer(model,x,stored,yr,yi,sample_weight)result(value)
+    recursive real(dp)function recursive_cv_scorer(model,x,stored,yr,yi,sample_weight)result(value)
       import dp,csr_matrix
       class(*),intent(in)::model
       real(dp),optional,intent(in)::x(:,:),yr(:),sample_weight(:)
@@ -47,7 +47,7 @@ contains
       call require(.false.,'Source multi-task scoring metadata has invalid check_input requests')
     end select
   end subroutine
-  real(dp)function recursive_matrix_cv_score(model,name,callback,y,x,stored,sample_weight)result(value)
+  recursive real(dp)function recursive_matrix_cv_score(model,name,callback,y,x,stored,sample_weight)result(value)
     class(*),intent(in)::model
     character(*),intent(in)::name
     procedure(recursive_matrix_cv_scorer),pointer,intent(in)::callback
@@ -97,7 +97,7 @@ contains
     procedure(recursive_cv_scorer),pointer,intent(in)::callback
     call require(name=='auto'.or.known_scorer(name).or.associated(callback),'unknown RFECV scorer')
   end subroutine
-  real(dp)function recursive_cv_score(model,name,callback,x,stored,yr,yi,sample_weight)result(value)
+  recursive real(dp)function recursive_cv_score(model,name,callback,x,stored,yr,yi,sample_weight)result(value)
     class(*),intent(in)::model
     character(*),intent(in)::name
     procedure(recursive_cv_scorer),pointer,intent(in)::callback

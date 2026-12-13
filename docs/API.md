@@ -23303,3 +23303,34 @@ and named Pipeline steps. Arbitrary Python attributes, unsupervised bases,
 RFE/RFECV dotted getters and broader composition parity remain work. The
 existing callback contract is unchanged. These are typed sklearn API
 adaptations, not additional estimator algorithms.
+
+
+### RFE/RFECV supervised Pipeline bases (2026-12-13)
+
+RFE and RFECV accept supported supervised Pipeline bases through the common
+composition protocol, including nested pipelines, dense/CSR/CSC designs and
+vector/column/matrix truths where supported by the native final-estimator bridges. Use
+importance_getter paths such as 'named_steps.reg.coef_' or
+'named_steps.inner.named_steps.reg.feature_importances_'. Getter storage is
+512 characters. Recursive elimination uses the existing sum of squared raw
+importances at the selected leaf; SelectFromModel's norm aggregation is
+unchanged. Pipeline steps are reset on cloned elimination/fold models.
+
+Prediction, class metadata, probability/decision responses and scores
+delegate through the fitted Pipeline. RFE's score retains the estimator's
+default, including Tweedie deviance scores. RFECV follows its configured
+scorer; scoring='auto' selects R2 for regressors or accuracy for classifiers,
+as sklearn RFECV does even for estimators with another default score.
+
+The existing typed sample_weight/cv_sample_weight/score-weight arguments
+represent explicit metadata requests. Source comparisons enable routing,
+request weights on the appropriate leaf/scorer and leave Pipeline scalers
+unweighted. For weighted automatic metrics the Source equivalent is an
+explicit requested R2/accuracy scorer; sklearn's default unrequested scorer
+does not accept score-time sample_weight. This typed request adaptation
+does not implement Python's general metadata-routing graph.
+
+Validation covers width-preserving scaling prefixes. Arbitrary attribute
+paths, feature-changing prefixes, target-free/stateful estimators and
+broader composition/metadata parity remain work. No estimator or external
+algorithm is introduced.
