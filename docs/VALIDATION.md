@@ -14088,3 +14088,45 @@ rtol=2e-9 and atol=2e-10 gates. All 543 captured input, 348 artifact and
 26 binary hashes passed. The complete verified owned workspace was
 removed (1159823841 logical bytes); all 3983 retained evidence
 hashes passed after cleanup and again in an independent surviving-file audit.
+
+
+### Dummy uncertainty and sparse posterior validation (2026-12-13)
+
+Run validation/build_dummy_uncertainty.py and then
+validation/check_dummy_uncertainty.py using the documented Windows toolchain.
+The fresh public fpm consumer runs eight suites. Checked and two-module O3
+profiles compare 560 new configurations: 432 public DummyRegressor uncertainty
+cases and 128 sparse-prefix posterior imputation cases. Six paired rejection
+guards cover unfitted dense/CSR dummy queries and unsupported sparse posterior
+Ridge/Bayesian/ARD/GP bases. Retained comparisons contain 160 composed-imputer
+and 133 individual imputer-estimator configurations per profile.
+
+Direct cases exercise all strategies, weighted/unweighted dense/CSR fitting,
+vector/column/multiple targets, dense/CSR queries, empty rows, zero columns,
+changed widths and ignored NaN/Inf query values. Empty CSR queries with
+100,000,000 columns verify output allocation depends on row/output counts.
+Composition cases include direct/nested Pipelines, frozen Dummy tails and
+frozen Pipelines with CSR-output callbacks, seeded random neighbor selection,
+indicators, posterior/nonposterior fits and two repeated transformations.
+Raw sklearn 1.6.1 is used throughout, without numerical reference replay.
+All new and retained numerical gates stay rtol=2e-9 and atol=2e-10 except
+retained composed-imputer gates, unchanged at rtol=2e-8 and atol=2e-9.
+Native dummy uncertainty is required to be zero; dimensions and imputation
+sequence indices retain their Source contracts.
+
+Evidence lives in validation/results/dummy_uncertainty. O3 recompiles dummy
+and imputer_estimator dispatch with matching checked module interfaces.
+Captured input/artifact/binary/evidence hashes are audited before deleting
+the complete verified owned workspace, and retained evidence is checked again
+after cleanup.
+
+Both checked and two-module O3 profiles passed eight suites, six paired
+rejection guards, 560 new configurations (432 public dummy uncertainty and
+128 sparse-prefix imputation cases), and 293 retained configurations each
+(160 composed-imputer and 133 individual imputer-estimator cases). All new
+outputs matched raw sklearn 1.6.1 exactly. Empty 100-million-column CSR
+queries completed without densifying their feature dimension. Existing
+numerical gates were unchanged. All 542 captured input, 345 artifact and
+24 binary hashes passed. The complete verified owned workspace was
+removed (905387002 logical bytes); all 5179 retained evidence
+hashes passed after cleanup and again in an independent surviving-file audit.

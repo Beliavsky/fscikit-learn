@@ -25718,3 +25718,38 @@ rtol=2e-9 and atol=2e-10 gates. All 543 captured input, 348 artifact and
 26 binary hashes passed. The complete verified owned workspace was
 removed (1159823841 logical bytes); all 3983 retained evidence
 hashes passed after cleanup and again in an independent surviving-file audit.
+
+
+### 2026-12-13: DummyRegressor uncertainty and sparse posterior prefixes
+
+Added dense/CSR predict_std and predict_std_multi rank adapters for the Source
+DummyRegressor.predict(return_std=True) contract: fitted zero uncertainty for
+all strategies, vector/column/multiple targets and query counts including
+empty rows. Feature widths and nonfinite query values remain ignored; valid
+CSR storage remains required. Added sparse Dummy leaf handling to the combined
+posterior dispatcher without densification, and reused the public dummy
+uncertainty method for the existing dense imputer helper.
+
+Added a public smoke, direct/sparse-composition comparison driver, six paired
+errors and a fresh public fpm checked/two-module O3 verifier. New imputer cases
+exercise CSR-output callbacks through direct/nested/frozen Pipelines and
+frozen Dummy tails, both posterior modes, random neighbor selection and
+repeated queries. Public direct cases include zero-width/nonfinite/empty
+queries and empty CSR matrices with 100 million columns. Previous composed
+and individual estimator corpora are retained without wider tolerances.
+
+Updated the documented dense-only leaf restriction to include CSR Dummy
+support. Multi-target composed distribution APIs and metadata routing remain
+work. Existing sklearn BSD attribution is retained; native typed rank/storage
+adapters remain MIT. No estimator name or external algorithm is added.
+
+Both checked and two-module O3 profiles passed eight suites, six paired
+rejection guards, 560 new configurations (432 public dummy uncertainty and
+128 sparse-prefix imputation cases), and 293 retained configurations each
+(160 composed-imputer and 133 individual imputer-estimator cases). All new
+outputs matched raw sklearn 1.6.1 exactly. Empty 100-million-column CSR
+queries completed without densifying their feature dimension. Existing
+numerical gates were unchanged. All 542 captured input, 345 artifact and
+24 binary hashes passed. The complete verified owned workspace was
+removed (905387002 logical bytes); all 5179 retained evidence
+hashes passed after cleanup and again in an independent surviving-file audit.

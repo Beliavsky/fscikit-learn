@@ -5587,3 +5587,10 @@ impute/_iterative.py, pipeline.py, compose/_target.py and frozen/_frozen.py.
 Existing scikit-learn BSD-3-Clause notices remain retained. Native combined
 prediction/uncertainty protocols, typed clone dispatch and tests are original
 MIT contributions.
+
+
+Dummy predictive uncertainty and sparse posterior adapters (2026-12-13)
+follow scikit-learn 1.6.1 dummy.py, impute/_iterative.py and pipeline.py.
+Existing scikit-learn BSD-3-Clause notices remain retained. Native typed
+rank/storage methods, sparse dispatch and validation are original MIT
+contributions.

@@ -93,6 +93,9 @@ module sklearn_dummy
     procedure,private::reg_score_m_s
     generic::predict=>reg_predict_d,reg_predict_s
     generic::predict_multi=>reg_predict_multi_d,reg_predict_multi_s
+    procedure,private::reg_std_d,reg_std_s,reg_std_multi_d,reg_std_multi_s
+    generic::predict_std=>reg_std_d,reg_std_s
+    generic::predict_std_multi=>reg_std_multi_d,reg_std_multi_s
     generic::score=>reg_score_v_d,reg_score_m_d,reg_score_v_s,reg_score_m_s
   end type
 contains
@@ -507,6 +510,41 @@ contains
     end do
     self%constant_=self%constants_(1);self%fitted_=.true.;call fp_end(modes,flags)
   end subroutine
+  function reg_std_core(self,n)result(std)
+    class(dummy_regressor),intent(in)::self
+    integer,intent(in)::n
+    real(dp),allocatable::std(:,:)
+    call require(self%fitted_,'dummy regressor is not fitted')
+    allocate(std(n,self%n_outputs_));std=0
+  end function
+  function reg_std_d(self,x)result(std)
+    class(dummy_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::std(:),matrix(:,:)
+    matrix=reg_std_core(self,size(x,1))
+    call require(self%n_outputs_==1,'vector dummy uncertainty requires one output')
+    std=matrix(:,1)
+  end function
+  function reg_std_s(self,x)result(std)
+    class(dummy_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::std(:),matrix(:,:)
+    call x%validate();matrix=reg_std_core(self,x%n_rows)
+    call require(self%n_outputs_==1,'vector dummy uncertainty requires one output')
+    std=matrix(:,1)
+  end function
+  function reg_std_multi_d(self,x)result(std)
+    class(dummy_regressor),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::std(:,:)
+    std=reg_std_core(self,size(x,1))
+  end function
+  function reg_std_multi_s(self,x)result(std)
+    class(dummy_regressor),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::std(:,:)
+    call x%validate();std=reg_std_core(self,x%n_rows)
+  end function
   function reg_predict_core(self,n)result(y)
     class(dummy_regressor),intent(in)::self
     integer,intent(in)::n

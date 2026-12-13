@@ -23413,6 +23413,25 @@ wrapper) fail explicitly. These bridges serve the single-target feature fits
 inside chained imputation; they are not a new public general return_std API.
 General Python metadata routing and estimator reflection remain work.
 
-Uncertainty delegation currently requires a dense leaf input; sparse-output
-prefixes need additional leaf dispatch. This increment does not claim general
-multi-target predictive-distribution support outside the vector feature fits.
+Uncertainty delegation accepts dense/CSR DummyRegressor leaf inputs; Bayesian,
+ARD and Gaussian-process uncertainty leaves retain their dense input contract.
+General multi-target predictive distributions outside vector feature fits
+remain work.
+
+
+### DummyRegressor predictive uncertainty (2026-12-13)
+
+predict_std and predict_std_multi expose the zero standard deviations from
+sklearn DummyRegressor.predict(return_std=True). Both accept dense/CSR query
+inputs. The vector method requires one fitted output; the matrix method
+returns (n_queries,n_outputs), including a one-column result for a single
+output. These are native rank adapters for the same Source method, not new
+algorithms. Fitted state is required; empty rows, zero-width features,
+changed query widths and nonfinite query values retain the Dummy contract
+of depending only on query count. CSR structure validation remains required.
+
+The combined imputer uncertainty dispatcher now handles a sparse Dummy leaf
+without densification. Direct/nested/frozen Pipeline bases can therefore use
+sparse-output prefixes with Dummy posterior sampling. Other uncertainty
+leaves retain their existing dense-input restrictions. Metadata routing and
+general multi-target composed return_std APIs remain work.

@@ -144,6 +144,14 @@ contains
   select type(model)
   class is(dense_transformer)
    call model%bridge_predict_distribution(x,mean,std);return
+  type is(dummy_regressor)
+   if(allocated(x%dense))then
+    mean=model%predict(x%dense);std=model%predict_std(x%dense)
+   else
+    call require(allocated(x%sparse),'DummyRegressor posterior input has no storage')
+    mean=model%predict(x%sparse);std=model%predict_std(x%sparse)
+   endif
+   return
   end select
   call require(allocated(x%dense),'posterior estimator requires dense input')
   mean=predict_imputer_estimator(model,x%dense)
@@ -157,8 +165,7 @@ contains
   type is(bayesian_ridge);values=model%predict_std(x)
   type is(ard_regression);values=model%predict_std(x)
   type is(gaussian_process_regressor);values=model%predict_std(x)
-  type is(dummy_regressor)
-   allocate(values(size(x,1)));values=0
+  type is(dummy_regressor);values=model%predict_std(x)
   class default
    call require(.false.,'IterativeImputer posterior estimator has no return_std support')
   end select

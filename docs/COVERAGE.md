@@ -34064,3 +34064,25 @@ rtol=2e-9 and atol=2e-10 gates. All 543 captured input, 348 artifact and
 26 binary hashes passed. The complete verified owned workspace was
 removed (1159823841 logical bytes); all 3983 retained evidence
 hashes passed after cleanup and again in an independent surviving-file audit.
+
+
+### Dummy predictive uncertainty and sparse posterior prefixes (2026-12-13)
+
+DummyRegressor adds vector/matrix predict_std methods for dense/CSR queries,
+returning Source-compatible zeros for all fitted strategies. Query values and
+feature widths remain irrelevant; empty queries and nonfinite query data are
+accepted. The posterior dispatcher now reads sparse Dummy leaves directly,
+closing the sparse-prefix gap for chained imputation with direct/nested/frozen
+Pipeline bases. Non-Dummy uncertainty input restrictions remain unchanged.
+No new estimator name or external algorithm is added.
+
+Both checked and two-module O3 profiles passed eight suites, six paired
+rejection guards, 560 new configurations (432 public dummy uncertainty and
+128 sparse-prefix imputation cases), and 293 retained configurations each
+(160 composed-imputer and 133 individual imputer-estimator cases). All new
+outputs matched raw sklearn 1.6.1 exactly. Empty 100-million-column CSR
+queries completed without densifying their feature dimension. Existing
+numerical gates were unchanged. All 542 captured input, 345 artifact and
+24 binary hashes passed. The complete verified owned workspace was
+removed (905387002 logical bytes); all 5179 retained evidence
+hashes passed after cleanup and again in an independent surviving-file audit.
