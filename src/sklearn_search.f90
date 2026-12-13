@@ -2,6 +2,7 @@
 ! model_selection/_search.py, _validation.py and _split.py (BSD-3-Clause).
 ! Native typed interfaces are original MIT contributions.
 module sklearn_search
+  use sklearn_compose,only:transformed_target_regressor
   use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_iterative_impute,only:iterative_imputer
   use, intrinsic :: iso_fortran_env, only: int64
@@ -1166,7 +1167,7 @@ contains
   end function
   function cached_pipeline_response(processor,model,x,cache)result(response)
     type(metric_scorer),intent(in)::processor
-    class(dense_transformer),intent(inout)::model
+    class(*),intent(inout)::model
     real(dp),intent(in)::x(:,:)
     type(scoring_response_cache),intent(inout)::cache
     type(metric_response)::raw,response
@@ -1181,7 +1182,12 @@ contains
     case default;call require(.false.,'unsupported mutable scorer response method')
     end select
     if(.not.cache%ready(slot))then
-      input%dense=x;raw=model%bridge_response_mutable(input,method)
+      input%dense=x
+      select type(model)
+      class is(dense_transformer);raw=model%bridge_response_mutable(input,method)
+      type is(transformed_target_regressor);raw=model%bridge_response_mutable(input,method)
+      class default;call require(.false.,'unsupported mutable response owner')
+      end select
       ! Source _cached_call caches the first processed response per method,
       ! including its first scorer's positive-label choice.
       cache%response(slot)=processor%prepare_response(model,x,raw)
@@ -1231,6 +1237,32 @@ contains
     type(metric_response)::response
     type(composition_matrix)::input
     select type(model)
+    type is(transformed_target_regressor)
+      if(associated(scorer%func).and..not.scorer%metric%configured())then
+        value=evaluate(scorer,model,x,yr,yi);return
+      end if
+      input%dense=x
+      if(.not.scorer%metric%configured().and.scorer%scoring=='auto')then
+        if(present(yi))then
+          value=model%bridge_score_mutable(input,reshape(real(yi,dp),[size(yi),1]),vector_target=.true.)
+        else if(present(yr))then
+          value=model%bridge_score_mutable(input,reshape(yr,[size(yr),1]),vector_target=.true.)
+        else
+          value=model%bridge_score_mutable(input)
+        end if
+        return
+      end if
+      processor=response_processor(scorer);response=cached_pipeline_response(processor,model,x,cache)
+      if(scorer%metric%configured())then
+        call require(present(yr).neqv.present(yi),'metric scorer requires targets')
+        if(present(yr))then
+          value=scorer%metric%score_response(yr,response)
+        else
+          value=scorer%metric%score_response(yi,response)
+        end if
+      else
+        value=named_prepared_score(model,x,scorer%scoring,response,yr,yi)
+      end if
     class is(dense_transformer)
       if(associated(scorer%func).and..not.scorer%metric%configured())then
         value=evaluate(scorer,model,x,yr,yi);return
@@ -1270,6 +1302,21 @@ contains
     type(metric_response)::response
     type(composition_matrix)::input
     select type(model)
+    type is(transformed_target_regressor)
+      if(associated(self%matrix_scorer_func).and..not.scorer%metric%configured())then
+        value=evaluate_matrix_search(self,scorer,model,x,y);return
+      end if
+      call require(.not.associated(scorer%func),'matrix search cannot call a vector scorer')
+      input%dense=x
+      if(.not.scorer%metric%configured().and.scorer%scoring=='auto')then
+        value=model%bridge_score_mutable(input,y,vector_target=.false.);return
+      end if
+      processor=response_processor(scorer);response=cached_pipeline_response(processor,model,x,cache)
+      if(scorer%metric%configured())then
+        value=scorer%metric%score_response(y,response)
+      else
+        value=native_matrix_score(model,x,scorer%scoring,y,prepared_response=response)
+      end if
     class is(dense_transformer)
       if(associated(self%matrix_scorer_func).and..not.scorer%metric%configured())then
         value=evaluate_matrix_search(self,scorer,model,x,y);return
@@ -1357,6 +1404,7 @@ contains
         select type(model=>self%best_estimator_)
     type is(pipeline);y=model%predict_mutable(x)
     type is(frozen_estimator);y=model%predict_mutable(x)
+    type is(transformed_target_regressor);y=model%predict_mutable(x)
     class default;y=search_regression(self%best_estimator_,x)
     end select
   end function
@@ -1430,6 +1478,11 @@ contains
           value=model%response_matrix_mutable(x,method)
         end if
       type is(frozen_estimator);value=model%response_matrix_mutable(x,method)
+      type is(transformed_target_regressor)
+        block
+          type(composition_matrix)::input
+          input%dense=x;value=model%bridge_response_mutable(input,method)
+        end block
       class default;value=matrix_model_response(model,x,method)
       end select
     end if

@@ -5450,3 +5450,14 @@ under retained scikit-learn BSD-3-Clause notices. New mutable storage/metadata
 protocols, probability-list storage separation and typed dense/CSR adapters are
 original MIT contributions. Existing numerical backends and licenses remain
 applicable. No additional dependency or estimator algorithm is introduced.
+
+
+### Stateful transformed-target queries (2026-12-12)
+
+Target inverse/rank/scoring behavior, regressor cloning, frozen fitting and
+search response caching follow sklearn 1.6.1 compose/_target.py, frozen/_frozen.py,
+pipeline.py, metrics/_scorer.py and model_selection/_search.py, under the
+retained scikit-learn BSD-3-Clause notices. The explicit mutable Fortran
+bindings, live-owner delegation and typed dense/CSR adapters are original MIT
+contributions. Existing estimator/backend attribution remains applicable.
+No additional dependency or estimator algorithm is imported.

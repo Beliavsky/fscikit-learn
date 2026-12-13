@@ -2631,9 +2631,9 @@ contains
       response=model%bridge_response_mutable(z,'predict');y=response%values
     type is(transformed_target_regressor)
       if(allocated(z%dense))then
-        y=model%predict_matrix(z%dense)
+        y=model%predict_matrix_mutable(z%dense)
       else
-        y=model%predict_matrix(z%sparse)
+        y=model%predict_matrix_mutable(z%sparse)
       end if
     class default
       if(estimator_kind(model)==1)then
@@ -2688,6 +2688,12 @@ contains
     case(2)
       select type(model=>self%steps(n)%model)
       type is(pipeline);value=score_storage_core_mutable(model,z,y,sample_weight)
+      type is(transformed_target_regressor)
+        if(allocated(z%dense))then
+          value=model%score_mutable(z%dense,y,sample_weight)
+        else
+          value=model%score_mutable(z%sparse,y,sample_weight)
+        end if
       type is(frozen_estimator);value=model%bridge_score_mutable(z,reshape(y,[size(y),1]),sample_weight,.true.)
       class is(tweedie_regressor)
         if(allocated(z%dense))then
@@ -2726,9 +2732,9 @@ contains
       value=model%bridge_score_mutable(z,y,sample_weight,.false.)
     type is(transformed_target_regressor)
       if(allocated(z%dense))then
-        value=model%score(z%dense,y,sample_weight)
+        value=model%score_mutable(z%dense,y,sample_weight)
       else
-        value=model%score(z%sparse,y,sample_weight)
+        value=model%score_mutable(z%sparse,y,sample_weight)
       end if
     class default
       if(estimator_kind(model)==1)then
@@ -3093,6 +3099,12 @@ contains
     real(dp),allocatable::values(:)
     select type(model)
     type is(pipeline);values=predict_storage_core_mutable(model,x)
+    type is(transformed_target_regressor)
+      if(allocated(x%dense))then
+        values=model%predict_mutable(x%dense)
+      else
+        values=model%predict_mutable(x%sparse)
+      end if
     type is(frozen_estimator)
       block
         type(matrix_prediction)::response

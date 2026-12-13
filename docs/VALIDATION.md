@@ -13433,3 +13433,46 @@ hashes passed afterward; workspace_removed=true and
 post_cleanup_hash_audit=passed. Source and commits are retained. API.md records
 protocol/default behavior, mutable-owner methods, storage re-exports, direct
 search constraints and the remaining target/selection wrapper scope.
+
+
+### Stateful transformed-target validation (2026-12-12)
+
+Run validation/build_target_mutable.py and then validation/check_target_mutable.py
+using Python 3.13, sklearn 1.6.1 and the pinned gfortran 15.2/fpm 0.14.0 tools.
+The checked consumer passes 10 suites and three rejection guards (unfitted,
+readonly posterior queries, and CSR IterativeImputer input). The second profile
+compiles sklearn_compose, sklearn_frozen, sklearn_pipeline and sklearn_search
+with -O3 against the checked dependency archive, verifies identical public
+module interfaces, and reruns the same suites, guards and reference checks.
+Runtime checking and floating-point traps remain enabled in both profiles.
+
+Each profile passes 360 new configurations: ten nesting/storage arrangements,
+two seeds, deterministic/posterior imputation, vector/singleton-matrix/two-output
+targets, and scaler/log1p/dimension-changing target transforms. Query sequences
+compare predictions, raw transformed predictions, weighted scores and repeated
+predictions against Source. Search sequences compare fold test/train metrics,
+selection/refit and subsequent best-estimator prediction/score calls. Frozen
+inner Pipeline/Ridge cases verify no-op fitting, and frozen Ridge also checks
+readonly/mutable prediction agreement. Two Source rejection probes are retained.
+Fixed new gates are rtol=2e-9 and atol=2e-10; the maximum finite difference is
+8.149072527885437e-10 in both profiles, with no numerical qualifications.
+
+Retained per profile: 96 frozen mutable predictors (plus eight direct frozen
+search rejection probes), 144 mutable search scorers, 480 joint-target contracts
+(292 accepted, 188 rejected, 1752 checked groups), and 88 joint-target searches
+(704 groups). All pass at their existing gates.
+
+Reports live in validation/results/target_mutable. Initial missing-search-import
+and frozen CSR readonly-bridge compilation failures are preserved in
+initial_missing_search_import and initial_frozen_regression_csr. The first full
+comparison's 28 frozen matrix-target readiness failures are preserved in
+initial_frozen_matrix_readiness with the executed source/driver/checker snapshots.
+They were corrected without weakening comparison gates: frozen readiness now
+accepts learned matrix coefficients, target-rank metadata follows matrix_target_,
+and matrix predictions use the existing matrix-regressor dispatch.
+
+All 548 captured inputs, 347 artifacts and 30 binary hashes passed before
+cleanup. The complete owned workspace was removed (1406992863 logical bytes).
+All 4806 retained evidence hashes passed afterward; final report status=passed,
+workspace_removed=true and post_cleanup_hash_audit=passed. No generated
+executable is retained. Source code and local commits are retained.

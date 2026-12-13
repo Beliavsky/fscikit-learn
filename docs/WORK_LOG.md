@@ -25415,3 +25415,19 @@ owned build workspace (1417149297 logical bytes); all 3909 evidence hashes
 passed after cleanup. Evidence: validation/results/frozen_predictor_mutable.
 Updated API/coverage/validation and retained BSD/MIT attribution. No push;
 the full sklearn translation goal remains active.
+
+
+### 2026-12-12 - Stateful TransformedTargetRegressor queries
+
+Implemented dense/CSR mutable prediction/transformed prediction/weighted R2,
+nested target/Pipeline/Frozen owner delegation, cached mutable search scoring
+and refit queries. Frozen regression fit is a fitted-state-checked no-op;
+linear matrix-target readiness, rank and readonly predictions are preserved.
+Attribution retained under sklearn BSD-3-Clause; native adapters remain MIT.
+Both checked and optimized changed-module profiles pass 10 suites, 3 guards,
+360 new Source cases and 808 retained configurations at unchanged gates.
+Maximum new finite difference: 8.149072527885437e-10 in both profiles.
+Failure snapshots and reports retained in validation/results/target_mutable.
+Audited 548 inputs, 347 artifacts and 30 binaries; removed entire owned build
+workspace (1406992863 logical bytes); all 4806 retained evidence hashes pass.
+The broader sklearn translation goal remains active; no remote push performed.

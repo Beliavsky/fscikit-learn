@@ -1,6 +1,7 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_compose,only:transformed_target_regressor
   use sklearn_response_storage,only:matrix_prediction
   use sklearn_probability_storage,only:multioutput_probability
   use sklearn_matrix_classification,only:matrix_classifier_supported,classifier_matrix_response,classifier_metadata
@@ -104,6 +105,8 @@ module sklearn_frozen
     procedure :: bridge_supports=>frozen_supports
     procedure :: bridge_kind=>frozen_kind
     procedure :: bridge_pairwise=>frozen_pairwise
+    procedure :: bridge_fit_regression=>frozen_fit_regression
+    procedure :: bridge_regression=>frozen_regression
     procedure :: bridge_fit_classification=>frozen_fit_classification
     procedure :: bridge_component_decision=>frozen_component_decision
     procedure :: bridge_features=>frozen_features
@@ -152,6 +155,8 @@ contains
     rank=1
     if(.not.associated(self%estimator))return
     select type(model=>self%estimator)
+    type is(transformed_target_regressor);rank=model%bridge_target_rank()
+    class is(linear_regression);rank=merge(2,1,model%matrix_target_)
     class is(dense_transformer);rank=model%bridge_target_rank()
     end select
   end function
@@ -160,6 +165,7 @@ contains
     type(matrix_prediction)::response
     call require(self%is_fitted(),'FrozenEstimator wrapped estimator is not fitted')
     select type(model=>self%estimator)
+    type is(transformed_target_regressor);response=model%bridge_metadata();return
     class is(dense_transformer);response=model%bridge_metadata();return
     end select
     response%vector_response=self%bridge_target_rank()/=2
@@ -180,6 +186,7 @@ contains
     integer,allocatable::labels(:)
     call ready(self,method)
     select type(model=>self%estimator)
+    type is(transformed_target_regressor);response=model%bridge_response_mutable(x,method);return
     class is(dense_transformer);response=model%bridge_response_mutable(x,method);return
     end select
     if(self%bridge_kind()==1.and.matrix_classifier_supported(self%estimator))then
@@ -232,6 +239,8 @@ contains
     logical::vector
     call ready(self,'score')
     select type(model=>self%estimator)
+    type is(transformed_target_regressor)
+      value=model%bridge_score_mutable(x,y,sample_weight,vector_target);return
     class is(dense_transformer)
       value=model%bridge_score_mutable(x,y,sample_weight,vector_target);return
     end select
@@ -313,6 +322,32 @@ contains
     class(*), optional, intent(in) :: x(..),y(..),sample_weight(..)
     call require(self%is_fitted(),'FrozenEstimator wrapped estimator is not fitted')
   end subroutine
+  recursive subroutine frozen_fit_regression(self,x,y,vector_target,sample_weight)
+    class(frozen_estimator),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    logical,intent(in)::vector_target
+    real(dp),optional,intent(in)::sample_weight(:)
+    call self%fit()
+  end subroutine
+  recursive function frozen_regression(self,x)result(values)
+    class(frozen_estimator),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:),vector(:)
+    call ready(self,'predict')
+    select type(model=>self%estimator)
+    class is(dense_transformer)
+      values=model%bridge_regression(x)
+    class default
+      if(allocated(x%dense))then
+        values=self%predict_matrix(x%dense)
+      else if(matrix_regressor_supported(model))then
+        values=predict_matrix_regressor(model,x%sparse)
+      else
+        vector=sparse_regression(model,x%sparse);values=reshape(vector,[size(vector),1])
+      end if
+    end select
+  end function
   recursive subroutine frozen_fit_classification(self,x,y,sample_weight)
     class(frozen_estimator),intent(inout)::self
     type(composition_matrix),intent(in)::x
@@ -351,11 +386,12 @@ contains
       ok=kmeans_fitted(model);return
     end if
     select type(model)
+    type is(transformed_target_regressor);ok=allocated(model%regressor_).and.allocated(model%transformer_)
     class is(dense_transformer);ok=model%is_fitted()
     type is(function_transformer);ok=.true.
     type is(mlp_classifier);ok=allocated(model%layers_)
     type is(mlp_regressor);ok=allocated(model%layers_)
-    class is(linear_regression);ok=allocated(model%coef_)
+    class is(linear_regression);ok=allocated(model%coef_).or.allocated(model%coef_matrix_)
     type is(sgd_regressor);ok=allocated(model%coef_)
     type is(kneighbors_regressor);ok=allocated(model%y_matrix_)
     type is(kneighbors_classifier);ok=allocated(model%y_matrix_)
@@ -401,6 +437,7 @@ contains
     class(frozen_estimator), intent(in) :: self
     kind=0;if(.not.associated(self%estimator)) return
     select type(model=>self%estimator)
+    type is(transformed_target_regressor);kind=2
     class is(dense_transformer);kind=model%bridge_kind()
     type is(mlp_classifier);kind=1
     type is(mlp_regressor);kind=2
@@ -422,6 +459,7 @@ contains
     type is(gaussian_process_classifier);n=model%n_features_in_
     type is(gaussian_process_regressor);n=model%n_features_in_
     class is(quadratic_discriminant_analysis);n=model%n_features_in_
+    type is(transformed_target_regressor);n=model%n_features_in_
     class is(dense_transformer);n=model%bridge_features()
     type is(mlp_classifier);n=model%n_features_in_
     type is(mlp_regressor);n=model%n_features_in_
@@ -499,6 +537,9 @@ contains
     if(name=='fit') then
       ok=.true.;return
     end if
+    if(name=='fit_regression')then
+      ok=self%bridge_kind()==2;return
+    endif
     if(name=='fit_classification')then
       ok=self%bridge_kind()==1;return
     endif
@@ -644,6 +685,7 @@ contains
     end if
     call require(self%bridge_kind()==2,'use predict_class for a frozen classifier')
     select type(model=>self%estimator)
+    type is(transformed_target_regressor);y=model%predict(x)
     class is(dense_transformer);y=model%bridge_predict(x)
     type is(mlp_regressor);y=model%predict(x)
     class default;y=regression(model,x)
@@ -678,7 +720,11 @@ contains
       v=self%predict(x);y=reshape(v,[size(v),1]);return
     end if
     call require(self%bridge_kind()==2,'frozen matrix prediction requires a regressor')
+    if(matrix_regressor_supported(self%estimator))then
+      y=predict_matrix_regressor(self%estimator,x);return
+    end if
     select type(model=>self%estimator)
+    type is(transformed_target_regressor);y=model%predict_matrix(x)
     class is(dense_transformer);y=model%bridge_matrix(x)
     type is(mlp_regressor);y=model%predict_multioutput(x)
     type is(kneighbors_regressor);y=model%predict_matrix(x)
@@ -787,6 +833,7 @@ contains
       end select
     end if
     select type(model=>self%estimator)
+    type is(transformed_target_regressor);value=model%score(x,y,sample_weight)
     class is(dense_transformer);value=model%bridge_score_real(x,y,sample_weight)
     class default
       call require(self%bridge_kind()==2,'frozen classifier score requires integer labels')
@@ -857,6 +904,7 @@ contains
       end select
     end if
     select type(model=>self%estimator)
+    type is(transformed_target_regressor);value=model%score(x,y,sample_weight)
     class is(dense_transformer);value=model%bridge_score_matrix(x,y,sample_weight)
     type is(kneighbors_regressor);value=model%score(x,y,sample_weight)
     class default

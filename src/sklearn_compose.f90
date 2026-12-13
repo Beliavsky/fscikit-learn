@@ -2,6 +2,7 @@
 ! See THIRD_PARTY_NOTICES.md. Native clone/storage adapters are original MIT code.
 module sklearn_compose
   use sklearn_transductive_composition,only:reset_transductive_fit
+  use sklearn_response_storage,only:matrix_prediction
   use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_feature_storage,only:composition_matrix
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit
@@ -47,6 +48,18 @@ module sklearn_compose
     logical :: check_inverse=.true.,inverse_checked_=.false.,inverse_consistent_=.true.
     integer :: training_dim_=0,n_outputs_=0,n_transformed_outputs_=0,n_features_in_=0
   contains
+    procedure::bridge_response_mutable=>target_response_mutable
+    procedure::bridge_score_mutable=>target_score_storage_mutable
+    procedure::bridge_metadata=>target_metadata
+    procedure::bridge_target_rank=>target_rank
+    procedure,private::target_vector_dense_mutable,target_vector_csr_mutable
+    generic::predict_mutable=>target_vector_dense_mutable,target_vector_csr_mutable
+    procedure,private::target_matrix_dense_mutable,target_matrix_csr_mutable
+    generic::predict_matrix_mutable=>target_matrix_dense_mutable,target_matrix_csr_mutable
+    procedure,private::target_transformed_dense_mutable,target_transformed_csr_mutable
+    generic::transformed_predict_mutable=>target_transformed_dense_mutable,target_transformed_csr_mutable
+    procedure,private::target_score_dense_vector_mutable,target_score_dense_matrix_mutable,target_score_csr_vector_mutable,target_score_csr_matrix_mutable
+    generic::score_mutable=>target_score_dense_vector_mutable,target_score_dense_matrix_mutable,target_score_csr_vector_mutable,target_score_csr_matrix_mutable
     procedure, private :: fit_vector,fit_matrix,score_vector,score_matrix
     procedure,private::fit_csr_vector,fit_csr_matrix,score_csr_vector,score_csr_matrix
     generic :: fit=>fit_vector,fit_matrix,fit_csr_vector,fit_csr_matrix
@@ -58,6 +71,190 @@ module sklearn_compose
     generic::transformed_predict=>target_transformed_predict,target_transformed_predict_csr
   end type
 contains
+  recursive integer function target_rank(self)result(rank)
+    class(transformed_target_regressor),intent(in)::self
+    rank=self%training_dim_
+  end function
+  recursive function target_metadata(self)result(response)
+    class(transformed_target_regressor),intent(in)::self
+    type(matrix_prediction)::response
+    call require(allocated(self%regressor_).and.allocated(self%transformer_),'TransformedTargetRegressor is not fitted')
+    response%vector_response=self%training_dim_/=2
+  end function
+  recursive function mutable_target_base(model,x)result(values)
+    class(*),intent(inout)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:),vector(:)
+    type(matrix_prediction)::response
+    integer::j
+    select type(model)
+    type is(transformed_target_regressor);values=target_prediction_storage_mutable(model,x)
+    class is(dense_transformer)
+      response=model%bridge_response_mutable(x,'predict')
+      call require(allocated(response%values),'target regressor prediction must be an array')
+      values=response%values
+    type is(target_regressor_bundle)
+      allocate(values(x%n_rows(),size(model%estimators_)))
+      do j=1,size(model%estimators_)
+        block
+          real(dp),allocatable::column(:,:)
+          column=mutable_target_base(model%estimators_(j)%model_,x)
+          call require(size(column,2)==1,'independent target regressor must return one output')
+          values(:,j)=column(:,1)
+        end block
+      end do
+    class default
+      if(matrix_regressor_supported(model))then
+        if(allocated(x%dense))then
+          values=predict_matrix_regressor(model,x%dense)
+        else
+          values=predict_matrix_regressor(model,x%sparse)
+        end if
+      else
+        if(allocated(x%dense))then
+          vector=regression(model,x%dense)
+        else
+          vector=sparse_regression(model,x%sparse)
+        end if
+        values=reshape(vector,[size(vector),1])
+      end if
+    end select
+  end function
+  recursive function target_transformed_storage_mutable(self,x)result(values)
+    class(transformed_target_regressor),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    call require(allocated(self%regressor_).and.allocated(self%transformer_),'TransformedTargetRegressor is not fitted')
+    if(allocated(x%dense))then
+      call check_x(x%dense)
+    else
+      call check_csr_features(x%sparse)
+    end if
+    call require(x%n_cols()==self%n_features_in_,'TransformedTargetRegressor query feature width mismatch')
+    values=mutable_target_base(self%regressor_,x)
+  end function
+  recursive function target_prediction_storage_mutable(self,x)result(values)
+    class(transformed_target_regressor),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:),transformed(:,:)
+    transformed=target_transformed_storage_mutable(self,x)
+    values=target_map(self%transformer_,transformed,.true.)
+  end function
+  recursive function target_response_mutable(self,x,method)result(response)
+    class(transformed_target_regressor),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    character(*),intent(in)::method
+    type(matrix_prediction)::response
+    call require(method=='predict','TransformedTargetRegressor has no requested response method')
+    response=self%bridge_metadata();response%values=target_prediction_storage_mutable(self,x)
+  end function
+  recursive real(dp)function target_score_storage_mutable(self,x,y,sample_weight,vector_target)result(value)
+    class(transformed_target_regressor),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    real(dp),optional,intent(in)::y(:,:),sample_weight(:)
+    logical,optional,intent(in)::vector_target
+    real(dp),allocatable::prediction(:,:),scores(:)
+    integer::j
+    call require(present(y),'TransformedTargetRegressor score requires targets')
+    prediction=target_prediction_storage_mutable(self,x)
+    call require(all(shape(prediction)==shape(y)),'TransformedTargetRegressor score output shape mismatch')
+    call require(size(y,2)>0,'TransformedTargetRegressor score needs an output')
+    allocate(scores(size(y,2)))
+    do j=1,size(y,2)
+      scores(j)=regression_score(y(:,j),prediction(:,j),sample_weight,'TransformedTargetRegressor')
+    end do
+    value=ieee_mean(scores)
+  end function
+  recursive function target_vector_dense_mutable(self,x)result(values)
+    class(transformed_target_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:)
+    type(composition_matrix)::input
+    real(dp),allocatable::matrix(:,:)
+    input%dense=x
+    matrix=target_prediction_storage_mutable(self,input)
+    call require(size(matrix,2)==1,'TransformedTargetRegressor vector prediction requires one output')
+    values=matrix(:,1)
+  end function
+  recursive function target_vector_csr_mutable(self,x)result(values)
+    class(transformed_target_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:)
+    type(composition_matrix)::input
+    real(dp),allocatable::matrix(:,:)
+    input%sparse=x
+    matrix=target_prediction_storage_mutable(self,input)
+    call require(size(matrix,2)==1,'TransformedTargetRegressor vector prediction requires one output')
+    values=matrix(:,1)
+  end function
+  recursive function target_matrix_dense_mutable(self,x)result(values)
+    class(transformed_target_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    input%dense=x
+    values=target_prediction_storage_mutable(self,input)
+  end function
+  recursive function target_matrix_csr_mutable(self,x)result(values)
+    class(transformed_target_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    input%sparse=x
+    values=target_prediction_storage_mutable(self,input)
+  end function
+  recursive function target_transformed_dense_mutable(self,x)result(values)
+    class(transformed_target_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    input%dense=x
+    values=target_transformed_storage_mutable(self,input)
+  end function
+  recursive function target_transformed_csr_mutable(self,x)result(values)
+    class(transformed_target_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(composition_matrix)::input
+    input%sparse=x
+    values=target_transformed_storage_mutable(self,input)
+  end function
+  recursive real(dp)function target_score_dense_vector_mutable(self,x,y,sample_weight)result(value)
+    class(transformed_target_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x
+    value=self%bridge_score_mutable(input,reshape(y,[size(y),1]),sample_weight,.true.)
+  end function
+  recursive real(dp)function target_score_dense_matrix_mutable(self,x,y,sample_weight)result(value)
+    class(transformed_target_regressor),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%dense=x
+    value=self%bridge_score_mutable(input,y,sample_weight,.false.)
+  end function
+  recursive real(dp)function target_score_csr_vector_mutable(self,x,y,sample_weight)result(value)
+    class(transformed_target_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x
+    value=self%bridge_score_mutable(input,reshape(y,[size(y),1]),sample_weight,.true.)
+  end function
+  recursive real(dp)function target_score_csr_matrix_mutable(self,x,y,sample_weight)result(value)
+    class(transformed_target_regressor),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    type(composition_matrix)::input
+    input%sparse=x
+    value=self%bridge_score_mutable(input,y,sample_weight,.false.)
+  end function
   subroutine transformer_fit(model,y)
     class(*), intent(inout) :: model
     real(dp), intent(in) :: y(:,:)

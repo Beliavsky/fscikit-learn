@@ -22930,3 +22930,36 @@ a one-step Pipeline for supported searches. No direct-search extension is
 claimed. Mutable transformed-target and feature-selection wrapper internals
 remain separate work. Native wrapper value-copy/rebinding adaptations from
 the preceding frozen integration still apply.
+
+
+### Stateful TransformedTargetRegressor queries (2026-12-12)
+
+TransformedTargetRegressor now provides dense/CSR predict_mutable,
+predict_matrix_mutable, transformed_predict_mutable and score_mutable.
+These methods query the actual fitted regressor_ with intent(inout), so a
+posterior IterativeImputer inside a regressor Pipeline advances its learned
+random state once per requested prediction. The inverse target transform is
+applied once to each prediction; transformed_predict_mutable returns the
+regressor response before that inverse. Vector and matrix query bindings
+retain the existing typed API, including singleton matrix targets. Weighted
+R2 scoring averages output scores uniformly and consumes one prediction.
+
+Pipeline terminal regression prediction/scoring, FrozenEstimator wrapping a
+fitted target regressor, and GridSearchCV fold scoring/refit queries delegate
+to the same mutable owner. Nested target regressors are supported. Named and
+configured scorers retain Source's processed-response cache per method;
+test/train calls and separate public best-estimator queries have fresh caches.
+Custom readonly scorer callbacks retain their existing contract and precedence.
+FrozenEstimator used as the inner regressor accepts regression fitting as a
+fitted-state-checked no-op, preserving its live fitted target. Linear models
+fitted with matrix targets are recognized as fitted, retain their target rank,
+and use their matrix prediction storage.
+
+The mutable suffix is an original Fortran ownership adapter for sklearn
+behavior, not an additional estimator algorithm. Existing readonly methods
+continue to reject posterior transformations that require mutable composition.
+CSR remains conditional on the inner model: sparse scaler/Ridge pipelines
+are supported; IterativeImputer requires dense input. Python duck typing,
+metadata routing and arbitrary custom estimators are not implied by these
+bindings. Direct GridSearchCV(FrozenEstimator) retains the separately documented
+sklearn 1.6.1 failure; a one-step Pipeline is the supported frozen search route.

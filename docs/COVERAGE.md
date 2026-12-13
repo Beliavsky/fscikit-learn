@@ -33575,3 +33575,28 @@ No API extension is substituted for Source's direct frozen-search failure;
 the supported Pipeline route is used. Initial overload/fixture failures
 remain identified in VALIDATION.md. Full owned-workspace cleanup removed
 1417149297 logical bytes; all 3909 retained evidence hashes passed afterward.
+
+
+### Stateful transformed-target prediction and scoring (2026-12-12)
+
+TransformedTargetRegressor now delegates mutable dense/CSR predictions and
+weighted R2 scoring through its actual fitted regressor. Posterior imputation
+inside nested regressor Pipelines is preserved through outer Pipeline,
+FrozenEstimator and GridSearchCV queries/scorers. Target inverse transforms
+run once per prediction, and typed vector/matrix responses retain original
+rank metadata. Frozen inner regressors accept no-op fitting; fitted linear
+models with matrix targets are recognized and use matrix predictions.
+
+Both checked and optimized changed-module profiles passed 10 suites, three
+native guards and 360 new sklearn 1.6.1 configurations. Each also passed 96
+retained frozen predictors, 144 mutable searches, 480 target contracts (292
+accepted, 188 expected rejections; 1752 groups), and 88 target searches (704
+groups). New comparison gates remain rtol=2e-9, atol=2e-10, with maximum finite
+difference 8.149072527885437e-10 in both profiles and no qualifications.
+
+This adds composition/API fidelity, not another estimator name or external
+algorithm. Selection-wrapper mutable internals, broader metadata routing,
+custom Python estimator protocols and other documented storage/numerical gaps
+remain. The entire owned build workspace was removed after validation;
+1406992863 logical bytes were reclaimed and 4806 retained evidence hashes
+passed afterward. See API.md and VALIDATION.md for scope and reproduction.
