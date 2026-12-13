@@ -32,6 +32,7 @@ module sklearn_transformer_protocol
     procedure :: bridge_fit_regression=>protocol_fit_regression
     procedure :: bridge_fit_classification_matrix=>protocol_fit_classification_matrix
     procedure :: bridge_fit_classification=>protocol_fit_classification
+    procedure :: bridge_allows_nan=>protocol_false
     procedure :: bridge_pairwise=>protocol_false
     procedure :: bridge_regression=>protocol_regression
     procedure :: bridge_kind=>protocol_zero

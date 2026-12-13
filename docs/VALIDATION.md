@@ -13731,3 +13731,44 @@ before cleanup. The owned workspace was removed (1149718043 logical bytes).
 All 3448 retained evidence hashes passed afterward; status=passed,
 workspace_removed=true, post_cleanup_hash_audit=passed. Other composed tags
 and broader failure recovery remain separate work.
+
+
+### Frozen ensemble selector validation (2026-12-12)
+
+Run validation/build_frozen_ensemble_selection.py, then
+validation/check_frozen_ensemble_selection.py with the pinned toolchain and
+sklearn 1.6.1. The checked fpm consumer imports the public sklearn facade
+and passed 11 suites. The checker recompiles transformer protocol, sequential
+selection and frozen modules at O3, verifies equal public module hashes,
+and runs both profiles. Each passed 11 suites, two guards, 160 new Source
+cases, 112 retained stateful cases and 288 retained composed-base cases.
+The new corpus kept 2e-8 relative/2e-9 absolute gates; maximum absolute
+error was 2.220446049250313e-16. All native before/after prediction arrays
+were also independently checked for exact equality in each profile.
+
+New vector ensemble cases cover DecisionTree, histogram gradient boosting,
+RandomForest, Bagging and ExtraTrees regression/classification, nested frozen
+wrappers, NaNs, finite CSR/CSC subsets, three original feature widths and
+forward/backward selection with default/regression/ROC-AUC/log-loss scoring.
+Fitted metadata, method availability, class labels, probabilities, log
+probabilities and decisions are compared where Source supplies them.
+Source warning examples are retained: 120 cases/profile have expected scoring
+failures caused by incompatible subsets, and native selections agree.
+Zero-probability log warnings retain matching negative-infinity outputs.
+Guards check direct invalid-width rejection and live mutation to a strict
+wrapped criterion, with no floating-point trap/runtime error. A positive
+method check verifies histogram log-probability absence.
+
+Reports are in validation/results/frozen_ensemble_selection.
+initial_frozen_tags_width retains the original NaN gate and nonrecoverable
+width-score failures. initial_missing_facade retains the corrected consumer
+import failure: individual-module tests did not force sklearn.mod generation.
+The smoke consumer now imports the facade explicitly. The remaining broader
+storage/nonfinite scoring recovery and composed tag contracts are not
+claimed complete. New ensemble comparisons use vector targets; additional
+multioutput frozen comparisons remain work.
+
+All 547 captured inputs, 346 artifacts and 28 binary hashes passed
+before deleting the complete owned workspace (1241565861 logical bytes).
+All 3757 retained evidence hashes passed afterward; status=passed,
+workspace_removed=true, post_cleanup_hash_audit=passed.

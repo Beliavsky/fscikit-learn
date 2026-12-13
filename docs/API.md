@@ -23160,3 +23160,32 @@ Pipeline's finite-only tag in sklearn 1.6.1 is preserved even for a pipeline
 whose steps accept NaNs. FrozenEstimator and other composed/dynamic tag
 contracts beyond the supported families remain work, along with broader
 fit/scoring failure recovery and metadata-routing APIs.
+
+
+### Frozen ensemble tags and selector scoring (2026-12-12)
+
+FrozenEstimator now forwards its wrapped estimator's missing-value tag through
+the internal composition bridge, including nested frozen wrappers. The
+supported tree, forest, histogram boosting and bagging tag families use the
+same Source criterion rules as the selectors above. Pipeline keeps its
+finite-only tag in sklearn 1.6.1. The new bridge method defaults to false
+for compositions that do not declare a different tag.
+
+Frozen histogram/forest/bagging metadata now reports fitted status, estimator
+kind and feature width. Forest/bagging regression and classifier predictions,
+probabilities, decisions and class metadata use the shared typed adapters.
+Method availability follows the actual wrapped estimator, including the
+absence of predict_log_proba on histogram classifiers. Learned multioutput
+widths are reflected in tree/forest/bagging response-rank metadata.
+
+SequentialFeatureSelector compares a composed model's known fitted input
+width with its query subset before built-in scoring. A mismatch yields a
+quiet NaN fold, matching Source cross-validation scoring failures while
+FrozenEstimator retains its original fit. Custom score callbacks run before
+this check and keep their own input contract. Direct frozen prediction still
+validates and rejects a width mismatch. Frozen fit/reset remains a no-op for
+a fitted wrapped estimator; shared fitted state is preserved.
+
+These changes cover supported ensemble delegates and width-based scoring
+recovery. Other composed/dynamic tags, unsupported storage/nonfinite query
+failures and broader fit/scoring exception recovery remain work.

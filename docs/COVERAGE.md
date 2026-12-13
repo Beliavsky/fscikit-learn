@@ -33760,3 +33760,31 @@ all 3448 retained evidence hashes passed afterward. FrozenEstimator and
 other composed/dynamic tags beyond the supported families, broader fit/score
 failure recovery and metadata-routing APIs remain work. Pipeline's strict
 tag in sklearn 1.6.1 was preserved and checked explicitly.
+
+
+### Frozen ensemble metadata and sequential scoring (2026-12-12)
+
+FrozenEstimator now relays supported leaf/ensemble missing-value tags,
+including nested frozen wrappers. Histogram, forest and bagging fitted/kind/
+feature metadata and vector prediction/class/probability/decision adapters
+are supported. Histogram classifier method availability no longer invents
+predict_log_proba. Sequential selection checks known fitted feature widths
+before built-in composed scoring and returns quiet NaN folds for mismatches.
+Custom score callbacks keep precedence, while direct frozen predictions
+still reject invalid widths. The wrapped fitted estimator remains shared.
+
+Both checked and optimized profiles passed 11 suites, two Source-matched
+guards and 160 new comparisons across ten tree, forest, histogram and bagging
+types. Cases include NaNs, finite sparse subsets, nested wrappers, forward/
+backward selection, three original feature widths and named class/regression
+scorers. Maximum absolute error was 2.220446049250313e-16. Each profile
+matched 120 configurations with expected Source scoring failures and had
+exactly unchanged native before/after prediction snapshots in all 160 cases.
+Each also passed 112 retained stateful and 288 composed-base selector cases.
+
+No estimator name, dependency or external algorithm was added. The owned
+workspace was removed (1241565861 logical bytes); all 3757 retained
+evidence hashes passed afterward. Other composed/dynamic tags, unsupported
+storage/nonfinite scoring failures, broader exception recovery and additional
+multioutput frozen comparisons remain work. This supersedes the earlier
+FrozenEstimator tag limitation within the supported families above.

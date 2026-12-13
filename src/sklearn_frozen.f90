@@ -1,11 +1,15 @@
 ! FrozenEstimator contracts: sklearn 1.6.1 frozen/_frozen.py (BSD-3-Clause).
 ! Typed live-reference/bridge adapters are original MIT contributions.
 module sklearn_frozen
+  use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_regressor,hist_gradient_boosting_classifier
+  use sklearn_forest_core,only:random_forest_regressor,random_forest_classifier
+  use sklearn_bagging,only:bagging_regressor,bagging_classifier
+  use sklearn_recursive_bases,only:recursive_supported,recursive_allows_nan,recursive_regression,recursive_labels,recursive_probabilities,recursive_decisions
   use sklearn_density,only:kernel_density
   use sklearn_compose,only:transformed_target_regressor
   use sklearn_response_storage,only:matrix_prediction
   use sklearn_probability_storage,only:multioutput_probability
-  use sklearn_matrix_classification,only:matrix_classifier_supported,classifier_matrix_response,classifier_metadata
+  use sklearn_matrix_classification,only:matrix_classifier_supported,classifier_matrix_response,classifier_metadata,matrix_classifier_method
   use sklearn_matrix_regression,only:matrix_regressor_supported,predict_matrix_regressor
   use sklearn_sparse_base_dispatch,only:sparse_regression
   use sklearn_metrics,only:r2_score
@@ -105,6 +109,7 @@ module sklearn_frozen
     procedure :: has_method=>frozen_supports
     procedure :: bridge_supports=>frozen_supports
     procedure :: bridge_kind=>frozen_kind
+    procedure :: bridge_allows_nan=>frozen_allows_nan
     procedure :: bridge_pairwise=>frozen_pairwise
     procedure :: bridge_fit_unsupervised=>frozen_fit_unsupervised
     procedure :: bridge_fit_regression=>frozen_fit_regression
@@ -153,11 +158,24 @@ module sklearn_frozen
       score_csr,score_csr_real,score_csr_integer,score_csr_matrix,score_csr_integer_matrix
   end type
 contains
+  recursive logical function frozen_allows_nan(self)result(ok)
+    class(frozen_estimator),intent(in)::self
+    ok=.false.;if(.not.associated(self%estimator))return
+    select type(model=>self%estimator)
+    class is(dense_transformer);ok=model%bridge_allows_nan()
+    class default;ok=recursive_allows_nan(model)
+    end select
+  end function
   recursive integer function frozen_target_rank(self)result(rank)
     class(frozen_estimator),intent(in)::self
     rank=1
     if(.not.associated(self%estimator))return
     select type(model=>self%estimator)
+    class is(decision_tree_regressor);if(model%n_outputs_>1)rank=2
+    class is(decision_tree_classifier);if(model%n_outputs_>1)rank=2
+    class is(random_forest_regressor);if(model%n_outputs_>1)rank=2
+    class is(random_forest_classifier);if(model%n_outputs_>1)rank=2
+    type is(bagging_regressor);if(model%n_outputs_>1)rank=2
     type is(transformed_target_regressor);rank=model%bridge_target_rank()
     class is(linear_regression);rank=merge(2,1,model%matrix_target_)
     class is(dense_transformer);rank=model%bridge_target_rank()
@@ -221,7 +239,7 @@ contains
           response%values=self%predict_matrix(x%dense)
         end if
       else
-        vector=sparse_regression(self%estimator,x%sparse);response%values=reshape(vector,[size(vector),1])
+        vector=recursive_regression(self%estimator,stored=x%sparse);response%values=reshape(vector,[size(vector),1])
       end if
     case('predict_proba')
       response%values=self%bridge_component_proba(x);response%vector_response=.false.
@@ -353,7 +371,7 @@ contains
       else if(matrix_regressor_supported(model))then
         values=predict_matrix_regressor(model,x%sparse)
       else
-        vector=sparse_regression(model,x%sparse);values=reshape(vector,[size(vector),1])
+        vector=recursive_regression(model,stored=x%sparse);values=reshape(vector,[size(vector),1])
       end if
     end select
   end function
@@ -382,7 +400,7 @@ contains
       if(allocated(x%dense))then
         values=self%decision_function(x%dense)
       else
-        values=sparse_decisions(self%estimator,x%sparse)
+        values=recursive_decisions(self%estimator,stored=x%sparse)
       endif
     end select
   end function
@@ -402,6 +420,12 @@ contains
       ok=kmeans_fitted(model);return
     end if
     select type(model)
+    type is(hist_gradient_boosting_regressor);ok=allocated(model%predictors_)
+    type is(hist_gradient_boosting_classifier);ok=allocated(model%predictors_)
+    class is(random_forest_regressor);ok=allocated(model%estimators_)
+    class is(random_forest_classifier);ok=allocated(model%estimators_)
+    type is(bagging_regressor);ok=allocated(model%estimators_)
+    type is(bagging_classifier);ok=allocated(model%estimators_)
     type is(kernel_density);ok=allocated(model%x_)
     type is(transformed_target_regressor);ok=allocated(model%regressor_).and.allocated(model%transformer_)
     class is(dense_transformer);ok=model%is_fitted()
@@ -459,8 +483,8 @@ contains
     type is(mlp_classifier);kind=1
     type is(mlp_regressor);kind=2
     class default
-      if(base_supported(model,.true.)) kind=1
-      if(base_supported(model,.false.)) kind=2
+      if(recursive_supported(model,.true.)) kind=1
+      if(recursive_supported(model,.false.)) kind=2
     end select
   end function
   recursive integer function frozen_model_features(model) result(n)
@@ -473,6 +497,12 @@ contains
       n=kmeans_features(model);return
     end if
     select type(model)
+    type is(hist_gradient_boosting_regressor);n=model%n_features_in_
+    type is(hist_gradient_boosting_classifier);n=model%n_features_in_
+    class is(random_forest_regressor);n=model%n_features_in_
+    class is(random_forest_classifier);n=model%n_features_in_
+    type is(bagging_regressor);n=model%n_features_in_
+    type is(bagging_classifier);n=model%n_features_in_
     type is(kernel_density);n=model%n_features_in_
     type is(gaussian_process_classifier);n=model%n_features_in_
     type is(gaussian_process_regressor);n=model%n_features_in_
@@ -590,9 +620,9 @@ contains
       type is(bayesian_gaussian_mixture);ok=name=='predict_proba'
       type is(mlp_classifier);ok=.true.
       type is(kneighbors_classifier);ok=name=='predict_proba'
-      class default;ok=base_proba(model)
+      class default;ok=matrix_classifier_method(model,name)
       end select
-    case('decision_function');ok=base_decision(self%estimator)
+    case('decision_function');ok=matrix_classifier_method(self%estimator,name)
     end select
   end function
   subroutine ready(self,name)
@@ -679,7 +709,7 @@ contains
         if(allocated(x%dense))then
           values=self%predict_proba(x%dense)
         else
-          values=sparse_probabilities(self%estimator,x%sparse)
+          values=recursive_probabilities(self%estimator,stored=x%sparse)
         endif
       end select
       return
@@ -706,7 +736,7 @@ contains
     type is(transformed_target_regressor);y=model%predict(x)
     class is(dense_transformer);y=model%bridge_predict(x)
     type is(mlp_regressor);y=model%predict(x)
-    class default;y=regression(model,x)
+    class default;y=recursive_regression(model,x=x)
     end select
   end function
   recursive function frozen_labels(self,x) result(y)
@@ -726,7 +756,7 @@ contains
     type is(bayesian_gaussian_mixture);y=model%predict(x)
     class is(dense_transformer);y=model%bridge_labels(x)
     type is(mlp_classifier);y=model%predict(x)
-    class default;y=labels(model,x)
+    class default;y=recursive_labels(model,x=x)
     end select
   end function
   recursive function frozen_matrix(self,x) result(y)
@@ -746,7 +776,7 @@ contains
     class is(dense_transformer);y=model%bridge_matrix(x)
     type is(mlp_regressor);y=model%predict_multioutput(x)
     type is(kneighbors_regressor);y=model%predict_matrix(x)
-    class default;v=regression(model,x);y=reshape(v,[size(v),1])
+    class default;v=recursive_regression(model,x=x);y=reshape(v,[size(v),1])
     end select
   end function
   recursive function frozen_indicator(self,x) result(y)
@@ -770,7 +800,7 @@ contains
     type is(bayesian_gaussian_mixture);y=model%predict_proba(x)
     class is(dense_transformer);y=model%bridge_proba(x)
     type is(mlp_classifier);y=model%predict_proba(x)
-    class default;y=probabilities(model,x)
+    class default;y=recursive_probabilities(model,x=x)
     end select
   end function
   recursive function frozen_log_proba(self,x) result(y)
@@ -780,6 +810,8 @@ contains
     integer :: i,j
     call ready(self,'predict_log_proba')
     select type(model=>self%estimator)
+    class is(random_forest_classifier);y=model%predict_log_proba(x);return
+    type is(bagging_classifier);y=model%predict_log_proba(x);return
     class is(quadratic_discriminant_analysis);y=model%predict_log_proba(x);return
     class is(dense_transformer);y=model%bridge_log_proba(x);return
     type is(gaussian_nb);y=model%predict_log_proba(x);return
@@ -806,7 +838,7 @@ contains
     call ready(self,'decision_function')
     select type(model=>self%estimator)
     class is(dense_transformer);y=model%bridge_decision(x)
-    class default;y=decisions(model,x)
+    class default;y=recursive_decisions(model,x=x)
     end select
   end function
   recursive function frozen_classes(self) result(values)
@@ -815,6 +847,9 @@ contains
     call require(self%is_fitted(),'FrozenEstimator wrapped estimator is not fitted')
     call require(self%bridge_kind()==1,'frozen estimator is not a classifier')
     select type(model=>self%estimator)
+    class is(random_forest_classifier)
+      call require(model%n_outputs_==1,'use frozen class metadata for multioutput forests');values=model%classes_
+    type is(bagging_classifier);values=model%classes_
     class is(dense_transformer);values=model%bridge_classes()
     type is(mlp_classifier);values=model%classes_
     class default;values=base_classes(model)

@@ -123,10 +123,17 @@ contains
     call require(value>0.and.value<=1,'SequentialFeatureSelector fraction must lie in (0,1]')
     self%feature_fraction=value;self%use_fraction=.true.
   end subroutine
+  logical function estimator_allows_nan(model)result(ok)
+    class(*),intent(in)::model
+    ok=recursive_allows_nan(model)
+    select type(model)
+    class is(dense_transformer);ok=model%bridge_allows_nan()
+    end select
+  end function
   logical function transform_allows_nan(self)result(ok)
     class(sequential_feature_selector),intent(in)::self
     ok=self%allow_nan_
-    if(allocated(self%estimator).and..not.self%fit_override_)ok=recursive_allows_nan(self%estimator)
+    if(allocated(self%estimator).and..not.self%fit_override_)ok=estimator_allows_nan(self%estimator)
   end function
   subroutine values_valid(values,allow_nan)
     real(dp),intent(in)::values(:)
@@ -194,7 +201,7 @@ contains
     else
       call require(recursive_supported(estimator,classifier).or.composed_supported(estimator,classifier),'unsupported SequentialFeatureSelector base')
     endif
-    self%allow_nan_=recursive_allows_nan(estimator)
+    self%allow_nan_=estimator_allows_nan(estimator)
     if(present(stored))then
       call stored%validate();call values_valid(stored%data,self%allow_nan_)
     else
@@ -455,6 +462,14 @@ contains
           score=self%score_function(model,test%dense,test%sparse,yr=truth(:,1))
         endif
         return
+      endif
+    endif
+    ! Frozen estimators retain their original fitted width. Source scorers
+    ! convert prediction-width errors into NaN folds; callbacks above own
+    ! their input contract and must still run on the original subset.
+    if(model%bridge_features()>0)then
+      if(model%bridge_features()/=test%n_cols())then
+        score=ieee_value(0._dp,ieee_quiet_nan);return
       endif
     endif
     if(self%scoring=='auto')then

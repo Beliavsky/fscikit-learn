@@ -5516,3 +5516,10 @@ Sequential ensemble missing-value adapters (2026-12-12) follow scikit-learn
 ensemble/_bagging.py tag/clone behavior. The existing scikit-learn
 BSD-3-Clause notice applies. Native typed tag/override dispatch and tests
 are original MIT integration; all upstream notices remain retained.
+
+
+Frozen ensemble composition adapters (2026-12-12) follow scikit-learn 1.6.1
+frozen/_frozen.py, feature_selection/_sequential.py, utils/_tags.py and
+model_selection/_validation.py. The existing scikit-learn BSD-3-Clause notice
+applies. Native typed metadata/tag bridges and quiet-NaN scoring recovery
+are original MIT integration; upstream notices remain retained.

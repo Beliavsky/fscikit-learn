@@ -25499,3 +25499,7 @@ Both profiles passed 12 suites, 7 guards, 128 new and 34 retained Source compari
 
 2026-12-12: sequential ensemble tag/transform contracts and unweighted histogram/bagging adapters completed.
 Both profiles passed 11 suites, 6 guards, 120 new exact public-output cases and 400 retained cases. Inputs/artifacts/binaries/evidence 544/344/28/3448; removed owned workspace 1149718043 logical bytes. Initial tag and unweighted dispatch failures retained. Frozen/composed dynamic tags, broader recovery and metadata APIs remain.
+
+
+2026-12-12: frozen ensemble tag/metadata/delegates and sequential scoring-width recovery completed.
+Both profiles passed 11 suites, 2 guards, 160 new cases (120 expected score-failure configurations) and 400 retained cases. Max error 2.220446049250313e-16; all 160 before/after prediction arrays exactly unchanged/profile. Inputs/artifacts/binaries/evidence 547/346/28/3757; removed owned workspace 1241565861 logical bytes. Initial tag/width and facade-import failures retained. Broader dynamic tags, storage/nonfinite recovery and multioutput comparisons remain.
