@@ -1,4 +1,7 @@
 module sklearn_linear_model
+  use sklearn_kernel_svm,only:svr,nu_svr
+  use sklearn_linear_svm,only:linear_svr
+  use sklearn_svm_clone,only:reset_svm_regression_clone
   use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_feature_storage,only:composition_matrix
   use sklearn_response_storage,only:matrix_prediction
@@ -1481,6 +1484,10 @@ contains
       select type(model=>self%base_estimator_)
       type is(ransac_regressor)
         call ransac_validate_csc_query(model,x)
+      type is(linear_svr)
+        call require(all(ieee_is_finite(x%data)),'LinearSVR CSC query data must be finite')
+      type is(quantile_regressor)
+        call require(all(ieee_is_finite(x%data)),'QuantileRegressor CSC query data must be finite')
       class is(elastic_net)
         ! Coordinate estimators convert query storage to CSR before validation.
         continue
@@ -1554,6 +1561,10 @@ contains
       rank=1;if(model%n_targets_>1)rank=2
     class is(elastic_net)
       rank=1;if(model%n_targets_>1)rank=2
+    type is(svr);rank=1
+    type is(nu_svr);rank=1
+    type is(linear_svr);rank=1
+    type is(quantile_regressor);rank=1
     type is(bayesian_ridge);rank=1
     type is(ard_regression);rank=1
     class is(tweedie_regressor);rank=1
@@ -1610,6 +1621,7 @@ contains
     type(bayesian_ridge)::bayes
     type(ard_regression)::ard
     type(huber_regressor)::huber
+    type(quantile_regressor)::quantile
     select type(prototype)
     type is(linear_regression)
       ols%fit_intercept=prototype%fit_intercept;ols%positive=prototype%positive;allocate(model,source=ols)
@@ -1655,6 +1667,16 @@ contains
         model%alpha=prototype%alpha;model%tol=prototype%tol;model%max_iter=prototype%max_iter
         model%warm_start=prototype%warm_start
       end select
+    type is(svr)
+      allocate(model,source=prototype);call reset_svm_regression_clone(model)
+    type is(nu_svr)
+      allocate(model,source=prototype);call reset_svm_regression_clone(model)
+    type is(linear_svr)
+      allocate(model,source=prototype);call reset_svm_regression_clone(model)
+    type is(quantile_regressor)
+      quantile%quantile=prototype%quantile;quantile%alpha=prototype%alpha
+      quantile%fit_intercept=prototype%fit_intercept;quantile%tol=prototype%tol
+      quantile%max_iter=prototype%max_iter;allocate(model,source=quantile)
     class is(dense_transformer)
       call require(prototype%bridge_kind()==2.and.prototype%bridge_supports('fit_regression'),'RANSAC base must be a supervised regressor')
       allocate(model,source=prototype)
@@ -1673,6 +1695,34 @@ contains
     real(dp),optional,intent(in)::weights(:)
     type(legacy_random_state),optional,target,intent(inout)::rng_state
     select type(model)
+    type is(svr)
+      call require(size(y,2)==1,'RANSAC base requires a single target')
+      if(allocated(x%dense))then
+        call model%fit(x%dense,y(:,1),weights)
+      else
+        call model%fit(x%sparse,y(:,1),weights)
+      endif
+    type is(nu_svr)
+      call require(size(y,2)==1,'RANSAC base requires a single target')
+      if(allocated(x%dense))then
+        call model%fit(x%dense,y(:,1),weights)
+      else
+        call model%fit(x%sparse,y(:,1),weights)
+      endif
+    type is(linear_svr)
+      call require(size(y,2)==1,'RANSAC base requires a single target')
+      if(allocated(x%dense))then
+        call model%fit(x%dense,y(:,1),weights,rng_state)
+      else
+        call model%fit(x%sparse,y(:,1),weights,rng_state)
+      endif
+    type is(quantile_regressor)
+      call require(size(y,2)==1,'RANSAC base requires a single target')
+      if(allocated(x%dense))then
+        call model%fit(x%dense,y(:,1),weights)
+      else
+        call model%fit(x%sparse,y(:,1),weights)
+      endif
     type is(ridge)
       if(allocated(x%dense))then
         call ridge_fit_common(model,y,matrix_target,weights,dense=x%dense,rng_state=rng_state)
@@ -1732,12 +1782,46 @@ contains
     prediction=ransac_scalar_prediction(model,x)
     value=r2_score(y(:,1),prediction(:,1),sample_weight=weights)
   end function
+  recursive function ransac_other_prediction(model,x)result(values)
+    class(*),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    if(allocated(x%dense))then
+      select type(model)
+      type is(svr);values=reshape(model%predict(x%dense),[size(x%dense,1),1])
+      type is(nu_svr);values=reshape(model%predict(x%dense),[size(x%dense,1),1])
+      type is(linear_svr);values=reshape(model%predict(x%dense),[size(x%dense,1),1])
+      type is(quantile_regressor);values=reshape(model%predict(x%dense),[size(x%dense,1),1])
+      end select
+    else
+      select type(model)
+      type is(svr);values=reshape(model%predict(x%sparse),[x%sparse%n_rows,1])
+      type is(nu_svr);values=reshape(model%predict(x%sparse),[x%sparse%n_rows,1])
+      type is(linear_svr);values=reshape(model%predict(x%sparse),[x%sparse%n_rows,1])
+      type is(quantile_regressor);values=reshape(model%predict(x%sparse),[x%sparse%n_rows,1])
+      end select
+    endif
+  end function
+  recursive real(dp)function ransac_other_r2(model,x,y,weights)result(value)
+    class(*),intent(in)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    real(dp),optional,intent(in)::weights(:)
+    real(dp),allocatable::prediction(:,:)
+    call require(size(y,2)==1,'single-output RANSAC base score requires one target column')
+    prediction=ransac_other_prediction(model,x)
+    value=r2_score(y(:,1),prediction(:,1),sample_weight=weights)
+  end function
   recursive function ransac_base_prediction(model,x)result(values)
     class(*),intent(in)::model
     type(composition_matrix),intent(in)::x
     real(dp),allocatable::values(:,:)
     type(matrix_prediction)::response
     select type(model)
+    type is(svr);values=ransac_other_prediction(model,x)
+    type is(nu_svr);values=ransac_other_prediction(model,x)
+    type is(linear_svr);values=ransac_other_prediction(model,x)
+    type is(quantile_regressor);values=ransac_other_prediction(model,x)
     type is(bayesian_ridge);values=ransac_scalar_prediction(model,x)
     type is(ard_regression);values=ransac_scalar_prediction(model,x)
     type is(huber_regressor);values=ransac_scalar_prediction(model,x)
@@ -1783,6 +1867,10 @@ contains
     logical,intent(in)::matrix_target
     real(dp),optional,intent(in)::weights(:)
     select type(model)
+    type is(svr);value=ransac_other_r2(model,x,y,weights)
+    type is(nu_svr);value=ransac_other_r2(model,x,y,weights)
+    type is(linear_svr);value=ransac_other_r2(model,x,y,weights)
+    type is(quantile_regressor);value=ransac_other_r2(model,x,y,weights)
     type is(bayesian_ridge);value=ransac_scalar_r2(model,x,y,weights)
     type is(ard_regression);value=ransac_scalar_r2(model,x,y,weights)
     type is(huber_regressor);value=ransac_scalar_r2(model,x,y,weights)

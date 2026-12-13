@@ -14374,3 +14374,51 @@ All 544 input, 346 artifact and 32 binary hashes passed. The complete verified
 owned workspace was removed (470301023 logical bytes); all 5668 evidence hashes
 passed after cleanup. An independent surviving-file audit repeated the 544
 input and 5668 evidence checks and verified the query guard diagnostics.
+
+
+### Direct RANSAC SVM/quantile integration (2026-12-13)
+
+Run validation/build_ransac_svm_quantile.py followed by
+validation/check_ransac_svm_quantile.py with the documented Windows toolchain.
+Ten public suites precede checked and four-module-O3 profiles. The raw sklearn
+1.6.1 corpus compares 432 configurations of SVR/NuSVR/LinearSVR/Quantile bases,
+vector/column/wider targets, dense/CSR/CSC inputs, two seeds, fit weights and
+three pristine/prefitted control profiles. It covers RBF/linear/polynomial
+kernels, both LinearSVR losses and primal/dual solves, and quantile levels.
+Every sampled subset is traced exactly, including errors. Masks and RANSAC
+trial/skip counters are exact; numerical gates are rtol=3e-8 and atol=3e-8.
+
+Eight repeated public LinearSVR fit sequences compare primal/dual dense/CSR
+fits with optional weights and a partially advanced shared generator. Its
+continued tail is exact. Fourteen paired rejection guards and two paired
+unused-NaN-CSC-capacity acceptance checks retain domain/format behavior.
+Existing strict SVR and LinearSVR dual/TRON validators and the 522 configured
+RANSAC fixtures retain their original gates and certificates. Inputs, binaries,
+artifacts and evidence are hashed before removing the verified complete owned
+workspace; reports remain in validation/results/ransac_svm_quantile.
+
+initial_base_gate retains the old linear-model source, compile log and native
+unsupported-base rejection, linked against current independent primitives.
+Its declarations match apart from the added private imports; compiled module
+hashes are recorded. Optimized module interfaces must match their current
+checked build hashes. No Source oracle or legacy gate is adjusted.
+
+initial_csc_tail_split retains the first complete 432-case/raw-sequence
+success and the failed guard audit. Raw Source accepts unused NaN CSC capacity
+for SVR/NuSVR, but rejects it for LinearSVR/QuantileRegressor. The final typed
+query adapter checks the latter buffers before conversion. These distinctions
+remain separate rejection and acceptance checks without altered Source data.
+
+Validation completed with ten public suites, fourteen paired rejection guards
+and two paired CSC-query acceptance checks per checked/four-module-O3 profile.
+Both passed 432 new RANSAC cases: 144 accepted, 144 matching no-consensus
+rejections and 144 matching wider-target rejections. All 156108 sampled-subset
+entries per profile matched exactly. The new maximum absolute error was
+4.884981308350689e-15 in both profiles. All eight repeated LinearSVR sequences
+matched numerically exactly, including continued RNG tails. Each profile also
+passed all 672 retained strict LinearSVR, 2616 strict SVR and 522 configured
+RANSAC cases: 3810 total at unchanged gates/certificates. All 551 input,
+347 artifact and 32 binary hashes passed. The complete verified owned
+workspace was removed (638973072 logical bytes); all 7612 evidence hashes
+passed after cleanup. An independent surviving-file audit repeated all 551
+input and 7612 evidence checks and verified the two CSC rejection diagnostics.

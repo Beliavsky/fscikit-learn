@@ -5627,3 +5627,10 @@ follow sklearn 1.6.1 linear_model/_ransac.py, _ridge.py, _sag.py and the
 existing SAG/dataset Cython contracts. Existing sklearn/NumPy notices remain
 retained. Native optional RNG forwarding, typed dispatch and integration
 validation are original MIT contributions.
+
+
+Direct RANSAC SVM/quantile integration and LinearSVR stream forwarding
+(2026-12-13) follow sklearn 1.6.1 linear_model/_ransac.py, _quantile.py,
+svm/_classes.py and _base.py. Existing sklearn, LIBSVM, LIBLINEAR and NumPy
+notices remain retained. Native constructor cloning, typed bridges and
+integration validation are original MIT contributions.

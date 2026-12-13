@@ -23442,7 +23442,8 @@ general multi-target composed return_std APIs remain work.
 ransac_regressor%base_estimator maps the sklearn estimator constructor;
 base_estimator_ owns the actual fitted configured estimator. Supported direct
 bases are LinearRegression, Ridge solvers, ElasticNet, Lasso,
-BayesianRidge, ARDRegression, HuberRegressor and Tweedie/Poisson/GammaRegressor. Supervised
+BayesianRidge, ARDRegression, HuberRegressor, Tweedie/Poisson/GammaRegressor,
+SVR, NuSVR, LinearSVR and QuantileRegressor. Supervised
 protocol bases include Pipeline, nested Pipeline, TransformedTargetRegressor
 and fitted FrozenEstimator; their leaf fit/predict/score support is retained.
 The existing estimator_ OLS snapshot and inherited OLS diagnostics remain
@@ -23469,7 +23470,7 @@ Unlisted direct base types remain unsupported; composed estimators retain their 
 Candidate prediction/scoring use mutable bridges. Public query methods keep
 the existing read-only contract; stateful base query wrappers remain work.
 
-Known vector-returning Ridge/ElasticNet/Lasso/Bayesian/ARD/Huber/tree/GLM tails preserve
+Known vector-returning Ridge/ElasticNet/Lasso/Bayesian/ARD/Huber/tree/GLM/SVM/quantile tails preserve
 sklearn's one-column RANSAC residual broadcasting, which can produce no valid consensus despite
 a valid ordinary fit. Internal prediction-rank queries distinguish this
 from OLS/target-wrapper matrix output; unknown broader rank contracts remain
@@ -23489,7 +23490,7 @@ can therefore use NaNs, explicit repairing transforms can replace NaN/Inf
 before a strict regressor, and feature-ignoring DummyRegressor graphs can
 accept such values. Strict regressors still reject unsupported input through
 their own fit/predict checks. CSC queries defer to the fitted base's feature
-domain. OLS/Ridge and direct Bayesian/ARD/Huber/GLM bases inspect the full
+domain. OLS/Ridge and direct Bayesian/ARD/Huber/GLM/LinearSVR/Quantile bases inspect the full
 allocated CSC data buffer before conversion. ElasticNet/Lasso instead convert
 to CSR before query validation and accept unused nonfinite CSC capacity.
 Composed estimators currently receive active CSC storage converted to CSR;
@@ -23574,3 +23575,32 @@ Source's mutable RandomState object is consumed internally, not exposed as a
 constructor-field replacement. Primitive public fit overloads keep their
 existing seed API. Unlisted direct estimators and other metadata/query limits
 remain as documented above.
+
+
+### Direct SVM and quantile RANSAC bases (2026-12-13)
+
+RANSAC accepts direct SVR, NuSVR, LinearSVR and QuantileRegressor constructors.
+Constructor-only SVM clones reuse the existing reset helper, preserving kernel
+controls/callback pointers and clearing learned support vectors, coefficients
+and optimization state. Quantile controls are copied into a fresh estimator.
+All four bases support one target, including column inputs that are flattened
+for fitting; outer RANSAC retains Source's vector-prediction broadcasting.
+Wider targets are rejected. Candidate/public scores use weighted or unweighted
+R2, and dense/CSR/CSC RANSAC routes retain the primitive format/domain checks.
+
+LinearSVR public dense/CSR fit overloads accept optional initialized
+legacy_random_state rng_state arguments. RANSAC passes its sampler generator
+through this argument. A LIBLINEAR seed is consumed for each fit, including
+primal TRON fits, and the dual solver continues from that seed. Omitting the
+argument preserves ordinary constructor-seeded behavior. Native constructor
+seed metadata retains its integer representation; internal shared state is
+not exposed as a replacement constructor field.
+
+SVR/NuSVR fitting and queries retain their kernel/storage contracts. RANSAC
+row subsetting does not construct square precomputed training sub-Grams.
+SVR/NuSVR CSC queries convert to active CSR storage before primitive checks,
+permitting unused nonfinite capacity; LinearSVR and QuantileRegressor inspect
+the full allocated CSC buffer and reject it. Dense-fit versus sparse-query
+restrictions remain those of the fitted kernel model.
+Quantile optimization and numerical limitations remain those documented for
+the existing primitive solver. No new algorithm outside sklearn is added.

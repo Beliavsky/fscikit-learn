@@ -34211,3 +34211,27 @@ All 544 input, 346 artifact and 32 binary hashes passed. The complete verified
 owned workspace was removed (470301023 logical bytes); all 5668 evidence hashes
 passed after cleanup. An independent surviving-file audit repeated the 544
 input and 5668 evidence checks and verified the query guard diagnostics.
+
+
+### Direct RANSAC SVM/quantile bases (2026-12-13)
+
+Added direct SVR, NuSVR, LinearSVR and QuantileRegressor cloning, scalar
+fit/predict/R2 bridges and prediction-rank dispatch. LinearSVR uses RANSAC's
+shared generator for its LIBLINEAR seed, including primal solves; public
+LinearSVR fits can also continue caller-owned streams. Existing SVM and LP
+kernels are retained. See API.md for target-rank, kernel/storage, constructor
+seed metadata and primitive numerical limits.
+
+Validation completed with ten public suites, fourteen paired rejection guards
+and two paired CSC-query acceptance checks per checked/four-module-O3 profile.
+Both passed 432 new RANSAC cases: 144 accepted, 144 matching no-consensus
+rejections and 144 matching wider-target rejections. All 156108 sampled-subset
+entries per profile matched exactly. The new maximum absolute error was
+4.884981308350689e-15 in both profiles. All eight repeated LinearSVR sequences
+matched numerically exactly, including continued RNG tails. Each profile also
+passed all 672 retained strict LinearSVR, 2616 strict SVR and 522 configured
+RANSAC cases: 3810 total at unchanged gates/certificates. All 551 input,
+347 artifact and 32 binary hashes passed. The complete verified owned
+workspace was removed (638973072 logical bytes); all 7612 evidence hashes
+passed after cleanup. An independent surviving-file audit repeated all 551
+input and 7612 evidence checks and verified the two CSC rejection diagnostics.

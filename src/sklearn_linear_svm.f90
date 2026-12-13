@@ -706,12 +706,13 @@ contains
     end do
     iterations=it-1;converged=iterations<max_iter
   end subroutine
-  logical function use_svr_dual(self,n,p)result(use_dual)
+  logical function use_svr_dual(self,n,p,shared_rng)result(use_dual)
     class(linear_svr),intent(in)::self
     integer,intent(in)::n,p
+    logical,intent(in)::shared_rng
     call require(self%loss=='epsilon_insensitive'.or.self%loss=='squared_epsilon_insensitive','invalid LinearSVR loss')
     call require(self%dual=='true'.or.self%dual=='false'.or.self%dual=='auto','invalid LinearSVR dual selector')
-    call require(self%random_state>=0,'LinearSVR random_state must be nonnegative')
+    if(.not.shared_rng)call require(self%random_state>=0,'LinearSVR random_state must be nonnegative')
     use_dual=self%dual=='true'
     if(self%dual=='auto')use_dual=n<p.or.self%loss=='epsilon_insensitive'
     call require(use_dual.or.self%loss=='squared_epsilon_insensitive', &
@@ -748,11 +749,12 @@ contains
       violation=abs(g-tube)
     end if
   end function
-  subroutine svr_dual_solve(self,x,y,w,coef)
+  subroutine svr_dual_solve(self,x,y,w,coef,rng_state)
     class(linear_svr),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:),w(:)
     real(dp),allocatable,intent(out)::coef(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(legacy_random_state)::rng,seed_rng
     integer,allocatable::rows(:),order(:)
     real(dp),allocatable::beta(:),qd(:),lambda(:),upper(:),cost(:),residual(:)
@@ -760,7 +762,11 @@ contains
     logical::modes(size(ieee_all)),flags(size(ieee_all)),squared,shrink
     integer::n,d,i,j,k,s,row,active,it,swap
     call require(x%n_cols<huge(1).or..not.self%fit_intercept,'LinearSVR synthetic feature exceeds integer range')
-    call seed_rng%seed(self%random_state);call rng%seed(seed_rng%integer_index(huge(1))-1)
+    if(present(rng_state))then
+      call rng%seed(rng_state%integer_index(huge(1))-1)
+    else
+      call seed_rng%seed(self%random_state);call rng%seed(seed_rng%integer_index(huge(1))-1)
+    endif
     rows=pack([(i,i=1,x%n_rows)],w>0);n=size(rows);d=x%n_cols+merge(1,0,self%fit_intercept)
     allocate(coef(d),beta(n),qd(n),lambda(n),upper(n),cost(n),order(n));coef=0;beta=0
     squared=self%loss=='squared_epsilon_insensitive'
@@ -969,21 +975,24 @@ contains
     value=accuracy_score(y,self%predict(x))
   end function
 
-  subroutine linear_svr_fit(self,x,y,sample_weight)
+  subroutine linear_svr_fit(self,x,y,sample_weight,rng_state)
     class(linear_svr), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), intent(in), optional :: sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
+    integer::unused_seed
     real(dp), allocatable :: w(:),coef(:)
     type(csr_matrix)::sparse
     integer :: p
     call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1])); p=size(x,2)
     call require(ieee_is_finite(self%epsilon),'nonfinite LinearSVR epsilon')
     call require(self%epsilon>=0,'LinearSVR epsilon must be nonnegative')
-    if(use_svr_dual(self,size(y),p))then
+    if(use_svr_dual(self,size(y),p,present(rng_state)))then
       sparse=csr_from_dense(x)
       call sparse_setup(sparse,self%c,self%tol,self%intercept_scaling,self%max_iter,w,sample_weight,allow_zero_iterations=.true.)
-      call svr_dual_solve(self,sparse,y,w,coef)
+      call svr_dual_solve(self,sparse,y,w,coef,rng_state)
     else
+      if(present(rng_state))unused_seed=rng_state%integer_index(huge(1))-1
       call clear_svr_dual(self)
       sparse=csr_from_dense(x)
       call sparse_setup(sparse,self%c,self%tol,self%intercept_scaling,self%max_iter,w,sample_weight,allow_zero_iterations=.true.)
@@ -1094,20 +1103,23 @@ contains
     end do
     self%n_features_in_=p;self%n_iter_=maxval(self%n_iter_per_class_);self%converged_=all(self%converged_per_class_)
   end subroutine
-  subroutine linear_svr_fit_csr(self,x,y,sample_weight)
+  subroutine linear_svr_fit_csr(self,x,y,sample_weight,rng_state)
     class(linear_svr),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
+    integer::unused_seed
     real(dp),allocatable::w(:),coef(:)
     call check_sparse(x);call require(x%n_rows==size(y),'LinearSVR CSR target count mismatch')
     call check_x(reshape(y,[size(y),1]))
     call require(ieee_is_finite(self%epsilon),'nonfinite LinearSVR epsilon')
     call require(self%epsilon>=0,'LinearSVR epsilon must be nonnegative')
     call sparse_setup(x,self%c,self%tol,self%intercept_scaling,self%max_iter,w,sample_weight,allow_zero_iterations=.true.)
-    if(use_svr_dual(self,size(y),x%n_cols))then
-      call svr_dual_solve(self,x,y,w,coef)
+    if(use_svr_dual(self,size(y),x%n_cols,present(rng_state)))then
+      call svr_dual_solve(self,x,y,w,coef,rng_state)
     else
+      if(present(rng_state))unused_seed=rng_state%integer_index(huge(1))-1
       call clear_svr_dual(self)
       call svr_tron_solve(x,y,self%c*w,self%epsilon,self%fit_intercept,self%intercept_scaling,self%tol, &
         self%max_iter,coef,self%n_iter_,self%converged_,self%objective_,self%gradient_norm_)

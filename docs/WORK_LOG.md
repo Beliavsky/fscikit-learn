@@ -25932,3 +25932,43 @@ All 544 input, 346 artifact and 32 binary hashes passed. The complete verified
 owned workspace was removed (470301023 logical bytes); all 5668 evidence hashes
 passed after cleanup. An independent surviving-file audit repeated the 544
 input and 5668 evidence checks and verified the query guard diagnostics.
+
+
+## 2026-12-13: Direct RANSAC SVR/NuSVR/LinearSVR/Quantile bases
+
+Added direct SVR, NuSVR, LinearSVR and QuantileRegressor constructor cloning,
+single-target fit/prediction/R2 dispatch and Source vector-rank metadata.
+SVM resets reuse existing constructor-only helpers and retain kernel controls
+and callback pointers. Quantile options initialize a fresh primitive object.
+Native wide targets reject before fitting; column targets retain outer RANSAC
+broadcasting. Existing dense/CSR and kernel/storage contracts are preserved.
+
+LinearSVR dense/CSR public fits now accept an optional caller-owned legacy
+RNG. RANSAC forwards its sampler stream into the LIBLINEAR seed draw for
+both dual and primal solves. Existing independently seeded fits are unchanged.
+The native integer constructor metadata/shared-object distinction is explicit.
+
+The raw Source guard audit exposed a CSC distinction: SVR/NuSVR convert to CSR
+and accept unused NaN capacity; LinearSVR/Quantile inspect the allocated buffer
+and reject it. Preserved the initial full numerical success and failed guard
+audit, then added the missing typed checks without changing Source data or
+gates. Corrected an initial Python verifier namespace import. The old linear
+snapshot reproduced the unsupported-base rejection and its declarations were
+compared apart from new private imports. Added public smoke, subset traces,
+raw RNG sequences, fresh-fpm/checked/O3 tools, docs and attribution. Native
+additions remain MIT; existing sklearn/LIBSVM/LIBLINEAR/NumPy notices remain.
+No external algorithm beyond sklearn was introduced.
+
+Validation completed with ten public suites, fourteen paired rejection guards
+and two paired CSC-query acceptance checks per checked/four-module-O3 profile.
+Both passed 432 new RANSAC cases: 144 accepted, 144 matching no-consensus
+rejections and 144 matching wider-target rejections. All 156108 sampled-subset
+entries per profile matched exactly. The new maximum absolute error was
+4.884981308350689e-15 in both profiles. All eight repeated LinearSVR sequences
+matched numerically exactly, including continued RNG tails. Each profile also
+passed all 672 retained strict LinearSVR, 2616 strict SVR and 522 configured
+RANSAC cases: 3810 total at unchanged gates/certificates. All 551 input,
+347 artifact and 32 binary hashes passed. The complete verified owned
+workspace was removed (638973072 logical bytes); all 7612 evidence hashes
+passed after cleanup. An independent surviving-file audit repeated all 551
+input and 7612 evidence checks and verified the two CSC rejection diagnostics.
