@@ -13900,3 +13900,38 @@ new absolute error was 6.0645932720149176e-15; unchanged gates passed.
 All 537 input, 344 artifact and 22 binary hashes passed.
 The complete owned workspace was removed (678403148 logical bytes),
 and all 4806 retained evidence hashes passed after cleanup.
+
+
+### SelectFromModel Pipeline validation (2026-12-13)
+
+Run validation/build_model_selector_pipeline.py, then
+validation/check_model_selector_pipeline.py. The fresh public fpm consumer
+runs seven suites, including a selector smoke with a nested Pipeline base, public
+Pipeline, frozen supervised scores and retained leaf selectors. The checker
+recompiles protocol, model-selector and Pipeline modules at O3 in dependency
+order and requires their module hashes to match checked builds. Both
+profiles run nine explicit Source/native guards, 480 new configurations and
+276+318 retained configurations, with unchanged rtol=2e-8, atol=2e-9 gates.
+Original prototype predictions must remain exactly unchanged, in addition
+to matching Source.
+
+Results are retained in validation/results/model_selector_pipeline.
+initial_sparse_ridge_solver preserves Source's rejection of sparse Ridge
+with solver='cholesky' and an intercept. Positive sparse tests use lsqr
+with tolerance 1e-12; the unsupported combination remains an explicit
+rejection pair. Source comparisons keep default metadata routing and pass
+weights using the final named step's fit parameter. All source/toolchain
+inputs, compiled artifacts, binaries and retained evidence are hashed before
+the complete verified owned workspace is removed, followed by a second
+evidence audit. These results do not claim arbitrary Pipeline attributes
+or full metadata-routing parity.
+
+Both checked and three-module O3 profiles passed seven suites, a nested
+Pipeline prefit smoke, nine paired rejection guards, 480 new configurations
+and 594 retained selector configurations each (276 ensemble/missing-value
+plus 318 quantile/prefit cases). Prototype predictions remained exactly
+unchanged. Maximum new absolute error was 3.552713678800501e-15 at unchanged
+2e-8 relative/2e-9 absolute gates. All 541 input, 346 artifact
+and 22 binary hashes passed before removing the complete owned
+workspace (949502593 logical bytes). All 8760 retained evidence
+hashes passed again after cleanup.

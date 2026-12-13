@@ -38,6 +38,7 @@ module sklearn_transformer_protocol
     procedure :: bridge_pairwise=>protocol_false
     procedure :: bridge_regression=>protocol_regression
     procedure :: bridge_kind=>protocol_zero
+    procedure :: bridge_importances=>protocol_importances
     procedure :: bridge_features=>protocol_zero
     procedure :: bridge_supports=>protocol_supports
     procedure :: bridge_classes=>protocol_classes
@@ -80,6 +81,13 @@ module sklearn_transformer_protocol
     end function
   end interface
 contains
+  recursive function protocol_importances(self,path,norm_order)result(scores)
+    class(dense_transformer),intent(in)::self
+    character(*),intent(in)::path
+    real(dp),intent(in)::norm_order
+    real(dp),allocatable::scores(:)
+    call require(.false.,'composed estimator has no requested importance attribute')
+  end function
   recursive integer function protocol_target_rank(self)result(rank)
     class(dense_transformer),intent(in)::self
     rank=1

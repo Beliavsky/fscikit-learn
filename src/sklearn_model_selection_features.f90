@@ -1,6 +1,8 @@
 ! SelectFromModel contracts: sklearn 1.6.1 feature_selection/_from_model.py
 ! and _base.py (BSD-3-Clause). Native adapters are original MIT contributions.
 module sklearn_model_selection_features
+  use sklearn_transformer_protocol,only:dense_transformer
+  use sklearn_feature_storage,only:composition_matrix
   use sklearn_quantile,only:quantile_regressor
   use sklearn_svm,only:linear_svc,linear_svr,svc,nu_svc,svr,nu_svr,reset_svc_fit
   use sklearn_nu_classification,only:reset_nu_svc_fit
@@ -35,7 +37,7 @@ module sklearn_model_selection_features
   use,intrinsic::ieee_exceptions
   implicit none
   private
-  public :: select_from_model
+  public :: select_from_model,selector_importance_scores
   abstract interface
     subroutine model_importance_function(model,values,matrix)
       import dp
@@ -61,7 +63,7 @@ module sklearn_model_selection_features
     logical :: prefit=.false.
     character(80) :: threshold='auto'
     real(dp) :: numeric_threshold=0,norm_order=1
-    character(24) :: importance_getter='auto'
+    character(512) :: importance_getter='auto'
     integer :: max_features=-1,max_features_=-1,n_features_in_=0
     procedure(model_importance_function), pointer, nopass :: importance_func=>null()
     procedure(feature_cap_function), pointer, nopass :: max_features_func=>null()
@@ -121,6 +123,7 @@ contains
     integer,intent(in)::fallback
     n=fallback
     select type(model)
+    class is(dense_transformer);n=model%bridge_features()
     type is(quantile_regressor);n=model%n_features_in_
     class is(logistic_regression)
       if(allocated(model%coef_))n=size(model%coef_,2)
@@ -150,6 +153,42 @@ contains
     type is(bagging_classifier);n=model%n_features_in_
     end select
   end function
+  recursive subroutine composed_importances(self,model,scores)
+    class(select_from_model),intent(in)::self
+    class(*),intent(in)::model
+    real(dp),allocatable,intent(out)::scores(:)
+    if(self%importance_getter=='callback')return
+    select type(model)
+    class is(dense_transformer)
+      scores=model%bridge_importances(trim(self%importance_getter),self%norm_order)
+      call require(size(scores)>0.and.all(ieee_is_finite(scores)),'SelectFromModel composed importances must be finite and nonempty')
+      if(self%n_features_in_>0)call require(size(scores)==self%n_features_in_,'SelectFromModel importance feature count mismatch')
+    end select
+  end subroutine
+  recursive logical function fit_composed(model,x,y,vector,weights)result(done)
+    class(*),intent(inout)::model
+    type(composition_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    logical,intent(in)::vector
+    real(dp),optional,intent(in)::weights(:)
+    integer,allocatable::labels(:,:)
+    done=.false.
+    select type(model)
+    class is(dense_transformer)
+      done=.true.
+      select case(model%bridge_kind())
+      case(1)
+        labels=selector_labels(y)
+        if(vector)then
+          call model%bridge_fit_classification(x,labels(:,1),weights)
+        else
+          call model%bridge_fit_classification_matrix(x,labels,weights)
+        endif
+      case(2);call model%bridge_fit_regression(x,y,vector,weights)
+      case default;call require(.false.,'SelectFromModel composed base requires a supervised estimator')
+      end select
+    end select
+  end function
   subroutine controls(self)
     class(select_from_model), intent(in) :: self
     call require(count([associated(self%max_features_func),associated(self%max_features_csr_func), &
@@ -160,7 +199,7 @@ contains
       call require(modulo(self%norm_order,1._dp)==0,'SelectFromModel norm_order must be integral or infinite')
     end if
     call require(self%max_features>=-1,'SelectFromModel max_features must be nonnegative or -1')
-    call require(any(self%importance_getter==[character(24)::'auto','coef_','feature_importances_','callback']), &
+    call require(any(self%importance_getter==[character(24)::'auto','coef_','feature_importances_','callback']).or.index(self%importance_getter,'named_steps.')==1, &
       'SelectFromModel invalid importance_getter')
     if(self%importance_getter=='callback') then
       call require(associated(self%importance_func),'SelectFromModel importance callback is unassociated')
@@ -173,6 +212,7 @@ contains
     logical :: fitted
     fitted=base_fitted(model)
     select type(model)
+    class is(dense_transformer);fitted=model%is_fitted()
     type is(bagging_regressor);fitted=allocated(model%estimators_)
     type is(bagging_classifier);fitted=allocated(model%estimators_)
     class is(linear_regression)
@@ -197,7 +237,7 @@ contains
     end select
     call require(fitted,'SelectFromModel prefit estimator is not fitted or unsupported')
   end subroutine
-  subroutine raw_importances(self,model,values,matrix)
+  recursive subroutine raw_importances(self,model,values,matrix)
     class(select_from_model), intent(in) :: self
     class(*), intent(in) :: model
     real(dp), allocatable, intent(out) :: values(:,:)
@@ -310,21 +350,30 @@ contains
     call require(all(ieee_is_finite(values)),'SelectFromModel importances must be finite')
     if(.not.matrix) call require(size(values,1)==1,'SelectFromModel vector importances must have one row')
   end subroutine
-  function feature_importances(self) result(scores)
+  recursive function feature_importances(self) result(scores)
+    class(select_from_model),intent(in)::self
+    real(dp),allocatable::scores(:)
+    call controls(self)
+    if(allocated(self%estimator_))then
+      scores=selector_importance_scores(self,self%estimator_)
+    else
+      call require(self%prefit,'SelectFromModel is not fitted')
+      call require(allocated(self%estimator),'SelectFromModel estimator is unallocated')
+      call check_prefitted(self%estimator)
+      scores=selector_importance_scores(self,self%estimator)
+    endif
+  end function
+  recursive function selector_importance_scores(self,model)result(scores)
     class(select_from_model), intent(in) :: self
     real(dp), allocatable :: scores(:),values(:,:)
     logical :: matrix
     real(dp) :: order,scale,total
     integer :: j
+    class(*),intent(in)::model
     call controls(self)
-    if(allocated(self%estimator_)) then
-      call raw_importances(self,self%estimator_,values,matrix)
-    else
-      call require(self%prefit,'SelectFromModel is not fitted')
-      call require(allocated(self%estimator),'SelectFromModel estimator is unallocated')
-      call check_prefitted(self%estimator)
-      call raw_importances(self,self%estimator,values,matrix)
-    end if
+    call composed_importances(self,model,scores)
+    if(allocated(scores))return
+    call raw_importances(self,model,values,matrix)
     if(self%n_features_in_>0) call require(size(values,2)==self%n_features_in_, &
       'SelectFromModel importance feature count mismatch')
     allocate(scores(size(values,2)));values=abs(values);order=self%norm_order
@@ -604,7 +653,7 @@ contains
     class(select_from_model),intent(in)::self
     value=associated(self%max_features_func).or.associated(self%max_features_csr_func).or.associated(self%max_features_csc_func)
   end function
-  subroutine fit_prefit_csr(self,x,estimator,feature_names)
+  recursive subroutine fit_prefit_csr(self,x,estimator,feature_names)
     class(select_from_model),intent(inout)::self
     type(csr_matrix),intent(in)::x
     class(*),optional,intent(in)::estimator
@@ -627,7 +676,7 @@ contains
     type(csr_matrix)::z
     call self%fit(x,estimator,feature_names);z=self%transform(x)
   end function
-  subroutine fit_prefit_csc(self,x,estimator,feature_names)
+  recursive subroutine fit_prefit_csc(self,x,estimator,feature_names)
     class(select_from_model),intent(inout)::self
     type(csc_matrix),intent(in)::x
     class(*),optional,intent(in)::estimator
@@ -662,7 +711,7 @@ contains
     if(associated(self%max_features_csr_func))cap=self%max_features_csr_func(x)
     call prepare_sparse_prefit(self,x%n_cols,cap,estimator,feature_names,training=.true.)
   end subroutine
-  subroutine fit_regression_csr(self,x,y,estimator,sample_weight,feature_names)
+  recursive subroutine fit_regression_csr(self,x,y,estimator,sample_weight,feature_names)
     class(select_from_model),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -700,7 +749,7 @@ contains
     type(csr_matrix)::z
     call self%fit(x,y,estimator,sample_weight,feature_names);z=self%transform(x)
   end function
-  subroutine fit_classification_csr(self,x,y,estimator,sample_weight,feature_names)
+  recursive subroutine fit_classification_csr(self,x,y,estimator,sample_weight,feature_names)
     class(select_from_model),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -748,7 +797,7 @@ contains
     if(associated(self%max_features_csc_func))cap=self%max_features_csc_func(x)
     call prepare_sparse_prefit(self,x%n_cols,cap,estimator,feature_names,training=.true.)
   end subroutine
-  subroutine fit_regression_csc(self,x,y,estimator,sample_weight,feature_names)
+  recursive subroutine fit_regression_csc(self,x,y,estimator,sample_weight,feature_names)
     class(select_from_model),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
@@ -786,7 +835,7 @@ contains
     type(csr_matrix)::z
     call self%fit(x,y,estimator,sample_weight,feature_names);z=self%transform(x)
   end function
-  subroutine fit_classification_csc(self,x,y,estimator,sample_weight,feature_names)
+  recursive subroutine fit_classification_csc(self,x,y,estimator,sample_weight,feature_names)
     class(select_from_model),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:)
@@ -822,11 +871,17 @@ contains
     type(csr_matrix)::z
     call self%fit(x,y,estimator,sample_weight,feature_names);z=self%transform(x)
   end function
-  subroutine fit_regressor_sparse(model,x,y,weights)
+  recursive subroutine fit_regressor_sparse(model,x,y,weights)
     class(*),intent(inout)::model
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:)
     real(dp),optional,intent(in)::weights(:)
+    type(composition_matrix)::input
+    select type(model)
+    class is(dense_transformer)
+    input%sparse=x
+    if(fit_composed(model,input,reshape(y,[size(y),1]),.true.,weights))return
+    end select
     select type(model)
     type is(quantile_regressor);call model%fit(x,y,weights)
     type is(linear_svr);call model%fit(x,y,weights)
@@ -854,11 +909,17 @@ contains
       call require(.false.,'SelectFromModel unsupported sparse regressor base')
     end select
   end subroutine
-  subroutine fit_classifier_sparse(model,x,y,weights)
+  recursive subroutine fit_classifier_sparse(model,x,y,weights)
     class(*),intent(inout)::model
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:)
     real(dp),optional,intent(in)::weights(:)
+    type(composition_matrix)::input
+    select type(model)
+    class is(dense_transformer)
+    input%sparse=x
+    if(fit_composed(model,input,reshape(real(y,dp),[size(y),1]),.true.,weights))return
+    end select
     select type(model)
     type is(linear_svc);call model%fit(x,y,weights)
     type is(svc);call model%fit(x,y,weights)
@@ -880,7 +941,7 @@ contains
       call require(.false.,'SelectFromModel unsupported sparse classifier base')
     end select
   end subroutine
-  subroutine fit_multioutput_csr(self,x,y,estimator,feature_names,sample_weight)
+  recursive subroutine fit_multioutput_csr(self,x,y,estimator,feature_names,sample_weight)
     class(select_from_model),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -901,7 +962,7 @@ contains
     end if
     call ieee_set_status(status)
   end subroutine
-  subroutine fit_integer_matrix_csr(self,x,y,estimator,feature_names,sample_weight)
+  recursive subroutine fit_integer_matrix_csr(self,x,y,estimator,feature_names,sample_weight)
     class(select_from_model),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
@@ -930,7 +991,7 @@ contains
     type(csr_matrix)::z
     call self%fit_integer_matrix_csr(x,y,estimator,feature_names,sample_weight);z=self%transform(x)
   end function
-  subroutine fit_multioutput_csc(self,x,y,estimator,feature_names,sample_weight)
+  recursive subroutine fit_multioutput_csc(self,x,y,estimator,feature_names,sample_weight)
     class(select_from_model),intent(inout)::self
     type(csc_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
@@ -951,7 +1012,7 @@ contains
     end if
     call ieee_set_status(status)
   end subroutine
-  subroutine fit_integer_matrix_csc(self,x,y,estimator,feature_names,sample_weight)
+  recursive subroutine fit_integer_matrix_csc(self,x,y,estimator,feature_names,sample_weight)
     class(select_from_model),intent(inout)::self
     type(csc_matrix),intent(in)::x
     integer,intent(in)::y(:,:)
@@ -980,11 +1041,17 @@ contains
     type(csr_matrix)::z
     call self%fit_integer_matrix_csc(x,y,estimator,feature_names,sample_weight);z=self%transform(x)
   end function
-  subroutine fit_matrix_sparse(model,x,y,weights)
+  recursive subroutine fit_matrix_sparse(model,x,y,weights)
     class(*),intent(inout)::model
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:)
     real(dp),optional,intent(in)::weights(:)
+    type(composition_matrix)::input
+    select type(model)
+    class is(dense_transformer)
+    input%sparse=x
+    if(fit_composed(model,input,y,.false.,weights))return
+    end select
     select type(model)
       class is(decision_tree_regressor);call fit_matrix_regressor(model,x,y,weights)
       class is(random_forest_regressor);call fit_matrix_regressor(model,x,y,weights)
@@ -1016,7 +1083,7 @@ contains
       end if
     end select
   end subroutine
-  subroutine fit_prefit(self,x,estimator,feature_names)
+  recursive subroutine fit_prefit(self,x,estimator,feature_names)
     class(select_from_model), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     class(*), optional, intent(in) :: estimator
@@ -1028,6 +1095,7 @@ contains
     class(*), intent(in) :: model
     classifier=base_supported(model,.true.)
     select type(model)
+    class is(dense_transformer);classifier=model%bridge_kind()==1
     type is(bagging_classifier);classifier=.true.
     class is(random_forest_classifier)
       classifier=.true.
@@ -1035,11 +1103,17 @@ contains
       classifier=.true.
     end select
   end function
-  subroutine fit_regressor_model(model,x,y,sample_weight)
+  recursive subroutine fit_regressor_model(model,x,y,sample_weight)
     class(*), intent(inout) :: model
     real(dp), intent(in) :: x(:,:),y(:)
     real(dp), optional, intent(in) :: sample_weight(:)
     real(dp) :: weights(size(y))
+    type(composition_matrix)::input
+    select type(model)
+    class is(dense_transformer)
+    input%dense=x
+    if(fit_composed(model,input,reshape(y,[size(y),1]),.true.,sample_weight))return
+    end select
     select type(model)
     type is(bagging_regressor);call model%fit(x,y,sample_weight=sample_weight)
     type is(linear_regression)
@@ -1079,11 +1153,17 @@ contains
       end select
     end subroutine
   end subroutine
-  subroutine fit_classifier_model(model,x,y,sample_weight)
+  recursive subroutine fit_classifier_model(model,x,y,sample_weight)
     class(*), intent(inout) :: model
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
     real(dp), optional, intent(in) :: sample_weight(:)
+    type(composition_matrix)::input
+    select type(model)
+    class is(dense_transformer)
+    input%dense=x
+    if(fit_composed(model,input,reshape(real(y,dp),[size(y),1]),.true.,sample_weight))return
+    end select
     select type(model)
     type is(bagging_classifier);call model%fit(x,y,sample_weight=sample_weight)
     class is(random_forest_classifier)
@@ -1108,6 +1188,7 @@ contains
     call reset_hist_boosting_fit(model);call reset_bagging_fit(model)
     call reset_svm_regression_clone(model)
     select type(model)
+    class is(dense_transformer);call model%bridge_reset()
     type is(svc);call reset_svc_fit(model)
     type is(nu_svc);call reset_nu_svc_fit(model)
     end select
@@ -1145,7 +1226,7 @@ contains
     if(allocated(source%alpha_per_feature))destination%alpha_per_feature=source%alpha_per_feature
     if(allocated(source%class_prior))destination%class_prior=source%class_prior
   end subroutine
-  subroutine fit_regression(self,x,y,estimator,sample_weight,feature_names)
+  recursive subroutine fit_regression(self,x,y,estimator,sample_weight,feature_names)
     class(select_from_model), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:)
     class(*), optional, intent(in) :: estimator
@@ -1164,7 +1245,7 @@ contains
       end if
     end if
   end subroutine
-  subroutine fit_classification(self,x,y,estimator,sample_weight,feature_names)
+  recursive subroutine fit_classification(self,x,y,estimator,sample_weight,feature_names)
     class(select_from_model), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
@@ -1190,15 +1271,21 @@ contains
     call require(all(modulo(y,1._dp)==0),'SelectFromModel classifier targets must be integral')
     labels=int(y)
   end function
-  subroutine fit_multioutput(self,x,y,estimator,feature_names,sample_weight)
+  recursive subroutine fit_multioutput(self,x,y,estimator,feature_names,sample_weight)
     class(select_from_model), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
     class(*), optional, intent(in) :: estimator
     type(feature_string), optional, intent(in) :: feature_names(:)
     real(dp),optional,intent(in)::sample_weight(:)
     integer,allocatable::labels(:,:)
+    type(composition_matrix)::input
     call prepare(self,x,estimator,feature_names)
     if(.not.self%prefit) then
+      select type(base=>self%estimator_)
+      class is(dense_transformer)
+      input%dense=x
+      if(fit_composed(self%estimator_,input,y,.false.,sample_weight))return
+      end select
       select type(model=>self%estimator_)
       class is(decision_tree_regressor);call fit_matrix_regressor(model,x,y,sample_weight)
       class is(random_forest_regressor);call fit_matrix_regressor(model,x,y,sample_weight)
@@ -1239,7 +1326,7 @@ contains
       end select
     end if
   end subroutine
-  subroutine fit_integer_matrix(self,x,y,estimator,feature_names,sample_weight)
+  recursive subroutine fit_integer_matrix(self,x,y,estimator,feature_names,sample_weight)
     class(select_from_model),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:,:)

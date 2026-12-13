@@ -33903,3 +33903,39 @@ new absolute error was 6.0645932720149176e-15; unchanged gates passed.
 All 537 input, 344 artifact and 22 binary hashes passed.
 The complete owned workspace was removed (678403148 logical bytes),
 and all 4806 retained evidence hashes passed after cleanup.
+
+
+### SelectFromModel Pipeline bases and named importance paths (2026-12-13)
+
+Added supervised composed-base training, prefit metadata and reset bridges
+to SelectFromModel. Pipeline implements read-only named_steps importance
+lookup and shares existing leaf aggregation through an internal reader.
+Nested paths retain coefficient rank/norm semantics without copying fitted
+steps. Getter storage expands to 512 characters; existing callbacks and
+leaf getters are retained. Default thresholds still inspect the outer
+estimator, so Lasso inside Pipeline uses mean rather than the leaf's L1
+default. Dense/CSR/CSC fits preserve the existing owned storage bridges.
+
+The new raw Source corpus covers 480 configurations with direct/nested
+pipelines, Ridge/Lasso/logistic/tree tails, scalar/column/matrix truths,
+optional terminal weights, prefit/refit, coefficient/feature-importance
+paths, norms, thresholds and caps. Prototype predictions are compared before
+and after selection and must remain exactly unchanged within each runtime.
+Nine Source/native guard pairs cover absent automatic importances, unknown
+steps, malformed paths, wrong attributes, width-changing preprocessing,
+unfitted prefit models, malformed weights, strict nonfinite transforms and
+unsupported sparse Cholesky/intercept fits. Retained corpora cover 276
+ensemble/missing-value and 318 quantile/prefit selector cases per profile.
+Arbitrary attribute paths, RFE/RFECV Pipeline bases/getters and broader
+composition contracts remain work. No estimator name or algorithm extension
+was added.
+
+Both checked and three-module O3 profiles passed seven suites, a nested
+Pipeline prefit smoke, nine paired rejection guards, 480 new configurations
+and 594 retained selector configurations each (276 ensemble/missing-value
+plus 318 quantile/prefit cases). Prototype predictions remained exactly
+unchanged. Maximum new absolute error was 3.552713678800501e-15 at unchanged
+2e-8 relative/2e-9 absolute gates. All 541 input, 346 artifact
+and 22 binary hashes passed before removing the complete owned
+workspace (949502593 logical bytes). All 8760 retained evidence
+hashes passed again after cleanup.

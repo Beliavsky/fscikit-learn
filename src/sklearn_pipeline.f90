@@ -1,6 +1,7 @@
 ! Sequential Pipeline contracts: sklearn 1.6.1 pipeline.py (BSD-3-Clause).
 ! Native typed adapters are original MIT; see THIRD_PARTY_NOTICES.md.
 module sklearn_pipeline
+  use sklearn_model_selection_features,only:selector_importance_scores
   use sklearn_density,only:kernel_density
   use sklearn_tsne,only:tsne
   ! Internal inverse adapters are shared with model-selection delegation.
@@ -76,6 +77,7 @@ module sklearn_pipeline
     procedure::bridge_response_mutable=>pipeline_bridge_response_mutable
     procedure::bridge_score_mutable=>pipeline_bridge_score_mutable
     procedure::bridge_samples_mutable=>score_samples_storage_mutable
+    procedure::bridge_importances=>pipeline_importances
     procedure::bridge_metadata=>pipeline_metadata
     procedure::bridge_target_rank=>pipeline_target_rank
     procedure::transform_mutable=>pipeline_transform_mutable
@@ -214,6 +216,28 @@ module sklearn_pipeline
     procedure :: slice=>pipeline_slice
   end type
 contains
+  recursive function pipeline_importances(self,path,norm_order)result(scores)
+    class(pipeline),intent(in)::self
+    character(*),intent(in)::path
+    real(dp),intent(in)::norm_order
+    real(dp),allocatable::scores(:)
+    type(select_from_model)::delegate
+    character(:),allocatable::tail,name
+    integer::dot,i
+    call require(self%is_fitted(),'Pipeline importance estimator is not fitted')
+    call require(index(path,'named_steps.')==1,'Pipeline importance getter requires named_steps.<name>.<attribute>')
+    tail=path(13:);dot=index(tail,'.')
+    call require(dot>1.and.dot<len(tail),'Pipeline malformed named_steps importance path')
+    name=tail(:dot-1)
+    do i=1,size(self%steps)
+      if(.not.allocated(self%steps(i)%name))cycle
+      if(self%steps(i)%name/=name)cycle
+      call require(self%steps(i)%action=='model'.and.allocated(self%steps(i)%model),'Pipeline importance step has no estimator')
+      delegate%importance_getter=tail(dot+1:);delegate%norm_order=norm_order
+      scores=selector_importance_scores(delegate,self%steps(i)%model);return
+    enddo
+    call require(.false.,'Pipeline importance step name is unknown')
+  end function
   recursive subroutine pipeline_reset_clone(self)
     class(pipeline),intent(inout)::self
     integer::i

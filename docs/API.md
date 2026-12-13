@@ -23276,3 +23276,30 @@ fit no longer replaces the fitted estimator's input width. Existing feature
 caps are still validated against the matrix supplied to fit, matching
 Source's max_features contract. These are existing sklearn composition
 paths; no estimator or algorithm extension is introduced.
+
+
+### SelectFromModel Pipeline importance paths (2026-12-13)
+
+SelectFromModel accepts supervised Pipeline bases through the internal
+composition protocol. Dense, CSR and CSC inputs and vector/column/matrix
+truths delegate to the existing Pipeline fit bridges. The native typed
+sample_weight argument follows Pipeline's existing terminal-estimator
+weight contract; Source comparisons pass the equivalent reg__sample_weight
+or inner__reg__sample_weight fit parameter with default metadata routing.
+Prefit copies retain the fitted pipeline input width; refits reset cloned
+Pipeline state. Pipeline's strict transform missing-value tag is retained.
+
+Use importance_getter='named_steps.reg.coef_' or
+'named_steps.reg.feature_importances_' for a supported leaf. Nested paths
+such as 'named_steps.inner.named_steps.reg.coef_' are accepted. Getter
+storage is now 512 characters. Lookup reads fitted steps without copying
+their learned state and applies the existing leaf importance aggregation.
+The selector's default threshold is still based on the outer estimator: a
+Pipeline ending in Lasso uses the ordinary mean threshold. A Pipeline has
+no automatic coefficient attribute, so getter='auto' remains rejected.
+
+Paths are limited to supported coefficient/feature-importance attributes
+and named Pipeline steps. Arbitrary Python attributes, unsupervised bases,
+RFE/RFECV dotted getters and broader composition parity remain work. The
+existing callback contract is unchanged. These are typed sklearn API
+adaptations, not additional estimator algorithms.

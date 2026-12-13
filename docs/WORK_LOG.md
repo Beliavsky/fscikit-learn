@@ -25566,3 +25566,26 @@ and all 4806 retained evidence hashes passed after cleanup.
 No estimator names, dependencies or external algorithms added. MIT and
 upstream BSD attribution retained. Broader composition and dotted getters
 remain outstanding.
+
+
+### 2026-12-13 SelectFromModel Pipeline bases and importance paths
+
+Added supervised composed-base fitting, clean Pipeline resets, prefit
+metadata and read-only named_steps importance delegation through an
+internal protocol. Existing leaf aggregation is shared without copying
+fitted steps. Supported nested paths retain coefficient norms and outer
+Pipeline default thresholds. Getter storage expands to 512 characters;
+existing leaf callbacks remain unchanged. Positive sparse Ridge tests use
+lsqr; unsupported sparse Cholesky/intercept fits remain an explicit guard.
+Both checked and three-module O3 profiles passed seven suites, a nested
+Pipeline prefit smoke, nine paired rejection guards, 480 new configurations
+and 594 retained selector configurations each (276 ensemble/missing-value
+plus 318 quantile/prefit cases). Prototype predictions remained exactly
+unchanged. Maximum new absolute error was 3.552713678800501e-15 at unchanged
+2e-8 relative/2e-9 absolute gates. All 541 input, 346 artifact
+and 22 binary hashes passed before removing the complete owned
+workspace (949502593 logical bytes). All 8760 retained evidence
+hashes passed again after cleanup.
+No estimator name, external algorithm or dependency added. MIT and
+upstream BSD attribution retained. RFE/RFECV Pipeline support, arbitrary
+attributes and broader composition/metadata contracts remain work.
