@@ -26087,3 +26087,30 @@ removed comparator executable inputs against saved binary hashes, and 2471
 evidence hashes; 345 recorded artifacts and 26 binaries are absent. Corrected
 an audit-helper assumption that comparator executable inputs would survive
 cleanup; no numerical results or gates changed. MIT/BSD attribution updated.
+
+
+## 2026-12-13 - Randomized TruncatedSVD raw variance fidelity
+
+Replaced CSR randomized feature-variance coalescing with the existing raw
+sparse moment routine. Randomized dense/CSR ratios now preserve Source NaN/Inf
+and negative denominators using quiet IEEE division; the native full backend
+keeps its separately identified zero convention. CSC raw moments are retained.
+Updated the older complete comparator to use raw duplicate Source inputs and
+require nonfinite randomized undefined ratios instead of normalizing them to
+native zero outputs. The native full backend, nonunique null spaces and Source
+QR validation typo remain explicit adaptations in documentation and reports.
+
+Both checked/O3 profiles pass 11 suites, seven guards, 626 strict new cases and
+1543 retained configurations. The latter includes all 680 randomized fixtures,
+8160 groups, 218 duplicate cases and 19 rejection checks. New maximum errors
+are 5.745404152435185e-13 and 5.745959263947498e-13. The previous module fails
+both raw-duplicate and zero-variance witnesses only in the ratio field.
+The first strict run passed 338 cases before the checker exposed my incorrect
+expected count; preserved its complete evidence before adding three larger
+shapes and deriving counts from the fixture generators. Tolerances unchanged.
+
+Independent cleanup audit passes 549 surviving inputs, four removed binary
+inputs and 8862 evidence files; 347 artifacts and 33 executables are absent.
+Removed the complete owned workspace, reclaiming 550102262 logical bytes, and
+kept reports. MIT/scikit-learn BSD notices and backend adaptation inventory
+updated. No new algorithm family or external dependency was introduced.

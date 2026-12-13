@@ -5689,3 +5689,10 @@ CSC PCA/TruncatedSVD storage adapters follow scikit-learn 1.6.1's
 input validation contracts. These original MIT adapters reuse existing
 attributed numerical implementations; scikit-learn's BSD-3-Clause attribution
 and the existing SciPy/ARPACK notices continue to apply.
+
+
+Randomized TruncatedSVD variance and raw sparse moment semantics follow
+scikit-learn 1.6.1 decomposition/_truncated_svd.py and utils/sparsefuncs_fast.pyx.
+The original MIT estimator bridge reuses the existing attributed sparse moment
+implementation and quiet IEEE arithmetic. Retained scikit-learn BSD-3-Clause
+terms apply to translated numerical routines as previously documented.

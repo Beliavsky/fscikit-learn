@@ -14658,3 +14658,51 @@ inside the removed workspace. Cleanup removed 511569466 logical bytes. The
 first independent helper assumed every comparator input survived cleanup; the
 corrected audit distinguishes the comparator executable inputs from surviving
 files, without changing numerical results, input hashes or acceptance gates.
+
+
+### Randomized TruncatedSVD raw statistics (2026-12-13)
+
+The earlier randomized-SVD increment canonicalized duplicate Source fixtures
+and mapped undefined Source ratios to the native zero convention. That
+historical validation is superseded for the randomized solver: the complete
+680-case comparator now passes raw sparse inputs to Source, and requires
+nonfinite native ratios for mathematically undefined randomized ratios. The
+separately documented native full backend keeps its zero convention. Existing
+null-space checks and the recorded sklearn 1.6.1 QR validation-typo adaptation
+remain explicit. No Source parameter or numerical tolerance is broadened.
+
+Run python validation/build_truncated_raw_statistics.py, followed by
+python validation/check_truncated_raw_statistics.py. The verifier runs fresh
+checked/O3 consumers, requires the previous decomposition module to fail both
+the raw-duplicate ratio and zero-variance witnesses, and checks 626 new strict
+configurations over dense/CSR/CSC input, raw duplicate entries, zero/single-row
+data, seed, power, oversampling and three Source-valid normalizers. Normal
+components, spectra, variances, ratios, metadata, predictions and inverse
+projections are compared at 3e-8 relative/absolute gates. Zero-matrix components
+are checked for orthonormality; zero scores/projections and NaN statistics are
+compared directly. The full retained randomized, ARPACK, PCA and CSC corpora
+run at their existing numerical gates with their stated representation limits.
+
+Final checked/O3 verification each passed 11 native suites, seven CSC guards,
+626 new strict configurations and all 1543 retained configurations: 680
+randomized SVD, 284 PCA, 259 ARPACK SVD and 320 CSC cases. The randomized
+retained corpus passed 8160 groups, all 218 duplicate-storage cases and 19
+rejection checks without canonicalizing its Source inputs. It retains 43
+nonunique-basis certificates, 119 explicitly identified undefined-ratio cases
+and 216 recorded Source QR-parameter-typo adaptations. The two previously
+identified constant-data ARPACK ratio certificates remain unchanged. New
+maximum absolute errors were 5.745404152435185e-13 checked and
+5.745959263947498e-13 optimized. Both previous-module witnesses failed only
+the ratio field, proving that the corrected checks expose real old behavior.
+
+The first strict run passed all 338 then-generated configurations before a
+checker assertion exposed an incorrect expected count. Its complete results,
+validator sources and terminal report are preserved in initial_338_count_audit.
+The expanded set adds three larger tall/wide matrix shapes; expected counts
+are now derived from the generators. No numerical gate was changed.
+
+The independent post-cleanup audit verified 549 surviving inputs, four removed
+comparator executable inputs against saved binary hashes, and 8862 evidence
+files. All 347 recorded artifacts and 33 executables were inside the removed
+owned workspace. Cleanup removed 550102262 logical bytes; reports, raw payloads
+and the previous-module Source snapshot remain available.

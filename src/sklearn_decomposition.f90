@@ -12,6 +12,7 @@ module sklearn_decomposition
   use sklearn_incremental_pca, only: incremental_pca
   use sklearn_fast_ica, only: fast_ica,fastica,fastica_result,fastica_contrast
   use sklearn_common
+  use sklearn_ieee_math,only:ieee_quotient
   use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_sparse, only: csr_matrix
@@ -1068,7 +1069,14 @@ contains
       self%explained_variance_(j)=sum((z(:,j)-sum(z(:,j))/size(z,1))**2)/size(z,1)
     end do
     self%explained_variance_ratio_=self%explained_variance_*0
-    if(total>0) self%explained_variance_ratio_=self%explained_variance_/total
+    if(self%algorithm=='full')then
+      ! Keep the separately documented native exact-SVD extension convention.
+      if(total>0)self%explained_variance_ratio_=self%explained_variance_/total
+    else
+      do j=1,size(self%explained_variance_)
+        self%explained_variance_ratio_(j)=ieee_quotient(self%explained_variance_(j),total)
+      end do
+    end if
   end subroutine
   subroutine svd_fit(self,x)
     class(truncated_svd), intent(inout) :: self
@@ -1115,34 +1123,9 @@ contains
   end subroutine
   real(dp) function svd_sparse_variance(x) result(total)
     type(csr_matrix), intent(in) :: x
-    real(dp), allocatable :: means(:),squares(:),work(:)
-    integer, allocatable :: marker(:),touched(:),counts(:)
-    integer :: pass,row,e,col,count,j
-    allocate(means(x%n_cols),squares(x%n_cols),work(x%n_cols),marker(x%n_cols),touched(x%n_cols),counts(x%n_cols))
-    means=0;squares=0;work=0;counts=0
-    do pass=1,2
-      marker=0
-      do row=1,x%n_rows
-        count=0
-        do e=x%indptr(row),x%indptr(row+1)-1
-          col=x%indices(e)
-          if(marker(col)/=row) then
-            marker(col)=row;work(col)=0;count=count+1;touched(count)=col
-          end if
-          work(col)=work(col)+x%data(e)
-        end do
-        do j=1,count
-          col=touched(j)
-          if(pass==1) then
-            means(col)=means(col)+work(col);counts(col)=counts(col)+1
-          else
-            squares(col)=squares(col)+(work(col)-means(col))**2
-          end if
-        end do
-      end do
-      if(pass==1) means=means/x%n_rows
-    end do
-    total=sum((squares+(x%n_rows-counts)*means**2)/x%n_rows)
+    real(dp),allocatable::means(:),variance(:)
+    ! sklearn uses raw stored-entry moments, without coalescing duplicates.
+    call mean_variance_axis(x,0,means,variance);total=sum(variance)
   end function
   function svd_transform_sparse(self,x) result(z)
     class(truncated_svd), intent(in) :: self

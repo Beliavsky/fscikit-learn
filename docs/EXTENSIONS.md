@@ -126,3 +126,14 @@ mixed/composition path. The existing `store_sparse_components` constructor
 adapter remains explicit, is cloned, and is excluded from sklearn search
 parameter names. These are storage/interface adaptations of the two existing
 core projection algorithms.
+
+
+## Core TruncatedSVD backend adaptation
+
+The native TruncatedSVD algorithm='full' tag selects the pre-existing exact
+dense SVD backend and remains the native default. sklearn 1.6.1 TruncatedSVD
+accepts only randomized or arpack. The full tag and its zero-ratio convention
+for zero total feature variance are native backend adaptations; they are not
+claimed as scikit-learn constructor/output parity. Randomized and ARPACK
+ratios follow raw Source sparse-moment and nonfinite zero-denominator behavior.
+No new estimator family, optimizer or external integration is added.

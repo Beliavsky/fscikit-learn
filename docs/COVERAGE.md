@@ -7837,23 +7837,24 @@ coordinates, stored components and inverse transforms are dense. The input
 matrix is never centered. `fit_transform` returns the actual `X @ components.T`
 projection, unlike randomized PCA's projected-left coordinates. Explained
 variance is computed from those returned coordinates, not singular-value energy.
-Zero total feature variance retains the native zero ratio convention.
+Randomized fitting preserves Source nonfinite ratios for zero total feature
+variance; only the native full backend retains its zero ratio convention.
 
 The randomized core uses CSR forward/transpose products and dense reduced
 workspaces without allocating a dense copy of the input. Wide transposition,
 LU/QR/no normalization, seeded draws and sign selection share the existing
 dense core. Each estimator call owns its RNG and leaves sparse input storage
 unchanged. Zero-singular vectors are completed orthogonally for this estimator.
-CSR variance includes implicit zeros and uses two centered passes, aggregating
-unsorted duplicate values within each row before computing squared deviations.
+Sparse variance uses raw stored-entry moments, including implicit zeros;
+duplicate entries are not coalesced before computing feature variance.
 Stored zeros and duplicates remain unchanged in the caller's object.
 
 sklearn 1.6.1 TruncatedSVD has a parameter-validation typo: it lists 'OR' where
 its documented QR normalizer should be accepted. Native QR works. Reference
 fixtures record those source errors and execute the actual sklearn QR algorithm
 with parameter validation disabled for those otherwise valid configurations.
-Duplicate input references use a canonicalized copy of the same scipy CSR matrix
-for numerical matrix semantics. Native inputs need not be sorted or canonical.
+Duplicate input references use raw SciPy compressed storage without
+canonicalization. Native inputs need not be sorted or canonical.
 SVD null bases are nonunique and are verified against source null spaces;
 nonzero coordinates remain compared directly. See
 `example/sparse_latent_semantics.f90`. ARPACK, CSC input storage and sparse
@@ -34314,3 +34315,21 @@ configurations per profile. New maximum absolute error was 1.230127e-13. The
 existing two undefined-ratio SVD certificates were retained. Independent audits
 verified input/evidence hashes and all nonfinite-capacity diagnostics after
 removal of the complete owned build workspace (511569466 logical bytes).
+
+
+### Randomized TruncatedSVD raw variance semantics (2026-12-13)
+
+Corrected CSR randomized fitting to use uncoalesced sparse moment statistics
+and dense/CSR randomized ratios to retain Source nonfinite zero-denominator
+outputs. Negative and above-one ratios from raw duplicate storage are retained,
+without clipping. Quiet IEEE division permits those outputs under runtime
+traps. The native full backend retains its identified compatibility behavior.
+
+The full older randomized comparator now uses raw Source sparse inputs rather
+than canonicalized copies. Both checked/O3 profiles pass 626 new strict cases,
+11 native suites, seven CSC guards and 1543 retained configurations, including
+all 680 randomized fixtures/8160 groups/218 duplicate cases and 19 rejection
+checks. New maximum error is below 5.746e-13. Both previous-code witnesses fail
+only the corrected ratio field. Existing basis, undefined-ratio and QR-typo
+adaptations remain explicitly recorded; see VALIDATION.md for their counts.
+The independent audit passes after complete owned-workspace cleanup.

@@ -9347,23 +9347,24 @@ coordinates, stored components and inverse transforms are dense. The input
 matrix is never centered. `fit_transform` returns the actual `X @ components.T`
 projection, unlike randomized PCA's projected-left coordinates. Explained
 variance is computed from those returned coordinates, not singular-value energy.
-Zero total feature variance retains the native zero ratio convention.
+Randomized fitting preserves Source nonfinite ratios for zero total feature
+variance; only the native full backend retains its zero ratio convention.
 
 The randomized core uses CSR forward/transpose products and dense reduced
 workspaces without allocating a dense copy of the input. Wide transposition,
 LU/QR/no normalization, seeded draws and sign selection share the existing
 dense core. Each estimator call owns its RNG and leaves sparse input storage
 unchanged. Zero-singular vectors are completed orthogonally for this estimator.
-CSR variance includes implicit zeros and uses two centered passes, aggregating
-unsorted duplicate values within each row before computing squared deviations.
+Sparse variance uses raw stored-entry moments, including implicit zeros;
+duplicate entries are not coalesced before computing feature variance.
 Stored zeros and duplicates remain unchanged in the caller's object.
 
 sklearn 1.6.1 TruncatedSVD has a parameter-validation typo: it lists 'OR' where
 its documented QR normalizer should be accepted. Native QR works. Reference
 fixtures record those source errors and execute the actual sklearn QR algorithm
 with parameter validation disabled for those otherwise valid configurations.
-Duplicate input references use a canonicalized copy of the same scipy CSR matrix
-for numerical matrix semantics. Native inputs need not be sorted or canonical.
+Duplicate input references use raw SciPy compressed storage without
+canonicalization. Native inputs need not be sorted or canonical.
 SVD null bases are nonunique and are verified against source null spaces;
 nonzero coordinates remain compared directly. See
 `example/sparse_latent_semantics.f90`. CSC input storage and sparse inverse
@@ -23706,3 +23707,20 @@ input checks. These are storage overloads for scikit-learn algorithms.
 CSC TruncatedSVD variance ratios use raw CSC moments before duplicate
 coalescing, matching Source even when such storage produces ratios above one.
 Undefined zero-variance ratios retain the existing IEEE handling.
+
+
+### Randomized TruncatedSVD raw statistics
+
+Dense randomized fitting returns Source-compatible NaN/infinite variance ratios
+when total variance is zero. CSR randomized fitting computes its denominator
+from raw stored-entry sparse moments, including duplicate entries, rather than
+coalescing an equivalent matrix. Consequently duplicate storage can produce
+ratios above one or negative ratios, as in sklearn 1.6.1; they are not clipped.
+CSC uses the same raw-moment convention in its original column traversal.
+The quiet IEEE divide preserves nonfinite mathematical output under runtime
+traps. Fitted basis, projections and constructor options are unchanged.
+
+The native algorithm='full' compatibility backend retains its separate
+zero-ratio convention. See EXTENSIONS.md for this identified backend adaptation.
+The complete randomized reference comparator now uses unmodified raw sparse
+Source inputs; it no longer canonicalizes duplicate reference fixtures.

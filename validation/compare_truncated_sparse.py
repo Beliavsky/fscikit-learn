@@ -52,7 +52,7 @@ def exact_reference(x,k):
 
 def main():
  parser=argparse.ArgumentParser();parser.add_argument('--profile',choices=['checked','release'],default='checked')
- parser.add_argument('--executable',type=Path);args=parser.parse_args()
+ parser.add_argument('--executable',type=Path);parser.add_argument('--report',type=Path);args=parser.parse_args()
  exe=args.executable.resolve() if args.executable else resolve(args.profile,'reference_truncated_sparse_driver')
  options=[(0,2,'auto'),(1,5,'none'),(2,5,'QR'),(5,10,'auto'),(5,4,'LU'),(3,3,'QR')]
  settings=[]
@@ -83,7 +83,7 @@ def main():
    else:
     encoded=sp.csr_matrix(values);query=sp.csr_matrix(qvalues)
     if storage=='duplicates':encoded=raw_duplicates(encoded);query=raw_duplicates(query)
-    source_x=encoded.copy();source_query=query.copy();source_x.sum_duplicates();source_query.sum_duplicates()
+    source_x=encoded.copy();source_query=query.copy()
   with warnings.catch_warnings(record=True) as caught:
    warnings.simplefilter('always')
    if algorithm=='full':model,source_fit=exact_reference(source_x,k)
@@ -119,9 +119,13 @@ def main():
    dense_values=source_x.toarray() if sp.issparse(source_x) else source_x
    assert dense_values.var(axis=0).sum()==0
    source_kinds=['nan' if np.isnan(v) else 'positive_infinity' for v in ratio]
-   undefined_ratios.append(dict(**context,source_undefined=True,native_zero_convention=True,
-        source_total_variance=0.,source_ratio_kinds=source_kinds,passed=True));ratio[:]=0
-  close('ratio',ratio);close('metadata',[len(model.components_),p],0);close('unchanged',[1.],0)
+   if algorithm=='full':assert np.all(actual['ratio']==0),(context,actual['ratio'])
+   else:assert np.all(~np.isfinite(actual['ratio'])),(context,actual['ratio'],ratio)
+   assert np.max(abs(actual['variance']),initial=0.)<1e-25 and np.max(abs(model.explained_variance_),initial=0.)<1e-25
+   undefined_ratios.append(dict(**context,source_undefined=True,native_nonfinite=algorithm!='full',native_zero_convention=algorithm=='full',
+        source_total_variance=0.,source_ratio_kinds=source_kinds,passed=True));passed('ratio_undefined')
+  else:close('ratio',ratio)
+  close('metadata',[len(model.components_),p],0);close('unchanged',[1.],0)
   comp=actual['components'];count=len(comp);np.testing.assert_allclose(comp@comp.T,np.eye(count),atol=1e-9,rtol=1e-9);passed('right_orthogonality')
   null=model.singular_values_<=model.singular_values_.max(initial=0.)*1e-10
   operator=TruncatedSVD(n_components=k);operator.n_features_in_=p
@@ -144,7 +148,7 @@ def main():
   close('fit_transform',operator.transform(source_x));close('train_transform',operator.transform(source_x))
   close('transform',operator.transform(source_query));close('inverse',operator.inverse_transform(actual['transform']))
   np.testing.assert_array_equal(actual['fit_transform'],actual['train_transform']);passed('fit_uses_actual_projection')
-  if storage=='duplicates':duplicates.append(dict(**context,nnz=encoded.nnz,canonical_nnz=source_x.nnz,input_preserved=True,passed=True))
+  if storage=='duplicates':duplicates.append(dict(**context,nnz=encoded.nnz,source_nnz=source_x.nnz,input_preserved=True,passed=True))
   if kind=='large':large.append(dict(**context,nnz=encoded.nnz,dense_input_entries=n*p,dense_input_bytes=8*n*p,passed=True))
   fixtures+=1
   if fixtures%36==0:print(f'{fixtures} truncated sparse fixtures passed',flush=True)
@@ -153,13 +157,16 @@ def main():
   undefined_ratio_certificates=undefined_ratios,duplicate_cases=duplicates,large_sparse_cases=large,
   source_warnings=warnings_seen,source_parameter_bugs=source_parameter_bugs,max_absolute_errors=errors,native_sha256=digest(exe),validator_sha256=digest(Path(__file__)),
   sklearn=sklearn.__version__,numpy=np.__version__,source_sha256={p:digest(source/p) for p in ['decomposition/_truncated_svd.py','utils/extmath.py','utils/sparsefuncs.py']})
- (results/f'truncated_sparse_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+ destination=args.report if args.report else results/f'truncated_sparse_{args.profile}.json'
+ destination.parent.mkdir(parents=True,exist_ok=True)
+ destination.write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
  rejected=[]
  for case,message in REJECTIONS.items():
   run=subprocess.run([str(exe),case],text=True,capture_output=True)
   assert run.returncode!=0 and 'fscikit-learn:' in run.stdout and message in run.stdout,(case,run.stdout,run.stderr)
   rejected.append(dict(name=case,expected=message,passed=True))
- (results/f'truncated_sparse_invalid_{args.profile}.json').write_text(json.dumps(dict(profile=args.profile,checks=rejected,
+ invalid=destination.with_name(destination.stem+'_invalid.json') if args.report else results/f'truncated_sparse_invalid_{args.profile}.json'
+ invalid.write_text(json.dumps(dict(profile=args.profile,checks=rejected,
   native_sha256=report['native_sha256'],validator_sha256=report['validator_sha256']),indent=2,allow_nan=False)+'\n')
  print(f'{len(checks)} truncated sparse groups / {fixtures} fixtures, {len(duplicates)} duplicate cases, {len(rejected)} rejections passed')
 
