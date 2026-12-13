@@ -34186,3 +34186,28 @@ input, 345 artifact and 32 binary hashes passed. The complete verified owned
 workspace was removed (671017819 logical bytes); all 6260 evidence hashes
 passed after cleanup. An independent surviving-file audit repeated all 542
 input and 6260 evidence checks and verified query-width guard diagnostics.
+
+
+### Shared Ridge streams and RANSAC SAG/SAGA (2026-12-13)
+
+Added direct RANSAC stochastic Ridge with one shared sampling/solver stream,
+plus caller-owned RNG continuation for public ridge_regression overloads and
+estimator preprocessing helpers. Sparse solver selection retains Source's
+intercept-dependent SAG fallback and SAGA rejection rules. Dense/sparse target
+solves, weights, scalar/per-target penalties and final consensus refits use
+existing Ridge kernels. Constructor seed metadata remains a native adapter;
+see API.md for the mutable-RandomState representation limit.
+
+Validation completed with ten public suites and ten paired guards in each
+checked/three-module-O3 profile. Both passed 216 new RANSAC configurations:
+112 accepted and 104 matching errors (56 no-consensus, 48 sparse-intercept
+rejections). All 88464 sampled-subset entries per profile matched exactly.
+New RANSAC maximum absolute errors were 4.440892098500626e-16 checked and
+6.661338147750939e-16 optimized. All 48 repeated raw Ridge sequences matched
+numerically exactly, including their continued RNG tails. Each profile also
+passed 1533 retained stochastic Ridge, 336 deterministic Ridge and 522
+configured RANSAC cases: 2391 retained configurations at unchanged gates.
+All 544 input, 346 artifact and 32 binary hashes passed. The complete verified
+owned workspace was removed (470301023 logical bytes); all 5668 evidence hashes
+passed after cleanup. An independent surviving-file audit repeated the 544
+input and 5668 evidence checks and verified the query guard diagnostics.

@@ -25897,3 +25897,38 @@ input, 345 artifact and 32 binary hashes passed. The complete verified owned
 workspace was removed (671017819 logical bytes); all 6260 evidence hashes
 passed after cleanup. An independent surviving-file audit repeated all 542
 input and 6260 evidence checks and verified query-width guard diagnostics.
+
+
+## 2026-12-13: Shared Ridge SAG/SAGA streams and direct RANSAC support
+
+Added optional caller-owned legacy_random_state forwarding through all eight
+public ridge_regression overloads, estimator preprocessing, target solves and
+the squared-loss SAG/SAGA dataset seed draw. Ordinary integer-seeded calls
+retain their prior per-target reseeding. Deterministic solver paths consume
+no stream draws. RANSAC now forwards its sampler generator to configured
+Ridge fits and final consensus refits, removing its stochastic solver ban.
+Sparse interception retains Source's eligible SAG path, sparse_cg fallback
+and unsupported SAGA combination. Native constructor seed metadata remains
+an integer; the internal mutable-RandomState representation limit is explicit.
+
+Added fresh-public-consumer smoke/stream checks, sampled-subset tracing,
+216 raw sklearn RANSAC fixtures, 48 repeated raw solver sequences and ten
+paired guards. The previous linear-model snapshot reproduced the explicit
+stochastic-Ridge rejection when linked to current helpers with optional RNG
+omitted. Recorded module specification/hash evidence. Added API, coverage,
+validation and BSD attribution notes; native additions remain MIT. No extra
+algorithm outside sklearn was introduced.
+
+Validation completed with ten public suites and ten paired guards in each
+checked/three-module-O3 profile. Both passed 216 new RANSAC configurations:
+112 accepted and 104 matching errors (56 no-consensus, 48 sparse-intercept
+rejections). All 88464 sampled-subset entries per profile matched exactly.
+New RANSAC maximum absolute errors were 4.440892098500626e-16 checked and
+6.661338147750939e-16 optimized. All 48 repeated raw Ridge sequences matched
+numerically exactly, including their continued RNG tails. Each profile also
+passed 1533 retained stochastic Ridge, 336 deterministic Ridge and 522
+configured RANSAC cases: 2391 retained configurations at unchanged gates.
+All 544 input, 346 artifact and 32 binary hashes passed. The complete verified
+owned workspace was removed (470301023 logical bytes); all 5668 evidence hashes
+passed after cleanup. An independent surviving-file audit repeated the 544
+input and 5668 evidence checks and verified the query guard diagnostics.

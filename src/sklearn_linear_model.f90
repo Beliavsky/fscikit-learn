@@ -1614,7 +1614,6 @@ contains
     type is(linear_regression)
       ols%fit_intercept=prototype%fit_intercept;ols%positive=prototype%positive;allocate(model,source=ols)
     type is(ridge)
-      call require(prototype%solver/='sag'.and.prototype%solver/='saga','RANSAC direct stochastic Ridge stream is unavailable; use a Pipeline')
       fresh%fit_intercept=prototype%fit_intercept;fresh%positive=prototype%positive;fresh%alpha=prototype%alpha
       fresh%solver=prototype%solver;fresh%tol=prototype%tol;fresh%max_iter=prototype%max_iter;fresh%random_state=prototype%random_state
       if(allocated(prototype%alpha_per_target))fresh%alpha_per_target=prototype%alpha_per_target
@@ -1674,6 +1673,12 @@ contains
     real(dp),optional,intent(in)::weights(:)
     type(legacy_random_state),optional,target,intent(inout)::rng_state
     select type(model)
+    type is(ridge)
+      if(allocated(x%dense))then
+        call ridge_fit_common(model,y,matrix_target,weights,dense=x%dense,rng_state=rng_state)
+      else
+        call ridge_fit_common(model,y,matrix_target,weights,sparse=x%sparse,rng_state=rng_state)
+      endif
     class is(elastic_net)
       if(allocated(x%dense))then
         call elastic_estimator_fit(model,y,size(y,2)>1,weights,dense=x%dense,rng_state=rng_state)
@@ -3102,12 +3107,13 @@ contains
       call require(.false.,'these Ridge overloads require a direct Ridge estimator, not RidgeCV')
     end select
   end subroutine
-  subroutine ridge_fit_common(self,y,matrix_target,sample_weight,dense,sparse)
+  subroutine ridge_fit_common(self,y,matrix_target,sample_weight,dense,sparse,rng_state)
     class(ridge),intent(inout)::self
     real(dp),intent(in)::y(:,:)
     logical,intent(in)::matrix_target
     real(dp),optional,intent(in)::sample_weight(:),dense(:,:)
     type(csr_matrix),optional,intent(in)::sparse
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(ridge_solver_options)::o
     type(ridge_solution)::fit
     real(dp),allocatable::penalty(:)
@@ -3115,9 +3121,9 @@ contains
     o%random_state=self%random_state;o%positive=self%positive
     penalty=[self%alpha];if(allocated(self%alpha_per_target))penalty=self%alpha_per_target
     if(present(dense))then
-      fit=fit_ridge_estimator(dense,y,penalty,o,self%fit_intercept,sample_weight)
+      fit=fit_ridge_estimator(dense,y,penalty,o,self%fit_intercept,sample_weight,rng_state)
     else
-      fit=fit_ridge_estimator(sparse,y,penalty,o,self%fit_intercept,sample_weight)
+      fit=fit_ridge_estimator(sparse,y,penalty,o,self%fit_intercept,sample_weight,rng_state)
     end if
     self%coef_matrix_=fit%coefficients;self%intercepts_=fit%intercept
     self%n_iter_=fit%n_iter;self%native_iterations_=fit%native_iterations;self%stop_code_=fit%stop_code

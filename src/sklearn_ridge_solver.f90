@@ -99,116 +99,124 @@ contains
     fit=solve_all(op,y,alpha,options,sample_weight)
     call ieee_set_status(saved_status)
   end function
-  function dense_vs(x,y,alpha,options,sample_weight)result(fit)
+  function dense_vs(x,y,alpha,options,sample_weight,rng_state)result(fit)
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:),alpha
     type(ridge_solver_options),optional,intent(in)::options
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(ridge_solution)::fit
     type(ridge_operator)::op
     type(ieee_status_type)::saved_status
     call ieee_get_status(saved_status)
     call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_dense(x,sample_weight,options)
-    fit=solve_all(op,reshape(y,[size(y),1]),[alpha],options,sample_weight)
+    fit=solve_all(op,reshape(y,[size(y),1]),[alpha],options,sample_weight,rng_state)
     call ieee_set_status(saved_status)
   end function
-  function dense_vv(x,y,alpha,options,sample_weight)result(fit)
+  function dense_vv(x,y,alpha,options,sample_weight,rng_state)result(fit)
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:),alpha(:)
     type(ridge_solver_options),optional,intent(in)::options
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(ridge_solution)::fit
     type(ridge_operator)::op
     type(ieee_status_type)::saved_status
     call ieee_get_status(saved_status)
     call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_dense(x,sample_weight,options)
-    fit=solve_all(op,reshape(y,[size(y),1]),alpha,options,sample_weight)
+    fit=solve_all(op,reshape(y,[size(y),1]),alpha,options,sample_weight,rng_state)
     call ieee_set_status(saved_status)
   end function
-  function dense_ms(x,y,alpha,options,sample_weight)result(fit)
+  function dense_ms(x,y,alpha,options,sample_weight,rng_state)result(fit)
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:,:),alpha
     type(ridge_solver_options),optional,intent(in)::options
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(ridge_solution)::fit
     type(ridge_operator)::op
     type(ieee_status_type)::saved_status
     call ieee_get_status(saved_status)
     call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_dense(x,sample_weight,options)
-    fit=solve_all(op,y,[alpha],options,sample_weight)
+    fit=solve_all(op,y,[alpha],options,sample_weight,rng_state)
     call ieee_set_status(saved_status)
   end function
-  function dense_mv(x,y,alpha,options,sample_weight)result(fit)
+  function dense_mv(x,y,alpha,options,sample_weight,rng_state)result(fit)
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::y(:,:),alpha(:)
     type(ridge_solver_options),optional,intent(in)::options
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(ridge_solution)::fit
     type(ridge_operator)::op
     type(ieee_status_type)::saved_status
     call ieee_get_status(saved_status)
     call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_dense(x,sample_weight,options)
-    fit=solve_all(op,y,alpha,options,sample_weight)
+    fit=solve_all(op,y,alpha,options,sample_weight,rng_state)
     call ieee_set_status(saved_status)
   end function
-  function sparse_vs(x,y,alpha,options,sample_weight)result(fit)
+  function sparse_vs(x,y,alpha,options,sample_weight,rng_state)result(fit)
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:),alpha
     type(ridge_solver_options),optional,intent(in)::options
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(ridge_solution)::fit
     type(ridge_operator)::op
     type(ieee_status_type)::saved_status
     call ieee_get_status(saved_status)
     call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_sparse(x,sample_weight,options)
-    fit=solve_all(op,reshape(y,[size(y),1]),[alpha],options,sample_weight)
+    fit=solve_all(op,reshape(y,[size(y),1]),[alpha],options,sample_weight,rng_state)
     call ieee_set_status(saved_status)
   end function
-  function sparse_vv(x,y,alpha,options,sample_weight)result(fit)
+  function sparse_vv(x,y,alpha,options,sample_weight,rng_state)result(fit)
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:),alpha(:)
     type(ridge_solver_options),optional,intent(in)::options
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(ridge_solution)::fit
     type(ridge_operator)::op
     type(ieee_status_type)::saved_status
     call ieee_get_status(saved_status)
     call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_sparse(x,sample_weight,options)
-    fit=solve_all(op,reshape(y,[size(y),1]),alpha,options,sample_weight)
+    fit=solve_all(op,reshape(y,[size(y),1]),alpha,options,sample_weight,rng_state)
     call ieee_set_status(saved_status)
   end function
-  function sparse_ms(x,y,alpha,options,sample_weight)result(fit)
+  function sparse_ms(x,y,alpha,options,sample_weight,rng_state)result(fit)
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:),alpha
     type(ridge_solver_options),optional,intent(in)::options
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(ridge_solution)::fit
     type(ridge_operator)::op
     type(ieee_status_type)::saved_status
     call ieee_get_status(saved_status)
     call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_sparse(x,sample_weight,options)
-    fit=solve_all(op,y,[alpha],options,sample_weight)
+    fit=solve_all(op,y,[alpha],options,sample_weight,rng_state)
     call ieee_set_status(saved_status)
   end function
-  function sparse_mv(x,y,alpha,options,sample_weight)result(fit)
+  function sparse_mv(x,y,alpha,options,sample_weight,rng_state)result(fit)
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::y(:,:),alpha(:)
     type(ridge_solver_options),optional,intent(in)::options
     real(dp),optional,intent(in)::sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(ridge_solution)::fit
     type(ridge_operator)::op
     type(ieee_status_type)::saved_status
     call ieee_get_status(saved_status)
     call ieee_set_halting_mode(ieee_all,.false.)
     op=prepare_sparse(x,sample_weight,options)
-    fit=solve_all(op,y,alpha,options,sample_weight)
+    fit=solve_all(op,y,alpha,options,sample_weight,rng_state)
     call ieee_set_status(saved_status)
   end function
   logical function stochastic_options(options)result(stochastic)
@@ -350,11 +358,12 @@ contains
     real(dp)::b(size(a,2),size(a,1))
     b=transpose(a)
   end function
-  function solve_all(op,y,alpha,options,weights)result(fit)
+  function solve_all(op,y,alpha,options,weights,rng_state)result(fit)
     type(ridge_operator),intent(in)::op
     real(dp),intent(in)::y(:,:),alpha(:)
     type(ridge_solver_options),optional,intent(in)::options
     real(dp),optional,intent(in)::weights(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(ridge_solution)::fit
     type(ridge_solver_options)::control
     real(dp),allocatable::targets(:,:),penalty(:),a(:,:),u(:,:),s(:),v(:,:),projected(:,:),coef(:),gram(:,:),rhs(:)
@@ -381,7 +390,7 @@ contains
     call require(fit%solver/='lbfgs'.or.control%positive,'ridge lbfgs requires positive coefficients')
     call require(.not.(op%is_sparse.and.fit%solver=='svd'),'ridge SVD requires dense inputs')
     call require(.not.control%return_intercept.or.fit%solver=='sag','ridge direct intercept requires sag')
-    if(stochastic_options(control))call require(control%random_state>=0,'ridge random state must be nonnegative')
+    if(stochastic_options(control).and..not.present(rng_state))call require(control%random_state>=0,'ridge random state must be nonnegative')
     targets=y
     if(present(weights))then
       if(.not.stochastic_options(control))targets=targets*spread(sqrt(weights),2,t)
@@ -449,7 +458,7 @@ contains
       case('sag','saga')
         limit=control%max_iter;if(limit<0)limit=1000
         call stochastic_ridge(op,targets(:,k),penalty(k),control%tol,limit,control%random_state, &
-          fit%solver=='saga',control%return_intercept,coef,fit%intercept(k),fit%n_iter(k),fit%converged(k),weights)
+          fit%solver=='saga',control%return_intercept,coef,fit%intercept(k),fit%n_iter(k),fit%converged(k),weights,rng_state)
         fit%native_iterations(k)=fit%n_iter(k)
       case('lbfgs')
         limit=control%max_iter;if(limit<0)limit=15000
@@ -461,7 +470,7 @@ contains
   end function
   ! Squared-loss SAG/SAGA: sklearn _sag.py and _sag_fast.pyx.tp.
   ! Raw CSR entries are traversed in source order; lagged updates never densify X.
-  subroutine stochastic_ridge(op,y,alpha,tol,limit,seed,saga,fit_intercept,coef,intercept,iterations,converged,weights)
+  subroutine stochastic_ridge(op,y,alpha,tol,limit,seed,saga,fit_intercept,coef,intercept,iterations,converged,weights,rng_state)
     type(ridge_operator),intent(in)::op
     real(dp),intent(in)::y(:),alpha,tol
     integer,intent(in)::limit,seed
@@ -471,6 +480,7 @@ contains
     integer,intent(out)::iterations
     logical,intent(out)::converged
     real(dp),optional,intent(in)::weights(:)
+    type(legacy_random_state),optional,target,intent(inout)::rng_state
     type(legacy_random_state)::rng
     real(dp),allocatable::sum_gradient(:),memory(:),previous(:),cumulative(:),values(:)
     integer,allocatable::hist(:),columns(:)
@@ -503,7 +513,11 @@ contains
     coef=0;sum_gradient=0;memory=0;previous=0;cumulative=0;hist=0;seen=.false.
     intercept=0;intercept_gradient=0;wscale=1;num_seen=0;converged=.false.;iterations=1
     decay=1;if(op%is_sparse)decay=.01_dp
-    call rng%seed(seed);state=int(rng%integer_index(2147483646),int64)
+    if(present(rng_state))then
+      state=int(rng_state%integer_index(2147483646),int64)
+    else
+      call rng%seed(seed);state=int(rng%integer_index(2147483646),int64)
+    endif
     if(.not.op%is_sparse)then
       allocate(columns(p),values(p));columns=[(j,j=1,p)]
     end if

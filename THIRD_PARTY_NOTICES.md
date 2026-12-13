@@ -5620,3 +5620,10 @@ scikit-learn 1.6.1 linear_model/_ransac.py, _coordinate_descent.py and
 _cd_fast.pyx, with the existing NumPy RandomState compatibility layer.
 Existing sklearn/NumPy notices remain retained. Native optional RNG forwarding,
 constructor cloning and validation plumbing are original MIT contributions.
+
+
+Shared Ridge streams and direct RANSAC SAG/SAGA integration (2026-12-13)
+follow sklearn 1.6.1 linear_model/_ransac.py, _ridge.py, _sag.py and the
+existing SAG/dataset Cython contracts. Existing sklearn/NumPy notices remain
+retained. Native optional RNG forwarding, typed dispatch and integration
+validation are original MIT contributions.

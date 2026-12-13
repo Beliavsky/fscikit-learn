@@ -23441,7 +23441,7 @@ general multi-target composed return_std APIs remain work.
 
 ransac_regressor%base_estimator maps the sklearn estimator constructor;
 base_estimator_ owns the actual fitted configured estimator. Supported direct
-bases are LinearRegression, deterministic Ridge solvers, ElasticNet, Lasso,
+bases are LinearRegression, Ridge solvers, ElasticNet, Lasso,
 BayesianRidge, ARDRegression, HuberRegressor and Tweedie/Poisson/GammaRegressor. Supervised
 protocol bases include Pipeline, nested Pipeline, TransformedTargetRegressor
 and fitted FrozenEstimator; their leaf fit/predict/score support is retained.
@@ -23465,8 +23465,7 @@ Fit weights are explicit typed requests. Reference composed fits use sklearn
 sample_weight rejection for Pipeline. Candidate scores remain unweighted;
 weighted public scores are compared with the fitted estimator's default
 score under disabled routing. Full Python metadata routing is not provided.
-Direct stochastic Ridge stream sharing and unlisted direct base types remain
-unsupported; composed estimators retain their own configured inner seeds.
+Unlisted direct base types remain unsupported; composed estimators retain their own configured inner seeds.
 Candidate prediction/scoring use mutable bridges. Public query methods keep
 the existing read-only contract; stateful base query wrappers remain work.
 
@@ -23524,8 +23523,8 @@ inverse link, and candidate/public scoring uses D2, rather than R2. The other
 three bases use R2. Direct linear CSC queries retain allocated-buffer checks.
 
 No additional regression algorithm is introduced. Existing metadata-routing
-and stateful-query limitations remain. Shared-random-state limitations for
-stochastic bases are unchanged.
+and stateful-query limitations remain. Shared-random-state support for
+Ridge is documented below.
 
 
 ### Shared coordinate RNG and RANSAC ElasticNet/Lasso (2026-12-13)
@@ -23550,4 +23549,28 @@ constructor representation. Source's mutable RandomState object is consumed
 internally by RANSAC; it is not exposed as a fitted estimator constructor field.
 Public primitive fit methods retain their existing integer-seed API. Coordinate
 CV subclasses and other unlisted direct bases remain unsupported by this
-RANSAC adapter. Stochastic Ridge stream support remains separate work.
+RANSAC adapter. Shared Ridge stream support is documented below.
+
+
+### Shared Ridge SAG/SAGA streams and RANSAC (2026-12-13)
+
+All ridge_regression overloads in sklearn_ridge_solver and the preprocessing
+helpers in sklearn_ridge_estimator_core accept optional initialized
+legacy_random_state rng_state objects. Stochastic target solves advance that
+object in place; deterministic solvers consume no draws. Omitting rng_state
+retains ordinary integer-seeded behavior, including per-target reseeding.
+
+RANSAC now supports direct Ridge SAG and SAGA using its sampler generator for
+the target solver seeds and final refit. Constructor controls, scalar or
+per-target penalties and prefitted-prototype isolation retain the existing
+Ridge adapter contracts. Column input retains Source's squeeze/broadcast rule.
+Sparse intercept handling still follows sklearn 1.6.1: eligible SAG controls
+use its stochastic intercept solver, other supported controls may select
+sparse_cg, and SAGA with a sparse intercept is rejected. The selected solver
+therefore determines whether the shared stream advances at each fit.
+
+The native fitted estimator still exposes integer constructor seed metadata;
+Source's mutable RandomState object is consumed internally, not exposed as a
+constructor-field replacement. Primitive public fit overloads keep their
+existing seed API. Unlisted direct estimators and other metadata/query limits
+remain as documented above.

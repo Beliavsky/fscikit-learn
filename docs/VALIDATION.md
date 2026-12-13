@@ -14331,3 +14331,46 @@ input, 345 artifact and 32 binary hashes passed. The complete verified owned
 workspace was removed (671017819 logical bytes); all 6260 evidence hashes
 passed after cleanup. An independent surviving-file audit repeated all 542
 input and 6260 evidence checks and verified query-width guard diagnostics.
+
+
+### Shared Ridge RNG and RANSAC (2026-12-13)
+
+Run validation/build_ransac_ridge_stream.py then
+validation/check_ransac_ridge_stream.py with the documented Windows toolchain.
+Ten fresh-public-consumer suites precede checked and three-module-O3 profiles.
+The primary raw sklearn 1.6.1 corpus compares 216 SAG/SAGA RANSAC combinations
+over target rank/width, dense/CSR/CSC inputs, seeds, weights and three solver/
+intercept profiles. These include eligible sparse SAG, deterministic fallback,
+sparse SAGA rejection, scalar/per-target alpha and fitted prototypes. Every
+sampled subset is traced exactly, including errors and invalid callbacks.
+Masks/counters are exact; numerical gates remain rtol=3e-8 and atol=3e-8.
+
+Forty-eight repeated public ridge_regression sequences cover all eight
+scalar/vector-alpha and vector/matrix-target overloads on dense/CSR inputs,
+both solvers and weights. Each advances a partially consumed shared generator;
+the continued RNG tail is exact. Ten paired guards retain min_samples,
+solver/weight validation and query-domain checks. Existing stochastic-Ridge,
+deterministic-Ridge and 522 configured-RANSAC corpora retain their original
+gates. Inputs/artifacts/binaries/evidence are hashed before removing the
+complete verified owned workspace; reports remain in
+validation/results/ransac_ridge_stream and are checked again after cleanup.
+
+initial_stochastic_gate retains the prior linear-model source, compile log
+and reproduced stochastic-Ridge RANSAC rejection. It links current helper
+APIs with the optional stream omitted, preserving ordinary seeded behavior.
+The linear-model module specification was unchanged; old/current compiled
+module hashes are recorded. O3 must match each current checked interface hash.
+
+Validation completed with ten public suites and ten paired guards in each
+checked/three-module-O3 profile. Both passed 216 new RANSAC configurations:
+112 accepted and 104 matching errors (56 no-consensus, 48 sparse-intercept
+rejections). All 88464 sampled-subset entries per profile matched exactly.
+New RANSAC maximum absolute errors were 4.440892098500626e-16 checked and
+6.661338147750939e-16 optimized. All 48 repeated raw Ridge sequences matched
+numerically exactly, including their continued RNG tails. Each profile also
+passed 1533 retained stochastic Ridge, 336 deterministic Ridge and 522
+configured RANSAC cases: 2391 retained configurations at unchanged gates.
+All 544 input, 346 artifact and 32 binary hashes passed. The complete verified
+owned workspace was removed (470301023 logical bytes); all 5668 evidence hashes
+passed after cleanup. An independent surviving-file audit repeated the 544
+input and 5668 evidence checks and verified the query guard diagnostics.

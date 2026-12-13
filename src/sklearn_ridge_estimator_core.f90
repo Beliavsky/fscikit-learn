@@ -2,6 +2,7 @@
 ! Retain sklearn and NumPy notices. Native typed integration is MIT.
 module sklearn_ridge_estimator_core
  use sklearn_common,only:dp,require,check_x
+ use sklearn_legacy_rng,only:legacy_random_state
  use sklearn_sparse,only:csr_matrix
  use sklearn_standard_scaling,only:standard_scaler
  use sklearn_ridge_solver,only:ridge_regression,ridge_centered_sparse,ridge_solver_options,ridge_solution
@@ -70,27 +71,29 @@ contains
    mean_(j)=total/mass
   end do
  end function
- subroutine controls(o)
+ subroutine controls(o,shared_rng)
   type(ridge_solver_options),intent(in)::o
+  logical,intent(in)::shared_rng
   call require(o%max_iter==-1.or.o%max_iter>=1,'Ridge max_iter must be positive or -1 for None')
   call require(ieee_is_finite(o%tol),'Ridge tolerance must be finite')
   call require(o%tol>=0,'Ridge tolerance must be nonnegative')
-  call require(o%random_state>=0,'Ridge random_state must be nonnegative')
+  if(.not.shared_rng)call require(o%random_state>=0,'Ridge random_state must be nonnegative')
   if(o%positive)call require(o%solver=='auto'.or.o%solver=='lbfgs','positive Ridge requires auto or lbfgs')
   if(o%solver=='lbfgs')call require(o%positive,'Ridge lbfgs requires positive coefficients')
  end subroutine
- function dense_fit(x,y,alpha,options,fit_intercept,sample_weight)result(fit)
+ function dense_fit(x,y,alpha,options,fit_intercept,sample_weight,rng_state)result(fit)
   real(dp),intent(in)::x(:,:),y(:,:),alpha(:)
   type(ridge_solver_options),intent(in)::options
   logical,intent(in)::fit_intercept
   real(dp),optional,intent(in)::sample_weight(:)
+  type(legacy_random_state),optional,target,intent(inout)::rng_state
   type(ridge_solution)::fit
   real(dp),allocatable::a(:,:),b(:,:),xm(:),ym(:)
   type(ieee_status_type)::saved_status
   integer::j
   call ieee_get_status(saved_status)
   call ieee_set_halting_mode(ieee_all,.false.)
-  call controls(options);call check_x(x);call check_x(y)
+  call controls(options,present(rng_state));call check_x(x);call check_x(y)
   call require(size(x,1)==size(y,1),'Ridge target sample count mismatch')
   if(present(sample_weight))then
    call require(size(sample_weight)==size(x,1),'Ridge sample weight length mismatch')
@@ -101,7 +104,7 @@ contains
    xm=column_means(x,sample_weight);ym=column_means(y,sample_weight)
    a=a-spread(xm,1,size(x,1));b=b-spread(ym,1,size(y,1))
   end if
-  fit=ridge_regression(a,b,alpha,options,sample_weight)
+  fit=ridge_regression(a,b,alpha,options,sample_weight,rng_state)
   if(fit_intercept)then
    fit%intercept=ym-matmul(fit%coefficients,xm)
   else
@@ -109,12 +112,13 @@ contains
   end if
   call ieee_set_status(saved_status)
  end function
- function sparse_fit(x,y,alpha,options,fit_intercept,sample_weight)result(fit)
+ function sparse_fit(x,y,alpha,options,fit_intercept,sample_weight,rng_state)result(fit)
   type(csr_matrix),intent(in)::x
   real(dp),intent(in)::y(:,:),alpha(:)
   type(ridge_solver_options),intent(in)::options
   logical,intent(in)::fit_intercept
   real(dp),optional,intent(in)::sample_weight(:)
+  type(legacy_random_state),optional,target,intent(inout)::rng_state
   type(ridge_solution)::fit
   type(ridge_solver_options)::o
   type(standard_scaler)::scaler
@@ -122,7 +126,7 @@ contains
   type(ieee_status_type)::saved_status
   call ieee_get_status(saved_status)
   call ieee_set_halting_mode(ieee_all,.false.)
-  call controls(options);call x%validate();call check_x(y)
+  call controls(options,present(rng_state));call x%validate();call check_x(y)
   call require(x%n_rows==size(y,1),'Ridge target sample count mismatch')
   if(present(sample_weight))then
    call require(size(sample_weight)==x%n_rows,'Ridge sample weight length mismatch')
@@ -143,13 +147,13 @@ contains
    xm=scaler%mean_;b=b-spread(ym,1,size(y,1))
   end if
   if(fit_intercept.and.o%solver=='sag')then
-   o%return_intercept=.true.;fit=ridge_regression(x,b,alpha,o,sample_weight)
+   o%return_intercept=.true.;fit=ridge_regression(x,b,alpha,o,sample_weight,rng_state)
    fit%intercept=fit%intercept+ym
   else if(fit_intercept)then
    fit=ridge_centered_sparse(x,b,alpha,xm,o,sample_weight)
    fit%intercept=ym-matmul(fit%coefficients,xm)
   else
-   fit=ridge_regression(x,b,alpha,o,sample_weight)
+   fit=ridge_regression(x,b,alpha,o,sample_weight,rng_state)
   end if
   call ieee_set_status(saved_status)
  end function
