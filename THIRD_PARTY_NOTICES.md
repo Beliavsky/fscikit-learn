@@ -5484,3 +5484,14 @@ recursive entry points, mutable ownership/storage adapters, target-free fit
 bridges and density clone/metadata integration are original MIT contributions.
 Existing numerical-backend attribution remains applicable. No new external
 algorithm or dependency is imported.
+
+
+### Label-preserving named clustering scorers (2026-12-12)
+
+Label-domain and named scoring contracts follow sklearn 1.6.1
+metrics/cluster/_supervised.py, metrics/_scorer.py, feature_selection/_sequential.py,
+feature_selection/_rfe.py, model_selection/_validation.py and _search.py under
+retained scikit-learn BSD-3-Clause notices. Original typed label routing,
+public scorer bindings and mutable prepared-response adapters are MIT
+contributions. Existing numerical metric/backend attribution remains applicable;
+no external algorithm or dependency is imported.

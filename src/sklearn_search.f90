@@ -26,7 +26,7 @@ module sklearn_search
     matrix_model_check_scoring,matrix_search_prediction=>matrix_prediction
   use sklearn_matrix_scorers,only:native_matrix_score
   use sklearn_metric_scorers,only:metric_scorer,metric_response,make_scorer
-  use sklearn_named_metrics,only:known_scorer,is_regression_scorer,named_regression_score,named_label_score
+  use sklearn_named_metrics,only:is_clustering_scorer,named_clustering_score,known_scorer,is_regression_scorer,named_regression_score,named_label_score
   use sklearn_matrix_responses,only:matrix_response_score,is_matrix_response_scorer
   use sklearn_mlp_adapters,only:reset_mlp_fit
   use sklearn_ieee_math, only: ieee_mean,ieee_difference,ieee_product
@@ -1206,6 +1206,16 @@ contains
     integer,allocatable::observed(:),predicted(:)
     call require(known_scorer(scoring),'unsupported native named scorer')
     call require(present(yr).neqv.present(yi),'search scoring requires exactly one target')
+    if(is_clustering_scorer(scoring))then
+      call require(allocated(response%values),'clustering scorer requires a prediction array')
+      call require(size(response%values,2)==1,'clustering scorer requires rank-one predictions')
+      if(present(yr))then
+        value=named_clustering_score(scoring,yr,response%values(:,1))
+      else
+        value=named_clustering_score(scoring,yi,response%values(:,1))
+      endif
+      return
+    endif
     if(is_regression_scorer(scoring))then
       if(present(yr))then
         target=yr

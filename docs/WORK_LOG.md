@@ -25468,3 +25468,22 @@ fit-weight delegation without weakening gates. Audited 541 inputs, 349 artifacts
 and 24 binaries; removed the full owned workspace (1102647257 logical bytes);
 all 8537 retained evidence hashes pass. Reports: validation/results/sequential_stateful.
 The broader sklearn translation goal remains active; no remote push performed.
+
+
+### 2026-12-12 - Label-preserving named clustering scorers
+
+Added shared typed dispatch for all nine registered clustering scorers without
+changing numerical metric kernels or registry names. Preserved real partitions
+and continuous predictions in SFS, RFECV and search routes, including processed
+mutable response caches. Public scorer factories add int64/real32/logical/
+character/feature_string clustering bindings. Unsupported SFS matrix-label and
+score-weight outcomes follow Source NaN-fold behavior; callback precedence is
+retained. Native adapters remain MIT with existing sklearn attribution.
+Both checked and optimized changed-module profiles passed 10 suites, 4 guards,
+639 new Source configurations (8 direct rejections, 18 recoverable score failures)
+and 256 retained configurations. Successful new outputs are exact in both
+profiles. Baseline truncation and import-failure evidence is preserved.
+Audited 543 inputs, 350 artifacts and 26 binaries; removed the complete owned
+workspace (1071050194 logical bytes); all 5458 retained evidence hashes pass.
+Reports: validation/results/named_cluster_labels. The broader sklearn goal
+remains active; no remote push performed.

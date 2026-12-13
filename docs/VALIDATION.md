@@ -13582,3 +13582,49 @@ binaries passed audits before deleting the complete owned workspace
 (1102647257 logical bytes). All 8537 retained evidence hashes passed afterward.
 Reports, source snapshots and local commits remain; generated executables
 were removed. See API.md for scope and remaining limitations.
+
+
+### Typed named clustering-score validation (2026-12-12)
+
+Run validation/build_named_cluster_labels.py followed by
+validation/check_named_cluster_labels.py using sklearn 1.6.1, gfortran 15.2
+and fpm 0.14.0. The checked consumer runs ten suites. Both profiles also run
+four direct adapter guards: scoring weights, unknown clustering scorer name,
+nonfinite labels and rank-two labels. The optimized profile recompiles
+sklearn_named_metrics, sklearn_recursive_scoring, sklearn_sequential_unsupervised,
+sklearn_sequential_selection, sklearn_search_adapters, sklearn_scorers and
+sklearn_search with -O3 against the checked dependency archive and verifies
+identical public module interfaces. Runtime checking and floating-point traps
+remain enabled in both profiles.
+
+The reference executes 639 configurations: 144 direct typed metric adapters,
+288 public named-scorer cases across clustering/Pipeline/regression/constant
+estimators, 108 SFS cases, 27 RFECV cases and 72 GridSearchCV cases. All nine
+clustering names are tested. Label domains include default integers, real64,
+large finite reals, int64 values above 2**53, logical, character, long
+feature_string and real32. Dense/CSR/CSC selectors and posterior Pipeline score
+caches are exercised where supported. Source ordinary continuous-label warnings
+are retained; unexpected "Scoring failed" warnings reject a positive fixture.
+
+Eight direct empty mutual-information cases match Source's logarithm-domain
+rejection. Eighteen SFS singleton-matrix/scoring-weight cases intentionally
+match Source NaN-fold/first-candidate behavior; their warning records are
+retained. Successful outputs match exactly, with maximum difference zero in
+both profiles at fixed rtol=2e-9/atol=2e-10. Selection masks/indices, RFECV
+feature counts and rankings require exact agreement. Search splits, summaries,
+ranks, refit selection and subsequent scoring are compared as well.
+
+Retained per profile: 112 target-free/recursive stateful-selector cases and
+144 mutable search scorer cases, all passing at their existing gates. No
+historical native executable is required. Reports are under
+validation/results/named_cluster_labels. initial_label_truncation preserves
+the original SFS failure on nonintegral partitions; initial_ieee_import
+preserves the corrected missing ieee_quiet_nan import compilation failure.
+No numerical metric implementation or comparison gate was changed.
+
+All 543 captured input hashes, 350 artifacts and 26 binary hashes passed
+before removing the complete owned build workspace (1071050194 logical bytes).
+All 5458 retained evidence hashes passed afterward. Final status=passed,
+workspace_removed=true and post_cleanup_hash_audit=passed. Source and local
+commits remain, with generated executables removed. API.md records typed
+binding scope and remaining limitations.

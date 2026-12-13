@@ -33657,3 +33657,32 @@ API.md records callback, metadata, label-code and storage limits. Broader
 Source error/label-domain compatibility and remaining numerical/API contracts
 remain translation work. The complete owned build workspace was removed
 (1102647257 logical bytes); all 8537 retained evidence hashes passed afterward.
+
+
+### Label-preserving named clustering scorers (2026-12-12)
+
+All nine named clustering scorers retain their label partitions through a
+shared typed adapter instead of converting labels/predictions to default
+integers. Public named_scorer adds clustering-only vector bindings for int64,
+real32, logical, character and feature_string targets. Existing real64/default-
+integer bindings preserve clustering domains as well. SFS leaf/composed bases,
+RFECV vector regressors, and leaf/mutable-cache GridSearchCV score routes retain
+continuous predictions and nonintegral target labels. The existing numerical
+metric kernels and scorer registry remain unchanged.
+
+Checked and optimized changed-module profiles each passed ten suites, four
+guards and 639 new Source configurations. These include eight expected empty-
+mutual-information rejections and 18 recoverable matrix-target/scoring-weight
+failures; all successful public outputs match exactly (maximum difference zero)
+at unchanged gates. Typed tests include labels beyond int32/float64 exact-
+integer ranges, large finite reals, logicals, strings and long labels. SFS
+selections, RFECV feature counts/rankings/curves, and search selection/refit/query
+results match Source. Each profile also passed 112 retained stateful selectors
+and 144 retained mutable search scorers.
+
+This supersedes the integral-code restriction for these nine named clustering
+adapters. Broader typed classification scorers, matrix-search recovery and
+other documented Source API/metadata contracts remain separate work. No new
+estimator/metric name, external algorithm or dependency is introduced. The
+entire owned workspace was removed (1071050194 logical bytes), and all 5458
+retained evidence hashes passed afterward. See API.md and VALIDATION.md.

@@ -28,7 +28,7 @@ module sklearn_sequential_selection
   use sklearn_hist_gradient_boosting,only:hist_gradient_boosting_classifier,hist_gradient_boosting_regressor
   use sklearn_metrics,only:accuracy_score,r2_score,roc_auc_score,average_precision_score,top_k_accuracy_score, &
     brier_score_loss,log_loss
-  use sklearn_named_metrics,only:known_scorer,is_regression_scorer,named_regression_score,named_label_score
+  use sklearn_named_metrics,only:is_clustering_scorer,named_clustering_score,known_scorer,is_regression_scorer,named_regression_score,named_label_score
   use sklearn_feature_extraction,only:feature_string
   use sklearn_boosting_loss,only:boosting_sum
   use sklearn_ieee_math,only:ieee_difference,ieee_quotient
@@ -40,7 +40,7 @@ module sklearn_sequential_selection
   use sklearn_multitask,only:multi_task_elastic_net,multi_task_lasso
   use sklearn_sequential_unsupervised,only:selection_unsupervised_supported,selection_unsupervised_fit,selection_unsupervised_score_mutable
   use sklearn_feature_storage,only:composition_matrix
-  use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan,ieee_value,ieee_negative_inf
+  use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_negative_inf
   implicit none
   private
   public::sequential_feature_selector,reset_sequential_fit
@@ -477,6 +477,12 @@ contains
     endif
     response=model%bridge_response_mutable(test,'predict')
     call require(allocated(response%values),'SFS composed prediction must be an array')
+    if(is_clustering_scorer(self%scoring))then
+      score=ieee_value(0._dp,ieee_quiet_nan)
+      if(present(ym).or.allocated(score_weight))return
+      call require(size(response%values,2)==1,'clustering scorer requires rank-one predictions')
+      score=named_clustering_score(self%scoring,truth(:,1),response%values(:,1));return
+    endif
     if(is_regression_scorer(self%scoring))then
       if(present(ym))then
         score=named_regression_matrix_score(self%scoring,truth,response%values,score_weight)
@@ -520,14 +526,22 @@ contains
       else
         call fit_matrix_regressor(model,train,y(fold%train,:),fit_weight)
       endif
-      score=recursive_matrix_cv_score(model,self%scoring,self%matrix_score_function,y(fold%test,:),stored=test,sample_weight=score_weight)
+      if(is_clustering_scorer(self%scoring).and..not.associated(self%matrix_score_function))then
+        score=ieee_value(0._dp,ieee_quiet_nan)
+      else
+        score=recursive_matrix_cv_score(model,self%scoring,self%matrix_score_function,y(fold%test,:),stored=test,sample_weight=score_weight)
+      endif
     else
       if(classifier)then
         call fit_matrix_classifier(model,x(fold%train,:),y(fold%train,:),fit_weight)
       else
         call fit_matrix_regressor(model,x(fold%train,:),y(fold%train,:),fit_weight)
       endif
-      score=recursive_matrix_cv_score(model,self%scoring,self%matrix_score_function,y(fold%test,:),x=x(fold%test,:),sample_weight=score_weight)
+      if(is_clustering_scorer(self%scoring).and..not.associated(self%matrix_score_function))then
+        score=ieee_value(0._dp,ieee_quiet_nan)
+      else
+        score=recursive_matrix_cv_score(model,self%scoring,self%matrix_score_function,y(fold%test,:),x=x(fold%test,:),sample_weight=score_weight)
+      endif
     endif
   end function
   recursive real(dp)function fold_score(self,estimator,fold,x,stored,yr,yi,sample_weight,cv_sample_weight)result(score)
@@ -569,7 +583,11 @@ contains
         else if(self%scoring=='auto'.and..not.associated(self%weighted_score_function))then
           score=recursive_score(model,stored=test,yr=target,yi=class_target,sample_weight=score_weight)
         else
-          score=recursive_cv_score(model,self%scoring,self%weighted_score_function,stored=test,yr=target,yi=class_target,sample_weight=score_weight)
+          if(is_clustering_scorer(self%scoring).and.allocated(score_weight).and..not.associated(self%weighted_score_function))then
+            score=ieee_value(0._dp,ieee_quiet_nan)
+          else
+            score=recursive_cv_score(model,self%scoring,self%weighted_score_function,stored=test,yr=target,yi=class_target,sample_weight=score_weight)
+          endif
         endif
       else
         call recursive_train(model,x=x(fold%train,:),yr=target,yi=class_target,sample_weight=fit_weight)
@@ -580,7 +598,11 @@ contains
         else if(self%scoring=='auto'.and..not.associated(self%weighted_score_function))then
           score=recursive_score(model,x=x(fold%test,:),yr=target,yi=class_target,sample_weight=score_weight)
         else
-          score=recursive_cv_score(model,self%scoring,self%weighted_score_function,x=x(fold%test,:),yr=target,yi=class_target,sample_weight=score_weight)
+          if(is_clustering_scorer(self%scoring).and.allocated(score_weight).and..not.associated(self%weighted_score_function))then
+            score=ieee_value(0._dp,ieee_quiet_nan)
+          else
+            score=recursive_cv_score(model,self%scoring,self%weighted_score_function,x=x(fold%test,:),yr=target,yi=class_target,sample_weight=score_weight)
+          endif
         endif
       endif
       return
@@ -637,6 +659,8 @@ contains
       endif
       if(self%scoring=='auto')then
         value=r2_score(yr,prediction)
+      else if(is_clustering_scorer(self%scoring))then
+        value=named_clustering_score(self%scoring,yr,prediction)
       else
         call require(is_regression_scorer(self%scoring),'regressor requires a prediction regression scorer')
         value=named_regression_score(self%scoring,yr,prediction)

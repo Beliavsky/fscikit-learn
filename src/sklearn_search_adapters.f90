@@ -60,7 +60,7 @@ module sklearn_search_adapters
   use sklearn_composite_scores, only: regression_score
   use sklearn_metrics, only: accuracy_score,roc_auc_score,average_precision_score,brier_score_loss,log_loss
   use sklearn_metrics,only:top_k_accuracy_score
-  use sklearn_named_metrics,only:known_scorer,is_regression_scorer,named_regression_score,named_label_score
+  use sklearn_named_metrics,only:is_clustering_scorer,named_clustering_score,known_scorer,is_regression_scorer,named_regression_score,named_label_score
   use sklearn_ieee_math, only: ieee_mean,ieee_product,ieee_difference
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite
   implicit none
@@ -69,7 +69,7 @@ module sklearn_search_adapters
   public :: search_classifier,set_search_params,fit_search_native,search_regression,search_labels
   public :: reset_search_clone,check_meta_x,check_meta_xy
   public :: search_probabilities,search_decisions,search_classes,native_search_score
-  public :: native_scorer_score
+  public :: native_scorer_score,clustering_scorer_score
 contains
   ! Source input tags drive sample/Gram slicing; TTR does not forward pairwise.
   recursive logical function search_pairwise(model) result(pairwise)
@@ -1805,6 +1805,21 @@ contains
     integer,optional,intent(in)::yi(:)
     value=native_scorer_score(model,x,scoring,yr,yi)
   end function
+  real(dp)function clustering_scorer_score(model,x,scoring,y,sample_weight)result(value)
+    class(*),intent(in)::model,y(..)
+    real(dp),intent(in)::x(:,:)
+    character(*),intent(in)::scoring
+    real(dp),optional,intent(in)::sample_weight(:)
+    real(dp),allocatable::prediction(:)
+    integer,allocatable::predicted(:)
+    if(search_classifier(model))then
+      predicted=search_labels(model,x)
+      value=named_clustering_score(scoring,y,predicted,sample_weight)
+    else
+      prediction=search_regression(model,x)
+      value=named_clustering_score(scoring,y,prediction,sample_weight)
+    endif
+  end function
   real(dp) function native_scorer_score(model,x,scoring,yr,yi,sample_weight) result(value)
     class(*),intent(in)::model
     real(dp),intent(in)::x(:,:)
@@ -1852,6 +1867,14 @@ contains
       prediction=search_regression(model,x);value=regression_score(yr,prediction,context='search');return
     end if
     call require(known_scorer(scoring),'unsupported native named scorer')
+    if(is_clustering_scorer(scoring))then
+      if(present(yr))then
+        value=clustering_scorer_score(model,x,scoring,yr,sample_weight)
+      else
+        value=clustering_scorer_score(model,x,scoring,yi,sample_weight)
+      endif
+      return
+    endif
     if(is_regression_scorer(scoring)) then
       if(present(yr)) then
         target=yr

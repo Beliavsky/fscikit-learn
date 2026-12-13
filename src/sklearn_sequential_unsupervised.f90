@@ -12,7 +12,7 @@ module sklearn_sequential_unsupervised
   use sklearn_covariance,only:empirical_covariance,graphical_lasso,graphical_lasso_cv
   use sklearn_robust_covariance,only:min_cov_det
   use sklearn_transformer_protocol,only:dense_transformer
-  use sklearn_named_metrics,only:is_regression_scorer,named_regression_score,named_label_score
+  use sklearn_named_metrics,only:is_clustering_scorer,named_clustering_score,is_regression_scorer,named_regression_score,named_label_score
   use sklearn_classifier_response_scoring,only:is_classifier_response_scorer
   use,intrinsic::ieee_arithmetic,only:ieee_value,ieee_quiet_nan,ieee_is_finite
   implicit none
@@ -140,6 +140,10 @@ contains
       prediction=model%bridge_response_mutable(x,'predict')
       if(.not.allocated(prediction%values))return
       if(size(prediction%values,2)/=1)return
+      if(is_clustering_scorer(name))then
+        if(present(ym).or.present(sample_weight))return
+        value=named_clustering_score(name,target,prediction%values(:,1));return
+      endif
       if(is_regression_scorer(name))then
         value=named_regression_score(name,target,prediction%values(:,1),sample_weight)
       else
@@ -182,6 +186,10 @@ contains
         response=ym(:,1)
       endif
       if(.not.all(ieee_is_finite(response)))return
+      if(is_clustering_scorer(name))then
+        if(present(ym).or.present(sample_weight))return
+        value=named_clustering_score(name,response,prediction);return
+      endif
       if(is_regression_scorer(name))then
         value=named_regression_score(name,response,real(prediction,dp),sample_weight);return
       endif

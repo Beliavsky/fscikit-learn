@@ -4,7 +4,7 @@ module sklearn_recursive_scoring
   use sklearn_common,only:dp,require,label_index
   use sklearn_sparse,only:csr_matrix
   use sklearn_recursive_bases,only:recursive_regression,recursive_labels,recursive_probabilities,recursive_decisions
-  use sklearn_named_metrics,only:known_scorer,is_regression_scorer,named_regression_score,named_label_score
+  use sklearn_named_metrics,only:is_clustering_scorer,named_clustering_score,known_scorer,is_regression_scorer,named_regression_score,named_label_score
   use sklearn_named_metrics,only:named_regression_matrix_score,named_matrix_label_score
   use sklearn_metrics,only:r2_score,accuracy_score,roc_auc_score,average_precision_score,top_k_accuracy_score,log_loss,brier_score_loss
   use sklearn_matrix_classification,only:classifier_metadata,matrix_classifier_method,classifier_matrix_response,classifier_integer_labels
@@ -117,6 +117,8 @@ contains
       prediction=recursive_regression(model,x,stored)
       if(name=='auto')then
         value=r2_score(yr,prediction,sample_weight=sample_weight)
+      else if(is_clustering_scorer(name))then
+        value=named_clustering_score(name,yr,prediction,sample_weight)
       else
         call require(is_regression_scorer(name),'RFECV regressor requires a regression scorer')
         value=named_regression_score(name,yr,prediction,sample_weight)

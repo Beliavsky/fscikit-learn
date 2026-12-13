@@ -23049,3 +23049,34 @@ documented API/numerical/storage gaps remain translation work.
 
 Named label scoring in these target-free adapters currently requires integral
 label codes; broader Source label-domain equivalence remains separate work.
+
+
+### Label-preserving named clustering scorers (2026-12-12)
+
+All nine registered clustering scorers now retain label partitions through a
+shared named_clustering_score adapter in sklearn_named_metrics. It forwards
+original typed labels to the existing Rand/information/contingency kernels;
+it does not convert real labels or predictions to default integer values.
+The scorer registry and numerical metric algorithms are unchanged.
+
+named_scorer returned by get_scorer adds clustering-only vector bindings for
+int64, real32, logical, character and feature_string targets. Existing default
+integer and real64 bindings also retain clustering labels. These extra typed
+bindings are currently bound to the nine clustering names; broader typed
+classification-scorer bindings remain separate work. The normal readonly
+model-query contract of named_scorer is unchanged.
+
+SequentialFeatureSelector supports nonintegral finite numeric cluster labels
+with leaf and composed bases, including mutable posterior Pipeline scoring.
+Named clustering scores can also use a regressor's continuous predictions.
+RFECV vector regression scoring and GridSearchCV's leaf and mutable processed-
+response-cache paths retain real-valued target/prediction partitions. Cached
+predictions are processed once per response method using the existing cache
+contract; this change adds no prediction calls.
+
+Clustering metrics still require rank-one labels and do not accept scoring
+weights. SFS converts such scoring failures to NaN fold scores and preserves
+Source's first-candidate outcomes; direct metrics/scorers and RFECV retain
+explicit rejection where applicable. This supersedes the earlier integral-
+label restriction for these nine target-free named scorers. Other label,
+metadata and error-recovery limitations documented here remain open.

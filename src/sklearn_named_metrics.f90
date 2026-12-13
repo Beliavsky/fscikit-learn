@@ -7,6 +7,7 @@ module sklearn_named_metrics
  private
  public::named_regression_score,named_label_score,is_regression_scorer,get_scorer_names,known_scorer
  public::named_regression_matrix_score,named_matrix_label_score
+ public::is_clustering_scorer,named_clustering_score
  character(64),parameter::names(56)=[character(64):: &
   'accuracy', &
   'adjusted_mutual_info_score', &
@@ -90,6 +91,30 @@ contains
   case('neg_root_mean_squared_log_error');is_regression_scorer=.true.
   case('r2');is_regression_scorer=.true.
   case default;is_regression_scorer=.false.
+  end select
+ end function
+ logical function is_clustering_scorer(name)result(value)
+  character(*),intent(in)::name
+  value=any(name==[character(64)::'adjusted_mutual_info_score','adjusted_rand_score', &
+   'completeness_score','fowlkes_mallows_score','homogeneity_score','mutual_info_score', &
+   'normalized_mutual_info_score','rand_score','v_measure_score'])
+ end function
+ real(dp)function named_clustering_score(name,y,p,sample_weight)result(value)
+  character(*),intent(in)::name
+  class(*),intent(in)::y(..),p(..)
+  real(dp),optional,intent(in)::sample_weight(:)
+  call require(is_clustering_scorer(name),'unknown named clustering scorer')
+  call require(.not.present(sample_weight),'clustering scorer does not accept sample_weight')
+  select case(name)
+  case('adjusted_mutual_info_score');value=adjusted_mutual_info_score(y,p)
+  case('adjusted_rand_score');value=adjusted_rand_score(y,p)
+  case('completeness_score');value=completeness_score(y,p)
+  case('fowlkes_mallows_score');value=fowlkes_mallows_score(y,p)
+  case('homogeneity_score');value=homogeneity_score(y,p)
+  case('mutual_info_score');value=mutual_info_score(y,p)
+  case('normalized_mutual_info_score');value=normalized_mutual_info_score(y,p)
+  case('rand_score');value=rand_score(y,p)
+  case('v_measure_score');value=v_measure_score(y,p)
   end select
  end function
  real(dp) function named_regression_score(name,y,p,sample_weight) result(value)
@@ -190,18 +215,7 @@ contains
    'normalized_mutual_info_score', &
    'rand_score', &
    'v_measure_score')
-   call require(.not.present(sample_weight),'clustering scorer does not accept sample_weight')
-   select case(name)
-   case('adjusted_mutual_info_score');value=adjusted_mutual_info_score(y,p)
-   case('adjusted_rand_score');value=adjusted_rand_score(y,p)
-   case('completeness_score');value=completeness_score(y,p)
-   case('fowlkes_mallows_score');value=fowlkes_mallows_score(y,p)
-   case('homogeneity_score');value=homogeneity_score(y,p)
-   case('mutual_info_score');value=mutual_info_score(y,p)
-   case('normalized_mutual_info_score');value=normalized_mutual_info_score(y,p)
-   case('rand_score');value=rand_score(y,p)
-   case('v_measure_score');value=v_measure_score(y,p)
-   end select
+   value=named_clustering_score(name,y,p,sample_weight)
   case default;call require(.false.,'unsupported named label scorer')
   end select
  end function
