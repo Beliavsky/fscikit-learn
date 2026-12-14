@@ -1,5 +1,10 @@
 # Translation coverage
 
+The shared randomized SVD core now uses direct economy LAPACK factors of the
+compressed matrix. Raw public differences fell from 514 to 130 groups; existing
+FactorAnalysis discrepancies changed in five configurations and remain recorded.
+See the shared randomized SVD economy section of API.md for validation and limits.
+
 Batch dictionary initialization now uses economy LAPACK factors, and SparsePCA /
 MiniBatchSparsePCA projections use the Source Ridge Cholesky path. Checked wide
 cases avoid former 8 GiB square workspaces. The new grid retains 32 raw numerical

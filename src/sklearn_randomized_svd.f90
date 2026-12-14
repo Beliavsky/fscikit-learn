@@ -1,5 +1,5 @@
 ! Public sklearn 1.6.1 utils/extmath.py randomized_svd (BSD-3-Clause).
-! Typed result/RNG adapters and native Jacobi/null-completion backend are MIT.
+! Typed result/RNG adapters are MIT; LAPACK backend retains BSD notices.
 module sklearn_randomized_svd
   use sklearn_common,only:dp
   use sklearn_sparse,only:csr_matrix

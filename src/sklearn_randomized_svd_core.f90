@@ -1,7 +1,8 @@
 ! sklearn 1.6.1 utils/extmath.py randomized_svd/range_finder defaults (BSD).
-! Native pivoted LU, Householder QR and existing Jacobi SVD; no SciPy runtime.
+! Native pivoted LU, Householder QR and economy LAPACK SVD; no SciPy runtime.
 module sklearn_randomized_svd_core
-  use sklearn_common, only: dp,require,dense_svd,check_x
+  use sklearn_common, only: dp,require,check_x
+  use sklearn_economy_svd,only:economy_svd_right
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_sparse, only: csr_matrix
   use,intrinsic::iso_fortran_env,only:int64
@@ -224,7 +225,7 @@ contains
     logical,optional,intent(in)::transpose_input,source_contract,allow_zero
     type(legacy_random_state), intent(inout) :: rng
     real(dp), allocatable, intent(out) :: s(:),u(:,:),vt(:,:)
-    real(dp), allocatable :: a(:,:),q(:,:),b(:,:),left(:,:),right(:,:),values(:),work_u(:,:),work_v(:,:),next(:,:)
+    real(dp), allocatable :: a(:,:),q(:,:),b(:,:),left(:,:),right(:,:),values(:),work_u(:,:),work_vt(:,:),next(:,:)
     integer :: i,j,iterations,m,p,r,keep,index,extra,min_components
     character(8) :: normalizer
     logical :: orient
@@ -311,19 +312,10 @@ contains
       call require(.not.orient.or.n_rows>0,'randomized SVD sign selection requires nonempty sample axis')
       allocate(s(0),u(n_rows,0),vt(0,n_cols));return
     end if
-    if(public_contract.and.r>p)then
-      ! A forced orientation can make B tall. Keep the Jacobi system thin.
-      allocate(values(p),work_u(r,p),work_v(p,p))
-      call dense_svd(b,values,work_u,work_v)
-      call complete_null_columns(work_u)
-      left=matmul(q,work_u);right=work_v
-    else
-      ! SVD of B.T keeps the Jacobi system at the sampled range dimension.
-      allocate(values(r),work_u(p,r),work_v(r,r))
-      call dense_svd(transpose(b),values,work_u,work_v)
-      if(public_contract)call complete_null_columns(work_u)
-      left=matmul(q,work_v); right=work_u
-    end if
+    ! Source factorizes the compressed matrix B directly with full_matrices=False.
+    ! Its left/right null vectors and unflipped signs are observable outputs.
+    call economy_svd_right(b,values,work_vt,work_u)
+    left=matmul(q,work_u);right=transpose(work_vt)
     keep=min(k,r,p)
     do j=1,keep
       if(.not.orient) cycle
@@ -342,27 +334,5 @@ contains
     else
       u=left(:,:keep); vt=transpose(right(:,:keep))
     end if
-  end subroutine
-  subroutine complete_null_columns(vectors)
-    real(dp),intent(inout)::vectors(:,:)
-    real(dp),allocatable::column(:)
-    real(dp)::norm
-    integer::j,i,pass
-    ! Jacobi stores zero columns for zero singular values. Public economy SVD
-    ! needs orthonormal null completions, which are not uniquely prescribed.
-    allocate(column(size(vectors,1)))
-    do j=1,size(vectors,2)
-      if(any(vectors(:,j)/=0))cycle
-      do i=1,size(vectors,1)
-        column=0;column(i)=1
-        do pass=1,2
-          column=column-matmul(vectors(:,:j-1),matmul(transpose(vectors(:,:j-1)),column))
-        end do
-        norm=sqrt(sum(column*column))
-        if(norm<=1.e-8_dp)cycle
-        vectors(:,j)=column/norm;exit
-      end do
-      call require(any(vectors(:,j)/=0),'randomized SVD null completion failed')
-    end do
   end subroutine
 end module

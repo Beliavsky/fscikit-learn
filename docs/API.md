@@ -24187,3 +24187,48 @@ removed after successful validation (456 files, 333,344,887 logical bytes).
 Evidence is retained under validation/results/dictionary_economy. Reproduce with
 validation/build_dictionary_economy.py, validation/check_dictionary_economy.py,
 and validation/audit_dictionary_economy.py, in that order.
+
+
+### Shared randomized SVD economy LAPACK factors (2026-12-13)
+
+The shared dense/CSR randomized SVD core now factorizes the compressed matrix B
+with economy LAPACK DGESDD directly, as sklearn 1.6.1 does by default. It replaces
+the Jacobi SVD of B.T and hand-completed null vectors. Forced transposition,
+component clipping, sign control and random-state advancement retain their
+existing interfaces. This affects public randomized_svd and shared estimator
+paths (PCA, TruncatedSVD, FactorAnalysis, KernelPCA, dictionary and biclustering).
+The public svd_lapack_driver='gesvd' alternative remains unimplemented.
+
+A fresh checked fpm consumer passed 15 native suites. Raw, unmodified Source
+comparisons cover 902 configurations / 4,290 output groups for both old and new
+cores. Differences decreased from 514 to 130 groups: 386 resolved, two newly
+different right-factor groups in rank-deficient raw CSR cases. The remaining
+130 groups concern repeated/rank-deficient left/right factors; singular values
+and all tested public RNG continuations matched. No sign alignment, basis
+replacement or reconstruction certificate is used in this raw grid.
+
+Separate retained validation passed 6,894 public SVD groups (including 102
+nonunique-factor certificates and 384 unflipped sign alignments), 8,160 sparse
+TruncatedSVD groups / 680 fixtures / 19 rejections, 11,578 PCA/shared-core groups
+/ 686 PCA and 380 core fixtures / 13 rejections, and 3,468 mini-batch dictionary
+and SparsePCA groups. Public SVD parameter/storage guards passed all 12 cases.
+KernelPCA matched all 274 configurations. These retained checks have their own
+basis/sign certificates; they do not establish raw equality of every factor.
+
+FactorAnalysis mutable-state comparisons retain 162 discrepant configurations
+out of 1,080 for both previous and current cores. Differing field groups change
+from 358 to 361 (16 resolved, 19 newly different), including changes in convergence
+and RNG consumption in underdetermined fits. Full before/after diagnostics are
+retained losslessly as factor_baseline.json.gz and factor.json.gz. Exact
+FactorAnalysis parity is not claimed; the new differences are documented.
+
+A 50,000 by 100,000 CSR SVD peaked at 42,921,984 bytes, below 128 MiB and without a
+40 GB dense input copy. The checked package and supplementary baseline workspaces
+were removed: 647 files / 232,494,705 logical bytes in total. Compact validation
+evidence is retained under validation/results/randomized_economy.
+Reproduce by first saving git revision 5e2e03d7's
+src/sklearn_randomized_svd_core.f90 as that evidence directory's
+baseline_randomized_svd_core.f90 (preserve bytes), then running
+validation/build_randomized_economy.py, validation/check_randomized_economy.py,
+validation/check_randomized_factor_baseline.py, and
+validation/audit_randomized_economy.py in order.
