@@ -6,6 +6,7 @@ module sklearn_discriminant_analysis
   use,intrinsic::ieee_arithmetic,only:ieee_is_nan
   use sklearn_kernel_dispatch,only:kernel_blas_dot
   use sklearn_covariance, only: ledoit_wolf
+  use sklearn_economy_svd,only:economy_svd_right
   use sklearn_common
   use sklearn_metrics, only: accuracy_score
   implicit none
@@ -18,6 +19,7 @@ module sklearn_discriminant_analysis
   end type
   type :: quadratic_discriminant_analysis
     real(dp) :: reg_param=0
+    logical :: store_covariance=.false.
     real(dp), allocatable :: priors(:)
     logical :: priors_normalized_=.false.
     integer, allocatable :: classes_(:)
@@ -35,7 +37,6 @@ module sklearn_discriminant_analysis
   end type
   type, extends(quadratic_discriminant_analysis) :: linear_discriminant_analysis
     character(8) :: solver='svd',shrinkage_mode='fixed'
-    logical :: store_covariance=.false.
     integer :: n_components=0,n_components_=0,within_rank_=0,between_rank_=0,reference_class_=0
     real(dp) :: total_shrinkage_=-1
     real(dp), allocatable :: class_shrinkage_(:)
@@ -207,17 +208,18 @@ contains
     class(quadratic_discriminant_analysis),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::y(:)
-    real(dp),allocatable::group(:,:),s(:),u(:,:),v(:,:),scaling(:)
-    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    real(dp),allocatable::group(:,:),s(:),vt(:,:),v(:,:),scaling(:)
+    type(ieee_status_type)::status
     integer::c,i,row,nc,p,k
     call require(ieee_is_finite(self%reg_param).and.ieee_is_finite(self%tol),'QDA controls must be finite')
     call require(self%reg_param>=0.and.self%reg_param<=1,'invalid QDA regularization')
     call require(self%tol>=0,'QDA tolerance must be nonnegative')
-    call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+    call ieee_get_status(status)
     call ieee_set_halting_mode(ieee_all,.false.)
     call class_statistics(self,x,y,store_covariance=.false.)
     p=size(x,2);k=size(self%classes_)
-    allocate(self%subspaces_(k),self%covariance_(p,p,k),self%precision_(p,p,k),self%logdet_(k))
+    allocate(self%subspaces_(k),self%logdet_(k))
+    if(self%store_covariance)allocate(self%covariance_(p,p,k),self%precision_(p,p,k))
     do c=1,k
       nc=count(y==self%classes_(c));allocate(group(nc,p));row=0
       do i=1,size(y)
@@ -226,37 +228,18 @@ contains
       end do
       if(p==1)self%means_(c,1)=qda_sum(group(:,1))/nc
       group=group-spread(self%means_(c,:),1,nc)
-      call lda_thin_svd(group,s,u,v);call qda_complete_basis(v)
+      call economy_svd_right(group,s,vt);v=transpose(vt)
       scaling=s**2/(nc-1);scaling=(1-self%reg_param)*scaling+self%reg_param
       self%subspaces_(c)%rotations=v;self%subspaces_(c)%scalings=scaling
       self%subspaces_(c)%rank=count(scaling>self%tol)
-      self%covariance_(:,:,c)=qda_product(v*spread(scaling,1,p),transpose(v))
-      ! Native precision diagnostics may be NaN/Inf for unregularized zero axes.
-      self%precision_(:,:,c)=qda_product(v/spread(scaling,1,p),transpose(v))
+      if(self%store_covariance)then
+        self%covariance_(:,:,c)=qda_product(v*spread(scaling,1,p),transpose(v))
+        ! Native precision diagnostics may be NaN/Inf for unregularized zero axes.
+        self%precision_(:,:,c)=qda_product(v/spread(scaling,1,p),transpose(v))
+      end if
       self%logdet_(c)=qda_sum(log(scaling));deallocate(group)
     end do
-    call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
-  end subroutine
-  subroutine qda_complete_basis(v)
-    real(dp), intent(inout) :: v(:,:)
-    real(dp) :: candidate(size(v,1)),best(size(v,1)),norm,largest
-    integer :: j,i,pass
-    do j=1,size(v,2)
-      if(sum(v(:,j)*v(:,j))>.5_dp) cycle
-      largest=0
-      do i=1,size(v,1)
-        candidate=0;candidate(i)=1
-        do pass=1,2
-          candidate=candidate-matmul(v(:,:j-1),matmul(transpose(v(:,:j-1)),candidate))
-        end do
-        norm=sum(candidate*candidate)
-        if(norm>largest) then
-          largest=norm;best=candidate
-        end if
-      end do
-      call require(largest>epsilon(1._dp),'QDA could not complete thin null basis')
-      v(:,j)=best/sqrt(largest)
-    end do
+    call ieee_set_status(status)
   end subroutine
   subroutine lda_fit(self,x,y)
     class(linear_discriminant_analysis), intent(inout) :: self
@@ -547,7 +530,7 @@ contains
     class(quadratic_discriminant_analysis),intent(in)::self
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::z(:,:),projected(:,:),scaled(:,:)
-    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    type(ieee_status_type)::status
     real(dp)::prior
     integer::i,c,p
     call require(allocated(self%subspaces_),'discriminant model is not fitted')
@@ -555,7 +538,7 @@ contains
     call require(size(x,2)==p,'QDA query feature count mismatch')
     call require(size(self%priors_)==1.or.size(self%priors_)==size(self%classes_), &
       'QDA prior array cannot broadcast to class count')
-    call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+    call ieee_get_status(status)
     call ieee_set_halting_mode(ieee_all,.false.)
     allocate(z(size(x,1),size(self%classes_)))
     do c=1,size(self%classes_)
@@ -566,7 +549,7 @@ contains
         z(i,c)=-.5_dp*(qda_sum(projected(i,:)**2)+self%logdet_(c))+prior_log(prior)
       end do
     end do
-    call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
+    call ieee_set_status(status)
   end function
   function lda_decision(self,x) result(z)
     class(linear_discriminant_analysis), intent(in) :: self
@@ -596,9 +579,9 @@ contains
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::prob(:,:)
     real(dp)::largest
-    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    type(ieee_status_type)::status
     integer::i
-    call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+    call ieee_get_status(status)
     call ieee_set_halting_mode(ieee_all,.false.)
     select type(self)
     class is(linear_discriminant_analysis)
@@ -614,17 +597,17 @@ contains
         prob(i,:)=prob(i,:)-log(qda_sum(exp(prob(i,:))))
       end do
     end select
-    call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
+    call ieee_set_status(status)
   end function
   function discriminant_proba(self,x)result(prob)
     class(quadratic_discriminant_analysis),intent(in)::self
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::prob(:,:)
-    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    type(ieee_status_type)::status
     integer::i
     select type(self)
     class is(linear_discriminant_analysis)
-      call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+      call ieee_get_status(status)
       call ieee_set_halting_mode(ieee_all,.false.)
       prob=self%decision_function(x)
       if(size(prob,2)==2)then
@@ -636,12 +619,12 @@ contains
           prob(i,:)=exp(prob(i,:)-logsumexp(prob(i,:)))
         end do
       end if
-      call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
+      call ieee_set_status(status)
     class default
-      call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+      call ieee_get_status(status)
       call ieee_set_halting_mode(ieee_all,.false.)
       prob=exp(self%predict_log_proba(x))
-      call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
+      call ieee_set_status(status)
     end select
   end function
   function discriminant_predict(self,x) result(y)

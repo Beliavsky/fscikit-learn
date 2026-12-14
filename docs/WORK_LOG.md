@@ -26248,3 +26248,27 @@ removed (217163787 logical bytes). MIT/BSD notices retained;
 local commit only. Full translation objective remains incomplete.
 
 Storage recovery: Errno 28 interrupted optimized memory input writing; raw failure retained. Owned-workspace NTFS compression preserved bytes; frozen hashes verified, optimized suites/memory rerun, completed corpora reused. Workspace removed and independent audit passed; drive remains tight (~214 MB free).
+
+
+## 2026-12-13: QDA economy LAPACK factors and optional covariance
+
+QDA now uses the existing vendored DGESDD economy adapter and defaults to
+store_covariance=false, matching sklearn 1.6.1. Explicit storage retains the
+native precision diagnostic; native refits clear both optional square buffers.
+LDA inherits the same control without changing its solver storage behavior.
+Replaced separate IEEE flag/mode restoration with full status restoration in
+discriminant fit/response routines: a standalone Windows probe demonstrated
+that restoring halting modes erased an already-set inexact flag. New tests
+cover existing flags across QDA fit/decision/log-probability/probability calls,
+optional covariance, refits, thin factors, and LDA inheritance.
+
+Checked fresh public consumer: eight native suites passed. Direct unmodified
+sklearn comparisons: 810 full-rank configurations/11,340 groups and the full
+3,240 configurations/45,360 groups all matched, including 648 query rejections.
+No basis replay was used in this grid; maximum finite scaled error was
+5.5751e-16. Memory fixtures: 128 and 32,768 features; the wide eight-row fit
+peaked at 19,120,128 bytes, avoided 34,359,738,368 square-buffer bytes, and
+matched Source scores to 4.775e-12 absolute. Only checked builds were run.
+Successful cleanup removed 433 temporary files/187,285,597 logical bytes.
+Scripts: build_qda_storage.py and check_qda_storage.py; compact evidence in
+validation/results/qda_storage. Existing license and attribution unchanged.

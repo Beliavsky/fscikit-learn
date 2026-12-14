@@ -14319,9 +14319,11 @@ public decision score. `predict_log_proba` adds Source's max-shifted posterior
 normalization. Predictions select the first NaN score when present, following
 NumPy argmax. Singular zero-variance fits can return NaN/Inf scores and posteriors.
 Successful QDA fit, decision, probability and log-probability calls preserve IEEE
-flags/modes. The existing covariance_ and precision_ diagnostics remain allocated
-for compatibility; precision_ may be undefined/nonfinite for zero variances.
-Covariance storage is retained even though Source can omit it.
+flags/modes. QDA now defaults to `store_covariance=.false.`, matching Source.
+Set it true before fitting to populate `covariance_` and the native `precision_`
+diagnostic; precision may be undefined/nonfinite for zero variances. Refitting
+with storage disabled clears both diagnostics. Predictions use thin factors
+independently of this flag. LDA retains its existing covariance-storage behavior.
 
 QDA preserves supplied priors without normalizing or validating their values at
 fit time. A length-one vector broadcasts at query time; a vector of class-count
@@ -14331,12 +14333,27 @@ Source's IEEE scoring behavior. Thus a zero-prior class can win an undefined
 posterior through Source's first-NaN/first-maximum convention. LDA retains its
 established strict prior validation.
 
-The native SVD uses different null-space directions and numerical rank decisions
-from NumPy. Wide designs, nearly zero unregularized variances and degenerate
+QDA now uses the vendored economy-size LAPACK DGESDD, as NumPy does. Different
+BLAS implementations can still produce different null-space directions and
+numerical rank decisions. Wide designs, nearly zero unregularized variances and degenerate
 subspaces can therefore have different factors and predictions. The new direct
 reference grid uses actual unmodified Source fits; it does not replace Source
 rotations with native rotations. The older prior suite retains its explicitly
 identified thin-basis certificates as separate evidence.
+
+The checked economy-SVD/storage validation matched unmodified sklearn 1.6.1
+for all 3,240 direct QDA configurations (45,360 comparison groups), including
+648 query-shape rejections. Eight native discriminant suites passed, including
+nonempty IEEE flags and LDA covariance-storage inheritance. A 32,768-feature,
+eight-row fit used 19,120,128 bytes peak working set and matched Source training
+scores; default storage avoided 32 GiB of covariance/precision buffers. This
+is evidence for the tested grid, not a guarantee of unique singular factors on
+all BLAS implementations. Native refits clear previously stored diagnostics.
+Reproduce with `python validation/build_qda_storage.py` followed by
+`python validation/check_qda_storage.py`; the latter removes its owned temporary
+workspace after successful validation and retains compact reports under
+`validation/results/qda_storage`.
+
 
 
 ARDRegression now supports `compute_score`, `scores_`, `x_offset_`, `x_scale_`,

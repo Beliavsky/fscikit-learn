@@ -16,7 +16,7 @@ program reference_discriminant_priors_driver
   read(*,*) n,p,m,k,mode,components,operation
   allocate(x(n,p),q(m,p),y(n));read(*,*) x;read(*,*) y;read(*,*) q
   if(mode==5) then
-    model=>quadratic;quadratic%reg_param=.2_dp
+    model=>quadratic;quadratic%reg_param=.2_dp;quadratic%store_covariance=.true.
   else
     model=>linear;linear%solver='lsqr';linear%n_components=components;linear%store_covariance=.true.;linear%shrinkage=.2_dp
     if(mode==1.or.mode==4) linear%solver='eigen'

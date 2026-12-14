@@ -11,7 +11,8 @@ program reference_qda_svd_driver
  do
   read(*,*,iostat=ios)n,p,m,np,reg,tol
   if(ios/=0)exit
-  model=fresh;model%reg_param=reg;model%tol=tol;allocate(x(n,p),q(m,p),y(n),truth(m))
+  model=fresh;model%reg_param=reg;model%tol=tol;model%store_covariance=.true.
+  allocate(x(n,p),q(m,p),y(n),truth(m))
   do i=1,n
    read(*,*)x(i,:),y(i)
   end do

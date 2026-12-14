@@ -40,7 +40,8 @@ program test_discriminant_priors
     'deallocating prior input restores empirical fitting')
   direction=[1._dp,2._dp,3._dp,4._dp,5._dp,6._dp]
   wide(1,:)=-direction;wide(2,:)=direction;wide(3,:)=0;wide(4,:)=2*direction
-  quadratic%priors=[.25_dp,.75_dp];call quadratic%fit(wide,[1,1,2,2])
+  quadratic%priors=[.25_dp,.75_dp];quadratic%store_covariance=.true.
+  call quadratic%fit(wide,[1,1,2,2])
   do j=1,6
     sample(:,j)=2*direction*direction(j)
   end do
