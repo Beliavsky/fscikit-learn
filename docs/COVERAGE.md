@@ -1,5 +1,15 @@
 # Translation coverage
 
+RidgeCV covariance leverage now uses sklearn's feature-sized sparse batches and
+NumPy/OpenBLAS C-order product reductions. Both profiles match all 16,068 direct
+groups and 22 native suites passed. Original public differences fall 265 to 251
+(40 resolved, 26 introduced); the larger grid retains 595 differing groups.
+Seven newly differing alpha choices remain explicit, including two material
+offset cases that are not near ties. The prior four offset selections remain.
+All 14,726 retained groups and the independent audit passed. Removed the
+owned temporary workspace: 565 files / 692,298,681 bytes.
+See the batched sparse leverage section of API.md for scope and reproduction.
+
 Covariance-mode RidgeCV now uses a translated weighted-factor product matching
 NumPy/OpenBLAS in all 4,154 direct cases in both checked and optimized profiles.
 Twenty-one native suites passed. Original public differences remain 265;

@@ -27292,3 +27292,17 @@ No estimator-count increase, relaxed tolerance or reference substitution.
 Final covariance validation/audit PASS: 14,726 retained groups, 23 guards;
 623 input hashes, 79 evidence files and 32 scratch hashes. Sparse memory peak
 42,110,976 bytes; removed 537 owned workspace files / 686,677,312 bytes.
+
+
+2026-12-14: RidgeCV sparse covariance leverage now follows feature-sized
+batching and NumPy/OpenBLAS NN reduction order, with centered weighted
+intercept columns, duplicate accumulation and positive-zero sum identity.
+Both standalone/full checked and optimized libraries match all 16,068 groups;
+22 native suites and 14,726 retained groups / 23 rejection cases pass.
+Original raw differences 265 -> 251: 40 resolved, 26 introduced, 225 retained.
+Seven introduced alpha choices are explicit: five near-tied score cases and
+two material uncentered offset cases. Larger differences remain 595, including
+the four preceding offset alpha mismatches. Existing tolerances and raw
+Source outputs are retained. Audit PASS: 633 inputs, 84 evidence files, 32
+scratch hashes. Peak sparse memory 58,167,296 bytes; owned workspace removed,
+565 files / 692,298,681 bytes. No algorithm-name increase or external runtime.

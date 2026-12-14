@@ -5850,3 +5850,14 @@ University of Texas at Austin 2009/2010 notices are retained in
 LICENSES/OpenBLAS-covariance-BSD and LICENSES/OpenBLAS-level3-BSD. Pinned
 reference paths, URLs and hashes are in validation/ridge_covariance_reference.json.
 No assembly or external BLAS runtime is required by this Fortran adapter.
+
+
+### RidgeCV batched sparse leverage
+
+Original MIT sparse-batch/layout integration follows scikit-learn 1.6.1
+_RidgeGCV._sparse_multidot_diag and NumPy 2.2.6 C-order dot dispatch.
+OpenBLAS 0.3.29 SkylakeX NN small-kernel and generic reduction rules retain
+Copyright 2021 The OpenBLAS Project and existing upstream notices in
+LICENSES/OpenBLAS-covariance-BSD and LICENSES/OpenBLAS-level3-BSD.
+Eight pinned reference files are listed in validation/ridge_leverage_reference.json.
+No external BLAS runtime or assembly dependency is added.

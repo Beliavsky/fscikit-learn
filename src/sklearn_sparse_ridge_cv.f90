@@ -8,6 +8,7 @@ module sklearn_sparse_ridge_cv
   use sklearn_numpy_matvec,only:numpy_matvec
   use sklearn_ridge_eigen_diagonal,only:ridge_eigen_diagonal
   use sklearn_ridge_covariance_product,only:ridge_covariance_product
+  use sklearn_ridge_leverage,only:ridge_sparse_leverage
   use sklearn_common,only:dp,require,check_x
   use sklearn_sparse,only:csr_matrix
   use sklearn_linear_model,only:linear_regression
@@ -52,7 +53,7 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp),optional,allocatable,intent(out)::cv_results(:,:)
     character(*),optional,intent(in)::scoring,gcv_mode
-    real(dp),allocatable::w(:),sw(:),xm(:),b(:),g(:,:),q(:,:),eig(:),inverse(:),rhs(:),beta(:),row(:)
+    real(dp),allocatable::w(:),sw(:),xm(:),b(:),g(:,:),q(:,:),eig(:),inverse(:),rhs(:),beta(:)
     real(dp),allocatable::centered(:,:)
     real(dp),allocatable::dual(:),diagonal(:),errors(:),pred(:),best_coef(:),projected(:),a(:,:),means_dot(:)
     real(dp)::mass,scale_mass,ym,score,ratio,center,dot_value
@@ -112,7 +113,7 @@ contains
     if(.not.gram)nullspace_dim=max(0,p-n)
     d=n
     if(.not.gram)d=p+merge(1,0,model%fit_intercept)
-    allocate(g(d,d),q(d,d),eig(d),inverse(d),rhs(d),beta(d),projected(d),row(p))
+    allocate(g(d,d),q(d,d),eig(d),inverse(d),rhs(d),beta(d),projected(d))
     g=0;rhs=0
     if(present(dense))then
       call require(gram,'dense spectral fitting requires the eigen Gram route')
@@ -187,20 +188,16 @@ contains
       else
         a=ridge_covariance_product(q,inverse);beta=numpy_matvec(a,rhs,c_order=.true.)
         center=0;if(model%fit_intercept)center=ddot_lanes(xm,beta(:p))
+        diagonal=(1-ridge_sparse_leverage(x,a,xm,sw,model%fit_intercept))/alphas(l)
         do i=1,n
-          dot_value=0;row=0
+          dot_value=0
           do k=x%indptr(i),x%indptr(i+1)-1
             dot_value=dot_value+x%data(k)*beta(x%indices(k))
-            row(x%indices(k))=row(x%indices(k))+x%data(k)
           end do
           if(model%fit_intercept)then
             dot_value=dot_value-sw(i)*center+beta(d)*sw(i)
-            row=row-xm*sw(i)
           end if
-          projected(:p)=row
-          if(model%fit_intercept)projected(d)=sw(i)
           dual(i)=(b(i)-dot_value)/alphas(l)
-          diagonal(i)=(1-ridge_numpy_sum(matmul(projected,a)*projected))/alphas(l)
         enddo
       endif
       do i=1,n

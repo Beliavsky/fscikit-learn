@@ -25517,3 +25517,132 @@ remain alongside compact reports. The independent audit passed 623 input
 hashes and 79 evidence files, both direct covariance/diagonal profiles,
 matvec evidence, public before/after changes, automatic selection reprobes,
 IEEE preservation, memory and cleanup.
+
+
+## RidgeCV batched sparse leverage (2026-12-14)
+
+Covariance-mode vector-target RidgeCV now computes leverage diagonals through
+sklearn 1.6.1 _RidgeGCV._sparse_multidot_diag batching: at most n_features rows
+per dense batch, sparse duplicate accumulation, weighted mean subtraction and
+an optional square-root-weight intercept column. It does not materialize the
+whole sparse design. A batch can require O(p*(p+1)) storage in addition to the
+already quadratic covariance decomposition; this is not a linear-memory solver
+for arbitrary feature counts.
+
+The internal ridge_batch_product adapter follows NumPy 2.2.6 C-order dot
+semantics. Singleton outputs use the existing DDOT/GEMV adapter, scalar products
+retain AXPY/zero-alpha behavior, and matrix products follow OpenBLAS 0.3.29
+SkylakeX NN small/generic reductions. Small-kernel tail rows use eight lanes
+and the appropriate four-output or scalar horizontal reduction. Generic panels
+retain the first-panel packing and later twelve-column reduction rules.
+Multiplication by each original batch row is rounded separately before NumPy's
+pairwise row sum; the positive-zero reduction identity is included. This matters
+for singleton negative-zero and empty contractions.
+
+Original sparse/layout integration is MIT with existing sklearn, NumPy and
+OpenBLAS BSD notices retained. Eight pinned OpenBLAS files, URLs and hashes are
+listed in validation/ridge_leverage_reference.json. The NN kernel shares the
+2021 OpenBLAS notice already in LICENSES/OpenBLAS-covariance-BSD. No public
+estimator name, parameter, fpm dependency or external BLAS runtime is added.
+The three helper routines live in sklearn_ridge_leverage and are excluded from
+the sklearn facade. Backend equivalence is certified only for the fingerprinted
+NumPy 2.2.6 / OpenBLAS 0.3.29 SkylakeX reference profile.
+
+The standalone checked and -O3 -march=native libraries match all 16,068 raw
+groups per profile: 7,946 product/diagonal configurations plus 176 direct sparse
+sklearn diagonal cases. Fixtures include singleton and empty contractions,
+normal/offset/cancellation/tiny/large/signed-zero/nonfinite inputs, small/generic
+thresholds, row/K block boundaries, centered intercepts, zero weights and
+unsorted duplicate CSR storage. All finite bits, nonfinite patterns and complete
+output hashes match; aggregate reference/native SHA256 is
+fcb0f59e19631d2b2f0773e3473267c15fff22662f75d31d65c4d708765c3959.
+Input arrays and sparse buffers are preserved. Matrix-product agreement alone
+does not establish full RidgeCV equivalence; existing eigenbasis and other
+arithmetic differences remain subject to public before/after validation.
+
+
+A fresh checked fpm consumer passed 22 native suites, including the new analytic
+batch/intercept/duplicate/positive-zero tests and complete RidgeCV IEEE-state
+preservation. The full-build leverage libraries reproduce the standalone
+16,068-group results in both profiles, with the same complete output hash.
+Retained covariance-product libraries match all 4,154 cases per profile.
+
+For a fresh reproduction, run validation/fetch_numpy_matvec_reference.py and
+validation/fetch_ridge_leverage_reference.py, then
+validation/probe_ridge_covariance_product.py (which restores its compact
+preflight reports used as frozen baseline component evidence), followed by
+validation/probe_ridge_leverage.py, validation/build_ridge_cv_leverage.py,
+validation/check_ridge_cv_leverage.py and validation/audit_ridge_cv_leverage.py.
+The covariance probe writes under validation/results/ridge_cv_covariance_product;
+the new leverage reports live under validation/results/ridge_cv_leverage.
+Both standalone probes remove their owned temporary workspaces. The main
+checker automatically captures any newly differing alpha selections before
+its own cleanup. Cached reference sources are validation-only, with no runtime
+network access or Python requirement for normal fpm use.
+
+
+Against the previous spectral module from commit 717f24c6, the original grid
+covers 1,528 configurations / 11,628 groups. Both binaries accept all 1,292
+Source-accepted fits and match all 236 expected rejections. Differences fall
+265 to 251: 40 resolved, 26 introduced and 225 retained. The 40 resolved groups
+are coefficients, intercepts, alpha choices, training and query predictions
+(eight each) on eight weighted, intercept-fitting two-row normal configurations,
+seed 0, both checked scoring modes and canonical/raw CSR/CSC storage.
+
+The 26 introduced groups affect seven covariance configurations, seed 42:
+four weighted/intercept two-row normal raw CSR/CSC cases, one weighted/intercept
+two-row large-scale raw CSC case and two weighted uncentered offset four-row
+raw CSR/CSC cases. Fields are alpha (7), coefficients (4), intercept (5),
+training predictions (5) and query predictions (5). All introduced nonfinite
+patterns match, but coefficient/prediction differences can be material.
+The introduced selections and candidate scores are retained automatically;
+these cases are numerical gaps rather than equivalent results. Exact alpha
+comparison, tolerances and the unmodified reference oracle are retained.
+
+
+The automatic score reprobes distinguish two kinds of new selection gaps.
+Four normal cases have Source candidate-score spreads at most
+2.2898349882893854e-15: the current model chooses alpha 1 instead of 10.
+The large-scale case has Source spread 2.7755575615628914e-16 and chooses
+1e301 instead of 1e299. These near-tied scores can still change the fitted
+model materially. The two offset cases have Source spread
+1.764364042141707e17 and choose 1 instead of 10; these are not near ties.
+Candidate scores, request hashes and both binary identities are retained in
+original_selection.json and independently checked against the frozen oracle.
+No approximate tie rule or reference factor/sign/output substitution is used.
+Remaining original groups span normal (40), zero weights (18), deficient (10),
+large scale (48), offsets (107), tiny scale (27) and constant designs (1).
+
+The larger grid accepts all 384 configurations / 3,456 groups. Both versions
+retain the same 595 differing groups, with none resolved or introduced; all
+remaining groups involve offsets. The four offset alpha mismatches introduced
+by the preceding covariance-factor-product addition (indices 245, 249, 257,
+261) remain, with unchanged alpha errors. Direct batch-product and diagonal
+agreement therefore does not resolve all existing eigenbasis and other
+intermediate arithmetic differences. The empty larger_selection.json case
+list correctly records that this addition introduces no new larger-grid alpha
+mismatch. Full sklearn numerical equivalence is not claimed.
+
+
+All 14,726 retained result groups and 23 expected rejection cases pass before
+and after: 792 mode, 480 weight, 300 scorer and 137 result/lifecycle
+configurations. The retained 6,592 matvec and both 1,552-case diagonal profiles
+match, including complete output hashes. IEEE preservation also passes against
+the former spectral module. Sparse 128-by-200,000 Gram and 200,000-by-4
+covariance fits pass at peak working set 58,167,296 bytes (about 55.5 MiB),
+below 128 MiB and avoiding a 204,800,000-byte dense design.
+
+The checker removed its owned temporary workspace after fingerprint checks:
+565 files / 692,298,681 logical bytes. Compact reports and 32 scratch hashes
+remain under validation/results/ridge_cv_leverage. The independent audit passed
+633 input hashes and 84 evidence files, direct checked/optimized leverage,
+covariance and diagonal profiles, matvec checks, both public change sets,
+seven automatic selection reprobes, retained contracts, IEEE status, memory
+and cleanup. Algorithm-name coverage is unchanged.
+
+The builder takes its before-module from the HEAD present when the build
+starts and records that commit and source hash. The reported deltas above
+use 717f24c6. A rerun after committing this addition validates the current
+implementation against its then-current HEAD; it need not reproduce the
+historical before/after delta. Retained reports preserve the original
+baseline identity independently of the current checkout.
