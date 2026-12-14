@@ -25023,3 +25023,68 @@ Reproduce with validation/build_ridge_cv_economy.py,
 validation/check_ridge_cv_economy.py and validation/audit_ridge_cv_economy.py.
 The independent audit verified 542 input hashes, 46 evidence files, former
 Source fingerprints, raw change sets, retained results, memory and cleanup.
+
+## RidgeCV spectral routes: LAPACK EVR (2026-12-14)
+
+Dense eigen-mode and sparse Gram/covariance ridge_cv leave-one-out paths use
+namespaced LAPACK 3.12.0 DSYEVR through the internal symmetric_eigh adapter,
+matching SciPy linalg.eigh's default EVR driver. The adapter requests the complete
+ascending spectrum from the lower triangle, copies caller data, queries work
+sizes and restores complete IEEE status. Ascending covariance factors exclude
+the leading nullspace directions through zero inverse weights. Source's physical
+factor slicing and additional Gram/covariance reduction-order alignment remain
+further numerical-fidelity work. Dense SVD fitting uses the economy route
+recorded in the preceding section.
+
+The DSYEVR dependency closure adds 36 attributed LAPACK routine files, reusing
+existing adapted BLAS/helpers without rewriting them. Integration remains MIT;
+upstream routines retain vendor/lapack-svd/LICENSE and the existing adapted-BLAS
+notices. EIGH-PROVENANCE.json records the pinned archive, original/converted
+hashes, namespace map and license hash. Reproduce with
+validation/import_eigh_lapack.py. Upstream comments, literals and numerical
+bodies are retained; converted comments use UTF-8. No external library install
+or new package dependency is required.
+
+Fresh checked fpm validation passed fourteen native suites, including analytic
+ascending spectra, lower-triangle behavior, orthogonality, singleton workspaces,
+IEEE/input preservation and independent dense/CSR/CSC leave-one-out Ridge fits.
+The former spectral module from commit 7de43ad6 was linked against the same
+checked dependencies for comparison.
+
+A raw grid covered 1,528 configurations across dense, canonical/raw CSR and CSC,
+auto/eigen/SVD modes, weights, named scorers, deficient/constant designs,
+zero weights, large offsets and extreme finite scales. Both binaries accepted
+all 1,292 Source-accepted cases and matched all 236 Source rejection cases.
+Raw differences fell 747 -> 640 among 11,628 groups: 144 resolved, 37 introduced,
+603 retained. Introduced groups comprise ten two-row normal-case fields,
+fourteen zero-weight fields and thirteen offset fields. They include alpha
+selection, coefficients and predictions; they are not claimed equivalent.
+All introduced groups have matching nonfinite patterns. The current remaining
+groups span normal/two-row (281), zero weights (14), offsets (221), deficient
+(10), tiny scale (59), large scale (50) and constant (5) cases. Full case/error
+records remain in raw.json. Backend eigenpair/reduction association and nearly
+tied selection remain observable; no signs, bases, Source outputs or numerical
+certificates were substituted in the raw comparisons.
+
+Direct scipy.linalg.eigh(driver='evr') validation covered 98 matrices through
+order 129, including blocked reduction, repeated spectra, SPD/indefinite,
+diagonal, tiny/large scale and lower-triangle-only inputs. All 98 eigenvalue
+groups matched at rtol=3e-11 with scale-relative absolute tolerance. Forty-three
+raw vector groups differ and remain explicit; no sign or basis alignment was
+applied. All 98 supplemental orthogonality/scaled-reconstruction checks and
+input/IEEE contracts passed. These checks supplement the raw factors.
+
+Unchanged retained grids passed all 14,726 current groups / 23 rejection cases:
+792 decomposition-mode cases, 480 weight cases, 300 scorer cases and 137 stored
+result/lifecycle cases. Former-module and current retained differences are zero.
+
+A sparse 128-by-200,000 Gram fit and a 200,000-by-4 covariance fit with stored
+results passed at peak working set 38,756,352 bytes (about 37.0 MiB). The Gram
+case avoids a 204,800,000-byte dense design. Removed the owned workspace after
+validation: 471 files / 610,002,691 bytes. Compact evidence and 32 retained
+scratch hashes remain under validation/results/ridge_cv_evr.
+
+Reproduce with validation/build_ridge_cv_evr.py, validation/check_ridge_cv_evr.py
+and validation/audit_ridge_cv_evr.py. The independent audit verified 589 input
+hashes, 50 evidence files, all 36 converted routine hashes and retained license,
+raw change sets, direct eigenpair evidence, retained checks, memory and cleanup.

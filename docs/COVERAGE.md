@@ -1,5 +1,11 @@
 # Translation coverage
 
+RidgeCV Gram/covariance routes now use attributed LAPACK DSYEVR, with ascending
+nullspace handling and complete IEEE preservation. Fourteen native suites and
+14,726 retained groups passed. Raw differences fell 747 to 640, with 37 newly
+recorded groups; 43 raw eigenvector groups also remain explicit. See the
+RidgeCV EVR section of API.md for numerical qualifications and upstream notices.
+
 Dense RidgeCV leave-one-out SVD now uses economy LAPACK factors and Source
 intercept/dual formulas, avoiding the former 8 GiB feature-square workspace.
 Raw differences fell 221 to 54; four new constant-design alpha selections and

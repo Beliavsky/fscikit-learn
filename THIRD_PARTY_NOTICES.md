@@ -5770,3 +5770,22 @@ The randomized symmetric eigensolver in src/sklearn_randomized_eigsh.f90
 translates scikit-learn 1.6.1 utils/extmath.py _randomized_eigsh (BSD-3-Clause).
 The upstream copyright and license are retained in LICENSES/scikit-learn-COPYING.
 Original Fortran result/storage/RNG adapters remain under the project MIT license.
+
+## LAPACK symmetric EVR decomposition for RidgeCV
+
+The internal symmetric_eigh adapter uses the Reference LAPACK 3.12.0 DSYEVR
+transitive closure, incrementally retained under vendor/lapack-svd/src with
+fsk_svd_ names. These 36 added upstream routines retain the LAPACK BSD conditions
+in vendor/lapack-svd/LICENSE. Existing adapted BLAS/helpers are reused without
+rewriting their files. The integration adapter and CSC/CSR traversal remain MIT.
+
+Upstream source: https://raw.githubusercontent.com/Reference-LAPACK/lapack/v3.12.0/SRC/dsyevr.f
+Pinned archive: https://codeload.github.com/Reference-LAPACK/lapack/tar.gz/refs/tags/v3.12.0
+Archive SHA-256: eac9570f8e0ad6f30ce4b963f4f033f0f643e7c3912fc9ee6cd99120675ad48b
+
+vendor/lapack-svd/EIGH-PROVENANCE.json records the original and converted hashes,
+namespace map, reused definitions, retained license hash and source URL.
+Reproduce with validation/import_eigh_lapack.py. Fixed source was converted to
+free form; upstream comments, literals and numerical tokens are retained.
+Unicode comments are stored as UTF-8. This numerical dependency supports
+existing sklearn RidgeCV Gram/covariance paths; it adds no runtime dependency.

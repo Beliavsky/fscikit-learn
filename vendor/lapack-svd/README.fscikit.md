@@ -33,3 +33,11 @@ svd_lapack_driver selection. GESVD-PROVENANCE.json records its pinned archive,
 source and conversion hashes. Reproduce this incremental import with
 validation/import_gesvd_lapack.py; the existing adapted dependencies are not
 rewritten. The same retained LAPACK BSD license applies.
+
+DSYEVR and its symmetric/tridiagonal eigenvalue dependency closure are also
+retained for RidgeCV's Gram and covariance routes. EIGH-PROVENANCE.json records
+36 incremental routine files, original/converted hashes, namespaces, archive
+and license hashes. The same retained LAPACK BSD license applies. Reproduce
+with validation/import_eigh_lapack.py; existing adapted dependencies are not
+rewritten. The typed adapter requests all eigenvectors in ascending order,
+uses the lower triangle and preserves caller inputs and complete IEEE status.

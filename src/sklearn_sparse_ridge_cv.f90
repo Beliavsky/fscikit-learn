@@ -1,7 +1,8 @@
 ! Sparse RidgeGCV: sklearn 1.6.1 linear_model/_ridge.py (BSD-3-Clause).
 ! Original CSR traversal and typed integration are MIT. See THIRD_PARTY_NOTICES.md.
 module sklearn_sparse_ridge_cv
-  use sklearn_common,only:dp,require,symmetric_eigen,check_x
+  use sklearn_symmetric_eigh,only:symmetric_eigh
+  use sklearn_common,only:dp,require,check_x
   use sklearn_sparse,only:csr_matrix
   use sklearn_linear_model,only:linear_regression
   use sklearn_named_metrics,only:is_regression_scorer,named_regression_score
@@ -155,7 +156,7 @@ contains
       endif
     endif
     call require(all(ieee_is_finite(g)).and.all(ieee_is_finite(rhs)),'RidgeCV sparse Gram overflow')
-    call symmetric_eigen(g,eig,q)
+    call symmetric_eigh(g,eig,q)
     intercept_dim=0
     if(model%fit_intercept)then
       if(gram)then
@@ -171,7 +172,7 @@ contains
     best=1
     do l=1,size(alphas)
       inverse=1/(eig+alphas(l))
-      if(nullspace_dim>0)inverse(d-nullspace_dim+1:)=0
+      if(nullspace_dim>0)inverse(:nullspace_dim)=0
       if(model%fit_intercept)then
         if(gram)then
           inverse(intercept_dim)=0

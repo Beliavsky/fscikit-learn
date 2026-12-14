@@ -27083,3 +27083,40 @@ weights with named scorers to be accepted; both native binaries correctly
 matched Source rejection. Corrected the expectation with numerical code unchanged,
 then completed all validation and audit. Scripts: build/check/audit_ridge_cv_economy
 and compare_ridge_cv_economy.py. Compact evidence: validation/results/ridge_cv_economy.
+
+## 2026-12-14: RidgeCV spectral paths and LAPACK DSYEVR
+
+Added 36 transitive DSYEVR LAPACK 3.12.0 routine files, preserving upstream BSD
+license/comments/numerical tokens and existing adapted dependencies. The pinned
+archive SHA, original/converted hashes, namespaces and license hash are recorded
+in vendor/lapack-svd/EIGH-PROVENANCE.json. New MIT symmetric_eigh adapter uses
+lower triangle/all ascending vectors, typed work queries, input copying and full
+IEEE restoration. RidgeCV spectral routes use it; covariance leading nullspace
+inverse weights are zeroed for ascending order. Source physical factor slicing
+and further reduction association remain numerical-fidelity work.
+
+Fresh checked fpm consumer: fourteen native suites passed, including analytic
+EVR and independent dense/CSR/CSC leave-one-out fits. Former spectral module
+7de43ad6 linked against identical checked dependencies. Raw grid: 1,528 cases,
+1,292 accepted Source fits, 236 matching Source/native rejections. Differences
+747 -> 640 / 11,628 groups; 144 resolved, 37 introduced, 603 retained. New groups:
+ten two-row normal, fourteen zero-weight, thirteen offset fields; alpha choices,
+coefficients and predictions can differ. No introduced nonfinite-pattern gaps.
+Current scenarios: normal281, zero14, offset221, deficient10, tiny59, large50,
+constant5. No Source output/sign/basis/certificate substitutions.
+
+Direct EVR: 98 matrices to order129, 196 raw Source groups. All eigenvalue groups
+matched at scale-relative 3e-11 tolerance; 43 raw vector groups differ and remain
+recorded without alignment. All orthogonality/reconstruction and IEEE/input
+checks passed. Retained public grids: 14,726 groups / 23 guards, zero old/new
+differences, including decomposition modes, weights, scoring and lifecycle.
+Sparse Gram128x200000 and covariance200000x4 memory probe passed at
+38,756,352-byte peak, avoiding 204,800,000-byte dense Gram design. Audit passed:
+589 input hashes, 50 evidence files, all36 converted source and license hashes,
+32 scratch hashes. Removed owned Temp: 471 files / 610,002,691 bytes.
+
+Importer first encountered a Unicode comment under Windows cp1252; corrected
+UTF-8 output and removed only its single empty failed output, then completed
+and verified all imports before build. Scripts: import_eigh_lapack.py,
+build/check/audit_ridge_cv_evr.py, compare_ridge_cv_evr.py and
+compare_symmetric_eigh.py. Compact evidence: validation/results/ridge_cv_evr.
