@@ -3,12 +3,13 @@
 module sklearn_sparse_ridge_cv
   use sklearn_symmetric_eigh,only:symmetric_eigh
   use sklearn_ridge_sparse_moments,only:ridge_row_scale,ridge_sparse_product,ridge_sparse_mean,ridge_numpy_sum
+  use sklearn_ridge_preprocess,only:ridge_target_mean,ridge_dense_means
   use sklearn_blas_reduction,only:ddot_lanes
   use sklearn_common,only:dp,require,check_x
   use sklearn_sparse,only:csr_matrix
   use sklearn_linear_model,only:linear_regression
   use sklearn_named_metrics,only:is_regression_scorer,named_regression_score
-  use sklearn_ieee_math,only:ieee_total,ieee_mean,ieee_quotient,ieee_product,ieee_difference
+  use sklearn_ieee_math,only:ieee_quotient,ieee_product,ieee_difference
   use,intrinsic::ieee_arithmetic,only:ieee_is_finite,ieee_is_nan
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   implicit none
@@ -77,16 +78,17 @@ contains
       call require(all(ieee_is_finite(sample_weight)).and.all(sample_weight>=0),'invalid RidgeCV sample weights')
       w=sample_weight
     endif
-    mass=ieee_total(w);sw=sqrt(w);xm=0;ym=0
+    mass=ridge_numpy_sum(w);sw=sqrt(w);xm=0;ym=0
     call require(ieee_is_finite(mass),'RidgeCV weight sum must be finite')
     if(model%fit_intercept)then
       call require(mass>0,'RidgeCV needs positive total weight')
-      if(present(dense))then
-        do j=1,p
-          xm(j)=ieee_mean(dense(:,j),w)
-        enddo
+      if(present(sample_weight))then
+        if(present(dense))xm=ridge_dense_means(dense,w)
+        ym=ridge_target_mean(y,w)
+      else
+        if(present(dense))xm=ridge_dense_means(dense)
+        ym=ridge_target_mean(y)
       endif
-      ym=ieee_mean(y,w)
     endif
     b=(y-ym)*sw
     call require(all(ieee_is_finite(b)).and.all(ieee_is_finite(xm)),'RidgeCV weighted data overflow')

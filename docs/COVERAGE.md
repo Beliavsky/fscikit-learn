@@ -1,5 +1,12 @@
 # Translation coverage
 
+Spectral RidgeCV preprocessing now matches NumPy target/weight reductions and
+dense C-layout feature means. All 6,480 direct preprocessing groups and sixteen
+native suites passed. A larger public grid improved 699 to 631 raw differences,
+resolving 68 with none introduced; the original 430 raw gaps are unchanged.
+All 14,726 retained groups passed. See the RidgeCV preprocessing section of
+API.md for path/layout limits, remaining offset gaps, memory and cleanup.
+
 Sparse RidgeCV products, weight scaling and means now follow Source traversal
 and operation ordering; covariance factors physically exclude nullspace columns.
 Fifteen native suites and all 4,320 direct sparse-moment groups passed. Raw

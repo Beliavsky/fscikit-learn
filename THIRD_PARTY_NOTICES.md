@@ -5800,3 +5800,12 @@ LICENSES/scipy-sparsetools-BSD, LICENSES/scipy-COPYING and
 LICENSES/scikit-learn-COPYING. Existing OpenBLAS BSD DDOT adapters supply the
 square-root-weight and feature-mean dot products. No upstream source bodies or
 new runtime dependencies were imported for this addition.
+
+
+### RidgeCV preprocessing reduction adapters
+
+Original MIT real64 adapters follow scikit-learn 1.6.1 `_preprocess_data` and
+NumPy 2.2.6 weighted averages and contiguous pairwise sums. Dense multi-column
+means follow C-contiguous sample-axis accumulation; targets and single columns
+use pairwise reductions. Existing sklearn and NumPy BSD notices in LICENSES
+apply to the referenced algorithms; no additional runtime dependency is added.

@@ -27146,3 +27146,35 @@ bytes; retain compact reports and 32 scratch hashes. Independent audit passed:
 591 input hashes, 51 evidence files, raw changes, moments, retained contracts,
 LAPACK provenance, memory and cleanup. Reproduce with build/check/audit
 ridge_cv_moments scripts. Broader translation goal remains active; no push.
+
+
+## 2026-12-14: RidgeCV preprocessing reduction order
+
+Added MIT internal NumPy-style target/weight reductions and dense means for
+spectral RidgeCV. Contiguous target/single-column sums use pairwise reduction;
+multi-column feature means follow C-layout sample accumulation with pairwise
+weight normalization. Retained sklearn/NumPy BSD attribution; no estimator name
+or runtime dependency added. Dense SVD preprocessing and Python F-layout
+reduction parity remain separate work.
+
+Fresh checked fpm consumer passed 16 suites. All 810 direct preprocessing
+configurations / 6,480 groups matched sklearn exactly across reduction-block
+boundaries, offsets, cancellation, zero/scalar weights and tiny/large scales.
+The simulated former sequential target formula disagreed in 465 configurations.
+Original public grid: 1,528 cases / 11,628 groups, 1,292 accepted, 236 matching
+rejections; original 430 numerical gaps unchanged with none introduced.
+Larger grid: 384 accepted cases / 3,456 groups, differences 699 -> 631;
+68 resolved across 26 offset configurations, none introduced. All remaining
+larger-grid differences involve offsets; 47 alpha groups still differ.
+No reference-output/basis substitution or relaxed tolerances.
+
+All 14,726 retained groups / 23 rejection cases passed before and after.
+Sparse memory peak 58,175,488 bytes, below 128 MiB and avoiding 204,800,000-byte
+dense design. Removed owned Temp workspace: 494 files / 614,782,276 bytes.
+Retain compact reports and 32 scratch hashes. Independent audit passed 595
+input hashes, 54 evidence files, direct/raw checks, provenance and cleanup.
+Reproduce with build/check/audit_ridge_cv_preprocess scripts. Broader sklearn
+translation remains active; local commit only, no push.
+
+Direct-grid terminology clarification: constant weights were supplied as a
+uniform vector; the new direct grid did not exercise the scalar public API.

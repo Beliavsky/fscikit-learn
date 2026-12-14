@@ -25153,3 +25153,68 @@ validation/check_ridge_cv_moments.py and validation/audit_ridge_cv_moments.py.
 The independent audit verified 591 input hashes, 51 evidence files, raw change
 sets, direct moment evidence, retained contracts, LAPACK provenance, memory
 and workspace cleanup. No estimator-name count changes in this addition.
+
+
+## RidgeCV preprocessing reduction order (2026-12-14)
+
+Dense eigen-mode and sparse Gram/covariance RidgeCV paths now use NumPy-style
+pairwise reductions for target means and weight totals. Weighted targets sum
+the elementwise products before dividing by the pairwise weight sum. Dense
+single-column feature means use the same contiguous reduction; multi-column
+means retain sample-axis accumulation and use the pairwise weight denominator,
+matching sklearn 1.6.1 preprocessing of ordinary C-contiguous real64 arrays.
+The internal ridge_target_mean/ridge_dense_means adapters preserve caller data.
+IEEE status remains protected by the enclosing spectral fit. This adds no
+estimator name, public parameter or external dependency. Integration is MIT,
+with retained sklearn and NumPy BSD notices.
+
+This change applies to sklearn_sparse_ridge_cv's spectral paths. Dense SVD
+leave-one-out preprocessing in sklearn_weighted_linear remains separate work.
+Fortran-ordered Python arrays can take different NumPy reduction paths; exact
+physical-layout parity is not claimed. Sparse feature means continue using the
+ordered sparse adapters described in the preceding section.
+
+A fresh checked fpm consumer passed sixteen native suites, including analytic
+cancellation fixtures that distinguish contiguous target/single-column means
+from multi-column feature means. Direct comparison with sklearn's
+_preprocess_data covered 810 configurations / 6,480 groups. All groups matched
+exactly, including weighted/unweighted means, centered features, weight totals
+and caller preservation. Lengths 1, 7, 8, 9, 17, 127, 128, 129 and 257 cross
+NumPy's short, eight-lane and recursive block boundaries. The grid includes
+one/three/seventeen features, two seeds, positive/zero/uniform weights, normal,
+offset, cancellation and tiny/large finite values. The comparator's simulation
+of the former sequential weighted-target formula disagreed with NumPy in 465
+configurations; this diagnostic is separate from the fitted-binary comparison.
+
+The original unchanged raw grid retained all 430 existing differences among
+11,628 groups, with none resolved or introduced. Both binaries accepted all
+1,292 Source-accepted cases and matched 236 Source rejections across 1,528
+configurations. Former spectral code from commit 6604cae6 was linked against
+the same checked dependencies for the before/after comparison.
+
+A larger raw public grid covered 384 configurations / 3,456 groups using
+8-by-1, 9-by-3, 9-by-17 and 129-by-3 designs, two seeds, both intercept settings,
+unweighted/vector-weight fits, dense/raw CSR/raw CSC storage, both explicit
+decomposition modes, and normal/offset inputs. Both binaries accepted every
+case. Differences fell 699 -> 631: 68 resolved, none introduced and 631 retained.
+The resolved groups affect 26 offset configurations: stored results (21),
+coefficients (13), intercepts (13), scores (9), training predictions (7) and
+query predictions (5). All remaining groups also involve offset inputs and
+have matching nonfinite patterns; 47 alpha groups still differ. These are raw
+numerical gaps, not declared equivalent. No reference outputs, signs or bases
+were substituted and existing tolerances were retained.
+
+All 14,726 retained public groups / 23 rejection cases passed before and after:
+792 decomposition-mode, 480 weight, 300 scorer and 137 result/lifecycle cases.
+The sparse 128-by-200,000 Gram and 200,000-by-4 covariance memory probes passed
+at peak working set 58,175,488 bytes (about 55.5 MiB), below the 128 MiB limit
+and avoiding a 204,800,000-byte dense design. Removed the owned temporary
+workspace after validation: 494 files / 614,782,276 bytes. Compact reports and
+32 retained scratch hashes remain under validation/results/ridge_cv_preprocess.
+
+Reproduce with validation/build_ridge_cv_preprocess.py,
+validation/check_ridge_cv_preprocess.py and validation/audit_ridge_cv_preprocess.py.
+The independent audit passed 595 input hashes and 54 evidence files, exact
+preprocessing evidence, both raw change sets, retained contracts, LAPACK
+provenance, memory checks and cleanup. NumPy's average/mean source bodies and
+compiled reduction implementation are fingerprinted in preprocessing evidence.
