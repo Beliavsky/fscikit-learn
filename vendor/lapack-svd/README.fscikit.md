@@ -22,3 +22,8 @@ diagnostics. The adapters allocate no dense matrix copies and use a fixed
 2048-element GEMV buffer. OPENBLAS-PROVENANCE.json records source URLs/hashes;
 OPENBLAS-LICENSE and OPENBLAS-GER-LICENSE retain upstream conditions. The
 reference importer records the call-site routing and reference definitions.
+
+
+FactorAnalysis also uses economy DGESDD through sklearn_economy_svd. It
+retains min(n_samples,n_features) right singular vectors without unconditional
+feature-square storage, using the same retained dependency and notices.

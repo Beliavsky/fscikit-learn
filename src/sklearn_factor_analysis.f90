@@ -9,6 +9,7 @@ module sklearn_factor_analysis
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status, &
     ieee_set_halting_mode,ieee_all
   use sklearn_randomized_svd_core, only: randomized_svd
+  use sklearn_economy_svd,only:economy_svd_right
   use sklearn_legacy_rng, only: legacy_random_state
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf
   implicit none
@@ -47,9 +48,8 @@ contains
     real(dp), intent(in) :: x(:,:)
     type(legacy_random_state),optional,intent(inout)::random_state
     real(dp) :: xc(size(x,1),size(x,2)),a(size(x,1),size(x,2))
-    real(dp) :: s(size(x,2)),u(size(x,1),size(x,2)),v(size(x,2),size(x,2))
     real(dp) :: variance(size(x,2)),center(size(x,2)),root(size(x,2)),ll,old,constant,unexplained
-    real(dp), allocatable :: history(:),rs(:),ru(:,:),rvt(:,:)
+    real(dp), allocatable :: history(:),s(:),u(:,:),vt(:,:)
     type(legacy_random_state) :: rng
     type(ieee_status_type)::status
     integer :: n,p,k,requested,it,j
@@ -87,17 +87,16 @@ contains
       a=xc/spread(root*sqrt(real(n,dp)),1,n)
       if(self%svd_method=='randomized') then
         if(present(random_state))then
-          call randomized_svd(a,requested,random_state,rs,ru,rvt,n_iter=self%iterated_power,allow_zero=.true.)
+          call randomized_svd(a,requested,random_state,s,u,vt,n_iter=self%iterated_power,allow_zero=.true.)
         else
-          call randomized_svd(a,requested,rng,rs,ru,rvt,n_iter=self%iterated_power,allow_zero=.true.)
+          call randomized_svd(a,requested,rng,s,u,vt,n_iter=self%iterated_power,allow_zero=.true.)
         end if
-        s=0;s(:k)=rs;v(:,:k)=transpose(rvt)
-        unexplained=sum(a*a)-sum(rs*rs)
+        unexplained=sum(a*a)-sum(s*s)
       else
-        call dense_svd(a,s,u,v);unexplained=sum(s(k+1:min(n,p))**2)
+        call economy_svd_right(a,s,vt);unexplained=sum(s(k+1:)**2)
       end if
       do j=1,k
-        self%components_(j,:)=sqrt(max(s(j)**2-1,0._dp))*v(:,j)*root
+        self%components_(j,:)=sqrt(max(s(j)**2-1,0._dp))*vt(j,:)*root
       end do
       ! Source retains log(0) and its resulting nonfinite stopping behavior.
       ll=constant+sum(log(s(:k)**2))

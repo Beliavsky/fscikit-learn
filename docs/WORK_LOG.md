@@ -26214,3 +26214,19 @@ run and unadopted LAPACK candidate retained. Independent audit verifies
 345 artifacts/34 binaries plus candidate.
 Owned workspace removed (224958248 bytes). MIT/BSD notices
 retained; local commit only.
+
+
+2026-12-13: Replaced FactorAnalysis lapack-fit Jacobi approximation with
+existing economy DGESDD and removed unused quadratic randomized workspaces.
+Added IEEE-preserving scalar-padded internal adapter. Fresh checked/O3 each
+pass 10 native suites and compare 480 new, 432 count, 144 offset and 1080 state
+configurations against Source and a git-proven prior-module baseline. Strict
+numerical differences remain explicit: checked counts 150/84/13/162 versus
+baseline 192/120/10/216; new rank-deficient/full-factor stopping differences
+documented, with no comparator or stopping threshold relaxed. Eight wide
+8-by-32768 process memory/Source checks pass 128 MiB caps, avoiding an 8 GiB
+workspace. Independent audit verifies 549 inputs, 5865
+evidence hashes, 348 removed artifacts and
+32 removed executables. Owned workspace removed
+(200124093 logical bytes). MIT/BSD notices retained; local
+commit only. Full objective remains incomplete.

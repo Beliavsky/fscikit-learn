@@ -9201,8 +9201,8 @@ See `example/gaussian_process_sampling.f90`.
 
 `factor_analysis` adds `%rotation='none'|'varimax'|'quartimax'` and
 `%svd_method='lapack'|'randomized'`. Native defaults remain `'none'` and `'lapack'`
-to preserve existing behavior; `'lapack'` selects the native full Jacobi SVD,
-without a LAPACK dependency. Set `%iterated_power` (default 3) and `%random_state`
+with `'lapack'` now selecting economy-size LAPACK DGESDD,
+using the existing internal vendored library. Set `%iterated_power` (default 3) and `%random_state`
 (default 0) for seeded randomized fitting. Power counts zero through two use
 unnormalized power steps; higher counts use pivoted-LU normalization, matching
 sklearn's automatic rule. Ten oversamples, automatic wide-matrix transposition,
@@ -23880,3 +23880,33 @@ the native sign-equivalent SVD basis. The known two-co-cluster constant-
 embedding degeneracy also remains. Use the randomized backend for the direct
 Source sign convention covered by the reference corpus; full remains an
 identified native compatibility backend.
+
+
+### FactorAnalysis economy SVD and wide fitting
+
+FactorAnalysis svd_method='lapack' now calls the existing namespaced DGESDD
+with economy factors, matching SciPy linalg.svd(full_matrices=False). The former
+Jacobi approximation is replaced on this fit path. No external LAPACK runtime
+is required. Orthogonal rotation continues to use its existing small polar
+factor implementation. The native default remains lapack; sklearn defaults
+to randomized.
+
+For n samples and p features, the fit holds at most min(n,p) right singular
+vectors rather than an unconditional p-by-p matrix. The randomized path also
+retains only the requested clipped factors and no longer allocates an unused
+feature-square workspace. Requested-count constants, zero factors, oversized
+counts, noise updates, variance recentering, mutable RNG streams and the
+existing mean/posterior interfaces remain. Inputs are still owned copies.
+The new internal economy_svd_right helper preserves IEEE state and pads scalar
+panels for the bounds-checked vendored LAPACK implementation.
+
+Fit and transform on an 8-by-32768 input are checked under 128 MiB, avoiding
+the former 8589934592-byte feature-square workspace. get_covariance and
+get_precision still return p-by-p matrices and retain their corresponding
+memory requirements. This does not add sparse fitting or float32 interfaces.
+
+Direct Source differences remain, particularly near rank loss, full-factor
+likelihoods and strict zero-tolerance stopping. Changing the SVD backend
+improves many history comparisons but can change stopping and parameters in
+other ill-conditioned cases. Their raw reports and old-module comparisons
+are retained; this increment does not claim complete numerical parity.

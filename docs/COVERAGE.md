@@ -7697,8 +7697,8 @@ See `example/gaussian_process_sampling.f90`.
 
 `factor_analysis` adds `%rotation='none'|'varimax'|'quartimax'` and
 `%svd_method='lapack'|'randomized'`. Native defaults remain `'none'` and `'lapack'`
-to preserve existing behavior; `'lapack'` selects the native full Jacobi SVD,
-without a LAPACK dependency. Set `%iterated_power` (default 3) and `%random_state`
+with `'lapack'` now selecting economy-size LAPACK DGESDD,
+using the existing internal vendored library. Set `%iterated_power` (default 3) and `%random_state`
 (default 0) for seeded randomized fitting. Power counts zero through two use
 unnormalized power steps; higher counts use pivoted-LU normalization, matching
 sklearn's automatic rule. Ten oversamples, automatic wide-matrix transposition,
@@ -34468,3 +34468,21 @@ unchanged centers on those native factors. Replay does not replace the direct
 Source expected arrays or strict failures. Existing constant-embedding partition
 certificates remain separate. Status is validated_with_svd_basis_certificates,
 not strict Source parity for every numerical backend.
+
+
+### FactorAnalysis economy LAPACK and wide workspaces (2026-12-13)
+
+The lapack fit path now uses the existing vendored economy DGESDD, replacing
+the native Jacobi approximation. Both SVD modes avoid the unconditional
+feature-square workspace: LAPACK returns min(n_samples,n_features) right
+vectors; randomized retains its clipped requested factors. The latent rotation
+solver is unchanged. This adds no estimator type or external runtime.
+
+Fresh checked/O3 consumers each pass ten native suites. Three numerical
+profiles compare the committed previous module, checked implementation and
+optimized implementation across 480 new fixtures, 432 retained component-count
+fixtures, 144 offset fixtures and 1080 mutable-state configurations (2160 fits).
+All raw Source failures remain. Strict difference counts are reported rather
+than relabeled as full parity. Four wide fits per checked/O3 profile compare
+directly against sklearn while enforcing a 128 MiB process cap, avoiding an
+8 GiB former workspace on 8-by-32768 designs.

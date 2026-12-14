@@ -5740,3 +5740,12 @@ typed-array adapters reuse the previously attributed KMeans and MiniBatchKMeans
 kernels. Existing sklearn/NumPy BSD notices remain applicable. The diagnostic
 LAPACK SVD candidate was not adopted; no new runtime or vendored dependency is
 introduced. The project MIT license and existing third-party notices remain.
+
+
+FactorAnalysis economy SVD follows scikit-learn 1.6.1
+decomposition/_factor_analysis.py and SciPy 1.15.3 linalg/_decomp_svd.py
+full_matrices=False semantics. The original MIT sklearn_economy_svd adapter
+reuses namespaced LAPACK DGESDD already present in vendor/lapack-svd, including
+its retained reference LAPACK and OpenBLAS BSD notices. Existing sklearn and
+SciPy notices apply. No new vendored source or external runtime is introduced;
+the project remains MIT with the retained third-party conditions.

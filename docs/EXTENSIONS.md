@@ -173,3 +173,11 @@ adaptation is now documented and validated separately through native-basis
 Source replay; direct Source differences remain explicit. Randomized retains
 the directly compared Source sign convention. The native full compatibility
 tag retains its previously identified status.
+
+
+FactorAnalysis lapack fitting now uses economy DGESDD from the existing
+internal dependency. The previous native Jacobi approximation is removed from
+that fit path; rotation's small polar SVD remains native. The native lapack
+default still differs from sklearn's randomized default. No extra algorithm
+family is introduced. Direct ill-conditioned history/stopping differences are
+identified in API/COVERAGE/VALIDATION and the raw comparison reports.

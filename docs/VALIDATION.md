@@ -14956,3 +14956,70 @@ tall/wide). Post-cleanup audit passes 557 surviving input hashes and
 and 34 executables are absent from the removed workspace;
 the unadopted candidate binary is also absent. Cleanup removed
 224958248 logical bytes.
+
+
+### FactorAnalysis economy SVD
+
+Run python validation/build_factor_economy.py followed by
+python validation/check_factor_economy.py. The fresh package runs ten suites:
+economy SVD, factor variance/counts/probability/state/options/projection,
+projection pseudoinverse, cluster/decomposition and decomposition names.
+Optimized verification recompiles sklearn_economy_svd and sklearn_factor_analysis
+at O3 and requires unchanged public module hashes. The committed previous
+FactorAnalysis module is saved with its git commit/blob hash and separately
+compiled into a baseline consumer before the checked and optimized profiles.
+
+The 480 new fixtures span tall/wide shapes, regular and rank-deficient designs,
+None/zero/one/three/oversized component requests, both SVD methods, all three
+rotation choices, one/five iterations, integer seeds, power counts zero/three
+and default/custom positive noise. Six groups compare metadata, components,
+mean, noise, history and query transforms at the existing FactorAnalysis
+3e-6 relative/absolute gate. Components and transforms allow the same joint
+sign/permutation alignment as the retained corpora. Expected Source arrays
+and tolerances are not normalized to hide differences.
+
+The retained strict corpora run 432 component-count cases, 144 large-offset
+cases and 1080 shared-RandomState configurations, each with two fits and exact
+uint32 RNG-tail checks. Every profile's strict failures and per-case/per-field
+changes against the saved previous module remain in the reports. Zero
+reported failures is not required or claimed: the final status remains
+compared_with_source_differences when direct discrepancies remain.
+
+Checked differences were 150/480 new cases (baseline 192), 84/432 component-
+count cases (baseline 120), 13/144 offset cases (baseline 10), and 162/1080
+state cases (baseline 216). Six newly differing new-grid cases are rank-deficient
+tall full-factor fits. The three additional offset cases share the same full-
+factor fit and differ only by rotation. At offset 1e12 their likelihoods change
+by about 4e-11, altering the strict zero-tolerance stopping iteration from
+Source's two to native three. Noise/components/covariance/transform differences
+then remain visible. No threshold or stopping criterion is changed to force
+agreement. Existing shared-state RNG differences also remain explicit.
+
+Four independent process-peak measurements per implementation profile fit
+8-by-32768 inputs for lapack/randomized and no/varimax rotation, with direct
+Source comparisons of all six groups. Every process must remain below 128 MiB;
+the former p-by-p workspace alone occupied 8589934592 bytes. Fit and transform
+are tested; p-by-p public covariance/precision outputs are not part of this
+memory claim. Native tests cover scalar padding, singular residuals, wide/tall
+refits, zero factors and exact preservation of IEEE flags and halting modes.
+
+Compiler/runtime/Source/script/input/artifact/executable/evidence hashes and
+baseline git provenance are retained. The complete resolved owned workspace is
+removed after reparse checks. Independent audits verify surviving evidence,
+removed artifacts, all changed-field sets and memory results, after cleanup
+and after commit. Reports remain in validation/results/factor_economy.
+
+
+Final economy-SVD audit (strict failure cases):
+
+| Profile | New / 480 | Counts / 432 | Offset / 144 | State / 1080 |
+| --- | ---: | ---: | ---: | ---: |
+| baseline | 192 | 120 | 10 | 216 |
+| checked | 150 | 84 | 13 | 162 |
+| optimized | 150 | 84 | 12 | 162 |
+
+checked process peaks (lapack no/varimax, randomized no/varimax): [24428544, 24670208, 32911360, 32919552] bytes.
+
+optimized process peaks (lapack no/varimax, randomized no/varimax): [24391680, 24416256, 32899072, 32890880] bytes.
+
+Verified 549 surviving input hashes and 5865 evidence hashes. All 348 recorded artifacts and 32 executables are inside the removed workspace. Cleanup removed 200124093 logical bytes.
