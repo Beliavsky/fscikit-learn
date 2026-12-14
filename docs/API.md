@@ -25440,3 +25440,80 @@ cleanup. This addition does not change estimator-name coverage.
 The score prober must run while the freshly built executables still exist,
 before checker cleanup. Its --verify-only option verifies retained oracle
 values, request hashes and recorded binary identities after cleanup.
+
+
+## RidgeCV weighted covariance factor product (2026-12-14)
+
+Covariance-mode vector-target RidgeCV now constructs its inverse from weighted
+spectral factors through internal ridge_covariance_product. The adapter follows
+NumPy 2.2.6 / OpenBLAS 0.3.29 SkylakeX NT multiplication order: separately rounded
+factor scaling, singleton DDOT, small sequential FMA products and generic tiled
+K-block reductions. The generic driver packs six columns on its first row panel;
+later row panels can consume twelve-column kernels with multiple reduction lanes.
+Every output entry is accumulated independently; no triangle is mirrored.
+The Gram path and covariance batched leverage calculation are unchanged.
+
+Original layout integration remains MIT. Translated OpenBLAS reduction/dispatch
+rules retain the full BSD notices in LICENSES/OpenBLAS-covariance-BSD and
+LICENSES/OpenBLAS-level3-BSD. Seven pinned upstream reference files, URLs and
+SHA256 values are recorded in validation/ridge_covariance_reference.json.
+No external BLAS runtime, public estimator, public parameter or fpm dependency
+is added. The helper is excluded from the sklearn facade. Other BLAS versions,
+CPU dispatch profiles and compiler settings are not certified by these results.
+
+Both a standalone preflight and the fresh full-consumer direct libraries passed
+4,154 weighted-factor cases per profile, checked and -O3 -march=native. Coverage
+includes normal, offset, cancellation, tiny/large, signed-zero and nonfinite
+inputs; singleton and empty contractions; the small/generic product threshold;
+and row/K-panel and reduction-lane boundaries. All finite bits and nonfinite
+patterns matched. Complete native/reference output hashes also match:
+73e18f08445a09193fb53b510b990a146573dbcc63b0caa9982c5dc836c2b12e.
+Caller inputs are preserved. The 6,592 retained NumPy matvec cases and 1,552
+strided-diagonal cases per profile also matched with identical output hashes.
+Twenty-one checked native suites passed, including IEEE-state preservation.
+
+Before/after public comparisons link the previous spectral module from commit
+7ff5e21f against the same checked dependencies. The original grid covers 1,528
+configurations: both binaries accept 1,292 Source-accepted cases and match 236
+rejections. Raw differences are unchanged at 265 / 11,628 groups: none resolved,
+none introduced and 265 retained. Exact component agreement does not establish
+complete RidgeCV equivalence when factors and other intermediate products differ.
+
+The larger grid accepts all 384 configurations. Raw differences increase from
+591 to 595 / 3,456 groups: none resolved, four introduced and 591 retained. All
+four new differences are alpha selections on uncentered, offset 9-by-17 designs,
+seed 42, raw CSR/CSC storage, covariance mode, with and without vector weights
+(indices 245, 249, 257 and 261). The unweighted pair selects 1 rather than
+Source's 10; the weighted pair selects 10 rather than Source's 1. Existing
+coefficient, prediction, score and stored-result differences in these cases
+remain material. Source candidate score spreads range from about 2.88e17 to
+3.87e18: these are not near-tie cases. Nonfinite patterns match in these cases.
+Remaining eigenbasis and leverage arithmetic require further investigation.
+
+Automatic original/larger selection probes retain candidate scores, request
+hashes and binary identities before cleanup. The audit independently recomputes
+the frozen Source oracle. No epsilon tie rule, tolerance relaxation, basis/sign
+alignment or reference output substitution is used. Compact evidence is retained
+under validation/results/ridge_cv_covariance_product.
+
+Reproduce in this order: validation/fetch_numpy_matvec_reference.py,
+validation/fetch_ridge_covariance_reference.py,
+validation/probe_ridge_covariance_product.py,
+validation/build_ridge_cv_covariance_product.py,
+validation/check_ridge_cv_covariance_product.py and
+validation/audit_ridge_cv_covariance_product.py. The checker runs selection
+probes automatically while executables exist, then removes its owned temporary
+workspace after all input/evidence fingerprints and memory checks succeed.
+This addition does not change estimator-name coverage.
+
+
+Final validation: all 14,726 retained groups and 23 rejection cases passed
+before and after (792 mode, 480 weight, 300 scorer and 137 result/lifecycle
+configurations). Sparse 128-by-200,000 Gram and 200,000-by-4 covariance fits
+passed at peak working set 42,110,976 bytes (about 40.2 MiB), below 128 MiB,
+avoiding a 204,800,000-byte dense design. The checker removed its owned
+workspace: 537 files / 686,677,312 logical bytes. Thirty-two scratch hashes
+remain alongside compact reports. The independent audit passed 623 input
+hashes and 79 evidence files, both direct covariance/diagonal profiles,
+matvec evidence, public before/after changes, automatic selection reprobes,
+IEEE preservation, memory and cleanup.

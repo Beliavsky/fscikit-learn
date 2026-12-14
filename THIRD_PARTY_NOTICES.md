@@ -5839,3 +5839,14 @@ recovery. An original adapter follows sklearn 1.6.1 `_decomp_diag`, retaining
 NumPy 2.2.6 strided-factor reduction and separate product rounding. Existing
 sklearn, NumPy and OpenBLAS BSD notices in LICENSES are retained. No new
 upstream kernel bodies or runtime dependency are added.
+
+
+### RidgeCV weighted covariance product
+
+Original MIT layout integration translates the OpenBLAS 0.3.29 SkylakeX small
+NT and generic 16x2 accumulation/dispatch rules for sklearn RidgeGCV weighted
+factor products. Copyright 2021 and 2011-2023 The OpenBLAS Project and the
+University of Texas at Austin 2009/2010 notices are retained in
+LICENSES/OpenBLAS-covariance-BSD and LICENSES/OpenBLAS-level3-BSD. Pinned
+reference paths, URLs and hashes are in validation/ridge_covariance_reference.json.
+No assembly or external BLAS runtime is required by this Fortran adapter.

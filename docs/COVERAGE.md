@@ -1,5 +1,15 @@
 # Translation coverage
 
+Covariance-mode RidgeCV now uses a translated weighted-factor product matching
+NumPy/OpenBLAS in all 4,154 direct cases in both checked and optimized profiles.
+Twenty-one native suites passed. Original public differences remain 265;
+the larger grid increases 591 to 595 with four material alpha-selection gaps
+explicitly recorded. Component bit agreement is not full estimator parity.
+All 14,726 retained groups and the independent audit passed; the owned
+537-file workspace (686,677,312 bytes) was removed after validation.
+See the weighted covariance factor product section of API.md for scope,
+attribution, score probes and reproduction.
+
 RidgeCV Gram/covariance products now share NumPy layout dispatch, with explicit
 strided-factor diagonal reduction. Twenty native suites, both 1,552-case
 diagonal profiles, 6,592 matvec cases and all 14,726 retained groups passed.

@@ -7,6 +7,7 @@ module sklearn_sparse_ridge_cv
   use sklearn_blas_reduction,only:ddot_lanes
   use sklearn_numpy_matvec,only:numpy_matvec
   use sklearn_ridge_eigen_diagonal,only:ridge_eigen_diagonal
+  use sklearn_ridge_covariance_product,only:ridge_covariance_product
   use sklearn_common,only:dp,require,check_x
   use sklearn_sparse,only:csr_matrix
   use sklearn_linear_model,only:linear_regression
@@ -184,7 +185,7 @@ contains
       if(gram)then
         dual=numpy_matvec(q,inverse*rhs);diagonal=ridge_eigen_diagonal(q,inverse)
       else
-        a=matmul(q*spread(inverse,1,d),transpose(q));beta=numpy_matvec(a,rhs,c_order=.true.)
+        a=ridge_covariance_product(q,inverse);beta=numpy_matvec(a,rhs,c_order=.true.)
         center=0;if(model%fit_intercept)center=ddot_lanes(xm,beta(:p))
         do i=1,n
           dot_value=0;row=0

@@ -27280,3 +27280,15 @@ Score-evidence reproduction: run probe_ridge_eigen_selection.py after the
 builder and before the checker removes executables. The producer follows the
 independent inline reprobe procedure used for this validation; --verify-only
 was run against the retained data after cleanup.
+
+
+2026-12-14: RidgeCV covariance inverse construction now uses an attributed
+OpenBLAS 0.3.29 SkylakeX weighted NT factor-product translation. Both checked
+and optimized direct profiles match all 4,154 cases, including raw output
+hashes. Twenty-one native suites pass. Original raw differences remain 265;
+larger-grid differences rise 591 to 595, introducing four material offset
+alpha choices. Automatic candidate-score probes retain these gaps explicitly.
+No estimator-count increase, relaxed tolerance or reference substitution.
+Final covariance validation/audit PASS: 14,726 retained groups, 23 guards;
+623 input hashes, 79 evidence files and 32 scratch hashes. Sparse memory peak
+42,110,976 bytes; removed 537 owned workspace files / 686,677,312 bytes.
