@@ -24963,3 +24963,63 @@ Reproduce with validation/build_kernel_csc.py, validation/check_kernel_csc.py
 and validation/audit_kernel_csc.py. The independent audit verified 548 input
 hashes, 32 evidence files, exact route/case counts, retained checks, guards,
 memory bounds and cleanup.
+
+## Dense RidgeCV: economy SVD leave-one-out fitting (2026-12-14)
+
+Dense ridge_cv leave-one-out fitting uses the shared economy LAPACK DGESDD
+adapter when gcv_mode='svd', or when automatic selection chooses SVD. The
+weighted, centered design is augmented with the square-root-weight intercept
+column before decomposition, matching sklearn 1.6.1 _RidgeGCV. The intercept
+singular direction is identified by its alignment with normalized square-root
+weights. Reciprocal subtraction, dual coefficients and inverse diagonals follow
+the Source formulas; candidate scores and stored errors/predictions use those
+raw quantities. The selected model coefficients are reconstructed directly
+from the selected dual coefficients and weighted centered design.
+
+Thin factors replace feature-square right-vector storage. This also removes
+the redundant final feature-square decomposition previously used to refit the
+chosen alpha. Public fitting interfaces, sample-weight controls and result
+shapes are retained. Native adapters remain MIT, with existing sklearn and
+LAPACK BSD attribution; no new dependency is required.
+
+A fresh checked fpm consumer passed twelve native suites. The new independent
+unit compares weighted stored leave-one-out errors with separately fitted
+Ridge models, and verifies input preservation, IEEE status and narrower refits.
+The former weighted_linear module was compiled from commit 1210de27 against
+the same checked dependencies for raw before/after comparison.
+
+The direct grid covered 908 configurations: 692 accepted sklearn fits and 216
+matching Source/native scalar-weight/named-scorer rejections. Raw differences
+fell from 221 of 6,192 baseline groups to 54 of 6,228 current groups. Among
+previously accepted cases, 188 groups were resolved, four introduced and 33
+retained. Four extreme-scale fits formerly rejected by the native working-range
+guard are now accepted; 17 groups in these newly accepted fits still differ.
+No signs, bases, Source outputs or numerical certificates were substituted.
+
+The four introduced groups are alpha selections on constant designs. Direct
+probes found score changes of at most 8.9e-16, while their coefficients remain
+within tolerance. Exact alpha selection remains sensitive to backend arithmetic.
+The 54 current differences span normal/two-row (5), equivalent deficient (5),
+constant (17), large-offset (10) and extreme-scale (17) groups. Two retained
+two-row cases select a different alpha and have visible coefficient/prediction
+differences; these are not claimed equivalent. The extreme-scale set includes
+two score/result groups with different nonfinite patterns. Full case identities
+and error summaries are retained in raw.json.
+
+All four unchanged retained public grids now match their Source tolerances:
+792 decomposition-mode cases / 8,712 groups, 480 weight cases / 3,840 groups,
+300 scoring cases / 1,800 groups and 137 stored-result lifecycle cases / 374
+groups, with 23 matching rejection cases. The former module had ten weight-grid
+differences; all ten were resolved, with none introduced in these retained grids.
+
+A forced-SVD fit on 8 samples by 32,768 features, with both intercept settings
+and stored results, passed at peak working set 23,318,528 bytes (about 22.2 MiB).
+It avoids the former 8,589,934,592-byte feature-square workspace. The owned
+workspace was removed after validation: 449 files / 579,418,506 bytes. Compact
+reports and 32 retained scratch artifact hashes remain under
+validation/results/ridge_cv_economy.
+
+Reproduce with validation/build_ridge_cv_economy.py,
+validation/check_ridge_cv_economy.py and validation/audit_ridge_cv_economy.py.
+The independent audit verified 542 input hashes, 46 evidence files, former
+Source fingerprints, raw change sets, retained results, memory and cleanup.

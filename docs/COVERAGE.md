@@ -1,5 +1,12 @@
 # Translation coverage
 
+Dense RidgeCV leave-one-out SVD now uses economy LAPACK factors and Source
+intercept/dual formulas, avoiding the former 8 GiB feature-square workspace.
+Raw differences fell 221 to 54; four new constant-design alpha selections and
+other recorded numerical gaps remain explicit. Twelve native suites and all
+14,726 retained public result groups passed. See the dense RidgeCV economy
+section of API.md for scope, before/after counts and memory validation.
+
 RBF, Nystroem and AdditiveChi2 feature maps accept CSC inputs on direct fitting
 and transform bindings. All 966 configurations / 33,984 raw groups matched
 Source, with 16,992 exact native CSC/CSR group pairs; twelve native suites and

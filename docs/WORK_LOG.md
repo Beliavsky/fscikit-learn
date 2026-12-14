@@ -27046,3 +27046,40 @@ Memory probe: shared-state RBF/Nystroem and AdditiveChi2 on 128-by-200000 CSC,
 
 Scripts: build/check/audit_kernel_csc.py and compare_kernel_csc.py. Compact
 evidence: validation/results/kernel_csc. No push performed.
+
+## 2026-12-14: Dense RidgeCV economy SVD and Source leave-one-out formulas
+
+Replaced dense SVD LOO's custom full feature-square decomposition with shared
+LAPACK DGESDD economy factors of the weighted centered design augmented with
+sqrt-weight intercept column. Source alignment identifies the unpenalized
+intercept direction. Reciprocal subtraction, raw dual coefficients and inverse
+diagonals match _RidgeGCV, with direct selected-dual coefficient reconstruction
+and IEEE preservation. Existing BSD attribution and MIT adapters retained.
+
+Fresh checked fpm consumer: twelve native suites passed, including independent
+leave-one-out Ridge fits, stored weighted errors, inputs, IEEE and refit checks.
+Former weighted_linear module from 1210de27 compiled against identical checked
+dependencies for raw before/after binaries. Grid: 908 cases, 692 Source-accepted
+and 216 matching scalar-weight/named-scorer rejection cases. Raw differences
+221/6192 baseline groups -> 54/6228 current. Common-case changes: 188 resolved,
+four introduced, 33 retained. Four formerly working-range-rejected extreme fits
+are now accepted, with 17 remaining raw differences in those newly accepted fits.
+Introduced differences are constant-design alpha choices; diagnostic probes
+found score perturbations <=8.9e-16 and matching coefficients within tolerance.
+Two retained two-row choices still yield material coefficient/prediction gaps;
+large-offset/extreme gaps remain, including two nonfinite-pattern differences.
+No Source outputs, signs, bases or certificates substituted in the raw grid.
+
+Retained grids: gcv_mode 792/8712, weights 480/3840, scoring 300/1800, results
+137/374 cases/groups, all current groups matched; 23 rejection cases matched.
+Former weight-grid differences 10 -> 0, no new retained differences. Wide
+forced-SVD memory probe n=8,p=32768 passed both intercept settings at peak
+23,318,528 bytes, avoiding former 8,589,934,592-byte right-factor workspace.
+Independent audit passed: 542 input hashes, 46 evidence files, 32 scratch hashes.
+Removed owned workspace: 449 files / 579,418,506 bytes.
+
+The first raw checker stopped because its harness incorrectly expected scalar
+weights with named scorers to be accepted; both native binaries correctly
+matched Source rejection. Corrected the expectation with numerical code unchanged,
+then completed all validation and audit. Scripts: build/check/audit_ridge_cv_economy
+and compare_ridge_cv_economy.py. Compact evidence: validation/results/ridge_cv_economy.

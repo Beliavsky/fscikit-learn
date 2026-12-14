@@ -5,6 +5,8 @@ module sklearn_weighted_linear
   use sklearn_linear_model, only: linear_regression,ridge
   use sklearn_named_metrics,only:is_regression_scorer,named_regression_score
   use sklearn_nnls, only: positive_least_squares
+  use sklearn_economy_svd,only:economy_svd_right
+  use,intrinsic::ieee_exceptions
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient,ieee_total,ieee_mean
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
   implicit none
@@ -108,91 +110,87 @@ contains
     real(dp), allocatable, intent(out), optional :: cv_results(:,:)
     character(*),intent(in),optional::scoring
     character(64)::criterion
-    real(dp)::predictions(size(y)),ratio
-    real(dp) :: w(size(y)),a(size(x,1),size(x,2)),b(size(y)),xm(size(x,2)),ym,total,cutoff,score,r
-    real(dp) :: s(size(x,2)),u(size(x,1),size(x,2)),v(size(x,2),size(x,2)),projection(size(x,2))
-    real(dp) :: outside(size(y)),remainder(size(y)),inverse(size(x,2)),dual(size(y)),diagonal(size(y)),errors(size(y))
-    integer :: i,j,best,rank_,positive
+    real(dp),allocatable::w(:),sw(:),a(:,:),design(:,:),b(:),xm(:),s(:),u(:,:),vt(:,:),projection(:),inverse(:)
+    real(dp),allocatable::dual(:),diagonal(:),errors(:),predictions(:),best_dual(:),alignment(:)
+    real(dp)::ym,total,cutoff,score,inv_alpha,ratio
+    integer::i,j,best,n,p,intercept_dim
+    type(ieee_status_type)::saved_status
     criterion='auto';if(present(scoring))criterion=scoring
     call require(criterion=='auto'.or.is_regression_scorer(criterion),'invalid RidgeCV LOO scoring')
     call require(.not.model%positive,'RidgeCV does not support positive coefficients')
-    call check_xy(x,size(y)); call check_x(reshape(y,[size(y),1]))
+    call check_xy(x,size(y));call check_x(reshape(y,[size(y),1]))
     call require(size(alphas)>0,'RidgeCV needs candidate alphas')
     call require(all(ieee_is_finite(alphas)),'RidgeCV alphas must be finite')
     call require(all(alphas>0),'RidgeCV LOO alphas must be positive')
+    n=size(x,1);p=size(x,2)
+    allocate(w(n),sw(n),a(n,p),b(n),xm(p),dual(n),diagonal(n),errors(n),predictions(n),best_dual(n))
     w=1
-    if(present(sample_weight)) then
-      call require(size(sample_weight)==size(y),'RidgeCV sample weight length mismatch')
+    if(present(sample_weight))then
+      call require(size(sample_weight)==n,'RidgeCV sample weight length mismatch')
       call require(all(ieee_is_finite(sample_weight)),'RidgeCV sample weights must be finite')
       call require(all(sample_weight>=0),'RidgeCV sample weights must be nonnegative')
       w=sample_weight
     end if
-    total=ieee_total(w); positive=count(w>0)
+    total=ieee_total(w);sw=sqrt(w)
     call require(ieee_is_finite(total),'RidgeCV weight sum must be finite')
-    xm=0; ym=0
-    if(model%fit_intercept) then
+    xm=0;ym=0
+    if(model%fit_intercept)then
       call require(total>0,'RidgeCV needs positive total weight')
-      do j=1,size(x,2)
-        xm(j)=ieee_mean(x(:,j),w)
-      end do
+      do j=1,p;xm(j)=ieee_mean(x(:,j),w);end do
       ym=ieee_mean(y,w)
     end if
-    do i=1,size(y)
-      b(i)=ieee_product(ieee_difference(y(i),ym),sqrt(w(i)))
-      do j=1,size(x,2)
-        a(i,j)=ieee_product(ieee_difference(x(i,j),xm(j)),sqrt(w(i)))
-      end do
+    do i=1,n
+      b(i)=ieee_product(ieee_difference(y(i),ym),sw(i))
+      do j=1,p;a(i,j)=ieee_product(ieee_difference(x(i,j),xm(j)),sw(i));end do
     end do
     call require(all(ieee_is_finite(a)).and.all(ieee_is_finite(b)),'RidgeCV weighted data overflow')
-    call require(maxval(abs(a))<=sqrt(huge(1._dp))/sqrt(real(max(size(x,1),size(x,2)),dp))/4, &
-      'RidgeCV design exceeds working range')
-    call dense_svd(a,s,u,v); cutoff=epsilon(1._dp)*max(size(x,1),size(x,2))*maxval(s)
-    rank_=count(s>cutoff)
-    where(s<=cutoff) s=0
-    projection=matmul(transpose(u),b); outside=b-matmul(u,projection); remainder=1-sum(u*u,dim=2)
-    if(model%fit_intercept) remainder=remainder-w/total
-    if(rank_==positive-merge(1,0,model%fit_intercept)) then
-      outside=0; where(w>0) remainder=0
+    allocate(design(n,p+merge(1,0,model%fit_intercept)));design(:,:p)=a
+    if(model%fit_intercept)design(:,p+1)=sw
+    call economy_svd_right(design,s,vt,u)
+    deallocate(design,vt)
+    cutoff=epsilon(1._dp)*max(n,p)*maxval(s);model%rank_=count(s>cutoff)
+    intercept_dim=0
+    if(model%fit_intercept)then
+      alignment=abs(matmul(sw/sqrt(dot_product(sw,sw)),u))
+      intercept_dim=maxloc(alignment,dim=1)
+      if(s(intercept_dim)>cutoff)model%rank_=max(0,model%rank_-1)
     end if
-    remainder=max(0._dp,remainder); allocate(scores(size(alphas))); best=1
-    if(present(cv_results))allocate(cv_results(size(y),size(alphas)))
+    ! Match sklearn's augmented design and reciprocal subtraction, including
+    ! observable cancellation and undefined singleton leave-one-out ratios.
+    call ieee_get_status(saved_status);call ieee_set_halting_mode(ieee_all,.false.)
+    s=s*s;projection=matmul(transpose(u),b)
+    allocate(inverse(size(s)),scores(size(alphas)))
+    if(present(cv_results))allocate(cv_results(n,size(alphas)))
+    best=1
     do j=1,size(alphas)
-      inverse=0
-      where(s>0) inverse=1/(s*s+alphas(j))
-      dual=outside/alphas(j)+matmul(u,projection*inverse)
-      diagonal=remainder/alphas(j)+matmul(u*u,inverse)
-      errors=0
-      do i=1,size(y)
-        if(w(i)==0) cycle
-        r=ieee_quotient(dual(i),diagonal(i)); errors(i)=ieee_product(r,r)
-      end do
-      ! Source's one-row eigen/intercept route cancels its sole inverse
-      ! component exactly, leaving the undefined LOO ratio 0/0. A rounded
-      ! residual projector must not turn that undefined score into zero.
-      if(size(y)==1.and.model%fit_intercept)errors=ieee_value(0._dp,ieee_quiet_nan)
+      inv_alpha=1._dp/alphas(j);inverse=1._dp/(s+alphas(j))-inv_alpha
+      if(intercept_dim>0)inverse(intercept_dim)=-inv_alpha
+      dual=matmul(u,inverse*projection)+inv_alpha*b
+      do i=1,n;diagonal(i)=sum(inverse*u(i,:)**2)+inv_alpha;end do
       if(criterion=='auto')then
+        errors=(dual/diagonal)**2
         if(present(cv_results))cv_results(:,j)=errors
         score=-ieee_mean(errors)
       else
-        do i=1,size(y)
-          ratio=ieee_quotient(dual(i),diagonal(i))
-          if(size(y)==1.and.model%fit_intercept)ratio=ieee_value(0._dp,ieee_quiet_nan)
-          predictions(i)=ieee_difference(b(i),ratio)
-          if(present(sample_weight))predictions(i)=ieee_quotient(predictions(i),sqrt(w(i)))
-          predictions(i)=ieee_difference(predictions(i),-ym)
-        enddo
+        do i=1,n
+          ratio=dual(i)/diagonal(i);predictions(i)=b(i)-ratio
+          if(present(sample_weight))predictions(i)=predictions(i)/sw(i)
+          predictions(i)=predictions(i)+ym
+        end do
         call require(all(ieee_is_finite(predictions)),'RidgeCV scoring predictions contain NaN or infinity')
         if(present(cv_results))cv_results(:,j)=predictions
         score=named_regression_score(criterion,y,predictions,sample_weight)
-      endif
+      end if
       scores(j)=score
-      if(j==1) then
-        best=1
-      else if(.not.ieee_is_nan(score).and..not.ieee_is_nan(scores(best))) then
-        if(score>scores(best)) best=j
+      if(j==1)then
+        best_dual=dual
+      else if(score>scores(best))then
+        best=j;best_dual=dual
       end if
     end do
-    alpha_best=alphas(best); best_score=scores(best)
-    call weighted_linear(model,x,y,w,alpha_best)
+    alpha_best=alphas(best);best_score=scores(best)
+    model%coef_=matmul(transpose(a),best_dual)
+    model%intercept_=ym-dot_product(xm,model%coef_)
+    call ieee_set_status(saved_status)
   end subroutine
 end module
