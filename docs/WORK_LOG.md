@@ -26312,3 +26312,36 @@ avoiding at least one 8 GiB feature-square workspace. Reproduce with
 build workspace. Only checked builds were run for this change.
 
 Cleanup removed 433 temporary files / 226,551,270 logical bytes.
+
+
+## 2026-12-13: PCA projection and inverse reduction order
+Dense PCA full, covariance-eigh and randomized response paths now use internal
+NumPy/OpenBLAS reduction adapters for C-input projection with F-like fitted
+components and inverse products. Forward products use serial fused reductions;
+row projections use the corresponding GEMV order. Inverse products retain the
+existing matrix-product lane selection. ARPACK response products keep their
+previous path because its reversed, strided Source factors need separate layout
+analysis. A contiguous single-feature mean uses NumPy's pairwise reduction.
+These helpers are internal core adaptations, with existing OpenBLAS attribution;
+they add no BLAS runtime dependency and do not change the MIT package license.
+
+Checked verification passed ten native suites and 2,800 direct NumPy product/
+mean fixtures. All means and 2,548 products matched exactly; 252 products retain
+rounding differences within unchanged 3e-13 relative/absolute tolerance (maximum
+scaled error 1.753e-13). The unmodified 768-case full-PCA grid retains 72 raw
+comparison differences, down from 87 in the preceding economy-SVD snapshot:
+15 groups resolved, no new differing groups, and all means now match exactly.
+Remaining null-space/whitening/projection differences are retained explicitly;
+there is no universal bitwise or singular-factor parity claim.
+
+The retained 686 PCA / 380 shared-SVD fixtures and 13 rejection checks passed
+(11,578 groups), retaining their explicitly identified basis certificates.
+Six full/randomized/auto fits with 32,768 features and whitening on/off matched
+Source within the existing memory-fixture tolerance, peaked below 30 MB, and
+avoided feature-square workspaces. Only checked builds were run.
+Reproduce with `python validation/build_pca_product.py` and
+`python validation/check_pca_product.py`; successful validation removes its
+owned build and keeps compact evidence in `validation/results/pca_product`.
+The independent audit is `python validation/audit_pca_product.py`.
+
+Cleanup removed 448 temporary files / 235,106,013 logical bytes.

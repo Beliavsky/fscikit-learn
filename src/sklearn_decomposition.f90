@@ -12,6 +12,7 @@ module sklearn_decomposition
   use sklearn_incremental_pca, only: incremental_pca
   use sklearn_fast_ica, only: fast_ica,fastica,fastica_result,fastica_contrast
   use sklearn_common
+  use sklearn_pca_product,only:pca_project,pca_product,pca_source_mean
   use sklearn_economy_svd,only:economy_svd_right
   use sklearn_ieee_math,only:ieee_quotient
   use sklearn_feature_name_helpers,only:component_feature_names
@@ -387,7 +388,7 @@ contains
     if(self%fit_svd_solver_=='randomized') call require(self%dimension_mode=='count', &
       'PCA randomized solver requires a positive integer component count')
     if(allocated(self%mle_log_likelihood_)) deallocate(self%mle_log_likelihood_)
-    self%mean_=sum(x,dim=1)/n
+    self%mean_=pca_source_mean(x)
     spectrum_size=r
     select case(self%fit_svd_solver_)
     case('full')
@@ -920,15 +921,20 @@ contains
   function pca_transform(self,x) result(z)
     class(pca), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: z(:,:),scale(:)
+    real(dp), allocatable :: z(:,:),scale(:),location(:,:)
     type(ieee_status_type)::status
     integer::j
     call require(allocated(self%components_),'PCA is not fitted')
     call check_xy(transpose(x),size(self%mean_))
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     ! Source _BasePCA._transform centers after projection, unlike fit_transform.
-    z=matmul(x,transpose(self%components_))- &
-      spread(matmul(self%mean_,transpose(self%components_)),1,size(x,1))
+    if(self%fit_svd_solver_=='arpack')then
+      z=matmul(x,transpose(self%components_))- &
+        spread(matmul(self%mean_,transpose(self%components_)),1,size(x,1))
+    else
+      location=pca_project(reshape(self%mean_,[1,size(self%mean_)]),self%components_)
+      z=pca_project(x,self%components_)-spread(location(1,:),1,size(x,1))
+    end if
     if(self%whiten)then
       scale=sqrt(self%explained_variance_)
       do j=1,size(scale)
@@ -949,7 +955,11 @@ contains
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     components=self%components_
     if(self%whiten)components=components*spread(sqrt(self%explained_variance_),2,size(components,2))
-    x=matmul(z,components)+spread(self%mean_,1,size(z,1))
+    if(self%fit_svd_solver_=='arpack')then
+      x=matmul(z,components)+spread(self%mean_,1,size(z,1))
+    else
+      x=pca_product(z,components)+spread(self%mean_,1,size(z,1))
+    end if
     call ieee_set_status(status)
   end function
   function pca_fit_transform(self,x) result(z)

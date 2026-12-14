@@ -2,8 +2,9 @@
 
 Dense PCA full fitting now uses economy LAPACK DGESDD, including Source fitted
 whitening coordinates and one-row fits. Dense full/randomized fits avoid an
-unused feature-square workspace. Checked validation records 87 raw differences
-in 768 direct Source fixtures separately from the retained solver certificates;
+unused feature-square workspace. Checked validation records 72 raw differences
+(down from 87) in 768 direct Source fixtures separately from the retained solver
+certificates;
 see the PCA economy-SVD section of API.md.
 
 All four fitted agglomerative linkages support connectivity, threshold cuts
