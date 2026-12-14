@@ -7710,9 +7710,9 @@ Rotation is applied after fitting, preserving noise variance, fitted covariance,
 precision, likelihood history and iteration count up to roundoff. Latent
 coordinates and loading interpretation change. Varimax subtracts the normalized
 column-energy term; quartimax omits it. The orthogonal polar-factor iteration
-uses sklearn's fixed 100-step limit and relative 1e-6 criterion. Native SVD's
-missing left null-space columns are completed orthogonally before forming a
-polar factor, so rank-deficient or zero loadings retain an orthogonal rotation.
+uses sklearn's fixed 100-step limit and relative 1e-6 criterion. The LAPACK SVD's
+orthonormal left and right factors directly form the
+polar factor, including at rank loss and with zero loadings.
 
 `%rotation_matrix_` has shape `(factors,factors)` with
 `components_ = matmul(transpose(rotation_matrix_), unrotated_components)`. `%n_rotation_iter_` and `%rotation_converged_` describe the separate
@@ -34476,7 +34476,7 @@ The lapack fit path now uses the existing vendored economy DGESDD, replacing
 the native Jacobi approximation. Both SVD modes avoid the unconditional
 feature-square workspace: LAPACK returns min(n_samples,n_features) right
 vectors; randomized retains its clipped requested factors. The latent rotation
-solver is unchanged. This adds no estimator type or external runtime.
+solver now uses LAPACK as described below. This adds no estimator type or external runtime.
 
 Fresh checked/O3 consumers each pass ten native suites. Three numerical
 profiles compare the committed previous module, checked implementation and
@@ -34486,3 +34486,27 @@ All raw Source failures remain. Strict difference counts are reported rather
 than relabeled as full parity. Four wide fits per checked/O3 profile compare
 directly against sklearn while enforcing a 128 MiB process cap, avoiding an
 8 GiB former workspace on 8-by-32768 designs.
+
+
+### FactorAnalysis Source polar factors (2026-12-13)
+
+FactorAnalysis varimax/quartimax now form the polar rotation with existing
+LAPACK DGESDD left/right factors instead of native Jacobi plus custom null-space
+completion. A shared internal factor_ortho_rotation helper implements the
+Source loop and diagnostics, including scalar and empty-factor handling; the
+estimator's existing empty-factor diagnostic convention is retained. The cubic
+power uses libm pow to match the observed NumPy float64 calculation.
+
+A 150-case direct private-helper corpus covers regular/zero/duplicate/tiny/
+large loadings, scalar and more-factors-than-rows shapes, both rotations and
+zero/one/100 iterations. Rotated components, iteration metadata, orthogonality
+and covariance pass ordinary gates. Strict matrix differences in rank-deficient
+cases remain separately certified by their identical action on loadings.
+The status is validated_with_nullspace_rotation_certificates where needed.
+
+Checked/O3 each run eleven native suites, the direct corpus, 480 fitting cases,
+432 count cases, 144 offset cases, 1080 shared-state configurations and four
+wide memory/Source checks. A separately compiled prior committed module remains
+the fitting baseline. Existing direct fit-history/stopping differences are
+reported without changing Source expected arrays or tolerances. Complete
+owned-workspace cleanup and independent post-cleanup/post-commit audits apply.

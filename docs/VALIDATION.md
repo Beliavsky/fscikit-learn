@@ -15023,3 +15023,80 @@ checked process peaks (lapack no/varimax, randomized no/varimax): [24428544, 246
 optimized process peaks (lapack no/varimax, randomized no/varimax): [24391680, 24416256, 32899072, 32890880] bytes.
 
 Verified 549 surviving input hashes and 5865 evidence hashes. All 348 recorded artifacts and 32 executables are inside the removed workspace. Cleanup removed 200124093 logical bytes.
+
+
+### FactorAnalysis LAPACK polar rotation
+
+Run python validation/build_factor_polar.py followed by
+python validation/check_factor_polar.py. A fresh checked fpm consumer runs
+eleven suites, including factor_polar, all retained FactorAnalysis suites and
+economy/projection/name checks. O3 recompiles sklearn_economy_svd,
+sklearn_factor_rotation and sklearn_factor_analysis and verifies identical
+public module hashes. The previous FactorAnalysis source is extracted from
+the prior git commit, hashed and independently compiled for baseline fits.
+
+compare_factor_polar.py directly calls sklearn's _ortho_rotation and verifies
+an instrumented exact Source replay for iteration metadata. The 150 fixtures
+cover five shapes (scalar, tall, wide and multi-factor), five loading kinds
+(regular, zero, duplicate, tiny and large), varimax/quartimax, and limits zero,
+one and 100. Numerical component/matrix gates are 3e-8 relative/absolute;
+orthogonality and covariance gates are 3e-10. Iterations/convergence are exact.
+
+initial_probe retains the first complete 150-case run and source/script hashes.
+It exposed 20 differences: scalar cube-rounding effects and rank-loss matrix
+choices. A libm pow probe matched NumPy's observed float64 cube; the corrected
+run in cube_corrected_strict eliminated scalar component/metadata differences,
+leaving 13 strict rotation-matrix differences. Those complete raw runs and
+payloads are retained. Source expected arrays and ordinary gates are unchanged.
+
+The final helper comparator keeps strict_failures and classifies only matrix-
+only differences when the loading rank is below the factor count, primary
+components and metadata already pass, both covariance/orthogonality checks
+pass, and max(abs(matmul(loadings,R_native-R_source))) is at most
+3e-8*max(1,max(abs(loadings))). Source orthogonality must also pass 3e-10.
+Certificates and raw matrices remain separate. Independent post-cleanup audit
+recomputes ranks, actions, components, metadata, covariance and orthogonality
+from retained input/output files. All other differences remain failures.
+The helper status is validated_with_nullspace_rotation_certificates, reflecting
+non-identical diagnostic null-space matrices despite identical primary action.
+
+The broader fit comparisons retain all strict failures in 480 economy cases,
+432 count cases, 144 offset cases and 1080 mutable-state configurations. Per-
+case/per-field changes against the prior module are reported. The aggregate
+status remains compared_with_source_differences where these pre-existing
+history/stopping discrepancies remain. Four 8-by-32768 fits per implementation
+profile retain Source comparisons and 128 MiB process-peak caps. The public
+covariance/precision methods' separate feature-square outputs are unchanged.
+
+Hash audits cover inputs, Source/runtime/compiler/scripts, baseline provenance,
+artifacts, executables and retained evidence. Resolved owned-workspace cleanup
+checks reparse points before deletion. Independent audits run after cleanup
+and after commit. Reports remain in validation/results/factor_polar.
+
+
+Final polar-rotation audit:
+
+| Profile | Economy | Counts | Offset | State | Helper matrix differences |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| baseline | 150 | 84 | 13 | 162 | n/a |
+| checked | 150 | 84 | 11 | 162 | 13 |
+| optimized | 150 | 84 | 12 | 162 | 18 |
+
+checked wide process peaks: [24481792, 24477696, 32944128, 32948224] bytes.
+
+optimized wide process peaks: [24653824, 24653824, 32890880, 32894976] bytes.
+
+Independent audit verifies 554 surviving input hashes and 9515 evidence hashes. All 350 artifacts, 37 recorded executables and the direct-probe executable are inside the removed workspace. Cleanup removed 217163787 logical bytes.
+
+
+Storage interruption and recovery: optimized fitting and direct-helper corpora
+completed before Errno 28 interrupted an optimized memory input write. The
+failed report/log/partial payloads are retained in no_space_failure. NTFS
+compression of the owned build workspace freed space without changing file
+bytes. resume_after_space.py verified all existing input/artifact/binary hashes,
+reran the eleven optimized native suites and four optimized memory/Source
+checks, and reused the completed immutable fitting reports. It then removed
+the complete owned workspace and re-audited evidence. The independent audit
+passed afterward. A stopped optional compression pass on older owned evidence
+was not required for validation; no retained evidence was deleted. Drive free
+space remained about 214 MB after cleanup, so storage is still constrained.

@@ -26230,3 +26230,21 @@ evidence hashes, 348 removed artifacts and
 32 removed executables. Owned workspace removed
 (200124093 logical bytes). MIT/BSD notices retained; local
 commit only. Full objective remains incomplete.
+
+
+2026-12-13: Ported FactorAnalysis polar updates to existing LAPACK DGESDD,
+removing Jacobi null-space completion. Added shared internal rotation helper
+and optional economy-SVD left output. Source float64 cube uses libm pow after
+the first direct run exposed scalar rounding differences. Original and corrected
+strict runs retained. Checked/O3 each run 11 suites, 150 direct helper cases,
+480 fitting/432 count/144 offset/1080 state configurations and four 128 MiB
+wide process memory/Source checks. Rank-loss diagnostic matrices retain raw
+differences with independently verified null-action certificates; primary
+components/metadata/orthogonality/covariance checked directly. Existing fit
+history/stopping differences remain explicit. Independent audit verifies
+554 inputs and 9515 evidence hashes; 350
+artifacts/37 executables plus probe absent. Owned workspace
+removed (217163787 logical bytes). MIT/BSD notices retained;
+local commit only. Full translation objective remains incomplete.
+
+Storage recovery: Errno 28 interrupted optimized memory input writing; raw failure retained. Owned-workspace NTFS compression preserved bytes; frozen hashes verified, optimized suites/memory rerun, completed corpora reused. Workspace removed and independent audit passed; drive remains tight (~214 MB free).

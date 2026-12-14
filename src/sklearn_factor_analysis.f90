@@ -10,6 +10,7 @@ module sklearn_factor_analysis
     ieee_set_halting_mode,ieee_all
   use sklearn_randomized_svd_core, only: randomized_svd
   use sklearn_economy_svd,only:economy_svd_right
+  use sklearn_factor_rotation,only:factor_ortho_rotation
   use sklearn_legacy_rng, only: legacy_random_state
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf
   implicit none
@@ -122,43 +123,10 @@ contains
   subroutine rotate_components(self)
     ! sklearn 1.6.1 _factor_analysis.py _ortho_rotation, fixed 100 / 1e-6 controls.
     class(factor_analysis), intent(inout) :: self
-    real(dp), allocatable :: loadings(:,:),rotated(:,:),tmp(:,:),matrix(:,:),u(:,:),v(:,:),s(:),candidate(:),best(:)
-    real(dp) :: previous,current,norm,best_norm
-    integer :: p,k,it,j,i,rank,pass
-    loadings=transpose(self%components_);p=size(loadings,1);k=size(loadings,2)
-    allocate(u(k,k),v(k,k),s(k),tmp(p,k));previous=0;self%rotation_converged_=.false.
-    do it=1,100
-      rotated=matmul(loadings,self%rotation_matrix_);tmp=0
-      if(self%rotation=='varimax') tmp=rotated*spread(sum(rotated**2,dim=1)/p,1,p)
-      matrix=matmul(transpose(loadings),rotated**3-tmp);call dense_svd(matrix,s,u,v)
-      ! Native SVD leaves zero singular columns of U empty. Complete those
-      ! columns orthogonally so the polar factor remains orthogonal at rank loss.
-      rank=count(s>epsilon(1._dp)*k*maxval(s))
-      do j=rank+1,k
-        best_norm=-1
-        do i=1,k
-          allocate(candidate(k));candidate=0;candidate(i)=1
-          do pass=1,2
-            candidate=candidate-matmul(u(:,:j-1),matmul(transpose(u(:,:j-1)),candidate))
-          end do
-          norm=sum(candidate*candidate)
-          if(norm>best_norm) then
-            best=candidate;best_norm=norm
-          end if
-          deallocate(candidate)
-        end do
-        call require(best_norm>epsilon(1._dp),'FactorAnalysis rotation orthogonal completion failed')
-        u(:,j)=best/sqrt(best_norm)
-      end do
-      self%rotation_matrix_=matmul(u,transpose(v));current=sum(s);self%n_rotation_iter_=it
-      if(previous/=0) then
-        if(current<previous*(1+1.e-6_dp)) then
-          self%rotation_converged_=.true.;exit
-        end if
-      end if
-      previous=current
-    end do
-    self%components_=transpose(matmul(loadings,self%rotation_matrix_))
+    real(dp),allocatable::components(:,:)
+    call factor_ortho_rotation(transpose(self%components_),self%rotation,components,self%rotation_matrix_, &
+      self%n_rotation_iter_,self%rotation_converged_)
+    self%components_=components
   end subroutine
   subroutine check_model(self)
     class(factor_analysis),intent(in)::self

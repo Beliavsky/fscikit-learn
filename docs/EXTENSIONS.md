@@ -177,7 +177,15 @@ tag retains its previously identified status.
 
 FactorAnalysis lapack fitting now uses economy DGESDD from the existing
 internal dependency. The previous native Jacobi approximation is removed from
-that fit path; rotation's small polar SVD remains native. The native lapack
+that fit path; rotation now also uses the LAPACK polar SVD. The native lapack
 default still differs from sklearn's randomized default. No extra algorithm
 family is introduced. Direct ill-conditioned history/stopping differences are
 identified in API/COVERAGE/VALIDATION and the raw comparison reports.
+
+
+The FactorAnalysis polar update now uses LAPACK left/right factors following
+Source. Its diagnostic rotation matrix may differ in an unused null space at
+rank loss; certificates identify only matrix differences whose action on the
+loadings and primary results match. The internal factor_ortho_rotation helper
+and iteration diagnostics are typed native adapters, not additional estimator
+families or facade algorithms. No new algorithm extension is counted.

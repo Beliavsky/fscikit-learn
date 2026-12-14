@@ -5749,3 +5749,11 @@ reuses namespaced LAPACK DGESDD already present in vendor/lapack-svd, including
 its retained reference LAPACK and OpenBLAS BSD notices. Existing sklearn and
 SciPy notices apply. No new vendored source or external runtime is introduced;
 the project remains MIT with the retained third-party conditions.
+
+
+FactorAnalysis polar rotations follow scikit-learn 1.6.1
+decomposition/_factor_analysis.py _ortho_rotation and NumPy 2.2.6 SVD/power
+conventions. Original MIT internal adapters reuse the existing attributed
+namespaced LAPACK DGESDD and float64 libm runtime. Existing sklearn, NumPy,
+LAPACK and OpenBLAS BSD notices remain applicable; no new vendored source or
+external runtime is introduced. The project remains MIT.

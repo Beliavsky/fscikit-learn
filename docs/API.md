@@ -9214,9 +9214,9 @@ Rotation is applied after fitting, preserving noise variance, fitted covariance,
 precision, likelihood history and iteration count up to roundoff. Latent
 coordinates and loading interpretation change. Varimax subtracts the normalized
 column-energy term; quartimax omits it. The orthogonal polar-factor iteration
-uses sklearn's fixed 100-step limit and relative 1e-6 criterion. Native SVD's
-missing left null-space columns are completed orthogonally before forming a
-polar factor, so rank-deficient or zero loadings retain an orthogonal rotation.
+uses sklearn's fixed 100-step limit and relative 1e-6 criterion. The LAPACK SVD's
+orthonormal left and right factors directly form the
+polar factor, including at rank loss and with zero loadings.
 
 `%rotation_matrix_` has shape `(factors,factors)` with
 `components_ = matmul(transpose(rotation_matrix_), unrotated_components)`. `%n_rotation_iter_` and `%rotation_converged_` describe the separate
@@ -23887,7 +23887,7 @@ identified native compatibility backend.
 FactorAnalysis svd_method='lapack' now calls the existing namespaced DGESDD
 with economy factors, matching SciPy linalg.svd(full_matrices=False). The former
 Jacobi approximation is replaced on this fit path. No external LAPACK runtime
-is required. Orthogonal rotation continues to use its existing small polar
+is required. Orthogonal rotation now uses LAPACK for its small polar
 factor implementation. The native default remains lapack; sklearn defaults
 to randomized.
 
@@ -23910,3 +23910,28 @@ likelihoods and strict zero-tolerance stopping. Changing the SVD backend
 improves many history comparisons but can change stopping and parameters in
 other ill-conditioned cases. Their raw reports and old-module comparisons
 are retained; this increment does not claim complete numerical parity.
+
+
+### FactorAnalysis LAPACK polar rotation
+
+Varimax and quartimax now use the existing namespaced LAPACK DGESDD factors
+for rotation_matrix_=U*Vt, following sklearn's NumPy-SVD polar update. The
+custom Jacobi null-space completion is removed from this path. The internal
+sklearn_factor_rotation module implements the Source helper; the estimator
+keeps its fixed 100-iteration and 1e-6 stopping controls. No new estimator or
+facade algorithm is introduced. The economy SVD adapter can now optionally
+return its already-computed left vectors, without changing existing calls.
+
+The cubic loading term follows float64 libm pow, as observed in NumPy. A
+multiply-reassociated cube can create a different scalar zero gradient and
+therefore different rotation signs or stopping. Scalar, zero-loading and
+rank-deficient cases are directly compared with Source. IEEE flags and halting
+modes are preserved by the internal helper and estimator.
+
+At rank loss, the diagnostic rotation_matrix_ need not equal the matrix from
+another valid SVD's null-space choice. The returned rotated components,
+iteration metadata, orthogonality and covariance are checked directly. The
+remaining matrix differences are retained with certificates requiring rank
+loss and agreement of the rotation's action on the loading matrix. This is
+qualified diagnostic-matrix parity, not a claim of identical null-space bases.
+Existing fit-history/strict-stopping numerical differences remain documented.

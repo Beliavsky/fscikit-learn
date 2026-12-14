@@ -19,9 +19,10 @@ module sklearn_economy_svd
     end subroutine
   end interface
 contains
-  subroutine economy_svd_right(a,s,vt)
+  subroutine economy_svd_right(a,s,vt,left_vectors)
     real(dp),intent(in)::a(:,:)
     real(dp),allocatable,intent(out)::s(:),vt(:,:)
+    real(dp),allocatable,optional,intent(out)::left_vectors(:,:)
     real(dp),allocatable::copy(:,:),left(:,:),right(:,:),work(:)
     integer,allocatable::iwork(:)
     real(dp)::query(1)
@@ -44,6 +45,7 @@ contains
     call fsk_svd_dgesdd('S',m,n,copy,leading,s,left,leading,right,vt_leading,work,lwork,iwork,info)
     call require(info==0,'economy SVD did not converge')
     vt=right(1:r,1:n)
+    if(present(left_vectors))left_vectors=left(1:m,1:r)
     call ieee_set_status(status)
   end subroutine
 end module
