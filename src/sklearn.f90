@@ -11,6 +11,7 @@ module sklearn
   use sklearn_scorers,only:named_scorer,get_scorer,get_scorer_names,make_scorer,metric_scorer,metric_response
   use sklearn_extmath,only:weighted_mode,weighted_mode_result,randomized_range_finder
   use sklearn_extmath,only:randomized_svd,randomized_svd_result
+  use sklearn_extmath,only:randomized_eigsh,randomized_eigsh_result
   use sklearn_extmath,only:safe_sparse_dot
   use sklearn_extmath,only:row_norms,squared_norm,softmax,softmax_inplace
   use sklearn_extmath,only:svd_flip,density

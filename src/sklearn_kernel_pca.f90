@@ -5,7 +5,7 @@ module sklearn_kernel_pca
   use sklearn_feature_name_helpers,only:component_feature_names
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   use sklearn_arpack,only:symmetric_arpack
-  use sklearn_randomized_svd_core,only:randomized_svd
+  use sklearn_randomized_eigsh,only:randomized_eigsh,randomized_eigsh_result
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_sparse,only:csr_matrix
   use sklearn_kernel_dispatch,only:pairwise_kernels
@@ -142,7 +142,8 @@ contains
   subroutine fit_kernel(self,k,random_state)
     class(kernel_pca),intent(inout)::self
     real(dp),intent(inout)::k(:,:)
-    real(dp),allocatable::values(:),vectors(:,:),right(:,:),initial(:)
+    real(dp),allocatable::values(:),vectors(:,:),initial(:)
+    type(randomized_eigsh_result)::randomized
     integer,allocatable::order(:)
     type(legacy_random_state),optional,target,intent(inout)::random_state
     type(legacy_random_state),target::rng
@@ -150,7 +151,7 @@ contains
     integer::n,c,j,p,info
     character(16)::solver
     character(96)::message
-    real(dp)::largest,negative_limit,orientation
+    real(dp)::largest,negative_limit
     n=self%n_samples_fit_;call check_x(k)
     call require(all(shape(k)==[n,n]),'precomputed kernel must be square')
     call require(maxval(abs(k-transpose(k)))<=1.e-10_dp*max(1._dp,maxval(abs(k))), &
@@ -186,19 +187,12 @@ contains
       call require(info==0,trim(message))
     else if(solver=='randomized')then
       if(self%iterated_power==-1)then
-        call randomized_svd(k,c,active,values,vectors,right,flip_sign=.false.)
+        randomized=randomized_eigsh(k,c,random_state=active)
       else
-        call randomized_svd(k,c,active,values,vectors,right,n_iter=self%iterated_power,flip_sign=.false.)
+        randomized=randomized_eigsh(k,c,n_iter=self%iterated_power,random_state=active)
       end if
-      ! sklearn.utils.extmath._randomized_eigsh: sign(diag(Vt @ U)).
-      do j=1,c
-        orientation=dot_product(right(j,:),vectors(:,j))
-        if(orientation==0)then
-          values(j)=0
-        else if(orientation<0)then
-          values(j)=-values(j)
-        end if
-      end do
+      call move_alloc(randomized%eigenvalues,values)
+      call move_alloc(randomized%eigenvectors,vectors)
     else
       allocate(values(n),vectors(n,n));call symmetric_eigen(k,values,vectors)
     end if

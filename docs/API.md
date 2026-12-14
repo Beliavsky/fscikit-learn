@@ -24366,3 +24366,67 @@ and `validation/audit_svd_driver.py`. Compact evidence is retained under
 `validation/results/svd_driver`; the owned temporary build (555 files,
 236,954,013 bytes) was removed after validation. The independent audit verified
 556 input hashes, 41 evidence files, attribution and cleanup.
+
+
+## Randomized symmetric eigensolver (2026-12-14)
+
+`randomized_eigsh` translates sklearn 1.6.1's existing private
+`sklearn.utils.extmath._randomized_eigsh` algorithm. It is available from
+`sklearn_randomized_eigsh`, `sklearn_extmath` and the `sklearn` facade. The native
+name omits the leading underscore because Fortran identifiers start with a
+letter. This is a translation of a sklearn helper, not an additional algorithm
+from outside sklearn.
+
+```fortran
+type(randomized_eigsh_result) :: result
+result = randomized_eigsh(x, 3, n_iter=3, random_state=42)
+! result%eigenvalues(:), result%eigenvectors(:,:)
+```
+
+Six real64 dense/CSR bindings accept a default integer seed, an int64 uint32
+seed, or mutable `legacy_random_state`. Optional controls are `n_oversamples`,
+`n_iter`, `power_iteration_normalizer` and `selection`. Omitted `n_iter` means
+Source auto iterations; omitted random state uses the package's deterministic
+seed zero convention. Oversized component counts are clipped by the shared
+randomized SVD implementation. Square empty matrices return empty factors.
+
+The implemented selection is exactly `module`: components are selected by
+absolute eigenvalue, retaining signs through `sign(diag(Vt @ U))` with sign
+flipping disabled in SVD. As in sklearn 1.6.1, `value` selection is unimplemented
+and rejected. Native errors use the package's existing terminating diagnostics.
+The caller supplies a real symmetric square matrix; complex Hermitian input
+is outside these real64 bindings. KernelPCA now uses this shared implementation
+for randomized fitting.
+
+Repeated positive/negative eigenvalues of equal magnitude can mix singular
+subspaces. The Source algorithm's sign conversion can then yield large
+eigenpair residuals; randomized truncation also has approximation error. This
+wrapper preserves the Source algorithm rather than replacing it with a full
+dense eigensolver. Raw comparison differences and residuals are recorded by
+`validation/compare_randomized_eigsh.py` without sign/basis substitution.
+
+
+Randomized eigensolver validation (2026-12-14): seven checked native suites
+passed. Unmodified sklearn 1.6.1 comparison covered 850 configurations / 2,561
+groups, including all six dense/CSR RNG bindings, duplicate CSR entries,
+truncation/clipping, normalization policies, extreme scales and warmed RNG.
+All checked vectors were orthonormal and finite; full-width non-opposite-
+repeated spectra passed eigenpair residual checks. Normal, uniform and raw
+uint32 RNG continuation matched exactly. Raw comparisons retain 390 differences:
+100 rank-one vector groups, 106 repeated-positive vector groups, and 83
+values / 101 vector groups for repeated opposite-sign spectra. All other raw
+groups matched the stated 2e-8 comparison tolerances. Approximation and
+degeneracy residuals are retained separately, without sign/basis replacement.
+
+Retained KernelPCA comparisons passed all 274 dense/randomized configurations
+and all 216 sparse/mixed-query configurations. Nine Source/native rejection
+cases passed. A 50,000-by-50,000 CSR eigensystem passed signed-spectrum,
+residual and orthogonality checks with peak working set 44,199,936 bytes
+(about 42.2 MiB), avoiding a 20,000,000,000-byte dense design. After validation,
+the owned temporary workspace was removed: 444 files / 131,032,324 bytes.
+
+Reproduce with `validation/build_randomized_eigsh.py`,
+`validation/check_randomized_eigsh.py` and `validation/audit_randomized_eigsh.py`.
+Compact evidence is retained in `validation/results/randomized_eigsh`.
+The independent audit verified 534 input hashes, 22 evidence files, the pinned
+installed sklearn helper hash, all comparison counts and cleanup.

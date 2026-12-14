@@ -8,6 +8,7 @@ module sklearn_extmath
   use sklearn_ieee_math,only:ieee_difference
   use sklearn_randomized_range,only:randomized_range_finder
   use sklearn_randomized_svd,only:randomized_svd,randomized_svd_result
+  use sklearn_randomized_eigsh,only:randomized_eigsh,randomized_eigsh_result
   use sklearn_sparse_dot,only:safe_sparse_dot
   use sklearn_numeric_extmath,only:row_norms,squared_norm,softmax,softmax_inplace
   use sklearn_numeric_extmath,only:svd_flip,density
@@ -22,6 +23,7 @@ module sklearn_extmath
   private
   public::weighted_mode,weighted_mode_result,randomized_range_finder
   public::randomized_svd,randomized_svd_result
+  public::randomized_eigsh,randomized_eigsh_result
   public::safe_sparse_dot
   public::row_norms,squared_norm,softmax,softmax_inplace
   public::svd_flip,density

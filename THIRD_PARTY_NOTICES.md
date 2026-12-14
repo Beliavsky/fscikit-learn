@@ -5764,3 +5764,9 @@ converted to free-form Fortran and namespaced fsk_svd_dgesvd. Upstream BSD
 conditions are retained in vendor/lapack-svd/LICENSE; the pinned source/archive
 and adapted hashes are in vendor/lapack-svd/GESVD-PROVENANCE.json. The importer
 adds this routine without rewriting existing attributed dependencies.
+
+
+The randomized symmetric eigensolver in src/sklearn_randomized_eigsh.f90
+translates scikit-learn 1.6.1 utils/extmath.py _randomized_eigsh (BSD-3-Clause).
+The upstream copyright and license are retained in LICENSES/scikit-learn-COPYING.
+Original Fortran result/storage/RNG adapters remain under the project MIT license.

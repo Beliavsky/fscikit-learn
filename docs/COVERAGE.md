@@ -1,5 +1,10 @@
 # Translation coverage
 
+The sklearn randomized symmetric eigensolver helper is now available as
+randomized_eigsh (dense/CSR), and KernelPCA shares it. Seven native suites and
+490 retained KernelPCA cases passed; 390 raw degenerate-spectrum differences
+remain explicit. See the randomized symmetric eigensolver section of API.md.
+
 Public randomized_svd now supports both gesdd and gesvd LAPACK drivers on all
 six dense/CSR RNG overloads. Checked validation passed 16 native suites and
 retained 82 raw factor differences per driver explicitly; see the randomized
@@ -175,7 +180,7 @@ Fortran identifiers use snake_case rather than CamelCase.
 | cross_decomposition | `pls_regression`, `pls_canonical`, `cca`, `pls_svd` | Paired-matrix latent components: NIPALS regression/canonical deflation, CCA pseudoinverse mode, canonical direct SVD and PLSSVD cross-covariance projection; multiple response columns |
 | isotonic | `isotonic_regression`; `isotonic_fit`, `check_increasing` | Weighted pool-adjacent-violators, automatic Spearman direction, bounds, repeated-input aggregation and piecewise linear interpolation |
 | kernel_approximation | `rbf_sampler`, `nystroem`, `additive_chi2_sampler`, `skewed_chi2_sampler`, `polynomial_count_sketch` | NumPy-seeded dense/CSR random Fourier RBF maps with scaled gamma; source-seeded full-SVD Nystroem maps with all built-in kernels, callbacks and precomputed input; additive and skewed chi2 maps; seeded dense/CSR polynomial TensorSketch with arbitrary-length FFTs |
-| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet`, `svd_flip`, `density`, `cartesian`, `safe_sqr`, `make_nonnegative`; `safe_sqr_inplace` adapter; `cartesian_axis`, `cartesian_into` storage adapters | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
+| extmath | `weighted_mode`, `randomized_range_finder`, `randomized_svd`, `randomized_eigsh`, `safe_sparse_dot`, `row_norms`, `squared_norm`, `softmax`, `softmax_inplace`, `stable_cumsum`, `fast_logdet`, `svd_flip`, `density`, `cartesian`, `safe_sqr`, `make_nonnegative`; `safe_sqr_inplace` adapter; `cartesian_axis`, `cartesian_into` storage adapters | Numeric weighted modes with Source broadcasting; dense/CSR randomized range bases, normalization policies and NumPy-compatible scalar/state RNG |
 | sparse_counts | `count_nonzero` | CSR stored-entry totals/axis counts, nine numeric weight dtypes, Source promotion/broadcasting, modular integers and portable reference BLAS reduction order |
 | sparse_operations | `min_max_axis`, `inplace_row_scale`, `inplace_column_scale`, `inplace_csr_row_scale`, `inplace_csr_column_scale` | CSR extrema with Source axis-dependent canonicalization, NaN/implicit-zero rules, typed stored-entry scaling and IEEE-state preservation |
 | sparse_moments | `mean_variance_axis`, `incr_mean_variance_axis` | Weighted real64 CSR moments on both axes, NaN counts, corrected two-pass variance, incremental Source state mutation and implicit uniform weights |
