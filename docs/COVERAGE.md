@@ -1,5 +1,10 @@
 # Translation coverage
 
+Public randomized_svd now supports both gesdd and gesvd LAPACK drivers on all
+six dense/CSR RNG overloads. Checked validation passed 16 native suites and
+retained 82 raw factor differences per driver explicitly; see the randomized
+SVD LAPACK driver section of API.md for attribution, scope and memory results.
+
 FactorAnalysis now accepts zero/partially zero initial noise and follows Source
 reduction order for likelihoods, squared norms and one-feature statistics. All
 2,160 new initialization configurations were accepted; 980 raw result differences

@@ -27,3 +27,9 @@ reference importer records the call-site routing and reference definitions.
 FactorAnalysis also uses economy DGESDD through sklearn_economy_svd. It
 retains min(n_samples,n_features) right singular vectors without unconditional
 feature-square storage, using the same retained dependency and notices.
+
+DGESVD (QR-iteration SVD) is additionally retained for randomized_svd
+svd_lapack_driver selection. GESVD-PROVENANCE.json records its pinned archive,
+source and conversion hashes. Reproduce this incremental import with
+validation/import_gesvd_lapack.py; the existing adapted dependencies are not
+rewritten. The same retained LAPACK BSD license applies.

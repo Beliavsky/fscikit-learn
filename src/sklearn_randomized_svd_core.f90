@@ -151,11 +151,11 @@ contains
     end do
   end function
   subroutine randomized_svd_dense(x,k,rng,s,u,vt,n_iter,n_oversamples,power_iteration_normalizer,flip_sign, &
-      transpose_input,source_contract,allow_zero)
+      transpose_input,source_contract,allow_zero,svd_lapack_driver)
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: k
     integer, optional, intent(in) :: n_iter,n_oversamples
-    character(*), optional, intent(in) :: power_iteration_normalizer
+    character(*), optional, intent(in) :: power_iteration_normalizer,svd_lapack_driver
     logical, optional, intent(in) :: flip_sign
     logical,optional,intent(in)::transpose_input,source_contract,allow_zero
     type(legacy_random_state), intent(inout) :: rng
@@ -170,14 +170,14 @@ contains
       call check_x(x)
     end if
     call randomized_svd_body(size(x,1),size(x,2),k,rng,s,u,vt,n_iter,n_oversamples, &
-      power_iteration_normalizer,flip_sign,transpose_input,source_contract,allow_zero,x=x)
+      power_iteration_normalizer,flip_sign,transpose_input,source_contract,allow_zero,x=x,svd_lapack_driver=svd_lapack_driver)
   end subroutine
   subroutine randomized_svd_sparse(x,k,rng,s,u,vt,n_iter,n_oversamples,power_iteration_normalizer,flip_sign, &
-      transpose_input,source_contract,allow_zero)
+      transpose_input,source_contract,allow_zero,svd_lapack_driver)
     type(csr_matrix), intent(in) :: x
     integer, intent(in) :: k
     integer, optional, intent(in) :: n_iter,n_oversamples
-    character(*), optional, intent(in) :: power_iteration_normalizer
+    character(*), optional, intent(in) :: power_iteration_normalizer,svd_lapack_driver
     logical, optional, intent(in) :: flip_sign
     logical,optional,intent(in)::transpose_input,source_contract,allow_zero
     type(legacy_random_state), intent(inout) :: rng
@@ -190,7 +190,7 @@ contains
     end if
     call require(all(ieee_is_finite(x%data)),'randomized SVD CSR data must be finite')
     call randomized_svd_body(x%n_rows,x%n_cols,k,rng,s,u,vt,n_iter,n_oversamples, &
-      power_iteration_normalizer,flip_sign,transpose_input,source_contract,allow_zero,sparse_x=x)
+      power_iteration_normalizer,flip_sign,transpose_input,source_contract,allow_zero,sparse_x=x,svd_lapack_driver=svd_lapack_driver)
   end subroutine
   function csr_product(x,right,transposed) result(product)
     type(csr_matrix), intent(in) :: x
@@ -213,13 +213,13 @@ contains
     end if
   end function
   subroutine randomized_svd_body(n_rows,n_cols,k,rng,s,u,vt,n_iter,n_oversamples,power_iteration_normalizer,flip_sign, &
-      transpose_input,source_contract,allow_zero,x,sparse_x)
+      transpose_input,source_contract,allow_zero,x,sparse_x,svd_lapack_driver)
     real(dp), optional, intent(in) :: x(:,:)
     type(csr_matrix), optional, intent(in) :: sparse_x
     integer, intent(in) :: n_rows,n_cols
     integer, intent(in) :: k
     integer, optional, intent(in) :: n_iter,n_oversamples
-    character(*), optional, intent(in) :: power_iteration_normalizer
+    character(*), optional, intent(in) :: power_iteration_normalizer,svd_lapack_driver
     logical, optional, intent(in) :: flip_sign
     logical,optional,intent(in)::transpose_input,source_contract,allow_zero
     type(legacy_random_state), intent(inout) :: rng
@@ -229,6 +229,9 @@ contains
     character(8) :: normalizer
     logical :: orient
     logical :: transposed,public_contract
+    character(:),allocatable::driver
+    driver='gesdd';if(present(svd_lapack_driver))driver=svd_lapack_driver
+    call require(len(driver)==5.and.any(driver==[character(5)::'gesdd','gesvd']),'unsupported randomized SVD LAPACK driver')
     public_contract=.false.;if(present(source_contract))public_contract=source_contract
     extra=10;if(present(n_oversamples)) extra=n_oversamples
     call require(extra>=0,'randomized SVD oversampling must be nonnegative')
@@ -313,7 +316,7 @@ contains
     end if
     ! Source factorizes the compressed matrix B directly with full_matrices=False.
     ! Its left/right null vectors and unflipped signs are observable outputs.
-    call economy_svd_right(b,values,work_vt,work_u)
+    call economy_svd_right(b,values,work_vt,work_u,lapack_driver=driver)
     left=matmul(q,work_u);right=transpose(work_vt)
     keep=min(k,r,p)
     do j=1,keep

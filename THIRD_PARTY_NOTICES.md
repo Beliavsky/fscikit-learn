@@ -5757,3 +5757,10 @@ conventions. Original MIT internal adapters reuse the existing attributed
 namespaced LAPACK DGESDD and float64 libm runtime. Existing sklearn, NumPy,
 LAPACK and OpenBLAS BSD notices remain applicable; no new vendored source or
 external runtime is introduced. The project remains MIT.
+
+
+The randomized_svd gesvd option also uses Reference LAPACK 3.12.0 DGESVD,
+converted to free-form Fortran and namespaced fsk_svd_dgesvd. Upstream BSD
+conditions are retained in vendor/lapack-svd/LICENSE; the pinned source/archive
+and adapted hashes are in vendor/lapack-svd/GESVD-PROVENANCE.json. The importer
+adds this routine without rewriting existing attributed dependencies.

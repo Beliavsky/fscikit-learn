@@ -24197,7 +24197,7 @@ the Jacobi SVD of B.T and hand-completed null vectors. Forced transposition,
 component clipping, sign control and random-state advancement retain their
 existing interfaces. This affects public randomized_svd and shared estimator
 paths (PCA, TruncatedSVD, FactorAnalysis, KernelPCA, dictionary and biclustering).
-The public svd_lapack_driver='gesvd' alternative remains unimplemented.
+The public gesvd alternative is now supported; see Randomized SVD LAPACK driver selection below.
 
 A fresh checked fpm consumer passed 15 native suites. Raw, unmodified Source
 comparisons cover 902 configurations / 4,290 output groups for both old and new
@@ -24326,3 +24326,43 @@ losslessly. Reproduce with validation/build_factor_reductions.py,
 validation/check_factor_reductions.py and validation/audit_factor_reductions.py,
 in order. The checker rebuilds the previous FactorAnalysis module from git
 revision 917c9b25 for the repeated-fit comparison.
+
+
+## Randomized SVD LAPACK driver selection (2026-12-14)
+
+Public `randomized_svd` accepts trailing optional `svd_lapack_driver` on all
+six real64 dense/CSR overloads (default integer seed, uint32 int64 seed and
+mutable legacy random state). The default is `gesdd`; `gesvd` selects genuine
+LAPACK QR-iteration SVD of the compressed matrix. Only these exact lowercase
+five-character names are accepted, including for empty inputs.
+
+```fortran
+result = randomized_svd(x, 3, random_state=42, svd_lapack_driver='gesvd')
+```
+
+The economy adapter also supports both drivers. DGESVD comes from the pinned
+LAPACK 3.12.0 archive, retains BSD attribution and uses the existing namespaced
+BLAS dependency subset. The original wrappers remain MIT. Reproduction and
+source/license hashes are in `validation/import_gesvd_lapack.py` and
+`vendor/lapack-svd/GESVD-PROVENANCE.json`.
+
+Checked validation passed 16 native suites. Direct backend comparison covers
+294 configurations and 1,176 groups, retaining 24 raw rank-deficient factor
+differences. Each public driver covers 902 configurations and 4,290 groups;
+each retains 82 raw U/VT differences (rank-deficient, repeated-spectrum and
+raw CSR cases). Singular values and RNG continuation matched; orthogonality
+and full-width reconstruction passed. These raw comparisons perform no
+sign/basis replacement and do not imply universal factor equivalence.
+
+Retained checks passed: the existing default public grid (6,894 groups,
+including its existing certificates), 12 existing guards, five new driver
+guards, PCA (11,578 groups) and sparse TruncatedSVD (8,160 groups). Both drivers
+passed 50,000-by-100,000 sparse memory probes below 128 MiB. Four direct
+8-by-32,768 / 32,768-by-8 SVD probes used under 24 MiB each, avoiding 8 GiB
+square workspaces; maximum reconstruction error was below 6.2e-14.
+
+Reproduce with `validation/build_svd_driver.py`, `validation/check_svd_driver.py`
+and `validation/audit_svd_driver.py`. Compact evidence is retained under
+`validation/results/svd_driver`; the owned temporary build (555 files,
+236,954,013 bytes) was removed after validation. The independent audit verified
+556 input hashes, 41 evidence files, attribution and cleanup.

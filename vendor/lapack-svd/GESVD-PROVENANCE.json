@@ -1,0 +1,38 @@
+{
+  "upstream": {
+    "url": "https://codeload.github.com/Reference-LAPACK/lapack/tar.gz/refs/tags/v3.12.0",
+    "sha256": "eac9570f8e0ad6f30ce4b963f4f033f0f643e7c3912fc9ee6cd99120675ad48b",
+    "version": "3.12.0",
+    "path": "SRC/dgesvd.f",
+    "source_url": "https://raw.githubusercontent.com/Reference-LAPACK/lapack/v3.12.0/SRC/dgesvd.f"
+  },
+  "original_sha256": "69b3387d52c1a4090a4fb5b983e6290c2f1f3cf1d0cbd70f4b44db7f71d808c6",
+  "local": "vendor/lapack-svd/src/fsk_svd_dgesvd.f90",
+  "adapted_sha256_normalized_lf": "5ff7fc671294c86752c1291afc806d6ea56b25da7e1f891bed8ddff29d6ebd84",
+  "dependencies": [
+    "DBDSQR",
+    "DGEBRD",
+    "DGELQF",
+    "DGEMM",
+    "DGEQRF",
+    "DLACPY",
+    "DLAMCH",
+    "DLANGE",
+    "DLASCL",
+    "DLASET",
+    "DORGBR",
+    "DORGLQ",
+    "DORGQR",
+    "DORMBR",
+    "ILAENV",
+    "LSAME",
+    "XERBLA"
+  ],
+  "adaptations": [
+    "Fixed source converted to free form; comments and character literals retained.",
+    "Routine identifiers use existing fsk_svd_ namespace and BLAS adapter routes.",
+    "Only DGESVD added; previously adapted dependencies left unchanged."
+  ],
+  "license": "LICENSE",
+  "license_sha256": "978539245c405775bf347b1256c36df4daf8b69a64b099e94b1d53742201621e"
+}
