@@ -1,5 +1,12 @@
 # Translation coverage
 
+Sparse RidgeCV products, weight scaling and means now follow Source traversal
+and operation ordering; covariance factors physically exclude nullspace columns.
+Fifteen native suites and all 4,320 direct sparse-moment groups passed. Raw
+public differences fell 640 to 430, with 86 introduced groups explicitly retained;
+all 14,726 retained public groups still matched. See the RidgeCV sparse products
+section of API.md for numerical gaps, memory checks and cleanup.
+
 RidgeCV Gram/covariance routes now use attributed LAPACK DSYEVR, with ascending
 nullspace handling and complete IEEE preservation. Fourteen native suites and
 14,726 retained groups passed. Raw differences fell 747 to 640, with 37 newly

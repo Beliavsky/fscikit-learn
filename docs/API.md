@@ -25088,3 +25088,68 @@ Reproduce with validation/build_ridge_cv_evr.py, validation/check_ridge_cv_evr.p
 and validation/audit_ridge_cv_evr.py. The independent audit verified 589 input
 hashes, 50 evidence files, all 36 converted routine hashes and retained license,
 raw change sets, direct eigenpair evidence, retained checks, memory and cleanup.
+
+
+## RidgeCV sparse products and moment ordering (2026-12-14)
+
+Sparse RidgeCV leave-one-out Gram and covariance paths now follow the SciPy
+1.15.3 sparse multiplication traversal and sklearn 1.6.1 centering formulas.
+An internal MIT adapter implements diagonal row scaling, ordered sparse Gram
+and covariance products, feature means and NumPy-style pairwise sums. Weighted
+row scaling coalesces duplicate entries, removes exact zero sums and preserves
+Source encounter order without modifying caller storage. Products retain their
+full accumulation order rather than forcing symmetry by mirroring one triangle.
+No dense n-by-p feature matrix is materialized.
+
+Covariance fitting physically slices the leading nullspace factors, superseding
+the zero inverse weights described in the preceding EVR entry. Centering uses
+Source's separate subtraction order and squared-root-weight normalization;
+leverage diagonals use row-times-inverse products followed by pairwise sums.
+Selected sparse coefficients are reconstructed from the selected dual solution
+in both routes. Existing attributed OpenBLAS DDOT reduction helpers are reused.
+The adapters add no runtime dependency; SciPy and sklearn BSD attribution remains
+in THIRD_PARTY_NOTICES.md and LICENSES.
+
+Fresh checked fpm validation passed fifteen native suites. A direct sparse
+moment grid covered 360 configurations / 4,320 groups: canonical, unsorted
+stored duplicates/zeros, cancellation, zero/scalar weights, large offsets,
+extreme finite scales and both sides of the reduction block boundary. All
+3,240 numerical groups were exactly equal to the reference arrays; pointer,
+index and caller-preservation groups also matched. These are component checks,
+not a claim that all fitted RidgeCV outputs match.
+
+The unchanged raw public grid covered 1,528 configurations, with both former
+and current binaries accepting all 1,292 Source-accepted cases and matching
+236 Source rejection cases. Against commit 1c2a9df2 linked with the same checked
+dependencies, differences fell 640 -> 430 among 11,628 groups: 296 resolved,
+86 introduced and 344 retained, with no acceptance changes. The introduced
+groups span 22 configurations: 75 two-row normal-data fields, four zero-weight
+fields, five offset fields and two large-scale fields. Fields comprise alpha
+(21), coefficients (16), intercept (15), training predictions (16) and query
+predictions (18); all have matching nonfinite patterns. Coefficient/prediction
+changes can be material and are retained as gaps, not declared equivalent.
+There are no newly differing score, stored-result or best-score groups at the
+unchanged comparison tolerances. This does not prove exact score equality or
+establish the cause of each changed alpha selection.
+
+Current raw differences span normal two-row designs (205), zero weights (8),
+offsets (141), large scale (48), tiny scale (27) and constant designs (1).
+Rank-deficient scenarios have no remaining differences in this grid. Full
+case/error records remain in validation/results/ridge_cv_moments/raw.json.
+Unweighted CSC inputs still pass through the native CSR adapter, so sparse
+format-specific order and preprocessing/backend arithmetic remain fidelity
+work. No signs, bases or reference outputs were substituted.
+
+All 14,726 retained groups and 23 rejection cases passed before and after:
+792 decomposition-mode cases, 480 weight cases, 300 scorer cases and 137 stored
+result/lifecycle cases. A sparse 128-by-200,000 Gram fit and 200,000-by-4
+covariance fit passed at peak working set 42,090,496 bytes (about 40.1 MiB),
+avoiding a 204,800,000-byte dense design. The owned temporary workspace was
+removed: 479 files / 612,795,781 bytes. Compact evidence and 32 retained scratch
+hashes remain in validation/results/ridge_cv_moments.
+
+Reproduce with validation/build_ridge_cv_moments.py,
+validation/check_ridge_cv_moments.py and validation/audit_ridge_cv_moments.py.
+The independent audit verified 591 input hashes, 51 evidence files, raw change
+sets, direct moment evidence, retained contracts, LAPACK provenance, memory
+and workspace cleanup. No estimator-name count changes in this addition.

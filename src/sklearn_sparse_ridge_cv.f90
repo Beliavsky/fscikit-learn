@@ -2,6 +2,8 @@
 ! Original CSR traversal and typed integration are MIT. See THIRD_PARTY_NOTICES.md.
 module sklearn_sparse_ridge_cv
   use sklearn_symmetric_eigh,only:symmetric_eigh
+  use sklearn_ridge_sparse_moments,only:ridge_row_scale,ridge_sparse_product,ridge_sparse_mean,ridge_numpy_sum
+  use sklearn_blas_reduction,only:ddot_lanes
   use sklearn_common,only:dp,require,check_x
   use sklearn_sparse,only:csr_matrix
   use sklearn_linear_model,only:linear_regression
@@ -39,6 +41,7 @@ contains
     type(csr_matrix),optional,target,intent(in)::sparse
     real(dp),optional,intent(in)::dense(:,:)
     type(csr_matrix),pointer::x
+    type(csr_matrix),target::scaled
     real(dp),intent(in)::y(:),alphas(:)
     real(dp),intent(out)::alpha_best,best_score
     real(dp),allocatable,intent(out)::scores(:)
@@ -48,8 +51,8 @@ contains
     real(dp),allocatable::w(:),sw(:),xm(:),b(:),g(:,:),q(:,:),eig(:),inverse(:),rhs(:),beta(:),row(:)
     real(dp),allocatable::centered(:,:)
     real(dp),allocatable::dual(:),diagonal(:),errors(:),pred(:),best_coef(:),projected(:),a(:,:),means_dot(:)
-    real(dp)::mass,ym,score,ratio,center,dot_value
-    integer::n,p,d,i,j,k,l,h,best,intercept_dim,nullspace_dim
+    real(dp)::mass,scale_mass,ym,score,ratio,center,dot_value
+    integer::n,p,d,i,j,k,l,best,intercept_dim,nullspace_dim
     logical::gram
     character(64)::criterion
     type(ieee_status_type)::saved_status
@@ -82,13 +85,6 @@ contains
         do j=1,p
           xm(j)=ieee_mean(dense(:,j),w)
         enddo
-      else
-        do i=1,n
-          do k=x%indptr(i),x%indptr(i+1)-1
-            xm(x%indices(k))=xm(x%indices(k))+w(i)*x%data(k)
-          enddo
-        enddo
-        xm=xm/mass
       endif
       ym=ieee_mean(y,w)
     endif
@@ -100,6 +96,13 @@ contains
       if(gcv_mode=='eigen')gram=.true.
       if(gcv_mode=='svd')gram=.false.
     endif
+    scale_mass=ddot_lanes(sw,sw)
+    if(.not.present(dense))then
+      if(present(sample_weight))then
+        scaled=ridge_row_scale(x,sw);x=>scaled
+      end if
+      if(model%fit_intercept)xm=ridge_sparse_mean(x,sw,scale_mass,gram)
+    end if
     nullspace_dim=0
     if(.not.gram)nullspace_dim=max(0,p-n)
     d=n
@@ -112,55 +115,50 @@ contains
       g=matmul(centered,transpose(centered))
       if(model%fit_intercept)g=g+spread(sw,2,n)*spread(sw,1,n)
     else if(gram)then
-      ! Pairwise sparse row products need only one dense row buffer. Duplicate
-      ! entries are summed before taking products, and the input stays unchanged.
-      allocate(means_dot(n));means_dot=0
-      do i=1,n
-        row=0
-        do k=x%indptr(i),x%indptr(i+1)-1
-          row(x%indices(k))=row(x%indices(k))+x%data(k)
-        enddo
-        means_dot(i)=dot_product(row,xm)
-        do j=1,i
-          dot_value=0
-          do k=x%indptr(j),x%indptr(j+1)-1
-            dot_value=dot_value+row(x%indices(k))*x%data(k)
-          enddo
-          g(i,j)=sw(i)*sw(j)*dot_value;g(j,i)=g(i,j)
-        enddo
-      enddo
-      center=dot_product(xm,xm)
-      do i=1,n
-        do j=1,n
-          g(i,j)=g(i,j)+sw(i)*sw(j)*(center-means_dot(i)-means_dot(j))
-          if(model%fit_intercept)g(i,j)=g(i,j)+sw(i)*sw(j)
-        enddo
-      enddo
-    else
-      ! Covariance storage is O(p**2), with O(p) row workspace; no n-by-p
-      ! dense design or centered sparse copy is allocated.
-      do i=1,n
-        do k=x%indptr(i),x%indptr(i+1)-1
-          j=x%indices(k);rhs(j)=rhs(j)+x%data(k)*sw(i)*b(i)
-          do h=x%indptr(i),x%indptr(i+1)-1
-            l=x%indices(h);g(j,l)=g(j,l)+w(i)*x%data(k)*x%data(h)
-          enddo
-        enddo
-      enddo
-      do j=1,p
-        g(j,:p)=g(j,:p)-mass*xm(j)*xm
-      enddo
-      rhs(:p)=rhs(:p)-xm*dot_product(sw,b)
+      g=ridge_sparse_product(x,.true.)
       if(model%fit_intercept)then
-        g(d,d)=mass;rhs(d)=dot_product(sw,b)
-      endif
+        allocate(means_dot(n));means_dot=0
+        do i=1,n
+          do k=x%indptr(i),x%indptr(i+1)-1
+            means_dot(i)=means_dot(i)+x%data(k)*xm(x%indices(k))
+          end do
+        end do
+        center=ddot_lanes(xm,xm)
+        do i=1,n
+          do j=1,n
+            g(i,j)=g(i,j)+(sw(i)*sw(j))*center
+            g(i,j)=g(i,j)-sw(i)*means_dot(j)
+            g(i,j)=g(i,j)-sw(j)*means_dot(i)
+            g(i,j)=g(i,j)+sw(i)*sw(j)
+          end do
+        end do
+      end if
+    else
+      g(:p,:p)=ridge_sparse_product(x,.false.)
+      if(model%fit_intercept)then
+        do j=1,p
+          do i=1,p;g(i,j)=g(i,j)-scale_mass*(xm(i)*xm(j));end do
+        end do
+      end if
+      do i=1,n
+        do k=x%indptr(i),x%indptr(i+1)-1
+          j=x%indices(k);rhs(j)=rhs(j)+x%data(k)*b(i)
+        end do
+      end do
+      if(model%fit_intercept)then
+        dot_value=ddot_lanes(sw,b);rhs(:p)=rhs(:p)-xm*dot_value
+        g(d,d)=scale_mass;rhs(d)=ddot_lanes(b,sw)
+      end if
     endif
     call require(all(ieee_is_finite(g)).and.all(ieee_is_finite(rhs)),'RidgeCV sparse Gram overflow')
     call symmetric_eigh(g,eig,q)
+    if(nullspace_dim>0)then
+      eig=eig(nullspace_dim+1:);q=q(:,nullspace_dim+1:)
+    end if
     intercept_dim=0
     if(model%fit_intercept)then
       if(gram)then
-        projected=matmul(transpose(q),sw/sqrt(mass))
+        projected=matmul(transpose(q),sw/sqrt(scale_mass))
         intercept_dim=maxloc(abs(projected),dim=1)
       else
         intercept_dim=maxloc(abs(q(d,:)),dim=1)
@@ -172,7 +170,6 @@ contains
     best=1
     do l=1,size(alphas)
       inverse=1/(eig+alphas(l))
-      if(nullspace_dim>0)inverse(:nullspace_dim)=0
       if(model%fit_intercept)then
         if(gram)then
           inverse(intercept_dim)=0
@@ -184,15 +181,21 @@ contains
         dual=matmul(q,inverse*rhs);diagonal=matmul(q*q,inverse)
       else
         a=matmul(q*spread(inverse,1,d),transpose(q));beta=matmul(a,rhs)
+        center=0;if(model%fit_intercept)center=ddot_lanes(xm,beta(:p))
         do i=1,n
-          row=-xm
+          dot_value=0;row=0
           do k=x%indptr(i),x%indptr(i+1)-1
+            dot_value=dot_value+x%data(k)*beta(x%indices(k))
             row(x%indices(k))=row(x%indices(k))+x%data(k)
-          enddo
-          projected(:p)=sw(i)*row
+          end do
+          if(model%fit_intercept)then
+            dot_value=dot_value-sw(i)*center+beta(d)*sw(i)
+            row=row-xm*sw(i)
+          end if
+          projected(:p)=row
           if(model%fit_intercept)projected(d)=sw(i)
-          dual(i)=(b(i)-dot_product(projected,beta))/alphas(l)
-          diagonal(i)=(1-dot_product(projected,matmul(a,projected)))/alphas(l)
+          dual(i)=(b(i)-dot_value)/alphas(l)
+          diagonal(i)=(1-ridge_numpy_sum(matmul(projected,a)*projected))/alphas(l)
         enddo
       endif
       do i=1,n
@@ -202,7 +205,7 @@ contains
         pred(i)=ieee_difference(pred(i),-ym)
       enddo
       if(criterion=='auto')then
-        score=-ieee_mean(errors)
+        score=-ridge_numpy_sum(errors)/real(n,dp)
         if(present(cv_results))cv_results(:,l)=errors
       else
         call require(all(ieee_is_finite(pred)),'RidgeCV scoring predictions contain NaN or infinity')
@@ -217,15 +220,13 @@ contains
       best=l
       if(present(dense))then
         best_coef=matmul(transpose(centered),dual)
-      else if(gram)then
+      else
         best_coef=0
         do i=1,n
           do k=x%indptr(i),x%indptr(i+1)-1
-            j=x%indices(k);best_coef(j)=best_coef(j)+x%data(k)*sw(i)*dual(i)
+            j=x%indices(k);best_coef(j)=best_coef(j)+x%data(k)*dual(i)
           enddo
         enddo
-      else
-        best_coef=beta(:p)
       endif
     enddo
     alpha_best=alphas(best);best_score=scores(best)

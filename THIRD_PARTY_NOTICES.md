@@ -5789,3 +5789,14 @@ Reproduce with validation/import_eigh_lapack.py. Fixed source was converted to
 free form; upstream comments, literals and numerical tokens are retained.
 Unicode comments are stored as UTF-8. This numerical dependency supports
 existing sklearn RidgeCV Gram/covariance paths; it adds no runtime dependency.
+
+## RidgeCV sparse products and moment-order adapters
+
+sklearn_ridge_sparse_moments implements native CSR traversal following SciPy
+1.15.3 DIA/CSR/CSC multiplication and sklearn 1.6.1 sparse RidgeGCV moments.
+The implementation is original Fortran MIT integration. Relevant upstream
+sparsetools and sklearn BSD conditions are retained in
+LICENSES/scipy-sparsetools-BSD, LICENSES/scipy-COPYING and
+LICENSES/scikit-learn-COPYING. Existing OpenBLAS BSD DDOT adapters supply the
+square-root-weight and feature-mean dot products. No upstream source bodies or
+new runtime dependencies were imported for this addition.

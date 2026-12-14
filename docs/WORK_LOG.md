@@ -27120,3 +27120,29 @@ UTF-8 output and removed only its single empty failed output, then completed
 and verified all imports before build. Scripts: import_eigh_lapack.py,
 build/check/audit_ridge_cv_evr.py, compare_ridge_cv_evr.py and
 compare_symmetric_eigh.py. Compact evidence: validation/results/ridge_cv_evr.
+
+
+## 2026-12-14: RidgeCV sparse products and moment ordering
+
+Implemented original MIT SciPy/sklearn sparse traversal adapters with retained
+BSD attribution: ordered diagonal scaling/coalescing, full Gram/covariance
+products, means, pairwise summation; physically slice covariance nullspace,
+follow separate centering/leverage operations and reconstruct sparse dual
+coefficients. No new external runtime or estimator name.
+
+Fresh checked fpm consumer: 15 native suites passed. Direct moments: 360
+configurations / 4,320 groups matched, including 3,240 exact numerical groups.
+Unchanged public grid: 1,528 cases, 1,292 accepted and 236 matching rejections;
+11,628 groups with differences 640 -> 430 (296 resolved, 86 introduced,
+344 retained). Introduced groups affect 22 configurations, including 75 normal
+two-row, 4 zero-weight, 5 offset and 2 large-scale fields. Alpha/coefficient/
+intercept/prediction differences remain explicit; none introduces a nonfinite
+pattern mismatch. No blanket numerical-equivalence claim. All 14,726 retained
+groups / 23 rejection cases passed before and after.
+
+Sparse wide/tall probes peak 42,090,496 bytes, avoiding 204,800,000 bytes of
+dense design storage. Removed owned Temp workspace: 479 files / 612,795,781
+bytes; retain compact reports and 32 scratch hashes. Independent audit passed:
+591 input hashes, 51 evidence files, raw changes, moments, retained contracts,
+LAPACK provenance, memory and cleanup. Reproduce with build/check/audit
+ridge_cv_moments scripts. Broader translation goal remains active; no push.
