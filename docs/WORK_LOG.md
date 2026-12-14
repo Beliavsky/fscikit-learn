@@ -26989,3 +26989,29 @@ state grid's Source/validator and executable hashes. Final checker/audit passed.
 Scripts: build/check/audit_projection_state.py and compare_projection_state.py;
 compact evidence: validation/results/projection_state. CSC bindings and explicit
 mutable-state composition-protocol configuration remain future work.
+
+## 2026-12-14: Random projection CSC inputs
+
+Added direct CSC fit/transform/fit_transform/inverse_transform and mixed output
+bindings to Gaussian and sparse random projections, plus CSC explicit sparse
+output bindings on sparse random projection. Fitting samples from dimensions
+without conversion; transform/inverse adapters use stable CSC-to-CSR conversion
+without coalescing duplicates or expanding the design. Finite checks use the
+active prefix; native units verify input/NaN padding preservation. Mutable
+legacy RNG arguments and full uint32 integer field seeds retain their contracts.
+Fixed composition storage remains dense/CSR. MIT and BSD attribution retained.
+
+Fresh checked fpm consumer: eight native suites passed. Unmodified sklearn
+1.6.1 grid: 2,772 configurations, 5,544 stages and 60,984 groups, zero raw
+differences. Exact components/storage/metadata/RNG probes and transformed/
+inverse coordinates at rtol=atol=3e-8; global NumPy RNG preserved and no
+substitutions. Retained dense/CSR validators: 45,424 result groups and 174
+rejection checks. Projection/kernel composition grids: 728/236 cases passed.
+New CSC guards: 14 Source/native rejection cases and four native structural
+cases, all passed. Sparse 128-by-200000 CSC, k=64 memory probe: 11,636,736-byte
+peak, avoiding 204,800,000-byte dense design and 102,400,000-byte dense components.
+Independent audit passed: 539 input hashes, 28 evidence files, 2,894 scratch
+artifact hashes. Owned workspace removed: 3,359 files / 305,835,848 bytes.
+
+Scripts: build/check/audit_projection_csc.py and compare_projection_csc.py.
+Compact evidence: validation/results/projection_csc. No push performed.

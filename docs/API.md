@@ -24847,3 +24847,56 @@ numpy-2.2.6- prefix. These small reference inputs were restored from the pinned
 NumPy release after cleanup; their hashes are retained in the seeded reports.
 The independent audit verified 538 input hashes, 27 evidence files, exact case
 counts, retained checks, memory limits, scratch hashes and workspace removal.
+
+## Random projections: CSC inputs (2026-12-14)
+
+Gaussian and sparse random projections accept csc_matrix on direct fit,
+transform, fit_transform, inverse_transform, transform_mixed and
+fit_transform_mixed. Sparse random projection also accepts CSC on
+transform_sparse and fit_transform_sparse, returning the existing CSR result
+adapter. All new fitting bindings forward an optional mutable
+legacy_random_state; integer field seeds continue to reset each fit.
+
+Fitting validates dimensions and samples components without converting the
+input. Transform and inverse paths use the stable csr_from_csc adapter,
+preserving duplicate entries and explicit zeros without premature coalescing.
+Finite-value checks examine the active data prefix; inactive data padding is
+ignored. The shared compressed-storage validator still checks structural
+indices and pointers. Inputs are not mutated, and no dense design matrix is
+created. Returned ordinary transforms and inverse reconstructions remain
+dense arrays. Mixed outputs retain the dense_output/component-storage contract.
+
+These are direct numerical bindings. The fixed composition_matrix protocol
+continues to carry dense or CSR storage; this addition does not add a CSC
+composition variant. MIT adapters and existing upstream BSD attribution remain.
+
+Fresh checked fpm validation passed eight native suites, including retained RNG,
+CSR components, pseudoinverses and composition units. Unmodified sklearn 1.6.1
+comparisons covered 2,772 configurations / 5,544 fitted stages / 60,984 raw
+groups with zero differences. Component entries, CSR component arrays, fitted
+metadata and normal/uniform/raw uint32 probes matched exactly; transformed and
+inverse coordinates matched at rtol=atol=3e-8. The grid covers canonical CSC,
+unsorted duplicates and explicit zeros, inactive NaN padding, CSC layout refits,
+automatic dimensions, inverse caches, full uint32 seeds and shared mutable
+streams across both projection classes. Global NumPy state was preserved;
+no signs, bases, Source outputs or certificates were substituted.
+
+Unchanged dense/CSR validators passed 45,424 result groups and 174 rejection
+checks with both dense and CSR component storage. All 728 projection and 236
+kernel-feature composition cases passed. Fourteen new Source/native rejection
+cases cover nonfinite input, empty fitting data, wrong feature width and
+unfitted use. Four additional native structural guards reject invalid CSC
+pointers and row indices; these are recorded separately from Source guards.
+
+A mutable-state sparse projection of a 128-by-200,000 CSC design into 64
+components passed at peak working set 11,636,736 bytes (about 11.1 MiB), avoiding
+a 204,800,000-byte dense design and 102,400,000-byte dense components. The owned
+temporary workspace was removed: 3,359 files / 305,835,848 bytes. Compact reports
+and all 2,894 composition scratch hashes remain under
+validation/results/projection_csc.
+
+Reproduce with validation/build_projection_csc.py,
+validation/check_projection_csc.py and validation/audit_projection_csc.py.
+The retained seeded validator requires the pinned NumPy reference inputs
+described in the previous section. The independent audit verified 539 input
+hashes, 28 evidence files, exact case/guard counts, memory bounds and cleanup.

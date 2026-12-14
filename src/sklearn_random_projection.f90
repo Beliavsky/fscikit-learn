@@ -2,6 +2,7 @@
 ! Adapted from sklearn 1.6.1 random_projection.py; see THIRD_PARTY_NOTICES.md.
 module sklearn_random_projection
   use sklearn_sparse, only: csr_matrix,csr_from_dense
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_projection_pinv,only:pseudoinverse=>projection_pseudoinverse
   use sklearn_common
   use sklearn_transformer_protocol,only:dense_transformer
@@ -35,17 +36,21 @@ module sklearn_random_projection
   contains
     procedure, private :: fit_dense=>projection_fit
     procedure, private :: fit_csr=>projection_fit_csr
-    generic :: fit=>fit_dense,fit_csr
+    procedure, private :: fit_csc=>projection_fit_csc
+    generic :: fit=>fit_dense,fit_csr,fit_csc
     procedure, private :: make_components=>gaussian_components
     procedure, private :: transform_dense=>projection_transform
     procedure, private :: transform_csr=>projection_transform_csr
-    generic :: transform=>transform_dense,transform_csr
+    procedure, private :: transform_csc=>projection_transform_csc
+    generic :: transform=>transform_dense,transform_csr,transform_csc
     procedure, private :: fit_transform_dense=>projection_fit_transform
     procedure, private :: fit_transform_csr=>projection_fit_transform_csr
-    generic :: fit_transform=>fit_transform_dense,fit_transform_csr
+    procedure, private :: fit_transform_csc=>projection_fit_transform_csc
+    generic :: fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
     procedure, private :: inverse_dense=>projection_inverse
     procedure, private :: inverse_csr=>projection_inverse_csr
-    generic :: inverse_transform=>inverse_dense,inverse_csr
+    procedure, private :: inverse_csc=>projection_inverse_csc
+    generic :: inverse_transform=>inverse_dense,inverse_csr,inverse_csc
     procedure,non_overridable::get_feature_names_out=>projection_names
     procedure::fit_data=>projection_fit_data
     procedure::map_data=>projection_map_data
@@ -60,9 +65,11 @@ module sklearn_random_projection
     procedure::bridge_features=>projection_features
     procedure::bridge_reset=>projection_reset
     procedure,private::mixed_dense=>projection_mixed_dense,mixed_csr=>projection_mixed_csr
-    generic::transform_mixed=>mixed_dense,mixed_csr
+    procedure,private::mixed_csc=>projection_mixed_csc
+    generic::transform_mixed=>mixed_dense,mixed_csr,mixed_csc
     procedure,private::fit_mixed_dense=>projection_fit_mixed_dense,fit_mixed_csr=>projection_fit_mixed_csr
-    generic::fit_transform_mixed=>fit_mixed_dense,fit_mixed_csr
+    procedure,private::fit_mixed_csc=>projection_fit_mixed_csc
+    generic::fit_transform_mixed=>fit_mixed_dense,fit_mixed_csr,fit_mixed_csc
   end type
   type, extends(gaussian_random_projection) :: sparse_random_projection
     real(dp) :: density=-1,density_=0
@@ -72,8 +79,10 @@ module sklearn_random_projection
     type(csr_matrix) :: components_csr_
   contains
     procedure, private :: make_components=>sparse_components
-    procedure :: transform_sparse=>projection_sparse_output
-    procedure :: fit_transform_sparse=>projection_fit_sparse_output
+    procedure,private :: sparse_csr=>projection_sparse_output,sparse_csc=>projection_sparse_output_csc
+    generic :: transform_sparse=>sparse_csr,sparse_csc
+    procedure,private :: fit_sparse_csr=>projection_fit_sparse_output,fit_sparse_csc=>projection_fit_sparse_output_csc
+    generic :: fit_transform_sparse=>fit_sparse_csr,fit_sparse_csc
   end type
 contains
   function projection_names(self,input_features)result(names)
@@ -302,6 +311,70 @@ contains
     call check_projection_csr(x);call projection_setup(self,x%n_rows,x%n_cols)
     call self%make_components(random_state)
   end subroutine
+  subroutine check_projection_csc(x)
+    type(csc_matrix),intent(in)::x
+    integer::count
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'projection CSC input must be nonempty')
+    count=x%indptr(x%n_cols+1)-1
+    call require(all(ieee_is_finite(x%data(:count))),'projection CSC input contains NaN or infinity')
+  end subroutine
+  subroutine projection_fit_csc(self,x,random_state)
+    class(gaussian_random_projection),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    call check_projection_csc(x);call projection_setup(self,x%n_rows,x%n_cols)
+    call self%make_components(random_state)
+  end subroutine
+  function projection_transform_csc(self,x)result(z)
+    class(gaussian_random_projection),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::z(:,:)
+    call check_fitted(self);call check_projection_csc(x)
+    z=self%transform(csr_from_csc(x))
+  end function
+  function projection_fit_transform_csc(self,x,random_state)result(z)
+    class(gaussian_random_projection),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    real(dp),allocatable::z(:,:)
+    call self%fit(x,random_state);z=self%transform(x)
+  end function
+  function projection_inverse_csc(self,z)result(x)
+    class(gaussian_random_projection),intent(in)::self
+    type(csc_matrix),intent(in)::z
+    real(dp),allocatable::x(:,:)
+    call check_fitted(self);call check_projection_csc(z)
+    x=self%inverse_transform(csr_from_csc(z))
+  end function
+  function projection_mixed_csc(self,x)result(z)
+    class(gaussian_random_projection),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(composition_matrix)::z
+    call check_fitted(self);call check_projection_csc(x)
+    z=self%transform_mixed(csr_from_csc(x))
+  end function
+  function projection_fit_mixed_csc(self,x,random_state)result(z)
+    class(gaussian_random_projection),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    type(composition_matrix)::z
+    call self%fit(x,random_state);z=self%transform_mixed(x)
+  end function
+  function projection_sparse_output_csc(self,x)result(z)
+    class(sparse_random_projection),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::z
+    call check_fitted(self);call check_projection_csc(x)
+    z=self%transform_sparse(csr_from_csc(x))
+  end function
+  function projection_fit_sparse_output_csc(self,x,random_state)result(z)
+    class(sparse_random_projection),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    type(csr_matrix)::z
+    call self%fit(x,random_state);z=self%transform_sparse(x)
+  end function
   subroutine gaussian_components(self,random_state)
     class(gaussian_random_projection), intent(inout) :: self
     type(legacy_random_state),optional,target,intent(inout)::random_state

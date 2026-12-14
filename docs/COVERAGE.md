@@ -1,5 +1,10 @@
 # Translation coverage
 
+Gaussian and sparse random projections now accept CSC on direct fitting,
+transform, inverse and mixed/sparse output methods. All 2,772 configurations /
+60,984 raw groups matched Source; eight native suites and retained dense/CSR
+and composition grids passed. See the random projection CSC section of API.md.
+
 Gaussian and sparse random projections support explicit mutable RNGs on direct
 dense/CSR fitting methods and full uint32 field seeds. All 3,636 two-fit
 configurations / 79,992 raw groups matched Source. Retained projection checks,
@@ -763,7 +768,7 @@ Cosine similarity and linear, RBF, polynomial and sigmoid kernels are available.
   validation section below.
 - Random projections use Gaussian or independent three-point entries with
   the sklearn variance scaling and NumPy-compatible scalar seeds. Component
-  storage can be dense or CSR; dense/CSR inputs and explicit sparse outputs
+  storage can be dense or CSR; dense/CSR/CSC inputs and explicit sparse outputs
   are supported. Direct fitting methods accept mutable legacy RNG objects
   and integer field seeds across the full uint32 range.
   Automatic JL dimensions exceeding the input width are rejected;
