@@ -1,5 +1,14 @@
 # Translation coverage
 
+Supervised neighbor estimators now expose fitted K/radius queries and graphs
+for dense/CSR inputs. Radius queries return owned ragged distance/index rows.
+Both checked and optimized profiles passed 18 native suites and 3,660 new
+sklearn configurations: 2,888 accepted / 11,096 groups and 772 matching
+rejections, with identical complete output hashes. See API.md's supervised
+fitted neighbor queries section for interfaces, ownership and metric limits.
+Both retained profiles and the independent audit passed; sparse peak memory
+was below 20 MiB. Removed 553 temporary files / 917,032,637 bytes.
+
 RidgeCV covariance leverage now uses sklearn's feature-sized sparse batches and
 NumPy/OpenBLAS C-order product reductions. Both profiles match all 16,068 direct
 groups and 22 native suites passed. Original public differences fall 265 to 251

@@ -5861,3 +5861,13 @@ Copyright 2021 The OpenBLAS Project and existing upstream notices in
 LICENSES/OpenBLAS-covariance-BSD and LICENSES/OpenBLAS-level3-BSD.
 Eight pinned reference files are listed in validation/ridge_leverage_reference.json.
 No external BLAS runtime or assembly dependency is added.
+
+
+### Supervised neighbor fitted queries
+
+Original MIT owned query/graph adapters expose the sklearn 1.6.1
+neighbors/_base.py KNeighborsMixin and RadiusNeighborsMixin contracts on
+existing supervised neighbor counterparts. They reuse the existing attributed
+dense/CSR query engines. Ragged radius rows retain distances and one-based
+indices, including empty rows. Existing sklearn BSD notices remain in
+LICENSES/scikit-learn-COPYING; no external code or runtime is added.

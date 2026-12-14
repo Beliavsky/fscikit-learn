@@ -25646,3 +25646,121 @@ use 717f24c6. A rerun after committing this addition validates the current
 implementation against its then-current HEAD; it need not reproduce the
 historical before/after delta. Retained reports preserve the original
 baseline identity independently of the current checkout.
+
+
+## Supervised fitted neighbor queries and graphs (2026-12-14)
+
+kneighbors_classifier and kneighbors_regressor now expose the fitted
+kneighbors, kneighbors_graph and kneighbors_graph_csr methods. The K query
+is a subroutine returning allocated distances and one-based indices:
+
+    call model%kneighbors(query,distances,indices,n_neighbors=3)
+    graph=model%kneighbors_graph_csr(query,mode='distance',n_neighbors=3)
+
+Omitting query excludes each fitted row's own index; explicitly supplying the
+training data includes it. n_neighbors is an optional override, otherwise the
+estimator's current n_neighbors field is used. kneighbors_graph returns a
+dense matrix for consistency with the native NearestNeighbors adapter;
+kneighbors_graph_csr returns the owned CSR representation and retains stored
+zero-distance edges. Both connectivity and distance modes are supported.
+
+radius_neighbors_classifier and radius_neighbors_regressor now expose fitted
+radius_neighbors and radius_neighbors_graph methods. The radius query returns
+an allocated array of radius_neighbor_row records; each owns allocated
+distances(:) and one-based indices(:), including zero-length arrays for empty
+neighborhoods. It always returns both components rather than Python's optional
+distance tuple. The graph method returns owned CSR data:
+
+    rows=model%radius_neighbors(query,radius=.7_dp,sort_results=.true.)
+    graph=model%radius_neighbors_graph(query,mode='connectivity')
+
+Radius overrides and defaults are live; sort_results defaults to false and
+only affects distance-mode graphs. Empty radius queries succeed independently
+of classification prediction's outlier-label policy. Queries do not use target
+values, weights or prediction reducers; vector and multioutput fits share the
+same fitted geometry. Existing fitted metric/p values are retained. As in
+sklearn 1.6.1, changing the constructor metric away from precomputed after a
+precomputed fit is rejected for sparse explicit or sparse implicit queries.
+Native validation uses the normal error-stop contract rather than Python's
+incidental AxisError/NotImplementedError on those states.
+
+All methods accept dense and CSR query features with dense or CSR fitting,
+within the estimators' existing metric/storage limits. CSR K-query and graph
+receivers remain intent(inout), matching the existing nearest-neighbor CSR
+normalization contract. Radius receivers are read-only: CSR/CSR radius queries
+use an owned sparse training copy because the existing L1 engine may normalize
+its training storage. This adds O(nnz) temporary storage, without converting
+the sparse feature design to a dense matrix. Dense graph adapters can still
+allocate n_queries*n_samples entries; select CSR graphs or ragged radius rows
+when that allocation is undesirable.
+
+These are original MIT typed adapters for sklearn 1.6.1 neighbors/_base.py
+KNeighborsMixin and RadiusNeighborsMixin, reusing the already attributed query
+engines. Existing sklearn BSD notices remain in LICENSES/scikit-learn-COPYING.
+No external library, algorithm extension or estimator name is added. The new
+radius_neighbor_row is a result record and is excluded from estimator counts.
+
+
+The checked consumer passed 18 native suites, including the new facade,
+implicit/explicit self-query, live defaults, fitted geometry, clone ownership,
+ragged empty-row and stored zero-edge checks, plus retained neighbor,
+ensemble, calibration, frozen and sparse-multioutput tests.
+
+The new strict public grid covers 3,660 sklearn 1.6.1 configurations: all four
+estimators, vector/multioutput fitting, six metrics, four fit/query storage
+combinations, default/override controls, omitted/explicit queries, sorted and
+unsorted radius rows, both graph modes and invalid query controls. The checked
+profile matches all 2,888 accepted cases / 11,096 result groups and all 772
+reference rejections. Complete reference/native output SHA256 values match:
+565419503fca54602f29ee0716cb421d7f167c42c5208766ca05467966725bf5.
+The unchanged request digest is
+200300daf0a27523bd70f5f4f2a512b6b410b3a7128888c442603d88c6e4859e.
+The precomputed post-fit metric checks account for 152 rejection cases that
+the first adapter accepted incorrectly; they do not relax numerical comparisons
+or substitute reference outputs. Expected validation errors run without
+backtrace generation, retaining diagnostic and runtime-fault checks.
+
+
+The checked retained prediction grids also pass unchanged: 5,280 regression
+configurations / 23,088 groups and 2,240 classification configurations / 17,320
+groups, with no comparison differences. These use their existing tolerances
+and reference-provenance caches; the new query grid's complete output hash
+agreement is recorded separately.
+
+Reproduce with validation/build_supervised_neighbor_queries.py, then
+validation/check_supervised_neighbor_queries.py and
+validation/audit_supervised_neighbor_queries.py. The checker compiles
+sklearn_neighbors.f90 with -O3 -funroll-loops for its optimized profile,
+linking the same checked dependency archives, and repeats native suites,
+new public queries, retained predictions, sparse queries and the wide-memory
+probe. Its final fingerprint checks precede deletion of the owned temporary
+consumer and optimized binaries; compact reports and source-provenance caches
+remain under validation/results/supervised_neighbor_queries.
+
+
+The optimized module repeats all 18 native suites and the same 3,660-case
+public grid successfully. Both profiles match every accepted result group,
+all 772 rejections, and the complete reference output hash above. Optimization
+covers sklearn_neighbors.f90 with checked dependencies; this does not certify
+every dependency compiled with arbitrary optimization or fast-math flags.
+
+
+Final verification passed in both profiles: 18 native suites each; 3,660 new
+query configurations with 11,096 accepted result groups and 772 matching
+rejections; 5,280 retained regression configurations / 23,088 groups; 2,240
+classification configurations / 17,320 groups; and 2,735 sparse-query fixtures /
+6,420 groups with 1,130 Source rejections. Retained numerical checks use their
+original tolerances, without output or factor substitution. Both profiles'
+new-query outputs match the complete reference hash above exactly.
+
+The 30,000-by-200,000 CSR probe exercises all four new estimator interfaces
+and avoids a 48,000,000,000-byte dense training allocation. Peak working sets
+were 20,185,088 bytes checked (about 19.3 MiB) and 19,910,656 bytes optimized
+(about 19.0 MiB), below the 128 MiB limit. After fingerprint checks the checker
+removed 553 owned temporary files / 917,032,637 logical bytes, including the
+consumer and optimized binaries. Compact reports, retained Source caches and
+last sparse-suite input/output artifacts remain in the results directory.
+The independent audit recomputes all Source query expectations, request/output
+hashes, accepted/rejected indices and parameter coverage, and verifies 593
+input hashes, 89 evidence files, both retained profiles, memory and cleanup.
+The estimator-name inventory remains unchanged.

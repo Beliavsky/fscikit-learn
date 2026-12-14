@@ -24,8 +24,13 @@ module sklearn_neighbors
   private
   public :: neighborhood_components_analysis
   public :: nearest_neighbors,kneighbors_classifier,kneighbors_regressor
-  public :: neighbor_probability,label_set
+  public :: neighbor_probability,label_set,radius_neighbor_row
   public :: lle_neighbor_input ! Internal functional-LLE bridge; hidden by sklearn facade.
+  ! Owned ragged query rows adapt sklearn radius distances/indices arrays.
+  type :: radius_neighbor_row
+    real(dp),allocatable::distances(:)
+    integer,allocatable::indices(:)
+  end type
   type :: neighbor_probability
     integer,allocatable::classes(:)
     real(dp),allocatable::values(:,:)
@@ -73,6 +78,12 @@ module sklearn_neighbors
     logical::outputs_2d_=.false.
     integer::n_features_in_=0,n_outputs_=0,n_samples_fit_=0
   contains
+    procedure,private::knc_query_dense,knc_query_csr
+    generic::kneighbors=>knc_query_dense,knc_query_csr
+    procedure,private::knc_graph_dense,knc_graph_csr_query
+    generic::kneighbors_graph=>knc_graph_dense,knc_graph_csr_query
+    procedure,private::knc_csr_graph_dense,knc_csr_graph_csr
+    generic::kneighbors_graph_csr=>knc_csr_graph_dense,knc_csr_graph_csr
     procedure :: fit_dense=>knc_fit,fit_matrix=>knc_fit_matrix
     procedure,private::knc_fit_csr,knc_fit_matrix_csr
     generic::fit=>fit_dense,fit_matrix,knc_fit_csr,knc_fit_matrix_csr
@@ -97,6 +108,12 @@ module sklearn_neighbors
     logical::matrix_target_=.false.
     integer::n_features_in_=0,n_outputs_=0,n_samples_fit_=0
   contains
+    procedure,private::knr_query_dense,knr_query_csr
+    generic::kneighbors=>knr_query_dense,knr_query_csr
+    procedure,private::knr_graph_dense,knr_graph_csr_query
+    generic::kneighbors_graph=>knr_graph_dense,knr_graph_csr_query
+    procedure,private::knr_csr_graph_dense,knr_csr_graph_csr
+    generic::kneighbors_graph_csr=>knr_csr_graph_dense,knr_csr_graph_csr
     procedure :: fit_dense=>knr_fit,fit_matrix=>knr_fit_matrix
     procedure,private::knr_fit_csr,knr_fit_matrix_csr
     generic::fit=>fit_dense,fit_matrix,knr_fit_csr,knr_fit_matrix_csr
@@ -126,6 +143,10 @@ module sklearn_neighbors
     logical::outputs_2d_=.false.
     integer::n_features_in_=0,n_outputs_=0,n_samples_fit_=0
   contains
+    procedure,private::rnc_query_dense,rnc_query_csr
+    generic::radius_neighbors=>rnc_query_dense,rnc_query_csr
+    procedure,private::rnc_graph_dense,rnc_graph_csr
+    generic::radius_neighbors_graph=>rnc_graph_dense,rnc_graph_csr
     procedure :: fit_dense=>radius_classifier_fit,fit_matrix=>radius_classifier_fit_matrix
     procedure,private::radius_classifier_fit_csr,radius_classifier_fit_matrix_csr
     generic::fit=>fit_dense,fit_matrix,radius_classifier_fit_csr,radius_classifier_fit_matrix_csr
@@ -151,6 +172,10 @@ module sklearn_neighbors
     character(16),private::metric_='minkowski'
     real(dp),private::p_=2
   contains
+    procedure,private::rnr_query_dense,rnr_query_csr
+    generic::radius_neighbors=>rnr_query_dense,rnr_query_csr
+    procedure,private::rnr_graph_dense,rnr_graph_csr
+    generic::radius_neighbors_graph=>rnr_graph_dense,rnr_graph_csr
     procedure :: fit_dense=>radius_regressor_fit,fit_matrix=>radius_regressor_fit_matrix
     procedure,private::radius_regressor_fit_csr,radius_regressor_fit_matrix_csr
     generic::fit=>fit_dense,fit_matrix,radius_regressor_fit_csr,radius_regressor_fit_matrix_csr
@@ -2067,5 +2092,279 @@ contains
     real(dp),optional,intent(in)::sample_weight(:)
     real(dp),intent(in)::y(:,:)
     v=r2_score(y,self%predict_matrix(x),sample_weight=sample_weight)
+  end function
+  ! Supervised fitted query adapters follow sklearn 1.6.1 neighbors/_base.py.
+  ! Existing query engines retain their BSD notices; owned adapters are MIT.
+  subroutine knc_query_dense(self,x,distances,indices,n_neighbors)
+    class(kneighbors_classifier),target,intent(in)::self
+    real(dp),target,optional,intent(in)::x(:,:)
+    real(dp),allocatable,intent(out)::distances(:,:)
+    integer,allocatable,intent(out)::indices(:,:)
+    integer,optional,intent(in)::n_neighbors
+    integer::k
+    if(.not.present(x).and.allocated(self%search_%sparse_x_))then
+      call require(self%search_%metric_/='precomputed'.or.self%metric=='precomputed', &
+        'sparse precomputed neighbor queries require the fitted constructor metric')
+    end if
+    k=self%n_neighbors;if(present(n_neighbors))k=n_neighbors
+    call self%search_%kneighbors(x,distances,indices,k)
+  end subroutine
+  function knc_csr_graph_dense(self,x,mode,n_neighbors)result(graph)
+    class(kneighbors_classifier),target,intent(in)::self
+    real(dp),target,optional,intent(in)::x(:,:)
+    character(*),optional,intent(in)::mode
+    integer,optional,intent(in)::n_neighbors
+    type(csr_matrix)::graph
+    real(dp),allocatable::distances(:,:)
+    integer,allocatable::indices(:,:)
+    call self%kneighbors(x,distances,indices,n_neighbors)
+    graph=neighbor_knn_csr(distances,indices,self%n_samples_fit_,mode)
+  end function
+  function knc_graph_dense(self,x,mode,n_neighbors)result(graph)
+    class(kneighbors_classifier),target,intent(in)::self
+    real(dp),target,optional,intent(in)::x(:,:)
+    character(*),optional,intent(in)::mode
+    integer,optional,intent(in)::n_neighbors
+    real(dp),allocatable::graph(:,:)
+    type(csr_matrix)::stored
+    stored=self%kneighbors_graph_csr(x,mode,n_neighbors);graph=stored%to_dense()
+  end function
+  subroutine knc_query_csr(self,x,distances,indices,n_neighbors)
+    class(kneighbors_classifier),target,intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),allocatable,intent(out)::distances(:,:)
+    integer,allocatable,intent(out)::indices(:,:)
+    integer,optional,intent(in)::n_neighbors
+    integer::k
+    call require(self%search_%metric_/='precomputed'.or.self%metric=='precomputed', &
+      'sparse precomputed neighbor queries require the fitted constructor metric')
+    k=self%n_neighbors;if(present(n_neighbors))k=n_neighbors
+    call self%search_%kneighbors(x,distances,indices,k)
+  end subroutine
+  function knc_csr_graph_csr(self,x,mode,n_neighbors)result(graph)
+    class(kneighbors_classifier),target,intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    character(*),optional,intent(in)::mode
+    integer,optional,intent(in)::n_neighbors
+    type(csr_matrix)::graph
+    real(dp),allocatable::distances(:,:)
+    integer,allocatable::indices(:,:)
+    call self%kneighbors(x,distances,indices,n_neighbors)
+    graph=neighbor_knn_csr(distances,indices,self%n_samples_fit_,mode)
+  end function
+  function knc_graph_csr_query(self,x,mode,n_neighbors)result(graph)
+    class(kneighbors_classifier),target,intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    character(*),optional,intent(in)::mode
+    integer,optional,intent(in)::n_neighbors
+    real(dp),allocatable::graph(:,:)
+    type(csr_matrix)::stored
+    stored=self%kneighbors_graph_csr(x,mode,n_neighbors);graph=stored%to_dense()
+  end function
+  subroutine knr_query_dense(self,x,distances,indices,n_neighbors)
+    class(kneighbors_regressor),target,intent(in)::self
+    real(dp),target,optional,intent(in)::x(:,:)
+    real(dp),allocatable,intent(out)::distances(:,:)
+    integer,allocatable,intent(out)::indices(:,:)
+    integer,optional,intent(in)::n_neighbors
+    integer::k
+    if(.not.present(x).and.allocated(self%search_%sparse_x_))then
+      call require(self%search_%metric_/='precomputed'.or.self%metric=='precomputed', &
+        'sparse precomputed neighbor queries require the fitted constructor metric')
+    end if
+    k=self%n_neighbors;if(present(n_neighbors))k=n_neighbors
+    call self%search_%kneighbors(x,distances,indices,k)
+  end subroutine
+  function knr_csr_graph_dense(self,x,mode,n_neighbors)result(graph)
+    class(kneighbors_regressor),target,intent(in)::self
+    real(dp),target,optional,intent(in)::x(:,:)
+    character(*),optional,intent(in)::mode
+    integer,optional,intent(in)::n_neighbors
+    type(csr_matrix)::graph
+    real(dp),allocatable::distances(:,:)
+    integer,allocatable::indices(:,:)
+    call self%kneighbors(x,distances,indices,n_neighbors)
+    graph=neighbor_knn_csr(distances,indices,self%n_samples_fit_,mode)
+  end function
+  function knr_graph_dense(self,x,mode,n_neighbors)result(graph)
+    class(kneighbors_regressor),target,intent(in)::self
+    real(dp),target,optional,intent(in)::x(:,:)
+    character(*),optional,intent(in)::mode
+    integer,optional,intent(in)::n_neighbors
+    real(dp),allocatable::graph(:,:)
+    type(csr_matrix)::stored
+    stored=self%kneighbors_graph_csr(x,mode,n_neighbors);graph=stored%to_dense()
+  end function
+  subroutine knr_query_csr(self,x,distances,indices,n_neighbors)
+    class(kneighbors_regressor),target,intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),allocatable,intent(out)::distances(:,:)
+    integer,allocatable,intent(out)::indices(:,:)
+    integer,optional,intent(in)::n_neighbors
+    integer::k
+    call require(self%search_%metric_/='precomputed'.or.self%metric=='precomputed', &
+      'sparse precomputed neighbor queries require the fitted constructor metric')
+    k=self%n_neighbors;if(present(n_neighbors))k=n_neighbors
+    call self%search_%kneighbors(x,distances,indices,k)
+  end subroutine
+  function knr_csr_graph_csr(self,x,mode,n_neighbors)result(graph)
+    class(kneighbors_regressor),target,intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    character(*),optional,intent(in)::mode
+    integer,optional,intent(in)::n_neighbors
+    type(csr_matrix)::graph
+    real(dp),allocatable::distances(:,:)
+    integer,allocatable::indices(:,:)
+    call self%kneighbors(x,distances,indices,n_neighbors)
+    graph=neighbor_knn_csr(distances,indices,self%n_samples_fit_,mode)
+  end function
+  function knr_graph_csr_query(self,x,mode,n_neighbors)result(graph)
+    class(kneighbors_regressor),target,intent(inout)::self
+    type(csr_matrix),target,intent(in)::x
+    character(*),optional,intent(in)::mode
+    integer,optional,intent(in)::n_neighbors
+    real(dp),allocatable::graph(:,:)
+    type(csr_matrix)::stored
+    stored=self%kneighbors_graph_csr(x,mode,n_neighbors);graph=stored%to_dense()
+  end function
+  function rnc_graph_dense(self,x,radius,mode,sort_results)result(graph)
+    class(radius_neighbors_classifier),target,intent(in)::self
+    real(dp),target,optional,intent(in)::x(:,:)
+    real(dp),optional,intent(in)::radius
+    character(*),optional,intent(in)::mode
+    logical,optional,intent(in)::sort_results
+    type(csr_matrix)::graph
+    real(dp)::r
+    if(.not.present(x).and.allocated(self%sparse_x_))then
+      call require(self%metric_/='precomputed'.or.self%metric=='precomputed', &
+        'sparse precomputed radius queries require the fitted constructor metric')
+    end if
+    r=self%radius;if(present(radius))r=radius
+    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x=x)
+  end function
+  function rnc_query_dense(self,x,radius,sort_results)result(rows)
+    class(radius_neighbors_classifier),target,intent(in)::self
+    real(dp),target,optional,intent(in)::x(:,:)
+    real(dp),optional,intent(in)::radius
+    logical,optional,intent(in)::sort_results
+    type(radius_neighbor_row),allocatable::rows(:)
+    type(csr_matrix)::graph
+    graph=self%radius_neighbors_graph(x,radius,'distance',sort_results)
+    rows=radius_graph_rows(graph)
+  end function
+  function rnc_graph_csr(self,x,radius,mode,sort_results)result(graph)
+    class(radius_neighbors_classifier),target,intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),optional,intent(in)::radius
+    character(*),optional,intent(in)::mode
+    logical,optional,intent(in)::sort_results
+    type(csr_matrix)::graph
+    real(dp)::r
+    call require(self%metric_/='precomputed'.or.self%metric=='precomputed', &
+      'sparse precomputed radius queries require the fitted constructor metric')
+    r=self%radius;if(present(radius))r=radius
+    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x_csr=x)
+  end function
+  function rnc_query_csr(self,x,radius,sort_results)result(rows)
+    class(radius_neighbors_classifier),target,intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),optional,intent(in)::radius
+    logical,optional,intent(in)::sort_results
+    type(radius_neighbor_row),allocatable::rows(:)
+    type(csr_matrix)::graph
+    graph=self%radius_neighbors_graph(x,radius,'distance',sort_results)
+    rows=radius_graph_rows(graph)
+  end function
+  function rnr_graph_dense(self,x,radius,mode,sort_results)result(graph)
+    class(radius_neighbors_regressor),target,intent(in)::self
+    real(dp),target,optional,intent(in)::x(:,:)
+    real(dp),optional,intent(in)::radius
+    character(*),optional,intent(in)::mode
+    logical,optional,intent(in)::sort_results
+    type(csr_matrix)::graph
+    real(dp)::r
+    if(.not.present(x).and.allocated(self%sparse_x_))then
+      call require(self%metric_/='precomputed'.or.self%metric=='precomputed', &
+        'sparse precomputed radius queries require the fitted constructor metric')
+    end if
+    r=self%radius;if(present(radius))r=radius
+    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x=x)
+  end function
+  function rnr_query_dense(self,x,radius,sort_results)result(rows)
+    class(radius_neighbors_regressor),target,intent(in)::self
+    real(dp),target,optional,intent(in)::x(:,:)
+    real(dp),optional,intent(in)::radius
+    logical,optional,intent(in)::sort_results
+    type(radius_neighbor_row),allocatable::rows(:)
+    type(csr_matrix)::graph
+    graph=self%radius_neighbors_graph(x,radius,'distance',sort_results)
+    rows=radius_graph_rows(graph)
+  end function
+  function rnr_graph_csr(self,x,radius,mode,sort_results)result(graph)
+    class(radius_neighbors_regressor),target,intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),optional,intent(in)::radius
+    character(*),optional,intent(in)::mode
+    logical,optional,intent(in)::sort_results
+    type(csr_matrix)::graph
+    real(dp)::r
+    call require(self%metric_/='precomputed'.or.self%metric=='precomputed', &
+      'sparse precomputed radius queries require the fitted constructor metric')
+    r=self%radius;if(present(radius))r=radius
+    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x_csr=x)
+  end function
+  function rnr_query_csr(self,x,radius,sort_results)result(rows)
+    class(radius_neighbors_regressor),target,intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),optional,intent(in)::radius
+    logical,optional,intent(in)::sort_results
+    type(radius_neighbor_row),allocatable::rows(:)
+    type(csr_matrix)::graph
+    graph=self%radius_neighbors_graph(x,radius,'distance',sort_results)
+    rows=radius_graph_rows(graph)
+  end function
+  function radius_graph_rows(graph)result(rows)
+    type(csr_matrix),intent(in)::graph
+    type(radius_neighbor_row),allocatable::rows(:)
+    integer::i,first,last
+    allocate(rows(graph%n_rows))
+    do i=1,graph%n_rows
+      first=graph%indptr(i);last=graph%indptr(i+1)-1
+      rows(i)%distances=graph%data(first:last);rows(i)%indices=graph%indices(first:last)
+    end do
+  end function
+  function supervised_radius_graph(training,sparse_training,metric,p,radius,mode,sort_results,x,x_csr)result(graph)
+    real(dp),target,optional,intent(in)::training(:,:),x(:,:)
+    type(csr_matrix),target,optional,intent(in)::sparse_training,x_csr
+    character(*),intent(in)::metric
+    real(dp),intent(in)::p,radius
+    character(*),optional,intent(in)::mode
+    logical,optional,intent(in)::sort_results
+    type(csr_matrix)::graph
+    type(csr_matrix),target::mutable_training
+    type(neighbor_query_state)::query
+    character(16)::kind,effective
+    logical::sorted
+    call require(present(training).or.present(sparse_training),'radius neighbors is not fitted')
+    kind='connectivity';if(present(mode))kind=mode
+    call require(kind=='connectivity'.or.kind=='distance','unknown graph mode')
+    sorted=.false.;if(present(sort_results))sorted=sort_results.and.kind=='distance'
+    effective=radius_effective_metric(metric,p)
+    if(present(sparse_training))then
+      if(present(x_csr))then
+        ! The CSR/CSR engine may normalize empty L1 rows in its owned fit.
+        ! Keep public radius queries read-only with an owned sparse copy.
+        mutable_training=sparse_training
+        graph=sparse_radius_graph(mutable_training,x_csr,radius,effective,sorted,p)
+      else
+        graph=sparse_radius_graph(sparse_training,x,radius,effective,sorted,p)
+      end if
+    else if(present(x_csr))then
+      graph=sparse_radius_graph(training,x_csr,radius,effective,sorted,p)
+    else
+      call query%fit(training,metric,p,'brute',30,1)
+      graph=query%radius_graph(training,x,radius=radius,sort_results=sorted)
+    end if
+    if(kind=='connectivity')graph%data=1
   end function
 end module

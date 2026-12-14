@@ -27306,3 +27306,19 @@ the four preceding offset alpha mismatches. Existing tolerances and raw
 Source outputs are retained. Audit PASS: 633 inputs, 84 evidence files, 32
 scratch hashes. Peak sparse memory 58,167,296 bytes; owned workspace removed,
 565 files / 692,298,681 bytes. No algorithm-name increase or external runtime.
+
+
+2026-12-14: Added supervised fitted K-neighbor queries/graphs and radius
+queries/graphs for both classifiers/regressors, dense and CSR. Owned ragged
+rows preserve distances, one-based indices, zero edges and empty neighborhoods.
+Live default controls retain fitted geometry; sparse precomputed post-fit
+metric dispatch rejects Source-invalid states. Radius CSR queries preserve
+fitted storage using an owned sparse copy. Existing engines/attribution reused.
+Both checked/O3 profiles pass 18 native suites, 3,660 new configurations,
+11,096 result groups and 772 rejections. New output hashes match Source exactly.
+Retained per profile: 5,280 regression / 23,088 groups; 2,240 classification /
+17,320 groups; 2,735 sparse fixtures / 6,420 groups / 1,130 Source rejections.
+Audit PASS: 593 input hashes, 89 evidence files and Source oracle recomputation.
+Wide sparse memory peaks 20,185,088 / 19,910,656 bytes, avoiding 48 GB dense X.
+Removed owned build: 553 files / 917,032,637 bytes. No estimator-name increase,
+new extension, external runtime or push.
