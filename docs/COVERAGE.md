@@ -1,5 +1,10 @@
 # Translation coverage
 
+Nystroem supports real polynomial degrees and Source live query degree
+semantics. All 1,020 new Source cases matched acceptance/rejection and raw
+results; retained sparse differences fell 306 to 222 with none introduced.
+See the Nystroem real polynomial degree section of API.md for scope and limits.
+
 Nystroem landmark normalization now uses LAPACK DGESDD and Source division
 order. Raw dense differences fell 211 to 3 and sparse/mixed differences fell
 740 to 306, with 13 new ill-conditioned normalization differences retained.

@@ -24485,3 +24485,71 @@ Reproduce with `validation/build_nystroem_lapack.py`,
 Compact evidence is under `validation/results/nystroem_lapack`. The independent
 audit verified 534 input hashes, 23 evidence files, the historical baseline,
 raw/retained counts, Source/dependency fingerprints and cleanup.
+
+
+## Nystroem real polynomial degree (2026-12-14)
+
+`nystroem%degree` is now real(dp), matching the real-valued parameter in
+sklearn 1.6.1. Existing integer assignments remain valid, and the native type
+constructor retains its argument order. Dense, CSR and mixed polynomial-kernel
+paths use real power rather than truncating fractional degrees to an integer.
+The default remains three; callable/precomputed default-parameter conventions
+are unchanged.
+
+```fortran
+type(nystroem) :: model
+model%kernel = 'poly'
+model%degree = 1.5_dp
+call model%fit(x)
+z = model%transform(query)
+```
+
+Fitting requires a finite degree at least one, including when another kernel
+filters out degree. Prediction follows Source's distinct lifecycle: it uses
+the live degree without repeating estimator fit-time bounds. Polynomial
+queries can therefore use zero/negative/nonfinite exponents after fitting;
+other kernels ignore unused degree values. Nondefault callable/precomputed
+kernel parameters remain rejected by their existing contract.
+
+Real power returns IEEE NaN/Inf for fractional negative-base, divide-by-zero
+and overflow cases while restoring the caller's IEEE status around the power
+operation. Source-nonfinite training kernel matrices are rejected before SVD;
+query NaN/Inf results are retained. Values are not clipped or replaced.
+The implementation uses the existing C math runtime and existing attributed
+LAPACK adapter; original wrappers remain MIT with existing upstream notices.
+
+
+Nystroem real-degree validation (2026-12-14): nine checked native suites passed.
+Unmodified sklearn 1.6.1 comparison covered 1,020 configurations: all 900 accepted
+cases matched all 3,600 raw groups at rtol=atol=3e-8; all 120 Source rejection
+cases were rejected natively. The grid includes real degrees, both polynomial
+aliases, canonical and duplicate/unsorted CSR, mixed dense/sparse queries, live
+degree changes, ignored RBF degree, negative-base fitting/query behavior, zero
+kernels, very large finite degrees, zero-base negative powers and nonfinite
+query exponents/results. All NaN and signed-infinity patterns matched, including
+162 nonfinite groups. No sign/basis replacement or relaxed certificates were
+used for this new grid.
+
+The pre-change module from commit c5e19ea6 was compiled against the same checked
+dependencies for retained integer-degree comparison. Across 408 dense cases /
+5,712 groups, the existing three normalization differences are unchanged.
+Across 870 sparse/mixed cases / 14,790 groups, raw differences fell from 306 to
+222: 84 resolved and none introduced. Remaining differences are three dense
+normalization groups plus 32 sparse normalization / 190 normalization-Gram
+groups, all in the existing ill-conditioned/singular certificate cases. Every
+checked training/query projection and its output Gram matrices matched Source
+at the raw tolerances. These remaining raw mismatches are retained explicitly.
+
+Unchanged retained checks passed: 5,760 dense and 15,018 sparse checks, with
+30 dense and 29 sparse rejection cases. Their existing singular-kernel
+certificates are separate from the raw comparison results. The retained
+256-by-100,000 CSR memory probe with 24 landmarks passed at peak working set
+10,211,328 bytes (about 9.7 MiB), avoiding a 204,800,000-byte dense design.
+After validation, the owned temporary workspace was removed: 458 files /
+131,457,839 bytes.
+
+Reproduce with `validation/build_nystroem_degree.py`,
+`validation/check_nystroem_degree.py` and `validation/audit_nystroem_degree.py`.
+Compact evidence is retained under `validation/results/nystroem_degree`.
+The independent audit verified 537 input hashes, 26 evidence files, pinned
+Source/dependency fingerprints, baseline identity, comparison counts and cleanup.

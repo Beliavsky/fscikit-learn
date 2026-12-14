@@ -2,6 +2,8 @@
 ! See THIRD_PARTY_NOTICES.md for upstream BSD-3-Clause attribution.
 module sklearn_kernel_approximation
   use,intrinsic::iso_fortran_env,only:int64
+  use,intrinsic::iso_c_binding,only:c_double
+  use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status,ieee_set_halting_mode,ieee_all
   use sklearn_feature_name_helpers,only:component_feature_names,input_feature_names
   use sklearn_economy_svd,only:economy_svd_right
   use sklearn_polynomial_count_sketch, only: polynomial_count_sketch
@@ -66,9 +68,18 @@ module sklearn_kernel_approximation
       real(dp)::value
     end function
   end interface
+  interface
+    function c_pow(x,y)bind(C,name='pow')result(value)
+      import c_double
+      real(c_double),value::x,y
+      real(c_double)::value
+    end function
+  end interface
   public::nystroem_kernel
   type :: nystroem
-    integer :: n_components=100,random_state=0,degree=3,n_features_in_=0
+    integer :: n_components=100,random_state=0
+    real(dp) :: degree=3
+    integer :: n_features_in_=0
     character(16) :: kernel='rbf'
     real(dp) :: gamma=-1,coef0=1,gamma_=0
     real(dp), allocatable :: components_(:,:),normalization_(:,:)
@@ -352,14 +363,31 @@ contains
     real(dp),allocatable::z(:,:)
     call self%fit(x);z=self%transform(x)
   end function
-  subroutine ny_controls(self)
+  real(dp) function ny_power(base,degree)result(value)
+    real(dp),intent(in)::base,degree
+    type(ieee_status_type)::status
+    ! NumPy real power yields NaN/Inf for domain/overflow cases, not a trap.
+    ! The caller decides whether fitting or a transformed result permits them.
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    value=c_pow(base,degree)
+    call ieee_set_status(status)
+  end function
+  subroutine ny_controls(self,validate_degree)
     class(nystroem),intent(in)::self
+    logical,optional,intent(in)::validate_degree
+    logical::check_degree
+    check_degree=.true.;if(present(validate_degree))check_degree=validate_degree
     call require(any(self%kernel==[character(16)::'rbf','linear','poly','polynomial','cosine', &
       'laplacian','sigmoid','chi2','additive_chi2','precomputed','callable']),'unsupported Nystroem kernel')
     call require(ieee_is_finite(self%gamma),'invalid Nystroem gamma')
     call require(self%gamma>=0.or.self%gamma==-1,'invalid Nystroem gamma')
-    call require(self%degree>=1.and.ieee_is_finite(self%coef0),'invalid Nystroem polynomial parameters')
+    if(check_degree)then
+      call require(ieee_is_finite(self%degree),'Nystroem degree must be finite')
+      call require(self%degree>=1,'Nystroem degree must be at least one when fitting')
+    end if
+    call require(ieee_is_finite(self%coef0),'invalid Nystroem polynomial parameters')
     if(self%kernel=='callable'.or.self%kernel=='precomputed') then
+      call require(ieee_is_finite(self%degree),'Nystroem callable/precomputed degree must use default')
       call require(self%gamma==-1.and.self%degree==3.and.self%coef0==1, &
         'Nystroem callable/precomputed kernels require default gamma, degree and coef0')
     end if
@@ -391,7 +419,7 @@ contains
     real(dp)::g,value,base,denom,difference
     integer::i,j,t
     logical::sym
-    call ny_controls(self)
+    call ny_controls(self,validate_degree=.false.)
     g=self%gamma
     if(g==-1) then
       g=1._dp/size(x,2)
@@ -426,11 +454,8 @@ contains
       k=fourier_dot(x,transpose(y))
       do j=1,size(y,1)
         do i=1,size(x,1)
-          base=ieee_difference(ieee_product(g,k(i,j)),-self%coef0);value=1
-          do t=1,self%degree
-            value=ieee_product(value,base)
-          end do
-          k(i,j)=value
+          base=ieee_difference(ieee_product(g,k(i,j)),-self%coef0)
+          k(i,j)=ny_power(base,self%degree)
         end do
       end do
     case('cosine');k=fourier_dot(ny_cosine_input(x),transpose(ny_cosine_input(y)))
@@ -557,7 +582,7 @@ contains
     real(dp)::g,value,a,b,base
     integer::n,m,p,i,j,ix,iy,col,lx,ly,rx,ry,t
     logical::sym,cosine
-    call ny_controls(self)
+    call ny_controls(self,validate_degree=.false.)
     call require(self%kernel/='chi2'.and.self%kernel/='additive_chi2', &
       'Nystroem chi-squared kernels require dense inputs in sklearn')
     call require(self%kernel/='precomputed','Nystroem precomputed CSR output is not a source numeric array')
@@ -689,11 +714,8 @@ contains
           value=ieee_product(-g,value);k(i,j)=value
           if(.not.ieee_is_nan(value)) k(i,j)=exp(value)
         case('poly','polynomial')
-          base=ieee_difference(ieee_product(g,value),-self%coef0);value=1
-          do t=1,self%degree
-            value=ieee_product(value,base)
-          end do
-          k(i,j)=value
+          base=ieee_difference(ieee_product(g,value),-self%coef0)
+          k(i,j)=ny_power(base,self%degree)
         case('sigmoid')
           value=ieee_difference(ieee_product(g,value),-self%coef0);k(i,j)=value
           if(.not.ieee_is_nan(value)) k(i,j)=tanh(value)
