@@ -1,5 +1,10 @@
 # Translation coverage
 
+Nystroem supports explicit mutable RNGs on dense/CSR fit/fit_transform and
+full uint32 field seeds. All 981 two-fit cases matched indices and RNG probes;
+54 rank-deficient normalization differences remain explicit. Existing raw and
+real-degree baselines are unchanged; see the Nystroem mutable RNG section of API.md.
+
 Nystroem supports real polynomial degrees and Source live query degree
 semantics. All 1,020 new Source cases matched acceptance/rejection and raw
 results; retained sparse differences fell 306 to 222 with none introduced.

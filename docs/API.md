@@ -24553,3 +24553,77 @@ Reproduce with `validation/build_nystroem_degree.py`,
 Compact evidence is retained under `validation/results/nystroem_degree`.
 The independent audit verified 537 input hashes, 26 evidence files, pinned
 Source/dependency fingerprints, baseline identity, comparison counts and cleanup.
+
+
+## Nystroem mutable random state and uint32 seeds (2026-12-14)
+
+All four dense/CSR `nystroem%fit` and `fit_transform` bindings accept a trailing
+optional mutable `legacy_random_state` argument named `random_state`. Pass the
+same seeded object on each fit to continue its stream, matching sklearn's
+`RandomState` landmark sampling. The explicit state takes precedence over the
+model's integer seed field. It is not stored as a pointer in the fitted model;
+subsequent calls without the state use the integer-field seed convention.
+
+```fortran
+use sklearn_legacy_rng, only: legacy_random_state, seed_legacy_uint32
+use, intrinsic :: iso_fortran_env, only: int64
+type(legacy_random_state) :: rng
+call seed_legacy_uint32(rng, 4294967295_int64)
+call model%fit(x, random_state=rng)
+z = model%fit_transform(x_csr, random_state=rng)
+```
+
+`nystroem%random_state` is now integer(int64), retaining its default zero and
+native constructor argument order. Field seeds cover the full sklearn uint32
+range 0..4294967295; values outside it are rejected. Without an explicit state,
+each fit starts a new seeded stream. With an explicit state, permutations use
+that stream directly, preserving Gaussian caches and continuation. Even when
+components are clipped, Source draws the full sample permutation; one-sample
+permutations consume no draws. Transforms do not use the RNG. Intrinsic Fortran
+random-number state remains separate.
+
+These native bindings cover successful-fit RNG continuation and existing
+terminating input diagnostics. Failed-call RNG continuation is not exposed by
+the current terminating-error API. Existing kernel numerical limits remain;
+raw normalization/projection differences are recorded separately from exact
+landmark and random-state comparisons. Original MIT adapters and existing
+upstream BSD notices are retained.
+
+
+Nystroem RNG validation (2026-12-14): ten checked native suites passed.
+Unmodified sklearn comparison covered 981 configurations / 1,962 fitted stages /
+15,696 groups, including integer resets, mutable-state continuation, explicit
+state precedence over an unused invalid seed field, maximum uint32 seeds,
+warmed Gaussian caches, singleton/clipped inputs, dense/canonical/noncanonical
+CSR transitions, both fitting methods and 1,025-row permutations spanning
+multiple MT19937 blocks. Landmark indices, storage metadata and normal/uniform/
+raw uint32 continuation probes matched exactly at both stages. Source global
+NumPy state and the native unit's intrinsic Fortran RNG were preserved.
+
+All checked training/query outputs matched at rtol=atol=3e-8. The new grid
+retains 54 raw normalization-matrix differences, split equally between stages,
+all from seven-sample/three-feature cosine kernels with clipped full-width
+landmarks. These rank-deficient normalization factors remain unmodified; no
+sign/basis replacement or certificate substitutes for the raw comparison.
+Eight Source/native integer seed-bound rejection cases passed.
+
+The pre-change module from commit d215e542 was compiled against the same checked
+dependencies. Existing raw differences are unchanged: three normalization groups
+in 408 dense cases / 5,712 groups, and 222 normalization/normalization-Gram groups
+in 870 sparse/mixed cases / 14,790 groups. No raw mismatch was introduced or
+resolved in this retained baseline. The complete 1,020-case real-degree grid
+still matched all 900 accepted cases / 3,600 groups and 120 rejection cases,
+including all 162 nonfinite result groups.
+
+Retained checks passed: 5,760 dense and 15,018 sparse checks with their existing
+singular-kernel certificates, plus 30 dense and 29 sparse rejection cases.
+The 256-by-100,000 CSR memory probe with 24 landmarks passed at peak working
+set 10,182,656 bytes (about 9.7 MiB), avoiding a 204,800,000-byte dense design.
+The owned temporary workspace was removed after validation: 479 files /
+139,606,780 bytes.
+
+Reproduce with `validation/build_nystroem_rng.py`,
+`validation/check_nystroem_rng.py` and `validation/audit_nystroem_rng.py`.
+Compact evidence is retained under `validation/results/nystroem_rng`.
+The independent audit verified 541 input hashes, 30 evidence files, pinned
+Source/dependency fingerprints, baseline identity, counts, limits and cleanup.

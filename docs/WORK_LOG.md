@@ -26817,3 +26817,50 @@ Reproduce with `validation/build_nystroem_degree.py`,
 Compact evidence is retained under `validation/results/nystroem_degree`.
 The independent audit verified 537 input hashes, 26 evidence files, pinned
 Source/dependency fingerprints, baseline identity, comparison counts and cleanup.
+
+
+Nystroem mutable random state and uint32 seeds (2026-12-14): all four
+dense/CSR fit and fit_transform bindings accept an optional explicit mutable
+legacy_random_state. Shared permutation uses the supplied state directly or a
+fresh uint32 field seed; random_state field is now integer(int64), with the
+native constructor order preserved. Explicit state overrides the integer field
+for that call; it is not stored as a pointer. Existing MIT/BSD notices remain.
+
+
+Nystroem RNG validation (2026-12-14): ten checked native suites passed.
+Unmodified sklearn comparison covered 981 configurations / 1,962 fitted stages /
+15,696 groups, including integer resets, mutable-state continuation, explicit
+state precedence over an unused invalid seed field, maximum uint32 seeds,
+warmed Gaussian caches, singleton/clipped inputs, dense/canonical/noncanonical
+CSR transitions, both fitting methods and 1,025-row permutations spanning
+multiple MT19937 blocks. Landmark indices, storage metadata and normal/uniform/
+raw uint32 continuation probes matched exactly at both stages. Source global
+NumPy state and the native unit's intrinsic Fortran RNG were preserved.
+
+All checked training/query outputs matched at rtol=atol=3e-8. The new grid
+retains 54 raw normalization-matrix differences, split equally between stages,
+all from seven-sample/three-feature cosine kernels with clipped full-width
+landmarks. These rank-deficient normalization factors remain unmodified; no
+sign/basis replacement or certificate substitutes for the raw comparison.
+Eight Source/native integer seed-bound rejection cases passed.
+
+The pre-change module from commit d215e542 was compiled against the same checked
+dependencies. Existing raw differences are unchanged: three normalization groups
+in 408 dense cases / 5,712 groups, and 222 normalization/normalization-Gram groups
+in 870 sparse/mixed cases / 14,790 groups. No raw mismatch was introduced or
+resolved in this retained baseline. The complete 1,020-case real-degree grid
+still matched all 900 accepted cases / 3,600 groups and 120 rejection cases,
+including all 162 nonfinite result groups.
+
+Retained checks passed: 5,760 dense and 15,018 sparse checks with their existing
+singular-kernel certificates, plus 30 dense and 29 sparse rejection cases.
+The 256-by-100,000 CSR memory probe with 24 landmarks passed at peak working
+set 10,182,656 bytes (about 9.7 MiB), avoiding a 204,800,000-byte dense design.
+The owned temporary workspace was removed after validation: 479 files /
+139,606,780 bytes.
+
+Reproduce with `validation/build_nystroem_rng.py`,
+`validation/check_nystroem_rng.py` and `validation/audit_nystroem_rng.py`.
+Compact evidence is retained under `validation/results/nystroem_rng`.
+The independent audit verified 541 input hashes, 30 evidence files, pinned
+Source/dependency fingerprints, baseline identity, counts, limits and cleanup.

@@ -9,7 +9,7 @@ module sklearn_kernel_approximation
   use sklearn_polynomial_count_sketch, only: polynomial_count_sketch
   use sklearn_sparse, only: csr_matrix
   use sklearn_stateless_preprocessing,only:sorted_sparse
-  use sklearn_legacy_rng, only: legacy_random_state
+  use sklearn_legacy_rng, only: legacy_random_state,seed_legacy_uint32
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient
   use sklearn_common
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_fma, &
@@ -77,7 +77,8 @@ module sklearn_kernel_approximation
   end interface
   public::nystroem_kernel
   type :: nystroem
-    integer :: n_components=100,random_state=0
+    integer :: n_components=100
+    integer(int64) :: random_state=0
     real(dp) :: degree=3
     integer :: n_features_in_=0
     character(16) :: kernel='rbf'
@@ -736,26 +737,40 @@ contains
     values=sqrt(max(values,1.e-12_dp))
     self%normalization_=matmul(u/spread(values,1,k),vt)
   end subroutine
-  subroutine ny_fit(self,x)
+  function ny_permutation(n,seed,random_state)result(order)
+    integer,intent(in)::n
+    integer(int64),intent(in)::seed
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(legacy_random_state),target::local
+    type(legacy_random_state),pointer::active
+    integer,allocatable::order(:)
+    integer::i,j,tmp
+    if(present(random_state))then
+      active=>random_state
+    else
+      call seed_legacy_uint32(local,seed);active=>local
+    end if
+    order=[(i,i=1,n)]
+    do i=n,2,-1
+      j=active%integer_index(i);tmp=order(i);order(i)=order(j);order(j)=tmp
+    end do
+  end function
+  subroutine ny_fit(self,x,random_state)
     class(nystroem),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),intent(in)::x(:,:)
-    type(legacy_random_state)::rng
     real(dp),allocatable::gram(:,:)
     integer,allocatable::order(:)
-    integer::n,k,i,j,tmp
+    integer::n,k
     call check_x(x);n=size(x,1)
     call require(self%n_components>0,'Nystroem n_components must be positive')
-    call require(self%random_state>=0,'Nystroem random_state must be nonnegative')
     call ny_controls(self);self%n_features_in_=size(x,2)
     self%gamma_=self%gamma
     if(self%gamma_==-1) then
       self%gamma_=1._dp/size(x,2)
       if(self%kernel=='chi2') self%gamma_=1
     end if
-    k=min(n,self%n_components);order=[(i,i=1,n)];call rng%seed(self%random_state)
-    do i=n,2,-1
-      j=rng%integer_index(i);tmp=order(i);order(i)=order(j);order(j)=tmp
-    end do
+    k=min(n,self%n_components);order=ny_permutation(n,self%random_state,random_state)
     self%component_indices_=order(:k);self%components_=x(order(:k),:)
     if(allocated(self%components_csr_)) deallocate(self%components_csr_)
     gram=kernel_matrix(self,self%components_,self%components_,.true.)
@@ -774,29 +789,26 @@ contains
       z=fourier_dot(kernel_matrix(self,x,self%components_),transpose(self%normalization_))
     end if
   end function
-  function ny_fit_transform(self,x) result(z)
+  function ny_fit_transform(self,x,random_state) result(z)
     class(nystroem),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::z(:,:)
-    call self%fit(x);z=self%transform(x)
+    call self%fit(x,random_state);z=self%transform(x)
   end function
-  subroutine ny_fit_csr(self,x)
+  subroutine ny_fit_csr(self,x,random_state)
     class(nystroem),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix),intent(in)::x
-    type(legacy_random_state)::rng
     integer,allocatable::order(:)
     real(dp),allocatable::gram(:,:)
-    integer::n,k,i,j,tmp
+    integer::n,k
     call ny_csr_input(x);call ny_controls(self)
     call require(self%n_components>0,'Nystroem n_components must be positive')
-    call require(self%random_state>=0,'Nystroem random_state must be nonnegative')
     call require(self%kernel/='precomputed','Nystroem source SVD rejects precomputed CSR input')
-    self%n_features_in_=x%n_cols;n=x%n_rows;k=min(n,self%n_components);order=[(i,i=1,n)]
+    self%n_features_in_=x%n_cols;n=x%n_rows;k=min(n,self%n_components)
     self%gamma_=self%gamma;if(self%gamma_==-1) self%gamma_=1._dp/x%n_cols
-    call rng%seed(self%random_state)
-    do i=n,2,-1
-      j=rng%integer_index(i);tmp=order(i);order(i)=order(j);order(j)=tmp
-    end do
+    order=ny_permutation(n,self%random_state,random_state)
     self%component_indices_=order(:k);self%components_csr_=ny_select_csr(x,order(:k))
     if(allocated(self%components_)) deallocate(self%components_)
     if(self%kernel=='laplacian') self%components_csr_=sorted_sparse(self%components_csr_,.true.)
@@ -816,11 +828,12 @@ contains
       z=fourier_dot(ny_sparse_kernel(self,sx=x,dy=self%components_),transpose(self%normalization_))
     end if
   end function
-  function ny_fit_transform_csr(self,x) result(z)
+  function ny_fit_transform_csr(self,x,random_state) result(z)
     class(nystroem),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::z(:,:)
-    call self%fit(x);z=self%transform(x)
+    call self%fit(x,random_state);z=self%transform(x)
   end function
   real(dp) function additive_interval(self) result(h)
     class(additive_chi2_sampler), intent(in) :: self
