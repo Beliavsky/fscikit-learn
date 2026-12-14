@@ -1,5 +1,11 @@
 # Translation coverage
 
+Gaussian and sparse random projections support explicit mutable RNGs on direct
+dense/CSR fitting methods and full uint32 field seeds. All 3,636 two-fit
+configurations / 79,992 raw groups matched Source. Retained projection checks,
+728 projection and 236 kernel composition cases passed; see the random
+projection mutable RNG section of API.md for scope, memory and cleanup.
+
 PolynomialCountSketch supports CSC and explicit mutable RNGs on all fitting
 bindings, with full uint32 field seeds. All 1,314 two-fit configurations /
 21,024 raw groups matched Source; retained FFT/transform and 236 composition
@@ -757,7 +763,9 @@ Cosine similarity and linear, RBF, polynomial and sigmoid kernels are available.
   validation section below.
 - Random projections use Gaussian or independent three-point entries with
   the sklearn variance scaling and NumPy-compatible scalar seeds. Component
-  storage remains dense; CSR inputs and explicit sparse outputs are supported.
+  storage can be dense or CSR; dense/CSR inputs and explicit sparse outputs
+  are supported. Direct fitting methods accept mutable legacy RNG objects
+  and integer field seeds across the full uint32 range.
   Automatic JL dimensions exceeding the input width are rejected;
   explicitly requested dimensions may exceed it without a warning. These are
   standard sklearn counterparts, not project extensions.

@@ -26961,3 +26961,31 @@ Reproduce with `validation/build_count_sketch_state.py`,
 Compact evidence is retained under `validation/results/count_sketch_state`.
 The independent audit verified 535 input hashes, 20 evidence files, pinned
 Source/FFT/RNG fingerprints, raw/retained counts, scratch hashes and cleanup.
+
+## 2026-12-14: Random projection mutable RNGs and uint32 seeds
+
+Added explicit mutable legacy_random_state to direct Gaussian/Sparse projection
+dense/CSR fit/fit_transform, mixed outputs and explicit sparse output fitting.
+The inherited integer field is now int64 for full uint32 seeds; explicit state
+overrides the field for each call without retaining a pointer. Kept Source
+normal/binomial/column/sign draw order, Gaussian caches and fixed composition
+bridge contracts. MIT adapters and existing upstream BSD attribution retained.
+
+Fresh checked fpm consumer: seven native suites passed. Unmodified sklearn
+1.6.1 grid: 3,636 configurations, 7,272 fitted stages, 79,992 groups and zero raw
+differences; exact component/storage/metadata/RNG checks, numeric transforms
+and inverses at rtol=atol=3e-8, global RNG unchanged and no substitutions.
+Retained validators: 45,424 groups and 174 rejection checks; projection/kernel
+compositions: 728/236 passing cases. Sixteen new seed guards passed.
+Sparse 128-by-200000, k=64 memory probe: 10,739,712 bytes peak, avoiding
+204,800,000-byte dense design and 102,400,000-byte dense components.
+Independent audit passed: 538 input hashes, 27 evidence files, 2,894 scratch
+artifact hashes. Removed owned Temp workspace: 3,352 files / 303,170,169 bytes.
+
+The first checker stopped at a missing NumPy reference input after the state
+grid passed. Restored the two pinned NumPy v2.2.6 C reference files; retained
+validators now record their hashes. Resumed only after verifying the completed
+state grid's Source/validator and executable hashes. Final checker/audit passed.
+Scripts: build/check/audit_projection_state.py and compare_projection_state.py;
+compact evidence: validation/results/projection_state. CSC bindings and explicit
+mutable-state composition-protocol configuration remain future work.

@@ -9,7 +9,7 @@ module sklearn_random_projection
   use sklearn_feature_extraction,only:feature_string
   use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_ieee_math, only: ieee_quotient,ieee_difference,ieee_product
-  use sklearn_legacy_rng, only: legacy_random_state
+  use sklearn_legacy_rng, only: legacy_random_state,seed_legacy_uint32
   use sklearn_random_binomial, only: legacy_binomial
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
@@ -26,7 +26,9 @@ module sklearn_random_projection
     integer, allocatable :: values(:)
   end type
   type,extends(dense_transformer) :: gaussian_random_projection
-    integer :: n_components=0,n_components_=0,random_state=0,n_features_in_=0
+    integer :: n_components=0,n_components_=0
+    integer(int64) :: random_state=0
+    integer :: n_features_in_=0
     real(dp) :: eps=0.1_dp
     logical :: compute_inverse_components=.false.
     real(dp), allocatable :: components_(:,:),inverse_components_(:,:)
@@ -212,12 +214,13 @@ contains
     input%dense=x
     z=self%map_storage(input)
   end function
-  function projection_fit_mixed_dense(self,x)result(z)
+  function projection_fit_mixed_dense(self,x,random_state)result(z)
     class(gaussian_random_projection),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),intent(in)::x(:,:)
     type(composition_matrix)::input,z
     input%dense=x
-    call self%fit_storage(input)
+    call self%fit(x,random_state)
     z=self%map_storage(input)
   end function
   function projection_mixed_csr(self,x)result(z)
@@ -227,12 +230,13 @@ contains
     input%sparse=x
     z=self%map_storage(input)
   end function
-  function projection_fit_mixed_csr(self,x)result(z)
+  function projection_fit_mixed_csr(self,x,random_state)result(z)
     class(gaussian_random_projection),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix),intent(in)::x
     type(composition_matrix)::input,z
     input%sparse=x
-    call self%fit_storage(input)
+    call self%fit(x,random_state)
     z=self%map_storage(input)
   end function
   impure elemental integer(int64) function jl_integer(n_samples,eps) result(n)
@@ -268,7 +272,6 @@ contains
     call require(self%n_components>=0,'projection n_components must be nonnegative')
     call require(ieee_is_finite(self%eps),'projection eps must be finite')
     call require(self%eps>0,'projection eps must be positive')
-    call require(self%random_state>=0,'projection random_state must be nonnegative')
     self%n_features_in_=n_features
     self%n_components_=self%n_components
     if(self%n_components==0) then
@@ -279,11 +282,12 @@ contains
     end if
     if(allocated(self%inverse_components_)) deallocate(self%inverse_components_)
   end subroutine
-  subroutine projection_fit(self,x)
+  subroutine projection_fit(self,x,random_state)
     class(gaussian_random_projection), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
     call check_x(x);call projection_setup(self,size(x,1),size(x,2))
-    call self%make_components()
+    call self%make_components(random_state)
   end subroutine
   subroutine check_projection_csr(x)
     type(csr_matrix), intent(in) :: x
@@ -291,36 +295,49 @@ contains
     call require(x%n_rows>0.and.x%n_cols>0,'projection CSR input must be nonempty')
     call require(all(ieee_is_finite(x%data)),'projection CSR input contains NaN or infinity')
   end subroutine
-  subroutine projection_fit_csr(self,x)
+  subroutine projection_fit_csr(self,x,random_state)
     class(gaussian_random_projection), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix), intent(in) :: x
     call check_projection_csr(x);call projection_setup(self,x%n_rows,x%n_cols)
-    call self%make_components()
+    call self%make_components(random_state)
   end subroutine
-  subroutine gaussian_components(self)
+  subroutine gaussian_components(self,random_state)
     class(gaussian_random_projection), intent(inout) :: self
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(legacy_random_state),target::local
+    type(legacy_random_state),pointer::active
     real(dp) :: scale
     integer :: i,j
-    call rng%seed(self%random_state)
+    if(present(random_state))then
+      active=>random_state
+    else
+      call seed_legacy_uint32(local,self%random_state);active=>local
+    end if
     if(allocated(self%components_)) deallocate(self%components_)
     allocate(self%components_(self%n_components_,self%n_features_in_))
     scale=1/sqrt(real(self%n_components_,dp))
     do i=1,self%n_components_
       do j=1,self%n_features_in_
-        self%components_(i,j)=scale*rng%normal()
+        self%components_(i,j)=scale*active%normal()
       end do
     end do
     if(self%compute_inverse_components) self%inverse_components_=pseudoinverse(self%components_)
   end subroutine
-  subroutine sparse_components(self)
+  subroutine sparse_components(self,random_state)
     class(sparse_random_projection), intent(inout) :: self
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(legacy_random_state),target::local
+    type(legacy_random_state),pointer::active
     real(dp) :: magnitude
     integer :: i,j,p,sign,offset
     integer(int64) :: total
     type(sampled_columns), allocatable :: indices(:)
-    call rng%seed(self%random_state)
+    if(present(random_state))then
+      active=>random_state
+    else
+      call seed_legacy_uint32(local,self%random_state);active=>local
+    end if
     call require(ieee_is_finite(self%density),'projection density must be finite')
     call require(self%density==-1.or.(self%density>0.and.self%density<=1),'projection density must be in (0,1] or -1')
     self%density_=self%density;p=self%n_features_in_
@@ -340,7 +357,7 @@ contains
       offset=1
       do i=1,self%n_components_
         do j=1,p
-          sign=2*legacy_binomial(1,.5_dp,rng)-1
+          sign=2*legacy_binomial(1,.5_dp,active)-1
           if(self%store_sparse_components) then
             self%components_csr_%indices(offset)=j
             self%components_csr_%data(offset)=magnitude*sign;offset=offset+1
@@ -352,8 +369,8 @@ contains
     else
       allocate(indices(self%n_components_))
       do i=1,self%n_components_
-        j=legacy_binomial(p,self%density_,rng)
-        indices(i)%values=sample_indices(p,j,rng)
+        j=legacy_binomial(p,self%density_,active)
+        indices(i)%values=sample_indices(p,j,active)
       end do
       if(self%store_sparse_components) then
         total=0
@@ -366,7 +383,7 @@ contains
       offset=1
       do i=1,self%n_components_
         do j=1,size(indices(i)%values)
-          sign=2*legacy_binomial(1,.5_dp,rng)-1
+          sign=2*legacy_binomial(1,.5_dp,active)-1
           if(self%store_sparse_components) then
             self%components_csr_%indices(offset)=indices(i)%values(j)
             self%components_csr_%data(offset)=magnitude*sign;offset=offset+1
@@ -576,17 +593,19 @@ contains
       if(pass==1) allocate(z%indices(int(total)),z%data(int(total)))
     end do
   end function
-  function projection_fit_sparse_output(self,x) result(z)
+  function projection_fit_sparse_output(self,x,random_state) result(z)
     class(sparse_random_projection), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix), intent(in) :: x
     type(csr_matrix) :: z
-    call self%fit(x);z=self%transform_sparse(x)
+    call self%fit(x,random_state);z=self%transform_sparse(x)
   end function
-  function projection_fit_transform_csr(self,x) result(z)
+  function projection_fit_transform_csr(self,x,random_state) result(z)
     class(gaussian_random_projection), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix), intent(in) :: x
     real(dp), allocatable :: z(:,:)
-    call self%fit(x);z=self%transform(x)
+    call self%fit(x,random_state);z=self%transform(x)
   end function
   function projection_inverse_csr(self,z) result(x)
     class(gaussian_random_projection), intent(in) :: self
@@ -612,11 +631,12 @@ contains
     end if
     call ieee_set_status(status)
   end function
-  function projection_fit_transform(self,x) result(z)
+  function projection_fit_transform(self,x,random_state) result(z)
     class(gaussian_random_projection), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
-    call self%fit(x); z=self%transform(x)
+    call self%fit(x,random_state); z=self%transform(x)
   end function
   function projection_inverse(self,z) result(x)
     class(gaussian_random_projection), intent(in) :: self

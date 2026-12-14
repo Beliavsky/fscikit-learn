@@ -24773,3 +24773,77 @@ Reproduce with `validation/build_count_sketch_state.py`,
 Compact evidence is retained under `validation/results/count_sketch_state`.
 The independent audit verified 535 input hashes, 20 evidence files, pinned
 Source/FFT/RNG fingerprints, raw/retained counts, scratch hashes and cleanup.
+
+
+## Random projections: mutable RNGs and uint32 seeds (2026-12-14)
+
+`gaussian_random_projection` and `sparse_random_projection` now accept an explicit
+mutable `legacy_random_state` on dense/CSR `fit` and `fit_transform`, both
+`fit_transform_mixed` bindings, and the sparse class's `fit_transform_sparse`
+adapter. The shared integer seed field is now integer(int64), covering sklearn's
+uint32 range 0..4294967295. Existing integer assignments, constructor argument
+order and deterministic seed-zero default remain valid.
+
+```fortran
+use sklearn_legacy_rng, only: legacy_random_state, seed_legacy_uint32
+use, intrinsic :: iso_fortran_env, only: int64
+type(legacy_random_state) :: rng
+call seed_legacy_uint32(rng, 4294967295_int64)
+call gaussian%fit(x_dense, random_state=rng)
+z = sparse%fit_transform(x_csr, random_state=rng)
+```
+
+Pass the same seeded object on subsequent fits to continue its stream. It takes
+precedence over the integer field for that call and is not stored as a pointer
+in the fitted model. Calls without it restart from the field seed. Gaussian
+components consume C-order normal draws; sparse components retain the existing
+binomial/column-selection phase followed by sign draws. Sparse sampling
+preserves Gaussian caches while advancing the underlying integer/uniform stream.
+Transforms and inverse computations consume no draws. Component-storage flags,
+mixed/sparse result adapters, automatic dimension selection and inverse caches
+retain their existing contracts. The fixed composition-protocol fitting methods
+continue to use integer-field configuration; explicit state is supplied through
+the direct methods listed above.
+
+Original MIT adapters and existing upstream BSD notices remain, with no new
+external dependency. Successful-call state continuation is separate from the
+existing terminating input diagnostics; failed-call RNG continuation is not
+exposed by that API. Numerical transform/inverse differences are recorded
+separately from exact component/storage/state comparisons.
+
+Checked validation passed seven native suites. Unmodified sklearn 1.6.1
+comparison covered 3,636 configurations / 7,272 fitted stages / 79,992 raw
+result groups with zero differences. Component entries, CSR component storage,
+fitted metadata and normal/uniform/raw uint32 continuation probes matched
+exactly; train/query/inverse coordinates matched at rtol=atol=3e-8. Cases cover
+shared streams across both projection classes, warm Gaussian caches, explicit
+state precedence, integer resets, maximum uint32 seeds, automatic dimensions,
+dense/canonical/raw CSR layouts, mixed outputs, changed dimensions on refit,
+and sparse densities from 1e-310 through one. Global NumPy state was preserved;
+the native unit also checks intrinsic Fortran RNG preservation. No signs,
+bases, Source outputs or numerical certificates were substituted.
+
+Unchanged retained validators passed 45,424 result groups and 174 rejection
+checks across 808 dense-input fixtures and 800 CSR-input fixtures, each checked
+with dense and CSR component storage. All 728 projection composition cases and
+236 kernel-feature composition cases passed, including nested pipelines,
+feature unions, column transformers and searches. Sixteen additional
+Source/native seed-bound rejection cases passed.
+
+A mutable-state sparse projection of a 128-by-200,000 CSR design into 64
+components passed at peak working set 10,739,712 bytes (about 10.2 MiB), avoiding
+a 204,800,000-byte dense design and 102,400,000-byte dense component matrix.
+The owned temporary workspace was removed after validation: 3,352 files /
+303,170,169 bytes. Compact reports and hashes of all 2,894 composition scratch
+artifacts remain under validation/results/projection_state.
+
+Reproduce with validation/build_projection_state.py,
+validation/check_projection_state.py and validation/audit_projection_state.py.
+The checker can reuse a completed zero-difference state grid with --reuse-state
+only after verifying its Source/validator and executable hashes. The retained
+seeded validator also requires the NumPy v2.2.6 reference files distributions.c
+and legacy-distributions.c under validation/results/tools with the
+numpy-2.2.6- prefix. These small reference inputs were restored from the pinned
+NumPy release after cleanup; their hashes are retained in the seeded reports.
+The independent audit verified 538 input hashes, 27 evidence files, exact case
+counts, retained checks, memory limits, scratch hashes and workspace removal.
