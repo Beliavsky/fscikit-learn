@@ -5829,3 +5829,13 @@ LICENSES/numpy-COPYING applies to the referenced dispatch. The integration
 reuses existing attributed OpenBLAS 0.3.29 DDOT and GEMV translations, including
 scalar AXPY behavior, with their retained BSD notices. No new upstream kernel
 bodies or runtime dependency are added.
+
+
+### RidgeCV eigen/covariance product integration
+
+The MIT spectral integration reuses the NumPy/OpenBLAS layout adapters for
+Gram projections and dual products, covariance solves and dense coefficient
+recovery. An original adapter follows sklearn 1.6.1 `_decomp_diag`, retaining
+NumPy 2.2.6 strided-factor reduction and separate product rounding. Existing
+sklearn, NumPy and OpenBLAS BSD notices in LICENSES are retained. No new
+upstream kernel bodies or runtime dependency are added.

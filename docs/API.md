@@ -25357,3 +25357,86 @@ the small standalone check and removes its owned workspace. The independent
 audit passed 603 input hashes, 63 evidence files, direct/preflight provenance,
 both raw change sets, retained contracts, IEEE checks, memory and cleanup.
 This addition does not change estimator-name coverage.
+
+
+## RidgeCV eigen/covariance NumPy products (2026-12-14)
+
+Dense eigen-mode and sparse Gram/covariance leave-one-out RidgeCV now use the
+validated NumPy layout adapter for Gram target/intercept projections, Gram dual
+products, covariance inverse-times-RHS products and dense coefficient recovery.
+Final intercept reconstruction uses DDOT lanes. The Gram inverse diagonal uses
+an internal ridge_eigen_diagonal adapter for sklearn 1.6.1 _decomp_diag: square
+then multiply, followed by strided column-order accumulation for F-contiguous
+factor rows. A singleton contiguous row uses pairwise summation. Empty
+contractions and signed zeros follow the reference reduction. A VOLATILE
+intermediate separates product rounding from addition under optimization.
+
+Integration remains MIT with retained sklearn, NumPy and OpenBLAS BSD notices.
+No estimator name, public parameter or runtime dependency is added. Covariance
+matrix construction, batched leverage products, eigenbasis arithmetic and
+storage-specific sparse ordering retain their separately documented fidelity
+limits; this entry does not claim complete spectral equivalence.
+
+A fresh checked fpm consumer passed twenty native suites. Dedicated tests cover
+sequential versus pairwise cancellation, empty inputs, factor preservation and
+initially clear IEEE flags for dense Gram, CSR Gram and CSR covariance fits,
+with both intercept settings. The clear-state regression passes against the
+former module as well, retaining existing behavior.
+
+Direct _RidgeGCV._decomp_diag comparison covered 1,552 cases per library, including
+singletons, rectangular factors, empty dimensions, block boundaries, normal,
+offset/cancellation, tiny/large, signed-zero and nonfinite data. Both the checked
+adapter and the adapter compiled with -O3 -march=native matched every case;
+both aggregate output hashes equal the reference. These libraries link the
+same checked dependency archives. The retained 6,592 NumPy matvec cases also
+matched, including identical output hashes. The reference profile remains
+sklearn 1.6.1 / NumPy 2.2.6 / OpenBLAS 0.3.29 SkylakeX for matrix-vector products.
+
+The previous spectral module from commit 77dab108 was linked against the same
+checked dependencies. The original raw grid covered 1,528 configurations /
+11,628 groups: both binaries accepted all 1,292 Source-accepted cases and matched
+236 rejection cases. Differences fell 415 -> 265: 170 resolved, 20 introduced
+and 245 retained. The twenty introduced groups affect four covariance-mode
+fits: two two-row deficient designs and two zero-weight designs, each with raw
+CSR/CSC storage. They comprise four groups each of coefficients, intercepts,
+alpha selection, training predictions and query predictions; all have matching
+nonfinite patterns. They are retained as numerical gaps, not declared equivalent.
+
+Independent reprobes, retained in introduced_scores.json, show Source candidate
+score spreads below 7e-15 in these four cases (maximum 6.696032617270475e-15).
+The current binary selects alpha .1 instead of Source's 10 for the deficient
+pair, and 1 instead of .1 for the zero-weight pair. Small score perturbations
+can therefore change coefficients and predictions materially. The independent
+audit recomputes the frozen Source oracle and verifies input hashes, score
+values and exact selection consistency. No approximate alpha tie rule is added.
+Current original differences span normal (60), deficient (10), zero weights
+(18), offsets (105), tiny scale (27), large scale (44) and constant designs (1).
+
+The larger grid covered 384 accepted configurations / 3,456 groups. Differences
+fell 619 -> 591: 33 resolved, five introduced and 586 retained. The introduced
+groups are two training and three query prediction groups across four
+uncentered offset configurations; no new alpha or coefficient groups differ.
+All remaining larger-grid differences involve offsets. Existing tolerances,
+exact alpha comparison, raw nonfinite patterns and unmodified reference results
+are retained; no Source factors, bases, signs or outputs are substituted.
+
+All 14,726 retained groups / 23 rejection cases passed before and after: 792
+mode, 480 weight, 300 scorer and 137 result/lifecycle configurations. Sparse
+128-by-200,000 Gram and 200,000-by-4 covariance fits passed at peak working set
+58,155,008 bytes (about 55.5 MiB), below 128 MiB and avoiding a 204,800,000-byte
+dense design. Removed the owned workspace: 521 files / 681,786,475 bytes.
+Compact reports, score reprobes and 32 retained scratch hashes remain under
+validation/results/ridge_cv_eigen_products.
+
+Reproduce with validation/fetch_numpy_matvec_reference.py, then
+validation/build_ridge_cv_eigen_products.py, then
+validation/probe_ridge_eigen_selection.py before
+validation/check_ridge_cv_eigen_products.py and
+validation/audit_ridge_cv_eigen_products.py. The independent audit passed 607
+input hashes and 67 evidence files, both diagonal build profiles, matvec evidence,
+raw change sets, score reprobes, retained contracts, IEEE status, memory and
+cleanup. This addition does not change estimator-name coverage.
+
+The score prober must run while the freshly built executables still exist,
+before checker cleanup. Its --verify-only option verifies retained oracle
+values, request hashes and recorded binary identities after cleanup.

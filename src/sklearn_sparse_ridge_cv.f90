@@ -5,6 +5,8 @@ module sklearn_sparse_ridge_cv
   use sklearn_ridge_sparse_moments,only:ridge_row_scale,ridge_sparse_product,ridge_sparse_mean,ridge_numpy_sum
   use sklearn_ridge_preprocess,only:ridge_target_mean,ridge_dense_means
   use sklearn_blas_reduction,only:ddot_lanes
+  use sklearn_numpy_matvec,only:numpy_matvec
+  use sklearn_ridge_eigen_diagonal,only:ridge_eigen_diagonal
   use sklearn_common,only:dp,require,check_x
   use sklearn_sparse,only:csr_matrix
   use sklearn_linear_model,only:linear_regression
@@ -160,13 +162,13 @@ contains
     intercept_dim=0
     if(model%fit_intercept)then
       if(gram)then
-        projected=matmul(transpose(q),sw/sqrt(scale_mass))
+        projected=numpy_matvec(q,sw/sqrt(scale_mass),transposed=.true.)
         intercept_dim=maxloc(abs(projected),dim=1)
       else
         intercept_dim=maxloc(abs(q(d,:)),dim=1)
       endif
     endif
-    if(gram)rhs=matmul(transpose(q),b)
+    if(gram)rhs=numpy_matvec(q,b,transposed=.true.)
     allocate(scores(size(alphas)))
     if(present(cv_results))allocate(cv_results(n,size(alphas)))
     best=1
@@ -180,9 +182,9 @@ contains
         endif
       endif
       if(gram)then
-        dual=matmul(q,inverse*rhs);diagonal=matmul(q*q,inverse)
+        dual=numpy_matvec(q,inverse*rhs);diagonal=ridge_eigen_diagonal(q,inverse)
       else
-        a=matmul(q*spread(inverse,1,d),transpose(q));beta=matmul(a,rhs)
+        a=matmul(q*spread(inverse,1,d),transpose(q));beta=numpy_matvec(a,rhs,c_order=.true.)
         center=0;if(model%fit_intercept)center=ddot_lanes(xm,beta(:p))
         do i=1,n
           dot_value=0;row=0
@@ -221,7 +223,7 @@ contains
       endif
       best=l
       if(present(dense))then
-        best_coef=matmul(transpose(centered),dual)
+        best_coef=numpy_matvec(centered,dual,transposed=.true.,c_order=.true.)
       else
         best_coef=0
         do i=1,n
@@ -232,7 +234,7 @@ contains
       endif
     enddo
     alpha_best=alphas(best);best_score=scores(best)
-    model%coef_=best_coef;model%intercept_=ym-dot_product(xm,best_coef);model%rank_=0
+    model%coef_=best_coef;model%intercept_=ym-ddot_lanes(xm,best_coef);model%rank_=0
     call ieee_set_status(saved_status)
   end subroutine
 end module

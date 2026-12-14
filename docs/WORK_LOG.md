@@ -27241,3 +27241,42 @@ and 32 scratch hashes retained. Independent audit passed 603 input hashes and
 IEEE status, memory and cleanup. Reproduce with fetch_numpy_matvec_reference,
 build/check/audit_ridge_cv_matvec and optional probe_numpy_matvec scripts.
 Broader translation goal remains active; local commit only, no push.
+
+
+## 2026-12-14: RidgeCV eigen/covariance NumPy products
+
+Integrated NumPy layout dispatch into Gram projections/duals, covariance beta,
+dense coefficient recovery and DDOT intercept reconstruction. Added MIT
+sklearn _decomp_diag adapter with strided F-factor reduction, singleton pairwise
+sum, empty/zero semantics and a VOLATILE separately rounded product. Existing
+BSD attribution retained; no estimator name, public parameter or dependency.
+
+Fresh checked fpm consumer passed 20 suites. Both checked and optimized
+(-O3 -march=native) diagonal adapters matched all 1,552 direct cases, including
+identical aggregate output hashes. All 6,592 retained matvec cases also matched.
+Current and baseline retain clear IEEE flags/halting modes across dense/CSR Gram
+and covariance fits, with both intercept settings.
+
+Original raw grid: 1,528 cases / 11,628 groups, 1,292 accepted and 236 matching
+rejections. Differences 415 -> 265: 170 resolved, 20 introduced, 245 retained.
+Introduced groups affect four raw CSR/CSC covariance cases (deficient/zero-weight),
+with alpha, coefficient, intercept and prediction differences. Independent
+score reprobes retained in introduced_scores.json: maximum Source candidate
+spread 6.696032617270475e-15, exact alpha choices differ. Material model changes
+remain gaps; no epsilon tie heuristic or reference-output substitution.
+Larger grid: 384 accepted cases / 3,456 groups; 619 -> 591 differences, 33 resolved,
+five introduced uncentered-offset prediction groups, 586 retained.
+
+All 14,726 retained groups / 23 rejection cases passed before and after.
+Sparse wide/tall memory peak 58,155,008 bytes, below 128 MiB and avoiding a
+204,800,000-byte dense design. Removed owned workspace: 521 files / 681,786,475
+bytes; compact reports, score reprobes and 32 scratch hashes retained. Independent
+audit passed 607 input hashes / 67 evidence files, both profiles, raw changes,
+recomputed Source score evidence, retained checks, IEEE, memory and cleanup.
+Reproduce with fetch_numpy_matvec_reference and build/check/audit_ridge_cv_eigen_products.
+Broader translation goal stays active; local commit only, no push.
+
+Score-evidence reproduction: run probe_ridge_eigen_selection.py after the
+builder and before the checker removes executables. The producer follows the
+independent inline reprobe procedure used for this validation; --verify-only
+was run against the retained data after cleanup.

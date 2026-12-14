@@ -1,5 +1,13 @@
 # Translation coverage
 
+RidgeCV Gram/covariance products now share NumPy layout dispatch, with explicit
+strided-factor diagonal reduction. Twenty native suites, both 1,552-case
+diagonal profiles, 6,592 matvec cases and all 14,726 retained groups passed.
+Original raw differences fell 415 to 265 and larger-grid differences 619 to 591;
+25 introduced groups remain explicit, including four near-tied alpha selections.
+See the eigen/covariance NumPy products section of API.md for qualifications,
+score reprobes, remaining gaps, memory and cleanup.
+
 Dense RidgeCV SVD now uses NumPy C/F/singleton matrix-vector dispatch. All 6,592
 direct cases matched with identical output hashes, and eighteen native suites
 passed. Original raw differences fell 47 to 26; the extended grid improved
