@@ -5809,3 +5809,12 @@ NumPy 2.2.6 weighted averages and contiguous pairwise sums. Dense multi-column
 means follow C-contiguous sample-axis accumulation; targets and single columns
 use pairwise reductions. Existing sklearn and NumPy BSD notices in LICENSES
 apply to the referenced algorithms; no additional runtime dependency is added.
+
+
+### Dense RidgeCV SVD reduction integration
+
+The MIT dense leave-one-out integration reuses the attributed NumPy/sklearn
+preprocessing adapters and OpenBLAS DDOT lanes for intercept normalization.
+Default-error scores use NumPy-style contiguous pairwise sums. Existing
+NumPy, scikit-learn and OpenBLAS BSD notices are retained in LICENSES; no
+new upstream source bodies or runtime dependency are added.

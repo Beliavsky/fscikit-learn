@@ -27178,3 +27178,34 @@ translation remains active; local commit only, no push.
 
 Direct-grid terminology clarification: constant weights were supplied as a
 uniform vector; the new direct grid did not exercise the scalar public API.
+
+
+## 2026-12-14: Dense RidgeCV SVD preprocessing and error reductions
+
+Integrated the validated NumPy-style target/weight/dense means into dense
+vector-target SVD leave-one-out fitting. Default squared-error scores use
+pairwise sums; intercept normalization reuses OpenBLAS DDOT lanes. Retained
+strided leverage summation and exact alpha selection. MIT integration with
+existing upstream BSD notices; no estimator name or runtime dependency added.
+Moved the IEEE save/quiet region before preprocessing. The new initially-clear
+flag test passes both intercept settings against current code and fails with
+the expected diagnostic against the former module from e820e631.
+
+Fresh checked fpm validation passed 17 native suites. Original public grid:
+908 configurations, 692 accepted and 216 matching rejections, 6,228 groups;
+54 -> 47 raw differences, seven constant-design alpha selections resolved,
+none introduced. Two existing extreme nonfinite-pattern groups remain.
+Extended grid: 432 configurations, 360 accepted and 72 matching rejections,
+3,240 groups; 300 -> 294 differences, six resolved across five weighted offset
+cases, none introduced. All remaining extended differences involve uncentered
+offset fits; all accepted intercept fits matched the checked fields.
+No reference output/basis substitution, relaxed tolerance or alpha tie heuristic.
+
+All 14,726 retained groups / 23 rejection cases passed before and after.
+Wide 8-by-32,768 forced-SVD fit peaks at 23,097,344 bytes, below 128 MiB and
+avoiding 8,589,934,592-byte feature-square storage. Removed owned workspace:
+489 files / 653,680,482 bytes; retain compact reports and 32 scratch hashes.
+Independent audit passed 592 input hashes, 56 evidence files, raw changes,
+retained contracts, baseline/current IEEE regression, memory and cleanup.
+Reproduce with build/check/audit_ridge_cv_svd_reductions scripts. Full sklearn
+translation goal remains active. Local commit only; no push.

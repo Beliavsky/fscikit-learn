@@ -6,6 +6,9 @@ module sklearn_weighted_linear
   use sklearn_named_metrics,only:is_regression_scorer,named_regression_score
   use sklearn_nnls, only: positive_least_squares
   use sklearn_economy_svd,only:economy_svd_right
+  use sklearn_ridge_preprocess,only:ridge_target_mean,ridge_dense_means
+  use sklearn_ridge_sparse_moments,only:ridge_numpy_sum
+  use sklearn_blas_reduction,only:ddot_lanes
   use,intrinsic::ieee_exceptions
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient,ieee_total,ieee_mean
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
@@ -131,13 +134,17 @@ contains
       call require(all(sample_weight>=0),'RidgeCV sample weights must be nonnegative')
       w=sample_weight
     end if
-    total=ieee_total(w);sw=sqrt(w)
+    call ieee_get_status(saved_status);call ieee_set_halting_mode(ieee_all,.false.)
+    total=ridge_numpy_sum(w);sw=sqrt(w)
     call require(ieee_is_finite(total),'RidgeCV weight sum must be finite')
     xm=0;ym=0
     if(model%fit_intercept)then
       call require(total>0,'RidgeCV needs positive total weight')
-      do j=1,p;xm(j)=ieee_mean(x(:,j),w);end do
-      ym=ieee_mean(y,w)
+      if(present(sample_weight))then
+        xm=ridge_dense_means(x,w);ym=ridge_target_mean(y,w)
+      else
+        xm=ridge_dense_means(x);ym=ridge_target_mean(y)
+      end if
     end if
     do i=1,n
       b(i)=ieee_product(ieee_difference(y(i),ym),sw(i))
@@ -151,13 +158,12 @@ contains
     cutoff=epsilon(1._dp)*max(n,p)*maxval(s);model%rank_=count(s>cutoff)
     intercept_dim=0
     if(model%fit_intercept)then
-      alignment=abs(matmul(sw/sqrt(dot_product(sw,sw)),u))
+      alignment=abs(matmul(sw/sqrt(ddot_lanes(sw,sw)),u))
       intercept_dim=maxloc(alignment,dim=1)
       if(s(intercept_dim)>cutoff)model%rank_=max(0,model%rank_-1)
     end if
     ! Match sklearn's augmented design and reciprocal subtraction, including
     ! observable cancellation and undefined singleton leave-one-out ratios.
-    call ieee_get_status(saved_status);call ieee_set_halting_mode(ieee_all,.false.)
     s=s*s;projection=matmul(transpose(u),b)
     allocate(inverse(size(s)),scores(size(alphas)))
     if(present(cv_results))allocate(cv_results(n,size(alphas)))
@@ -170,7 +176,7 @@ contains
       if(criterion=='auto')then
         errors=(dual/diagonal)**2
         if(present(cv_results))cv_results(:,j)=errors
-        score=-ieee_mean(errors)
+        score=-ridge_numpy_sum(errors)/real(n,dp)
       else
         do i=1,n
           ratio=dual(i)/diagonal(i);predictions(i)=b(i)-ratio

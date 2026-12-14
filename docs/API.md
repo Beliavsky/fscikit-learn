@@ -25218,3 +25218,68 @@ The independent audit passed 595 input hashes and 54 evidence files, exact
 preprocessing evidence, both raw change sets, retained contracts, LAPACK
 provenance, memory checks and cleanup. NumPy's average/mean source bodies and
 compiled reduction implementation are fingerprinted in preprocessing evidence.
+
+
+## Dense RidgeCV SVD preprocessing and error reductions (2026-12-14)
+
+Dense vector-target RidgeCV leave-one-out SVD now shares the NumPy-style target,
+weight-total and dense feature-mean adapters used by the spectral paths. This
+implements the dense SVD preprocessing follow-up described in the preceding
+entry. Contiguous target and default squared-error averages use pairwise sums;
+dense multi-column feature means follow the documented C-contiguous reference
+layout. Intercept-vector normalization reuses the attributed OpenBLAS DDOT lanes.
+The leverage-diagonal reduction keeps its strided-row summation, corresponding
+to the Fortran-contiguous factors returned by SciPy SVD. No epsilon-based alpha
+tie rule is introduced. The integration is MIT with existing NumPy, sklearn
+and OpenBLAS BSD notices, and adds no estimator type or runtime dependency.
+
+IEEE state is saved before preprocessing, and the quiet arithmetic region now
+includes means and square-root weights. The original state is restored on normal
+return. Previously the save occurred after preprocessing/SVD and could retain
+newly raised inexact flags. A new native test starts with every flag clear,
+uses irrational square-root weights, and checks flags and halting modes after
+both intercept settings. It passes against the current binary; linked against
+the former weighted module, the same test fails the clear-flags assertion with
+the expected library diagnostic. The old failure is retained as regression
+evidence, not counted as a current native-suite failure.
+
+A fresh checked fpm consumer passed seventeen native suites. The former weighted
+module from commit e820e631 was linked against the same checked dependencies.
+The unchanged original grid covered 908 configurations: 692 Source-accepted
+fits and 216 matching rejections, with 6,228 raw groups. Differences fell
+54 -> 47: seven resolved, none introduced and 47 retained. All seven resolved
+groups are alpha selections on constant 9-by-9 or 12-by-4 designs. Remaining
+groups span normal (5), rank-deficient (5), constant (10), offset (10) and extreme
+scale (17) inputs. The two previously recorded extreme nonfinite-pattern
+mismatches remain; they are not declared equivalent.
+
+An extended grid covered 432 configurations with lengths 8, 9, 17, 127, 128,
+129 and 257, narrow and 9-by-17 wide designs, two seeds, both intercept settings,
+unweighted/vector/scalar weights, default/negative-MSE scoring and normal/offset
+inputs. Both binaries accepted all 360 Source-accepted cases and matched all
+72 scalar-weight/named-scorer rejections. Among 3,240 groups, differences fell
+300 -> 294: six resolved, none introduced and 294 retained. Four stored-result
+and two score groups were resolved across five weighted offset configurations.
+All accepted fits with an intercept in this grid match the checked raw fields.
+All remaining differences are offset cases without an intercept, including
+three alpha groups; their nonfinite patterns match. These remaining uncentered
+coefficient/prediction and selection differences require further backend work.
+All comparisons retain the existing tolerances and exact alpha comparison;
+reference outputs, signs and bases were not substituted.
+
+All 14,726 retained groups / 23 rejection cases passed before and after: 792
+mode, 480 weight, 300 scorer and 137 stored-result/lifecycle configurations.
+A weighted forced-SVD fit of an 8-by-32,768 design with both intercept settings
+passed at peak working set 23,097,344 bytes (about 22.0 MiB), below the 128 MiB
+limit and avoiding 8,589,934,592 bytes of feature-square storage. Removed the
+owned temporary workspace after validation: 489 files / 653,680,482 bytes.
+Compact evidence and 32 retained scratch hashes remain under
+validation/results/ridge_cv_svd_reductions.
+
+Reproduce with validation/build_ridge_cv_svd_reductions.py,
+validation/check_ridge_cv_svd_reductions.py and
+validation/audit_ridge_cv_svd_reductions.py. The independent audit verified
+592 input hashes, 56 evidence files, both raw change sets, retained contracts,
+the baseline/current IEEE regression, memory and cleanup. The Python executable
+and NumPy average/mean source bodies are fingerprinted alongside the reference
+scripts and compiled numerical libraries.

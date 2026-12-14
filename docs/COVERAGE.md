@@ -1,5 +1,12 @@
 # Translation coverage
 
+Dense RidgeCV SVD now shares NumPy preprocessing/error reductions and preserves
+IEEE flags from before preprocessing. Seventeen native suites passed, including
+a clear-flags regression that the old module fails. Original raw differences
+fell 54 to 47; the extended grid improved 300 to 294, with none introduced in
+either grid. All 14,726 retained groups passed. See the dense SVD preprocessing
+section of API.md for remaining uncentered/degenerate gaps, memory and cleanup.
+
 Spectral RidgeCV preprocessing now matches NumPy target/weight reductions and
 dense C-layout feature means. All 6,480 direct preprocessing groups and sixteen
 native suites passed. A larger public grid improved 699 to 631 raw differences,
