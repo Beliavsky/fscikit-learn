@@ -26435,3 +26435,54 @@ its owned temporary workspace.
 
 Cleanup removed 421 temporary files / 204,316,162 logical bytes.
 Independent audit verified 527 inputs and 188 evidence files.
+
+
+## 2026-12-13: IncrementalPCA economy updates and statistics order
+All `incremental_pca` batch updates now use economy LAPACK DGESDD directly on
+the augmented update matrix, with Source's right-vector sign convention. This
+replaces both the former transposed-wide Jacobi path and its near-square path;
+null vectors come from LAPACK rather than coordinate-basis completion. The
+mean-correction row follows the reference expression, including equal-mean cases.
+
+Finite unweighted statistics follow sklearn 1.6.1 `_incremental_mean_and_var`
+operation order: new sums, corrected two-pass batch variance, old/new count ratio,
+and the reference variance correction. Contiguous feature reductions and scalar
+variance totals use NumPy pairwise order. CSC batches retain their column-major
+reduction semantics instead of inheriting CSR behavior. Public method signatures
+and sparse partial_fit rejection remain unchanged.
+
+Dense/CSR projection uses Source's C-input reduction paths; CSC batches use the
+column-major single-component GEMV route where needed. Dense inverse_transform
+scales components before multiplication, accepts nonfinite latent coordinates
+and empty batches as Source does, and preserves full IEEE status. This includes
+undefined whitening following an initial singleton batch. Dense transform also
+preserves full IEEE status; generative covariance/precision formulas are unchanged.
+
+Checked verification passed eleven native suites and 264 retained fitting
+groups. The new unmodified Source grid covers 504 configurations / 1,008 fitted
+states / 11,088 groups. Means, variances and fitted metadata matched exactly in
+that grid; spectra, explained variances, ratios and noise matched within the
+comparison tolerance. There are 163 retained component/projection/inverse
+comparison differences, including nonunique initial null directions and
+whitening sensitivity. The existing 192-case boundary grid retains its 16
+large-offset whitened train/query differences; general coordinate parity is
+not claimed. No Source rotations or spectra were replaced in these references.
+
+All 960 raw CSC storage cases matched their expected outcomes (768 fits and
+192 finite-input rejections), and all 144 fitted covariance/precision cases
+passed across dense, CSR and explicitly streamed fitting. Four 12-by-32768
+fits/streams, with whitening on/off and a singleton update, matched Source at
+3e-6 relative/absolute tolerance and peaked below 32 MB working set. The earlier
+wide path already avoided feature-square storage; this update preserves that
+property while matching the reference SVD orientation and statistics algorithm.
+Only checked builds were run.
+
+Reproduce with `python validation/build_ipca_economy.py`, followed by
+`python validation/check_ipca_economy.py` and
+`python validation/audit_ipca_economy.py`. Evidence remains under
+`validation/results/ipca_economy`. Boundary arrays are losslessly compressed,
+the CSC oracle retains compact failures rather than per-case files, and
+successful validation removes the owned temporary build workspace.
+
+Cleanup removed 477 temporary files / 320,470,482 logical bytes.
+Independent audit verified 539 inputs and 33 evidence files.

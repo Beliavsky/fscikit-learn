@@ -1,5 +1,11 @@
 # Translation coverage
 
+IncrementalPCA now uses economy LAPACK updates and Source statistics order,
+including CSC column-layout reductions and singleton inverse handling. Checked
+verification records 163 raw state/projection differences and the existing 16
+large-offset boundary cases separately; all 960 CSC storage cases and 144 fitted
+probability cases matched. See the IncrementalPCA economy section of API.md.
+
 PLSSVD now accepts zero/deficient cross-covariance with economy LAPACK factors.
 PLSCanonical SVD and shared PLS/CCA pseudoinverses use thin factors with their
 Source cutoffs. Checked validation retains 202 raw PLSSVD comparison differences

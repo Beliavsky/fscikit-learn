@@ -1,7 +1,9 @@
 ! IncrementalPCA update follows sklearn 1.6.1 decomposition/_incremental_pca.py.
 ! Upstream BSD notice: LICENSES/scikit-learn-COPYING; original contributions MIT.
 module sklearn_incremental_pca
-  use sklearn_common, only: dp,require,check_x,dense_svd
+  use sklearn_common, only: dp,require,check_x
+  use sklearn_economy_svd,only:economy_svd_right
+  use sklearn_pca_product,only:pca_project,pca_product
   use sklearn_sparse, only: csr_matrix
   use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_ieee_math, only: ieee_quotient
@@ -48,7 +50,7 @@ contains
     class(incremental_pca),intent(inout)::self
     type(csc_matrix),intent(in)::x
     type(csr_matrix)::rows
-    rows=csc_rows(x);call self%fit(rows)
+    rows=csc_rows(x);call fit_rows_core(self,rows,.true.)
   end subroutine
   subroutine partial_fit_csc(self,x)
     class(incremental_pca),intent(inout)::self
@@ -60,7 +62,7 @@ contains
     type(csc_matrix),intent(in)::x
     type(csr_matrix)::rows
     real(dp),allocatable::z(:,:)
-    rows=csc_rows(x);z=self%transform(rows)
+    rows=csc_rows(x);z=transform_rows_core(self,rows,.true.)
   end function
   function fit_transform_csc(self,x)result(z)
     class(incremental_pca),intent(inout)::self
@@ -183,6 +185,12 @@ contains
   subroutine fit_csr(self,x)
     class(incremental_pca),intent(inout)::self
     type(csr_matrix),intent(in)::x
+    call fit_rows_core(self,x,.false.)
+  end subroutine
+  subroutine fit_rows_core(self,x,column_major)
+    class(incremental_pca),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    logical,intent(in)::column_major
     real(dp),allocatable::batch(:,:)
     integer::first,last,b
     call check_csr(x)
@@ -193,7 +201,7 @@ contains
     do while(first<=x%n_rows)
       last=min(x%n_rows,first+b-1)
       if(x%n_rows-last<self%n_components)last=x%n_rows
-      batch=dense_batch(x,first,last);call self%partial_fit(batch)
+      batch=dense_batch(x,first,last);call ipca_partial_core(self,batch,column_major)
       first=last+1
     end do
   end subroutine
@@ -207,6 +215,13 @@ contains
   function transform_csr(self,x)result(z)
     class(incremental_pca),intent(in)::self
     type(csr_matrix),intent(in)::x
+    real(dp),allocatable::z(:,:)
+    z=transform_rows_core(self,x,.false.)
+  end function
+  function transform_rows_core(self,x,column_major)result(z)
+    class(incremental_pca),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    logical,intent(in)::column_major
     real(dp),allocatable::z(:,:),batch(:,:)
     integer::first,last
     call require(self%n_samples_seen_>0,'IncrementalPCA is not fitted')
@@ -217,7 +232,7 @@ contains
     do while(first<=x%n_rows)
       last=min(x%n_rows,first+self%batch_size_-1)
       if(x%n_rows-last<self%n_components)last=x%n_rows
-      batch=dense_batch(x,first,last);z(first:last,:)=self%transform(batch)
+      batch=dense_batch(x,first,last);z(first:last,:)=ipca_transform_core(self,batch,column_major)
       first=last+1
     end do
   end function
@@ -248,11 +263,18 @@ contains
   end subroutine
 
   subroutine ipca_partial(self,x)
+    class(incremental_pca),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    call ipca_partial_core(self,x,.false.)
+  end subroutine
+  subroutine ipca_partial_core(self,x,column_major)
     class(incremental_pca), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: batch_mean(:),batch_m2(:),delta(:),new_mean(:),new_var(:),a(:,:),s(:),u(:,:),v(:,:),right(:,:)
-    real(dp) :: total_variance
-    integer :: n,p,k,old,total,m,rank,j
+    logical,intent(in)::column_major
+    real(dp),allocatable::batch_mean(:),batch_sum(:),batch_m2(:),new_mean(:),new_var(:)
+    real(dp),allocatable::centered(:,:),a(:,:),s(:),vt(:,:)
+    real(dp)::total_variance,old_over_new
+    integer::n,p,k,old,total,m,rank,j,index
     call check_x(x); n=size(x,1); p=size(x,2); old=self%n_samples_seen_
     call require(self%n_components>=0.and.self%n_components<=p,'invalid IncrementalPCA n_components')
     k=self%n_components
@@ -264,80 +286,103 @@ contains
       if(k==0) k=self%n_components_
       call require(k==self%n_components_,'IncrementalPCA component count changed')
     end if
-    total=old+n; batch_mean=sum(x,dim=1)/n
-    batch_m2=sum((x-spread(batch_mean,1,n))**2,dim=1)
-    batch_m2=batch_m2-sum(x-spread(batch_mean,1,n),dim=1)**2/n
-    if(old==0) then
-      new_mean=batch_mean; new_var=batch_m2/n; a=x-spread(batch_mean,1,n)
+    total=old+n;batch_sum=ipca_feature_sum(x,column_major);batch_mean=batch_sum/n
+    centered=x-spread(batch_mean,1,n)
+    batch_m2=ipca_feature_sum(centered**2,column_major)-ipca_feature_sum(centered,column_major)**2/n
+    if(old==0)then
+      new_mean=batch_mean;new_var=batch_m2/n;a=centered
     else
-      delta=batch_mean-self%mean_; new_mean=(old*self%mean_+sum(x,dim=1))/total
-      new_var=(old*self%var_+batch_m2+delta**2*(real(old,dp)/total)*n)/total
+      ! Follow _incremental_mean_and_var operation order, including its count ratio.
+      new_mean=(old*self%mean_+batch_sum)/total
+      old_over_new=real(old,dp)/n
+      new_var=(old*self%var_+batch_m2+old_over_new/total* &
+        (old*self%mean_/old_over_new-batch_sum)**2)/total
       allocate(a(k+n+1,p))
       a(:k,:)=self%components_*spread(self%singular_values_,2,p)
-      a(k+1:k+n,:)=x-spread(batch_mean,1,n)
-      a(k+n+1,:)=-sqrt((real(old,dp)/total)*n)*delta
+      a(k+1:k+n,:)=centered
+      a(k+n+1,:)=sqrt((real(old,dp)/total)*n)*(self%mean_-batch_mean)
     end if
     m=size(a,1);rank=min(m,p)
-    if(m<p-m)then
-      ! Factor the transpose to keep the Jacobi system at the batch rank.
-      ! Its thin left vectors are the original right singular vectors.
-      ! Near-square updates keep the established path: p**2 <= 2*m*p there.
-      allocate(s(m),v(p,m),right(m,m))
-      call dense_svd(transpose(a),s,v,right)
-      call complete_thin_columns(v)
-      do j=1,m
-        if(v(maxloc(abs(v(:,j)),dim=1),j)<0)v(:,j)=-v(:,j)
-      end do
-    else
-      allocate(s(p),u(m,p),v(p,p));call dense_svd(a,s,u,v)
-    end if
-    self%components_=transpose(v(:,:k)); self%singular_values_=s(:k)
+    call economy_svd_right(a,s,vt)
+    do j=1,k
+      index=maxloc(abs(vt(j,:)),dim=1)
+      if(vt(j,index)<0)vt(j,:)=-vt(j,:)
+    end do
+    self%components_=vt(:k,:);self%singular_values_=s(:k)
     self%mean_=new_mean; self%var_=new_var
     self%explained_variance_=[(ieee_quotient(s(j)**2,real(total-1,dp)),j=1,k)]
-    total_variance=sum(new_var*total)
+    total_variance=ipca_sum(new_var*total)
     self%explained_variance_ratio_=[(ieee_quotient(s(j)**2,total_variance),j=1,k)]
     self%noise_variance_=0
     if(k/=n.and.k/=p)then
       self%noise_variance_=ieee_value(0._dp,ieee_quiet_nan)
-      if(k<rank)self%noise_variance_=sum([(ieee_quotient(s(j)**2,real(total-1,dp)),j=k+1,rank)])/(rank-k)
+      if(k<rank)self%noise_variance_=ipca_sum([(ieee_quotient(s(j)**2,real(total-1,dp)),j=k+1,rank)])/(rank-k)
     end if
     self%n_samples_seen_=total; self%n_features_in_=p; self%n_components_=k
   end subroutine
 
-  subroutine complete_thin_columns(a)
-    real(dp),intent(inout)::a(:,:)
-    real(dp),allocatable::norms(:),candidate(:)
-    real(dp)::length
-    integer::j,index,pass
-    allocate(norms(size(a,1)),candidate(size(a,1)))
-    do j=1,size(a,2)
-      if(sum(a(:,j)**2)>0)cycle
-      norms=1-sum(a(:,:j-1)**2,dim=2);index=maxloc(norms,dim=1)
-      candidate=0;candidate(index)=1
-      do pass=1,2
-        candidate=candidate-matmul(a(:,:j-1),matmul(transpose(a(:,:j-1)),candidate))
+  function ipca_feature_sum(x,column_major)result(values)
+    real(dp),intent(in)::x(:,:)
+    logical,intent(in)::column_major
+    real(dp),allocatable::values(:)
+    integer::j
+    values=sum(x,dim=1)
+    if(column_major)then
+      do j=1,size(x,2)
+        values(j)=ipca_sum(x(:,j))
       end do
-      length=sqrt(sum(candidate*candidate))
-      call require(length>epsilon(1._dp),'IncrementalPCA thin null basis completion failed')
-      a(:,j)=candidate/length
-    end do
-  end subroutine
-
-  function ipca_transform(self,x) result(z)
+    else if(size(x,2)==1)then
+      values(1)=ipca_sum(x(:,1))
+    end if
+  end function
+  recursive real(dp)function ipca_sum(a)result(value)
+    real(dp),intent(in)::a(:)
+    real(dp)::parts(8)
+    integer::n,i,whole,half
+    n=size(a);value=-0._dp
+    if(n<8)then
+      do i=1,n
+        value=value+a(i)
+      end do
+    else if(n<=128)then
+      parts=a(:8);whole=n-mod(n,8)
+      do i=9,whole,8
+        parts=parts+a(i:i+7)
+      end do
+      value=((parts(1)+parts(2))+(parts(3)+parts(4)))+((parts(5)+parts(6))+(parts(7)+parts(8)))
+      do i=whole+1,n
+        value=value+a(i)
+      end do
+    else
+      half=n/2;half=half-mod(half,8);value=ipca_sum(a(:half))+ipca_sum(a(half+1:))
+    end if
+  end function
+  function ipca_transform(self,x)result(z)
+    class(incremental_pca),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    z=ipca_transform_core(self,x,.false.)
+  end function
+  function ipca_transform_core(self,x,column_major)result(z)
     class(incremental_pca), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: z(:,:)
-    real(dp) :: scale,center
+    logical,intent(in)::column_major
+    real(dp),allocatable::z(:,:),location(:,:)
+    type(ieee_status_type)::status
+    real(dp)::scale
     integer :: i,j
     call require(self%n_samples_seen_>0,'IncrementalPCA is not fitted'); call check_x(x)
     call require(size(x,2)==self%n_features_in_,'IncrementalPCA feature count mismatch')
-    allocate(z(size(x,1),size(self%components_,1)))
-    do j=1,size(z,2)
-      center=kernel_blas_transpose_column(self%mean_,self%components_(j,:),j,size(z,2))
-      do i=1,size(z,1)
-        z(i,j)=kernel_blas_dot(x(i,:),self%components_(j,:),size(x,1),size(z,2),i,j)-center
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    location=pca_project(reshape(self%mean_,[1,size(self%mean_)]),self%components_)
+    if(column_major.and.self%n_components_==1.and.size(x,1)>1)then
+      allocate(z(size(x,1),1))
+      do i=1,size(x,1)
+        z(i,1)=kernel_blas_transpose_column(x(i,:),self%components_(1,:),i,size(x,1))-location(1,1)
       end do
-    end do
+    else
+      z=pca_project(x,self%components_)-spread(location(1,:),1,size(x,1))
+    end if
     if(self%whiten)then
       do j=1,size(z,2)
         scale=sqrt(self%explained_variance_(j))
@@ -347,17 +392,21 @@ contains
         end do
       end do
     end if
+    call ieee_set_status(status)
   end function
 
   function ipca_inverse(self,z) result(x)
     class(incremental_pca), intent(in) :: self
     real(dp), intent(in) :: z(:,:)
-    real(dp), allocatable :: x(:,:),work(:,:)
-    call require(self%n_samples_seen_>0,'IncrementalPCA is not fitted'); call check_x(z)
+    real(dp),allocatable::x(:,:),components(:,:)
+    type(ieee_status_type)::status
+    call require(self%n_samples_seen_>0,'IncrementalPCA is not fitted')
     call require(size(z,2)==self%n_components_,'IncrementalPCA component width mismatch')
-    work=z
-    if(self%whiten) work=work*spread(sqrt(self%explained_variance_),1,size(z,1))
-    x=matmul(work,self%components_)+spread(self%mean_,1,size(z,1))
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    components=self%components_
+    if(self%whiten)components=components*spread(sqrt(self%explained_variance_),2,self%n_features_in_)
+    x=pca_product(z,components)+spread(self%mean_,1,size(z,1))
+    call ieee_set_status(status)
   end function
 
   function ipca_fit_transform(self,x) result(z)
