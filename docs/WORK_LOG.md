@@ -26395,3 +26395,43 @@ its owned temporary workspace.
 
 Cleanup removed 442 temporary files / 176,316,669 logical bytes.
 Independent audit verified 533 inputs and 21 evidence files.
+
+
+## 2026-12-13: PLSSVD and shared cross-decomposition economy factors
+`pls_svd` now uses economy LAPACK DGESDD on the centered/scaled cross-covariance
+matrix and retains paired orthonormal singular vectors, including zero singular
+values. Zero or deficient cross-covariance no longer causes the former retained-
+rank rejection. Component limits still follow min(samples,features,targets),
+and signs follow Source's maximum-magnitude left-vector convention.
+
+The leading-vector routine for `pls_canonical` with `algorithm='svd'` also uses
+the economy factorization. Shared rotation pseudoinverses follow SciPy's default
+rank cutoff and scale retained left vectors before multiplying by Vt. CCA's
+mode-B pseudoinverses preserve sklearn's legacy max(s)*1e6*epsilon cutoff.
+These paths avoid unconditional target-square SVD buffers. This does not remove
+the cross-covariance matrix itself or square factors inherent in square problems.
+Existing BSD attribution and the MIT package license are unchanged.
+
+Checked verification passed seven native suites, 760 retained cross-decomposition
+reference groups, and all 200 accepted vector/matrix fixtures (3,168 groups,
+maximum error 1.104e-13), plus 160 Source-matched rejection checks. The new direct
+unmodified PLSSVD grid covers 588 configurations / 6,468 groups with no native
+fit/response failures. All zero-X and zero-Y cases matched Source, including
+weights and paired projections. There are 202 retained raw differences in
+weights/projections on other cases, including nonunique null directions and
+rounding in deficient, scaled and large-offset data. Means, scales and metadata
+matched; general numerical parity is not claimed and coordinate differences
+can be large when null directions are retained. No Source basis replay is used.
+
+Four eight-row PLSSVD fits (32,768 response columns or predictor columns, with
+scaling on/off) matched Source within 3e-7 relative/absolute tolerance, peaking
+at 20.5-22.5 MB working set. The wide-response route avoids the former 8 GiB
+right-vector buffer. Only checked builds were run. Reproduce with
+`python validation/build_pls_economy.py`, then
+`python validation/check_pls_economy.py` and
+`python validation/audit_pls_economy.py`. Reports and generated vector fixtures
+remain under `validation/results/pls_economy`; successful validation removes
+its owned temporary workspace.
+
+Cleanup removed 421 temporary files / 204,316,162 logical bytes.
+Independent audit verified 527 inputs and 188 evidence files.

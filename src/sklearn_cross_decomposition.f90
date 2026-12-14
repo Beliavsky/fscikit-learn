@@ -1,6 +1,8 @@
 ! Dense cross-decomposition, adapted from sklearn/cross_decomposition/_pls.py.
 ! See THIRD_PARTY_NOTICES.md for upstream BSD-3-Clause attribution.
 module sklearn_cross_decomposition
+  use sklearn_economy_svd,only:economy_svd_right
+  use sklearn_kernel_dispatch,only:kernel_blas_dot
   use sklearn_common
   use sklearn_metrics, only: r2_score
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
@@ -95,20 +97,30 @@ contains
     end if
     xc=xc/spread(self%x_std_,1,n); yc=yc/spread(self%y_std_,1,n)
   end subroutine
+  function cross_product(a,b)result(c)
+    real(dp),intent(in)::a(:,:),b(:,:)
+    real(dp),allocatable::c(:,:)
+    integer::i,j
+    allocate(c(size(a,1),size(b,2)))
+    do j=1,size(b,2)
+      do i=1,size(a,1)
+        c(i,j)=kernel_blas_dot(a(i,:),b(:,j),size(a,1),size(b,2),i,j)
+      end do
+    end do
+  end function
   function pinverse(a,old_cutoff) result(inv)
     real(dp), intent(in) :: a(:,:)
     logical, intent(in), optional :: old_cutoff
-    real(dp) :: inv(size(a,2),size(a,1)),s(size(a,2)),u(size(a,1),size(a,2))
-    real(dp) :: v(size(a,2),size(a,2)),cutoff
-    integer :: j
-    call dense_svd(a,s,u,v); cutoff=maxval(s)*epsilon(1._dp)*maxval(shape(a))
+    real(dp) :: inv(size(a,2),size(a,1)),cutoff
+    real(dp),allocatable::s(:),u(:,:),vt(:,:)
+    integer :: rank
+    call economy_svd_right(a,s,vt,u)
+    cutoff=maxval(s)*(epsilon(1._dp)*maxval(shape(a)))
     if(present(old_cutoff)) then
       if(old_cutoff) cutoff=maxval(s)*1.e6_dp*epsilon(1._dp)
     end if
-    inv=0
-    do j=1,minval(shape(a))
-      if(s(j)>cutoff) inv=inv+spread(v(:,j)/s(j),2,size(a,1))*spread(u(:,j),1,size(a,2))
-    end do
+    rank=count(s>cutoff)
+    inv=transpose(cross_product(u(:,:rank)/spread(s(:rank),1,size(a,1)),vt(:rank,:)))
   end function
   subroutine orient(a,b)
     real(dp), intent(inout) :: a(:),b(:)
@@ -121,11 +133,10 @@ contains
   subroutine leading_svd(x,y,a,b)
     real(dp), intent(in) :: x(:,:),y(:,:)
     real(dp), intent(out) :: a(:),b(:)
-    real(dp) :: cross(size(x,2),size(y,2)),s(size(y,2))
-    real(dp) :: u(size(x,2),size(y,2)),v(size(y,2),size(y,2))
-    cross=matmul(transpose(x),y); call dense_svd(cross,s,u,v)
-    call require(s(1)>tiny(1._dp),'cross-decomposition zero cross-covariance')
-    a=u(:,1); b=v(:,1)
+    real(dp),allocatable::cross(:,:),s(:),u(:,:),vt(:,:)
+    cross=matmul(transpose(x),y)
+    call economy_svd_right(cross,s,vt,u)
+    a=u(:,1); b=vt(1,:)
   end subroutine
   subroutine pls_fit(self,x,y)
     class(pls_model), intent(inout) :: self
@@ -223,12 +234,12 @@ contains
   subroutine svd_fit(self,x,y)
     class(pls_svd), intent(inout) :: self
     real(dp), intent(in) :: x(:,:),y(:,:)
-    real(dp), allocatable :: xc(:,:),yc(:,:),cross(:,:),s(:),u(:,:),v(:,:)
+    real(dp), allocatable :: xc(:,:),yc(:,:),cross(:,:),s(:),u(:,:),v(:,:),vt(:,:)
     integer :: k,p,q,j
     call preprocess(self,x,y,xc,yc); k=self%n_components; p=size(x,2); q=size(y,2)
     call require(k>=1.and.k<=min(size(x,1),p,q),'invalid cross-decomposition n_components')
-    allocate(s(q),u(p,q),v(q,q)); cross=matmul(transpose(xc),yc); call dense_svd(cross,s,u,v)
-    call require(s(k)>epsilon(1._dp)*max(p,q)*s(1),'PLSSVD requires retained full cross-covariance rank')
+    cross=matmul(transpose(xc),yc)
+    call economy_svd_right(cross,s,vt,u);v=transpose(vt)
     do j=1,k
       call orient(u(:,j),v(:,j))
     end do

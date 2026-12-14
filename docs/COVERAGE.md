@@ -1,5 +1,11 @@
 # Translation coverage
 
+PLSSVD now accepts zero/deficient cross-covariance with economy LAPACK factors.
+PLSCanonical SVD and shared PLS/CCA pseudoinverses use thin factors with their
+Source cutoffs. Checked validation retains 202 raw PLSSVD comparison differences
+and verifies wide-response memory use; see the cross-decomposition economy
+section of API.md for scope and limits.
+
 FastICA SVD whitening and mixing now use economy LAPACK factors, with Source
 pseudoinverse thresholds and matrix-chain fitted sources. Checked verification
 retains raw fitted-model, functional and mutable-state differences explicitly;
