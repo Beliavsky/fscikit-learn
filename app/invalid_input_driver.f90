@@ -6581,7 +6581,7 @@ program invalid_input_driver
   case('ard_threshold'); ar%threshold_lambda=-1; call ar%fit(x,y)
   case('omp_sparsity'); omp%n_nonzero_coefs=3; call omp%fit(x,y)
   case('factor_components'); fa%n_components=3; call fa%fit(x)
-  case('factor_noise'); fa%noise_variance_init=[1._dp,0._dp]; call fa%fit(x)
+  case('factor_noise'); fa%noise_variance_init=[1._dp,-1._dp]; call fa%fit(x)
   case('projection_auto'); call projection%fit(x)
   case('projection_density'); sparse_projection%n_components=1; sparse_projection%density=0
     call sparse_projection%fit(x)

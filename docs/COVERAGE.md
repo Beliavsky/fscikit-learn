@@ -1,5 +1,10 @@
 # Translation coverage
 
+FactorAnalysis now accepts zero/partially zero initial noise and follows Source
+reduction order for likelihoods, squared norms and one-feature statistics. All
+2,160 new initialization configurations were accepted; 980 raw result differences
+remain explicit. See the FactorAnalysis zero-noise section of API.md for limits.
+
 Randomized range finding and shared randomized SVD now use economic LAPACK QR,
 including robust extreme-scale inputs. Raw SVD differences fell from 130 to 82
 groups. Nine raw deficient QR bases and the changed FactorAnalysis convergence /

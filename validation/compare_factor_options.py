@@ -16,7 +16,7 @@ REJECTIONS={'rotation':'unsupported FactorAnalysis rotation','solver':'unsupport
  'iterations':'invalid FactorAnalysis iteration parameters','negative_tol':'invalid FactorAnalysis iteration parameters',
  'nan_tol':'tol must be finite','infinite_tol':'tol must be finite','noise_nan':'noise variance must be finite',
  'noise_infinite':'noise variance must be finite','noise_shape':'noise variance shape mismatch',
- 'noise_zero':'noise variance must be positive','negative_components':'invalid FactorAnalysis n_components',
+ 'noise_negative':'noise variance must be nonnegative','negative_components':'invalid FactorAnalysis n_components',
  'unfitted':'FactorAnalysis is not fitted','features':'X and y sample counts differ'}
 
 

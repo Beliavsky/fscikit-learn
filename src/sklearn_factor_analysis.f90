@@ -4,7 +4,8 @@ module sklearn_factor_analysis
   use sklearn_common
   use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_probability_linalg,only:probability_product,probability_inverse
-  use sklearn_kernel_dispatch,only:kernel_blas_self_product
+  use sklearn_kernel_dispatch,only:kernel_blas_self_product,kernel_blas_inner_product
+  use sklearn_boosting_loss,only:numpy_sum=>boosting_sum
   use sklearn_determinant,only:fast_logdet
   use,intrinsic::ieee_exceptions,only:ieee_status_type,ieee_get_status,ieee_set_status, &
     ieee_set_halting_mode,ieee_all
@@ -50,7 +51,7 @@ contains
     type(legacy_random_state),optional,intent(inout)::random_state
     real(dp) :: xc(size(x,1),size(x,2)),a(size(x,1),size(x,2))
     real(dp) :: variance(size(x,2)),center(size(x,2)),root(size(x,2)),ll,old,constant,unexplained
-    real(dp), allocatable :: history(:),s(:),u(:,:),vt(:,:)
+    real(dp), allocatable :: history(:),s(:),u(:,:),vt(:,:),flat(:)
     type(legacy_random_state) :: rng
     type(ieee_status_type)::status
     integer :: n,p,k,requested,it,j
@@ -67,16 +68,22 @@ contains
     call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
     allocate(history(self%max_iter))
     if(.not.present(random_state))call rng%seed(self%random_state)
-    self%mean_=sum(x,dim=1)/n; xc=x-spread(self%mean_,1,n)
+    self%mean_=sum(x,dim=1)/n
+    if(p==1)self%mean_(1)=numpy_sum(x(:,1))/n
+    xc=x-spread(self%mean_,1,n)
     ! Source np.var(X) recenters the centered array. Its residual mean can
     ! remain nonzero when the original observations have a large offset.
     center=sum(xc,dim=1)/n
     variance=sum((xc-spread(center,1,n))**2,dim=1)/n
+    if(p==1)then
+      center(1)=numpy_sum(xc(:,1))/n
+      variance(1)=numpy_sum((xc(:,1)-center(1))**2)/n
+    end if
     self%noise_variance_=spread(1._dp,1,p)
     if(allocated(self%noise_variance_init)) then
       call require(size(self%noise_variance_init)==p,'FactorAnalysis noise variance shape mismatch')
       call require(all(ieee_is_finite(self%noise_variance_init)),'FactorAnalysis noise variance must be finite')
-      call require(all(self%noise_variance_init>0),'FactorAnalysis noise variance must be positive')
+      call require(all(self%noise_variance_init>=0),'FactorAnalysis noise variance must be nonnegative')
       self%noise_variance_=self%noise_variance_init
     end if
     constant=p*log(2*acos(-1._dp))+requested
@@ -92,23 +99,29 @@ contains
         else
           call randomized_svd(a,requested,rng,s,u,vt,n_iter=self%iterated_power,allow_zero=.true.)
         end if
-        unexplained=sum(a*a)-sum(s*s)
+        ! Source squared_norm uses BLAS dot on the C-order scaled input.
+        flat=reshape(transpose(a),[size(a)])
+        unexplained=kernel_blas_inner_product(flat,flat)-kernel_blas_inner_product(s,s)
       else
-        call economy_svd_right(a,s,vt);unexplained=sum(s(k+1:)**2)
+        call economy_svd_right(a,s,vt)
+        unexplained=kernel_blas_inner_product(s(k+1:),s(k+1:))
       end if
       do j=1,k
         self%components_(j,:)=sqrt(max(s(j)**2-1,0._dp))*vt(j,:)*root
       end do
       ! Source retains log(0) and its resulting nonfinite stopping behavior.
-      ll=constant+sum(log(s(:k)**2))
-      ll=ll+(unexplained+sum(log(self%noise_variance_)))
+      ll=constant+numpy_sum(log(s(:k)**2))
+      ll=ll+(unexplained+numpy_sum(log(self%noise_variance_)))
       ll=ll*(-n/2._dp)
       history(it)=ll; self%n_iter_=it
       if(ll-old<self%tol) then
         self%converged_=.true.; exit
       end if
       old=ll
-      self%noise_variance_=max(variance-sum(self%components_**2,dim=1),1.e-12_dp)
+      do j=1,p
+        ! Source W is column contiguous, so its axis-zero sum is pairwise.
+        self%noise_variance_(j)=max(variance(j)-numpy_sum(self%components_(:,j)**2),1.e-12_dp)
+      end do
     end do
     self%loglike_=history(:self%n_iter_)
     self%n_rotation_iter_=0;self%rotation_converged_=.true.

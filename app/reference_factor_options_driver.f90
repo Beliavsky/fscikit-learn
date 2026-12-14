@@ -57,7 +57,7 @@ contains
     case('noise_nan');model%noise_variance_init=[1._dp,bad]
     case('noise_infinite');model%noise_variance_init=[1._dp,ieee_value(0._dp,ieee_positive_inf)]
     case('noise_shape');model%noise_variance_init=[1._dp]
-    case('noise_zero');model%noise_variance_init=[1._dp,0._dp]
+    case('noise_negative');model%noise_variance_init=[1._dp,-1._dp]
     case('components');model%n_components=3
     case('negative_components');model%n_components=-2
     case('unfitted');z=model%transform(data);return

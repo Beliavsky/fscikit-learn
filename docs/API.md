@@ -24280,3 +24280,49 @@ validation/results/randomized_qr. Reproduce with
 validation/build_randomized_qr.py, validation/check_randomized_qr.py, and
 validation/audit_randomized_qr.py, in order. The checker rebuilds the previous
 core from git revision 763366df to verify before/after outputs.
+
+
+### FactorAnalysis zero-noise initialization and Source reductions (2026-12-14)
+
+FactorAnalysis now accepts finite nonnegative noise_variance_init, including
+all-zero and partially zero vectors. Initial zeros remain zero for the first
+likelihood calculation; Source's SMALL=1e-12 floor is applied during the noise
+update. Positive infinite likelihood entries and their stopping behavior remain
+observable, as in sklearn 1.6.1. Negative values retain a nonnegative-noise guard;
+the option and global invalid-input drivers now exercise negative noise.
+
+The dense C-order reference path uses BLAS dot reductions for squared norms,
+including unexplained variance, NumPy-style pairwise sums for likelihood terms
+and column-contiguous loading squares, and the contiguous one-feature mean /
+variance reductions. This reuses attributed existing helpers and adds no runtime
+Python dependency. Native Fortran arrays retain the sample-by-feature interface.
+
+A fresh checked fpm consumer passed ten native suites, including zero-noise
+likelihood/stopping/IEEE checks, probability, projection, rotation, dimension and
+feature-name tests. The raw initialization grid accepted all 2,160 configurations
+/ 17,280 result groups across zero, partially zero, positive, tiny and large
+noise, with both solvers, rotations, scalar/one-row/wide/overcomplete shapes and
+large-offset single-feature inputs. All means matched exactly. The grid retains
+980 raw numerical differences (including 30 metadata groups and 20 differing
+history lengths); raw components and projections are not
+sign- or basis-adjusted. Acceptance does not establish full numerical parity.
+
+The before/after mutable-state grid retains the same 162 discrepant configurations
+/ 392 differing field groups out of 1,080 configurations; no field comparisons
+were newly different or resolved. Additional qualified grids retain 36 history
+failures in 432 dimension cases, 14 discrepant cases in 144 large-offset cases,
+and 150 discrepant cases in 480 economy fixtures. These remain recorded rather
+than counted as direct Source matches. Retained option verification passed
+6,564 groups / 396 fixtures, 228 rotation comparisons and 15 rejection cases,
+including six existing bounded roundoff stopping certificates. The global
+negative-noise rejection also passed.
+
+Four 8-by-32768 Source memory comparisons passed under 128 MiB, peaking at
+24,457,216--32,710,656 bytes with maximum absolute error 8.36e-9. The owned build
+and transient reference-array files were removed after validation: 2,408 files /
+257,813,820 logical bytes. Compact evidence is retained in
+validation/results/factor_reductions, with full legacy diagnostics compressed
+losslessly. Reproduce with validation/build_factor_reductions.py,
+validation/check_factor_reductions.py and validation/audit_factor_reductions.py,
+in order. The checker rebuilds the previous FactorAnalysis module from git
+revision 917c9b25 for the repeated-fit comparison.
