@@ -12,6 +12,7 @@ module sklearn_decomposition
   use sklearn_incremental_pca, only: incremental_pca
   use sklearn_fast_ica, only: fast_ica,fastica,fastica_result,fastica_contrast
   use sklearn_common
+  use sklearn_economy_svd,only:economy_svd_right
   use sklearn_ieee_math,only:ieee_quotient
   use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_legacy_rng, only: legacy_random_state
@@ -351,7 +352,7 @@ contains
     call require(ieee_is_finite(self%tol),'PCA tol must be finite')
     call require(self%tol>=0,'PCA tol must be nonnegative')
     call check_x(x);n=size(x,1);p=size(x,2);self%n_samples_=n;self%n_features_in_=p;r=min(n,p)
-    call require(n>1,'PCA requires at least two samples')
+    call require(n>=1,'PCA requires at least one sample')
     call require(any(self%dimension_mode==[character(16)::'count','variance','mle','zero']),'unsupported PCA dimension_mode')
     call require(any(self%svd_solver==[character(16)::'full','randomized','covariance_eigh','auto']),'unsupported PCA svd_solver')
     call require(self%iterated_power>=-1,'PCA iterated_power must be >= -1 (automatic)')
@@ -382,16 +383,30 @@ contains
         self%fit_svd_solver_='full'
       end if
     end if
+    call require(n>1.or.self%fit_svd_solver_=='full','PCA non-full solvers require at least two samples')
     if(self%fit_svd_solver_=='randomized') call require(self%dimension_mode=='count', &
       'PCA randomized solver requires a positive integer component count')
     if(allocated(self%mle_log_likelihood_)) deallocate(self%mle_log_likelihood_)
-    self%mean_=sum(x,dim=1)/n;allocate(values(p),singular(p),vectors(p,p));values=0;singular=0;vectors=0
+    self%mean_=sum(x,dim=1)/n
     spectrum_size=r
     select case(self%fit_svd_solver_)
     case('full')
-      centered=x-spread(self%mean_,1,n);allocate(u(n,p))
-      call dense_svd(centered,singular,u,vectors);values=singular**2/(n-1);total=sum(values)
+      centered=x-spread(self%mean_,1,n)
+      call economy_svd_right(centered,singular,vt,u)
+      ! Source PCA fixes signs using right singular vectors for both factors.
+      do j=1,r
+        index=maxloc(abs(vt(j,:)),dim=1)
+        if(vt(j,index)>=0)cycle
+        vt(j,:)=-vt(j,:);u(:,j)=-u(:,j)
+      end do
+      vectors=transpose(vt)
+      if(n==1)then
+        values=singular*ieee_value(0._dp,ieee_quiet_nan);total=0
+      else
+        values=singular**2/(n-1);total=sum(values)
+      end if
     case('covariance_eigh')
+      allocate(values(p),vectors(p,p))
       gram=(matmul(transpose(x),x)-n*spread(self%mean_,2,p)*spread(self%mean_,1,p))/(n-1)
       call oriented_eigen(gram,values,vectors);singular=sqrt(values*real(n-1,dp));total=sum(values);spectrum_size=p
     case('randomized')
@@ -412,7 +427,7 @@ contains
         if(vt(j,index)>=0) cycle
         vt(j,:)=-vt(j,:);u(:,j)=-u(:,j)
       end do
-      vectors(:,:k)=transpose(vt);singular(:k)=rs;values(:k)=rs**2/(n-1);total=sum(centered**2)/(n-1)
+      vectors=transpose(vt);singular=rs;values=rs**2/(n-1);total=sum(centered**2)/(n-1)
     end select
     select case(self%dimension_mode)
     case('variance')
@@ -437,7 +452,11 @@ contains
     self%n_components_=k;self%singular_values_=singular(:k)
     self%components_=transpose(vectors(:,:k));self%explained_variance_=values(:k)
     self%explained_variance_ratio_=values(:k)*0
-    if(total>0) self%explained_variance_ratio_=values(:k)/total
+    if(total>0)then
+      self%explained_variance_ratio_=values(:k)/total
+    else
+      self%explained_variance_ratio_=ieee_value(0._dp,ieee_quiet_nan)
+    end if
     self%noise_variance_=0
     if(k<r) then
       if(self%fit_svd_solver_=='randomized') then
@@ -447,11 +466,11 @@ contains
       end if
     end if
     if(present(fit_transformed)) then
-      if(self%fit_svd_solver_=='randomized') then
+      if(self%fit_svd_solver_=='randomized'.or.self%fit_svd_solver_=='full') then
         if(self%whiten) then
-          fit_transformed=u*sqrt(real(n-1,dp))
+          fit_transformed=u(:,:k)*sqrt(real(n-1,dp))
         else
-          fit_transformed=u*spread(singular(:k),1,n)
+          fit_transformed=u(:,:k)*spread(singular(:k),1,n)
         end if
       else
         fit_transformed=self%transform(x)
@@ -901,26 +920,37 @@ contains
   function pca_transform(self,x) result(z)
     class(pca), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp), allocatable :: z(:,:)
+    real(dp), allocatable :: z(:,:),scale(:)
+    type(ieee_status_type)::status
+    integer::j
     call require(allocated(self%components_),'PCA is not fitted')
     call check_xy(transpose(x),size(self%mean_))
-    z=matmul(x-spread(self%mean_,1,size(x,1)),transpose(self%components_))
-    if(self%whiten) z=z/spread(max(sqrt(self%explained_variance_),epsilon(1._dp)),1,size(x,1))
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    ! Source _BasePCA._transform centers after projection, unlike fit_transform.
+    z=matmul(x,transpose(self%components_))- &
+      spread(matmul(self%mean_,transpose(self%components_)),1,size(x,1))
+    if(self%whiten)then
+      scale=sqrt(self%explained_variance_)
+      do j=1,size(scale)
+        if(ieee_is_finite(scale(j)))scale(j)=max(scale(j),epsilon(1._dp))
+      end do
+      z=z/spread(scale,1,size(x,1))
+    end if
+    call ieee_set_status(status)
   end function
   function pca_inverse(self,z) result(x)
     class(pca), intent(in) :: self
     real(dp), intent(in) :: z(:,:)
-    real(dp), allocatable :: x(:,:),work(:,:)
+    real(dp), allocatable :: x(:,:),components(:,:)
+    type(ieee_status_type)::status
     call require(allocated(self%components_),'PCA is not fitted')
-    if(size(self%components_,1)==0) then
-      call require(size(z,1)>0,'X must be nonempty')
-      call require(size(z,2)==0,'X and y sample counts differ')
-    else
-      call check_xy(transpose(z),size(self%components_,1))
-    end if
-    work=z
-    if(self%whiten) work=work*spread(sqrt(self%explained_variance_),1,size(z,1))
-    x=matmul(work,self%components_)+spread(self%mean_,1,size(z,1))
+    call require(size(z,2)==size(self%components_,1),'PCA inverse component count differs')
+    ! Source inverse_transform accepts nonfinite coordinates and empty batches.
+    call ieee_get_status(status);call ieee_set_halting_mode(ieee_all,.false.)
+    components=self%components_
+    if(self%whiten)components=components*spread(sqrt(self%explained_variance_),2,size(components,2))
+    x=matmul(z,components)+spread(self%mean_,1,size(z,1))
+    call ieee_set_status(status)
   end function
   function pca_fit_transform(self,x) result(z)
     class(pca), intent(inout) :: self

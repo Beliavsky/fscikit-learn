@@ -1,5 +1,11 @@
 # Translation coverage
 
+Dense PCA full fitting now uses economy LAPACK DGESDD, including Source fitted
+whitening coordinates and one-row fits. Dense full/randomized fits avoid an
+unused feature-square workspace. Checked validation records 87 raw differences
+in 768 direct Source fixtures separately from the retained solver certificates;
+see the PCA economy-SVD section of API.md.
+
 All four fitted agglomerative linkages support connectivity, threshold cuts
 and optional distance storage. Public linkage_tree exposes single/complete/
 average hierarchies; single linkage streams or uses sparse spanning trees.

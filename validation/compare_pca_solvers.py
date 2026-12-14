@@ -73,7 +73,7 @@ def main():
   close('noise',[source.noise_variance_]);close('metadata',[n,source.n_components_,SOLVERS.index(source._fit_svd_solver)],0)
   ratio=source.explained_variance_ratio_.copy()
   if np.isnan(ratio).any():
-   assert kind=='zero' and np.isnan(ratio).all();ratio[:]=0;undefined_ratios.append(dict(**context,passed=True))
+   assert kind=='zero' and np.isnan(ratio).all();undefined_ratios.append(dict(**context,passed=True))
   close('ratio',ratio);close('covariance',source.get_covariance())
   comp=actual['components'];count=len(comp);np.testing.assert_allclose(comp@comp.T,np.eye(count),atol=1e-9,rtol=1e-9);passed('orthogonality')
   inner=comp@source.components_.T
@@ -102,14 +102,14 @@ def main():
    scale=np.maximum(np.sqrt(actual['variance']),np.finfo(float).eps);reference=copy.deepcopy(operator);reference.whiten=False
    bound=256*np.finfo(float).eps*max(n,p)*max(1.,np.max(abs(x)))
    np.testing.assert_allclose(actual['train_transform']*scale,reference.transform(x),atol=bound,rtol=3e-6);passed('train_transform')
-   if source._fit_svd_solver=='randomized':
+   if source._fit_svd_solver in ['randomized','full']:
     np.testing.assert_allclose(actual['fit_transform'].T@actual['fit_transform']/(n-1),np.eye(count),rtol=1e-8,atol=1e-8)
     if (~null).any():np.testing.assert_allclose(actual['fit_transform'][:,~null],(source_fit[:,perm]*signs)[:,~null],rtol=3e-6,atol=3e-6)
    else:np.testing.assert_array_equal(actual['fit_transform'],actual['train_transform'])
    passed('fit_transform')
   else:
    close('train_transform',operator.transform(x))
-   if source._fit_svd_solver=='randomized':close('fit_transform',source_fit[:,perm]*signs)
+   if source._fit_svd_solver in ['randomized','full']:close('fit_transform',source_fit[:,perm]*signs)
    else:close('fit_transform',operator.transform(x))
   fixtures+=1
   if fixtures%36==0:print(f'{fixtures} PCA solver fixtures passed',flush=True)

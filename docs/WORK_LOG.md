@@ -26272,3 +26272,43 @@ matched Source scores to 4.775e-12 absolute. Only checked builds were run.
 Successful cleanup removed 433 temporary files/187,285,597 logical bytes.
 Scripts: build_qda_storage.py and check_qda_storage.py; compact evidence in
 validation/results/qda_storage. Existing license and attribution unchanged.
+
+
+## 2026-12-13: PCA full economy LAPACK and Source fitted coordinates
+
+Dense `pca` with `svd_solver='full'` now uses the vendored LAPACK DGESDD economy
+SVD and right-vector sign selection from sklearn 1.6.1. Full and randomized
+fits retain thin factors without an unused feature-square workspace. The
+`covariance_eigh` algorithm still constructs its covariance matrix.
+
+Full `fit_transform` uses U times singular values, or U times sqrt(samples-1)
+when whitening. In particular, whitened zero-singular directions retain their
+orthogonal fitted coordinates; a later `transform` is a separate operation.
+Dense transform centers after projection, clips finite whitening scales below
+epsilon and propagates undefined scales. Inverse transform scales components
+before multiplication and accepts nonfinite coordinates and empty batches,
+as Source does. Both response methods preserve the caller's full IEEE status.
+Zero-total-variance ratios are NaN, including randomized fits. One-row fitting
+is supported when the selected solver is full; variances and whitened response
+coordinates are undefined, while fitted coordinates follow Source.
+
+Checked validation passed nine native suites, 686 retained PCA fixtures,
+380 shared randomized-SVD fixtures and 13 rejection checks (11,578 groups).
+The separate unmodified Source grid covers 768 full-PCA configurations and
+9,216 groups, with no native fit/response failures. It retains 87 raw numerical
+differences in components, fitted/transformed coordinates and inverse results.
+These include nonunique null directions, amplification by small whitening scales
+and large-offset projection rounding. No strict parity claim is made for that
+grid; spectra, ratios, means, noise and fitted metadata matched. Its reference
+factors and predictions are not changed or replayed. The older solver grid
+still identifies its basis certificates explicitly.
+
+Six 8-by-32768 fits (full/randomized/auto, with and without whitening) matched
+Source within 2e-7 relative/absolute tolerance and peaked at 21-30 MB working set,
+avoiding at least one 8 GiB feature-square workspace. Reproduce with
+`python validation/build_pca_economy.py`, then
+`python validation/check_pca_economy.py`. Reports remain in
+`validation/results/pca_economy`; successful validation removes the owned
+build workspace. Only checked builds were run for this change.
+
+Cleanup removed 433 temporary files / 226,551,270 logical bytes.
