@@ -112,8 +112,8 @@ def main():
   scale=1+np.linalg.norm(x);eps=np.finfo(float).eps
   if label['limit']==0:
    assert label['mode']==0 and failures==['code']
-   # The native Jacobi SVD uses zero left columns for null singular values.
-   # Prove exact reconstruction equivalence of the exposed low-rank factors.
+   # Null singular vectors may differ across LAPACK/BLAS implementations.
+   # Prove reconstruction equivalence of the exposed low-rank factors.
    np.testing.assert_allclose(u@v,su@sv,atol=64*eps*scale,rtol=64*eps)
    changed=np.max(abs(u-su),axis=0)>3e-8
    assert np.all(np.linalg.norm(v[changed],axis=1)<=64*eps*scale)

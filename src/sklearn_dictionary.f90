@@ -1,6 +1,8 @@
 ! Native adaptation of sklearn 1.6.1 decomposition/_dict_learning.py and _sparse_pca.py.
 ! BSD-3-Clause upstream notices are retained in LICENSES and THIRD_PARTY_NOTICES.md.
 module sklearn_dictionary
+  use sklearn_economy_svd,only:economy_svd_right
+  use sklearn_ridge_solver,only:ridge_regression,ridge_solver_options,ridge_solution
   use sklearn_kernel_dispatch,only:kernel_blas_dot
   use sklearn_randomized_svd_core, only: randomized_svd
   use, intrinsic :: iso_fortran_env, only: int64
@@ -381,7 +383,7 @@ contains
     type(learning_result) :: model
     procedure(dictionary_callback), optional :: callback
     type(legacy_random_state) :: rng
-    real(dp), allocatable :: u(:,:),v(:,:),s(:),a(:,:),b(:,:),history(:)
+    real(dp), allocatable :: u(:,:),vt(:,:),s(:),a(:,:),b(:,:),history(:)
     real(dp) :: cost
     integer :: n,p,r,j,it,index
     call check_x(y); n=size(y,1); p=size(y,2)
@@ -402,16 +404,9 @@ contains
         'nonfinite dictionary initializer')
       r=min(k,size(dict_init,1)); model%code(:,:r)=code_init(:,:r); model%dictionary(:r,:)=dict_init(:r,:)
     else
-      allocate(u(n,p),v(p,p),s(p)); call dense_svd(y,s,u,v); r=min(k,n,p)
-      model%code(:,:r)=u(:,:r); model%dictionary(:r,:)=transpose(v(:,:r))*spread(s(:r),2,p)
-      if(all(y==0))then
-        ! LAPACK's zero-matrix SVD returns leading identity columns. CD keeps
-        ! these warm coefficients when the corresponding Gram diagonal is zero.
-        model%code=0
-        do j=1,r
-          model%code(j,j)=1
-        end do
-      end if
+      call economy_svd_right(y,s,vt,u);r=min(k,n,p)
+      model%code(:,:r)=u(:,:r)
+      model%dictionary(:r,:)=vt(:r,:)*spread(s(:r),2,p)
       do j=1,r
         index=maxloc(abs(model%code(:,j)),dim=1)
         if(model%code(index,j)<0) then
@@ -539,22 +534,18 @@ contains
   function sparse_projection(x,components,mean,ridge_alpha,name) result(z)
     real(dp), intent(in) :: x(:,:),components(:,:),mean(:),ridge_alpha
     character(*), intent(in) :: name
-    real(dp), allocatable :: z(:,:),s(:),u(:,:),v(:,:),factor(:),centered(:,:)
-    real(dp) :: cutoff
-    integer :: k
+    real(dp),allocatable::z(:,:),centered(:,:)
+    type(ridge_solver_options)::options
+    type(ridge_solution)::solution
     call check_x(x)
     call require(size(x,2)==size(components,2),name//' feature count mismatch')
     call require(ieee_is_finite(ridge_alpha),name//' ridge_alpha must be nonnegative')
     call require(ridge_alpha>=0,name//' ridge_alpha must be nonnegative')
-    k=size(components,1); allocate(s(k),u(size(x,2),k),v(k,k),factor(k))
-    call dense_svd(transpose(components),s,u,v)
-    cutoff=epsilon(1._dp)*max(k,size(x,2))*maxval(s); factor=0
-    if(ridge_alpha>0) then
-      factor=s/(s*s+ridge_alpha)
-    else
-      where(s>cutoff) factor=1/max(s,tiny(1._dp))
-    end if
-    centered=x-spread(mean,1,size(x,1)); z=matmul(matmul(centered,u)*spread(factor,1,size(x,1)),transpose(v))
+    centered=x-spread(mean,1,size(x,1));options%solver='cholesky'
+    ! Source _BaseSparsePCA.transform delegates to ridge_regression, including
+    ! its primal/dual selection and singular-system fallback behavior.
+    solution=ridge_regression(transpose(components),transpose(centered),ridge_alpha,options)
+    z=solution%coefficients
   end function
   function sparse_pca_transform(self,x) result(z)
     class(sparse_pca), intent(in) :: self

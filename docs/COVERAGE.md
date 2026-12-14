@@ -1,5 +1,10 @@
 # Translation coverage
 
+Batch dictionary initialization now uses economy LAPACK factors, and SparsePCA /
+MiniBatchSparsePCA projections use the Source Ridge Cholesky path. Checked wide
+cases avoid former 8 GiB square workspaces. The new grid retains 32 raw numerical
+differences explicitly; see the dictionary economy section of API.md.
+
 IncrementalPCA now uses economy LAPACK updates and Source statistics order,
 including CSC column-layout reductions and singleton inverse handling. Checked
 verification records 163 raw state/projection differences and the existing 16

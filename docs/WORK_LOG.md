@@ -26486,3 +26486,34 @@ successful validation removes the owned temporary build workspace.
 
 Cleanup removed 477 temporary files / 320,470,482 logical bytes.
 Independent audit verified 539 inputs and 33 evidence files.
+
+
+2026-12-13: Dictionary economy initialization and Source SparsePCA Ridge projection.
+Dictionary economy initialization and SparsePCA Ridge projection (2026-12-13)
+
+Batch DictionaryLearning and dict_learning now initialize with economy LAPACK
+DGESDD factors, preserving left singular vectors, paired signs, and zero padding
+for overcomplete dictionaries. This also supplies SparsePCA initialization.
+Explicit warm initializers retain their existing path. SparsePCA and
+MiniBatchSparsePCA projections now delegate to the native Ridge Cholesky solver,
+matching scikit-learn 1.6.1's solver choice, primal/dual selection, and singular
+system fallback instead of a separate projection pseudoinverse.
+
+Checked verification passed eight native suites, 744 retained dictionary groups,
+3,468 mini-batch groups, 28 random-stream groups, and 25 rejection guards. The new
+unmodified Source grid covers 1,020 configurations / 5,460 result groups: all
+batch initialization groups matched, with 32 raw differences retained for
+SparsePCA components/query/inverse and duplicated-component Ridge transforms.
+Some differences are large (maximum scaled query error 1.615); exact numerical
+parity is not claimed for these cases. The retained functional grid covers
+3,512 configurations / 17,560 groups, with 17,545 direct matches and 15 existing
+roundoff/reconstruction certificates recorded separately.
+
+Wide checks used 32,768 features for batch initialization and 32,768 components
+for SparsePCA, avoiding the former 8 GiB square workspace in each path. Peak
+working sets were 20,017,152 and 21,549,056 bytes, respectively; maximum scaled
+Source errors were 2.40e-13 and 1.49e-16. The owned temporary workspace was
+removed after successful validation (456 files, 333,344,887 logical bytes).
+Evidence is retained under validation/results/dictionary_economy. Reproduce with
+validation/build_dictionary_economy.py, validation/check_dictionary_economy.py,
+and validation/audit_dictionary_economy.py, in that order.
