@@ -1,0 +1,8 @@
+{
+  "upstream": "NumPy 2.2.6",
+  "url": "https://raw.githubusercontent.com/numpy/numpy/v2.2.6/numpy/_core/src/common/cblasfuncs.c",
+  "sha256": "b9e32462837e4e40ae6eb3bb24d99bb8e253911743f0a5a27d04d2a60cbf67ca",
+  "local": "validation/results/tools/numpy-v2.2.6-cblasfuncs.c",
+  "license": "LICENSES/numpy-COPYING",
+  "scope": "Shape/layout dispatch only; original MIT adapter reuses existing attributed OpenBLAS DDOT/GEMV kernels"
+}

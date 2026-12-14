@@ -27209,3 +27209,35 @@ Independent audit passed 592 input hashes, 56 evidence files, raw changes,
 retained contracts, baseline/current IEEE regression, memory and cleanup.
 Reproduce with build/check/audit_ridge_cv_svd_reductions scripts. Full sklearn
 translation goal remains active. Local commit only; no push.
+
+
+## 2026-12-14: Dense RidgeCV SVD NumPy matrix-vector dispatch
+
+Added an internal MIT C/F/singleton layout adapter reusing attributed OpenBLAS
+DDOT/GEMV kernels. NumPy 2.2.6 scalar AXPY behavior includes zero-alpha return,
+zero signs and nonfinite data; upstream dispatch URL/hash and BSD attribution
+are retained. Integrated alignment, target/dual products, coefficient recovery
+and DDOT intercept reconstruction into dense SVD RidgeCV. No estimator name,
+fpm dependency, reference-output substitution or alpha tie heuristic added.
+
+Checked actual-source preflight and full direct library: 6,592 cases all match
+NumPy 2.2.6 / OpenBLAS 0.3.29 SkylakeX, including identical aggregate output
+hashes. New analytic/layout/empty/nonfinite/signed-zero native tests passed.
+Fresh checked fpm consumer passed 18 suites. Current and baseline both retain
+complete IEEE preservation. Original 908-case grid: 692 accepted / 216 matching
+rejections, 6,228 groups; differences 47 -> 26, 21 resolved, none introduced.
+Normal, deficient and constant cases now match checked fields. Remaining gaps:
+10 offset and 16 extreme groups, including two existing nonfinite patterns.
+Extended 432-case grid: 360 accepted / 72 matching rejections, 3,240 groups;
+differences 294 -> 270, 24 resolved across nine cases, none introduced. Remaining
+groups involve uncentered offsets; all checked intercept fits still match.
+
+All 14,726 retained groups / 23 rejection cases passed before and after.
+Wide 8-by-32,768 fit peaks at 23,416,832 bytes, below 128 MiB and avoiding an
+8,589,934,592-byte feature-square buffer. Removed main owned workspace:
+502 files / 656,468,861 bytes. Preflight workspace also removed; compact reports
+and 32 scratch hashes retained. Independent audit passed 603 input hashes and
+63 evidence files, direct/reference provenance, raw changes, retained checks,
+IEEE status, memory and cleanup. Reproduce with fetch_numpy_matvec_reference,
+build/check/audit_ridge_cv_matvec and optional probe_numpy_matvec scripts.
+Broader translation goal remains active; local commit only, no push.

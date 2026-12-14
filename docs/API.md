@@ -25283,3 +25283,77 @@ validation/audit_ridge_cv_svd_reductions.py. The independent audit verified
 the baseline/current IEEE regression, memory and cleanup. The Python executable
 and NumPy average/mean source bodies are fingerprinted alongside the reference
 scripts and compiled numerical libraries.
+
+
+## Dense RidgeCV SVD NumPy matrix-vector dispatch (2026-12-14)
+
+Dense vector-target SVD leave-one-out RidgeCV now routes intercept alignment,
+left-vector target projection, dual products and selected-coefficient
+reconstruction through an internal numpy_matvec adapter. Its C/F layout and
+singleton dispatch follow NumPy 2.2.6 cblasfuncs.c, reusing the existing attributed
+OpenBLAS 0.3.29 SkylakeX DDOT/GEMV translations. Final intercept reconstruction
+uses the shared DDOT lanes. The ordinary C-contiguous Python reference layout
+is used for the scaled design; SVD factors use their Fortran-contiguous layout.
+The adapter's scalar-vector branch uses AXPY into zero-filled output, including
+the zero-alpha return. Scalar-scalar multiplication, signed zeros, empty
+contractions and nonfinite intermediate values are covered independently.
+
+The adapter is internal and excluded from the sklearn facade. Integration is
+MIT with retained NumPy/OpenBLAS BSD notices. validation/numpy_matvec_reference.json
+pins the upstream URL and SHA256; the validation-only reference cache can be
+restored by validation/fetch_numpy_matvec_reference.py. No external BLAS runtime
+or new fpm dependency is required. C-layout matrix products can allocate one
+input-sized transposed buffer; the wide-memory check below covers its use.
+Python F-layout design preprocessing and general multi-target arithmetic still
+have their separately documented contracts.
+
+A small checked preflight and a separate direct library built with the full
+consumer both compiled the actual repository common, DDOT, GEMV and adapter
+sources. All 6,592 cases matched NumPy, including normal/offset/cancellation,
+tiny/large, signed-zero, nonfinite and zero-times-nonfinite inputs; C/F layouts,
+both transpose settings, singletons, empty dimensions and 2,048-row block
+boundaries. Aggregate native/reference output hashes are identical, including
+nonfinite encodings and zero signs. The reference NumPy 2.2.6 / OpenBLAS 0.3.29
+SkylakeX profile and compiled libraries are fingerprinted. Native analytic
+products and input preservation also passed. The preflight workspace was removed.
+
+A fresh checked fpm consumer passed eighteen native suites, including clear
+IEEE flags and halting-mode preservation. The same IEEE regression passes
+against the previous module, preserving the earlier fix. Before/after raw fits
+link commit 2231c041's weighted module against the same checked dependencies.
+The original grid covers 908 configurations: both binaries accept all 692
+Source-accepted cases and match 216 rejections. Differences fell 47 -> 26 among
+6,228 groups: 21 resolved, none introduced and 26 retained. Resolved groups are
+coefficients (2), intercepts (2), alpha selections (12), training predictions
+(2), query predictions (2) and best score (1). All checked normal,
+rank-deficient and constant-design fields now match the existing criteria.
+Remaining original differences involve offsets (10) and extreme scales (16),
+including the two existing nonfinite-pattern groups and one extreme alpha.
+
+The extended grid covers 432 configurations: both binaries accept all 360
+Source-accepted cases and match 72 scalar-weight/named-scorer rejections.
+Among 3,240 groups, differences fell 294 -> 270: 24 resolved across nine
+configurations, none introduced and 270 retained. Resolved fields are training
+predictions (8), query predictions (8), coefficients (7) and stored results (1).
+All remaining groups are offset fits without an intercept, with matching
+nonfinite patterns; three alpha groups still differ. Current accepted intercept
+fits continue matching all checked fields in this grid. Remaining uncentered
+coefficient/prediction differences can be material. Existing tolerances and
+exact alpha comparison are retained; no reference factors, signs, bases or
+outputs are substituted.
+
+All 14,726 retained groups / 23 rejection cases passed before and after: 792
+mode, 480 weight, 300 scorer and 137 result/lifecycle configurations. A weighted
+8-by-32,768 forced-SVD fit with both intercept settings passed at peak working
+set 23,416,832 bytes (about 22.3 MiB), below 128 MiB and avoiding an
+8,589,934,592-byte feature-square allocation. Removed the owned main workspace:
+502 files / 656,468,861 bytes. Compact evidence and 32 retained scratch hashes
+remain under validation/results/ridge_cv_matvec.
+
+Reproduce by running validation/fetch_numpy_matvec_reference.py, followed by
+validation/build_ridge_cv_matvec.py, validation/check_ridge_cv_matvec.py and
+validation/audit_ridge_cv_matvec.py. validation/probe_numpy_matvec.py reproduces
+the small standalone check and removes its owned workspace. The independent
+audit passed 603 input hashes, 63 evidence files, direct/preflight provenance,
+both raw change sets, retained contracts, IEEE checks, memory and cleanup.
+This addition does not change estimator-name coverage.

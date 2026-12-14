@@ -9,6 +9,7 @@ module sklearn_weighted_linear
   use sklearn_ridge_preprocess,only:ridge_target_mean,ridge_dense_means
   use sklearn_ridge_sparse_moments,only:ridge_numpy_sum
   use sklearn_blas_reduction,only:ddot_lanes
+  use sklearn_numpy_matvec,only:numpy_matvec
   use,intrinsic::ieee_exceptions
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient,ieee_total,ieee_mean
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan
@@ -158,20 +159,20 @@ contains
     cutoff=epsilon(1._dp)*max(n,p)*maxval(s);model%rank_=count(s>cutoff)
     intercept_dim=0
     if(model%fit_intercept)then
-      alignment=abs(matmul(sw/sqrt(ddot_lanes(sw,sw)),u))
+      alignment=abs(numpy_matvec(u,sw/sqrt(ddot_lanes(sw,sw)),transposed=.true.))
       intercept_dim=maxloc(alignment,dim=1)
       if(s(intercept_dim)>cutoff)model%rank_=max(0,model%rank_-1)
     end if
     ! Match sklearn's augmented design and reciprocal subtraction, including
     ! observable cancellation and undefined singleton leave-one-out ratios.
-    s=s*s;projection=matmul(transpose(u),b)
+    s=s*s;projection=numpy_matvec(u,b,transposed=.true.)
     allocate(inverse(size(s)),scores(size(alphas)))
     if(present(cv_results))allocate(cv_results(n,size(alphas)))
     best=1
     do j=1,size(alphas)
       inv_alpha=1._dp/alphas(j);inverse=1._dp/(s+alphas(j))-inv_alpha
       if(intercept_dim>0)inverse(intercept_dim)=-inv_alpha
-      dual=matmul(u,inverse*projection)+inv_alpha*b
+      dual=numpy_matvec(u,inverse*projection)+inv_alpha*b
       do i=1,n;diagonal(i)=sum(inverse*u(i,:)**2)+inv_alpha;end do
       if(criterion=='auto')then
         errors=(dual/diagonal)**2
@@ -195,8 +196,8 @@ contains
       end if
     end do
     alpha_best=alphas(best);best_score=scores(best)
-    model%coef_=matmul(transpose(a),best_dual)
-    model%intercept_=ym-dot_product(xm,model%coef_)
+    model%coef_=numpy_matvec(a,best_dual,transposed=.true.,c_order=.true.)
+    model%intercept_=ym-ddot_lanes(xm,model%coef_)
     call ieee_set_status(saved_status)
   end subroutine
 end module

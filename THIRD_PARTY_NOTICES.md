@@ -5818,3 +5818,14 @@ preprocessing adapters and OpenBLAS DDOT lanes for intercept normalization.
 Default-error scores use NumPy-style contiguous pairwise sums. Existing
 NumPy, scikit-learn and OpenBLAS BSD notices are retained in LICENSES; no
 new upstream source bodies or runtime dependency are added.
+
+
+### NumPy matrix-vector layout adapters in dense RidgeCV
+
+Original MIT shape/layout integration follows NumPy 2.2.6 cblasfuncs.c
+(https://github.com/numpy/numpy/blob/v2.2.6/numpy/_core/src/common/cblasfuncs.c),
+with reference provenance in validation/numpy_matvec_reference.json. Retained
+LICENSES/numpy-COPYING applies to the referenced dispatch. The integration
+reuses existing attributed OpenBLAS 0.3.29 DDOT and GEMV translations, including
+scalar AXPY behavior, with their retained BSD notices. No new upstream kernel
+bodies or runtime dependency are added.

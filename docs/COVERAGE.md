@@ -1,5 +1,12 @@
 # Translation coverage
 
+Dense RidgeCV SVD now uses NumPy C/F/singleton matrix-vector dispatch. All 6,592
+direct cases matched with identical output hashes, and eighteen native suites
+passed. Original raw differences fell 47 to 26; the extended grid improved
+294 to 270, with none introduced in either grid. All 14,726 retained groups
+passed. See the SVD NumPy dispatch section of API.md for remaining offset/extreme
+gaps, pinned backend scope, memory and owned-workspace cleanup.
+
 Dense RidgeCV SVD now shares NumPy preprocessing/error reductions and preserves
 IEEE flags from before preprocessing. Seventeen native suites passed, including
 a clear-flags regression that the old module fails. Original raw differences
