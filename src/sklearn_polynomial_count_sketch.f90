@@ -4,11 +4,12 @@ module sklearn_polynomial_count_sketch
   use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_common, only: dp,require,check_x
   use sklearn_sparse, only: csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_stateless_preprocessing, only: sorted_sparse
   use sklearn_ieee_math, only: ieee_difference,ieee_product
   use, intrinsic :: ieee_exceptions, only: ieee_status_type,ieee_get_status,ieee_set_status, &
     ieee_set_halting_mode,ieee_invalid,ieee_divide_by_zero,ieee_overflow
-  use sklearn_legacy_rng, only: legacy_random_state
+  use sklearn_legacy_rng, only: legacy_random_state,seed_legacy_uint32
   use sklearn_count_sketch_fft, only: count_sketch_fft_plan
   use, intrinsic :: iso_fortran_env, only: int64
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_quiet_nan,ieee_fma
@@ -17,19 +18,24 @@ module sklearn_polynomial_count_sketch
   public :: polynomial_count_sketch
   type :: polynomial_count_sketch
     real(dp) :: gamma=1,coef0=0
-    integer :: degree=2,n_components=100,random_state=0,n_features_in_=0,n_features_out_=0
+    integer :: degree=2,n_components=100
+    integer(int64) :: random_state=0
+    integer :: n_features_in_=0,n_features_out_=0
     integer, allocatable :: index_hash_(:,:),bit_hash_(:,:)
   contains
     procedure::get_feature_names_out=>sketch_names
     procedure,private :: fit_dense=>sketch_fit
     procedure,private :: fit_csr=>sketch_fit_csr
-    generic :: fit=>fit_dense,fit_csr
+    procedure,private :: fit_csc=>sketch_fit_csc
+    generic :: fit=>fit_dense,fit_csr,fit_csc
     procedure,private :: transform_dense=>sketch_transform
     procedure,private :: transform_csr=>sketch_transform_csr
-    generic :: transform=>transform_dense,transform_csr
+    procedure,private :: transform_csc=>sketch_transform_csc
+    generic :: transform=>transform_dense,transform_csr,transform_csc
     procedure,private :: fit_transform_dense=>sketch_fit_transform
     procedure,private :: fit_transform_csr=>sketch_fit_transform_csr
-    generic :: fit_transform=>fit_transform_dense,fit_transform_csr
+    procedure,private :: fit_transform_csc=>sketch_fit_transform_csc
+    generic :: fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
   end type
 contains
   function sketch_names(self,input_features)result(names)
@@ -47,10 +53,11 @@ contains
     call require(self%degree>0,'PolynomialCountSketch degree must be positive')
     call require(self%n_components>0,'PolynomialCountSketch n_components must be positive')
   end subroutine
-  subroutine sketch_fit(self,x)
+  subroutine sketch_fit(self,x,random_state)
     class(polynomial_count_sketch), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
-    call check_x(x); call fit_dimensions(self,size(x,2))
+    call check_x(x); call fit_dimensions(self,size(x,2),random_state)
   end subroutine
   subroutine check_csr(x)
     type(csr_matrix),intent(in)::x
@@ -58,18 +65,34 @@ contains
     call require(x%n_rows>0.and.x%n_cols>0,'PolynomialCountSketch empty CSR input')
     call require(all(ieee_is_finite(x%data)),'PolynomialCountSketch nonfinite CSR data')
   end subroutine
-  subroutine sketch_fit_csr(self,x)
+  subroutine sketch_fit_csr(self,x,random_state)
     class(polynomial_count_sketch),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix),intent(in)::x
-    call check_csr(x);call fit_dimensions(self,x%n_cols)
+    call check_csr(x);call fit_dimensions(self,x%n_cols,random_state)
   end subroutine
-  subroutine fit_dimensions(self,width)
+  subroutine check_csc(x)
+    type(csc_matrix),intent(in)::x
+    integer::count
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'PolynomialCountSketch empty CSC input')
+    count=x%indptr(x%n_cols+1)-1
+    call require(all(ieee_is_finite(x%data(:count))),'PolynomialCountSketch nonfinite CSC data')
+  end subroutine
+  subroutine sketch_fit_csc(self,x,random_state)
     class(polynomial_count_sketch),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    call check_csc(x);call fit_dimensions(self,x%n_cols,random_state)
+  end subroutine
+  subroutine fit_dimensions(self,width,random_state)
+    class(polynomial_count_sketch),intent(inout)::self
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     integer,intent(in)::width
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),target::local
+    type(legacy_random_state),pointer::active
     integer :: p,d,j,ierr
     call check_parameters(self)
-    call require(self%random_state>=0,'PolynomialCountSketch seed must be nonnegative')
     p=width
     if(self%coef0/=0) then
       call require(p<huge(p),'PolynomialCountSketch augmented feature count overflow'); p=p+1
@@ -78,15 +101,19 @@ contains
     if(allocated(self%index_hash_)) deallocate(self%index_hash_,self%bit_hash_)
     allocate(self%index_hash_(self%degree,p),self%bit_hash_(self%degree,p),stat=ierr)
     call require(ierr==0,'PolynomialCountSketch hash allocation failed')
-    call rng%seed(self%random_state)
+    if(present(random_state))then
+      active=>random_state
+    else
+      call seed_legacy_uint32(local,self%random_state);active=>local
+    end if
     do d=1,self%degree
       do j=1,p
-        self%index_hash_(d,j)=rng%integer_index(self%n_components)-1
+        self%index_hash_(d,j)=active%integer_index(self%n_components)-1
       end do
     end do
     do d=1,self%degree
       do j=1,p
-        self%bit_hash_(d,j)=2*(rng%integer_index(2)-1)-1
+        self%bit_hash_(d,j)=2*(active%integer_index(2)-1)-1
       end do
     end do
     self%n_features_in_=width; self%n_features_out_=self%n_components
@@ -106,6 +133,16 @@ contains
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::z(:,:)
     call check_fitted(self);call check_csr(x);z=sketch_values(self,x%n_rows,x%n_cols,sparse_x=x)
+  end function
+  function sketch_transform_csc(self,x)result(z)
+    class(polynomial_count_sketch),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    real(dp),allocatable::z(:,:)
+    call check_fitted(self);call check_csc(x)
+    ! Stable compressed conversion preserves per-coordinate duplicate order.
+    rows=csr_from_csc(x)
+    z=sketch_values(self,x%n_rows,x%n_cols,sparse_x=rows)
   end function
   function sketch_values(self,n,p,x,sparse_x) result(z)
     class(polynomial_count_sketch),intent(in)::self
@@ -200,16 +237,25 @@ contains
       call ieee_set_status(saved_status)
     end do
   end function
-  function sketch_fit_transform(self,x) result(z)
+  function sketch_fit_transform(self,x,random_state) result(z)
     class(polynomial_count_sketch), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
-    call self%fit(x); z=self%transform(x)
+    call self%fit(x,random_state); z=self%transform(x)
   end function
-  function sketch_fit_transform_csr(self,x) result(z)
+  function sketch_fit_transform_csr(self,x,random_state) result(z)
     class(polynomial_count_sketch),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::z(:,:)
-    call self%fit(x);z=self%transform(x)
+    call self%fit(x,random_state);z=self%transform(x)
+  end function
+  function sketch_fit_transform_csc(self,x,random_state)result(z)
+    class(polynomial_count_sketch),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    real(dp),allocatable::z(:,:)
+    call self%fit(x,random_state);z=self%transform(x)
   end function
 end module

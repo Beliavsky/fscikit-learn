@@ -24698,3 +24698,78 @@ Reproduce with `validation/build_fourier_rng.py`,
 Compact evidence is retained under `validation/results/fourier_rng`.
 The independent audit verified 542 input hashes, 26 evidence files, pinned
 Source/dependency fingerprints, raw/retained counts, case hashes and cleanup.
+
+
+## PolynomialCountSketch CSC and mutable RNG bindings (2026-12-14)
+
+`polynomial_count_sketch` now accepts `csc_matrix` in `fit`, `transform` and
+`fit_transform`, alongside existing real64 dense and CSR inputs. CSC fitting
+validates only active numerical storage and uses its feature width directly;
+transformation uses stable CSC-to-CSR conversion without materializing a dense
+design or coalescing duplicates before Source's scale/sign operations. Inactive
+allocated capacity is excluded from numerical input, and caller storage is
+preserved. Existing compressed-storage structural validation still applies.
+
+All six dense/CSR/CSC `fit` and `fit_transform` bindings accept a trailing
+optional mutable `legacy_random_state` named `random_state`. The integer seed
+field is now integer(int64), supporting 0..4294967295 with its default zero and
+native constructor argument order retained. Integer-field fits restart their
+stream; explicit-state fits continue the supplied seeded object and override
+the field seed for that call. Pass it again for subsequent fits; no pointer is
+stored in the model.
+
+```fortran
+use sklearn_legacy_rng, only: legacy_random_state, seed_legacy_uint32
+use, intrinsic :: iso_fortran_env, only: int64
+type(legacy_random_state) :: rng
+call seed_legacy_uint32(rng, 4294967295_int64)
+call model%fit(x_csc, random_state=rng)
+z = model%fit_transform(x_csr, random_state=rng)
+```
+
+Hash generation preserves sklearn 1.6.1's order: all C-order index hashes first,
+then all C-order sign hashes, including a constant feature when coef0 is
+nonzero. A single bucket consumes no index-selection draws. Integer hash draws
+leave Gaussian caches intact. Transforms consume no RNG draws. Existing FFT,
+live parameter, negative-coefficient NaN and real64 numerical contracts remain.
+Original MIT adapters and existing upstream BSD notices remain unchanged.
+Failed-call RNG continuation is not exposed by the existing terminating-error
+API; successful-call continuation and input rejections are validated separately.
+
+
+PolynomialCountSketch CSC/state validation (2026-12-14): eight checked native
+suites passed, including Source-derived hash/cache fixtures, CSC inactive
+capacity preservation, maximum uint32 seeds, single-bucket behavior, existing
+arbitrary-length FFT tests and kernel feature compositions.
+
+Unmodified sklearn 1.6.1 comparison covered 1,314 configurations / 2,628 fitted
+stages / 21,024 raw groups. All groups matched: index/sign hashes, fitted metadata
+and normal/uniform/raw uint32 continuation probes exactly; feature coordinates
+at rtol=atol=3e-8. All NaN and signed-infinity patterns matched, including 1,728
+nonfinite groups. The grid covers dense/canonical/raw CSR and CSC routes,
+inactive CSC storage, mixed queries, state precedence, integer resets, warmed
+Gaussian caches, full uint32 seeds, changed degree/component dimensions on
+refit, negative coefficients, gamma zero, and 625-feature hash matrices spanning
+multiple MT19937 blocks. Global NumPy state was preserved; the native unit also
+verified intrinsic Fortran RNG preservation. No signs, bases, Source outputs
+or certificates were substituted for raw comparisons.
+
+The unchanged PolynomialCountSketch validator passed all 2,950 retained result
+groups across five seeds and 28 scenarios per seed, including FFT sizes through
+2,048, live parameter changes, dimension refits and nonfinite outputs. The
+unchanged kernel feature composition grid passed all 236 cases. Fifteen
+Source/native rejection cases passed for seed bounds, nonfinite CSC values
+and malformed CSC indices/pointers. Legacy validator scratch data was relocated
+into the owned workspace; compact reports and 711 scratch artifact hashes were
+retained after cleanup.
+
+A mutable-state CSC fit/transform with 256 rows, 100,000 features, degree three,
+17 buckets and a constant feature passed at peak working set 12,980,224 bytes
+(about 12.4 MiB), avoiding a 204,800,000-byte dense design. The owned temporary
+workspace was removed after validation: 1,162 files / 208,913,443 bytes.
+
+Reproduce with `validation/build_count_sketch_state.py`,
+`validation/check_count_sketch_state.py` and `validation/audit_count_sketch_state.py`.
+Compact evidence is retained under `validation/results/count_sketch_state`.
+The independent audit verified 535 input hashes, 20 evidence files, pinned
+Source/FFT/RNG fingerprints, raw/retained counts, scratch hashes and cleanup.

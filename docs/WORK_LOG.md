@@ -26915,3 +26915,49 @@ Correction to Fourier RNG artifact count above: the retained manifest contains
 715 scratch artifact hashes, including three files per composition case, its
 report, and six chi2 case files. The earlier 479 count assumed two files per
 composition case. Numerical results and the 1,201-file cleanup count are unchanged.
+
+
+PolynomialCountSketch CSC and mutable-state support (2026-12-14): fit,
+transform and fit_transform now accept CSC through stable sparse conversion,
+without dense expansion or premature duplicate coalescing. All six fitting
+bindings accept an explicit legacy_random_state; seed field is integer(int64),
+retaining constructor order/defaults and covering uint32. Hash generation
+order and FFT arithmetic remain unchanged. Existing MIT/BSD notices retained.
+
+
+PolynomialCountSketch CSC/state validation (2026-12-14): eight checked native
+suites passed, including Source-derived hash/cache fixtures, CSC inactive
+capacity preservation, maximum uint32 seeds, single-bucket behavior, existing
+arbitrary-length FFT tests and kernel feature compositions.
+
+Unmodified sklearn 1.6.1 comparison covered 1,314 configurations / 2,628 fitted
+stages / 21,024 raw groups. All groups matched: index/sign hashes, fitted metadata
+and normal/uniform/raw uint32 continuation probes exactly; feature coordinates
+at rtol=atol=3e-8. All NaN and signed-infinity patterns matched, including 1,728
+nonfinite groups. The grid covers dense/canonical/raw CSR and CSC routes,
+inactive CSC storage, mixed queries, state precedence, integer resets, warmed
+Gaussian caches, full uint32 seeds, changed degree/component dimensions on
+refit, negative coefficients, gamma zero, and 625-feature hash matrices spanning
+multiple MT19937 blocks. Global NumPy state was preserved; the native unit also
+verified intrinsic Fortran RNG preservation. No signs, bases, Source outputs
+or certificates were substituted for raw comparisons.
+
+The unchanged PolynomialCountSketch validator passed all 2,950 retained result
+groups across five seeds and 28 scenarios per seed, including FFT sizes through
+2,048, live parameter changes, dimension refits and nonfinite outputs. The
+unchanged kernel feature composition grid passed all 236 cases. Fifteen
+Source/native rejection cases passed for seed bounds, nonfinite CSC values
+and malformed CSC indices/pointers. Legacy validator scratch data was relocated
+into the owned workspace; compact reports and 711 scratch artifact hashes were
+retained after cleanup.
+
+A mutable-state CSC fit/transform with 256 rows, 100,000 features, degree three,
+17 buckets and a constant feature passed at peak working set 12,980,224 bytes
+(about 12.4 MiB), avoiding a 204,800,000-byte dense design. The owned temporary
+workspace was removed after validation: 1,162 files / 208,913,443 bytes.
+
+Reproduce with `validation/build_count_sketch_state.py`,
+`validation/check_count_sketch_state.py` and `validation/audit_count_sketch_state.py`.
+Compact evidence is retained under `validation/results/count_sketch_state`.
+The independent audit verified 535 input hashes, 20 evidence files, pinned
+Source/FFT/RNG fingerprints, raw/retained counts, scratch hashes and cleanup.

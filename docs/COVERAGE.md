@@ -1,5 +1,10 @@
 # Translation coverage
 
+PolynomialCountSketch supports CSC and explicit mutable RNGs on all fitting
+bindings, with full uint32 field seeds. All 1,314 two-fit configurations /
+21,024 raw groups matched Source; retained FFT/transform and 236 composition
+cases passed. See the PolynomialCountSketch CSC/state section of API.md.
+
 RBFSampler and SkewedChi2Sampler support explicit mutable RNGs and full
 uint32 field seeds. All 2,637 shared-stream configurations / 42,192 raw groups
 matched Source, including cache and nonfinite behavior; retained RBF/chi2 and
