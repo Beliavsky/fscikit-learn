@@ -1,5 +1,10 @@
 # Translation coverage
 
+RBFSampler and SkewedChi2Sampler support explicit mutable RNGs and full
+uint32 field seeds. All 2,637 shared-stream configurations / 42,192 raw groups
+matched Source, including cache and nonfinite behavior; retained RBF/chi2 and
+236 composition cases passed. See the Fourier sampler RNG section of API.md.
+
 Nystroem supports explicit mutable RNGs on dense/CSR fit/fit_transform and
 full uint32 field seeds. All 981 two-fit cases matched indices and RNG probes;
 54 rank-deficient normalization differences remain explicit. Existing raw and

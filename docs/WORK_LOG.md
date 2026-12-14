@@ -26864,3 +26864,54 @@ Reproduce with `validation/build_nystroem_rng.py`,
 Compact evidence is retained under `validation/results/nystroem_rng`.
 The independent audit verified 541 input hashes, 30 evidence files, pinned
 Source/dependency fingerprints, baseline identity, counts, limits and cleanup.
+
+
+Fourier feature samplers mutable RNG and uint32 seeds (2026-12-14): RBF
+dense/CSR fit and fit_transform plus skewed-chi2 dense fit and fit_transform
+accept an explicit mutable legacy_random_state. Integer seed fields are now
+integer(int64), with constructor order and seed-zero defaults preserved.
+Supplied state overrides the field for that call; it is not retained as a
+pointer. Gaussian/uniform generation order and existing math are unchanged.
+Original MIT adapters and existing BSD notices remain; no new dependency.
+
+
+Fourier RNG validation (2026-12-14): twelve checked native suites passed,
+including Source-derived cached-normal/shared-stream fixtures, full uint32 seed
+fields, repeated integer resets, dense/CSR fitting and existing feature maps.
+Unmodified sklearn comparison covered 2,637 configurations / 5,274 fitted stages
+and 42,192 raw groups. All groups matched (rtol=atol=3e-11 for numerical arrays;
+exact normal/uniform/raw uint32 continuation probes and fitted count metadata).
+All NaN and signed-infinity patterns matched, including 48 nonfinite groups.
+No signs, bases, Source results or tolerance certificates were substituted.
+
+The new grid includes both repeated samplers and both cross-sampler orderings,
+seeds zero/42/uint32 maximum, warmed Gaussian caches, explicit-state precedence,
+odd/even feature counts, changed component counts on refit, dense/canonical/raw
+CSR RBF storage, gamma scaling, 625-feature matrices crossing MT19937 blocks,
+and variance-overflow cases. Global NumPy RNG state was unchanged; the native
+unit also verified intrinsic Fortran RNG preservation. Twelve Source/native
+seed-bound rejection cases passed across RBF dense/CSR and skewed dense fits.
+
+Unchanged retained validators passed 1,064 RBF configurations / 8,512 checks /
+33 rejection cases (including 522 Source nonfinite values), 204 additive/skewed
+chi2 checks, and 236 direct/nested kernel feature composition configurations.
+The composition grid includes dense/sparse maps, pipelines, unions, column
+transformers, Ridge responses and search paths. Scratch outputs from the legacy
+validators were placed in the owned temporary workspace; compact reports and
+479 per-case artifact hashes were retained after cleanup.
+
+A mutable-state 256-by-100,000 CSR RBF fit/transform followed by a wide dense
+skewed fit passed at peak working set 14,262,272 bytes (about 13.6 MiB), avoiding
+a 204,800,000-byte dense RBF design. The owned temporary workspace was removed
+after validation: 1,201 files / 233,341,202 bytes, including scratch case files.
+
+Reproduce with `validation/build_fourier_rng.py`,
+`validation/check_fourier_rng.py` and `validation/audit_fourier_rng.py`.
+Compact evidence is retained under `validation/results/fourier_rng`.
+The independent audit verified 542 input hashes, 26 evidence files, pinned
+Source/dependency fingerprints, raw/retained counts, case hashes and cleanup.
+
+Correction to Fourier RNG artifact count above: the retained manifest contains
+715 scratch artifact hashes, including three files per composition case, its
+report, and six chi2 case files. The earlier 479 count assumed two files per
+composition case. Numerical results and the 1,201-file cleanup count are unchanged.

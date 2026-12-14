@@ -35,7 +35,9 @@ module sklearn_kernel_approximation
     generic::fit_transform=>fit_transform_dense,fit_transform_csr
   end type
   type :: skewed_chi2_sampler
-    integer :: n_components=100,random_state=0,n_features_in_=0
+    integer :: n_components=100
+    integer(int64) :: random_state=0
+    integer :: n_features_in_=0
     real(dp) :: skewedness=1
     real(dp), allocatable :: random_weights_(:,:),random_offset_(:)
   contains
@@ -45,7 +47,9 @@ module sklearn_kernel_approximation
     procedure :: fit_transform=>skewed_fit_transform
   end type
   type :: rbf_sampler
-    integer :: n_components=100,random_state=0,n_features_in_=0
+    integer :: n_components=100
+    integer(int64) :: random_state=0
+    integer :: n_features_in_=0
     real(dp) :: gamma=1,gamma_=1
     logical :: gamma_scale=.false.
     real(dp), allocatable :: random_weights_(:,:),random_offset_(:)
@@ -183,7 +187,6 @@ contains
       call require(ieee_is_finite(self%gamma),'RBF sampler gamma must be finite')
       call require(self%gamma>=0,'invalid RBF sampler gamma')
     end if
-    call require(self%random_state>=0,'RBF sampler random_state must be nonnegative')
   end subroutine
   subroutine rbf_csr_input(x)
     type(csr_matrix),intent(in)::x
@@ -191,11 +194,13 @@ contains
     call require(x%n_rows>0.and.x%n_cols>0,'RBF sampler CSR input must be nonempty')
     call require(all(ieee_is_finite(x%data)),'RBF sampler CSR input contains NaN or infinity')
   end subroutine
-  subroutine rbf_generate(self,p,variance)
+  subroutine rbf_generate(self,p,variance,random_state)
     class(rbf_sampler),intent(inout)::self
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     integer,intent(in)::p
     real(dp),intent(in)::variance
-    type(legacy_random_state)::rng
+    type(legacy_random_state),target::local
+    type(legacy_random_state),pointer::active
     real(dp)::scale,square
     integer::i,j
     self%n_features_in_=p;self%gamma_=self%gamma
@@ -214,18 +219,23 @@ contains
     if(allocated(self%random_weights_)) deallocate(self%random_weights_)
     if(allocated(self%random_offset_)) deallocate(self%random_offset_)
     allocate(self%random_weights_(p,self%n_components),self%random_offset_(self%n_components))
-    call rng%seed(self%random_state)
+    if(present(random_state))then
+      active=>random_state
+    else
+      call seed_legacy_uint32(local,self%random_state);active=>local
+    end if
     do i=1,p
       do j=1,self%n_components
-        self%random_weights_(i,j)=ieee_product(scale,rng%normal())
+        self%random_weights_(i,j)=ieee_product(scale,active%normal())
       end do
     end do
     do j=1,self%n_components
-      self%random_offset_(j)=rng%uniform()*(2*acos(-1._dp))
+      self%random_offset_(j)=active%uniform()*(2*acos(-1._dp))
     end do
   end subroutine
-  subroutine rbfs_fit(self,x)
+  subroutine rbfs_fit(self,x,random_state)
     class(rbf_sampler),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::values(:)
     real(dp)::variance,mean,total
@@ -240,10 +250,11 @@ contains
       end do
       variance=ieee_quotient(rbf_numpy_sum(values),total)
     end if
-    call rbf_generate(self,size(x,2),variance)
+    call rbf_generate(self,size(x,2),variance,random_state)
   end subroutine
-  subroutine rbfs_fit_csr(self,x)
+  subroutine rbfs_fit_csr(self,x,random_state)
     class(rbf_sampler),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::row_values(:),means(:),squares(:)
     integer,allocatable::seen(:),columns(:)
@@ -284,7 +295,7 @@ contains
       mean=rbf_numpy_sum(means)
       variance=ieee_difference(rbf_numpy_sum(squares),ieee_product(mean,mean))
     end if
-    call rbf_generate(self,x%n_cols,variance)
+    call rbf_generate(self,x%n_cols,variance,random_state)
   end subroutine
   subroutine rbf_finish(self,z)
     class(rbf_sampler),intent(in)::self
@@ -352,17 +363,19 @@ contains
     call require(x%n_cols==size(self%random_weights_,1),'RBF sampler CSR feature count mismatch')
     z=x%matmul(self%random_weights_);call rbf_finish(self,z)
   end function
-  function rbfs_fit_transform(self,x) result(z)
+  function rbfs_fit_transform(self,x,random_state) result(z)
     class(rbf_sampler),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),intent(in)::x(:,:)
     real(dp),allocatable::z(:,:)
-    call self%fit(x);z=self%transform(x)
+    call self%fit(x,random_state);z=self%transform(x)
   end function
-  function rbfs_fit_transform_csr(self,x) result(z)
+  function rbfs_fit_transform_csr(self,x,random_state) result(z)
     class(rbf_sampler),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::z(:,:)
-    call self%fit(x);z=self%transform(x)
+    call self%fit(x,random_state);z=self%transform(x)
   end function
   real(dp) function ny_power(base,degree)result(value)
     real(dp),intent(in)::base,degree
@@ -996,29 +1009,34 @@ contains
       result_=log(value)
     end if
   end function
-  subroutine skewed_fit(self,x)
+  subroutine skewed_fit(self,x,random_state)
     class(skewed_chi2_sampler),intent(inout)::self
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     real(dp),intent(in)::x(:,:)
-    type(legacy_random_state)::rng
+    type(legacy_random_state),target::local
+    type(legacy_random_state),pointer::active
     real(dp)::pi,u
     integer::i,j
     call check_x(x)
     call require(self%n_components>=1,'SkewedChi2 n_components must be positive')
     call require(ieee_is_finite(self%skewedness),'nonfinite SkewedChi2 skewedness')
-    call require(self%random_state>=0,'SkewedChi2 random_state must be nonnegative')
     self%n_features_in_=size(x,2);pi=acos(-1._dp)
     if(allocated(self%random_weights_)) deallocate(self%random_weights_)
     if(allocated(self%random_offset_)) deallocate(self%random_offset_)
     allocate(self%random_weights_(size(x,2),self%n_components),self%random_offset_(self%n_components))
-    call rng%seed(self%random_state)
+    if(present(random_state))then
+      active=>random_state
+    else
+      call seed_legacy_uint32(local,self%random_state);active=>local
+    end if
     do i=1,size(x,2)
       do j=1,self%n_components
-        u=rng%uniform()
+        u=active%uniform()
         self%random_weights_(i,j)=(1/pi)*skewed_log(tan((pi/2)*u))
       end do
     end do
     do j=1,self%n_components
-      self%random_offset_(j)=rng%uniform()*(2*pi)
+      self%random_offset_(j)=active%uniform()*(2*pi)
     end do
   end subroutine
   function skewed_transform(self,x) result(z)
@@ -1049,10 +1067,11 @@ contains
     end do
   end function
 
-  function skewed_fit_transform(self,x) result(z)
+  function skewed_fit_transform(self,x,random_state) result(z)
     class(skewed_chi2_sampler), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
-    call self%fit(x); z=self%transform(x)
+    call self%fit(x,random_state); z=self%transform(x)
   end function
 end module
