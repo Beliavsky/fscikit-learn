@@ -1,5 +1,10 @@
 # Translation coverage
 
+Nystroem landmark normalization now uses LAPACK DGESDD and Source division
+order. Raw dense differences fell 211 to 3 and sparse/mixed differences fell
+740 to 306, with 13 new ill-conditioned normalization differences retained.
+All checked output projections matched; see the Nystroem LAPACK section of API.md.
+
 The sklearn randomized symmetric eigensolver helper is now available as
 randomized_eigsh (dense/CSR), and KernelPCA shares it. Seven native suites and
 490 retained KernelPCA cases passed; 390 raw degenerate-spectrum differences

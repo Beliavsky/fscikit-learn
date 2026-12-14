@@ -26735,3 +26735,41 @@ Reproduce with `validation/build_randomized_eigsh.py`,
 Compact evidence is retained in `validation/results/randomized_eigsh`.
 The independent audit verified 534 input hashes, 22 evidence files, the pinned
 installed sklearn helper hash, all comparison counts and cleanup.
+
+
+Nystroem normalization now uses existing economy LAPACK DGESDD and Source
+U/sqrt(max(S,1e-12)) division order before multiplying Vt. Dense/CSR public
+interfaces and the legacy dataset SVD caller remain unchanged. Existing
+MIT wrapper and BSD LAPACK attribution are retained.
+
+
+Nystroem LAPACK validation (2026-12-14): eight checked native suites passed,
+including signed/singular/cutoff/extreme-scale normalization, existing dense/CSR
+Nystroem, kernel maps, random features, projections and the unchanged SPD dataset
+caller of the legacy SVD. A pre-change estimator module from commit 8ee6817a
+was compiled against the same checked dependencies for a direct baseline.
+
+Unmodified sklearn comparison covers 408 dense configurations / 5,712 groups
+and 870 sparse/mixed configurations / 14,790 groups per implementation. Dense
+raw differences fell from 211 to 3 (208 resolved, none introduced). Sparse raw
+differences fell from 740 to 306 (447 resolved, 13 introduced, 293 retained).
+The 13 new differences are normalization matrices in ill-conditioned
+polynomial/callable cases; all remaining differences are in normalization or
+normalization-Gram fields from the existing ill-conditioned/singular certificate
+cases. Every checked training/query projection and its output Gram matrices
+matched Source at the raw rtol=atol=3e-8 tolerances. Raw failures remain explicit;
+no signs, bases or Source results are replaced.
+
+The unchanged retained validators passed 5,760 dense and 15,018 sparse checks,
+including their existing singular-kernel certificates, plus 30 dense and 29
+sparse rejection cases. These certificates do not override the raw mismatches.
+A 256-by-100,000 CSR fit/transform with 24 landmarks used peak working set
+10,309,632 bytes (about 9.8 MiB), retaining sparse landmarks and avoiding a
+204,800,000-byte dense design. The owned temporary workspace was removed after
+validation: 444 files / 124,313,826 bytes.
+
+Reproduce with `validation/build_nystroem_lapack.py`,
+`validation/check_nystroem_lapack.py` and `validation/audit_nystroem_lapack.py`.
+Compact evidence is under `validation/results/nystroem_lapack`. The independent
+audit verified 534 input hashes, 23 evidence files, the historical baseline,
+raw/retained counts, Source/dependency fingerprints and cleanup.

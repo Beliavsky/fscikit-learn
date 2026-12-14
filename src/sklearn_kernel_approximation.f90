@@ -3,7 +3,7 @@
 module sklearn_kernel_approximation
   use,intrinsic::iso_fortran_env,only:int64
   use sklearn_feature_name_helpers,only:component_feature_names,input_feature_names
-  use sklearn_nystroem_svd,only:kernel_svd
+  use sklearn_economy_svd,only:economy_svd_right
   use sklearn_polynomial_count_sketch, only: polynomial_count_sketch
   use sklearn_sparse, only: csr_matrix
   use sklearn_stateless_preprocessing,only:sorted_sparse
@@ -704,13 +704,15 @@ contains
   subroutine ny_normalization(self,gram)
     class(nystroem),intent(inout)::self
     real(dp),intent(in)::gram(:,:)
-    real(dp),allocatable::values(:),u(:,:),v(:,:)
-    integer::k,status
+    real(dp),allocatable::values(:),u(:,:),vt(:,:)
+    integer::k
     call require(all(ieee_is_finite(gram)),'Nystroem nonfinite kernel matrix')
-    k=size(gram,1);allocate(values(k),u(k,k),v(k,k));call kernel_svd(gram,u,values,v,status,240)
-    call require(status==0,'Nystroem Jacobi SVD did not converge')
-    values=1/sqrt(max(values,1.e-12_dp))
-    self%normalization_=matmul(u*spread(values,1,k),transpose(v))
+    k=size(gram,1)
+    ! Source: U, S, V = scipy.linalg.svd(basis_kernel), followed by U/sqrt(S).
+    ! Landmark Gram matrices are square, so economy factors have full width.
+    call economy_svd_right(gram,values,vt,u)
+    values=sqrt(max(values,1.e-12_dp))
+    self%normalization_=matmul(u/spread(values,1,k),vt)
   end subroutine
   subroutine ny_fit(self,x)
     class(nystroem),intent(inout)::self
