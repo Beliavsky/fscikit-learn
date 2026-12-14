@@ -1,5 +1,11 @@
 # Translation coverage
 
+RBF, Nystroem and AdditiveChi2 feature maps accept CSC inputs on direct fitting
+and transform bindings. All 966 configurations / 33,984 raw groups matched
+Source, with 16,992 exact native CSC/CSR group pairs; twelve native suites and
+retained kernel/composition checks passed. See the kernel feature CSC section
+of API.md for storage, numerical qualifications and cleanup.
+
 Gaussian and sparse random projections now accept CSC on direct fitting,
 transform, inverse and mixed/sparse output methods. All 2,772 configurations /
 60,984 raw groups matched Source; eight native suites and retained dense/CSR

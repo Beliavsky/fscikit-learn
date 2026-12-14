@@ -24900,3 +24900,66 @@ validation/check_projection_csc.py and validation/audit_projection_csc.py.
 The retained seeded validator requires the pinned NumPy reference inputs
 described in the previous section. The independent audit verified 539 input
 hashes, 28 evidence files, exact case/guard counts, memory bounds and cleanup.
+
+## Kernel feature maps: CSC inputs (2026-12-14)
+
+rbf_sampler, nystroem and additive_chi2_sampler accept csc_matrix on direct fit,
+transform and fit_transform. RBF and Nystroem fitting forward optional mutable
+legacy_random_state arguments; integer field seeds keep their existing reset
+behavior. Sklearn 1.6.1 accepts these inputs by converting them to CSR. The
+native adapters use the stable csr_from_csc conversion, preserving duplicates
+and explicit zeros without expanding the design into a dense matrix.
+
+Finite checks use the active CSC data prefix, ignoring inactive data padding;
+the shared compressed-storage validator also checks pointers and row indices.
+Caller-owned storage remains unchanged. Ordinary RBF and Nystroem transforms
+return dense arrays, while AdditiveChi2 returns the existing CSR output type.
+Nystroem fitting retains CSR landmark storage. Sparse kernel restrictions and
+existing data-dependent RBF gamma='scale' behavior are inherited from the CSR
+implementations. In particular, sparse Nystroem Chi2/AdditiveChi2 kernels and
+precomputed sparse fitting retain their Source-compatible rejection behavior.
+
+These are direct numerical bindings. The kernel composition protocol continues
+to carry dense or CSR data. Existing MIT adapters and upstream BSD attribution
+remain; no new runtime dependency was added.
+
+Fresh checked fpm validation passed twelve native suites. A dual-route driver
+compared CSC adapters with native CSR on every fitted stage. All 966 accepted
+configurations / 3,864 route/stage results / 33,984 raw Source groups matched
+unmodified sklearn 1.6.1. This includes 288 RBF, 648 Nystroem and 30 AdditiveChi2
+configurations. All 16,992 native CSC/CSR group pairs matched exactly, as did
+the corresponding Source CSC/CSR conversions. Fitted indices, sparse output
+structure, feature names and RNG probes matched exactly; numeric coordinates
+used rtol=atol=3e-11 for RBF/AdditiveChi2 and 3e-8 for Nystroem. Nonfinite
+patterns were checked explicitly. No signs, bases, Source outputs or numerical
+certificates were substituted in this raw grid.
+
+Cases cover canonical CSC, unsorted duplicates, explicit zeros, inactive NaN
+padding, layout changes on refit, full uint32 seeds, explicit state precedence,
+warmed Gaussian caches, RBF fixed/scaled gamma, six sparse-compatible Nystroem
+kernels with real polynomial degree and clipped component requests, and
+AdditiveChi2 automatic/zero/explicit intervals with changed sample steps.
+Global NumPy state was preserved; native units also verify intrinsic Fortran
+RNG and caller input preservation. Nystroem numerical differences documented
+for broader historical grids remain separate from these new cases.
+
+Unchanged retained validation passed 8,512 RBF groups / 33 rejection cases,
+204 Chi2 sampler checks, 5,760 dense and 15,018 sparse Nystroem groups / 59
+rejections, and all 236 kernel composition cases. The retained Nystroem suites
+still distinguish raw full-rank comparisons from singular SVD certificates.
+All 1,020 real-degree configurations passed (900 accepted / 120 rejected), with
+3,600 raw groups and zero differences. Twenty new CSC guards passed: fourteen
+Source/native rejection cases and six native structural checks.
+
+A shared-state RBF/Nystroem fit and AdditiveChi2 transform on a 128-by-200,000
+CSC design passed at peak working set 14,557,184 bytes (about 13.9 MiB), avoiding
+a 204,800,000-byte dense design. Nystroem retained sparse landmarks and
+AdditiveChi2 produced 640 stored values across 1,000,000 output columns.
+The owned temporary workspace was removed: 1,222 files / 242,890,748 bytes.
+Compact reports and all 715 legacy scratch hashes remain under
+validation/results/kernel_csc.
+
+Reproduce with validation/build_kernel_csc.py, validation/check_kernel_csc.py
+and validation/audit_kernel_csc.py. The independent audit verified 548 input
+hashes, 32 evidence files, exact route/case counts, retained checks, guards,
+memory bounds and cleanup.

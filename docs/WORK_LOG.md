@@ -27015,3 +27015,34 @@ artifact hashes. Owned workspace removed: 3,359 files / 305,835,848 bytes.
 
 Scripts: build/check/audit_projection_csc.py and compare_projection_csc.py.
 Compact evidence: validation/results/projection_csc. No push performed.
+
+## 2026-12-14: Kernel feature CSC inputs
+
+Added CSC fit/transform/fit_transform bindings to RBF, Nystroem and AdditiveChi2.
+Adapters validate active finite data and compressed structure, then use stable
+CSC-to-CSR conversion, preserving duplicates/zeros without dense expansion.
+RBF/Nystroem mutable RNG arguments and integer seeds retain their contracts;
+AdditiveChi2 returns CSR and Nystroem keeps sparse landmarks. Source sparse
+kernel restrictions remain. Existing MIT adapters and BSD attribution retained.
+
+Fresh checked fpm consumer: twelve native suites passed. Dual-route raw grid:
+966 configurations, 3,864 route/stages, 33,984 Source groups, zero differences.
+All 16,992 native CSC/CSR group pairs and Source conversion pairs matched
+exactly; names, indices, CSR structure and RNG probes exact. Numeric tolerance
+3e-11 for RBF/AdditiveChi2, 3e-8 for Nystroem; global RNG and caller arrays
+preserved. No substitutions. Source preflight excluded Chi2/AdditiveChi2 sparse
+Nystroem kernels after confirming Source rejection; six accepted kernels tested.
+
+Retained RBF: 8,512 groups / 33 guards; Chi2: 204 checks; Nystroem: 5,760 dense
+and 15,018 sparse groups / 59 guards with existing singular certificates kept
+separate; compositions: 236 cases passed. Real-degree grid: 1,020 cases,
+900 accepted / 120 rejected, 3,600 raw groups and zero differences. New CSC
+guards: fourteen Source/native and six native structural cases, all passed.
+Memory probe: shared-state RBF/Nystroem and AdditiveChi2 on 128-by-200000 CSC,
+14,557,184-byte peak, avoiding 204,800,000-byte dense design; AdditiveChi2 kept
+640 stored values across one million columns. Audit passed: 548 input hashes,
+32 evidence files, 715 scratch hashes. Owned workspace removed: 1,222 files /
+242,890,748 bytes. Broader historical Nystroem raw numerical differences remain.
+
+Scripts: build/check/audit_kernel_csc.py and compare_kernel_csc.py. Compact
+evidence: validation/results/kernel_csc. No push performed.

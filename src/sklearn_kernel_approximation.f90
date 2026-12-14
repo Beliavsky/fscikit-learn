@@ -8,6 +8,7 @@ module sklearn_kernel_approximation
   use sklearn_economy_svd,only:economy_svd_right
   use sklearn_polynomial_count_sketch, only: polynomial_count_sketch
   use sklearn_sparse, only: csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use sklearn_stateless_preprocessing,only:sorted_sparse
   use sklearn_legacy_rng, only: legacy_random_state,seed_legacy_uint32
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient
@@ -26,13 +27,16 @@ module sklearn_kernel_approximation
     procedure::get_feature_names_out=>additive_names
     procedure,private::fit_dense=>additive_fit
     procedure,private::fit_csr=>additive_fit_csr
-    generic::fit=>fit_dense,fit_csr
+    procedure,private::fit_csc=>additive_fit_csc
+    generic::fit=>fit_dense,fit_csr,fit_csc
     procedure,private::transform_dense=>additive_transform
     procedure,private::transform_csr=>additive_transform_csr
-    generic::transform=>transform_dense,transform_csr
+    procedure,private::transform_csc=>additive_transform_csc
+    generic::transform=>transform_dense,transform_csr,transform_csc
     procedure,private::fit_transform_dense=>additive_fit_transform
     procedure,private::fit_transform_csr=>additive_fit_transform_csr
-    generic::fit_transform=>fit_transform_dense,fit_transform_csr
+    procedure,private::fit_transform_csc=>additive_fit_transform_csc
+    generic::fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
   end type
   type :: skewed_chi2_sampler
     integer :: n_components=100
@@ -57,13 +61,16 @@ module sklearn_kernel_approximation
     procedure::get_feature_names_out=>rbfs_names
     procedure, private :: fit_dense=>rbfs_fit
     procedure, private :: fit_csr=>rbfs_fit_csr
-    generic :: fit=>fit_dense,fit_csr
+    procedure,private::fit_csc=>rbfs_fit_csc
+    generic :: fit=>fit_dense,fit_csr,fit_csc
     procedure, private :: transform_dense=>rbfs_transform
     procedure, private :: transform_csr=>rbfs_transform_csr
-    generic :: transform=>transform_dense,transform_csr
+    procedure,private::transform_csc=>rbfs_transform_csc
+    generic :: transform=>transform_dense,transform_csr,transform_csc
     procedure, private :: fit_transform_dense=>rbfs_fit_transform
     procedure, private :: fit_transform_csr=>rbfs_fit_transform_csr
-    generic :: fit_transform=>fit_transform_dense,fit_transform_csr
+    procedure,private::fit_transform_csc=>rbfs_fit_transform_csc
+    generic :: fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
   end type
   abstract interface
     function nystroem_kernel(a,b) result(value)
@@ -95,15 +102,101 @@ module sklearn_kernel_approximation
     procedure::get_feature_names_out=>ny_names
     procedure,private::fit_dense=>ny_fit
     procedure,private::fit_csr=>ny_fit_csr
-    generic::fit=>fit_dense,fit_csr
+    procedure,private::fit_csc=>ny_fit_csc
+    generic::fit=>fit_dense,fit_csr,fit_csc
     procedure,private::transform_dense=>ny_transform
     procedure,private::transform_csr=>ny_transform_csr
-    generic::transform=>transform_dense,transform_csr
+    procedure,private::transform_csc=>ny_transform_csc
+    generic::transform=>transform_dense,transform_csr,transform_csc
     procedure,private::fit_transform_dense=>ny_fit_transform
     procedure,private::fit_transform_csr=>ny_fit_transform_csr
-    generic::fit_transform=>fit_transform_dense,fit_transform_csr
+    procedure,private::fit_transform_csc=>ny_fit_transform_csc
+    generic::fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
   end type
 contains
+  function kernel_csc_rows(x)result(rows)
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    integer::count
+    call x%validate()
+    call require(x%n_rows>0.and.x%n_cols>0,'kernel feature CSC input must be nonempty')
+    count=x%indptr(x%n_cols+1)-1
+    call require(all(ieee_is_finite(x%data(:count))),'kernel feature CSC input contains NaN or infinity')
+    rows=csr_from_csc(x)
+  end function
+  subroutine additive_fit_csc(self,x)
+    class(additive_chi2_sampler),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    rows=kernel_csc_rows(x)
+    call self%fit(rows)
+  end subroutine
+  function additive_transform_csc(self,x)result(z)
+    class(additive_chi2_sampler),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    type(csr_matrix)::z
+    rows=kernel_csc_rows(x)
+    z=self%transform(rows)
+  end function
+  function additive_fit_transform_csc(self,x)result(z)
+    class(additive_chi2_sampler),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    type(csr_matrix)::z
+    rows=kernel_csc_rows(x)
+    z=self%fit_transform(rows)
+  end function
+  subroutine rbfs_fit_csc(self,x,random_state)
+    class(rbf_sampler),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    type(csr_matrix)::rows
+    rows=kernel_csc_rows(x)
+    call self%fit(rows,random_state)
+  end subroutine
+  function rbfs_transform_csc(self,x)result(z)
+    class(rbf_sampler),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    real(dp),allocatable::z(:,:)
+    rows=kernel_csc_rows(x)
+    z=self%transform(rows)
+  end function
+  function rbfs_fit_transform_csc(self,x,random_state)result(z)
+    class(rbf_sampler),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    type(csr_matrix)::rows
+    real(dp),allocatable::z(:,:)
+    rows=kernel_csc_rows(x)
+    z=self%fit_transform(rows,random_state)
+  end function
+  subroutine ny_fit_csc(self,x,random_state)
+    class(nystroem),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    type(csr_matrix)::rows
+    rows=kernel_csc_rows(x)
+    call self%fit(rows,random_state)
+  end subroutine
+  function ny_transform_csc(self,x)result(z)
+    class(nystroem),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    real(dp),allocatable::z(:,:)
+    rows=kernel_csc_rows(x)
+    z=self%transform(rows)
+  end function
+  function ny_fit_transform_csc(self,x,random_state)result(z)
+    class(nystroem),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
+    type(csr_matrix)::rows
+    real(dp),allocatable::z(:,:)
+    rows=kernel_csc_rows(x)
+    z=self%fit_transform(rows,random_state)
+  end function
   function skewed_names(self,input_features)result(names)
     class(skewed_chi2_sampler),intent(in)::self
     character(*),optional,intent(in)::input_features(:)
