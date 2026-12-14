@@ -24232,3 +24232,51 @@ baseline_randomized_svd_core.f90 (preserve bytes), then running
 validation/build_randomized_economy.py, validation/check_randomized_economy.py,
 validation/check_randomized_factor_baseline.py, and
 validation/audit_randomized_economy.py in order.
+
+
+### Randomized range/SVD economy LAPACK QR (2026-12-14)
+
+Randomized range finding and the shared randomized SVD core now use the existing
+namespaced LAPACK DGEQRF/DORGQR routines for economic QR. The new internal
+sklearn_economy_qr adapter preserves caller IEEE status, handles empty and scalar
+shapes, queries LAPACK workspaces and bounds native allocation sizes. Randomized
+estimator paths also request this Source QR route. ARPACK's separate default
+qr_basis path retains its prior implementation. Existing LAPACK BSD attribution
+is retained; the adapter is an MIT contribution.
+
+A fresh checked fpm consumer passed 16 native suites. Direct comparison with
+SciPy 1.15.3 covered 210 QR configurations / 630 result groups, including zero,
+constant, rank-one, tall/wide/empty/scalar matrices and scales 1e-250 and 1e250.
+All shapes and orthogonality checks passed. Raw Q matched in 201 configurations;
+nine larger constant/rank-one cases retain different Q bases (maximum element
+error 1.971), without sign or basis substitution. Normal, tiny and large-scale
+inputs matched the Source Q tolerance of 2e-12.
+
+The public randomized SVD raw grid covers 902 configurations / 4,290 groups.
+Differences decreased from 130 to 82 groups: 48 resolved and no newly different
+groups. Remaining differences concern rank-deficient/repeated factors. Singular
+values passed the raw 2e-8 tolerance and tested public RNG continuations matched
+exactly. Separate retained verification passed 6,894 public SVD groups, 4,610
+randomized-range groups / 854 fixtures, 8,160 sparse TruncatedSVD groups / 680
+fixtures / 19 rejections, 11,578 PCA/shared-core groups / 13 rejections, 3,468
+mini-batch dictionary/SparsePCA groups and all 274 KernelPCA configurations.
+Those retained validators include their existing nonunique-factor/sign
+certificates; they do not establish raw equality of every factor. All 12 public
+SVD parameter/storage guards passed.
+
+FactorAnalysis remains numerically sensitive in underdetermined fits. The
+before/after mutable-state grid retains 162 discrepant configurations out of
+1,080 for both implementations. Differing field groups increased from 361 to
+392: 14 resolved and 45 newly different, across ten already discrepant cases.
+These include convergence metadata, components, noise, projections and RNG
+consumption; likelihood differences persist. The QR update does not resolve this
+FactorAnalysis limitation. Full diagnostics are retained losslessly as
+factor_baseline.json.gz and factor.json.gz, with field changes in audit_report.
+
+The 50,000 by 100,000 CSR SVD peaked at 38,268,928 bytes, below 128 MiB, without
+a 40 GB dense input copy. Validation removed its owned temporary workspace
+(539 files / 232,092,811 logical bytes). Evidence is retained under
+validation/results/randomized_qr. Reproduce with
+validation/build_randomized_qr.py, validation/check_randomized_qr.py, and
+validation/audit_randomized_qr.py, in order. The checker rebuilds the previous
+core from git revision 763366df to verify before/after outputs.

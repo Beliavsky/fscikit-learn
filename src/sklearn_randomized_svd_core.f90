@@ -3,6 +3,7 @@
 module sklearn_randomized_svd_core
   use sklearn_common, only: dp,require,check_x
   use sklearn_economy_svd,only:economy_svd_right
+  use sklearn_economy_qr,only:economy_qr_basis
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_sparse, only: csr_matrix
   use,intrinsic::iso_fortran_env,only:int64
@@ -125,17 +126,15 @@ contains
     real(dp), allocatable :: q(:,:),work(:,:),vectors(:,:),v(:),product(:),tau(:)
     real(dp) :: norm,beta,first
     integer :: m,n,r,j,i
+    if(present(source_reflector))then
+      if(source_reflector)then
+        q=economy_qr_basis(a);return
+      end if
+    end if
     m=size(a,1); n=size(a,2); r=min(m,n); work=a
     allocate(vectors(m,r),tau(r),q(m,r)); vectors=0; tau=0; q=0
     do j=1,r
       v=work(j:,j)
-      if(present(source_reflector))then
-        if(source_reflector)then
-          ! LAPACK D(LARFG) leaves an already triangular column unchanged.
-          ! This includes a scalar column and preserves Source QR signs.
-          if(all(v(2:)==0))cycle
-        end if
-      end if
       norm=sqrt(sum(v*v)); first=v(1)
       if(norm==0) cycle
       beta=-sign(norm,first); v(1)=first-beta; v=v/v(1); tau(j)=(beta-first)/beta
@@ -288,7 +287,7 @@ contains
       select case(normalizer)
       case('none');q=next
       case('LU');q=lu_basis(next)
-      case('QR');q=qr_basis(next,source_reflector=public_contract)
+      case('QR');q=qr_basis(next,source_reflector=.true.)
       end select
       if(present(sparse_x)) then
         next=csr_product(sparse_x,q,.not.transposed)
@@ -298,14 +297,14 @@ contains
       select case(normalizer)
       case('none');q=next
       case('LU');q=lu_basis(next)
-      case('QR');q=qr_basis(next,source_reflector=public_contract)
+      case('QR');q=qr_basis(next,source_reflector=.true.)
       end select
     end do
     if(present(sparse_x)) then
-      next=csr_product(sparse_x,q,transposed);q=qr_basis(next,source_reflector=public_contract)
+      next=csr_product(sparse_x,q,transposed);q=qr_basis(next,source_reflector=.true.)
       b=transpose(csr_product(sparse_x,q,.not.transposed))
     else
-      q=qr_basis(matmul(a,q),source_reflector=public_contract);b=matmul(transpose(q),a)
+      q=qr_basis(matmul(a,q),source_reflector=.true.);b=matmul(transpose(q),a)
     end if
     r=size(b,1)
     if(public_contract.and.min(r,p)==0)then

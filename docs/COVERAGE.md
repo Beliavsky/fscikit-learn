@@ -1,5 +1,10 @@
 # Translation coverage
 
+Randomized range finding and shared randomized SVD now use economic LAPACK QR,
+including robust extreme-scale inputs. Raw SVD differences fell from 130 to 82
+groups. Nine raw deficient QR bases and the changed FactorAnalysis convergence /
+RNG discrepancies remain explicit; see the randomized QR section of API.md.
+
 The shared randomized SVD core now uses direct economy LAPACK factors of the
 compressed matrix. Raw public differences fell from 514 to 130 groups; existing
 FactorAnalysis discrepancies changed in five configurations and remain recorded.
