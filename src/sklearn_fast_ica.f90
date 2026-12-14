@@ -1,6 +1,7 @@
 ! FastICA fixed-point solvers adapted from sklearn/decomposition/_fastica.py.
 ! See THIRD_PARTY_NOTICES.md for the retained BSD-3-Clause attribution.
 module sklearn_fast_ica
+  use sklearn_ica_factorization,only:ica_svd_whitening,ica_mixing_inverse
   use sklearn_common
   use sklearn_feature_name_helpers,only:component_feature_names
   use sklearn_legacy_rng,only:legacy_random_state
@@ -206,11 +207,12 @@ contains
     call ica_fit_core(self,x,random_state)
     call ieee_set_status(status)
   end subroutine
-  subroutine ica_fit_core(self,x,random_state)
+  subroutine ica_fit_core(self,x,random_state,fit_sources)
     class(fast_ica), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     type(legacy_random_state),optional,intent(inout)::random_state
-    real(dp), allocatable :: xc(:,:),s(:),u(:,:),v(:,:),white(:,:),w(:,:),next(:,:),g(:,:),gp(:)
+    real(dp),allocatable,optional,intent(out)::fit_sources(:,:)
+    real(dp), allocatable :: xc(:,:),s(:),v(:,:),white(:,:),w(:,:),next(:,:),g(:,:),gp(:)
     real(dp), allocatable :: z(:,:),sources(:,:),a(:,:),row(:,:),newrow(:,:)
     real(dp) :: lim,norm,scale
     integer :: n,p,k,i,j,it,l
@@ -239,12 +241,13 @@ contains
     self%mean_=spread(0._dp,1,p); xc=x
     if(allocated(self%whitening_)) deallocate(self%whitening_)
     if(whitening) then
-      self%mean_=sum(x,dim=1)/n; xc=x-spread(self%mean_,1,n)
-      allocate(s(p),u(n,p),v(p,p))
+      self%mean_=sum(x,dim=1)/n
+      if(p==1)self%mean_(1)=numpy_sum(x(:,1))/n
+      xc=x-spread(self%mean_,1,n)
       if(self%whiten_solver=='svd')then
-        call dense_svd(xc,s,u,v)
-        call require(s(k)>epsilon(1._dp)*max(n,p)*s(1),'FastICA whitening requires retained full rank')
+        self%whitening_=ica_svd_whitening(xc,k)
       else
+        allocate(s(p),v(p,p))
         a=product(transpose(xc),x)
         do j=1,p
           do i=1,j-1
@@ -256,11 +259,14 @@ contains
         s=sqrt(max(s,10*epsilon(1._dp)))
         deallocate(a)
       end if
-      do j=1,k
-        if(v(1,j)<0) v(:,j)=-v(:,j)
-        if(v(1,j)==0)v(:,j)=0
-      end do
-      self%whitening_=transpose(v(:,:k))/spread(s(:k),2,p)
+      if(self%whiten_solver=='eigh')then
+        do j=1,k
+          if(v(1,j)<0) v(:,j)=-v(:,j)
+          if(v(1,j)==0)v(:,j)=0
+        end do
+        self%whitening_=transpose(v(:,:k))/spread(s(:k),2,p)
+        deallocate(s,v)
+      end if
       white=product(self%whitening_,transpose(xc))*sqrt(real(n,dp))
     else
       white=transpose(x)
@@ -320,29 +326,31 @@ contains
       w=next; self%converged_=done
     end if
     if(whitening) then
-      self%components_=product(w,self%whitening_)
+      if(self%whiten=='unit-variance'.or.present(fit_sources))then
+        ! NumPy multi_dot chooses the cheaper product; ties use W @ (K @ XT).
+        if(p<n)then
+          sources=transpose(product(product(w,self%whitening_),transpose(xc)))
+        else
+          sources=transpose(product(w,product(self%whitening_,transpose(xc))))
+        end if
+      end if
       if(self%whiten=='unit-variance') then
-        sources=transpose(product(self%components_,transpose(xc)))
         do j=1,k
           scale=sqrt(numpy_sum((sources(:,j)-numpy_sum(sources(:,j))/n)**2)/n)
           call require(scale>tiny(1._dp),'FastICA zero source variance')
+          sources(:,j)=sources(:,j)/scale
           w(j,:)=w(j,:)/scale
         end do
-        self%components_=product(w,self%whitening_)
       end if
+      self%components_=product(w,self%whitening_)
     else
       self%components_=w
+      if(present(fit_sources))sources=transpose(product(w,transpose(x)))
     end if
+    if(present(fit_sources))fit_sources=sources
     self%unmixing_=w
     call require(all(ieee_is_finite(self%components_)),'FastICA fitted components must be finite')
-    if(allocated(s)) deallocate(s,u,v)
-    allocate(s(p),u(k,p),v(p,p)); call dense_svd(self%components_,s,u,v)
-    allocate(a(p,k)); a=0
-    do i=1,k
-      if(s(i)>epsilon(1._dp)*max(p,k)*s(1)) a=a+ &
-        spread(v(:,i)/s(i),2,k)*spread(u(:,i),1,p)
-    end do
-    self%mixing_=a
+    self%mixing_=ica_mixing_inverse(self%components_)
   end subroutine
   function ica_transform(self,x) result(z)
     class(fast_ica), intent(in) :: self
@@ -368,7 +376,7 @@ contains
     type(ieee_status_type)::status
     call ieee_get_status(status)
     call ieee_set_halting_mode(ieee_all,.false.)
-    call self%fit(x,random_state); z=self%transform(x)
+    call ica_fit_core(self,x,random_state,fit_sources=z)
     call ieee_set_status(status)
   end function
 end module

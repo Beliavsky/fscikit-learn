@@ -1,5 +1,11 @@
 # Translation coverage
 
+FastICA SVD whitening and mixing now use economy LAPACK factors, with Source
+pseudoinverse thresholds and matrix-chain fitted sources. Checked verification
+retains raw fitted-model, functional and mutable-state differences explicitly;
+wide SVD fitting avoids unconditional feature-square buffers. See the FastICA
+economy section of API.md for numerical limits and validation counts.
+
 Dense PCA full fitting now uses economy LAPACK DGESDD, including Source fitted
 whitening coordinates and one-row fits. Dense full/randomized fits avoid an
 unused feature-square workspace. Checked validation records 72 raw differences

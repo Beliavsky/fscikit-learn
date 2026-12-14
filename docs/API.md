@@ -24022,3 +24022,51 @@ Reproduce with `python validation/build_pca_product.py` and
 `python validation/check_pca_product.py`; successful validation removes its
 owned build and keeps compact evidence in `validation/results/pca_product`.
 The independent audit is `python validation/audit_pca_product.py`.
+
+
+## FastICA economy whitening, mixing and fitted sources (2026-12-13)
+
+`fast_ica` now uses economy LAPACK DGESDD for `whiten_solver='svd'`, factoring
+the transposed centered data as sklearn 1.6.1 does. Positive singular values
+are retained without the former relative-rank fit rejection, so strongly scaled
+independent features can fit. Zero selected singular values still produce a
+native diagnostic. Per-axis signs follow Source's first-feature convention.
+The existing `eigh` covariance algorithm remains separate.
+
+The mixing matrix now follows scipy.linalg.pinv: an economy SVD, strict cutoff
+`s > max(shape)*epsilon*max(s)`, and multiplication after scaling the retained
+left vectors. Zero-rank inputs yield a zero pseudoinverse. For wide SVD fits,
+whitening and mixing avoid unconditional feature-square workspaces; unwhitened
+full-dimensional models and the covariance solver retain their inherent square
+factors. Existing BSD attribution and the MIT package license are unchanged.
+
+Fit-time sources now use NumPy multi_dot's association: `(W K) XT` when features
+are fewer than samples, `W (K XT)` otherwise, including ties. Unit-variance
+normalization uses those sources before scaling W. `fit_transform` returns these
+fitted coordinates directly, rather than recomputing them with `transform`.
+Both functional entry points retain their compute_sources controls and mutable
+RandomState consumption. Single-feature centering uses NumPy pairwise sums.
+
+Checked validation passed seven native suites, all 112 direct SciPy factor
+comparisons (maximum scaled errors 1.637e-16 for mixing and 9.486e-16 for
+whitening), and 16 Source-matched rejection checks. The raw fitted-model grid
+covers 1,536 Source-accepted fits / 15,360 groups, with no native fit/response
+failures and 2,314 retained differences. The mutable-state grid covers 864
+configurations / 2,592 fits / 14,688 groups, retaining 74 unmixing/source
+differences; uint32 RNG tails match exactly and Gaussian tails match at 3e-15.
+The unchanged functional grid covers 2,304 fits / 11,520 groups, retaining 154
+unmixing/source differences with iteration metadata matching. These are actual
+unmodified Source results, without basis replay. Separation, iteration and
+component differences remain on some ordinary cases and can become very large
+on strongly scaled or degenerate designs; full numerical parity is not claimed.
+
+Four 8-by-32768 SVD fits (parallel/deflation, unit/arbitrary variance) matched
+their Source factor/response references within the memory test's 3e-6 tolerance
+and peaked at 22-24 MB working set. This avoids an 8 GiB feature-square buffer.
+Only checked builds were run. Reproduce with
+`python validation/build_ica_economy.py` and
+`python validation/check_ica_economy.py`, then audit with
+`python validation/audit_ica_economy.py`. Evidence remains under
+`validation/results/ica_economy`; functional arrays are losslessly gzipped and
+mutable-state reports store compact differences. Successful validation removes
+its owned temporary workspace.
