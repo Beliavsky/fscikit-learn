@@ -8,6 +8,32 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+Graph transformers now share the neighbor query engines: KNeighborsTransformer
+and RadiusNeighborsTransformer accept algorithm/leaf-size controls, named
+Minkowski/standardized-Euclidean/Mahalanobis parameters and metric objects, with
+owned fitted snapshots and Source dispatch. Dense-fit squared-Euclidean CSR
+queries preserve squared distances and use direct radius cutoffs. Sparse
+precomputed refits release unused prior query/tree state.
+
+Checked and three-module optimized profiles each pass 16 native suites and
+25,200 full metric configurations: 9,887 defined accepted / 49,435 result groups,
+15,169 matching rejections, and 144 explicit Source limits. The limits comprise
+104 invalid Source CSR-index cases and 40 sparse Bray-Curtis cases reading
+outside owned storage; safe native execution is checked without numerical
+parity claims for those cases. Integer/index/method results compare exactly;
+float results use 2e-12 relative/absolute tolerance. Recorded native hashes
+agree across profiles, without a blanket bitwise Source parity claim.
+
+Both profiles also pass 1,110 retained graph fixtures / 5,550 groups, 36 isolated
+invalid-input checks, three targeted guards and the wide-CSR memory probe.
+The independent audit verifies 592 inputs and 106 evidence files. Peak working
+sets stay below 12 MiB. Cleanup removed 542 owned files / 301,335,201 bytes.
+The completed checked raw grid was reused only after executable and all
+recorded input fingerprints matched; optimized metrics ran fresh. Pipeline
+integration and general composition parameter reflection remain unimplemented
+for these graph types. Estimator-name counts are unchanged. See API.md's graph
+transformer metrics section for interfaces, limits and reproduction.
+
 Named neighbor metric parameters now support Minkowski p/weights,
 standardized Euclidean variances and Mahalanobis covariance/precision in direct
 nearest-neighbor and supervised K/radius estimators. Fitted snapshots, effective

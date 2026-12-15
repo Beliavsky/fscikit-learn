@@ -13,6 +13,7 @@ program reference_neighbor_graph_driver
   character(16) :: metric,mode
   read(*,*) kind,storage,operation,k,radius,power,n,p,m
   read(*,*) metric,mode
+  kn%algorithm='brute';rn%algorithm='brute'
   kn%n_neighbors=k; rn%radius=radius
   kn%p=power; rn%p=power; kn%metric=metric; rn%metric=metric; kn%mode=mode; rn%mode=mode
   if(storage==0) then

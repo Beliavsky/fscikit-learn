@@ -73,7 +73,7 @@ contains
   end if
   if(present(n_samples))call require(size(x,1)==n_samples,'X and y sample counts differ')
  end subroutine
- subroutine state_fit(self,training,metric,p,algorithm,leaf_size,n_neighbors,metric_object,metric_params)
+ subroutine state_fit(self,training,metric,p,algorithm,leaf_size,n_neighbors,metric_object,metric_params,radius_only)
   class(neighbor_query_state),intent(inout)::self
   real(dp),intent(in)::training(:,:),p
   character(*),intent(in)::metric,algorithm
@@ -82,7 +82,8 @@ contains
   type(neighbor_metric_parameters),optional,intent(in)::metric_params
   type(neighbor_metric_parameters)::constructor_params,empty_params
   type(distance_metric)::configured
-  logical::kd_ok,ball_ok
+  logical,optional,intent(in)::radius_only
+  logical::kd_ok,ball_ok,auto_tree
   character(16)::tree_metric
   type(neighbor_kd_tree)::empty_kd
   type(neighbor_ball_tree)::empty_ball
@@ -129,9 +130,13 @@ contains
   ball_ok=kd_ok.or.any(self%metric==[character(16)::'haversine','braycurtis','canberra','hamming', &
    'dice','jaccard','rogerstanimoto','russellrao','sokalmichener','sokalsneath','seuclidean','mahalanobis'])
   self%method=algorithm
+  auto_tree=n_neighbors<self%n/2
+  if(present(radius_only))then
+   if(radius_only)auto_tree=.true.
+  end if
   if(algorithm=='auto')then
    self%method='brute'
-   if(self%metric/='precomputed'.and.self%p<=15.and.n_neighbors<self%n/2)then
+   if(self%metric/='precomputed'.and.self%p<=15.and.auto_tree)then
     if(kd_ok)self%method='kd_tree'
     if(.not.kd_ok.and.ball_ok)self%method='ball_tree'
     if(self%metric=='minkowski'.and.allocated(self%params_%w))self%method='ball_tree'

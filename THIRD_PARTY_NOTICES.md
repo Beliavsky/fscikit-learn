@@ -5937,3 +5937,13 @@ one-based equivalents; supervised reductions reproduce NumPy negative-index
 target lookup. Native CSR graph construction rejects invalid indices instead
 of passing them to an unchecked sparse scatter. The existing sklearn BSD
 notice and NumPy attribution apply; these typed safety adapters are MIT.
+
+
+### Neighbor graph transformer metric adapters
+
+The expanded KNeighborsTransformer/RadiusNeighborsTransformer dispatch and
+fitted metric semantics follow scikit-learn 1.6.1 neighbors/_graph.py and
+neighbors/_base.py under the retained scikit-learn BSD-3-Clause notice.
+The typed Fortran parameter storage, shared query-engine adapters and validation
+drivers are original MIT contributions. Numerical helpers retain their existing
+scikit-learn, SciPy and NumPy attribution and license notices above.

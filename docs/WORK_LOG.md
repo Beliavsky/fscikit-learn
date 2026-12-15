@@ -27656,3 +27656,160 @@ optimized parameter_queries: native SHA256 1a377b68f751b70724edd188cc0bdb0e82679
 optimized parameter_outputs: native SHA256 981755aa1c9fdfe2601560034bdc6a49e66c3dbd66d7d933b6d98433a4d06f8b; Source SHA256 78640ba10444b868f25f2206446f4d45f66cbca7d1e75f65c2f72da3b79a8ab6.
 
 Cleanup verified removal of the owned Temp workspace: 666 files / 1,084,373,889 logical bytes. Compact reports retained. API/COVERAGE updated; original MIT adapters preserve sklearn/SciPy/NumPy attribution and BSD notices. No push performed.
+
+
+## 2026-12-15: graph transformer metric expansion started
+
+After commit 03a193dc, expanded KNeighborsTransformer and RadiusNeighborsTransformer
+through the lower neighbor_query_state adapter, avoiding the neighbors/graph
+module dependency cycle. Added public algorithm, leaf_size, metric_params and
+metric_object fields, fitted snapshots, tree dispatch and native known-distance
+regressions. Corrected odd-sample auto thresholds in the shared query engine and
+added radius-only auto dispatch. First checked fpm consumer build is running;
+source and test inputs remain frozen until it terminates. Full reference grids,
+CSR tree-query guard, memory checks, cleanup and commit remain pending.
+
+
+Graph metrics checkpoint: checked fpm consumer passes all 16 selected native
+suites with current sources. Preliminary diagnostic smoke passed 677 cases:
+257 defined accepted / 1,285 groups, five explicit Source limits and 415
+matching rejections. A targeted constructor-power diagnostic passed 16 cases.
+Initial weighted-distance test expectation was corrected after independent
+manual distance calculation; Source sparse-precomputed mutation rejection was
+implemented precisely for CSR queries. Mutation coverage now varies separately
+from query storage. The 30000-by-200000 CSR graph probe peaks at 12,165,120 bytes.
+Full checked/O3 reference grids, retained legacy graphs, diagnostic guards,
+independent Source audit and owned workspace cleanup are pending.
+
+
+Full graph reference checkpoint: the checked 25,200-case run reports 9,887
+defined accepted cases and 54 failure entries before completing 15,169 Source
+rejection checks. An independent boundary/NaN diagnostic reproduces 14 entries
+in 79 defined cases. Inspection of installed sklearn 1.6.1 NeighborsBase._fit
+proves the cutoff is n_samples // 2, contradicting the fractional-half change
+and the earlier native test expectations. Restoring the original integer cutoff
+is required once live validation has saved its evidence. API exact ASCII byte
+replacement removes the incorrect Source claim while preserving other bytes.
+Current source/tests/validators remain frozen; no final validation or commit
+is claimed. A separate all-defined diagnostic is collecting remaining failures.
+
+
+The independent all-defined diagnostic saved 9,887 accepted Source cases;
+seven failed batches and 20 individual field differences localize the known
+failures. Stopped the known-failing coordinator PID 5952 and its verified child
+tree after saving evidence; confirmed all descendants terminal. Remaining
+rejection checks are explicitly incomplete in initial_full_abort.json. Restored
+sklearn 1.6.1 integer n_samples // 2 auto cutoff and limited sparse named-param
+validation to sparse fitting storage, allowing valid constructor-only Minkowski
+dense-fit CSR queries. Added known-distance regression. Updated diagnostic
+relinks to compile both current query and graph units. Full 25,200 fixture grid
+is unchanged and must be rerun, followed by independent audit and cleanup.
+
+
+Corrected graph diagnostic smoke passed 682 configurations: 256 defined accepted / 1280 groups, 5 explicit Source limits, and 421 matching rejections. Native SHA256 e44b4064cb6ecb543efd0f328823689af8d58f073289ab0b90c0ff2cdd31396c; Source SHA256 a4650419694dcf566aeabff2983a9939d189ec1e01d29a37c295b535ae7a3b7f. Separate corrected boundary/NaN/constructor-only Minkowski CSR diagnostic passes 93 cases / 465 groups. Added an explicit incomplete defined-comparison checkpoint and fail-fast path to the verifier; passing full runs still execute every rejection and Source-limit check. Full fixture count remains 25,200. Final fpm rebuild and unchanged-grid checked/O3 validation are required.
+
+
+The corrected full defined grid reduced failures to 19 entries: three batch
+failures and 16 isolated accepted dense-fit squared-Euclidean CSR query cases.
+Fail-fast checkpoint saved full details; no rejection parity is claimed for this
+failed run. Added dense-fit sqeuclidean to the shared sparse query engine, using
+squared Euclidean keys without square-root output conversion or radius squaring.
+Sparse sqeuclidean fitting remains rejected. Added independent known-distance
+K/radius regressions. Sparse precomputed refits now clear unused prior query/tree
+state, matching Source NeighborsBase._fit setting _tree=None on sparse input.
+Optimized validation scope includes the changed sparse query module as well.
+The full 25,200 configuration grid remains unchanged and must pass after rebuild.
+
+
+Squared-Euclidean CSR diagnostic passes all 64 configurations: 16 defined
+accepted / 80 groups and 48 matching rejections, including entirely empty CSR
+queries. The corrected native regressions and 682-case smoke also pass after
+adding the sparse-query module to the checked relink. Numerical full-grid
+fixtures remain unchanged at 25,200; final fpm and three-module optimized
+validation plus independent Source audit are still required.
+
+
+Latest checked fpm rebuild passes all 16 native suites with squared-Euclidean
+CSR support and refit state cleanup included. The reference verifier now writes
+a current running marker before building Source fixtures so stale failed or
+passed JSON cannot be mistaken for the active run. Defined-stage failure
+checkpoints and full rejection/limit coverage remain unchanged. Starting the
+full unchanged 25,200-case checked/O3 rerun. No commit or final audit claimed.
+
+
+Current full checked defined-result checkpoint passes 9887 Source cases / 49435 groups, zero failures and zero failed batches. Total grid 25200; 15169 expected rejections and 144 Source-limit cases still require native checks. Full validation remains incomplete. Checkpoint SHA256 6bb581a6c2542f5fac5109e670d44889c868e10bb5684597aafd193adf5e4c93. Source reference SHA256 ac1fd3a2ddb3f1cd11ece8be4becf1066f3011085b182f058a0af9e3872d12b3; native SHA256 4b7276518be3a7d5f6e37773f81a97fe6dafddbb8d5e47ae942bcc3389b0100d. No bitwise Source parity claim; configured floating tolerance remains 2e-12, exact integer comparisons.
+
+
+Full checked graph metric grid passes_with_limits: 25,200 configurations;
+9,887 defined accepted / 49,435 groups; 15,169 matching Source rejections;
+144 Source-limit accepted cases safely execute natively without numerical
+parity claims. Zero failures or failed batches. Raw report SHA256 0aaa4a33b9364f51482d1ff78f7df2536f16dee00cb9cde9e5852e20dd49b667. Checked retained graphs, guards/memory, optimized profile, audit and cleanup remain pending.
+
+
+Checked retained graph validation passes 1,110 fixtures / 5,550 groups, zero
+tie certificates. The invalid-input runner stopped only because its unknown-
+metric diagnostic expected the obsolete graph-layer wording. Updated it to the
+actual controlled nearest-pair rejection and forbid SIGFPE/SIGSEGV/runtime errors;
+all 36 isolated guards now pass. No native source or raw-grid verifier changed.
+Full checked raw-grid reuse requires the same complete executable SHA256, actual
+verifier and three modified implementation fingerprints, every recorded input
+hash, full scope, empty failures, complete rejections/limits and no substitutions.
+Eleven integrity counterexamples/baseline checks pass; independent audit also
+verifies reuse metadata. Retained graphs will rerun; optimized tests run fresh.
+Retained/invalid reports now label optimized execution release explicitly.
+
+
+Resumed coordinator passes the entire checked profile: fingerprint-verified
+full raw metric grid, freshly rerun 1,110 retained graphs, all 36 isolated guards,
+three targeted guards and positive wide-CSR working set below 128 MiB. Three
+modified modules compiled at O3 with checks, all 16 optimized native suites and
+three targeted guards pass, and the fresh optimized 25,200-case grid is active.
+Full optimized result, retained grids, memory, cleanup and audit remain pending.
+
+
+Optimized full defined-result checkpoint passes all 9,887 Source cases /
+49,435 groups, zero failures and zero failed batches. Input and Source reference
+hashes agree with checked; complete recorded native output hashes agree: True. Native SHA256 4b7276518be3a7d5f6e37773f81a97fe6dafddbb8d5e47ae942bcc3389b0100d. Optimized rejection/limit checks, retained graphs, memory, cleanup and independent audit remain pending.
+
+
+Fresh optimized raw graph grid passes with explicit limits: all 25,200
+configurations, 9,887 defined accepted / 49,435 groups, all 15,169 matching
+rejections and all 144 safe Source-limit cases. Zero failures/failed batches.
+Recorded input, Source-reference and complete native hashes match checked.
+Optimized retained graphs, invalid guards, memory, cleanup and independent
+audit remain pending; no final commit claimed.
+
+
+## 2026-12-15: graph transformer metrics validated
+
+Completed direct graph transformer algorithm/leaf-size, typed metric parameters
+and metric-object adapters through the shared neighbor query engines. Corrected
+CSR dispatch and added squared-Euclidean dense-fit CSR support with squared
+outputs/direct radius thresholds; sparse precomputed refits clear unused tree
+state. Preserved sklearn integer n_samples // 2 auto cutoff; radius dispatch
+omits a fictitious neighbor count. Both checked and three-module O3 profiles
+pass all 16 native suites, full 25,200-case metric grids, 1,110 retained graph
+fixtures / 5,550 groups, 36 invalid-input guards, three targeted guards and the
+wide-CSR memory check. Full metric grids: 9,887 defined / 49,435 groups; 15,169
+matching rejections; 104 invalid Source CSR-index plus 40 out-of-storage sparse
+Bray-Curtis cases retain safe execution evidence without numerical parity claims.
+Recorded native hashes agree; floating criteria remain 2e-12 with exact integer
+comparisons. Checked raw reuse verified identical executable/verifier/three
+modified implementations/all recorded inputs; 11 integrity checks pass. O3 raw
+grid fresh. Audit passes_with_limits: 592 input fingerprints, 106 evidence files.
+Memory peaks checked 11,935,744 / O3 12,156,928 bytes. Verified owned cleanup
+removed 542 files / 301,335,201 logical bytes.
+
+Restored the coverage introduction and previous named-parameter introduction
+from HEAD after detecting a newline-sensitive progress-note replacement had
+accidentally removed them. Rebuilt COVERAGE from the exact prior bytes plus the
+final graph entry. API exact-byte correction removes obsolete progress claims
+and final evidence is byte-appended. WORK_LOG remains append-only, never read.
+MIT adapters retain upstream BSD attribution. Graph pipeline integration remains
+a known next gap; Source-only preflight has 16 cases, 10 accepted/6 rejected,
+ColumnTransformer CSR/names and cross-validation references, without Native
+implementation claims. Local commit pending final checks; no push authorized.
+
+checked native output SHA256: 4b7276518be3a7d5f6e37773f81a97fe6dafddbb8d5e47ae942bcc3389b0100d; Source reference SHA256: ac1fd3a2ddb3f1cd11ece8be4becf1066f3011085b182f058a0af9e3872d12b3.
+
+optimized native output SHA256: 4b7276518be3a7d5f6e37773f81a97fe6dafddbb8d5e47ae942bcc3389b0100d; Source reference SHA256: ac1fd3a2ddb3f1cd11ece8be4becf1066f3011085b182f058a0af9e3872d12b3.

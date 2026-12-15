@@ -2,7 +2,9 @@
 ! See THIRD_PARTY_NOTICES.md for the scikit-learn BSD attribution.
 module sklearn_neighbor_graph
   use sklearn_common, only: dp, require, check_x, argsort
-  use sklearn_model_distances, only: pairwise_distances
+  use sklearn_neighbor_query,only:neighbor_query_state,check_neighbor_x
+  use sklearn_neighbor_metric_params,only:neighbor_metric_parameters
+  use sklearn_distance_metrics,only:distance_metric
   use sklearn_neighbor_selection,only:pairwise_knn_order
   use sklearn_neighbor_sparse_query,only:sparse_neighbor_controls,sparse_kneighbors,sparse_radius_graph
   use sklearn_sparse
@@ -14,6 +16,13 @@ module sklearn_neighbor_graph
   type, abstract :: graph_transformer
     character(16) :: mode='distance', metric='minkowski'
     real(dp) :: p=2
+    character(16)::algorithm='auto',fit_method_='brute'
+    integer::leaf_size=30
+    type(neighbor_metric_parameters)::metric_params
+    type(distance_metric),allocatable::metric_object
+    type(neighbor_query_state),private::query_
+    type(neighbor_metric_parameters),private::params_
+    logical,private::object_metric_=.false.
     integer :: n_features_in_=0,n_features_out_=0,n_samples_fit_=0
     real(dp), allocatable, private :: x_(:,:)
     type(csr_matrix), private :: graph_
@@ -39,13 +48,19 @@ module sklearn_neighbor_graph
     real(dp) :: radius=1
   end type
 contains
-  subroutine parameters(self)
-    class(graph_transformer), intent(in) :: self
+  subroutine parameters(self,fitting)
+    class(graph_transformer),intent(in)::self
+    logical,optional,intent(in)::fitting
+    logical::fit
+    fit=.true.;if(present(fitting))fit=fitting
     call require(self%mode=='distance'.or.self%mode=='connectivity','invalid neighbor graph mode')
-    call require(any(self%metric==[character(16)::'minkowski','euclidean','l2','sqeuclidean','manhattan','l1', &
-      'cityblock','chebyshev','cosine','precomputed']),'unsupported neighbor graph metric')
-    call require(ieee_is_finite(self%p),'neighbor graph p must be finite')
-    call require(self%p>=1,'neighbor graph p must be at least one')
+    if(fit)then
+      call require(.not.ieee_is_nan(self%p),'neighbor p is NaN')
+      call require(self%p>0,'neighbor p must be positive')
+      call require(self%leaf_size>0,'neighbor leaf_size must be positive')
+      call require(any(self%algorithm==[character(16)::'auto','brute','kd_tree','ball_tree']), &
+        'unknown neighbor algorithm')
+    end if
     select type(self)
     type is(kneighbors_transformer)
       call require(self%n_neighbors>0.and.self%n_neighbors<huge(1)-1,'invalid graph n_neighbors')
@@ -54,27 +69,60 @@ contains
       call require(self%radius>=0,'radius must be nonnegative')
     end select
   end subroutine
+  logical function is_radius(self)result(value)
+    class(graph_transformer),intent(in)::self
+    value=.false.
+    select type(self)
+    type is(radius_neighbors_transformer)
+      value=.true.
+    end select
+  end function
+  integer function fit_neighbors(self)result(k)
+    class(graph_transformer),intent(in)::self
+    k=5
+    select type(self)
+    type is(kneighbors_transformer)
+      k=self%n_neighbors
+    end select
+  end function
   subroutine fit_dense(self,x)
     class(graph_transformer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
-    call parameters(self); call check_x(x)
-    if(self%metric=='precomputed') then
+    call parameters(self)
+    if(allocated(self%metric_object))then
+      call check_x(x)
+    else
+      call check_neighbor_x(x,self%metric)
+    end if
+    if(self%metric=='precomputed'.and..not.allocated(self%metric_object)) then
       call require(size(x,1)==size(x,2),'precomputed fit matrix must be square')
       call require(all(x>=0),'precomputed distances must be nonnegative')
     end if
+    call self%query_%fit(x,self%metric,self%p,self%algorithm,self%leaf_size,fit_neighbors(self), &
+      metric_object=self%metric_object,metric_params=self%metric_params,radius_only=is_radius(self))
+    self%object_metric_=allocated(self%metric_object)
+    self%fit_method_=self%query_%fit_method()
     self%x_=x; self%sparse_precomputed_=.false.;self%sparse_features_=.false.
     self%graph_=csr_matrix()
     self%metric_=self%metric; self%p_=self%p
+    if(self%object_metric_)then
+      self%metric_='__object__';self%params_=neighbor_metric_parameters()
+    else
+      call self%metric_params%resolve(self%metric,self%p,self%metric_,self%p_,self%params_)
+    end if
     self%n_features_in_=size(x,2); self%n_samples_fit_=size(x,1); self%n_features_out_=size(x,1)
   end subroutine
   subroutine fit_sparse(self,x)
     class(graph_transformer), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
-    character(16)::effective
+    character(16)::effective,resolved
+    real(dp)::power
+    type(neighbor_query_state)::empty
     integer::count
     real(dp)::r
     call parameters(self); call x%validate()
-    if(self%metric/='precomputed')then
+    self%object_metric_=allocated(self%metric_object);self%fit_method_='brute'
+    if(self%metric/='precomputed'.or.self%object_metric_)then
       count=1;r=0
       select type(self)
       type is(kneighbors_transformer)
@@ -82,81 +130,117 @@ contains
       type is(radius_neighbors_transformer)
         r=self%radius
       end select
-      call sparse_neighbor_controls(x,self%metric,self%p,'brute',30,count,r,effective)
+      if(self%object_metric_)then
+        call self%query_%fit_csr(x,self%metric_object)
+        effective='__object__';power=self%p;self%params_=neighbor_metric_parameters()
+      else
+        call self%metric_params%resolve(self%metric,self%p,resolved,power,self%params_)
+        if(self%metric=='minkowski')call require(.not.allocated(self%metric_params%w), &
+          'unsupported sparse weighted Minkowski metric')
+        call sparse_neighbor_controls(x,resolved,power,self%algorithm,self%leaf_size,count,r,effective)
+        self%query_=empty
+      end if
       self%graph_=x;self%sparse_features_=.true.;self%sparse_precomputed_=.false.
       if(allocated(self%x_))deallocate(self%x_)
-      self%metric_=self%metric;self%p_=self%p
+      self%metric_=effective;self%p_=power
       self%n_features_in_=x%n_cols;self%n_samples_fit_=x%n_rows;self%n_features_out_=x%n_rows
       return
     end if
     call require(x%n_rows>0.and.x%n_cols==x%n_rows,'precomputed CSR fit matrix must be nonempty and square')
     call require(all(ieee_is_finite(x%data)),'precomputed CSR contains nonfinite distances')
     call require(all(x%data>=0),'precomputed CSR distances must be nonnegative')
+    call sparse_neighbor_controls(x,'precomputed',self%p,self%algorithm,self%leaf_size, &
+      fit_neighbors(self),0._dp,effective)
+    ! Source sparse refits clear the previous fitted tree and metric state.
+    self%query_=empty;self%params_=neighbor_metric_parameters()
     self%graph_=x; self%sparse_precomputed_=.true.;self%sparse_features_=.false.
     if(allocated(self%x_)) deallocate(self%x_)
     self%metric_=self%metric; self%p_=self%p
     self%n_features_in_=x%n_cols; self%n_samples_fit_=x%n_rows; self%n_features_out_=x%n_rows
   end subroutine
   function transform_dense(self,x,self_query) result(graph)
-    class(graph_transformer), intent(in) :: self
-    real(dp), intent(in), optional :: x(:,:)
-    logical, intent(in), optional :: self_query
-    type(csr_matrix) :: graph,query
-    real(dp), allocatable :: distances(:,:)
-    logical :: same
-    integer :: i,k
+    class(graph_transformer),intent(in)::self
+    real(dp),intent(in),optional::x(:,:)
+    logical,intent(in),optional::self_query
+    type(csr_matrix)::graph,query
+    real(dp),allocatable::distances(:,:)
     integer,allocatable::indices(:,:)
-    call require(self%n_samples_fit_>0,'neighbor transformer is not fitted'); call parameters(self)
-    if(self%sparse_features_)then
-      if(.not.present(x))then
-        graph=training_graph(self,.false.);return
-      end if
-      call check_x(x);call require(size(x,2)==self%n_features_in_,'neighbor query feature count mismatch')
-      same=.false.;if(present(self_query))same=self_query
-      call require(.not.same,'self_query after CSR fitting requires a CSR query')
-      select type(self)
-      type is(kneighbors_transformer)
-        k=self%n_neighbors;if(self%mode=='distance')k=k+1
-        call sparse_kneighbors(self%graph_,x,distances,indices,k,effective_metric(self),self%p_)
-        graph=knn_graph(distances,indices,self%n_samples_fit_,self%mode)
-      type is(radius_neighbors_transformer)
-        graph=sparse_radius_graph(self%graph_,x,self%radius,effective_metric(self),self%mode=='distance',self%p_)
-        if(self%mode=='connectivity')graph%data=1
-      end select
-      return
-    end if
-    if(.not.present(x)) then
-      if(self%sparse_precomputed_) then
-        query=self%graph_
-      else if(self%metric_=='precomputed') then
-        query=csr_from_dense(self%x_,.true.)
+    logical::same
+    integer::k
+    call require(self%n_samples_fit_>0,'neighbor transformer is not fitted')
+    call parameters(self,.false.)
+    same=.false.;if(present(self_query))same=self_query
+    if(present(x))then
+      if(allocated(self%metric_object))then
+        call check_x(x)
       else
-        distances=pairwise_distances(self%x_,self%x_,self%metric_,self%p_)
-        do i=1,size(distances,1)
-          distances(i,i)=0
-        end do
-        query=csr_from_dense(distances,.true.)
+        call check_neighbor_x(x,self%metric)
       end if
-    else
-      call check_x(x); call require(size(x,2)==self%n_features_in_,'neighbor query feature count mismatch')
-      if(self%metric_=='precomputed') then
+      call require(size(x,2)==self%n_features_in_,'neighbor query feature count mismatch')
+      if(same)then
+        call require(.not.self%sparse_features_,'self_query after CSR fitting requires a CSR query')
+        call require(allocated(self%x_),'self_query requires dense fitting storage')
+        call require(all(shape(x)==shape(self%x_)),'self_query requires training shape')
+        call require(all(ieee_is_nan(x).eqv.ieee_is_nan(self%x_)),'self_query requires training values')
+        call require(all(pack(x,.not.ieee_is_nan(x))==pack(self%x_,.not.ieee_is_nan(self%x_))), &
+          'self_query requires training values')
+      end if
+    end if
+    if(self%metric_=='precomputed')then
+      if(.not.present(x).and.self%sparse_precomputed_)call live_sparse_precomputed(self)
+      if(present(x))then
         call require(all(x>=0),'precomputed query distances must be nonnegative')
         query=csr_from_dense(x,.true.)
+      else if(self%sparse_precomputed_)then
+        query=self%graph_
       else
-        distances=pairwise_distances(x,self%x_,self%metric_,self%p_)
-        same=.false.; if(present(self_query)) same=self_query
-        if(same) then
-          call require(all(shape(x)==shape(self%x_)),'self_query requires training shape')
-          call require(all(x==self%x_),'self_query requires training values')
-          do i=1,size(distances,1)
-            distances(i,i)=0
-          end do
-        end if
-        query=csr_from_dense(distances,.true.)
+        query=csr_from_dense(self%x_,.true.)
       end if
+      graph=select_graph(self,query,.not.present(x),.false.);return
     end if
-    graph=select_graph(self,query,.not.present(x),.false.)
+    select type(self)
+    type is(kneighbors_transformer)
+      k=self%n_neighbors;if(self%mode=='distance')k=k+1
+      if(self%sparse_features_)then
+        if(self%object_metric_)then
+          call self%query_%kneighbors_from_csr(self%graph_,x,distances,indices,k)
+        else
+          call sparse_parameters(self)
+          call sparse_kneighbors(self%graph_,x,distances,indices,k,effective_metric(self),self%p_)
+        end if
+      else if(same.and.present(x))then
+        call self%query_%kneighbors(self%x_,distances=distances,indices=indices, &
+          n_neighbors=k,exclude_self=.false.,allow_nan=.true.)
+      else
+        call self%query_%kneighbors(self%x_,x,distances,indices,k,allow_nan=.true.)
+      end if
+      graph=knn_graph(distances,indices,self%n_samples_fit_,self%mode)
+    type is(radius_neighbors_transformer)
+      if(self%sparse_features_)then
+        call require(.not.self%object_metric_,'brute radius queries require a named metric')
+        call sparse_parameters(self)
+        graph=sparse_radius_graph(self%graph_,x,self%radius,effective_metric(self),self%mode=='distance',self%p_)
+      else if(same.and.present(x))then
+        graph=self%query_%radius_graph(self%x_,radius=self%radius,exclude_self=.false., &
+          sort_results=self%mode=='distance',allow_nan=.true.)
+      else
+        graph=self%query_%radius_graph(self%x_,x,self%radius,sort_results=self%mode=='distance',allow_nan=.true.)
+      end if
+      if(self%mode=='connectivity')graph%data=1
+    end select
   end function
+  subroutine live_sparse_precomputed(self)
+    class(graph_transformer),intent(in)::self
+    ! Source's sparse precomputed fast path consults the live metric. If it
+    ! changed, its generic pairwise reducer rejects CSR arrays instead.
+    call require(self%metric=='precomputed'.and..not.allocated(self%metric_object), &
+      'sparse precomputed graph queries require a live precomputed metric')
+  end subroutine
+  subroutine sparse_parameters(self)
+    class(graph_transformer),intent(in)::self
+    if(self%metric_=='euclidean')return
+    call require(.not.self%params_%configured(),'unsupported sparse named metric parameters')
+  end subroutine
   function transform_sparse(self,x,self_query) result(graph)
     class(graph_transformer), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
@@ -166,11 +250,44 @@ contains
     integer,allocatable::indices(:,:)
     integer::k
     logical::same
-    call require(self%n_samples_fit_>0,'neighbor transformer is not fitted');call parameters(self)
+    call require(self%n_samples_fit_>0,'neighbor transformer is not fitted');call parameters(self,.false.)
     if(self%metric_=='precomputed')then
+      call live_sparse_precomputed(self)
       graph=select_graph(self,x,.false.,.true.);return
     end if
+    if(.not.self%sparse_features_)call require(self%fit_method_=='brute','tree neighbor queries require dense input')
     same=.false.;if(present(self_query))same=self_query
+    if(self%object_metric_)then
+      select type(self)
+      type is(kneighbors_transformer)
+        k=self%n_neighbors;if(self%mode=='distance')k=k+1
+        if(self%sparse_features_)then
+          call self%query_%kneighbors_from_csr(self%graph_,distances=distances,indices=indices, &
+            n_neighbors=k,x_csr=x)
+        else
+          call self%query_%kneighbors_csr(self%x_,x,distances,indices,k)
+        end if
+        graph=knn_graph(distances,indices,self%n_samples_fit_,self%mode)
+      type is(radius_neighbors_transformer)
+        call require(.not.self%sparse_features_,'brute radius queries require a named metric')
+        graph=self%query_%radius_graph_csr(self%x_,x,self%radius,sort_results=self%mode=='distance')
+        if(self%mode=='connectivity')graph%data=1
+      end select
+      return
+    end if
+    if(.not.self%sparse_features_.and.self%query_%uses_metric_parameters())then
+      select type(self)
+      type is(kneighbors_transformer)
+        k=self%n_neighbors;if(self%mode=='distance')k=k+1
+        call self%query_%kneighbors_csr(self%x_,x,distances,indices,k)
+        graph=knn_graph(distances,indices,self%n_samples_fit_,self%mode)
+      type is(radius_neighbors_transformer)
+        graph=self%query_%radius_graph_csr(self%x_,x,self%radius,sort_results=self%mode=='distance')
+        if(self%mode=='connectivity')graph%data=1
+      end select
+      return
+    end if
+    if(self%sparse_features_)call sparse_parameters(self)
     if(same)then
       call require(self%sparse_features_,'self_query requires CSR fitting storage')
       call x%validate()
@@ -244,6 +361,7 @@ contains
     character(*),intent(in)::mode
     type(csr_matrix)::graph
     integer::m,k,i
+    call require(all(indices>=1).and.all(indices<=n),'neighbor graph contains missing neighbor indices')
     m=size(indices,1);k=size(indices,2)
     call require(int(m,int64)*k<huge(1),'neighbor graph exceeds integer capacity')
     graph%n_rows=m;graph%n_cols=n

@@ -390,14 +390,15 @@ contains
     real(dp),allocatable::row_values(:),selected(:),grown_values(:),query_norms(:),training_norms(:)
     integer,allocatable::columns(:),order(:),out_columns(:),grown_columns(:)
     integer::n,m,take,row,i,j,first,last,q,remove,out,used,capacity,next
-    logical::identity,fast,squared,minkowski,chebyshev,extended,available,modes(size(ieee_all)),flags(size(ieee_all))
+    logical::identity,fast,squared,squared_output,minkowski,chebyshev,extended,available,modes(size(ieee_all)),flags(size(ieee_all))
     real(dp)::cutoff,value,exponent
     identity=self_query;if(present(same_data))identity=same_data
     n=training%n;m=query%n
     call require(query%p==training%p,'neighbor query feature count mismatch')
     extended=any(metric==[character(16)::'haversine','braycurtis','canberra']).and.associated(training%dense)
     call require(any(metric==[character(16)::'euclidean','l2','manhattan','cityblock','l1','cosine', &
-      'precomputed','minkowski','chebyshev']).or.extended, &
+      'precomputed','minkowski','chebyshev']).or.extended.or. &
+      (metric=='sqeuclidean'.and.associated(training%dense)), &
       'unsupported sparse neighbor query metric')
     if(by_radius)then
       call require(.not.ieee_is_nan(radius),'neighbor radius is NaN')
@@ -408,7 +409,8 @@ contains
       allocate(d(m,k),ids(m,k))
     end if
     take=k;if(self_query.and..not.by_radius)take=k+1
-    squared=metric=='euclidean'.or.metric=='l2'
+    squared_output=metric=='sqeuclidean'
+    squared=metric=='euclidean'.or.metric=='l2'.or.squared_output
     minkowski=metric=='minkowski';chebyshev=metric=='chebyshev'
     exponent=1
     if(minkowski)then
@@ -433,7 +435,7 @@ contains
     end if
     call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
     call ieee_set_halting_mode(ieee_all,.false.)
-    cutoff=radius;if(squared)cutoff=radius*radius
+    cutoff=radius;if(squared.and..not.squared_output)cutoff=radius*radius
     if(minkowski)cutoff=radius**exponent
     if(extended.and.metric=='haversine')cutoff=sin(.5_dp*radius)**2
     if(extended)then
@@ -550,7 +552,7 @@ contains
         end if
         do q=1,size(selected)
           if(self_query.and.out_columns(q)==row)cycle
-          value=selected(q);if(squared)value=sqrt(value)
+          value=selected(q);if(squared.and..not.squared_output)value=sqrt(value)
           if(minkowski)value=value**(1._dp/exponent)
           if(extended.and.metric=='haversine')value=2*asin(sqrt(value))
           call append(out_columns(q),value)
@@ -565,7 +567,7 @@ contains
         else
           order=pairwise_knn_order(values,take);selected=values(order)
         end if
-        if(squared)selected=sqrt(selected)
+        if(squared.and..not.squared_output)selected=sqrt(selected)
         if(minkowski)selected=selected**(1._dp/exponent)
         if(extended.and.metric=='haversine')selected=2*asin(sqrt(selected))
         remove=0

@@ -16,10 +16,8 @@ def main():
             text=(header or f'{kind} 0 0 1 1 2 3 1 1')+f'\n{metric} {mode}\n'+train+'\n'+query+'\n'
             cases.append((f'{kind}_{name}',text,expect))
         dense('mode','invalid neighbor graph mode',mode='bad')
-        dense('metric','unsupported neighbor graph metric',metric='bad')
-        dense('power','p must be at least one',header=f'{kind} 0 0 1 1 .5 3 1 1')
-        dense('nan_power','p must be finite',header=f'{kind} 0 0 1 1 NaN 3 1 1')
-        dense('infinite_power','p must be finite',header=f'{kind} 0 0 1 1 Infinity 3 1 1')
+        dense('metric','unsupported nearest-pair distance metric',metric='bad')
+        dense('nan_power','p is NaN',header=f'{kind} 0 0 1 1 NaN 3 1 1')
         dense('nan_fit','X contains NaN',train='0\nNaN\n3')
         dense('infinite_query','X contains NaN or infinity',query='Infinity')
         dense('empty_fit','X must be nonempty',header=f'{kind} 0 0 1 1 2 0 1 1',train='')
@@ -42,17 +40,17 @@ def main():
     for k in [0,-1,2147483647]:
         cases.append((f'bad_k_{k}',f'0 0 0 {k} 1 2 3 1 1\neuclidean distance\n0\n1\n3\n2\n','invalid graph n_neighbors'))
     cases.append(('too_many_neighbors','0 0 0 3 1 2 3 1 1\neuclidean distance\n0\n1\n3\n2\n',
-                  'not enough stored neighbors'))
+                  'n_neighbors exceeds'))
     for radius,expect in [('-1','radius must be nonnegative'),('NaN','radius is NaN')]:
         cases.append((f'bad_radius_{radius}',f'1 0 0 1 {radius} 2 3 1 1\neuclidean distance\n0\n1\n3\n2\n',expect))
     checks=[]
     for name,inp,expect in cases:
         run=subprocess.run([str(exe)],input=inp,cwd=ROOT,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
-        assert run.returncode!=0 and 'fscikit-learn:' in run.stdout and expect in run.stdout,(name,run.stdout)
+        assert run.returncode!=0 and 'fscikit-learn:' in run.stdout and expect in run.stdout and not any(v in run.stdout for v in ['SIGFPE','SIGSEGV','Fortran runtime error']),(name,run.stdout)
         checks.append(dict(name=name,expected=expect,passed=True))
     dest=args.report or ROOT/'validation/results'/f'neighbor_graph_invalid_{args.profile}.json'
     dest.write_text(json.dumps(dict(verification_complete=True,count=len(checks),checks=checks,profile=args.profile,
-                    retired_contracts=['CSR features previously required precomputed metric'],
+                    retired_contracts=['CSR features previously required precomputed metric','positive p below one and positive infinity now follow sklearn'],
                     executable_sha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
                     validator_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
                     native_sha256=hashlib.sha256(exe.read_bytes()).hexdigest()),indent=2)+'\n')
