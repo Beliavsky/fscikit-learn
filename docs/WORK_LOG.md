@@ -27322,3 +27322,33 @@ Audit PASS: 593 input hashes, 89 evidence files and Source oracle recomputation.
 Wide sparse memory peaks 20,185,088 / 19,910,656 bytes, avoiding 48 GB dense X.
 Removed owned build: 553 files / 917,032,637 bytes. No estimator-name increase,
 new extension, external runtime or push.
+
+
+### 2026-12-14 - additional supervised neighbor metrics
+
+- Added haversine, braycurtis, canberra, hamming, dice, jaccard,
+  rogerstanimoto, russellrao, sokalmichener and sokalsneath to the existing
+  K/radius classifier and regressor interfaces, sharing fitted query engines
+  for predictions, probabilities and graphs. Dense-fit CSR queries support
+  the first three; unsupported sparse-fitting cases retain Source rejections.
+- Translated pinned mixed CSR traversal and scalar/uniform most-frequent
+  outlier probabilities. Bray-Curtis next-row reads stay within allocated
+  storage; allocation-boundary fallbacks and fidelity limits are explicit.
+  Original MIT adapters retain sklearn/SciPy BSD notices; no estimator name,
+  external dependency or non-sklearn algorithm was added.
+- Checked and optimized two-module profiles each passed 19 native suites,
+  2,480 query configurations / 7,524 accepted groups with 500 matching
+  rejections, and 3,840 prediction configurations / 23,040 groups with 308
+  matching scoring rejections. Both complete new-grid hashes match Source.
+  Retained 5,280 regression / 23,088 groups, 2,240 classification / 17,320
+  groups and 2,735 sparse fixtures / 6,420 groups / 1,130 rejections all pass.
+- Independent audit passed 598 input hashes and 104 evidence files.
+  Retained wide-CSR peak memory: 16,461,824 bytes checked,
+  16,273,408 bytes optimized. Removed the owned build:
+  572 files / 940,737,851 logical bytes; reports and hashes retained.
+- Reproduction: validation/build_supervised_neighbor_metrics.py,
+  validation/check_supervised_neighbor_metrics.py, then
+  validation/audit_supervised_neighbor_metrics.py. API.md records the exact
+  toolchain/profile scope and numerical qualifications. COVERAGE.md now opens
+  with the distinction between estimator-name coverage and unmeasured total
+  feature completeness.

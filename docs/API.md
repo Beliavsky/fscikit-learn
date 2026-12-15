@@ -25764,3 +25764,112 @@ The independent audit recomputes all Source query expectations, request/output
 hashes, accepted/rejected indices and parameter coverage, and verifies 593
 input hashes, 89 evidence files, both retained profiles, memory and cleanup.
 The estimator-name inventory remains unchanged.
+
+
+## Additional supervised neighbor metrics (2026-12-14)
+
+Dense fitting for kneighbors_classifier, kneighbors_regressor,
+radius_neighbors_classifier and radius_neighbors_regressor accepts haversine,
+braycurtis, canberra, hamming, dice, jaccard, rogerstanimoto, russellrao,
+sokalmichener and sokalsneath. These are existing sklearn 1.6.1 counterparts
+served by the already translated distance kernels, with original MIT dispatch
+integration and retained sklearn/SciPy BSD notices. No estimator name,
+non-sklearn algorithm, external kernel body or runtime dependency is added.
+
+For these metrics, dense supervised predictions use the same fitted K-query
+or radius-graph engine as the public queries. This retains source neighbor
+selection, reduced-distance thresholds and layout dispatch rather than using
+the generic SciPy pairwise path where sklearn's optimized metric differs.
+Uniform/distance weighting, vector/multioutput targets, class probabilities,
+scoring and radius outlier policies retain their existing typed interfaces.
+Boolean dissimilarities interpret nonzero values as true; Hamming compares
+actual numeric values. Haversine uses two latitude/longitude columns in radians.
+
+Sparse fitting retains sklearn's existing unsupported-metric rejections.
+Against a dense fit, explicit CSR queries additionally support haversine,
+Bray-Curtis and Canberra. The mixed adapter uses row-sized scratch buffers and
+stored-entry masks, without densifying the whole sparse query design. Other
+metric/storage combinations retain the source acceptance/rejection rules.
+
+Mixed haversine follows the pinned DistanceMetric CSR coordinate convention
+already translated in get_haversine_row, including its row-start indexing
+quirks. Mixed Bray-Curtis follows sklearn 1.6.1's exhausted-row traversal when
+the next value remains inside the owned allocation, which can consume a value
+from the following stored row. Its upstream kernel also contains reads beyond
+allocation boundaries. Those cannot define a portable numerical contract;
+the native adapter uses the remaining actual row terms at that boundary.
+This limit is explicit and does not certify unrestricted equality to undefined
+upstream reads. A native regression checks a defined allocated-buffer case
+whose pinned distance is .6 instead of the mathematical zero distance.
+
+The optimized scalar/uniform radius-classification path for haversine,
+Bray-Curtis and Canberra retains Source's most_frequent outlier behavior:
+an empty probability row remains all zero while prediction returns the fitted
+outlier label. Multioutput and distance-weighted paths retain their separate
+probability rules. The new native unit includes this dispatch regression.
+
+
+The checked consumer passes 19 native suites, including all-ten-metric
+analytic predictions/probabilities, mixed dense-fit/CSR queries, a bounded
+Bray-Curtis traversal regression and the optimized uniform outlier-probability
+contract. The unchanged new-metric query grid passes 2,480 configurations:
+1,980 accepted / 7,524 groups and 500 matching rejections. Complete output
+SHA256 agrees with Source:
+ce0416dc0b28bca2c7b9596dc2f0bdcfb307f18fbcae7b337acc70b97dabc7ff.
+
+The checked prediction/probability/score grid passes all 3,840 configurations /
+23,040 groups, including signed real values, Boolean data, duplicate and zero
+rows, two seeds, both weighting modes, vector/multioutput targets, explicit and
+implicit queries, and two K/radius choices. All 308 Source scoring rejections
+also match. Complete reference/native output SHA256 agrees:
+bc3a435386f6dddc321e4e88ded30d19e35b24d9ba9119be1e8b95c742db632c.
+These comparisons retain raw outputs and their original criteria, including
+exact integer fields; no Source distances, factors or class decisions are
+substituted into native execution.
+
+
+Reproduce this addition from the repository root (Python with sklearn 1.6.1,
+NumPy 2.2.6 and the documented Windows toolchain):
+
+```text
+C:/Programs/Python313/python.exe validation/build_supervised_neighbor_metrics.py
+C:/Programs/Python313/python.exe validation/check_supervised_neighbor_metrics.py
+C:/Programs/Python313/python.exe validation/audit_supervised_neighbor_metrics.py
+```
+
+The builder creates a checked fpm consumer in an owned temporary directory.
+The checker validates that consumer, recompiles sklearn_neighbor_sparse_query
+and sklearn_neighbors with -O3 -funroll-loops and runtime checks, repeats the
+public grids and retained checks, and removes its owned build after success.
+Other dependency modules retain the checked build settings; this is not a
+whole-package optimized-build claim. Reports and hashes remain under
+validation/results/supervised_neighbor_metrics. The independent audit
+regenerates Source fixture expectations and checks frozen inputs, evidence
+hashes, coverage, rejection sets, binary identities and workspace removal.
+
+
+The optimized two-module profile also passes all 19 native suites and both
+new metric grids: 2,480 query configurations / 7,524 accepted result groups
+with 500 matching rejections, and 3,840 prediction configurations / 23,040
+result groups with all 308 scoring rejections matching. Both complete native
+output hashes are identical to the checked profile and Source hashes above.
+This establishes the recorded cases and dispatch paths, subject to the
+allocation-boundary limit already stated; it is not full estimator parity.
+
+
+Both profiles also pass the retained regression grid (5,280 configurations /
+23,088 groups), classification grid (2,240 configurations / 17,320 groups)
+and five-seed sparse query grid (2,735 fixtures / 6,420 groups, including
+1,130 matching Source rejections). The retained 30,000-by-200,000 CSR memory
+probe peaks at 16,461,824 bytes checked and
+16,273,408 bytes optimized, below 16 MiB in each profile, without
+allocating the 48,000,000,000-byte dense training design. This retained probe
+checks sparse-fitted query behavior; it is not a dense-fit extended-metric
+memory benchmark.
+
+The independent audit passes 598 frozen package/helper input hashes and
+104 evidence files, independently regenerating Source fixture expectations,
+coverage and rejection sets. Successful validation removed the owned build:
+572 files / 940,737,851 logical bytes. Compact reports and hashes remain.
+The estimator-name inventory is unchanged; this addition extends existing
+sklearn counterparts and retains the project's MIT integration and BSD notices.

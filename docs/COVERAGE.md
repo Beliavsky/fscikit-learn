@@ -1,5 +1,33 @@
 # Translation coverage
 
+Coverage counts use scikit-learn 1.6.1. The 2026-12-04 estimator-name inventory
+found Fortran counterparts for all 207 sklearn estimator classes; the 225
+public native types also include splitters and related types. Each counterpart
+implements a subset of its Python API. Overall method, parameter, storage and
+numerical completeness has not been measured, so these counts do not establish
+a percentage of total sklearn functionality completed or remaining. The
+validation entries below describe their tested cases and explicit limits.
+
+Supervised K/radius classifiers and regressors now support ten additional
+metrics: haversine, braycurtis, canberra, hamming, dice, jaccard,
+rogerstanimoto, russellrao, sokalmichener and sokalsneath. Dense-fit CSR queries
+also support the first three, while unsupported sparse fits remain rejected.
+Fitted query engines now serve these predictions, graphs and probabilities.
+
+Both checked and two-module optimized profiles pass 19 native suites,
+2,480 query configurations (1,980 accepted / 7,524 groups and 500 matching
+rejections), and 3,840 prediction configurations / 23,040 groups with 308
+matching score rejections. Complete new-grid output hashes match sklearn in
+both profiles. Retained regression, classification and sparse grids also pass.
+The independent audit verifies 598 inputs and 104 evidence files. The retained
+wide-CSR probe peaks below 16 MiB; cleanup removed 572 files / 940,737,851 bytes.
+Mixed Bray-Curtis follows pinned traversal only within owned allocations and
+uses a documented boundary fallback; this is not unrestricted parity with
+undefined upstream reads. See API.md's additional supervised neighbor metrics
+section for scope, attribution, reproduction and numerical limits. No new
+estimator name or non-sklearn algorithm is added.
+
+
 Supervised neighbor estimators now expose fitted K/radius queries and graphs
 for dense/CSR inputs. Radius queries return owned ragged distance/index rows.
 Both checked and optimized profiles passed 18 native suites and 3,660 new

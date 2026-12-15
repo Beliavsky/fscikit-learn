@@ -40,6 +40,8 @@ module sklearn_neighbors
   public :: kernel_density
   public :: kneighbors_transformer,radius_neighbors_transformer,csr_matrix,csr_from_dense,csr_from_arrays
   public :: kneighbors_graph,radius_neighbors_graph,sort_graph_by_row_values
+  character(16),parameter::extended_supervised_metrics(*)=[character(16)::'haversine','braycurtis','canberra', &
+    'hamming','dice','jaccard','rogerstanimoto','russellrao','sokalmichener','sokalsneath']
   type :: nearest_neighbors
     integer :: n_neighbors=5,leaf_size=30
     character(16)::algorithm='auto',fit_method_='brute'
@@ -674,7 +676,7 @@ contains
     integer::j,first,last
     call require(allocated(self%y_matrix_),'kneighbors_classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
-    if(allocated(self%search_%sparse_x_))then
+    if(allocated(self%search_%sparse_x_).or.any(self%search_%metric_==extended_supervised_metrics))then
       flat=knn_predict_dense(self%search_,self%encoded_y_,self%weights,self%n_neighbors,x,class_sizes)
     else
       flat=regression_predict(self%search_%x_,self%encoded_y_,self%search_%metric,self%search_%p, &
@@ -701,7 +703,7 @@ contains
     integer::j
     call require(allocated(self%y_matrix_),'kneighbors_classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
-    if(allocated(self%search_%sparse_x_))then
+    if(allocated(self%search_%sparse_x_).or.any(self%search_%metric_==extended_supervised_metrics))then
       codes=knn_predict_dense(self%search_,self%encoded_y_,self%weights,self%n_neighbors,x,class_sizes,.true.)
     else
       codes=regression_predict(self%search_%x_,self%encoded_y_,self%search_%metric,self%search_%p, &
@@ -754,7 +756,8 @@ contains
     call check_x(x)
     call require(weights=='uniform'.or.weights=='distance','unknown neighbor weights')
     call require(any(metric==[character(16)::'minkowski','euclidean','sqeuclidean','l2','manhattan', &
-      'cityblock','l1','chebyshev','cosine','precomputed']),'unsupported neighbor regression metric')
+      'cityblock','l1','chebyshev','cosine','precomputed']).or.any(metric==extended_supervised_metrics), &
+      'unsupported neighbor regression metric')
     call require(.not.ieee_is_nan(p),'neighbor regression p is NaN')
     call require(p>0,'neighbor regression p must be positive')
     if(metric=='precomputed')then
@@ -1025,7 +1028,7 @@ contains
     real(dp),optional,intent(in)::x(:,:)
     real(dp),allocatable::y(:,:)
     call require(allocated(self%y_matrix_),'kneighbors_regressor is not fitted')
-    if(allocated(self%search_%sparse_x_))then
+    if(allocated(self%search_%sparse_x_).or.any(self%search_%metric_==extended_supervised_metrics))then
       y=knn_predict_dense(self%search_,self%y_matrix_,self%weights,self%n_neighbors,x)
     else
       y=regression_predict(self%search_%x_,self%y_matrix_,self%search_%metric,self%search_%p, &
@@ -1147,6 +1150,9 @@ contains
       graph=sparse_radius_graph(self%sparse_x_,x,self%radius,radius_effective_metric(self%metric_,self%p_), &
         .false.,self%p_)
       flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
+    else if(any(self%metric_==extended_supervised_metrics))then
+      graph=self%radius_neighbors_graph(x,mode='distance')
+      flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
     else
     flat=regression_predict(self%x_,self%encoded_y_,self%metric_,self%p_,self%weights,0,self%radius,.true.,x, &
       class_sizes=class_sizes,empty_neighbors=empty)
@@ -1246,6 +1252,9 @@ contains
     if(allocated(self%sparse_x_))then
       graph=sparse_radius_graph(self%sparse_x_,x,self%radius,radius_effective_metric(self%metric_,self%p_), &
         .false.,self%p_)
+      y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
+    else if(any(self%metric_==extended_supervised_metrics))then
+      graph=self%radius_neighbors_graph(x,mode='distance')
       y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
     else
     y=regression_predict(self%x_,self%y_matrix_,self%metric_,self%p_,self%weights,0,self%radius,.true.,x)
@@ -1803,7 +1812,7 @@ contains
     kind=radius_effective_metric(self%metric_,self%p_)
     active=query_nonempty.and.self%weights=='uniform'.and..not.self%outputs_2d_.and. &
       self%outlier_mode_=='most_frequent'.and.any(kind==[character(16):: &
-      'manhattan','cityblock','l1','minkowski','chebyshev','l2'])
+      'manhattan','cityblock','l1','minkowski','chebyshev','l2','haversine','braycurtis','canberra'])
     if(allocated(self%sparse_x_))active=active.and.size(self%sparse_x_%data)>0
   end function
   function radius_effective_metric(metric,p)result(kind)

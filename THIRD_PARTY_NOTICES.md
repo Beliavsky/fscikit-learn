@@ -5871,3 +5871,19 @@ existing supervised neighbor counterparts. They reuse the existing attributed
 dense/CSR query engines. Ragged radius rows retain distances and one-based
 indices, including empty rows. Existing sklearn BSD notices remain in
 LICENSES/scikit-learn-COPYING; no external code or runtime is added.
+
+
+### Extended supervised neighbor metrics
+
+Original MIT dispatch adapters expose ten additional dense metrics already
+translated in the existing attributed sklearn distance/query engines. Dense
+supervised predictions share the fitted query and radius-graph paths for
+these metrics, following sklearn 1.6.1 neighbors/_base.py, _classification.py
+and _regression.py. Existing sklearn/SciPy BSD notices are retained. No
+external kernel bodies, runtime dependency or non-sklearn algorithm is added.
+
+Mixed dense-fit/CSR-query adapters additionally follow pinned DistanceMetric
+CSR traversal in sklearn 1.6.1 metrics/_dist_metrics.pyx.tp and
+_pairwise_distances_reduction/_datasets_pair.pyx.tp, with retained BSD notices.
+Bray-Curtis exhausted-row reads are reproduced only within owned allocation
+bounds; allocation-boundary fallbacks and fidelity limits are documented.

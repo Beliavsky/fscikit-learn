@@ -5,6 +5,7 @@ module sklearn_neighbor_sparse_query
   use sklearn_sparse,only:csr_matrix
   use sklearn_stateless_preprocessing,only:sorted_sparse
   use sklearn_neighbor_gram,only:neighbor_row_norm
+  use sklearn_pairwise_reductions,only:row_view,get_row,get_haversine_row,row_distance,extended_distance
   use sklearn_neighbor_functions,only:sort_graph_by_row_values
   use sklearn_neighbor_selection,only:argkmin_order,pairwise_knn_order,neighbor_simultaneous_sort
   use sklearn_pairwise_chunks,only:pairwise_distances_chunked,pairwise_distance_iterator,distance_chunk
@@ -389,13 +390,14 @@ contains
     real(dp),allocatable::row_values(:),selected(:),grown_values(:),query_norms(:),training_norms(:)
     integer,allocatable::columns(:),order(:),out_columns(:),grown_columns(:)
     integer::n,m,take,row,i,j,first,last,q,remove,out,used,capacity,next
-    logical::identity,fast,squared,minkowski,chebyshev,available,modes(size(ieee_all)),flags(size(ieee_all))
+    logical::identity,fast,squared,minkowski,chebyshev,extended,available,modes(size(ieee_all)),flags(size(ieee_all))
     real(dp)::cutoff,value,exponent
     identity=self_query;if(present(same_data))identity=same_data
     n=training%n;m=query%n
     call require(query%p==training%p,'neighbor query feature count mismatch')
+    extended=any(metric==[character(16)::'haversine','braycurtis','canberra']).and.associated(training%dense)
     call require(any(metric==[character(16)::'euclidean','l2','manhattan','cityblock','l1','cosine', &
-      'precomputed','minkowski','chebyshev']), &
+      'precomputed','minkowski','chebyshev']).or.extended, &
       'unsupported sparse neighbor query metric')
     if(by_radius)then
       call require(.not.ieee_is_nan(radius),'neighbor radius is NaN')
@@ -418,6 +420,11 @@ contains
     if(associated(query%sparse))fast=fast.and.size(query%sparse%data)>0
     if(metric=='euclidean'.and.associated(training%sparse).and.associated(query%sparse))fast=.false.
     if(metric=='l2')exponent=2
+    if(extended)then
+      fast=.true.
+      if(associated(query%sparse))call require(size(query%sparse%data)>0,'extended sparse query requires stored data')
+      if(metric=='haversine')call require(training%p==2,'haversine requires two features')
+    end if
     if(minkowski.or.chebyshev)call require(fast,'sparse fallback metric requires nonempty CSR data')
     graph%n_rows=m;graph%n_cols=n;used=0;capacity=0
     if(by_radius)then
@@ -428,7 +435,16 @@ contains
     call ieee_set_halting_mode(ieee_all,.false.)
     cutoff=radius;if(squared)cutoff=radius*radius
     if(minkowski)cutoff=radius**exponent
-    if(metric=='precomputed'.and.associated(query%sparse))then
+    if(extended.and.metric=='haversine')cutoff=sin(.5_dp*radius)**2
+    if(extended)then
+      allocate(row_values(n));columns=[(j,j=1,n)]
+      do row=1,m
+        do j=1,n
+          row_values(j)=extended_mixed_distance(query,row,training,j,metric)
+        end do
+        call consume(row_values,columns,.false.)
+      end do
+    else if(metric=='precomputed'.and.associated(query%sparse))then
       call require(all(query%sparse%data>=0),'precomputed neighbor distances must be nonnegative')
       precomputed=sort_graph_by_row_values(query%sparse,copy=.true.,warn_when_not_sorted=.false.)
       do row=1,m
@@ -536,6 +552,7 @@ contains
           if(self_query.and.out_columns(q)==row)cycle
           value=selected(q);if(squared)value=sqrt(value)
           if(minkowski)value=value**(1._dp/exponent)
+          if(extended.and.metric=='haversine')value=2*asin(sqrt(value))
           call append(out_columns(q),value)
         end do
         graph%indptr(row+1)=used+1
@@ -550,6 +567,7 @@ contains
         end if
         if(squared)selected=sqrt(selected)
         if(minkowski)selected=selected**(1._dp/exponent)
+        if(extended.and.metric=='haversine')selected=2*asin(sqrt(selected))
         remove=0
         if(self_query)then
           do q=1,take
@@ -566,4 +584,76 @@ contains
       end if
     end subroutine
   end subroutine
+  function row_source(a)result(view)
+    type(matrix_view),intent(in)::a
+    type(row_view)::view
+    view%dense=>a%dense;view%sparse=>a%sparse;view%n=a%n;view%p=a%p
+  end function
+  real(dp)function extended_mixed_distance(a,i,b,j,metric)result(value)
+    type(matrix_view),intent(in)::a,b
+    integer,intent(in)::i,j
+    character(*),intent(in)::metric
+    type(row_view)::left,right
+    real(dp)::u(a%p),v(b%p)
+    real(dp)::numerator,denominator,term
+    logical::mu(a%p),mv(b%p)
+    integer::k,kind,entry,finish,column,index
+    left=row_source(a);right=row_source(b)
+    if(metric=='haversine')then
+      call get_haversine_row(left,i,u);call get_haversine_row(right,j,v)
+      value=row_distance(u,v,9,2._dp,.false.,associated(a%sparse),associated(b%sparse))
+    else if(metric=='braycurtis'.and.associated(a%sparse).and.associated(b%dense))then
+      ! Pinned dist_csr exhausts the row using the exhausted side's next
+      ! value. Preserve reads inside owned buffers, including the next row.
+      ! At the allocation boundary use the defined remaining-row terms.
+      entry=a%sparse%indptr(i);finish=a%sparse%indptr(i+1);column=1
+      numerator=0;denominator=0
+      do while(entry<finish.and.column<=b%p)
+        index=a%sparse%indices(entry)
+        if(index==column)then
+          numerator=numerator+abs(a%sparse%data(entry)-b%dense(j,column))
+          denominator=denominator+(abs(a%sparse%data(entry))+abs(b%dense(j,column)))
+          entry=entry+1;column=column+1
+        else if(index<column)then
+          numerator=numerator+abs(a%sparse%data(entry));denominator=denominator+abs(a%sparse%data(entry))
+          entry=entry+1
+        else
+          numerator=numerator+abs(b%dense(j,column));denominator=denominator+abs(b%dense(j,column))
+          column=column+1
+        end if
+      end do
+      if(entry==finish)then
+        do while(column<=b%p)
+          if(entry<=size(a%sparse%data))then
+            term=abs(a%sparse%data(entry))
+          else
+            term=abs(b%dense(j,column))
+          end if
+          numerator=numerator+term;denominator=denominator+term;column=column+1
+        end do
+      else
+        do while(entry<finish)
+          if(j<b%n)then
+            term=abs(b%dense(j+1,1))
+          else
+            term=abs(a%sparse%data(entry))
+          end if
+          numerator=numerator+term;denominator=denominator+term;entry=entry+1
+        end do
+      end if
+      value=numerator/denominator
+    else
+      call get_row(left,i,u);call get_row(right,j,v);mu=.true.;mv=.true.
+      if(associated(a%sparse))then
+        mu=.false.
+        do k=a%sparse%indptr(i),a%sparse%indptr(i+1)-1;mu(a%sparse%indices(k))=.true.;end do
+      end if
+      if(associated(b%sparse))then
+        mv=.false.
+        do k=b%sparse%indptr(j),b%sparse%indptr(j+1)-1;mv(b%sparse%indices(k))=.true.;end do
+      end if
+      kind=10;if(metric=='canberra')kind=11
+      value=extended_distance(u,v,kind,associated(a%sparse),associated(b%sparse),mu,mv)
+    end if
+  end function
 end module
