@@ -23,6 +23,7 @@ module sklearn_search_adapters
   use sklearn_classic_gradient_boosting,only:reset_boosting_fit
   use sklearn_common, only: dp,require,label_index,unique_labels
   use sklearn_parameter_space, only: parameter_set,parameter_value
+  use sklearn_neighbor_graph_search,only:set_neighbor_graph_parameter
   use sklearn_base_dispatch, only: base_supported,train_classifier,train_regressor,labels,regression, &
     probabilities,decisions,base_classes,base_decision
   use sklearn_linear_model, only: ard_regression,bayesian_ridge,linear_regression,ridge,elastic_net,elastic_net_cv,lasso_cv,logistic_regression,tweedie_regressor,huber_regressor,ransac_regressor
@@ -361,6 +362,7 @@ contains
     call set_mixture_parameter(model,name,value,done);if(done)return
     call set_manifold_parameter(model,name,value,done);if(done)return
     call set_decomposition_parameter(model,name,value,done);if(done)return
+    call set_neighbor_graph_parameter(model,name,value,done);if(done)return
     done=.true.
     select type(model)
     type is(feature_union)

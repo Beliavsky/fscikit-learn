@@ -8,6 +8,30 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+Graph transformer constructor parameters now participate in nested grid and
+randomized searches (2026-12-15). Typed parameter values carry owned
+DistanceMetric objects and named metric parameter sets; Pipeline,
+ColumnTransformer and FeatureUnion paths resolve K/radius graph controls.
+Setters retain learned state until explicit refit, and switching back to a
+named metric clears object precedence. None clears named metric parameters.
+
+The checked fpm consumer passes eight native suites and five isolated guards.
+Raw sklearn 1.6.1 comparisons cover 128 dense search configurations: 86 accepted
+searches / 1,118 result groups / 2,967 candidate-fold fits, and 42 matching
+rejections. Compared fields include candidate order/typed-value signatures,
+fold and aggregate train/test scores, ranks, selected candidate, refit labels,
+classes and probabilities. Numeric hashes agree for this grid; comparison
+criteria are exact for discrete results and 3e-10 relative/absolute for floats.
+No reference substitutions or new numerical exceptions were needed.
+
+The retained wide-CSR composition probe peaks at 11,264,000 bytes and avoids a
+48 GB dense feature matrix. Verified cleanup removed 439 owned files /
+534,068,020 logical bytes. This addition covers dense GridSearchCV and
+RandomizedSearchCV, not a public CSR search-fit overload or Python get_params
+reflection. Serial execution policy remains explicit. Estimator-name counts
+are unchanged. Reproduce with validation/check_neighbor_graph_search.py;
+interfaces and ownership are documented in API.md's graph search section.
+
 Graph transformer composition is validated (2026-12-15). KNeighborsTransformer
 and RadiusNeighborsTransformer now work in Pipeline, ColumnTransformer and
 FeatureUnion through CSR-preserving storage protocols, including nested graph

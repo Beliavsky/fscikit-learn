@@ -26354,3 +26354,58 @@ Native output hashes differ at the documented raw ownership boundaries; no
 blanket bitwise parity claim is made. Compact reports retain the original
 failures and a recorded post-run metadata fix excluding the active runner log
 from immutable evidence; numerical and package inputs were reverified.
+
+
+### Graph transformer search parameters (2026-12-15)
+
+`set_search_params` in `sklearn_search_adapters` now accepts graph transformer
+constructor controls: `n_neighbors` for KNeighborsTransformer, `radius` for
+RadiusNeighborsTransformer, and `mode`, `metric`, `p`, `algorithm`, `leaf_size`,
+`metric_params` for both. Existing Pipeline, ColumnTransformer and FeatureUnion
+nesting resolves paths such as `features__graph__n_neighbors` to these setters.
+Setters update constructor fields without clearing fitted state; an explicit
+fit or a search candidate clone/refit establishes a new learned snapshot.
+
+`param(get_metric(...))` stores a DistanceMetric constructor snapshot. Retrieve
+it with `parameter_value%as_distance_metric()`. `param(parameters)` accepts a
+`neighbor_metric_parameters` value with owned p/weight/variance/covariance/
+precision arrays; retrieve it with `%as_neighbor_metric_parameters()`.
+These values participate in parameter grids and finite randomized sampling.
+For example, graph metric alternatives can be
+`[param(get_metric('euclidean')), param(get_metric('manhattan'))]`.
+A named text metric clears an earlier object override. `param()` for
+`metric_params` clears the named parameter set. Dictionary keys are not nested
+estimators: `metric_params__p` is rejected, following sklearn set_params.
+
+This interface uses owned Fortran values and explicit typed conversions.
+Constructor value validation is deferred to fit/query where supported;
+passing a value of the wrong Fortran parameter type fails at conversion.
+Python get_params/object-identity reflection and n_jobs execution policy remain
+outside this adapter. Dense GridSearchCV/RandomizedSearchCV graph pipelines
+are the validation target; this addition does not provide a public CSR search
+fit overload. Completed checked validation is recorded below.
+
+Checked validation passes eight native consumer suites and five isolated guards.
+The full raw sklearn 1.6.1 reference covers 128 search configurations across
+plain/nested Pipeline, ColumnTransformer and FeatureUnion steps, both graph
+kinds, both search families, all four query algorithms, distance/connectivity
+modes, named/object metrics, named parameter sets and precomputed inputs.
+There are 86 accepted searches / 1,118 compared groups / 2,967 candidate-fold
+fits and 42 matching rejections. Scores, ranks, candidate ordering, typed-value
+signatures, selected candidate, refit classes/predictions and probabilities
+match. Discrete outputs compare exactly; floating outputs use 3e-10 relative/
+absolute tolerance. Recorded numeric hashes agree for this grid; this is not
+a claim of bitwise parity for arbitrary inputs. No reference substitutions
+or new numerical exceptions were used. Unsupported precomputed composition
+input tags and tree/metric combinations are retained as matching rejections.
+
+Reproduce with `python validation/check_neighbor_graph_search.py`. The checker
+builds a fresh fpm consumer, runs the suites, guards and full comparison, then
+checks the wide-CSR composition memory probe and removes only the verified
+owned Temp workspace. `--reuse-existing` requires matching package, input and
+executable fingerprints. Reports are retained under
+`validation/results/neighbor_graph_search`. The completed run verified 574
+package inputs. Peak working set was 11,264,000 bytes, below 64 MiB; cleanup
+removed 439 files / 534,068,020 logical bytes. One initial guard expectation
+used the wrong negative-count diagnostic wording; the expectation was fixed
+and the passed package was reused without changing compiled inputs/binaries.

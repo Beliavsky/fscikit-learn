@@ -2,6 +2,8 @@
 ! Typed parameter storage/adapters are original MIT contributions.
 module sklearn_parameter_space
   use sklearn_gp_kernels,only:gp_kernel
+  use sklearn_distance_metrics,only:distance_metric
+  use sklearn_neighbor_metric_params,only:neighbor_metric_parameters
   use sklearn_common, only: dp,require
   use sklearn_legacy_rng, only: legacy_random_state
   implicit none
@@ -16,9 +18,12 @@ module sklearn_parameter_space
     real(dp), allocatable :: vector(:)
     real(dp),allocatable::matrix(:,:)
     type(gp_kernel),allocatable::kernel
+    type(distance_metric),allocatable::distance
+    type(neighbor_metric_parameters),allocatable::neighbor_parameters
   contains
     procedure :: as_real,as_integer,as_logical,as_text,as_real_vector
     procedure :: as_gp_kernel
+    procedure :: as_distance_metric,as_neighbor_metric_parameters
     procedure :: as_real_matrix
   end type
   abstract interface
@@ -51,9 +56,34 @@ module sklearn_parameter_space
     procedure :: at=>grid_item
   end type
   interface param
-    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param,gp_kernel_param,real_matrix_param,integer_matrix_param
+    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param,gp_kernel_param,real_matrix_param,integer_matrix_param,distance_metric_param,neighbor_parameters_param
   end interface
 contains
+  function distance_metric_param(metric)result(value)
+    type(distance_metric),intent(in)::metric
+    type(parameter_value)::value
+    call require(metric%type_name()/='Uninitialized','parameter DistanceMetric must be initialized')
+    value%kind=9;value%distance=metric%parameter_copy()
+  end function
+  function neighbor_parameters_param(parameters)result(value)
+    type(neighbor_metric_parameters),intent(in)::parameters
+    type(parameter_value)::value
+    value%kind=10;value%neighbor_parameters=parameters
+  end function
+  function as_distance_metric(self)result(metric)
+    class(parameter_value),intent(in)::self
+    type(distance_metric)::metric
+    call require(self%kind==9,'parameter value must be a DistanceMetric')
+    call require(allocated(self%distance),'parameter DistanceMetric is unallocated')
+    metric=self%distance%parameter_copy()
+  end function
+  function as_neighbor_metric_parameters(self)result(parameters)
+    class(parameter_value),intent(in)::self
+    type(neighbor_metric_parameters)::parameters
+    call require(self%kind==10,'parameter value must be neighbor metric parameters')
+    call require(allocated(self%neighbor_parameters),'parameter neighbor metric parameters are unallocated')
+    parameters=self%neighbor_parameters
+  end function
   function real_matrix_param(numbers)result(value)
     real(dp),intent(in)::numbers(:,:)
     type(parameter_value)::value
@@ -210,11 +240,13 @@ contains
   end function
   subroutine validate_value(value)
     type(parameter_value), intent(in) :: value
-    call require(value%kind>=1.and.value%kind<=8,'parameter value has invalid kind')
+    call require(value%kind>=1.and.value%kind<=10,'parameter value has invalid kind')
     if(value%kind==4) call require(allocated(value%text),'parameter text is unallocated')
     if(value%kind==6) call require(allocated(value%vector),'parameter vector is unallocated')
     if(value%kind==7) call require(allocated(value%kernel),'parameter GP kernel is unallocated')
     if(value%kind==8) call require(allocated(value%matrix),'parameter matrix is unallocated')
+    if(value%kind==9) call require(allocated(value%distance),'parameter DistanceMetric is unallocated')
+    if(value%kind==10) call require(allocated(value%neighbor_parameters),'parameter neighbor metric parameters are unallocated')
   end subroutine
   integer function grid_length(self) result(total)
     class(parameter_grid), intent(in) :: self

@@ -27921,3 +27921,43 @@ evidence reverified, numerical tests not rerun for this exclusion-only change.
 API and coverage updated with explicit read-only/mutable and public dense/manual
 CSR CV scopes. General nested graph parameter reflection remains outside scope.
 Broad sklearn translation goal remains active; this addition is ready to commit.
+
+2026-12-15 next addition started after ad7fc115 (prior goal turn: progress):
+Current worktree had only protected user scratch files untracked. Implemented
+new typed parameter_value alternatives for DistanceMetric and neighbor metric
+parameters, plus nested search setter dispatch for K/Radius graph transformers.
+Graph constructor setters preserve fitted state until refit and clear object
+precedence when switching to a named metric. Added positive/negative native
+coverage, owned dictionary checks and nested grid-search fixture. Preparing raw
+GridSearchCV/RandomizedSearchCV comparisons across four composition patterns.
+No claim of get_params/general Python reflection or execution-policy n_jobs.
+
+2026-12-15 graph search checked build checkpoint:
+Fresh fpm consumer passes eight suites, including the new nested typed graph
+search tests and existing parameter-space, scalar/matrix search, GP kernel,
+composition, recursive pipeline and frozen consumers. Five guard executions
+ran; the negative-fit checker expected the wrong diagnostic text. Native
+correctly printed its deferred-validation marker then invalid graph n_neighbors.
+Corrected that harness string only; compiled input/binary fingerprints remain
+unchanged. Reusing the passed package for guards and full raw reference checks.
+
+2026-12-15 graph search addition completed:
+Eight checked public fpm consumer suites PASS: new graph search plus parameter
+space, scalar search, matrix search, GP kernel parameters, graph composition,
+recursive pipeline and frozen tests. Five isolated guards PASS: unknown key,
+dictionary-child misuse, uninitialized metric, wrong value type, negative count
+with setter acceptance followed by deferred fit rejection.
+Full 128-case sklearn 1.6.1 grid/randomized reference PASS: 86 accepted searches,
+1,118 groups, 2,967 candidate-fold fits, 42 matching rejections; no substitutions,
+no numerical exceptions. Candidate descriptors/order, fold/aggregate scores,
+ranks, best selection, classes, labels and probability results match. Discrete
+criteria exact, floats 3e-10 relative/absolute. Recorded numeric hashes agree:
+2eb9af0a1fba10a1f8ed0a3e3f609cd2d8dc9afc7b348bfe81383edee3e518f2.
+574 package inputs verified. Wide-CSR memory 11,264,000 bytes (<64 MiB), avoids
+48 GB dense input. Checked root direct Temp child and every descendant for
+reparse points; removed owned bz_e7d3w build: 439 files / 534,068,020 logical
+bytes. Original diagnostic-only checker failure retained in results parent log;
+passed package/binaries reused after the string expectation correction.
+API, coverage and BSD/MIT notices updated. Dense search scope explicit; public
+CSR search fit, Python get_params and n_jobs policy remain outside this adapter.
+Broad sklearn translation goal remains active. This addition is ready to commit.

@@ -5955,3 +5955,12 @@ CSR-preserving graph transformer composition and clone/name/tag adapters are
 original MIT contributions following scikit-learn 1.6.1 pipeline.py,
 compose/_column_transformer.py, base.py and neighbors/_graph.py contracts.
 The retained scikit-learn BSD-3-Clause notice and numerical helper notices apply.
+
+
+### Graph transformer search parameters
+
+Typed graph constructor updates and nested model-selection adapters follow
+scikit-learn 1.6.1 base.py, neighbors/_graph.py and model_selection/_search.py
+under the retained scikit-learn BSD-3-Clause notice. Owned DistanceMetric and
+named-metric parameter values, Fortran dispatch and validation drivers are
+original MIT contributions. Numerical helpers retain their existing notices.
