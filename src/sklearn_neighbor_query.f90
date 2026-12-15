@@ -180,7 +180,7 @@ contains
   if(allocated(self%object_))deallocate(self%object_)
   allocate(self%object_,source=metric_object%parameter_copy())
  end subroutine
- subroutine state_knn_from_csr(self,training,x,distances,indices,n_neighbors,x_csr)
+ subroutine state_knn_from_csr(self,training,x,distances,indices,n_neighbors,x_csr,metric_state)
   class(neighbor_query_state),intent(in)::self
   type(csr_matrix),target,intent(in)::training
   real(dp),target,optional,intent(in)::x(:,:)
@@ -188,9 +188,10 @@ contains
   real(dp),allocatable,intent(out)::distances(:,:)
   integer,allocatable,intent(out)::indices(:,:)
   integer,intent(in)::n_neighbors
+  type(distance_metric),optional,intent(inout)::metric_state
   type(csr_matrix)::unused
   call query_rows(self,x=x,k=n_neighbors,radius=0._dp,by_radius=.false.,distances=distances, &
-   indices=indices,graph=unused,x_csr=x_csr,training_csr=training)
+   indices=indices,graph=unused,x_csr=x_csr,training_csr=training,metric_state=metric_state)
  end subroutine
  function state_radius_from_csr(self,training,x,radius,x_csr,sort_results)result(graph)
   class(neighbor_query_state),intent(in)::self
@@ -303,7 +304,7 @@ contains
   if(self%kind==6)value=key**(1._dp/self%power)
   if(self%kind==9)value=2*asin(sqrt(key))
  end function
- subroutine query_rows(self,training,x,k,radius,by_radius,exclude_self,distances,indices,graph,sort_results,allow_nan,x_csr,training_csr)
+ subroutine query_rows(self,training,x,k,radius,by_radius,exclude_self,distances,indices,graph,sort_results,allow_nan,x_csr,training_csr,metric_state)
   class(neighbor_query_state),intent(in)::self
   real(dp),target,optional,intent(in)::training(:,:)
   real(dp),target,optional,intent(in)::x(:,:)
@@ -316,6 +317,7 @@ contains
   integer,allocatable,intent(out)::indices(:,:)
   type(csr_matrix),intent(out)::graph
   logical,optional,intent(in)::sort_results,allow_nan
+  type(distance_metric),optional,intent(inout)::metric_state
   type(distance_metric)::object_working
   type(pairwise_distance_iterator)::state
   type(distance_chunk)::chunk
@@ -448,6 +450,7 @@ contains
   else if(allocated(self%object_).or.self%parameterized_)then
    if(allocated(self%object_))then
     object_working=self%object_%parameter_copy()
+    if(present(metric_state))object_working=metric_state
    else
     object_working=self%params_%kernel(self%metric,self%power)
    end if
@@ -551,6 +554,7 @@ contains
   if(by_radius)then
    graph%indices=columns(:used);graph%data=values(:used)
   end if
+  if(present(metric_state).and.allocated(self%object_))metric_state=object_working
   call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
  contains
   subroutine sparse_point(matrix,at,vector)

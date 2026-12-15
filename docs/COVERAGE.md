@@ -8,6 +8,33 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+Graph transformer composition is validated (2026-12-15). KNeighborsTransformer
+and RadiusNeighborsTransformer now work in Pipeline, ColumnTransformer and
+FeatureUnion through CSR-preserving storage protocols, including nested graph
+pipelines and precomputed-distance classifiers. Clone reset, feature names,
+metric-object tag precedence and mutable sparse metric context are supported.
+Dense CV uses the public cross_val_predict; CSR CV is validated by explicit
+native splitter/clone/slicing/fit/predict composition, not a public CSR overload.
+
+The checked fpm consumer passes nine suites. The full 12,480-configuration grid
+has 4,980 raw Source parity cases / 20,188 numeric groups, 7,468 matching
+rejections, and 32 explicit selected-column ownership boundaries. Eight NaN
+zero-radius cases differ in raw graph outputs; 24 automatic-Mahalanobis cases
+are rejected by raw selected Source input but accepted under Native ownership.
+All 32 match the owned contiguous Source counterpart; no raw Source parity is
+claimed for them. All 3,904 feature-name groups match. Float comparisons use
+3e-8 relative/absolute tolerance; index, label, storage and name checks are exact.
+
+A retained 682-configuration metric sample passes 256 defined cases / 1,280
+groups and 421 matching rejections. Five inherited unsafe Source graph cases
+retain safe native checks without numerical parity claims. The wide-CSR graph
+pipeline avoids a 48 GB dense feature matrix and peaks at 10,756,096 bytes.
+Cleanup removed 459 owned build files / 449,241,338 logical bytes. Reports
+retain input and executable fingerprints and initial failure evidence. General
+nested graph parameter reflection and a public CSR cross_val_predict overload
+remain unimplemented. Estimator-name counts are unchanged. See API.md's graph
+composition section and validation/check_neighbor_graph_composition.py.
+
 Graph transformers now share the neighbor query engines: KNeighborsTransformer
 and RadiusNeighborsTransformer accept algorithm/leaf-size controls, named
 Minkowski/standardized-Euclidean/Mahalanobis parameters and metric objects, with

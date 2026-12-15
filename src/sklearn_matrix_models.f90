@@ -6,6 +6,7 @@ module sklearn_matrix_models
  use sklearn_common,only:dp,require,unique_labels
  use sklearn_search_adapters,only:reset_search_clone,set_search_params
  use sklearn_parameter_space,only:parameter_set
+ use sklearn_neighbor_graph,only:kneighbors_transformer,radius_neighbors_transformer
  use sklearn_pipeline,only:pipeline
  use sklearn_feature_composition,only:column_transformer,feature_union
  use sklearn_mds,only:mds
@@ -332,6 +333,8 @@ contains
       value=matrix_model_pairwise(model%steps(1)%model)
     end if
    end if
+  type is(kneighbors_transformer);value=model%bridge_pairwise()
+  type is(radius_neighbors_transformer);value=model%bridge_pairwise()
   type is(kernel_ridge);value=model%kernel=='precomputed'
   type is(kernel_pca);value=model%kernel=='precomputed'
   type is(mds);value=model%dissimilarity=='precomputed'

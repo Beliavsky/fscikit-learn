@@ -42,6 +42,7 @@ module sklearn_search_adapters
   use sklearn_sequential_selection,only:sequential_feature_selector,reset_sequential_fit
   use sklearn_recursive_selection,only:rfe,rfecv,reset_recursive_fit
   use sklearn_recursive_composition,only:recursive_kind,recursive_method,recursive_classes
+ use sklearn_neighbor_graph,only:kneighbors_transformer,radius_neighbors_transformer
   use sklearn_pipeline, only: pipeline
   use sklearn_mlp_adapters,only:reset_mlp_fit,set_mlp_params
   use sklearn_neural_network,only:mlp_classifier,mlp_regressor
@@ -76,6 +77,8 @@ contains
     class(*),intent(in)::model
     pairwise=.false.
     select type(model)
+    type is(kneighbors_transformer);pairwise=model%bridge_pairwise()
+    type is(radius_neighbors_transformer);pairwise=model%bridge_pairwise()
     type is(svr);pairwise=model%kernel=='precomputed'
     type is(nu_svr);pairwise=model%kernel=='precomputed'
     type is(svc);pairwise=model%kernel=='precomputed'

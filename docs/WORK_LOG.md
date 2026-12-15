@@ -27813,3 +27813,111 @@ implementation claims. Local commit pending final checks; no push authorized.
 checked native output SHA256: 4b7276518be3a7d5f6e37773f81a97fe6dafddbb8d5e47ae942bcc3389b0100d; Source reference SHA256: ac1fd3a2ddb3f1cd11ece8be4becf1066f3011085b182f058a0af9e3872d12b3.
 
 optimized native output SHA256: 4b7276518be3a7d5f6e37773f81a97fe6dafddbb8d5e47ae942bcc3389b0100d; Source reference SHA256: ac1fd3a2ddb3f1cd11ece8be4becf1066f3011085b182f058a0af9e3872d12b3.
+
+
+## 2026-12-15: graph composition bridges started
+
+After 3fa61c21, graph transformers now extend the existing composition protocol
+with CSR-preserving storage fit/map routes, mutable CSR mapping, clone fitted-
+state reset, fitted/feature/NaN/pairwise tags and feature-name metadata. Direct
+dense bridge calls materialize only when a dense result is explicitly requested.
+Pairwise protocol delegates graph tags so metric objects override precomputed
+name fields. Added native Pipeline, ColumnTransformer, FeatureUnion, clone and
+known-label regressions; Source-only preflight remains exploratory evidence.
+First checked fpm consumer build is pending; no parity or final commit claimed.
+
+
+First fresh checked graph-composition fpm consumer passes all nine native
+suites, including known-label/probability Pipeline results for dense/CSR fits
+and queries, transformer-only CSR output, ColumnTransformer/FeatureUnion names
+and storage, clone fitted-state reset, feature names, pairwise object precedence
+and inclusive radius edges. Existing graph, mixed/classification/recursive
+pipeline, pairwise and FrozenEstimator native regressions pass. This is native
+regression evidence only; comprehensive raw Source composition comparison,
+optimized validation, memory/cleanup, audit and local commit remain pending.
+
+
+Added a raw composition reference driver covering transformer-only Pipeline,
+precomputed-neighbor classifier Pipeline, ColumnTransformer, FeatureUnion, nested
+Pipeline and cross_val_predict. Added 11,520 raw sklearn fixture configurations
+across K/radius graphs, algorithms, dense/CSR fit/query storage, modes, metric
+parameters, radius cutoffs, sparsity thresholds and uniform/distance voting.
+The 139-case Source-only smoke sample has 52 accepted / 87 rejected cases.
+Strict numeric/integer/name and controlled-rejection verifier added; no native
+parity result claimed yet. Equal-valued ordinary queries are explicitly distinct
+owned operands; fit_transform retains training identity. Native composition
+does not automatically model Python caller-object alias identity; that remains
+a documented API adaptation/gap rather than silently using value equality.
+
+
+First reference-driver compile identified API misuse: vector-target dense
+cross_val_predict returns a numeric matrix, and the public API has no CSR
+overload. Corrected dense result assignment. Sparse-fold reference checks now
+explicitly use the existing StratifiedKFold, clone_model, CSR row/column gather,
+Pipeline fit and predict APIs; they validate composition and pairwise slicing
+without claiming a new public CSR cross_val_predict overload. No production
+algorithm source changed. Rebuilding the consumer with corrected driver.
+
+
+First raw composition smoke passes all 139 configurations: 52 defined accepted,
+210 numeric groups, 41 feature-name groups and all 87 matching rejections; no
+failed batches, failures, substitutions or Source-limit cases. Recorded Source
+and native output hashes agree. Added a known-label multioutput graph Pipeline
+regression and a 3000-by-2000000 CSR composition memory probe (48 GB avoided
+dense feature design), including sparse transformer output and classifier
+predictions. Full 11,520-case grids, optimized/native regressions, memory,
+cleanup and audit remain required.
+
+
+Wide-CSR composition memory probe passes at 11,227,136 peak bytes (64 MiB
+limit), avoiding a 48,000,000,000-byte dense feature design. Added 960 object
+metric composition configurations across graph kinds, algorithms, storage and
+all six composition families, including an object Euclidean kernel overriding
+a public precomputed name to exercise pairwise/CV tags. Full raw grid now
+12,480 configurations; earlier 11,520 cases remain unchanged. Native production
+code unchanged; rebuilding the enhanced reference driver.
+
+2026-12-15 graph composition raw-grid checkpoint:
+The first full 12,480-case run evaluated 4,988 Source-accepted cases and
+retained 46 failure entries (including batch framing fallout). Found missing
+graph pairwise tags in both dense model-selection registries; added typed
+branches honoring metric object precedence. Found persistent sparse Source
+Mahalanobis work-buffer behavior across fit_transform/query; added an optional
+mutable metric context for CSR graph queries, with owned reset on fit/clone.
+Rebuilding before rerunning. Eight zero-radius nan_euclidean ColumnTransformer
+cases expose Source selected-column versus C-owned layout identity effects;
+raw selected Source gives 12 edges, C-owned Source and Native give 14 for the
+representative fixture. Preserve those as explicit ownership differences,
+without a raw Source graph parity claim. Initial failure reports retained.
+
+2026-12-15 graph composition final numerical and rejection checkpoint:
+The fully wired sparse metric context resolves all four Mahalanobis CSR CV
+prediction differences. Added a pinned native training/query context regression;
+nine native suites pass. The raw 12,480 grid has 4,988 accepted cases, zero
+unexpected accepted-output differences, eight selected-layout NaN boundaries,
+and 7,468 matching rejections. Twenty-four additional selected-layout Mahalanobis
+without-VI cases are accepted by Native owned training queries but rejected by
+raw selected Source inputs. Testing their contiguous Source counterparts and
+retaining the original failed rejection report; these are ownership boundaries,
+not raw Source parity cases. A fresh full check follows the harness update.
+
+2026-12-15 graph composition addition completed:
+Checked fpm consumer: nine suites PASS, including pinned sparse Mahalanobis
+training/query context regression, clone/name/tag checks and multioutput labels.
+Fresh full grid: 12,480 configs; 4,988 raw Source accepted, 4,980 raw parity
+cases / 20,188 groups; 3,904 exact feature-name groups; 7,468 matching rejections.
+32 ownership boundaries are explicit: 8 NaN zero-radius graph discrepancies and
+24 Mahalanobis automatic-VI rejection discrepancies. All 32 match contiguous
+owned Source counterparts; no raw Source parity claim. Retained 682-config
+metrics sample: 256 defined / 1,280 groups, 421 matching rejects and 5 inherited
+unsafe Source graphs checked safely without numerical graph parity claims.
+576 package inputs and all recorded comparison inputs verified unchanged.
+Wide-CSR memory: 10,756,096 bytes, limit 64 MiB, avoids 48 GB dense features.
+Verified root/direct Temp child and all descendants have no reparse points;
+removed owned workspace 51fctc9w: 459 files / 449,241,338 logical bytes.
+Metadata-only runner fix excludes active check.log from immutable evidence;
+original runner/report retained, completed Source/package inputs and other
+evidence reverified, numerical tests not rerun for this exclusion-only change.
+API and coverage updated with explicit read-only/mutable and public dense/manual
+CSR CV scopes. General nested graph parameter reflection remains outside scope.
+Broad sklearn translation goal remains active; this addition is ready to commit.

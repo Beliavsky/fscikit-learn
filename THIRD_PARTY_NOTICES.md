@@ -5947,3 +5947,11 @@ neighbors/_base.py under the retained scikit-learn BSD-3-Clause notice.
 The typed Fortran parameter storage, shared query-engine adapters and validation
 drivers are original MIT contributions. Numerical helpers retain their existing
 scikit-learn, SciPy and NumPy attribution and license notices above.
+
+
+### Graph transformer composition bridges
+
+CSR-preserving graph transformer composition and clone/name/tag adapters are
+original MIT contributions following scikit-learn 1.6.1 pipeline.py,
+compose/_column_transformer.py, base.py and neighbors/_graph.py contracts.
+The retained scikit-learn BSD-3-Clause notice and numerical helper notices apply.

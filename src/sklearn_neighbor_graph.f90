@@ -8,12 +8,15 @@ module sklearn_neighbor_graph
   use sklearn_neighbor_selection,only:pairwise_knn_order
   use sklearn_neighbor_sparse_query,only:sparse_neighbor_controls,sparse_kneighbors,sparse_radius_graph
   use sklearn_sparse
+  use sklearn_transformer_protocol,only:dense_transformer
+  use sklearn_feature_storage,only:composition_matrix,composition_validate
+  use sklearn_feature_extraction,only:feature_string
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite, ieee_is_nan
   use, intrinsic :: iso_fortran_env, only: int64
   implicit none
   private
   public :: kneighbors_transformer, radius_neighbors_transformer
-  type, abstract :: graph_transformer
+  type, abstract, extends(dense_transformer) :: graph_transformer
     character(16) :: mode='distance', metric='minkowski'
     real(dp) :: p=2
     character(16)::algorithm='auto',fit_method_='brute'
@@ -21,8 +24,10 @@ module sklearn_neighbor_graph
     type(neighbor_metric_parameters)::metric_params
     type(distance_metric),allocatable::metric_object
     type(neighbor_query_state),private::query_
+    type(distance_metric),allocatable,private::sparse_metric_state_
     type(neighbor_metric_parameters),private::params_
     logical,private::object_metric_=.false.
+    type(feature_string),allocatable::feature_names_in_(:)
     integer :: n_features_in_=0,n_features_out_=0,n_samples_fit_=0
     real(dp), allocatable, private :: x_(:,:)
     type(csr_matrix), private :: graph_
@@ -30,6 +35,19 @@ module sklearn_neighbor_graph
     character(16), private :: metric_='minkowski'
     real(dp), private :: p_=2
   contains
+    procedure::fit_data=>graph_fit_data
+    procedure::map_data=>graph_map_data
+    procedure::feature_names=>graph_protocol_names
+    procedure::fit_map_data=>graph_fit_map_data
+    procedure::fit_storage=>graph_fit_storage
+    procedure::fit_map_storage=>graph_fit_map_storage
+    procedure::map_storage=>graph_map_storage
+    procedure::map_storage_mutable=>graph_map_storage_mutable
+    procedure::bridge_reset=>graph_reset
+    procedure::is_fitted=>graph_is_fitted
+    procedure::bridge_features=>graph_features
+    procedure::bridge_pairwise=>graph_pairwise
+    procedure::bridge_allows_nan=>graph_allows_nan
     procedure :: fit_dense
     procedure :: fit_sparse
     generic :: fit=>fit_dense,fit_sparse
@@ -85,10 +103,12 @@ contains
       k=self%n_neighbors
     end select
   end function
-  subroutine fit_dense(self,x)
+  subroutine fit_dense(self,x,feature_names)
     class(graph_transformer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
     call parameters(self)
+    if(allocated(self%sparse_metric_state_))deallocate(self%sparse_metric_state_)
     if(allocated(self%metric_object))then
       call check_x(x)
     else
@@ -111,16 +131,19 @@ contains
       call self%metric_params%resolve(self%metric,self%p,self%metric_,self%p_,self%params_)
     end if
     self%n_features_in_=size(x,2); self%n_samples_fit_=size(x,1); self%n_features_out_=size(x,1)
+    call record_names(self,feature_names)
   end subroutine
-  subroutine fit_sparse(self,x)
+  subroutine fit_sparse(self,x,feature_names)
     class(graph_transformer), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
+    type(feature_string),optional,intent(in)::feature_names(:)
     character(16)::effective,resolved
     real(dp)::power
     type(neighbor_query_state)::empty
     integer::count
     real(dp)::r
     call parameters(self); call x%validate()
+    if(allocated(self%sparse_metric_state_))deallocate(self%sparse_metric_state_)
     self%object_metric_=allocated(self%metric_object);self%fit_method_='brute'
     if(self%metric/='precomputed'.or.self%object_metric_)then
       count=1;r=0
@@ -132,6 +155,7 @@ contains
       end select
       if(self%object_metric_)then
         call self%query_%fit_csr(x,self%metric_object)
+        allocate(self%sparse_metric_state_,source=self%metric_object%parameter_copy())
         effective='__object__';power=self%p;self%params_=neighbor_metric_parameters()
       else
         call self%metric_params%resolve(self%metric,self%p,resolved,power,self%params_)
@@ -144,6 +168,7 @@ contains
       if(allocated(self%x_))deallocate(self%x_)
       self%metric_=effective;self%p_=power
       self%n_features_in_=x%n_cols;self%n_samples_fit_=x%n_rows;self%n_features_out_=x%n_rows
+      call record_names(self,feature_names)
       return
     end if
     call require(x%n_rows>0.and.x%n_cols==x%n_rows,'precomputed CSR fit matrix must be nonempty and square')
@@ -157,6 +182,7 @@ contains
     if(allocated(self%x_)) deallocate(self%x_)
     self%metric_=self%metric; self%p_=self%p
     self%n_features_in_=x%n_cols; self%n_samples_fit_=x%n_rows; self%n_features_out_=x%n_rows
+    call record_names(self,feature_names)
   end subroutine
   function transform_dense(self,x,self_query) result(graph)
     class(graph_transformer),intent(in)::self
@@ -263,7 +289,7 @@ contains
         k=self%n_neighbors;if(self%mode=='distance')k=k+1
         if(self%sparse_features_)then
           call self%query_%kneighbors_from_csr(self%graph_,distances=distances,indices=indices, &
-            n_neighbors=k,x_csr=x)
+            n_neighbors=k,x_csr=x,metric_state=self%sparse_metric_state_)
         else
           call self%query_%kneighbors_csr(self%x_,x,distances,indices,k)
         end if
@@ -435,24 +461,28 @@ contains
     graph%indices=cols(:used); graph%data=vals(:used)
     if(self%mode=='connectivity') graph%data=1
   end function
-  function fit_transform_dense(self,x) result(graph)
+  function fit_transform_dense(self,x,feature_names) result(graph)
     class(graph_transformer), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
     type(csr_matrix) :: graph
-    call self%fit(x); graph=self%transform(x,self_query=.true.)
+    call self%fit(x,feature_names); graph=self%transform(x,self_query=.true.)
   end function
-  function fit_transform_sparse(self,x) result(graph)
+  function fit_transform_sparse(self,x,feature_names) result(graph)
     class(graph_transformer), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
+    type(feature_string),optional,intent(in)::feature_names(:)
     type(csr_matrix) :: graph
-    call self%fit(x);graph=self%transform(x,self_query=.true.)
+    call self%fit(x,feature_names);graph=self%transform(x,self_query=.true.)
   end function
-  function feature_names(self) result(names)
+  function feature_names(self,input_features) result(names)
     class(graph_transformer), intent(in) :: self
+    type(feature_string),optional,intent(in)::input_features(:)
     character(48), allocatable :: names(:)
     character(32) :: prefix
     integer :: i
     call require(self%n_samples_fit_>0,'neighbor transformer is not fitted')
+    call check_names(self,input_features)
     select type(self)
     type is(kneighbors_transformer)
       prefix='kneighborstransformer'
@@ -463,5 +493,136 @@ contains
     do i=1,size(names)
       write(names(i),'(a,i0)') trim(prefix),i-1
     end do
+  end function
+
+  subroutine record_names(self,names)
+    class(graph_transformer),intent(inout)::self
+    type(feature_string),optional,intent(in)::names(:)
+    integer::i
+    if(allocated(self%feature_names_in_))deallocate(self%feature_names_in_)
+    if(present(names))then
+      call require(size(names)==self%n_features_in_,'neighbor graph input name count mismatch')
+      do i=1,size(names)
+        call require(allocated(names(i)%text),'neighbor graph input name is unallocated')
+      end do
+      self%feature_names_in_=names
+    end if
+  end subroutine
+  subroutine check_names(self,names)
+    class(graph_transformer),intent(in)::self
+    type(feature_string),optional,intent(in)::names(:)
+    integer::i
+    if(.not.present(names))return
+    call require(size(names)==self%n_features_in_,'neighbor graph input name count mismatch')
+    do i=1,size(names)
+      call require(allocated(names(i)%text),'neighbor graph input name is unallocated')
+      if(allocated(self%feature_names_in_))call require(names(i)%text==self%feature_names_in_(i)%text, &
+        'neighbor graph input feature names differ')
+    end do
+  end subroutine
+  subroutine graph_fit_data(self,x,feature_names)
+    class(graph_transformer),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    call self%fit(x,feature_names)
+  end subroutine
+  function graph_map_data(self,x)result(z)
+    class(graph_transformer),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::z(:,:)
+    type(csr_matrix)::g
+    g=self%transform(x);z=g%to_dense()
+  end function
+  recursive function graph_fit_map_data(self,x,feature_names)result(z)
+    class(graph_transformer),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    type(feature_string),optional,intent(in)::feature_names(:)
+    real(dp),allocatable::z(:,:)
+    type(csr_matrix)::g
+    g=self%fit_transform(x,feature_names);z=g%to_dense()
+  end function
+  function graph_protocol_names(self,input_features)result(names)
+    class(graph_transformer),intent(in)::self
+    type(feature_string),optional,intent(in)::input_features(:)
+    type(feature_string),allocatable::names(:)
+    character(48),allocatable::raw(:)
+    integer::i
+    raw=self%get_feature_names_out(input_features);allocate(names(size(raw)))
+    do i=1,size(raw);names(i)%text=trim(raw(i));end do
+  end function
+  recursive subroutine graph_fit_storage(self,x,feature_names)
+    class(graph_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    call composition_validate(x)
+    if(allocated(x%dense))then
+      call self%fit(x%dense,feature_names)
+    else
+      call self%fit(x%sparse,feature_names)
+    end if
+  end subroutine
+  recursive function graph_fit_map_storage(self,x,feature_names)result(z)
+    class(graph_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(feature_string),optional,intent(in)::feature_names(:)
+    type(composition_matrix)::z
+    call self%fit_storage(x,feature_names)
+    if(allocated(x%dense))then
+      z%sparse=self%transform(x%dense,self_query=.true.)
+    else
+      z%sparse=self%transform(x%sparse,self_query=.true.)
+    end if
+  end function
+  recursive function graph_map_storage(self,x)result(z)
+    class(graph_transformer),intent(in)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    class(graph_transformer),allocatable::working
+    call composition_validate(x)
+    if(allocated(x%dense))then
+      z%sparse=self%transform(x%dense)
+    else
+      ! Read-only composition owns its working copy; mutable routes below
+      ! preserve Source CSR canonicalization in the fitted estimator.
+      allocate(working,source=self);z%sparse=working%transform(x%sparse)
+    end if
+  end function
+  recursive function graph_map_storage_mutable(self,x)result(z)
+    class(graph_transformer),intent(inout)::self
+    type(composition_matrix),intent(in)::x
+    type(composition_matrix)::z
+    call composition_validate(x)
+    if(allocated(x%dense))then
+      z%sparse=self%transform(x%dense)
+    else
+      z%sparse=self%transform(x%sparse)
+    end if
+  end function
+  subroutine graph_reset(self)
+    class(graph_transformer),intent(inout)::self
+    type(neighbor_query_state)::empty
+    if(allocated(self%x_))deallocate(self%x_)
+    if(allocated(self%sparse_metric_state_))deallocate(self%sparse_metric_state_)
+    if(allocated(self%feature_names_in_))deallocate(self%feature_names_in_)
+    self%query_=empty;self%params_=neighbor_metric_parameters();self%graph_=csr_matrix()
+    self%object_metric_=.false.;self%sparse_precomputed_=.false.;self%sparse_features_=.false.
+    self%metric_='minkowski';self%p_=2;self%fit_method_='brute'
+    self%n_features_in_=0;self%n_features_out_=0;self%n_samples_fit_=0
+  end subroutine
+  logical function graph_is_fitted(self)result(ok)
+    class(graph_transformer),intent(in)::self
+    ok=self%n_samples_fit_>0
+  end function
+  integer function graph_features(self)result(n)
+    class(graph_transformer),intent(in)::self
+    n=self%n_features_in_
+  end function
+  logical function graph_pairwise(self)result(ok)
+    class(graph_transformer),intent(in)::self
+    ok=self%metric=='precomputed'.and..not.allocated(self%metric_object)
+  end function
+  logical function graph_allows_nan(self)result(ok)
+    class(graph_transformer),intent(in)::self
+    ok=self%metric=='nan_euclidean'.and..not.allocated(self%metric_object)
   end function
 end module

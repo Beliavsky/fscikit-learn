@@ -31,8 +31,8 @@ contains
   type is(kneighbors_regressor);value=model%metric=='precomputed'
   type is(radius_neighbors_classifier);value=model%metric=='precomputed'
   type is(radius_neighbors_regressor);value=model%metric=='precomputed'
-  type is(kneighbors_transformer);value=model%metric=='precomputed'
-  type is(radius_neighbors_transformer);value=model%metric=='precomputed'
+  type is(kneighbors_transformer);value=model%bridge_pairwise()
+  type is(radius_neighbors_transformer);value=model%bridge_pairwise()
   end select
  end function
 end module

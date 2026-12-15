@@ -26280,3 +26280,77 @@ Cleanup verified removal of the owned 542-file temporary build, reclaiming
 `validation/results/neighbor_graph_metrics` directory. A separate Source-only
 composition preflight describes future work; graph pipeline integration and
 general composition parameter reflection are not implemented by this addition.
+
+
+### Neighbor graph transformers in composition (2026-12-15)
+
+`kneighbors_transformer` and `radius_neighbors_transformer` implement the
+`dense_transformer` protocol and can be stored directly in Pipeline steps,
+ColumnTransformer branches and FeatureUnion branches. The storage protocol
+preserves CSR graph results through `fit_transform_mixed`/`transform_mixed`;
+the explicitly dense `map_data`/`fit_map_data` interfaces materialize dense
+results. A graph step can feed a precomputed-distance neighbor classifier,
+including in nested pipelines and with multioutput targets.
+
+Direct `fit` and `fit_transform` accept optional `feature_string` input names.
+`get_feature_names_out(input_features)` validates supplied names and retains
+the existing character-array result; the protocol `feature_names` interface
+returns `feature_string` values. Cloning preserves constructor controls and
+metric objects while clearing learned query, tree, CSR and name state.
+Metric objects take precedence over the public metric string in pairwise
+input tags. NaN allowance follows the named nan_euclidean metric.
+
+Composition owns query operands. Equal-valued ordinary transforms use distinct
+query storage; `fit_transform` explicitly retains training-query semantics.
+Python caller-object identity is not represented by value equality. The
+reference grid covers this ownership contract. Dense cross-validation uses
+the public cross_val_predict interface; CSR validation composes the native
+splitter, clone, row/column slicing and fit/predict operations explicitly.
+A public CSR cross_val_predict overload and general nested graph parameter
+reflection remain outside this addition.
+
+Mutable CSR graph queries preserve the sparse metric object's work state
+between training graph generation and later transforms. This includes
+sklearn 1.6.1 Mahalanobis CSR buffer persistence; refitting and cloning reset
+the owned context. Read-only composition evaluates an owned working copy.
+
+At a zero radius, nan_euclidean ColumnTransformer training graphs can differ
+from raw sklearn selected-column graphs: sklearn's conversion of noncontiguous
+selected columns changes object identity and can leave tiny positive diagonal
+distances. Native composition retains owned training-query identity. Validation
+records raw graph discrepancies separately and checks the owned contiguous
+Source counterpart; it does not claim raw Source parity for these boundaries.
+
+Sequential Python response calls mutate query state. Use Pipeline's
+`predict_class_mutable`, `predict_proba_mutable` and `score_mutable` when that
+state progression is required; read-only responses evaluate an owned copy of
+the fitted context. The raw reference driver uses these explicit mutable APIs.
+
+Reproduce this addition's checked package build, full composition grid,
+standalone metric regression sample and wide-CSR memory check with:
+`python validation/check_neighbor_graph_composition.py`.
+The checker retains compact reports under
+`validation/results/neighbor_graph_composition` and removes only its verified
+owned Temp workspace after all checks pass. `--reuse-existing` verifies all
+recorded input and executable fingerprints before reusing successful reports.
+
+Selected-column ownership also affects Mahalanobis without explicit VI: raw
+sklearn brute queries may reject after a layout copy, while its owned contiguous
+training-query counterpart derives precision successfully. These rejection
+boundaries are recorded separately from matching rejections and checked against
+the contiguous Source counterpart; they carry no raw Source parity claim.
+
+Completed checked validation: nine native suites; 12,480 raw configurations,
+4,980 raw Source parity cases / 20,188 numeric groups, 7,468 matching rejections,
+and 32 separately verified ownership boundaries (8 raw graph differences and
+24 differing rejection cases). All 3,904 feature-name groups match. Numeric
+values use 3e-8 relative/absolute tolerance; shapes, indices, labels, storage and
+names compare exactly outside the documented boundaries. The retained metric
+sample covers 682 configurations, 256 defined cases / 1,280 groups, 421 matching
+rejections and 5 inherited unsafe Source graphs with safe native execution only.
+Peak wide-CSR memory was 10,756,096 bytes, below 64 MiB. Verified cleanup removed
+459 owned build files totaling 449,241,338 logical bytes. Overall Source and
+Native output hashes differ at the documented raw ownership boundaries; no
+blanket bitwise parity claim is made. Compact reports retain the original
+failures and a recorded post-run metadata fix excluding the active runner log
+from immutable evidence; numerical and package inputs were reverified.
