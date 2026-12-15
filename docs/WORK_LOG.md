@@ -28050,3 +28050,27 @@ Owned Temp root andall descendants verified no reparsepoints; removed672files/
 APIbyte-preserving completion update/append and coverage insertion document
 contracts, diagnostics and limits. MIT attribution/BSD notices retained.
 Broad translation goal remains active; preparing local commit, no push.
+
+2026-12-15 KDE continuation: prior goal turn was progress (e54995de committed LOF metric/query support). Extended KernelDensity BallTree metric families, typed p/w/V/VI/callback parameters, Source auto selection, owned fitted metric data, typed bandwidth/kernel/algorithm/metric/tolerance search controls and clone preservation. Added internal scalar bridge allowing nonfinite owned centroids without changing public pairwise validation, callback parameter storage and IEEE-preserving fits/scores. Preparing12960 raw direct cases/192 dense target-free search cases and retained density/neighbor checks. Broad translation goal active.
+
+KDE validation checkpoint: checked package compiled and26 native suites/4guards PASS. Initial351-case smoke:254accepted/6 mismatchedfields, all BallTree NaN-p radii. Full12960 preflight evaluated9504 Sourceaccepted/114048groups with144 mismatchedfields, exclusively same radius issue. Other accepted fields matched rawSource at3e-10, no substitutions. Search192 preflight:128Sourceaccepted,64matchingrejects; all64nested accepted searches PASS/768groups/2208candidate-fold fits,64bare accepted reject target-free dispatch. Corrected Sourcezero-reduced-radius conversion and added bareKernelDensity fit_search_native dispatch withfitweights. Native regressions added; rebuilding frozen consumers before rerunning all checks. Initial/preflight evidence retained.
+
+KDE retained-suite checkpoint: rebuilt26 suites4guards PASS; newraw12960 direct PASS9504accepted114048groups3456matchingrejects. Search192 PASS128accepted1536groups4416candidatefoldfits64rejects with exactnumeric hash. RetainedLOF/KNN/radius smoke andgraph128 PASS. OlderKDE suite stopsatfixture894 (unweighted-feature Minkowski p=-Inf) because neighbor_metric_parameters.kernel enforcesp>0 while KDE directly constructs DistanceMetric/Chebyshev alias. Corrected KDE factorydispatch to use directget_metric forMinkowski/p without changing neighbor factory. Added native analyticallegacy/typed -Inf guards and appended432 raw typed -Inf cases, preserving first12960fixtures; newtotal13392. Priorpass/failureevidence archived negative_inf_prior_*. Rebuilding beforecompletevalidation/cleanup.
+
+2026-12-15 KDE metric/search addition completed:
+Final checked consumer26 native suites/50executables and4newguards PASS.
+Full raw sklearn1.6.1 direct13392:9936accepted/119232groups/3456matchingrejects
+PASS, no reference substitutions/new numeric exceptions. Original12960prefix
+unchanged;432negative-infinite-p cases appended. Floats3e-10+matchingNaNs,
+exactdiscrete,rawdirecthashesdifferwithintolerance. Search192:128accepted/
+1536groups/4416candidatefoldfits/64rejects PASS; exactSource/nativehash
+ eed9d11e63f1bdb4496d8532b1d201d87da67ad33b76337f07013f1e1bbc13cc.
+RetainedLOF148/KNN198/radius198/graph128 PASS. OlderDensityExtendedall1176
+fixtures/21168groups/34diagnostics PASS underoriginal3e-11rel/3e-12abscriteria,
+zerohistoricalroundoffcertificatesused. All617packageinputsfingerprinted.
+RetainedcompositionwideCSRpeak11223040bytes below64MiB;48GBdense design
+avoided (not KDEmemoryguarantee). Verifiedownedrootandall descendantsno
+reparsepoints;removed722files/882294092logicalbytes at
+fsklearn-density-metrics-8vh3rtjh. Compactinitial/preflight/prior/final evidence
+retained. APIbyteupdate/append andcoverageinsertion preservehistoricalbytes.
+MIT/BSDnoticesretained. Fulltranslationgoalactive; preparinglocalcommit,nopush.

@@ -26590,3 +26590,88 @@ invalid/zero/overflow floating-point traps. Native regression tests additionally
 pin all-NaN fitted scores/percentile retaining inlier labels and preserving
 IEEE flags/halting modes, owned fitted metric snapshots, graph self exclusion
 and explicit-versus-default clipped neighbor counts.
+
+
+### KernelDensity BallTree metrics and typed parameter searches (2026-12-15)
+
+KernelDensity accepts typed `metric_params` using neighbor_metric_parameters.
+The p/w fields configure Minkowski metrics; v and covariance represent the
+vector/matrix forms of Source's V keyword, and vi represents VI. These values
+feed an owned fitted metric snapshot. Existing native p and metric_weights
+fields remain compatibility adapters; explicitly supplied metric_params fields
+take precedence. The metric remains a sklearn metric-name string. Automatic
+selection chooses KDTree for its nine valid metric names and BallTree for
+seuclidean, mahalanobis, hamming, canberra, braycurtis, jaccard, dice,
+rogerstanimoto, russellrao, sokalmichener, sokalsneath, haversine and pyfunc.
+An explicit KDTree request rejects the additional BallTree metrics.
+
+For `metric='pyfunc'`, assign `model%metric_params%func=>distance_function`.
+The procedure takes two real(dp) vectors and returns a real(dp) distance.
+Its lifetime must cover the fitted estimator and any clones that retain its
+association. This shared parameter-type callback field currently feeds the
+KernelDensity adapter; named callback parameters in neighbor estimators remain
+separate work. Fitted numeric metric values are owned, and changing constructor
+fields does not replace the fitted metric or tree until refitting. Clone/reset
+paths preserve constructor parameters and callback associations while clearing
+fitted arrays and tree data.
+
+`set_search_params` supports the Source constructor keys bandwidth, algorithm,
+kernel, metric, leaf_size, atol, rtol, breadth_first and metric_params, including
+nested Pipeline paths. A text bandwidth selects scott or silverman; a numeric
+bandwidth switches back to the fixed rule. `param()` clears metric parameters.
+The target-free search fit/score/score_samples routes use the fitted density
+estimator, including fit sample weights.
+
+An internal DistanceMetric scalar bridge handles nonfinite owned centroids
+from zero-weight nodes; public pairwise input validation retains its finite
+input contract. Fits and scores preserve IEEE flags and halting modes. Typed
+Minkowski NaN p follows sklearn's metric-parameter path; the legacy native p
+adapter retains its existing validation behavior. KDE normalization and
+sampling follow sklearn's algorithms for the selected metric.
+
+The checked fpm consumer passes 26 native suites and four isolated new guards.
+Raw sklearn 1.6.1 comparisons pass all 13,392 direct configurations: 9,936
+accepted fits / 119,232 result groups and 3,456 matching rejections. The grid
+covers six kernels, 31 metric/parameter variants, three backend requests,
+weighted/unweighted/zero-weight fits, exact/approximate tolerances, both query
+traversals and two seeds. Fitted/query/total log scores, selected backend,
+bandwidth/mass, exact tree order/spans, node bounds/radii/masses, seeded samples
+and scores after constructor changes are compared. Floats use 3e-10 relative/
+absolute tolerance with matching NaNs; discrete fields compare exactly. Raw
+direct hashes differ within those criteria. No reference substitutions or new
+numerical exceptions were used.
+
+All 192 dense target-free search configurations pass: 128 accepted searches /
+1,536 groups / 4,416 candidate-fold fits and 64 matching rejections. Direct and
+nested Pipeline GridSearchCV/RandomizedSearchCV cover typed named/callback
+parameters, numeric/scott/silverman bandwidths, leaf/breadth controls, weighted
+fits, candidate order, train/test scores/ranks, best candidate, refitted backend,
+query log scores and fitted bandwidth. Search numeric hashes agree exactly.
+Retained checks pass 148 LOF smoke configurations, 198 KNN smoke
+configurations, 198 radius smoke configurations and 128 graph searches. The older KDE suite passes all 1,176 fixtures /
+21,168 groups and 34 diagnostics at its existing 3e-11 relative / 3e-12 absolute
+finite-output criteria, with zero roundoff certificates needed in this run.
+Generic Python dictionaries/keyword reflection, sparse KDE fitting, generic
+callback keyword arguments, parallel execution, float32 bindings and optimized-
+profile validation remain outside this addition.
+
+
+Unweighted positive and negative infinite p follow the direct DistanceMetric
+Chebyshev alias, through both typed parameters and the legacy native p adapter.
+KDE constructs this metric directly, preserving its distinction from the
+neighbor-estimator parameter factory's restrictions. Regression tests also pin
+BallTree's conversion of its initial zero reduced radius when p is NaN, and
+bare KDE target-free search fitting with optional fit weights. Initial and
+preflight evidence is retained; the negative-infinity cases were appended to
+the original 12,960-case grid without removing or changing that prefix.
+
+Reproduce with `validation/check_density_metrics.py`; `--reuse-existing`
+requires matching package, input and executable fingerprints. Compact reports
+remain in `validation/results/density_metrics`. The completed run verified 617
+package inputs. The retained wide-CSR composition probe peaked at 11,223,040
+bytes, below 64 MiB, while avoiding a 48 GB dense feature matrix; this is a
+composition storage measurement, not a KDE memory guarantee. Verified cleanup
+removed 722 owned files / 882,294,092 logical bytes. Builds used bounds checks,
+backtraces and invalid/zero/overflow floating-point traps. Public pairwise
+DistanceMetric finite-input checks remain covered by the retained metric and
+neighbor suites.

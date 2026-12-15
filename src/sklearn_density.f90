@@ -2,7 +2,10 @@
 ! Source seeded sampling: NumPy RandomState and scipy.special.gammainc.
 ! Native KD/Ball tree bounds and traversals; retained BSD notices in THIRD_PARTY_NOTICES.md.
 module sklearn_density
+  use sklearn_neighbor_metric_params,only:neighbor_metric_parameters
+  use sklearn_distance_metrics,only:distance_metric,get_metric
   use sklearn_common, only: dp,require,check_x
+  use,intrinsic::ieee_exceptions
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_tree_partition, only: partition_node
   use sklearn_ieee_math, only: ieee_difference,ieee_product,ieee_quotient
@@ -19,7 +22,13 @@ module sklearn_density
     real(dp) :: mass=0,radius=0
     real(dp), allocatable :: low(:),high(:),center(:)
   end type
+  character(16),parameter::kd_metrics(*)=[character(16)::'euclidean','l2','minkowski','p','manhattan','cityblock','l1','chebyshev','infinity']
+  character(16),parameter::ball_extra(*)=[character(16)::'seuclidean','mahalanobis','hamming','canberra','braycurtis', &
+    'jaccard','dice','rogerstanimoto','russellrao','sokalmichener','sokalsneath','haversine','pyfunc']
   type :: kernel_density
+    type(neighbor_metric_parameters)::metric_params
+    type(distance_metric),private::metric_data_
+    logical,private::generic_metric_=.false.
     real(dp) :: bandwidth=1,bandwidth_=1
     character(16) :: kernel='gaussian',bandwidth_rule='fixed'
     real(dp), allocatable :: x_(:,:),weights_(:)
@@ -129,6 +138,9 @@ contains
     real(dp), intent(in), optional :: sample_weight(:)
     real(dp) :: maximum
     integer :: n,d
+    logical::modes(size(ieee_all)),flags(size(ieee_all))
+    call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+    call ieee_set_halting_mode(ieee_all,.false.)
     call check_x(x);n=size(x,1);d=size(x,2)
     call require(any(self%kernel==[character(16)::'gaussian','tophat','epanechnikov','exponential','linear','cosine']), &
       'unknown density kernel')
@@ -143,32 +155,38 @@ contains
     call require(any(self%algorithm==[character(16)::'auto','kd_tree','ball_tree']),'invalid density algorithm')
     call require(self%leaf_size>0,'density leaf_size must be positive')
     call tolerances(self)
+    call require(any(self%metric==kd_metrics).or.any(self%metric==ball_extra),'unsupported density metric')
     self%algorithm_=self%algorithm
-    if(self%algorithm_=='auto') self%algorithm_='kd_tree'
-    call require(any(self%metric==[character(16)::'euclidean','l2','minkowski','p','manhattan','cityblock','l1', &
-      'chebyshev','infinity']),'unsupported density metric')
-    self%metric_fit_=self%metric;self%p_fit_=self%p
-    if(allocated(self%metric_weights_fit_)) deallocate(self%metric_weights_fit_)
-    if(allocated(self%metric_weights)) then
-      call require(self%metric=='minkowski'.or.self%metric=='p','density metric weights require Minkowski')
-      call require(size(self%metric_weights)==d,'density metric weight count mismatch')
-      call require(all(ieee_is_finite(self%metric_weights)),'density metric weights must be finite')
-      call require(all(self%metric_weights>=0),'negative density metric weights')
-      self%metric_weights_fit_=self%metric_weights
+    if(self%algorithm_=='auto')then
+      self%algorithm_='ball_tree';if(any(self%metric==kd_metrics))self%algorithm_='kd_tree'
     end if
-    if(self%metric=='minkowski'.or.self%metric=='p') then
-      call require(.not.ieee_is_nan(self%p),'density Minkowski p is NaN')
-      if(.not.ieee_is_finite(self%p).and..not.allocated(self%metric_weights)) then
-        self%metric_fit_='chebyshev'
-      else
-        call require(self%p>0,'density Minkowski p must be positive')
-        call require(ieee_is_finite(self%p),'weighted density Minkowski p must be finite')
-        if(.not.allocated(self%metric_weights)) then
-          if(self%p==1) self%metric_fit_='manhattan'
-          if(self%p==2) self%metric_fit_='euclidean'
+    if(self%algorithm_=='kd_tree')call require(any(self%metric==kd_metrics),'metric is not supported by KDTree')
+    self%metric_fit_=self%metric;self%p_fit_=self%p
+    if(.not.self%metric_params%configured())then
+
+      if(allocated(self%metric_weights_fit_)) deallocate(self%metric_weights_fit_)
+      if(allocated(self%metric_weights)) then
+        call require(self%metric=='minkowski'.or.self%metric=='p','density metric weights require Minkowski')
+        call require(size(self%metric_weights)==d,'density metric weight count mismatch')
+        call require(all(ieee_is_finite(self%metric_weights)),'density metric weights must be finite')
+        call require(all(self%metric_weights>=0),'negative density metric weights')
+        self%metric_weights_fit_=self%metric_weights
+      end if
+      if(self%metric=='minkowski'.or.self%metric=='p') then
+        call require(.not.ieee_is_nan(self%p),'density Minkowski p is NaN')
+        if(.not.ieee_is_finite(self%p).and..not.allocated(self%metric_weights)) then
+          self%metric_fit_='chebyshev'
+        else
+          call require(self%p>0,'density Minkowski p must be positive')
+          call require(ieee_is_finite(self%p),'weighted density Minkowski p must be finite')
+          if(.not.allocated(self%metric_weights)) then
+            if(self%p==1) self%metric_fit_='manhattan'
+            if(self%p==2) self%metric_fit_='euclidean'
+          end if
         end if
       end if
     end if
+    call configure_metric(self,d)
     self%sample_weight_=spread(1._dp,1,n);self%weighted_=present(sample_weight)
     if(present(sample_weight)) then
       call require(size(sample_weight)==n,'density sample weight size mismatch')
@@ -183,12 +201,54 @@ contains
     end if
     self%x_=x;self%n_features_in_=d;self%n_samples_fit_=n
     call build_tree(self)
+    call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
+  end subroutine
+  subroutine configure_metric(self,d)
+    class(kernel_density),intent(inout)::self
+    integer,intent(in)::d
+    type(neighbor_metric_parameters)::params
+    character(32)::kind
+    params=self%metric_params
+    if(allocated(self%metric_weights))then
+      call require(self%metric=='minkowski'.or.self%metric=='p','density metric weights require Minkowski')
+      if(.not.allocated(params%w))params%w=self%metric_weights
+    end if
+    if(self%metric=='minkowski'.or.self%metric=='p')then
+      if(.not.allocated(params%p))params%p=self%p
+    end if
+    ! KDE constructs a tree DistanceMetric directly, rather than applying
+    ! NeighborsBase's Minkowski-p restrictions (notably for the -Inf alias).
+    if((self%metric=='minkowski'.or.self%metric=='p').and..not.associated(params%func))then
+      if(allocated(params%covariance))then
+        self%metric_data_=get_metric(self%metric,p=params%p,w=params%w,v=params%covariance,vi=params%vi)
+      else
+        self%metric_data_=get_metric(self%metric,p=params%p,w=params%w,v=params%v,vi=params%vi)
+      end if
+    else
+      self%metric_data_=params%kernel(self%metric,self%p)
+    end if
+    self%generic_metric_=any(self%metric==ball_extra)
+    if(allocated(self%metric_weights_fit_))deallocate(self%metric_weights_fit_)
+    if(allocated(params%w))then
+      call require(size(params%w)==d,'density metric weight count mismatch')
+      self%metric_weights_fit_=params%w
+    end if
+    self%p_fit_=self%metric_data_%exponent();self%metric_fit_=self%metric
+    kind=self%metric_data_%type_name()
+    select case(kind)
+    case('EuclideanDistance64');self%metric_fit_='euclidean'
+    case('ManhattanDistance64');self%metric_fit_='manhattan'
+    case('ChebyshevDistance64');self%metric_fit_='chebyshev'
+    end select
   end subroutine
   real(dp) function distance(self,x,y) result(value)
     class(kernel_density), intent(in) :: self
     real(dp), intent(in) :: x(:),y(:)
     real(dp) :: delta,term
     integer :: j
+    if(self%generic_metric_)then
+      value=self%metric_data_%rdist_to_dist(self%metric_data_%point_reduced_internal(x,y));return
+    end if
     value=0
     do j=1,size(x)
       delta=abs(ieee_difference(x(j),y(j)))
@@ -344,6 +404,9 @@ contains
           dist=distance(self,self%nodes_(node)%center,self%x_(self%order_(t),:))
           if(.not.ieee_is_nan(dist)) self%nodes_(node)%radius=max(self%nodes_(node)%radius,dist)
         end do
+        ! Source converts the initial zero reduced radius even when no finite
+        ! distance updates it. A NaN Minkowski exponent maps that zero to NaN.
+        if(self%nodes_(node)%radius==0)self%nodes_(node)%radius=self%metric_data_%rdist_to_dist(0._dp)
       end if
       if(self%algorithm_=='kd_tree') then
         power=self%p_fit_
@@ -406,7 +469,7 @@ contains
       d_hi=ieee_difference(point(j),self%nodes_(node)%high(j))
       delta=ieee_product(.5_dp,plus(plus(d_lo,abs(d_lo)),plus(d_hi,abs(d_hi))))
       maximum=max(abs(d_lo),abs(d_hi))
-      if(.not.ieee_is_finite(power)) then
+      if(.not.ieee_is_finite(power).and..not.ieee_is_nan(power)) then
         low=max(low,delta);high=max(high,maximum)
       else
         low=plus(low,quiet_power(delta,power));high=plus(high,quiet_power(maximum,power))
@@ -424,8 +487,11 @@ contains
     real(dp), allocatable :: lower(:),width(:),priority(:)
     integer, allocatable :: heap(:)
     integer :: row,node,active
+    logical::modes(size(ieee_all)),flags(size(ieee_all))
     call require(allocated(self%x_),'KernelDensity is not fitted');call check_x(x);call tolerances(self)
     call require(size(x,2)==self%n_features_in_,'density query feature count mismatch')
+    call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+    call ieee_set_halting_mode(ieee_all,.false.)
     normalization=kernel_norm(self);log_mass=quiet_log(self%weight_sum_)
     log_atol=quiet_log(ieee_product(self%atol,self%weight_sum_));log_rtol=quiet_log(self%rtol)
     allocate(lower(self%n_nodes_),width(self%n_nodes_),priority(self%n_nodes_),heap(self%n_nodes_))
@@ -452,6 +518,7 @@ contains
       end if
       scores(row)=ieee_difference(plus(log_add(global_lower,ieee_difference(global_width,log(2._dp))),normalization),log_mass)
     end do
+    call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
   contains
     logical function local_done(node,lo,spread) result(done)
       integer, intent(in) :: node

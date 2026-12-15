@@ -234,6 +234,7 @@ contains
         type(kernel_density)::fresh
         fresh%bandwidth=model%bandwidth;fresh%bandwidth_rule=model%bandwidth_rule
         fresh%kernel=model%kernel;fresh%metric=model%metric;fresh%p=model%p
+        fresh%metric_params=model%metric_params
         fresh%algorithm=model%algorithm;fresh%leaf_size=model%leaf_size
         fresh%atol=model%atol;fresh%rtol=model%rtol;fresh%breadth_first=model%breadth_first
         if(allocated(model%metric_weights))fresh%metric_weights=model%metric_weights

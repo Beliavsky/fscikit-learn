@@ -6,9 +6,17 @@ module sklearn_neighbor_metric_params
  use,intrinsic::ieee_arithmetic,only:ieee_is_nan,ieee_is_finite
  implicit none
  private
+ abstract interface
+  function metric_callback(x,y)result(value)
+   import dp
+   real(dp),intent(in)::x(:),y(:)
+   real(dp)::value
+  end function
+ end interface
  public::neighbor_metric_parameters
  type::neighbor_metric_parameters
   real(dp),allocatable::p,w(:),v(:),covariance(:,:),vi(:,:)
+  procedure(metric_callback),pointer,nopass::func=>null()
  contains
   procedure::configured
   procedure::resolve
@@ -18,7 +26,7 @@ contains
  logical function configured(self)result(value)
   class(neighbor_metric_parameters),intent(in)::self
   value=allocated(self%p).or.allocated(self%w).or.allocated(self%v).or. &
-   allocated(self%covariance).or.allocated(self%vi)
+   allocated(self%covariance).or.allocated(self%vi).or.associated(self%func)
  end function
  subroutine resolve(self,metric,constructor_p,name,p,parameters)
   class(neighbor_metric_parameters),intent(in)::self
@@ -49,6 +57,14 @@ contains
   real(dp)::power
   call require(.not.(allocated(self%v).and.allocated(self%covariance)), &
    'provide one vector or matrix representation of metric V')
+  if(associated(self%func))then
+   if(allocated(self%covariance))then
+    value=get_metric(metric,p=self%p,w=self%w,v=self%covariance,vi=self%vi,func=self%func)
+   else
+    value=get_metric(metric,p=self%p,w=self%w,v=self%v,vi=self%vi,func=self%func)
+   end if
+   return
+  end if
   if(metric=='minkowski')then
    power=constructor_p;if(allocated(self%p))power=self%p
    if(.not.ieee_is_nan(power))call require(power>0,'Minkowski p must be greater than zero')

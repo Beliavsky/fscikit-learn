@@ -30,6 +30,7 @@ module sklearn_distance_metrics
   procedure::rdist_to_dist
   procedure::parameter_copy
   procedure::point_reduced
+  procedure::point_reduced_internal
   procedure::exponent
   procedure::type_name
   procedure::undefined_pairs
@@ -179,6 +180,21 @@ contains
   real(dp),allocatable::values(:,:)
   working=self%parameter_copy()
   values=working%pairwise(reshape(u,[1,size(u)]),reshape(v,[1,size(v)]),reduced=.true.)
+  value=values(1,1)
+ end function
+ ! Internal tree-centroid bridge: fitted zero-weight centers may be nonfinite.
+ ! Public pairwise and point_reduced input validation remains unchanged.
+ real(dp)function point_reduced_internal(self,u,v)result(value)
+  class(distance_metric),intent(in)::self
+  real(dp),intent(in)::u(:),v(:)
+  real(dp),target::x(1,size(u)),y(1,size(v))
+  type(row_view)::a,b
+  type(distance_metric)::working
+  real(dp),allocatable::values(:,:)
+  x(1,:)=u;y(1,:)=v
+  a%dense=>x;a%n=1;a%p=size(u);b%dense=>y;b%n=1;b%p=size(v)
+  working=self%parameter_copy()
+  values=compute(working,a,b,.false.,reduced=.true.,internal=.true.)
   value=values(1,1)
  end function
  function parameter_copy(self)result(value)
@@ -342,11 +358,11 @@ contains
    do k=a%sparse%indptr(i),a%sparse%indptr(i+1)-1;values(a%sparse%indices(k))=.true.;end do
   end if
  end subroutine
- function compute(self,a,b,same,reduced,rows)result(d)
+ function compute(self,a,b,same,reduced,rows,internal)result(d)
   class(distance_metric),intent(inout)::self
   type(row_view),intent(in)::a,b
   logical,intent(in)::same
-  logical,optional,intent(in)::reduced
+  logical,optional,intent(in)::reduced,internal
   integer,optional,intent(in)::rows(2)
   logical::use_reduced,mirror
   real(dp),allocatable::d(:,:)
@@ -355,7 +371,13 @@ contains
   integer::i,j,k,l,first,first_row,last_row,at
   use_reduced=.false.;if(present(reduced))use_reduced=reduced
   call require(self%kind>0,'DistanceMetric is uninitialized')
-  call check_view(a,.false.);call check_view(b,.false.);call require(a%p==b%p,'distance feature counts differ')
+  if(present(internal))then
+   call require(internal.and.associated(a%dense).and.associated(b%dense),'internal metric bridge requires dense owned rows')
+   call require(a%n>0.and.a%p>0.and.b%n>0.and.b%p>0,'internal metric rows must be nonempty')
+  else
+   call check_view(a,.false.);call check_view(b,.false.)
+  end if
+  call require(a%p==b%p,'distance feature counts differ')
   if(size(self%weights)>0)call require(size(self%weights)==a%p,'Minkowski weight count differs from features')
   if(self%kind==22)call require(size(self%variance)==a%p,'SEuclidean V length differs from features')
   if(self%kind==23)call require(size(self%precision,1)==a%p,'Mahalanobis V/VI size differs from features')

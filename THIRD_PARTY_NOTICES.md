@@ -5992,3 +5992,13 @@ novelty response ordering and NaN label comparisons follow scikit-learn 1.6.1
 neighbors/_lof.py and _base.py under the retained BSD-3-Clause notice. Owned
 Fortran metric snapshots, sparse adapters and validation programs are original
 MIT contributions. Existing tree, distance and reduction notices still apply.
+
+
+### KernelDensity BallTree metrics and typed metric parameters
+
+KernelDensity automatic tree selection, supported metric names, named metric
+parameters, callback distances and search controls follow scikit-learn 1.6.1
+neighbors/_kde.py, _ball_tree.pyx.tp and metrics/_dist_metrics.pyx.tp under the
+retained BSD-3-Clause notice. Fortran owned parameter/callback storage, internal
+scalar bridge and typed constructor/search adapters are original MIT work.
+Existing kernel, tree, sampling and numerical helper notices still apply.

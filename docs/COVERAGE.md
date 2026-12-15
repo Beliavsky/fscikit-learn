@@ -8,6 +8,43 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+KernelDensity now supports sklearn's additional BallTree metric families and
+typed p/w/V/VI/callback metric parameters (2026-12-15). Auto selects KDTree for
+its metric names and BallTree for the additional families. Numeric metric
+snapshots are owned; callbacks retain their procedure associations. Typed
+bandwidth/kernel/algorithm/metric/leaf/tolerance/breadth controls work in bare
+and nested target-free searches with optional fit sample weights. Clones
+preserve constructor values and clear fitted state. Internal scalar distance
+handling supports zero-weight nonfinite centroids while public pairwise input
+checks retain their finite-input contract. No new estimator type was added.
+
+The checked package passes 26 native suites and four new guards. Raw sklearn
+1.6.1 comparisons pass all 13,392 direct configurations: 9,936 accepted fits /
+119,232 groups and 3,456 matching rejections. Six kernels, 31 metric/parameter
+variants, backend/weight/traversal/tolerance choices, tree buffers, log scores,
+seeded samples and fitted snapshots are compared. Exact discrete fields and
+3e-10 relative/absolute floats with matching NaNs pass; raw direct hashes
+differ within those criteria. There are no reference substitutions or newly
+introduced numerical exceptions.
+
+All 192 KDE searches pass: 128 accepted / 1,536 groups / 4,416 candidate-fold
+fits and 64 matching rejections, with identical numeric hashes. Retained checks pass
+148 LOF smoke configurations, 198 KNN smoke configurations, 198 radius smoke
+configurations and 128 graph searches.
+The older KDE suite passes 1,176 fixtures / 21,168 groups and 34 diagnostics at
+its existing 3e-11 relative / 3e-12 absolute finite-output criteria; zero existing
+roundoff certificates were needed. Regressions pin NaN-exponent BallTree radii,
+bare target-free fitting and legacy/typed negative-infinite p aliases; 432
+cases were appended without changing the original 12,960-case prefix.
+
+The retained composition CSR probe peaks at 11,223,040 bytes and is not a KDE
+memory measurement. Verified cleanup removed 722 files / 882,294,092 logical
+bytes. Reproduce using validation/check_density_metrics.py. Generic dictionary/
+callback keyword reflection, sparse KDE fits, parallel execution, float32
+bindings and optimized-profile validation remain separate work. Estimator-name
+counts are unchanged; Source metric names, diagnostics and Fortran ownership
+adaptations are documented in API.md.
+
 LocalOutlierFactor now accepts named metric parameters and owned metric
 objects and exposes inherited dense/CSR K-neighbor queries and CSR graphs
 (2026-12-15). Fitted distances are cached; mutable query/graph/novelty responses
