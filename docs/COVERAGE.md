@@ -8,6 +8,36 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+LocalOutlierFactor now accepts named metric parameters and owned metric
+objects and exposes inherited dense/CSR K-neighbor queries and CSR graphs
+(2026-12-15). Fitted distances are cached; mutable query/graph/novelty responses
+retain metric-object work state while read-only methods use owned snapshots.
+Fitting clips n_neighbors_ without replacing the constructor query default.
+NaN-euclidean fits follow sklearn's allow-NaN contract, while novelty scoring
+requires finite query input. IEEE-safe reductions and score<threshold label
+comparisons reproduce NaN percentile/label behavior. Native diagnostic cache
+fields and ownership variants are documented as Fortran API adaptations.
+
+The checked consumer passes 22 native suites and five guards. Raw sklearn
+1.6.1 comparisons pass all 5,472 new configurations: 2,417 accepted /
+36,255 result groups and 3,055 matching rejections. Fitted scores/densities,
+distances, offsets, labels, neighbor order, CSR graph buffers and sequential
+novelty responses are compared across named/object metrics, four backend
+requests, dense/CSR/implicit queries, dimensions 4/17, clipping and contamination
+settings. Discrete fields are exact; floats pass 3e-10 relative/absolute with
+matching NaNs. Full numeric hashes differ, while smoke hashes agree. No new
+reference substitutions or fixture removals were used.
+
+Retained checks pass 198 KNN smoke configurations, 198 radius smoke
+configurations and 128 graph searches. The older LOF corpus passes 3,066
+seed 0 fixtures / 25,362 groups at its existing 3e-8 tolerance; other old seeds
+were not rerun here. The retained composition CSR probe peaks at 11,304,960
+bytes and is not a LOF memory measurement. Verified cleanup removed 672 files /
+770,204,162 logical bytes. Reproduce with
+validation/check_lof_metrics.py. LOF search/metadata routing, Python reflection,
+parallel n_jobs, float32 and optimized-profile validation remain separate work.
+Estimator-name counts are unchanged; no additional algorithm was introduced.
+
 RadiusNeighborsClassifier and RadiusNeighborsRegressor now support persistent
 KDTree/BallTree fits, algorithm='auto' and leaf_size=30 (2026-12-15). Radius-only
 auto selection has no K-neighbor sample-count cutoff. Dense predictions and

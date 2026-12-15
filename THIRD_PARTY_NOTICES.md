@@ -5983,3 +5983,12 @@ constructor cloning and outlier/metric controls follow scikit-learn 1.6.1
 neighbors/_base.py, _classification.py, _regression.py and base.py under the
 retained BSD-3-Clause notice. Fortran typed adapters and validation consumers
 are original MIT contributions; existing numerical helper notices still apply.
+
+
+### LocalOutlierFactor metric and inherited neighbor methods
+
+LOF constructor metric parameters, metric objects, fitted neighbor distances,
+novelty response ordering and NaN label comparisons follow scikit-learn 1.6.1
+neighbors/_lof.py and _base.py under the retained BSD-3-Clause notice. Owned
+Fortran metric snapshots, sparse adapters and validation programs are original
+MIT contributions. Existing tree, distance and reduction notices still apply.

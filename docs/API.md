@@ -26522,3 +26522,71 @@ fixtures that pinned brute behavior now request that algorithm explicitly;
 initial diagnostic evidence is retained. Bounds/FPE checked builds passed;
 optimized-profile validation, public CSR search fitting, Python get_params
 reflection and parallel n_jobs execution remain separate work.
+
+
+### LocalOutlierFactor metric controls and inherited neighbor methods (2026-12-15)
+
+LocalOutlierFactor now accepts owned `metric_params` and `metric_object` values,
+using the shared neighbor_metric_parameters and DistanceMetric types. Dense
+fits forward them to the selected fitted KDTree, BallTree or brute engine;
+CSR fitting retains the brute fallback. Constructor metric objects override
+the text metric name. Named parameter sets support the shared fitted Minkowski
+exponent/weights, standardized Euclidean variance and Mahalanobis precision
+contracts. Fitted geometry and metric data are owned snapshots; constructor
+changes require refitting to replace them. The public `distances_fit_X_` field
+exposes the native counterpart of sklearn's private `_distances_fit_X_` cache,
+alongside the existing local reachability density and k-distance diagnostics.
+
+Inherited `kneighbors` overloads accept dense, CSR or omitted queries, returning
+distances and one-based indices. `kneighbors_graph` returns owned CSR buffers
+for connectivity or distance mode. Omitted queries exclude the row itself;
+explicit queries may include matching training points. An omitted neighbor
+count uses the constructor `n_neighbors`, while LOF fitting and novelty scoring
+use the clipped fitted `n_neighbors_`. A large constructor value can therefore
+fit successfully but fail a subsequent inherited query unless a valid explicit
+count is supplied, following sklearn.
+
+`kneighbors_mutable`, `kneighbors_graph_mutable`, `score_samples_mutable`,
+`decision_function_mutable` and `predict_mutable` retain fitted metric-object
+work state across sequential calls, including CSR fitting/query routes.
+Read-only methods use an owned working metric snapshot. These variants adapt
+state ownership in Fortran while evaluating the same sklearn operations.
+Novelty response methods still require novelty=true. NaN-euclidean fitting
+uses sklearn's allow-NaN contract; novelty score inputs still require finite
+values. LOF reductions and label comparisons preserve IEEE flags and halting
+modes. NaN scores use Source's `score < threshold` label rule and a NaN fitted
+percentile when appropriate, including all-NaN fit scores retaining label +1.
+
+The checked fpm consumer passes 22 native suites and five isolated guards.
+All 5,472 raw sklearn 1.6.1 configurations pass: 2,417 accepted cases /
+36,255 result groups and 3,055 matching rejections. Compared fields include
+selected backend, clipped/default query counts, fitted distances, reachability
+densities, negative outlier factors, offsets, labels, neighbor distances and
+indices, CSR graph buffers and sequential novelty score/decision/prediction
+results. The grid covers dense/CSR fits and queries, implicit queries,
+novelty modes, 19 metric/parameter variants, four backend requests, dimensions
+4/17 (two for haversine), clipping and three contamination settings. Discrete
+fields compare exactly; floats pass 3e-10 relative/absolute tolerance with
+matching NaNs. The full raw numeric hashes differ; the 148-case smoke hashes
+agree exactly. No reference substitutions were used.
+
+Retained checks pass 198 KNN smoke configurations, 198 radius smoke
+configurations and 128 graph searches. The older sparse LOF corpus passes
+all 3,066 fixtures / 25,362 groups for seed 0 at its existing 3e-8 tolerance.
+This run does not establish the older corpus's other seeds. Python get_params
+reflection, generic LOF estimator search/metadata routing, parallel n_jobs,
+float32 arithmetic and optimized-profile validation remain outside this
+addition. Native samples use real(dp).
+
+
+Reproduce with `validation/check_lof_metrics.py`; `--reuse-existing` requires
+matching package, input and executable fingerprints. Compact evidence remains
+in `validation/results/lof_metrics`. The completed checked run verified 609
+package inputs. The retained wide-CSR composition probe peaked at 11,304,960
+bytes, below 64 MiB, avoiding a 48 GB dense feature matrix. That probe checks
+composition storage, not LOF's peak memory. Verified cleanup removed 672 owned
+files / 770,204,162 logical bytes. The build used bounds checks, backtraces and
+invalid/zero/overflow floating-point traps. Native regression tests additionally
+pin all-NaN fitted scores/percentile retaining inlier labels and preserving
+IEEE flags/halting modes, owned fitted metric snapshots, graph self exclusion
+and explicit-versus-default clipped neighbor counts.

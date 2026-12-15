@@ -28032,3 +28032,21 @@ removed637 files /747502368 logical bytes from fsklearn-radius-algorithms-ixf0sl
 Compact reports and initial failure/smoke evidence retained. API byteappend and
 coverage insertion document current behavior and limits; MIT/BSD notices kept.
 Broad translation goal remains active; preparing local commit, no push.
+
+2026-12-15 LOF continuation: prior goal turn was progress (0e729b34 committed radius backends). Added LOF named metric parameters/objects, fitted distance cache, inherited dense/CSR K-neighbor and CSR graph methods, mutable query/novelty responses, owned fitted snapshots and IEEE-safe NaN score/label semantics. Raw Source confirms all-NaN LOF scores/percentile retain inlier labels. Added5472 raw direct cases plus retained LOF seed0 and checked consumer. Preparing validation; full translation goal remains active.
+
+2026-12-15 LOF metrics/query addition completed:
+Fresh checked fpm consumer PASS22 native suites/43 executables;5 isolated guards
+PASS. Full new raw sklearn1.6.1 corpus5472:2417 accepted/36255 groups/3055
+matching rejections PASS. New smoke148:65accepted975groups83rejects, exacthash.
+Full raw hashes differ within3e-10 float tolerance and matchingNaNs; exact
+labels/indices/metadata. No fixtures dropped or reference substitutions.
+Retained KNNsmoke198,radiusSmoke198,graphSearch128 PASS. Older LOF seed0 corpus
+3066fixtures/25362groups PASS at retained3e-8 tolerance; otherseeds notrerun.
+All609 package inputs verified. Retained composition wideCSR peak11304960bytes
+below64MiB, avoiding48GBdense design (not LOF-specific memory evidence).
+Owned Temp root andall descendants verified no reparsepoints; removed672files/
+770204162logicalbytes at fsklearn-lof-metrics-63w3zfzh. Compact evidence retained.
+APIbyte-preserving completion update/append and coverage insertion document
+contracts, diagnostics and limits. MIT attribution/BSD notices retained.
+Broad translation goal remains active; preparing local commit, no push.
