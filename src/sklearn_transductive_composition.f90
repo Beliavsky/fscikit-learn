@@ -53,7 +53,8 @@ contains
     fresh%eps=model%eps
     fresh%min_samples=model%min_samples
     fresh%leaf_size=model%leaf_size
-    fresh%p=model%p
+    fresh%p=model%p;fresh%p_none=model%p_none
+    fresh%metric_params=model%metric_params;fresh%metric_function=>model%metric_function
     fresh%metric=model%metric
     fresh%algorithm=model%algorithm
     model=fresh

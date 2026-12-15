@@ -8,6 +8,29 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+DBSCAN now supports typed p/w/V/VI metric parameters and native callable
+distances in dense and CSR fits and functional overloads (2026-12-15).
+Dense callable auto fits select BallTree when eligible; CSR uses brute
+force and KDTree rejects callbacks. Native p_none represents Python None;
+Minkowski requires a named p override in that mode. Typed setters and
+constructor clones preserve parameters and callback associations. Bare
+target-free GridSearchCV/RandomizedSearchCV fits work with an explicit
+custom scorer; DBSCAN has no default score or out-of-sample predict.
+Callback keyword dictionaries require a matching native wrapper.
+
+The checked fpm consumer passes 11 native suites and three new guards.
+All 576 new raw sklearn 1.6.1 configurations pass: 243 accepted fits and
+333 matching rejections, including signed/cancellation-sensitive weights,
+dense/CSR components and metric/backend choices. Exact discrete outputs
+and 2e-12 relative/absolute component values are checked. The retained
+DBSCAN corpus passes all 2,331 cases (1,043 accepted / 1,288 rejected).
+Retained KDE (192) and neighbor-graph (128) searches pass with identical
+numeric hashes. DBSCAN search coverage here is native regression coverage,
+not a new exhaustive Python search comparison. No estimator type was added.
+The owned temporary build was removed after validation: 478
+files / 527,889,595 logical bytes. Reports are in
+`validation/results/dbscan_metrics/`.
+
 KernelDensity now supports sklearn's additional BallTree metric families and
 typed p/w/V/VI/callback metric parameters (2026-12-15). Auto selects KDTree for
 its metric names and BallTree for the additional families. Numeric metric

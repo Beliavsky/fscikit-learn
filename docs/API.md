@@ -26675,3 +26675,10 @@ removed 722 owned files / 882,294,092 logical bytes. Builds used bounds checks,
 backtraces and invalid/zero/overflow floating-point traps. Public pairwise
 DistanceMetric finite-input checks remain covered by the retained metric and
 neighbor suites.
+
+
+### DBSCAN named and callable distances (2026-12-15)
+
+`dbscan%metric_params` accepts `neighbor_metric_parameters`: named p, w, V and VI values use the existing nearest-neighbor metric backends. Dense and CSR functional `dbscan(...)` overloads append optional `metric_params`, `distance` and `p_none` arguments. `model%metric_function => distance` selects a native `real(dp) function distance(x,y)` with real vector inputs; procedures must remain valid for the estimator lifetime. Eligible dense auto fits select BallTree; CSR callable fits use brute force. KDTree rejects callbacks. Callback keyword parameters require a matching native wrapper and cannot be supplied as a separate parameter dictionary.
+
+`p_none=.true.` represents Python None; Minkowski then requires a named metric_params p. The existing native default p=2 is preserved. Typed search setters accept eps, min_samples, leaf_size, algorithm, p (including param()), metric_params (including param()), and metric strings or param(distance). Setting a metric string clears the callable. Constructor clones preserve metric parameters and callback associations and clear fitted labels/components. Target-free GridSearchCV and RandomizedSearchCV fits require an explicit custom scorer; DBSCAN has no default score or out-of-sample predict.

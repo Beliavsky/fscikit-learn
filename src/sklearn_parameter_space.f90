@@ -10,6 +10,13 @@ module sklearn_parameter_space
   private
   public :: parameter_value,parameter_item,parameter_set,parameter_axis,parameter_grid
   public :: param,enumerate_grids,sample_parameters
+  abstract interface
+    function point_metric_callback(x,y)result(value)
+      import dp
+      real(dp),intent(in)::x(:),y(:)
+      real(dp)::value
+    end function
+  end interface
   type :: parameter_value
     integer :: kind=0,integer=0
     real(dp) :: real=0
@@ -20,6 +27,7 @@ module sklearn_parameter_space
     type(gp_kernel),allocatable::kernel
     type(distance_metric),allocatable::distance
     type(neighbor_metric_parameters),allocatable::neighbor_parameters
+    procedure(point_metric_callback),pointer,nopass::callback=>null()
   contains
     procedure :: as_real,as_integer,as_logical,as_text,as_real_vector
     procedure :: as_gp_kernel
@@ -56,9 +64,14 @@ module sklearn_parameter_space
     procedure :: at=>grid_item
   end type
   interface param
-    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param,gp_kernel_param,real_matrix_param,integer_matrix_param,distance_metric_param,neighbor_parameters_param
+    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param,gp_kernel_param,real_matrix_param,integer_matrix_param,distance_metric_param,neighbor_parameters_param,metric_callback_param
   end interface
 contains
+  function metric_callback_param(func)result(value)
+    procedure(point_metric_callback)::func
+    type(parameter_value)::value
+    value%kind=11;value%callback=>func
+  end function
   function distance_metric_param(metric)result(value)
     type(distance_metric),intent(in)::metric
     type(parameter_value)::value
@@ -240,13 +253,14 @@ contains
   end function
   subroutine validate_value(value)
     type(parameter_value), intent(in) :: value
-    call require(value%kind>=1.and.value%kind<=10,'parameter value has invalid kind')
+    call require(value%kind>=1.and.value%kind<=11,'parameter value has invalid kind')
     if(value%kind==4) call require(allocated(value%text),'parameter text is unallocated')
     if(value%kind==6) call require(allocated(value%vector),'parameter vector is unallocated')
     if(value%kind==7) call require(allocated(value%kernel),'parameter GP kernel is unallocated')
     if(value%kind==8) call require(allocated(value%matrix),'parameter matrix is unallocated')
     if(value%kind==9) call require(allocated(value%distance),'parameter DistanceMetric is unallocated')
     if(value%kind==10) call require(allocated(value%neighbor_parameters),'parameter neighbor metric parameters are unallocated')
+    if(value%kind==11) call require(associated(value%callback),'parameter metric callback is unassociated')
   end subroutine
   integer function grid_length(self) result(total)
     class(parameter_grid), intent(in) :: self

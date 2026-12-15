@@ -1,6 +1,12 @@
 ! sklearn 1.6.1 cluster/_dbscan.py and Lars Buitinck's _dbscan_inner.pyx (BSD).
 ! Owned typed storage adapters are native MIT contributions.
 module sklearn_dbscan
+ use,intrinsic::iso_fortran_env,only:int64
+ use,intrinsic::ieee_exceptions
+ use sklearn_neighbor_metric_params,only:neighbor_metric_parameters
+ use sklearn_neighbor_query,only:neighbor_query_state
+ use sklearn_distance_metrics,only:get_metric
+ use sklearn_pairwise_reductions,only:row_view,get_row
  use sklearn_common,only:dp,require,check_x,argsort
  use sklearn_sparse,only:csr_matrix
  use sklearn_neighbors,only:nearest_neighbors
@@ -14,7 +20,17 @@ module sklearn_dbscan
  interface precomputed_sparse_diagonal
   module procedure explicit_diagonal
  end interface
+ abstract interface
+  function dbscan_metric(x,y)result(value)
+   import dp
+   real(dp),intent(in)::x(:),y(:)
+   real(dp)::value
+  end function
+ end interface
  type::dbscan
+  type(neighbor_metric_parameters)::metric_params
+  procedure(dbscan_metric),pointer,nopass::metric_function=>null()
+  logical::p_none=.false.
   real(dp)::eps=.5_dp,p=2
   integer::min_samples=5,leaf_size=30,n_features_in_=0
   character(16)::metric='euclidean',algorithm='auto',fit_method_='brute'
@@ -33,39 +49,97 @@ module sklearn_dbscan
   module procedure dbscan_dense_function,dbscan_sparse_function
  end interface
 contains
- subroutine functional_controls(model,eps,min_samples,metric,algorithm,leaf_size,p)
+ subroutine functional_controls(model,eps,min_samples,metric,algorithm,leaf_size,p,metric_params,distance,p_none)
   type(dbscan),intent(inout)::model
   real(dp),optional,intent(in)::eps,p
   integer,optional,intent(in)::min_samples,leaf_size
   character(*),optional,intent(in)::metric,algorithm
+  type(neighbor_metric_parameters),optional,intent(in)::metric_params
+  procedure(dbscan_metric),optional::distance
+  logical,optional,intent(in)::p_none
   if(present(eps))model%eps=eps
   if(present(min_samples))model%min_samples=min_samples
   if(present(metric))model%metric=metric
   if(present(algorithm))model%algorithm=algorithm
   if(present(leaf_size))model%leaf_size=leaf_size
   if(present(p))model%p=p
+  if(present(metric_params))model%metric_params=metric_params
+  if(present(distance))model%metric_function=>distance
+  if(present(p_none))model%p_none=p_none
  end subroutine
- function dbscan_dense_function(x,eps,min_samples,metric,algorithm,leaf_size,p,sample_weight) result(value)
+ function dbscan_dense_function(x,eps,min_samples,metric,algorithm,leaf_size,p,sample_weight,metric_params,distance,p_none) result(value)
   real(dp),target,intent(in)::x(:,:)
   real(dp),optional,intent(in)::eps,p,sample_weight(:)
   integer,optional,intent(in)::min_samples,leaf_size
   character(*),optional,intent(in)::metric,algorithm
+  type(neighbor_metric_parameters),optional,intent(in)::metric_params
+  procedure(dbscan_metric),optional::distance
+  logical,optional,intent(in)::p_none
   type(dbscan_result)::value
   type(dbscan)::model
-  call functional_controls(model,eps,min_samples,metric,algorithm,leaf_size,p)
+  call functional_controls(model,eps,min_samples,metric,algorithm,leaf_size,p,metric_params,distance,p_none)
   call model%fit(x,sample_weight)
   value%core_sample_indices=model%core_sample_indices_;value%labels=model%labels_
  end function
- function dbscan_sparse_function(x,eps,min_samples,metric,algorithm,leaf_size,p,sample_weight) result(value)
+ function dbscan_sparse_function(x,eps,min_samples,metric,algorithm,leaf_size,p,sample_weight,metric_params,distance,p_none) result(value)
   type(csr_matrix),intent(in)::x
   real(dp),optional,intent(in)::eps,p,sample_weight(:)
   integer,optional,intent(in)::min_samples,leaf_size
   character(*),optional,intent(in)::metric,algorithm
+  type(neighbor_metric_parameters),optional,intent(in)::metric_params
+  procedure(dbscan_metric),optional::distance
+  logical,optional,intent(in)::p_none
   type(dbscan_result)::value
   type(dbscan)::model
-  call functional_controls(model,eps,min_samples,metric,algorithm,leaf_size,p)
+  call functional_controls(model,eps,min_samples,metric,algorithm,leaf_size,p,metric_params,distance,p_none)
   call model%fit(x,sample_weight)
   value%core_sample_indices=model%core_sample_indices_;value%labels=model%labels_
+ end function
+ function resolved_power(self)result(power)
+  class(dbscan),intent(in)::self
+  real(dp)::power
+  power=self%p
+  if(self%p_none)then
+   power=2
+   if(self%metric=='minkowski'.and..not.associated(self%metric_function)) &
+    call require(allocated(self%metric_params%p),'Minkowski p=None requires metric_params p')
+  end if
+ end function
+ subroutine callback_controls(self)
+  class(dbscan),intent(in)::self
+  call require(self%algorithm/='kd_tree','KDTree does not support callable metrics')
+  call require(.not.self%metric_params%configured(),'DBSCAN callback keyword parameters require a matching native wrapper')
+  call require(self%p_none.or.self%p>0,'neighbor p must be positive')
+ end subroutine
+ function callback_graph(view,radius,distance)result(graph)
+  type(row_view),intent(in)::view
+  real(dp),intent(in)::radius
+  procedure(dbscan_metric)::distance
+  type(csr_matrix)::graph
+  real(dp)::u(view%p),v(view%p),d
+  integer,allocatable::ids(:),grown(:)
+  integer::i,j,k,capacity,next
+  logical::modes(size(ieee_all)),flags(size(ieee_all))
+  call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+  call ieee_set_halting_mode(ieee_all,.false.)
+  graph%n_rows=view%n;graph%n_cols=view%n;allocate(graph%indptr(view%n+1));graph%indptr(1)=1
+  capacity=max(16,view%n);allocate(ids(capacity));k=0
+  do i=1,view%n
+   call get_row(view,i,u)
+   do j=1,view%n
+    call get_row(view,j,v);d=distance(u,v)
+    if(ieee_is_nan(d))cycle
+    if(d>radius)cycle
+    if(k==capacity)then
+     call require(capacity<huge(1)/2,'DBSCAN callback graph exceeds integer capacity')
+     next=2*capacity;allocate(grown(next));grown(:k)=ids(:k);call move_alloc(grown,ids);capacity=next
+    end if
+    k=k+1;ids(k)=j
+   end do
+   graph%indptr(i+1)=k+1
+  end do
+  graph%indices=ids(:k);graph%data=spread(1._dp,1,k)
+  call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
  end function
  subroutine controls(self)
   class(dbscan),intent(in)::self
@@ -83,9 +157,30 @@ contains
   real(dp),optional,intent(in)::sample_weight(:)
   type(nearest_neighbors)::search
   type(csr_matrix)::graph
+  type(row_view)::view
+  type(neighbor_query_state)::query
   call controls(self);call check_x(x)
+  if(associated(self%metric_function))then
+   call callback_controls(self)
+   self%fit_method_=self%algorithm
+   if(self%algorithm=='auto')then
+    self%fit_method_='brute'
+    if(size(x,2)<=15.and.5<size(x,1)/2)self%fit_method_='ball_tree'
+   end if
+   if(self%fit_method_=='ball_tree')then
+    call query%fit(x,'__object__',resolved_power(self),'ball_tree',self%leaf_size,5,metric_object=get_metric(self%metric_function))
+    graph=query%radius_graph(x,x,self%eps)
+   else
+    view%dense=>x;view%n=size(x,1);view%p=size(x,2);graph=callback_graph(view,self%eps,self%metric_function)
+   end if
+   call cluster(self,graph,sample_weight);self%n_features_in_=size(x,2)
+   self%components_=x(self%core_sample_indices_,:)
+   if(allocated(self%components_csr_))deallocate(self%components_csr_)
+   return
+  end if
+  search%metric_params=self%metric_params
   search%radius=self%eps;search%algorithm=self%algorithm;search%metric=self%metric
-  search%p=self%p;search%leaf_size=self%leaf_size
+  search%p=resolved_power(self);search%leaf_size=self%leaf_size
   call search%fit(x)
   graph=search%radius_neighbors_graph(search%x_,mode='connectivity')
   call cluster(self,graph,sample_weight)
@@ -97,15 +192,24 @@ contains
   class(dbscan),intent(inout)::self
   type(csr_matrix),intent(in)::x
   real(dp),optional,intent(in)::sample_weight(:)
-  type(csr_matrix)::graph,work
+  type(csr_matrix),target::graph,work
+  type(nearest_neighbors)::search
+  type(row_view)::view
   call controls(self);call x%validate()
   call require(x%n_rows>0.and.x%n_cols>0,'DBSCAN requires nonempty input')
   call require(all(ieee_is_finite(x%data)),'DBSCAN input contains NaN or infinity')
-  if(self%algorithm=='kd_tree'.or.self%algorithm=='ball_tree') &
+  if(.not.associated(self%metric_function).and.(self%algorithm=='kd_tree'.or.self%algorithm=='ball_tree')) &
    call require(self%metric/='cosine'.and.self%metric/='precomputed','metric is not supported by the requested tree')
   work=x
-  if(self%metric=='precomputed')work=explicit_diagonal(x)
-  if(self%metric=='cosine')then
+  if(self%metric=='precomputed'.and..not.associated(self%metric_function))work=explicit_diagonal(x)
+  if(associated(self%metric_function))then
+   call callback_controls(self)
+   view%sparse=>work;view%n=work%n_rows;view%p=work%n_cols;graph=callback_graph(view,self%eps,self%metric_function)
+  else if(self%metric_params%configured().or.self%p_none)then
+   search%radius=self%eps;search%algorithm=self%algorithm;search%metric=self%metric
+   search%p=resolved_power(self);search%leaf_size=self%leaf_size;search%metric_params=self%metric_params
+   call search%fit(work);graph=search%radius_neighbors_graph(work,mode='connectivity')
+  else if(self%metric=='cosine')then
    graph=sparse_cosine_graph(work,self%eps)
   else
    graph=radius_neighbors_graph(work,self%eps,metric=self%metric,p=self%p,include_self=.true.)
@@ -196,6 +300,9 @@ contains
   logical::core(graph%n_rows)
   integer,allocatable::stack(:)
   integer::i,j,k,item,top,label,n,first,last
+  logical::modes(size(ieee_all)),flags(size(ieee_all))
+  call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
+  call ieee_set_halting_mode(ieee_all,.false.)
   n=graph%n_rows
   if(present(sample_weight))then
    call require(size(sample_weight)==n,'DBSCAN weight count mismatch')
@@ -233,6 +340,7 @@ contains
    label=label+1
   end do
   self%core_sample_indices_=pack([(i,i=1,n)],core)
+  call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
  end subroutine
  function explicit_diagonal(x)result(value)
   type(csr_matrix),intent(in)::x

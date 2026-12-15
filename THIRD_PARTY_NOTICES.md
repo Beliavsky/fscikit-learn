@@ -6002,3 +6002,7 @@ neighbors/_kde.py, _ball_tree.pyx.tp and metrics/_dist_metrics.pyx.tp under the
 retained BSD-3-Clause notice. Fortran owned parameter/callback storage, internal
 scalar bridge and typed constructor/search adapters are original MIT work.
 Existing kernel, tree, sampling and numerical helper notices still apply.
+
+### DBSCAN metric parameters and callable adapters
+
+`src/sklearn_dbscan.f90` and `src/sklearn_dbscan_search.f90` additionally adapt scikit-learn 1.6.1 `cluster/_dbscan.py` and `neighbors/_base.py` metric selection, radius neighborhoods and constructor contracts, under the retained scikit-learn BSD notice. Typed procedure-pointer parameters, owned CSR callback rows and native constructor dispatch are original MIT contributions.

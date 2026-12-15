@@ -2,6 +2,7 @@
 module sklearn_pairwise_protocol
  use sklearn_transformer_protocol,only:dense_transformer
  use sklearn_svm,only:svc,nu_svc,svr,nu_svr
+ use sklearn_dbscan,only:dbscan
  use sklearn_kernel_ridge,only:kernel_ridge
  use sklearn_mds,only:mds
  use sklearn_spectral,only:spectral_embedding
@@ -22,6 +23,7 @@ contains
   type is(nu_svc);value=model%kernel=='precomputed'
   type is(svr);value=model%kernel=='precomputed'
   type is(nu_svr);value=model%kernel=='precomputed'
+  type is(dbscan);value=model%metric=='precomputed'.and..not.associated(model%metric_function)
   type is(kernel_ridge);value=model%kernel=='precomputed'
   type is(kernel_pca);value=model%kernel=='precomputed'
   type is(mds);value=model%dissimilarity=='precomputed'
