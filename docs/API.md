@@ -26468,3 +26468,57 @@ The completed run verified 597 package inputs. The wide-CSR probe peaked at
 Verified cleanup removed 594 owned files / 623,463,623 logical bytes. Builds
 used bounds checks, backtraces and invalid/zero/overflow floating-point traps;
 this run does not establish optimized-build coverage.
+
+
+### Radius-neighbor backends and typed search controls (2026-12-15)
+
+RadiusNeighborsClassifier and RadiusNeighborsRegressor now expose
+`algorithm='auto'`, `leaf_size=30` and the fitted `fit_method_` field. Supported
+algorithm names are `auto`, `brute`, `kd_tree` and `ball_tree`. Dense fits store
+a persistent query engine; predictions, radius queries, estimator graphs and
+functional radius graphs use the fitted tree. Radius-only automatic selection
+has no K-neighbor sample-count cutoff. Constructor algorithm/leaf changes do
+not rebuild fitted geometry; changing radius still changes the query cutoff.
+CSR fitting falls back to brute even when a tree was requested, clearing any
+old tree state. CSR queries against a fitted tree are rejected explicitly.
+Earlier radius estimators always used brute: request `algorithm='brute'` to
+retain that backend choice. Brute class-mode and literal-most-frequent outlier
+behavior remain confined to the fitted brute backend; tree probabilities use
+the fitted numeric outlier labels, following sklearn.
+
+`set_search_params` supports radius estimators' `radius`, `weights`, `metric`,
+`p`, `algorithm`, `leaf_size` and `metric_params`, including nested Pipeline
+paths and the existing typed metric-object / named-parameter `param` overloads.
+Classifier `outlier_label` accepts integer labels, integer label vectors,
+`param('most_frequent')` and `param()` for None/error-on-outliers. Native labels
+remain integers. A named metric clears object precedence; None clears named
+metric parameters. Pairwise input tags honor metric-object precedence over a
+retained text name of precomputed. Composition, search and imputer clones
+preserve all these constructor controls and owned metric data while clearing
+learned labels, targets and query state. Scalar dense fit/response dispatch
+also recognizes both radius estimator types.
+
+The checked fpm consumer passes 19 native suites and four isolated guards.
+All 7,296 raw sklearn 1.6.1 direct configurations pass: 1,968 accepted cases /
+15,744 result groups and 5,328 matching rejections. Fields include fitted
+backend, remaining public parameter value, sorted CSR graph buffers, labels,
+regression outputs, class metadata and probabilities across dense/CSR fits and
+queries and implicit training queries. The grid includes scalar/joint targets,
+three radius values, named and object metrics and error/frequent/label outlier
+modes. All 256 dense grid/randomized search configurations pass: 120 accepted
+searches / 1,560 groups / 4,140 candidate-fold fits and 136 matching rejections.
+Search numeric hashes agree exactly; direct hashes differ within 3e-10
+relative/absolute tolerance. Discrete fields compare exactly and NaNs match.
+No reference substitutions were used. Retained checks also pass 198 KNN smoke
+configurations and 128 graph-search configurations.
+
+Reproduce with `validation/check_radius_algorithms.py`; `--reuse-existing`
+requires matching package, input and executable fingerprints. Compact reports
+remain in `validation/results/radius_algorithms`. The completed run verified
+604 package inputs. The retained wide-CSR composition probe peaked at
+11,255,808 bytes, below 64 MiB, avoiding a 48 GB dense feature matrix. Verified
+cleanup removed 637 owned files / 747,502,368 logical bytes. Two old native
+fixtures that pinned brute behavior now request that algorithm explicitly;
+initial diagnostic evidence is retained. Bounds/FPE checked builds passed;
+optimized-profile validation, public CSR search fitting, Python get_params
+reflection and parallel n_jobs execution remain separate work.

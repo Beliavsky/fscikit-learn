@@ -24,6 +24,7 @@ module sklearn_search_adapters
   use sklearn_common, only: dp,require,label_index,unique_labels
   use sklearn_parameter_space, only: parameter_set,parameter_value
   use sklearn_knn_search,only:set_knn_parameter
+  use sklearn_radius_search,only:set_radius_parameter
   use sklearn_neighbor_graph_search,only:set_neighbor_graph_parameter
   use sklearn_base_dispatch, only: base_supported,train_classifier,train_regressor,labels,regression, &
     probabilities,decisions,base_classes,base_decision
@@ -31,7 +32,7 @@ module sklearn_search_adapters
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
   use sklearn_sgd_clone, only: reset_sgd_fit
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb
-  use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor
+  use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier,radius_neighbors_regressor
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
   use sklearn_ensemble, only: random_forest_classifier,random_forest_regressor, &
     gradient_boosting_classifier,gradient_boosting_regressor,reset_forest_fit
@@ -80,6 +81,8 @@ contains
     pairwise=.false.
     select type(model)
     type is(kneighbors_classifier);pairwise=model%metric=='precomputed'.and..not.allocated(model%metric_object)
+    type is(radius_neighbors_classifier);pairwise=model%metric=='precomputed'.and..not.allocated(model%metric_object)
+    type is(radius_neighbors_regressor);pairwise=model%metric=='precomputed'.and..not.allocated(model%metric_object)
     type is(kneighbors_regressor);pairwise=model%metric=='precomputed'.and..not.allocated(model%metric_object)
     type is(kneighbors_transformer);pairwise=model%bridge_pairwise()
     type is(radius_neighbors_transformer);pairwise=model%bridge_pairwise()
@@ -366,6 +369,7 @@ contains
     call set_manifold_parameter(model,name,value,done);if(done)return
     call set_decomposition_parameter(model,name,value,done);if(done)return
     call set_neighbor_graph_parameter(model,name,value,done);if(done)return
+    call set_radius_parameter(model,name,value,done);if(done)return
     call set_knn_parameter(model,name,value,done);if(done)return
     done=.true.
     select type(model)

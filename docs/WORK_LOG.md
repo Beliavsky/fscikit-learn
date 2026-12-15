@@ -28013,3 +28013,22 @@ Owned root/descendants verified no reparse points; removed594 files /
 reports retained, including earlier diagnostic evidence. API byte-preserving
 update and coverage insertion document limits; Source attribution retained.
 Broad translation goal remains active. Preparing local commit; no push.
+
+2026-12-15 Radius backend continuation: implemented stored dense KD/Ball query state, radius-only auto selection, fitted graph/prediction routing, CSR brute fallback, typed radius/outlier/metric search controls, constructor-only clones and scalar dense dispatch. Added raw7296 direct and256 search grids, native regressions and checked consumer; validation starting. Earlier goal turn was progress (45b33512 committed KNN support).
+
+Radius checkpoint: fresh checked package compiled. New radius and radius-output native suites PASS; sparse-radius refit fixture and extended metric literal-outlier fixture require explicit brute to preserve their pinned Source contracts. Remaining16 native suites manually run:15PASS, extended-metric fixture failed as above. Initial198 raw radius smoke PASS:57accepted/456groups/141matching rejects. Improved public tree/CSR diagnostic and clear stale private tree state on CSR refit; rebuilding all consumer suites. Initial evidence retained.
+
+2026-12-15 Radius backend addition completed:
+Rebuilt checked fpm consumer PASS19 native suites;4 isolated guards PASS.
+Full raw sklearn1.6.1 direct7296:1968 accepted /15744 groups /5328 matching
+rejections PASS. Radius dense direct+nested Grid/Randomized256:120 accepted /
+1560 groups /4140 candidate-fold fits /136 matching rejections PASS; exact
+numeric hashes962c6bad42feaa41e0e30a20889ca616c1331564d75ec6458feb362f877d2d58.
+RetainedKNNsmoke198 andgraphsearch128 PASS. Direct floats3e-10 tolerance;
+exact discrete fields,matchingNaNs,no substitutions or droppedfixtures.
+Verified604 package inputs. WideCSR peak11255808 bytes below64MiB;48GB dense
+design avoided. Verified owned root/all descendants no reparse points;
+removed637 files /747502368 logical bytes from fsklearn-radius-algorithms-ixf0sloz.
+Compact reports and initial failure/smoke evidence retained. API byteappend and
+coverage insertion document current behavior and limits; MIT/BSD notices kept.
+Broad translation goal remains active; preparing local commit, no push.

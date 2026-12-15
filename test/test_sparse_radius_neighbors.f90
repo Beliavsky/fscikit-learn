@@ -15,6 +15,7 @@ program test_sparse_radius_neighbors
   integer,allocatable::labels(:,:),vector(:)
   logical::before(size(ieee_all)),after(size(ieee_all)),modes(size(ieee_all)),new_modes(size(ieee_all))
   character(40)::case_name
+  reg%algorithm='brute';clf%algorithm='brute'
   if(command_argument_count()>0)then
     call get_command_argument(1,case_name);call invalid_input()
   end if

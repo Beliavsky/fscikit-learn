@@ -8,6 +8,33 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+RadiusNeighborsClassifier and RadiusNeighborsRegressor now support persistent
+KDTree/BallTree fits, algorithm='auto' and leaf_size=30 (2026-12-15). Radius-only
+auto selection has no K-neighbor sample-count cutoff. Dense predictions and
+query/functional graphs retain fitted geometry; CSR fits use brute and clear
+old trees, while tree/CSR queries reject explicitly. Typed radius, leaf-size,
+metric/object/parameter and classifier outlier controls work in direct and
+nested searches. Constructor-only clones preserve controls and clear learned
+state. Metric objects override precomputed input tags.
+
+The checked consumer passes 19 native suites and four guards. Raw sklearn
+1.6.1 comparisons pass all 7,296 direct configurations: 1,968 accepted /
+15,744 result groups and 5,328 matching rejections. Sorted CSR buffers,
+predictions, probabilities, class metadata and public parameter mutation are
+compared across dense/CSR and implicit queries, scalar/joint targets and
+three radius/outlier settings. Dense grid/randomized searches pass all 256
+configurations: 120 accepted / 1,560 groups / 4,140 candidate-fold fits and
+136 matching rejections. Search hashes agree exactly; direct floating outputs
+pass 3e-10 relative/absolute tolerance with matching NaNs and exact discrete
+fields. No reference substitutions were used. Retained KNN smoke198 and graph
+search128 checks also pass.
+
+Wide-CSR peak was 11,255,808 bytes; verified cleanup removed 637 owned files /
+747,502,368 logical bytes. Reproduce with validation/check_radius_algorithms.py.
+Public CSR search fitting, Python get_params reflection, parallel n_jobs and
+optimized-profile validation remain separate work. Estimator-name counts are
+unchanged; this addition extends existing sklearn algorithms.
+
 Supervised KNeighborsClassifier and KNeighborsRegressor now use fitted KDTree
 and BallTree engines, with sklearn defaults algorithm='auto' and leaf_size=30
 (2026-12-15). Dense predictions follow the selected backend; CSR fitting uses

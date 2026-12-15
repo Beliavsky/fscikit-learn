@@ -35,7 +35,7 @@ program reference_neighbor_parameter_queries
     end do
     sx=csr_from_dense(x,store_zeros=metric=='precomputed');sq=csr_from_dense(q,store_zeros=metric=='precomputed')
     kc=kc_empty;kr=kr_empty;rc=rc_empty;rr=rr_empty
-    kc%algorithm=algorithm;kr%algorithm=algorithm;nn=nn_empty
+    kc%algorithm=algorithm;kr%algorithm=algorithm;rc%algorithm=algorithm;rr%algorithm=algorithm;nn=nn_empty
     configured=parameter_values(parameter_case,p)
     select case(model)
     case(0)

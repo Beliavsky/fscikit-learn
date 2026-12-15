@@ -35,7 +35,7 @@ program reference_neighbor_object_outputs
       end do
     end do
     kc=kc_empty;kr=kr_empty;rc=rc_empty;rr=rr_empty
-    kc%algorithm='brute';kr%algorithm='brute'
+    kc%algorithm='brute';kr%algorithm='brute';rc%algorithm='brute';rr%algorithm='brute'
     configured=object_metric(metric,2._dp,p)
     score=ieee_value(0._dp,ieee_quiet_nan)
     select case(model)

@@ -170,6 +170,9 @@ module sklearn_neighbors
     type(distance_metric),allocatable,private::metric_object_
     type(distance_metric),allocatable::metric_object
     type(csr_matrix),allocatable,private::sparse_x_
+    integer::leaf_size=30
+    character(16)::algorithm='auto',fit_method_=''
+    type(neighbor_query_state),private::query_
     real(dp) :: radius=1,p=2
     character(16) :: weights='uniform',metric='minkowski'
     logical :: allow_outliers=.false.
@@ -225,6 +228,9 @@ module sklearn_neighbors
     type(distance_metric),allocatable,private::metric_object_
     type(distance_metric),allocatable::metric_object
     type(csr_matrix),allocatable,private::sparse_x_
+    integer::leaf_size=30
+    character(16)::algorithm='auto',fit_method_=''
+    type(neighbor_query_state),private::query_
     real(dp) :: radius=1,p=2
     character(16) :: weights='uniform',metric='minkowski'
     real(dp), allocatable :: x_(:,:),y_(:),y_matrix_(:,:)
@@ -991,6 +997,16 @@ contains
     logical::same
     same=.false.;if(present(include_self))same=include_self
     call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
+    if(x%fit_method_/='brute')then
+      graph=x%query_%radius_graph(x%x_,radius=radius,exclude_self=.not.same,allow_nan=.true.)
+      if(present(mode))call require(mode=='connectivity'.or.mode=='distance','unknown graph mode')
+      if(.not.present(mode))then
+        graph%data=1
+      else if(mode=='connectivity')then
+        graph%data=1
+      end if
+      return
+    end if
     if(allocated(x%sparse_x_))then
       graph=radius_fitted_sparse_graph(x%sparse_x_,radius,mode,x%metric_,x%p_,same)
       return
@@ -1009,6 +1025,16 @@ contains
     call require(include_self=='auto','include_self string must be auto')
     same=.true.;if(present(mode))same=mode=='connectivity'
     call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
+    if(x%fit_method_/='brute')then
+      graph=x%query_%radius_graph(x%x_,radius=radius,exclude_self=.not.same,allow_nan=.true.)
+      if(present(mode))call require(mode=='connectivity'.or.mode=='distance','unknown graph mode')
+      if(.not.present(mode))then
+        graph%data=1
+      else if(mode=='connectivity')then
+        graph%data=1
+      end if
+      return
+    end if
     if(allocated(x%sparse_x_))then
       graph=radius_fitted_sparse_graph(x%sparse_x_,radius,mode,x%metric_,x%p_,same)
       return
@@ -1026,6 +1052,16 @@ contains
     logical::same
     same=.false.;if(present(include_self))same=include_self
     call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
+    if(x%fit_method_/='brute')then
+      graph=x%query_%radius_graph(x%x_,radius=radius,exclude_self=.not.same,allow_nan=.true.)
+      if(present(mode))call require(mode=='connectivity'.or.mode=='distance','unknown graph mode')
+      if(.not.present(mode))then
+        graph%data=1
+      else if(mode=='connectivity')then
+        graph%data=1
+      end if
+      return
+    end if
     if(allocated(x%sparse_x_))then
       graph=radius_fitted_sparse_graph(x%sparse_x_,radius,mode,x%metric_,x%p_,same)
       return
@@ -1044,6 +1080,16 @@ contains
     call require(include_self=='auto','include_self string must be auto')
     same=.true.;if(present(mode))same=mode=='connectivity'
     call functional_model_parameters(allocated(x%x_).or.allocated(x%sparse_x_),x%metric,x%p,metric,p)
+    if(x%fit_method_/='brute')then
+      graph=x%query_%radius_graph(x%x_,radius=radius,exclude_self=.not.same,allow_nan=.true.)
+      if(present(mode))call require(mode=='connectivity'.or.mode=='distance','unknown graph mode')
+      if(.not.present(mode))then
+        graph%data=1
+      else if(mode=='connectivity')then
+        graph%data=1
+      end if
+      return
+    end if
     if(allocated(x%sparse_x_))then
       graph=radius_fitted_sparse_graph(x%sparse_x_,radius,mode,x%metric_,x%p_,same)
       return
@@ -1719,11 +1765,14 @@ contains
     integer,allocatable::counts(:)
     logical::enabled
     call check_neighbor_x(x,constructor_metric(self%metric,self%metric_object),size(y,1));call require(size(y,2)>0,'radius classification needs target columns')
-    call regression_parameters(x,self%metric,self%p,self%weights,self%metric_object)
+    call regression_parameters(x,self%metric,self%p,self%weights,self%metric_object,self%algorithm)
     call require(.not.ieee_is_nan(self%radius),'radius is NaN')
     call require(self%radius>=0,'radius must be nonnegative')
     call require(any(self%outlier_mode==[character(20)::'legacy','error','label','most_frequent']), &
       'unknown radius outlier mode')
+    call self%query_%fit(x,self%metric,self%p,self%algorithm,self%leaf_size,1, &
+      metric_object=self%metric_object,metric_params=self%metric_params,radius_only=.true.)
+    self%fit_method_=self%query_%fit_method()
     if(allocated(self%sparse_x_))deallocate(self%sparse_x_)
     call copy_metric_object(self%metric_object_,self%metric_object)
     self%metric_params_=self%metric_params
@@ -1731,7 +1780,7 @@ contains
     if(allocated(self%metric_object))then
       self%metric_params_=neighbor_metric_parameters();self%has_metric_params_=.false.
     end if
-    self%x_=x;self%y_matrix_=y;self%metric_=constructor_metric(self%metric,self%metric_object);self%p_=self%p
+    self%x_=x;self%y_matrix_=y;self%metric_=constructor_metric(self%metric,self%metric_object);self%p_=self%query_%effective_power()
     self%outputs_2d_=size(y,2)>1;self%n_outputs_=size(y,2)
     self%n_features_in_=size(x,2);self%n_samples_fit_=size(x,1)
     self%outlier_mode_=self%outlier_mode
@@ -1803,7 +1852,10 @@ contains
     integer::j,first,last,c,i
     call require(allocated(self%y_matrix_),'radius classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
-    if(self%has_metric_params_.and.classmode_available(self%metric,self%p,self%weights,self%outputs_2d_,x=x,sparse_training=self%sparse_x_))then
+    if(self%fit_method_/='brute')then
+      graph=self%radius_neighbors_graph(x,mode='distance')
+      flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
+    else if(self%fit_method_=='brute'.and.self%has_metric_params_.and.classmode_available(self%metric,self%p,self%weights,self%outputs_2d_,x=x,sparse_training=self%sparse_x_))then
       graph=classmode_radius(self%metric,self%p,self%metric_params,self%radius,self%x_,self%sparse_x_,x=x)
       flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
     else if(self%has_metric_params_)then
@@ -1896,9 +1948,12 @@ contains
     real(dp),intent(in)::x(:,:),y(:,:)
     logical,intent(in)::matrix_target
     call check_neighbor_x(x,constructor_metric(self%metric,self%metric_object),size(y,1));call check_x(y)
-    call regression_parameters(x,self%metric,self%p,self%weights,self%metric_object)
+    call regression_parameters(x,self%metric,self%p,self%weights,self%metric_object,self%algorithm)
     call require(.not.ieee_is_nan(self%radius),'radius is NaN')
     call require(self%radius>=0,'radius must be nonnegative')
+    call self%query_%fit(x,self%metric,self%p,self%algorithm,self%leaf_size,1, &
+      metric_object=self%metric_object,metric_params=self%metric_params,radius_only=.true.)
+    self%fit_method_=self%query_%fit_method()
     if(allocated(self%sparse_x_))deallocate(self%sparse_x_)
     call copy_metric_object(self%metric_object_,self%metric_object)
     self%metric_params_=self%metric_params
@@ -1907,7 +1962,7 @@ contains
       self%metric_params_=neighbor_metric_parameters();self%has_metric_params_=.false.
     end if
     self%x_=x;self%y_matrix_=y;self%matrix_target_=matrix_target
-    self%metric_=constructor_metric(self%metric,self%metric_object);self%p_=self%p
+    self%metric_=constructor_metric(self%metric,self%metric_object);self%p_=self%query_%effective_power()
     self%n_features_in_=size(x,2);self%n_outputs_=size(y,2);self%n_samples_fit_=size(x,1)
     if(allocated(self%y_))deallocate(self%y_)
     if(.not.matrix_target)self%y_=y(:,1)
@@ -1918,7 +1973,10 @@ contains
     real(dp),allocatable::y(:,:)
     type(csr_matrix)::graph
     call require(allocated(self%y_matrix_),'radius regressor is not fitted')
-    if(self%has_metric_params_)then
+    if(self%fit_method_/='brute')then
+      graph=self%radius_neighbors_graph(x,mode='distance')
+      y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
+    else if(self%has_metric_params_)then
       graph=self%radius_neighbors_graph(x,mode='distance')
       y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
     else if(allocated(self%sparse_x_))then
@@ -2559,7 +2617,7 @@ contains
         if(self%p==2)kind='euclidean'
       end if
     end if
-    active=query_nonempty.and.self%weights=='uniform'.and..not.self%outputs_2d_.and. &
+    active=self%fit_method_=='brute'.and.query_nonempty.and.self%weights=='uniform'.and..not.self%outputs_2d_.and. &
       self%outlier_mode_=='most_frequent'.and.any(kind==[character(16):: &
       'manhattan','cityblock','l1','minkowski','chebyshev','l2','haversine','braycurtis','canberra','seuclidean'])
     if(allocated(self%sparse_x_))active=active.and.size(self%sparse_x_%data)>0
@@ -2639,6 +2697,7 @@ contains
     integer,allocatable::counts(:)
     logical::enabled
     character(16)::effective
+    type(neighbor_query_state)::empty_query
     call copy_metric_object(self%metric_object_,self%metric_object)
     self%metric_params_=self%metric_params
     self%has_metric_params_=self%metric_params%configured().or.any(self%metric==[character(16)::'seuclidean','mahalanobis'])
@@ -2648,14 +2707,16 @@ contains
     call x%validate();call require(x%n_rows==size(y,1),'neighbor X and y sample counts differ');call require(size(y,2)>0,'radius classification needs target columns')
     call require(self%weights=='uniform'.or.self%weights=='distance','unknown neighbor weights')
     if(allocated(self%metric_object))then
-      call object_sparse_controls(x,self%metric_object,self%p,'brute',30,1,self%radius);effective='__object__'
+      call object_sparse_controls(x,self%metric_object,self%p,self%algorithm,self%leaf_size,1,self%radius);effective='__object__'
     else
-      call named_sparse_controls(x,self%metric,self%p,self%metric_params,'brute',30,1,self%radius,effective)
+      call named_sparse_controls(x,self%metric,self%p,self%metric_params,self%algorithm,self%leaf_size,1,self%radius,effective)
     end if
     call require(.not.ieee_is_nan(self%radius),'radius is NaN')
     call require(self%radius>=0,'radius must be nonnegative')
     call require(any(self%outlier_mode==[character(20)::'legacy','error','label','most_frequent']), &
       'unknown radius outlier mode')
+    self%query_=empty_query
+    self%fit_method_='brute'
     if(allocated(self%x_))deallocate(self%x_)
     self%sparse_x_=x;self%y_matrix_=y;self%metric_=constructor_metric(self%metric,self%metric_object);self%p_=self%p
     self%outputs_2d_=size(y,2)>1;self%n_outputs_=size(y,2)
@@ -2711,6 +2772,7 @@ contains
     real(dp),intent(in)::y(:,:)
     logical,intent(in)::matrix_target
     character(16)::effective
+    type(neighbor_query_state)::empty_query
     call copy_metric_object(self%metric_object_,self%metric_object)
     self%metric_params_=self%metric_params
     self%has_metric_params_=self%metric_params%configured().or.any(self%metric==[character(16)::'seuclidean','mahalanobis'])
@@ -2720,12 +2782,14 @@ contains
     call x%validate();call require(x%n_rows==size(y,1),'neighbor X and y sample counts differ');call check_x(y)
     call require(self%weights=='uniform'.or.self%weights=='distance','unknown neighbor weights')
     if(allocated(self%metric_object))then
-      call object_sparse_controls(x,self%metric_object,self%p,'brute',30,1,self%radius);effective='__object__'
+      call object_sparse_controls(x,self%metric_object,self%p,self%algorithm,self%leaf_size,1,self%radius);effective='__object__'
     else
-      call named_sparse_controls(x,self%metric,self%p,self%metric_params,'brute',30,1,self%radius,effective)
+      call named_sparse_controls(x,self%metric,self%p,self%metric_params,self%algorithm,self%leaf_size,1,self%radius,effective)
     end if
     call require(.not.ieee_is_nan(self%radius),'radius is NaN')
     call require(self%radius>=0,'radius must be nonnegative')
+    self%query_=empty_query
+    self%fit_method_='brute'
     if(allocated(self%x_))deallocate(self%x_)
     self%sparse_x_=x;self%y_matrix_=y;self%matrix_target_=matrix_target
     self%metric_=constructor_metric(self%metric,self%metric_object);self%p_=self%p
@@ -2747,7 +2811,10 @@ contains
     call require(.not.allocated(self%metric_object_),'brute radius queries require a named metric')
     call require(allocated(self%y_matrix_),'radius classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
-    if(self%has_metric_params_.and.classmode_available(self%metric,self%p,self%weights,self%outputs_2d_,x_csr=x,sparse_training=self%sparse_x_))then
+    if(self%fit_method_/='brute')then
+      graph=self%radius_neighbors_graph(x,mode='distance')
+      flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
+    else if(self%fit_method_=='brute'.and.self%has_metric_params_.and.classmode_available(self%metric,self%p,self%weights,self%outputs_2d_,x_csr=x,sparse_training=self%sparse_x_))then
       graph=classmode_radius(self%metric,self%p,self%metric_params,self%radius,self%x_,self%sparse_x_,x_csr=x)
       flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
     else if(self%has_metric_params_)then
@@ -2843,9 +2910,12 @@ contains
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::y(:,:)
     type(csr_matrix)::graph
-    call require(.not.allocated(self%metric_object_),'brute radius queries require a named metric')
+    call require(self%fit_method_/='brute'.or..not.allocated(self%metric_object_),'brute radius queries require a named metric')
     call require(allocated(self%y_matrix_),'radius regressor is not fitted')
-    if(self%has_metric_params_)then
+    if(self%fit_method_/='brute')then
+      graph=self%radius_neighbors_graph(x,mode='distance')
+      y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
+    else if(self%has_metric_params_)then
       graph=self%radius_neighbors_graph(x,mode='distance')
       y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
     else if(allocated(self%sparse_x_))then
@@ -3029,7 +3099,7 @@ contains
         'sparse precomputed radius queries require the fitted constructor metric')
     end if
     r=self%radius;if(present(radius))r=radius
-    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x=x,metric_object=self%metric_object_,metric_params=self%metric_params_,validation_metric=constructor_metric(self%metric,self%metric_object))
+    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x=x,metric_object=self%metric_object_,metric_params=self%metric_params_,fitted=self%query_,fit_method=self%fit_method_,validation_metric=constructor_metric(self%metric,self%metric_object))
   end function
   function rnc_query_dense(self,x,radius,sort_results)result(rows)
     class(radius_neighbors_classifier),target,intent(in)::self
@@ -3052,7 +3122,7 @@ contains
     call require(self%metric_/='precomputed'.or.self%metric=='precomputed', &
       'sparse precomputed radius queries require the fitted constructor metric')
     r=self%radius;if(present(radius))r=radius
-    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x_csr=x,metric_object=self%metric_object_,metric_params=self%metric_params_)
+    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x_csr=x,metric_object=self%metric_object_,metric_params=self%metric_params_,fitted=self%query_,fit_method=self%fit_method_)
   end function
   function rnc_query_csr(self,x,radius,sort_results)result(rows)
     class(radius_neighbors_classifier),target,intent(in)::self
@@ -3077,7 +3147,7 @@ contains
         'sparse precomputed radius queries require the fitted constructor metric')
     end if
     r=self%radius;if(present(radius))r=radius
-    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x=x,metric_object=self%metric_object_,metric_params=self%metric_params_,validation_metric=constructor_metric(self%metric,self%metric_object))
+    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x=x,metric_object=self%metric_object_,metric_params=self%metric_params_,fitted=self%query_,fit_method=self%fit_method_,validation_metric=constructor_metric(self%metric,self%metric_object))
   end function
   function rnr_query_dense(self,x,radius,sort_results)result(rows)
     class(radius_neighbors_regressor),target,intent(in)::self
@@ -3100,7 +3170,7 @@ contains
     call require(self%metric_/='precomputed'.or.self%metric=='precomputed', &
       'sparse precomputed radius queries require the fitted constructor metric')
     r=self%radius;if(present(radius))r=radius
-    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x_csr=x,metric_object=self%metric_object_,metric_params=self%metric_params_)
+    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x_csr=x,metric_object=self%metric_object_,metric_params=self%metric_params_,fitted=self%query_,fit_method=self%fit_method_)
   end function
   function rnr_query_csr(self,x,radius,sort_results)result(rows)
     class(radius_neighbors_regressor),target,intent(in)::self
@@ -3122,7 +3192,7 @@ contains
       rows(i)%distances=graph%data(first:last);rows(i)%indices=graph%indices(first:last)
     end do
   end function
-  function supervised_radius_graph(training,sparse_training,metric,p,radius,mode,sort_results,x,x_csr,validation_metric,metric_object,metric_params)result(graph)
+  function supervised_radius_graph(training,sparse_training,metric,p,radius,mode,sort_results,x,x_csr,validation_metric,metric_object,metric_params,fitted,fit_method)result(graph)
     real(dp),target,optional,intent(in)::training(:,:),x(:,:)
     type(csr_matrix),target,optional,intent(in)::sparse_training,x_csr
     character(*),intent(in)::metric
@@ -3131,6 +3201,8 @@ contains
     logical,optional,intent(in)::sort_results
     type(csr_matrix)::graph
     type(csr_matrix),target::mutable_training
+    type(neighbor_query_state),optional,intent(in)::fitted
+    character(*),optional,intent(in)::fit_method
     type(neighbor_query_state)::query
     type(distance_metric),optional,intent(in)::metric_object
     type(neighbor_metric_parameters),optional,intent(in)::metric_params
@@ -3150,6 +3222,14 @@ contains
     kind='connectivity';if(present(mode))kind=mode
     call require(kind=='connectivity'.or.kind=='distance','unknown graph mode')
     sorted=.false.;if(present(sort_results))sorted=sort_results.and.kind=='distance'
+    if(present(fitted).and.present(fit_method))then
+      if(fit_method/='brute')then
+        call require(.not.present(x_csr),'tree neighbor queries require dense input')
+        graph=fitted%radius_graph(training,x,radius,sort_results=sorted,allow_nan=.true.)
+        if(kind=='connectivity')graph%data=1
+        return
+      end if
+    end if
     call require(.not.present(metric_object),'brute radius queries require a named metric')
     if(present(metric_params))constructor_params=metric_params
     call constructor_params%resolve(metric,p,effective,power,resolved)

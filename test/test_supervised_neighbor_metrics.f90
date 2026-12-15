@@ -17,6 +17,7 @@ program test_supervised_neighbor_metrics
   integer::i
   character(32)::guard
   x=reshape([.1_dp,.3_dp,.8_dp,.1_dp,.2_dp,.4_dp],[3,2]);q=.2_dp
+  rc%algorithm='brute';rr%algorithm='brute'
   call get_command_argument(1,guard)
   if(guard=='sparse')then
     s=csr_from_dense(x);kc%metric='canberra';call kc%fit(s,[2,2,5])

@@ -5974,3 +5974,12 @@ neighbors/_base.py, _classification.py, _regression.py and base.py under the
 retained BSD-3-Clause notice. Typed Fortran constructor/reset/search adapters
 and validation drivers are original MIT contributions. Shared tree and scalar
 numerical helpers retain their existing sklearn, SciPy and NumPy notices.
+
+
+### Supervised radius-neighbor backends and typed controls
+
+RadiusNeighborsClassifier/RadiusNeighborsRegressor fitted-backend dispatch,
+constructor cloning and outlier/metric controls follow scikit-learn 1.6.1
+neighbors/_base.py, _classification.py, _regression.py and base.py under the
+retained BSD-3-Clause notice. Fortran typed adapters and validation consumers
+are original MIT contributions; existing numerical helper notices still apply.

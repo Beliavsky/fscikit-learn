@@ -344,8 +344,8 @@ contains
   type is(nu_svr);value=model%kernel=='precomputed'
   type is(kneighbors_classifier);value=model%metric=='precomputed'.and..not.allocated(model%metric_object)
   type is(kneighbors_regressor);value=model%metric=='precomputed'.and..not.allocated(model%metric_object)
-  type is(radius_neighbors_classifier);value=model%metric=='precomputed'
-  type is(radius_neighbors_regressor);value=model%metric=='precomputed'
+  type is(radius_neighbors_classifier);value=model%metric=='precomputed'.and..not.allocated(model%metric_object)
+  type is(radius_neighbors_regressor);value=model%metric=='precomputed'.and..not.allocated(model%metric_object)
   end select
  end function
  recursive logical function pipeline_matrix_tail_supported(model) result(ok)

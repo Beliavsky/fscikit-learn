@@ -13,7 +13,7 @@ module sklearn_base_dispatch
   use sklearn_ridge_classification, only: ridge_classifier
   use sklearn_sgd, only: sgd_classifier,sgd_regressor
   use sklearn_naive_bayes, only: gaussian_nb,multinomial_nb,categorical_nb
-  use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor
+  use sklearn_neighbors, only: kneighbors_classifier,kneighbors_regressor,radius_neighbors_classifier,radius_neighbors_regressor
   use sklearn_tree, only: decision_tree_classifier,decision_tree_regressor
   use sklearn_svm, only: svc,linear_svc,nu_svc,svr,nu_svr,linear_svr
   use sklearn_dummy, only: dummy_classifier,dummy_regressor
@@ -52,6 +52,8 @@ contains
     type is(sgd_classifier)
       ok=allocated(model%classes_)
     type is(kneighbors_classifier)
+      ok=allocated(model%classes_)
+    type is(radius_neighbors_classifier)
       ok=allocated(model%classes_)
     type is(hist_gradient_boosting_classifier)
       ok=allocated(model%predictors_)
@@ -109,6 +111,9 @@ contains
     type is(sgd_classifier)
       call model%fit(x,y,weights)
     type is(kneighbors_classifier)
+      call require(.not.present(weights),'voting base has no native weighted fit')
+      call model%fit(x,y)
+    type is(radius_neighbors_classifier)
       call require(.not.present(weights),'voting base has no native weighted fit')
       call model%fit(x,y)
     type is(hist_gradient_boosting_classifier)
@@ -199,6 +204,9 @@ contains
     type is(kneighbors_regressor)
       call require(.not.present(weights),'voting base has no native weighted fit')
       call model%fit(x,y)
+    type is(radius_neighbors_regressor)
+      call require(.not.present(weights),'voting base has no native weighted fit')
+      call model%fit(x,y)
     type is(hist_gradient_boosting_regressor)
       call model%fit(x,y,weights)
     type is(gradient_boosting_regressor)
@@ -236,6 +244,8 @@ contains
     type is(sgd_classifier)
       values=model%predict(x)
     type is(kneighbors_classifier)
+      values=model%predict(x)
+    type is(radius_neighbors_classifier)
       values=model%predict(x)
     type is(hist_gradient_boosting_classifier)
       values=model%predict(x)
@@ -286,6 +296,8 @@ contains
       values=model%predict(x)
     type is(kneighbors_regressor)
       values=model%predict(x)
+    type is(radius_neighbors_regressor)
+      values=model%predict(x)
     type is(hist_gradient_boosting_regressor)
       values=model%predict(x)
     type is(gradient_boosting_regressor)
@@ -329,6 +341,8 @@ contains
       values=model%predict_proba(x)
     type is(kneighbors_classifier)
       values=model%predict_proba(x)
+    type is(radius_neighbors_classifier)
+      values=model%predict_proba(x)
     type is(hist_gradient_boosting_classifier)
       values=model%predict_proba(x)
     type is(gradient_boosting_classifier)
@@ -361,6 +375,7 @@ contains
       type is(gaussian_nb)
       type is(sgd_classifier)
       type is(kneighbors_classifier)
+      type is(radius_neighbors_classifier)
       type is(hist_gradient_boosting_classifier)
       type is(gradient_boosting_classifier)
       class is(decision_tree_classifier)
@@ -386,6 +401,7 @@ contains
       type is(sgd_regressor)
       class is(linear_regression)
       type is(kneighbors_regressor)
+      type is(radius_neighbors_regressor)
       type is(hist_gradient_boosting_regressor)
       type is(gradient_boosting_regressor)
       type is(adaboost_regressor)
@@ -450,6 +466,7 @@ contains
     type is(sgd_classifier)
       ok=model%loss=='log_loss'.or.model%loss=='modified_huber'
     type is(kneighbors_classifier)
+    type is(radius_neighbors_classifier)
     type is(hist_gradient_boosting_classifier)
     type is(gradient_boosting_classifier)
     class is(decision_tree_classifier)
@@ -476,6 +493,8 @@ contains
     type is(sgd_classifier)
       values=model%classes_
     type is(kneighbors_classifier)
+      values=model%classes_
+    type is(radius_neighbors_classifier)
       values=model%classes_
     type is(hist_gradient_boosting_classifier)
       values=model%classes_

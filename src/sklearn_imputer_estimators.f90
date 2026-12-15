@@ -2,6 +2,7 @@
 ! Original MIT native dispatch; underlying estimator BSD notices are retained.
 module sklearn_imputer_estimators
  use sklearn_knn_search,only:reset_knn_fit
+ use sklearn_radius_search,only:reset_radius_fit
  use sklearn_linear_model,only:reset_ransac_fit
  use sklearn_common,only:dp,require
  use sklearn_transformer_protocol,only:dense_transformer
@@ -62,9 +63,8 @@ contains
    end block
   type is(radius_neighbors_regressor)
    block
-    type(radius_neighbors_regressor)::fresh
-    fresh%radius=model%radius;fresh%weights=model%weights;fresh%metric=model%metric;fresh%p=model%p
-    model=fresh
+    logical::handled
+    call reset_radius_fit(model,handled)
    end block
   type is(dummy_regressor)
    block

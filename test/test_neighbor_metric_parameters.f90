@@ -20,7 +20,7 @@ program test_neighbor_metric_parameters
  do i=1,9;x(i,:)=[.2_dp*i,real(mod(i,4),dp),.1_dp*i*i];end do
  q=x(:2,:);precision=0
  precision(1,1)=1;precision(2,2)=.5_dp;precision(3,3)=.25_dp
- kc%algorithm='brute';kr%algorithm='brute'
+ kc%algorithm='brute';kr%algorithm='brute';rc%algorithm='brute';rr%algorithm='brute'
  call get_command_argument(1,guard)
  if(guard=='weighted_kd')then
   nn%algorithm='kd_tree';nn%metric_params%w=[1._dp,2._dp,3._dp]
@@ -85,8 +85,8 @@ program test_neighbor_metric_parameters
  call kc%kneighbors(q,d,ids)
  call require(all(d(:,1)==0),'refit accepts mutated named parameters')
  do i=1,2
-  rc=rc_empty;rc%metric='minkowski';rc%p=3;rc%metric_params%p=real(i,dp)
-  rr=rr_empty;rr%metric='minkowski';rr%p=3;rr%metric_params%p=real(i,dp)
+  rc=rc_empty;rc%algorithm='brute';rc%metric='minkowski';rc%p=3;rc%metric_params%p=real(i,dp)
+  rr=rr_empty;rr%algorithm='brute';rr%metric='minkowski';rr%p=3;rr%metric_params%p=real(i,dp)
   call rc%fit(x,[(2,j=1,9)]);call rr%fit(x,[(2._dp,j=1,9)])
   sparse=csr_from_dense(q)
   reference_graph=rc%radius_neighbors_graph(q,radius=2._dp,mode='distance')
