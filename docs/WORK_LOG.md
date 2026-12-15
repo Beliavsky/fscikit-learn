@@ -27391,3 +27391,268 @@ new extension, external runtime or push.
 
 
 2026-12-15: Added configured DistanceMetric objects to direct nearest-neighbor and supervised K/radius interfaces. Reused attributed kernels, owned fitted parameter snapshots, reduced-key selection, object tree whitelists, CSR object fitting/query routes and Source restrictions. Corrected weighted-object KD bounds and preserved full feature storage across distance row blocks; added 1024-by-1025 dense/CSR boundary regressions and p=0.5 Source fixtures. Checked and five-module O3 profiles each passed 25 native suites, 6,905 object query configurations (4,386 defined accepted / 75 undefined accepted / 2,444 rejected), 5,376 prediction configurations and retained metric/legacy/sparse grids. 75 Source out-of-allocation Bray-Curtis cases remain explicit limits, with 60 differing groups per profile and deterministic mathematical native fallback. Prediction Source/native hashes are identical; native query hashes match between profiles. Audit passed with limits: 613 inputs / 173 evidence files. Memory peaks 20,512,768 / 20,074,496 bytes. Removed 643 owned files / 1,021,525,236 logical bytes. MIT integration and BSD notices retained; no new estimator name, dependency, non-sklearn algorithm or push. Full translation and other documented gaps remain unfinished.
+
+
+2026-12-15: Named neighbor metric-parameter Source preflight (work in progress)
+
+Added validation/preflight_neighbor_metric_parameters.py. The pinned sklearn
+1.6.1 Source-only query grid passed 6,840 configurations: 2,738 accepted,
+4,102 rejected and 12,100 result groups. The prediction grid passed 12,288
+configurations: 9,872 accepted, 2,416 rejected, 1,756 score rejections and
+69,104 result groups. Frozen Source/fixture inputs and raw reference hashes
+are retained in validation/results/neighbor_metric_parameters/source_preflight_report.json.
+These are reference fixture checks, not Fortran numerical validation.
+Two combined in-process preflight attempts exited with code 1 after the query
+grid without a Python diagnostic. Separate grid processes both exited zero;
+the underlying combined-process failure remains unexplained and must be
+considered when running the independent combined audit.
+Full fpm checked/optimized native validation remains pending: C: currently
+has about 470 MiB free, below the 2 GB build headroom requirement. No build
+was started, no unrelated artifacts removed, and this addition is uncommitted.
+
+
+2026-12-15: Named metric-parameter checked probe and Source graph defect
+
+The small dependency build compiled all 84 Fortran modules and the new native
+parameter regression passed with bounds/runtime checks and invalid/zero/overflow
+traps. The full query comparison FAILED: 3,036 failure entries, 3,350/4,102
+matching rejections, and Python process status 0xC0000374 (heap corruption).
+Retained raw results: probe_parameter_queries.json; checked probe metadata:
+probe_package_report.json. The prediction comparator did not run.
+
+A concrete driver error was corrected: reference_neighbor_parameter_queries
+now assigns the requested metric/power to NearestNeighbors and mirrors the
+Source post-fit field mutation. Earlier results for that model are invalid
+as comparisons of the requested metric. Refreshed syntax checks pass all
+87 dependency/program units; the corrected driver has not yet been numerically
+revalidated.
+
+Source diagnostic evidence unsafe_source_graphs.json shows that a NaN
+Minkowski power yields CSR indices [-1,0,-1,0,-1,0] for a dense-graph fixture.
+Converting an invalid CSR graph with SciPy's unchecked scatter can corrupt
+memory. Added UnsafeSourceGraph and checked_dense_graph to stop before dense
+conversion, retaining raw CSR details in a guarded preflight failure report
+(source_preflight_guarded_queries.json). The guard passes synthetic invalid
+and valid CSR checks and triggers on an actual fixture. These cases are NOT
+Source rejections, must NOT be silently excluded, and require explicit unsafe
+Source accounting before the final comparison/audit can pass. Previous
+Source-only preflight passed counts included these unsafe conversions and
+are historical observations, not trustworthy parity evidence. A full
+combined diagnostic also completed; the concrete invalid CSR is stronger
+evidence than whether an individual process happened to survive.
+
+Both checked probe attempts and refreshed syntax workspaces were removed
+after use (14,293,761 + 38,322,082 + 842,935 logical bytes). Full fpm/O3/native
+regression validation and remaining parameter parity fixes are pending.
+No commit or push; the addition remains work in progress.
+
+
+2026-12-15: Named neighbor grids, radius routing fix, and disk blocker
+
+Safe Source query preflight: 6,840 configurations, 2,738 accepted including
+18 invalid-CSR dense graph cases, 4,102 Source rejections, and 12,046 defined
+result groups. Unsafe graphs retain raw CSR evidence and are not classified
+as Source rejections. Query comparator, preflight and independent audit now
+account for these accepted cases explicitly with no numerical parity claim.
+
+The corrected-driver checked dependency probe completed both raw grids.
+Queries matched all 4,102 Source rejections; defined cases retained 58 failure
+entries (36 index mismatches in degenerate NaN-power/zero-variance cases,
+16 canonical p override CSR radius adapter errors, and six retained batch
+errors). All 18 unsafe Source cases executed safely natively. Prediction
+checks matched all 2,416 fit/predict and 1,756 score rejections; accepted-case
+failures remain and batch truncation inflated their initial 5,857 entries.
+Raw reports remain probe_parameter_queries.json and probe_parameter_outputs.json.
+Both comparators now retain batch errors and rerun affected cases individually,
+parse all numeric tokens strictly, and expose rejection-check progress.
+
+Fixed supervised_radius_graph dispatch for an unweighted p override resolving
+to a standard metric: CSR queries use sparse_radius_graph with the effective
+metric and effective p, instead of a metric-object-only adapter. Added direct
+classifier and regressor regressions for constructor p=3 overridden by p=1/2.
+This source fix and its new assertions have NOT been natively validated.
+
+A test-only checked rebuild stopped after 73 modules when free C: space fell
+below 50 MiB. The native test did not run on the changed source. Its owned
+149-file workspace was removed (11,291,184 bytes). The preceding full targeted
+probe removed 177 files / 50,541,268 bytes. Six current validator AST checks
+passed. Disk headroom is volatile (about 196 MiB after cleanup); no safe full
+fpm/O3 build can proceed. Do not treat the earlier native-test pass as proof
+for the new routing fix. No commit/push; all remaining parity and final
+checked/optimized/audit gates remain pending.
+
+
+2026-12-15: Resumed after disk cleanup; radius and heap sentinel progress
+
+C: now has more than 20 GiB free. The first full checked fpm build passed
+all 25 selected native suites, including the canonical p=1/2 CSR radius
+classifier/regressor regressions. Earlier notes claiming 26 suites were a
+counting error; the builder's actual TESTS list contains 25.
+
+Complete checked grids before the sentinel correction matched every expected
+rejection: queries 4,102; predictions 2,416; scores 1,756. Queries retained
+36 index-only differences; predictions retained 227 failure entries in 150
+unique configurations, all with NaN power or zero variance. Failed batches
+were rerun individually and retained rather than causing cascading framing
+failures. Reports: checked_parameter_queries.json/checked_parameter_outputs.json.
+
+The pinned upstream _argkmin.pyx.tp initializes private parallel-on-Y indices
+to -1, but main result indices to zero. Added an optional private-heap
+sentinel in sklearn_neighbor_selection, mapped its one-based zero safely in
+query selection/self exclusion, and reproduced NumPy's -1 target wrapping
+in supervised reduction. CSR graph assembly now rejects missing indices.
+The first attempt incorrectly changed both heaps and the new regression
+caught it. After correction, the checked regression passed using a new
+selection object linked against the full package archive. Source evidence:
+https://github.com/scikit-learn/scikit-learn/blob/1.6.1/sklearn/metrics/_pairwise_distances_reduction/_argkmin.pyx.tp
+
+Targeted rechecks passed all previously failing configurations: 36 query
+cases (18 defined, 18 invalid Source CSR graphs safely rejected natively)
+and 150 prediction cases / 1,050 groups. No differences remain in this
+targeted diagnostic. Reports sentinel_regression_report.json and
+sentinel_cases_report.json retain scope, source/archive hashes and cleanup.
+Their temporary diagnostic folders were removed. This is not a full-grid
+or optimized validation claim.
+
+The independent audit now checks 25 suites and five optimized modules,
+including sklearn_neighbor_selection. Both CSR and dense Source graph
+fixtures retain unsafe CSR cases explicitly, without treating them as Source
+rejections. Attribution was updated. A full checked fpm rebuild of the final
+source is currently running in the owned workspace
+C:/Users/Vivek/AppData/Local/Temp/fsklearn-neighbor-metric-parameters-t5yoj0sm.
+Keep this workspace while the live build/validation runs; remove it safely
+after validation. Full checked/O3 grids, retained checks, memory, audit,
+API/coverage updates and commit remain pending. No commit/push this turn.
+
+
+2026-12-15: Final-source checked gates passed; coordinator remains live
+
+The final checked fpm consumer passes all 25 selected native suites, including
+new sentinel, wrapped-target and canonical p/CSR radius regressions.
+The complete new query grid passes with documented invalid-Source-graph
+limits: 6,840 configurations / 2,738 accepted (2,702 defined / 11,956 groups
+and 36 unsafe Source graph cases), 4,102 matching rejections, zero failures.
+The prediction grid passes all 12,288 configurations: 9,872 accepted /
+69,104 groups, 2,416 matching fit/predict rejections and 1,756 matching score
+rejections. Numerical criteria remain the comparators' documented tolerances;
+these are not blanket bitwise Source-equivalence claims.
+
+Appended named-parameter API documentation without rewriting existing API.md
+bytes; coverage now records checked evidence and pending gates. Raw query
+and prediction fingerprints explicitly include sklearn_neighbor_selection.
+The checked/O3 coordinator is still running (exec session 58978; Python PID
+21892) in the owned fsklearn-neighbor-metric-parameters-t5yoj0sm workspace.
+Do not edit source/tests/apps/builders/validators while it runs. Its retained
+grids, optimized profile, memory and independent audit remain pending.
+Cleanup follows coordinator success; audit, final documentation and local
+commit still require follow-through. No push.
+
+The saved goal tool still reports blocked despite the resumed work and
+restored disk space. Official OpenAI documentation confirms /goal resume
+is the user-controlled lifecycle command; this was explained in chat.
+No completion claim or lifecycle override was made.
+
+
+2026-12-15: Restored the omitted metric-object native regression
+
+The retained object query grid passed its original limits (6,905 configs,
+4,461 accepted / 18,132 groups, 2,444 matching rejections). Its native output
+hash remains 73ecb68ae581c6b975626efb8ca463db738977b0a6eb82c1d7772e92bde469cd.
+The retained object prediction grid passed 5,376 configs / 2,520 accepted /
+15,120 groups with bit-identical Source/native output hash
+551b768753a89c2b10e396fb9f5df3e81940f343a646ece73677c1f32bdbc82c.
+
+The first coordinator then stopped at a harness KeyError: its object guards
+required test_neighbor_metric_objects, which had accidentally been omitted
+from the builder's list. Earlier statements about 25 passing suites were
+true for that list but did not cover the intended complete retained list.
+Restored the existing object suite. The checked fpm consumer now passes
+all 26 intended native suites. The final independent audit expects 26.
+
+Added narrowly scoped raw-report reuse for harness-only recovery. Reuse
+requires a successful unsubstituted report, matching complete executable
+hash, verifier/native-source fingerprints and every recorded input hash.
+Eight mutation tests passed: baseline reuse and rejection of changed fixture,
+executable, verifier, missing native-source hash, prior failures, malformed
+JSON and substitution flag. Temporary test workspace removed. The audit
+checks cached report hashes and fingerprint counts, then independently
+recomputes the reference fixtures as before.
+
+The restarted coordinator (exec session 38707) reused only the four
+fingerprint-identical completed checked named/object grids, reran all guards,
+and is now running retained fallback checks. Source/tests/apps/validators
+remain frozen while it runs. Full optimized, retained, memory, audit and
+cleanup gates remain pending; no commit/push.
+
+
+2026-12-15: Complete checked profile and optimized native suites passed
+
+All five sparse seeds (0, 7, 42, 2026, 314159) passed: 2,735 fixtures,
+6,420 groups and 1,130 expected Source rejections. The checked profile
+then passed its wide-CSR memory assertion (positive peak working set below
+128 MiB); the exact peak will be retained in the final coordinator report.
+The coordinator reported the complete checked profile passed.
+
+All five optimized modules compiled and all test/reference executables
+linked. All 26 optimized native suites passed, followed by unfitted-query
+guards. The coordinator is now running optimized named-parameter queries.
+Coverage records both 26-suite native profiles; optimized reference grids,
+retained checks, memory, final input audit and safe workspace cleanup are
+still pending. Do not claim the addition complete or commit it yet.
+Exec session 38707 remains live; no source/validator edits while it runs.
+
+
+2026-12-15: Optimized named query grid passed
+
+The optimized named-parameter query grid passes all 6,840 configurations:
+2,738 accepted, consisting of 2,702 defined cases / 11,956 result groups
+and 36 accepted Source cases with invalid CSR graphs; all 4,102 expected
+rejections match. No ordinary differences or framing failures remain.
+The complete recorded defined native output hash agrees between checked
+and optimized profiles: 1a377b68f751b70724edd188cc0bdb0e82679883eb39a0ef58907cfbbe56386a.
+This is cross-profile native agreement, not blanket bitwise Source parity.
+The retained invalid-Source-graph limitations remain explicit. Optimized
+prediction and retained/memory gates plus the independent audit are pending.
+The coordinator remains live (exec session 38707); no frozen inputs edited.
+
+
+2026-12-15: Optimized named prediction grid passed
+
+The optimized prediction grid passes all 12,288 configurations: 9,872
+accepted / 69,104 result groups, 2,416 matching fit/predict rejections and
+1,756 matching score rejections. The complete recorded native output hash
+agrees between checked and optimized profiles:
+981755aa1c9fdfe2601560034bdc6a49e66c3dbd66d7d933b6d98433a4d06f8b.
+Both newly added named query and prediction grids now pass both profiles.
+Their numerical Source criteria remain 2e-12 and 3e-8 respectively, with
+exact integer/class checks; this is not a bitwise Source-equivalence claim.
+Optimized retained grids, memory, final frozen-input validation and cleanup
+plus the independent audit remain pending. Coordinator exec 38707 is live.
+
+
+## 2026-12-15: named neighbor metric parameters validated
+
+Completed Minkowski p/weights, standardized Euclidean variance and Mahalanobis
+covariance/precision adapters for NearestNeighbors and the four supervised
+K/radius estimators, including fitted snapshots, dispatch, canonical reductions,
+deferred errors, mutable classifier methods and safe missing-index handling.
+Both checked fpm and five-module optimized profiles pass all 26 native suites.
+Named queries: 6,840 configurations; 2,702 defined accepted / 11,956 groups;
+36 unsafe Source graph cases retained without numerical graph parity claims;
+4,102 matching rejections. Named predictions: 12,288 configurations; 9,872
+accepted / 69,104 groups; 2,416 fit/predict and 1,756 score matching rejections.
+Retained object, fallback, ten-metric, legacy regression/classification and
+five-seed sparse grids pass both profiles. Inherited 75 undefined object-query
+cases and 60 differing groups remain explicit. Query/prediction floating
+criteria remain 2e-12 / 3e-8; indices and class outputs compare exactly.
+Independent audit passed_with_limits: 620 inputs, 294 evidence files.
+
+checked peak working set: 21135360 bytes.
+checked parameter_queries: native SHA256 1a377b68f751b70724edd188cc0bdb0e82679883eb39a0ef58907cfbbe56386a; Source SHA256 01a732791b1f4375c6f363cf02fabea44dbc286457387d59469eedc33ae5e73f.
+checked parameter_outputs: native SHA256 981755aa1c9fdfe2601560034bdc6a49e66c3dbd66d7d933b6d98433a4d06f8b; Source SHA256 78640ba10444b868f25f2206446f4d45f66cbca7d1e75f65c2f72da3b79a8ab6.
+
+optimized peak working set: 20602880 bytes.
+optimized parameter_queries: native SHA256 1a377b68f751b70724edd188cc0bdb0e82679883eb39a0ef58907cfbbe56386a; Source SHA256 01a732791b1f4375c6f363cf02fabea44dbc286457387d59469eedc33ae5e73f.
+optimized parameter_outputs: native SHA256 981755aa1c9fdfe2601560034bdc6a49e66c3dbd66d7d933b6d98433a4d06f8b; Source SHA256 78640ba10444b868f25f2206446f4d45f66cbca7d1e75f65c2f72da3b79a8ab6.
+
+Cleanup verified removal of the owned Temp workspace: 666 files / 1,084,373,889 logical bytes. Compact reports retained. API/COVERAGE updated; original MIT adapters preserve sklearn/SciPy/NumPy attribution and BSD notices. No push performed.

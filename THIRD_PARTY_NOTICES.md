@@ -5916,3 +5916,24 @@ brute radius and optimized scalar/uniform classifier object rejections are
 retained Source API behavior. No non-sklearn algorithm or external kernel body
 is added. Native scalar/reduced bridges preserve the existing operation order
 and avoid distance-root round trips before selection.
+
+
+### Named neighbor metric parameter adapters
+
+Original MIT typed records adapt sklearn 1.6.1 neighbors/_base.py named
+metric_params resolution, owned fitted state and sparse/tree dispatch.
+The classifier ClassMode adjustment and explicit mutable entry points follow
+neighbors/_classification.py, including its constructor-p override and
+nonempty-dictionary update. Existing attributed DistanceMetric kernels and
+SciPy Mahalanobis operation-order helpers are reused; their sklearn/SciPy BSD
+notices remain in force. The bounded larger-VI interpretation follows SciPy
+1.15.3 spatial/distance.py and its Mahalanobis double wrapper. No non-sklearn
+algorithm or new external kernel body is added.
+
+Named ArgKmin sentinel handling follows scikit-learn 1.6.1
+metrics/_pairwise_distances_reduction/_argkmin.pyx.tp: private Y heaps start
+with index -1 while result heaps start with zero. Native queries expose their
+one-based equivalents; supervised reductions reproduce NumPy negative-index
+target lookup. Native CSR graph construction rejects invalid indices instead
+of passing them to an unchecked sparse scatter. The existing sklearn BSD
+notice and NumPy attribution apply; these typed safety adapters are MIT.

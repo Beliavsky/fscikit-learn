@@ -8,6 +8,31 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+Named neighbor metric parameters now support Minkowski p/weights,
+standardized Euclidean variances and Mahalanobis covariance/precision in direct
+nearest-neighbor and supervised K/radius estimators. Fitted snapshots, effective
+metric reductions, tree dispatch, deferred validation and explicit mutable
+classifier entry points follow the tested sklearn 1.6.1 contracts.
+
+Both checked and five-module optimized profiles pass 26 native suites,
+6,840 named query configurations (2,702 defined accepted / 11,956 groups,
+36 unsafe Source graph cases and 4,102 matching rejections), and 12,288
+prediction configurations (9,872 accepted / 69,104 groups, 2,416 matching
+fit/predict and 1,756 matching score rejections). Complete recorded native
+hashes agree across profiles; numerical comparisons use the documented
+criteria rather than a blanket bitwise Source parity claim. Unsafe Source
+CSR graphs retain raw evidence and safe native execution checks without
+numerical graph parity claims.
+
+Retained object, fallback, ten-metric, regression, classification and five-seed
+sparse grids pass in both profiles. The inherited 75 undefined object-query
+cases, including 60 differing groups, remain explicit. The independent audit
+verifies 620 input fingerprints and 294 evidence files. Wide-CSR peak working
+sets stay below 21 MiB; cleanup removed 666 owned build files / 1,084,373,889
+bytes. Arbitrary kwargs, composition parameter propagation and graph-transformer
+metric contracts are outside this addition. See API.md's named neighbor metric
+parameters section for interfaces, limits and reproduction.
+
 Configured DistanceMetric instances now reach direct nearest-neighbor and
 supervised K/radius interfaces, with owned fitted snapshots, dense/CSR K
 queries and Source-compatible object trees and rejections. The detailed

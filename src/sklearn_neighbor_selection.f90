@@ -91,20 +91,27 @@ contains
    if(store+1<n)call simultaneous_sort(values(store+1:),indices(store+1:))
   end if
  end subroutine
- function argkmin_order(surrogate,k,n_queries,selected)result(indices)
+ function argkmin_order(surrogate,k,n_queries,selected,missing_index)result(indices)
   real(dp),intent(in)::surrogate(:)
   integer,intent(in)::k,n_queries
   real(dp),optional,intent(out)::selected(:)
-  integer::indices(k),j,thread_indices(k)
+  integer,optional,intent(in)::missing_index
+  integer::indices(k),j,thread_indices(k),initial_index
+  logical::parallel_y
   real(dp)::values(k),thread_values(k)
   call require(k>=1.and.k<=size(surrogate),'internal ArgKmin k is out of range')
-  values=huge(1._dp);indices=1
+  parallel_y=size(surrogate)>=n_queries.and.n_queries<=1024
+  initial_index=1
+  if(parallel_y.and.present(missing_index))initial_index=missing_index
+  values=huge(1._dp);indices=initial_index
   do j=1,size(surrogate)
    call heap_push(values,indices,surrogate(j),j)
   end do
   ! Source auto strategy, default chunk size 256 and one effective thread.
   ! Even one parallel_on_Y heap is merged in storage order before sorting.
-  if(size(surrogate)>=n_queries.and.n_queries<=1024)then
+  if(parallel_y)then
+   ! Source initializes private Y heaps to -1, but its main result heap to
+   ! zero. Their one-based equivalents are zero and one respectively.
    thread_values=values;thread_indices=indices;values=huge(1._dp);indices=1
    do j=1,k
     call heap_push(values,indices,thread_values(j),thread_indices(j))

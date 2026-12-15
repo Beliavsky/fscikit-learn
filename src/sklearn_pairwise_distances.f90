@@ -17,7 +17,7 @@ module sklearn_pairwise_distances
  private
  public::pairwise_distances,pairwise_distances_csr
  ! Internal data-derived parameter bridge; not re-exported by sklearn_metrics.
- public::pairwise_self_parameters
+ public::pairwise_self_parameters,scipy_mahalanobis
  abstract interface
   function row_metric(x,y)result(value)
    import dp

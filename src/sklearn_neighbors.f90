@@ -3,6 +3,7 @@ module sklearn_neighbors
   use,intrinsic::iso_c_binding,only:c_loc,c_associated
   use,intrinsic::iso_fortran_env,only:int64
   use sklearn_neighbor_query,only:neighbor_query_state,check_neighbor_x
+  use sklearn_neighbor_metric_params,only:neighbor_metric_parameters
   use sklearn_neighbor_sparse_query,only:sparse_neighbor_controls,sparse_kneighbors,sparse_radius_graph
   use sklearn_neighbor_sparse_query,only:sparse_training_kneighbors
   use sklearn_pairwise_reductions,only:row_distance
@@ -24,7 +25,7 @@ module sklearn_neighbors
   implicit none
   private
   public :: neighborhood_components_analysis
-  public :: nearest_neighbors,kneighbors_classifier,kneighbors_regressor
+  public :: nearest_neighbors,kneighbors_classifier,kneighbors_regressor,neighbor_metric_parameters
   public :: neighbor_probability,label_set,radius_neighbor_row
   public :: lle_neighbor_input ! Internal functional-LLE bridge; hidden by sklearn facade.
   ! Owned ragged query rows adapt sklearn radius distances/indices arrays.
@@ -45,6 +46,9 @@ module sklearn_neighbors
     'hamming','dice','jaccard','rogerstanimoto','russellrao','sokalmichener','sokalsneath', &
     'correlation','yule','nan_euclidean']
   type :: nearest_neighbors
+    type(neighbor_metric_parameters)::metric_params
+    type(neighbor_metric_parameters),private::metric_params_
+    logical,private::has_metric_params_=.false.
     type(distance_metric),allocatable,private::metric_object_
     type(distance_metric),allocatable::metric_object
     integer :: n_neighbors=5,leaf_size=30
@@ -73,6 +77,7 @@ module sklearn_neighbors
     generic :: radius_neighbors_graph=>neighbors_radius_graph,neighbors_radius_graph_sparse
   end type
   type :: kneighbors_classifier
+    type(neighbor_metric_parameters)::metric_params
     type(distance_metric),allocatable::metric_object
     integer :: n_neighbors=5
     character(16) :: weights='uniform',metric='minkowski'
@@ -85,6 +90,19 @@ module sklearn_neighbors
     logical::outputs_2d_=.false.
     integer::n_features_in_=0,n_outputs_=0,n_samples_fit_=0
   contains
+    procedure,private::knc_predict_mutable_dense,knc_predict_mutable_csr
+    generic::predict_mutable=>knc_predict_mutable_dense,knc_predict_mutable_csr
+    procedure,private::knc_predict_matrix_mutable_dense,knc_predict_matrix_mutable_csr
+    generic::predict_matrix_mutable=>knc_predict_matrix_mutable_dense,knc_predict_matrix_mutable_csr
+    procedure,private::knc_proba_mutable_dense,knc_proba_mutable_csr
+    generic::predict_proba_mutable=>knc_proba_mutable_dense,knc_proba_mutable_csr
+    procedure,private::knc_proba_multi_mutable_dense,knc_proba_multi_mutable_csr
+    generic::predict_proba_multioutput_mutable=>knc_proba_multi_mutable_dense,knc_proba_multi_mutable_csr
+    procedure,private::knc_score_mutable_dense_vector
+    procedure,private::knc_score_mutable_dense_matrix
+    procedure,private::knc_score_mutable_csr_vector
+    procedure,private::knc_score_mutable_csr_matrix
+    generic::score_mutable=>knc_score_mutable_dense_vector,knc_score_mutable_dense_matrix,knc_score_mutable_csr_vector,knc_score_mutable_csr_matrix
     procedure,private::knc_query_dense,knc_query_csr
     generic::kneighbors=>knc_query_dense,knc_query_csr
     procedure,private::knc_graph_dense,knc_graph_csr_query
@@ -107,6 +125,7 @@ module sklearn_neighbors
     generic::score=>score_dense,score_matrix,knc_score_csr,knc_score_matrix_csr
   end type
   type :: kneighbors_regressor
+    type(neighbor_metric_parameters)::metric_params
     type(distance_metric),allocatable::metric_object
     integer :: n_neighbors=5
     character(16) :: weights='uniform',metric='minkowski'
@@ -134,6 +153,9 @@ module sklearn_neighbors
     generic::score=>score_dense,score_matrix,knr_score_csr,knr_score_matrix_csr
   end type
   type :: radius_neighbors_classifier
+    type(neighbor_metric_parameters)::metric_params
+    type(neighbor_metric_parameters),private::metric_params_
+    logical,private::has_metric_params_=.false.
     type(distance_metric),allocatable,private::metric_object_
     type(distance_metric),allocatable::metric_object
     type(csr_matrix),allocatable,private::sparse_x_
@@ -153,6 +175,19 @@ module sklearn_neighbors
     logical::outputs_2d_=.false.
     integer::n_features_in_=0,n_outputs_=0,n_samples_fit_=0
   contains
+    procedure,private::rnc_predict_mutable_dense,rnc_predict_mutable_csr
+    generic::predict_mutable=>rnc_predict_mutable_dense,rnc_predict_mutable_csr
+    procedure,private::rnc_predict_matrix_mutable_dense,rnc_predict_matrix_mutable_csr
+    generic::predict_matrix_mutable=>rnc_predict_matrix_mutable_dense,rnc_predict_matrix_mutable_csr
+    procedure,private::rnc_proba_mutable_dense,rnc_proba_mutable_csr
+    generic::predict_proba_mutable=>rnc_proba_mutable_dense,rnc_proba_mutable_csr
+    procedure,private::rnc_proba_multi_mutable_dense,rnc_proba_multi_mutable_csr
+    generic::predict_proba_multioutput_mutable=>rnc_proba_multi_mutable_dense,rnc_proba_multi_mutable_csr
+    procedure,private::rnc_score_mutable_dense_vector
+    procedure,private::rnc_score_mutable_dense_matrix
+    procedure,private::rnc_score_mutable_csr_vector
+    procedure,private::rnc_score_mutable_csr_matrix
+    generic::score_mutable=>rnc_score_mutable_dense_vector,rnc_score_mutable_dense_matrix,rnc_score_mutable_csr_vector,rnc_score_mutable_csr_matrix
     procedure,private::rnc_query_dense,rnc_query_csr
     generic::radius_neighbors=>rnc_query_dense,rnc_query_csr
     procedure,private::rnc_graph_dense,rnc_graph_csr
@@ -173,6 +208,9 @@ module sklearn_neighbors
     generic::score=>score_dense,score_matrix,radius_classifier_score_csr,radius_classifier_score_matrix_csr
   end type
   type :: radius_neighbors_regressor
+    type(neighbor_metric_parameters)::metric_params
+    type(neighbor_metric_parameters),private::metric_params_
+    logical,private::has_metric_params_=.false.
     type(distance_metric),allocatable,private::metric_object_
     type(distance_metric),allocatable::metric_object
     type(csr_matrix),allocatable,private::sparse_x_
@@ -237,6 +275,390 @@ contains
     character(16)::name
     name=metric;if(present(metric_object))name='__object__'
   end function
+  subroutine classifier_parameter_update(params,metric,p,enabled)
+    type(neighbor_metric_parameters),intent(inout)::params
+    character(*),intent(in)::metric
+    real(dp),intent(in)::p
+    logical,intent(in)::enabled
+    if(enabled.and.metric=='minkowski'.and.params%configured())params%p=p
+  end subroutine
+  function knc_predict_mutable_dense(self,x)result(value)
+    class(kneighbors_classifier),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    integer,allocatable::value(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=self%weights=='uniform'
+    update=update.and.present(x)
+    if(allocated(self%search_%sparse_x_))update=update.and.size(self%search_%sparse_x_%data)>0
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict(x)
+  end function
+  function knc_predict_mutable_csr(self,x)result(value)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::value(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=self%weights=='uniform'
+    update=update.and.size(x%data)>0
+    if(allocated(self%search_%sparse_x_))update=update.and.size(self%search_%sparse_x_%data)>0
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict(x)
+  end function
+  function knc_predict_matrix_mutable_dense(self,x)result(value)
+    class(kneighbors_classifier),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    integer,allocatable::value(:,:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=self%weights=='uniform'
+    update=update.and.present(x)
+    if(allocated(self%search_%sparse_x_))update=update.and.size(self%search_%sparse_x_%data)>0
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict_matrix(x)
+  end function
+  function knc_predict_matrix_mutable_csr(self,x)result(value)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::value(:,:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=self%weights=='uniform'
+    update=update.and.size(x%data)>0
+    if(allocated(self%search_%sparse_x_))update=update.and.size(self%search_%sparse_x_%data)>0
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict_matrix(x)
+  end function
+  function knc_proba_mutable_dense(self,x)result(value)
+    class(kneighbors_classifier),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    real(dp),allocatable::value(:,:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=self%weights=='uniform'
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict_proba(x)
+  end function
+  function knc_proba_mutable_csr(self,x)result(value)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::value(:,:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=self%weights=='uniform'
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict_proba(x)
+  end function
+  function knc_proba_multi_mutable_dense(self,x)result(value)
+    class(kneighbors_classifier),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    type(neighbor_probability),allocatable::value(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=self%weights=='uniform'
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict_proba_multioutput(x)
+  end function
+  function knc_proba_multi_mutable_csr(self,x)result(value)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(neighbor_probability),allocatable::value(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=self%weights=='uniform'
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict_proba_multioutput(x)
+  end function
+  real(dp)function knc_score_mutable_dense_vector(self,x,y,sample_weight)result(value)
+    class(kneighbors_classifier),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=self%weights=='uniform'.and.present(x)
+    if(allocated(self%search_%sparse_x_))update=update.and.size(self%search_%sparse_x_%data)>0
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%score(x,y,sample_weight)
+  end function
+  real(dp)function knc_score_mutable_dense_matrix(self,x,y,sample_weight)result(value)
+    class(kneighbors_classifier),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=self%weights=='uniform'.and.present(x)
+    if(allocated(self%search_%sparse_x_))update=update.and.size(self%search_%sparse_x_%data)>0
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%score(x,y,sample_weight)
+  end function
+  real(dp)function knc_score_mutable_csr_vector(self,x,y,sample_weight)result(value)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=self%weights=='uniform'
+    update=update.and.size(x%data)>0
+    if(allocated(self%search_%sparse_x_))update=update.and.size(self%search_%sparse_x_%data)>0
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%score(x,y,sample_weight)
+  end function
+  real(dp)function knc_score_mutable_csr_matrix(self,x,y,sample_weight)result(value)
+    class(kneighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=self%weights=='uniform'
+    update=update.and.size(x%data)>0
+    if(allocated(self%search_%sparse_x_))update=update.and.size(self%search_%sparse_x_%data)>0
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%score(x,y,sample_weight)
+  end function
+  function rnc_predict_mutable_dense(self,x)result(value)
+    class(radius_neighbors_classifier),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    integer,allocatable::value(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=.true.
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict(x)
+  end function
+  function rnc_predict_mutable_csr(self,x)result(value)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::value(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=.true.
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict(x)
+  end function
+  function rnc_predict_matrix_mutable_dense(self,x)result(value)
+    class(radius_neighbors_classifier),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    integer,allocatable::value(:,:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=.true.
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict_matrix(x)
+  end function
+  function rnc_predict_matrix_mutable_csr(self,x)result(value)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,allocatable::value(:,:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=.true.
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict_matrix(x)
+  end function
+  function rnc_proba_mutable_dense(self,x)result(value)
+    class(radius_neighbors_classifier),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    real(dp),allocatable::value(:,:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=.true.
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict_proba(x)
+  end function
+  function rnc_proba_mutable_csr(self,x)result(value)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::value(:,:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=.true.
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict_proba(x)
+  end function
+  function rnc_proba_multi_mutable_dense(self,x)result(value)
+    class(radius_neighbors_classifier),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    type(neighbor_probability),allocatable::value(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=.true.
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict_proba_multioutput(x)
+  end function
+  function rnc_proba_multi_mutable_csr(self,x)result(value)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    type(neighbor_probability),allocatable::value(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=.true.
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%predict_proba_multioutput(x)
+  end function
+  real(dp)function rnc_score_mutable_dense_vector(self,x,y,sample_weight)result(value)
+    class(radius_neighbors_classifier),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=.true.
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%score(x,y,sample_weight)
+  end function
+  real(dp)function rnc_score_mutable_dense_matrix(self,x,y,sample_weight)result(value)
+    class(radius_neighbors_classifier),intent(inout)::self
+    real(dp),optional,intent(in)::x(:,:)
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=.true.
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%score(x,y,sample_weight)
+  end function
+  real(dp)function rnc_score_mutable_csr_vector(self,x,y,sample_weight)result(value)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=.true.
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%score(x,y,sample_weight)
+  end function
+  real(dp)function rnc_score_mutable_csr_matrix(self,x,y,sample_weight)result(value)
+    class(radius_neighbors_classifier),intent(inout)::self
+    type(csr_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    real(dp),optional,intent(in)::sample_weight(:)
+    logical::update
+    call require(allocated(self%y_matrix_),'neighbor classifier is not fitted')
+    update=.true.
+    if(allocated(self%metric_object))update=.false.
+    call classifier_parameter_update(self%metric_params,self%metric,self%p,update)
+    value=self%score(x,y,sample_weight)
+  end function
+  logical function classmode_available(metric,p,weights,outputs_2d,x,x_csr,sparse_training)result(active)
+    character(*),intent(in)::metric,weights
+    real(dp),intent(in)::p
+    logical,intent(in)::outputs_2d
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix),optional,intent(in)::x_csr,sparse_training
+    character(16)::name
+    name=metric
+    if(metric=='minkowski'.and..not.ieee_is_nan(p))then
+      if(p==2)name='euclidean'
+    end if
+    active=weights=='uniform'.and..not.outputs_2d.and.(present(x).or.present(x_csr))
+    active=active.and.any(name==[character(16)::'matching','braycurtis','infinity','haversine','seuclidean', &
+      'p','minkowski','chebyshev','l2','canberra','cityblock','manhattan','l1','kulsinski'])
+    if(present(x_csr))active=active.and.size(x_csr%data)>0
+    if(present(sparse_training))active=active.and.size(sparse_training%data)>0
+  end function
+  subroutine prepare_classmode(query,metric,p,params,training,sparse_training)
+    type(neighbor_query_state),intent(out)::query
+    character(*),intent(in)::metric
+    real(dp),intent(in)::p
+    type(neighbor_metric_parameters),intent(in)::params
+    real(dp),optional,intent(in)::training(:,:)
+    type(csr_matrix),optional,intent(in)::sparse_training
+    type(neighbor_metric_parameters)::adjusted
+    type(distance_metric)::kernel
+    adjusted=params
+    if(metric=='minkowski')adjusted%p=p
+    kernel=adjusted%kernel(metric,p)
+    if(present(sparse_training))then
+      call query%fit_csr(sparse_training,kernel)
+    else
+      call query%fit(training,metric,2._dp,'brute',30,1,metric_object=kernel)
+    end if
+    call query%classmode_kernel()
+  end subroutine
+  function classmode_knn(search,targets,k,metric,p,params,class_sizes,vote_mode,x,x_csr)result(values)
+    type(nearest_neighbors),intent(in)::search
+    real(dp),intent(in)::targets(:,:),p
+    integer,intent(in)::k,class_sizes(:)
+    character(*),intent(in)::metric
+    type(neighbor_metric_parameters),intent(in)::params
+    logical,optional,intent(in)::vote_mode
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix),optional,intent(in)::x_csr
+    type(neighbor_query_state)::query
+    real(dp),allocatable::values(:,:),distances(:,:)
+    integer,allocatable::indices(:,:)
+    call prepare_classmode(query,metric,p,params,search%x_,search%sparse_x_)
+    if(allocated(search%sparse_x_))then
+      call query%kneighbors_from_csr(search%sparse_x_,x,distances,indices,k,x_csr=x_csr)
+    else if(present(x_csr))then
+      call query%kneighbors_csr(search%x_,x_csr,distances,indices,k)
+    else
+      call query%kneighbors(search%x_,x,distances,indices,k)
+    end if
+    values=knn_reduce(targets,distances,indices,'uniform',class_sizes,vote_mode)
+  end function
+  function classmode_radius(metric,p,params,radius,training,sparse_training,x,x_csr)result(graph)
+    character(*),intent(in)::metric
+    real(dp),intent(in)::p,radius
+    type(neighbor_metric_parameters),intent(in)::params
+    real(dp),optional,intent(in)::training(:,:),x(:,:)
+    type(csr_matrix),optional,intent(in)::sparse_training,x_csr
+    type(csr_matrix)::graph
+    type(neighbor_query_state)::query
+    call prepare_classmode(query,metric,p,params,training,sparse_training)
+    if(present(sparse_training))then
+      graph=query%radius_from_csr(sparse_training,x,radius,x_csr=x_csr)
+    else if(present(x_csr))then
+      graph=query%radius_graph_csr(training,x_csr,radius)
+    else
+      graph=query%radius_graph(training,x,radius)
+    end if
+  end function
+  subroutine named_sparse_controls(x,metric,p,params,algorithm,leaf,k,radius,effective)
+    type(csr_matrix),intent(in)::x
+    character(*),intent(in)::metric,algorithm
+    real(dp),intent(in)::p,radius
+    type(neighbor_metric_parameters),intent(in)::params
+    integer,intent(in)::leaf,k
+    character(*),intent(out)::effective
+    type(neighbor_metric_parameters)::resolved
+    character(16)::name
+    real(dp)::power
+    call require(.not.ieee_is_nan(p),'neighbor p is NaN')
+    call require(p>0,'neighbor p must be positive')
+    call params%resolve(metric,p,name,power,resolved)
+    if(metric=='minkowski')call require(.not.allocated(params%w),'unsupported sparse weighted Minkowski metric')
+    call sparse_neighbor_controls(x,name,power,algorithm,leaf,k,radius,effective)
+  end subroutine
   subroutine object_sparse_controls(x,object,p,algorithm,leaf,k,radius)
     type(csr_matrix),intent(in)::x
     type(distance_metric),intent(in)::object
@@ -504,12 +926,21 @@ contains
   subroutine neighbors_fit(self,x)
     class(nearest_neighbors),intent(inout)::self
     real(dp),intent(in)::x(:,:)
+    character(16)::effective
+    real(dp)::power
+    self%has_metric_params_=self%metric_params%configured().or.any(self%metric==[character(16)::'seuclidean','mahalanobis'])
     call require(.not.ieee_is_nan(self%radius),'neighbor radius is NaN')
     call require(self%radius>=0,'neighbor radius must be nonnegative')
     if(allocated(self%sparse_x_))deallocate(self%sparse_x_)
-    call self%query_%fit(x,self%metric,self%p,self%algorithm,self%leaf_size,self%n_neighbors,metric_object=self%metric_object)
+    call self%query_%fit(x,self%metric,self%p,self%algorithm,self%leaf_size,self%n_neighbors,metric_object=self%metric_object,metric_params=self%metric_params)
     call copy_metric_object(self%metric_object_,self%metric_object)
     self%x_=x;self%metric_=constructor_metric(self%metric,self%metric_object);self%p_=self%p
+    self%p_=self%query_%effective_power()
+    if(allocated(self%metric_object))then
+      self%metric_params_=neighbor_metric_parameters();self%has_metric_params_=.false.
+    else
+      call self%metric_params%resolve(self%metric,self%p,effective,power,self%metric_params_)
+    end if
     self%n_features_in_=size(x,2);self%n_samples_fit_=size(x,1)
     self%fit_method_=self%query_%fit_method()
   end subroutine
@@ -546,6 +977,7 @@ contains
       if(allocated(self%metric_object_))then
         call self%query_%kneighbors_from_csr(self%sparse_x_,x,distances,indices,k)
       else
+        call check_sparse_named_params(self)
         call sparse_kneighbors(self%sparse_x_,x,distances,indices,k,sparse_metric(self),self%p_)
       end if
       return
@@ -575,6 +1007,7 @@ contains
     if(allocated(self%sparse_x_))call require(.not.allocated(self%metric_object_), &
       'brute radius queries require a named metric')
     if(allocated(self%sparse_x_))then
+      call check_sparse_named_params(self)
       graph=sparse_radius_graph(self%sparse_x_,x,r,sparse_metric(self),sorted,self%p_)
       if(kind=='connectivity')graph%data=1
       return
@@ -609,6 +1042,7 @@ contains
     kind='connectivity';if(present(mode))kind=mode
     call require(kind=='connectivity'.or.kind=='distance','unknown graph mode')
     m=size(d,1);k=size(d,2)
+    call require(all(idx>=1).and.all(idx<=n),'neighbor graph contains missing neighbor indices')
     call require(int(m,int64)*k<huge(1),'neighbor graph exceeds integer capacity')
     graph%n_rows=m;graph%n_cols=n;graph%indptr=[(1+i*k,i=0,m)]
     graph%indices=reshape(transpose(idx),[m*k]);graph%data=reshape(transpose(d),[m*k])
@@ -683,6 +1117,7 @@ contains
     self%search_%n_neighbors=self%n_neighbors; self%search_%metric=self%metric; self%search_%p=self%p
     self%search_%algorithm='brute'
     call copy_metric_object(self%search_%metric_object,self%metric_object)
+    self%search_%metric_params=self%metric_params
     call self%search_%fit(x)
     self%y_matrix_=y;self%outputs_2d_=size(y,2)>1
     self%n_features_in_=size(x,2);self%n_outputs_=size(y,2);self%n_samples_fit_=size(x,1)
@@ -735,7 +1170,9 @@ contains
       'scalar uniform class mode requires a named metric')
     call require(allocated(self%y_matrix_),'kneighbors_classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
-    if(allocated(self%search_%sparse_x_).or.allocated(self%search_%metric_object_).or. &
+    if(self%search_%has_metric_params_.and.classmode_available(self%metric,self%p,self%weights,self%outputs_2d_,x=x,sparse_training=self%search_%sparse_x_))then
+      flat=classmode_knn(self%search_,self%encoded_y_,self%n_neighbors,self%metric,self%p,self%metric_params,class_sizes,x=x)
+    else if(allocated(self%search_%sparse_x_).or.allocated(self%search_%metric_object_).or.self%search_%has_metric_params_.or. &
       any(self%search_%metric_==extended_supervised_metrics).or. &
       self%metric=='nan_euclidean')then
       flat=knn_predict_dense(self%search_,self%encoded_y_,self%weights,self%n_neighbors,x,class_sizes,validation_metric=constructor_metric(self%metric,self%metric_object))
@@ -766,7 +1203,9 @@ contains
       'scalar uniform class mode requires a named metric')
     call require(allocated(self%y_matrix_),'kneighbors_classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
-    if(allocated(self%search_%sparse_x_).or.allocated(self%search_%metric_object_).or. &
+    if(self%search_%has_metric_params_.and.classmode_available(self%metric,self%p,self%weights,self%outputs_2d_,x=x,sparse_training=self%search_%sparse_x_))then
+      codes=classmode_knn(self%search_,self%encoded_y_,self%n_neighbors,self%metric,self%p,self%metric_params,class_sizes,vote_mode=.true.,x=x)
+    else if(allocated(self%search_%sparse_x_).or.allocated(self%search_%metric_object_).or.self%search_%has_metric_params_.or. &
       any(self%search_%metric_==extended_supervised_metrics).or. &
       self%metric=='nan_euclidean')then
       codes=knn_predict_dense(self%search_,self%encoded_y_,self%weights,self%n_neighbors,x,class_sizes,.true.,validation_metric=constructor_metric(self%metric,self%metric_object))
@@ -822,7 +1261,7 @@ contains
     call check_neighbor_x(x,constructor_metric(metric,metric_object))
     call require(weights=='uniform'.or.weights=='distance','unknown neighbor weights')
     call require(present(metric_object).or.any(metric==[character(16)::'minkowski','euclidean','sqeuclidean','l2','manhattan', &
-      'cityblock','l1','chebyshev','cosine','precomputed']).or.any(metric==extended_supervised_metrics), &
+      'cityblock','l1','chebyshev','cosine','precomputed','seuclidean','mahalanobis']).or.any(metric==extended_supervised_metrics), &
       'unsupported neighbor regression metric')
     call require(.not.ieee_is_nan(p),'neighbor regression p is NaN')
     call require(p>0,'neighbor regression p must be positive')
@@ -1092,6 +1531,7 @@ contains
     self%search_%n_neighbors=self%n_neighbors;self%search_%metric=self%metric;self%search_%p=self%p
     self%search_%algorithm='brute'
     call copy_metric_object(self%search_%metric_object,self%metric_object)
+    self%search_%metric_params=self%metric_params
     call self%search_%fit(x)
     self%y_matrix_=y;self%matrix_target_=matrix_target
     self%n_outputs_=size(y,2);self%n_features_in_=size(x,2);self%n_samples_fit_=size(x,1)
@@ -1103,7 +1543,7 @@ contains
     real(dp),optional,intent(in)::x(:,:)
     real(dp),allocatable::y(:,:)
     call require(allocated(self%y_matrix_),'kneighbors_regressor is not fitted')
-    if(allocated(self%search_%sparse_x_).or.allocated(self%search_%metric_object_).or. &
+    if(allocated(self%search_%sparse_x_).or.allocated(self%search_%metric_object_).or.self%search_%has_metric_params_.or. &
       any(self%search_%metric_==extended_supervised_metrics).or. &
       self%metric=='nan_euclidean')then
       y=knn_predict_dense(self%search_,self%y_matrix_,self%weights,self%n_neighbors,x,validation_metric=constructor_metric(self%metric,self%metric_object))
@@ -1152,6 +1592,11 @@ contains
       'unknown radius outlier mode')
     if(allocated(self%sparse_x_))deallocate(self%sparse_x_)
     call copy_metric_object(self%metric_object_,self%metric_object)
+    self%metric_params_=self%metric_params
+    self%has_metric_params_=self%metric_params%configured().or.any(self%metric==[character(16)::'seuclidean','mahalanobis'])
+    if(allocated(self%metric_object))then
+      self%metric_params_=neighbor_metric_parameters();self%has_metric_params_=.false.
+    end if
     self%x_=x;self%y_matrix_=y;self%metric_=constructor_metric(self%metric,self%metric_object);self%p_=self%p
     self%outputs_2d_=size(y,2)>1;self%n_outputs_=size(y,2)
     self%n_features_in_=size(x,2);self%n_samples_fit_=size(x,1)
@@ -1224,11 +1669,17 @@ contains
     integer::j,first,last,c,i
     call require(allocated(self%y_matrix_),'radius classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
-    if(allocated(self%sparse_x_))then
+    if(self%has_metric_params_.and.classmode_available(self%metric,self%p,self%weights,self%outputs_2d_,x=x,sparse_training=self%sparse_x_))then
+      graph=classmode_radius(self%metric,self%p,self%metric_params,self%radius,self%x_,self%sparse_x_,x=x)
+      flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
+    else if(self%has_metric_params_)then
+      graph=self%radius_neighbors_graph(x,mode='distance')
+      flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
+    else if(allocated(self%sparse_x_))then
       graph=sparse_radius_graph(self%sparse_x_,x,self%radius,radius_effective_metric(self%metric_,self%p_), &
         .false.,self%p_)
       flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
-    else if(allocated(self%metric_object_).or.any(self%metric_==extended_supervised_metrics).or.self%metric=='nan_euclidean')then
+    else if(allocated(self%metric_object_).or.self%has_metric_params_.or.any(self%metric_==extended_supervised_metrics).or.self%metric=='nan_euclidean')then
       graph=self%radius_neighbors_graph(x,mode='distance')
       flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
     else
@@ -1316,6 +1767,11 @@ contains
     call require(self%radius>=0,'radius must be nonnegative')
     if(allocated(self%sparse_x_))deallocate(self%sparse_x_)
     call copy_metric_object(self%metric_object_,self%metric_object)
+    self%metric_params_=self%metric_params
+    self%has_metric_params_=self%metric_params%configured().or.any(self%metric==[character(16)::'seuclidean','mahalanobis'])
+    if(allocated(self%metric_object))then
+      self%metric_params_=neighbor_metric_parameters();self%has_metric_params_=.false.
+    end if
     self%x_=x;self%y_matrix_=y;self%matrix_target_=matrix_target
     self%metric_=constructor_metric(self%metric,self%metric_object);self%p_=self%p
     self%n_features_in_=size(x,2);self%n_outputs_=size(y,2);self%n_samples_fit_=size(x,1)
@@ -1328,11 +1784,14 @@ contains
     real(dp),allocatable::y(:,:)
     type(csr_matrix)::graph
     call require(allocated(self%y_matrix_),'radius regressor is not fitted')
-    if(allocated(self%sparse_x_))then
+    if(self%has_metric_params_)then
+      graph=self%radius_neighbors_graph(x,mode='distance')
+      y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
+    else if(allocated(self%sparse_x_))then
       graph=sparse_radius_graph(self%sparse_x_,x,self%radius,radius_effective_metric(self%metric_,self%p_), &
         .false.,self%p_)
       y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
-    else if(allocated(self%metric_object_).or.any(self%metric_==extended_supervised_metrics).or.self%metric=='nan_euclidean')then
+    else if(allocated(self%metric_object_).or.self%has_metric_params_.or.any(self%metric_==extended_supervised_metrics).or.self%metric=='nan_euclidean')then
       graph=self%radius_neighbors_graph(x,mode='distance')
       y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
     else
@@ -1568,6 +2027,11 @@ contains
     integer, intent(in) :: y(:)
     v=accuracy_score(y,self%predict(x))
   end function
+  subroutine check_sparse_named_params(self)
+    class(nearest_neighbors),intent(in)::self
+    if(self%metric_=='euclidean')return
+    call require(.not.self%metric_params_%configured(),'unsupported sparse named metric parameters')
+  end subroutine
   function sparse_metric(self)result(metric)
     class(nearest_neighbors),intent(in)::self
     character(16)::metric
@@ -1582,12 +2046,19 @@ contains
     class(nearest_neighbors),intent(inout)::self
     type(csr_matrix),intent(in)::x
     type(neighbor_query_state)::empty
-    character(16)::effective
+    character(16)::effective,resolved
+    real(dp)::power
+    call require(.not.ieee_is_nan(self%p),'neighbor p is NaN')
+    call require(self%p>0,'neighbor p must be positive')
+    self%has_metric_params_=self%metric_params%configured()
     if(allocated(self%metric_object))then
+      self%metric_params_=neighbor_metric_parameters();self%has_metric_params_=.false.
       call object_sparse_controls(x,self%metric_object,self%p,self%algorithm,self%leaf_size,self%n_neighbors,self%radius)
       effective='__object__';call self%query_%fit_csr(x,self%metric_object)
     else
-      call sparse_neighbor_controls(x,self%metric,self%p,self%algorithm,self%leaf_size,self%n_neighbors,self%radius,effective)
+      call self%metric_params%resolve(self%metric,self%p,resolved,power,self%metric_params_)
+      if(self%metric=='minkowski')call require(.not.allocated(self%metric_params%w),'unsupported sparse weighted Minkowski metric')
+      call sparse_neighbor_controls(x,resolved,power,self%algorithm,self%leaf_size,self%n_neighbors,self%radius,effective)
       self%query_=empty
     end if
     if(allocated(self%x_))deallocate(self%x_)
@@ -1597,6 +2068,9 @@ contains
       copy=.true.,warn_when_not_sorted=.false.)
     call copy_metric_object(self%metric_object_,self%metric_object)
     self%metric_=constructor_metric(self%metric,self%metric_object);self%p_=self%p
+    if(.not.allocated(self%metric_object))then
+      self%metric_=effective;self%p_=power
+    end if
     self%n_features_in_=x%n_cols;self%n_samples_fit_=x%n_rows;self%fit_method_='brute'
   end subroutine
   subroutine neighbors_query_sparse(self,x,distances,indices,n_neighbors)
@@ -1612,11 +2086,12 @@ contains
       if(allocated(self%metric_object_))then
         call self%query_%kneighbors_from_csr(self%sparse_x_,distances=distances,indices=indices,n_neighbors=k,x_csr=x)
       else
+        call check_sparse_named_params(self)
         call sparse_kneighbors(self%sparse_x_,x,distances,indices,k,sparse_metric(self),self%p_)
       end if
     else
       call require(self%fit_method_=='brute','tree neighbor queries require dense input')
-      if(allocated(self%metric_object_))then
+      if(allocated(self%metric_object_).or.self%query_%uses_metric_parameters())then
         call self%query_%kneighbors_csr(self%x_,x,distances,indices,k)
       else
         call sparse_kneighbors(self%x_,x,distances,indices,k,sparse_metric(self),self%p_)
@@ -1661,10 +2136,11 @@ contains
     if(allocated(self%sparse_x_))call require(.not.allocated(self%metric_object_), &
       'brute radius queries require a named metric')
     if(allocated(self%sparse_x_))then
+      call check_sparse_named_params(self)
       graph=sparse_radius_graph(self%sparse_x_,x,r,sparse_metric(self),sorted,self%p_)
     else
       call require(self%fit_method_=='brute','tree neighbor queries require dense input')
-      if(allocated(self%metric_object_))then
+      if(allocated(self%metric_object_).or.self%query_%uses_metric_parameters())then
         graph=self%query_%radius_graph_csr(self%x_,x,r,sorted)
       else
         graph=sparse_radius_graph(self%x_,x,r,sparse_metric(self),sorted,self%p_)
@@ -1726,6 +2202,7 @@ contains
     real(dp),allocatable::prediction(:,:)
     logical::mode,modes(size(ieee_all)),flags(size(ieee_all))
     integer::outputs,row
+    integer::mapped(size(indices,2))
     call require(weights=='uniform'.or.weights=='distance','unknown neighbor weights')
     mode=.false.;if(present(vote_mode))mode=vote_mode
     outputs=size(targets,2)
@@ -1736,10 +2213,16 @@ contains
     call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
     call ieee_set_halting_mode(ieee_all,.false.)
     do row=1,size(indices,1)
+      call require(all(indices(row,:)>=0).and.all(indices(row,:)<=size(targets,1)), &
+        'neighbor target index is out of range')
+      mapped=indices(row,:)
+      ! Python's target[neighbor_indices] wraps its -1 heap sentinel to the
+      ! last fitted target. Public one-based neighbor queries retain zero.
+      where(mapped==0)mapped=size(targets,1)
       if(present(class_sizes))then
-        prediction(row,:)=classification_reduce(targets(indices(row,:),:),distances(row,:),weights,class_sizes,mode,.false.)
+        prediction(row,:)=classification_reduce(targets(mapped,:),distances(row,:),weights,class_sizes,mode,.false.)
       else
-        prediction(row,:)=regression_average(targets(indices(row,:),:),distances(row,:),weights,.true.)
+        prediction(row,:)=regression_average(targets(mapped,:),distances(row,:),weights,.true.)
       end if
     end do
     call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
@@ -1763,6 +2246,7 @@ contains
     self%search_%n_neighbors=self%n_neighbors; self%search_%metric=self%metric; self%search_%p=self%p
     self%search_%algorithm='brute'
     call copy_metric_object(self%search_%metric_object,self%metric_object)
+    self%search_%metric_params=self%metric_params
     call self%search_%fit(x)
     self%y_matrix_=y;self%outputs_2d_=size(y,2)>1
     self%n_features_in_=x%n_cols;self%n_outputs_=size(y,2);self%n_samples_fit_=x%n_rows
@@ -1802,7 +2286,11 @@ contains
       'scalar uniform class mode requires a named metric')
     call require(allocated(self%y_matrix_),'kneighbors_classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
+    if(self%search_%has_metric_params_.and.classmode_available(self%metric,self%p,self%weights,self%outputs_2d_,x_csr=x,sparse_training=self%search_%sparse_x_))then
+      flat=classmode_knn(self%search_,self%encoded_y_,self%n_neighbors,self%metric,self%p,self%metric_params,class_sizes,x_csr=x)
+    else
     flat=knn_predict_csr(self%search_,self%encoded_y_,self%weights,self%n_neighbors,x,class_sizes)
+    end if
     allocate(prob(self%n_outputs_));first=1
     do j=1,self%n_outputs_
       last=first+class_sizes(j)-1
@@ -1828,7 +2316,11 @@ contains
       'scalar uniform class mode requires a named metric')
     call require(allocated(self%y_matrix_),'kneighbors_classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
+    if(self%search_%has_metric_params_.and.classmode_available(self%metric,self%p,self%weights,self%outputs_2d_,x_csr=x,sparse_training=self%search_%sparse_x_))then
+      codes=classmode_knn(self%search_,self%encoded_y_,self%n_neighbors,self%metric,self%p,self%metric_params,class_sizes,vote_mode=.true.,x_csr=x)
+    else
     codes=knn_predict_csr(self%search_,self%encoded_y_,self%weights,self%n_neighbors,x,class_sizes,.true.)
+    end if
     allocate(y(size(codes,1),self%n_outputs_))
     do j=1,self%n_outputs_
       y(:,j)=self%classes_multi_(j)%values(int(codes(:,j)))
@@ -1875,6 +2367,7 @@ contains
     self%search_%n_neighbors=self%n_neighbors;self%search_%metric=self%metric;self%search_%p=self%p
     self%search_%algorithm='brute'
     call copy_metric_object(self%search_%metric_object,self%metric_object)
+    self%search_%metric_params=self%metric_params
     call self%search_%fit(x)
     self%y_matrix_=y;self%matrix_target_=matrix_target
     self%n_outputs_=size(y,2);self%n_features_in_=x%n_cols;self%n_samples_fit_=x%n_rows
@@ -1921,9 +2414,15 @@ contains
     ! "most_frequent" parameter, rather than the fitted numeric outlier label.
     ! Its empty-neighborhood probability row therefore remains all zero.
     kind=radius_effective_metric(self%metric_,self%p_)
+    if(self%has_metric_params_)then
+      kind=self%metric
+      if(kind=='minkowski'.and..not.ieee_is_nan(self%p))then
+        if(self%p==2)kind='euclidean'
+      end if
+    end if
     active=query_nonempty.and.self%weights=='uniform'.and..not.self%outputs_2d_.and. &
       self%outlier_mode_=='most_frequent'.and.any(kind==[character(16):: &
-      'manhattan','cityblock','l1','minkowski','chebyshev','l2','haversine','braycurtis','canberra'])
+      'manhattan','cityblock','l1','minkowski','chebyshev','l2','haversine','braycurtis','canberra','seuclidean'])
     if(allocated(self%sparse_x_))active=active.and.size(self%sparse_x_%data)>0
   end function
   function radius_effective_metric(metric,p)result(kind)
@@ -2002,12 +2501,17 @@ contains
     logical::enabled
     character(16)::effective
     call copy_metric_object(self%metric_object_,self%metric_object)
+    self%metric_params_=self%metric_params
+    self%has_metric_params_=self%metric_params%configured().or.any(self%metric==[character(16)::'seuclidean','mahalanobis'])
+    if(allocated(self%metric_object))then
+      self%metric_params_=neighbor_metric_parameters();self%has_metric_params_=.false.
+    end if
     call x%validate();call require(x%n_rows==size(y,1),'neighbor X and y sample counts differ');call require(size(y,2)>0,'radius classification needs target columns')
     call require(self%weights=='uniform'.or.self%weights=='distance','unknown neighbor weights')
     if(allocated(self%metric_object))then
       call object_sparse_controls(x,self%metric_object,self%p,'brute',30,1,self%radius);effective='__object__'
     else
-      call sparse_neighbor_controls(x,self%metric,self%p,'brute',30,1,self%radius,effective)
+      call named_sparse_controls(x,self%metric,self%p,self%metric_params,'brute',30,1,self%radius,effective)
     end if
     call require(.not.ieee_is_nan(self%radius),'radius is NaN')
     call require(self%radius>=0,'radius must be nonnegative')
@@ -2069,12 +2573,17 @@ contains
     logical,intent(in)::matrix_target
     character(16)::effective
     call copy_metric_object(self%metric_object_,self%metric_object)
+    self%metric_params_=self%metric_params
+    self%has_metric_params_=self%metric_params%configured().or.any(self%metric==[character(16)::'seuclidean','mahalanobis'])
+    if(allocated(self%metric_object))then
+      self%metric_params_=neighbor_metric_parameters();self%has_metric_params_=.false.
+    end if
     call x%validate();call require(x%n_rows==size(y,1),'neighbor X and y sample counts differ');call check_x(y)
     call require(self%weights=='uniform'.or.self%weights=='distance','unknown neighbor weights')
     if(allocated(self%metric_object))then
       call object_sparse_controls(x,self%metric_object,self%p,'brute',30,1,self%radius);effective='__object__'
     else
-      call sparse_neighbor_controls(x,self%metric,self%p,'brute',30,1,self%radius,effective)
+      call named_sparse_controls(x,self%metric,self%p,self%metric_params,'brute',30,1,self%radius,effective)
     end if
     call require(.not.ieee_is_nan(self%radius),'radius is NaN')
     call require(self%radius>=0,'radius must be nonnegative')
@@ -2099,7 +2608,13 @@ contains
     call require(.not.allocated(self%metric_object_),'brute radius queries require a named metric')
     call require(allocated(self%y_matrix_),'radius classifier is not fitted')
     class_sizes=[(size(self%classes_multi_(j)%values),j=1,self%n_outputs_)]
-    if(allocated(self%sparse_x_))then
+    if(self%has_metric_params_.and.classmode_available(self%metric,self%p,self%weights,self%outputs_2d_,x_csr=x,sparse_training=self%sparse_x_))then
+      graph=classmode_radius(self%metric,self%p,self%metric_params,self%radius,self%x_,self%sparse_x_,x_csr=x)
+      flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
+    else if(self%has_metric_params_)then
+      graph=self%radius_neighbors_graph(x,mode='distance')
+      flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
+    else if(allocated(self%sparse_x_))then
       graph=sparse_radius_graph(self%sparse_x_,x,self%radius,radius_effective_metric(self%metric_,self%p_), &
         .false.,self%p_)
       flat=radius_reduce_graph(self%encoded_y_,graph,self%weights,class_sizes,empty)
@@ -2191,7 +2706,10 @@ contains
     type(csr_matrix)::graph
     call require(.not.allocated(self%metric_object_),'brute radius queries require a named metric')
     call require(allocated(self%y_matrix_),'radius regressor is not fitted')
-    if(allocated(self%sparse_x_))then
+    if(self%has_metric_params_)then
+      graph=self%radius_neighbors_graph(x,mode='distance')
+      y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
+    else if(allocated(self%sparse_x_))then
       graph=sparse_radius_graph(self%sparse_x_,x,self%radius,radius_effective_metric(self%metric_,self%p_), &
         .false.,self%p_)
       y=radius_reduce_graph(self%y_matrix_,graph,self%weights)
@@ -2372,7 +2890,7 @@ contains
         'sparse precomputed radius queries require the fitted constructor metric')
     end if
     r=self%radius;if(present(radius))r=radius
-    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x=x,metric_object=self%metric_object_,validation_metric=constructor_metric(self%metric,self%metric_object))
+    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x=x,metric_object=self%metric_object_,metric_params=self%metric_params_,validation_metric=constructor_metric(self%metric,self%metric_object))
   end function
   function rnc_query_dense(self,x,radius,sort_results)result(rows)
     class(radius_neighbors_classifier),target,intent(in)::self
@@ -2395,7 +2913,7 @@ contains
     call require(self%metric_/='precomputed'.or.self%metric=='precomputed', &
       'sparse precomputed radius queries require the fitted constructor metric')
     r=self%radius;if(present(radius))r=radius
-    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x_csr=x,metric_object=self%metric_object_)
+    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x_csr=x,metric_object=self%metric_object_,metric_params=self%metric_params_)
   end function
   function rnc_query_csr(self,x,radius,sort_results)result(rows)
     class(radius_neighbors_classifier),target,intent(in)::self
@@ -2420,7 +2938,7 @@ contains
         'sparse precomputed radius queries require the fitted constructor metric')
     end if
     r=self%radius;if(present(radius))r=radius
-    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x=x,metric_object=self%metric_object_,validation_metric=constructor_metric(self%metric,self%metric_object))
+    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x=x,metric_object=self%metric_object_,metric_params=self%metric_params_,validation_metric=constructor_metric(self%metric,self%metric_object))
   end function
   function rnr_query_dense(self,x,radius,sort_results)result(rows)
     class(radius_neighbors_regressor),target,intent(in)::self
@@ -2443,7 +2961,7 @@ contains
     call require(self%metric_/='precomputed'.or.self%metric=='precomputed', &
       'sparse precomputed radius queries require the fitted constructor metric')
     r=self%radius;if(present(radius))r=radius
-    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x_csr=x,metric_object=self%metric_object_)
+    graph=supervised_radius_graph(self%x_,self%sparse_x_,self%metric_,self%p_,r,mode,sort_results,x_csr=x,metric_object=self%metric_object_,metric_params=self%metric_params_)
   end function
   function rnr_query_csr(self,x,radius,sort_results)result(rows)
     class(radius_neighbors_regressor),target,intent(in)::self
@@ -2465,7 +2983,7 @@ contains
       rows(i)%distances=graph%data(first:last);rows(i)%indices=graph%indices(first:last)
     end do
   end function
-  function supervised_radius_graph(training,sparse_training,metric,p,radius,mode,sort_results,x,x_csr,validation_metric,metric_object)result(graph)
+  function supervised_radius_graph(training,sparse_training,metric,p,radius,mode,sort_results,x,x_csr,validation_metric,metric_object,metric_params)result(graph)
     real(dp),target,optional,intent(in)::training(:,:),x(:,:)
     type(csr_matrix),target,optional,intent(in)::sparse_training,x_csr
     character(*),intent(in)::metric
@@ -2476,6 +2994,10 @@ contains
     type(csr_matrix),target::mutable_training
     type(neighbor_query_state)::query
     type(distance_metric),optional,intent(in)::metric_object
+    type(neighbor_metric_parameters),optional,intent(in)::metric_params
+    type(neighbor_metric_parameters)::constructor_params,resolved
+    real(dp)::power
+    logical::parameterized
     character(16)::kind,effective
     logical::sorted
     call require(present(training).or.present(sparse_training),'radius neighbors is not fitted')
@@ -2490,18 +3012,32 @@ contains
     call require(kind=='connectivity'.or.kind=='distance','unknown graph mode')
     sorted=.false.;if(present(sort_results))sorted=sort_results.and.kind=='distance'
     call require(.not.present(metric_object),'brute radius queries require a named metric')
-    effective=radius_effective_metric(metric,p)
+    if(present(metric_params))constructor_params=metric_params
+    call constructor_params%resolve(metric,p,effective,power,resolved)
+    parameterized=constructor_params%configured().or.any(metric==[character(16)::'seuclidean','mahalanobis'])
     if(present(sparse_training))then
+      if(effective/='euclidean')call require(.not.resolved%configured(),'unsupported sparse named metric parameters')
       if(present(x_csr))then
         ! The CSR/CSR engine may normalize empty L1 rows in its owned fit.
         ! Keep public radius queries read-only with an owned sparse copy.
         mutable_training=sparse_training
-        graph=sparse_radius_graph(mutable_training,x_csr,radius,effective,sorted,p)
+        graph=sparse_radius_graph(mutable_training,x_csr,radius,effective,sorted,power)
       else
-        graph=sparse_radius_graph(sparse_training,x,radius,effective,sorted,p)
+        graph=sparse_radius_graph(sparse_training,x,radius,effective,sorted,power)
+      end if
+    else if(parameterized.and.present(x_csr).and..not.resolved%configured())then
+      ! An unweighted p override may reduce Minkowski to a standard metric.
+      ! Its resolved kernel uses the ordinary sparse engine, without an object.
+      graph=sparse_radius_graph(training,x_csr,radius,effective,sorted,power)
+    else if(parameterized)then
+      call query%fit(training,metric,p,'brute',30,1,metric_params=constructor_params)
+      if(present(x_csr))then
+        graph=query%radius_graph_csr(training,x_csr,radius,sort_results=sorted)
+      else
+        graph=query%radius_graph(training,x,radius=radius,sort_results=sorted,allow_nan=.true.)
       end if
     else if(present(x_csr))then
-      graph=sparse_radius_graph(training,x_csr,radius,effective,sorted,p)
+      graph=sparse_radius_graph(training,x_csr,radius,effective,sorted,power)
     else
       call query%fit(training,metric,p,'brute',30,1)
       graph=query%radius_graph(training,x,radius=radius,sort_results=sorted,allow_nan=.true.)

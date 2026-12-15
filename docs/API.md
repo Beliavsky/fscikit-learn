@@ -26069,3 +26069,112 @@ preserves the Source algorithm behavior; it does not make such quasi-distances
 satisfy the triangle inequality or establish exact-neighbor guarantees.
 
 Validation completed 2026-12-15 in checked and five-module -O3 consumers: 25 native suites per profile; 6,905 raw query configurations; 5,376 prediction configurations. Defined Source query comparisons passed; 75 accepted sparse Bray-Curtis configurations retain explicit undefined-read limits and 60 differing groups per profile. Complete native query hashes match between profiles. All 15,120 prediction result groups match Source bit for bit in both profiles. The post-cleanup audit verified 613 inputs and 173 evidence files. Removed 643 owned files / 1,021,525,236 logical bytes. See COVERAGE.md for retained grids, memory measurements and remaining API scope.
+
+
+## Named neighbor metric parameters
+
+`sklearn_neighbors` (also re-exported by `sklearn`) exposes
+`neighbor_metric_parameters`. `nearest_neighbors`, `kneighbors_classifier`,
+`kneighbors_regressor`, `radius_neighbors_classifier` and
+`radius_neighbors_regressor` each have a public `metric_params` record. Its
+allocatable components distinguish an omitted parameter from a supplied value:
+
+| Component | Named metric | sklearn parameter |
+| --- | --- | --- |
+| `p` | Minkowski | `metric_params["p"]`, overriding constructor `p` during fitting |
+| `w(:)` | Minkowski | feature weights `w` |
+| `v(:)` | standardized Euclidean (`seuclidean`) | variance vector `V` |
+| `covariance(:,:)` | Mahalanobis | covariance matrix `V` |
+| `vi(:,:)` | Mahalanobis | precision matrix `VI` |
+
+For example, with real64 training/query arrays and one positive weight per
+feature:
+
+```fortran
+use sklearn_common, only: dp
+use sklearn_neighbors, only: nearest_neighbors, neighbor_metric_parameters
+type(nearest_neighbors) :: model
+! x, query and feature_weights are supplied by the caller.
+model%metric = 'minkowski'
+model%p = 2._dp
+model%metric_params%p = 3._dp
+model%metric_params%w = feature_weights
+call model%fit(x)
+call model%kneighbors(query, distances, indices)
+! To clear all named parameters before a later fit:
+model%metric_params = neighbor_metric_parameters()
+```
+
+Fitting owns a parameter snapshot. Replacing public parameters afterward does
+not change the fitted neighbor-query metric. Without weights, Minkowski
+`p=1`, `p=2` and positive infinity resolve to Manhattan, Euclidean and
+Chebyshev respectively. Supplying weights keeps the Minkowski kernel; named
+weighted KDTree fits are rejected and eligible auto fits choose BallTree.
+Configured genuine `metric_object` inputs retain their separately documented
+object dispatch and take precedence over named parameters.
+
+Standardized Euclidean requires a feature-sized `v`. Dense fits support
+dense/CSR brute K and radius queries. Mahalanobis BallTree fits accept
+`covariance` or `vi`; distinct brute queries require `vi` and dense inputs.
+Implicit brute self queries can estimate the precision when it was omitted.
+Missing or invalid parameters may be rejected at fit time by trees but
+deferred until query time by brute engines, following the pinned Source
+dispatch. A larger brute `vi` buffer follows the bounded SciPy C-order
+interpretation; this is not a general matrix-shape relaxation for trees.
+The record is a typed adapter, not an arbitrary Python keyword dictionary.
+General weighted SciPy fallback parameters, clone/parameter reflection and
+metadata routing remain outside this addition.
+
+The classifiers provide explicit mutable forms of prediction, probability and
+score methods: `predict_mutable`, `predict_matrix_mutable`,
+`predict_proba_mutable`, `predict_proba_multioutput_mutable` and
+`score_mutable`, with dense/CSR query overloads. Use these when subsequent
+public parameter inspection or refitting must retain sklearn's mutation of a
+nonempty Minkowski dictionary by its ClassMode adjustment. The adjustment
+can replace dictionary `p` with the live constructor `p`, while fitted
+neighbor-query snapshots remain unchanged. Existing const methods compute
+the corresponding values without retaining that public-record mutation.
+General propagation of this mutation through composed estimators is not
+implemented here.
+
+Degenerate NaN-power or zero-variance K queries can expose a missing heap
+entry. The public one-based index is then zero, corresponding to sklearn's
+`-1`; callers must check indices before subscripting Fortran arrays. Internal
+supervised reductions reproduce NumPy's negative-index target lookup. Native
+CSR graph construction rejects missing indices. Some pinned sklearn cases
+instead return invalid CSR graphs; their raw records are retained by the
+validators without passing them to an unchecked dense conversion or claiming
+numerical graph parity. See COVERAGE.md for completed validation evidence and
+remaining limits.
+
+Validation (2026-12-15): a fresh checked fpm consumer and five-module optimized
+profile each pass 26 native suites. Named query validation covers 6,840
+configurations: 2,702 defined accepted / 11,956 groups, 36 unsafe Source graph
+cases, and 4,102 matching rejections. Prediction validation covers 12,288
+configurations: 9,872 accepted / 69,104 groups, 2,416 matching fit/predict
+rejections and 1,756 matching score rejections. Query floats use 2e-12 and
+prediction floats 3e-8 relative/absolute tolerances; index/class comparisons
+are exact. Recorded native output hashes agree across profiles. This does not
+claim bitwise equality to Source for the new named-parameter grids.
+
+Retained object, fallback, ten-metric, legacy regression/classification and
+five-seed sparse grids pass in both profiles. The inherited 75 undefined
+object-query cases and 60 differing groups remain documented separately.
+The independent audit passes with these explicit limits, verifying 620 inputs
+and 294 evidence files. Checked/optimized wide-CSR peak working sets are
+21,135,360 / 20,602,880 bytes. The owned 666-file temporary build was removed,
+reclaiming 1,084,373,889 logical bytes; compact reports remain under
+`validation/results/neighbor_metric_parameters` (ignored generated evidence).
+
+Reproduce with the pinned validation Python environment, compiler and fpm
+paths configured in the builder:
+
+```text
+python validation/build_neighbor_metric_parameters.py
+python validation/check_neighbor_metric_parameters.py
+python validation/audit_neighbor_metric_parameters.py
+```
+
+The coordinator removes its verified owned build only after successful checks.
+Original typed adapters retain the project MIT license; translated numerical
+behavior retains attribution and BSD notices in THIRD_PARTY_NOTICES.md.
