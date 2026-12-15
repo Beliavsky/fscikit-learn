@@ -25873,3 +25873,122 @@ coverage and rejection sets. Successful validation removed the owned build:
 572 files / 940,737,851 logical bytes. Compact reports and hashes remain.
 The estimator-name inventory is unchanged; this addition extends existing
 sklearn counterparts and retains the project's MIT integration and BSD notices.
+
+
+## Brute neighbor fallback metrics (2026-12-14)
+
+NearestNeighbors and the existing four supervised K/radius classifier and
+regressor counterparts now dispatch correlation, yule and nan_euclidean
+through the attributed pairwise fallback engines. Automatic neighbor search
+selects brute force for these metrics; KDTree and BallTree requests remain
+unsupported, as in sklearn 1.6.1. The graph-transformer types have their own
+metric contracts; this entry does not extend those types or estimator counts.
+
+Correlation centers numeric rows and retains NaN distances for constant rows.
+Yule treats nonzero numeric features as Boolean. nan_euclidean permits NaN
+features and uses the Source count of jointly observed features to rescale
+distance; pairs with no observed feature retain NaN distance. Infinities and
+nonfinite regression targets remain errors. CSR fitting and mixed CSR queries
+remain unsupported for all three metrics.
+
+Feature validation follows the live constructor metric: nan_euclidean permits
+NaNs, while other constructor metrics require finite features. Distance
+computation continues using the fitted metric and parameters. An explicit NaN
+query therefore becomes invalid after changing a fitted nan_euclidean model's
+constructor metric to euclidean; changing a fitted Euclidean model's tag to
+nan_euclidean allows the input while preserving its optimized Euclidean
+kernel. Fitted tree engines retain their own finite-query checks. Implicit
+training queries retain the fitted data path. These rules apply to direct
+native neighbor interfaces; general composition metadata
+routing retains its separately documented limits.
+
+Predictions, class probabilities, graphs and scoring retain their existing
+vector/multioutput interfaces. NaN distances, zero-distance weights and empty
+radius neighborhoods follow their fitted query/reduction paths; the interface
+does not replace missing or undefined distances with invented finite values.
+
+
+Distance-weighted K classification uses Source weighted_mode count updates:
+the initial encoded class is zero, masked counts are summed per class, and
+maximum-count state propagates NaNs. Once that state is NaN, later comparisons
+do not replace the previously selected class. This can preserve the first
+fitted class even when it is absent from selected neighbors. Probabilities
+retain their separate normalization behavior and can remain NaN. A native
+regression checks a leading NaN class count; the preceding checked library
+fails that regression. Failed pre-fix prediction evidence is retained rather
+than dropping its cases or changing tolerances.
+
+
+The checked fpm consumer passes 20 native suites, including missing-feature
+queries, live metric tags, weighted-mode NaN voting and retained neighbor and
+composition cases. The new checked query grid passes 2,976 configurations:
+1,384 accepted / 5,248 groups and 1,592 matching rejections. The new checked
+prediction/probability/score grid passes 2,304 configurations: 1,792 accepted /
+10,752 groups, 512 matching fit rejections and 264 matching score rejections.
+The weighted-mode correction resolves all 65 prior differing prediction/score
+groups with identical input and Source output hashes; the failed baseline and
+negative-control report remain in the evidence directory.
+
+These raw comparisons retain exact integer fields, query floating criteria
+rtol=atol=2e-12 and prediction/score criteria rtol=atol=3e-8, with matching NaNs.
+Complete output digests are recorded separately; differing query digests mean
+this is not a bit-for-bit equality claim. Reports fingerprint the actual SciPy
+distance modules/binaries and sklearn weighted_mode helper as well as the
+native dispatch and kernels. No Source outputs are used in native execution.
+
+Reproduce from the repository root using the documented Windows toolchain:
+
+```text
+C:/Programs/Python313/python.exe validation/build_neighbor_fallback_metrics.py
+C:/Programs/Python313/python.exe validation/check_neighbor_fallback_metrics.py
+C:/Programs/Python313/python.exe validation/audit_neighbor_fallback_metrics.py
+```
+
+The checker also repeats the prior ten-metric query and prediction grids,
+retained regression/classification and sparse query grids, and the wide-CSR
+memory probe. Its optimized profile rebuilds sklearn_neighbor_query and
+sklearn_neighbors with -O3 -funroll-loops plus runtime checks; other dependency
+modules keep their checked settings. Successful full validation removes the
+owned temporary build and retains reports under
+validation/results/neighbor_fallback_metrics.
+
+
+A separate checked-profile diagnostic replayed all 1,384 accepted query cases
+and reproduced both complete output digests. Yule (1,368 groups) and
+nan_euclidean (2,512 groups) had no differing output bits in that replay.
+Correlation had 148 bit-differing groups: 1,178 finite-value bit differences
+with maximum absolute difference 4.440892098500626e-16, and 250 NaN bit
+representation differences. No other nonfinite bit differences occurred.
+These are measured properties of this grid and backend, not a general
+correlation bit-parity certificate. Development evidence is retained in
+checked_query_bit_diagnostic.json alongside the numerical comparison reports.
+
+
+Both checked and two-module optimized profiles pass all 20 native suites,
+all 2,976 new query configurations and all 2,304 new prediction configurations
+under the criteria above. Complete native output hashes agree between the
+two profiles for both new grids; correlation retains the measured Source
+rounding/NaN-bit differences described above.
+
+Both profiles also pass the prior ten-metric grids (2,480 query configurations /
+7,524 accepted groups / 500 matching rejections and 3,840 prediction
+configurations / 23,040 groups / 308 matching score rejections), retained
+regression (5,280 configurations / 23,088 groups), classification (2,240 /
+17,320 groups) and five-seed sparse queries (2,735 fixtures / 6,420 groups /
+1,130 matching rejections). The retained 30,000-by-200,000 CSR probe peaks at
+16,494,592 bytes checked and 19,906,560 bytes optimized, both below
+20 MiB, without allocating a 48,000,000,000-byte dense training design. This
+retained probe validates sparse-fitted behavior; it is not a missing-data
+metric memory benchmark.
+
+The independent audit verifies 602 package/helper input hashes and 124 evidence
+files, independently regenerates new Source expectations and rejection sets,
+and verifies the failed voting baseline against unchanged inputs and Source
+outputs. Historical failure/negative-control files describe this development
+run. Fresh build/check/audit runs validate current code without requiring those
+optional historical files; incomplete historical evidence remains an error.
+
+Successful full validation removed the owned build: 580 files /
+950,111,227 logical bytes. Compact reports and hashes remain. Existing MIT
+integration and upstream BSD notices are retained, with no estimator-name
+increase or non-sklearn algorithm added.

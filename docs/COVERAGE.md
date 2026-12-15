@@ -8,6 +8,30 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+NearestNeighbors and the four supervised K/radius estimators now support
+correlation, yule and nan_euclidean through brute pairwise fallback engines.
+NaN features follow the live nan_euclidean validation tag while fitted metric
+kernels remain fixed; infinities and nonfinite regression targets stay errors.
+Weighted-mode NaN count propagation now follows sklearn, resolving all 65
+previous differing prediction/score groups with unchanged fixtures/reference
+outputs. The new native regression fails against the preceding checked library.
+
+Both checked and two-module optimized profiles pass 20 native suites, 2,976
+new query configurations (1,384 accepted / 5,248 groups / 1,592 matching
+rejections), and 2,304 prediction configurations (1,792 accepted / 10,752
+groups / 512 fit and 264 score rejections). Prior ten-metric, regression,
+classification and five-seed sparse grids all pass. Complete native hashes
+agree between profiles. A checked diagnostic finds no differing Yule or
+nan_euclidean query bits; correlation retains 1,178 finite bit differences
+(maximum absolute difference 4.440892098500626e-16) and 250 NaN-bit differences.
+These case-specific results retain the documented floating criteria.
+
+The independent audit passes 602 inputs and 124 evidence files. The retained
+wide-CSR probe peaks below 20 MiB; the owned 580-file build (950,111,227 bytes)
+was removed. Graph-transformer metric contracts and estimator-name counts are
+unchanged. See API.md's brute neighbor fallback metrics section for interfaces,
+limits, historical evidence, attribution and reproduction.
+
 Supervised K/radius classifiers and regressors now support ten additional
 metrics: haversine, braycurtis, canberra, hamming, dice, jaccard,
 rogerstanimoto, russellrao, sokalmichener and sokalsneath. Dense-fit CSR queries

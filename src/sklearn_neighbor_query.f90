@@ -15,7 +15,7 @@ module sklearn_neighbor_query
  use,intrinsic::iso_fortran_env,only:int64
  implicit none
  private
- public::neighbor_query_state
+ public::neighbor_query_state,check_neighbor_x
  type::neighbor_query_state
   private
   character(16)::metric='minkowski',method='brute'
@@ -35,6 +35,18 @@ contains
   character(16)::method
   method=self%method
  end function
+ subroutine check_neighbor_x(x,metric,n_samples)
+  real(dp),intent(in)::x(:,:)
+  character(*),intent(in)::metric
+  integer,optional,intent(in)::n_samples
+  if(metric=='nan_euclidean')then
+   call require(size(x,1)>0.and.size(x,2)>0,'X must be nonempty')
+   call require(all(ieee_is_finite(x).or.ieee_is_nan(x)),'X contains infinity')
+  else
+   call check_x(x)
+  end if
+  if(present(n_samples))call require(size(x,1)==n_samples,'X and y sample counts differ')
+ end subroutine
  subroutine state_fit(self,training,metric,p,algorithm,leaf_size,n_neighbors)
   class(neighbor_query_state),intent(inout)::self
   real(dp),intent(in)::training(:,:),p
@@ -44,7 +56,7 @@ contains
   character(16)::tree_metric
   type(neighbor_kd_tree)::empty_kd
   type(neighbor_ball_tree)::empty_ball
-  call check_x(training)
+  call check_neighbor_x(training,metric)
   call require(n_neighbors>0,'n_neighbors must be positive')
   call require(leaf_size>0,'neighbor leaf_size must be positive')
   call require(.not.ieee_is_nan(p),'neighbor p is NaN')
@@ -62,7 +74,7 @@ contains
   self%kind=0
   if(self%metric/='precomputed')self%kind=metric_kind(self%metric)
   if(metric=='p')self%kind=3
-  call require(any(self%kind==[1,2,3,4,5,6,7,9,10,11,13,14,15,16,17,18,19]).or. &
+  call require(any(self%kind==[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20]).or. &
    self%metric=='precomputed','unsupported neighbor query metric')
   if(self%metric=='precomputed')then
    call require(self%n==self%p,'precomputed neighbor fit must be square')
@@ -90,28 +102,28 @@ contains
   if(self%method=='kd_tree')call self%kd%fit(training,tree_metric,self%power,leaf_size)
   if(self%method=='ball_tree')call self%ball%fit(training,tree_metric,self%power,leaf_size)
  end subroutine
- subroutine state_knn(self,training,x,distances,indices,n_neighbors,exclude_self)
+ subroutine state_knn(self,training,x,distances,indices,n_neighbors,exclude_self,allow_nan)
   class(neighbor_query_state),intent(in)::self
   real(dp),target,intent(in)::training(:,:)
   real(dp),target,optional,intent(in)::x(:,:)
   real(dp),allocatable,intent(out)::distances(:,:)
   integer,allocatable,intent(out)::indices(:,:)
   integer,intent(in)::n_neighbors
-  logical,optional,intent(in)::exclude_self
+  logical,optional,intent(in)::exclude_self,allow_nan
   type(csr_matrix)::unused
-  call query_rows(self,training,x,n_neighbors,0._dp,.false.,exclude_self,distances,indices,unused)
+  call query_rows(self,training,x,n_neighbors,0._dp,.false.,exclude_self,distances,indices,unused,allow_nan=allow_nan)
  end subroutine
- function state_radius(self,training,x,radius,exclude_self,sort_results)result(graph)
+ function state_radius(self,training,x,radius,exclude_self,sort_results,allow_nan)result(graph)
   class(neighbor_query_state),intent(in)::self
   real(dp),target,intent(in)::training(:,:)
   real(dp),target,optional,intent(in)::x(:,:)
   real(dp),intent(in)::radius
   logical,optional,intent(in)::exclude_self
-  logical,optional,intent(in)::sort_results
+  logical,optional,intent(in)::sort_results,allow_nan
   type(csr_matrix)::graph
   real(dp),allocatable::unused_d(:,:)
   integer,allocatable::unused_i(:,:)
-  call query_rows(self,training,x,0,radius,.true.,exclude_self,unused_d,unused_i,graph,sort_results)
+  call query_rows(self,training,x,0,radius,.true.,exclude_self,unused_d,unused_i,graph,sort_results,allow_nan)
  end function
  function stable_order(values)result(order)
   real(dp),intent(in)::values(:)
@@ -151,7 +163,7 @@ contains
  end function
  logical function fallback(self)result(value)
   class(neighbor_query_state),intent(in)::self
-  value=any(self%kind==[7,13,14,15,16,17,18,19])
+  value=any(self%kind==[7,8,12,13,14,15,16,17,18,19,20])
  end function
  real(dp)function actual(self,key)result(value)
   class(neighbor_query_state),intent(in)::self
@@ -161,7 +173,7 @@ contains
   if(self%kind==6)value=key**(1._dp/self%power)
   if(self%kind==9)value=2*asin(sqrt(key))
  end function
- subroutine query_rows(self,training,x,k,radius,by_radius,exclude_self,distances,indices,graph,sort_results)
+ subroutine query_rows(self,training,x,k,radius,by_radius,exclude_self,distances,indices,graph,sort_results,allow_nan)
   class(neighbor_query_state),intent(in)::self
   real(dp),target,intent(in)::training(:,:)
   real(dp),target,optional,intent(in)::x(:,:)
@@ -172,7 +184,7 @@ contains
   real(dp),allocatable,intent(out)::distances(:,:)
   integer,allocatable,intent(out)::indices(:,:)
   type(csr_matrix),intent(out)::graph
-  logical,optional,intent(in)::sort_results
+  logical,optional,intent(in)::sort_results,allow_nan
   type(pairwise_distance_iterator)::state
   type(distance_chunk)::chunk
   real(dp),allocatable::block(:,:),u(:),v(:),tnorm(:),qnorm(:),values(:),grown_values(:),drow(:),selected(:)
@@ -185,7 +197,16 @@ contains
   sorted=.false.;if(present(sort_results))sorted=sort_results
   m=self%n;skip=.not.present(x)
   if(present(x))then
-   call check_x(x);call require(size(x,2)==self%p,'neighbor query feature count mismatch');m=size(x,1)
+   if(present(allow_nan))then
+    if(allow_nan)then
+     call check_neighbor_x(x,'nan_euclidean')
+    else
+     call check_x(x)
+    end if
+   else
+    call check_neighbor_x(x,self%metric)
+   end if
+   call require(size(x,2)==self%p,'neighbor query feature count mismatch');m=size(x,1)
    if(self%metric=='precomputed')call require(all(x>=0),'precomputed neighbor distances must be nonnegative')
   end if
   if(present(exclude_self))skip=exclude_self

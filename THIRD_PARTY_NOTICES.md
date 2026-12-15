@@ -5887,3 +5887,19 @@ CSR traversal in sklearn 1.6.1 metrics/_dist_metrics.pyx.tp and
 _pairwise_distances_reduction/_datasets_pair.pyx.tp, with retained BSD notices.
 Bray-Curtis exhausted-row reads are reproduced only within owned allocation
 bounds; allocation-boundary fallbacks and fidelity limits are documented.
+
+
+### Brute neighbor fallback metrics and missing-feature validation
+
+Original MIT adapters expose the existing attributed SciPy/NumPy correlation,
+Yule and nan_euclidean pairwise kernels through fitted neighbor queries and
+the four supervised K/radius estimators. Dispatch, missing-feature tags and
+fitted-versus-live metric validation follow sklearn 1.6.1 neighbors/_base.py,
+_classification.py and _regression.py. Existing sklearn, SciPy and NumPy BSD
+notices remain in force; no external kernel body or runtime dependency is
+added. Native inputs continue rejecting infinities and retain finite target
+validation; only the nan_euclidean feature tag permits NaNs.
+
+The weighted classification mode follows sklearn 1.6.1 utils/extmath.py:
+masked per-class sums, encoded-zero initialization and NaN-propagating
+maximum counts. Its existing sklearn BSD notice is retained.

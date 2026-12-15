@@ -27352,3 +27352,39 @@ new extension, external runtime or push.
   toolchain/profile scope and numerical qualifications. COVERAGE.md now opens
   with the distinction between estimator-name coverage and unmeasured total
   feature completeness.
+
+
+### 2026-12-14 - brute neighbor fallback metrics and missing features
+
+- Added correlation, yule and nan_euclidean to fitted nearest-neighbor and
+  four supervised K/radius interfaces using existing attributed fallback
+  kernels. Live constructor tags validate NaN features independently of the
+  retained fitted metric. Infinities, nonfinite targets and unsupported sparse
+  metric/storage combinations remain errors. Graph-transformer contracts are
+  separate; no estimator name or non-sklearn algorithm was introduced.
+- Translated sklearn weighted_mode encoded-zero initialization and
+  NaN-propagating maximum counts. All 65 preceding prediction/score differences
+  are resolved with identical input/reference hashes. Retained failed baseline
+  and a real old-library negative control; the rebuilt unit passes.
+- Both checked and two-module optimized profiles passed 20 native suites,
+  2,976 query configurations / 5,248 accepted groups / 1,592 rejections, and
+  2,304 prediction configurations / 10,752 groups / 512 fit and 264 score
+  rejections. Native hashes agree between profiles. Prior ten-metric grids,
+  5,280 regression / 23,088 groups, 2,240 classification / 17,320 groups and
+  2,735 sparse fixtures / 6,420 groups / 1,130 rejections also pass.
+- Checked raw-bit replay reproduced both complete hashes: Yule and
+  nan_euclidean query bits all agree; correlation retains 148 bit-differing
+  groups, 1,178 finite bit differences (max abs 4.440892098500626e-16) and
+  250 NaN-bit differences. API.md preserves these numerical qualifications.
+- Independent audit passed 602 input hashes / 124 evidence files, including
+  unchanged pre/post voting fixtures and the negative control. Its optional
+  development-evidence branch was checked for complete, absent and partial
+  historical evidence, so a fresh run needs no manual failure archives.
+- Retained wide-CSR peak memory: 16,494,592 bytes checked /
+  19,906,560 bytes optimized. Removed owned temporary build:
+  580 files / 950,111,227 logical bytes; compact evidence retained.
+- Reproduce with validation/build_neighbor_fallback_metrics.py, then
+  validation/check_neighbor_fallback_metrics.py and
+  validation/audit_neighbor_fallback_metrics.py. Optimized scope is only
+  sklearn_neighbor_query and sklearn_neighbors, with checked dependencies.
+  Existing sklearn/SciPy/NumPy BSD notices remain alongside MIT integration.
