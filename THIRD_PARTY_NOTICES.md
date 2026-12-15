@@ -5964,3 +5964,13 @@ scikit-learn 1.6.1 base.py, neighbors/_graph.py and model_selection/_search.py
 under the retained scikit-learn BSD-3-Clause notice. Owned DistanceMetric and
 named-metric parameter values, Fortran dispatch and validation drivers are
 original MIT contributions. Numerical helpers retain their existing notices.
+
+
+### Supervised K-neighbor tree and parameter adapters
+
+KNeighborsClassifier/KNeighborsRegressor constructor controls, backend dispatch,
+metric-object precedence and clone behavior follow scikit-learn 1.6.1
+neighbors/_base.py, _classification.py, _regression.py and base.py under the
+retained BSD-3-Clause notice. Typed Fortran constructor/reset/search adapters
+and validation drivers are original MIT contributions. Shared tree and scalar
+numerical helpers retain their existing sklearn, SciPy and NumPy notices.

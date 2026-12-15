@@ -342,8 +342,8 @@ contains
   type is(tsne);value=model%metric=='precomputed'
   type is(svr);value=model%kernel=='precomputed'
   type is(nu_svr);value=model%kernel=='precomputed'
-  type is(kneighbors_classifier);value=model%metric=='precomputed'
-  type is(kneighbors_regressor);value=model%metric=='precomputed'
+  type is(kneighbors_classifier);value=model%metric=='precomputed'.and..not.allocated(model%metric_object)
+  type is(kneighbors_regressor);value=model%metric=='precomputed'.and..not.allocated(model%metric_object)
   type is(radius_neighbors_classifier);value=model%metric=='precomputed'
   type is(radius_neighbors_regressor);value=model%metric=='precomputed'
   end select

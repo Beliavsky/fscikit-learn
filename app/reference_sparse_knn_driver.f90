@@ -64,6 +64,7 @@ program reference_sparse_knn_driver
     end select
   end select
   weight_name='uniform';if(weights==1)weight_name='distance'
+  reg%algorithm='brute';clf%algorithm='brute'
   reg%n_neighbors=k;reg%weights=weight_name;reg%metric=name;reg%p=power
   clf%n_neighbors=k;clf%weights=weight_name;clf%metric=name;clf%p=power
   if(training_kind>0)then

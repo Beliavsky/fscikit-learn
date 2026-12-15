@@ -8,6 +8,33 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+Supervised KNeighborsClassifier and KNeighborsRegressor now use fitted KDTree
+and BallTree engines, with sklearn defaults algorithm='auto' and leaf_size=30
+(2026-12-15). Dense predictions follow the selected backend; CSR fitting uses
+the brute fallback and tree/CSR queries retain Source rejections. Typed grid
+and randomized searches support algorithm, leaf_size, named metric parameters
+and metric objects, directly and through nested pipelines. Constructor-only
+clones preserve these controls; pairwise input tags honor object precedence.
+Mutable query/prediction methods retain metric-object work state, including
+sequential implicit CSR queries. Fixed-brute reference programs now request
+that algorithm explicitly.
+
+The checked fpm consumer passes 15 native suites and four guards. Raw sklearn
+1.6.1 comparisons cover all 7,296 direct configurations: 3,800 accepted /
+26,600 result groups and 3,496 matching rejections. Dense searches cover 256
+configurations: 176 accepted / 2,288 groups / 6,072 candidate-fold fits and
+80 matching rejections. All retained 128 graph searches pass as well. Exact
+discrete comparisons and 3e-10 relative/absolute floating tolerances pass;
+direct/KNN-search raw hashes differ within tolerance, while retained graph
+search hashes agree. No reference substitutions were used.
+
+Wide-CSR peak working set was 11,272,192 bytes; verified cleanup removed 594
+owned files / 623,463,623 logical bytes. Reproduce using
+validation/check_knn_algorithms.py. Radius estimator algorithm controls,
+Python get_params reflection, public CSR search fitting and n_jobs execution
+remain separate work. Estimator-name counts are unchanged; this addition
+extends existing sklearn estimators and adds no non-sklearn algorithm.
+
 Graph transformer constructor parameters now participate in nested grid and
 randomized searches (2026-12-15). Typed parameter values carry owned
 DistanceMetric objects and named metric parameter sets; Pipeline,

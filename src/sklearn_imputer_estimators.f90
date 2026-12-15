@@ -1,6 +1,7 @@
 ! sklearn 1.6.1 IterativeImputer estimator fit/predict/clone contracts.
 ! Original MIT native dispatch; underlying estimator BSD notices are retained.
 module sklearn_imputer_estimators
+ use sklearn_knn_search,only:reset_knn_fit
  use sklearn_linear_model,only:reset_ransac_fit
  use sklearn_common,only:dp,require
  use sklearn_transformer_protocol,only:dense_transformer
@@ -56,9 +57,8 @@ contains
    end block
   type is(kneighbors_regressor)
    block
-    type(kneighbors_regressor)::fresh
-    fresh%n_neighbors=model%n_neighbors;fresh%weights=model%weights;fresh%metric=model%metric;fresh%p=model%p
-    model=fresh
+    logical::handled
+    call reset_knn_fit(model,handled)
    end block
   type is(radius_neighbors_regressor)
    block

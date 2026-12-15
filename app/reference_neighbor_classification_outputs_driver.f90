@@ -13,7 +13,7 @@ program reference_neighbor_classification_outputs_driver
  do
   read(*,*,iostat=ios)n,p,t,m,matrix,self_query,score_mode,score_rank,k,power,metric,weights
   if(ios/=0)exit
-  model=fresh;allocate(x(n,p),y(n,t),q(m,p),truth(m,t),sw(m))
+  model=fresh;model%algorithm='brute';allocate(x(n,p),y(n,t),q(m,p),truth(m,t),sw(m))
   do i=1,n
    read(*,*)x(i,:),y(i,:)
   end do

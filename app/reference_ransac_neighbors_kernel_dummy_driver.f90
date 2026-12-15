@@ -18,7 +18,7 @@ program reference_ransac_neighbors_kernel_dummy_driver
  read(u,*)n,p,kind,rank,outputs,storage,seed,weighted,profile
  allocate(x(n,p),y(n,outputs),clean(n,outputs),w(n))
  do i=1,n;read(u,*)x(i,:),y(i,:),clean(i,:),w(i);enddo;close(u)
- knn%n_neighbors=3;radius%radius=4
+ knn%algorithm='brute';knn%n_neighbors=3;radius%radius=4
  if(profile==1)then
  knn%weights='distance';radius%weights='distance';knn%p=1;radius%p=1;radius%radius=2.5_dp
  else if(profile==2)then

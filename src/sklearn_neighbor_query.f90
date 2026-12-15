@@ -206,7 +206,7 @@ contains
   call query_rows(self,x=x,k=0,radius=radius,by_radius=.true.,distances=unused_d, &
    indices=unused_i,graph=graph,x_csr=x_csr,training_csr=training,sort_results=sort_results)
  end function
- subroutine state_knn(self,training,x,distances,indices,n_neighbors,exclude_self,allow_nan)
+ subroutine state_knn(self,training,x,distances,indices,n_neighbors,exclude_self,allow_nan,metric_state)
   class(neighbor_query_state),intent(in)::self
   real(dp),target,intent(in)::training(:,:)
   real(dp),target,optional,intent(in)::x(:,:)
@@ -214,8 +214,9 @@ contains
   integer,allocatable,intent(out)::indices(:,:)
   integer,intent(in)::n_neighbors
   logical,optional,intent(in)::exclude_self,allow_nan
+  type(distance_metric),optional,intent(inout)::metric_state
   type(csr_matrix)::unused
-  call query_rows(self,training,x,n_neighbors,0._dp,.false.,exclude_self,distances,indices,unused,allow_nan=allow_nan)
+  call query_rows(self,training,x,n_neighbors,0._dp,.false.,exclude_self,distances,indices,unused,allow_nan=allow_nan,metric_state=metric_state)
  end subroutine
  function state_radius(self,training,x,radius,exclude_self,sort_results,allow_nan)result(graph)
   class(neighbor_query_state),intent(in)::self
@@ -229,16 +230,17 @@ contains
   integer,allocatable::unused_i(:,:)
   call query_rows(self,training,x,0,radius,.true.,exclude_self,unused_d,unused_i,graph,sort_results,allow_nan)
  end function
- subroutine state_knn_csr(self,training,x,distances,indices,n_neighbors)
+ subroutine state_knn_csr(self,training,x,distances,indices,n_neighbors,metric_state)
   class(neighbor_query_state),intent(in)::self
   real(dp),target,intent(in)::training(:,:)
   type(csr_matrix),target,intent(in)::x
   real(dp),allocatable,intent(out)::distances(:,:)
   integer,allocatable,intent(out)::indices(:,:)
   integer,intent(in)::n_neighbors
+  type(distance_metric),optional,intent(inout)::metric_state
   type(csr_matrix)::unused
   call query_rows(self,training,k=n_neighbors,radius=0._dp,by_radius=.false.,distances=distances, &
-   indices=indices,graph=unused,x_csr=x)
+   indices=indices,graph=unused,x_csr=x,metric_state=metric_state)
  end subroutine
  function state_radius_csr(self,training,x,radius,sort_results)result(graph)
   class(neighbor_query_state),intent(in)::self
@@ -554,7 +556,7 @@ contains
   if(by_radius)then
    graph%indices=columns(:used);graph%data=values(:used)
   end if
-  if(present(metric_state).and.allocated(self%object_))metric_state=object_working
+  if(present(metric_state).and.allocated(self%object_).and.self%method=='brute')metric_state=object_working
   call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
  contains
   subroutine sparse_point(matrix,at,vector)

@@ -27,6 +27,7 @@ program reference_supervised_neighbor_queries
     end do
     sx=csr_from_dense(x,store_zeros=metric=='precomputed');sq=csr_from_dense(q,store_zeros=metric=='precomputed')
     kc=kc_empty;kr=kr_empty;rc=rc_empty;rr=rr_empty
+    kc%algorithm='brute';kr%algorithm='brute'
     select case(model)
     case(0)
       kc%metric=metric;kc%p=power

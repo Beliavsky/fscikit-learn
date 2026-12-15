@@ -27961,3 +27961,55 @@ passed package/binaries reused after the string expectation correction.
 API, coverage and BSD/MIT notices updated. Dense search scope explicit; public
 CSR search fit, Python get_params and n_jobs policy remain outside this adapter.
 Broad sklearn translation goal remains active. This addition is ready to commit.
+
+2026-12-15 next addition after 7b82ae88 (previous goal turn: progress):
+Current tree had only protected user scratch files untracked. Found supervised
+K-neighbor fit paths hard-coded brute despite shared KDTree/BallTree engines.
+Added public algorithm=auto and leaf_size=30, dense prediction routing through
+fitted tree engines, brute-only class-mode guards/mutations, typed KNN search
+controls, and constructor-only clone reset preserving named/object metrics.
+Corrected KNN pairwise input tags to honor object precedence in both search
+registries and the shared protocol. Mutable CSR object queries retain their
+fitted metric context through shared query adapters. Retained fixed-brute
+reference apps/tests now request brute explicitly to match their Python source
+fixtures; the new raw grid separately tests auto/KD/Ball/brute behavior.
+Preparing full dense/CSR, scalar/joint, named/object query/prediction grid and
+plain/nested grid/randomized model-selection reference comparisons.
+
+2026-12-15 KNN smoke checkpoint: 15 native suites and four guards pass.
+Initial 198-case smoke evaluated 104 Source-accepted cases and found four
+unexpected entries: two infinity-alias legacy regression fallback errors and
+two implicit CSR Mahalanobis sequence differences. Preserved initial package
+and raw failure reports. Added alias prediction routing to fitted engines,
+explicit mutable KNN/nearest query and regressor prediction interfaces, and
+mutable dense/None classifier context adapters. Read-only CSR-object queries
+copy the current fitted context. Native regression pins Source case6549.
+Source inspection showed uniform predict_proba calls _adjusted_metric before
+its brute-backend guard; restored that ordering for probability wrappers while
+keeping predict/score adjustment on the fitted brute path. Raw metadata now
+also checks remaining public p after sequential responses. No cases dropped.
+
+2026-12-15 KNN full-grid checkpoint:
+Rebuilt 15 suites PASS, revised 198-config smoke PASS (104 accepted /728 groups,
+94 matching rejects). Full7296 raw grid evaluated3800 Source-accepted cases;
+20 entries rejected valid dense-fit/CSR-query p/infinity aliases after auto
+selected brute. Other accepted outputs, state progression and public-p metadata
+matched. Fixed sparse_metric normalization: p uses fitted Minkowski exponent
+without Euclidean dispatch substitution, infinity maps to Chebyshev. Added
+positive native auto-fallback CSR alias regressions. Full failure evidence
+preserved; no fixtures dropped. Rebuilding before fresh full validation.
+
+2026-12-15 Supervised KNN backend addition completed:
+15 checked native suites / four isolated guards PASS. Full raw sklearn1.6.1
+direct7296:3800 accepted /26600 groups /3496 matching rejections PASS.
+Dense direct+nested Grid/Randomized search256:176 accepted /2288 groups /
+6072 candidate-fold fits /80 matching rejections PASS. Retained graph search128:
+86 accepted /1118 groups /42 matching rejections PASS (numeric hashes equal).
+Direct/search hashes differ within3e-10 float tolerance; discrete fields exact.
+No fixtures dropped or reference substitutions. All597 package fingerprints
+verified. WideCSR peak11272192 bytes below64MiB;48GB dense design avoided.
+Owned root/descendants verified no reparse points; removed594 files /
+623463623 logical bytes at fsklearn-knn-algorithms-m5rdfe5m. Compact ignored
+reports retained, including earlier diagnostic evidence. API byte-preserving
+update and coverage insertion document limits; Source attribution retained.
+Broad translation goal remains active. Preparing local commit; no push.

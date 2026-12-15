@@ -9,6 +9,7 @@ program reference_neighbor_regression_invalid_driver
  real(dp),allocatable::matrix(:,:),vector(:)
  integer::i,which
  character(24)::arg
+ knn%algorithm='brute'
  call get_command_argument(1,arg);read(arg,*)which
  do i=1,12
   x(i,:)=[sin(real(i,dp)),cos(.7_dp*i)];y(i,:)=[real(i,dp),-real(i,dp)]

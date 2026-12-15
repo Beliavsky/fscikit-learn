@@ -2,6 +2,7 @@
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
   use sklearn_density,only:kernel_density
+  use sklearn_knn_search,only:reset_knn_fit
   use sklearn_imputer_estimators,only:imputer_estimator_supported,clone_imputer_estimator
   use sklearn_sgd_clone,only:reset_sgd_fit
   use sklearn_mlp_adapters,only:reset_mlp_fit
@@ -219,6 +220,7 @@ contains
     logical,intent(out)::handled
     integer::i
     class(*),allocatable::cloned
+    call reset_knn_fit(model,handled);if(handled)return
     call reset_imputer_fit(model,handled);if(handled)return
     call reset_kernel_feature(model,handled);if(handled)return
     call reset_kmeans_fit(model,handled);if(handled)return

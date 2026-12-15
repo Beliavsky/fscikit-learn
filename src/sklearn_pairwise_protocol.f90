@@ -27,8 +27,8 @@ contains
   type is(mds);value=model%dissimilarity=='precomputed'
   type is(spectral_embedding);value=any(model%affinity==[character(32)::'precomputed','precomputed_nearest_neighbors'])
   type is(tsne);value=model%metric=='precomputed'
-  type is(kneighbors_classifier);value=model%metric=='precomputed'
-  type is(kneighbors_regressor);value=model%metric=='precomputed'
+  type is(kneighbors_classifier);value=model%metric=='precomputed'.and..not.allocated(model%metric_object)
+  type is(kneighbors_regressor);value=model%metric=='precomputed'.and..not.allocated(model%metric_object)
   type is(radius_neighbors_classifier);value=model%metric=='precomputed'
   type is(radius_neighbors_regressor);value=model%metric=='precomputed'
   type is(kneighbors_transformer);value=model%bridge_pairwise()

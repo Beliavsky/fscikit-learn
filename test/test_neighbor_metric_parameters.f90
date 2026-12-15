@@ -20,6 +20,7 @@ program test_neighbor_metric_parameters
  do i=1,9;x(i,:)=[.2_dp*i,real(mod(i,4),dp),.1_dp*i*i];end do
  q=x(:2,:);precision=0
  precision(1,1)=1;precision(2,2)=.5_dp;precision(3,3)=.25_dp
+ kc%algorithm='brute';kr%algorithm='brute'
  call get_command_argument(1,guard)
  if(guard=='weighted_kd')then
   nn%algorithm='kd_tree';nn%metric_params%w=[1._dp,2._dp,3._dp]

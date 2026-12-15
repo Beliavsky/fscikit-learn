@@ -15,6 +15,7 @@ program test_supervised_neighbor_queries
   integer,allocatable::ids(:,:)
   integer::labels(4)
   character(32)::guard
+  kc%algorithm='brute';kr%algorithm='brute'
   call get_command_argument(1,guard)
   if(guard=='unfitted_k')then
     call kc%kneighbors(distances=d,indices=ids)

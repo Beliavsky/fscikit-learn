@@ -38,6 +38,7 @@ program reference_neighbor_parameter_outputs
       end do
     end do
     kc=kc_empty;kr=kr_empty;rc=rc_empty;rr=rr_empty
+    kc%algorithm='brute';kr%algorithm='brute'
     sx=csr_from_dense(x);sq=csr_from_dense(q)
     configured=parameter_values(parameter_case,p)
     score=ieee_value(0._dp,ieee_quiet_nan)

@@ -13,6 +13,7 @@ program reference_neighbor_outputs_driver
   read(*,*,iostat=ios)n,p,t,m,family,matrix,self_query,score_mode,score_rank,k,radius,power,metric,weights
   if(ios/=0)exit
   knn=fresh_k;rad=fresh_r
+  knn%algorithm='brute'
   allocate(x(n,p),y(n,t),q(m,p),truth(m,t),sw(m))
   do i=1,n
    read(*,*)x(i,:),y(i,:)

@@ -26409,3 +26409,62 @@ package inputs. Peak working set was 11,264,000 bytes, below 64 MiB; cleanup
 removed 439 files / 534,068,020 logical bytes. One initial guard expectation
 used the wrong negative-count diagnostic wording; the expectation was fixed
 and the passed package was reused without changing compiled inputs/binaries.
+
+
+### Supervised K-neighbor backends and constructor controls (2026-12-15)
+
+KNeighborsClassifier and KNeighborsRegressor expose `algorithm='auto'` and
+`leaf_size=30`. Their supported algorithm names are `auto`, `brute`, `kd_tree`
+and `ball_tree`. Fitting stores the selected engine in
+`model%search_%fit_method_`; dense tree predictions query the fitted KDTree or
+BallTree. Constructor changes after fitting retain the existing geometry until
+an explicit refit. Sparse CSR fitting retains sklearn's brute fallback, while
+CSR queries against a fitted tree are rejected. Scalar uniform classification
+with metric objects uses tree queries when a tree is fitted; the existing
+Source brute class-mode restriction remains explicit.
+
+Earlier native KNN fitting always forced brute. Set `algorithm='brute'` to keep
+that algorithm choice for existing programs or fixed-brute reference captures.
+The new default follows sklearn's automatic selection policy, including the
+integer sample-count cutoff. Brute-only class-mode reductions use the actual fitted method. Predict/score
+parameter adjustment follows that path; uniform probability calls adjust named
+parameters before checking the backend, following Source ordering.
+
+`set_search_params` accepts KNN `n_neighbors`, `weights`, `metric`, `p`,
+`algorithm`, `leaf_size` and `metric_params`, including nested Pipeline paths.
+Typed DistanceMetric and neighbor_metric_parameters values use the existing
+`param(...)` overloads. A named metric clears an object override; `param()`
+clears metric parameters. KNN pairwise input tags honor object precedence even
+when the retained text metric name is precomputed. Composition/search/imputer
+clones preserve all constructor controls and owned metric parameters/objects,
+while clearing fitted targets, query engines and trees.
+
+Checked validation passes 15 native suites and four isolated guards, 7,296
+raw sklearn 1.6.1 direct configurations (3,800 accepted / 26,600 result groups;
+3,496 matching rejections), and 256 dense search configurations (176 accepted /
+2,288 result groups / 6,072 candidate-fold fits; 80 matching rejections).
+The retained 128 graph-search configurations also pass. Discrete fields compare
+exactly; floating fields use 3e-10 relative/absolute tolerance with matching
+NaNs. Direct and KNN-search raw numeric hashes differ within that tolerance;
+the retained graph-search hashes agree. No reference substitutions are used.
+Radius estimator algorithm controls, Python get_params reflection, public CSR
+search fitting and execution-policy n_jobs remain separate work.
+
+
+The new `kneighbors_mutable` overloads on NearestNeighbors and both supervised
+KNN types, and `predict_mutable` / `predict_matrix_mutable` on the regressor,
+retain fitted metric-object work state across calls, including implicit CSR
+training queries. Existing classifier mutable prediction/probability/score
+methods also retain that state. Read-only methods evaluate an owned working
+snapshot. A sequential implicit CSR Mahalanobis regression pins the fitted
+work-buffer behavior; CSR query aliases `p` and `infinity` are normalized while
+preserving their fitted exponent and dispatch semantics.
+
+Reproduce with `validation/check_knn_algorithms.py`. It builds a checked fpm
+consumer; `--reuse-existing` requires exact package, source and executable
+fingerprints. Compact reports remain in `validation/results/knn_algorithms`.
+The completed run verified 597 package inputs. The wide-CSR probe peaked at
+11,272,192 bytes, below 64 MiB, while avoiding a 48 GB dense feature matrix.
+Verified cleanup removed 594 owned files / 623,463,623 logical bytes. Builds
+used bounds checks, backtraces and invalid/zero/overflow floating-point traps;
+this run does not establish optimized-build coverage.

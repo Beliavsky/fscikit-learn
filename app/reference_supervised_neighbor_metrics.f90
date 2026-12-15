@@ -33,6 +33,7 @@ program reference_supervised_neighbor_metrics
       end do
     end do
     kc=kc_empty;kr=kr_empty;rc=rc_empty;rr=rr_empty
+    kc%algorithm='brute';kr%algorithm='brute'
     score=ieee_value(0._dp,ieee_quiet_nan)
     select case(model)
     case(0)

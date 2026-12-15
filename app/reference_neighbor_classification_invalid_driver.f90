@@ -10,6 +10,7 @@ program reference_neighbor_classification_invalid_driver
  integer::y(12,3),i,j,which
  integer,allocatable::prediction(:),matrix(:,:)
  character(16)::arg
+ model%algorithm='brute'
  call get_command_argument(1,arg);read(arg,*)which
  do i=1,12
   x(i,:)=[sin(real(i,dp)),cos(.7_dp*i)];y(i,:)=[mod(i,2),mod(i+1,2),mod(i,2)]
