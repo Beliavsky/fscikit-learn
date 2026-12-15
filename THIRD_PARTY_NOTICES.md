@@ -5903,3 +5903,16 @@ validation; only the nan_euclidean feature tag permits NaNs.
 The weighted classification mode follows sklearn 1.6.1 utils/extmath.py:
 masked per-class sums, encoded-zero initialization and NaN-propagating
 maximum counts. Its existing sklearn BSD notice is retained.
+
+
+### Configured DistanceMetric neighbor objects
+
+Original MIT typed adapters expose existing attributed sklearn DistanceMetric
+objects to fitted nearest-neighbor and supervised K/radius interfaces. Reduced
+keys, metric snapshots, object tree validation and dispatch follow sklearn
+1.6.1 neighbors/_base.py, _classification.py, _regression.py and the binary
+KD/Ball tree templates. Kernels retain their sklearn/SciPy BSD notices. The
+brute radius and optimized scalar/uniform classifier object rejections are
+retained Source API behavior. No non-sklearn algorithm or external kernel body
+is added. Native scalar/reduced bridges preserve the existing operation order
+and avoid distance-root round trips before selection.

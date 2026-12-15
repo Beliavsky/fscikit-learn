@@ -28,6 +28,9 @@ module sklearn_distance_metrics
   generic::pairwise=>pair_dd,pair_ds,pair_sd,pair_ss
   procedure::dist_to_rdist
   procedure::rdist_to_dist
+  procedure::parameter_copy
+  procedure::point_reduced
+  procedure::exponent
   procedure::type_name
   procedure::undefined_pairs
  end type
@@ -167,6 +170,30 @@ contains
    end do
   end do
  end function
+ ! Internal scalar bridge for fitted tree engines. Preserve the exact
+ ! DistanceMetric operation order, parameter checks and reduced keys.
+ real(dp)function point_reduced(self,u,v)result(value)
+  class(distance_metric),intent(in)::self
+  real(dp),intent(in)::u(:),v(:)
+  type(distance_metric)::working
+  real(dp),allocatable::values(:,:)
+  working=self%parameter_copy()
+  values=working%pairwise(reshape(u,[1,size(u)]),reshape(v,[1,size(v)]),reduced=.true.)
+  value=values(1,1)
+ end function
+ function parameter_copy(self)result(value)
+  class(distance_metric),intent(in)::self
+  type(distance_metric)::value
+  value%kind=self%kind;value%power=self%power;value%callback=>self%callback
+  if(allocated(self%weights))value%weights=self%weights
+  if(allocated(self%variance))value%variance=self%variance
+  if(allocated(self%precision))value%precision=self%precision
+  if(allocated(self%buffer))value%buffer=spread(0._dp,1,size(self%buffer))
+ end function
+ real(dp)function exponent(self)result(value)
+  class(distance_metric),intent(in)::self
+  value=self%power
+ end function
  function type_name(self)result(name)
   class(distance_metric),intent(in)::self
   character(32)::name
@@ -250,49 +277,59 @@ contains
    point=a%dense(i,:)
   end if
  end subroutine
- function pair_dd(self,x,y)result(d)
+ function pair_dd(self,x,y,reduced,symmetric,rows)result(d)
   class(distance_metric),intent(inout)::self
   real(dp),target,intent(in)::x(:,:)
   real(dp),target,optional,intent(in)::y(:,:)
+  logical,optional,intent(in)::reduced,symmetric
+  logical::same
+  integer,optional,intent(in)::rows(2)
   real(dp),allocatable::d(:,:)
   type(row_view)::a,b
   a%dense=>x;a%n=size(x,1);a%p=size(x,2);b=a
   if(present(y))then
    b%dense=>y;b%n=size(y,1);b%p=size(y,2)
   end if
-  d=compute(self,a,b,associated(a%dense,b%dense))
+  same=associated(a%dense,b%dense);if(present(symmetric))same=same.and.symmetric
+  d=compute(self,a,b,same,reduced,rows)
  end function
- function pair_ss(self,x,y)result(d)
+ function pair_ss(self,x,y,reduced,rows)result(d)
   class(distance_metric),intent(inout)::self
   type(csr_matrix),target,intent(in)::x
   type(csr_matrix),target,optional,intent(in)::y
+  logical,optional,intent(in)::reduced
+  integer,optional,intent(in)::rows(2)
   real(dp),allocatable::d(:,:)
   type(row_view)::a,b
   a%sparse=>x;a%n=x%n_rows;a%p=x%n_cols;b=a
   if(present(y))then
    b%sparse=>y;b%n=y%n_rows;b%p=y%n_cols
   end if
-  d=compute(self,a,b,associated(a%sparse,b%sparse))
+  d=compute(self,a,b,associated(a%sparse,b%sparse),reduced,rows)
  end function
- function pair_ds(self,x,y)result(d)
+ function pair_ds(self,x,y,reduced,rows)result(d)
   class(distance_metric),intent(inout)::self
   real(dp),target,intent(in)::x(:,:)
   type(csr_matrix),target,intent(in)::y
+  logical,optional,intent(in)::reduced
+  integer,optional,intent(in)::rows(2)
   real(dp),allocatable::d(:,:)
   type(row_view)::a,b
   a%dense=>x;a%n=size(x,1);a%p=size(x,2)
   b%sparse=>y;b%n=y%n_rows;b%p=y%n_cols
-  d=compute(self,a,b,.false.)
+  d=compute(self,a,b,.false.,reduced,rows)
  end function
- function pair_sd(self,x,y)result(d)
+ function pair_sd(self,x,y,reduced,rows)result(d)
   class(distance_metric),intent(inout)::self
   type(csr_matrix),target,intent(in)::x
   real(dp),target,intent(in)::y(:,:)
+  logical,optional,intent(in)::reduced
+  integer,optional,intent(in)::rows(2)
   real(dp),allocatable::d(:,:)
   type(row_view)::a,b
   a%sparse=>x;a%n=x%n_rows;a%p=x%n_cols
   b%dense=>y;b%n=size(y,1);b%p=size(y,2)
-  d=compute(self,a,b,.false.)
+  d=compute(self,a,b,.false.,reduced,rows)
  end function
  subroutine mask(a,i,values)
   type(row_view),intent(in)::a
@@ -305,13 +342,18 @@ contains
    do k=a%sparse%indptr(i),a%sparse%indptr(i+1)-1;values(a%sparse%indices(k))=.true.;end do
   end if
  end subroutine
- function compute(self,a,b,same)result(d)
+ function compute(self,a,b,same,reduced,rows)result(d)
   class(distance_metric),intent(inout)::self
   type(row_view),intent(in)::a,b
   logical,intent(in)::same
-  real(dp)::d(a%n,b%n),u(a%p),v(a%p),value,tmp,den,tt,neq,hu(2),hv(2)
+  logical,optional,intent(in)::reduced
+  integer,optional,intent(in)::rows(2)
+  logical::use_reduced,mirror
+  real(dp),allocatable::d(:,:)
+  real(dp)::u(a%p),v(a%p),value,tmp,den,tt,neq,hu(2),hv(2)
   logical::mu(a%p),mv(a%p),sparse,unsafe,modes(size(ieee_all)),flags(size(ieee_all))
-  integer::i,j,k,l,first
+  integer::i,j,k,l,first,first_row,last_row,at
+  use_reduced=.false.;if(present(reduced))use_reduced=reduced
   call require(self%kind>0,'DistanceMetric is uninitialized')
   call check_view(a,.false.);call check_view(b,.false.);call require(a%p==b%p,'distance feature counts differ')
   if(size(self%weights)>0)call require(size(self%weights)==a%p,'Minkowski weight count differs from features')
@@ -319,19 +361,27 @@ contains
   if(self%kind==23)call require(size(self%precision,1)==a%p,'Mahalanobis V/VI size differs from features')
   sparse=associated(a%sparse).or.associated(b%sparse)
   if(self%kind==9.and..not.sparse)call require(a%p==2,'dense haversine requires two features')
+  first_row=1;last_row=a%n
+  if(present(rows))then
+   first_row=rows(1);last_row=rows(2)
+   call require(first_row>=1.and.last_row>=first_row.and.last_row<=a%n,'DistanceMetric row range is invalid')
+  end if
+  mirror=same.and..not.present(rows)
+  allocate(d(last_row-first_row+1,b%n))
   call quiet(modes,flags)
   if(allocated(self%undefined))deallocate(self%undefined)
-  allocate(self%undefined(a%n,b%n));self%undefined=.false.
-  do i=1,a%n
+  allocate(self%undefined(size(d,1),b%n));self%undefined=.false.
+  do i=first_row,last_row
+   at=i-first_row+1
    call get_row(a,i,u);call mask(a,i,mu)
    if(self%kind==9)call haversine_point(a,i,sparse,hu)
-   first=1;if(same)first=i
+   first=1;if(mirror)first=i
    do j=first,b%n
     call get_row(b,j,v);call mask(b,j,mv)
     if(self%kind==9)call haversine_point(b,j,sparse,hv)
     value=0
     if(sparse.and..not.any(self%kind==[9,10,25]))then
-     value=csr_point(self,a,b,i,j)
+     value=csr_point(self,a,b,i,j,use_reduced)
     else
     select case(self%kind)
     case(3,4,5,6,22)
@@ -350,14 +400,15 @@ contains
       end select
      end do
      call check_reduced(value)
-     value=self%rdist_to_dist(value)
+     if(.not.use_reduced)value=self%rdist_to_dist(value)
     case(9)
      tmp=sin(.5_dp*(hu(1)-hv(1)));den=sin(.5_dp*(hu(2)-hv(2)))
-     value=2*asin(sqrt(tmp*tmp+cos(hu(1))*cos(hv(1))*den*den))
+     value=tmp*tmp+cos(hu(1))*cos(hv(1))*den*den
+     if(.not.use_reduced)value=2*asin(sqrt(value))
     case(10:21)
      if(self%kind==10.and.sparse)then
-      value=bray_csr(a,b,i,j,unsafe);self%undefined(i,j)=unsafe
-      if(same)self%undefined(j,i)=unsafe
+      value=bray_csr(a,b,i,j,unsafe);self%undefined(at,j)=unsafe
+      if(mirror)self%undefined(j,i)=unsafe
      else
       value=extended_distance(u,v,self%kind,associated(a%sparse),associated(b%sparse),mu,mv)
      end if
@@ -368,7 +419,7 @@ contains
       do l=1,a%p;tmp=tmp+self%precision(k,l)*self%buffer(l);end do
       value=value+tmp*self%buffer(k)
      end do
-     call check_reduced(value);value=sqrt(value)
+     call check_reduced(value);if(.not.use_reduced)value=sqrt(value)
     case(24)
      tt=count(u/=0.and.v/=0);neq=count((u/=0).neqv.(v/=0))
      value=(neq-tt+a%p)/(neq+a%p)
@@ -383,15 +434,16 @@ contains
     end select
     end if
     call require(value/=-1,'DistanceMetric returned the reserved Cython error value -1')
-    d(i,j)=value;if(same)d(j,i)=value
+    d(at,j)=value;if(mirror)d(j,at)=value
    end do
   end do
   call restore(modes,flags)
  end function
- real(dp)function csr_point(self,a,b,row_a,row_b)result(value)
+ real(dp)function csr_point(self,a,b,row_a,row_b,use_reduced)result(value)
   class(distance_metric),intent(inout)::self
   type(row_view),intent(in)::a,b
   integer,intent(in)::row_a,row_b
+  logical,intent(in)::use_reduced
   integer::i,j,ei,ej,ix,jx,column,k,l
   real(dp)::x,y,d,den,tt,neq,tmp
   logical::matched,bu,bv,unsafe
@@ -439,8 +491,8 @@ contains
    end select
   end do
   select case(self%kind)
-  case(3,22);call check_reduced(value);value=sqrt(value)
-  case(6);value=value**(1._dp/self%power)
+  case(3,22);call check_reduced(value);if(.not.use_reduced)value=sqrt(value)
+  case(6);if(.not.use_reduced)value=value**(1._dp/self%power)
   case(13);value=value/a%p
   case(14);value=neq/(2*tt+neq)
   case(15)
@@ -456,7 +508,7 @@ contains
     do l=1,a%p;tmp=tmp+self%precision(k,l)*self%buffer(l);end do
     value=value+tmp*self%buffer(k)
    end do
-   call check_reduced(value);value=sqrt(value)
+   call check_reduced(value);if(.not.use_reduced)value=sqrt(value)
   case(24);value=(neq-tt+a%p)/(neq+a%p)
   end select
  end function

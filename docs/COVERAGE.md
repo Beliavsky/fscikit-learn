@@ -8,6 +8,11 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+Configured DistanceMetric instances now reach direct nearest-neighbor and
+supervised K/radius interfaces, with owned fitted snapshots, dense/CSR K
+queries and Source-compatible object trees and rejections. The detailed
+2026-12-15 entry below records validation and sparse Bray-Curtis limits.
+
 NearestNeighbors and the four supervised K/radius estimators now support
 correlation, yule and nan_euclidean through brute pairwise fallback engines.
 NaN features follow the live nan_euclidean validation tag while fitted metric
@@ -34739,3 +34744,72 @@ wide memory/Source checks. A separately compiled prior committed module remains
 the fitting baseline. Existing direct fit-history/stopping differences are
 reported without changing Source expected arrays or tolerances. Complete
 owned-workspace cleanup and independent post-cleanup/post-commit audits apply.
+
+
+## Configured DistanceMetric neighbor objects (2026-12-15)
+
+Direct NearestNeighbors and the four supervised K/radius types accept an owned
+`metric_object` constructor field using the existing DistanceMetric factory.
+This exposes configured Minkowski weights/exponents, SEuclidean variance,
+Mahalanobis covariance/precision and callback kernels through the sklearn
+object-metric route. It adds no estimator name or non-sklearn algorithm.
+Named `metric_params` dictionaries and general shared-estimator object parameter
+reflection/search remain separate API gaps.
+
+Fitting retains parameter snapshots; replacing the constructor object does not
+replace the fitted kernel. Object `auto` selects brute search. CSR object fits
+force brute even when a tree was requested, and support dense, CSR and implicit
+K queries/graphs without a dense training design. Explicit dense KD/Ball trees
+retain Source object-type compatibility, including Minkowski p below one.
+Weighted Minkowski KD node bounds omit weights while leaf distances retain
+them, matching Source, including radius results beyond the requested radius.
+
+The query path selects reduced keys before converting distances, clamps selected
+negative brute keys as Source does, and evaluates asymmetric callbacks without
+imposing pairwise symmetry. Row-range pairwise evaluation retains the original
+feature storage while limiting distance blocks. A 1024-training/1025-query
+regression verifies defined Bray-Curtis next-row reads across a block boundary
+for both dense and CSR queries; the previous slicing implementation returned
+1/3 where Source returned 1/2.
+
+Source restrictions remain explicit: object brute radius queries reject, as do
+explicit scalar/uniform K-classifier predictions through optimized class mode.
+Empty global CSR query buffers and sparse queries to fitted dense trees retain
+their rejection behavior. Callback targets must outlive all fitted copies.
+Tree scalar bridges copy metric parameters per evaluation; high-dimensional
+object-tree performance and memory equivalence are not claimed.
+
+Sparse Bray-Curtis also contains upstream reads outside the visible input
+allocation. These do not define portable numerical results. The native query
+path uses mathematical Bray-Curtis only for these marked pairs, preserving
+Source behavior for defined reads. All original cases remain in the raw corpus,
+with separate difference records and 77 paired defined-boundary fixtures.
+There are 75 accepted configurations affected by these undefined Source reads
+and 60 differing result groups in each build profile. They are excluded from
+strict Source parity claims, not silently replaced in the reference results.
+
+Validation completed in fresh checked and five-module optimized consumers:
+
+- 25 native suites passed per profile, with dedicated object and retained guards.
+- Object queries: 6,905 configurations; 4,461 accepted, including 4,386 with
+  defined Source behavior; 2,444 matching rejections; 18,132 result groups.
+  Defined comparisons passed, and complete native outputs are bit-identical
+  between checked and optimized builds. Both block-boundary fixtures and all
+  64 p=0.5 object fixtures are retained in this inventory.
+- Object predictions/probabilities/scores: 5,376 configurations, 2,520 accepted,
+  and 15,120 result groups; complete Source/native hashes match in both profiles.
+- Retained fallback grids passed 5,248 query and 10,752 prediction result groups.
+  The ten-metric grids passed 7,524 query and 23,040 prediction groups bit for bit.
+- Legacy regression/classification passed 23,088 / 17,320 groups with no
+  differences. Sparse validation passed 2,735 fixtures, 6,420 groups and 1,130
+  Source rejections per profile.
+- Wide CSR memory checks passed: checked peak 20,512,768 bytes, optimized peak
+  20,074,496 bytes, under the 128 MiB gate while avoiding the 48 GB dense design.
+- Audit verified 613 input hashes and 173 evidence files. Owned cleanup removed
+  643 files and 1,021,525,236 logical bytes. Compact reports remain under
+  `validation/results/neighbor_metric_objects`.
+
+The package remains MIT with retained sklearn/SciPy/NumPy BSD attribution.
+Breadth stays 225 public native types / 207 sklearn 1.6.1 estimator-name
+counterparts. Overall method/parameter/storage/numerical completeness remains
+unmeasured; the broader translation and documented gaps remain unfinished.

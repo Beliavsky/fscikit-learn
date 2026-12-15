@@ -2,6 +2,7 @@
 ! Native owned storage and scalar query adapters are MIT; see notices.
 module sklearn_neighbor_tree
  use sklearn_common,only:dp,require,check_x
+ use sklearn_distance_metrics,only:distance_metric
  use sklearn_tree_partition,only:partition_node
  use sklearn_neighbor_selection,only:neighbor_heap_push,neighbor_simultaneous_sort
  use sklearn_pairwise_reductions,only:row_distance
@@ -16,6 +17,7 @@ module sklearn_neighbor_tree
   integer,allocatable::order(:),spans(:,:)
   integer::kind=3
   real(dp)::power=2
+  type(distance_metric),allocatable::object_
  contains
   procedure::fit=>tree_fit
   procedure::query=>tree_query
@@ -23,12 +25,13 @@ module sklearn_neighbor_tree
   procedure::get_arrays=>tree_arrays
  end type
 contains
- subroutine tree_fit(self,x,metric,p,leaf_size)
+ subroutine tree_fit(self,x,metric,p,leaf_size,metric_object)
   class(neighbor_kd_tree),intent(inout)::self
   real(dp),intent(in)::x(:,:)
   character(*),optional,intent(in)::metric
   real(dp),optional,intent(in)::p
   integer,optional,intent(in)::leaf_size
+  type(distance_metric),optional,intent(in)::metric_object
   character(16)::name
   integer::leaf,n,ratio,levels,nodes,i
   logical::modes(size(ieee_all)),flags(size(ieee_all))
@@ -36,6 +39,12 @@ contains
   self%power=2;if(present(p))self%power=p
   call require(.not.ieee_is_nan(self%power),'KD tree p is NaN')
   call require(self%power>0,'KD tree p must be positive')
+  if(allocated(self%object_))deallocate(self%object_)
+  if(present(metric_object))then
+    call require(any(metric_object%type_name()==[character(32)::'EuclideanDistance64','ManhattanDistance64','ChebyshevDistance64','MinkowskiDistance64']), &
+      'metric object is not valid for KDTree')
+    allocate(self%object_,source=metric_object%parameter_copy());self%power=metric_object%exponent()
+  else
   select case(name)
   case('euclidean','l2');self%kind=3;self%power=2
   case('manhattan','cityblock','l1');self%kind=4;self%power=1
@@ -48,6 +57,7 @@ contains
    if(.not.ieee_is_finite(self%power))self%kind=5
   case default;call require(.false.,'unsupported KD tree metric')
   end select
+  end if
   leaf=30;if(present(leaf_size))leaf=leaf_size
   call require(leaf>0,'KD tree leaf size must be positive')
   n=size(x,1);levels=1;ratio=max(1,(n-1)/leaf)
@@ -83,6 +93,9 @@ contains
  real(dp)function actual_distance(self,reduced)result(value)
   class(neighbor_kd_tree),intent(in)::self
   real(dp),intent(in)::reduced
+  if(allocated(self%object_))then
+   value=self%object_%rdist_to_dist(reduced);return
+  end if
   value=reduced
   if(self%kind==3)value=sqrt(reduced)
   if(self%kind==6)value=reduced**(1._dp/self%power)
@@ -90,6 +103,9 @@ contains
  real(dp)function reduced_radius(self,radius)result(value)
   class(neighbor_kd_tree),intent(in)::self
   real(dp),intent(in)::radius
+  if(allocated(self%object_))then
+   value=self%object_%dist_to_rdist(radius);return
+  end if
   value=radius
   if(self%kind==3)value=radius*radius
   if(self%kind==6)value=radius**self%power
@@ -99,8 +115,26 @@ contains
   integer,intent(in)::node
   real(dp),intent(in)::point(:)
   real(dp),intent(out)::lower,upper
-  real(dp)::lo,hi,d
+  real(dp)::lo,hi,d,near(size(point)),far(size(point)),zero(size(point))
   integer::j
+  if(allocated(self%object_))then
+   zero=0
+   do j=1,size(point)
+    lo=self%bounds(1,node,j)-point(j);hi=point(j)-self%bounds(2,node,j)
+    near(j)=.5_dp*((lo+abs(lo))+(hi+abs(hi)));far(j)=max(abs(lo),abs(hi))
+   end do
+   if(self%object_%type_name()=='MinkowskiDistance64')then
+    ! Source KD bounds use p but omit the object's feature weights. Keep
+    ! weighted leaf distances; constructor-object dispatch permits this path.
+    lower=0;upper=0
+    do j=1,size(point)
+     lower=lower+near(j)**self%power;upper=upper+far(j)**self%power
+    end do
+   else
+    lower=self%object_%point_reduced(zero,near);upper=self%object_%point_reduced(zero,far)
+   end if
+   return
+  end if
   lower=0;upper=0
   do j=1,size(point)
    lo=self%bounds(1,node,j)-point(j);hi=point(j)-self%bounds(2,node,j)
@@ -116,6 +150,15 @@ contains
    end if
   end do
  end subroutine
+ real(dp)function point_distance(self,u,v)result(value)
+  class(neighbor_kd_tree),intent(in)::self
+  real(dp),intent(in)::u(:),v(:)
+  if(allocated(self%object_))then
+   value=self%object_%point_reduced(u,v)
+  else
+   value=row_distance(u,v,self%kind,self%power,.false.,.false.,.false.)
+  end if
+ end function
  subroutine check_query(self,point)
   class(neighbor_kd_tree),intent(in)::self
   real(dp),intent(in)::point(:)
@@ -149,7 +192,7 @@ contains
    if(lower>distances(1))return
    if(self%spans(node,3)==1)then
     do at=self%spans(node,1),self%spans(node,2)
-     id=self%order(at);value=row_distance(point,self%x(id,:),self%kind,self%power,.false.,.false.,.false.)
+     id=self%order(at);value=point_distance(self,point,self%x(id,:))
      call neighbor_heap_push(distances,indices,value,id)
     end do
    else
@@ -181,19 +224,21 @@ contains
    real(dp)::lo,hi,cutoff,value
    integer::at,id
    call node_bounds(self,node,point,lo,hi)
-   if(self%kind/=5)then
+   if(allocated(self%object_))then
+    lo=actual_distance(self,lo);hi=actual_distance(self,hi)
+   else if(self%kind/=5)then
     lo=lo**(1._dp/self%power);hi=hi**(1._dp/self%power)
    end if
    if(lo>radius)return
    if(hi<=radius)then
     do at=self%spans(node,1),self%spans(node,2)
      id=self%order(at);used=used+1;indices(used)=id
-     distances(used)=actual_distance(self,row_distance(point,self%x(id,:),self%kind,self%power,.false.,.false.,.false.))
+     distances(used)=actual_distance(self,point_distance(self,point,self%x(id,:)))
     end do
    else if(self%spans(node,3)==1)then
     cutoff=reduced_radius(self,radius)
     do at=self%spans(node,1),self%spans(node,2)
-     id=self%order(at);value=row_distance(point,self%x(id,:),self%kind,self%power,.false.,.false.,.false.)
+     id=self%order(at);value=point_distance(self,point,self%x(id,:))
      if(value<=cutoff)then
       used=used+1;indices(used)=id;distances(used)=actual_distance(self,value)
      end if

@@ -25992,3 +25992,80 @@ Successful full validation removed the owned build: 580 files /
 950,111,227 logical bytes. Compact reports and hashes remain. Existing MIT
 integration and upstream BSD notices are retained, with no estimator-name
 increase or non-sklearn algorithm added.
+
+
+## Configured neighbor DistanceMetric objects (2026-12-14)
+
+The direct nearest_neighbors and four supervised K/radius types accept an
+allocatable metric_object constructor field of type distance_metric. This
+adapts sklearn 1.6.1's metric=DistanceMetric instance route. The existing
+get_metric factory supplies feature weights, SEuclidean variance vectors,
+Mahalanobis covariance/precision matrices and callbacks. Named metric strings
+with metric_params dictionaries remain a separate API gap.
+
+```fortran
+use sklearn_common, only: dp
+use sklearn_neighbors, only: nearest_neighbors
+use sklearn_distance_metrics, only: get_metric
+type(nearest_neighbors) :: model
+model%metric_object = get_metric('seuclidean', v=[1.0_dp, 2.0_dp, 4.0_dp])
+call model%fit(x)
+call model%kneighbors(q, distances, indices)
+```
+
+An allocated object takes precedence over the text metric field. Fitting owns
+parameter snapshots; replacing the constructor object leaves the fitted
+kernel unchanged. Refit without an object restores ordinary named-metric
+behavior. Callback procedure targets must remain alive for all fitted copies,
+as for the existing native DistanceMetric interface. Parameter copies exclude
+transient pairwise diagnostics and initialize owned kernel scratch storage.
+
+Object algorithm='auto' selects brute force, matching the reference. Explicit
+KDTree/BallTree requests use Source type compatibility and the object's own
+exponent, weights and reduced-distance conversions. Unsupported tree/object
+types are errors. Dense-fit brute K queries accept nonempty CSR query storage;
+CSR object fitting forces brute search and supports dense, CSR and implicit K queries; sparse queries to fitted dense trees remain errors.
+Selection consumes reduced keys directly, avoiding root/power round trips
+before the heap. Asymmetric callback queries do not impose matrix symmetry.
+
+Source API restrictions are retained: brute radius queries reject metric
+objects, including the current supervised radius interfaces. Explicit scalar
+uniform K-classifier prediction/probability calls reject objects in Source's
+optimized class-mode path; implicit and multioutput K paths keep their own
+query/reduction dispatch. Configured object support does not imply support for
+the different named-metric metric_params route or graph-transformer types.
+
+Weighted Minkowski objects are accepted by Source's explicit KD-tree route,
+although its node bounds omit the weights while leaf distances retain them.
+The native object path preserves this behavior, including radius results
+whose distance can exceed the requested radius. Named weighted metric
+dictionaries remain a different constructor path.
+
+Sparse Bray-Curtis has an upstream exhausted-cursor defect. Reads still inside
+owned buffers retain the reference operation order. At reads beyond the
+allocation, native neighbor selection uses the mathematical Bray-Curtis
+distance instead of dereferencing foreign memory or feeding diagnostic NaNs
+to the heap. The raw reference corpus retains these cases and records their
+differences separately; they do not establish strict sklearn parity. Paired
+fixtures with defined storage reads exercise the same query/graph interfaces.
+The direct DistanceMetric pairwise interface keeps its existing undefined-pair
+diagnostics.
+
+Object brute queries stream distance blocks and retain CSR feature storage.
+Tree point bridges currently copy metric parameters per scalar evaluation;
+no high-dimensional object-tree memory or performance claim is made. General
+shared-estimator clone/search object parameters remain outside this direct API.
+
+Internal pairwise row-range evaluation retains the complete original feature
+allocation while limiting the output distance block. This preserves defined
+Bray-Curtis next-row reads across query-block boundaries without evaluating
+extra callback rows or densifying CSR designs. Explicit row-range evaluation
+does not mirror same-input matrices; direct pairwise calls without a range
+retain their previous symmetry semantics.
+
+Explicit KD/Ball trees also retain Source's acceptance of Minkowski metric
+objects with p below one, separately from named Minkowski validation. This
+preserves the Source algorithm behavior; it does not make such quasi-distances
+satisfy the triangle inequality or establish exact-neighbor guarantees.
+
+Validation completed 2026-12-15 in checked and five-module -O3 consumers: 25 native suites per profile; 6,905 raw query configurations; 5,376 prediction configurations. Defined Source query comparisons passed; 75 accepted sparse Bray-Curtis configurations retain explicit undefined-read limits and 60 differing groups per profile. Complete native query hashes match between profiles. All 15,120 prediction result groups match Source bit for bit in both profiles. The post-cleanup audit verified 613 inputs and 173 evidence files. Removed 643 owned files / 1,021,525,236 logical bytes. See COVERAGE.md for retained grids, memory measurements and remaining API scope.

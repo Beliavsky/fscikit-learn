@@ -2,6 +2,7 @@
 ! Native owned storage and scalar query adapters are MIT; see notices.
 module sklearn_neighbor_ball_tree
  use sklearn_common,only:dp,require,check_x
+ use sklearn_distance_metrics,only:distance_metric
  use sklearn_tree_partition,only:partition_node
  use sklearn_neighbor_selection,only:neighbor_heap_push,neighbor_simultaneous_sort
  use sklearn_pairwise_reductions,only:row_distance,metric_kind,extended_distance
@@ -16,6 +17,7 @@ module sklearn_neighbor_ball_tree
   integer,allocatable::order(:),spans(:,:)
   integer::kind=3
   real(dp)::power=2
+  type(distance_metric),allocatable::object_
  contains
   procedure::fit=>tree_fit
   procedure::query=>tree_query
@@ -23,12 +25,13 @@ module sklearn_neighbor_ball_tree
   procedure::get_arrays=>tree_arrays
  end type
 contains
- subroutine tree_fit(self,x,metric,p,leaf_size)
+ subroutine tree_fit(self,x,metric,p,leaf_size,metric_object)
   class(neighbor_ball_tree),intent(inout)::self
   real(dp),intent(in)::x(:,:)
   character(*),optional,intent(in)::metric
   real(dp),optional,intent(in)::p
   integer,optional,intent(in)::leaf_size
+  type(distance_metric),optional,intent(in)::metric_object
   character(16)::name
   integer::leaf,n,ratio,levels,nodes,i
   logical::modes(size(ieee_all)),flags(size(ieee_all))
@@ -36,6 +39,15 @@ contains
   self%power=2;if(present(p))self%power=p
   call require(.not.ieee_is_nan(self%power),'Ball tree p is NaN')
   call require(self%power>0,'Ball tree p must be positive')
+  if(allocated(self%object_))deallocate(self%object_)
+  if(present(metric_object))then
+    call require(any(metric_object%type_name()==[character(32)::'EuclideanDistance64','ManhattanDistance64','ChebyshevDistance64','MinkowskiDistance64', &
+     'SEuclideanDistance64','MahalanobisDistance64','HammingDistance64','CanberraDistance64','BrayCurtisDistance64', &
+     'JaccardDistance64','DiceDistance64','RogersTanimotoDistance64','RussellRaoDistance64','SokalMichenerDistance64', &
+     'SokalSneathDistance64','HaversineDistance64','PyFuncDistance64']), &
+      'metric object is not valid for BallTree')
+    allocate(self%object_,source=metric_object%parameter_copy());self%power=metric_object%exponent()
+  else
   select case(name)
   case('euclidean','l2');self%kind=3;self%power=2
   case('manhattan','cityblock','l1');self%kind=4;self%power=1
@@ -51,6 +63,7 @@ contains
    if(self%kind==9)call require(size(x,2)==2,'Ball tree haversine requires two features')
   case default;call require(.false.,'unsupported Ball tree metric')
   end select
+  end if
   leaf=30;if(present(leaf_size))leaf=leaf_size
   call require(leaf>0,'Ball tree leaf size must be positive')
   n=size(x,1);levels=1;ratio=max(1,(n-1)/leaf)
@@ -101,6 +114,9 @@ contains
  real(dp)function actual_distance(self,reduced)result(value)
   class(neighbor_ball_tree),intent(in)::self
   real(dp),intent(in)::reduced
+  if(allocated(self%object_))then
+   value=self%object_%rdist_to_dist(reduced);return
+  end if
   value=reduced
   if(self%kind==3)value=sqrt(reduced)
   if(self%kind==6)value=reduced**(1._dp/self%power)
@@ -109,6 +125,9 @@ contains
  real(dp)function reduced_radius(self,radius)result(value)
   class(neighbor_ball_tree),intent(in)::self
   real(dp),intent(in)::radius
+  if(allocated(self%object_))then
+   value=self%object_%dist_to_rdist(radius);return
+  end if
   value=radius
   if(self%kind==3)value=radius*radius
   if(self%kind==6)value=radius**self%power
@@ -128,6 +147,9 @@ contains
  real(dp)function point_distance(self,u,v)result(value)
   class(neighbor_ball_tree),intent(in)::self
   real(dp),intent(in)::u(:),v(:)
+  if(allocated(self%object_))then
+   value=self%object_%point_reduced(u,v);return
+  end if
   if(self%kind<=9)then
    value=row_distance(u,v,self%kind,self%power,.false.,.false.,.false.)
   else

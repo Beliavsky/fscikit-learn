@@ -3,6 +3,7 @@
 ! Owned Fortran results and dense block adapters are native MIT contributions.
 module sklearn_neighbor_query
  use sklearn_common,only:dp,require,check_x
+ use sklearn_distance_metrics,only:distance_metric
  use sklearn_neighbor_tree,only:neighbor_kd_tree
  use sklearn_neighbor_ball_tree,only:neighbor_ball_tree
  use sklearn_neighbor_selection,only:argkmin_order,pairwise_knn_order,neighbor_simultaneous_sort
@@ -21,12 +22,17 @@ module sklearn_neighbor_query
   character(16)::metric='minkowski',method='brute'
   real(dp)::power=2
   integer::n=0,p=0,kind=0
+  type(distance_metric),allocatable::object_
   type(neighbor_kd_tree)::kd
   type(neighbor_ball_tree)::ball
  contains
   procedure::fit=>state_fit
+  procedure::fit_csr=>state_fit_csr
+  procedure::kneighbors_from_csr=>state_knn_from_csr
   procedure::kneighbors=>state_knn
   procedure::radius_graph=>state_radius
+  procedure::kneighbors_csr=>state_knn_csr
+  procedure::radius_graph_csr=>state_radius_csr
   procedure::fit_method=>state_method
  end type
 contains
@@ -47,23 +53,40 @@ contains
   end if
   if(present(n_samples))call require(size(x,1)==n_samples,'X and y sample counts differ')
  end subroutine
- subroutine state_fit(self,training,metric,p,algorithm,leaf_size,n_neighbors)
+ subroutine state_fit(self,training,metric,p,algorithm,leaf_size,n_neighbors,metric_object)
   class(neighbor_query_state),intent(inout)::self
   real(dp),intent(in)::training(:,:),p
   character(*),intent(in)::metric,algorithm
   integer,intent(in)::leaf_size,n_neighbors
+  type(distance_metric),optional,intent(in)::metric_object
   logical::kd_ok,ball_ok
   character(16)::tree_metric
   type(neighbor_kd_tree)::empty_kd
   type(neighbor_ball_tree)::empty_ball
-  call check_neighbor_x(training,metric)
+  if(present(metric_object))then
+   call check_x(training)
+  else
+   call check_neighbor_x(training,metric)
+  end if
   call require(n_neighbors>0,'n_neighbors must be positive')
   call require(leaf_size>0,'neighbor leaf_size must be positive')
   call require(.not.ieee_is_nan(p),'neighbor p is NaN')
   call require(p>0,'neighbor p must be positive')
   call require(any(algorithm==[character(16)::'auto','brute','kd_tree','ball_tree']),'unknown neighbor algorithm')
-  if(algorithm=='brute')call require(metric/='p'.and.metric/='infinity','metric is not valid for brute neighbors')
+  if(algorithm=='brute'.and..not.present(metric_object)) &
+   call require(metric/='p'.and.metric/='infinity','metric is not valid for brute neighbors')
   self%n=size(training,1);self%p=size(training,2);self%metric=metric;self%power=p
+  if(allocated(self%object_))deallocate(self%object_)
+  if(present(metric_object))then
+   call require(metric_object%type_name()/='Uninitialized','neighbor metric object is uninitialized')
+   allocate(self%object_,source=metric_object%parameter_copy())
+   self%metric='__object__';self%kind=0;self%method=algorithm
+   if(algorithm=='auto')self%method='brute'
+   self%kd=empty_kd;self%ball=empty_ball
+   if(self%method=='kd_tree')call self%kd%fit(training,leaf_size=leaf_size,metric_object=metric_object)
+   if(self%method=='ball_tree')call self%ball%fit(training,leaf_size=leaf_size,metric_object=metric_object)
+   return
+  end if
   if(metric=='minkowski')then
    if(p==1)self%metric='manhattan'
    if(p==2)self%metric='euclidean'
@@ -102,6 +125,33 @@ contains
   if(self%method=='kd_tree')call self%kd%fit(training,tree_metric,self%power,leaf_size)
   if(self%method=='ball_tree')call self%ball%fit(training,tree_metric,self%power,leaf_size)
  end subroutine
+ subroutine state_fit_csr(self,training,metric_object)
+  class(neighbor_query_state),intent(inout)::self
+  type(csr_matrix),intent(in)::training
+  type(distance_metric),intent(in)::metric_object
+  type(neighbor_kd_tree)::empty_kd
+  type(neighbor_ball_tree)::empty_ball
+  call training%validate()
+  call require(training%n_rows>0.and.training%n_cols>0,'neighbor sparse X must be nonempty')
+  call require(all(ieee_is_finite(training%data)),'neighbor sparse X contains NaN or infinity')
+  call require(metric_object%type_name()/='Uninitialized','neighbor metric object is uninitialized')
+  self%n=training%n_rows;self%p=training%n_cols;self%metric='__object__';self%kind=0;self%method='brute'
+  self%kd=empty_kd;self%ball=empty_ball
+  if(allocated(self%object_))deallocate(self%object_)
+  allocate(self%object_,source=metric_object%parameter_copy())
+ end subroutine
+ subroutine state_knn_from_csr(self,training,x,distances,indices,n_neighbors,x_csr)
+  class(neighbor_query_state),intent(in)::self
+  type(csr_matrix),target,intent(in)::training
+  real(dp),target,optional,intent(in)::x(:,:)
+  type(csr_matrix),target,optional,intent(in)::x_csr
+  real(dp),allocatable,intent(out)::distances(:,:)
+  integer,allocatable,intent(out)::indices(:,:)
+  integer,intent(in)::n_neighbors
+  type(csr_matrix)::unused
+  call query_rows(self,x=x,k=n_neighbors,radius=0._dp,by_radius=.false.,distances=distances, &
+   indices=indices,graph=unused,x_csr=x_csr,training_csr=training)
+ end subroutine
  subroutine state_knn(self,training,x,distances,indices,n_neighbors,exclude_self,allow_nan)
   class(neighbor_query_state),intent(in)::self
   real(dp),target,intent(in)::training(:,:)
@@ -124,6 +174,29 @@ contains
   real(dp),allocatable::unused_d(:,:)
   integer,allocatable::unused_i(:,:)
   call query_rows(self,training,x,0,radius,.true.,exclude_self,unused_d,unused_i,graph,sort_results,allow_nan)
+ end function
+ subroutine state_knn_csr(self,training,x,distances,indices,n_neighbors)
+  class(neighbor_query_state),intent(in)::self
+  real(dp),target,intent(in)::training(:,:)
+  type(csr_matrix),target,intent(in)::x
+  real(dp),allocatable,intent(out)::distances(:,:)
+  integer,allocatable,intent(out)::indices(:,:)
+  integer,intent(in)::n_neighbors
+  type(csr_matrix)::unused
+  call query_rows(self,training,k=n_neighbors,radius=0._dp,by_radius=.false.,distances=distances, &
+   indices=indices,graph=unused,x_csr=x)
+ end subroutine
+ function state_radius_csr(self,training,x,radius,sort_results)result(graph)
+  class(neighbor_query_state),intent(in)::self
+  real(dp),target,intent(in)::training(:,:)
+  type(csr_matrix),target,intent(in)::x
+  real(dp),intent(in)::radius
+  logical,optional,intent(in)::sort_results
+  type(csr_matrix)::graph
+  real(dp),allocatable::unused_d(:,:)
+  integer,allocatable::unused_i(:,:)
+  call query_rows(self,training,k=0,radius=radius,by_radius=.true.,distances=unused_d, &
+   indices=unused_i,graph=graph,sort_results=sort_results,x_csr=x)
  end function
  function stable_order(values)result(order)
   real(dp),intent(in)::values(:)
@@ -168,15 +241,19 @@ contains
  real(dp)function actual(self,key)result(value)
   class(neighbor_query_state),intent(in)::self
   real(dp),intent(in)::key
+  if(allocated(self%object_))then
+   value=self%object_%rdist_to_dist(key);return
+  end if
   value=key
   if(any(self%kind==[1,3]))value=sqrt(key)
   if(self%kind==6)value=key**(1._dp/self%power)
   if(self%kind==9)value=2*asin(sqrt(key))
  end function
- subroutine query_rows(self,training,x,k,radius,by_radius,exclude_self,distances,indices,graph,sort_results,allow_nan)
+ subroutine query_rows(self,training,x,k,radius,by_radius,exclude_self,distances,indices,graph,sort_results,allow_nan,x_csr,training_csr)
   class(neighbor_query_state),intent(in)::self
-  real(dp),target,intent(in)::training(:,:)
+  real(dp),target,optional,intent(in)::training(:,:)
   real(dp),target,optional,intent(in)::x(:,:)
+  type(csr_matrix),target,optional,intent(in)::x_csr,training_csr
   integer,intent(in)::k
   real(dp),intent(in)::radius
   logical,intent(in)::by_radius
@@ -185,6 +262,7 @@ contains
   integer,allocatable,intent(out)::indices(:,:)
   type(csr_matrix),intent(out)::graph
   logical,optional,intent(in)::sort_results,allow_nan
+  type(distance_metric)::object_working
   type(pairwise_distance_iterator)::state
   type(distance_chunk)::chunk
   real(dp),allocatable::block(:,:),u(:),v(:),tnorm(:),qnorm(:),values(:),grown_values(:),drow(:),selected(:)
@@ -192,10 +270,18 @@ contains
   real(dp)::cutoff,key,middle
   integer::m,take,row,i,j,first,span,nrows,offset_q,offset_t,chunk_q,chunk_t,used,capacity,q,remove,out,next
   logical::skip,available,heap,sorted,modes(size(ieee_all)),flags(size(ieee_all))
+  logical,allocatable::undefined(:,:)
   call require(self%n>0,'neighbor query state is not fitted')
-  call require(size(training,1)==self%n.and.size(training,2)==self%p,'fitted neighbor storage shape changed')
+  if(present(training))then
+   call require(size(training,1)==self%n.and.size(training,2)==self%p,'fitted neighbor storage shape changed')
+  else
+   call require(present(training_csr),'fitted neighbor storage is absent')
+   call require(training_csr%n_rows==self%n.and.training_csr%n_cols==self%p,'fitted sparse neighbor storage shape changed')
+   call require(allocated(self%object_).and.self%method=='brute','sparse state requires fitted brute metric object')
+   call require(size(training_csr%data)>0,'metric object sparse training requires stored data')
+  end if
   sorted=.false.;if(present(sort_results))sorted=sort_results
-  m=self%n;skip=.not.present(x)
+  m=self%n;skip=.not.present(x).and..not.present(x_csr)
   if(present(x))then
    if(present(allow_nan))then
     if(allow_nan)then
@@ -209,9 +295,20 @@ contains
    call require(size(x,2)==self%p,'neighbor query feature count mismatch');m=size(x,1)
    if(self%metric=='precomputed')call require(all(x>=0),'precomputed neighbor distances must be nonnegative')
   end if
+  if(present(x_csr))then
+   call require(allocated(self%object_),'CSR state adapter requires a fitted metric object')
+   call require(self%method=='brute','tree neighbor queries require dense input')
+   call x_csr%validate()
+   call require(x_csr%n_rows>0.and.x_csr%n_cols==self%p,'neighbor query feature count mismatch')
+   call require(all(ieee_is_finite(x_csr%data)),'neighbor query contains NaN or infinity')
+   call require(size(x_csr%data)>0,'metric object sparse query requires stored data')
+   m=x_csr%n_rows
+  end if
   if(present(exclude_self))skip=exclude_self
   if(skip)call require(.not.present(x),'self exclusion requires an omitted query array')
   if(self%kind==9)call require(self%p==2,'haversine requires two features')
+  if(by_radius.and.self%method=='brute')call require(.not.allocated(self%object_), &
+   'brute radius queries require a named metric')
   if(by_radius.and.self%method=='brute'.and..not.fallback(self).and.self%metric/='precomputed')then
    if(.not.ieee_is_nan(radius))call require(radius>=0,'brute neighbor radius must be nonnegative')
   end if
@@ -233,6 +330,7 @@ contains
   if(any(self%kind==[1,3]))cutoff=radius*radius
   if(self%kind==6)cutoff=radius**self%power
   if(self%kind==9)cutoff=sin(.5_dp*radius)**2
+  if(allocated(self%object_))cutoff=self%object_%dist_to_rdist(radius)
   heap=.not.fallback(self).and.self%metric/='precomputed'
   allocate(u(self%p),v(self%p))
   if(self%method/='brute')then
@@ -252,6 +350,57 @@ contains
      end if
     end if
     call consume(drow,ids,.true.)
+   end do
+  else if(allocated(self%object_))then
+   object_working=self%object_%parameter_copy()
+   span=max(1,min(m,1048576/self%n))
+   do first=0,m-1,span
+    nrows=min(span,m-first)
+    ! Keep the original feature allocation visible to sparse kernels.
+    ! Row-range evaluation bounds distance storage without cutting away the
+    ! next row read by Source's Bray-Curtis exhausted-cursor behavior.
+    if(present(x_csr))then
+     if(present(training_csr))then
+      block=object_working%pairwise(x_csr,training_csr,reduced=.true.,rows=[first+1,first+nrows])
+     else
+      block=object_working%pairwise(x_csr,training,reduced=.true.,rows=[first+1,first+nrows])
+     end if
+    else if(present(x))then
+     if(present(training_csr))then
+      block=object_working%pairwise(x,training_csr,reduced=.true.,rows=[first+1,first+nrows])
+     else
+      block=object_working%pairwise(x,training,reduced=.true.,symmetric=.false.,rows=[first+1,first+nrows])
+     end if
+    else if(present(training_csr))then
+     block=object_working%pairwise(training_csr,training_csr,reduced=.true.,rows=[first+1,first+nrows])
+    else
+     block=object_working%pairwise(training,training,reduced=.true.,symmetric=.false.,rows=[first+1,first+nrows])
+    end if
+    undefined=object_working%undefined_pairs()
+    do i=1,nrows
+     row=first+i
+     do j=1,self%n
+      if(.not.undefined(i,j))cycle
+      ! Source Bray-Curtis dereferences an exhausted cursor beyond its
+      ! allocation here. Keep defined in-buffer behavior above and use the
+      ! mathematical distance only for these nonportable pairs.
+      if(present(x_csr))then
+       call sparse_point(x_csr,row,u)
+      else if(present(x))then
+       u=x(row,:)
+      else
+       call sparse_point(training_csr,row,u)
+      end if
+      if(present(training_csr))then
+       call sparse_point(training_csr,j,v)
+      else
+       v=training(j,:)
+      end if
+      middle=sum(abs(u)+abs(v));block(i,j)=0
+      if(middle>0)block(i,j)=sum(abs(u-v))/middle
+     end do
+     call consume(block(i,:),[(j,j=1,self%n)],.false.)
+    end do
    end do
   else if(fallback(self))then
    if(present(x))then
@@ -306,6 +455,16 @@ contains
   end if
   call ieee_set_flag(ieee_all,flags);call ieee_set_halting_mode(ieee_all,modes)
  contains
+  subroutine sparse_point(matrix,at,vector)
+   type(csr_matrix),intent(in)::matrix
+   integer,intent(in)::at
+   real(dp),intent(out)::vector(:)
+   integer::entry
+   vector=0
+   do entry=matrix%indptr(at),matrix%indptr(at+1)-1
+    vector(matrix%indices(entry))=matrix%data(entry)
+   end do
+  end subroutine
   subroutine point(at,vector)
    integer,intent(in)::at
    real(dp),intent(out)::vector(:)
@@ -363,7 +522,10 @@ contains
      order=pairwise_knn_order(d,take);selected=d(order)
     end if
     if(.not.preselected)then
-     do q=1,take;selected(q)=actual(self,selected(q));end do
+     do q=1,take
+      if(allocated(self%object_).and..not.ieee_is_nan(selected(q)))selected(q)=max(0._dp,selected(q))
+      selected(q)=actual(self,selected(q))
+     end do
     end if
     remove=0
     if(skip)then
