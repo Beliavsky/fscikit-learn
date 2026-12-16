@@ -28609,3 +28609,32 @@ validation/results/tsne_callback/report.json. The owned temporary build was
 removed after input/executable hash audits. No estimator type was added.
 
 Memory peak 12873728 bytes. Cleanup removed 473 files / 529171274 logical bytes from the verified owned temporary workspace.
+
+## 2026-12-16: Isomap callable distance metrics
+
+Added metric_function callbacks for dense/CSR fitting and supported query
+transforms. Fitted callback snapshots survive constructor metric updates;
+general composition and search clones retain constructor callbacks while clearing
+learned state. Added typed callback parameters and string/callback switching.
+The native callback path uses public pairwise distance buffers with existing
+neighborhood selection, component completion, shortest paths and KernelPCA
+projection. Preserved Source Isomap's false precomputed tag and auto-tree CSR
+query rejection. Documented quadratic graph/distance storage, temporary dense
+CSR row adapters, callback lifetime and remaining neighbors_algorithm/metric_params/
+parallel/RNG limits. MIT native bindings retain sklearn BSD attribution.
+
+Validation: nine bounds/FPE-checked native suites and five matching sklearn
+rejections passed. All 386 new configurations / 3,088 result groups match sklearn
+1.6.1, covering dense/CSR training and supported queries, three callable metrics,
+fixed-count and radius neighborhoods, disconnected graphs, FW/Dijkstra paths,
+nested pipelines and bare/final-Pipeline Grid/Randomized searches. Floating
+fields use rtol 2e-7 / atol 2e-8; metadata, ranks and search scores match exactly.
+All 64 retained sparse-feature and eight retained composition fixtures passed,
+as did 128 graph-search configurations. A 64 x 200,000 CSR callback probe stays
+below 64 MiB without expanding the feature table. Native query-snapshot tests
+also verify that constructor metric changes leave the fitted query metric intact,
+while constructor clones retain the new parameter and clear fitted state.
+Evidence: validation/results/isomap_callback/report.json. The owned temporary
+build was removed after input/executable hash audits. No estimator type was added.
+
+Memory peak 12771328 bytes. Cleanup removed 427 files / 553994898 logical bytes from the verified owned temporary workspace.

@@ -80,6 +80,7 @@ contains
     fresh%n_neighbors=model%n_neighbors
     fresh%n_components=model%n_components
     fresh%metric=model%metric
+    fresh%metric_function=>model%metric_function
     fresh%p=model%p
     fresh%radius=model%radius
     fresh%path_method=model%path_method
@@ -384,7 +385,13 @@ contains
    case('path_method')
     model%path_method=text_value(value,len(model%path_method))
    case('metric')
-    model%metric=text_value(value,len(model%metric))
+    nullify(model%metric_function)
+    if(value%kind==11)then
+     call require(associated(value%callback),'Isomap metric callback is unassociated')
+     model%metric_function=>value%callback
+    else
+     model%metric=text_value(value,len(model%metric))
+    end if
    case('p')
     model%p=value%as_real()
    case default

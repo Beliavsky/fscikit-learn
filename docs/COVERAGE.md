@@ -8,6 +8,47 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+Isomap now supports metric_function row-pair callbacks for dense and CSR
+training features and query transforms (2026-12-16). A private fitted callback
+snapshot is retained with the training data, so later constructor parameter
+changes do not silently change query distances. Typed metric parameters accept
+param(callback) or strings; strings clear the constructor callback. Both general
+composition clones and search clones retain constructor procedure associations
+while clearing learned embeddings, stored data, solver state and query snapshots.
+Callbacks must remain valid while fitted estimators or searches retain them.
+
+The callback route computes dense sample-distance matrices using the public
+pairwise callback contract; CSR features use temporary dense row vectors and are
+not expanded into a full dense feature table. Fixed-count/radius neighborhoods,
+disconnected-component completion, FW/Dijkstra shortest paths, KernelPCA
+embedding, reconstruction error and out-of-sample projection retain their native
+paths. Distances must be finite and nonnegative; symmetric metric behavior is
+assumed. Distance and geodesic storage remain quadratic in sample count.
+
+The sklearn 1.6.1 Isomap precomputed input tag remains false, including during
+searches. Dense callback fits with the Source auto tree policy reject CSR query
+matrices; CSR training and high-dimensional auto-brute dense training accept
+mixed dense/CSR queries. Native callback distances are evaluated through dense
+pairwise buffers, rather than importing sklearn tree objects. Python
+neighbors_algorithm selection, metric_params dictionaries, keyword forwarding,
+parallel n_jobs and global RNG policies remain gaps. Existing scalar p, finite
+radius, real64 and eigensolver limits remain. No estimator type was added; native
+bindings remain MIT with retained sklearn BSD attribution.
+
+Validation: nine bounds/FPE-checked native suites and five matching sklearn
+rejections passed. All 386 new configurations / 3,088 result groups match sklearn
+1.6.1, covering dense/CSR training and supported queries, three callable metrics,
+fixed-count and radius neighborhoods, disconnected graphs, FW/Dijkstra paths,
+nested pipelines and bare/final-Pipeline Grid/Randomized searches. Floating
+fields use rtol 2e-7 / atol 2e-8; metadata, ranks and search scores match exactly.
+All 64 retained sparse-feature and eight retained composition fixtures passed,
+as did 128 graph-search configurations. A 64 x 200,000 CSR callback probe stays
+below 64 MiB without expanding the feature table. Native query-snapshot tests
+also verify that constructor metric changes leave the fitted query metric intact,
+while constructor clones retain the new parameter and clear fitted state.
+Evidence: validation/results/isomap_callback/report.json. The owned temporary
+build was removed after input/executable hash audits. No estimator type was added.
+
 t-SNE now accepts row-pair metric_function callbacks for dense and CSR features
 with both exact and Barnes-Hut methods (2026-12-16). Exact fitting follows the
 public pairwise callable path and squares its returned distances before forming

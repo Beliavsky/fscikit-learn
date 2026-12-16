@@ -20,6 +20,13 @@ module sklearn_manifold
   private
   public :: smacof,smacof_result,lle_result
   public :: isomap,spectral_embedding,mds,locally_linear_embedding,tsne,trustworthiness
+  abstract interface
+    function isomap_distance_callback(a,b)result(value)
+      import dp
+      real(dp),intent(in)::a(:),b(:)
+      real(dp)::value
+    end function
+  end interface
   type :: isomap
     integer :: n_neighbors=5,n_components=2,n_connected_components_=0
     character(16) :: metric='minkowski'
@@ -37,6 +44,9 @@ module sklearn_manifold
     character(16)::eigen_solver='auto'
     real(dp)::tol=0
     integer::max_iter=0
+    procedure(isomap_distance_callback),pointer,nopass::metric_function=>null()
+    procedure(isomap_distance_callback),pointer,nopass,private::metric_function_fit_=>null()
+    logical,private::callback_tree_fit_=.false.
   contains
     procedure, private :: fit_dense=>isomap_fit,fit_sparse=>isomap_fit_sparse
     generic :: fit=>fit_dense,fit_sparse
@@ -73,6 +83,8 @@ contains
     call require(self%max_iter>=0,'Isomap max_iter must be positive or 0 for default')
     self%neighbors_fit_=self%n_neighbors;self%radius_fit_=self%radius
     self%metric_fit_=self%metric;self%p_fit_=self%p;self%n_samples_fit_=n
+    self%metric_function_fit_=>self%metric_function
+    self%callback_tree_fit_=.false.
   end subroutine
   subroutine check_distances(x,n,training)
     type(csr_matrix), intent(in) :: x
@@ -132,7 +144,11 @@ contains
     real(dp), allocatable :: d(:,:)
     type(csr_matrix) :: input,graph
     call check_x(x);call parameters(self,size(x,1))
-    if(self%metric=='precomputed') then
+    if(associated(self%metric_function_fit_))then
+      self%callback_tree_fit_=size(x,2)<=15
+      if(self%neighbors_fit_>0.and.self%neighbors_fit_>=size(x,1)/2)self%callback_tree_fit_=.false.
+      d=sparse_distances(x,metric=self%metric_function_fit_)
+    else if(self%metric=='precomputed') then
       call require(size(x,1)==size(x,2),'Isomap precomputed fit distances must be square')
       d=x
     else
@@ -147,7 +163,7 @@ contains
     class(isomap), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     type(legacy_random_state),optional,intent(inout)::random_state
-    type(csr_matrix) :: graph
+    type(csr_matrix) :: graph,input
     integer,allocatable::ids(:,:)
     real(dp),allocatable::d(:,:),neighbor_distances(:,:)
     call x%validate();call require(x%n_cols>0,'Isomap requires at least one feature')
@@ -155,7 +171,11 @@ contains
     if(allocated(self%x_fit_))deallocate(self%x_fit_)
     if(allocated(self%x_sparse_fit_))deallocate(self%x_sparse_fit_)
     self%n_features_in_=x%n_cols
-    if(self%metric_fit_=='precomputed')then
+    if(associated(self%metric_function_fit_))then
+      d=sparse_distances(x,metric=self%metric_function_fit_)
+      input=csr_from_dense(d,.true.);graph=selected_graph(self,input,.true.)
+      self%x_sparse_fit_=x;call embed(self,graph,d,random_state)
+    else if(self%metric_fit_=='precomputed')then
       call require(x%n_rows==x%n_cols,'Isomap precomputed fit distances must be square')
       graph=selected_graph(self,x,.true.)
       call embed(self,graph,random_state=random_state)
@@ -342,7 +362,13 @@ contains
     type(csr_matrix) :: input
     call require(allocated(self%embedding_),'Isomap is not fitted');call check_x(x)
     call require(size(x,2)==self%n_features_in_,'Isomap query feature count mismatch')
-    if(self%metric_fit_=='precomputed') then
+    if(associated(self%metric_function_fit_))then
+      if(allocated(self%x_sparse_fit_))then
+        d=sparse_distances(x,self%x_sparse_fit_,metric=self%metric_function_fit_)
+      else
+        d=sparse_distances(x,self%x_fit_,metric=self%metric_function_fit_)
+      end if
+    else if(self%metric_fit_=='precomputed') then
       d=x
     else if(allocated(self%x_sparse_fit_))then
       input=feature_query_dense(self,x);z=project(self,input,.true.);return
@@ -359,7 +385,15 @@ contains
     call require(allocated(self%embedding_),'Isomap is not fitted')
     call x%validate()
     call require(x%n_cols==self%n_features_in_,'Isomap query feature count mismatch')
-    if(self%metric_fit_=='precomputed')then
+    if(associated(self%metric_function_fit_))then
+      call require(.not.self%callback_tree_fit_,'Isomap callback tree fit requires dense queries')
+      if(allocated(self%x_sparse_fit_))then
+        d=sparse_distances(x,self%x_sparse_fit_,metric=self%metric_function_fit_)
+      else
+        d=sparse_distances(x,self%x_fit_,metric=self%metric_function_fit_)
+      end if
+      input=csr_from_dense(d,.true.);z=project(self,input)
+    else if(self%metric_fit_=='precomputed')then
       z=project(self,x)
     else
       input=feature_query_sparse(self,x);z=project(self,input,.true.)

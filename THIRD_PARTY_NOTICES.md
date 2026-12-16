@@ -6071,3 +6071,9 @@ composed search dispatch follow scikit-learn 1.6.1 manifold/_t_sne.py,
 metrics/pairwise.py and neighbors/_base.py. Native procedure pointers and
 streaming CSR neighbor graph adapters are MIT contributions. Upstream BSD
 attribution remains in LICENSES/scikit-learn-COPYING.
+
+Isomap callable metric fitting, fitted callback snapshots, query transforms and
+typed constructor/search integration follow scikit-learn 1.6.1 manifold/_isomap.py,
+metrics/pairwise.py and neighbors/_base.py. Native callback bindings and storage
+adapters are MIT contributions; upstream BSD attribution remains in
+LICENSES/scikit-learn-COPYING.

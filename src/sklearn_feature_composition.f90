@@ -264,6 +264,7 @@ contains
         fresh%n_neighbors=model%n_neighbors
         fresh%n_components=model%n_components
         fresh%metric=model%metric
+        fresh%metric_function=>model%metric_function
         fresh%p=model%p
         fresh%radius=model%radius
         fresh%path_method=model%path_method
