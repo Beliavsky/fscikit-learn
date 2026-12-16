@@ -26872,5 +26872,56 @@ Dense bare GridSearchCV/RandomizedSearchCV can refit BIRCH and delegate transfor
 and cluster prediction with an explicit custom scorer. Composed supervised
 searches use the downstream estimator's scorer. No default BIRCH score,
 inverse_transform or probability response is provided, matching sklearn 1.6.1.
-Custom global clustering estimators in n_clusters and CSR search input at
-the root search interface remain unimplemented.
+Global clustering estimators are described in the following section. CSR search
+input at the root search interface remains unimplemented.
+
+
+### BIRCH global fit-predict estimators
+
+BIRCH accepts a global estimator box instead of the integer/None convention:
+
+```fortran
+use sklearn, only: dp, birch, dbscan, make_clusterer
+type(birch) :: model
+type(dbscan) :: global
+global%eps = 1.4_dp
+global%min_samples = 2
+model%n_clusters_estimator = make_clusterer(global)
+call model%fit(x)
+```
+
+An allocated n_clusters_estimator overrides the direct integer n_clusters field.
+The global estimator receives the dense CF subcluster centers, even when the
+BIRCH input is CSR. Its fit_predict result becomes subcluster_labels_; arbitrary
+integer labels, including negative labels, are preserved by prediction.
+The estimator remains fitted inside `%n_clusters_estimator%estimator`, available
+through select type. It is called on each fit/partial_fit global-clustering step,
+including partial_fit() without input; that global-only operation preserves the
+previous batch labels_, matching sklearn. Integer shortage fallback is bypassed
+for estimator objects, so their own sample-count constraints apply.
+
+`make_clusterer` supplies adapters for KMeans, MiniBatchKMeans, BisectingKMeans,
+DBSCAN, OPTICS, HDBSCAN, AgglomerativeClustering, MeanShift,
+AffinityPropagation, SpectralClustering and BIRCH. Sklearn requires ClusterMixin;
+plain Pipeline, GaussianMixture and BayesianGaussianMixture are rejected by the
+default factory. Custom adapters declare an explicit clusterer role for their
+Fortran model type, corresponding to a ClusterMixin subclass in sklearn.
+The box owns a value copy of the supplied estimator,
+including existing fitted state. Further global fits reuse that owned instance,
+which permits the underlying estimator's warm-start behavior.
+
+Constructor cloning clears both the outer CF state and the global estimator's
+fitted state, retaining its constructor parameters. Nested BIRCH global models
+are supported. `param(make_clusterer(global))` supplies a constructor copy for
+typed n_clusters parameters; nested paths such as n_clusters__eps reach the
+owned estimator. Setting integer/None n_clusters clears the estimator box.
+
+For custom Fortran model types, provide both adapters to
+`make_clusterer(model,fit_predict=fit,reset=reset)`. The fit function takes
+`class(*), intent(inout)` estimator and `real(dp), intent(in) :: x(:,:)`, returning
+an allocatable integer label vector. The reset subroutine takes the same
+unlimited-polymorphic estimator and clears learned state while preserving
+constructor controls. Adapter procedures must remain valid while boxes refer
+to them. The result length must equal the subcluster count, an explicit native
+shape invariant; extra labels that sklearn may ignore are rejected. The box
+requires an allocated model and associated fit/reset adapters.

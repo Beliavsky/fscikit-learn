@@ -272,6 +272,11 @@ contains
     if(separator>0) then
       call require(separator>1.and.separator+1<len(name),'search invalid nested parameter name')
       select type(model)
+      type is(birch)
+        call require(name(:separator-1)=='n_clusters','unknown nested BIRCH parameter')
+        call require(allocated(model%n_clusters_estimator),'nested BIRCH n_clusters estimator is unallocated')
+        call set_parameter(model%n_clusters_estimator%estimator,name(separator+2:),value,paired_bounds,batch,origin,consumed)
+        return
       type is(iterative_imputer)
         call require(name(:separator-1)=='estimator','search unknown IterativeImputer child')
         if(allocated(model%base_estimator))then

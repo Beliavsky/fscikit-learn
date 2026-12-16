@@ -1,6 +1,7 @@
 ! sklearn 1.6.1 model_selection/_search.py and utils/_random.pyx (BSD-3-Clause).
 ! Typed parameter storage/adapters are original MIT contributions.
 module sklearn_parameter_space
+  use sklearn_clusterer_box,only:clusterer_box
   use sklearn_sparse,only:csr_matrix
   use sklearn_feature_storage,only:composition_matrix
   use sklearn_gp_kernels,only:gp_kernel
@@ -41,6 +42,7 @@ module sklearn_parameter_space
     character(:), allocatable :: text
     real(dp), allocatable :: vector(:)
     real(dp),allocatable::matrix(:,:)
+    type(clusterer_box),allocatable::clusterer
     type(gp_kernel),allocatable::kernel
     type(csr_matrix),allocatable::sparse
     type(distance_metric),allocatable::distance
@@ -85,9 +87,14 @@ module sklearn_parameter_space
     procedure :: at=>grid_item
   end type
   interface param
-    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param,gp_kernel_param,real_matrix_param,integer_matrix_param,distance_metric_param,neighbor_parameters_param,metric_callback_param,connectivity_callback_param,sparse_matrix_param,pooling_callback_param,matrix_metric_param
+    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param,gp_kernel_param,real_matrix_param,integer_matrix_param,distance_metric_param,neighbor_parameters_param,metric_callback_param,connectivity_callback_param,sparse_matrix_param,pooling_callback_param,matrix_metric_param,clusterer_param
   end interface
 contains
+  function clusterer_param(model)result(value)
+    type(clusterer_box),intent(in)::model
+    type(parameter_value)::value
+    value%kind=16;value%clusterer=model%constructor_copy()
+  end function
   function matrix_metric_param(func)result(value)
     procedure(matrix_metric_callback)::func
     type(parameter_value)::value
@@ -294,7 +301,7 @@ contains
   end function
   subroutine validate_value(value)
     type(parameter_value), intent(in) :: value
-    call require(value%kind>=1.and.value%kind<=15,'parameter value has invalid kind')
+    call require(value%kind>=1.and.value%kind<=16,'parameter value has invalid kind')
     if(value%kind==4) call require(allocated(value%text),'parameter text is unallocated')
     if(value%kind==6) call require(allocated(value%vector),'parameter vector is unallocated')
     if(value%kind==7) call require(allocated(value%kernel),'parameter GP kernel is unallocated')
@@ -306,6 +313,7 @@ contains
     if(value%kind==13) call require(allocated(value%sparse),'parameter CSR matrix is unallocated')
     if(value%kind==14) call require(associated(value%pooling_function),'parameter pooling callback is unassociated')
     if(value%kind==15) call require(associated(value%matrix_metric_function),'parameter matrix metric callback is unassociated')
+    if(value%kind==16) call require(allocated(value%clusterer),'parameter clusterer box is unallocated')
   end subroutine
   integer function grid_length(self) result(total)
     class(parameter_grid), intent(in) :: self

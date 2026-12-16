@@ -1,4 +1,5 @@
 module sklearn_cluster
+  use sklearn_clusterer_box,only:clusterer_box
   use sklearn_transformer_protocol,only:dense_transformer
   use sklearn_dbscan,only:dbscan,dbscan_result
   use sklearn_kmeans_core,only:k_means,kmeans_result,kmeans_labels,kmeans_distances,kmeans_inertia
@@ -65,6 +66,7 @@ module sklearn_cluster
     type(cf_summary), allocatable :: entries(:)
   end type
   type,extends(dense_transformer) :: birch
+    type(clusterer_box),allocatable::n_clusters_estimator
     real(dp) :: threshold=.5_dp
     integer :: branching_factor=50,n_clusters=3,n_features_in_=0,n_samples_seen_=0
     logical :: compute_labels=.true.,insufficient_subclusters_=.false.
@@ -1384,14 +1386,14 @@ contains
 
   ! Birch inherits sklearn ClassNamePrefixFeaturesOutMixin and TransformerMixin.
   ! Native dense/CSR composition bridges preserve the existing CF implementation.
-  subroutine birch_fit_data(self,x,feature_names)
+  recursive subroutine birch_fit_data(self,x,feature_names)
     class(birch),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     type(feature_string),optional,intent(in)::feature_names(:)
     if(present(feature_names))call require(size(feature_names)==size(x,2),'BIRCH feature name count mismatch')
     call self%fit(x)
   end subroutine
-  subroutine birch_fit_storage(self,x,feature_names)
+  recursive subroutine birch_fit_storage(self,x,feature_names)
     class(birch),intent(inout)::self
     type(composition_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::feature_names(:)
@@ -1403,14 +1405,14 @@ contains
       call self%fit(x%sparse)
     end if
   end subroutine
-  function birch_fit_map_storage(self,x,feature_names)result(z)
+  recursive function birch_fit_map_storage(self,x,feature_names)result(z)
     class(birch),intent(inout)::self
     type(composition_matrix),intent(in)::x
     type(feature_string),optional,intent(in)::feature_names(:)
     type(composition_matrix)::z
     call self%fit_storage(x,feature_names);z=self%map_storage(x)
   end function
-  function birch_map_storage(self,x)result(z)
+  recursive function birch_map_storage(self,x)result(z)
     class(birch),intent(in)::self
     type(composition_matrix),intent(in)::x
     type(composition_matrix)::z
@@ -1421,7 +1423,7 @@ contains
       z%dense=self%transform(x%sparse)
     end if
   end function
-  function birch_component_labels(self,x)result(labels)
+  recursive function birch_component_labels(self,x)result(labels)
     class(birch),intent(in)::self
     type(composition_matrix),intent(in)::x
     integer,allocatable::labels(:)
@@ -1432,25 +1434,26 @@ contains
       labels=self%predict(x%sparse)
     end if
   end function
-  subroutine birch_constructor_reset(self)
+  recursive subroutine birch_constructor_reset(self)
     class(birch),intent(inout)::self
     type(birch)::fresh
     fresh%threshold=self%threshold;fresh%branching_factor=self%branching_factor
     fresh%n_clusters=self%n_clusters;fresh%compute_labels=self%compute_labels
+    if(allocated(self%n_clusters_estimator))fresh%n_clusters_estimator=self%n_clusters_estimator%constructor_copy()
     select type(self)
     type is(birch);self=fresh
     class default;call require(.false.,'unsupported BIRCH subclass constructor reset')
     end select
   end subroutine
-  logical function birch_is_fitted(self)result(value)
+  recursive logical function birch_is_fitted(self)result(value)
     class(birch),intent(in)::self
     value=allocated(self%subcluster_centers_)
   end function
-  integer function birch_features(self)result(value)
+  recursive integer function birch_features(self)result(value)
     class(birch),intent(in)::self
     value=self%n_features_in_
   end function
-  logical function birch_supports(self,name)result(value)
+  recursive logical function birch_supports(self,name)result(value)
     class(birch),intent(in)::self
     character(*),intent(in)::name
     value=.false.
@@ -1459,7 +1462,7 @@ contains
       value=.true.
     end select
   end function
-  function birch_names(self,input_features)result(names)
+  recursive function birch_names(self,input_features)result(names)
     class(birch),intent(in)::self
     character(*),optional,intent(in)::input_features(:)
     type(feature_string),allocatable::names(:)
@@ -1472,7 +1475,7 @@ contains
       write(suffix,'(i0)')i-1;names(i)%text='birch'//trim(suffix)
     end do
   end function
-  function birch_feature_names(self,input_features)result(names)
+  recursive function birch_feature_names(self,input_features)result(names)
     class(birch),intent(in)::self
     type(feature_string),optional,intent(in)::input_features(:)
     type(feature_string),allocatable::names(:)
@@ -1480,7 +1483,7 @@ contains
     names=self%get_feature_names_out()
   end function
 
-  function birch_center_norms(centers)result(norms)
+  recursive function birch_center_norms(centers)result(norms)
     ! NumPy 2.2.6 einsum two-lane float64 reduction, as used by row_norms.
     ! Copyright (c) 2011 Mark Wiebe, University of British Columbia; NumPy BSD notice applies.
     real(dp),intent(in)::centers(:,:)
@@ -1501,15 +1504,19 @@ contains
     end do
   end function
 
-  subroutine birch_controls(self)
+  recursive subroutine birch_controls(self)
     class(birch), intent(in) :: self
     call require(ieee_is_finite(self%threshold),'nonfinite BIRCH threshold')
     call require(self%threshold>0,'BIRCH threshold must be positive')
     call require(self%branching_factor>=2,'BIRCH branching_factor must be at least two')
-    call require(self%n_clusters>=0,'BIRCH n_clusters must be nonnegative')
+    if(allocated(self%n_clusters_estimator))then
+      call self%n_clusters_estimator%validate()
+    else
+      call require(self%n_clusters>=0,'BIRCH n_clusters must be nonnegative')
+    end if
   end subroutine
 
-  integer function birch_new_node(self,leaf) result(id)
+  recursive integer function birch_new_node(self,leaf) result(id)
     class(birch), intent(inout) :: self
     logical, intent(in) :: leaf
     type(cf_node), allocatable :: grown(:)
@@ -1546,7 +1553,7 @@ contains
     self%nodes(id)%entries(k)=entry; self%nodes(id)%used=k
   end subroutine
 
-  subroutine birch_split(self,id,left,right)
+  recursive subroutine birch_split(self,id,left,right)
     class(birch), intent(inout) :: self
     integer, intent(in) :: id
     type(cf_summary), intent(out) :: left,right
@@ -1641,7 +1648,7 @@ contains
     split=self%nodes(id)%used>self%fitted_branching
   end function
 
-  subroutine birch_reset(self,p)
+  recursive subroutine birch_reset(self,p)
     class(birch),intent(inout)::self
     integer,intent(in)::p
     if(allocated(self%nodes))deallocate(self%nodes)
@@ -1651,7 +1658,7 @@ contains
     self%n_features_in_=p;self%n_samples_seen_=0
   end subroutine
 
-  subroutine birch_prepare(self,p)
+  recursive subroutine birch_prepare(self,p)
     class(birch),intent(inout)::self
     integer,intent(in)::p
     call birch_controls(self)
@@ -1661,7 +1668,7 @@ contains
     call require(p==self%n_features_in_,'BIRCH feature count mismatch')
   end subroutine
 
-  subroutine birch_insert_row(self,row)
+  recursive subroutine birch_insert_row(self,row)
     class(birch),intent(inout)::self
     real(dp),intent(in)::row(:)
     type(cf_summary)::entry,left,right
@@ -1676,14 +1683,14 @@ contains
     end if
   end subroutine
 
-  subroutine birch_fit(self,x)
+  recursive subroutine birch_fit(self,x)
     class(birch),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     call birch_controls(self);call check_x(x);call birch_reset(self,size(x,2))
     call self%partial_fit(x)
   end subroutine
 
-  subroutine birch_partial_fit(self,x)
+  recursive subroutine birch_partial_fit(self,x)
     class(birch),intent(inout)::self
     real(dp),optional,intent(in)::x(:,:)
     integer::i
@@ -1702,21 +1709,21 @@ contains
     end if
   end subroutine
 
-  subroutine birch_check_sparse(x)
+  recursive subroutine birch_check_sparse(x)
     type(csr_matrix),intent(in)::x
     call x%validate()
     call require(x%n_rows>0.and.x%n_cols>0,'BIRCH CSR data must be nonempty')
     call require(all(ieee_is_finite(x%data)),'BIRCH CSR data must be finite')
   end subroutine
 
-  subroutine birch_fit_sparse(self,x)
+  recursive subroutine birch_fit_sparse(self,x)
     class(birch),intent(inout)::self
     type(csr_matrix),intent(in)::x
     call birch_controls(self);call birch_check_sparse(x);call birch_reset(self,x%n_cols)
     call self%partial_fit(x)
   end subroutine
 
-  subroutine birch_partial_sparse(self,x)
+  recursive subroutine birch_partial_sparse(self,x)
     class(birch),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp)::row(x%n_cols)
@@ -1735,7 +1742,7 @@ contains
     if(self%compute_labels)self%labels_=self%predict(x)
   end subroutine
 
-  subroutine birch_global(self)
+  recursive subroutine birch_global(self)
     class(birch), intent(inout) :: self
     type(agglomerative_clustering) :: ward
     integer :: leaf,n,i,k
@@ -1752,6 +1759,11 @@ contains
       end do
       leaf=self%nodes(leaf)%next
     end do
+    if(allocated(self%n_clusters_estimator))then
+      self%insufficient_subclusters_=.false.
+      self%subcluster_labels_=self%n_clusters_estimator%fit_predict(self%subcluster_centers_)
+      return
+    end if
     self%insufficient_subclusters_=n<self%n_clusters
     if(self%n_clusters==0 .or. self%insufficient_subclusters_) then
       self%subcluster_labels_=[(i-1,i=1,n)]
@@ -1761,7 +1773,7 @@ contains
     end if
   end subroutine
 
-  function birch_predict(self,x) result(labels)
+  recursive function birch_predict(self,x) result(labels)
     class(birch), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: labels(:)
@@ -1772,7 +1784,7 @@ contains
     labels=self%subcluster_labels_(minloc(distance,dim=2))
   end function
 
-  function birch_transform(self,x) result(distance)
+  recursive function birch_transform(self,x) result(distance)
     class(birch), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: distance(:,:)
@@ -1781,7 +1793,7 @@ contains
     distance=pairwise_distances(x,self%subcluster_centers_)
   end function
 
-  subroutine birch_check_query_sparse(self,x)
+  recursive subroutine birch_check_query_sparse(self,x)
     class(birch),intent(in)::self
     type(csr_matrix),intent(in)::x
     call require(allocated(self%subcluster_centers_),'BIRCH is not fitted')
@@ -1789,7 +1801,7 @@ contains
     call require(x%n_cols==self%n_features_in_,'BIRCH feature count mismatch')
   end subroutine
 
-  function birch_predict_sparse(self,x)result(labels)
+  recursive function birch_predict_sparse(self,x)result(labels)
     class(birch),intent(in)::self
     type(csr_matrix),intent(in)::x
     integer,allocatable::labels(:)
@@ -1816,7 +1828,7 @@ contains
     end do
   end function
 
-  function birch_transform_sparse(self,x)result(distance)
+  recursive function birch_transform_sparse(self,x)result(distance)
     class(birch),intent(in)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::distance(:,:)
@@ -1824,7 +1836,7 @@ contains
     distance=kmeans_distances(x,self%subcluster_centers_)
   end function
 
-  function birch_fit_predict_sparse(self,x)result(labels)
+  recursive function birch_fit_predict_sparse(self,x)result(labels)
     class(birch),intent(inout)::self
     type(csr_matrix),intent(in)::x
     integer,allocatable::labels(:)
@@ -1832,14 +1844,14 @@ contains
     call self%fit(x);labels=self%labels_
   end function
 
-  function birch_fit_transform_sparse(self,x)result(distance)
+  recursive function birch_fit_transform_sparse(self,x)result(distance)
     class(birch),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::distance(:,:)
     call self%fit(x);distance=self%transform(x)
   end function
 
-  function birch_fit_predict(self,x) result(labels)
+  recursive function birch_fit_predict(self,x) result(labels)
     class(birch), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, allocatable :: labels(:)
@@ -1847,7 +1859,7 @@ contains
     call self%fit(x); labels=self%labels_
   end function
 
-  function birch_fit_transform(self,x) result(distance)
+  recursive function birch_fit_transform(self,x) result(distance)
     class(birch), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: distance(:,:)

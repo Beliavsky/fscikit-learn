@@ -6039,3 +6039,8 @@ BIRCH transformer graphs, generated feature names and typed constructor search
 follow sklearn 1.6.1 cluster/_birch.py, base.ClassNamePrefixFeaturesOutMixin,
 pipeline.py and compose/_column_transformer.py (retained sklearn BSD notice).
 Native dense/CSR protocol bindings and constructor adapters are MIT work.
+
+BIRCH global fit_predict estimator dispatch and nested constructor searches
+follow sklearn 1.6.1 cluster/_birch.py and base/model_selection clone contracts
+(retained sklearn BSD notice). Owned estimator boxes and explicit Fortran
+fit/reset adapters are original MIT contributions.

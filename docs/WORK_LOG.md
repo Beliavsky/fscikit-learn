@@ -28403,3 +28403,51 @@ validation/results/birch_composition/. The owned temporary build was removed.
 
 Validated with validation/build_birch_composition.py and
 validation/check_birch_composition.py. Removed 475 owned files / 584539677 logical bytes.
+
+
+### 2026-12-16: BIRCH global estimator objects and constructor clones
+
+BIRCH now accepts owned global clustering estimators (2026-12-16), matching
+sklearn 1.6.1's ClusterMixin constraint. The default factory supports KMeans,
+MiniBatchKMeans, BisectingKMeans, DBSCAN, OPTICS, HDBSCAN,
+AgglomerativeClustering, MeanShift, AffinityPropagation, SpectralClustering and
+BIRCH. Plain Pipeline and Gaussian/Bayesian mixture objects are rejected,
+as sklearn requires a declared clusterer role rather than only fit_predict.
+Custom Fortran model types can declare that role with explicit fit-predict and
+constructor-reset adapters. The box owns a value copy, retains fitted state
+between global updates and exposes it through its polymorphic estimator field.
+
+Global models receive CF centers for dense or CSR root input. Their integer
+labels map to queries without renumbering, including negative labels. Global
+clustering runs on every partial update, including partial_fit() without data;
+that operation retains prior batch labels. Custom estimators bypass the integer
+insufficient-centroid fallback and enforce their own input constraints. Nested
+BIRCH models are supported. Constructor cloning clears both the outer CF tree
+and the global model's learned state; typed object parameters take constructor
+copies, nested n_clusters__ parameter paths reach the owned model, and setting
+integer/None clustering clears the box. Adapters are borrowed procedures that
+must remain valid. Exact result length is a native shape invariant; extra labels
+that sklearn might ignore are rejected. Unknown Fortran model types require
+an explicit reset adapter. No sklearn estimator type was added; native boxes
+and adapters are MIT contributions with retained sklearn BSD attribution.
+
+The bounds/FPE-checked consumer passes eight native suites and five guards
+(three sklearn-matching rejections and two native box/reset invariants).
+All 480 raw sklearn configurations pass: 384 accepted fits / 2,688 groups and
+96 matching non-clusterer rejections. Cases cover eleven native clusterer
+families, a stateful custom ClusterMixin estimator, dense/CSR input, labels
+on/off, batch/stream/global-only updates and cloned streams. Native estimator
+partitions are compared after canonicalizing non-noise label IDs, retaining -1;
+custom labels, invocation counts, stale batch labels and metadata match exactly.
+CF centers and callback inputs use 3e-12 absolute / 3e-10 relative tolerance;
+distances retain the established 2e-7 absolute allowance. Native checks also
+cover object parameter replacement, nested parameter searches and recursive
+constructor cloning. Retained checks pass 512 BIRCH workflow cases / 4,096
+groups, 237 dense BIRCH groups, 510 CSR fixtures / 3,600 groups using their
+existing alignment checks, and 128 graph-search configurations with identical
+native/Source numeric hashes. The retained 400-by-100000 sparse graph peaks at
+16,125,952 bytes under 128 MiB, compared with a dense 320,000,000-byte design.
+Evidence is in validation/results/birch_global/. The owned build was removed.
+
+Validated with validation/build_birch_global.py and
+validation/check_birch_global.py. Removed 470 owned files / 536005742 logical bytes.
