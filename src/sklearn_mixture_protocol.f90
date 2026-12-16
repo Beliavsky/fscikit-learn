@@ -1,5 +1,6 @@
 ! Internal component-response capabilities, distinct from classifier tags (MIT).
 module sklearn_mixture_protocol
+ use sklearn_cluster,only:mean_shift
  use sklearn_kmeans_search,only:kmeans_supported
  use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
  use sklearn_transformer_protocol,only:dense_transformer
@@ -27,6 +28,7 @@ contains
   class(*),intent(in)::model
   ok=mixture_supported(model).or.kmeans_supported(model)
   select type(model)
+  type is(mean_shift);ok=.true.
   class is(dense_transformer)
    ok=model%bridge_kind()==0.and.model%bridge_supports('component_predict')
   end select

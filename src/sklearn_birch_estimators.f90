@@ -62,12 +62,6 @@ contains
  recursive subroutine native_reset(model)
   class(*),intent(inout)::model
   select type(model)
-  type is(mean_shift)
-   block
-    type(mean_shift)::fresh
-    fresh%bandwidth=model%bandwidth;fresh%max_iter=model%max_iter;fresh%min_bin_freq=model%min_bin_freq
-    fresh%cluster_all=model%cluster_all;fresh%bin_seeding=model%bin_seeding;model=fresh
-   end block
   type is(affinity_propagation)
    block
     type(affinity_propagation)::fresh

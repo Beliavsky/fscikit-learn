@@ -28451,3 +28451,48 @@ Evidence is in validation/results/birch_global/. The owned build was removed.
 
 Validated with validation/build_birch_global.py and
 validation/check_birch_global.py. Removed 470 owned files / 536005742 logical bytes.
+
+
+### 2026-12-16: MeanShift constructor seeds and prediction workflows
+
+MeanShift now stores owned constructor seeds and supports final dense Pipeline,
+FrozenEstimator prediction and typed bare/nested parameter searches (2026-12-16).
+Stored seeds override bin seeding, while the existing native per-fit seed argument
+remains a higher-priority convenience. Explicit/bin seed paths avoid an initial
+full-data seed copy. Constructor clones preserve seeds independently and clear
+learned modes, labels, resolved bandwidth, iteration counts and feature counts;
+the same reset path preserves seeds in BIRCH global estimators.
+
+Typed parameters cover seeds/None, positive finite bandwidth/None, bin_seeding,
+min_bin_freq, cluster_all and max_iter. Typed negative bandwidth values do not
+alias None; the direct -1 field convention remains. Nonfinite bandwidths are
+rejected before comparisons under FPE trapping. Pipeline fit_predict retains
+noise labels, whereas predict uses nearest modes even outside the bandwidth.
+MeanShift remains an unsupervised component predictor with no transform, feature
+names, probability response or default score. Intermediate/FeatureUnion use and
+CSR input are rejected. Dense searches require explicit scoring and refit for
+prediction. Seed coordinates are already in the estimator's input space;
+preprocessing does not transform constructor seeds automatically. Execution is
+serial and n_jobs remains unimplemented. No estimator type was added. Native
+bindings are MIT with retained sklearn 1.6.1 BSD attribution.
+
+The bounds/FPE-checked consumer passes eight native suites and ten matching
+sklearn rejection checks, including malformed/empty/far seeds, nonfinite typed
+bandwidth, unsupported weights/CSR/transformer use and a missing default score.
+All 776 raw constructor/pipeline/search configurations pass: 392 accepted fits /
+3,136 groups and 384 matching rejections. Stored/duplicate/empty/nonfinite/wrong
+width/far seeds, bin/data selection, None/numeric bandwidth, zero/limited/full
+iterations, noise assignment, query prediction and grid/randomized seeds are
+covered. Labels, predictions, iteration counts and ranks match exactly;
+centers and numeric scores use 3e-12 absolute/relative tolerances. Retained
+MeanShift checks pass 553 cases (543 accepted, ten paired rejections), BIRCH
+global estimators retain all 480 cases / 2,688 accepted-result groups, and all
+128 graph-search configurations retain identical native/Source numeric hashes.
+The 12,000-distinct-mode profile peaks at 18,067,456 bytes under 256 MiB, avoiding a
+1,152,000,000-byte quadratic distance matrix. Evidence is in
+validation/results/mean_shift_constructor/. The owned build was removed.
+
+Validated with validation/build_mean_shift_constructor.py and
+validation/check_mean_shift_constructor.py. The NaN test uses a scalar temporary
+before param() to avoid a gfortran internal error on the nested intrinsic call.
+Removed 464 owned files / 521781425 logical bytes.

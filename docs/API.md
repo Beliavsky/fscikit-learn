@@ -26925,3 +26925,38 @@ constructor controls. Adapter procedures must remain valid while boxes refer
 to them. The result length must equal the subcluster count, an explicit native
 shape invariant; extra labels that sklearn may ignore are rejected. The box
 requires an allocated model and associated fit/reset adapters.
+
+
+### MeanShift stored seeds, final pipelines and typed searches
+
+`mean_shift%seeds` is an optional owned real64 rank-two constructor matrix.
+When allocated it takes precedence over bin_seeding/min_bin_freq for choosing
+seed points, while normal parameter validation still applies. Each row must
+have the input feature width; empty, nonfinite and unsupported seed sets are
+rejected. With no constructor seeds the existing bin/data seeding paths apply.
+The native per-call `fit(x,seeds)` / `fit_predict(x,seeds)` convenience remains
+available and overrides stored seeds without changing the constructor field.
+The fitting code avoids an initial full-data seed copy for explicit/bin seeds.
+
+Typed parameters accept seeds matrices or param() for None, bandwidth positive
+finite values or param() for None, bin_seeding, min_bin_freq, cluster_all and
+max_iter. Explicit negative bandwidth values do not alias None. The existing
+direct field bandwidth=-1 remains the native None convention. Seeds are copied
+and constructor clones retain them independently while clearing centers, labels,
+resolved bandwidth, iteration counts and fitted feature count. The same reset
+path preserves seeds for MeanShift used as BIRCH's global clusterer.
+
+MeanShift can be the final estimator of a dense Pipeline, including nested
+pipelines. fit_predict returns fitted labels, including -1 when cluster_all is
+false. predict/predict_class returns nearest-center labels even outside the
+bandwidth, as in sklearn. FrozenEstimator delegates prediction to fitted modes.
+MeanShift remains an unsupervised component predictor; it is not a classifier
+or transformer and has no default score, probability response, feature names
+or inverse_transform. Intermediate/FeatureUnion transformer use is rejected.
+
+Dense GridSearchCV/RandomizedSearchCV accept bare or final-pipeline MeanShift
+with an explicit custom scorer. Nested parameters such as mean__seeds reach the
+constructor. Seed coordinates must already be in the estimator's input space;
+preprocessing does not automatically transform constructor seeds. Root CSR fit
+remains unsupported, matching sklearn 1.6.1. Execution is serial; n_jobs is not
+a constructor/search parameter in the native implementation.

@@ -1,7 +1,7 @@
 ! Internal fit/fit_predict bridges for transductive sklearn clusterers (MIT).
 ! Pipeline contracts follow sklearn 1.6.1 pipeline.py; BSD notices retained.
 module sklearn_transductive_composition
- use sklearn_cluster,only:dbscan,optics,hdbscan,agglomerative_clustering,feature_agglomeration,spectral_clustering
+ use sklearn_cluster,only:dbscan,optics,hdbscan,agglomerative_clustering,feature_agglomeration,spectral_clustering,mean_shift
  use sklearn_common,only:dp,require
  use sklearn_feature_storage,only:composition_matrix
  implicit none
@@ -13,6 +13,7 @@ contains
   class(*),intent(in)::model
   ok=.false.
   select type(model)
+  type is(mean_shift);ok=.true.
   type is(dbscan);ok=.true.
   type is(optics);ok=.true.
   type is(hdbscan);ok=.true.
@@ -24,6 +25,7 @@ contains
   class(*),intent(in)::model
   ok=.false.
   select type(model)
+  type is(mean_shift);ok=allocated(model%labels_)
   type is(dbscan);ok=allocated(model%labels_)
   type is(optics);ok=allocated(model%labels_)
   type is(hdbscan);ok=allocated(model%labels_)
@@ -35,6 +37,7 @@ contains
   class(*),intent(in)::model
   n=0
   select type(model)
+  type is(mean_shift);n=model%n_features_in_
   type is(dbscan);n=model%n_features_in_
   type is(optics);n=model%n_features_in_
   type is(hdbscan);n=model%n_features_in_
@@ -47,6 +50,14 @@ contains
   logical,intent(out)::handled
   handled=.true.
   select type(model)
+  type is(mean_shift)
+   block
+    type(mean_shift)::fresh
+    fresh%bandwidth=model%bandwidth;fresh%max_iter=model%max_iter;fresh%min_bin_freq=model%min_bin_freq
+    fresh%cluster_all=model%cluster_all;fresh%bin_seeding=model%bin_seeding
+    if(allocated(model%seeds))fresh%seeds=model%seeds
+    model=fresh
+   end block
   type is(dbscan)
    block
     type(dbscan)::fresh
@@ -151,6 +162,14 @@ contains
   real(dp),optional,intent(in)::sample_weight(:)
   integer,allocatable,optional,intent(out)::training_labels(:)
   select type(model)
+  type is(mean_shift)
+   call require(.not.present(sample_weight),'MeanShift fit does not accept sample_weight')
+   call require(allocated(x%dense),'MeanShift requires dense feature input')
+   if(present(training_labels))then
+    training_labels=model%fit_predict(x%dense)
+   else
+    call model%fit(x%dense)
+   end if
   type is(dbscan)
    if(allocated(x%dense))then
     if(present(training_labels))then

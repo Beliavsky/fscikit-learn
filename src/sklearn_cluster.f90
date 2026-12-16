@@ -167,7 +167,7 @@ module sklearn_cluster
     real(dp) :: bandwidth=-1,bandwidth_=0
     integer :: max_iter=300,n_iter_=0,min_bin_freq=1,n_features_in_=0
     logical :: cluster_all=.true.,converged_=.false.,bin_seeding=.false.,binning_failed_=.false.
-    real(dp), allocatable :: cluster_centers_(:,:)
+    real(dp), allocatable :: seeds(:,:),cluster_centers_(:,:)
     integer, allocatable :: labels_(:)
   contains
     procedure :: fit=>mean_shift_fit
@@ -400,11 +400,15 @@ contains
     self%bandwidth_=self%bandwidth
     if(self%bandwidth==-1) self%bandwidth_=estimate_bandwidth(x)
     call check_x(reshape([self%bandwidth_],[1,1]))
-    starts=x;self%binning_failed_=.false.
+    self%binning_failed_=.false.
     if(present(seeds)) then
       call check_xy(transpose(seeds),p);starts=seeds
+    else if(allocated(self%seeds))then
+      call check_xy(transpose(self%seeds),p);starts=self%seeds
     else if(self%bin_seeding) then
       starts=get_bin_seeds(x,self%bandwidth_,self%min_bin_freq,self%binning_failed_,float64_width=self%bandwidth==-1)
+    else
+      starts=x
     end if
     call require(size(starts,1)>0,'no MeanShift seeds satisfy min_bin_freq')
     s=size(starts,1); allocate(centers(s,p),counts(s),order(s)); valid_count=0

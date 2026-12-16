@@ -6,7 +6,7 @@ module sklearn_pipeline
   use sklearn_imputer_estimators,only:regressor_predict_distribution
   use sklearn_recursive_bases,only:recursive_importances,recursive_importance_callback
   use sklearn_model_selection_features,only:selector_importance_scores
-  use sklearn_cluster,only:feature_agglomeration,birch
+  use sklearn_cluster,only:feature_agglomeration,birch,mean_shift
   use sklearn_density,only:kernel_density
   use sklearn_tsne,only:tsne
   ! Internal inverse adapters are shared with model-selection delegation.
@@ -812,6 +812,8 @@ contains
       values=real(labels_kmeans_storage(model,x),dp);return
     end if
     select type(model)
+    type is(mean_shift)
+      call require(allocated(x%dense),'MeanShift requires dense feature input');values=real(model%predict(x%dense),dp);return
     type is(birch)
       values=real(model%bridge_component_labels(x),dp);return
     type is(gaussian_mixture)
@@ -857,6 +859,10 @@ contains
       response%values=reshape(real(labels_kmeans_storage(model,x),dp),[x%n_rows(),1]);response%vector_response=.true.;return
     end if
     select type(model)
+    type is(mean_shift)
+      call require(method=='predict','MeanShift has no requested response')
+      call require(allocated(x%dense),'MeanShift requires dense feature input')
+      response%values=reshape(real(model%predict(x%dense),dp),[x%n_rows(),1]);response%vector_response=.true.
     type is(birch)
       call require(method=='predict','BIRCH has no requested response')
       response%values=reshape(real(model%bridge_component_labels(x),dp),[x%n_rows(),1]);response%vector_response=.true.

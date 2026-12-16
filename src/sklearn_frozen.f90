@@ -20,6 +20,7 @@ module sklearn_frozen
   use sklearn_metrics,only:r2_score,accuracy_score
   use sklearn_iterative_impute,only:iterative_imputer
   use sklearn_gaussian_process,only:gaussian_process_regressor,gaussian_process_classifier
+  use sklearn_cluster,only:mean_shift
   use sklearn_kmeans_composition
   use sklearn_transductive_composition,only:transductive_supported,transductive_fitted,transductive_features
   use sklearn_mixture,only:gaussian_mixture,bayesian_gaussian_mixture
@@ -900,6 +901,8 @@ contains
       values=labels_kmeans_storage(self%estimator,x);return
     end if
     select type(model=>self%estimator)
+    type is(mean_shift)
+      call require(allocated(x%dense),'MeanShift requires dense feature input');values=model%predict(x%dense)
     type is(gaussian_mixture)
       call require(allocated(x%dense),'mixture response requires dense input');values=model%predict(x%dense)
     type is(bayesian_gaussian_mixture)
@@ -962,6 +965,7 @@ contains
       return
     end if
     select type(model=>self%estimator)
+    type is(mean_shift);y=model%predict(x)
     type is(gaussian_mixture);y=model%predict(x)
     type is(bayesian_gaussian_mixture);y=model%predict(x)
     class is(dense_transformer);y=model%bridge_labels(x)
