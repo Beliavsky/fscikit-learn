@@ -25,6 +25,11 @@ def cases():
         yield dict(method=method,solver='mu',beta=beta,shuffle=1,storage=storage,route=route,
                    borrowed=1,cache=1,seed=42)
 
+    for storage,route in itertools.product(range(2),range(4)):
+        yield dict(method='custom',solver='cd',beta=2.,shuffle=1,storage=storage,route=route,
+                   borrowed=1,cache=1,seed=4294967295,negative_data=True)
+
+
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--executable',type=Path,required=True)
     ap.add_argument('--report',type=Path,required=True);args=ap.parse_args()
@@ -33,6 +38,7 @@ def main():
         n,p,k,m=13,7,3,4;generator=np.random.RandomState(51)
         data=generator.uniform(.2,1.5,size=(n,p));q=generator.uniform(.2,1.5,size=(m,p))
         w0=generator.uniform(.2,.7,size=(n,k));h0=generator.uniform(.2,.7,size=(k,p))
+        if c.get('negative_data',False):data[0,0]=-10.
         x=data if c['storage']==0 else csr_matrix(data)
         if c['storage']==2:x=raw_duplicates(x)
         rng=np.random.RandomState(c['seed'])

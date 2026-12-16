@@ -233,14 +233,15 @@ contains
       end do
     end if
   end function
-  subroutine sparse_update(x,w,h,beta,gamma,l1,l2,hidden,cache)
+  subroutine sparse_update(x,w,h,beta,gamma,l1,l2,hidden,cache,source_data)
     type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::source_data(:)
     real(dp),intent(in)::beta,gamma,l1,l2
     real(dp),intent(inout)::w(:,:),h(:,:)
     logical,intent(in)::hidden
     real(dp),allocatable,intent(inout)::cache(:,:)
     real(dp),allocatable::numerator(:,:),denominator(:,:),factor(:,:),row(:),column(:),ratio(:,:)
-    real(dp)::estimate,weighted
+    real(dp)::estimate,weighted,datum
     integer::n,p,k,i,j,e
     n=x%n_rows;p=x%n_cols;k=size(h,1)
     call require(maxval(w)<=limit/real(size(w),dp).and.maxval(h)<=limit/real(size(h),dp), &
@@ -259,14 +260,16 @@ contains
       end if
       do i=1,n
         do e=x%indptr(i),x%indptr(i+1)-1
+          datum=x%data(e)
+          if(present(source_data))datum=source_data(e)
           j=x%indices(e);estimate=sum(multiply(w(i,:),h(:,j)))
           if(beta<2)estimate=max(estimate,eps32)
           if(beta==1)then
-            weighted=divide(x%data(e),estimate)
+            weighted=divide(datum,estimate)
           else if(beta==0)then
-            weighted=multiply(power(divide(1._dp,estimate),2._dp),x%data(e))
+            weighted=multiply(power(divide(1._dp,estimate),2._dp),datum)
           else
-            weighted=multiply(power(estimate,beta-2),x%data(e))
+            weighted=multiply(power(estimate,beta-2),datum)
           end if
           if(hidden)then
             numerator(:,j)=numerator(:,j)+multiply(weighted,w(i,:))
@@ -322,11 +325,12 @@ contains
       if(beta<1)where(w<epsilon(1._dp))w=0
     end if
   end subroutine
-  real(dp)function nmf_sparse_error(x,w,h,beta)result(value)
+  real(dp)function nmf_sparse_error(x,w,h,beta,source_data)result(value)
     type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::source_data(:)
     real(dp),intent(in)::w(:,:),h(:,:),beta
     real(dp),allocatable::cross(:,:),column(:),wh(:,:)
-    real(dp)::estimate,ratio,first,mixed,prediction,divergence
+    real(dp)::estimate,ratio,first,mixed,prediction,divergence,datum
     integer::i,j,e
     if(beta==2)then
       cross=nmf_sparse_cross(x,transpose(h),.false.);wh=sparse_h_denominator(w,h)
@@ -341,18 +345,20 @@ contains
     first=0;mixed=0
     do i=1,x%n_rows
       do e=x%indptr(i),x%indptr(i+1)-1
-        if(x%data(e)<=eps32)cycle
+        datum=x%data(e)
+        if(present(source_data))datum=source_data(e)
+        if(datum<=eps32)cycle
         j=x%indices(e);estimate=max(sum(multiply(w(i,:),h(:,j))),eps32)
         if(beta==0.or.beta==1)then
-          ratio=divide(x%data(e),estimate)
+          ratio=divide(datum,estimate)
           call require(ratio>0,'NMF MU divergence ratio underflows working range')
           if(beta==1)then
-            first=first+multiply(x%data(e),log(ratio));mixed=mixed+x%data(e)
+            first=first+multiply(datum,log(ratio));mixed=mixed+datum
           else
             first=first+ratio;mixed=mixed+log(ratio)
           end if
         else
-          first=first+power(x%data(e),beta);mixed=mixed+multiply(x%data(e),power(estimate,beta-1))
+          first=first+power(datum,beta);mixed=mixed+multiply(datum,power(estimate,beta-1))
         end if
       end do
     end do
@@ -369,8 +375,9 @@ contains
     end if
     value=sqrt(multiply(2._dp,max(divergence,0._dp)))
   end function
-  subroutine nmf_mu_solve_sparse(x,w,h,beta,steps,tol,l1w,l2w,l1h,l2h,update_h,n_iter,converged,initial,last,previous)
+  subroutine nmf_mu_solve_sparse(x,w,h,beta,steps,tol,l1w,l2w,l1h,l2h,update_h,n_iter,converged,initial,last,previous,source_data)
     type(csr_matrix),intent(in)::x
+    real(dp),optional,intent(in)::source_data(:)
     real(dp),intent(in)::beta,tol,l1w,l2w,l1h,l2h
     real(dp),intent(inout)::w(:,:),h(:,:)
     integer,intent(in)::steps
@@ -383,18 +390,19 @@ contains
     integer::it
     call require(all(ieee_is_finite(w)).and.all(ieee_is_finite(h)),'NMF MU factors must be finite')
     call require(all(w>=0).and.all(h>=0),'NMF MU factors must be nonnegative')
+    if(present(source_data))call require(size(source_data)==size(x%data),'NMF CSC data-order size mismatch')
     gamma=1
     if(beta<1)gamma=1/(2-beta)
     if(beta>2)gamma=1/(beta-1)
-    initial=nmf_sparse_error(x,w,h,beta);previous=initial;converged=.false.
+    initial=nmf_sparse_error(x,w,h,beta,source_data);previous=initial;converged=.false.
     do it=1,steps
-      call sparse_update(x,w,h,beta,gamma,l1w,l2w,.false.,cache)
+      call sparse_update(x,w,h,beta,gamma,l1w,l2w,.false.,cache,source_data)
       if(update_h)then
-        call sparse_update(x,w,h,beta,gamma,l1h,l2h,.true.,cache)
+        call sparse_update(x,w,h,beta,gamma,l1h,l2h,.true.,cache,source_data)
         if(allocated(cache))deallocate(cache)
       end if
       if(tol>0.and.mod(it,10)==0)then
-        last=nmf_sparse_error(x,w,h,beta);change=previous-last
+        last=nmf_sparse_error(x,w,h,beta,source_data);change=previous-last
         if(initial>0)then
           converged=divide(change,initial)<tol
         else
@@ -404,6 +412,6 @@ contains
         previous=last
       end if
     end do
-    n_iter=min(it,steps);last=nmf_sparse_error(x,w,h,beta)
+    n_iter=min(it,steps);last=nmf_sparse_error(x,w,h,beta,source_data)
   end subroutine
 end module

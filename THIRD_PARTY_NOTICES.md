@@ -6148,3 +6148,17 @@ and functional overloads follow sklearn 1.6.1 decomposition/_nmf.py. Shared
 initializer stream plumbing is an MIT contribution; integer MiniBatchNMF paths
 retain their existing behavior. Existing sklearn BSD, NumPy RNG and randomized
 SVD notices continue to apply.
+
+NMF direct CSC methods and functional overloads follow sklearn 1.6.1
+decomposition/_nmf.py and sparse validation in utils/validation.py. Native
+owned CSC-to-CSR adapters are MIT contributions; existing sklearn, NumPy RNG
+and SciPy compressed-format conversion notices continue to apply.
+
+CD custom-initializer and functional fixed-H data validation follows the actual
+sklearn 1.6.1 NMF acceptance of negative X on those routes. Estimator transform
+raw-buffer validation remains distinct, following utils/validation.py.
+
+CSC non-Frobenius MU storage ordering follows sklearn 1.6.1 _special_sparse_dot
+and _multiplicative_update_w/_h: CSC data is zipped with CSR predictions. Native
+optional ordered-data vectors reproduce that version-specific Source behavior
+without changing CSR or dense solver paths. Existing sklearn BSD notice applies.

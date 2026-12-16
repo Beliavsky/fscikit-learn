@@ -27312,3 +27312,42 @@ initialization still uses the shared helper without a borrowed stream.
 The retained CD/MU audits distinguish direct comparisons from their existing
 roundoff and extreme-range numerical certificates. The new shared-stream
 comparison corpus uses direct fitted-factor, transform and RNG comparisons.
+
+### Direct CSC NMF inputs (2026-12-16)
+
+NMF fit, fit_transform and transform now accept csc_matrix as well as dense and
+CSR inputs. Both integer and borrowed legacy_random_state overloads of
+non_negative_factorization accept CSC, with all existing solver, initialization,
+regularization and update_h options. Optional w0/h0 matrices remain dense. Query
+storage can be dense, CSR or CSC independently of fitting storage. Existing
+CSC inverse_transform support remains available. These overloads implement the
+previously documented direct CSC fitting gap.
+
+Adapters validate the full capacity buffer for finiteness and use only the active
+compressed prefix for conversion. They preserve caller arrays while making an
+owned CSR copy for the established solver. Estimator transforms validate all raw
+stored values as nonnegative before coalescing duplicates; this also corrects
+CSR queries containing negative terms that cancel within a duplicate cell.
+Inactive negative CSC capacity is rejected for transforms. Fitting and functional
+fixed-H calls retain sklearn canonicalization before nonnegativity checks.
+
+The native owned CSC type has no SciPy canonical-format cache flags. Source
+comparisons with manually edited capacity buffers invalidate those flags before
+calling sklearn. Existing numerical qualifications and sparse beta-loss
+restrictions remain. Generic composition/search input storage remains dense/CSR;
+public MiniBatchNMF CSC fitting and borrowed streams remain unimplemented.
+
+CD custom-initialized fitting and functional update_h=false CD calls now
+accept negative X as sklearn 1.6.1 does, on dense/CSR/CSC routes. Random and
+NNDSVD initialization still check nonnegative X after sparse canonicalization,
+and estimator transforms always reject negative raw values. The shared sparse
+preparer has an internal optional nonnegativity check for these CD routes.
+Native MU retains its existing nonnegative-X requirement.
+
+For CSC with MU and beta_loss /= 2, sklearn 1.6.1 _special_sparse_dot returns
+CSR predictions while its update code zips those predictions with CSC-ordered
+X.data. These adapters reproduce that version-specific ordering in updates,
+stopping errors and reconstruction_err_. Consequently equivalent CSC and
+CSR inputs can produce different MU factors, matching that sklearn version.
+The compatibility path passes a separate ordered-data vector; it does not
+form a dense design or change dense/CSR solver arithmetic.

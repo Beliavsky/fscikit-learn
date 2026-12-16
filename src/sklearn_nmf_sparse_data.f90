@@ -10,11 +10,15 @@ module sklearn_nmf_sparse_data
   private
   public::nmf_prepare_sparse,nmf_sparse_cross
 contains
-  function nmf_prepare_sparse(x,beta,solver)result(z)
+  function nmf_prepare_sparse(x,beta,solver,nonnegative)result(z)
     type(csr_matrix),intent(in)::x
     real(dp),intent(in)::beta
     character(*),intent(in)::solver
+    logical,optional,intent(in)::nonnegative
+    logical::check_positive
     type(csr_matrix)::z
+    check_positive=.true.
+    if(present(nonnegative))check_positive=nonnegative
     call x%validate()
     call require(x%n_rows>0.and.x%n_cols>0,'NMF CSR shape must be nonempty')
     call require(all(ieee_is_finite(x%data)),'NMF CSR data must be finite')
@@ -22,8 +26,8 @@ contains
     ! Preserve the caller's arrays, including explicit zeros, in an owned copy.
     z=sorted_sparse(x,.true.)
     call require(all(ieee_is_finite(z%data)),'NMF canonical CSR data must be finite')
-    call require(all(z%data>=0),'NMF requires nonnegative X')
-    call require(all(z%data<=huge(1._dp)**(1._dp/3)/(64*real(max(x%n_rows,x%n_cols),dp))), &
+    if(check_positive)call require(all(z%data>=0),'NMF requires nonnegative X')
+    call require(all(abs(z%data)<=huge(1._dp)**(1._dp/3)/(64*real(max(x%n_rows,x%n_cols),dp))), &
       'NMF data exceeds working range')
     if(beta<=0)then
       call require(int(size(z%data),int64)==int(z%n_rows,int64)*z%n_cols.and.all(z%data>0), &

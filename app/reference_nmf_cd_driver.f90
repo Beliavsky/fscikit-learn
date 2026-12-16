@@ -64,7 +64,7 @@ contains
     case('alpha_inf');test%alpha_w=ieee_value(0._dp,ieee_positive_inf)
     case('l1_range');test%l1_ratio=2
     case('l1_nan');test%l1_ratio=bad
-    case('data_negative');data(1,1)=-1
+    case('data_negative');data(1,1)=-1;test%init='random'
     case('data_nan');data(1,1)=bad
     case('data_empty');result=test%fit_transform(data(:0,:),a(:0,:),b);return
     case('missing_w');result=test%fit_transform(data,h0=b);return

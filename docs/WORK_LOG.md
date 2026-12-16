@@ -28858,3 +28858,61 @@ only verified owned Temp child fsklearn-nmf-random-state-u525m5tx after checking
 all descendants for reparse points: 488 files / 300,613,237 logical bytes. Also
 removed four owned loose verifier files / 12,193 bytes. Total reclaimed:
 300,625,430 bytes. User scratch files untouched.
+
+## 2026-12-16 - Direct CSC NMF and Source storage/validation semantics
+
+Added CSC NMF fit, fit_transform and transform methods and integer/borrowed-state
+non_negative_factorization overloads. Owned active-prefix conversion retains
+caller compressed buffers and validates finite capacity before solver use. Query
+storage is independent of fitting storage. Generic composition/search inputs
+remain dense/CSR; public MiniBatchNMF CSC and borrowed-state methods remain gaps.
+
+CSC non-Frobenius MU requires more than conversion: sklearn 1.6.1 returns CSR
+predictions from _special_sparse_dot while multiplying them positionwise by
+CSC-ordered X.data. Reproduced this version-specific behavior with a local
+ordered-data vector passed through MU updates, initial/stopping errors and final
+reconstruction error. Equivalent dense/CSR inputs can yield different factors,
+matching that Source version. Dense MU routines and sparse cross products are
+preserved against d541a2b4; the default CSR data path is unchanged.
+
+Estimator CSR/CSC transforms now reject negative stored terms before duplicate
+coalescing, including negative unused CSC capacity. Dense estimator transforms
+continue to reject negative X. CD custom-initialized fitting and functional
+fixed-H CD calls now accept negative X after sparse canonicalization, following
+actual sklearn behavior. Other initializers still require nonnegative X; native
+MU keeps its existing nonnegative-X restriction. Updated the old CD negative-X
+rejection driver to use random initialization, which actually rejects it in
+Source. Shared initializer, RNG, reconstruction and CSC conversion modules remain
+unchanged. No estimator or solver algorithm added; MIT and upstream notices kept.
+
+Validation: checked public fpm consumer, bounds/FPE checks, 9 suites plus 9
+native rejection guards PASS. Source 1.6.1 / SciPy 1.15.3 / NumPy 2.2.6:
+736 CSC configurations, 723 accepted / 2,169 fits / 19,521 groups, 13 matching
+rejections with matching stages. Covered all initializers, CD/MU beta variants,
+integer/borrowed streams, noncanonical duplicates, explicit zeros, finite/invalid
+inactive capacity, mixed query storage, preservation, fixed-H functions and
+nonzero-tolerance MU convergence. No certificates needed. Metadata and RNG tails
+matched exactly; maximum factor error 2.76e-14 and error-field difference 4.58e-14.
+Source fixture capacity edits invalidate SciPy sorted/canonical cache flags;
+native owned CSC has no corresponding flags. This is documented in API notes.
+
+Retained dense/CSR streams: 656 configurations / 1,968 fits including signed-X CD
+witnesses, all PASS. Retained CSR: 347 cases, no strict differences. Full CD:
+2,022 fixtures / 20,214 groups / 34 rejections PASS, with 24 established-policy
+roundoff stopping certificates kept distinct from direct parity. Wide CSC fitting
+and transform: 128 x 500000 design (512 MB dense) peaked at 50,835,456 bytes for CD
+and 58,912,768 for MU, below 128 MiB. Evidence:
+validation/results/nmf_csc/report.json. Frozen production/helper/binary hashes
+verified before cleanup.
+
+One initial compile's input audit correctly rejected a reference-driver edit
+made after build start; it was not used as validation evidence. Rebuilt in the
+same owned workspace with final driver/solver inputs. The first numerical CSC
+comparison then exposed the MU storage-order behavior, which was implemented
+rather than loosening tolerances or dropping non-Frobenius cases. Final checks
+all pass. Coverage/API history preserved bytewise.
+
+Removed only verified owned Temp child fsklearn-nmf-csc-qc850zsf after checking
+every descendant for reparse points: 405 files / 230,174,598 logical bytes, plus
+two owned loose files / 2,439 bytes. Total reclaimed: 230,177,037 bytes. User
+scratch files untouched. All work committed locally; no push requested.
