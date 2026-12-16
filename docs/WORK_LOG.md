@@ -29143,3 +29143,49 @@ fsklearn-lda-csc-streams-mw4m74jj was reused for corrections, then removed:
 446 files / 251,835,179 logical bytes plus 185 loose fixture bytes.
 MIT project license and upstream BSD/NumPy attribution retained.
 User scratch files were not read, changed, staged or deleted.
+
+
+## 2026-12-16: MLPClassifier and MLPRegressor CSC methods
+
+Added 18 CSC overloads across the existing classifier/regressor target forms:
+fit, partial_fit, predict, score, classifier probability/log-probability and
+indicator prediction, and regression multioutput prediction. The adapter
+validates full CSC data storage for finite values before active-prefix CSR
+conversion, matching Source accepting CSC directly. Negative values remain
+valid and caller arrays are preserved. Existing model initialization, forward,
+backpropagation, optimizers, early stopping, target handling and dense/CSR
+routine bodies are verified byte-identical after removing the new wrappers
+and dispatch declarations, against commit 0c1c3a7f.
+
+The new Source matrix exercises all activations and solvers, vector/matrix
+regression, binary/multiclass/single-class/multilabel classification, reversed
+indices, duplicates, explicit zeros, empty rows, dense/CSR/CSC transitions,
+partial-fit state, warm fits, solver transitions, validation indices and best
+checkpoints. L-BFGS objectives and gradients are independently recomputed at
+native returned parameters. Existing regression validation had an invalid
+L-BFGS partial_fit workflow; it now uses fit for that solver, preserving all
+stochastic partial fits. The new CSC matrix additionally covers classifier
+L-BFGS routes and single-class targets.
+
+Checked gfortran 15.2 consumer with bounds/IEEE traps; primary Source sklearn
+1.6.1 / SciPy 1.15.3 / NumPy 2.2.6:
+- Ten native suites passed.
+- New CSC: 784 workflows, 4,704 fits, 137,536 result groups, 17 retained diagnostics,
+  zero failures and no numerical exceptions.
+- Largest observed difference 3.638e-12 in validation scores. Prediction score
+  difference 2.345e-13; log probabilities 8.882e-15.
+- Retained dense/CSR: 1,368 workflows, 8,208 fits, 237,456 groups and 17 diagnostics,
+  zero failures under the same comparisons.
+- Active and inactive-capacity NaN CSC guards matched independent sklearn
+  finite validation and returned controlled native errors without FP/runtime traps.
+- CSC 4000-by-100000 fit/partial-fit/predict peak working set: 16,044,032 bytes,
+  below 128 MiB; dense input would require 3,200,000,000 bytes.
+
+Reproduce with build_mlp_csc.py and check_mlp_csc.py. Local evidence is under
+validation/results/mlp_csc/. The large retained pass inventory is compacted to
+aggregate error maxima after success. All 17 output hashes and frozen validator
+inputs rechecked. Owned workspace fsklearn-mlp-csc-180d20v5 removed:
+467 files / 227,945,537 logical bytes. No extra build tree remains.
+MIT project license and upstream BSD notices retained. Direct weighted score,
+borrowed MLP streams and generic CSC composition/search remain separate gaps.
+User scratch files were not read, changed, staged or deleted.

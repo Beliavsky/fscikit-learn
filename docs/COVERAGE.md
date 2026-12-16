@@ -8,6 +8,8 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+MLPClassifier and MLPRegressor now expose CSC fit, partial_fit, prediction and scoring overloads across their existing target forms. Classifier probability, log-probability and indicator methods and regressor multioutput queries are included. The adapters validate the full CSC buffer and reuse existing CSR kernels without densifying input. Generic CSC composition/search and borrowed MLP random streams remain gaps.
+
 LatentDirichletAllocation now accepts CSC fit/partial-fit/transform/score/perplexity inputs and borrowed streams across dense/CSR/CSC fitting. Partial fits retain the fitted stream; queries consume no draws. CSC conversion follows active-prefix CSR validation and retains caller storage. EM equations are retained; perplexity metadata resets and dense bound iteration now follow sklearn, while partial fits still require the fitted vocabulary width. TARGET/lifetime and single-worker limitations are documented in API.md.
 
 MiniBatchDictionaryLearning, MiniBatchSparsePCA and dict_learning_online now support borrowed random streams. Dictionary partial fits retain the initial stream reference; full fits can rebind it. MiniBatchSparsePCA forwards the online callback contract. Caller TARGET/lifetime requirements are documented in API.md.

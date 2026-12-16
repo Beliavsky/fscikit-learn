@@ -3,6 +3,7 @@
 module sklearn_neural_network
   use sklearn_rbm, only: bernoulli_rbm
   use sklearn_sparse, only: csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use lbfgsb_module, only: setulb
   use, intrinsic :: iso_fortran_env, only: int64
   use sklearn_legacy_rng, only: legacy_random_state
@@ -53,39 +54,212 @@ module sklearn_neural_network
   contains
     procedure, private :: fit_vector=>mlpc_fit,fit_indicator=>mlpc_fit_indicator
     procedure, private :: fit_csr_vector=>mlpc_fit_csr,fit_csr_matrix=>mlpc_fit_indicator_csr
-    generic :: fit=>fit_vector,fit_indicator,fit_csr_vector,fit_csr_matrix
+    generic :: fit=>fit_vector,fit_indicator,fit_csr_vector,fit_csr_matrix,fit_csc_vector,fit_csc_indicator
     procedure, private :: partial_vector=>mlpc_partial_vector,partial_indicator=>mlpc_partial_indicator
     procedure, private :: partial_fit_csr_vector=>mlpc_partial_vector_csr,partial_fit_csr_matrix=>mlpc_partial_indicator_csr
-    generic :: partial_fit=>partial_vector,partial_indicator,partial_fit_csr_vector,partial_fit_csr_matrix
+    generic :: partial_fit=>partial_vector,partial_indicator,partial_fit_csr_vector,partial_fit_csr_matrix,partial_csc_vector,partial_csc_indicator
     procedure, private :: predict_proba_dense=>mlpc_proba,predict_proba_csr=>mlpc_proba_csr
-    generic :: predict_proba=>predict_proba_dense,predict_proba_csr
+    generic :: predict_proba=>predict_proba_dense,predict_proba_csr,proba_csc
     procedure, private :: predict_log_proba_dense=>mlpc_log_proba,predict_log_proba_csr=>mlpc_log_proba_csr
-    generic :: predict_log_proba=>predict_log_proba_dense,predict_log_proba_csr
+    generic :: predict_log_proba=>predict_log_proba_dense,predict_log_proba_csr,log_proba_csc
     procedure, private :: predict_dense=>mlpc_predict,predict_csr=>mlpc_predict_csr
-    generic :: predict=>predict_dense,predict_csr
+    generic :: predict=>predict_dense,predict_csr,predict_csc
     procedure, private :: predict_indicator_dense=>mlpc_predict_indicator,predict_indicator_csr=>mlpc_predict_indicator_csr
-    generic :: predict_indicator=>predict_indicator_dense,predict_indicator_csr
+    generic :: predict_indicator=>predict_indicator_dense,predict_indicator_csr,predict_indicator_csc
     procedure, private :: score_vector=>mlpc_score,score_indicator=>mlpc_score_indicator
     procedure, private :: score_csr_vector=>mlpc_score_csr,score_csr_matrix=>mlpc_score_indicator_csr
-    generic :: score=>score_vector,score_indicator,score_csr_vector,score_csr_matrix
+    generic :: score=>score_vector,score_indicator,score_csr_vector,score_csr_matrix,score_csc_vector,score_csc_indicator
+    procedure,private::fit_csc_vector=>mlpc_fit_csc
+    procedure,private::fit_csc_indicator=>mlpc_fit_indicator_csc
+    procedure,private::partial_csc_vector=>mlpc_partial_vector_csc
+    procedure,private::partial_csc_indicator=>mlpc_partial_indicator_csc
+    procedure,private::proba_csc=>mlpc_proba_csc
+    procedure,private::log_proba_csc=>mlpc_log_proba_csc
+    procedure,private::predict_csc=>mlpc_predict_csc
+    procedure,private::predict_indicator_csc=>mlpc_predict_indicator_csc
+    procedure,private::score_csc_vector=>mlpc_score_csc
+    procedure,private::score_csc_indicator=>mlpc_score_indicator_csc
   end type
   type, extends(network_storage) :: mlp_regressor
   contains
     procedure, private :: fit_vector=>mlpr_fit,fit_matrix=>mlpr_fit_matrix
     procedure, private :: fit_csr_vector=>mlpr_fit_csr,fit_csr_matrix=>mlpr_fit_matrix_csr
-    generic :: fit=>fit_vector,fit_matrix,fit_csr_vector,fit_csr_matrix
+    generic :: fit=>fit_vector,fit_matrix,fit_csr_vector,fit_csr_matrix,fit_csc_vector,fit_csc_matrix
     procedure, private :: partial_vector=>mlpr_partial_vector,partial_matrix=>mlpr_partial_matrix
     procedure, private :: partial_fit_csr_vector=>mlpr_partial_vector_csr,partial_fit_csr_matrix=>mlpr_partial_matrix_csr
-    generic :: partial_fit=>partial_vector,partial_matrix,partial_fit_csr_vector,partial_fit_csr_matrix
+    generic :: partial_fit=>partial_vector,partial_matrix,partial_fit_csr_vector,partial_fit_csr_matrix,partial_csc_vector,partial_csc_matrix
     procedure, private :: predict_dense=>mlpr_predict,predict_csr=>mlpr_predict_csr
-    generic :: predict=>predict_dense,predict_csr
+    generic :: predict=>predict_dense,predict_csr,predict_csc
     procedure, private :: predict_multioutput_dense=>mlpr_predict_matrix,predict_multioutput_csr=>mlpr_predict_matrix_csr
-    generic :: predict_multioutput=>predict_multioutput_dense,predict_multioutput_csr
+    generic :: predict_multioutput=>predict_multioutput_dense,predict_multioutput_csr,predict_multioutput_csc
     procedure, private :: score_vector=>mlpr_score,score_matrix=>mlpr_score_matrix
     procedure, private :: score_csr_vector=>mlpr_score_csr,score_csr_matrix=>mlpr_score_matrix_csr
-    generic :: score=>score_vector,score_matrix,score_csr_vector,score_csr_matrix
+    generic :: score=>score_vector,score_matrix,score_csr_vector,score_csr_matrix,score_csc_vector,score_csc_matrix
+    procedure,private::fit_csc_vector=>mlpr_fit_csc
+    procedure,private::fit_csc_matrix=>mlpr_fit_matrix_csc
+    procedure,private::partial_csc_vector=>mlpr_partial_vector_csc
+    procedure,private::partial_csc_matrix=>mlpr_partial_matrix_csc
+    procedure,private::predict_csc=>mlpr_predict_csc
+    procedure,private::predict_multioutput_csc=>mlpr_predict_matrix_csc
+    procedure,private::score_csc_vector=>mlpr_score_csc
+    procedure,private::score_csc_matrix=>mlpr_score_matrix_csc
   end type
 contains
+  function mlp_csc_rows(x)result(rows)
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    call x%validate()
+    ! Unlike CSR-only validation paths, Source accepts CSC without converting
+    ! first, so its finite check sees the complete stored data buffer.
+    call require(all(ieee_is_finite(x%data)),'MLP CSC input contains NaN or infinity')
+    rows=csr_from_csc(x)
+  end function
+  subroutine mlpc_fit_csc(self,x,y)
+    class(mlp_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    call mlpc_fit_csr(self,rows,y)
+  end subroutine
+  subroutine mlpc_fit_indicator_csc(self,x,y)
+    class(mlp_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    call mlpc_fit_indicator_csr(self,rows,y)
+  end subroutine
+  subroutine mlpc_partial_vector_csc(self,x,y,classes)
+    class(mlp_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    integer,optional,intent(in)::classes(:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    call mlpc_partial_vector_csr(self,rows,y,classes)
+  end subroutine
+  subroutine mlpc_partial_indicator_csc(self,x,y,classes)
+    class(mlp_classifier),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    integer,optional,intent(in)::classes(:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    call mlpc_partial_indicator_csr(self,rows,y,classes)
+  end subroutine
+  function mlpc_proba_csc(self,x) result(value)
+    class(mlp_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::value(:,:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    value=mlpc_proba_csr(self,rows)
+  end function
+  function mlpc_log_proba_csc(self,x) result(value)
+    class(mlp_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::value(:,:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    value=mlpc_log_proba_csr(self,rows)
+  end function
+  function mlpc_predict_csc(self,x) result(value)
+    class(mlp_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,allocatable::value(:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    value=mlpc_predict_csr(self,rows)
+  end function
+  function mlpc_predict_indicator_csc(self,x) result(value)
+    class(mlp_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,allocatable::value(:,:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    value=mlpc_predict_indicator_csr(self,rows)
+  end function
+  real(dp) function mlpc_score_csc(self,x,y) result(value)
+    class(mlp_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    value=mlpc_score_csr(self,rows,y)
+  end function
+  real(dp) function mlpc_score_indicator_csc(self,x,y) result(value)
+    class(mlp_classifier),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    integer,intent(in)::y(:,:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    value=mlpc_score_indicator_csr(self,rows,y)
+  end function
+  subroutine mlpr_fit_csc(self,x,y)
+    class(mlp_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    call mlpr_fit_csr(self,rows,y)
+  end subroutine
+  subroutine mlpr_fit_matrix_csc(self,x,y)
+    class(mlp_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    call mlpr_fit_matrix_csr(self,rows,y)
+  end subroutine
+  subroutine mlpr_partial_vector_csc(self,x,y)
+    class(mlp_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    call mlpr_partial_vector_csr(self,rows,y)
+  end subroutine
+  subroutine mlpr_partial_matrix_csc(self,x,y)
+    class(mlp_regressor),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    call mlpr_partial_matrix_csr(self,rows,y)
+  end subroutine
+  function mlpr_predict_csc(self,x) result(value)
+    class(mlp_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::value(:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    value=mlpr_predict_csr(self,rows)
+  end function
+  function mlpr_predict_matrix_csc(self,x) result(value)
+    class(mlp_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::value(:,:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    value=mlpr_predict_matrix_csr(self,rows)
+  end function
+  real(dp) function mlpr_score_csc(self,x,y) result(value)
+    class(mlp_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    value=mlpr_score_csr(self,rows,y)
+  end function
+  real(dp) function mlpr_score_matrix_csc(self,x,y) result(value)
+    class(mlp_regressor),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),intent(in)::y(:,:)
+    type(csr_matrix)::rows
+    rows=mlp_csc_rows(x)
+    value=mlpr_score_matrix_csr(self,rows,y)
+  end function
   subroutine check_mlp_csr(x,n)
     type(csr_matrix), intent(in) :: x
     integer, optional, intent(in) :: n

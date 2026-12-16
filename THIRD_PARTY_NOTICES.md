@@ -6186,3 +6186,7 @@ upstream BSD notices and NumPy RNG attribution remain applicable.
 LatentDirichletAllocation CSC and borrowed-stream adapters follow scikit-learn
 1.6.1 decomposition/_lda.py and _online_lda_fast.pyx. Native adapters are MIT;
 retained sklearn BSD and NumPy legacy gamma/RNG notices continue to apply.
+
+MLPClassifier and MLPRegressor CSC method adapters follow sklearn 1.6.1
+neural_network/_multilayer_perceptron.py sparse-input validation and dispatch.
+Native wrappers are MIT; existing sklearn BSD and optimizer/RNG notices remain.

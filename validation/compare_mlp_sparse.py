@@ -77,7 +77,7 @@ def main():
         last_split={name:np.array([]) for name in ['training_indices','validation_indices']}
         for stage in range(6):
             control=base.copy();control.update(warm_start=stage in [2,4],random_state=seed+stage)
-            op=int(stage==1 or (stage==0 and index%2==0));count=5 if stage==1 else (1 if op else n)
+            op=int(opt!=6 and (stage==1 or (stage==0 and index%2==0)));count=5 if stage==1 else (1 if op else n)
             if stage==2:control.update(learning_rate_init=.007,alpha=base['alpha']*2)
             if stage in [3,4]:control.update(early_stopping=True,solver='adam' if opt==6 else base['solver'],max_iter=5 if stage==3 else 3)
             if kind==0 and index%31==0:control['validation_fraction']=.01
