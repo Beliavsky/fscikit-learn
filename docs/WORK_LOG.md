@@ -28701,3 +28701,30 @@ Retained checks pass 384 borrowed-RNG configurations (296 accepted / 888 consecu
 CSC manifold/KernelPCA validation (2026-12-16, sklearn 1.6.1): twelve bounds/FPE-checked suites passed. The direct audit passed 512 configurations: 412 accepted / 3,296 output groups and 100 matching rejected sparse/metric/precomputed combinations. It covers KernelPCA, Isomap, TSNE, SpectralEmbedding and SpectralClustering direct methods; both spectral functions; dense/CSR/CSC query combinations; fit versus fit_transform/fit_predict; dense/ARPACK/randomized/LOBPCG solvers where supported; integer seeds and pre-consumed borrowed Gaussian state. Canonical, unsorted, duplicate/explicit-zero and split-duplicate CSC columns are included. Caller CSC arrays and inactive NaN padding remain bitwise unchanged. Metadata/labels/input-preservation and uniform/raw-uint32 tails match exactly; normal tails use 1e-14, raw coordinates and float64-derived geometry use rtol 3e-7 / atol 3e-8. Zero label-permutation or raw-coordinate differing cases remain. The verifier forms both t-SNE Gram matrices in float64 to avoid comparing float32-derived sklearn products with float64 native products.
 
 Native tests also establish exact CSC-versus-converted-CSR results and identical shared RNG consumption across all five estimators. Existing routine bodies in the five production modules and the CSC converter are verified unchanged from a9f3b185; new code adds only overloads and conversion dispatch. Retained audits pass 216 sparse KernelPCA configurations, 744 state configurations / 1,488 fits, and 294 real-degree configurations (234 accepted), with no strict failures. A 64 x 200,000 CSC KernelPCA fit/query probe peaked at 10,473,472 bytes, below 64 MiB; a dense feature table alone would require 102,400,000 bytes. Frozen input/executable hashes passed; the owned Temp build was removed (441 files, 340,555,074 logical bytes). Evidence: validation/results/manifold_csc/report.json; reproduce with validation/build_manifold_csc.py then validation/check_manifold_csc.py. Generic composition/search inputs remain dense/CSR and unsupported sparse paths retain their prior restrictions. No new estimator, kernel or solver was added.
+
+## 2026-12-16 - PCA borrowed RandomState streams
+
+Added optional legacy_random_state arguments to PCA fit and fit_transform for
+dense, CSR and CSC inputs. Randomized SVD and ARPACK use and advance the supplied
+stream without reseeding; full and covariance_eigh leave it unchanged. Auto
+solver dispatch is preserved, including sparse auto -> ARPACK. The borrowed
+argument overrides the constructor integer seed for that call. Existing calls
+without a stream retain integer-seed behavior. TruncatedSVD's shared ARPACK helper
+keeps its previous seed path. This is a native interface adaptation of sklearn's
+RandomState constructor objects, not a new estimator or algorithm. Global None
+and generic composition/search borrowed streams remain unsupported.
+
+Validation: fresh fpm consumer with bounds/FPE checks, 9 native suites passed.
+Against sklearn 1.6.1 / SciPy 1.15.3 / NumPy 2.2.6: 286 configurations, 858 fits,
+11,154 groups, no differences. Covered all solvers, dense/CSR/CSC, repeat calls,
+alternating fit/fit_transform, whitening, randomization controls, uint32 maximum
+seed, Gaussian cache, integer fallback and exact normal/uniform/raw-uint32 tails.
+Maximum coordinate error 4.25e-13; solver metadata and RNG tails matched exactly.
+Retained audits: 686 PCA fixtures, 380 randomized-SVD core fixtures, 11,578 groups,
+13 rejection checks, and 284 sparse cases all passed. Frozen source, helper and
+binary hashes verified. Evidence: validation/results/pca_random_state/report.json.
+
+Appended API and attribution notes and updated coverage without rewriting its
+history. MIT project license and upstream notices retained. Removed only the
+verified owned Temp child fsklearn-pca-random-state-uzlo4yk4 after checking every
+entry for reparse points: 466 files / 243,509,657 logical bytes reclaimed.

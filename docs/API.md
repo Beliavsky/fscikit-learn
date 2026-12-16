@@ -27226,3 +27226,18 @@ t-SNE metric_params: a neighbor_metric_parameters object supplies p/w, standardi
 The existing native t-SNE scalar p field remains a compatibility fallback when metric_params.p is absent; Python TSNE expresses this value through metric_params. No additional learning algorithm is introduced by the typed parameter interface.
 
 CSC direct estimator inputs: KernelPCA, Isomap, TSNE, SpectralEmbedding and SpectralClustering now accept csc_matrix through fit and their fit_transform/fit_predict methods. KernelPCA and Isomap transform accept CSC queries after dense/CSR/CSC training. Functional spectral_embedding and spectral_clustering accept CSC with integer seeds or borrowed legacy_random_state streams. Adapters use csr_from_csc on the active compressed prefix, preserve caller arrays, and retain existing solver/kernel/metric/input restrictions. Inactive storage padding is excluded from the converted rows. Native composition_matrix and generic pipeline/search entry points remain dense/CSR; convert CSC explicitly for those interfaces. Quadratic sample-space matrices remain where used by existing algorithms.
+
+### PCA borrowed random streams (2026-12-16)
+
+`call model%fit(x, random_state=rng)` and
+`z = model%fit_transform(x, random_state=rng)` accept an initialized
+`type(legacy_random_state)` from `sklearn_legacy_rng`, for dense arrays,
+`csr_matrix` and `csc_matrix`. The optional inout stream overrides the
+constructor integer seed for that call. Randomized SVD and ARPACK consume
+consecutive draws across calls; full/covariance_eigh consume none. Automatic
+solver selection retains the same rules, including sparse auto -> ARPACK.
+Gaussian cache and subsequent normal, uniform and uint32 draws are retained.
+Omitting the stream preserves integer-seeded repeatability. This method-level
+argument adapts sklearn RandomState constructor objects to native Fortran;
+process-global None and generic composition/search stream propagation are
+not implemented. Existing PCA defaults and sparse solver restrictions apply.

@@ -146,18 +146,20 @@ contains
   end function
   ! CSC inputs retain ownership and use the established sparse numerical path.
   ! Conversion uses only active compressed entries and never forms dense X.
-  subroutine pca_fit_csc(self,x)
+  subroutine pca_fit_csc(self,x,random_state)
     class(pca),intent(inout)::self
     type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix)::rows
-    rows=decomposition_csc_rows(x);call pca_fit_sparse(self,rows)
+    rows=decomposition_csc_rows(x);call pca_fit_sparse(self,rows,random_state)
   end subroutine
-  function pca_fit_transform_csc(self,x)result(z)
+  function pca_fit_transform_csc(self,x,random_state)result(z)
     class(pca),intent(inout)::self
     type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix)::rows
     real(dp),allocatable::z(:,:)
-    rows=decomposition_csc_rows(x);z=pca_fit_transform_sparse(self,rows)
+    rows=decomposition_csc_rows(x);z=pca_fit_transform_sparse(self,rows,random_state)
   end function
   function pca_transform_csc(self,x)result(z)
     class(pca),intent(in)::self
@@ -334,21 +336,23 @@ contains
       if(vectors(k,j)<0) vectors(:,j)=-vectors(:,j)
     end do
   end subroutine
-  subroutine pca_fit(self,x)
+  subroutine pca_fit(self,x,random_state)
     class(pca), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
-    call pca_fit_core(self,x)
+    type(legacy_random_state),optional,intent(inout)::random_state
+    call pca_fit_core(self,x,random_state=random_state)
   end subroutine
-  subroutine pca_fit_core(self,x,fit_transformed)
+  subroutine pca_fit_core(self,x,fit_transformed,random_state)
     class(pca), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable, optional, intent(out) :: fit_transformed(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: centered(:,:),u(:,:),values(:),vectors(:,:),singular(:),gram(:,:),rs(:),vt(:,:)
     type(legacy_random_state) :: rng
     real(dp) :: total,cumulative
     integer :: k,n,p,j,r,spectrum_size,index
     if(self%svd_solver=='arpack')then
-      call pca_arpack_core(self,x=x,fit_transformed=fit_transformed);return
+      call pca_arpack_core(self,x=x,fit_transformed=fit_transformed,random_state=random_state);return
     end if
     call require(ieee_is_finite(self%tol),'PCA tol must be finite')
     call require(self%tol>=0,'PCA tol must be nonnegative')
@@ -358,7 +362,7 @@ contains
     call require(any(self%svd_solver==[character(16)::'full','randomized','covariance_eigh','auto']),'unsupported PCA svd_solver')
     call require(self%iterated_power>=-1,'PCA iterated_power must be >= -1 (automatic)')
     call require(self%n_oversamples>0,'PCA n_oversamples must be positive')
-    call require(self%random_state>=0,'PCA random_state must be nonnegative')
+    if(.not.present(random_state))call require(self%random_state>=0,'PCA random_state must be nonnegative')
     call require(any(self%power_iteration_normalizer==[character(8)::'auto','none','LU','QR']), &
       'unsupported PCA power_iteration_normalizer')
     k=self%n_components;if(k==0) k=r
@@ -412,7 +416,12 @@ contains
       call oriented_eigen(gram,values,vectors);singular=sqrt(values*real(n-1,dp));total=sum(values);spectrum_size=p
     case('randomized')
       call require(k<=huge(k)-self%n_oversamples,'PCA randomized sample dimension exceeds integer capacity')
-      centered=x-spread(self%mean_,1,n);call rng%seed(self%random_state)
+      centered=x-spread(self%mean_,1,n)
+      if(present(random_state))then
+        rng=random_state
+      else
+        call rng%seed(self%random_state)
+      end if
       if(self%iterated_power==-1) then
         call randomized_svd(centered,k,rng,rs,u,vt,n_oversamples=self%n_oversamples, &
           power_iteration_normalizer=self%power_iteration_normalizer,flip_sign=.false.)
@@ -420,6 +429,7 @@ contains
         call randomized_svd(centered,k,rng,rs,u,vt,n_iter=self%iterated_power,n_oversamples=self%n_oversamples, &
           power_iteration_normalizer=self%power_iteration_normalizer,flip_sign=.false.)
       end if
+      if(present(random_state))random_state=rng
       ! The thin native SVD omits zero-singular left vectors. Complete only
       ! this PCA caller's null bases, leaving previous core consumers unchanged.
       call pca_complete_columns(u);gram=transpose(vt);call pca_complete_columns(gram);vt=transpose(gram)
@@ -479,9 +489,10 @@ contains
     end if
   end subroutine
   ! sklearn 1.6.1 _pca.py sparse solver dispatch and implicit centering.
-  subroutine pca_sparse_controls(self,x)
+  subroutine pca_sparse_controls(self,x,borrowed)
     class(pca),intent(in)::self
     type(csr_matrix),intent(in)::x
+    logical,intent(in)::borrowed
     call x%validate()
     call require(x%n_rows>1.and.x%n_cols>0,'PCA requires at least two samples and one feature')
     call require(all(ieee_is_finite(x%data)),'PCA sparse input contains NaN or infinity')
@@ -491,34 +502,37 @@ contains
     call require(self%tol>=0,'PCA tol must be nonnegative')
     call require(self%iterated_power>=-1,'PCA iterated_power must be >= -1 (automatic)')
     call require(self%n_oversamples>0,'PCA n_oversamples must be positive')
-    call require(self%random_state>=0,'PCA random_state must be nonnegative')
+    if(.not.borrowed)call require(self%random_state>=0,'PCA random_state must be nonnegative')
     call require(any(self%power_iteration_normalizer==[character(8)::'auto','none','LU','QR']), &
       'unsupported PCA power_iteration_normalizer')
   end subroutine
-  subroutine pca_fit_sparse(self,x)
+  subroutine pca_fit_sparse(self,x,random_state)
     class(pca),intent(inout)::self
     type(csr_matrix),intent(in)::x
-    call pca_sparse_core(self,x)
+    type(legacy_random_state),optional,intent(inout)::random_state
+    call pca_sparse_core(self,x,random_state=random_state)
   end subroutine
-  function pca_fit_transform_sparse(self,x)result(z)
+  function pca_fit_transform_sparse(self,x,random_state)result(z)
     class(pca),intent(inout)::self
     type(csr_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),allocatable::z(:,:)
-    call pca_sparse_core(self,x,z)
+    call pca_sparse_core(self,x,z,random_state)
   end function
-  subroutine pca_sparse_core(self,x,fit_transformed)
+  subroutine pca_sparse_core(self,x,fit_transformed,random_state)
     class(pca),intent(inout)::self
     type(csr_matrix),intent(in)::x
     real(dp),allocatable,optional,intent(out)::fit_transformed(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     logical::flags(size(ieee_all)),modes(size(ieee_all))
     call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
     call ieee_set_halting_mode(ieee_all,.false.);call ieee_set_flag(ieee_all,.false.)
-    call pca_sparse_controls(self,x)
+    call pca_sparse_controls(self,x,present(random_state))
     if(self%svd_solver=='covariance_eigh')then
       call pca_covariance_sparse(self,x)
       if(present(fit_transformed))fit_transformed=self%transform(x)
     else
-      call pca_arpack_core(self,sparse_x=x,fit_transformed=fit_transformed)
+      call pca_arpack_core(self,sparse_x=x,fit_transformed=fit_transformed,random_state=random_state)
     end if
     call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end subroutine
@@ -588,22 +602,29 @@ contains
     self%noise_variance_=0
     if(k<r)self%noise_variance_=sum(values(k+1:))/(p-k)
   end subroutine
-  subroutine arpack_svd_factors(n,p,k,seed,tol,forward,backward,left,singular,vt,info)
+  subroutine arpack_svd_factors(n,p,k,seed,tol,forward,backward,left,singular,vt,info,random_state)
     ! scipy 1.15.3 _svds.py: smaller normal operator, QR and posterior SVD.
     integer,intent(in)::n,p,k,seed
     real(dp),intent(in)::tol
     procedure(svd_vector_operator)::forward,backward
     real(dp),allocatable,intent(out)::left(:,:),singular(:),vt(:,:)
     integer,intent(out)::info
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),allocatable::initial(:),values(:),basis(:,:),av(:,:),u(:,:),small_v(:,:),right(:,:),rows(:),columns(:)
     type(legacy_random_state)::rng
     integer::q,i,index
     q=min(n,p)
     call require(int(max(n,p),int64)*k<=huge(0),'ARPACK thin SVD workspace exceeds native index range')
-    allocate(initial(q),rows(n),columns(p));call rng%seed(seed)
+    allocate(initial(q),rows(n),columns(p))
+    if(present(random_state))then
+      rng=random_state
+    else
+      call rng%seed(seed)
+    end if
     do i=1,q
       initial(i)=2*rng%uniform()-1
     end do
+    if(present(random_state))random_state=rng
     call symmetric_arpack(q,k,normal_operator,initial,values,basis,tol**2,info)
     if(info/=0)return
     basis=qr_basis(basis,source_reflector=.true.)
@@ -639,11 +660,12 @@ contains
       end if
     end subroutine
   end subroutine
-  subroutine pca_arpack_core(self,x,sparse_x,fit_transformed)
+  subroutine pca_arpack_core(self,x,sparse_x,fit_transformed,random_state)
     class(pca),intent(inout)::self
     real(dp),optional,intent(in)::x(:,:)
     type(csr_matrix),optional,intent(in)::sparse_x
     real(dp),allocatable,optional,intent(out)::fit_transformed(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),allocatable::centered(:,:),variance(:),singular(:),left(:,:),vt(:,:)
     real(dp)::total
     integer::n,p,q,k,info
@@ -658,7 +680,7 @@ contains
     call require(k>0.and.k<q,'PCA ARPACK requires 0 < n_components < min(samples,features)')
     call require(ieee_is_finite(self%tol),'PCA tol must be finite')
     call require(self%tol>=0,'PCA tol must be nonnegative')
-    call require(self%random_state>=0,'PCA random_state must be nonnegative')
+    if(.not.present(random_state))call require(self%random_state>=0,'PCA random_state must be nonnegative')
     call require(self%iterated_power>=-1,'PCA iterated_power must be >= -1 (automatic)')
     call require(self%n_oversamples>0,'PCA n_oversamples must be positive')
     call require(any(self%power_iteration_normalizer==[character(8)::'auto','none','LU','QR']), &
@@ -671,7 +693,7 @@ contains
       self%mean_=sum(x,dim=1)/n;centered=x-spread(self%mean_,1,n)
       total=sum(centered**2)/(n-1)
     end if
-    call arpack_svd_factors(n,p,k,self%random_state,self%tol,forward,backward,left,singular,vt,info)
+    call arpack_svd_factors(n,p,k,self%random_state,self%tol,forward,backward,left,singular,vt,info,random_state)
     write(message,'(A,I0)')'PCA ARPACK iteration/extraction failed with info=',info
     call require(info==0,trim(message))
     self%n_samples_=n;self%n_features_in_=p;self%n_components_=k;self%fit_svd_solver_='arpack'
@@ -962,11 +984,12 @@ contains
     end if
     call ieee_set_status(status)
   end function
-  function pca_fit_transform(self,x) result(z)
+  function pca_fit_transform(self,x,random_state) result(z)
     class(pca), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: z(:,:)
-    call pca_fit_core(self,x,z)
+    call pca_fit_core(self,x,z,random_state)
   end function
   function pca_inverse_sparse(self,z)result(x)
     class(pca),intent(in)::self
