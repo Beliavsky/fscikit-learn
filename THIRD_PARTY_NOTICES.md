@@ -6016,3 +6016,7 @@ OPTICS reachability also reuses the existing original MIT `sklearn_robust_math.c
 ### OPTICS callable estimator and CSR graphs
 
 OPTICS callable-metric estimator, graph and constructor behavior additionally follows sklearn 1.6.1 `cluster/_optics.py` and `neighbors/_base.py` under the retained sklearn BSD notice. Typed procedure associations, CSR vector wrappers, clone dispatch and callback parameter storage are original MIT contributions. Existing DistanceMetric and pairwise-distance notices continue to apply.
+
+### HDBSCAN metric parameters and callbacks
+
+HDBSCAN named-metric parameters, callable pairwise distances and weighted medoid distance forwarding additionally follow sklearn 1.6.1 `cluster/_hdbscan/hdbscan.py` and `metrics/pairwise.py`. The existing sklearn BSD notice, HDBSCAN component notice and SciPy scalar-distance notices apply. Typed procedure associations, parameter storage and native dispatch in `sklearn_hdbscan_search.f90` are original MIT contributions.

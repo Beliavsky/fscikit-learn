@@ -26700,3 +26700,14 @@ Typed OPTICS search setters support metric, metric_params (including param() to 
 CSR integer/fraction `compute_optics_graph` overloads append optional distance after leaf_size. CSR callbacks receive dense vectors assembled from individual stored rows, including duplicate-coordinate sums. The whole feature matrix is not converted to dense. Numeric callback keyword dictionaries require a matching native wrapper; a separately configured metric_params dictionary is rejected. Callback procedures and captured state must remain valid for the estimator and its clones.
 
 `param(distance)` can set the typed OPTICS metric, including nested Pipeline parameters. A metric string clears the procedure association. Constructor clones retain the association and clear learned graphs. Pairwise input tags ignore a stored precomputed string while a callback is active. Searches still require an explicit custom scorer; callbacks do not add an out-of-sample predict or a default score.
+
+
+### HDBSCAN brute metric parameters and callbacks (2026-12-15)
+
+`hdbscan%metric_params` accepts typed p/w/V/VI values through neighbor_metric_parameters. The existing native p field remains a fallback for Minkowski when the parameter dictionary has no p. Additional named metrics use the public pairwise dispatcher. `metric_function => distance` selects a two-vector real(dp) callback and overrides a stored precomputed metric name. Pairwise self-call semantics preserve callback diagonal values, including nonzero self-distances. CSR callbacks assemble individual dense feature vectors without converting the whole feature matrix. Numeric keyword parameters for callbacks require a matching native wrapper.
+
+Distance parameters and callbacks are also forwarded to weighted medoid calculations. Stored center and graph outputs retain ownership. Constructor clones retain metric parameters and procedure associations and clear fitted state. Callback procedures and captured state must remain valid for their uses.
+
+Typed search controls include metric (string or param(callback)), metric_params (including param() to clear), min_cluster_size, min_samples (integer or None), max_cluster_size (integer or None), alpha, cluster_selection_epsilon, cluster_selection_method, allow_single_cluster and store_centers (including None). An explicit typed algorithm value of brute is accepted; other backends remain unimplemented. The native estimator still implements the brute algorithm only. Bare target-free searches require a custom scorer. Pairwise input tags ignore a precomputed string while a callback is active.
+
+The previously identified native CSR-center correction remains an extension to sklearn 1.6.1, whose CSR center helper fails. Source comparisons of the new metric controls use dense centers and center-free CSR fits. The legacy max_distance field remains the native adapter for sparse-precomputed fallback distances.

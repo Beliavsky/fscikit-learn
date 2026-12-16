@@ -1,6 +1,7 @@
 ! Dense and CSR-precomputed sklearn 1.6.1 HDBSCAN brute-backend contracts.
 ! Leland McInnes et al. BSD notices retained in LICENSES/hdbscan-BSD.md and THIRD_PARTY_NOTICES.md.
 module sklearn_hdbscan
+  use sklearn_neighbor_metric_params,only:neighbor_metric_parameters
   use sklearn_common, only: dp,require
   use sklearn_sparse, only: csr_matrix
   use sklearn_pairwise_distances,only:public_distances=>pairwise_distances
@@ -14,7 +15,16 @@ module sklearn_hdbscan
   implicit none
   private
   public :: hdbscan
+  abstract interface
+    function hdbscan_metric(x,y)result(value)
+      import dp
+      real(dp),intent(in)::x(:),y(:)
+      real(dp)::value
+    end function
+  end interface
   type :: hdbscan
+    type(neighbor_metric_parameters)::metric_params
+    procedure(hdbscan_metric),pointer,nopass::metric_function=>null()
     integer :: min_cluster_size=5,min_samples=0,max_cluster_size=0,n_features_in_=0,n_clusters_=0
     real(dp) :: alpha=1,cluster_selection_epsilon=0,p=2,max_distance=0
     character(16) :: metric='euclidean',cluster_selection_method='eom',store_centers='none'
@@ -126,11 +136,50 @@ contains
     call require(self%p>=1,'HDBSCAN Minkowski p must be at least one')
     call require(self%cluster_selection_method=='eom'.or.self%cluster_selection_method=='leaf', &
       'unknown HDBSCAN cluster selection method')
-    call require(any(self%metric==[character(16)::'euclidean','sqeuclidean','manhattan','cityblock','chebyshev', &
-      'minkowski','cosine','precomputed','l1','l2']),'unknown HDBSCAN metric')
+    if(.not.associated(self%metric_function))call require(any(self%metric==[character(16):: &
+      'euclidean','sqeuclidean','manhattan','cityblock','chebyshev','minkowski','cosine','precomputed','l1','l2', &
+      'haversine','braycurtis','canberra','correlation','hamming','dice','jaccard','rogerstanimoto', &
+      'russellrao','sokalmichener','sokalsneath','yule','matching','seuclidean','mahalanobis','nan_euclidean', &
+      'wminkowski']),'unknown HDBSCAN metric')
     call require(any(self%store_centers==[character(16)::'none','centroid','medoid','both']),'unknown HDBSCAN center storage')
-    if(self%metric=='precomputed') call require(self%store_centers=='none','HDBSCAN cannot store precomputed centers')
+    if(self%metric=='precomputed'.and..not.associated(self%metric_function)) call require(self%store_centers=='none','HDBSCAN cannot store precomputed centers')
   end subroutine
+  function dense_metric(self,x)result(distances)
+    class(hdbscan),intent(in)::self
+    real(dp),target,intent(in)::x(:,:)
+    real(dp),allocatable::distances(:,:)
+    integer::i
+    if(associated(self%metric_function))then
+      call require(.not.self%metric_params%configured(),'HDBSCAN callback keyword parameters require a matching native wrapper')
+      distances=public_distances(x,metric=self%metric_function)
+    else if(self%metric_params%configured().or..not.any(self%metric==[character(16):: &
+      'euclidean','sqeuclidean','manhattan','cityblock','chebyshev','minkowski','cosine','l1','l2']))then
+      call require(.not.allocated(self%metric_params%covariance),'HDBSCAN brute metric V must be a vector; use VI for Mahalanobis')
+      call require(.not.associated(self%metric_params%func),'HDBSCAN named metric does not accept a func keyword')
+      if(self%metric=='minkowski'.and..not.allocated(self%metric_params%p))then
+        distances=public_distances(x,metric=self%metric,p=self%p,w=self%metric_params%w,v=self%metric_params%v,vi=self%metric_params%vi)
+      else
+        distances=public_distances(x,metric=self%metric,p=self%metric_params%p,w=self%metric_params%w,v=self%metric_params%v,vi=self%metric_params%vi)
+      end if
+    else
+      distances=pairwise_distances(x,x,feature_metric(self%metric),self%p)
+      do i=1,size(x,1);distances(i,i)=0;end do
+    end if
+  end function
+  function csr_metric(self,x)result(distances)
+    class(hdbscan),intent(in)::self
+    type(csr_matrix),target,intent(in)::x
+    real(dp),allocatable::distances(:,:)
+    if(associated(self%metric_function))then
+      call require(.not.self%metric_params%configured(),'HDBSCAN callback keyword parameters require a matching native wrapper')
+      distances=public_distances(x,metric=self%metric_function)
+    else
+      call require(.not.allocated(self%metric_params%covariance),'HDBSCAN brute metric V must be a vector')
+      call require(.not.associated(self%metric_params%func),'HDBSCAN named metric does not accept a func keyword')
+      distances=public_distances(x,metric=feature_metric(self%metric),p=self%metric_params%p, &
+        w=self%metric_params%w,v=self%metric_params%v,vi=self%metric_params%vi)
+    end if
+  end function
   subroutine make_hierarchy(self,distances,children,heights,sizes)
     class(hdbscan), intent(inout) :: self
     real(dp), intent(inout) :: distances(:,:)
@@ -381,7 +430,7 @@ contains
     real(dp) :: difference
     call controls(self,size(x,1),size(x,2)); n=size(x,1); self%n_features_in_=size(x,2)
     allocate(markers(n)); markers=0
-    if(self%metric=='precomputed') then
+    if(self%metric=='precomputed'.and..not.associated(self%metric_function)) then
       call require(size(x,2)==n,'HDBSCAN precomputed distances must be square')
       call require(.not.any(ieee_is_nan(x)),'HDBSCAN precomputed distances contain NaN')
       call require(all(x>=0),'HDBSCAN precomputed distances must be nonnegative')
@@ -419,11 +468,8 @@ contains
     k=self%min_samples
     if(k==0) k=self%min_cluster_size
     call require(k<=nf,'HDBSCAN min_samples exceeds finite sample count')
-    if(self%metric/='precomputed') then
-      data=x(self%finite_indices_,:); distances=pairwise_distances(data,data,feature_metric(self%metric),self%p)
-      do i=1,nf
-        distances(i,i)=0
-      end do
+    if(self%metric/='precomputed'.or.associated(self%metric_function)) then
+      data=x(self%finite_indices_,:);distances=dense_metric(self,data)
     end if
     if(allocated(data)) deallocate(data)
     call finish_dense_graph(self,markers,distances)
@@ -620,7 +666,7 @@ contains
     real(dp) :: reciprocal
     integer :: n,k,i
     call x%validate(); call controls(self,x%n_rows,x%n_cols)
-    if(self%metric/='precomputed')then
+    if(self%metric/='precomputed'.or.associated(self%metric_function))then
       call fit_csr_features(self,x);return
     endif
     call require(x%n_rows==x%n_cols,'HDBSCAN precomputed distances must be square')
@@ -672,10 +718,6 @@ contains
     real(dp),allocatable::distances(:,:)
     real(dp)::total
     integer::i,e,n,nf,k
-    character(16)::metric
-    metric=feature_metric(self%metric)
-    call require(any(metric==[character(16)::'euclidean','manhattan','cityblock','cosine']), &
-      'HDBSCAN CSR features require a sparse-supported pairwise metric')
     n=x%n_rows;self%n_features_in_=x%n_cols;allocate(markers(n));markers=0
     owned=x
     if(.not.all(ieee_is_finite(x%data)))then
@@ -696,10 +738,7 @@ contains
     k=self%min_samples;if(k==0)k=self%min_cluster_size
     call require(k<=nf,'HDBSCAN min_samples exceeds finite sample count')
     data=feature_rows(owned,self%finite_indices_)
-    distances=public_distances(data,metric=metric)
-    do i=1,nf
-      distances(i,i)=0
-    enddo
+    distances=csr_metric(self,data)
     call finish_dense_graph(self,markers,distances)
     if(self%store_centers/='none')call centers_csr(self,x)
   end subroutine
@@ -733,7 +772,7 @@ contains
         enddo
       endif
       if(allocated(self%medoids_))then
-        group=feature_rows(x,ids);distances=public_distances(group,metric=feature_metric(self%metric))
+        group=feature_rows(x,ids);distances=csr_metric(self,group)
         if(allocated(cost))deallocate(cost,terms)
         allocate(cost(size(ids)),terms(size(ids)))
         do i=1,size(ids)
@@ -779,11 +818,11 @@ contains
       if(allocated(self%centroids_)) self%centroids_(c+1,:)= &
         matmul(strength,x(indices,:))/sum(strength)
       if(allocated(self%medoids_)) then
-        distances=pairwise_distances(x(indices,:),x(indices,:),feature_metric(self%metric),self%p)
-        do i=1,size(indices)
-          distances(i,i)=0
-        end do
-        cost=matmul(distances,strength); best=minloc(cost,dim=1); self%medoids_(c+1,:)=x(indices(best),:)
+        distances=dense_metric(self,x(indices,:))
+        if(allocated(cost))deallocate(cost)
+        allocate(cost(size(indices)))
+        do i=1,size(indices);cost(i)=numpy_sum(distances(i,:)*strength);end do
+        best=minloc(cost,dim=1);self%medoids_(c+1,:)=x(indices(best),:)
       end if
     end do
   end subroutine

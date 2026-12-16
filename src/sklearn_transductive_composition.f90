@@ -86,6 +86,7 @@ contains
     fresh%max_cluster_size=model%max_cluster_size
     fresh%alpha=model%alpha
     fresh%cluster_selection_epsilon=model%cluster_selection_epsilon
+    fresh%metric_params=model%metric_params;fresh%metric_function=>model%metric_function
     fresh%p=model%p
     fresh%max_distance=model%max_distance
     fresh%metric=model%metric

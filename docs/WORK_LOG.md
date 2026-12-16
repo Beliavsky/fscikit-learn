@@ -28195,3 +28195,47 @@ guarantees. Verified cleanup removed
 Reports: validation/results/optics_callables/. Reproduce with
 validation/build_optics_callables.py, then validation/check_optics_callables.py.
 
+
+
+2026-12-15 HDBSCAN metric parameters, callbacks and typed searches
+HDBSCAN brute now accepts typed p/w/V/VI metric parameters and native
+distance callbacks (2026-12-15). Additional named metrics use public
+pairwise dispatch, including Source-supported CSR Haversine. Callback
+self-distance values are retained. Parameters and callbacks also reach
+weighted medoid calculations. Existing unconfigured metric arithmetic
+is preserved; weighted medoid row reductions use the NumPy-style sum.
+Constructor clones preserve parameters and procedure associations and
+clear graphs/centers. Typed bare target-free Grid/Randomized searches
+work with custom scorers. Callback tags override a stored precomputed
+name. Numeric sentinels and string none remain distinct from None.
+No estimator type was added; tree backends remain unimplemented.
+
+The checked fpm consumer passes 11 native suites and four new guards.
+All 480 raw sklearn 1.6.1 brute configurations pass: 344 accepted fits /
+2,752 groups and 136 matching rejections. Twenty metric/parameter/callback
+variants, dense/CSR inputs, sample counts, EOM/leaf selection and dense
+centers are covered. Labels, hierarchy indices and sizes match exactly;
+probabilities, heights, core distances and centers pass 3e-10 relative
+and absolute tolerances with matching NaNs/infinity patterns. Callback
+nonzero diagonals and CSR Haversine have dedicated regressions.
+No new numerical exceptions or source-output substitutions were used.
+
+Retained dense validation passes 2,604 groups / 120 direct fits. Sparse
+precomputed validation passes 176 fixtures / 3,786 groups. CSR feature
+validation passes 418 cases, 10 rejections and 96 previously documented
+center corrections; these native extensions to sklearn 1.6.1 remain
+identified. The retained sparse guard suite passes 12 Source rejections,
+one native nonnegative-distance correction and two CSR invariants. All
+128 neighbor-graph searches pass with identical numeric hashes. New
+HDBSCAN search coverage is native regression coverage, not an exhaustive
+Python search comparison. CSR center comparisons retain their existing
+separate correction scope; the new raw suite uses center-free CSR fits.
+
+The retained 6 x 200000000 CSR feature probe peaks at 10,452,992 bytes;
+the 12000-row sparse graph probe peaks at 12,161,024 bytes. Both remain
+below their existing 128 MiB bounds. These probes are not general memory
+guarantees for HDBSCAN brute dense distance matrices. Verified cleanup
+removed 480 owned files / 486,164,772 logical bytes.
+Reports: validation/results/hdbscan_metrics/. Reproduce with
+validation/build_hdbscan_metrics.py, then validation/check_hdbscan_metrics.py.
+
