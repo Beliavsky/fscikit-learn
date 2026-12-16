@@ -6190,3 +6190,7 @@ retained sklearn BSD and NumPy legacy gamma/RNG notices continue to apply.
 MLPClassifier and MLPRegressor CSC method adapters follow sklearn 1.6.1
 neural_network/_multilayer_perceptron.py sparse-input validation and dispatch.
 Native wrappers are MIT; existing sklearn BSD and optimizer/RNG notices remain.
+
+BernoulliRBM CSC, borrowed constructor/sampling streams and unvalidated Gibbs
+input adapters follow sklearn 1.6.1 neural_network/_rbm.py. Native adapters
+are MIT; existing sklearn BSD, NumPy and SciPy numerical notices remain.

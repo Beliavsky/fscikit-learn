@@ -3,6 +3,7 @@
 module sklearn_rbm
   use sklearn_common, only: dp,require,check_x
   use sklearn_sparse, only: csr_matrix
+  use sklearn_csc,only:csc_matrix,csr_from_csc
   use, intrinsic :: ieee_exceptions
   use, intrinsic :: iso_fortran_env, only: int64
   use sklearn_legacy_rng, only: legacy_random_state
@@ -16,21 +17,124 @@ module sklearn_rbm
     real(dp), allocatable :: components_(:,:),intercept_hidden_(:),intercept_visible_(:),h_samples_(:,:)
     type(legacy_random_state), private :: sampling_rng
     logical, private :: sampling_initialized=.false.
+    type(legacy_random_state),pointer,private::sampling_borrowed=>null()
   contains
     procedure, private :: fit_dense=>fit,fit_csr
-    generic :: fit=>fit_dense,fit_csr
+    procedure,private::fit_csc
+    generic :: fit=>fit_dense,fit_csr,fit_csc
     procedure, private :: partial_fit_dense=>partial_fit,partial_fit_csr
-    generic :: partial_fit=>partial_fit_dense,partial_fit_csr
+    procedure,private::partial_fit_csc
+    generic :: partial_fit=>partial_fit_dense,partial_fit_csr,partial_fit_csc
     procedure, private :: transform_dense=>transform,transform_csr
-    generic :: transform=>transform_dense,transform_csr
+    procedure,private::transform_csc
+    generic :: transform=>transform_dense,transform_csr,transform_csc
     procedure, private :: fit_transform_dense=>fit_transform,fit_transform_csr
-    generic :: fit_transform=>fit_transform_dense,fit_transform_csr
+    procedure,private::fit_transform_csc
+    generic :: fit_transform=>fit_transform_dense,fit_transform_csr,fit_transform_csc
     procedure, private :: gibbs_dense=>gibbs,gibbs_csr
-    generic :: gibbs=>gibbs_dense,gibbs_csr
+    procedure,private::gibbs_csc
+    generic :: gibbs=>gibbs_dense,gibbs_csr,gibbs_csc
     procedure, private :: score_samples_dense=>score_samples,score_samples_csr
-    generic :: score_samples=>score_samples_dense,score_samples_csr
+    procedure,private::score_samples_csc
+    generic :: score_samples=>score_samples_dense,score_samples_csr,score_samples_csc
   end type
 contains
+  subroutine constructor_rng(self,rng,random_state)
+    class(bernoulli_rbm),intent(in)::self
+    type(legacy_random_state),intent(out)::rng
+    type(legacy_random_state),optional,intent(in)::random_state
+    if(present(random_state))then
+      rng=random_state
+    else
+      call rng%seed(self%random_state)
+    end if
+  end subroutine
+  subroutine sampling_load(self,rng,random_state)
+    class(bernoulli_rbm),intent(inout)::self
+    type(legacy_random_state),intent(out)::rng
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    if(.not.self%sampling_initialized)then
+      if(present(random_state))then
+        self%sampling_borrowed=>random_state
+      else
+        call self%sampling_rng%seed(self%random_state)
+      end if
+      self%sampling_initialized=.true.
+    end if
+    if(associated(self%sampling_borrowed))then
+      rng=self%sampling_borrowed
+    else
+      rng=self%sampling_rng
+    end if
+  end subroutine
+  subroutine sampling_save(self,rng)
+    class(bernoulli_rbm),intent(inout)::self
+    type(legacy_random_state),intent(in)::rng
+    if(associated(self%sampling_borrowed))then
+      self%sampling_borrowed=rng
+    else
+      self%sampling_rng=rng
+    end if
+  end subroutine
+  function rbm_csc_rows(x)result(rows)
+    type(csc_matrix),intent(in)::x
+    type(csr_matrix)::rows
+    rows=csr_from_csc(x)
+  end function
+  subroutine fit_csc(self,x,random_state)
+    class(bernoulli_rbm),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(csr_matrix)::rows
+    rows=rbm_csc_rows(x)
+    call self%fit(rows,random_state)
+  end subroutine
+  subroutine partial_fit_csc(self,x,random_state)
+    class(bernoulli_rbm),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(csr_matrix)::rows
+    rows=rbm_csc_rows(x)
+    call self%partial_fit(rows,random_state)
+  end subroutine
+  function fit_transform_csc(self,x,random_state) result(values)
+    class(bernoulli_rbm),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    real(dp),allocatable::values(:,:)
+    type(csr_matrix)::rows
+    rows=rbm_csc_rows(x)
+    values=self%fit_transform(rows,random_state)
+  end function
+  function transform_csc(self,x) result(values)
+    class(bernoulli_rbm),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    real(dp),allocatable::values(:,:)
+    type(csr_matrix)::rows
+    call require(allocated(self%components_),'RBM is not fitted')
+    rows=rbm_csc_rows(x)
+    values=self%transform(rows)
+  end function
+  function gibbs_csc(self,x,random_state) result(values)
+    class(bernoulli_rbm),intent(inout)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    real(dp),allocatable::values(:,:)
+    type(csr_matrix)::rows
+    call require(allocated(self%components_),'RBM is not fitted')
+    rows=rbm_csc_rows(x)
+    values=self%gibbs(rows,random_state)
+  end function
+  function score_samples_csc(self,x,random_state) result(values)
+    class(bernoulli_rbm),intent(in)::self
+    type(csc_matrix),intent(in)::x
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    real(dp),allocatable::values(:)
+    type(csr_matrix)::rows
+    call require(allocated(self%components_),'RBM is not fitted')
+    rows=rbm_csc_rows(x)
+    values=self%score_samples(rows,random_state)
+  end function
   elemental real(dp) function rbm_expit(x) result(value)
     real(dp), intent(in) :: x
     ! scipy.special.xsf/log_exp.h, including negative-logit underflow.
@@ -87,14 +191,15 @@ contains
       end do
     end do
   end function
-  subroutine controls(self)
+  subroutine controls(self,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bernoulli_rbm), intent(in) :: self
     call require(self%n_components>=1,'RBM n_components must be positive')
     call require(self%batch_size>=1,'RBM batch_size must be positive')
     call require(self%n_iter>=0,'RBM n_iter must be nonnegative')
     call require(ieee_is_finite(self%learning_rate),'RBM learning_rate must be finite')
     call require(self%learning_rate>0,'RBM learning_rate must be positive')
-    call require(self%random_state>=0,'RBM random_state must be nonnegative')
+    if(.not.present(random_state).and..not.associated(self%sampling_borrowed))call require(self%random_state>=0,'RBM random_state must be nonnegative')
   end subroutine
   subroutine query(self,x)
     class(bernoulli_rbm), intent(in) :: self
@@ -234,13 +339,14 @@ contains
     call binary_sample(negative,rng,retain_nan=.true.); self%h_samples_=negative
     call restore_ieee(halting,raised)
   end subroutine
-  subroutine fit(self,x)
+  subroutine fit(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bernoulli_rbm), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     type(legacy_random_state) :: rng
     integer :: iteration,first,last
-    call controls(self); call check_x(x)
-    call rng%seed(self%random_state); call initialize(self,size(x,2),rng)
+    call controls(self,random_state); call check_x(x)
+    call constructor_rng(self,rng,random_state); call initialize(self,size(x,2),rng)
     do iteration=1,self%n_iter
       first=1
       do
@@ -250,25 +356,23 @@ contains
         first=last+1
       end do
     end do
-    ! fit's RNG is local; an existing Gibbs/partial_fit stream is preserved.
+    if(present(random_state))random_state=rng
+    ! An existing Gibbs/partial_fit binding is preserved by full fitting.
   end subroutine
-  subroutine partial_fit(self,x)
+  subroutine partial_fit(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bernoulli_rbm), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     type(legacy_random_state) :: rng
-    call controls(self); call check_x(x)
-    if(.not.self%sampling_initialized) then
-      call self%sampling_rng%seed(self%random_state); self%sampling_initialized=.true.
-    end if
-    ! Work on a copy to avoid aliasing self and its RNG in the update call.
-    rng=self%sampling_rng
+    call controls(self,random_state); call check_x(x)
+    call sampling_load(self,rng,random_state)
     if(.not.allocated(self%components_)) then
       call initialize(self,size(x,2),rng)
     else
       call query(self,x)
       call require(self%n_components==size(self%components_,1),'RBM n_components changed; use fit to reset')
     end if
-    call update(self,x,rng); self%sampling_rng=rng
+    call update(self,x,rng); call sampling_save(self,rng)
   end subroutine
   function transform(self,x) result(h)
     class(bernoulli_rbm), intent(in) :: self
@@ -276,23 +380,25 @@ contains
     real(dp), allocatable :: h(:,:)
     call query(self,x); h=hidden_mean(self,x)
   end function
-  function fit_transform(self,x) result(h)
+  function fit_transform(self,x,random_state) result(h)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bernoulli_rbm), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: h(:,:)
-    call self%fit(x); h=self%transform(x)
+    call self%fit(x,random_state); h=self%transform(x)
   end function
-  function gibbs(self,x) result(sample)
+  function gibbs(self,x,random_state) result(sample)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bernoulli_rbm), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: sample(:,:),h(:,:)
-    call query(self,x)
-    if(.not.self%sampling_initialized) then
-      call require(self%random_state>=0,'RBM random_state must be nonnegative')
-      call self%sampling_rng%seed(self%random_state); self%sampling_initialized=.true.
-    end if
-    h=hidden_mean(self,x); call binary_sample(h,self%sampling_rng)
-    sample=visible_mean(self,h); call binary_sample(sample,self%sampling_rng)
+    type(legacy_random_state)::rng
+    call require(allocated(self%components_),'RBM is not fitted')
+    call require(size(x,2)==self%n_features_in_,'RBM feature count mismatch')
+    call sampling_load(self,rng,random_state)
+    h=hidden_mean(self,x); call binary_sample(h,rng)
+    sample=visible_mean(self,h); call binary_sample(sample,rng)
+    call sampling_save(self,rng)
   end function
   elemental real(dp) function softplus(x) result(value)
     real(dp), intent(in) :: x
@@ -397,7 +503,8 @@ contains
     z%indptr(x%n_rows+1)=position
     z%indices=z%indices(:position-1); z%data=z%data(:position-1)
   end function
-  function score_samples_csr(self,x) result(scores)
+  function score_samples_csr(self,x,random_state) result(scores)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bernoulli_rbm), intent(in) :: self
     type(csr_matrix), intent(in) :: x
     real(dp), allocatable :: scores(:)
@@ -406,13 +513,13 @@ contains
     integer :: i,columns(x%n_rows)
     logical :: halting(size(ieee_all)),raised(size(ieee_all))
     call query_sparse(self,x)
-    call require(self%random_state>=0,'RBM random_state must be nonnegative')
-    call suspend_ieee(halting,raised); call rng%seed(self%random_state)
+    call suspend_ieee(halting,raised); call constructor_rng(self,rng,random_state)
     do i=1,x%n_rows
       columns(i)=rng%integer_index(x%n_cols)
     end do
     corrupted=corrupt_sparse(x,columns)
     scores=-real(x%n_cols,dp)*softplus(free_energy_sparse(self,x)-free_energy_sparse(self,corrupted))
+    if(present(random_state))random_state=rng
     call restore_ieee(halting,raised)
   end function
   function free_energy(self,x) result(energy)
@@ -427,7 +534,8 @@ contains
     energy=-visible(:,1)-sum(softplus(logits),dim=2)
     call restore_ieee(halting,raised)
   end function
-  function score_samples(self,x) result(scores)
+  function score_samples(self,x,random_state) result(scores)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bernoulli_rbm), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: scores(:),corrupted(:,:)
@@ -435,22 +543,23 @@ contains
     integer :: i,j
     logical :: halting(size(ieee_all)),raised(size(ieee_all))
     call query(self,x)
-    call require(self%random_state>=0,'RBM random_state must be nonnegative')
     call suspend_ieee(halting,raised)
-    call rng%seed(self%random_state); corrupted=x
+    call constructor_rng(self,rng,random_state); corrupted=x
     do i=1,size(x,1)
       j=rng%integer_index(size(x,2)); corrupted(i,j)=1-corrupted(i,j)
     end do
     scores=-real(size(x,2),dp)*softplus(free_energy(self,x)-free_energy(self,corrupted))
+    if(present(random_state))random_state=rng
     call restore_ieee(halting,raised)
   end function
-  subroutine fit_csr(self,x)
+  subroutine fit_csr(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bernoulli_rbm), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     type(legacy_random_state) :: rng
     integer :: iteration,first,last
-    call controls(self); call check_sparse(x)
-    call rng%seed(self%random_state); call initialize(self,x%n_cols,rng)
+    call controls(self,random_state); call check_sparse(x)
+    call constructor_rng(self,rng,random_state); call initialize(self,x%n_cols,rng)
     do iteration=1,self%n_iter
       first=1
       do
@@ -460,25 +569,23 @@ contains
         first=last+1
       end do
     end do
-    ! fit's RNG is local; an existing Gibbs/partial_fit stream is preserved.
+    if(present(random_state))random_state=rng
+    ! An existing Gibbs/partial_fit binding is preserved by full fitting.
   end subroutine
-  subroutine partial_fit_csr(self,x)
+  subroutine partial_fit_csr(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bernoulli_rbm), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     type(legacy_random_state) :: rng
-    call controls(self); call check_sparse(x)
-    if(.not.self%sampling_initialized) then
-      call self%sampling_rng%seed(self%random_state); self%sampling_initialized=.true.
-    end if
-    ! Work on a copy to avoid aliasing self and its RNG in the update call.
-    rng=self%sampling_rng
+    call controls(self,random_state); call check_sparse(x)
+    call sampling_load(self,rng,random_state)
     if(.not.allocated(self%components_)) then
       call initialize(self,x%n_cols,rng)
     else
       call query_sparse(self,x)
       call require(self%n_components==size(self%components_,1),'RBM n_components changed; use fit to reset')
     end if
-    call update(self,rng=rng,sparse=x); self%sampling_rng=rng
+    call update(self,rng=rng,sparse=x); call sampling_save(self,rng)
   end subroutine
   function transform_csr(self,x) result(h)
     class(bernoulli_rbm), intent(in) :: self
@@ -486,22 +593,25 @@ contains
     real(dp), allocatable :: h(:,:)
     call query_sparse(self,x); h=hidden_mean_sparse(self,x)
   end function
-  function fit_transform_csr(self,x) result(h)
+  function fit_transform_csr(self,x,random_state) result(h)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bernoulli_rbm), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     real(dp), allocatable :: h(:,:)
-    call self%fit(x); h=self%transform(x)
+    call self%fit(x,random_state); h=self%transform(x)
   end function
-  function gibbs_csr(self,x) result(sample)
+  function gibbs_csr(self,x,random_state) result(sample)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(bernoulli_rbm), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     real(dp), allocatable :: sample(:,:),h(:,:)
-    call query_sparse(self,x)
-    if(.not.self%sampling_initialized) then
-      call require(self%random_state>=0,'RBM random_state must be nonnegative')
-      call self%sampling_rng%seed(self%random_state); self%sampling_initialized=.true.
-    end if
-    h=hidden_mean_sparse(self,x); call binary_sample(h,self%sampling_rng)
-    sample=visible_mean(self,h); call binary_sample(sample,self%sampling_rng)
+    type(legacy_random_state)::rng
+    call require(allocated(self%components_),'RBM is not fitted')
+    call x%validate()
+    call require(x%n_cols==self%n_features_in_,'RBM feature count mismatch')
+    call sampling_load(self,rng,random_state)
+    h=hidden_mean_sparse(self,x); call binary_sample(h,rng)
+    sample=visible_mean(self,h); call binary_sample(sample,rng)
+    call sampling_save(self,rng)
   end function
 end module

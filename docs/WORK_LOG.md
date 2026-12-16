@@ -29189,3 +29189,12 @@ inputs rechecked. Owned workspace fsklearn-mlp-csc-180d20v5 removed:
 MIT project license and upstream BSD notices retained. Direct weighted score,
 borrowed MLP streams and generic CSC composition/search remain separate gaps.
 User scratch files were not read, changed, staged or deleted.
+
+
+### 2026-12-16: BernoulliRBM CSC and distinct constructor/sampling streams
+
+Added CSC fit, partial_fit, fit_transform, transform, gibbs and score_samples through active-prefix CSR conversion; caller sparse buffers are preserved, with no dense design allocation. Added optional legacy_random_state arguments to the dense/CSR/CSC stochastic methods. Full fits and scores borrow a caller stream per call; partial_fit and Gibbs retain their initial owned/borrowed sampling binding, ignore replacements after initialization, and preserve that binding across full fits. Borrowed targets must outlive the estimator; interface/lifetime adaptations are documented in API.md. Gibbs now follows sklearn's unvalidated matrix path for nonfinite observations and empty rows while retaining native fitted/feature/structural guards. All 12 numerical kernels are unchanged from 5c3c2013. Retained upstream BSD and numerical attribution; native adapters remain MIT.
+
+Validation: fresh checked fpm consumer, six native suites, controlled negative-seed rejection; sklearn 1.6.1/SciPy 1.15.3/NumPy 2.2.6 comparison of 330 new configurations (273 accepted and 57 matching rejections), 42,466 groups. Both sampled RNG states, features and preserved-input flags match exactly. Maximum absolute output difference is 4.922e-8 under the stated mixed absolute/relative tolerance. Includes mixed storage, unsorted/duplicate/zero/cancellation layouts, cached Gaussian state, uint32 seed, stream replacement/aliasing, full-fit cache preservation, nonfinite/empty Gibbs and inactive CSC capacity. Retained oracle: 624 workflows, 35,712 groups; 335 direct differences confined to the existing extreme cancellation/IEEE family, with all 5,016 same-state replay checks passing. Ten retained sparse guards pass. Wide CSC 4096x100000 peak working set 20,275,200 bytes (dense design 3,276,800,000); retained CSR peak 19,980,288 bytes. Evidence: validation/results/rbm_csc_streams/report.json and reproducible build/check/compare helpers.
+
+Cleanup verified the owned Temp root and descendants contain no reparse points, then removed 439 files totaling 254,079,302 logical bytes plus 3,498 bytes of loose driver input/output. No user scratch files were touched.
