@@ -6088,3 +6088,8 @@ live query parameters and composed typed backend searches follow scikit-learn
 1.6.1 manifold/_locally_linear.py and neighbors/_base.py. Native owned estimator
 state and dispatch adapters are MIT contributions; sklearn BSD attribution and
 the retained tree/linear-algebra notices remain in LICENSES/ and this file.
+
+SMACOF/MDS borrowed RandomState execution follows scikit-learn 1.6.1
+manifold/_mds.py serial restart and explicit-initialization semantics. Native
+legacy_random_state overloads and estimator method arguments are MIT adapters;
+the upstream sklearn BSD and retained NumPy RNG notices remain applicable.

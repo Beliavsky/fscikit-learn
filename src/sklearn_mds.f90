@@ -3,6 +3,7 @@
 module sklearn_mds
   use sklearn_common
   use sklearn_smacof,only:smacof,smacof_result
+  use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_pairwise_chunks,only:pairwise_distances_chunked,pairwise_distance_iterator,distance_chunk
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
   implicit none
@@ -21,10 +22,11 @@ module sklearn_mds
     procedure :: fit_transform=>mds_fit_transform
   end type
 contains
-  subroutine mds_fit(self,x,init)
+  subroutine mds_fit(self,x,init,random_state)
     class(mds), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), intent(in), optional :: init(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(smacof_result)::fit
     type(pairwise_distance_iterator)::stream
     type(distance_chunk)::chunk
@@ -54,16 +56,23 @@ contains
       call check_x(init);call require(size(init,1)==n,'MDS initial sample count mismatch')
       k=size(init,2)
     end if
+    if(present(random_state))then
+    fit=smacof(self%dissimilarity_matrix_,n_components=self%n_components,metric=self%metric, &
+      init=init,n_init=self%n_init,max_iter=self%max_iter,eps=self%eps,random_state=random_state, &
+      normalized_stress=self%normalized_stress)
+    else
     fit=smacof(self%dissimilarity_matrix_,n_components=self%n_components,metric=self%metric, &
       init=init,n_init=self%n_init,max_iter=self%max_iter,eps=self%eps,random_state=self%random_state, &
       normalized_stress=self%normalized_stress)
+    end if
     self%embedding_=fit%embedding;self%stress_=fit%stress;self%n_iter_=fit%n_iter;self%converged_=fit%converged
   end subroutine
-  function mds_fit_transform(self,x,init) result(z)
+  function mds_fit_transform(self,x,init,random_state) result(z)
     class(mds), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), intent(in), optional :: init(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: z(:,:)
-    call self%fit(x,init); z=self%embedding_
+    call self%fit(x,init,random_state); z=self%embedding_
   end function
 end module

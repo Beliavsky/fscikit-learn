@@ -18,7 +18,7 @@ module sklearn_smacof
   logical::converged=.false.,normalized_stress=.false.
  end type
  interface smacof
-  module procedure smacof_text,smacof_boolean
+  module procedure smacof_text,smacof_boolean,smacof_stream_text,smacof_stream_boolean
  end interface
 contains
  recursive real(dp)function numpy_sum(a)result(v)
@@ -69,9 +69,45 @@ contains
   character(*),optional,intent(in)::normalized_stress
   type(smacof_result)::fit
   type(legacy_random_state)::rng
+  integer::seed
+  seed=0;if(present(random_state))seed=random_state
+  call require(seed>=0,'SMACOF random_state must be nonnegative')
+  call rng%seed(seed)
+  fit=smacof_engine(dissimilarities,rng,n_components,metric,init,n_init,max_iter,eps,normalized_stress)
+ end function
+ function smacof_stream_text(dissimilarities,random_state,n_components,metric,init,n_init,max_iter,eps,normalized_stress)result(fit)
+  real(dp),intent(in)::dissimilarities(:,:)
+  type(legacy_random_state),intent(inout)::random_state
+  integer,optional,intent(in)::n_components,n_init,max_iter
+  logical,optional,intent(in)::metric
+  real(dp),optional,intent(in)::init(:,:),eps
+  character(*),optional,intent(in)::normalized_stress
+  type(smacof_result)::fit
+  fit=smacof_engine(dissimilarities,random_state,n_components,metric,init,n_init,max_iter,eps,normalized_stress)
+ end function
+ function smacof_stream_boolean(dissimilarities,random_state,normalized_stress,n_components,metric,init,n_init,max_iter,eps)result(fit)
+  real(dp),intent(in)::dissimilarities(:,:)
+  type(legacy_random_state),intent(inout)::random_state
+  logical,intent(in)::normalized_stress
+  integer,optional,intent(in)::n_components,n_init,max_iter
+  logical,optional,intent(in)::metric
+  real(dp),optional,intent(in)::init(:,:),eps
+  type(smacof_result)::fit
+  character(5)::normalized
+  normalized='false';if(normalized_stress)normalized='true'
+  fit=smacof_engine(dissimilarities,random_state,n_components,metric,init,n_init,max_iter,eps,trim(normalized))
+ end function
+ function smacof_engine(dissimilarities,rng,n_components,metric,init,n_init,max_iter,eps,normalized_stress)result(fit)
+  real(dp),intent(in)::dissimilarities(:,:)
+  type(legacy_random_state),intent(inout)::rng
+  integer,optional,intent(in)::n_components,n_init,max_iter
+  logical,optional,intent(in)::metric
+  real(dp),optional,intent(in)::init(:,:),eps
+  character(*),optional,intent(in)::normalized_stress
+  type(smacof_result)::fit
   type(smacof_result)::candidate
   logical::modes(size(ieee_all)),flags(size(ieee_all)),metric_
-  integer::n,k,runs,limit,seed,run,i,j
+  integer::n,k,runs,limit,run,i,j
   real(dp)::tolerance
   character(:),allocatable::normalized
   call ieee_get_halting_mode(ieee_all,modes);call ieee_get_flag(ieee_all,flags)
@@ -83,14 +119,12 @@ contains
   k=2;if(present(n_components))k=n_components
   runs=8;if(present(n_init))runs=n_init
   limit=300;if(present(max_iter))limit=max_iter
-  seed=0;if(present(random_state))seed=random_state
   metric_=.true.;if(present(metric))metric_=metric
   tolerance=1.e-3_dp;if(present(eps))tolerance=eps
   normalized='auto';if(present(normalized_stress))normalized=normalized_stress
   call require(k>=1,'SMACOF n_components must be positive')
   call require(runs>=1,'SMACOF n_init must be positive')
   call require(limit>=1,'SMACOF max_iter must be positive')
-  call require(seed>=0,'SMACOF random_state must be nonnegative')
   call require(ieee_is_finite(tolerance).and.tolerance>=0,'SMACOF eps must be finite and nonnegative')
   call require(any(normalized==[character(5)::'auto','true','false']),'invalid SMACOF normalized_stress')
   fit%normalized_stress=normalized=='true'.or.(normalized=='auto'.and..not.metric_)
@@ -99,7 +133,6 @@ contains
    call check_x(init);call require(size(init,1)==n,'SMACOF initial sample count differs')
    k=size(init,2);runs=1
   end if
-  call rng%seed(seed)
   do run=1,runs
    allocate(candidate%embedding(n,k))
    if(present(init))then
