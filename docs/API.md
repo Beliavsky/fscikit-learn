@@ -27518,3 +27518,33 @@ from exact sklearn query replay using the native precision matrix.
 The shared SciPy Mahalanobis helper now also uses the two-lane final dot
 reduction observed in the pinned Windows SciPy build. This applies to public
 pairwise and robust covariance queries as well as the ordinary estimators.
+
+
+### IsolationForest borrowed fitting streams (2026-12-16)
+
+`isolation_forest%fit(x, sample_weight, random_state)` and
+`fit_predict(x, sample_weight, random_state)` accept an optional
+`type(legacy_random_state)` as the final argument. For example:
+
+```fortran
+call rng%seed(42)
+call model%fit(x, random_state=rng)
+model%warm_start = .true.
+model%n_estimators = model%n_estimators + 5
+labels = model%fit_predict(x, random_state=rng)
+```
+
+A supplied stream overrides the constructor integer seed for that call. Target
+uniforms and forest seeds share this stream; tree-local seeds still create
+independent tree/bagging streams. Warm growth draws target uniforms, skips a
+seed for each existing tree, then generates the new seed batch. A warm fit
+without new trees consumes target uniforms only and ignores unused sample
+weights, matching sklearn's no-job path. Queries consume no random draws.
+Streams are not retained; pass the stream on each fit to continue its state.
+Omitting it preserves separate integer-seeded target and forest phases.
+
+These method arguments adapt sklearn constructor RandomState objects. Fitting
+remains dense; existing CSR queries are supported. Sparse fitting, process-global
+None and generic composition/search stream propagation remain gaps. Existing
+native validation restrictions, including warm-start feature-width checks and
+zero-row non-bootstrap sampling restrictions, remain in force.

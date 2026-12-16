@@ -45,20 +45,24 @@ contains
     z=real(real(x,real32),dp)
     call ieee_set_status(status)
   end function
-  subroutine fit(self,x,sample_weight)
+  subroutine fit(self,x,sample_weight,random_state)
     class(isolation_forest), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: sample_weight(:)
-    type(legacy_random_state) :: target_rng,seed_rng,bag_rng,tree_rng
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(legacy_random_state),target::local_target_rng,local_seed_rng
+    type(legacy_random_state),pointer::target_rng,seed_rng
+    type(legacy_random_state)::bag_rng,tree_rng
     type(decision_tree_regressor), allocatable :: trees(:)
     type(sampled_indices), allocatable :: features(:),samples(:)
     real(dp) :: z(size(x,1),size(x,2)),y(size(x,1)),w(size(x,1)),tree_weights(size(x,1))
     real(dp), allocatable :: scores(:)
-    integer, allocatable :: order(:)
+    integer, allocatable :: order(:),forest_seeds(:)
     real(dp) :: position
     integer :: n,p,m,nf,old,i,k,seed,tree_seed,depth,lo,hi
     z=float_features(x); n=size(x,1); p=size(x,2)
-    call require(self%n_estimators>0.and.self%random_state>=0,'invalid IsolationForest estimator count or seed')
+    call require(self%n_estimators>0,'invalid IsolationForest estimator count or seed')
+    if(.not.present(random_state))call require(self%random_state>=0,'invalid IsolationForest estimator count or seed')
     call require(all(ieee_is_finite([self%max_samples_fraction,self%max_features_fraction,self%contamination])), &
       'nonfinite IsolationForest controls')
     call require(self%max_samples>=0.and.self%max_features>=0,'negative IsolationForest sampling count')
@@ -68,6 +72,15 @@ contains
       .not.(self%max_features>0.and.self%max_features_fraction>0),'IsolationForest sampling count/fraction conflict')
     call require(self%contamination==-1.or.(self%contamination>0.and.self%contamination<=.5_dp), &
       'IsolationForest contamination must be -1 (auto) or in (0,.5]')
+    if(present(random_state))then
+      target_rng=>random_state;seed_rng=>random_state
+    else
+      call local_target_rng%seed(self%random_state);call local_seed_rng%seed(self%random_state)
+      target_rng=>local_target_rng;seed_rng=>local_seed_rng
+    end if
+    do i=1,n
+      y(i)=target_rng%uniform()
+    end do
     m=min(256,n)
     if(self%max_samples>0) m=min(self%max_samples,n)
     if(self%max_samples_fraction>0) m=int(self%max_samples_fraction*n)
@@ -76,12 +89,6 @@ contains
     if(self%max_features>0) nf=self%max_features
     if(self%max_features_fraction>0) nf=max(1,int(self%max_features_fraction*p))
     call require(nf<=p,'IsolationForest max_features exceeds input features')
-    w=1
-    if(present(sample_weight)) then
-      call require(size(sample_weight)==n,'IsolationForest sample weight shape mismatch')
-      call require(all(ieee_is_finite(sample_weight)),'IsolationForest weights must be finite')
-      w=sample_weight
-    end if
     old=0
     if(self%warm_start.and.allocated(self%estimators_)) then
       old=size(self%estimators_)
@@ -92,20 +99,27 @@ contains
     if(old>0) then
       trees(:old)=self%estimators_; features(:old)=self%estimators_features_; samples(:old)=self%estimators_samples_
     end if
-    call target_rng%seed(self%random_state)
-    do i=1,n
-      y(i)=target_rng%uniform()
-    end do
-    call seed_rng%seed(self%random_state)
-    do k=1,old
-      seed=seed_rng%integer_index(2147483647)-1
-    end do
+    allocate(forest_seeds(self%n_estimators-old))
+    if(self%n_estimators>old)then
+      do k=1,old
+        seed=seed_rng%integer_index(2147483647)-1
+      end do
+      do k=1,size(forest_seeds)
+        forest_seeds(k)=seed_rng%integer_index(2147483647)-1
+      end do
+    end if
+    w=1
+    if(present(sample_weight).and.self%n_estimators>old)then
+      call require(size(sample_weight)==n,'IsolationForest sample weight shape mismatch')
+      call require(all(ieee_is_finite(sample_weight)),'IsolationForest weights must be finite')
+      w=sample_weight
+    end if
     depth=0
     do while(2._dp**depth<max(m,2))
       depth=depth+1
     end do
     do k=old+1,self%n_estimators
-      seed=seed_rng%integer_index(2147483647)-1
+      seed=forest_seeds(k-old)
       call tree_rng%seed(seed); tree_seed=tree_rng%integer_index(2147483647)-1
       call bag_rng%seed(seed)
       features(k)%values=sample_indices(bag_rng,p,nf,.false.)
@@ -182,12 +196,13 @@ contains
     integer :: labels(size(x,1))
     labels=merge(1,-1,self%decision_function(x)>=0)
   end function
-  function fit_predict(self,x,sample_weight) result(labels)
+  function fit_predict(self,x,sample_weight,random_state) result(labels)
     class(isolation_forest), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: sample_weight(:)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     integer :: labels(size(x,1))
-    call self%fit(x,sample_weight); labels=self%predict(x)
+    call self%fit(x,sample_weight,random_state); labels=self%predict(x)
   end function
   function float_sparse(x)result(z)
     type(csr_matrix),intent(in)::x

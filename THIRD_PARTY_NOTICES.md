@@ -6215,3 +6215,8 @@ NumPy and optimizer notices.
 FastMCD/MinCovDet/EllipticEnvelope borrowed streams follow sklearn 1.6.1
 covariance/_robust_covariance.py. Native stream adapters are MIT with existing
 sklearn BSD and numerical notices retained.
+
+IsolationForest borrowed streams and warm-fit draw ordering follow sklearn
+1.6.1 ensemble/_iforest.py and _bagging.py under the retained sklearn BSD
+notice. The per-call Fortran stream adapters are original MIT contributions;
+existing NumPy RNG and tree numerical notices remain applicable.

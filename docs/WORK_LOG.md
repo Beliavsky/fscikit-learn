@@ -29324,3 +29324,46 @@ Owned cleanup: final compilation workspace 479 files /
 checked_binaries are absent. Reports and logs remain, including first-run
 failure evidence. No estimator was added; full sklearn method/parameter/storage
 coverage and global/composition random-state propagation remain unfinished.
+
+
+### 2026-12-16 - IsolationForest borrowed fitting streams
+
+Added optional legacy_random_state arguments to dense fit and fit_predict.
+Method arguments adapt sklearn 1.6.1 constructor RandomState objects. Borrowed
+streams advance through target uniforms and then the forest seed batch, without
+retaining references. Integer calls keep separate target and forest seeding.
+Warm growth skips the old-tree seed count before the new batch; no-growth warm
+fits consume only target uniforms and ignore unused sample weights. Forest
+seeds are generated before tree jobs/sample-weight validation, as in Source.
+Existing tree-local generators, kernels and query methods are unchanged.
+
+Primary evidence: installed sklearn 1.6.1 ensemble/_iforest.py and _bagging.py,
+including check_random_state, target generation, warm return and seed-vector
+ordering. MIT adapters retain sklearn BSD/NumPy RNG/tree attribution. The whole
+module audit from 3974888a permits changes only to fit and fit_predict.
+
+validation/results/isolation_streams/report.json passed. Five checked native
+suites, including explicit shared-phase/cache/no-growth/warm-growth contracts.
+New actual Source oracle: 144 workflows, 864 fits, 67,968 groups, 15,552 sampled
+RNG scalars all exact. Cases interleave two streams and integer fits, exercise
+uint32-max seeds, cached Gaussian state, weighted/bootstrap/feature sampling,
+cold reset, warm growth/no-growth, and fit_predict. Scores, decisions, labels,
+tree seeds/structure/thresholds/values/masses and row/feature samples all match
+exactly. Largest impurity error 1.11e-16 and importance error 1.81e-15.
+Retained integer oracle: 9,060 groups. Retained CSR/nonfinite/duplicate oracle:
+792 fixtures, 56,064 groups and 24 paired rejections, no differences. Wide CSR
+memory check passed at 24,887,296 bytes (128 MiB limit), avoiding the 24 GB
+dense query rectangle. All 16 retained evidence hashes were verified after
+terminal success.
+
+Owned cleanup: compilation workspace removed, 431 files / 102,310,232 logical
+bytes; eight staged checked executables removed, 19,457,691 bytes; loose
+inputs/outputs removed, 2,678,909 bytes. Checked binaries and temporary build
+root are absent. Scratch files were not touched.
+
+Remaining limits: fitting is still dense, while queries support CSR. Global
+None and generic composition/search stream propagation remain open. Existing
+native warm-start feature-width and zero-row non-bootstrap sampling restrictions
+remain explicit; general failed-fit state parity outside these restrictions is
+not claimed. Overall sklearn translation remains incomplete; no estimator name
+was added in this addition.
