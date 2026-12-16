@@ -18,6 +18,9 @@ module sklearn_dictionary
   public :: mini_batch_dictionary_learning,mini_batch_sparse_pca
   public :: dict_learning,dict_learning_online,dictionary_learning_result,online_dictionary_result
   public :: dictionary_callback,online_dictionary_callback
+  interface dict_learning
+    module procedure dict_learning_seed,dict_learning_rng
+  end interface
   abstract interface
     subroutine dictionary_callback(iteration,code,dictionary,errors)
       import dp
@@ -150,7 +153,7 @@ contains
     call require(allocated(self%components_),'minibatchsparsepca has no fitted components/dictionary')
     names=component_feature_names('minibatchsparsepca',self%n_features_in_,size(self%components_,1),input_features)
   end function
-  function dict_learning(x,n_components,alpha,max_iter,tol,method,dict_init,code_init, &
+  function dict_learning_seed(x,n_components,alpha,max_iter,tol,method,dict_init,code_init, &
       callback,random_state,positive_dict,positive_code,method_max_iter) result(result)
     real(dp), intent(in) :: x(:,:),alpha
     integer, intent(in) :: n_components
@@ -176,6 +179,34 @@ contains
     if(present(positive_code))model%positive_code=positive_code
     if(present(method_max_iter))model%transform_max_iter=method_max_iter
     result%code=model%fit_transform(x);result%dictionary=model%components_
+    result%errors=model%error_;result%n_iter=model%n_iter_
+  end function
+  function dict_learning_rng(x,n_components,alpha,max_iter,tol,method,dict_init,code_init, &
+      callback,random_state,positive_dict,positive_code,method_max_iter) result(result)
+    real(dp), intent(in) :: x(:,:),alpha
+    integer, intent(in) :: n_components
+    integer, optional, intent(in) :: max_iter,method_max_iter
+    type(legacy_random_state),intent(inout)::random_state
+    real(dp), optional, intent(in) :: tol,dict_init(:,:),code_init(:,:)
+    character(*), optional, intent(in) :: method
+    logical, optional, intent(in) :: positive_dict,positive_code
+    procedure(dictionary_callback), optional :: callback
+    type(dictionary_learning_result) :: result
+    type(dictionary_learning) :: model
+    model%n_components=n_components;model%alpha=alpha;model%max_iter=100
+    if(present(max_iter))model%max_iter=max_iter
+    if(present(tol))model%tol=tol
+    if(present(method))then
+      call require(method=='cd'.or.method=='lars','unknown dictionary fit algorithm')
+      model%fit_algorithm=method
+    end if
+    if(present(dict_init))model%dict_init=dict_init
+    if(present(code_init))model%code_init=code_init
+    if(present(callback))model%callback=>callback
+    if(present(positive_dict))model%positive_dict=positive_dict
+    if(present(positive_code))model%positive_code=positive_code
+    if(present(method_max_iter))model%transform_max_iter=method_max_iter
+    result%code=model%fit_transform(x,random_state=random_state);result%dictionary=model%components_
     result%errors=model%error_;result%n_iter=model%n_iter_
   end function
   function dict_learning_online(x,n_components,alpha,max_iter,return_code,dict_init,callback, &
@@ -374,7 +405,7 @@ contains
     end do
   end subroutine
   function learn_dictionary(y,k,alpha,limit,tolerance,method,inner_limit,seed,positive_dict, &
-      positive_code,code_init,dict_init,callback) result(model)
+      positive_code,code_init,dict_init,callback,random_state) result(model)
     real(dp), intent(in) :: y(:,:),alpha,tolerance
     integer, intent(in) :: k,limit,inner_limit,seed
     character(*), intent(in) :: method
@@ -382,7 +413,9 @@ contains
     real(dp), intent(in), optional :: code_init(:,:),dict_init(:,:)
     type(learning_result) :: model
     procedure(dictionary_callback), optional :: callback
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),optional,target,intent(inout)::random_state
+    type(legacy_random_state),target::local
+    type(legacy_random_state),pointer::rng
     real(dp), allocatable :: u(:,:),vt(:,:),s(:),a(:,:),b(:,:),history(:)
     real(dp) :: cost
     integer :: n,p,r,j,it,index
@@ -395,7 +428,11 @@ contains
     call require(alpha>=0.and.tolerance>=0,'dictionary alpha and tolerance must be finite and nonnegative')
     call require(method=='lars'.or.method=='cd','unknown dictionary fit algorithm')
     call require(.not.(positive_code.and.method=='lars'),'positive dictionary codes require fit_algorithm cd')
-    call rng%seed(seed)
+    if(present(random_state))then
+      rng=>random_state
+    else
+      call local%seed(seed);rng=>local
+    end if
     allocate(model%code(n,k),model%dictionary(k,p),history(limit)); model%code=0; model%dictionary=0
     if(present(code_init).and.present(dict_init)) then
       call require(size(code_init,1)==n.and.size(dict_init,2)==p.and.size(code_init,2)==size(dict_init,1), &
@@ -451,13 +488,15 @@ contains
         reshape(-min(code,0._dp),[size(code)])],[size(code,1),2*size(code,2)])
     end if
   end function
-  subroutine dictionary_fit(self,x)
+  subroutine dictionary_fit(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(dictionary_learning), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: code(:,:)
-    code=self%fit_transform(x)
+    code=self%fit_transform(x,random_state)
   end subroutine
-  function dictionary_fit_transform(self,x) result(code)
+  function dictionary_fit_transform(self,x,random_state) result(code)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(dictionary_learning), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: code(:,:)
@@ -467,7 +506,7 @@ contains
     call require(self%n_components>=0,'dictionary n_components must be nonnegative (zero means auto)')
     k=self%n_components; if(k==0) k=size(x,2)
     model=learn_dictionary(x,k,self%alpha,self%max_iter,self%tol,trim(self%fit_algorithm), &
-      self%transform_max_iter,self%random_state,self%positive_dict,self%positive_code,self%code_init,self%dict_init,self%callback)
+      self%transform_max_iter,self%random_state,self%positive_dict,self%positive_code,self%code_init,self%dict_init,self%callback,random_state)
     self%components_=model%dictionary; self%error_=model%errors; self%n_iter_=model%n_iter
     self%n_features_in_=size(x,2); code=model%code
   end function
@@ -496,7 +535,8 @@ contains
     call require(allocated(self%dictionary),'SparseCoder dictionary is not allocated')
     code=apply_coding(self,x,self%dictionary,1._dp)
   end function
-  subroutine sparse_pca_fit(self,x)
+  subroutine sparse_pca_fit(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(sparse_pca), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     type(learning_result) :: model
@@ -511,10 +551,10 @@ contains
     self%mean_=sum(x,dim=1)/size(x,1); centered=x-spread(self%mean_,1,size(x,1))
     if(allocated(self%u_init).and.allocated(self%v_init)) then
       model=learn_dictionary(transpose(centered),k,self%alpha,self%max_iter,self%tol,trim(self%method), &
-        1000,self%random_state,.false.,.false.,transpose(self%v_init),transpose(self%u_init))
+        1000,self%random_state,.false.,.false.,transpose(self%v_init),transpose(self%u_init),random_state=random_state)
     else
       model=learn_dictionary(transpose(centered),k,self%alpha,self%max_iter,self%tol,trim(self%method), &
-        1000,self%random_state,.false.,.false.)
+        1000,self%random_state,.false.,.false.,random_state=random_state)
     end if
     self%components_=transpose(model%code)
     do j=1,k
@@ -525,11 +565,12 @@ contains
     end do
     self%n_iter_=model%n_iter; self%error_=model%errors; self%n_components_=k; self%n_features_in_=size(x,2)
   end subroutine
-  function sparse_pca_fit_transform(self,x) result(z)
+  function sparse_pca_fit_transform(self,x,random_state) result(z)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(sparse_pca), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
-    call self%fit(x); z=self%transform(x)
+    call self%fit(x,random_state); z=self%transform(x)
   end function
   function sparse_projection(x,components,mean,ridge_alpha,name) result(z)
     real(dp), intent(in) :: x(:,:),components(:,:),mean(:),ridge_alpha

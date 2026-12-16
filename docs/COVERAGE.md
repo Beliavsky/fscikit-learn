@@ -8,6 +8,8 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+DictionaryLearning, SparsePCA and the batch dict_learning function now accept borrowed legacy_random_state streams. Unused-atom replacement consumes the caller stream; repeated fits continue it. Integer-seed calls remain available; native initializer buffers retain value ownership. Mini-batch dictionary stream support remains a separate gap.
+
 MiniBatchNMF fit, fit_transform and partial_fit now accept borrowed legacy_random_state streams for dense, CSR and CSC inputs. Initializer draw order follows sklearn 1.6.1, while custom fits, transforms and subsequent partial fits do not draw. Integer-seed behavior is retained.
 
 MiniBatchNMF now accepts direct CSC inputs for fit, fit_transform, partial_fit and transform. Its sparse beta-loss updates preserve sklearn 1.6.1 CSC storage ordering, including mixed dense/CSR/CSC operation sequences. This extends an existing estimator rather than adding a new estimator name.

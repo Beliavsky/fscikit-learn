@@ -28987,3 +28987,52 @@ Local ignored evidence: validation/results/minibatch_random_state/report.json.
 Owned build cleanup: 488 files / 289,175,554 logical bytes, plus 82,729 loose fixture bytes removed.
 Workspace: C:\Users\Vivek\AppData\Local\Temp\fsklearn-minibatch-streams-yjng5__c; removed: True.
 User scratch files were not read, changed, staged or deleted.
+
+
+## 2026-12-16: DictionaryLearning and SparsePCA shared streams
+
+Added optional borrowed legacy_random_state arguments to batch DictionaryLearning
+and SparsePCA fit/fit_transform methods. Added a typed dict_learning generic
+overload while retaining the integer-seed overload and its optional arguments.
+The dictionary core points to the caller stream only for the duration of the
+fit; otherwise it seeds a local generator exactly as before. Unused atom
+resampling now advances caller state across repeated fits, including cached
+Gaussian values and full uint32 seeds. Native initializer buffers remain
+value-owned; Source layout-dependent initializer aliasing is not represented.
+Mini-batch dictionary stream support remains a separate gap.
+
+Checked gfortran 15.2 consumer with bounds and IEEE traps enabled; comparisons
+use installed sklearn 1.6.1, SciPy 1.15.3 and NumPy 2.2.6 primary sources.
+- Nine native suites passed, plus the new negative-seed rejection and 25 retained
+  invalid-input guards.
+- 192 new configurations, 576 fits, 5,268 result groups. All sampled Gaussian,
+  uniform and raw integer tails matched exactly; metadata and means exact.
+- Largest component difference 7.474e-11; learned-code difference 1.943e-10.
+- Every fit route, CD/LARS, warm/partial initializers, tall/wide and overcomplete
+  shapes, positivity, zero/constant data, forced atom replacement, mutable
+  callbacks, max_iter=0, repeated fits and seeds 0/42/4294967295 are represented.
+- Two callback fields in one positive-code functional case are explicitly
+  certified final-callback differences at a roundoff stopping boundary. Source
+  objective increases by 2.22e-16 or 4.44e-16 before suppressing the last callback;
+  native has a flat/decreasing objective. Both finish at iteration six, fitted
+  results and RNG tails agree, and the certificate budget is 3.770e-13.
+  These are recorded differences, not strict callback parity.
+- Retained 744 dictionary groups, 28 RNG groups, 3,468 mini-batch groups and
+  3,512 functional configurations / 17,560 groups passed under existing rules.
+- The 1,020-case / 5,460-group economy suite has exactly the prior inventory of
+  32 Source differences. Existing 15 functional roundoff certificate groups
+  remain. No new initializer/projection parity claim is made.
+- Dictionary arithmetic, projection and mini-batch code verified unchanged
+  against 78b17a4e apart from selecting and forwarding the RNG.
+- 32,768-feature dictionary peak: 20,017,152 bytes; 32,768-component SparsePCA
+  peak: 21,598,208 bytes, both below the 256 MiB limit.
+
+Validation helpers build_dictionary_random_state.py,
+compare_dictionary_random_state.py and check_dictionary_random_state.py retain
+local evidence under validation/results/dictionary_random_state/. The checker
+requires the prior local dictionary_economy/direct.json inventory; regeneration
+instructions are in API.md. All 24 output evidence hashes were rechecked.
+Owned temporary workspace fsklearn-dictionary-streams-v4xo9lei was removed:
+495 files / 393,374,133 logical bytes plus 2,589,513 loose fixture bytes.
+MIT project license and upstream BSD attribution retained.
+User scratch files were not read, changed, staged or deleted.

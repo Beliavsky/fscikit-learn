@@ -6172,3 +6172,8 @@ MiniBatchNMF borrowed random-state overloads follow scikit-learn 1.6.1
 `decomposition/_nmf.py`, including NNDSVD randomized initialization and
 integer-seed versus shared-stream refill behavior. Native Fortran adapters
 are part of this MIT project; the upstream BSD and NumPy notices above apply.
+
+DictionaryLearning, SparsePCA and dict_learning borrowed-stream adapters follow
+scikit-learn 1.6.1 decomposition/_dict_learning.py and _sparse_pca.py, including
+unused-atom resampling. Native adapters are MIT; retained upstream BSD notices
+and NumPy random-generator attribution continue to apply.
