@@ -6106,3 +6106,8 @@ and existing randomized-SVD attributions remain in this notice and LICENSES/.
 
 The Barnes-Hut zero probability-ratio log guard retains sklearn float32
 underflow-to-negative-infinite cost behavior in checked native builds.
+
+SpectralClustering borrowed RandomState function/method adapters follow sklearn
+1.6.1 cluster/_spectral.py and manifold/_spectral_embedding.py, sharing one RNG
+through eigensolving and label assignment. Native Fortran stream interfaces are
+MIT contributions; existing sklearn BSD, NumPy RNG and solver notices apply.
