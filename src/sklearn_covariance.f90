@@ -13,6 +13,7 @@ module sklearn_covariance
   use sklearn_resampling, only: index_split
   use sklearn_robust_covariance, only: min_cov_det,elliptic_envelope,fast_mcd
   use sklearn_common
+  use sklearn_pairwise_distances,only:scipy_mahalanobis
   use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf,ieee_positive_inf,ieee_quiet_nan
   use, intrinsic :: ieee_exceptions, only: ieee_all,ieee_invalid,ieee_divide_by_zero,ieee_overflow, &
     ieee_get_halting_mode,ieee_set_halting_mode,ieee_get_flag,ieee_set_flag
@@ -766,11 +767,19 @@ contains
   function cov_mahalanobis(self,x) result(distances)
     class(empirical_covariance), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
-    real(dp) :: distances(size(x,1)),centered(size(x,1),size(x,2))
+    real(dp) :: distances(size(x,1))
     real(dp), allocatable :: precision(:,:)
+    logical :: flags(size(ieee_all)),modes(size(ieee_all))
+    integer :: i
     precision=self%get_precision()
-    call check_xy(transpose(x),size(self%location_)); centered=x-spread(self%location_,1,size(x,1))
-    distances=max(0._dp,sum(matmul(centered,precision)*centered,dim=2))
+    call check_xy(transpose(x),size(self%location_))
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.)
+    do i=1,size(x,1)
+      ! sklearn squares SciPy cdist Mahalanobis distances, including NaN results.
+      distances(i)=scipy_mahalanobis(x(i,:),self%location_,precision)**2
+    end do
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end function
   real(dp) function cov_score(self,x) result(v)
     class(empirical_covariance), intent(in) :: self

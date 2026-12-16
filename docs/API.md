@@ -27498,3 +27498,23 @@ quadratic-form arithmetic. Floating-point differences in fitted parameters
 can still change an EllipticEnvelope training label exactly at the contamination
 cutoff; validation records narrowly bounded cases and checks sklearn replay at
 the native fitted parameters rather than claiming universal label equality.
+
+
+### Ordinary covariance Mahalanobis queries (2026-12-16)
+
+The shared `mahalanobis` method of `empirical_covariance`, `shrunk_covariance`,
+`ledoit_wolf`, `oas`, `graphical_lasso` and `graphical_lasso_cv` now follows
+sklearn 1.6.1's SciPy cdist Mahalanobis-distance-then-square calculation.
+Stored precision is used directly; disabled precision storage retains the
+existing computed-precision path. Query validation, fitting, scoring and
+precision estimation are unchanged.
+
+Negative quadratic forms now produce quiet NaN instead of a clamped zero.
+Overflow may produce infinity or NaN, as in SciPy. Arithmetic preserves caller
+IEEE flags and halting modes. Floating-point precision-estimation differences
+can still affect distances; validation distinguishes direct sklearn comparison
+from exact sklearn query replay using the native precision matrix.
+
+The shared SciPy Mahalanobis helper now also uses the two-lane final dot
+reduction observed in the pinned Windows SciPy build. This applies to public
+pairwise and robust covariance queries as well as the ordinary estimators.

@@ -248,10 +248,14 @@ contains
    product(i)=even+odd
    if(whole<size(a))product(i)=product(i)+delta(size(a))*precision(i,size(a))
   end do
-  value=0
-  do i=1,size(a)
-   value=value+delta(i)*product(i)
+  ! The final dot uses the same two-lane reduction as the matrix rows.
+  even=0;odd=0
+  do i=1,whole,2
+   even=even+delta(i)*product(i)
+   odd=odd+delta(i+1)*product(i+1)
   end do
+  value=even+odd
+  if(whole<size(a))value=value+delta(size(a))*product(size(a))
   value=sqrt(value)
  end function
  function automatic_precision(a)result(precision)

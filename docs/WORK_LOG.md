@@ -29279,3 +29279,48 @@ direct quadratic form rather than following Source cdist then square. It was
 not changed in this addition. Global None and generic composition/search stream
 propagation also remain open. Coverage percentages cannot be inferred from
 estimator names.
+
+
+### 2026-12-16 - Covariance query arithmetic and shared Mahalanobis reduction
+
+Closed the ordinary empirical-covariance query gap identified in a4440bde.
+The shared inherited method now uses scipy_mahalanobis then square, preserving
+caller IEEE flags/halting modes instead of clamping a quadratic form to zero.
+This covers EmpiricalCovariance, ShrunkCovariance, LedoitWolf, OAS,
+GraphicalLasso and GraphicalLassoCV without changing fitting/scoring/precision
+estimation or validation. Negative quadratic forms produce quiet NaN.
+
+The first strict same-native-precision replay exposed an additional shared
+helper discrepancy from four features upward: 1,740 of 2,592 replays were
+exact. SciPy v1.15.3 spatial/src/distance_impl.h applies dot_product to both the
+matrix rows and the final vector product. Independent 700-case probes across
+p=2,3,4,7,8,17,33 confirmed that the installed Windows SciPy binary uses the
+two-lane reduction for both. Corrected the final reduction in the existing
+attributed shared helper; expanded native regressions to public distances and
+robust covariance. The failed first report and its package hashes are retained
+under pre_reduction_fix_* for diagnosis. No comparison tolerance was relaxed.
+Primary source: https://raw.githubusercontent.com/scipy/scipy/v1.15.3/scipy/spatial/src/distance_impl.h
+MIT package and existing sklearn/SciPy attribution retained.
+
+validation/results/covariance_queries/report.json: passed.
+Thirteen checked native suites and seven fittedness/shape/empty-input guards.
+New actual sklearn 1.6.1 oracle: 2,592 cases, 510,948 values, every same-native-
+precision replay exact (including signed-zero checks); direct max distance
+error 1.2523315717771766e-12. Cases cover stored/lazy precision, odd/even
+features through 33, positive/singular/negative/zero/diagonal matrices,
+large offsets, overflow, asymmetric and nonfinite stored precision. Retained
+precision/refit oracle: 864 cases / 53,568 values, max absolute error
+1.808331262509455e-12. Retained public dispatch Mahalanobis subset: 200 cases,
+38 accepted and 162 paired rejections, no failures. Whole-module audits from
+a4440bde restrict changes to the covariance query/import and shared helper.
+All 27 evidence hashes verified after terminal success. Global cross-platform
+bitwise precision-estimation equality is not claimed.
+
+Owned cleanup: final compilation workspace 479 files /
+102,655,868 logical bytes; final 16 checked executables /
+55,708,448 bytes. Superseded ten checked executables /
+40,805,649 bytes removed after SHA verification; initial workspace cleanup
+443 files / 102,285,245 bytes. Both temporary build roots and
+checked_binaries are absent. Reports and logs remain, including first-run
+failure evidence. No estimator was added; full sklearn method/parameter/storage
+coverage and global/composition random-state propagation remain unfinished.
