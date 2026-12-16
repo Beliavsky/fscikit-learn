@@ -5,7 +5,7 @@ module sklearn_decomposition_search
  use,intrinsic::ieee_arithmetic,only:ieee_is_finite
  use sklearn_random_projection,only:gaussian_random_projection,sparse_random_projection
  use sklearn_locally_linear,only:locally_linear_embedding
- use sklearn_manifold,only:isomap
+ use sklearn_manifold,only:isomap,neighbor_metric_parameters
  use sklearn_common,only:dp,require
  use sklearn_parameter_space,only:parameter_value
  use sklearn_decomposition,only:incremental_pca,fast_ica,factor_analysis,kernel_pca,nmf,mini_batch_nmf, &
@@ -83,6 +83,7 @@ contains
     fresh%n_components=model%n_components
     fresh%metric=model%metric
     fresh%metric_function=>model%metric_function
+        fresh%metric_params=model%metric_params
     fresh%p=model%p
     fresh%radius=model%radius
     fresh%path_method=model%path_method
@@ -390,6 +391,12 @@ contains
     model%max_iter=optional_integer(value,0)
    case('path_method')
     model%path_method=text_value(value,len(model%path_method))
+   case('metric_params')
+    if(value%kind==5)then
+     model%metric_params=neighbor_metric_parameters()
+    else
+     model%metric_params=value%as_neighbor_metric_parameters()
+    end if
    case('metric')
     nullify(model%metric_function)
     if(value%kind==11)then

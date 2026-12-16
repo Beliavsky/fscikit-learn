@@ -267,6 +267,7 @@ contains
         fresh%n_components=model%n_components
         fresh%metric=model%metric
         fresh%metric_function=>model%metric_function
+        fresh%metric_params=model%metric_params
         fresh%p=model%p
         fresh%radius=model%radius
         fresh%path_method=model%path_method

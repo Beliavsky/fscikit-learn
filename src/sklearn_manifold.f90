@@ -10,8 +10,9 @@ module sklearn_manifold
   use sklearn_model_distances, only: pairwise_distances
   use sklearn_pairwise_distances,only:sparse_distances=>pairwise_distances
   use sklearn_neighbor_sparse_query,only:sparse_training_kneighbors,sparse_kneighbors,sparse_radius_graph
-  use sklearn_neighbors,only:nearest_neighbors
-  use sklearn_distance_metrics,only:get_metric
+  use sklearn_neighbors,only:nearest_neighbors,neighbor_metric_parameters
+  use sklearn_neighbor_query,only:neighbor_query_state
+  use sklearn_distance_metrics,only:get_metric,distance_metric
   use sklearn_kernel_pca, only: kernel_pca
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_spectral, only: spectral_embedding
@@ -20,7 +21,7 @@ module sklearn_manifold
   use sklearn_locally_linear, only: locally_linear_embedding,lle_result
   implicit none
   private
-  public :: smacof,smacof_result,lle_result
+  public :: smacof,smacof_result,lle_result,neighbor_metric_parameters
   public :: isomap,spectral_embedding,mds,locally_linear_embedding,tsne,trustworthiness
   abstract interface
     function isomap_distance_callback(a,b)result(value)
@@ -35,6 +36,9 @@ module sklearn_manifold
     character(16)::neighbors_algorithm='auto',neighbors_method_='auto'
     type(nearest_neighbors),private::neighbors_
     logical,private::use_neighbors_fit_=.false.
+    type(neighbor_metric_parameters)::metric_params
+    type(neighbor_metric_parameters),private::metric_params_fit_
+    type(distance_metric),allocatable,private::parameter_metric_fit_
     real(dp) :: p=2
     real(dp), allocatable :: x_fit_(:,:),dist_matrix_(:,:),embedding_(:,:)
     type(kernel_pca) :: kernel_pca_
@@ -78,6 +82,10 @@ contains
     else if(self%neighbors_algorithm=='ball_tree')then
       call require(.not.any(self%metric==[character(16)::'precomputed','cosine','sqeuclidean']),'Isomap metric is not supported by BallTree')
     end if
+    if(allocated(self%parameter_metric_fit_))deallocate(self%parameter_metric_fit_)
+    self%metric_params_fit_=self%metric_params
+    call require(.not.(associated(self%metric_function).and.self%metric_params%configured()), &
+      'Isomap callback metric_params keyword forwarding is not implemented')
     self%neighbors_=empty_neighbors;self%use_neighbors_fit_=.false.;self%neighbors_method_='brute'
     call require(n>=1,'Isomap requires at least one sample')
     call require(.not.ieee_is_nan(self%radius),'Isomap radius is NaN')
@@ -102,6 +110,8 @@ contains
     self%neighbors_fit_=self%n_neighbors;self%radius_fit_=self%radius
     self%metric_fit_=self%metric;self%p_fit_=self%p;self%n_samples_fit_=n
     self%metric_function_fit_=>self%metric_function
+    if(self%metric_params_fit_%configured().and.self%metric/='precomputed') &
+      self%parameter_metric_fit_=self%metric_params_fit_%kernel(self%metric,self%p)
     self%callback_tree_fit_=.false.
   end subroutine
   subroutine check_distances(x,n,training)
@@ -164,7 +174,9 @@ contains
     character(16)::metric
     real(dp)::power
     call check_x(x);call parameters(self,size(x,1))
-    if(associated(self%metric_function_fit_))then
+    if(allocated(self%parameter_metric_fit_))then
+      d=self%parameter_metric_fit_%pairwise(x)
+    else if(associated(self%metric_function_fit_))then
       d=sparse_distances(x,metric=self%metric_function_fit_)
     else if(self%metric=='precomputed') then
       call require(size(x,1)==size(x,2),'Isomap precomputed fit distances must be square')
@@ -189,25 +201,37 @@ contains
   subroutine fit_dense_neighbors(self,x)
     class(isomap),intent(inout)::self
     real(dp),intent(in)::x(:,:)
-    character(16)::method
-    logical::kd
+    character(16)::method,effective
+    real(dp)::power
+    type(neighbor_metric_parameters)::resolved
+    logical::kd,ball
     method=self%neighbors_algorithm
+    call self%metric_params_fit_%resolve(self%metric_fit_,self%p_fit_,effective,power,resolved)
     if(method=='auto')then
       method='brute'
       if(size(x,2)<=15.and.(self%neighbors_fit_==0.or.self%neighbors_fit_<size(x,1)/2))then
-        kd=any(self%metric_fit_==[character(16)::'euclidean','l2','manhattan','cityblock','l1','chebyshev','minkowski'])
+        kd=any(effective==[character(16)::'euclidean','l2','manhattan','cityblock','l1','chebyshev','minkowski'])
+        ball=kd.or.any(effective==[character(16)::'seuclidean','mahalanobis','haversine','braycurtis','canberra','hamming', &
+          'dice','jaccard','rogerstanimoto','russellrao','sokalmichener','sokalsneath'])
+        if(effective=='minkowski'.and.allocated(resolved%w))kd=.false.
         if(associated(self%metric_function_fit_))then
           method='ball_tree'
         else if(kd)then
           method='kd_tree'
+        else if(ball)then
+          method='ball_tree'
         end if
+        if(effective=='minkowski'.and.power<1)method='brute'
       end if
     end if
     self%neighbors_%algorithm=method;self%neighbors_%metric=self%metric_fit_;self%neighbors_%p=self%p_fit_
+    self%neighbors_%metric_params=self%metric_params_fit_
     self%neighbors_%n_neighbors=max(1,self%neighbors_fit_)
     if(self%radius_fit_>=0)self%neighbors_%radius=self%radius_fit_
     if(associated(self%metric_function_fit_))self%neighbors_%metric_object=get_metric(self%metric_function_fit_)
     call self%neighbors_%fit(x);self%neighbors_method_=self%neighbors_%fit_method_
+    if(self%metric_fit_=='mahalanobis'.and.allocated(self%metric_params_fit_%covariance)) &
+      call require(self%neighbors_method_/='brute','brute Isomap Mahalanobis requires VI rather than covariance V')
     self%use_neighbors_fit_=.true.
     self%callback_tree_fit_=associated(self%metric_function_fit_).and.self%neighbors_method_/='brute'
   end subroutine
@@ -243,7 +267,17 @@ contains
     if(allocated(self%x_fit_))deallocate(self%x_fit_)
     if(allocated(self%x_sparse_fit_))deallocate(self%x_sparse_fit_)
     self%n_features_in_=x%n_cols
-    if(associated(self%metric_function_fit_))then
+    if(allocated(self%parameter_metric_fit_))then
+      self%neighbors_%algorithm=self%neighbors_algorithm;self%neighbors_%metric=self%metric_fit_;self%neighbors_%p=self%p_fit_
+      self%neighbors_%metric_params=self%metric_params_fit_;self%neighbors_%n_neighbors=max(1,self%neighbors_fit_)
+      if(self%radius_fit_>=0)self%neighbors_%radius=self%radius_fit_
+      call self%neighbors_%fit(x)
+      self%neighbors_method_=self%neighbors_%fit_method_;self%use_neighbors_fit_=.true.
+      d=self%parameter_metric_fit_%pairwise(x)
+      call require(all(ieee_is_finite(d)).and.all(d>=0),'Isomap parameterized distances must be finite and nonnegative')
+      graph=dense_neighbor_graph(self)
+      self%x_sparse_fit_=x;call embed(self,graph,d,random_state)
+    else if(associated(self%metric_function_fit_))then
       d=sparse_distances(x,metric=self%metric_function_fit_)
       input=csr_from_dense(d,.true.);graph=selected_graph(self,input,.true.)
       self%x_sparse_fit_=x;call embed(self,graph,d,random_state)
@@ -268,10 +302,16 @@ contains
   function sparse_metric(self)result(metric)
     class(isomap),intent(in)::self
     character(16)::metric
-    metric=self%metric_fit_
+    real(dp)::power
+    type(neighbor_metric_parameters)::resolved
+    metric=self%metric_fit_;power=self%p_fit_
+    if(allocated(self%parameter_metric_fit_)) &
+      call self%metric_params_fit_%resolve(self%metric_fit_,self%p_fit_,metric,power,resolved)
     if(metric=='minkowski')then
-      if(self%p_fit_==1)metric='manhattan'
-      if(self%p_fit_==2)metric='euclidean'
+      if(allocated(self%parameter_metric_fit_))call require(.not.allocated(self%metric_params_fit_%w), &
+        'sparse Isomap weighted Minkowski metric is not supported')
+      if(power==1)metric='manhattan'
+      if(power==2)metric='euclidean'
     end if
     call require(any(metric==[character(16)::'euclidean','l2','manhattan','cityblock','l1','cosine']), &
       'Isomap metric is not valid for sparse feature input')
@@ -310,6 +350,8 @@ contains
     self%n_connected_components_=c
     if(c>1) then
       call require(present(full_distances),'disconnected precomputed CSR Isomap graph cannot be completed')
+      if(self%metric_fit_=='mahalanobis')call require(.not.allocated(self%metric_params_fit_%covariance), &
+        'disconnected Isomap Mahalanobis completion requires VI rather than covariance V')
       do a=2,c
         do b=1,a-1
           best=infinity;left=0;right=0
@@ -457,11 +499,32 @@ contains
     type(csr_matrix), intent(in) :: x
     real(dp), allocatable :: z(:,:),d(:,:)
     type(csr_matrix)::input
+    type(neighbor_query_state)::working
+    integer,allocatable::indices(:,:)
     call require(allocated(self%embedding_),'Isomap is not fitted')
     call x%validate()
     call require(x%n_cols==self%n_features_in_,'Isomap query feature count mismatch')
     if(self%use_neighbors_fit_.and..not.associated(self%metric_function_fit_)) &
       call require(self%neighbors_method_=='brute','Isomap tree fit requires dense queries')
+    if(allocated(self%parameter_metric_fit_))then
+      if(allocated(self%x_sparse_fit_))then
+        input=feature_query_sparse(self,x)
+      else
+        call require(self%metric_fit_/='mahalanobis','Isomap Mahalanobis does not support CSR queries')
+        call working%fit(self%x_fit_,self%metric_fit_,self%p_fit_,'brute',30,max(1,self%neighbors_fit_), &
+          metric_object=self%parameter_metric_fit_)
+        if(self%neighbors_fit_>0)then
+          call working%kneighbors_csr(self%x_fit_,x,d,indices,self%neighbors_fit_)
+          input=feature_neighbors(d,indices,self%n_samples_fit_)
+        else
+          ! Named-parameter radius dispatch uses this internal reduction
+          ! kernel; the public DistanceMetric-object radius API stays restricted.
+          call working%classmode_kernel()
+          input=working%radius_graph_csr(self%x_fit_,x,self%radius_fit_,.false.)
+        end if
+      end if
+      z=project(self,input,.true.);return
+    end if
     if(associated(self%metric_function_fit_))then
       call require(.not.self%callback_tree_fit_,'Isomap callback tree fit requires dense queries')
       if(allocated(self%x_sparse_fit_))then

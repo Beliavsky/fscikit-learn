@@ -6111,3 +6111,8 @@ SpectralClustering borrowed RandomState function/method adapters follow sklearn
 1.6.1 cluster/_spectral.py and manifold/_spectral_embedding.py, sharing one RNG
 through eigensolving and label assignment. Native Fortran stream interfaces are
 MIT contributions; existing sklearn BSD, NumPy RNG and solver notices apply.
+
+Isomap typed metric_params ownership, effective metric/backend resolution and
+search adapters follow sklearn 1.6.1 manifold/_isomap.py and neighbors/_base.py.
+Native typed storage/dispatch are MIT contributions; upstream sklearn BSD and
+existing DistanceMetric/KDTree/BallTree attributions continue to apply.
