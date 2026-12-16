@@ -6029,3 +6029,8 @@ FeatureAgglomeration transformer composition and generated feature names follow
 sklearn 1.6.1 pipeline.py, compose/_column_transformer.py, pipeline.FeatureUnion,
 and base.ClassNamePrefixFeaturesOutMixin (retained scikit-learn BSD notice).
 The native dispatch and owned pooling callback parameters are MIT contributions.
+
+Agglomerative callable distances follow sklearn 1.6.1 cluster/_agglomerative.py,
+metrics/pairwise.py paired_distances and utils/graph.py connectivity completion,
+and SciPy hierarchy linkage (retained BSD notices). Native procedure interfaces,
+typed parameters and sparse callback dispatch are original MIT contributions.

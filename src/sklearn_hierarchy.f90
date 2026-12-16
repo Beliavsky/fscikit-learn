@@ -13,7 +13,18 @@ module sklearn_hierarchy
   use,intrinsic::ieee_exceptions
   implicit none
   private
-  public::ward_tree,linkage_tree,hierarchy_result
+  public::ward_tree,linkage_tree,hierarchy_result,linkage_metric,linkage_matrix_metric
+  abstract interface
+    function linkage_matrix_metric(x)result(values)
+      import dp
+      real(dp),intent(in)::x(:,:)
+      real(dp),allocatable::values(:,:)
+    end function
+    real(dp) function linkage_metric(a,b)result(value)
+      import dp
+      real(dp),intent(in)::a(:),b(:)
+    end function
+  end interface
   type::hierarchy_result
     integer::n_leaves=0,n_connected_components=1
     logical::structured=.false.,connectivity_completed=.false.
@@ -190,48 +201,76 @@ contains
     type(hierarchy_result)::tree
     tree=ward_csr(reshape(x,[size(x),1]),connectivity,n_clusters,return_distance)
   end function
-  function linkage_dense(x,n_clusters,return_distance,linkage,affinity)result(tree)
+  function linkage_dense(x,n_clusters,return_distance,linkage,affinity,metric_matrix_function)result(tree)
     real(dp),intent(in)::x(:,:)
     integer,optional,intent(in)::n_clusters
     logical,optional,intent(in)::return_distance
     character(*),optional,intent(in)::linkage,affinity
+    procedure(linkage_matrix_metric),optional::metric_matrix_function
     character(16)::method,metric
     type(hierarchy_result)::tree
     logical::modes(size(ieee_all)),flags(size(ieee_all))
+    real(dp),allocatable::raw(:,:)
+    integer::n,i,j
     logical::distances
-    call linkage_settings(x,linkage,affinity,method,metric);call capacity(size(x,1))
+    if(present(metric_matrix_function))then
+      call linkage_settings(x,linkage,'euclidean',method,metric)
+    else
+      call linkage_settings(x,linkage,affinity,method,metric)
+    end if
+    call capacity(size(x,1))
     call require(size(x,1)>=2,'unstructured linkage needs at least two samples')
     distances=.false.;if(present(return_distance))distances=return_distance
     call fp_begin(modes,flags)
-    if(method=='single')then
+    if(present(metric_matrix_function))then
+      n=size(x,1);raw=metric_matrix_function(x)
+      call require(size(raw,1)==n,'agglomeration matrix callback row count differs from object count')
+      call require(size(raw,2)>=n,'agglomeration matrix callback has too few columns')
+      ! Preserve a valid object count; sklearn condenses by callback row count.
+      ! Normalize only the owned result, avoiding another dense working matrix.
+      do i=1,n
+        raw(i,i)=0
+        do j=i+1,n
+          call require(ieee_is_finite(raw(i,j)),'agglomeration matrix callback upper triangle must be finite')
+          raw(j,i)=raw(i,j)
+        end do
+      end do
+      if(method=='single')then
+        tree=single_stream_tree(raw(:n,:n),distances,'precomputed')
+      else
+        tree=linkage_chain(raw(:n,:n),distances,method,'precomputed')
+      end if
+    else if(method=='single')then
       tree=single_stream_tree(x,distances,metric)
     else
       tree=linkage_chain(x,distances,method,metric)
     end if
     call fp_end(modes,flags)
   end function
-  function linkage_vector(x,n_clusters,return_distance,linkage,affinity)result(tree)
+  function linkage_vector(x,n_clusters,return_distance,linkage,affinity,metric_matrix_function)result(tree)
     real(dp),intent(in)::x(:)
     integer,optional,intent(in)::n_clusters
     logical,optional,intent(in)::return_distance
     character(*),optional,intent(in)::linkage,affinity
+    procedure(linkage_matrix_metric),optional::metric_matrix_function
     character(16)::method,metric
     type(hierarchy_result)::tree
-    tree=linkage_dense(reshape(x,[size(x),1]),n_clusters,return_distance,linkage,affinity)
+    tree=linkage_dense(reshape(x,[size(x),1]),n_clusters,return_distance,linkage,affinity,metric_matrix_function)
   end function
-  function linkage_real(x,connectivity,n_clusters,return_distance,linkage,affinity)result(tree)
+  function linkage_real(x,connectivity,n_clusters,return_distance,linkage,affinity,metric_function)result(tree)
     real(dp),intent(in)::x(:,:)
     real(dp),intent(in)::connectivity(:,:)
     integer,optional,intent(in)::n_clusters
     logical,optional,intent(in)::return_distance
     character(*),optional,intent(in)::linkage,affinity
+    procedure(linkage_metric),optional::metric_function
     character(16)::method,metric
     type(hierarchy_result)::tree
     type(neighbor_list),allocatable::adjacency(:)
     logical::modes(size(ieee_all)),flags(size(ieee_all))
     integer::n,i,j
     real(dp)::row(size(x,1))
-    call linkage_settings(x,linkage,affinity,method,metric,.true.);n=size(x,1);call capacity(n)
+    call linkage_settings(x,linkage,affinity,method,metric,.true.,metric_function);n=size(x,1);call capacity(n)
     call require(all(shape(connectivity)==[n,n]),'linkage connectivity must match sample count')
     call require(all(ieee_is_finite(connectivity)),'linkage connectivity must be finite')
     allocate(adjacency(n+(n-1)))
@@ -240,32 +279,34 @@ contains
       row=connectivity(i,:)+connectivity(:,i)
       adjacency(i)%id=pack([(j,j=1,n)],row/=0);adjacency(i)%used=size(adjacency(i)%id)
     end do
-    tree=structured_linkage(x,adjacency,n_clusters,return_distance,method,metric)
+    tree=structured_linkage(x,adjacency,n_clusters,return_distance,method,metric,metric_function)
     call fp_end(modes,flags)
   end function
-  function linkage_real_vector(x,connectivity,n_clusters,return_distance,linkage,affinity)result(tree)
+  function linkage_real_vector(x,connectivity,n_clusters,return_distance,linkage,affinity,metric_function)result(tree)
     real(dp),intent(in)::x(:)
     real(dp),intent(in)::connectivity(:,:)
     integer,optional,intent(in)::n_clusters
     logical,optional,intent(in)::return_distance
     character(*),optional,intent(in)::linkage,affinity
+    procedure(linkage_metric),optional::metric_function
     character(16)::method,metric
     type(hierarchy_result)::tree
-    tree=linkage_real(reshape(x,[size(x),1]),connectivity,n_clusters,return_distance,linkage,affinity)
+    tree=linkage_real(reshape(x,[size(x),1]),connectivity,n_clusters,return_distance,linkage,affinity,metric_function)
   end function
-  function linkage_logical(x,connectivity,n_clusters,return_distance,linkage,affinity)result(tree)
+  function linkage_logical(x,connectivity,n_clusters,return_distance,linkage,affinity,metric_function)result(tree)
     real(dp),intent(in)::x(:,:)
     logical,intent(in)::connectivity(:,:)
     integer,optional,intent(in)::n_clusters
     logical,optional,intent(in)::return_distance
     character(*),optional,intent(in)::linkage,affinity
+    procedure(linkage_metric),optional::metric_function
     character(16)::method,metric
     type(hierarchy_result)::tree
     type(neighbor_list),allocatable::adjacency(:)
     logical::modes(size(ieee_all)),flags(size(ieee_all))
     integer::n,i,j
     logical::row(size(x,1))
-    call linkage_settings(x,linkage,affinity,method,metric,.true.);n=size(x,1);call capacity(n)
+    call linkage_settings(x,linkage,affinity,method,metric,.true.,metric_function);n=size(x,1);call capacity(n)
     call require(all(shape(connectivity)==[n,n]),'linkage connectivity must match sample count')
     allocate(adjacency(n+(n-1)))
     call fp_begin(modes,flags)
@@ -273,25 +314,27 @@ contains
       row=connectivity(i,:).or.connectivity(:,i)
       adjacency(i)%id=pack([(j,j=1,n)],row);adjacency(i)%used=size(adjacency(i)%id)
     end do
-    tree=structured_linkage(x,adjacency,n_clusters,return_distance,method,metric)
+    tree=structured_linkage(x,adjacency,n_clusters,return_distance,method,metric,metric_function)
     call fp_end(modes,flags)
   end function
-  function linkage_logical_vector(x,connectivity,n_clusters,return_distance,linkage,affinity)result(tree)
+  function linkage_logical_vector(x,connectivity,n_clusters,return_distance,linkage,affinity,metric_function)result(tree)
     real(dp),intent(in)::x(:)
     logical,intent(in)::connectivity(:,:)
     integer,optional,intent(in)::n_clusters
     logical,optional,intent(in)::return_distance
     character(*),optional,intent(in)::linkage,affinity
+    procedure(linkage_metric),optional::metric_function
     character(16)::method,metric
     type(hierarchy_result)::tree
-    tree=linkage_logical(reshape(x,[size(x),1]),connectivity,n_clusters,return_distance,linkage,affinity)
+    tree=linkage_logical(reshape(x,[size(x),1]),connectivity,n_clusters,return_distance,linkage,affinity,metric_function)
   end function
-  function linkage_csr(x,connectivity,n_clusters,return_distance,linkage,affinity)result(tree)
+  function linkage_csr(x,connectivity,n_clusters,return_distance,linkage,affinity,metric_function)result(tree)
     real(dp),intent(in)::x(:,:)
     type(csr_matrix),intent(in)::connectivity
     integer,optional,intent(in)::n_clusters
     logical,optional,intent(in)::return_distance
     character(*),optional,intent(in)::linkage,affinity
+    procedure(linkage_metric),optional::metric_function
     character(16)::method,metric
     type(hierarchy_result)::tree
     type(neighbor_list),allocatable::adjacency(:)
@@ -299,7 +342,7 @@ contains
     integer::n,i,j,k,position,count
     integer,allocatable::column_ptr(:),column_rows(:),offset(:),marks(:),touched(:)
     real(dp),allocatable::column_values(:),accumulated(:)
-    call linkage_settings(x,linkage,affinity,method,metric,.true.);n=size(x,1);call capacity(n)
+    call linkage_settings(x,linkage,affinity,method,metric,.true.,metric_function);n=size(x,1);call capacity(n)
     call connectivity%validate()
     call require(connectivity%n_rows==n.and.connectivity%n_cols==n,'linkage connectivity must match sample count')
     call require(all(ieee_is_finite(connectivity%data)),'linkage connectivity must be finite')
@@ -332,7 +375,7 @@ contains
       adjacency(i)%id=pack(touched(:count),accumulated(touched(:count))/=0)
       adjacency(i)%used=size(adjacency(i)%id)
     end do
-    tree=structured_linkage(x,adjacency,n_clusters,return_distance,method,metric)
+    tree=structured_linkage(x,adjacency,n_clusters,return_distance,method,metric,metric_function)
     call fp_end(modes,flags)
   contains
     subroutine accumulate(node,value)
@@ -344,34 +387,40 @@ contains
       accumulated(node)=accumulated(node)+value
     end subroutine
   end function
-  function linkage_csr_vector(x,connectivity,n_clusters,return_distance,linkage,affinity)result(tree)
+  function linkage_csr_vector(x,connectivity,n_clusters,return_distance,linkage,affinity,metric_function)result(tree)
     real(dp),intent(in)::x(:)
     type(csr_matrix),intent(in)::connectivity
     integer,optional,intent(in)::n_clusters
     logical,optional,intent(in)::return_distance
     character(*),optional,intent(in)::linkage,affinity
+    procedure(linkage_metric),optional::metric_function
     character(16)::method,metric
     type(hierarchy_result)::tree
-    tree=linkage_csr(reshape(x,[size(x),1]),connectivity,n_clusters,return_distance,linkage,affinity)
+    tree=linkage_csr(reshape(x,[size(x),1]),connectivity,n_clusters,return_distance,linkage,affinity,metric_function)
   end function
   ! sklearn 1.6.1 linkage_tree, max_merge/average_merge and WeightedEdge.
   ! SciPy 1.15.3 complete/average recurrences; CPython 3.13.3 heapq sift
   ! ordering. Upstream BSD/PSF notices are retained in LICENSES/.
-  subroutine linkage_settings(x,linkage,affinity,method,metric,structured)
+  subroutine linkage_settings(x,linkage,affinity,method,metric,structured,metric_function)
     real(dp),intent(in)::x(:,:)
     character(*),optional,intent(in)::linkage,affinity
     character(16),intent(out)::method,metric
     logical,optional,intent(in)::structured
+    procedure(linkage_metric),optional::metric_function
     logical::singleton
     call check_x(x)
     if(present(linkage))call require(len_trim(linkage)<=16,'unsupported linkage name')
-    if(present(affinity))call require(len_trim(affinity)<=16,'unsupported linkage affinity')
+    if(.not.present(metric_function))then
+      if(present(affinity))call require(len_trim(affinity)<=16,'unsupported linkage affinity')
+    end if
     method='complete';if(present(linkage))method=linkage
     call require(any(method==[character(16)::'single','complete','average']),'unknown linkage_tree method')
     metric='euclidean';if(present(affinity))metric=affinity
+    call require(metric/='callable'.or.present(metric_function),'callable affinity requires a procedure')
+    if(present(metric_function))metric='callable'
     if(present(structured))then
       if(structured)call require(any(metric==[character(16)::'euclidean','l2','manhattan','cityblock','l1', &
-        'cosine','precomputed']),'structured linkage affinity is not supported by source paired_distances')
+        'cosine','precomputed','callable']),'structured linkage affinity is not supported by source paired_distances')
     end if
     select case(metric)
     case('l2');metric='euclidean'
@@ -387,17 +436,23 @@ contains
     call require(size(x,1)>=2.or.singleton, &
       'linkage needs at least two samples except connected singleton precomputed single')
     call require(any(metric==[character(16)::'euclidean','manhattan','cosine','chebyshev', &
-      'sqeuclidean','precomputed']),'unsupported linkage affinity')
+      'sqeuclidean','precomputed','callable']),'unsupported linkage affinity')
     if(metric=='precomputed')call require(size(x,1)==size(x,2),'precomputed linkage matrix must be square')
     if(metric=='cosine')call require(all(any(x/=0,dim=2)),'cosine linkage cannot use zero vectors')
   end subroutine
-  real(dp)function linkage_distance(x,i,j,metric,paired)result(value)
+  real(dp)function linkage_distance(x,i,j,metric,paired,metric_function)result(value)
     real(dp),intent(in)::x(:,:)
     integer,intent(in)::i,j
     character(*),intent(in)::metric
     logical,intent(in)::paired
+    procedure(linkage_metric),optional::metric_function
     real(dp)::nx,ny,product,difference,u(size(x,2)),v(size(x,2))
     integer::f
+    if(present(metric_function))then
+      value=metric_function(x(i,:),x(j,:))
+      call require(ieee_is_finite(value),'linkage callback distance must be finite')
+      return
+    end if
     value=0
     select case(metric)
     case('precomputed');value=x(i,j)
@@ -488,12 +543,13 @@ contains
       total=linkage_numpy_sum(values(:split))+linkage_numpy_sum(values(split+1:))
     end if
   end function
-  function structured_linkage(x,adjacency,n_clusters,return_distance,method,metric)result(tree)
+  function structured_linkage(x,adjacency,n_clusters,return_distance,method,metric,metric_function)result(tree)
     real(dp),intent(in)::x(:,:)
     type(neighbor_list),intent(inout)::adjacency(:)
     integer,optional,intent(in)::n_clusters
     logical,optional,intent(in)::return_distance
     character(*),intent(in)::method,metric
+    procedure(linkage_metric),optional::metric_function
     type(hierarchy_result)::tree
     type(weighted_neighbors),allocatable::maps(:)
     type(edge_heap)::heap
@@ -533,7 +589,7 @@ contains
               u=x(i,:)/nx;v=x(j,:)/ny
               product=kernel_blas_dot(u,v,size(left),size(right),ia,ib)
               distance=max(0._dp,min(2._dp,1-product))
-            case default;distance=linkage_distance(x,i,j,metric,.false.)
+            case default;distance=linkage_distance(x,i,j,metric,.false.,metric_function)
             end select
             call require(ieee_is_finite(distance),'linkage completion distances exceed working range')
             if(distance<best)then
@@ -553,7 +609,7 @@ contains
       return
     end if
     if(method=='single')then
-      tree=single_sparse_tree(x,adjacency,clusters,distances,metric,tree%n_connected_components)
+      tree=single_sparse_tree(x,adjacency,clusters,distances,metric,tree%n_connected_components,metric_function)
       return
     end if
     allocate(maps(nodes),mass(nodes));mass=0;mass(:n)=1
@@ -563,7 +619,7 @@ contains
       ids=pack(adjacency(i)%id(:adjacency(i)%used),adjacency(i)%id(:adjacency(i)%used)/=i)
       order=argsort(real(ids,dp));ids=ids(order)
       do q=1,size(ids)
-        j=ids(q);cost=linkage_distance(x,i,j,metric,.true.)
+        j=ids(q);cost=linkage_distance(x,i,j,metric,.true.,metric_function)
         call append_weighted(maps(i),j,cost)
         if(j<i)call weighted_push(heap,edge(cost,i,j),.false.)
       end do
@@ -713,12 +769,13 @@ contains
   ! SciPy 1.15.3 sparse/csgraph/_min_spanning_tree.pyx Kruskal implementation
   ! (Copyright 2011 Jake Vanderplas, BSD; LICENSES/scipy-COPYING). Stable edge
   ! ordering, CSR output ordering and sklearn's epsilon substitution are kept.
-  function single_sparse_tree(x,adjacency,clusters,distances,metric,components_count)result(tree)
+  function single_sparse_tree(x,adjacency,clusters,distances,metric,components_count,metric_function)result(tree)
     real(dp),intent(in)::x(:,:)
     type(neighbor_list),intent(in)::adjacency(:)
     integer,intent(in)::clusters,components_count
     logical,intent(in)::distances
     character(*),intent(in)::metric
+    procedure(linkage_metric),optional::metric_function
     type(hierarchy_result)::tree
     integer,allocatable::rows(:),cols(:),order(:),ids(:),raw(:,:),parent(:),rank(:)
     real(dp),allocatable::cost(:),height(:)
@@ -737,7 +794,7 @@ contains
       ids=pack(adjacency(i)%id(:adjacency(i)%used),adjacency(i)%id(:adjacency(i)%used)/=i)
       order=stable_order(real(ids,dp));ids=ids(order)
       do k=1,size(ids)
-        j=ids(k);value=linkage_distance(x,i,j,metric,.true.)
+        j=ids(k);value=linkage_distance(x,i,j,metric,.true.,metric_function)
         if(value==0)value=epsilon(1._dp)
         pos=pos+1;rows(pos)=i;cols(pos)=j;cost(pos)=value
       end do

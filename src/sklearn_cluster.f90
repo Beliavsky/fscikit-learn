@@ -2,7 +2,7 @@ module sklearn_cluster
   use sklearn_dbscan,only:dbscan,dbscan_result
   use sklearn_kmeans_core,only:k_means,kmeans_result,kmeans_labels,kmeans_distances,kmeans_inertia
   use sklearn_kmeans_core,only:kmeans_initializer,kmeans_csr_initializer
-  use sklearn_hierarchy,only:ward_tree,linkage_tree,hierarchy_result
+  use sklearn_hierarchy,only:ward_tree,linkage_tree,hierarchy_result,linkage_metric,linkage_matrix_metric
   use sklearn_feature_extraction,only:feature_string
   use sklearn_feature_storage,only:composition_matrix,composition_validate
   use sklearn_sparse,only:csr_matrix
@@ -110,6 +110,8 @@ module sklearn_cluster
     generic::score=>score_dense,score_sparse
   end type
   type :: agglomerative_clustering
+    procedure(linkage_metric),pointer,nopass::metric_function=>null()
+    procedure(linkage_matrix_metric),pointer,nopass::metric_matrix_function=>null()
     procedure(connectivity_callback),pointer,nopass::connectivity_function=>null()
     integer :: n_clusters=2,n_clusters_=0,n_features_in_=0,n_leaves_=0,n_connected_components_=0
     character(16) :: linkage='ward',compute_full_tree='auto',metric='euclidean'
@@ -125,6 +127,8 @@ module sklearn_cluster
   end type
   ! sklearn 1.6.1 cluster/_agglomerative.py and _feature_agglomeration.py (BSD).
   type :: feature_agglomeration
+    procedure(linkage_metric),pointer,nopass::metric_function=>null()
+    procedure(linkage_matrix_metric),pointer,nopass::metric_matrix_function=>null()
     procedure(connectivity_callback),pointer,nopass::connectivity_function=>null()
     integer :: n_clusters=2,n_clusters_=0,n_features_in_=0,n_leaves_=0,n_connected_components_=0
     character(16) :: linkage='ward',pooling_func='mean',compute_full_tree='auto',metric='euclidean'
@@ -1066,7 +1070,8 @@ contains
     call require(size(x,1)>=2,'agglomerative fitting needs at least two samples')
     call require(any(self%compute_full_tree==[character(16)::'auto','true','false']),'invalid compute_full_tree')
     call require(any(self%linkage==[character(16)::'ward','single','complete','average']),'unknown linkage')
-    call require(self%metric/='p'.and.self%metric/='infinity','p and infinity aliases are not valid estimator metrics')
+    if(.not.associated(self%metric_function).and..not.associated(self%metric_matrix_function)) &
+      call require(self%metric/='p'.and.self%metric/='infinity','p and infinity aliases are not valid estimator metrics')
     call agg_tree_fit(self,x)
   end subroutine
   ! sklearn 1.6.1 AgglomerativeClustering._fit: auto full-tree heuristic,
@@ -1082,7 +1087,8 @@ contains
     logical::full,distances,structured,threshold
     logical::modes(size(ieee_all)),flags(size(ieee_all))
     n=size(x,1);threshold=allocated(self%distance_threshold)
-    if(self%linkage=='ward')call require(self%metric=='euclidean','Ward requires Euclidean metric')
+    if(self%linkage=='ward')call require(self%metric=='euclidean'.and..not.associated(self%metric_function).and. &
+      .not.associated(self%metric_matrix_function),'Ward requires Euclidean metric')
     call require((self%n_clusters==0).eqv.threshold,'set exactly one of n_clusters or distance_threshold')
     if(threshold)then
       call require(ieee_is_finite(self%distance_threshold),'distance_threshold must be finite')
@@ -1112,6 +1118,13 @@ contains
       case('auto');full=threshold.or.self%n_clusters<max(100._dp,.02_dp*n)
       end select
     end if
+    if(associated(self%metric_function).or.associated(self%metric_matrix_function))then
+      if(structured)then
+        call require(associated(self%metric_function),'structured agglomeration metric needs a two-vector callback')
+      else
+        call require(associated(self%metric_matrix_function),'unstructured agglomeration metric needs a matrix callback')
+      end if
+    end if
     requested=0;if(.not.full)requested=self%n_clusters
     distances=threshold.or.self%compute_distances
     if(self%linkage=='ward')then
@@ -1129,16 +1142,19 @@ contains
         tree=ward_tree(x,n_clusters=requested,return_distance=distances)
       end if
     else
-      if(allocated(callback_graph%dense))then
-        tree=linkage_tree(x,callback_graph%dense,requested,distances,self%linkage,self%metric)
+      if(.not.structured.and.associated(self%metric_matrix_function))then
+        tree=linkage_tree(x,n_clusters=requested,return_distance=distances,linkage=self%linkage, &
+          metric_matrix_function=self%metric_matrix_function)
+      else if(allocated(callback_graph%dense))then
+        tree=linkage_tree(x,callback_graph%dense,requested,distances,self%linkage,self%metric,metric_function=self%metric_function)
       else if(allocated(callback_graph%sparse))then
-        tree=linkage_tree(x,callback_graph%sparse,requested,distances,self%linkage,self%metric)
+        tree=linkage_tree(x,callback_graph%sparse,requested,distances,self%linkage,self%metric,metric_function=self%metric_function)
       else if(allocated(self%connectivity))then
-        tree=linkage_tree(x,self%connectivity,requested,distances,self%linkage,self%metric)
+        tree=linkage_tree(x,self%connectivity,requested,distances,self%linkage,self%metric,metric_function=self%metric_function)
       else if(allocated(self%connectivity_mask))then
-        tree=linkage_tree(x,self%connectivity_mask,requested,distances,self%linkage,self%metric)
+        tree=linkage_tree(x,self%connectivity_mask,requested,distances,self%linkage,self%metric,metric_function=self%metric_function)
       else if(allocated(self%connectivity_csr))then
-        tree=linkage_tree(x,self%connectivity_csr,requested,distances,self%linkage,self%metric)
+        tree=linkage_tree(x,self%connectivity_csr,requested,distances,self%linkage,self%metric,metric_function=self%metric_function)
       else
         tree=linkage_tree(x,n_clusters=requested,return_distance=distances,linkage=self%linkage,affinity=self%metric)
       end if
@@ -1240,6 +1256,7 @@ contains
     call check_x(x)
     call require(size(x,2)>=2,'FeatureAgglomeration needs at least two features')
     call feature_pooling_controls(self)
+    tree%metric_function=>self%metric_function;tree%metric_matrix_function=>self%metric_matrix_function
     tree%connectivity_function=>self%connectivity_function
     tree%n_clusters=self%n_clusters; tree%linkage=self%linkage;tree%metric=self%metric
     tree%compute_full_tree=self%compute_full_tree;tree%compute_distances=self%compute_distances

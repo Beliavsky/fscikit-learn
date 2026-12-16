@@ -41,7 +41,13 @@ contains
     if(allocated(model%distance_threshold))deallocate(model%distance_threshold)
     if(value%kind/=5)model%distance_threshold=value%as_real()
    case('linkage');model%linkage=value%as_text()
-   case('metric');model%metric=value%as_text()
+   case('metric')
+    nullify(model%metric_function,model%metric_matrix_function)
+    select case(value%kind)
+    case(11);model%metric_function=>value%callback
+    case(15);model%metric_matrix_function=>value%matrix_metric_function
+    case default;model%metric=value%as_text()
+    end select
    case('compute_distances');model%compute_distances=value%as_logical()
    case('compute_full_tree')
     if(value%kind==3)then
@@ -82,7 +88,13 @@ contains
     if(allocated(model%distance_threshold))deallocate(model%distance_threshold)
     if(value%kind/=5)model%distance_threshold=value%as_real()
    case('linkage');model%linkage=value%as_text()
-   case('metric');model%metric=value%as_text()
+   case('metric')
+    nullify(model%metric_function,model%metric_matrix_function)
+    select case(value%kind)
+    case(11);model%metric_function=>value%callback
+    case(15);model%metric_matrix_function=>value%matrix_metric_function
+    case default;model%metric=value%as_text()
+    end select
    case('compute_distances');model%compute_distances=value%as_logical()
    case('compute_full_tree')
     if(value%kind==3)then

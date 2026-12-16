@@ -98,6 +98,7 @@ contains
   type is(agglomerative_clustering)
    block
     type(agglomerative_clustering)::fresh
+    fresh%metric_function=>model%metric_function;fresh%metric_matrix_function=>model%metric_matrix_function
     fresh%connectivity_function=>model%connectivity_function
     fresh%n_clusters=model%n_clusters
     fresh%linkage=model%linkage
@@ -113,6 +114,7 @@ contains
   type is(feature_agglomeration)
    block
     type(feature_agglomeration)::fresh
+    fresh%metric_function=>model%metric_function;fresh%metric_matrix_function=>model%metric_matrix_function
     fresh%connectivity_function=>model%connectivity_function
     fresh%n_clusters=model%n_clusters;fresh%linkage=model%linkage;fresh%metric=model%metric
     fresh%compute_full_tree=model%compute_full_tree;fresh%compute_distances=model%compute_distances

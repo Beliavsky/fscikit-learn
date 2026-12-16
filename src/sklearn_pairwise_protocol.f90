@@ -26,7 +26,7 @@ contains
   type is(nu_svc);value=model%kernel=='precomputed'
   type is(svr);value=model%kernel=='precomputed'
   type is(nu_svr);value=model%kernel=='precomputed'
-  type is(agglomerative_clustering);value=model%metric=='precomputed'
+  type is(agglomerative_clustering);value=model%metric=='precomputed'.and..not.associated(model%metric_function).and..not.associated(model%metric_matrix_function)
   type is(hdbscan);value=model%metric=='precomputed'.and..not.associated(model%metric_function)
   type is(optics);value=model%metric=='precomputed'.and..not.associated(model%metric_function)
   type is(dbscan);value=model%metric=='precomputed'.and..not.associated(model%metric_function)

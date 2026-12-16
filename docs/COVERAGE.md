@@ -8,6 +8,44 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+AgglomerativeClustering and FeatureAgglomeration now support callable distance
+metrics for single, complete and average linkage (2026-12-15). Unstructured
+fits use a one-matrix callback; structured fits use a two-vector callback for
+directed graph edges and cross-component completion. Real, logical and CSR
+connectivity, including callable connectivity, retain their existing hierarchy
+paths. CSR fits do not allocate a full pairwise distance matrix. Both signatures
+also reach public linkage_tree and its rank-one feature wrappers. Typed metric
+parameters, constructor cloning and pairwise tags preserve callable semantics;
+setting a named metric clears callbacks. Ward rejects callable metrics.
+
+The matrix path uses only the strict upper triangle, ignoring diagonal/lower
+values and extra columns, including unused NaNs. The owned callback result is
+normalized in place to avoid another full working matrix. Asymmetric, negative,
+zero and tied finite distances are supported. Callback procedures are borrowed
+and must remain valid while estimators/searches retain them. Point callback
+values must be finite, a native working-range guard. A changed callback row
+count is explicitly rejected: sklearn 1.6.1 can accept a short matrix while
+reporting an inconsistent full-tree size. That native object-count correction
+is recorded separately from matching Source rejections. No estimator type was
+added; retained BSD attribution applies and native interfaces/adapters are MIT.
+
+The bounds/FPE-checked fpm consumer passes nine native suites and five guards
+(four matching sklearn rejections plus the documented short-matrix correction).
+All 1,248 raw sklearn callable configurations pass: 936 accepted fits / 5,616
+result groups and 312 matching rejections. Cases cover all three non-Ward
+linkages, six metric variants, dense/logical/CSR/callable/empty connectivity,
+connected/disconnected graphs, sample/feature clustering, full/partial trees,
+thresholds, transform/inverse, ignored matrix values and callback counts.
+Labels, children, metadata and invocation counts match exactly; numerical
+comparisons use 3e-10 tolerances. Retained checks pass 432 transformer-graph
+cases / 3,456 groups, 2,016 hierarchy cuts (including 76 previously documented
+Source zero-merge shape corrections), 294 FeatureAgglomeration groups and 128
+graph-search configurations with identical native/Source numeric output hashes.
+A 4,000-object CSR callable partial tree evaluates exactly 7,998 directed edges
+and peaks at 10,764,288 bytes, below the 96 MiB limit and a dense 128,000,000-byte
+pairwise matrix. Evidence is in validation/results/agglomeration_metrics/.
+The owned temporary build was removed after validation.
+
 FeatureAgglomeration now integrates with dense Pipeline (intermediate and
 final steps), nested pipelines, ColumnTransformer and weighted FeatureUnion
 (2026-12-15). Fitted Grid/Randomized searches delegate transform and inverse;

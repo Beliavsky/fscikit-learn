@@ -26794,3 +26794,47 @@ native conveniences. CSR feature input remains unsupported, matching sklearn
 Explicit custom scoring is required for a bare transformer search; it has no
 default score. Search delegation requires refit. Callable distance metrics
 for agglomerative clustering remain unimplemented.
+
+
+### Agglomerative callable distance metrics
+
+AgglomerativeClustering and FeatureAgglomeration support sklearn 1.6.1's two
+callable metric signatures. With no connectivity, assign
+`metric_matrix_function => distances`, where `distances(x)` returns an
+allocatable real64 rank-two distance matrix. With connectivity, assign
+`metric_function => distance`, where `distance(a,b)` returns one real64 scalar
+from two real64 row vectors. The matrix signature runs once per unstructured
+fit. The point signature evaluates directed graph edges and any cross-component
+pairs needed to complete a disconnected graph. CSR connectivity stays sparse;
+structured fits do not materialize a full pairwise distance matrix.
+
+Both procedure pointers may be assigned directly to represent a callable that
+accepts either signature as connectivity changes. FeatureAgglomeration passes
+transposed feature data to the hierarchy. Ward rejects callable metrics, as in
+sklearn. An associated metric procedure overrides the stored metric name,
+including the precomputed pairwise tag. Constructor clones preserve both
+procedure associations and clear fitted state. Keep procedures valid for the
+lifetime of every estimator or search that retains them.
+
+The unstructured path extracts only the strict upper triangle. The result must
+have the original object count in rows and at least that many columns. Unused
+diagonal/lower values and extra columns are ignored, including NaNs there.
+Sklearn 1.6.1 can accept a short callback matrix with an inconsistent tree size;
+native code explicitly rejects a changed row count as an object-count invariant.
+Upper-triangle values must be finite.
+Point callbacks must also return finite values (a native working-range guard).
+Asymmetric, negative and zero finite distances are supported without imposing
+additional symmetry or nonnegativity.
+
+`param(distance)` or `param(distances)` sets typed `metric` parameters and clears
+the other signature. Setting a named metric clears both callbacks. Constructor
+fields can retain both signatures when no metric parameter replaces them.
+Search connectivity must agree with the selected signature. Bare clusterer
+searches still require an explicit scorer. Existing FeatureAgglomeration graph
+transform/inverse delegation applies to callable metrics as well.
+
+The public `linkage_tree` accepts `metric_matrix_function=distances` without
+connectivity and `metric_function=distance` with real, logical or CSR
+connectivity. Rank-one feature wrappers pass a reshaped column matrix to the
+callback, matching sklearn's linkage_tree input normalization. Existing child
+and parent index conventions are unchanged.
