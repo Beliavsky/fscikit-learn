@@ -321,7 +321,7 @@ contains
       end do
     end do
   end function
-  real(dp) function estimate_bandwidth(x,quantile,n_samples,random_state) result(bandwidth)
+  real(dp) function estimate_bandwidth(x,quantile,n_samples,random_state,random_state_stream) result(bandwidth)
     real(dp), intent(in) :: x(:,:)
     real(dp), intent(in), optional :: quantile
     integer, optional, intent(in) :: n_samples,random_state
@@ -329,7 +329,9 @@ contains
     real(dp), allocatable :: d(:,:),sample(:,:)
     integer, allocatable :: permutation(:),indices(:,:)
     integer :: n,k,i,j,temp,seed,first,last
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),optional,target,intent(inout)::random_state_stream
+    type(legacy_random_state),target::local_rng
+    type(legacy_random_state),pointer::rng
     type(nearest_neighbors) :: search
     logical :: flags(size(ieee_all)),modes(size(ieee_all))
     call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
@@ -338,7 +340,11 @@ contains
     call require(ieee_is_finite(q),'bandwidth quantile must be finite')
     call require(q>=0.and.q<=1,'bandwidth quantile must be in [0,1]')
     seed=0;if(present(random_state)) seed=random_state
-    call rng%seed(seed)
+    if(present(random_state_stream))then
+      rng=>random_state_stream
+    else
+      call local_rng%seed(seed);rng=>local_rng
+    end if
     sample=x;n=size(x,1)
     if(present(n_samples)) then
       call require(n_samples>=1,'bandwidth n_samples must be positive')

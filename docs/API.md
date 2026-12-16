@@ -27574,3 +27574,26 @@ draws. Output data and membership masks retain their existing owned storage.
 Process-global None remains unsupported. Existing native finite-noise/bound,
 shape and index-range validation restrictions are retained; arbitrary Python
 argument objects are not part of these typed interfaces.
+
+
+### Bandwidth estimation borrowed subsampling streams (2026-12-16)
+
+`estimate_bandwidth(x, quantile, n_samples, random_state, random_state_stream)`
+accepts an optional final `type(legacy_random_state)` argument. For example:
+
+```fortran
+call rng%seed(42)
+bandwidth = estimate_bandwidth(x, n_samples=100, random_state_stream=rng)
+```
+
+A supplied stream overrides the integer seed for that call. Omitting n_samples
+consumes no random draws. Supplying it permutes every input row before selecting
+the requested prefix, including requests for one row or more rows than the
+input contains. The generator's cached Gaussian state is preserved by
+permutation. Repeated calls advance the supplied stream; no reference is
+retained. Integer-seeded calls preserve their existing behavior.
+
+Nearest-neighbor dispatch, distance/reduction arithmetic, 500-row batching and
+IEEE/input preservation remain unchanged. Dense real64 inputs retain the
+existing validation requirements. Process-global None and an n_jobs interface
+remain unsupported.

@@ -29400,3 +29400,38 @@ Remaining limits: process-global None is not represented, and existing typed
 shape/index-range and finite-noise/bound validation restrictions remain. This
 extends existing sklearn generators, not new algorithms. Full sklearn
 method/parameter/storage coverage remains incomplete.
+
+
+### 2026-12-16 - Bandwidth estimation borrowed subsampling streams
+
+Added an optional random_state_stream argument to estimate_bandwidth, adapting
+sklearn 1.6.1 cluster/_mean_shift.py RandomState arguments. Borrowed streams
+advance only for an explicit n_samples argument, which consumes a full
+permutation before selecting the prefix, including one-row and oversized
+requests. Gaussian caches are preserved by permutation, and no references are
+retained. Integer calls keep their existing seeding. MIT adapter with retained
+sklearn BSD and NumPy RNG attribution.
+
+validation/results/bandwidth_streams/report.json passed. Six checked native
+suites, including facade calls and no-sampling/one-row/oversized draw contracts.
+New actual sklearn oracle: 72 workflows / 432 queries / 3,024 groups; every
+bandwidth value and 7,776 sampled RNG scalars match exactly. Cases cover cached
+Gaussian state, two interleaved streams and integer calls, uint32-max seeds,
+499/500/501-row batch boundaries, 1,001-row 17-feature brute search, duplicates,
+translated and large coordinates, and quantiles 0/.3/.5/1. Every native query
+checks input bit patterns and IEEE flags/halting modes. Retained integer oracle:
+370 fixtures, 360 accepted and ten paired rejections, no failures. The
+20,000-row memory check passes at 9,736,192 bytes (256 MiB limit), avoiding a
+3.2 GB quadratic distance buffer. Whole-module normalization against 96d668ea
+proves unchanged neighbor dispatch, distance/reduction arithmetic, batching,
+IEEE handling and all other cluster code. All 15 retained evidence hashes were
+verified after terminal success.
+
+Owned cleanup: compilation workspace removed, 431 files / 102,232,179 logical
+bytes; eight staged checked executables removed, 103,929,261 bytes; loose
+inputs/outputs removed, 419,995 bytes. Temporary build root and checked_binaries
+are absent. Reports/logs remain; scratch files were not touched.
+
+Remaining limits: typed dense real64 inputs and existing parameter validation
+are retained; process-global None and n_jobs are unsupported. No algorithm was
+added, and full sklearn translation remains incomplete.
