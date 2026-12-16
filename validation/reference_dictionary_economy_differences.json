@@ -1,0 +1,416 @@
+{
+  "baseline": "dictionary economy audit",
+  "sklearn": "1.6.1",
+  "scipy": "1.15.3",
+  "source_sha256": "af5e1cc970f3230bb2f5f117f69b15633218012346edc0ad20488d827e84c5ca",
+  "differences": [
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 0,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 0.0
+      },
+      "field": "components",
+      "max_scaled_error": 0.7478206270483568
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 0,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 0.0
+      },
+      "field": "query",
+      "max_scaled_error": 1.165757117008724
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 0,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 0.0
+      },
+      "field": "inverse",
+      "max_scaled_error": 1.015775770751952
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 0,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 0.01
+      },
+      "field": "components",
+      "max_scaled_error": 0.7478206270483568
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 0,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 0.01
+      },
+      "field": "query",
+      "max_scaled_error": 1.6142991967187632
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 0,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 0.01
+      },
+      "field": "inverse",
+      "max_scaled_error": 0.8280902689451748
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 0,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 1.0
+      },
+      "field": "components",
+      "max_scaled_error": 0.7478206270483568
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 0,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 1.0
+      },
+      "field": "query",
+      "max_scaled_error": 1.0841073192872202
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 0,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 1.0
+      },
+      "field": "inverse",
+      "max_scaled_error": 0.5198785092492523
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 7,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 0.0
+      },
+      "field": "components",
+      "max_scaled_error": 0.6066511396157195
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 7,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 0.0
+      },
+      "field": "query",
+      "max_scaled_error": 1.5865692826594258
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 7,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 0.0
+      },
+      "field": "inverse",
+      "max_scaled_error": 1.406370015103705
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 7,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 0.01
+      },
+      "field": "components",
+      "max_scaled_error": 0.6066511396157195
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 7,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 0.01
+      },
+      "field": "query",
+      "max_scaled_error": 1.5757946516798946
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 7,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 0.01
+      },
+      "field": "inverse",
+      "max_scaled_error": 1.397229936060961
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 7,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 1.0
+      },
+      "field": "components",
+      "max_scaled_error": 0.6066511396157195
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 7,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 1.0
+      },
+      "field": "query",
+      "max_scaled_error": 0.9422783709873918
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 7,
+        "n": 3,
+        "p": 9,
+        "k": 11,
+        "kind": "regular",
+        "ridge": 1.0
+      },
+      "field": "inverse",
+      "max_scaled_error": 0.7895392919249142
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 7,
+        "n": 2,
+        "p": 3,
+        "k": 5,
+        "kind": "regular",
+        "ridge": 0.0
+      },
+      "field": "query",
+      "max_scaled_error": 0.3921569766522083
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 7,
+        "n": 2,
+        "p": 3,
+        "k": 5,
+        "kind": "regular",
+        "ridge": 0.0
+      },
+      "field": "inverse",
+      "max_scaled_error": 0.3489521718181866
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 42,
+        "n": 2,
+        "p": 3,
+        "k": 5,
+        "kind": "regular",
+        "ridge": 0.0
+      },
+      "field": "query",
+      "max_scaled_error": 0.07134611569292229
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 42,
+        "n": 2,
+        "p": 3,
+        "k": 5,
+        "kind": "regular",
+        "ridge": 0.0
+      },
+      "field": "inverse",
+      "max_scaled_error": 0.06520348865587197
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 42,
+        "n": 2,
+        "p": 3,
+        "k": 5,
+        "kind": "scaled",
+        "ridge": 0.0
+      },
+      "field": "query",
+      "max_scaled_error": 1.0000000000000002
+    },
+    {
+      "case": {
+        "operation": "sparse_pca",
+        "seed": 42,
+        "n": 2,
+        "p": 3,
+        "k": 5,
+        "kind": "scaled",
+        "ridge": 0.0
+      },
+      "field": "inverse",
+      "max_scaled_error": 1.0
+    },
+    {
+      "case": {
+        "operation": "projection",
+        "seed": 0,
+        "p": 3,
+        "k": 3,
+        "kind": "duplicate",
+        "ridge": 1e-12
+      },
+      "field": "transform",
+      "max_scaled_error": 1.0097450984699847e-07
+    },
+    {
+      "case": {
+        "operation": "projection",
+        "seed": 0,
+        "p": 9,
+        "k": 2,
+        "kind": "duplicate",
+        "ridge": 0.0
+      },
+      "field": "transform",
+      "max_scaled_error": 0.12812580764490328
+    },
+    {
+      "case": {
+        "operation": "projection",
+        "seed": 0,
+        "p": 9,
+        "k": 2,
+        "kind": "duplicate",
+        "ridge": 1e-12
+      },
+      "field": "transform",
+      "max_scaled_error": 0.0002019349014935066
+    },
+    {
+      "case": {
+        "operation": "projection",
+        "seed": 7,
+        "p": 3,
+        "k": 3,
+        "kind": "duplicate",
+        "ridge": 1e-12
+      },
+      "field": "transform",
+      "max_scaled_error": 6.788223922241706e-05
+    },
+    {
+      "case": {
+        "operation": "projection",
+        "seed": 7,
+        "p": 9,
+        "k": 2,
+        "kind": "duplicate",
+        "ridge": 0.0
+      },
+      "field": "transform",
+      "max_scaled_error": 0.7506554201319992
+    },
+    {
+      "case": {
+        "operation": "projection",
+        "seed": 7,
+        "p": 9,
+        "k": 2,
+        "kind": "duplicate",
+        "ridge": 1e-12
+      },
+      "field": "transform",
+      "max_scaled_error": 0.0002292643443177034
+    },
+    {
+      "case": {
+        "operation": "projection",
+        "seed": 42,
+        "p": 3,
+        "k": 3,
+        "kind": "duplicate",
+        "ridge": 1e-12
+      },
+      "field": "transform",
+      "max_scaled_error": 0.00019525281870762893
+    },
+    {
+      "case": {
+        "operation": "projection",
+        "seed": 42,
+        "p": 9,
+        "k": 2,
+        "kind": "duplicate",
+        "ridge": 1e-12
+      },
+      "field": "transform",
+      "max_scaled_error": 3.882762374107096e-05
+    }
+  ]
+}

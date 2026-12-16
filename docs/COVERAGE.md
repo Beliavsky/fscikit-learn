@@ -8,6 +8,8 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+MiniBatchDictionaryLearning, MiniBatchSparsePCA and dict_learning_online now support borrowed random streams. Dictionary partial fits retain the initial stream reference; full fits can rebind it. MiniBatchSparsePCA forwards the online callback contract. Caller TARGET/lifetime requirements are documented in API.md.
+
 DictionaryLearning, SparsePCA and the batch dict_learning function now accept borrowed legacy_random_state streams. Unused-atom replacement consumes the caller stream; repeated fits continue it. Integer-seed calls remain available; native initializer buffers retain value ownership. Mini-batch dictionary stream support remains a separate gap.
 
 MiniBatchNMF fit, fit_transform and partial_fit now accept borrowed legacy_random_state streams for dense, CSR and CSC inputs. Initializer draw order follows sklearn 1.6.1, while custom fits, transforms and subsequent partial fits do not draw. Integer-seed behavior is retained.

@@ -29036,3 +29036,54 @@ Owned temporary workspace fsklearn-dictionary-streams-v4xo9lei was removed:
 495 files / 393,374,133 logical bytes plus 2,589,513 loose fixture bytes.
 MIT project license and upstream BSD attribution retained.
 User scratch files were not read, changed, staged or deleted.
+
+
+## 2026-12-16: Online dictionary retained streams and MiniBatchSparsePCA callbacks
+
+Added borrowed legacy_random_state support to MiniBatchDictionaryLearning
+fit/fit_transform/partial_fit, MiniBatchSparsePCA fit/fit_transform and a typed
+stream overload for dict_learning_online. The online dictionary model retains
+a reference to the stream established by its first fitting call; later partial
+fits use it even without a stream argument, and ignore a replacement argument
+until a fresh full fit. Full fits explicitly choose their optional stream or
+reset to the integer seed. Caller TARGET/lifetime rules are documented; the
+estimator does not own/deallocate the stream. Native assignment shares that
+borrowed reference. Function and SparsePCA local learners borrow during the call.
+
+Added MiniBatchSparsePCA callback forwarding to its internal online learner.
+Callbacks may mutate dictionary/statistics through the existing callback
+contract and draw from the caller stream while fitting. Integer-seed paths
+retain their existing initialization, shuffle and resampling sequence.
+
+Checked gfortran 15.2 build with bounds and IEEE traps, versus installed sklearn
+1.6.1 / SciPy 1.15.3 / NumPy 2.2.6 primary sources:
+- Ten native suites passed, the new negative-seed guard passed, and 25 retained
+  function invalid-input guards passed.
+- 236 new configurations / 1,888 operations / 21,122 result groups, with no
+  numerical exceptions or unexplained differences. Both sampled stream tails
+  (Gaussian, uniform and uint32) exact; metadata and means exact.
+- Largest components difference 5.806e-11; returned-code difference 1.938e-9.
+- Coverage includes first/subsequent partial fits, cached-stream identity after
+  constructor-stream changes, argument-free subsequent partial fits, fresh
+  full-fit rebinding, callback RNG draws, mutable callbacks, CD/LARS, shuffling,
+  warm dictionaries, full uint32 seeds, cached Gaussians, max_iter=0, positivity,
+  overcomplete and auto component counts, zero/constant/forced-resampling data,
+  and both functional return-code modes.
+- Retained 192 batch-stream cases / 576 fits / 5,268 groups, 744 dictionary groups,
+  28 RNG groups, 3,468 mini-batch groups and 3,512 functional cases / 17,560 groups.
+- Existing two batch callback certificates, 32 economy field differences and
+  15 functional certificate groups remain explicit and unchanged. New online
+  stream cases need no certificates. Batch arithmetic, online sufficient-statistic
+  equations and convergence equations verified unchanged against a2ba18f2.
+- Committed the 32-difference reference inventory so the new checker can run
+  without depending on the earlier ignored local report.
+- Large dictionary and SparsePCA peaks: 20,066,304 and 21,577,728 bytes, below the
+  256 MiB limit; neither allocates the former 8 GiB square work arrays.
+
+Evidence is local under validation/results/online_dictionary_streams/.
+Build/check/compare helpers and the numerical reference inventory are committed.
+All 27 output hashes and frozen input hashes were rechecked.
+Owned workspace fsklearn-online-dictionary-streams-5ikegbgn removed: 509 files /
+425,019,174 logical bytes plus 2,589,513 loose fixture bytes.
+MIT project license and upstream BSD attribution retained.
+User scratch files were not read, changed, staged or deleted.

@@ -6177,3 +6177,8 @@ DictionaryLearning, SparsePCA and dict_learning borrowed-stream adapters follow
 scikit-learn 1.6.1 decomposition/_dict_learning.py and _sparse_pca.py, including
 unused-atom resampling. Native adapters are MIT; retained upstream BSD notices
 and NumPy random-generator attribution continue to apply.
+
+MiniBatchDictionaryLearning, MiniBatchSparsePCA and dict_learning_online
+shared-stream and callback adapters follow scikit-learn 1.6.1
+decomposition/_dict_learning.py and _sparse_pca.py. Native adapters are MIT;
+upstream BSD notices and NumPy RNG attribution remain applicable.

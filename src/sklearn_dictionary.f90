@@ -18,6 +18,9 @@ module sklearn_dictionary
   public :: mini_batch_dictionary_learning,mini_batch_sparse_pca
   public :: dict_learning,dict_learning_online,dictionary_learning_result,online_dictionary_result
   public :: dictionary_callback,online_dictionary_callback
+  interface dict_learning_online
+    module procedure dict_learning_online_seed,dict_learning_online_rng
+  end interface
   interface dict_learning
     module procedure dict_learning_seed,dict_learning_rng
   end interface
@@ -91,6 +94,7 @@ module sklearn_dictionary
     procedure(online_dictionary_callback), pointer, nopass :: callback=>null()
     real(dp), allocatable :: components_(:,:),a_(:,:),b_(:,:),dict_init(:,:)
     type(legacy_random_state), private :: rng
+    type(legacy_random_state),pointer,private::borrowed_rng=>null()
     character(4), private :: fitted_algorithm='lars'
   contains
     procedure :: fit=>mini_dictionary_fit
@@ -104,6 +108,7 @@ module sklearn_dictionary
     integer(int64) :: n_iter_=0,n_steps_=0
     real(dp) :: alpha=1,ridge_alpha=.01_dp,tol=.001_dp
     character(4) :: method='lars'
+    procedure(online_dictionary_callback),pointer,nopass::callback=>null()
     logical :: shuffle=.true.
     real(dp), allocatable :: mean_(:),components_(:,:)
   contains
@@ -209,7 +214,7 @@ contains
     result%code=model%fit_transform(x,random_state=random_state);result%dictionary=model%components_
     result%errors=model%error_;result%n_iter=model%n_iter_
   end function
-  function dict_learning_online(x,n_components,alpha,max_iter,return_code,dict_init,callback, &
+  function dict_learning_online_seed(x,n_components,alpha,max_iter,return_code,dict_init,callback, &
       batch_size,shuffle,method,random_state,positive_dict,positive_code,method_max_iter,tol, &
       max_no_improvement) result(result)
     real(dp), intent(in) :: x(:,:)
@@ -242,6 +247,42 @@ contains
     if(present(max_no_improvement))model%max_no_improvement=max_no_improvement
     model%transform_algorithm='lasso_'//trim(model%fit_algorithm);model%transform_alpha=model%alpha
     call model%fit(x)
+    result%dictionary=model%components_;result%n_iter=model%n_iter_;result%n_steps=model%n_steps_
+    if(codes)result%code=model%transform(x)
+  end function
+  function dict_learning_online_rng(x,n_components,alpha,max_iter,return_code,dict_init,callback, &
+      batch_size,shuffle,method,random_state,positive_dict,positive_code,method_max_iter,tol, &
+      max_no_improvement) result(result)
+    real(dp), intent(in) :: x(:,:)
+    integer, optional, intent(in) :: n_components,max_iter,batch_size,method_max_iter,max_no_improvement
+    type(legacy_random_state),target,intent(inout)::random_state
+    real(dp), optional, intent(in) :: alpha,dict_init(:,:),tol
+    logical, optional, intent(in) :: return_code,shuffle,positive_dict,positive_code
+    character(*), optional, intent(in) :: method
+    procedure(online_dictionary_callback), optional :: callback
+    type(online_dictionary_result) :: result
+    type(mini_batch_dictionary_learning) :: model
+    logical :: codes
+    model%n_components=2;model%max_iter=100;codes=.true.
+    if(present(n_components))model%n_components=n_components
+    if(present(alpha))model%alpha=alpha
+    if(present(max_iter))model%max_iter=max_iter
+    if(present(return_code))codes=return_code
+    if(present(dict_init))model%dict_init=dict_init
+    if(present(callback))model%callback=>callback
+    if(present(batch_size))model%batch_size=batch_size
+    if(present(shuffle))model%shuffle=shuffle
+    if(present(method))then
+      call require(method=='cd'.or.method=='lars','unknown dictionary fit algorithm')
+      model%fit_algorithm=method
+    end if
+    if(present(positive_dict))model%positive_dict=positive_dict
+    if(present(positive_code))model%positive_code=positive_code
+    if(present(method_max_iter))model%transform_max_iter=method_max_iter
+    if(present(tol))model%tol=tol
+    if(present(max_no_improvement))model%max_no_improvement=max_no_improvement
+    model%transform_algorithm='lasso_'//trim(model%fit_algorithm);model%transform_alpha=model%alpha
+    call model%fit(x,random_state=random_state)
     result%dictionary=model%components_;result%n_iter=model%n_iter_;result%n_steps=model%n_steps_
     if(codes)result%code=model%transform(x)
   end function
@@ -603,21 +644,23 @@ contains
     call require(size(z,2)==size(self%components_,1),'SparsePCA inverse component count mismatch')
     x=matmul(z,self%components_)+spread(self%mean_,1,size(z,1))
   end function
-  subroutine mini_controls(self)
+  subroutine mini_controls(self,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mini_batch_dictionary_learning), intent(in) :: self
     call check_coding_parameters(self)
     call require(self%n_components>=0.and.self%n_components<=huge(1)-10, &
       'MiniBatchDictionaryLearning n_components must be nonnegative and within index capacity')
     call require(self%max_iter>=0,'MiniBatchDictionaryLearning max_iter must be nonnegative')
     call require(self%batch_size>=1,'MiniBatchDictionaryLearning batch_size must be positive')
-    call require(self%random_state>=0,'MiniBatchDictionaryLearning seed must be nonnegative')
+    if(.not.present(random_state).and..not.associated(self%borrowed_rng))call require(self%random_state>=0,'MiniBatchDictionaryLearning seed must be nonnegative')
     call require(self%max_no_improvement>=-1,'MiniBatchDictionaryLearning patience must be nonnegative or -1 for none')
     call require(ieee_is_finite(self%alpha).and.ieee_is_finite(self%tol), &
       'MiniBatchDictionaryLearning controls must be finite')
     call require(self%alpha>=0.and.self%tol>=0,'MiniBatchDictionaryLearning alpha/tol must be nonnegative')
     call require(self%fit_algorithm=='lars'.or.self%fit_algorithm=='cd','unknown minibatch dictionary fit algorithm')
   end subroutine
-  subroutine mini_initialize(self,x)
+  subroutine mini_initialize(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mini_batch_dictionary_learning), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:),left(:,:),right(:,:)
@@ -628,14 +671,25 @@ contains
     if(k==0) k=p
     call require(k<=huge(k)-10,'invalid randomized SVD component count')
     self%n_components_=k; self%n_features_in_=p; self%batch_size_=min(self%batch_size,size(x,1))
-    self%fitted_algorithm=self%fit_algorithm; call self%rng%seed(self%random_state)
+    self%fitted_algorithm=self%fit_algorithm
+    nullify(self%borrowed_rng)
+    if(present(random_state))then
+      self%borrowed_rng=>random_state
+    else
+      call self%rng%seed(self%random_state)
+    end if
     self%components_=spread(spread(0._dp,1,k),2,p)
     if(allocated(self%dict_init)) then
       call require(size(self%dict_init,2)==p,'minibatch dictionary initializer feature count mismatch')
       call require(all(ieee_is_finite(self%dict_init)),'nonfinite minibatch dictionary initializer')
       r=min(k,size(self%dict_init,1)); self%components_(:r,:)=self%dict_init(:r,:)
     else
-      call randomized_svd(x,k,self%rng,values,left,right); r=size(values)
+      if(associated(self%borrowed_rng))then
+        call randomized_svd(x,k,self%borrowed_rng,values,left,right)
+      else
+        call randomized_svd(x,k,self%rng,values,left,right)
+      end if
+      r=size(values)
       self%components_(:r,:)=right*spread(values,2,p)
     end if
     self%a_=spread(spread(0._dp,1,k),2,k); self%b_=spread(spread(0._dp,1,p),2,k)
@@ -661,7 +715,11 @@ contains
     beta=(theta+1-batch)/(theta+1)
     self%a_=beta*self%a_+matmul(transpose(code),code)/batch
     self%b_=beta*self%b_+matmul(transpose(x),code)/batch
-    rng=self%rng; call update_dictionary(self%components_,x,code,self%a_,self%b_,rng,self%positive_dict); self%rng=rng
+    if(associated(self%borrowed_rng))then
+      call update_dictionary(self%components_,x,code,self%a_,self%b_,self%borrowed_rng,self%positive_dict)
+    else
+      rng=self%rng; call update_dictionary(self%components_,x,code,self%a_,self%b_,rng,self%positive_dict); self%rng=rng
+    end if
   end function
   logical function mini_converged(self,cost,old,n,actual_batch,step) result(stopped)
     class(mini_batch_dictionary_learning), intent(inout) :: self
@@ -690,18 +748,24 @@ contains
     end if
     if(self%max_no_improvement>=0) stopped=self%no_improvement_>=int(self%max_no_improvement,int64)
   end function
-  subroutine mini_dictionary_fit(self,x)
+  subroutine mini_dictionary_fit(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mini_batch_dictionary_learning), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: training(:,:),old(:,:)
     integer :: permutation(size(x,1)),i,j,temp,n,batches,first,last
     integer(int64) :: total,step
     real(dp) :: cost
-    call mini_controls(self); call check_x(x); call mini_initialize(self,x)
+    call mini_controls(self,random_state); call check_x(x); call mini_initialize(self,x,random_state)
     n=size(x,1); permutation=[(i,i=1,n)]
     if(self%shuffle) then
       do i=n,2,-1
-        j=self%rng%integer_index(i); temp=permutation(i); permutation(i)=permutation(j); permutation(j)=temp
+        if(associated(self%borrowed_rng))then
+          j=self%borrowed_rng%integer_index(i)
+        else
+          j=self%rng%integer_index(i)
+        end if
+        temp=permutation(i); permutation(i)=permutation(j); permutation(j)=temp
       end do
     end if
     training=x(permutation,:); old=self%components_; first=1
@@ -720,14 +784,15 @@ contains
     end do
     self%n_iter_=(self%n_steps_+batches-1)/batches
   end subroutine
-  subroutine mini_dictionary_partial_fit(self,x)
+  subroutine mini_dictionary_partial_fit(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mini_batch_dictionary_learning), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp) :: cost
     integer :: k
-    call mini_controls(self); call check_x(x)
+    call mini_controls(self,random_state); call check_x(x)
     if(.not.allocated(self%components_)) then
-      call mini_initialize(self,x)
+      call mini_initialize(self,x,random_state)
     else
       call require(size(x,2)==self%n_features_in_,'MiniBatchDictionaryLearning feature count mismatch')
       k=self%n_components; if(k==0) k=self%n_features_in_
@@ -738,11 +803,12 @@ contains
     call require(self%n_steps_<huge(self%n_steps_),'MiniBatchDictionaryLearning step counter capacity exceeded')
     cost=mini_step(self,x,self%n_steps_); self%n_steps_=self%n_steps_+1
   end subroutine
-  function mini_dictionary_fit_transform(self,x) result(code)
+  function mini_dictionary_fit_transform(self,x,random_state) result(code)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mini_batch_dictionary_learning), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: code(:,:)
-    call self%fit(x); code=self%transform(x)
+    call self%fit(x,random_state); code=self%transform(x)
   end function
   function mini_dictionary_transform(self,x) result(code)
     class(mini_batch_dictionary_learning), intent(in) :: self
@@ -753,7 +819,8 @@ contains
     call require(size(x,2)==self%n_features_in_,'MiniBatchDictionaryLearning feature count mismatch')
     code=apply_coding(self,x,self%components_,self%alpha)
   end function
-  subroutine mini_sparse_pca_fit(self,x)
+  subroutine mini_sparse_pca_fit(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mini_batch_sparse_pca), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: centered(:,:),codes(:,:)
@@ -764,7 +831,7 @@ contains
     call require(self%n_components>=0,'MiniBatchSparsePCA n_components must be nonnegative (zero means auto)')
     call require(self%max_iter>=0,'MiniBatchSparsePCA max_iter must be nonnegative')
     call require(self%batch_size>=1,'MiniBatchSparsePCA batch_size must be positive')
-    call require(self%random_state>=0,'MiniBatchSparsePCA seed must be nonnegative')
+    if(.not.present(random_state))call require(self%random_state>=0,'MiniBatchSparsePCA seed must be nonnegative')
     call require(self%max_no_improvement>=-1,'MiniBatchSparsePCA patience must be nonnegative or -1 for none')
     call require(ieee_is_finite(self%alpha).and.ieee_is_finite(self%tol),'MiniBatchSparsePCA controls must be finite')
     call require(self%alpha>=0.and.self%tol>=0,'MiniBatchSparsePCA alpha/tol must be nonnegative')
@@ -777,18 +844,20 @@ contains
     model%shuffle=self%shuffle; model%fit_algorithm=self%method; model%random_state=self%random_state
     model%transform_algorithm='lasso_'//trim(self%method); model%transform_alpha=self%alpha
     model%tol=self%tol; model%max_no_improvement=self%max_no_improvement
-    call model%fit(transpose(centered)); codes=model%transform(transpose(centered)); self%components_=transpose(codes)
+    model%callback=>self%callback
+    call model%fit(transpose(centered),random_state); codes=model%transform(transpose(centered)); self%components_=transpose(codes)
     do j=1,k
       norm=sqrt(sum(self%components_(j,:)**2))
       if(norm>0) self%components_(j,:)=self%components_(j,:)/norm
     end do
     self%n_iter_=model%n_iter_; self%n_steps_=model%n_steps_; self%n_components_=k; self%n_features_in_=size(x,2)
   end subroutine
-  function mini_sparse_pca_fit_transform(self,x) result(z)
+  function mini_sparse_pca_fit_transform(self,x,random_state) result(z)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(mini_batch_sparse_pca), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: z(:,:)
-    call self%fit(x); z=self%transform(x)
+    call self%fit(x,random_state); z=self%transform(x)
   end function
   function mini_sparse_pca_transform(self,x) result(z)
     class(mini_batch_sparse_pca), intent(in) :: self
