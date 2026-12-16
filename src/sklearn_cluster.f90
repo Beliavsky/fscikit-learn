@@ -3,6 +3,7 @@ module sklearn_cluster
   use sklearn_kmeans_core,only:k_means,kmeans_result,kmeans_labels,kmeans_distances,kmeans_inertia
   use sklearn_kmeans_core,only:kmeans_initializer,kmeans_csr_initializer
   use sklearn_hierarchy,only:ward_tree,linkage_tree,hierarchy_result
+  use sklearn_feature_extraction,only:feature_string
   use sklearn_feature_storage,only:composition_matrix,composition_validate
   use sklearn_sparse,only:csr_matrix
   use sklearn_neighbors,only:nearest_neighbors
@@ -140,6 +141,7 @@ module sklearn_cluster
     procedure,private::inverse_matrix=>feature_agg_inverse,inverse_vector=>feature_agg_inverse_vector
     generic::inverse_transform=>inverse_matrix,inverse_vector
     procedure :: fit_transform=>feature_agg_fit_transform
+    procedure :: get_feature_names_out=>feature_agg_names
   end type
   type :: mean_shift
     real(dp) :: bandwidth=-1,bandwidth_=0
@@ -1324,6 +1326,22 @@ contains
     call require(allocated(self%labels_),'FeatureAgglomeration is not fitted')
     call require(size(z)>=self%n_clusters_,'FeatureAgglomeration pooled width mismatch')
     x=z(self%labels_+1)
+  end function
+
+  ! sklearn ClassNamePrefixFeaturesOutMixin: names depend on fitted output width.
+  function feature_agg_names(self,input_features)result(names)
+    class(feature_agglomeration),intent(in)::self
+    character(*),optional,intent(in)::input_features(:)
+    type(feature_string),allocatable::names(:)
+    character(32)::suffix
+    integer::i
+    call require(allocated(self%labels_),'FeatureAgglomeration is not fitted')
+    if(present(input_features))call require(size(input_features)==self%n_features_in_, &
+      'FeatureAgglomeration input feature name count mismatch')
+    allocate(names(self%n_clusters_))
+    do i=1,size(names)
+      write(suffix,'(i0)')i-1;names(i)%text='featureagglomeration'//trim(suffix)
+    end do
   end function
 
   function feature_agg_fit_transform(self,x) result(z)

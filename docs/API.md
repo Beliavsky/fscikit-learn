@@ -26756,3 +26756,41 @@ bridge and agglomerative callable distance metrics remain unimplemented.
 
 These are sklearn 1.6.1 interfaces translated with the retained BSD attribution;
 the Fortran callback box, typed storage and adapters are MIT contributions.
+
+
+### FeatureAgglomeration transformer graphs and pooling parameters
+
+Dense `feature_agglomeration` is supported by Pipeline (intermediate/final),
+ColumnTransformer and FeatureUnion, including nested graphs. Fitted searches
+delegate transform and inverse_transform to the selected estimator. Pipeline
+inverse reconstruction also delegates FeatureAgglomeration's inverse_transform.
+Generated output names are `featureagglomeration0`, `featureagglomeration1`,
+and so on, following sklearn ClassNamePrefixFeaturesOutMixin. The estimator
+exposes `get_feature_names_out(input_features)` with an optional character
+array used to check input feature count. Names require a fitted estimator.
+Composition branches apply their existing prefixes and passthrough names.
+
+`param(pool)` sets `pooling_func` through typed parameters, including nested
+paths such as `agg__pooling_func`. The pooling procedure takes a dense real64
+rank-two feature group and returns an allocatable real64 vector, one entry
+per input sample. It is the same interface as `%pooling_function`:
+
+```fortran
+function pool(group) result(values)
+  use sklearn_common, only: dp
+  real(dp), intent(in) :: group(:,:)
+  real(dp), allocatable :: values(:)
+  values = maxval(group,dim=2) - minval(group,dim=2)
+end function
+```
+
+The typed setter selects `%pooling_func='callable'` and preserves the procedure
+association through cloning and parameter grids. Keep callback procedures
+valid for the lifetime of every estimator/search that uses them. String
+pooling parameters are rejected by the typed setter, as sklearn expects
+callables. The existing direct named mean/median/max pooling controls remain
+native conveniences. CSR feature input remains unsupported, matching sklearn
+1.6.1. Sparse connectivity graphs remain supported with dense feature input.
+Explicit custom scoring is required for a bare transformer search; it has no
+default score. Search delegation requires refit. Callable distance metrics
+for agglomerative clustering remain unimplemented.

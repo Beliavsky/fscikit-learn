@@ -69,6 +69,10 @@ contains
      model%connectivity_csr=value%sparse
     case default;model%connectivity=value%as_real_matrix()
     end select
+   case('pooling_func')
+    call require(value%kind==14,'FeatureAgglomeration pooling_func must be a callable')
+    call require(associated(value%pooling_function),'parameter pooling callback is unassociated')
+    model%pooling_func='callable';model%pooling_function=>value%pooling_function
    case('n_clusters')
     model%n_clusters=0
     if(value%kind/=5)then

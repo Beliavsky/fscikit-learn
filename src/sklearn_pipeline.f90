@@ -6,6 +6,7 @@ module sklearn_pipeline
   use sklearn_imputer_estimators,only:regressor_predict_distribution
   use sklearn_recursive_bases,only:recursive_importances,recursive_importance_callback
   use sklearn_model_selection_features,only:selector_importance_scores
+  use sklearn_cluster,only:feature_agglomeration
   use sklearn_density,only:kernel_density
   use sklearn_tsne,only:tsne
   ! Internal inverse adapters are shared with model-selection delegation.
@@ -2274,6 +2275,7 @@ contains
     type is(quantile_transformer)
     type is(kbins_discretizer)
     type is(ordinal_encoder)
+    type is(feature_agglomeration)
     type is(pca)
     type is(truncated_svd)
     type is(fast_ica)
@@ -2332,6 +2334,8 @@ contains
     type is(kbins_discretizer)
       z=model%inverse_transform(x)
     type is(ordinal_encoder)
+      z=model%inverse_transform(x)
+    type is(feature_agglomeration)
       z=model%inverse_transform(x)
     type is(pca)
       z=model%inverse_transform(x)

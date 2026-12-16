@@ -6024,3 +6024,8 @@ HDBSCAN named-metric parameters, callable pairwise distances and weighted medoid
 ### Callable agglomeration connectivity
 
 AgglomerativeClustering and FeatureAgglomeration callable-connectivity resolution and constructor behavior additionally follow sklearn 1.6.1 `cluster/_agglomerative.py` and `_feature_agglomeration.py` under the retained sklearn BSD notice. Owned dense/CSR callback results, typed callback/CSR parameters and native clone/search dispatch are MIT contributions. Existing hierarchy, SciPy and NumPy notices continue to apply.
+
+FeatureAgglomeration transformer composition and generated feature names follow
+sklearn 1.6.1 pipeline.py, compose/_column_transformer.py, pipeline.FeatureUnion,
+and base.ClassNamePrefixFeaturesOutMixin (retained scikit-learn BSD notice).
+The native dispatch and owned pooling callback parameters are MIT contributions.

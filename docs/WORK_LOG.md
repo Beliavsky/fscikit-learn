@@ -28274,3 +28274,42 @@ The owned temporary build was removed after all checks passed.
 
 Validated with validation/build_agglomeration_connectivity.py and
 validation/check_agglomeration_connectivity.py. Removed owned build: 477 files, 457091700 logical bytes.
+
+
+### 2026-12-15: FeatureAgglomeration transformer integration
+
+FeatureAgglomeration now integrates with dense Pipeline (intermediate and
+final steps), nested pipelines, ColumnTransformer and weighted FeatureUnion
+(2026-12-15). Fitted Grid/Randomized searches delegate transform and inverse;
+Pipeline inverse reconstruction delegates through the feature clusters.
+Generated names follow ClassNamePrefixFeaturesOutMixin, including branch
+prefixes and passthrough names. Typed pooling_func parameters accept pooling
+callbacks through bare and nested search paths; constructor clones retain
+procedure associations while clearing learned state. Callback lifetimes remain
+the caller's responsibility. The direct mean/median/max names are existing
+native conveniences; typed strings are rejected because sklearn expects a
+callable. Dense feature input and dense transform/inverse output are covered;
+CSR feature input remains rejected, matching sklearn 1.6.1. CSR connectivity
+with dense feature data is supported. Bare searches require explicit scoring,
+and transform delegation requires refit. Callable distance metrics remain
+unimplemented. No estimator type was added; BSD attribution is retained and
+the native dispatch/storage code remains MIT.
+
+The bounds/FPE-checked fpm consumer passes eight native suites and five
+sklearn-matching rejection guards (unfitted names, name count, string pooling,
+CSR fit and transform without refit). All 432 raw sklearn transformer-graph
+configurations / 3,456 result groups pass: all four linkages, mean/max/range
+pooling callbacks, optional CSR connectivity, nested graphs, train/query
+transforms, inverse reconstruction, Ridge predictions, generated names,
+grid/randomized candidates, ranks and best selections. Names, ranks and
+candidate descriptors match exactly; numerical comparisons use 3e-9 tolerances.
+Retained checks pass 2,016 hierarchy cuts (including 76 previously documented
+Source zero-merge shape corrections), 294 FeatureAgglomeration result groups
+and 128 graph-search configurations with identical Source/native numeric output
+hashes. The retained 4,000-row sparse callback partial tree peaks at 9,949,184 bytes
+under the 96 MiB limit. Evidence is retained in
+validation/results/feature_agg_composition/. The owned temporary build was
+removed after validation.
+
+Validated with validation/build_feature_agg_composition.py and
+validation/check_feature_agg_composition.py. Cleanup removed 460 owned files / 482274985 logical bytes.

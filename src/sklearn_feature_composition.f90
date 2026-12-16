@@ -1,6 +1,7 @@
 ! Dense composition contracts: sklearn 1.6.1 compose/_column_transformer.py
 ! and pipeline.py. BSD-3-Clause attribution: THIRD_PARTY_NOTICES.md.
 module sklearn_feature_composition
+  use sklearn_cluster,only:feature_agglomeration
   use sklearn_density,only:kernel_density
   use sklearn_knn_search,only:reset_knn_fit
   use sklearn_radius_search,only:reset_radius_fit
@@ -925,6 +926,7 @@ contains
     type is(quantile_transformer)
     type is(kbins_discretizer)
     type is(spline_transformer)
+    type is(feature_agglomeration)
     type is(pca)
     type is(truncated_svd)
     type is(fast_ica)
@@ -1029,6 +1031,8 @@ contains
       call model%fit(x,feature_names=names)
     type is(spline_transformer)
       call model%fit(x,feature_names=names)
+    type is(feature_agglomeration)
+      call model%fit(x)
     type is(pca)
       call model%fit(x)
     type is(truncated_svd)
@@ -1168,6 +1172,8 @@ contains
       z=model%transform(x)
     type is(spline_transformer)
       z=model%transform(x)
+    type is(feature_agglomeration)
+      z=model%transform(x)
     type is(pca)
       z=model%transform(x)
     type is(truncated_svd)
@@ -1235,6 +1241,9 @@ contains
       names=kmeans_names(model,input);return
     end if
     select type(model)
+    type is(feature_agglomeration)
+      call require(size(input)==model%n_features_in_,'input_features length mismatch')
+      names=model%get_feature_names_out()
     type is(fast_ica)
       names=wrap_names(model%get_feature_names_out())
       call require(size(input)==size(model%components_,2),'input_features length mismatch')
