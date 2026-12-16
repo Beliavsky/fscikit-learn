@@ -6020,3 +6020,7 @@ OPTICS callable-metric estimator, graph and constructor behavior additionally fo
 ### HDBSCAN metric parameters and callbacks
 
 HDBSCAN named-metric parameters, callable pairwise distances and weighted medoid distance forwarding additionally follow sklearn 1.6.1 `cluster/_hdbscan/hdbscan.py` and `metrics/pairwise.py`. The existing sklearn BSD notice, HDBSCAN component notice and SciPy scalar-distance notices apply. Typed procedure associations, parameter storage and native dispatch in `sklearn_hdbscan_search.f90` are original MIT contributions.
+
+### Callable agglomeration connectivity
+
+AgglomerativeClustering and FeatureAgglomeration callable-connectivity resolution and constructor behavior additionally follow sklearn 1.6.1 `cluster/_agglomerative.py` and `_feature_agglomeration.py` under the retained sklearn BSD notice. Owned dense/CSR callback results, typed callback/CSR parameters and native clone/search dispatch are MIT contributions. Existing hierarchy, SciPy and NumPy notices continue to apply.

@@ -1,7 +1,7 @@
 ! Internal fit/fit_predict bridges for transductive sklearn clusterers (MIT).
 ! Pipeline contracts follow sklearn 1.6.1 pipeline.py; BSD notices retained.
 module sklearn_transductive_composition
- use sklearn_cluster,only:dbscan,optics,hdbscan,agglomerative_clustering,spectral_clustering
+ use sklearn_cluster,only:dbscan,optics,hdbscan,agglomerative_clustering,feature_agglomeration,spectral_clustering
  use sklearn_common,only:dp,require
  use sklearn_feature_storage,only:composition_matrix
  implicit none
@@ -98,11 +98,25 @@ contains
   type is(agglomerative_clustering)
    block
     type(agglomerative_clustering)::fresh
+    fresh%connectivity_function=>model%connectivity_function
     fresh%n_clusters=model%n_clusters
     fresh%linkage=model%linkage
     fresh%compute_full_tree=model%compute_full_tree
     fresh%metric=model%metric
     fresh%compute_distances=model%compute_distances
+    if(allocated(model%distance_threshold))fresh%distance_threshold=model%distance_threshold
+    if(allocated(model%connectivity))fresh%connectivity=model%connectivity
+    if(allocated(model%connectivity_mask))fresh%connectivity_mask=model%connectivity_mask
+    if(allocated(model%connectivity_csr))fresh%connectivity_csr=model%connectivity_csr
+    model=fresh
+   end block
+  type is(feature_agglomeration)
+   block
+    type(feature_agglomeration)::fresh
+    fresh%connectivity_function=>model%connectivity_function
+    fresh%n_clusters=model%n_clusters;fresh%linkage=model%linkage;fresh%metric=model%metric
+    fresh%compute_full_tree=model%compute_full_tree;fresh%compute_distances=model%compute_distances
+    fresh%pooling_func=model%pooling_func;fresh%pooling_function=>model%pooling_function
     if(allocated(model%distance_threshold))fresh%distance_threshold=model%distance_threshold
     if(allocated(model%connectivity))fresh%connectivity=model%connectivity
     if(allocated(model%connectivity_mask))fresh%connectivity_mask=model%connectivity_mask

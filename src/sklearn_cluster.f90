@@ -3,6 +3,7 @@ module sklearn_cluster
   use sklearn_kmeans_core,only:k_means,kmeans_result,kmeans_labels,kmeans_distances,kmeans_inertia
   use sklearn_kmeans_core,only:kmeans_initializer,kmeans_csr_initializer
   use sklearn_hierarchy,only:ward_tree,linkage_tree,hierarchy_result
+  use sklearn_feature_storage,only:composition_matrix,composition_validate
   use sklearn_sparse,only:csr_matrix
   use sklearn_neighbors,only:nearest_neighbors
   use sklearn_boosting_loss,only:bandwidth_sum=>boosting_sum
@@ -38,6 +39,11 @@ module sklearn_cluster
   public :: affinity_propagation_result,mean_shift_result
   public :: feature_agglomeration,feature_pooling
   abstract interface
+    function connectivity_callback(x)result(graph)
+      import dp,composition_matrix
+      real(dp),intent(in)::x(:,:)
+      type(composition_matrix)::graph
+    end function
     function feature_pooling(group) result(values)
       import dp
       real(dp),intent(in)::group(:,:)
@@ -103,6 +109,7 @@ module sklearn_cluster
     generic::score=>score_dense,score_sparse
   end type
   type :: agglomerative_clustering
+    procedure(connectivity_callback),pointer,nopass::connectivity_function=>null()
     integer :: n_clusters=2,n_clusters_=0,n_features_in_=0,n_leaves_=0,n_connected_components_=0
     character(16) :: linkage='ward',compute_full_tree='auto',metric='euclidean'
     logical :: compute_distances=.true.,compute_full_tree_=.true.,connectivity_completed_=.false.
@@ -117,6 +124,7 @@ module sklearn_cluster
   end type
   ! sklearn 1.6.1 cluster/_agglomerative.py and _feature_agglomeration.py (BSD).
   type :: feature_agglomeration
+    procedure(connectivity_callback),pointer,nopass::connectivity_function=>null()
     integer :: n_clusters=2,n_clusters_=0,n_features_in_=0,n_leaves_=0,n_connected_components_=0
     character(16) :: linkage='ward',pooling_func='mean',compute_full_tree='auto',metric='euclidean'
     logical :: compute_distances=.true.,compute_full_tree_=.true.,connectivity_completed_=.false.
@@ -1066,6 +1074,7 @@ contains
     class(agglomerative_clustering),intent(inout)::self
     real(dp),intent(in)::x(:,:)
     type(hierarchy_result)::tree
+    type(composition_matrix)::callback_graph
     integer,allocatable::parent(:),root_labels(:)
     integer::n,clusters,requested,connections,i,k,root,node,next,total
     logical::full,distances,structured,threshold
@@ -1080,13 +1089,19 @@ contains
     else
       call require(self%n_clusters>0.and.self%n_clusters<=n,'invalid agglomerative cluster count')
     end if
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.)
     connections=0
     if(allocated(self%connectivity))connections=connections+1
     if(allocated(self%connectivity_mask))connections=connections+1
     if(allocated(self%connectivity_csr))connections=connections+1
-    call require(connections<=1,'choose one agglomerative connectivity representation')
-    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
-    call ieee_set_halting_mode(ieee_all,.false.)
+    if(associated(self%connectivity_function))then
+      callback_graph=self%connectivity_function(x)
+      call composition_validate(callback_graph)
+      connections=1
+    else
+      call require(connections<=1,'choose one agglomerative connectivity representation')
+    end if
     structured=connections==1;full=.true.
     if(structured)then
       select case(self%compute_full_tree)
@@ -1098,7 +1113,11 @@ contains
     requested=0;if(.not.full)requested=self%n_clusters
     distances=threshold.or.self%compute_distances
     if(self%linkage=='ward')then
-      if(allocated(self%connectivity))then
+      if(allocated(callback_graph%dense))then
+        tree=ward_tree(x,callback_graph%dense,requested,distances)
+      else if(allocated(callback_graph%sparse))then
+        tree=ward_tree(x,callback_graph%sparse,requested,distances)
+      else if(allocated(self%connectivity))then
         tree=ward_tree(x,self%connectivity,requested,distances)
       else if(allocated(self%connectivity_mask))then
         tree=ward_tree(x,self%connectivity_mask,requested,distances)
@@ -1108,7 +1127,11 @@ contains
         tree=ward_tree(x,n_clusters=requested,return_distance=distances)
       end if
     else
-      if(allocated(self%connectivity))then
+      if(allocated(callback_graph%dense))then
+        tree=linkage_tree(x,callback_graph%dense,requested,distances,self%linkage,self%metric)
+      else if(allocated(callback_graph%sparse))then
+        tree=linkage_tree(x,callback_graph%sparse,requested,distances,self%linkage,self%metric)
+      else if(allocated(self%connectivity))then
         tree=linkage_tree(x,self%connectivity,requested,distances,self%linkage,self%metric)
       else if(allocated(self%connectivity_mask))then
         tree=linkage_tree(x,self%connectivity_mask,requested,distances,self%linkage,self%metric)
@@ -1215,6 +1238,7 @@ contains
     call check_x(x)
     call require(size(x,2)>=2,'FeatureAgglomeration needs at least two features')
     call feature_pooling_controls(self)
+    tree%connectivity_function=>self%connectivity_function
     tree%n_clusters=self%n_clusters; tree%linkage=self%linkage;tree%metric=self%metric
     tree%compute_full_tree=self%compute_full_tree;tree%compute_distances=self%compute_distances
     if(allocated(self%distance_threshold))tree%distance_threshold=self%distance_threshold

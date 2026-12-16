@@ -1,6 +1,8 @@
 ! sklearn 1.6.1 model_selection/_search.py and utils/_random.pyx (BSD-3-Clause).
 ! Typed parameter storage/adapters are original MIT contributions.
 module sklearn_parameter_space
+  use sklearn_sparse,only:csr_matrix
+  use sklearn_feature_storage,only:composition_matrix
   use sklearn_gp_kernels,only:gp_kernel
   use sklearn_distance_metrics,only:distance_metric
   use sklearn_neighbor_metric_params,only:neighbor_metric_parameters
@@ -11,6 +13,11 @@ module sklearn_parameter_space
   public :: parameter_value,parameter_item,parameter_set,parameter_axis,parameter_grid
   public :: param,enumerate_grids,sample_parameters
   abstract interface
+    function graph_callback(x)result(graph)
+      import dp,composition_matrix
+      real(dp),intent(in)::x(:,:)
+      type(composition_matrix)::graph
+    end function
     function point_metric_callback(x,y)result(value)
       import dp
       real(dp),intent(in)::x(:),y(:)
@@ -25,9 +32,11 @@ module sklearn_parameter_space
     real(dp), allocatable :: vector(:)
     real(dp),allocatable::matrix(:,:)
     type(gp_kernel),allocatable::kernel
+    type(csr_matrix),allocatable::sparse
     type(distance_metric),allocatable::distance
     type(neighbor_metric_parameters),allocatable::neighbor_parameters
     procedure(point_metric_callback),pointer,nopass::callback=>null()
+    procedure(graph_callback),pointer,nopass::connectivity_callback=>null()
   contains
     procedure :: as_real,as_integer,as_logical,as_text,as_real_vector
     procedure :: as_gp_kernel
@@ -64,9 +73,19 @@ module sklearn_parameter_space
     procedure :: at=>grid_item
   end type
   interface param
-    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param,gp_kernel_param,real_matrix_param,integer_matrix_param,distance_metric_param,neighbor_parameters_param,metric_callback_param
+    module procedure real_param,integer_param,logical_param,text_param,none_param,real_vector_param,integer_vector_param,gp_kernel_param,real_matrix_param,integer_matrix_param,distance_metric_param,neighbor_parameters_param,metric_callback_param,connectivity_callback_param,sparse_matrix_param
   end interface
 contains
+  function sparse_matrix_param(matrix)result(value)
+    type(csr_matrix),intent(in)::matrix
+    type(parameter_value)::value
+    call matrix%validate();value%kind=13;value%sparse=matrix
+  end function
+  function connectivity_callback_param(func)result(value)
+    procedure(graph_callback)::func
+    type(parameter_value)::value
+    value%kind=12;value%connectivity_callback=>func
+  end function
   function metric_callback_param(func)result(value)
     procedure(point_metric_callback)::func
     type(parameter_value)::value
@@ -253,7 +272,7 @@ contains
   end function
   subroutine validate_value(value)
     type(parameter_value), intent(in) :: value
-    call require(value%kind>=1.and.value%kind<=11,'parameter value has invalid kind')
+    call require(value%kind>=1.and.value%kind<=13,'parameter value has invalid kind')
     if(value%kind==4) call require(allocated(value%text),'parameter text is unallocated')
     if(value%kind==6) call require(allocated(value%vector),'parameter vector is unallocated')
     if(value%kind==7) call require(allocated(value%kernel),'parameter GP kernel is unallocated')
@@ -261,6 +280,8 @@ contains
     if(value%kind==9) call require(allocated(value%distance),'parameter DistanceMetric is unallocated')
     if(value%kind==10) call require(allocated(value%neighbor_parameters),'parameter neighbor metric parameters are unallocated')
     if(value%kind==11) call require(associated(value%callback),'parameter metric callback is unassociated')
+    if(value%kind==12) call require(associated(value%connectivity_callback),'parameter connectivity callback is unassociated')
+    if(value%kind==13) call require(allocated(value%sparse),'parameter CSR matrix is unallocated')
   end subroutine
   integer function grid_length(self) result(total)
     class(parameter_grid), intent(in) :: self

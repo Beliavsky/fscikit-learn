@@ -8,6 +8,35 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+AgglomerativeClustering and FeatureAgglomeration now accept connectivity
+callbacks that return owned dense or CSR graphs (2026-12-15). The callback
+runs once per fit and receives transposed data for feature clustering.
+Graph validation, disconnected-component completion, partial/full trees,
+auto heuristics and threshold cuts retain the existing hierarchy paths.
+Typed connectivity parameters accept callbacks, owned dense/CSR matrices
+and None. Constructor clones retain parameters and clear fitted trees.
+Bare dense Grid/Randomized searches accept both estimators with explicit
+custom scorers; AgglomerativeClustering's precomputed pairwise tag is handled.
+The Fortran graph box and typed adapters are native MIT contributions to
+sklearn 1.6.1 interfaces, with BSD attribution retained. No estimator type
+was added. Callable distance metrics and FeatureAgglomeration's general
+Pipeline/ColumnTransformer/search.transform bridge remain unimplemented.
+
+The bounds/FPE-checked fpm consumer passes 10 native suites and six guards
+(five matching sklearn rejections plus one native storage invariant).
+All 576 direct sklearn configurations pass: 480 accepted fits / 2,880
+result groups and 96 matching rejections, covering all four linkages,
+dense/CSR callbacks, connected/disconnected/empty graphs, sample and
+feature clustering, auto/full/partial trees, thresholds, transform/inverse
+and callback counts. Labels, children and metadata match exactly; floats
+match within 3e-10. Retained checks pass 2,016 hierarchy-cut cases (including
+76 previously documented Source zero-merge shape corrections), 294 feature
+result groups and 128 graph-search configurations with identical native
+and Source numeric output hashes. A 4,000-object CSR callback partial tree
+peaks at 9,969,664 bytes, below 96 MiB and the 128,000,000-byte dense graph.
+Validation records are in validation/results/agglomeration_connectivity/.
+The owned temporary build was removed after all checks passed.
+
 HDBSCAN brute now accepts typed p/w/V/VI metric parameters and native
 distance callbacks (2026-12-15). Additional named metrics use public
 pairwise dispatch, including Source-supported CSR Haversine. Callback

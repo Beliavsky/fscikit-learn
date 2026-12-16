@@ -26711,3 +26711,48 @@ Distance parameters and callbacks are also forwarded to weighted medoid calculat
 Typed search controls include metric (string or param(callback)), metric_params (including param() to clear), min_cluster_size, min_samples (integer or None), max_cluster_size (integer or None), alpha, cluster_selection_epsilon, cluster_selection_method, allow_single_cluster and store_centers (including None). An explicit typed algorithm value of brute is accepted; other backends remain unimplemented. The native estimator still implements the brute algorithm only. Bare target-free searches require a custom scorer. Pairwise input tags ignore a precomputed string while a callback is active.
 
 The previously identified native CSR-center correction remains an extension to sklearn 1.6.1, whose CSR center helper fails. Source comparisons of the new metric controls use dense centers and center-free CSR fits. The legacy max_distance field remains the native adapter for sparse-precomputed fallback distances.
+
+
+### Agglomerative connectivity callbacks and typed graph parameters
+
+`agglomerative_clustering` and `feature_agglomeration` expose
+`connectivity_function`, a procedure pointer with this interface:
+
+```fortran
+function connect(x) result(graph)
+  use sklearn_common, only: dp
+  use sklearn_feature_storage, only: composition_matrix
+  real(dp), intent(in) :: x(:,:)
+  type(composition_matrix) :: graph
+  ! Allocate exactly one of graph%dense or graph%sparse.
+end function
+```
+
+Assign `model%connectivity_function => connect` before fitting. The callback
+receives the fit matrix once per fit; FeatureAgglomeration passes its transpose
+so rows represent features. Return an owned dense real64 matrix or native CSR
+matrix of size number-of-objects squared. A callable overrides static
+connectivity fields while associated. Graph validation, symmetrization,
+disconnected component completion, full/partial trees and threshold cuts use
+the existing hierarchy implementation. CSR graphs stay sparse. Input feature
+matrices remain dense. Callback graph values must be finite.
+
+Typed search parameters accept `param(connect)`, `param(csr_graph)`,
+`param(dense_graph)` and `param()` (None) for `connectivity`. Matrix parameters
+are owned copies; setting connectivity clears the previous representation.
+The typed setters also handle n_clusters (None via param()), distance_threshold
+(None via param()), linkage, metric, compute_distances and compute_full_tree
+(boolean or 'auto'). Integer zero and string 'true' are not None/boolean aliases.
+Constructor cloning retains callbacks and graph parameters while clearing
+fitted labels, hierarchies and feature counts.
+
+Bare dense GridSearchCV and RandomizedSearchCV accept both estimators with an
+explicit custom scorer. AgglomerativeClustering uses pairwise slicing for
+metric='precomputed'; FeatureAgglomeration retains sklearn's non-pairwise tag.
+No default score or out-of-sample cluster prediction is supplied. Fixed graph
+parameters must fit each fold's object count; callable graphs can adapt to it.
+FeatureAgglomeration's general Pipeline/ColumnTransformer/search.transform
+bridge and agglomerative callable distance metrics remain unimplemented.
+
+These are sklearn 1.6.1 interfaces translated with the retained BSD attribution;
+the Fortran callback box, typed storage and adapters are MIT contributions.

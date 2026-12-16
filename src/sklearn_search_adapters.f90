@@ -26,6 +26,8 @@ module sklearn_search_adapters
   use sklearn_knn_search,only:set_knn_parameter
   use sklearn_radius_search,only:set_radius_parameter
   use sklearn_density_search,only:set_density_parameter
+  use sklearn_agglomeration_search,only:set_agglomeration_parameter
+  use sklearn_cluster,only:agglomerative_clustering,feature_agglomeration
   use sklearn_hdbscan_search,only:set_hdbscan_parameter
   use sklearn_hdbscan,only:hdbscan
   use sklearn_optics_search,only:set_optics_parameter
@@ -88,6 +90,7 @@ contains
     class(*),intent(in)::model
     pairwise=.false.
     select type(model)
+    type is(agglomerative_clustering);pairwise=model%metric=='precomputed'
     type is(hdbscan);pairwise=model%metric=='precomputed'.and..not.associated(model%metric_function)
     type is(optics);pairwise=model%metric=='precomputed'.and..not.associated(model%metric_function)
     type is(dbscan);pairwise=model%metric=='precomputed'.and..not.associated(model%metric_function)
@@ -380,6 +383,7 @@ contains
     call set_manifold_parameter(model,name,value,done);if(done)return
     call set_decomposition_parameter(model,name,value,done);if(done)return
     call set_neighbor_graph_parameter(model,name,value,done);if(done)return
+    call set_agglomeration_parameter(model,name,value,done);if(done)return
     call set_hdbscan_parameter(model,name,value,done);if(done)return
     call set_optics_parameter(model,name,value,done);if(done)return
     call set_dbscan_parameter(model,name,value,done);if(done)return
@@ -1659,6 +1663,12 @@ contains
         call model%fit(x,yr)
       endif
       return
+    type is(agglomerative_clustering)
+      call require(.not.present(sample_weight),'AgglomerativeClustering fit does not accept sample_weight')
+      call model%fit(x);return
+    type is(feature_agglomeration)
+      call require(.not.present(sample_weight),'FeatureAgglomeration fit does not accept sample_weight')
+      call model%fit(x);return
     type is(hdbscan)
       call require(.not.present(sample_weight),'HDBSCAN fit does not accept sample_weight')
       call model%fit(x);return
