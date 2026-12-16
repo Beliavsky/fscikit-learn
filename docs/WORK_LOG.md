@@ -29367,3 +29367,36 @@ native warm-start feature-width and zero-row non-bootstrap sampling restrictions
 remain explicit; general failed-fit state parity outside these restrictions is
 not claimed. Overall sklearn translation remains incomplete; no estimator name
 was added in this addition.
+
+
+### 2026-12-16 - Bicluster dataset generator borrowed streams
+
+Added optional random_state_stream arguments to make_biclusters and scalar/pair
+make_checkerboard. The caller stream advances through constant draws,
+multinomial partitions, Gaussian noise and shuffling, following sklearn 1.6.1
+datasets/_samples_generator.py and _shuffle. Integer-seeded calls retain their
+independent shuffle reseeding. No stream reference is retained. Original MIT
+adapters retain sklearn BSD and NumPy RNG/binomial notices.
+
+validation/results/bicluster_streams/report.json passed. Four checked native
+suites include facade compilation, shared generation/shuffle draws, Gaussian
+cache continuity and empty-checkerboard constant draws. The actual sklearn
+oracle covers 504 workflows / 3,024 datasets / 30,240 groups / 7,440,336 values,
+including empty dimensions, odd/even Gaussian draws, uint32-max seeds, two
+interleaved streams and integer calls, binomial inversion/BTPE cases and extreme
+finite noise. All 3,024 data groups match under NaN-aware exact equality; masks
+and 54,432 sampled RNG scalars are exact. There are 70,052 nonfinite Source data
+values. Retained integer-seed oracle: 2,220 fixtures / 11,100 groups / 14 input
+diagnostics, including 135,816 nonfinite Source values. Whole-module
+normalization against 2a97a7a0 proves that generator arithmetic and validation
+are unchanged. All 11 retained evidence hashes verified after terminal success.
+
+Owned cleanup: compilation workspace removed, 419 files / 102,154,168 logical
+bytes; six staged checked executables removed, 8,250,490 bytes; loose validation
+inputs/outputs removed, 4,122,968 bytes. Temporary build root and checked_binaries
+are absent. Reports/logs remain; scratch files were not touched.
+
+Remaining limits: process-global None is not represented, and existing typed
+shape/index-range and finite-noise/bound validation restrictions remain. This
+extends existing sklearn generators, not new algorithms. Full sklearn
+method/parameter/storage coverage remains incomplete.

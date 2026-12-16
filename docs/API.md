@@ -27548,3 +27548,29 @@ remains dense; existing CSR queries are supported. Sparse fitting, process-globa
 None and generic composition/search stream propagation remain gaps. Existing
 native validation restrictions, including warm-start feature-width checks and
 zero-row non-bootstrap sampling restrictions, remain in force.
+
+
+### Bicluster dataset generator borrowed streams (2026-12-16)
+
+`make_biclusters` and both scalar/pair `make_checkerboard` overloads accept an
+optional final `random_state_stream` argument of type `legacy_random_state`.
+For example:
+
+```fortran
+call rng%seed(42)
+call make_biclusters([40,30],3,x,rows,cols,random_state_stream=rng)
+call make_checkerboard([40,30],[3,2],x,rows,cols,noise=.1_dp,random_state_stream=rng)
+```
+
+The supplied stream overrides the optional integer `random_state` and advances
+through block constants, multinomial partitioning, Gaussian noise and row/column
+permutations. Noise preserves cached-Gaussian continuity across calls. The
+stream is borrowed only during the call, with no retained reference. Integer
+calls keep their original independent shuffle reseeding; borrowed-stream calls
+continue the same generator through shuffling, as sklearn RandomState objects
+do. Empty dimensions still follow sklearn's applicable block/partition/shuffle
+draws. Output data and membership masks retain their existing owned storage.
+
+Process-global None remains unsupported. Existing native finite-noise/bound,
+shape and index-range validation restrictions are retained; arbitrary Python
+argument objects are not part of these typed interfaces.

@@ -6220,3 +6220,7 @@ IsolationForest borrowed streams and warm-fit draw ordering follow sklearn
 1.6.1 ensemble/_iforest.py and _bagging.py under the retained sklearn BSD
 notice. The per-call Fortran stream adapters are original MIT contributions;
 existing NumPy RNG and tree numerical notices remain applicable.
+
+Borrowed streams for make_biclusters/make_checkerboard follow sklearn 1.6.1
+datasets/_samples_generator.py and its _shuffle helper. Existing sklearn BSD
+and NumPy RNG/binomial notices remain; per-call native stream adapters are MIT.

@@ -41,35 +41,38 @@ contains
       j=rng%integer_index(i);temp=order(i);order(i)=order(j);order(j)=temp
     end do
   end function
-  subroutine make_biclusters(shape,n_clusters,data,rows,cols,noise,minval,maxval,shuffle,random_state)
+  subroutine make_biclusters(shape,n_clusters,data,rows,cols,noise,minval,maxval,shuffle,random_state,random_state_stream)
     integer, intent(in) :: shape(:),n_clusters
     real(dp), allocatable, intent(out) :: data(:,:)
     logical, allocatable, intent(out) :: rows(:,:),cols(:,:)
     real(dp), optional, intent(in) :: noise,minval,maxval
     logical, optional, intent(in) :: shuffle
     integer, optional, intent(in) :: random_state
-    call generate(shape,n_clusters,n_clusters,.true.,data,rows,cols,noise,minval,maxval,shuffle,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state_stream
+    call generate(shape,n_clusters,n_clusters,.true.,data,rows,cols,noise,minval,maxval,shuffle,random_state,random_state_stream)
   end subroutine
-  subroutine checker_scalar(shape,n_clusters,data,rows,cols,noise,minval,maxval,shuffle,random_state)
+  subroutine checker_scalar(shape,n_clusters,data,rows,cols,noise,minval,maxval,shuffle,random_state,random_state_stream)
     integer, intent(in) :: shape(:),n_clusters
     real(dp), allocatable, intent(out) :: data(:,:)
     logical, allocatable, intent(out) :: rows(:,:),cols(:,:)
     real(dp), optional, intent(in) :: noise,minval,maxval
     logical, optional, intent(in) :: shuffle
     integer, optional, intent(in) :: random_state
-    call generate(shape,n_clusters,n_clusters,.false.,data,rows,cols,noise,minval,maxval,shuffle,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state_stream
+    call generate(shape,n_clusters,n_clusters,.false.,data,rows,cols,noise,minval,maxval,shuffle,random_state,random_state_stream)
   end subroutine
-  subroutine checker_pair(shape,n_clusters,data,rows,cols,noise,minval,maxval,shuffle,random_state)
+  subroutine checker_pair(shape,n_clusters,data,rows,cols,noise,minval,maxval,shuffle,random_state,random_state_stream)
     integer, intent(in) :: shape(:),n_clusters(:)
     real(dp), allocatable, intent(out) :: data(:,:)
     logical, allocatable, intent(out) :: rows(:,:),cols(:,:)
     real(dp), optional, intent(in) :: noise,minval,maxval
     logical, optional, intent(in) :: shuffle
     integer, optional, intent(in) :: random_state
+    type(legacy_random_state),optional,target,intent(inout)::random_state_stream
     call require(size(n_clusters)==2,'checkerboard cluster counts must have two entries')
-    call generate(shape,n_clusters(1),n_clusters(2),.false.,data,rows,cols,noise,minval,maxval,shuffle,random_state)
+    call generate(shape,n_clusters(1),n_clusters(2),.false.,data,rows,cols,noise,minval,maxval,shuffle,random_state,random_state_stream)
   end subroutine
-  subroutine generate(shape,kr,kc,diagonal,data,rows,cols,noise,minval,maxval,shuffle,random_state)
+  subroutine generate(shape,kr,kc,diagonal,data,rows,cols,noise,minval,maxval,shuffle,random_state,random_state_stream)
     integer, intent(in) :: shape(:),kr,kc
     logical, intent(in) :: diagonal
     real(dp), allocatable, intent(out) :: data(:,:)
@@ -77,7 +80,9 @@ contains
     real(dp), optional, intent(in) :: noise,minval,maxval
     logical, optional, intent(in) :: shuffle
     integer, optional, intent(in) :: random_state
-    type(legacy_random_state) :: rng,shuffle_rng
+    type(legacy_random_state),optional,target,intent(inout)::random_state_stream
+    type(legacy_random_state),target::local_rng,local_shuffle_rng
+    type(legacy_random_state),pointer::rng,shuffle_rng
     real(dp), allocatable :: constants(:)
     integer, allocatable :: row_labels(:),col_labels(:),ri(:),ci(:)
     real(dp) :: std,low,high,width,value
@@ -98,7 +103,11 @@ contains
     width=ieee_difference(high,low)
     call require(ieee_is_finite(width),'bicluster value range must be finite')
     call require(width>=0,'bicluster maxval must be at least minval')
-    call rng%seed(seed)
+    if(present(random_state_stream))then
+      rng=>random_state_stream
+    else
+      call local_rng%seed(seed);rng=>local_rng
+    end if
     if(diagonal) then
       blocks=kr;allocate(constants(kr))
       do r=1,kr
@@ -137,7 +146,12 @@ contains
     end if
     if(shuf) then
       ! Integer-seeded sklearn _shuffle starts its own stream at the original seed.
-      call shuffle_rng%seed(seed);ri=permutation(n,shuffle_rng);ci=permutation(p,shuffle_rng)
+      if(present(random_state_stream))then
+        shuffle_rng=>random_state_stream
+      else
+        call local_shuffle_rng%seed(seed);shuffle_rng=>local_shuffle_rng
+      end if
+      ri=permutation(n,shuffle_rng);ci=permutation(p,shuffle_rng)
       data=data(ri,ci);row_labels=row_labels(ri);col_labels=col_labels(ci)
     end if
     allocate(rows(blocks,n),cols(blocks,p))
