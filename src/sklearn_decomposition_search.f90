@@ -78,6 +78,7 @@ contains
    block
     type(isomap)::fresh
     fresh%n_neighbors=model%n_neighbors
+    fresh%neighbors_algorithm=model%neighbors_algorithm
     fresh%n_components=model%n_components
     fresh%metric=model%metric
     fresh%metric_function=>model%metric_function
@@ -370,6 +371,8 @@ contains
    end select
   type is(isomap)
    select case(name)
+   case('neighbors_algorithm')
+    model%neighbors_algorithm=text_value(value,len(model%neighbors_algorithm))
    case('n_neighbors')
     model%n_neighbors=optional_integer(value,0)
    case('n_components')

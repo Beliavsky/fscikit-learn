@@ -27157,3 +27157,52 @@ also verify that constructor metric changes leave the fitted query metric intact
 while constructor clones retain the new parameter and clear fitted state.
 Evidence: validation/results/isomap_callback/report.json. The owned temporary
 build was removed after input/executable hash audits. No estimator type was added.
+
+### Isomap neighbor backends (2026-12-16)
+
+Isomap now exposes neighbors_algorithm='auto'/'brute'/'kd_tree'/'ball_tree'
+(2026-12-16). Dense feature fitting retains an owned native NearestNeighbors
+estimator and uses its selected backend for training neighborhoods and dense
+query transforms. Auto selection mirrors sklearn's feature-count, neighbor-count
+and metric rules. Radius neighborhoods treat n_neighbors=None independently of
+an internal positive placeholder. The neighbors_method_ diagnostic corresponds
+to Python nbrs_._fit_method and records the resolved backend.
+
+Constructor clones preserve neighbors_algorithm and clear the owned fitted
+neighbor state. Typed parameters and nested searches can select the backend.
+Changing the constructor algorithm after fitting leaves query behavior tied to
+the fitted backend. Callable metrics reject KDTree; precomputed/cosine metrics
+reject incompatible tree requests. CSR training falls back to the existing
+brute paths for valid tree requests. Sparse fallback warnings are not emitted.
+Both named and callable dense tree fits now reject CSR queries, matching sklearn;
+select neighbors_algorithm='brute' before fitting to allow supported CSR query
+metrics. This corrects the earlier named dense-auto/CSR-query permissiveness.
+
+The callback CSR routes retain dense row adapters. Precomputed input tags remain
+false, and precomputed matrices retain their existing neighborhood path. The
+native callback and named-metric subsets still apply. Dense pairwise distances
+for graph completion and dense geodesic/kernel matrices remain allocated, so
+sample storage and distance preparation are quadratic despite tree selection.
+Python metric_params, arbitrary kwargs, parallel n_jobs and general persistence
+remain gaps. No estimator type was added; native integration is MIT with retained
+sklearn KDTree/BallTree and neighbor BSD attribution.
+
+Validation: eleven bounds/FPE-checked native suites and seven matching sklearn
+rejections passed. The 592-case / 5,920-group backend sweep matches resolved
+methods, geodesics, embeddings, query projections, eigenvalues and search results.
+It includes duplicate points, named/callable metrics, auto/explicit backends,
+fixed-count/radius neighborhoods, sparse fallback, nested pipelines, backend
+searches and Minkowski p=3. Sixty-six raw reconstruction-error groups on duplicate
+points retain tiny-positive/NaN differences at zero residual. Independent
+centered-operator/eigenvalue energy identities certify cancellation bounds; each
+negative control rejects an incorrect error of 1.0. These raw diagnostics are
+not strict reconstruction-error parity. The error routine is verified unchanged
+from 14d2b39c. All 386 retained callback, 72 sparse-feature/composition and 128
+graph-search configurations passed. A 64 x 200,000 CSR callback probe stays below
+64 MiB without expanding feature storage. Evidence:
+validation/results/isomap_neighbors/report.json. The owned temporary build was
+removed after input/executable hash audits. No estimator type was added.
+
+Callable brute-radius dispatch uses the public pairwise callback path because
+the existing public DistanceMetric-object radius contract is distinct. Invalid
+Isomap aliases p/infinity remain rejected; supported Minkowski p is forwarded.

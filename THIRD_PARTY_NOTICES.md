@@ -6077,3 +6077,8 @@ typed constructor/search integration follow scikit-learn 1.6.1 manifold/_isomap.
 metrics/pairwise.py and neighbors/_base.py. Native callback bindings and storage
 adapters are MIT contributions; upstream BSD attribution remains in
 LICENSES/scikit-learn-COPYING.
+
+Isomap neighbors_algorithm dispatch and fitted backend integration follow
+scikit-learn 1.6.1 manifold/_isomap.py and neighbors/_base.py. The native owned
+backend state and typed dispatch are MIT contributions; upstream KD/BallTree
+and sklearn BSD attributions remain in this notice and LICENSES/.

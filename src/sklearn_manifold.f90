@@ -10,6 +10,8 @@ module sklearn_manifold
   use sklearn_model_distances, only: pairwise_distances
   use sklearn_pairwise_distances,only:sparse_distances=>pairwise_distances
   use sklearn_neighbor_sparse_query,only:sparse_training_kneighbors,sparse_kneighbors,sparse_radius_graph
+  use sklearn_neighbors,only:nearest_neighbors
+  use sklearn_distance_metrics,only:get_metric
   use sklearn_kernel_pca, only: kernel_pca
   use sklearn_legacy_rng,only:legacy_random_state
   use sklearn_spectral, only: spectral_embedding
@@ -30,6 +32,9 @@ module sklearn_manifold
   type :: isomap
     integer :: n_neighbors=5,n_components=2,n_connected_components_=0
     character(16) :: metric='minkowski'
+    character(16)::neighbors_algorithm='auto',neighbors_method_='auto'
+    type(nearest_neighbors),private::neighbors_
+    logical,private::use_neighbors_fit_=.false.
     real(dp) :: p=2
     real(dp), allocatable :: x_fit_(:,:),dist_matrix_(:,:),embedding_(:,:)
     type(kernel_pca) :: kernel_pca_
@@ -61,6 +66,19 @@ contains
   subroutine parameters(self,n)
     class(isomap), intent(inout) :: self
     integer, intent(in) :: n
+    type(nearest_neighbors)::empty_neighbors
+    call require(any(self%neighbors_algorithm==[character(16)::'auto','brute','kd_tree','ball_tree']),'invalid Isomap neighbors_algorithm')
+    if(.not.associated(self%metric_function))call require(.not.any(self%metric==[character(16)::'p','infinity']), &
+      'unsupported Isomap metric alias')
+    if(associated(self%metric_function))then
+      call require(self%neighbors_algorithm/='kd_tree','Isomap KDTree does not support callable metrics')
+    else if(self%neighbors_algorithm=='kd_tree')then
+      call require(any(self%metric==[character(16)::'euclidean','l2','manhattan','cityblock','l1','chebyshev','minkowski']), &
+        'Isomap metric is not supported by KDTree')
+    else if(self%neighbors_algorithm=='ball_tree')then
+      call require(.not.any(self%metric==[character(16)::'precomputed','cosine','sqeuclidean']),'Isomap metric is not supported by BallTree')
+    end if
+    self%neighbors_=empty_neighbors;self%use_neighbors_fit_=.false.;self%neighbors_method_='brute'
     call require(n>=1,'Isomap requires at least one sample')
     call require(.not.ieee_is_nan(self%radius),'Isomap radius is NaN')
     call require(ieee_is_finite(self%radius),'Isomap radius must be finite')
@@ -143,22 +161,76 @@ contains
     type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: d(:,:)
     type(csr_matrix) :: input,graph
+    character(16)::metric
+    real(dp)::power
     call check_x(x);call parameters(self,size(x,1))
     if(associated(self%metric_function_fit_))then
-      self%callback_tree_fit_=size(x,2)<=15
-      if(self%neighbors_fit_>0.and.self%neighbors_fit_>=size(x,1)/2)self%callback_tree_fit_=.false.
       d=sparse_distances(x,metric=self%metric_function_fit_)
     else if(self%metric=='precomputed') then
       call require(size(x,1)==size(x,2),'Isomap precomputed fit distances must be square')
       d=x
     else
-      d=pairwise_distances(x,x,self%metric_fit_,self%p_fit_)
+      metric=self%metric_fit_;power=self%p_fit_
+      if(metric=='l2')metric='euclidean'
+      if(metric=='l1')metric='manhattan'
+      d=pairwise_distances(x,x,metric,power)
     end if
-    input=csr_from_dense(d,.true.);graph=selected_graph(self,input,.true.)
+    call require(all(ieee_is_finite(d)),'Isomap distances must be finite')
+    call require(all(d>=0),'Isomap distances must be nonnegative')
+    if(self%metric_fit_=='precomputed'.and..not.associated(self%metric_function_fit_))then
+      input=csr_from_dense(d,.true.);graph=selected_graph(self,input,.true.)
+    else
+      call fit_dense_neighbors(self,x);graph=dense_neighbor_graph(self)
+    end if
     if(allocated(self%x_sparse_fit_))deallocate(self%x_sparse_fit_)
     self%x_fit_=x;self%n_features_in_=size(x,2)
     call embed(self,graph,d,random_state)
   end subroutine
+  subroutine fit_dense_neighbors(self,x)
+    class(isomap),intent(inout)::self
+    real(dp),intent(in)::x(:,:)
+    character(16)::method
+    logical::kd
+    method=self%neighbors_algorithm
+    if(method=='auto')then
+      method='brute'
+      if(size(x,2)<=15.and.(self%neighbors_fit_==0.or.self%neighbors_fit_<size(x,1)/2))then
+        kd=any(self%metric_fit_==[character(16)::'euclidean','l2','manhattan','cityblock','l1','chebyshev','minkowski'])
+        if(associated(self%metric_function_fit_))then
+          method='ball_tree'
+        else if(kd)then
+          method='kd_tree'
+        end if
+      end if
+    end if
+    self%neighbors_%algorithm=method;self%neighbors_%metric=self%metric_fit_;self%neighbors_%p=self%p_fit_
+    self%neighbors_%n_neighbors=max(1,self%neighbors_fit_)
+    if(self%radius_fit_>=0)self%neighbors_%radius=self%radius_fit_
+    if(associated(self%metric_function_fit_))self%neighbors_%metric_object=get_metric(self%metric_function_fit_)
+    call self%neighbors_%fit(x);self%neighbors_method_=self%neighbors_%fit_method_
+    self%use_neighbors_fit_=.true.
+    self%callback_tree_fit_=associated(self%metric_function_fit_).and.self%neighbors_method_/='brute'
+  end subroutine
+  function dense_neighbor_graph(self,x)result(graph)
+    class(isomap),intent(in)::self
+    real(dp),optional,intent(in)::x(:,:)
+    type(csr_matrix)::graph,input
+    real(dp),allocatable::d(:,:)
+    if(self%neighbors_fit_>0)then
+      graph=self%neighbors_%kneighbors_graph_csr(x,mode='distance')
+    else if(associated(self%metric_function_fit_).and.self%neighbors_method_=='brute')then
+      ! Source callable radius dispatch uses pairwise callables; a public
+      ! DistanceMetric object has a separate, deliberately restricted contract.
+      if(present(x))then
+        d=sparse_distances(x,self%neighbors_%x_,metric=self%metric_function_fit_)
+      else
+        d=sparse_distances(self%neighbors_%x_,metric=self%metric_function_fit_)
+      end if
+      input=csr_from_dense(d,.true.);graph=selected_graph(self,input,.not.present(x))
+    else
+      graph=self%neighbors_%radius_neighbors_graph(x,mode='distance')
+    end if
+  end function
   subroutine isomap_fit_sparse(self,x,random_state)
     class(isomap), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
@@ -362,6 +434,9 @@ contains
     type(csr_matrix) :: input
     call require(allocated(self%embedding_),'Isomap is not fitted');call check_x(x)
     call require(size(x,2)==self%n_features_in_,'Isomap query feature count mismatch')
+    if(self%use_neighbors_fit_)then
+      input=dense_neighbor_graph(self,x);z=project(self,input,.true.);return
+    end if
     if(associated(self%metric_function_fit_))then
       if(allocated(self%x_sparse_fit_))then
         d=sparse_distances(x,self%x_sparse_fit_,metric=self%metric_function_fit_)
@@ -385,6 +460,8 @@ contains
     call require(allocated(self%embedding_),'Isomap is not fitted')
     call x%validate()
     call require(x%n_cols==self%n_features_in_,'Isomap query feature count mismatch')
+    if(self%use_neighbors_fit_.and..not.associated(self%metric_function_fit_)) &
+      call require(self%neighbors_method_=='brute','Isomap tree fit requires dense queries')
     if(associated(self%metric_function_fit_))then
       call require(.not.self%callback_tree_fit_,'Isomap callback tree fit requires dense queries')
       if(allocated(self%x_sparse_fit_))then

@@ -262,6 +262,7 @@ contains
       block
         type(isomap)::fresh
         fresh%n_neighbors=model%n_neighbors
+        fresh%neighbors_algorithm=model%neighbors_algorithm
         fresh%n_components=model%n_components
         fresh%metric=model%metric
         fresh%metric_function=>model%metric_function
