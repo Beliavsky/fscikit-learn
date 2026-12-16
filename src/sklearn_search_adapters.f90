@@ -114,7 +114,7 @@ contains
     type is(kernel_pca);pairwise=model%kernel=='precomputed'
     type is(mds);pairwise=model%dissimilarity=='precomputed'
     type is(spectral_embedding);pairwise=.not.associated(model%affinity_function).and.any(model%affinity==[character(32)::'precomputed','precomputed_nearest_neighbors'])
-  type is(tsne);pairwise=model%metric=='precomputed'
+  type is(tsne);pairwise=model%metric=='precomputed'.and..not.associated(model%metric_function)
     type is(pipeline)
       if(.not.allocated(model%steps))return
       if(size(model%steps)==0)return

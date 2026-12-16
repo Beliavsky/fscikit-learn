@@ -6065,3 +6065,9 @@ composition/search adapters follow scikit-learn 1.6.1 manifold/_spectral_embeddi
 pipeline.py and model_selection/_validation.py. The owned dense/CSR callback
 interface and typed parameter representation are original MIT contributions;
 upstream BSD-3-Clause terms remain in LICENSES/scikit-learn-COPYING.
+
+t-SNE callable distance metrics, callback-preserving constructor clones and
+composed search dispatch follow scikit-learn 1.6.1 manifold/_t_sne.py,
+metrics/pairwise.py and neighbors/_base.py. Native procedure pointers and
+streaming CSR neighbor graph adapters are MIT contributions. Upstream BSD
+attribution remains in LICENSES/scikit-learn-COPYING.

@@ -5,6 +5,10 @@ module sklearn_tsne
   use sklearn_trustworthiness,only:trustworthiness
   use sklearn_model_distances, only: pairwise_distances
   use sklearn_pairwise_distances,only:sparse_distances=>pairwise_distances
+  use sklearn_pairwise_chunks,only:pairwise_distances_chunked,pairwise_distance_iterator,distance_chunk
+  use sklearn_neighbor_selection,only:pairwise_knn_order
+  use sklearn_neighbors,only:nearest_neighbors
+  use sklearn_distance_metrics,only:get_metric
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_feature_extraction,only:feature_string
   use sklearn_sparse, only: csr_matrix,csr_from_dense
@@ -16,6 +20,13 @@ module sklearn_tsne
   implicit none
   private
   public :: tsne,trustworthiness
+  abstract interface
+    function tsne_distance_callback(a,b)result(value)
+      import dp
+      real(dp),intent(in)::a(:),b(:)
+      real(dp)::value
+    end function
+  end interface
   type :: tsne
     integer :: n_components=2,max_iter=1000,n_iter_without_progress=300,random_state=0
     integer :: n_iter_=0,n_features_in_=0
@@ -26,6 +37,7 @@ module sklearn_tsne
     real(dp), allocatable :: embedding_(:,:)
     real(dp),allocatable::init_embedding(:,:)
     real(dp) :: angle=.5_dp
+    procedure(tsne_distance_callback),pointer,nopass::metric_function=>null()
   contains
     procedure, private :: fit_dense=>tsne_fit,fit_sparse=>tsne_fit_sparse
     generic :: fit=>fit_dense,fit_sparse
@@ -66,6 +78,7 @@ contains
     integer :: k
     k=self%n_components
     call require(n>=2,'t-SNE requires at least two samples')
+    call require(self%random_state>=0,'t-SNE random_state must be nonnegative')
     call require(k>0,'t-SNE n_components must be positive')
     call require(self%method=='exact'.or.self%method=='barnes_hut','invalid t-SNE method')
     if(self%method=='barnes_hut') call require(k<=3,'Barnes-Hut t-SNE requires one to three components')
@@ -89,10 +102,30 @@ contains
     real(dp), intent(in), optional :: init(:,:)
     real(dp), allocatable :: distances(:,:),probabilities(:),position(:,:)
     type(csr_matrix) :: graph,p
+    type(nearest_neighbors)::neighbors
     logical :: single
     integer :: n
     call check_x(x);n=size(x,1);call parameters(self,n)
-    if(self%method=='exact') then
+    if(associated(self%metric_function))then
+      if(self%method=='exact')then
+        distances=sparse_distances(x,metric=self%metric_function)
+        call require(all(ieee_is_finite(distances)),'t-SNE callback distances must be finite')
+        call require(all(distances>=0),'t-SNE callback distances must be nonnegative')
+        call require(maxval(distances)<=sqrt(real(huge(1._real32),dp)),'t-SNE distances exceed float32 range')
+        distances=distances**2
+        call tsne_joint_probabilities(distances,self%perplexity,probabilities)
+      else
+        neighbors%n_neighbors=tsne_neighbor_count(self,size(x,1))
+        neighbors%algorithm='brute'
+        if(size(x,2)<=15.and.neighbors%n_neighbors<n/2)neighbors%algorithm='ball_tree'
+        neighbors%metric_object=get_metric(self%metric_function)
+        call neighbors%fit(x);graph=neighbors%kneighbors_graph_csr(mode='distance')
+        call require(all(ieee_is_finite(graph%data)),'t-SNE callback distances must be finite')
+        call require(maxval(abs(graph%data))<=sqrt(real(huge(1._real32),dp)),'t-SNE distances exceed float32 range')
+        graph%data=graph%data**2
+        call tsne_bh_probabilities(graph,self%perplexity,p);allocate(probabilities(0))
+      end if
+    else if(self%method=='exact') then
       if(self%metric=='euclidean') then
         distances=pairwise_distances(x,x,'sqeuclidean')
       else
@@ -119,7 +152,22 @@ contains
     character(32) :: metric
     logical :: single
     call x%validate();call parameters(self,x%n_rows)
-    if(self%metric=='precomputed')then
+    if(associated(self%metric_function))then
+      if(self%method=='exact')then
+        distances=sparse_distances(x,metric=self%metric_function)
+        call require(all(ieee_is_finite(distances)),'t-SNE callback distances must be finite')
+        call require(all(distances>=0),'t-SNE callback distances must be nonnegative')
+        call require(maxval(distances)<=sqrt(real(huge(1._real32),dp)),'t-SNE distances exceed float32 range')
+        distances=distances**2
+        call tsne_joint_probabilities(distances,self%perplexity,probabilities)
+      else
+        graph=callback_sparse_graph(self,x)
+        call require(all(ieee_is_finite(graph%data)),'t-SNE callback distances must be finite')
+        call require(maxval(abs(graph%data))<=sqrt(real(huge(1._real32),dp)),'t-SNE distances exceed float32 range')
+        graph%data=graph%data**2
+        call tsne_bh_probabilities(graph,self%perplexity,p);allocate(probabilities(0))
+      end if
+    else if(self%metric=='precomputed')then
       call require(self%method=='barnes_hut','CSR precomputed t-SNE requires method=barnes_hut')
       call require(x%n_rows==x%n_cols,'manifold precomputed distances must be square')
       graph=nearest_graph(self,x);call tsne_bh_probabilities(graph,self%perplexity,p)
@@ -149,6 +197,44 @@ contains
     call initialize(self,x%n_rows,position,single,init)
     call optimize(self,position,probabilities,single,p);self%n_features_in_=x%n_cols
   end subroutine
+  function callback_sparse_graph(self,x)result(graph)
+    class(tsne),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    type(csr_matrix)::graph
+    type(pairwise_distance_iterator)::stream
+    type(distance_chunk)::chunk
+    integer,allocatable::order(:)
+    integer::n,k,row,i,j,remove,used
+    n=x%n_rows;k=tsne_neighbor_count(self,n)
+    call require(int(n,int64)*k<huge(1),'t-SNE callback graph exceeds integer capacity')
+    graph%n_rows=n;graph%n_cols=n
+    allocate(graph%indptr(n+1),graph%indices(n*k),graph%data(n*k))
+    stream=pairwise_distances_chunked(x,metric=self%metric_function,working_memory=8._dp*n/1048576)
+    used=0;graph%indptr(1)=1
+    do while(stream%next(chunk))
+      do i=1,chunk%distance%n_rows
+        row=chunk%distance%start+i
+        call require(all(ieee_is_finite(chunk%distance%values(i,:))),'t-SNE callback distances must be finite')
+        order=pairwise_knn_order(chunk%distance%values(i,:),k+1)
+        remove=0
+        do j=1,k+1
+          if(order(j)==row)remove=j
+        end do
+        if(remove==0)remove=1
+        do j=1,k+1
+          if(j==remove)cycle
+          used=used+1;graph%indices(used)=order(j);graph%data(used)=chunk%distance%values(i,order(j))
+        end do
+        graph%indptr(row+1)=used+1
+      end do
+    end do
+  end function
+  integer function tsne_neighbor_count(self,n)result(k)
+    class(tsne),intent(in)::self
+    integer,intent(in)::n
+    k=n-1
+    if(self%perplexity<real(n-2,dp)/3)k=int(3*self%perplexity+1)
+  end function
   function nearest_graph(self,input) result(graph)
     class(tsne), intent(in) :: self
     type(csr_matrix), intent(in) :: input
@@ -217,7 +303,7 @@ contains
         end do
       case('pca')
         call require(present(x),'t-SNE PCA initialization requires dense feature input')
-        call require(self%metric/='precomputed','t-SNE PCA initialization requires feature input')
+        call require(self%metric/='precomputed'.or.associated(self%metric_function),'t-SNE PCA initialization requires feature input')
         call require(k<=min(n,size(x,2)),'invalid t-SNE PCA component count')
         centered=x-spread(sum(x,dim=1)/n,1,n)
         call randomized_svd(centered,k,rng,s,u,vt)

@@ -27072,3 +27072,45 @@ All 128 retained embedding-composition and 128 graph-search cases also passed.
 A 64 x 200,000 CSR whole-input callback probe stays below 64 MiB without expanding
 the feature table. Evidence: validation/results/spectral_embedding_callback/report.json.
 The verified owned temporary build was removed after validation.
+
+### t-SNE callable distance metrics (2026-12-16)
+
+t-SNE now accepts row-pair metric_function callbacks for dense and CSR features
+with both exact and Barnes-Hut methods (2026-12-16). Exact fitting follows the
+public pairwise callable path and squares its returned distances before forming
+probabilities. Barnes-Hut fitting selects neighbors first and then squares their
+distances. Dense callback neighbors follow sklearn's auto brute/BallTree choice;
+CSR callback neighbors stream distance rows into a retained k-neighbor graph,
+avoiding a full distance table or dense feature table. Callback CSR row arguments
+are temporary dense vectors in the Fortran adapter.
+
+Typed metric parameters accept param(callback) or a string; strings clear the
+callback. Constructor clones and nested pipelines/searches retain procedure
+associations and clear fitted embeddings and diagnostics. A callable overrides
+stale precomputed string tags, including PCA's dense-feature initialization
+check. Callback targets must outlive their estimators and searches. Callback
+execution order/count is not a stable Barnes-Hut interface. Integer random seeds
+are validated before callback execution.
+
+Exact callback distances must be finite and nonnegative. Both methods retain
+native float32 working-range guards. Python metric_params dictionaries and
+keyword forwarding, global RNG None, parallel n_jobs, generic serialization and
+float32 feature arrays remain gaps. Existing optimizer, precision, initialization
+and dimension policies remain; no transform or prediction methods are added.
+No estimator type was added. The native bindings and streaming adapters are MIT;
+sklearn's BSD attribution is retained.
+
+Validation: ten bounds/FPE-checked native suites and five matching sklearn
+rejections passed. All 219 new configurations / 1,314 result groups match sklearn
+1.6.1: dense/CSR exact and Barnes-Hut fits, four callable metrics, three dataset
+sizes/widths, nested pipelines, mixed callable/precomputed parameter searches,
+and 24 full 300-iteration trajectories. Embeddings and diagnostics use
+rtol/atol 3e-8; metadata, candidate ranks and scores match exactly. All 276
+retained t-SNE composition cases and 128 graph-search configurations also passed.
+The probability and optimizer kernel modules are verified unchanged from
+da6c8471. A 64 x 200,000 CSR callback probe stays below 64 MiB without expanding
+the feature table or retaining an all-pairs distance matrix. Source comparisons
+use independent input copies because exact precomputed TSNE mutates its input;
+native intent-in arrays remain preserved. Evidence is retained in
+validation/results/tsne_callback/report.json. The owned temporary build was
+removed after input/executable hash audits. No estimator type was added.

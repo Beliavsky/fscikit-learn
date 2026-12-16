@@ -36,7 +36,7 @@ contains
   type is(kernel_pca);value=model%kernel=='precomputed'
   type is(mds);value=model%dissimilarity=='precomputed'
   type is(spectral_embedding);value=.not.associated(model%affinity_function).and.any(model%affinity==[character(32)::'precomputed','precomputed_nearest_neighbors'])
-  type is(tsne);value=model%metric=='precomputed'
+  type is(tsne);value=model%metric=='precomputed'.and..not.associated(model%metric_function)
   type is(kneighbors_classifier);value=model%metric=='precomputed'.and..not.allocated(model%metric_object)
   type is(kneighbors_regressor);value=model%metric=='precomputed'.and..not.allocated(model%metric_object)
   type is(radius_neighbors_classifier);value=model%metric=='precomputed'.and..not.allocated(model%metric_object)

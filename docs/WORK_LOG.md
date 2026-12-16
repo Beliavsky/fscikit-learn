@@ -28579,3 +28579,33 @@ the feature table. Evidence: validation/results/spectral_embedding_callback/repo
 The verified owned temporary build was removed after validation.
 
 Memory peak 9760768 bytes. Cleanup removed 442 files / 661086667 logical bytes from the verified owned temporary workspace.
+
+## 2026-12-16: t-SNE callable distance metrics
+
+Added metric_function callbacks for dense/CSR exact and Barnes-Hut fitting.
+Exact callbacks use the public pairwise distance contract before squaring;
+dense Barnes-Hut callbacks use the Source auto brute/BallTree choice. Sparse
+Barnes-Hut callbacks stream distance rows and retain k neighbors, with Source
+self exclusion and pairwise ordering. Added typed metric callback parameters,
+string/callback switching, callback-preserving manifold clones, pointer-aware
+pairwise tags, callable dense PCA initialization and eager random-seed guards.
+Documented callback lifetime, CSR row adaptation, remaining metric_params/RNG/
+parallel/precision gaps and input ownership. MIT native adapters retain BSD
+Source attribution. No estimator was added.
+
+Validation: ten bounds/FPE-checked native suites and five matching sklearn
+rejections passed. All 219 new configurations / 1,314 result groups match sklearn
+1.6.1: dense/CSR exact and Barnes-Hut fits, four callable metrics, three dataset
+sizes/widths, nested pipelines, mixed callable/precomputed parameter searches,
+and 24 full 300-iteration trajectories. Embeddings and diagnostics use
+rtol/atol 3e-8; metadata, candidate ranks and scores match exactly. All 276
+retained t-SNE composition cases and 128 graph-search configurations also passed.
+The probability and optimizer kernel modules are verified unchanged from
+da6c8471. A 64 x 200,000 CSR callback probe stays below 64 MiB without expanding
+the feature table or retaining an all-pairs distance matrix. Source comparisons
+use independent input copies because exact precomputed TSNE mutates its input;
+native intent-in arrays remain preserved. Evidence is retained in
+validation/results/tsne_callback/report.json. The owned temporary build was
+removed after input/executable hash audits. No estimator type was added.
+
+Memory peak 12873728 bytes. Cleanup removed 473 files / 529171274 logical bytes from the verified owned temporary workspace.

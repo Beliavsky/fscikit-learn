@@ -100,6 +100,7 @@ contains
     fresh%perplexity=model%perplexity;fresh%early_exaggeration=model%early_exaggeration
     fresh%learning_rate=model%learning_rate;fresh%min_grad_norm=model%min_grad_norm
     fresh%p=model%p;fresh%metric=model%metric;fresh%method=model%method;fresh%init=model%init
+    fresh%metric_function=>model%metric_function
     fresh%angle=model%angle
     if(allocated(model%init_embedding))fresh%init_embedding=model%init_embedding
     model=fresh
@@ -202,8 +203,14 @@ contains
      call require(model%learning_rate>0,'t-SNE learning_rate parameter must be positive or auto')
     end if
    case('metric')
-    text=value%as_text();call require(len_trim(text)<=len(model%metric),'t-SNE metric parameter exceeds field width')
-    model%metric=text
+    nullify(model%metric_function)
+    if(value%kind==11)then
+     call require(associated(value%callback),'t-SNE metric callback is unassociated')
+     model%metric_function=>value%callback
+    else
+     text=value%as_text();call require(len_trim(text)<=len(model%metric),'t-SNE metric parameter exceeds field width')
+     model%metric=text
+    end if
    case('method')
     text=value%as_text();call require(len_trim(text)<=len(model%method),'t-SNE method parameter exceeds field width')
     model%method=text
