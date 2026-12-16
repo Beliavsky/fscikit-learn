@@ -270,13 +270,13 @@ contains
       call local_rng%seed(self%random_state);rng=>local_rng
     end if
     self%optimizer_status_available_=self%optimizer/='callable'
-    if(self%n_restarts_optimizer>0) call require(all(ieee_is_finite(bounds)), &
-      'GP optimizer restarts require finite bounds')
     allocate(self%optimization_values_(self%n_restarts_optimizer+1), &
       self%optimization_points_(self%n_restarts_optimizer+1,d));best=1
     do run=1,self%n_restarts_optimizer+1
       point=initial%theta()
       if(run>1) then
+        ! sklearn completes the initial optimization before validating restart bounds.
+        if(run==2)call require(all(ieee_is_finite(bounds)),'GP optimizer restarts require finite bounds')
         do i=1,d
           point(i)=bounds(i,1)+(bounds(i,2)-bounds(i,1))*rng%uniform()
         end do

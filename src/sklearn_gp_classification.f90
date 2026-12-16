@@ -305,10 +305,11 @@ contains
       call local_rng%seed(self%random_state);rng=>local_rng
     end if
     self%optimizer_status_available_(channel)=self%optimizer/='callable'
-    if(self%n_restarts_optimizer>0) call require(all(ieee_is_finite(bounds)),'GPC optimizer restarts require finite bounds')
     do run=1,self%n_optimization_runs_
       point=initial%theta()
       if(run>1) then
+        ! sklearn completes the initial optimization before validating restart bounds.
+        if(run==2)call require(all(ieee_is_finite(bounds)),'GPC optimizer restarts require finite bounds')
         do i=1,size(point)
           ! Pinned sklearn 1.6.1 GPC exponentiates a log-uniform draw before
           ! passing it as log theta (unlike GPR); the solver clips it to bounds.
