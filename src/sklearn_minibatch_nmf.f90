@@ -122,7 +122,7 @@ contains
     self%transform_max_iter_=self%transform_max_iter
     if(self%transform_max_iter==0) self%transform_max_iter_=self%max_iter
   end subroutine
-  subroutine initialize(self,x,w0,h0,w,h,sparse)
+  subroutine initialize(self,x,w0,h0,w,h,sparse,random_state)
     class(mini_batch_nmf), intent(in) :: self
     real(dp), optional, intent(in) :: x(:,:)
     type(csr_matrix), optional, intent(in) :: sparse
@@ -130,6 +130,7 @@ contains
     real(dp), allocatable, intent(out) :: w(:,:),h(:,:)
     real(dp), allocatable :: u(:,:),s(:),vt(:,:),xp(:),xn(:),yp(:),yn(:)
     real(dp) :: avg,scale,np,nm,sp,sn,mass
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(legacy_random_state) :: rng
     integer :: n,p,k,i,j
     character(8) :: method
@@ -157,7 +158,11 @@ contains
     else
       avg=sum(x)/real(size(x),dp)
     end if
-    call rng%seed(self%random_state)
+    if(present(random_state))then
+      rng=random_state
+    else
+      call rng%seed(self%random_state)
+    end if
     if(method=='random') then
       scale=sqrt(avg/k)
       do i=1,k
@@ -170,6 +175,7 @@ contains
           w(i,j)=abs(scale*rng%normal())
         end do
       end do
+      if(present(random_state))random_state=rng
       return
     end if
     call require(k<=min(n,p),'MiniBatchNMF NNDSVD requires components <= min(samples,features)')
@@ -201,7 +207,7 @@ contains
       where(h==0) h=avg
     else if(method=='nndsvdar') then
       ! Integer seeds are checked twice by source: refill starts from the seed again.
-      call rng%seed(self%random_state)
+      if(.not.present(random_state))call rng%seed(self%random_state)
       do i=1,n
         do j=1,k
           if(w(i,j)==0) w(i,j)=abs(avg*rng%normal()/100)
@@ -213,6 +219,7 @@ contains
         end do
       end do
     end if
+    if(present(random_state))random_state=rng
   end subroutine
   subroutine regularization(self,n,p,l1w,l2w,l1h,l2h)
     class(mini_batch_nmf), intent(in) :: self
@@ -907,24 +914,26 @@ contains
   end function
 
   ! Shared internal initialization adapter; not re-exported through sklearn.
-  subroutine nmf_initialize_dense(x,k,method,seed,w,h,w0,h0)
+  subroutine nmf_initialize_dense(x,k,method,seed,w,h,w0,h0,random_state)
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: k,seed
     character(*), intent(in) :: method
     real(dp), allocatable, intent(out) :: w(:,:),h(:,:)
     real(dp), optional, intent(in) :: w0(:,:),h0(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(mini_batch_nmf) :: initializer
     initializer%n_components_=k;initializer%init=method;initializer%random_state=seed
-    call initialize(initializer,x,w0,h0,w,h)
+    call initialize(initializer,x,w0,h0,w,h,random_state=random_state)
   end subroutine
-  subroutine nmf_initialize_sparse(x,k,method,seed,w,h,w0,h0)
+  subroutine nmf_initialize_sparse(x,k,method,seed,w,h,w0,h0,random_state)
     type(csr_matrix), intent(in) :: x
     integer, intent(in) :: k,seed
     character(*), intent(in) :: method
     real(dp), allocatable, intent(out) :: w(:,:),h(:,:)
     real(dp), optional, intent(in) :: w0(:,:),h0(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(mini_batch_nmf) :: initializer
     initializer%n_components_=k;initializer%init=method;initializer%random_state=seed
-    call initialize(initializer,w0=w0,h0=h0,w=w,h=h,sparse=x)
+    call initialize(initializer,w0=w0,h0=h0,w=w,h=h,sparse=x,random_state=random_state)
   end subroutine
 end module

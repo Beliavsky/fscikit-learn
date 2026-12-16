@@ -43,6 +43,7 @@ module sklearn_decomposition
   public :: non_negative_factorization
   interface non_negative_factorization
     module procedure non_negative_factorization_dense,non_negative_factorization_sparse
+    module procedure non_negative_factorization_dense_state,non_negative_factorization_sparse_state
   end interface
   type :: truncated_svd
     integer :: n_components=2,n_components_=0,n_features_in_=0,n_iter=5,n_oversamples=10,random_state=0
@@ -165,6 +166,31 @@ contains
   ! See THIRD_PARTY_NOTICES.md. Inputs are preserved; outputs own their storage.
   subroutine non_negative_factorization_dense(x,w,h,n_iter,n_components,w0,h0,init,update_h,solver, &
       beta_loss,tol,max_iter,alpha_w,alpha_h,l1_ratio,random_state,shuffle)
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable,intent(out)::w(:,:),h(:,:)
+    integer,intent(out)::n_iter
+    integer,optional,intent(in)::n_components,max_iter,random_state
+    real(dp),optional,intent(in)::w0(:,:),h0(:,:),beta_loss,tol,alpha_w,alpha_h,l1_ratio
+    character(*),optional,intent(in)::init,solver
+    logical,optional,intent(in)::update_h,shuffle
+    call non_negative_factorization_dense_core(x,w,h,n_iter,n_components,w0,h0,init,update_h,solver, &
+      beta_loss,tol,max_iter,alpha_w,alpha_h,l1_ratio,random_state,shuffle)
+  end subroutine
+  subroutine non_negative_factorization_dense_state(x,w,h,n_iter,n_components,w0,h0,init,update_h,solver, &
+      beta_loss,tol,max_iter,alpha_w,alpha_h,l1_ratio,random_state,shuffle)
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable,intent(out)::w(:,:),h(:,:)
+    integer,intent(out)::n_iter
+    integer,optional,intent(in)::n_components,max_iter
+    type(legacy_random_state),intent(inout)::random_state
+    real(dp),optional,intent(in)::w0(:,:),h0(:,:),beta_loss,tol,alpha_w,alpha_h,l1_ratio
+    character(*),optional,intent(in)::init,solver
+    logical,optional,intent(in)::update_h,shuffle
+    call non_negative_factorization_dense_core(x,w,h,n_iter,n_components,w0,h0,init,update_h,solver, &
+      beta_loss,tol,max_iter,alpha_w,alpha_h,l1_ratio,shuffle=shuffle,state=random_state)
+  end subroutine
+  subroutine non_negative_factorization_dense_core(x,w,h,n_iter,n_components,w0,h0,init,update_h,solver, &
+      beta_loss,tol,max_iter,alpha_w,alpha_h,l1_ratio,random_state,shuffle,state)
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable, intent(out) :: w(:,:),h(:,:)
     integer, intent(out) :: n_iter
@@ -172,6 +198,7 @@ contains
     real(dp), optional, intent(in) :: w0(:,:),h0(:,:),beta_loss,tol,alpha_w,alpha_h,l1_ratio
     character(*), optional, intent(in) :: init,solver
     logical, optional, intent(in) :: update_h,shuffle
+    type(legacy_random_state),optional,intent(inout)::state
     type(nmf) :: model
     logical :: fit_h
     integer :: k
@@ -194,10 +221,10 @@ contains
       call require(solver=='cd'.or.solver=='mu','unknown NMF solver')
       model%solver=solver
     end if
-    call nmf_controls(model)
+    call nmf_controls(model,present(state))
     fit_h=.true.;if(present(update_h)) fit_h=update_h
     if(fit_h) then
-      w=model%fit_transform(x,w0,h0);h=model%components_;n_iter=model%n_iter_
+      w=model%fit_transform(x,w0,h0,state);h=model%components_;n_iter=model%n_iter_
     else
       call require(present(h0),'NMF fixed factorization requires H')
       k=model%n_components;if(k==0) k=size(h0,1)
@@ -205,11 +232,36 @@ contains
       call require(all(shape(h0)==[k,size(x,2)]),'NMF fixed H shape mismatch')
       model%n_components_=k;model%n_features_in_=size(x,2);model%components_=h0
       ! As in sklearn, W is initialized by the solver even when W0 was supplied.
-      w=nmf_factor_transform(model,x,n_iter);h=model%components_
+      w=nmf_factor_transform(model,x,n_iter,state);h=model%components_
     end if
   end subroutine
   subroutine non_negative_factorization_sparse(x,w,h,n_iter,n_components,w0,h0,init,update_h,solver, &
       beta_loss,tol,max_iter,alpha_w,alpha_h,l1_ratio,random_state,shuffle)
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable,intent(out)::w(:,:),h(:,:)
+    integer,intent(out)::n_iter
+    integer,optional,intent(in)::n_components,max_iter,random_state
+    real(dp),optional,intent(in)::w0(:,:),h0(:,:),beta_loss,tol,alpha_w,alpha_h,l1_ratio
+    character(*),optional,intent(in)::init,solver
+    logical,optional,intent(in)::update_h,shuffle
+    call non_negative_factorization_sparse_core(x,w,h,n_iter,n_components,w0,h0,init,update_h,solver, &
+      beta_loss,tol,max_iter,alpha_w,alpha_h,l1_ratio,random_state,shuffle)
+  end subroutine
+  subroutine non_negative_factorization_sparse_state(x,w,h,n_iter,n_components,w0,h0,init,update_h,solver, &
+      beta_loss,tol,max_iter,alpha_w,alpha_h,l1_ratio,random_state,shuffle)
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable,intent(out)::w(:,:),h(:,:)
+    integer,intent(out)::n_iter
+    integer,optional,intent(in)::n_components,max_iter
+    type(legacy_random_state),intent(inout)::random_state
+    real(dp),optional,intent(in)::w0(:,:),h0(:,:),beta_loss,tol,alpha_w,alpha_h,l1_ratio
+    character(*),optional,intent(in)::init,solver
+    logical,optional,intent(in)::update_h,shuffle
+    call non_negative_factorization_sparse_core(x,w,h,n_iter,n_components,w0,h0,init,update_h,solver, &
+      beta_loss,tol,max_iter,alpha_w,alpha_h,l1_ratio,shuffle=shuffle,state=random_state)
+  end subroutine
+  subroutine non_negative_factorization_sparse_core(x,w,h,n_iter,n_components,w0,h0,init,update_h,solver, &
+      beta_loss,tol,max_iter,alpha_w,alpha_h,l1_ratio,random_state,shuffle,state)
     type(csr_matrix), intent(in) :: x
     real(dp), allocatable, intent(out) :: w(:,:),h(:,:)
     integer, intent(out) :: n_iter
@@ -217,6 +269,7 @@ contains
     real(dp), optional, intent(in) :: w0(:,:),h0(:,:),beta_loss,tol,alpha_w,alpha_h,l1_ratio
     character(*), optional, intent(in) :: init,solver
     logical, optional, intent(in) :: update_h,shuffle
+    type(legacy_random_state),optional,intent(inout)::state
     type(nmf) :: model
     type(csr_matrix)::prepared
     logical :: fit_h
@@ -240,10 +293,10 @@ contains
       call require(solver=='cd'.or.solver=='mu','unknown NMF solver')
       model%solver=solver
     end if
-    call nmf_controls(model)
+    call nmf_controls(model,present(state))
     fit_h=.true.;if(present(update_h)) fit_h=update_h
     if(fit_h) then
-      w=model%fit_transform(x,w0,h0);h=model%components_;n_iter=model%n_iter_
+      w=model%fit_transform(x,w0,h0,state);h=model%components_;n_iter=model%n_iter_
     else
       call require(present(h0),'NMF fixed factorization requires H')
       k=model%n_components;if(k==0) k=size(h0,1)
@@ -252,7 +305,7 @@ contains
       model%n_components_=k;model%n_features_in_=x%n_cols;model%components_=h0
       ! As in sklearn, W is initialized by the solver even when W0 was supplied.
       prepared=nmf_prepare_sparse(x,model%beta_loss,model%solver)
-      w=nmf_factor_transform_sparse(model,prepared,n_iter);h=model%components_
+      w=nmf_factor_transform_sparse(model,prepared,n_iter,state);h=model%components_
     end if
   end subroutine
   subroutine svd_controls(self,n,p,sparse,borrowed)
@@ -500,55 +553,61 @@ contains
     end if
     call self%fit(x,random_state=random_state); z=self%transform(x)
   end function
-  function nmf_fit_transform(self,x,w0,h0) result(w)
+  function nmf_fit_transform(self,x,w0,h0,random_state) result(w)
     class(nmf), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: w0(:,:),h0(:,:)
     real(dp), allocatable :: w(:,:)
-    call nmf_controls(self)
-    w=nmf_factor_fit(self,x,w0,h0)
+    call nmf_controls(self,present(random_state))
+    w=nmf_factor_fit(self,x,w0,h0,random_state)
   end function
-  subroutine nmf_fit(self,x,w0,h0)
+  subroutine nmf_fit(self,x,w0,h0,random_state)
     class(nmf), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: w0(:,:),h0(:,:)
     real(dp), allocatable :: w(:,:)
-    w=self%fit_transform(x,w0,h0)
+    w=self%fit_transform(x,w0,h0,random_state)
   end subroutine
-  function nmf_transform(self,x) result(w)
+  function nmf_transform(self,x,random_state) result(w)
     class(nmf), intent(in) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: w(:,:)
     call require(allocated(self%components_),'NMF is not fitted')
-    call nmf_controls(self)
-    w=nmf_factor_transform(self,x)
+    call nmf_controls(self,present(random_state))
+    w=nmf_factor_transform(self,x,random_state=random_state)
   end function
-  function nmf_fit_transform_sparse(self,x,w0,h0)result(w)
+  function nmf_fit_transform_sparse(self,x,w0,h0,random_state)result(w)
     class(nmf),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::w0(:,:),h0(:,:)
     real(dp),allocatable::w(:,:)
     type(csr_matrix)::prepared
-    call nmf_controls(self)
+    call nmf_controls(self,present(random_state))
     prepared=nmf_prepare_sparse(x,self%beta_loss,self%solver)
-    w=nmf_factor_fit_sparse(self,prepared,w0,h0)
+    w=nmf_factor_fit_sparse(self,prepared,w0,h0,random_state)
   end function
-  subroutine nmf_fit_sparse(self,x,w0,h0)
+  subroutine nmf_fit_sparse(self,x,w0,h0,random_state)
     class(nmf),intent(inout)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix),intent(in)::x
     real(dp),optional,intent(in)::w0(:,:),h0(:,:)
     real(dp),allocatable::w(:,:)
-    w=self%fit_transform(x,w0,h0)
+    w=self%fit_transform(x,w0,h0,random_state)
   end subroutine
-  function nmf_transform_sparse(self,x)result(w)
+  function nmf_transform_sparse(self,x,random_state)result(w)
     class(nmf),intent(in)::self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix),intent(in)::x
     real(dp),allocatable::w(:,:)
     type(csr_matrix)::prepared
     call require(allocated(self%components_),'NMF is not fitted')
-    call nmf_controls(self)
+    call nmf_controls(self,present(random_state))
     prepared=nmf_prepare_sparse(x,self%beta_loss,self%solver)
-    w=nmf_factor_transform_sparse(self,prepared)
+    w=nmf_factor_transform_sparse(self,prepared,random_state=random_state)
   end function
   function nmf_inverse_r1(self,w)result(x)
     class(nmf),intent(in)::self
@@ -670,10 +729,16 @@ contains
     x=nmf_reconstruct(w,self%components_)
   end function
 
-  subroutine nmf_controls(self)
+  subroutine nmf_controls(self,borrowed)
     class(nmf), intent(in) :: self
+    logical,optional,intent(in)::borrowed
+    logical::seed_valid
+    seed_valid=self%random_state>=0
+    if(present(borrowed))then
+      if(borrowed)seed_valid=.true.
+    end if
     call require(self%solver=='mu'.or.self%solver=='cd','unknown NMF solver')
-    call require(self%n_components>=0.and.self%max_iter>0.and.self%random_state>=0,'invalid NMF controls')
+    call require(self%n_components>=0.and.self%max_iter>0.and.seed_valid,'invalid NMF controls')
     call require(all(ieee_is_finite([self%tol,self%alpha_w,self%alpha_h,self%l1_ratio,self%beta_loss])), &
       'NMF controls must be finite')
     call require(self%tol>=0.and.self%alpha_w>=0.and.(self%alpha_h==-1.or.self%alpha_h>=0), &
@@ -753,8 +818,9 @@ contains
       end do
     end do
   end function
-  subroutine nmf_cd_solve(self,x,w,h,update_h,n_iter,violation,initial,converged)
+  subroutine nmf_cd_solve(self,x,w,h,update_h,n_iter,violation,initial,converged,random_state)
     class(nmf), intent(in) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
     real(dp), intent(inout) :: w(:,:),h(:,:)
     logical, intent(in) :: update_h
@@ -766,7 +832,12 @@ contains
     type(legacy_random_state) :: rng
     integer :: it
     call nmf_cd_regularization(self,size(x,1),size(x,2),l1w,l2w,l1h,l2h)
-    call rng%seed(self%random_state);ht=transpose(h);initial=0;converged=.false.
+    if(present(random_state))then
+      rng=random_state
+    else
+      call rng%seed(self%random_state)
+    end if
+    ht=transpose(h);initial=0;converged=.false.
     do it=1,self%max_iter
       violation=nmf_cd_sweep(x,w,ht,l1w,l2w,self%shuffle,rng)
       if(update_h) violation=violation+nmf_cd_sweep(transpose(x),ht,w,l1h,l2h,self%shuffle,rng)
@@ -779,9 +850,11 @@ contains
       end if
     end do
     n_iter=min(it,self%max_iter);if(update_h) h=transpose(ht)
+    if(present(random_state))random_state=rng
   end subroutine
-  subroutine nmf_cd_solve_sparse(self,x,w,h,update_h,n_iter,violation,initial,converged)
+  subroutine nmf_cd_solve_sparse(self,x,w,h,update_h,n_iter,violation,initial,converged,random_state)
     class(nmf), intent(in) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix), intent(in) :: x
     real(dp), intent(inout) :: w(:,:),h(:,:)
     logical, intent(in) :: update_h
@@ -793,7 +866,12 @@ contains
     type(legacy_random_state) :: rng
     integer :: it
     call nmf_cd_regularization(self,x%n_rows,x%n_cols,l1w,l2w,l1h,l2h)
-    call rng%seed(self%random_state);ht=transpose(h);initial=0;converged=.false.
+    if(present(random_state))then
+      rng=random_state
+    else
+      call rng%seed(self%random_state)
+    end if
+    ht=transpose(h);initial=0;converged=.false.
     do it=1,self%max_iter
       violation=nmf_cd_sweep(w=w,other=ht,l1=l1w,l2=l2w,shuffle=self%shuffle,rng=rng,sparse=x,transposed=.false.)
       if(update_h) violation=violation+nmf_cd_sweep(w=ht,other=w,l1=l1h,l2=l2h, &
@@ -807,9 +885,11 @@ contains
       end if
     end do
     n_iter=min(it,self%max_iter);if(update_h) h=transpose(ht)
+    if(present(random_state))random_state=rng
   end subroutine
-  function nmf_factor_fit(self,x,w0,h0) result(w)
+  function nmf_factor_fit(self,x,w0,h0,random_state) result(w)
     class(nmf), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
     real(dp), optional, intent(in) :: w0(:,:),h0(:,:)
     real(dp), allocatable :: w(:,:),h(:,:)
@@ -831,12 +911,12 @@ contains
       call require(all(w0>=0).and.all(h0>=0),'NMF initializer must be nonnegative')
       call require(maxval(w0)>0.and.maxval(h0)>0,'NMF initializer must not be all zero')
     end if
-    call nmf_initialize_factors(x,k,self%init,self%random_state,w,h,w0,h0)
+    call nmf_initialize_factors(x,k,self%init,self%random_state,w,h,w0,h0,random_state)
     self%n_components_=k;self%n_features_in_=p
     self%cd_violation_=0;self%cd_initial_violation_=0
     self%mu_initial_error_=0;self%mu_error_=0;self%mu_previous_error_=0
     if(self%solver=='cd') then
-      call nmf_cd_solve(self,x,w,h,.true.,self%n_iter_,self%cd_violation_,self%cd_initial_violation_,self%converged_)
+      call nmf_cd_solve(self,x,w,h,.true.,self%n_iter_,self%cd_violation_,self%cd_initial_violation_,self%converged_,random_state)
       self%reconstruction_err_=sqrt(sum((x-matmul(w,h))**2))
     else
       call nmf_cd_regularization(self,n,p,l1w,l2w,l1h,l2h)
@@ -846,8 +926,9 @@ contains
     end if
     self%components_=h
   end function
-  function nmf_factor_fit_sparse(self,x,w0,h0) result(w)
+  function nmf_factor_fit_sparse(self,x,w0,h0,random_state) result(w)
     class(nmf), intent(inout) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix), intent(in) :: x
     real(dp), optional, intent(in) :: w0(:,:),h0(:,:)
     real(dp), allocatable :: w(:,:),h(:,:)
@@ -868,12 +949,12 @@ contains
       call require(all(w0>=0).and.all(h0>=0),'NMF initializer must be nonnegative')
       call require(maxval(w0)>0.and.maxval(h0)>0,'NMF initializer must not be all zero')
     end if
-    call nmf_initialize_factors(x,k,self%init,self%random_state,w,h,w0,h0)
+    call nmf_initialize_factors(x,k,self%init,self%random_state,w,h,w0,h0,random_state)
     self%n_components_=k;self%n_features_in_=p
     self%cd_violation_=0;self%cd_initial_violation_=0
     self%mu_initial_error_=0;self%mu_error_=0;self%mu_previous_error_=0
     if(self%solver=='cd') then
-      call nmf_cd_solve_sparse(self,x,w,h,.true.,self%n_iter_,self%cd_violation_,self%cd_initial_violation_,self%converged_)
+      call nmf_cd_solve_sparse(self,x,w,h,.true.,self%n_iter_,self%cd_violation_,self%cd_initial_violation_,self%converged_,random_state)
       self%reconstruction_err_=nmf_sparse_error(x,w,h,2._dp)
     else
       call nmf_cd_regularization(self,n,p,l1w,l2w,l1h,l2h)
@@ -883,8 +964,9 @@ contains
     end if
     self%components_=h
   end function
-  function nmf_factor_transform(self,x,n_iterations) result(w)
+  function nmf_factor_transform(self,x,n_iterations,random_state) result(w)
     class(nmf), intent(in) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), intent(in) :: x(:,:)
     integer, optional, intent(out) :: n_iterations
     real(dp), allocatable :: w(:,:),h(:,:)
@@ -899,7 +981,7 @@ contains
     call require(maxval(self%components_)>0,'NMF transform components must not be all zero')
     allocate(w(size(x,1),self%n_components_));w=0;h=self%components_
     if(self%solver=='cd') then
-      call nmf_cd_solve(self,x,w,h,.false.,n_iter,violation,initial,converged)
+      call nmf_cd_solve(self,x,w,h,.false.,n_iter,violation,initial,converged,random_state)
     else
       w=sqrt(sum(x)/real(size(x),dp)/self%n_components_)
       call nmf_cd_regularization(self,size(x,1),size(x,2),l1w,l2w,l1h,l2h)
@@ -908,8 +990,9 @@ contains
     end if
     if(present(n_iterations)) n_iterations=n_iter
   end function
-  function nmf_factor_transform_sparse(self,x,n_iterations) result(w)
+  function nmf_factor_transform_sparse(self,x,n_iterations,random_state) result(w)
     class(nmf), intent(in) :: self
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix), intent(in) :: x
     integer, optional, intent(out) :: n_iterations
     real(dp), allocatable :: w(:,:),h(:,:)
@@ -923,7 +1006,7 @@ contains
     call require(maxval(self%components_)>0,'NMF transform components must not be all zero')
     allocate(w(x%n_rows,self%n_components_));w=0;h=self%components_
     if(self%solver=='cd') then
-      call nmf_cd_solve_sparse(self,x,w,h,.false.,n_iter,violation,initial,converged)
+      call nmf_cd_solve_sparse(self,x,w,h,.false.,n_iter,violation,initial,converged,random_state)
     else
       w=sqrt(sum(x%data)/(real(x%n_rows,dp)*x%n_cols)/self%n_components_)
       call nmf_cd_regularization(self,x%n_rows,x%n_cols,l1w,l2w,l1h,l2h)

@@ -6142,3 +6142,9 @@ TruncatedSVD borrowed RandomState method adapters follow sklearn 1.6.1
 decomposition/_truncated_svd.py, randomized_svd and _init_arpack_v0.
 Native optional stream arguments are MIT contributions. Existing sklearn BSD,
 SciPy SVD/ARPACK and NumPy RNG notices apply; native full SVD remains an extension.
+
+NMF borrowed RandomState initialization, shuffled coordinate descent, transforms
+and functional overloads follow sklearn 1.6.1 decomposition/_nmf.py. Shared
+initializer stream plumbing is an MIT contribution; integer MiniBatchNMF paths
+retain their existing behavior. Existing sklearn BSD, NumPy RNG and randomized
+SVD notices continue to apply.

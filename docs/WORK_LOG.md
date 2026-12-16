@@ -28813,3 +28813,48 @@ reparse points: 495 files / 311,922,887 logical bytes. Also removed the successf
 verifier's 2,504 owned loose case files / 16,476,161 bytes, retaining compact
 reports and an aggregate hash. Total reclaimed: 328,399,048 bytes. User scratch
 files untouched.
+
+## 2026-12-16 - NMF shared initialization, solver and transform streams
+
+Added optional legacy_random_state arguments to dense/CSR NMF fit,
+fit_transform and transform, plus typed RandomState overloads for the dense/CSR
+non_negative_factorization function. Custom initializers and all existing
+functional parameters retain their argument order. A supplied stream overrides
+the constructor integer seed for that call. The stream now advances continuously
+through random/NNDSVD initialization, nndsvdar random refill and shuffled CD,
+including fixed-H transforms and repeated calls. Integer seeds keep separate
+phase reseeding as sklearn does. MU has no solver RNG draws; fixed-H MU consumes
+none. Public MiniBatchNMF stream methods are not added: its integer paths use the
+shared initializer with the new argument absent. No estimator or algorithm added.
+
+The existing CD sweep and iteration arithmetic are unchanged, verified against
+the prior commit. MU, sparse preparation, reconstruction, randomized-SVD and RNG
+modules match baseline 1d13c1b1. Added owned result-directory selection to the
+MiniBatchNMF verifier so independent retained audits can run with separate paths.
+Native interfaces are MIT contributions; upstream sklearn/NumPy notices retained.
+Global None, generic composition/search streams and direct CSC NMF fitting remain
+gaps, as do public MiniBatchNMF borrowed-state interfaces.
+
+Validation: fresh public fpm consumer, bounds and FPE checks, 10 native suites
+PASS. Against sklearn 1.6.1 / SciPy 1.15.3 / NumPy 2.2.6: 648 configurations /
+1,944 repeated fitting or functional calls and their transforms / 15,552 groups
+PASS with no certificates. Covered all six initializers, CD shuffle on/off, MU
+beta losses -1,0,.5,1,1.5,2,2.5,3,4, dense/CSR/raw duplicates, all estimator and
+functional update_h routes, integer and borrowed seeds including uint32 maximum,
+Gaussian cache, fixed-H transforms, regularization and inverse reconstruction.
+Metadata and subsequent normal/uniform/raw-uint32 tails matched exactly; maximum
+factor error 2.40e-14 and transform error 2.02e-14.
+
+Retained full audits PASS: CD 2,022 fixtures / 20,214 groups / 34 rejections,
+including 24 existing-policy roundoff certificates; MU 2,090 fixtures / 20,844
+groups / 44 rejections, with six numerical certificates retained separately;
+347 strict CSR configurations and 6,500 MiniBatchNMF result groups. Certificates
+are not counted as direct parity. Independent audits used at most three
+subprocesses with one BLAS/OMP thread each. Frozen source/helper/binary hashes
+verified before cleanup. Evidence: validation/results/nmf_random_state/report.json.
+
+Coverage/API/attribution updated without rewriting document history. Removed
+only verified owned Temp child fsklearn-nmf-random-state-u525m5tx after checking
+all descendants for reparse points: 488 files / 300,613,237 logical bytes. Also
+removed four owned loose verifier files / 12,193 bytes. Total reclaimed:
+300,625,430 bytes. User scratch files untouched.

@@ -27283,3 +27283,32 @@ As in the existing TruncatedSVD audit, sklearn 1.6.1 rejects QR because its
 public parameter constraint contains an OR typo. QR numerical comparisons
 explicitly bypass that source validation and are recorded separately; they
 do not establish matching sklearn public-parameter acceptance.
+
+### NMF shared random streams (2026-12-16)
+
+Dense and CSR NMF methods accept optional `random_state=rng`, where rng is an
+initialized `legacy_random_state` from sklearn_legacy_rng. Examples:
+`call model%fit(x, random_state=rng)`,
+`w = model%fit_transform(x, random_state=rng)` and
+`w = model%transform(query, random_state=rng)`. Existing optional w0/h0 positional
+arguments retain their order; the stream is appended. The supplied stream
+overrides the constructor integer seed for that call.
+
+`call non_negative_factorization(x, w, h, n_iter, random_state=rng, ...)`
+has dense/CSR typed overloads, retaining all existing initialization, solver,
+regularization and update_h controls. update_h=false and estimator transforms
+share CD shuffle draws without random factor initialization. MU has no solver
+draws, and fixed-H MU consumes none.
+
+Borrowed streams continue through randomized NNDSVD, nndsvdar random refill and
+CD permutations. Integer seeds retain sklearn separate-phase reseeding.
+Omitting the stream preserves existing integer calls. Gaussian cache and later
+normal/uniform/raw-uint32 draws remain part of the shared state. These arguments
+adapt sklearn RandomState constructor objects to native method calls. Generic
+composition/search streams, global None, direct CSC NMF fitting and public
+MiniBatchNMF borrowed-state interfaces remain unsupported. MiniBatchNMF integer
+initialization still uses the shared helper without a borrowed stream.
+
+The retained CD/MU audits distinguish direct comparisons from their existing
+roundoff and extreme-range numerical certificates. The new shared-stream
+comparison corpus uses direct fitted-factor, transform and RNG comparisons.
