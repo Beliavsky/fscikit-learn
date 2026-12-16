@@ -10,10 +10,14 @@ module sklearn_robust_covariance
   use sklearn_determinant,only:fast_logdet
   use,intrinsic::ieee_exceptions,only:ieee_all,ieee_get_flag,ieee_set_flag,ieee_get_halting_mode,ieee_set_halting_mode
   use sklearn_metrics, only: accuracy_score
+  use sklearn_pairwise_distances,only:scipy_mahalanobis
   use ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_negative_inf,ieee_is_nan,ieee_quiet_nan
   implicit none
   private
   public :: min_cov_det,elliptic_envelope,fast_mcd
+  interface fast_mcd
+    module procedure fast_mcd_seed,fast_mcd_stream
+  end interface
   type :: mcd_candidate
     real(dp), allocatable :: location(:),covariance(:,:),dist(:)
     logical, allocatable :: support(:)
@@ -183,13 +187,31 @@ contains
     end do
     order=numpy_argsort(determinants); selected=candidates(order(:keep))
   end subroutine
-  subroutine fast_mcd(x,location,covariance,support,dist,support_fraction,random_state)
+  subroutine fast_mcd_seed(x,location,covariance,support,dist,support_fraction,random_state)
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable,intent(out)::location(:),covariance(:,:),dist(:)
+    logical,allocatable,intent(out)::support(:)
+    real(dp),optional,intent(in)::support_fraction
+    integer,optional,intent(in)::random_state
+    call fast_mcd_core(x,location,covariance,support,dist,support_fraction,random_state)
+  end subroutine
+  subroutine fast_mcd_stream(x,location,covariance,support,dist,support_fraction,random_state)
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable,intent(out)::location(:),covariance(:,:),dist(:)
+    logical,allocatable,intent(out)::support(:)
+    real(dp),optional,intent(in)::support_fraction
+    type(legacy_random_state),target,intent(inout)::random_state
+    call fast_mcd_core(x,location,covariance,support,dist,support_fraction,state=random_state)
+  end subroutine
+  subroutine fast_mcd_core(x,location,covariance,support,dist,support_fraction,random_state,state)
+    type(legacy_random_state),optional,target,intent(inout)::state
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable, intent(out) :: location(:),covariance(:,:),dist(:)
     logical, allocatable, intent(out) :: support(:)
     real(dp), optional, intent(in) :: support_fraction
     integer, optional, intent(in) :: random_state
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),target::local_rng
+    type(legacy_random_state),pointer::rng
     type(mcd_candidate) :: result
     type(mcd_candidate), allocatable :: initial(:),best(:),group(:),merged(:)
     real(dp) :: fraction,minimum
@@ -208,7 +230,11 @@ contains
     if(fraction>0) h=int(fraction*n)
     call require(h>=1.and.h<=n,'MCD support count must lie between one and n_samples')
     seed=0; if(present(random_state)) seed=random_state
-    call rng%seed(seed)
+    if(present(state))then
+      rng=>state
+    else
+      call local_rng%seed(seed);rng=>local_rng
+    end if
     if(p==1) then
       allocate(result%location(1),result%support(n)); result%support=.false.
       if(h<n) then
@@ -251,15 +277,16 @@ contains
     location=result%location; covariance=result%covariance; support=result%support; dist=result%dist
     call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end subroutine
-  subroutine robust_fit(self,x)
+  subroutine robust_fit(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(robust_storage), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: raw_dist(:),precision(:,:),corrected(:,:)
     logical :: flags(size(ieee_all)),modes(size(ieee_all))
     call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
     call ieee_set_halting_mode(ieee_all,.false.)
-    call fast_mcd(x,self%raw_location_,self%raw_covariance_,self%raw_support_,raw_dist, &
-      self%support_fraction,self%random_state)
+    call fast_mcd_core(x,self%raw_location_,self%raw_covariance_,self%raw_support_,raw_dist, &
+      self%support_fraction,self%random_state,state=random_state)
     self%n_features_in_=size(x,2)
     if(self%assume_centered) then
       self%raw_location_=0
@@ -366,10 +393,11 @@ contains
     integer :: i,indices(count(mask))
     indices=pack([(i,i=1,size(mask))],mask); rows=x(indices,:)
   end function
-  subroutine mcd_fit(self,x)
+  subroutine mcd_fit(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(min_cov_det), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
-    call robust_fit(self,x)
+    call robust_fit(self,x,random_state)
   end subroutine
   function get_precision(self) result(precision)
     class(robust_storage), intent(in) :: self
@@ -386,9 +414,18 @@ contains
     real(dp), intent(in) :: x(:,:)
     real(dp) :: values(size(x,1))
     real(dp), allocatable :: precision(:,:)
+    logical::flags(size(ieee_all)),modes(size(ieee_all))
+    integer::i
     call require(allocated(self%covariance_),'robust covariance estimator is not fitted')
     call check_x(x); call require(size(x,2)==self%n_features_in_,'robust covariance feature count mismatch')
-    precision=self%get_precision(); values=distances(x,self%location_,precision)
+    precision=self%get_precision()
+    call ieee_get_flag(ieee_all,flags);call ieee_get_halting_mode(ieee_all,modes)
+    call ieee_set_halting_mode(ieee_all,.false.)
+    do i=1,size(x,1)
+      ! EmpiricalCovariance.mahalanobis squares SciPy cdist distances.
+      values(i)=scipy_mahalanobis(x(i,:),self%location_,precision)**2
+    end do
+    call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
   end function
   real(dp) function mcd_score(self,x) result(value)
     class(min_cov_det), intent(in) :: self
@@ -427,7 +464,8 @@ contains
     if(scale) value=value/p
     if(.not.square) value=sqrt(value)
   end function
-  subroutine envelope_fit(self,x)
+  subroutine envelope_fit(self,x,random_state)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(elliptic_envelope), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), allocatable :: values(:)
@@ -439,7 +477,7 @@ contains
     call ieee_set_halting_mode(ieee_all,.false.)
     call require(ieee_is_finite(self%contamination),'EllipticEnvelope contamination must be in (0,.5]')
     call require(self%contamination>0.and.self%contamination<=.5_dp,'EllipticEnvelope contamination must be in (0,.5]')
-    call robust_fit(self,x); values=-self%dist_; order=argsort(values)
+    call robust_fit(self,x,random_state); values=-self%dist_; order=argsort(values)
     position=1+(size(values)-1)*self%contamination; lo=floor(position); hi=ceiling(position)
     self%offset_=values(order(lo))+(position-lo)*(values(order(hi))-values(order(lo)))
     call ieee_set_halting_mode(ieee_all,modes);call ieee_set_flag(ieee_all,flags)
@@ -462,11 +500,12 @@ contains
     integer :: labels(size(x,1))
     labels=merge(1,-1,self%decision_function(x)>=0)
   end function
-  function envelope_fit_predict(self,x) result(labels)
+  function envelope_fit_predict(self,x,random_state) result(labels)
+    type(legacy_random_state),optional,target,intent(inout)::random_state
     class(elliptic_envelope), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer :: labels(size(x,1))
-    call self%fit(x); labels=self%predict(x)
+    call self%fit(x,random_state); labels=self%predict(x)
   end function
   real(dp) function envelope_score(self,x,y,sample_weight) result(value)
     class(elliptic_envelope), intent(in) :: self

@@ -6211,3 +6211,7 @@ MLPClassifier/MLPRegressor borrowed fitting streams follow sklearn 1.6.1
 neural_network/_multilayer_perceptron.py, including initialization, split and
 shuffle state sharing. Native adapters remain MIT with retained sklearn BSD,
 NumPy and optimizer notices.
+
+FastMCD/MinCovDet/EllipticEnvelope borrowed streams follow sklearn 1.6.1
+covariance/_robust_covariance.py. Native stream adapters are MIT with existing
+sklearn BSD and numerical notices retained.

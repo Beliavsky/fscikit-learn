@@ -29236,3 +29236,46 @@ Added optional random_state legacy_random_state arguments to all 24 MLPClassifie
 Validation: checked fpm consumer, nine native suites. Corrected a duplicated declaration and missing new header fields in the new reference driver before the successful build; reused the same workspace. A six-fit smoke workflow passed, followed by sklearn 1.6.1/SciPy 1.15.3/NumPy 2.2.6 comparison of 784 workflows / 4,704 fits / 165,760 groups, covering seven target configurations, four activations, empty/two-hidden-layer networks, Adam/SGD schedules/L-BFGS, cold/warm/partial transitions, early stopping, dense/CSR/CSC inputs and query storage, duplicate/zero layouts, replacement and shared streams, uint32 seeds, Gaussian cache and both one-dimensional/column target adapters. Both sampled RNG tails match exactly at every stage (84,672 scalars); maximum compared numerical error 8.732e-11. Retained integer-seed oracle: 784 workflows / 4,704 fits / 137,536 groups. Both oracles retain 17 native rejection diagnostics each, with no failed comparisons. Large CSC test 4,000 by 100,000 peaks at 16,531,456 working-set bytes under a 128 MiB limit. Evidence: validation/results/mlp_streams/report.json; status passed.
 
 Cleanup: canonical owned Temp root and descendants checked for reparse points, then 151 compiler/workspace files totaling 15,883,888 logical bytes removed before Source validation. After validation, eleven checked executables totaling 27,792,990 bytes removed (43,676,878 total logical bytes). Post-cleanup evidence hashes verified; user scratch files untouched.
+
+
+### 2026-12-16 - Robust covariance borrowed streams and public query fidelity
+
+Added integer/legacy_random_state overloads for fast_mcd and optional borrowed
+streams for MinCovDet.fit, EllipticEnvelope.fit and fit_predict. Streams are
+borrowed for one call, not retained; integer seeding and the univariate no-draw
+path are retained. The new oracle interleaves two caller streams and integer
+calls, exercising Gaussian-cache continuity, seeds through uint32 max, support
+fractions, centered/stored precision modes, and n=501/1000/1499/1500/1501/1801
+partition paths. No estimator name was added. Native adapters remain MIT with
+sklearn BSD attribution retained.
+
+The initial comparison exposed public robust-query roundoff from returning a
+quadratic form directly. Source EmpiricalCovariance.mahalanobis uses SciPy cdist
+then squares its result. Reusing the attributed scipy_mahalanobis scalar fixes
+that path, preserving caller IEEE flags/modes and quiet NaN behavior. Internal
+concentration distances are unchanged. The fix resolved eight of nine initially
+isolated differing workflows; the remaining targeted difference was a zero vs
+-8.88e-16 training margin. Full validation records 18 training-label cutoff
+qualifications: both margins satisfy a scaled 64-epsilon bound, and actual
+sklearn replay at native location/precision/offset reproduces native labels.
+These are explicit numerical qualifications, not universal label equality.
+
+Validation/results/robust_streams/report.json: passed_with_recorded_numerical_qualifications.
+Five checked native suites; new Source oracle 180 workflows / 720 fits / 11,340
+groups, exact sampled RNG values and support masks, non-label absolute errors
+below 8e-13. Retained robust oracle: 782 groups. Retained raw selection: 473
+fixtures, 467 accepted, six paired rejections, 409 univariate bitwise cases and
+two explicitly retained nonunique singular-support certificates. Million-row
+memory check passed at 75,362,304 bytes (256 MiB limit). Whole-module audit from
+dbe81084 proves changes are limited to stream integration and the reviewed
+public query adapter. All 23 retained evidence hashes were verified after
+terminal success. Current checked compilation workspace removed: 431 files /
+102,187,155 logical bytes. Final staged binaries removed: eight / 32,006,372
+bytes; superseded pre-fix binaries: eight / 20,308,206 bytes; loose validation
+inputs/outputs removed: 1,617,190 bytes. No checked_binaries directory remains.
+
+Next fidelity gap: src/sklearn_covariance.f90 cov_mahalanobis still clamps a
+direct quadratic form rather than following Source cdist then square. It was
+not changed in this addition. Global None and generic composition/search stream
+propagation also remain open. Coverage percentages cannot be inferred from
+estimator names.

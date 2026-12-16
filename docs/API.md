@@ -27466,3 +27466,35 @@ MLPClassifier and MLPRegressor accept an optional `random_state=rng` keyword on 
 Use `call rng%seed(42)`, then `call model%fit(X, y, random_state=rng)` and `call model%partial_fit(X_batch, y_batch, random_state=rng)`. Classifier first partial fits still require their classes declaration. For consistent spelling across target/storage forms, pass the stream by keyword: dense methods retain their existing optional sparse-adapter argument positions.
 
 No reference to the caller stream is retained after a method returns, and intrinsic estimator assignment does not add RNG sharing. Supply the stream on every fit/partial_fit call that should model a sklearn RandomState constructor object. Omitting it retains the existing integer-field behavior, including per-call reseeding on warm/partial fits. Cached Gaussian state is preserved, although MLP initialization itself uses uniform draws. Process-global None and borrowed streams through generic composition/search remain gaps. Existing solver, target, storage and numerical qualifications remain; no estimator or solver was added.
+
+
+### Robust covariance borrowed random streams (2026-12-16)
+
+`fast_mcd` accepts either the existing optional integer `random_state` or a
+required `type(legacy_random_state)` argument with that keyword. `min_cov_det`
+and `elliptic_envelope` accept optional `random_state` stream arguments on
+`fit`; `elliptic_envelope%fit_predict` accepts the same argument. For example:
+
+```fortran
+call rng%seed(42)
+call fast_mcd(x, location, covariance, support, dist, random_state=rng)
+call model%fit(x, random_state=rng)
+labels = envelope%fit_predict(x, random_state=rng)
+```
+
+The supplied stream overrides the model's integer seed for that call and is
+advanced directly, including partition selection for more than 500 samples.
+Univariate FastMCD consumes no random draws. No stream reference is retained;
+pass it on each subsequent fit to continue its state. Omitting it preserves
+integer-seeded fitting. These method arguments adapt sklearn constructor
+RandomState objects; process-global None and propagation through generic
+composition/search remain unsupported.
+
+Robust estimators' public Mahalanobis queries now follow sklearn's SciPy cdist
+Mahalanobis distance followed by squaring, including quiet NaN results for an
+indefinite stored precision. The adapter preserves caller IEEE flags and
+halting modes. Internal FastMCD concentration distances retain their original
+quadratic-form arithmetic. Floating-point differences in fitted parameters
+can still change an EllipticEnvelope training label exactly at the contamination
+cutoff; validation records narrowly bounded cases and checks sklearn replay at
+the native fitted parameters rather than claiming universal label equality.
