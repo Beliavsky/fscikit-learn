@@ -7,7 +7,7 @@ module sklearn_tsne
   use sklearn_pairwise_distances,only:sparse_distances=>pairwise_distances
   use sklearn_pairwise_chunks,only:pairwise_distances_chunked,pairwise_distance_iterator,distance_chunk
   use sklearn_neighbor_selection,only:pairwise_knn_order
-  use sklearn_neighbors,only:nearest_neighbors
+  use sklearn_neighbors,only:nearest_neighbors,neighbor_metric_parameters
   use sklearn_distance_metrics,only:get_metric
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_feature_extraction,only:feature_string
@@ -36,6 +36,7 @@ module sklearn_tsne
     character(16) :: method='barnes_hut',init='pca'
     real(dp), allocatable :: embedding_(:,:)
     real(dp),allocatable::init_embedding(:,:)
+    type(neighbor_metric_parameters)::metric_params
     real(dp) :: angle=.5_dp
     procedure(tsne_distance_callback),pointer,nopass::metric_function=>null()
   contains
@@ -79,6 +80,8 @@ contains
     logical,intent(in)::borrowed
     k=self%n_components
     call require(n>=2,'t-SNE requires at least two samples')
+    call require(.not.(associated(self%metric_function).and.self%metric_params%configured()), &
+      't-SNE callback metric_params keyword forwarding is not implemented')
     if(.not.borrowed)call require(self%random_state>=0,'t-SNE random_state must be nonnegative')
     call require(k>0,'t-SNE n_components must be positive')
     call require(self%method=='exact'.or.self%method=='barnes_hut','invalid t-SNE method')
@@ -108,7 +111,18 @@ contains
     logical :: single
     integer :: n
     call check_x(x);n=size(x,1);call parameters(self,n,present(random_state))
-    if(associated(self%metric_function))then
+    if(self%metric_params%configured().and.self%metric/='precomputed')then
+      if(self%method=='exact')then
+        distances=parameter_distances_dense(self,x)
+        call tsne_joint_probabilities(distances,self%perplexity,probabilities)
+      else
+        neighbors%n_neighbors=tsne_neighbor_count(self,n);neighbors%metric=self%metric;neighbors%p=self%p
+        neighbors%metric_params=self%metric_params
+        call neighbors%fit(x);graph=neighbors%kneighbors_graph_csr(mode='distance')
+        call square_parameter_graph(graph)
+        call tsne_bh_probabilities(graph,self%perplexity,p);allocate(probabilities(0))
+      end if
+    else if(associated(self%metric_function))then
       if(self%method=='exact')then
         distances=sparse_distances(x,metric=self%metric_function)
         call require(all(ieee_is_finite(distances)),'t-SNE callback distances must be finite')
@@ -152,10 +166,22 @@ contains
     type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix) :: graph,p
     real(dp), allocatable :: position(:,:),probabilities(:),distances(:,:)
+    type(nearest_neighbors)::neighbors
     character(32) :: metric
     logical :: single
     call x%validate();call parameters(self,x%n_rows,present(random_state))
-    if(associated(self%metric_function))then
+    if(self%metric_params%configured().and.self%metric/='precomputed')then
+      if(self%method=='exact')then
+        distances=parameter_distances_sparse(self,x)
+        call tsne_joint_probabilities(distances,self%perplexity,probabilities)
+      else
+        neighbors%n_neighbors=tsne_neighbor_count(self,x%n_rows);neighbors%metric=self%metric;neighbors%p=self%p
+        neighbors%metric_params=self%metric_params
+        call neighbors%fit(x);graph=neighbors%kneighbors_graph_csr(mode='distance')
+        call square_parameter_graph(graph)
+        call tsne_bh_probabilities(graph,self%perplexity,p);allocate(probabilities(0))
+      end if
+    else if(associated(self%metric_function))then
       if(self%method=='exact')then
         distances=sparse_distances(x,metric=self%metric_function)
         call require(all(ieee_is_finite(distances)),'t-SNE callback distances must be finite')
@@ -199,6 +225,46 @@ contains
     end if
     call initialize(self,x%n_rows,position,single,init,random_state=random_state)
     call optimize(self,position,probabilities,single,p);self%n_features_in_=x%n_cols
+  end subroutine
+  subroutine square_parameter_graph(graph)
+    type(csr_matrix),intent(inout)::graph
+    call require(all(ieee_is_finite(graph%data)).and.all(graph%data>=0),'t-SNE metric parameter distances must be finite and nonnegative')
+    call require(maxval(graph%data)<=sqrt(real(huge(1._real32),dp)),'t-SNE distances exceed float32 range')
+    graph%data=graph%data**2
+  end subroutine
+  function parameter_distances_dense(self,x)result(d)
+    class(tsne),intent(in)::self
+    real(dp),intent(in)::x(:,:)
+    real(dp),allocatable::d(:,:)
+    real(dp)::power
+    call require(.not.allocated(self%metric_params%covariance),'exact t-SNE Mahalanobis requires VI rather than covariance V')
+    if(self%metric=='minkowski')then
+      power=self%p;if(allocated(self%metric_params%p))power=self%metric_params%p
+      d=sparse_distances(x,metric=self%metric,p=power,w=self%metric_params%w,v=self%metric_params%v,vi=self%metric_params%vi)
+    else
+      d=sparse_distances(x,metric=self%metric,p=self%metric_params%p,w=self%metric_params%w,v=self%metric_params%v,vi=self%metric_params%vi)
+    end if
+    call square_parameter_distances(d)
+  end function
+  function parameter_distances_sparse(self,x)result(d)
+    class(tsne),intent(in)::self
+    type(csr_matrix),intent(in)::x
+    real(dp),allocatable::d(:,:)
+    real(dp)::power
+    call require(.not.allocated(self%metric_params%covariance),'exact t-SNE Mahalanobis requires VI rather than covariance V')
+    if(self%metric=='minkowski')then
+      power=self%p;if(allocated(self%metric_params%p))power=self%metric_params%p
+      d=sparse_distances(x,metric=self%metric,p=power,w=self%metric_params%w,v=self%metric_params%v,vi=self%metric_params%vi)
+    else
+      d=sparse_distances(x,metric=self%metric,p=self%metric_params%p,w=self%metric_params%w,v=self%metric_params%v,vi=self%metric_params%vi)
+    end if
+    call square_parameter_distances(d)
+  end function
+  subroutine square_parameter_distances(d)
+    real(dp),intent(inout)::d(:,:)
+    call require(all(ieee_is_finite(d)).and.all(d>=0),'t-SNE metric parameter distances must be finite and nonnegative')
+    call require(maxval(d)<=sqrt(real(huge(1._real32),dp)),'t-SNE distances exceed float32 range')
+    d=d**2
   end subroutine
   function callback_sparse_graph(self,x)result(graph)
     class(tsne),intent(in)::self

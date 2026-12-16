@@ -6116,3 +6116,8 @@ Isomap typed metric_params ownership, effective metric/backend resolution and
 search adapters follow sklearn 1.6.1 manifold/_isomap.py and neighbors/_base.py.
 Native typed storage/dispatch are MIT contributions; upstream sklearn BSD and
 existing DistanceMetric/KDTree/BallTree attributions continue to apply.
+
+t-SNE typed metric_params exact distances and Barnes-Hut neighborhood dispatch
+follow sklearn 1.6.1 manifold/_t_sne.py, metrics/pairwise.py and neighbors/_base.py.
+Native typed ownership and search/clone adapters are MIT contributions; sklearn
+and retained SciPy distance/neighbor BSD notices continue to apply.

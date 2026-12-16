@@ -4,6 +4,7 @@ module sklearn_manifold_composition
  use sklearn_common,only:dp,require
  use sklearn_mds,only:mds
  use sklearn_tsne,only:tsne
+ use sklearn_neighbor_metric_params,only:neighbor_metric_parameters
  use sklearn_spectral,only:spectral_embedding
  use sklearn_feature_storage,only:composition_matrix
  use sklearn_parameter_space,only:parameter_value
@@ -101,6 +102,7 @@ contains
     fresh%learning_rate=model%learning_rate;fresh%min_grad_norm=model%min_grad_norm
     fresh%p=model%p;fresh%metric=model%metric;fresh%method=model%method;fresh%init=model%init
     fresh%metric_function=>model%metric_function
+    fresh%metric_params=model%metric_params
     fresh%angle=model%angle
     if(allocated(model%init_embedding))fresh%init_embedding=model%init_embedding
     model=fresh
@@ -201,6 +203,12 @@ contains
     else
      model%learning_rate=value%as_real()
      call require(model%learning_rate>0,'t-SNE learning_rate parameter must be positive or auto')
+    end if
+   case('metric_params')
+    if(value%kind==5)then
+     model%metric_params=neighbor_metric_parameters()
+    else
+     model%metric_params=value%as_neighbor_metric_parameters()
     end if
    case('metric')
     nullify(model%metric_function)
