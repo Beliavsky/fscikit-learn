@@ -41,6 +41,7 @@ module sklearn_spectral
   end type
   interface spectral_embedding
     module procedure spectral_embedding_dense_function,spectral_embedding_sparse_function
+    module procedure spectral_embedding_dense_stream,spectral_embedding_sparse_stream
   end interface
   interface spectral_affinity_matrix
     module procedure affinity_dense,affinity_csr,affinity_dense_controls,affinity_csr_controls
@@ -85,6 +86,48 @@ contains
     normalized=.true.;if(present(norm_laplacian))normalized=norm_laplacian
     drop=.true.;if(present(drop_first))drop=drop_first
     embedding=spectral_vectors_from_affinity(dense,count,drop,connected,.true.,normalized,eigen_solver,random_state,eigen_tol)
+  end function
+  function spectral_embedding_dense_stream(adjacency,random_state,n_components,norm_laplacian,drop_first,eigen_solver,eigen_tol) result(embedding)
+    real(dp),intent(in)::adjacency(:,:)
+    integer,optional,intent(in)::n_components
+    type(legacy_random_state),intent(inout)::random_state
+    character(*),optional,intent(in)::eigen_solver
+    real(dp),optional,intent(in)::eigen_tol
+    logical,optional,intent(in)::norm_laplacian,drop_first
+    real(dp),allocatable::embedding(:,:)
+    integer::count,connected
+    logical::normalized,drop
+    if(present(eigen_solver))then
+      if(eigen_solver/='dense')then
+        ! Source functional dense Laplacians discard self-loops, including
+        ! nonfinite diagonal entries, before checking the eigenproblem.
+        call require(size(adjacency,1)>0.and.size(adjacency,2)>0,'spectral adjacency must be nonempty')
+      else
+        call check_x(adjacency)
+      end if
+    else
+      call check_x(adjacency)
+    end if
+    count=8;if(present(n_components))count=n_components
+    normalized=.true.;if(present(norm_laplacian))normalized=norm_laplacian
+    drop=.true.;if(present(drop_first))drop=drop_first
+    embedding=spectral_vectors_from_affinity(adjacency,count,drop,connected,.false.,normalized,eigen_solver=eigen_solver,eigen_tol=eigen_tol,rng=random_state)
+  end function
+  function spectral_embedding_sparse_stream(adjacency,random_state,n_components,norm_laplacian,drop_first,eigen_solver,eigen_tol) result(embedding)
+    type(csr_matrix),intent(in)::adjacency
+    integer,optional,intent(in)::n_components
+    type(legacy_random_state),intent(inout)::random_state
+    character(*),optional,intent(in)::eigen_solver
+    real(dp),optional,intent(in)::eigen_tol
+    logical,optional,intent(in)::norm_laplacian,drop_first
+    real(dp),allocatable::embedding(:,:),dense(:,:)
+    integer::count,connected
+    logical::normalized,drop
+    call adjacency%validate();dense=adjacency%to_dense();call check_x(dense)
+    count=8;if(present(n_components))count=n_components
+    normalized=.true.;if(present(norm_laplacian))normalized=norm_laplacian
+    drop=.true.;if(present(drop_first))drop=drop_first
+    embedding=spectral_vectors_from_affinity(dense,count,drop,connected,.true.,normalized,eigen_solver=eigen_solver,eigen_tol=eigen_tol,rng=random_state)
   end function
   function spectral_discretize(vectors,random_state,n_iter_max,max_svd_restarts,rng)result(labels)
     ! sklearn.cluster._spectral.discretize (BSD-3-Clause).
@@ -429,9 +472,10 @@ contains
     end do
     if(present(rng))rng=state
   end function
-  subroutine embedding_controls(self)
+  subroutine embedding_controls(self,borrowed)
     class(spectral_embedding),intent(in)::self
-    call require(self%random_state>=0,'spectral random_state must be nonnegative')
+    logical,intent(in)::borrowed
+    if(.not.borrowed)call require(self%random_state>=0,'spectral random_state must be nonnegative')
     call require(any(self%eigen_solver==[character(16)::'dense','arpack','lobpcg']),'unsupported spectral eigen_solver')
     call require(ieee_is_finite(self%eigen_tol),'spectral eigen_tol must be finite')
     call require(self%eigen_tol>=0.or.self%eigen_tol==-1,'spectral eigen_tol must be nonnegative or -1 for auto')
@@ -441,15 +485,30 @@ contains
     call require(ieee_is_finite(self%gamma),'spectral gamma must be finite')
     call require(self%gamma>=0.or.self%gamma==-1,'spectral gamma must be nonnegative or -1 for None')
   end subroutine
-  subroutine embedding_fit(self,x)
+  subroutine embedding_solve(self,source_sparse,random_state)
+    class(spectral_embedding),intent(inout)::self
+    logical,intent(in)::source_sparse
+    type(legacy_random_state),optional,intent(inout)::random_state
+    if(present(random_state))then
+      self%embedding_=spectral_vectors_from_affinity(self%affinity_matrix_,self%n_components,.true., &
+        self%n_connected_components_,source_sparse,eigen_solver=self%eigen_solver,eigen_tol=self%eigen_tol, &
+        solver_used=self%eigen_solver_used_,solver_info=self%eigen_info_,rng=random_state)
+    else
+      self%embedding_=spectral_vectors_from_affinity(self%affinity_matrix_,self%n_components,.true., &
+        self%n_connected_components_,source_sparse,eigen_solver=self%eigen_solver,random_state=self%random_state, &
+        eigen_tol=self%eigen_tol,solver_used=self%eigen_solver_used_,solver_info=self%eigen_info_)
+    end if
+  end subroutine
+  subroutine embedding_fit(self,x,random_state)
     class(spectral_embedding), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(composition_matrix)::input
-    call embedding_controls(self)
+    call embedding_controls(self,present(random_state))
     call check_x(x);self%n_features_in_=size(x,2)
     call require(size(x,1)>=2,'spectral embedding requires at least two samples')
     if(associated(self%affinity_function))then
-      input%dense=x;call embedding_fit_callback(self,input);return
+      input%dense=x;call embedding_fit_callback(self,input,random_state);return
     end if
     self%gamma_=self%gamma
     if(self%affinity=='precomputed_nearest_neighbors') &
@@ -458,21 +517,19 @@ contains
     self%n_neighbors_=self%n_neighbors
     if(self%n_neighbors==0) self%n_neighbors_=max(1,size(x,1)/10)
     self%affinity_matrix_=spectral_affinity_matrix(x,self%affinity,self%gamma_,self%n_neighbors_)
-    self%embedding_=spectral_vectors_from_affinity(self%affinity_matrix_,self%n_components,.true., &
-      self%n_connected_components_,any(self%affinity==[character(32)::'nearest_neighbors','precomputed_nearest_neighbors']), &
-      eigen_solver=self%eigen_solver,random_state=self%random_state,eigen_tol=self%eigen_tol, &
-      solver_used=self%eigen_solver_used_,solver_info=self%eigen_info_)
+    call embedding_solve(self,any(self%affinity==[character(32)::'nearest_neighbors','precomputed_nearest_neighbors']),random_state)
   end subroutine
-  subroutine embedding_fit_csr(self,x)
+  subroutine embedding_fit_csr(self,x,random_state)
     class(spectral_embedding),intent(inout)::self
     type(csr_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(composition_matrix)::input
-    call embedding_controls(self)
+    call embedding_controls(self,present(random_state))
     call x%validate();self%n_features_in_=x%n_cols
     if(associated(self%affinity_function))then
       call require(x%n_rows>=2.and.x%n_cols>0,'spectral sparse input must have at least two rows and one feature')
       call require(all(ieee_is_finite(x%data)),'spectral sparse input must be finite')
-      input%sparse=x;call embedding_fit_callback(self,input);return
+      input%sparse=x;call embedding_fit_callback(self,input,random_state);return
     end if
     if(self%affinity=='nearest_neighbors')self%affinity='rbf'
     self%gamma_=self%gamma
@@ -481,34 +538,31 @@ contains
     if(self%affinity=='precomputed_nearest_neighbors') &
       call require(self%n_neighbors>0,'precomputed nearest neighbors requires an explicit neighbor count')
     self%affinity_matrix_=spectral_affinity_matrix(x,self%affinity,self%gamma_,self%n_neighbors_)
-    self%embedding_=spectral_vectors_from_affinity(self%affinity_matrix_,self%n_components,.true., &
-      self%n_connected_components_,any(self%affinity==[character(32)::'precomputed','precomputed_nearest_neighbors']), &
-      eigen_solver=self%eigen_solver,random_state=self%random_state,eigen_tol=self%eigen_tol, &
-      solver_used=self%eigen_solver_used_,solver_info=self%eigen_info_)
+    call embedding_solve(self,any(self%affinity==[character(32)::'precomputed','precomputed_nearest_neighbors']),random_state)
   end subroutine
-  subroutine embedding_fit_callback(self,input)
+  subroutine embedding_fit_callback(self,input,random_state)
     class(spectral_embedding),intent(inout)::self
     type(composition_matrix),intent(in)::input
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(composition_matrix)::graph
     graph=self%affinity_function(input)
     call composition_validate(graph)
     call require(graph%n_rows()>0.and.graph%n_cols()>0,'spectral callback affinity must be nonempty')
     self%affinity_matrix_=graph%to_dense()
-    self%embedding_=spectral_vectors_from_affinity(self%affinity_matrix_,self%n_components,.true., &
-      self%n_connected_components_,allocated(graph%sparse), &
-      eigen_solver=self%eigen_solver,random_state=self%random_state,eigen_tol=self%eigen_tol, &
-      solver_used=self%eigen_solver_used_,solver_info=self%eigen_info_)
+    call embedding_solve(self,allocated(graph%sparse),random_state)
   end subroutine
-  function embedding_fit_transform(self,x) result(z)
+  function embedding_fit_transform(self,x,random_state) result(z)
     class(spectral_embedding), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: z(:,:)
-    call self%fit(x); z=self%embedding_
+    call self%fit(x,random_state); z=self%embedding_
   end function
-  function embedding_fit_transform_csr(self,x)result(z)
+  function embedding_fit_transform_csr(self,x,random_state)result(z)
     class(spectral_embedding),intent(inout)::self
     type(csr_matrix),intent(in)::x
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp),allocatable::z(:,:)
-    call self%fit(x);z=self%embedding_
+    call self%fit(x,random_state);z=self%embedding_
   end function
 end module

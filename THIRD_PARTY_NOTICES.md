@@ -6093,3 +6093,8 @@ SMACOF/MDS borrowed RandomState execution follows scikit-learn 1.6.1
 manifold/_mds.py serial restart and explicit-initialization semantics. Native
 legacy_random_state overloads and estimator method arguments are MIT adapters;
 the upstream sklearn BSD and retained NumPy RNG notices remain applicable.
+
+SpectralEmbedding functional/estimator borrowed RandomState interfaces follow
+scikit-learn 1.6.1 manifold/_spectral_embedding.py and its ARPACK/LOBPCG RNG
+semantics. These Fortran stream forwarding adapters are MIT contributions;
+existing sklearn BSD and NumPy RNG notices continue to apply.
