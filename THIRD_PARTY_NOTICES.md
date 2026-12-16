@@ -6098,3 +6098,11 @@ SpectralEmbedding functional/estimator borrowed RandomState interfaces follow
 scikit-learn 1.6.1 manifold/_spectral_embedding.py and its ARPACK/LOBPCG RNG
 semantics. These Fortran stream forwarding adapters are MIT contributions;
 existing sklearn BSD and NumPy RNG notices continue to apply.
+
+t-SNE borrowed RandomState initialization follows scikit-learn 1.6.1
+manifold/_t_sne.py random/PCA/array initialization semantics. Optional native
+legacy_random_state method arguments are MIT adapters; sklearn BSD, NumPy RNG
+and existing randomized-SVD attributions remain in this notice and LICENSES/.
+
+The Barnes-Hut zero probability-ratio log guard retains sklearn float32
+underflow-to-negative-infinite cost behavior in checked native builds.

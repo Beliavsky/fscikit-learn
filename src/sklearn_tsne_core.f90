@@ -6,7 +6,7 @@ module sklearn_tsne_core
   use sklearn_sparse, only: csr_matrix
   use sklearn_tsne_bh, only: tsne_bh_objective
   use, intrinsic :: iso_fortran_env, only: real32,int64
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan
   implicit none
   private
   public :: tsne_joint_probabilities,tsne_exact_objective,tsne_gradient_descent,tsne_sum32
@@ -247,7 +247,9 @@ contains
       norm=maxval(abs(gradient))
       if(norm>0) norm=norm*sqrt(sum((gradient/norm)**2))
       if(single.or.present(bh_probabilities)) norm=rounded(norm)
-      if(error<best_error) then
+      if(ieee_is_nan(error))then
+        if(i-best_iteration>patience) exit
+      else if(error<best_error) then
         best_error=error; best_iteration=i
       else if(i-best_iteration>patience) then
         exit

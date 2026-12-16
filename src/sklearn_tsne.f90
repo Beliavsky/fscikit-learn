@@ -72,13 +72,14 @@ contains
       distances=pairwise_distances(x,x,metric,p)
     end if
   end function
-  subroutine parameters(self,n)
+  subroutine parameters(self,n,borrowed)
     class(tsne), intent(in) :: self
     integer, intent(in) :: n
     integer :: k
+    logical,intent(in)::borrowed
     k=self%n_components
     call require(n>=2,'t-SNE requires at least two samples')
-    call require(self%random_state>=0,'t-SNE random_state must be nonnegative')
+    if(.not.borrowed)call require(self%random_state>=0,'t-SNE random_state must be nonnegative')
     call require(k>0,'t-SNE n_components must be positive')
     call require(self%method=='exact'.or.self%method=='barnes_hut','invalid t-SNE method')
     if(self%method=='barnes_hut') call require(k<=3,'Barnes-Hut t-SNE requires one to three components')
@@ -96,16 +97,17 @@ contains
     call require(ieee_is_finite(self%angle),'t-SNE angle must be finite')
     call require(self%angle>=0.and.self%angle<=1,'t-SNE angle must be in [0,1]')
   end subroutine
-  subroutine tsne_fit(self,x,init)
+  subroutine tsne_fit(self,x,init,random_state)
     class(tsne), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), intent(in), optional :: init(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: distances(:,:),probabilities(:),position(:,:)
     type(csr_matrix) :: graph,p
     type(nearest_neighbors)::neighbors
     logical :: single
     integer :: n
-    call check_x(x);n=size(x,1);call parameters(self,n)
+    call check_x(x);n=size(x,1);call parameters(self,n,present(random_state))
     if(associated(self%metric_function))then
       if(self%method=='exact')then
         distances=sparse_distances(x,metric=self%metric_function)
@@ -139,19 +141,20 @@ contains
       graph=nearest_graph(self,csr_from_dense(distances,.true.))
       call tsne_bh_probabilities(graph,self%perplexity,p);allocate(probabilities(0))
     end if
-    call initialize(self,n,position,single,init,x)
+    call initialize(self,n,position,single,init,x,random_state)
     call optimize(self,position,probabilities,single,p)
     self%n_features_in_=size(x,2)
   end subroutine
-  subroutine tsne_fit_sparse(self,x,init)
+  subroutine tsne_fit_sparse(self,x,init,random_state)
     class(tsne), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     real(dp), intent(in), optional :: init(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(csr_matrix) :: graph,p
     real(dp), allocatable :: position(:,:),probabilities(:),distances(:,:)
     character(32) :: metric
     logical :: single
-    call x%validate();call parameters(self,x%n_rows)
+    call x%validate();call parameters(self,x%n_rows,present(random_state))
     if(associated(self%metric_function))then
       if(self%method=='exact')then
         distances=sparse_distances(x,metric=self%metric_function)
@@ -194,7 +197,7 @@ contains
         call tsne_bh_probabilities(graph,self%perplexity,p);allocate(probabilities(0))
       end if
     end if
-    call initialize(self,x%n_rows,position,single,init)
+    call initialize(self,x%n_rows,position,single,init,random_state=random_state)
     call optimize(self,position,probabilities,single,p);self%n_features_in_=x%n_cols
   end subroutine
   function callback_sparse_graph(self,x)result(graph)
@@ -271,18 +274,24 @@ contains
       graph%indptr(i+1)=used+1
     end do
   end function
-  subroutine initialize(self,n,position,single,init,x)
+  subroutine initialize(self,n,position,single,init,x,random_state)
     class(tsne), intent(in) :: self
     integer, intent(in) :: n
     real(dp), allocatable, intent(out) :: position(:,:)
     logical, intent(out) :: single
     real(dp), optional, intent(in) :: init(:,:),x(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     type(legacy_random_state) :: rng
     real(dp), allocatable :: centered(:,:),s(:),u(:,:),vt(:,:)
     real(real32), allocatable :: initial32(:,:)
     real(real32) :: mean32,scale32
     integer :: k,i,j,index
-    k=self%n_components;call rng%seed(self%random_state)
+    k=self%n_components
+    if(present(random_state))then
+      rng=random_state
+    else
+      call rng%seed(self%random_state)
+    end if
     allocate(position(n,k)); single=.not.present(init).and..not.allocated(self%init_embedding)
     if(present(init)) then
       call check_x(init)
@@ -322,6 +331,7 @@ contains
       position=real(initial32,dp)
     end if
     call require(maxval(abs(position))<sqrt(huge(1._dp)/k)/4,'t-SNE initial embedding exceeds working range')
+    if(present(random_state))random_state=rng
   end subroutine
   subroutine optimize(self,position,probabilities,single,p)
     class(tsne), intent(inout) :: self
@@ -354,18 +364,20 @@ contains
       end if
     end subroutine
   end subroutine
-  function tsne_fit_transform(self,x,init) result(embedding)
+  function tsne_fit_transform(self,x,init,random_state) result(embedding)
     class(tsne), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     real(dp), intent(in), optional :: init(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: embedding(:,:)
-    call self%fit(x,init);embedding=self%embedding_
+    call self%fit(x,init,random_state);embedding=self%embedding_
   end function
-  function tsne_map_sparse(self,x,init) result(embedding)
+  function tsne_map_sparse(self,x,init,random_state) result(embedding)
     class(tsne), intent(inout) :: self
     type(csr_matrix), intent(in) :: x
     real(dp), intent(in), optional :: init(:,:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: embedding(:,:)
-    call self%fit(x,init);embedding=self%embedding_
+    call self%fit(x,init,random_state);embedding=self%embedding_
   end function
 end module

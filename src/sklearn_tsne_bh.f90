@@ -4,7 +4,7 @@ module sklearn_tsne_bh
   use sklearn_common, only: dp,require,check_x
   use sklearn_sparse, only: csr_matrix
   use, intrinsic :: iso_fortran_env, only: real32,int64
-  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_value,ieee_quiet_nan
+  use, intrinsic :: ieee_arithmetic, only: ieee_is_finite,ieee_is_nan,ieee_value,ieee_quiet_nan,ieee_negative_inf
   implicit none
   private
   public :: tsne_bh_objective,tsne_bh_probabilities
@@ -28,6 +28,7 @@ contains
     real(real32), allocatable :: x(:,:),negative(:,:),positive(:,:)
     real(real32) :: lo(3),hi(3),pt(3),old(3),delta(3),dist2,exponent,df,theta,mult,size_,q,pij,term,cost
     real(dp) :: sumq,qz,coefficient
+    real(real32)::probability_ratio
     integer :: n,d,i,j,k,c,start,used,capacity,summary_count
     logical :: calculate
     call check_x(position);n=size(position,1);d=size(position,2)
@@ -72,7 +73,18 @@ contains
         term=pij*q
         if(calculate) then
           q=real(real(q,dp)/sumq,real32)
-          cost=real(real(cost,dp)+real(pij,dp)*log(real(max(pij,tiny(1._real32))/max(q,tiny(1._real32)),dp)),real32)
+          probability_ratio=max(pij,tiny(1._real32))/max(q,tiny(1._real32))
+          if(probability_ratio==0)then
+            ! Source's float32 ratio may underflow before log; return its
+            ! negative-infinite cost without triggering a checked-build trap.
+            if(pij==0)then
+              cost=ieee_value(0._real32,ieee_quiet_nan)
+            else if(.not.ieee_is_nan(cost))then
+              cost=ieee_value(0._real32,ieee_negative_inf)
+            end if
+          else if(.not.ieee_is_nan(cost))then
+            cost=real(real(cost,dp)+real(pij,dp)*log(real(probability_ratio,dp)),real32)
+          end if
         end if
         do c=1,d
           positive(i,c)=positive(i,c)+term*delta(c)
