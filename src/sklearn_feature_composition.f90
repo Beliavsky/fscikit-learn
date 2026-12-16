@@ -12,6 +12,7 @@ module sklearn_feature_composition
   use sklearn_iterative_composition,only:iterative_supported,fit_iterative_map,map_iterative_readonly,iterative_feature_names
   use sklearn_impute_search,only:reset_imputer_fit
   use sklearn_kernel_composition,only:kernel_feature_supported,kernel_feature_fit,kernel_feature_map,kernel_feature_fit_map,kernel_feature_names,reset_kernel_feature
+  use sklearn_manifold_composition,only:reset_manifold_fit
   use sklearn_transductive_composition,only:reset_transductive_fit
   use sklearn_kmeans_composition
   use sklearn_sparse_indexing,only:csr_columns
@@ -228,6 +229,7 @@ contains
     call reset_kernel_feature(model,handled);if(handled)return
     call reset_kmeans_fit(model,handled);if(handled)return
     call reset_transductive_fit(model,handled);if(handled)return
+    call reset_manifold_fit(model,handled);if(handled)return
     handled=.true.
     select type(model)
     type is(kernel_density)

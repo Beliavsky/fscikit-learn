@@ -35,7 +35,7 @@ module sklearn_search
   private
   public :: grid_search_cv,randomized_search_cv,search_cv_results,search_scorer
   public :: halving_grid_search_cv,halving_random_search_cv
-  public :: parameter_grid,parameter_axis,parameter_value,parameter_item,parameter_set,param
+  public :: parameter_grid,parameter_axis,parameter_value,parameter_item,parameter_set,param,affinity_param
   public :: enumerate_grids,sample_parameters
   public :: matrix_search_prediction
   type :: search_cv_results

@@ -8,6 +8,53 @@ numerical completeness has not been measured, so these counts do not establish
 a percentage of total sklearn functionality completed or remaining. The
 validation entries below describe their tested cases and explicit limits.
 
+SpectralEmbedding now supports whole-input affinity callbacks (2026-12-16).
+The affinity_function procedure accepts a composition_matrix and returns one,
+so dense and CSR feature input and dense/CSR affinity output remain distinct.
+This follows SpectralEmbedding.affinity(X), rather than SpectralClustering's
+two-row kernel callback contract. The input reaches the callback once per fit;
+CSR input is not expanded into a full dense feature table. Returned CSR graphs
+select the sparse Source solver route, including ARPACK's dimension limit.
+The existing native affinity_matrix_ cache and solver work arrays remain dense,
+so sample-graph storage remains quadratic; sparse callbacks do not remove that
+limit.
+
+Typed affinity parameters accept affinity_param(callback), preserving it in
+constructor clones and nested pipelines/searches, and override stale pairwise
+string tags. Selecting a string clears the callback. A new typed callback kind
+17 owns the procedure association, whose target must outlive its estimators and
+searches. The owned composition_matrix input is intent-in; Python input-mutation
+side effects are outside this adapter. Callback fit does not resolve gamma_ or
+n_neighbors_, leaving existing native field values; fixed native fields cannot
+represent Python's absent attributes.
+
+The returned affinity graph may have a different sample count from the input,
+as sklearn permits. n_features_in_ continues to describe the original features;
+terminal Pipeline fit_transform can return the callback graph's row count.
+The graph must be nonempty and square. No transform, feature names, probability
+or query-prediction methods are added. FeatureUnion/intermediate-transform use
+and fit sample weights remain rejected. Existing integer-seed, real64, serial,
+no-AMG and dense graph-workspace limits remain. No estimator type was added.
+
+General composition constructor cloning now uses the shared fit-only manifold
+reset for SpectralEmbedding, MDS and t-SNE. The callback factory is public through
+sklearn_parameter_space, sklearn_search and the sklearn facade. SpectralEmbedding
+validates seeds, eigen solvers and tolerances before invoking user callbacks.
+
+Validation: eleven bounds/FPE-checked native suites and seven matching sklearn
+rejections passed. The 228 new callback configurations / 1,368 groups match
+all affinity matrices, shapes, metadata and search results. Sixty raw embedding
+groups differ only by column signs: aligned vectors and Gram matrices agree,
+with maximum-absolute-value ties certified using roundoff gaps or odd-vector
+reflection symmetry of the graph. These are retained raw coordinate differences,
+not strict coordinate parity. The numeric eigensolver routine is verified
+unchanged from c8e51efd. The retained 276-case clustering sweep reproduces its
+69 disconnected-graph differing groups; all partitions and search scores match.
+All 128 retained embedding-composition and 128 graph-search cases also passed.
+A 64 x 200,000 CSR whole-input callback probe stays below 64 MiB without expanding
+the feature table. Evidence: validation/results/spectral_embedding_callback/report.json.
+The verified owned temporary build was removed after validation.
+
 SpectralClustering now accepts two-row callable affinities on dense and CSR
 features and supports typed bare/final-Pipeline GridSearchCV/RandomizedSearchCV
 (2026-12-16). Callback affinities use the shared pairwise-kernel contract:

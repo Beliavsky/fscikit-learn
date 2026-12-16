@@ -5,6 +5,7 @@ module sklearn_spectral
   use sklearn_lobpcg,only:lobpcg_standard
   use sklearn_model_distances, only: pairwise_distances
   use sklearn_metrics, only: rbf_kernel
+  use sklearn_feature_storage,only:composition_matrix,composition_validate
   use sklearn_sparse,only:csr_matrix
   use sklearn_neighbor_functions,only:kneighbors_graph
   use sklearn_kernel_dispatch,only:pairwise_kernels
@@ -15,6 +16,13 @@ module sklearn_spectral
   private
   public :: spectral_embedding,spectral_affinity_matrix,spectral_eigenvectors
   public :: spectral_discretize,spectral_vectors_from_affinity
+  abstract interface
+    function embedding_affinity_callback(x)result(graph)
+      import composition_matrix
+      type(composition_matrix),intent(in)::x
+      type(composition_matrix)::graph
+    end function
+  end interface
   type :: spectral_embedding
     integer :: n_components=2,n_neighbors=0,n_neighbors_=0,n_connected_components_=0
     integer :: n_features_in_=0
@@ -24,6 +32,7 @@ module sklearn_spectral
     real(dp)::eigen_tol=-1
     integer::random_state=0,eigen_info_=0
     character(16)::eigen_solver='dense',eigen_solver_used_=''
+    procedure(embedding_affinity_callback),pointer,nopass::affinity_function=>null()
   contains
     procedure :: fit_dense=>embedding_fit,fit_csr=>embedding_fit_csr
     generic :: fit=>fit_dense,fit_csr
@@ -422,7 +431,11 @@ contains
   end function
   subroutine embedding_controls(self)
     class(spectral_embedding),intent(in)::self
-    call require(any(self%affinity==[character(32)::'rbf','nearest_neighbors','precomputed', &
+    call require(self%random_state>=0,'spectral random_state must be nonnegative')
+    call require(any(self%eigen_solver==[character(16)::'dense','arpack','lobpcg']),'unsupported spectral eigen_solver')
+    call require(ieee_is_finite(self%eigen_tol),'spectral eigen_tol must be finite')
+    call require(self%eigen_tol>=0.or.self%eigen_tol==-1,'spectral eigen_tol must be nonnegative or -1 for auto')
+    call require(associated(self%affinity_function).or.any(self%affinity==[character(32)::'rbf','nearest_neighbors','precomputed', &
       'precomputed_nearest_neighbors']),'unknown spectral embedding affinity')
     call require(self%n_components>0.and.self%n_neighbors>=0,'invalid spectral embedding component/neighbor controls')
     call require(ieee_is_finite(self%gamma),'spectral gamma must be finite')
@@ -431,9 +444,14 @@ contains
   subroutine embedding_fit(self,x)
     class(spectral_embedding), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
+    type(composition_matrix)::input
     call embedding_controls(self)
-    call check_x(x);self%n_features_in_=size(x,2); self%gamma_=self%gamma
+    call check_x(x);self%n_features_in_=size(x,2)
     call require(size(x,1)>=2,'spectral embedding requires at least two samples')
+    if(associated(self%affinity_function))then
+      input%dense=x;call embedding_fit_callback(self,input);return
+    end if
+    self%gamma_=self%gamma
     if(self%affinity=='precomputed_nearest_neighbors') &
       call require(self%n_neighbors>0,'precomputed nearest neighbors requires an explicit neighbor count')
     if(self%gamma==-1) self%gamma_=1._dp/size(x,2)
@@ -448,8 +466,14 @@ contains
   subroutine embedding_fit_csr(self,x)
     class(spectral_embedding),intent(inout)::self
     type(csr_matrix),intent(in)::x
+    type(composition_matrix)::input
     call embedding_controls(self)
     call x%validate();self%n_features_in_=x%n_cols
+    if(associated(self%affinity_function))then
+      call require(x%n_rows>=2.and.x%n_cols>0,'spectral sparse input must have at least two rows and one feature')
+      call require(all(ieee_is_finite(x%data)),'spectral sparse input must be finite')
+      input%sparse=x;call embedding_fit_callback(self,input);return
+    end if
     if(self%affinity=='nearest_neighbors')self%affinity='rbf'
     self%gamma_=self%gamma
     if(self%gamma==-1)self%gamma_=1._dp/max(1,x%n_cols)
@@ -459,6 +483,19 @@ contains
     self%affinity_matrix_=spectral_affinity_matrix(x,self%affinity,self%gamma_,self%n_neighbors_)
     self%embedding_=spectral_vectors_from_affinity(self%affinity_matrix_,self%n_components,.true., &
       self%n_connected_components_,any(self%affinity==[character(32)::'precomputed','precomputed_nearest_neighbors']), &
+      eigen_solver=self%eigen_solver,random_state=self%random_state,eigen_tol=self%eigen_tol, &
+      solver_used=self%eigen_solver_used_,solver_info=self%eigen_info_)
+  end subroutine
+  subroutine embedding_fit_callback(self,input)
+    class(spectral_embedding),intent(inout)::self
+    type(composition_matrix),intent(in)::input
+    type(composition_matrix)::graph
+    graph=self%affinity_function(input)
+    call composition_validate(graph)
+    call require(graph%n_rows()>0.and.graph%n_cols()>0,'spectral callback affinity must be nonempty')
+    self%affinity_matrix_=graph%to_dense()
+    self%embedding_=spectral_vectors_from_affinity(self%affinity_matrix_,self%n_components,.true., &
+      self%n_connected_components_,allocated(graph%sparse), &
       eigen_solver=self%eigen_solver,random_state=self%random_state,eigen_tol=self%eigen_tol, &
       solver_used=self%eigen_solver_used_,solver_info=self%eigen_info_)
   end subroutine

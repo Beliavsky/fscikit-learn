@@ -28546,3 +28546,36 @@ temporary build was removed; evidence is in
 validation/results/spectral_cluster_search/report.json. No estimator was added.
 
 Memory peak: 11911168 bytes. Cleanup removed 473 files / 489983784 logical bytes from the verified owned temporary workspace.
+
+## 2026-12-16: SpectralEmbedding whole-input affinity callbacks
+
+Implemented affinity_function(composition_matrix) -> composition_matrix for dense
+and CSR feature input and dense/CSR graph results. Native graph caching remains
+dense; result storage selects the corresponding Source eigen-solver path. Added
+affinity_param(callback) typed values (kind 17), callback-preserving constructor
+clones, pointer-aware pairwise tags and string/callback switching in composed
+searches. Retained Source callback graph-size behavior and original feature
+metadata. General composition clones now use the shared manifold reset; control
+validation runs before callbacks. Documented lifetime, ownership, fixed-field,
+serial and workspace limits. BSD Source notices retained; native adapters MIT.
+
+General composition constructor cloning now uses the shared fit-only manifold
+reset for SpectralEmbedding, MDS and t-SNE. The callback factory is public through
+sklearn_parameter_space, sklearn_search and the sklearn facade. SpectralEmbedding
+validates seeds, eigen solvers and tolerances before invoking user callbacks.
+
+Validation: eleven bounds/FPE-checked native suites and seven matching sklearn
+rejections passed. The 228 new callback configurations / 1,368 groups match
+all affinity matrices, shapes, metadata and search results. Sixty raw embedding
+groups differ only by column signs: aligned vectors and Gram matrices agree,
+with maximum-absolute-value ties certified using roundoff gaps or odd-vector
+reflection symmetry of the graph. These are retained raw coordinate differences,
+not strict coordinate parity. The numeric eigensolver routine is verified
+unchanged from c8e51efd. The retained 276-case clustering sweep reproduces its
+69 disconnected-graph differing groups; all partitions and search scores match.
+All 128 retained embedding-composition and 128 graph-search cases also passed.
+A 64 x 200,000 CSR whole-input callback probe stays below 64 MiB without expanding
+the feature table. Evidence: validation/results/spectral_embedding_callback/report.json.
+The verified owned temporary build was removed after validation.
+
+Memory peak 9760768 bytes. Cleanup removed 442 files / 661086667 logical bytes from the verified owned temporary workspace.

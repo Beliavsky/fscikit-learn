@@ -88,6 +88,7 @@ contains
     type(spectral_embedding)::fresh
     fresh%n_components=model%n_components;fresh%n_neighbors=model%n_neighbors
     fresh%gamma=model%gamma;fresh%affinity=model%affinity
+    fresh%affinity_function=>model%affinity_function
     fresh%eigen_tol=model%eigen_tol;fresh%random_state=model%random_state
     fresh%eigen_solver=model%eigen_solver;model=fresh
    end block
@@ -169,8 +170,14 @@ contains
      model%eigen_solver=text
     end if
    case('affinity')
-    text=value%as_text();call require(len_trim(text)<=len(model%affinity),'SpectralEmbedding affinity parameter exceeds field width')
-    model%affinity=text
+    nullify(model%affinity_function)
+    if(value%kind==17)then
+     call require(associated(value%affinity_function),'SpectralEmbedding affinity callback is unassociated')
+     model%affinity_function=>value%affinity_function
+    else
+     text=value%as_text();call require(len_trim(text)<=len(model%affinity),'SpectralEmbedding affinity parameter exceeds field width')
+     model%affinity=text
+    end if
    case default
     call require(.false.,'unknown SpectralEmbedding parameter: '//name)
    end select

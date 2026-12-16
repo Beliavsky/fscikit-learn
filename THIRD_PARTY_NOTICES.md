@@ -6059,3 +6059,9 @@ search slicing and callback-preserving clones follow scikit-learn 1.6.1
 cluster/_spectral.py, metrics/pairwise.py and model_selection/_validation.py.
 The native procedure-pointer interfaces and typed search adapters are MIT work;
 upstream BSD-3-Clause attribution remains in LICENSES/scikit-learn-COPYING.
+
+SpectralEmbedding whole-input affinity callbacks and callback-preserving native
+composition/search adapters follow scikit-learn 1.6.1 manifold/_spectral_embedding.py,
+pipeline.py and model_selection/_validation.py. The owned dense/CSR callback
+interface and typed parameter representation are original MIT contributions;
+upstream BSD-3-Clause terms remain in LICENSES/scikit-learn-COPYING.
