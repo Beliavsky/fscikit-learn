@@ -28728,3 +28728,45 @@ Appended API and attribution notes and updated coverage without rewriting its
 history. MIT project license and upstream notices retained. Removed only the
 verified owned Temp child fsklearn-pca-random-state-uzlo4yk4 after checking every
 entry for reparse points: 466 files / 243,509,657 logical bytes reclaimed.
+
+## 2026-12-16 - NCA shared streams and automatic PCA initialization
+
+NeighborhoodComponentsAnalysis now accepts optional legacy_random_state method
+arguments on dense fit and fit_transform. Random initialization consumes the
+supplied Gaussian stream in source row order. PCA initialization now uses the
+existing PCA estimator with svd_solver=auto and that same stream, correcting the
+previous always-full-SVD initializer on tall and large-feature inputs. Identity,
+explicit matrices, LDA and fitted warm starts consume no initialization draws.
+The supplied stream overrides the integer constructor seed for that call and is
+returned before optimizer callbacks so callback draws remain visible. Integer
+calls retain per-fit seeding, with the corrected automatic PCA initialization.
+
+Extracted the PCA type, methods and numerical helpers into sklearn_pca to avoid
+the decomposition -> dictionary -> linear_model -> neighbors -> NCA dependency
+cycle. Existing sklearn_decomposition exports remain available. The relocation
+audit verifies the moved interface/type/CSC/name/numerical blocks against 724df27d
+and verifies the rest of decomposition is unchanged except its import. The NCA
+objective/gradient and optimizer body also remain unchanged. All 364 source
+module dependency graphs were checked for cycles.
+
+Validation: fresh public fpm consumer with bounds and FPE checks; 13 suites PASS.
+Against sklearn 1.6.1 / SciPy 1.15.3 / NumPy 2.2.6: 208 new configurations,
+624 fits / 6,240 groups with all initialization modes, repeated/warm fits,
+integer and borrowed streams, uint32 maximum seed, Gaussian caches, callback
+draws and alternating fit/fit_transform. Full/covariance/randomized PCA branches
+covered. RNG tails and metadata matched exactly; maximum response error 1.88e-12.
+144 LDA comparisons explicitly adapt existing SVD row signs, not raw sign parity.
+Retained NCA: 276 fixtures / 2,100 groups, 40 rejections. Of 180 fitted cases,
+166 matched directly and 14 used the established source line-search certification
+mechanism; they are not counted as direct fitted-matrix parity.
+Retained PCA: 286 configurations / 858 stream fits, 686 PCA and 380 shared-core
+fixtures / 11,578 groups, 13 rejections and 284 sparse cases all PASS.
+Evidence: validation/results/nca_random_state/report.json. Frozen production,
+helper and binary hashes and the relocation audit verified before cleanup.
+
+MIT license and upstream notices retained. Coverage/API describe native stream
+adaptations and LDA/optimizer qualifications. Global None, fitted Python RNG
+objects, sparse NCA and generic composition/search stream propagation remain
+gaps. No new estimator added. Removed only verified owned Temp child
+fsklearn-nca-random-state-7dathgg_ after checking every entry for reparse points:
+516 files / 302,194,174 logical bytes reclaimed. User scratch files untouched.

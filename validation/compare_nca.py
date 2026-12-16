@@ -73,6 +73,7 @@ def fixtures():
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--profile',choices=['checked','release'],default='checked')
     ap.add_argument('--executable',type=Path);ap.add_argument('--cases',type=int,nargs='*')
+    ap.add_argument('--report',type=Path)
     args=ap.parse_args()
     exe=args.executable.resolve() if args.executable else resolve(args.profile)
     vendor=json.loads((ROOT/'vendor/lbfgsb/PROVENANCE.json').read_text())
@@ -192,7 +193,9 @@ def main():
                 scipy_source_sha256={'optimize/_lbfgsb_py.py':hashlib.sha256(
                     (Path(scipy.__file__).parent/'optimize/_lbfgsb_py.py').read_bytes()).hexdigest()},
                 vendor_provenance=vendor)
-    (ROOT/'validation/results'/f'nca_{args.profile}.json').write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
+    target=args.report or ROOT/'validation/results'/f'nca_{args.profile}.json'
+    target.parent.mkdir(parents=True,exist_ok=True)
+    target.write_text(json.dumps(report,indent=2,allow_nan=False)+'\n')
     print(f'{len(checks)} groups / {count} NCA fixtures passed')
 
 

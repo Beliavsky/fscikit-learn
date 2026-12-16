@@ -27241,3 +27241,25 @@ Omitting the stream preserves integer-seeded repeatability. This method-level
 argument adapts sklearn RandomState constructor objects to native Fortran;
 process-global None and generic composition/search stream propagation are
 not implemented. Existing PCA defaults and sparse solver restrictions apply.
+
+### NCA shared initialization streams (2026-12-16)
+
+`call model%fit(x, y, random_state=rng)` and
+`z = model%fit_transform(x, y, random_state=rng)` accept an initialized
+`legacy_random_state` for dense NeighborhoodComponentsAnalysis. This optional
+inout method argument overrides the constructor integer seed for the call.
+Random initialization draws rows consecutively from the stream. PCA initialization
+uses PCA svd_solver=auto, with the same stream for randomized SVD. Identity,
+explicit init_matrix, LDA and fitted warm starts add no initialization draws.
+The stream is returned before optimizer callbacks, so callback draws from that
+same stream remain visible. Omitting it retains per-fit integer seeding.
+PCA remains exported from sklearn_decomposition; its independent sklearn_pca
+module permits internal reuse without a dependency cycle. Method-level streams
+are a native adaptation of sklearn RandomState constructor objects. Global None,
+fitted Python RandomState objects, sparse NCA, and generic composition/search
+stream propagation are not implemented. Existing optimizer qualifications apply.
+
+The existing NCA LDA initializer can choose opposite SVD row signs relative to
+sklearn. Comparisons identify those sign adaptations explicitly. Longer NCA
+optimization runs can follow different floating-point line-search paths; the
+retained audit distinguishes direct fits from source-certified native traces.

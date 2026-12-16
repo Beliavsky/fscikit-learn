@@ -2,6 +2,7 @@
 ! BSD attribution is retained in THIRD_PARTY_NOTICES.md.
 module sklearn_nca
   use sklearn_common, only: dp,require,check_x,check_xy,unique_labels,dense_svd,label_index
+  use sklearn_pca,only:pca
   use sklearn_legacy_rng, only: legacy_random_state
   use sklearn_ieee_math, only: ieee_product
   use lbfgsb_module, only: setulb
@@ -79,7 +80,7 @@ contains
     gradient=2*matmul(matmul(transpose(z),sym),x)
     call require(all(ieee_is_finite(gradient)),'NCA gradient is nonfinite')
   end subroutine
-  function initialize(self,x,y) result(a)
+  function initialize(self,x,y,rng) result(a)
     class(neighborhood_components_analysis), intent(in) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
@@ -88,7 +89,8 @@ contains
     integer, allocatable :: classes(:),counts(:)
     integer :: n,p,k,c,i,j,row,r,rank,nc
     character(16) :: method
-    type(legacy_random_state) :: rng
+    type(legacy_random_state),intent(inout)::rng
+    type(pca)::initializer
     n=size(x,1);p=size(x,2);k=self%n_components
     call require(k>=0.and.k<=p,'NCA invalid n_components')
     if(allocated(self%init_matrix)) then
@@ -126,7 +128,6 @@ contains
         a(i,i)=1
       end do
     case('random')
-      call rng%seed(self%random_state)
       do i=1,k
         do j=1,p
           a(i,j)=rng%normal()
@@ -134,9 +135,9 @@ contains
       end do
     case('pca')
       call require(k<=min(n,p),'NCA PCA components exceed sample or feature count')
-      centered=x-spread(sum(x,dim=1)/n,1,n)
-      allocate(s(p),u(n,p),v(p,p));call dense_svd(centered,s,u,v)
-      a=transpose(v(:,:k))
+      initializer%n_components=k;initializer%svd_solver='auto'
+      call initializer%fit(x,random_state=rng)
+      a=initializer%components_
     case('lda')
       call require(n>nc.and.k<=min(p,nc-1),'NCA LDA needs more samples than classes and valid components')
       allocate(means(nc,p),counts(nc),centered(n,p),std(p),bar(p));means=0;counts=0
@@ -168,10 +169,12 @@ contains
       rank=min(k,rank);a=transpose(matmul(scalings,bv(:,:rank)))
     end select
   end function
-  subroutine nca_fit(self,x,y)
+  subroutine nca_fit(self,x,y,random_state)
     class(neighborhood_components_analysis), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
+    type(legacy_random_state),optional,intent(inout)::random_state
+    type(legacy_random_state)::rng
     integer, parameter :: m=10
     real(dp), allocatable :: a(:,:),grad(:,:),point(:),g(:),wa(:),lower(:),upper(:)
     integer, allocatable :: iwa(:),nbd(:)
@@ -184,9 +187,15 @@ contains
     call require(ieee_is_finite(self%tol),'NCA tol must be finite')
     call require(self%tol>=0,'NCA tol must be nonnegative')
     call require(self%tol<=huge(1._dp)*epsilon(1._dp),'NCA tol exceeds working range')
-    call require(self%random_state>=0,'NCA random_state must be nonnegative')
+    if(.not.present(random_state))call require(self%random_state>=0,'NCA random_state must be nonnegative')
     call require(maxval(abs(x))<=sqrt(huge(1._dp)/(16._dp*real(size(x),dp))),'NCA input exceeds SVD working range')
-    a=initialize(self,x,y);self%initial_components_=a
+    if(present(random_state))then
+      rng=random_state
+    else
+      call rng%seed(self%random_state)
+    end if
+    a=initialize(self,x,y,rng);self%initial_components_=a
+    if(present(random_state))random_state=rng
     p=size(x,2);k=size(a,1)
     call require(int(p,int64)*k<=(huge(p)-1180)/25,'NCA optimizer dimension exceeds integer capacity')
     d=p*k
@@ -235,11 +244,12 @@ contains
     z=matmul(x,transpose(self%components_))
     call require(all(ieee_is_finite(z)),'NCA transform exceeds working range')
   end function
-  function nca_fit_transform(self,x,y) result(z)
+  function nca_fit_transform(self,x,y,random_state) result(z)
     class(neighborhood_components_analysis), intent(inout) :: self
     real(dp), intent(in) :: x(:,:)
     integer, intent(in) :: y(:)
+    type(legacy_random_state),optional,intent(inout)::random_state
     real(dp), allocatable :: z(:,:)
-    call self%fit(x,y);z=self%transform(x)
+    call self%fit(x,y,random_state);z=self%transform(x)
   end function
 end module

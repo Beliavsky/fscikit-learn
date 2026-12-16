@@ -32,7 +32,7 @@ CASES={
 
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--profile',choices=['checked','release'],default='checked')
-    ap.add_argument('--executable',type=Path);args=ap.parse_args()
+    ap.add_argument('--executable',type=Path);ap.add_argument('--report',type=Path);args=ap.parse_args()
     if args.executable:exe=args.executable.resolve()
     else:
         options=['--profile','release'] if args.profile=='release' else ['--flag',FLAGS]
@@ -47,7 +47,9 @@ def main():
         assert r.returncode!=0 and 'fscikit-learn:' in r.stdout and message in r.stdout,(case,r.stdout)
         checks.append(dict(name=case,expected=message,passed=True))
     report=dict(profile=args.profile,checks=checks,native_sha256=hashlib.sha256(exe.read_bytes()).hexdigest())
-    (ROOT/'validation/results'/f'nca_invalid_{args.profile}.json').write_text(json.dumps(report,indent=2)+'\n')
+    target=args.report or ROOT/'validation/results'/f'nca_invalid_{args.profile}.json'
+    target.parent.mkdir(parents=True,exist_ok=True)
+    target.write_text(json.dumps(report,indent=2)+'\n')
     print(f'{len(checks)} isolated NCA invalid-input checks passed')
 
 

@@ -6131,3 +6131,9 @@ PCA borrowed RandomState adapters follow sklearn 1.6.1 decomposition/_pca.py
 and its randomized-SVD and scipy.sparse.linalg.svds initialization contracts.
 Native optional Fortran stream arguments are MIT contributions; retained
 sklearn BSD, SciPy BSD and NumPy RNG notices continue to apply.
+
+NeighborhoodComponentsAnalysis borrowed RandomState initialization and automatic
+PCA dispatch follow sklearn 1.6.1 neighbors/_nca.py and decomposition/_pca.py.
+The independent PCA module preserves the prior attributed numerical routines.
+Native module organization and optional stream adapters are MIT contributions;
+existing sklearn, SciPy, NumPy RNG and L-BFGS-B notices remain applicable.
